@@ -57,7 +57,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 ## Sound
 
 - **Nobody has listened to any of it.** Levels were set with Keel's meter and checked with the hearing tools; timbre is unjudged.
-- **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3's are unknown and were not searched for in this pass. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
+- **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3 plays sound through FMOD; its wiki and four web searches gave no occlusion numbers. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
 - **The new cues use their own rng stream**, so no monster or player step changed; `tests/soundscape.rs` compares trajectories with the cues on and off.
 - **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
 - **The monster hears none of the new sounds**, the generator included.
