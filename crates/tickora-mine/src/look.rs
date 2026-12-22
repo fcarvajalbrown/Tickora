@@ -9,6 +9,7 @@ use tickora_render::{
 
 use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
+use crate::hands;
 use crate::sim::Mine;
 
 pub const EYE_HEIGHT_CM: f64 = 170.0;
@@ -33,8 +34,7 @@ const LAMP_INTENSITY: f32 = 22.0;
 const GLOW_HEIGHT_CM: f64 = 201.0;
 const GLOW_RADIUS_CM: f64 = 390.0;
 
-const TORCH_RIGHT_CM: f64 = 18.0;
-const TORCH_DOWN_CM: f64 = 16.0;
+const TORCH_AIM_CM: f64 = 1_290.0;
 const TORCH_RADIUS_CM: f64 = 2_000.0;
 const TORCH_INTENSITY: f32 = 11.0;
 
@@ -84,13 +84,13 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
             frame.tunnel(tile);
         }
     }
-    frame.torch(lamp_on);
+    frame.torch(tick, lamp_on);
     frame.ceiling_lamps(&seen, generator, tick);
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
     frame.monster(&seen);
-    Scene3 {
+    let mut scene = Scene3 {
         background: [0, 0, 0, 255],
         ambient: AMBIENT,
         exposure: 1.0,
@@ -106,7 +106,9 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         post: Default::default(),
         tick,
         camera: eye.camera(),
-    }
+    };
+    hands::add(&mut scene, mine, tick, eye, lamp_on);
+    scene
 }
 
 struct Frame<'a> {
@@ -191,22 +193,28 @@ impl Frame<'_> {
         }
     }
 
-    fn torch(&mut self, on: bool) {
+    fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
         self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 650.0);
         if !on {
             return;
         }
-        let [_, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-        let location =
-            [0, 1, 2].map(|i| eye.location[i] + right[i] * TORCH_RIGHT_CM - up[i] * TORCH_DOWN_CM);
-        let mut beam = SpotLight::new(location, Rotator::new(eye.pitch + 0.8, eye.yaw - 0.8, 0.0));
+        let location = hands::beam_origin(self.mine, tick, eye);
+        let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+        let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
+        let aim = Rotator::new(
+            to[2].atan2(to[0].hypot(to[1])).to_degrees(),
+            to[1].atan2(to[0]).to_degrees(),
+            0.0,
+        );
+        let mut beam = SpotLight::new(location, aim);
         beam.color = [1.0, 0.84, 0.58];
         beam.intensity = TORCH_INTENSITY;
         beam.attenuation_radius = TORCH_RADIUS_CM;
         beam.fov = 68.0;
         beam.spot_falloff_pow = 0.8;
         beam.cast_shadows = true;
+        beam.near_plane = hands::BEAM_NEAR_CM;
         beam.shadow_resolution = ShadowResolution::Medium;
         self.spots.push(beam);
         self.point(eye.location, [1.0, 0.82, 0.55], 0.45, 450.0);

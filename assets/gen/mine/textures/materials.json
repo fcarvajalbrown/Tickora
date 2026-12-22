@@ -3,6 +3,10 @@
   "alpha": false,
   "tile_m": 0.7
  },
+ "flesh": {
+  "alpha": false,
+  "tile_m": 0.14
+ },
  "gravel": {
   "alpha": false,
   "tile_m": 1.5
@@ -23,8 +27,16 @@
   "alpha": false,
   "tile_m": 0.7
  },
+ "sleeve": {
+  "alpha": false,
+  "tile_m": 0.16
+ },
  "timber": {
   "alpha": false,
   "tile_m": 1.0
+ },
+ "wrap": {
+  "alpha": false,
+  "tile_m": 0.1
  }
 }

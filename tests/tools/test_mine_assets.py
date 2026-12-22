@@ -23,7 +23,7 @@ import psx_bake
 
 SPECS = ROOT / "specs" / "mine"
 MINE = ROOT / "assets" / "gen" / "mine"
-BUDGETS = {"wall": 60, "ceiling": 60, "monster": 800}
+BUDGETS = {"wall": 60, "ceiling": 60, "monster": 800, "hand": 2500}
 PROP_BUDGET = 300
 COMMITTED_LIMIT = 12 * 1024 * 1024
 AUDIO = MINE / "audio"

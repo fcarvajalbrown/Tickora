@@ -4,6 +4,7 @@ import random
 import numpy as np
 
 import creature
+import hands
 import meshkit as mk
 
 SIDING_PITCH = 0.14
@@ -148,9 +149,14 @@ def make_creature(p):
     return creature.build(p)
 
 
+def make_hand(p):
+    return hands.build(p)
+
+
 BUILDERS = {
     "relief": make_relief,
     "creature": make_creature,
+    "hand": make_hand,
     "box": make_box,
     "cyl": make_cyl,
     "extrude": make_extrude,

@@ -1,14 +1,17 @@
 use std::path::PathBuf;
 
+use tickora_core::input::InputLog;
+use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Grid, Mine, Tile, look};
+use tickora_mine::{Command, Eye, Grid, Mine, Tile, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const USAGE: &str = "mine_shot [--out DIR] [NAME ROW COLUMN YAW PITCH lit|lamp|dark [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, dark is neither. \
-Without a view it renders the standard set.";
+Without a view it renders the standard set. \
+--hands renders the player's arms after driving the rules to each pose, at 1280x720.";
 
 struct View {
     name: String,
@@ -109,6 +112,158 @@ fn scene(view: &View) -> Result<Scene3, String> {
     Ok(look::staged(&mine, 0, eye, generator, view.light == "lamp"))
 }
 
+struct Pose {
+    name: &'static str,
+    start: (i32, i32),
+    yaw: i32,
+    pitch: i32,
+    power: bool,
+    steps: Vec<(u32, Vec<Command>)>,
+}
+
+fn poses() -> Vec<Pose> {
+    let walk = Command::Move {
+        forward: 1,
+        right: 0,
+    };
+    let lit = |ticks: u32| vec![(ticks, vec![Command::Lamp])];
+    let pose = |name, start, yaw, pitch, power, steps| Pose {
+        name,
+        start,
+        yaw,
+        pitch,
+        power,
+        steps,
+    };
+    let start = (20, 3);
+    let by_can = (15, 10);
+    let by_generator = (10, 11);
+    let fetch = vec![
+        (60, vec![Command::Lamp, walk]),
+        (
+            1,
+            vec![Command::Move {
+                forward: 0,
+                right: 0,
+            }],
+        ),
+    ];
+    let then = |mut steps: Vec<(u32, Vec<Command>)>, more: &[(u32, Vec<Command>)]| {
+        steps.extend_from_slice(more);
+        steps
+    };
+    let mut all = vec![
+        pose("hands_on", start, 0, -400, false, lit(40)),
+        pose("hands_on_power", start, 0, -400, true, lit(40)),
+        pose("hands_off", start, 0, -400, false, vec![(40, vec![])]),
+        pose("hands_off_power", start, 0, -400, true, vec![(40, vec![])]),
+        pose("hands_raising", start, 0, -400, false, lit(8)),
+        pose("hands_up", start, 0, 8_000, false, lit(40)),
+        pose("hands_down", start, 0, -8_000, false, lit(40)),
+        pose(
+            "hands_wall",
+            start,
+            27_000,
+            -400,
+            false,
+            vec![(80, vec![Command::Lamp, walk])],
+        ),
+        pose(
+            "hands_carry",
+            by_can,
+            27_000,
+            -400,
+            false,
+            then(fetch.clone(), &[(1, vec![Command::Use]), (50, vec![])]),
+        ),
+        pose(
+            "hands_pickup",
+            by_can,
+            27_000,
+            -400,
+            false,
+            then(fetch.clone(), &[(15, vec![Command::Use])]),
+        ),
+        pose(
+            "hands_switch",
+            by_generator,
+            27_000,
+            -400,
+            false,
+            vec![(20, vec![Command::Lamp]), (15, vec![Command::Use])],
+        ),
+    ];
+    for (name, ticks) in [
+        ("hands_walk0", 38),
+        ("hands_walk1", 47),
+        ("hands_walk2", 56),
+        ("hands_walk3", 66),
+    ] {
+        all.push(pose(
+            name,
+            start,
+            0,
+            -400,
+            false,
+            vec![(ticks, vec![Command::Lamp, walk])],
+        ));
+    }
+    all.push(pose(
+        "hands_run",
+        start,
+        0,
+        -400,
+        false,
+        vec![(40, vec![Command::Lamp, Command::Run(true), walk])],
+    ));
+    all
+}
+
+fn posed(pose: &Pose) -> Result<Scene3, String> {
+    let mut rows: Vec<Vec<u8>> = LAYOUT.lines().map(|line| line.bytes().collect()).collect();
+    for cell in rows.iter_mut().flatten() {
+        if *cell == b'S' {
+            *cell = b'.';
+        }
+    }
+    rows[pose.start.0 as usize][pose.start.1 as usize] = b'S';
+    let layout: String = rows
+        .into_iter()
+        .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
+        .collect();
+    let mine = Mine::with_grid(Grid::parse(&layout)?, tickora_core::rng::Rng::from_seed(1));
+    let mut runner = Runner::new(mine, 1);
+    let mut log = InputLog::new();
+    log.push(
+        0,
+        Command::Look {
+            yaw: pose.yaw,
+            pitch: pose.pitch,
+        },
+    );
+    for (ticks, commands) in &pose.steps {
+        for &command in commands {
+            log.push(runner.tick(), command);
+        }
+        for _ in 0..*ticks {
+            runner.step(&log);
+        }
+    }
+    let mine = runner.sim();
+    let generator = Generator {
+        running: pose.power,
+        fuel: 1_000,
+    };
+    let lamp: &tickora_mine::Lamp = mine.get(mine.player());
+    Ok(look::staged(
+        mine,
+        runner.tick(),
+        look::eye(mine),
+        generator,
+        lamp.on,
+    ))
+}
+
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = PathBuf::from("target/mine-shots");
@@ -116,29 +271,42 @@ fn main() -> Result<(), String> {
         out = PathBuf::from(args.get(1).ok_or(USAGE)?);
         args.drain(..2);
     }
-    let views = if args.is_empty() {
-        standard()
+    let hands = args.first().is_some_and(|arg| arg == "--hands");
+    let (size, scenes) = if hands {
+        let scenes = poses()
+            .iter()
+            .map(|pose| Ok((pose.name.to_string(), posed(pose)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        ((1_280, 720), scenes)
     } else {
-        vec![parse(&args)?]
+        let views = if args.is_empty() {
+            standard()
+        } else {
+            vec![parse(&args)?]
+        };
+        let scenes = views
+            .into_iter()
+            .map(|view| Ok((view.name.clone(), scene(&view)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        ((960, 540), scenes)
     };
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
-    for view in views {
-        let scene = scene(&view)?;
+    for (name, scene) in scenes {
         let (image, _) = renderer.render3(
             &scene,
             &scene.camera,
             ViewMode::Lit,
             &Display::default(),
-            960,
-            540,
+            size.0,
+            size.1,
         )?;
         let triangles: usize = scene
             .instances
             .iter()
             .map(|instance| instance.mesh.triangle_count())
             .sum();
-        let path = out.join(format!("{}.png", view.name));
+        let path = out.join(format!("{name}.png"));
         std::fs::write(&path, image.to_png()?).map_err(|e| e.to_string())?;
         println!(
             "{}: {triangles} triangles, {} instances, {} point lights, {} spots, {} shadowed",

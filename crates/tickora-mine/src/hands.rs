@@ -1,0 +1,515 @@
+use std::collections::BTreeMap;
+use std::f64::consts::{PI, TAU};
+use std::sync::{Arc, OnceLock};
+
+use tickora_core::fx::Fx;
+use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator, Scene3};
+
+use crate::component::{Lamp, Outcome, Player};
+use crate::grid::Grid;
+use crate::look::Eye;
+use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
+use crate::sim::Mine;
+
+pub const SCALE: f64 = 0.34;
+pub const LAMP_EASE_TICKS: u32 = 18;
+pub const REACH_TICKS: u32 = 30;
+pub const GAIT_TICKS: u32 = 12;
+pub const FALL_TICKS: u32 = 24;
+pub const BEAM_NEAR_CM: f64 = 30.0;
+const BEAM_MIN_FORWARD_CM: f64 = 0.0;
+const ROCK_RELIEF_CM: f64 = 32.0;
+
+const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
+const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
+const CAN_REST: [f64; 3] = [43.0, 15.0, -9.5];
+const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
+const REACH_HIDDEN: [f64; 3] = [30.0, 19.0, -34.0];
+const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
+const LENS_LOCAL: [f64; 3] = [7.2, 0.4, 9.6];
+const BEAM_LOCAL: [f64; 3] = [10.0, 0.4, 9.6];
+const GLOW_FROM_LENS: [f64; 3] = [-2.0, 9.0, -4.0];
+const GLOW_INTENSITY: f32 = 1.9;
+const GLOW_RADIUS_CM: f64 = 15.0;
+const LENS_LIT: [f32; 4] = [11.0, 6.5, 2.4, 1.0];
+const LENS_DARK: [f32; 4] = [0.5, 0.55, 0.6, 1.0];
+const LAMP_ROLL: f64 = 12.0;
+const LAMP_PITCH: f64 = 8.0;
+const REACH_ROLL: f64 = 28.0;
+const REACH_PITCH: f64 = 8.0;
+const REACH_YAW: f64 = 22.0;
+const CAN_SCALE: f64 = 0.8;
+const CAN_HANDLE: [f64; 3] = [-4.0, 0.0, 45.0];
+const CREASE_COSINE: f32 = 0.25;
+const FALL_CM: f64 = 40.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    pub lamp: [f64; 3],
+    pub carrying: Option<[f64; 3]>,
+    pub reaching: Option<[f64; 3]>,
+    pub shown: bool,
+}
+
+pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
+    let player: &Player = mine.get(mine.player());
+    let lamp: &Lamp = mine.get(mine.player());
+    let eased = smooth(f64::from(lamp.easing) / f64::from(LAMP_EASE_TICKS));
+    let raised = if lamp_on { 1.0 - eased } else { eased };
+    let gait = smooth(f64::from(player.gait) / f64::from(GAIT_TICKS));
+    let hurry = smooth(f64::from(player.hurry) / f64::from(GAIT_TICKS));
+    let stride = if player.run {
+        RUN_STRIDE_CM
+    } else {
+        WALK_STRIDE_CM
+    };
+    let phase = TAU * player.stride.to_f64() / f64::from(stride);
+    let reach = (PI * f64::from(REACH_TICKS - player.reach.min(REACH_TICKS))
+        / f64::from(REACH_TICKS))
+    .sin();
+    let reach = if player.reach == 0 { 0.0 } else { reach };
+    let fallen = fallen(player, tick);
+    let time = tick as f64;
+    let swing = gait * (0.9 + 1.4 * hurry);
+    let body = |side: f64| {
+        let idle = [
+            0.0,
+            0.2 * (time / 71.0 + side).sin(),
+            0.3 * (time / 47.0 + side * 2.0).sin(),
+        ];
+        [
+            idle[0] + swing * 0.5 * side * phase.sin() - 2.0 * hurry,
+            idle[1] + swing * 0.6 * phase.sin(),
+            idle[2] - swing * phase.cos() - 5.0 * hurry - FALL_CM * fallen,
+        ]
+    };
+    let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
+    let left = body(-1.0);
+    let right = body(1.0);
+    let carrying =
+        (player.cans > 0).then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + CAN_REACH[i] * reach));
+    let reaching = (player.cans == 0 && player.reach > 0).then(|| {
+        [0, 1, 2].map(|i| REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i])
+    });
+    Pose {
+        lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
+        carrying,
+        reaching,
+        shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
+    }
+}
+
+pub fn beam_origin(mine: &Mine, tick: u64, eye: Eye) -> [f64; 3] {
+    let mut pose = pose(mine, tick, true);
+    let player: &Player = mine.get(mine.player());
+    pose.lamp[2] += FALL_CM * fallen(player, tick);
+    let lens = tilted(BEAM_LOCAL);
+    let mut at = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i]) * SCALE);
+    while at[0] > BEAM_MIN_FORWARD_CM && near_rock(mine.grid(), world(eye, at), eye) {
+        at[0] -= 1.0;
+    }
+    world(eye, at)
+}
+
+fn near_rock(grid: &Grid, at: [f64; 3], eye: Eye) -> bool {
+    let (sin, cos) = eye.yaw.to_radians().sin_cos();
+    let beyond =
+        |value: f64, step: f64| Fx::from_int((value + step * ROCK_RELIEF_CM).floor() as i32);
+    grid.is_rock(grid.tile_at(beyond(at[0], cos), beyond(at[1], sin)))
+}
+
+pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) {
+    let pose = pose(mine, tick, lamp_on);
+    if !pose.shown {
+        return;
+    }
+    let assets = assets();
+    scene.textures.extend(assets.textures.clone());
+    scene.materials.extend(assets.materials.clone());
+    let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
+        let mut instance = MeshInstance::new(mesh.clone(), world(eye, offset.map(|v| v * SCALE)));
+        instance.rotation = Rotator::new(eye.pitch, eye.yaw, 0.0);
+        instance.scale = SCALE;
+        instance.color = color;
+        scene.instances.push(instance);
+    };
+    place(&assets.lamp_arm, pose.lamp, None);
+    let lens = if lamp_on { LENS_LIT } else { LENS_DARK };
+    place(&assets.lens, pose.lamp, Some(lens));
+    if let Some(offset) = pose.carrying {
+        place(&assets.can_arm, offset, None);
+        place(&assets.can, offset, None);
+    }
+    if let Some(offset) = pose.reaching {
+        place(&assets.reach_arm, offset, None);
+    }
+    if lamp_on {
+        let lens = tilted(LENS_LOCAL);
+        let glow = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i] + GLOW_FROM_LENS[i]) * SCALE);
+        let player: &Player = mine.get(mine.player());
+        let fading = 1.0 - fallen(player, tick) as f32;
+        scene.lights.push(PointLight {
+            location: world(eye, glow),
+            color: [1.0, 0.8, 0.52],
+            intensity: GLOW_INTENSITY * fading,
+            attenuation_radius: GLOW_RADIUS_CM,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+        });
+    }
+}
+
+fn fallen(player: &Player, tick: u64) -> f64 {
+    if player.ended == 0 {
+        return 0.0;
+    }
+    smooth(tick.saturating_sub(player.ended) as f64 / f64::from(FALL_TICKS))
+}
+
+fn world(eye: Eye, local: [f64; 3]) -> [f64; 3] {
+    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    [0, 1, 2]
+        .map(|i| eye.location[i] + forward[i] * local[0] + right[i] * local[1] + up[i] * local[2])
+}
+
+fn smooth(value: f64) -> f64 {
+    let value = value.clamp(0.0, 1.0);
+    value * value * (3.0 - 2.0 * value)
+}
+
+fn rolled(p: [f64; 3], degrees: f64) -> [f64; 3] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [p[0], p[1] * cos + p[2] * sin, p[2] * cos - p[1] * sin]
+}
+
+fn pitched(p: [f64; 3], degrees: f64) -> [f64; 3] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [p[0] * cos + p[2] * sin, p[1], p[2] * cos - p[0] * sin]
+}
+
+fn tilted(p: [f64; 3]) -> [f64; 3] {
+    pitched(rolled(p, LAMP_ROLL), LAMP_PITCH)
+}
+
+struct Assets {
+    lamp_arm: Arc<Mesh>,
+    lens: Arc<Mesh>,
+    can_arm: Arc<Mesh>,
+    can: Arc<Mesh>,
+    reach_arm: Arc<Mesh>,
+    textures: BTreeMap<String, Arc<Image>>,
+    materials: BTreeMap<String, Material>,
+}
+
+macro_rules! rig {
+    ($name:literal, $turn:expr) => {
+        rig(
+            $name,
+            include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
+            $turn,
+        )
+    };
+}
+
+macro_rules! texture {
+    ($name:literal) => {
+        (
+            $name.to_string(),
+            Arc::new(
+                Image::from_png(include_bytes!(concat!(
+                    "../../../assets/gen/mine/textures/",
+                    $name,
+                    ".png"
+                )))
+                .unwrap_or_else(|e| panic!("embedded {}.png: {e}", $name)),
+            ),
+        )
+    };
+}
+
+fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
+    let mut mesh =
+        Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
+    for primitive in &mut mesh.primitives {
+        smooth_normals(&primitive.positions, &mut primitive.normals);
+        for position in &mut primitive.positions {
+            *position = turn(position.map(f64::from)).map(|v| v as f32);
+        }
+        let origin = turn([0.0; 3]);
+        for normal in &mut primitive.normals {
+            let moved = turn(normal.map(f64::from));
+            let direction = [0, 1, 2].map(|i| moved[i] - origin[i]);
+            let length = direction.iter().map(|v| v * v).sum::<f64>().sqrt();
+            *normal = direction.map(|v| (v / length.max(1e-9)) as f32);
+        }
+        let shade: [f32; 3] = match primitive.material.as_str() {
+            "flesh" => [0.55, 0.6, 0.63],
+            "wrap" => [0.68, 0.68, 0.66],
+            "sleeve" => [0.3, 0.3, 0.3],
+            "rust" => [0.32, 0.34, 0.38],
+            _ => [1.0; 3],
+        };
+        for (channel, factor) in primitive.base_color.iter_mut().zip(shade) {
+            *channel *= factor;
+        }
+    }
+    Arc::new(mesh)
+}
+
+fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
+    let key = |p: [f32; 3]| p.map(|v| (v * 1_000.0).round() as i64);
+    let mut shared: BTreeMap<[i64; 3], Vec<[f32; 3]>> = BTreeMap::new();
+    for (&position, &normal) in positions.iter().zip(normals.iter()) {
+        shared.entry(key(position)).or_default().push(normal);
+    }
+    for (&position, normal) in positions.iter().zip(normals.iter_mut()) {
+        let flat = *normal;
+        let mut sum = [0.0_f32; 3];
+        for other in &shared[&key(position)] {
+            let cosine: f32 = (0..3).map(|i| flat[i] * other[i]).sum();
+            if cosine > CREASE_COSINE {
+                for i in 0..3 {
+                    sum[i] += other[i];
+                }
+            }
+        }
+        let length = sum.iter().map(|v| v * v).sum::<f32>().sqrt();
+        if length > 0.0 {
+            *normal = sum.map(|v| v / length);
+        }
+    }
+}
+
+fn gripping_the_handle(p: [f64; 3]) -> [f64; 3] {
+    [p[0], -p[2], p[1]]
+}
+
+fn open_palm(p: [f64; 3]) -> [f64; 3] {
+    let [x, y, z] = pitched(rolled(p, REACH_ROLL), REACH_PITCH);
+    let (sin, cos) = REACH_YAW.to_radians().sin_cos();
+    [x * cos + y * sin, y * cos - x * sin, z]
+}
+
+fn hanging_can(p: [f64; 3]) -> [f64; 3] {
+    let [x, y, z] = [0, 1, 2].map(|i| (p[i] - CAN_HANDLE[i]) * CAN_SCALE);
+    [-y, x, z]
+}
+
+fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
+    let shine = Material {
+        specular: [specular; 3],
+        specular_power: power,
+    };
+    (name.to_string(), shine)
+}
+
+fn assets() -> &'static Assets {
+    static ASSETS: OnceLock<Assets> = OnceLock::new();
+    ASSETS.get_or_init(|| Assets {
+        lamp_arm: rig!("hand_lamp", tilted),
+        lens: rig!("hand_lamp_lens", tilted),
+        can_arm: rig!("hand_can", gripping_the_handle),
+        can: rig!("fuel_can", hanging_can),
+        reach_arm: rig!("hand_reach", open_palm),
+        textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
+        materials: BTreeMap::from([
+            material("flesh", 0.012, 0.35),
+            material("sleeve", 0.004, 0.2),
+            material("wrap", 0.004, 0.2),
+        ]),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::command::Command;
+    use crate::grid::Grid;
+    use crate::look;
+    use crate::movement::HALF_WIDTH_CM;
+    use tickora_core::input::InputLog;
+    use tickora_core::rng::Rng;
+    use tickora_core::sim::Runner;
+    use tickora_render::camera::NEAR_PLANE;
+
+    const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
+    const ARM_TRIANGLES: usize = 1_600;
+
+    fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
+        let grid = Grid::parse(YARD).unwrap();
+        let mut runner = Runner::new(Mine::with_grid(grid, Rng::from_seed(1)), 1);
+        let mut log = InputLog::new();
+        for (ticks, commands) in script {
+            for &command in commands {
+                log.push(runner.tick(), command);
+            }
+            for _ in 0..*ticks {
+                runner.step(&log);
+            }
+        }
+        runner
+    }
+
+    fn walk(forward: i8) -> Command {
+        Command::Move { forward, right: 0 }
+    }
+
+    fn turn() -> Command {
+        Command::Look {
+            yaw: 9_000,
+            pitch: 0,
+        }
+    }
+
+    fn scripts() -> Vec<Vec<(u32, Vec<Command>)>> {
+        let fetch = [
+            (120, vec![turn(), Command::Lamp, walk(1)]),
+            (20, vec![walk(0)]),
+        ];
+        let then = |more: &[(u32, Vec<Command>)]| [&fetch[..], more].concat();
+        let mut all = vec![
+            vec![(1, vec![])],
+            vec![(5, vec![Command::Lamp])],
+            vec![(40, vec![Command::Lamp])],
+            vec![(40, vec![Command::Lamp]), (7, vec![Command::Lamp])],
+            then(&[(1, vec![Command::Use]), (40, vec![])]),
+        ];
+        for ticks in [1, 8, 15, 22, 29] {
+            all.push(then(&[(ticks, vec![Command::Use])]));
+            all.push(then(&[
+                (40, vec![Command::Use]),
+                (ticks, vec![Command::Use]),
+            ]));
+        }
+        for ticks in (20..80).step_by(7) {
+            all.push(vec![(ticks, vec![turn(), Command::Lamp, walk(1)])]);
+            all.push(vec![(
+                ticks,
+                vec![turn(), Command::Lamp, Command::Run(true), walk(1)],
+            )]);
+        }
+        all
+    }
+
+    fn rig_of(scene: &Scene3) -> Vec<&MeshInstance> {
+        let assets = assets();
+        let meshes = [
+            &assets.lamp_arm,
+            &assets.lens,
+            &assets.can_arm,
+            &assets.can,
+            &assets.reach_arm,
+        ];
+        scene
+            .instances
+            .iter()
+            .filter(|instance| meshes.iter().any(|mesh| Arc::ptr_eq(mesh, &instance.mesh)))
+            .collect()
+    }
+
+    fn vertices(instance: &MeshInstance) -> impl Iterator<Item = [f64; 3]> {
+        let model = instance.model();
+        instance
+            .mesh
+            .primitives
+            .iter()
+            .flat_map(|primitive| primitive.positions.iter())
+            .map(move |p| {
+                let p = p.map(f64::from);
+                let world = model.apply([p[0], p[1], p[2], 1.0]);
+                [world[0], world[1], world[2]]
+            })
+    }
+
+    #[test]
+    fn the_arms_stay_inside_the_body_and_are_never_cut_open_by_the_near_plane() {
+        let half_width = (40.0_f64).to_radians().tan();
+        let half_height = half_width * 9.0 / 16.0;
+        for script in scripts() {
+            let runner = played(&script);
+            let mine = runner.sim();
+            let mut eye = look::eye(mine);
+            for pitch in [-80.0, -30.0, 0.0, 45.0, 80.0] {
+                eye.pitch = pitch;
+                let scene = look::scene3(mine, runner.tick(), eye);
+                let rig = rig_of(&scene);
+                assert!(rig.len() >= 2, "{script:?}");
+                let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+                for instance in rig {
+                    for at in vertices(instance) {
+                        let from = [0, 1, 2].map(|i| at[i] - eye.location[i]);
+                        let across = from[0].hypot(from[1]);
+                        assert!(across < f64::from(HALF_WIDTH_CM), "{across} cm, {script:?}");
+                        let dot = |axis: [f64; 3]| (0..3).map(|i| from[i] * axis[i]).sum::<f64>();
+                        let depth = dot(forward);
+                        if depth < NEAR_PLANE {
+                            let on_screen = depth > 0.0
+                                && dot(right).abs() < depth * half_width
+                                && dot(up).abs() < depth * half_height;
+                            assert!(
+                                !on_screen,
+                                "{} at {depth} cm, {script:?}",
+                                instance.mesh.name
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_same_state_draws_the_same_scene() {
+        let script = [(50, vec![turn(), Command::Lamp, walk(1)])];
+        let (a, b) = (played(&script), played(&script));
+        let draw = |runner: &Runner<Mine>| {
+            look::scene3(runner.sim(), runner.tick(), look::eye(runner.sim()))
+        };
+        assert_eq!(draw(&a), draw(&b));
+    }
+
+    #[test]
+    fn the_lamp_hand_sinks_when_the_lamp_is_off_and_the_right_hand_only_shows_when_busy() {
+        let on = played(&[(40, vec![Command::Lamp])]);
+        let off = played(&[(40, vec![])]);
+        let raised = pose(on.sim(), on.tick(), true);
+        let lowered = pose(off.sim(), off.tick(), false);
+        assert!(raised.lamp[2] > lowered.lamp[2] + 6.0);
+        assert!(lowered.reaching.is_none() && lowered.carrying.is_none());
+        let fetch = [
+            (120, vec![turn(), walk(1)]),
+            (20, vec![walk(0)]),
+            (40, vec![Command::Use]),
+        ];
+        let carrying = played(&fetch);
+        assert!(
+            pose(carrying.sim(), carrying.tick(), false)
+                .carrying
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn the_hands_drop_out_of_view_after_the_end() {
+        let script = |ticks| [(1, vec![turn(), Command::Lamp]), (ticks, vec![walk(1)])];
+        let escaped = played(&script(600));
+        assert_eq!(escaped.sim().outcome(), Outcome::Escaped);
+        let scene = look::scene3(escaped.sim(), escaped.tick(), look::eye(escaped.sim()));
+        assert!(rig_of(&scene).is_empty());
+    }
+
+    #[test]
+    fn each_arm_keeps_to_its_triangle_budget() {
+        let assets = assets();
+        for mesh in [&assets.lamp_arm, &assets.can_arm, &assets.reach_arm] {
+            let arm: usize = mesh
+                .primitives
+                .iter()
+                .filter(|p| ["flesh", "wrap", "sleeve"].contains(&p.material.as_str()))
+                .map(|p| p.indices.len() / 3)
+                .sum();
+            assert!(arm > 1_000 && arm <= ARM_TRIANGLES, "{}: {arm}", mesh.name);
+        }
+    }
+}

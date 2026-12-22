@@ -110,6 +110,65 @@
    "piece": "generator",
    "triangles": 12
   },
+  "hand_can": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_can.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "flesh",
+    "sleeve",
+    "wrap"
+   ],
+   "name": "hand_can",
+   "piece": "hand_can",
+   "triangles": 1544
+  },
+  "hand_lamp": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_lamp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "flesh",
+    "rust",
+    "sleeve",
+    "wrap"
+   ],
+   "name": "hand_lamp",
+   "piece": "hand_lamp",
+   "triangles": 2344
+  },
+  "hand_lamp_lens": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_lamp_lens.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "hand_lamp_lens",
+   "piece": "hand_lamp",
+   "triangles": 48
+  },
+  "hand_reach": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_reach.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "flesh",
+    "sleeve",
+    "wrap"
+   ],
+   "name": "hand_reach",
+   "piece": "hand_reach",
+   "triangles": 1546
+  },
   "lamp": {
    "collision": "none",
    "files": [
@@ -303,6 +362,16 @@
   "generator": [
    "generator_led",
    "generator"
+  ],
+  "hand_can": [
+   "hand_can"
+  ],
+  "hand_lamp": [
+   "hand_lamp_lens",
+   "hand_lamp"
+  ],
+  "hand_reach": [
+   "hand_reach"
   ],
   "lamp": [
    "lamp_bulb",
