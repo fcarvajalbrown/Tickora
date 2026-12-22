@@ -13,6 +13,8 @@ use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
+mod air;
+mod post;
 mod window;
 
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
@@ -383,6 +385,7 @@ struct Frame3<'a> {
 struct TonePipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
+    grade: post::GradePipeline,
 }
 
 struct MeshPipelines {
@@ -478,6 +481,8 @@ pub struct Renderer {
     pipeline: wgpu::RenderPipeline,
     mesh: MeshPipelines,
     tone: TonePipeline,
+    air: air::AirPipeline,
+    bloom: post::BloomPipelines,
     info: AdapterInfo,
     one_frame_at_a_time: Mutex<()>,
 }
@@ -505,12 +510,16 @@ impl Renderer {
         let pipeline = pipeline(&device, FORMAT, None);
         let mesh = mesh_pipelines(&device);
         let tone = tone_pipeline(&device, FORMAT);
+        let air = air::pipeline(&device, &mesh.frame_layout);
+        let bloom = post::bloom_pipelines(&device);
         Ok(Renderer {
             device,
             queue,
             pipeline,
             mesh,
             tone,
+            air,
+            bloom,
             info,
             one_frame_at_a_time: Mutex::new(()),
         })
@@ -612,6 +621,8 @@ impl Renderer {
             tone,
         } = frame;
         scene.sampling.check()?;
+        scene.fog.check()?;
+        scene.post.check()?;
         let (batches, pipeline) = match view_mode {
             ViewMode::Lit => (scene.triangles(), &self.mesh.lit),
             ViewMode::Unlit => (scene.triangles(), &self.mesh.triangles),
@@ -770,22 +781,27 @@ impl Renderer {
                 contents: &tone_bytes,
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-        let light_view = self
-            .target(
-                "tickora light buffer",
+        let light_target = |label| {
+            self.target(
+                label,
                 LIGHT_FORMAT,
                 wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
                 width,
                 height,
             )
-            .create_view(&wgpu::TextureViewDescriptor::default());
+            .create_view(&wgpu::TextureViewDescriptor::default())
+        };
+        let light_view = light_target("tickora light buffer");
+        let aired_view =
+            (lit && air::needed(scene)).then(|| light_target("tickora aired light buffer"));
+        let shown_view = aired_view.as_ref().unwrap_or(&light_view);
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
             layout: &tone.layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&light_view),
+                    resource: wgpu::BindingResource::TextureView(shown_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
@@ -793,14 +809,18 @@ impl Renderer {
                 },
             ],
         });
-        let depth_view = self
-            .target(
-                "tickora depth",
-                DEPTH_FORMAT,
+        let (depth_usage, depth_store) = match aired_view {
+            Some(_) => (
+                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                wgpu::StoreOp::Store,
+            ),
+            None => (
                 wgpu::TextureUsages::RENDER_ATTACHMENT,
-                width,
-                height,
-            )
+                wgpu::StoreOp::Discard,
+            ),
+        };
+        let depth_view = self
+            .target("tickora depth", DEPTH_FORMAT, depth_usage, width, height)
             .create_view(&wgpu::TextureViewDescriptor::default());
         for ShadowDraw {
             view,
@@ -846,7 +866,7 @@ impl Renderer {
                     view: &depth_view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Discard,
+                        store: depth_store,
                     }),
                     stencil_ops: None,
                 }),
@@ -869,26 +889,56 @@ impl Renderer {
                 pass.draw(0..draw.batch.vertex_count(), 0..1);
             }
         }
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("tickora tone"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: output,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
+        if let Some(aired) = &aired_view {
+            self.air.record(
+                &self.device,
+                encoder,
+                air::AirPass {
+                    scene,
+                    camera,
+                    size: (width, height),
+                    frame_group: &frame_group,
+                    lit: &light_view,
+                    depth: &depth_view,
+                    output: aired,
+                },
+            );
+        }
+        if lit && scene.post.active() {
+            let bloom = (scene.post.bloom.strength > 0.0).then(|| {
+                self.bloom.record(
+                    &self.device,
+                    encoder,
+                    post::BloomFrame {
+                        source: shown_view,
+                        size: (width, height),
+                        post: scene.post,
+                        exposure: scene.exposure,
                     },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
+                )
             });
-            pass.set_pipeline(&tone.pipeline);
-            pass.set_bind_group(0, &tone_group, &[]);
-            pass.draw(0..3, 0..1);
+            tone.grade.record(
+                &self.device,
+                encoder,
+                post::GradeFrame {
+                    light: shown_view,
+                    bloom: bloom.as_ref(),
+                    output,
+                    post: scene.post,
+                    exposure: scene.exposure,
+                    white_point: scene.white_point,
+                    gamma: display.gamma,
+                    tick: scene.tick,
+                },
+            );
+        } else {
+            fullscreen_pass(
+                encoder,
+                "tickora tone",
+                output,
+                &tone.pipeline,
+                &[&tone_group],
+            );
         }
         Ok(())
     }
@@ -1646,7 +1696,93 @@ fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipe
         multiview_mask: None,
         cache: None,
     });
-    TonePipeline { pipeline, layout }
+    TonePipeline {
+        pipeline,
+        layout,
+        grade: post::grade_pipeline(device, format),
+    }
+}
+
+fn uniform_entry(binding: u32, size: u64) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: wgpu::BufferSize::new(size),
+        },
+        count: None,
+    }
+}
+
+fn fullscreen_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    groups: &[Option<&wgpu::BindGroupLayout>],
+    (vertex, fragment): (&str, &str),
+    format: wgpu::TextureFormat,
+) -> wgpu::RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("tickora fullscreen"),
+        bind_group_layouts: groups,
+        ..Default::default()
+    });
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("tickora fullscreen"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some(vertex),
+            compilation_options: Default::default(),
+            buffers: &[],
+        },
+        primitive: wgpu::PrimitiveState::default(),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(fragment),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn fullscreen_pass(
+    encoder: &mut wgpu::CommandEncoder,
+    label: &str,
+    output: &wgpu::TextureView,
+    pipeline: &wgpu::RenderPipeline,
+    groups: &[&wgpu::BindGroup],
+) {
+    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: output,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    });
+    pass.set_pipeline(pipeline);
+    for (index, group) in (0..).zip(groups) {
+        pass.set_bind_group(index, *group, &[]);
+    }
+    pass.draw(0..3, 0..1);
 }
 
 #[cfg(test)]
