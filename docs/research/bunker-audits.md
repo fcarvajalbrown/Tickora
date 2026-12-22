@@ -36,3 +36,12 @@ One entry per big change: the same views before and after, beside the closest fr
 - Weaker than the reference: the middle of the beam is still too bright on a near wall, and nothing drifts in the air.
 - Cost: median 4.4 ms before and 6.0 ms after at 1920x1080 on the RTX 3060, measured with the machine quiet. After all merges it measured 7.0 to 7.2 ms while another build was running.
 - Verdict: accepted.
+
+## Hand lantern, generator, fuel can and lift cage
+
+- Looked at: `mine_shot` standard and hand views before and after beside the gameplay demo at 096 s, 252 s and 348 s and the `bio_ascensor` photo, and `object_shot` views of each object from about 1.5 m and 4 m with the lamp and with the generator running.
+- Better: none of the four reads as a stack of boxes. A brass lantern with a visible flame hangs from a fist by its bail; the generator has a finned cylinder, a spoked flywheel that turns while it runs, a belt, drum, tank, exhaust and a needle fuel gauge; the can is chamfered with a pressed X, three handle bars and worn paint, and its spout no longer sits beside the forearm; the cage has barred sides, a floor plate, a shackle under a black hole, a folded barrier and a bell.
+- Departures from the build plan: the cage sides and back stand about 1.3 m from the centre, not 1.1 m, because the player can walk 1.15 m off centre. The bell hangs above eye height for the same reason.
+- Weaker than the reference: flat facets on every round part, the skin still shows little of the knuckles and nails in this light, there is no glass on the lantern, and the cable into the hole is barely seen from the floor. No powered lamp stands near the can or the lift, so their two lightings look almost alike.
+- Cost: not measured after the change. The heaviest frame in the triangle test has 13,846 triangles against the limit of 25,000.
+- Checked by the builder only.
