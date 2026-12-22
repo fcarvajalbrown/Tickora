@@ -47,6 +47,8 @@ const GLOW_RADIUS_CM: f64 = 390.0;
 const TORCH_AIM_CM: f64 = 1_290.0;
 const TORCH_RADIUS_CM: f64 = 2_000.0;
 const TORCH_INTENSITY: f32 = 11.0;
+const TORCH_HAZE: f32 = 0.0012;
+const LAMP_HAZE: f32 = 0.007;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -226,6 +228,7 @@ impl Frame<'_> {
         beam.cast_shadows = true;
         beam.near_plane = hands::BEAM_NEAR_CM;
         beam.shadow_resolution = ShadowResolution::Medium;
+        beam.haze = TORCH_HAZE;
         self.spots.push(beam);
         self.point(eye.location, [1.0, 0.82, 0.55], 0.45, 450.0);
     }
@@ -271,6 +274,7 @@ impl Frame<'_> {
             spot.spot_falloff_pow = 1.1;
             spot.cast_shadows = index < SHADOWED_LAMPS;
             spot.shadow_resolution = ShadowResolution::Low;
+            spot.haze = LAMP_HAZE;
             self.spots.push(spot);
             self.point(
                 [x, y, GLOW_HEIGHT_CM],
