@@ -559,26 +559,36 @@ mod tests {
     use tickora_render::ShadowQuality;
 
     #[test]
-    fn every_heading_stays_inside_the_renderer_limits_and_is_cheap() {
+    fn every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap() {
         let mine = Mine::new(7);
-        for heading in 0..8 {
-            let mut view = eye(&mine);
-            view.yaw = f64::from(heading) * 45.0;
-            let generator = Generator {
-                running: true,
-                fuel: 1_000,
-            };
-            let scene = staged(&mine, 0, view, generator, true);
-            scene
-                .light_bytes(&scene.camera, ShadowQuality::default())
-                .unwrap();
-            let triangles: usize = scene
-                .instances
-                .iter()
-                .map(|instance| instance.mesh.triangle_count())
-                .sum();
-            assert!(triangles < 25_000, "{triangles} triangles");
+        let generator = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let mut most = 0;
+        let grid = mine.grid();
+        for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            let [x, y] = centre(grid, tile);
+            for heading in 0..8 {
+                let view = Eye {
+                    location: [x, y, EYE_HEIGHT_CM],
+                    yaw: f64::from(heading) * 45.0,
+                    pitch: 0.0,
+                };
+                let scene = staged(&mine, 0, view, generator, true);
+                scene
+                    .light_bytes(&scene.camera, ShadowQuality::default())
+                    .unwrap();
+                let triangles: usize = scene
+                    .instances
+                    .iter()
+                    .map(|instance| instance.mesh.triangle_count())
+                    .sum();
+                most = most.max(triangles);
+            }
         }
+        println!("the heaviest frame has {most} triangles");
+        assert!(most < 25_000, "{most} triangles");
     }
 
     #[test]
