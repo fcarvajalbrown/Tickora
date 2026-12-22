@@ -6,6 +6,11 @@ Read `PRD.md` first.
 
 - Two goals, equally important: make horror games fast, the way Corpofobia was made, with visuals like Amnesia: The Bunker, built with an agent; and GitHub stars and discoverability. Weigh every feature and decision against both.
 
+## The coal mine demo is the engine's showcase
+
+- Hard rule (Felipe): the coal mine demo exists to showcase the engine, and that comes first in every decision about it. Between two options, take the one that shows more of what Tickora really does, and let the player see and switch it.
+- Show only what works today: no option, label or claim for something the engine cannot do.
+
 ## HPL3 first, Unreal as a would-like
 
 - Hard rule: HPL3, the engine behind Amnesia: The Bunker that Tickora reverse-engineers, comes first. Wherever its choices are known (Frictional's tech posts, `docs/research/bunker-look.md`, `research-private/bunker/NOTES.md`), follow HPL3, because that keeps the engine simpler to code.

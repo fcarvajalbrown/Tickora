@@ -75,3 +75,6 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Menus:** Special Elite typewriter font (Apache 2.0), English text, no field of view option. The wording on screen was not passed through the writing pass.
 - **Beam haze and fog colour** were turned down after comparing pictures: `TORCH_HAZE` and `FOG` in `look.rs`.
 - **Cost:** about 6 ms a frame at 1920x1080 on the RTX 3060, under the 16.7 ms target. Single frames near 100 ms still appear in every measurement and are not explained yet.
+- **The demo is the engine's showcase first** (Felipe, hard rule, in `CLAUDE.md`).
+- **Settings like an Unreal game's** (Felipe): tabs, quality presets and a switch for each effect the renderer really has, plus a frame time readout and the lit, unlit and wireframe views. Nothing is listed that the engine cannot do.
+- **More than three builders at once**, because Felipe asked for more agents. The brief's limit was three.
