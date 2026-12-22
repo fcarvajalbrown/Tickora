@@ -147,7 +147,23 @@ impl App {
         }
     }
 
+    fn acquire(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        let Some(graphics) = &mut self.graphics else {
+            return true;
+        };
+        match graphics.renderer.acquire(&mut graphics.surface) {
+            Ok(_) => true,
+            Err(error) => {
+                self.fail(event_loop, error);
+                false
+            }
+        }
+    }
+
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
+        if !self.acquire(event_loop) {
+            return;
+        }
         let now = Instant::now();
         let elapsed = now.duration_since(self.last);
         self.last = now;
@@ -170,7 +186,12 @@ impl App {
             &overlay,
         );
         match presented {
-            Ok(Presented::Shown) => self.count_frame(event_loop),
+            Ok(Presented::Shown) => {
+                self.count_frame(event_loop);
+                if !event_loop.exiting() {
+                    self.acquire(event_loop);
+                }
+            }
             Ok(Presented::Skipped) => std::thread::sleep(Duration::from_millis(4)),
             Err(error) => self.fail(event_loop, error),
         }
