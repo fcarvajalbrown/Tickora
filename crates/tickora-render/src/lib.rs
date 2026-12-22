@@ -15,7 +15,9 @@ pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
 pub use mesh::{Mesh, Primitive};
-pub use renderer::{AdapterChoice, AdapterInfo, Presented, Renderer, WindowSurface, surface_size};
+pub use renderer::{
+    AdapterChoice, AdapterInfo, OffscreenSurface, Presented, Renderer, WindowSurface, surface_size,
+};
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
 pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
 pub use tone::Display;

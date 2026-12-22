@@ -14,7 +14,7 @@ use crate::{MAX_SIZE, MIN_SIZE};
 
 mod window;
 
-pub use window::{Presented, WindowSurface, surface_size};
+pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
 

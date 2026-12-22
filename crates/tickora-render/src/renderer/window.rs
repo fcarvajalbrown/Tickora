@@ -4,8 +4,8 @@ use std::sync::Arc;
 use wgpu::util::DeviceExt;
 
 use super::{
-    AdapterChoice, Frame3, Renderer, TonePipeline, VERTEX_SIZE, check_exposure, choose_adapter,
-    new_instance, pipeline, tone_pipeline, vertex_bytes,
+    AdapterChoice, FORMAT, Frame3, Renderer, TonePipeline, VERTEX_SIZE, check_exposure, check_size,
+    choose_adapter, new_instance, pipeline, tone_pipeline, vertex_bytes,
 };
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
@@ -48,10 +48,29 @@ pub struct WindowSurface {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     size: Option<(u32, u32)>,
+    painter: Painter,
+}
+
+struct Painter {
     tone: TonePipeline,
     overlay: wgpu::RenderPipeline,
     textures: HashMap<usize, Cached>,
     white: Option<wgpu::BindGroup>,
+}
+
+pub struct OffscreenSurface {
+    texture: wgpu::Texture,
+    width: u32,
+    height: u32,
+    painter: Painter,
+}
+
+struct View<'a> {
+    scene: &'a Scene3,
+    camera: &'a PerspectiveCamera,
+    view_mode: ViewMode,
+    display: &'a Display,
+    overlay: &'a [PixelRect],
 }
 
 impl WindowSurface {
@@ -60,7 +79,17 @@ impl WindowSurface {
     }
 
     pub fn cached_textures(&self) -> usize {
-        self.textures.len()
+        self.painter.textures.len()
+    }
+}
+
+impl OffscreenSurface {
+    pub fn size(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+
+    pub fn cached_textures(&self) -> usize {
+        self.painter.textures.len()
     }
 }
 
@@ -102,19 +131,12 @@ impl Renderer {
         };
         surface.configure(&renderer.device, &config);
         let window = WindowSurface {
-            tone: tone_pipeline(&renderer.device, format),
-            overlay: pipeline(
-                &renderer.device,
-                format,
-                Some(wgpu::BlendState::ALPHA_BLENDING),
-            ),
+            painter: renderer.painter(format),
             instance,
             target,
             surface,
             config,
             size,
-            textures: HashMap::new(),
-            white: None,
         };
         Ok((renderer, window))
     }
@@ -165,30 +187,125 @@ impl Renderer {
         let view = texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
+        self.paint(
+            &mut window.painter,
+            &view,
+            (width, height),
+            View {
+                scene,
+                camera,
+                view_mode,
+                display,
+                overlay,
+            },
+        )?;
+        self.queue.present(texture);
+        if stale {
+            window.surface.configure(&self.device, &window.config);
+        }
+        Ok(Presented::Shown)
+    }
+
+    pub fn offscreen(&self, width: u32, height: u32) -> Result<OffscreenSurface, String> {
+        check_size(width, height)?;
+        let texture = self.target(
+            "tickora offscreen window",
+            FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            width,
+            height,
+        );
+        Ok(OffscreenSurface {
+            texture,
+            width,
+            height,
+            painter: self.painter(FORMAT),
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw3(
+        &self,
+        target: &mut OffscreenSurface,
+        scene: &Scene3,
+        camera: &PerspectiveCamera,
+        view_mode: ViewMode,
+        display: &Display,
+        overlay: &[PixelRect],
+    ) -> Result<(), String> {
+        check_exposure(scene, display)?;
+        let _frame = self.lock_frame();
+        let view = target
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.paint(
+            &mut target.painter,
+            &view,
+            (target.width, target.height),
+            View {
+                scene,
+                camera,
+                view_mode,
+                display,
+                overlay,
+            },
+        )?;
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|e| format!("waiting for the frame failed: {e}"))?;
+        Ok(())
+    }
+
+    pub fn read_offscreen(&self, target: &OffscreenSurface) -> Result<Image, String> {
+        let _frame = self.lock_frame();
+        let encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora offscreen readback"),
+            });
+        self.read_back(encoder, &target.texture, target.width, target.height)
+    }
+
+    fn painter(&self, format: wgpu::TextureFormat) -> Painter {
+        Painter {
+            tone: tone_pipeline(&self.device, format),
+            overlay: pipeline(&self.device, format, Some(wgpu::BlendState::ALPHA_BLENDING)),
+            textures: HashMap::new(),
+            white: None,
+        }
+    }
+
+    fn paint(
+        &self,
+        painter: &mut Painter,
+        output: &wgpu::TextureView,
+        (width, height): (u32, u32),
+        view: View<'_>,
+    ) -> Result<(), String> {
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("tickora window frame"),
             });
-        let WindowSurface {
+        let Painter {
             tone,
+            overlay,
             textures,
             white,
-            ..
-        } = window;
+        } = painter;
         for cached in textures.values_mut() {
             cached.used = false;
         }
         self.record3(
             &mut encoder,
             Frame3 {
-                scene,
-                camera,
-                view_mode,
-                display,
+                scene: view.scene,
+                camera: view.camera,
+                view_mode: view.view_mode,
+                display: view.display,
                 width,
                 height,
-                output: &view,
+                output,
                 tone,
             },
             &mut |image| match image {
@@ -209,13 +326,9 @@ impl Renderer {
             },
         )?;
         textures.retain(|_, cached| cached.used);
-        self.record_overlay(&mut encoder, &view, &window.overlay, overlay, width, height);
+        self.record_overlay(&mut encoder, output, overlay, view.overlay, (width, height));
         self.queue.submit([encoder.finish()]);
-        self.queue.present(texture);
-        if stale {
-            window.surface.configure(&self.device, &window.config);
-        }
-        Ok(Presented::Shown)
+        Ok(())
     }
 
     fn record_overlay(
@@ -224,8 +337,7 @@ impl Renderer {
         view: &wgpu::TextureView,
         pipeline: &wgpu::RenderPipeline,
         rects: &[PixelRect],
-        width: u32,
-        height: u32,
+        (width, height): (u32, u32),
     ) {
         if rects.is_empty() {
             return;
