@@ -10,6 +10,7 @@ serde = "1.0.229"
 serde_json = "1.0.154"
 tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
+tickora-mine = { version = "0.7.0", path = "../tickora-mine" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
 
 [lints]

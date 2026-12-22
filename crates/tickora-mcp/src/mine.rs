@@ -1,0 +1,286 @@
+use serde_json::{Map, Value, json};
+use tickora_audio::{AudioFormat, Block, Capture, Mixer};
+use tickora_core::ecs::World;
+use tickora_core::input::InputLog;
+use tickora_core::sim::Runner;
+use tickora_mine::command::MAX_LOOK;
+use tickora_mine::{Command, Mine, look, sounds};
+use tickora_render::{Scene, Scene3, ViewMode};
+
+use crate::demo::BACKGROUND;
+use crate::host::Host;
+
+pub fn command(value: &Value) -> Result<Command, String> {
+    let input = value
+        .as_object()
+        .ok_or_else(|| format!("input {value} must be an object"))?;
+    let kind = input
+        .get("type")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("input {value} needs a string \"type\""))?;
+    let keys: &[&str] = match kind {
+        "move" => &["forward", "right"],
+        "run" => &["on"],
+        "look" => &["yaw", "pitch"],
+        "lamp" | "use" | "restart" => &[],
+        other => {
+            return Err(format!(
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\" or \"restart\""
+            ));
+        }
+    };
+    if let Some(unknown) = input
+        .keys()
+        .find(|key| *key != "type" && !keys.contains(&key.as_str()))
+    {
+        return Err(format!("{kind} input {value} has an unknown key {unknown:?}"));
+    }
+    Ok(match kind {
+        "move" => Command::Move {
+            forward: axis(input, "forward")?,
+            right: axis(input, "right")?,
+        },
+        "run" => Command::Run(
+            input
+                .get("on")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| format!("run input {value} needs a boolean \"on\""))?,
+        ),
+        "look" => Command::Look {
+            yaw: whole(input, "yaw", MAX_LOOK)?,
+            pitch: whole(input, "pitch", MAX_LOOK)?,
+        },
+        "lamp" => Command::Lamp,
+        "use" => Command::Use,
+        _ => Command::Restart,
+    })
+}
+
+fn axis(input: &Map<String, Value>, key: &str) -> Result<i8, String> {
+    whole(input, key, 1).map(|value| value as i8)
+}
+
+fn whole(input: &Map<String, Value>, key: &str, limit: i32) -> Result<i32, String> {
+    input
+        .get(key)
+        .and_then(Value::as_i64)
+        .and_then(|value| i32::try_from(value).ok())
+        .filter(|value| (-limit..=limit).contains(value))
+        .ok_or_else(|| format!("\"{key}\" must be an integer from {} to {limit}", -limit))
+}
+
+pub fn to_json(command: Command) -> Value {
+    match command {
+        Command::Move { forward, right } => {
+            json!({ "type": "move", "forward": forward, "right": right })
+        }
+        Command::Run(on) => json!({ "type": "run", "on": on }),
+        Command::Look { yaw, pitch } => json!({ "type": "look", "yaw": yaw, "pitch": pitch }),
+        Command::Lamp => json!({ "type": "lamp" }),
+        Command::Use => json!({ "type": "use" }),
+        Command::Restart => json!({ "type": "restart" }),
+    }
+}
+
+pub struct MineHost {
+    seed: u64,
+    runner: Runner<Mine>,
+    log: InputLog<Command>,
+    mixer: Mixer,
+    capture: Capture,
+}
+
+impl MineHost {
+    pub fn new(seed: u64) -> Self {
+        MineHost {
+            seed,
+            runner: Runner::new(Mine::new(seed), seed),
+            log: InputLog::new(),
+            mixer: sounds::mixer(),
+            capture: Capture::new(AudioFormat::DEFAULT),
+        }
+    }
+
+    pub fn mine(&self) -> &Mine {
+        self.runner.sim()
+    }
+
+    pub fn log(&self) -> &InputLog<Command> {
+        &self.log
+    }
+}
+
+impl Host for MineHost {
+    fn input_schema(&self) -> Value {
+        let plain = |kind: &str| {
+            json!({
+                "type": "object",
+                "properties": { "type": { "const": kind } },
+                "required": ["type"],
+                "additionalProperties": false,
+            })
+        };
+        let with = |kind: &str, fields: Value| {
+            let mut properties = Map::new();
+            properties.insert("type".to_string(), json!({ "const": kind }));
+            let mut required = vec!["type".to_string()];
+            for (name, schema) in fields.as_object().into_iter().flatten() {
+                required.push(name.clone());
+                properties.insert(name.clone(), schema.clone());
+            }
+            json!({
+                "type": "object",
+                "properties": properties,
+                "required": required,
+                "additionalProperties": false,
+            })
+        };
+        let range = |limit: i32| json!({ "type": "integer", "minimum": -limit, "maximum": limit });
+        json!({ "oneOf": [
+            with("move", json!({ "forward": range(1), "right": range(1) })),
+            with("run", json!({ "on": { "type": "boolean" } })),
+            with("look", json!({ "yaw": range(MAX_LOOK), "pitch": range(MAX_LOOK) })),
+            plain("lamp"),
+            plain("use"),
+            plain("restart"),
+        ] })
+    }
+
+    fn fresh(&self, seed: u64) -> Self {
+        MineHost::new(seed)
+    }
+
+    fn reset(&mut self, seed: u64) {
+        *self = MineHost::new(seed);
+    }
+
+    fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
+        let commands = inputs
+            .iter()
+            .map(command)
+            .collect::<Result<Vec<_>, _>>()?;
+        for input in commands {
+            self.log.push(self.runner.tick(), input);
+        }
+        self.runner.step(&self.log);
+        let block = self.mixer.render(self.runner.sim().world());
+        self.capture.push(block.summary);
+        Ok(())
+    }
+
+    fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    fn tick(&self) -> u64 {
+        self.runner.tick()
+    }
+
+    fn state_hash(&self) -> u64 {
+        self.runner.state_hash()
+    }
+
+    fn replay_hash(&self) -> u64 {
+        self.runner.replay_hash().hash
+    }
+
+    fn world(&self) -> &World {
+        self.runner.sim().world()
+    }
+
+    fn scene(&self, _view_mode: ViewMode) -> Scene {
+        Scene {
+            background: BACKGROUND,
+            grid: None,
+            quads: Vec::new(),
+        }
+    }
+
+    fn scene3(&self) -> Scene3 {
+        let mine = self.runner.sim();
+        look::scene3(mine, self.runner.tick(), look::eye(mine))
+    }
+
+    fn audio(&self) -> &Capture {
+        &self.capture
+    }
+
+    fn replay_audio(
+        &self,
+        to: u64,
+        sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.capture.range(0, to)?;
+        let mut runner = Runner::new(Mine::new(self.seed), self.seed);
+        let mut mixer = sounds::mixer();
+        for tick in 0..to {
+            runner.step(&self.log);
+            let block = mixer.render(runner.sim().world());
+            sink(tick, &block, &mixer)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_command_round_trips_through_json() {
+        for input in [
+            Command::Move {
+                forward: -1,
+                right: 1,
+            },
+            Command::Run(true),
+            Command::Look {
+                yaw: -9_000,
+                pitch: 8,
+            },
+            Command::Lamp,
+            Command::Use,
+            Command::Restart,
+        ] {
+            assert_eq!(command(&to_json(input)), Ok(input));
+        }
+    }
+
+    #[test]
+    fn malformed_inputs_are_refused_and_change_nothing() {
+        let mut host = MineHost::new(1);
+        for bad in [
+            json!(1),
+            json!({}),
+            json!({ "type": "jump" }),
+            json!({ "type": "move", "forward": 2, "right": 0 }),
+            json!({ "type": "move", "forward": 1 }),
+            json!({ "type": "run", "on": 1 }),
+            json!({ "type": "look", "yaw": 0.5, "pitch": 0 }),
+            json!({ "type": "look", "yaw": 36_001, "pitch": 0 }),
+            json!({ "type": "use", "on": true }),
+        ] {
+            assert!(host.step(&[json!({ "type": "lamp" }), bad.clone()]).is_err(), "{bad}");
+        }
+        assert_eq!(host.tick(), 0);
+        assert!(host.log().is_empty());
+    }
+
+    #[test]
+    fn the_replayed_audio_matches_the_captured_audio() {
+        let mut host = MineHost::new(3);
+        host.step(&[json!({ "type": "lamp" }), json!({ "type": "move", "forward": 1, "right": 0 })])
+            .unwrap();
+        for _ in 0..90 {
+            host.step(&[]).unwrap();
+        }
+        let mut replayed = Vec::new();
+        host.replay_audio(host.tick(), &mut |_, block, _| {
+            replayed.push(block.summary);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(replayed, host.audio().range(0, host.tick()).unwrap());
+        assert_eq!(host.scene3().tick, 91);
+    }
+}

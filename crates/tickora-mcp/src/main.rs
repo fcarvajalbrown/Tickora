@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use tickora_mcp::demo::ArenaHost;
 use tickora_mcp::hearing::{self, Hearing};
 use tickora_mcp::lighting::LightingHost;
+use tickora_mcp::mine::MineHost;
 use tickora_mcp::scenario::{self, HostKind, Record, Report, Scenario};
 use tickora_mcp::{Host, Server};
 
@@ -92,6 +93,7 @@ fn scenarios(args: &[String]) -> ExitCode {
             HostKind::Lighting => {
                 run_file(&mut LightingHost::new(0), &scenario, record, &extras, file)
             }
+            HostKind::Mine => run_file(&mut MineHost::new(0), &scenario, record, &extras, file),
         });
         let code = match &outcome {
             Ok((report, _)) if report.passed => 0,
