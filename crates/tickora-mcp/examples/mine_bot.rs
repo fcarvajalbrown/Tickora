@@ -710,6 +710,14 @@ fn listen(folder: &Path) {
             bot.mine().outcome(),
             20.0 * (f64::from(peak) / f64::from(1 << 23)).log10(),
         );
+        let heard: Vec<String> = sounds::LOOPS
+            .into_iter()
+            .chain(sounds::ONE_SHOTS)
+            .map(|sound| (sound, bot.starts(0, ticks, sound)))
+            .filter(|(_, starts)| *starts > 0)
+            .map(|(sound, starts)| format!("{sound} {starts}"))
+            .collect();
+        println!("  one-shots: {}", heard.join(", "));
     }
 }
 
