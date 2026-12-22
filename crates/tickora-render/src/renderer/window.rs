@@ -1,0 +1,285 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use wgpu::util::DeviceExt;
+
+use super::{
+    AdapterChoice, Frame3, Renderer, TonePipeline, VERTEX_SIZE, check_exposure, choose_adapter,
+    new_instance, pipeline, tone_pipeline, vertex_bytes,
+};
+use crate::camera::PerspectiveCamera;
+use crate::image::Image;
+use crate::scene::{PixelRect, ViewMode};
+use crate::scene3::Scene3;
+use crate::tone::Display;
+use crate::{MAX_SIZE, MIN_SIZE};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Presented {
+    Shown,
+    Skipped,
+}
+
+pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let longest = u64::from(width.max(height));
+    let shrink = |side: u32| {
+        let side = if longest > u64::from(MAX_SIZE) {
+            (u64::from(side) * u64::from(MAX_SIZE) / longest) as u32
+        } else {
+            side
+        };
+        side.clamp(MIN_SIZE, MAX_SIZE)
+    };
+    Some((shrink(width), shrink(height)))
+}
+
+struct Cached {
+    _image: Arc<Image>,
+    group: wgpu::BindGroup,
+    used: bool,
+}
+
+pub struct WindowSurface {
+    instance: wgpu::Instance,
+    target: Box<dyn Fn() -> wgpu::SurfaceTarget<'static>>,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    size: Option<(u32, u32)>,
+    tone: TonePipeline,
+    overlay: wgpu::RenderPipeline,
+    textures: HashMap<usize, Cached>,
+    white: Option<wgpu::BindGroup>,
+}
+
+impl WindowSurface {
+    pub fn size(&self) -> Option<(u32, u32)> {
+        self.size
+    }
+
+    pub fn cached_textures(&self) -> usize {
+        self.textures.len()
+    }
+}
+
+impl Renderer {
+    pub fn for_window<T>(
+        target: T,
+        width: u32,
+        height: u32,
+        vsync: bool,
+        choice: AdapterChoice,
+    ) -> Result<(Renderer, WindowSurface), String>
+    where
+        T: Into<wgpu::SurfaceTarget<'static>> + Clone + 'static,
+    {
+        let instance = new_instance();
+        let target: Box<dyn Fn() -> wgpu::SurfaceTarget<'static>> =
+            Box::new(move || target.clone().into());
+        let surface = create_surface(&instance, target())?;
+        let adapter = choose_adapter(&instance, choice, Some(&surface))?;
+        let renderer = Renderer::with_adapter(&adapter)?;
+        let size = surface_size(width, height);
+        let (first_width, first_height) = size.unwrap_or((MIN_SIZE, MIN_SIZE));
+        let capabilities = surface.get_capabilities(&adapter);
+        let format = [
+            wgpu::TextureFormat::Bgra8Unorm,
+            wgpu::TextureFormat::Rgba8Unorm,
+        ]
+        .into_iter()
+        .find(|format| capabilities.formats.contains(format))
+        .ok_or("the window surface offers no 8-bit non-sRGB format")?;
+        let mut config = surface
+            .get_default_config(&adapter, first_width, first_height)
+            .ok_or("the adapter cannot present to this window")?;
+        config.format = format;
+        config.present_mode = if vsync {
+            wgpu::PresentMode::Fifo
+        } else {
+            wgpu::PresentMode::AutoNoVsync
+        };
+        surface.configure(&renderer.device, &config);
+        let window = WindowSurface {
+            tone: tone_pipeline(&renderer.device, format),
+            overlay: pipeline(
+                &renderer.device,
+                format,
+                Some(wgpu::BlendState::ALPHA_BLENDING),
+            ),
+            instance,
+            target,
+            surface,
+            config,
+            size,
+            textures: HashMap::new(),
+            white: None,
+        };
+        Ok((renderer, window))
+    }
+
+    pub fn resize(&self, window: &mut WindowSurface, width: u32, height: u32) {
+        window.size = surface_size(width, height);
+        if let Some((width, height)) = window.size {
+            window.config.width = width;
+            window.config.height = height;
+            window.surface.configure(&self.device, &window.config);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn present3(
+        &self,
+        window: &mut WindowSurface,
+        scene: &Scene3,
+        camera: &PerspectiveCamera,
+        view_mode: ViewMode,
+        display: &Display,
+        overlay: &[PixelRect],
+    ) -> Result<Presented, String> {
+        let Some((width, height)) = window.size else {
+            return Ok(Presented::Skipped);
+        };
+        check_exposure(scene, display)?;
+        let _frame = self.lock_frame();
+        let (texture, stale) = match window.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
+            wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(Presented::Skipped);
+            }
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                window.surface.configure(&self.device, &window.config);
+                return Ok(Presented::Skipped);
+            }
+            wgpu::CurrentSurfaceTexture::Lost => {
+                window.surface = create_surface(&window.instance, (window.target)())?;
+                window.surface.configure(&self.device, &window.config);
+                return Ok(Presented::Skipped);
+            }
+            wgpu::CurrentSurfaceTexture::Validation => {
+                return Err("the window surface failed validation".to_string());
+            }
+        };
+        let view = texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora window frame"),
+            });
+        let WindowSurface {
+            tone,
+            textures,
+            white,
+            ..
+        } = window;
+        for cached in textures.values_mut() {
+            cached.used = false;
+        }
+        self.record3(
+            &mut encoder,
+            Frame3 {
+                scene,
+                camera,
+                view_mode,
+                display,
+                width,
+                height,
+                output: &view,
+                tone,
+            },
+            &mut |image| match image {
+                Some(image) => {
+                    let cached = textures
+                        .entry(Arc::as_ptr(image) as usize)
+                        .or_insert_with(|| Cached {
+                            _image: image.clone(),
+                            group: self.texture_group(image),
+                            used: true,
+                        });
+                    cached.used = true;
+                    cached.group.clone()
+                }
+                None => white
+                    .get_or_insert_with(|| self.texture_group(&self.mesh.white))
+                    .clone(),
+            },
+        )?;
+        textures.retain(|_, cached| cached.used);
+        self.record_overlay(&mut encoder, &view, &window.overlay, overlay, width, height);
+        self.queue.submit([encoder.finish()]);
+        self.queue.present(texture);
+        if stale {
+            window.surface.configure(&self.device, &window.config);
+        }
+        Ok(Presented::Shown)
+    }
+
+    fn record_overlay(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        pipeline: &wgpu::RenderPipeline,
+        rects: &[PixelRect],
+        width: u32,
+        height: u32,
+    ) {
+        if rects.is_empty() {
+            return;
+        }
+        let vertices = vertex_bytes(rects, width, height);
+        let buffer = self
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("tickora overlay"),
+                contents: &vertices,
+                usage: wgpu::BufferUsages::VERTEX,
+            });
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("tickora overlay"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_pipeline(pipeline);
+        pass.set_vertex_buffer(0, buffer.slice(..));
+        pass.draw(0..(vertices.len() as u64 / VERTEX_SIZE) as u32, 0..1);
+    }
+}
+
+fn create_surface(
+    instance: &wgpu::Instance,
+    target: wgpu::SurfaceTarget<'static>,
+) -> Result<wgpu::Surface<'static>, String> {
+    instance
+        .create_surface(target)
+        .map_err(|e| format!("cannot create a surface for the window: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn surface_size_keeps_aspect_within_the_device_limit() {
+        assert_eq!(surface_size(1280, 720), Some((1280, 720)));
+        assert_eq!(surface_size(3840, 2160), Some((2048, 1152)));
+        assert_eq!(surface_size(1000, 4000), Some((512, 2048)));
+        assert_eq!(surface_size(8, 8), Some((MIN_SIZE, MIN_SIZE)));
+        assert_eq!(surface_size(0, 720), None);
+        assert_eq!(surface_size(1280, 0), None);
+    }
+}

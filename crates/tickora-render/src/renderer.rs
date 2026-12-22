@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::sync::{Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 
 use wgpu::util::DeviceExt;
 
@@ -11,6 +11,10 @@ use crate::scene::{Layout, PixelRect, Scene, ViewMode};
 use crate::scene3::{self, Batch, Scene3};
 use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
+
+mod window;
+
+pub use window::{Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
 
@@ -303,6 +307,17 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 }
 ";
 
+struct Frame3<'a> {
+    scene: &'a Scene3,
+    camera: &'a PerspectiveCamera,
+    view_mode: ViewMode,
+    display: &'a Display,
+    width: u32,
+    height: u32,
+    output: &'a wgpu::TextureView,
+    tone: &'a TonePipeline,
+}
+
 struct TonePipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
@@ -397,21 +412,12 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn new(choice: AdapterChoice) -> Result<Self, String> {
-        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-        descriptor.backends = if cfg!(windows) {
-            wgpu::Backends::DX12
-        } else {
-            wgpu::Backends::VULKAN
-        };
-        let instance = wgpu::Instance::new(descriptor);
-        let adapter = match choice {
-            AdapterChoice::Hardware => hardware(&instance),
-            AdapterChoice::Software => software(&instance),
-            AdapterChoice::Auto => hardware(&instance).or_else(|hardware_error| {
-                software(&instance)
-                    .map_err(|software_error| format!("{hardware_error}; {software_error}"))
-            }),
-        }?;
+        let instance = new_instance();
+        let adapter = choose_adapter(&instance, choice, None)?;
+        Renderer::with_adapter(&adapter)
+    }
+
+    fn with_adapter(adapter: &wgpu::Adapter) -> Result<Self, String> {
         let raw = adapter.get_info();
         let info = AdapterInfo {
             name: raw.name.clone(),
@@ -424,9 +430,9 @@ impl Renderer {
             ..Default::default()
         }))
         .map_err(|e| format!("adapter {} refused a device: {e}", info.name))?;
-        let pipeline = pipeline(&device);
+        let pipeline = pipeline(&device, FORMAT, None);
         let mesh = mesh_pipelines(&device);
-        let tone = tone_pipeline(&device);
+        let tone = tone_pipeline(&device, FORMAT);
         Ok(Renderer {
             device,
             queue,
@@ -481,10 +487,55 @@ impl Renderer {
         height: u32,
     ) -> Result<(Image, usize), String> {
         check_size(width, height)?;
-        tone::check_positive("exposure", f64::from(scene.exposure))?;
-        tone::check_positive("white_point", f64::from(scene.white_point))?;
-        tone::check_positive("gamma", f64::from(display.gamma))?;
+        check_exposure(scene, display)?;
         let _frame = self.lock_frame();
+        let frame = self.target(
+            "tickora frame",
+            FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            width,
+            height,
+        );
+        let frame_view = frame.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora frame"),
+            });
+        self.record3(
+            &mut encoder,
+            Frame3 {
+                scene,
+                camera,
+                view_mode,
+                display,
+                width,
+                height,
+                output: &frame_view,
+                tone: &self.tone,
+            },
+            &mut |image| self.texture_group(image.map_or(&self.mesh.white, |image| image.as_ref())),
+        )?;
+        let image = self.read_back(encoder, &frame, width, height)?;
+        Ok((image, scene.off_screen(camera, width, height)))
+    }
+
+    fn record3(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: Frame3<'_>,
+        texture_of: &mut dyn FnMut(Option<&Arc<Image>>) -> wgpu::BindGroup,
+    ) -> Result<(), String> {
+        let Frame3 {
+            scene,
+            camera,
+            view_mode,
+            display,
+            width,
+            height,
+            output,
+            tone,
+        } = frame;
         let (batches, pipeline) = match view_mode {
             ViewMode::Lit => (scene.triangles(), &self.mesh.lit),
             ViewMode::Unlit => (scene.triangles(), &self.mesh.triangles),
@@ -597,9 +648,9 @@ impl Renderer {
                         contents: &batch.vertices,
                         usage: wgpu::BufferUsages::VERTEX,
                     });
-                let image = match (view_mode, scene.textures.get(&batch.material)) {
-                    (ViewMode::Wireframe, _) | (_, None) => &self.mesh.white,
-                    (_, Some(image)) => image.as_ref(),
+                let image = match view_mode {
+                    ViewMode::Wireframe => None,
+                    _ => scene.textures.get(&batch.material),
                 };
                 let material = if lit {
                     scene.material(&batch.material)
@@ -613,7 +664,7 @@ impl Renderer {
                             contents: &material.bytes(),
                             usage: wgpu::BufferUsages::VERTEX,
                         });
-                (batch, buffer, material_buffer, self.texture_group(image))
+                (batch, buffer, material_buffer, texture_of(image))
             })
             .collect();
         let curve = if view_mode == ViewMode::Lit { 1.0 } else { 0.0 };
@@ -639,7 +690,7 @@ impl Renderer {
             .create_view(&wgpu::TextureViewDescriptor::default());
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
-            layout: &self.tone.layout,
+            layout: &tone.layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -660,19 +711,6 @@ impl Renderer {
                 height,
             )
             .create_view(&wgpu::TextureViewDescriptor::default());
-        let frame = self.target(
-            "tickora frame",
-            FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            width,
-            height,
-        );
-        let frame_view = frame.create_view(&wgpu::TextureViewDescriptor::default());
-        let mut encoder = self
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("tickora frame"),
-            });
         for ShadowDraw {
             view,
             casters,
@@ -738,7 +776,7 @@ impl Renderer {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("tickora tone"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &frame_view,
+                    view: output,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
@@ -751,12 +789,11 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(&self.tone.pipeline);
+            pass.set_pipeline(&tone.pipeline);
             pass.set_bind_group(0, &tone_group, &[]);
             pass.draw(0..3, 0..1);
         }
-        let image = self.read_back(encoder, &frame, width, height)?;
-        Ok((image, scene.off_screen(camera, width, height)))
+        Ok(())
     }
 
     fn lock_frame(&self) -> MutexGuard<'_, ()> {
@@ -997,10 +1034,45 @@ fn check_size(width: u32, height: u32) -> Result<(), String> {
     Ok(())
 }
 
-fn hardware(instance: &wgpu::Instance) -> Result<wgpu::Adapter, String> {
+fn check_exposure(scene: &Scene3, display: &Display) -> Result<(), String> {
+    tone::check_positive("exposure", f64::from(scene.exposure))?;
+    tone::check_positive("white_point", f64::from(scene.white_point))?;
+    tone::check_positive("gamma", f64::from(display.gamma))
+}
+
+fn new_instance() -> wgpu::Instance {
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = if cfg!(windows) {
+        wgpu::Backends::DX12
+    } else {
+        wgpu::Backends::VULKAN
+    };
+    wgpu::Instance::new(descriptor)
+}
+
+fn choose_adapter(
+    instance: &wgpu::Instance,
+    choice: AdapterChoice,
+    surface: Option<&wgpu::Surface<'_>>,
+) -> Result<wgpu::Adapter, String> {
+    match choice {
+        AdapterChoice::Hardware => hardware(instance, surface),
+        AdapterChoice::Software => software(instance, surface),
+        AdapterChoice::Auto => hardware(instance, surface).or_else(|hardware_error| {
+            software(instance, surface)
+                .map_err(|software_error| format!("{hardware_error}; {software_error}"))
+        }),
+    }
+}
+
+fn hardware(
+    instance: &wgpu::Instance,
+    surface: Option<&wgpu::Surface<'_>>,
+) -> Result<wgpu::Adapter, String> {
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         force_fallback_adapter: false,
+        compatible_surface: surface,
         ..Default::default()
     }))
     .map_err(|e| format!("no hardware adapter: {e}"))?;
@@ -1013,9 +1085,13 @@ fn hardware(instance: &wgpu::Instance) -> Result<wgpu::Adapter, String> {
     Ok(adapter)
 }
 
-fn software(instance: &wgpu::Instance) -> Result<wgpu::Adapter, String> {
+fn software(
+    instance: &wgpu::Instance,
+    surface: Option<&wgpu::Surface<'_>>,
+) -> Result<wgpu::Adapter, String> {
     pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         force_fallback_adapter: true,
+        compatible_surface: surface,
         ..Default::default()
     }))
     .map_err(|e| format!("no software adapter: {e}"))
@@ -1073,7 +1149,11 @@ fn vertex_bytes(rects: &[PixelRect], width: u32, height: u32) -> Vec<u8> {
     bytes
 }
 
-fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
+fn pipeline(
+    device: &wgpu::Device,
+    format: wgpu::TextureFormat,
+    blend: Option<wgpu::BlendState>,
+) -> wgpu::RenderPipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora rects"),
         source: wgpu::ShaderSource::Wgsl(SHADER.into()),
@@ -1100,8 +1180,8 @@ fn pipeline(device: &wgpu::Device) -> wgpu::RenderPipeline {
             entry_point: Some("fs"),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format: FORMAT,
-                blend: None,
+                format,
+                blend,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
         }),
@@ -1312,7 +1392,7 @@ fn shadow_pipeline(
     })
 }
 
-fn tone_pipeline(device: &wgpu::Device) -> TonePipeline {
+fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora tone"),
         source: wgpu::ShaderSource::Wgsl(TONE_SHADER.into()),
@@ -1364,7 +1444,7 @@ fn tone_pipeline(device: &wgpu::Device) -> TonePipeline {
             entry_point: Some("fs"),
             compilation_options: Default::default(),
             targets: &[Some(wgpu::ColorTargetState {
-                format: FORMAT,
+                format,
                 blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
