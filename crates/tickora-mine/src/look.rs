@@ -3,11 +3,12 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
-    Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Sampling, Scene3,
-    ShadowResolution, SpotLight,
+    Bloom, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
+    Rotator, Sampling, Scene3, ShadowResolution, SpotLight,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
+use crate::gobo;
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::hands;
 use crate::sim::Mine;
@@ -21,6 +22,26 @@ pub const SHADOWED_LAMPS: usize = 1;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
 const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
+const FOG: Fog = Fog {
+    start: 250.0,
+    end: 2_200.0,
+    density: 0.85,
+    falloff_exp: 1.0,
+    height_base: 40.0,
+    height_falloff: 0.25,
+    color: [0.0042, 0.0040, 0.0048],
+};
+const POST: Post = Post {
+    bloom: Bloom {
+        strength: 12.0,
+        threshold: 11.2,
+        width: 1.5,
+        tint: [1.0, 0.95, 0.86],
+    },
+    grain: 0.08,
+    vignette: 0.35,
+    saturation: 0.75,
+};
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
 const BEHIND_MARGIN_CM: f64 = 260.0;
@@ -34,9 +55,15 @@ const LAMP_INTENSITY: f32 = 22.0;
 const GLOW_HEIGHT_CM: f64 = 201.0;
 const GLOW_RADIUS_CM: f64 = 390.0;
 
-const TORCH_AIM_CM: f64 = 1_290.0;
-const TORCH_RADIUS_CM: f64 = 2_000.0;
-const TORCH_INTENSITY: f32 = 11.0;
+const TORCH_AIM_CM: f64 = 700.0;
+const TORCH_RADIUS_CM: f64 = 1_300.0;
+const TORCH_INTENSITY: f32 = 7.0;
+const TORCH_FOV: f64 = 56.0;
+const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
+const TORCH_GOBO: &str = "torch";
+const MUTED: [(&str, i32); 2] = [("timber", 140), ("gravel", 160)];
+const TORCH_HAZE: f32 = 0.0025;
+const LAMP_HAZE: f32 = 0.007;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -79,13 +106,19 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         lights: Vec::new(),
         spots: Vec::new(),
     };
-    for &tile in &seen {
-        if frame.in_view(tile) {
+    let lamps = lamps_by_distance(mine.grid(), &seen, eye);
+    let casting: Vec<Tile> = match generator.running {
+        true => lamps.iter().take(SHADOWED_LAMPS).copied().collect(),
+        false => Vec::new(),
+    };
+    for tile in mine.grid().tiles() {
+        let shown = seen.contains(&tile) && frame.in_view(tile);
+        if shown || shades(mine.grid(), &casting, tile) {
             frame.tunnel(tile);
         }
     }
     frame.torch(tick, lamp_on);
-    frame.ceiling_lamps(&seen, generator, tick);
+    frame.ceiling_lamps(&lamps, generator, tick);
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
@@ -99,9 +132,11 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         lights: frame.lights,
         spots: frame.spots,
         textures: assets.textures.clone(),
-        gobos: BTreeMap::new(),
+        gobos: assets.gobos.clone(),
         materials: assets.materials.clone(),
         sampling: SAMPLING,
+        fog: FOG,
+        post: POST,
         tick,
         camera: eye.camera(),
     };
@@ -193,7 +228,7 @@ impl Frame<'_> {
 
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 650.0);
+        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
         if !on {
             return;
         }
@@ -206,31 +241,22 @@ impl Frame<'_> {
             0.0,
         );
         let mut beam = SpotLight::new(location, aim);
-        beam.color = [1.0, 0.84, 0.58];
+        beam.color = TORCH_COLOUR;
         beam.intensity = TORCH_INTENSITY;
         beam.attenuation_radius = TORCH_RADIUS_CM;
-        beam.fov = 68.0;
-        beam.spot_falloff_pow = 0.8;
+        beam.fov = TORCH_FOV;
+        beam.gobo = Some(GoboRef::still(TORCH_GOBO));
         beam.cast_shadows = true;
         beam.near_plane = hands::BEAM_NEAR_CM;
         beam.shadow_resolution = ShadowResolution::Medium;
+        beam.haze = TORCH_HAZE;
         self.spots.push(beam);
-        self.point(eye.location, [1.0, 0.82, 0.55], 0.45, 450.0);
+        self.point(eye.location, TORCH_COLOUR, 0.14, 420.0);
     }
 
-    fn ceiling_lamps(&mut self, seen: &[Tile], generator: Generator, tick: u64) {
+    fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
         let assets = self.assets;
-        let mut lamps: Vec<(f64, Tile)> = seen
-            .iter()
-            .filter(|tile| self.grid().cell(**tile) == b'o')
-            .map(|&tile| {
-                let [x, y] = centre(self.grid(), tile);
-                let distance = (x - self.eye.location[0]).hypot(y - self.eye.location[1]);
-                (distance, tile)
-            })
-            .collect();
-        lamps.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        for (index, &(_, tile)) in lamps.iter().enumerate() {
+        for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
             let top = f64::from(CEILING_CM);
             let power = if index < MAX_LIT_LAMPS {
@@ -259,6 +285,7 @@ impl Frame<'_> {
             spot.spot_falloff_pow = 1.1;
             spot.cast_shadows = index < SHADOWED_LAMPS;
             spot.shadow_resolution = ShadowResolution::Low;
+            spot.haze = LAMP_HAZE;
             self.spots.push(spot);
             self.point(
                 [x, y, GLOW_HEIGHT_CM],
@@ -348,6 +375,32 @@ impl Frame<'_> {
         };
         self.place(mesh, [x, y, 0.0], to_y.atan2(to_x).to_degrees());
     }
+}
+
+fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
+    let mut lamps: Vec<(f64, Tile)> = seen
+        .iter()
+        .filter(|tile| grid.cell(**tile) == b'o')
+        .map(|&tile| {
+            let [x, y] = centre(grid, tile);
+            let distance = (x - eye.location[0]).hypot(y - eye.location[1]);
+            (distance, tile)
+        })
+        .collect();
+    lamps.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    lamps.into_iter().map(|(_, tile)| tile).collect()
+}
+
+fn shades(grid: &Grid, casting: &[Tile], tile: Tile) -> bool {
+    if grid.is_rock(tile) {
+        return false;
+    }
+    let [x, y] = centre(grid, tile);
+    casting.iter().any(|&lamp| {
+        let [from_x, from_y] = centre(grid, lamp);
+        let beyond = |along: f64| (along.abs() - TILE / 2.0).max(0.0);
+        beyond(x - from_x).hypot(beyond(y - from_y)) < LAMP_RADIUS_CM
+    })
 }
 
 fn lamp_power(generator: Generator, tile: Tile, tick: u64) -> f32 {
@@ -476,6 +529,7 @@ struct Assets {
     monster_reach: [Arc<Mesh>; 2],
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
+    gobos: BTreeMap<String, Vec<Arc<Image>>>,
 }
 
 macro_rules! mesh {
@@ -505,7 +559,7 @@ fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> 
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
         if primitive.material == "eye" {
-            primitive.base_color = [40.0, 30.0, 14.0, 1.0];
+            primitive.base_color = [12.5, 9.0, 4.2, 1.0];
         }
         if let Some(map) = &mut primitive.normal_map {
             match maps.iter().find(|known| **known == map.image) {
@@ -518,7 +572,21 @@ fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> 
 }
 
 fn load_texture(name: &str, bytes: &[u8]) -> Arc<Image> {
-    Arc::new(Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded {name}.png: {e}")))
+    let mut image = Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded {name}.png: {e}"));
+    if let Some(&(_, kept)) = MUTED.iter().find(|(muted, _)| *muted == name) {
+        mute(&mut image, kept);
+    }
+    Arc::new(image)
+}
+
+fn mute(image: &mut Image, kept: i32) {
+    for pixel in image.pixels.chunks_exact_mut(4) {
+        let luma =
+            (54 * i32::from(pixel[0]) + 183 * i32::from(pixel[1]) + 19 * i32::from(pixel[2])) / 256;
+        for channel in &mut pixel[..3] {
+            *channel = (luma + (i32::from(*channel) - luma) * kept / 256).clamp(0, 255) as u8;
+        }
+    }
 }
 
 fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
@@ -577,6 +645,7 @@ fn load_assets() -> Assets {
             material("skin", 0.06, 0.45),
             material("bone", 0.08, 0.5),
         ]),
+        gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
     }
 }
 
@@ -674,6 +743,51 @@ mod tests {
         let mine = Mine::new(7);
         let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
         assert_eq!(scene.sampling, SAMPLING);
+    }
+
+    #[test]
+    fn turning_in_place_keeps_the_shadowed_lamp_and_everything_that_shades_it() {
+        let mine = Mine::new(7);
+        let generator = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let grid = mine.grid();
+        for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            let [x, y] = centre(grid, tile);
+            let mut first = None;
+            for heading in 0..8 {
+                let view = Eye {
+                    location: [x, y, EYE_HEIGHT_CM],
+                    yaw: f64::from(heading) * 45.0,
+                    pitch: 0.0,
+                };
+                let scene = staged(&mine, 0, view, generator, false);
+                let casting: Vec<[f64; 3]> = scene
+                    .spots
+                    .iter()
+                    .filter(|spot| spot.cast_shadows)
+                    .map(|spot| spot.location)
+                    .collect();
+                let near = |at: [f64; 3]| {
+                    casting
+                        .iter()
+                        .any(|lamp| (at[0] - lamp[0]).hypot(at[1] - lamp[1]) < LAMP_RADIUS_CM)
+                };
+                let walls = &assets().walls;
+                let mut shading: Vec<[i64; 2]> = scene
+                    .instances
+                    .iter()
+                    .filter(|instance| walls.iter().any(|w| Arc::ptr_eq(w, &instance.mesh)))
+                    .filter(|instance| near(instance.location))
+                    .map(|instance| [instance.location[0] as i64, instance.location[1] as i64])
+                    .collect();
+                shading.sort();
+                let seen = (casting, shading);
+                let kept = first.get_or_insert_with(|| seen.clone());
+                assert_eq!(*kept, seen, "{tile:?} at heading {heading}");
+            }
+        }
     }
 
     #[test]

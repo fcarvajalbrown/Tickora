@@ -230,6 +230,8 @@ pub fn scene3(tick: u64) -> Scene3 {
         gobos: assets.gobos.clone(),
         materials: materials(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick,
         camera: default_camera(),
     }
