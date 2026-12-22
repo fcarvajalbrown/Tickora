@@ -1,0 +1,163 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use tickora_core::input::InputLog;
+use tickora_core::sim::Runner;
+use tickora_mine::{Command, Mine, Outcome};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Summary {
+    pub seed: u64,
+    pub ticks: u64,
+    pub state_hash: u64,
+    pub replay_hash: u64,
+}
+
+impl Summary {
+    pub fn to_text(&self) -> String {
+        format!(
+            "seed={}\nticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n",
+            self.seed, self.ticks, self.state_hash, self.replay_hash
+        )
+    }
+
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let value = |key: &str| {
+            text.lines()
+                .filter_map(|line| line.split_once('='))
+                .find(|(name, _)| name.trim() == key)
+                .map(|(_, value)| value.trim())
+                .ok_or_else(|| format!("the sidecar has no {key}"))
+        };
+        let number = |key: &str, radix: u32| {
+            u64::from_str_radix(value(key)?, radix)
+                .map_err(|e| format!("the sidecar {key} is not a number: {e}"))
+        };
+        Ok(Summary {
+            seed: number("seed", 10)?,
+            ticks: number("ticks", 10)?,
+            state_hash: number("state_hash", 16)?,
+            replay_hash: number("replay_hash", 16)?,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Replayed {
+    pub summary: Summary,
+    pub start: [f64; 2],
+    pub end: [f64; 2],
+    pub outcome: Outcome,
+}
+
+pub fn sidecar(path: &Path) -> PathBuf {
+    path.with_extension("txt")
+}
+
+pub fn new_path(directory: &Path, unix_seconds: u64) -> PathBuf {
+    let mut number = unix_seconds;
+    loop {
+        let path = directory.join(format!("{number}.tkil"));
+        if !path.exists() && !sidecar(&path).exists() {
+            return path;
+        }
+        number += 1;
+    }
+}
+
+fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let temporary = PathBuf::from(temporary);
+    fs::write(&temporary, bytes)
+        .and_then(|()| fs::rename(&temporary, path))
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))
+}
+
+pub fn save(path: &Path, log: &InputLog<Command>, summary: &Summary) -> Result<(), String> {
+    if let Some(directory) = path.parent() {
+        fs::create_dir_all(directory)
+            .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    }
+    write_atomic(path, &log.to_bytes())?;
+    write_atomic(&sidecar(path), summary.to_text().as_bytes())
+}
+
+pub fn load(path: &Path) -> Result<(InputLog<Command>, Summary), String> {
+    let read =
+        |path: &Path| fs::read(path).map_err(|e| format!("cannot read {}: {e}", path.display()));
+    let log = InputLog::from_bytes(&read(path)?).map_err(|e| e.to_string())?;
+    let text = String::from_utf8(read(&sidecar(path))?)
+        .map_err(|_| "the sidecar is not text".to_string())?;
+    Ok((log, Summary::parse(&text)?))
+}
+
+pub fn replay(log: &InputLog<Command>, seed: u64, ticks: u64) -> Replayed {
+    let mut runner = Runner::new(Mine::new(seed), seed);
+    let position = |mine: &Mine| {
+        let at = mine.location(mine.player());
+        [at.x.to_f64(), at.y.to_f64()]
+    };
+    let start = position(runner.sim());
+    let hash = runner.run(log, ticks);
+    Replayed {
+        summary: Summary {
+            seed,
+            ticks,
+            state_hash: runner.state_hash(),
+            replay_hash: hash.hash,
+        },
+        start,
+        end: position(runner.sim()),
+        outcome: runner.sim().outcome(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::Game;
+
+    fn scratch(name: &str) -> PathBuf {
+        let directory =
+            std::env::temp_dir().join(format!("coal-mine-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        directory
+    }
+
+    #[test]
+    fn a_session_round_trips_and_replays_to_the_same_hashes() {
+        let directory = scratch("session");
+        let mut game = Game::new(7);
+        game.step(&[Command::Move {
+            forward: 1,
+            right: 0,
+        }]);
+        for _ in 0..40 {
+            game.step(&[Command::Look { yaw: 10, pitch: 0 }]);
+        }
+        let path = new_path(&directory, 100);
+        save(&path, game.log(), &game.summary()).unwrap();
+        save(&path, game.log(), &game.summary()).unwrap();
+        assert_eq!(new_path(&directory, 100), directory.join("101.tkil"));
+        let (log, summary) = load(&path).unwrap();
+        assert_eq!(&log, game.log());
+        assert_eq!(summary, game.summary());
+        let replayed = replay(&log, summary.seed, summary.ticks);
+        assert_eq!(replayed.summary, summary);
+        assert_ne!(replayed.start, replayed.end);
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn broken_sessions_are_errors() {
+        let directory = scratch("broken");
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("1.tkil");
+        assert!(load(&path).is_err());
+        fs::write(&path, b"nonsense").unwrap();
+        assert!(load(&path).is_err());
+        assert!(Summary::parse("seed=1\nticks=x\n").is_err());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+}
