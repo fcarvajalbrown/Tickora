@@ -7,11 +7,17 @@ use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mcp::mine::to_json;
+use tickora_mine::power::Action;
 use tickora_mine::{
-    Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Tile, monster, power, sounds,
+    Command, FuelCan, Generator, Lamp, Mine, Mode, Monster, Outcome, Player, Tile, monster, power,
+    sounds,
 };
 
 const LIMIT: u64 = 36_000;
+const ALARM_TILES: u32 = 7;
+const CALM_TILES: u32 = 11;
+const LEAVE_TILES: u32 = 10;
+const HEED_TILES: u32 = 18;
 
 struct Bot {
     runner: Runner<Mine>,
@@ -21,6 +27,7 @@ struct Bot {
     run: bool,
     heard: Vec<(u64, u32)>,
     closest_cm: f64,
+    careful: bool,
 }
 
 impl Bot {
@@ -33,6 +40,7 @@ impl Bot {
             run: false,
             heard: Vec::new(),
             closest_cm: f64::MAX,
+            careful: true,
         }
     }
 
@@ -137,7 +145,8 @@ impl Bot {
             .filter(|tile| !grid.blocks_walking(*tile))
             .filter(|tile| {
                 let at = grid.centre(*tile);
-                let lit = mine.lamps_powered() && power::is_lit(grid, &at);
+                let lamp = mine.lamp_shining();
+                let lit = lamp || mine.lamps_powered() && power::is_lit(grid, &at);
                 let quarry = monster::Quarry {
                     entity: mine.player(),
                     at,
@@ -148,32 +157,292 @@ impl Bot {
             .collect()
     }
 
-    fn sneak(&mut self, to: Tile) {
-        while self.playing() && self.tile() != to {
-            let grid = self.mine().grid().clone();
-            let here = self.tile();
-            let from_monster = grid.walking_distances(self.monster_tile());
-            let exposed = self.exposed();
-            let next = [(8, true), (6, true), (4, true), (3, true), (2, true)]
-                .into_iter()
-                .find_map(|(clearance, hidden)| {
-                    let seen: &[Tile] = if hidden { &exposed } else { &[] };
-                    safe_step(&grid, here, to, &from_monster, clearance, seen)
-                });
-            let gap = |tile: Tile| grid.distance_in(&from_monster, tile).unwrap_or(0);
-            let away = here
-                .neighbours()
-                .into_iter()
-                .filter(|t| !grid.blocks_walking(*t) && gap(*t) > gap(here))
-                .max_by_key(|t| (!exposed.contains(t), gap(*t)));
-            match (next, away) {
-                (Some(next), _) => self.step_to(next),
-                (None, Some(away)) if gap(here) <= 6 => self.step_to(away),
-                _ => {
+    fn player(&self) -> Player {
+        *self.mine().get(self.mine().player())
+    }
+
+    fn generator(&self) -> Generator {
+        *self.mine().get(self.mine().generator())
+    }
+
+    fn hunted(&self) -> bool {
+        mode(self) == Mode::Hunt
+    }
+
+    fn gap(&self, tile: Tile) -> u32 {
+        let grid = self.mine().grid();
+        let distances = grid.walking_distances(self.monster_tile());
+        grid.distance_in(&distances, tile).unwrap_or(u32::MAX)
+    }
+
+    fn use_it(&mut self) {
+        self.press(Command::Use);
+        self.wait(1);
+    }
+
+    fn lamp(&mut self, on: bool) {
+        if self.mine().get::<Lamp>(self.mine().player()).on != on {
+            self.press(Command::Lamp);
+            self.wait(1);
+        }
+    }
+
+    fn wind(&mut self) {
+        self.halt();
+        self.press(Command::Wind(true));
+        while self.playing() {
+            let (charge, full) = self.mine().lamp_charge();
+            if charge >= full - 1 || self.careful && self.gap(self.tile()) <= ALARM_TILES {
+                break;
+            }
+            self.wait(10);
+        }
+        self.press(Command::Wind(false));
+        self.wait(1);
+    }
+
+    fn tend_lamp(&mut self) {
+        if self.careful {
+            let safe = !self.hunted() && self.gap(self.tile()) > CALM_TILES;
+            self.lamp(safe && !self.mine().lamps_powered());
+        } else {
+            self.lamp(true);
+        }
+        let (charge, full) = self.mine().lamp_charge();
+        if self.mine().lamp_shining() && charge < full / 2 || charge == 0 {
+            self.wind();
+        }
+    }
+
+    fn advance_one(&mut self, to: Tile) {
+        let grid = self.mine().grid().clone();
+        let here = self.tile();
+        if !self.careful {
+            match grid.next_step(here, to) {
+                Some(next) => self.step_to(next),
+                None => {
                     self.halt();
                     self.wait(30);
                 }
             }
+            return;
+        }
+        let exposed = self.exposed();
+        if self.hunted() {
+            self.flee(&exposed);
+            return;
+        }
+        if self.run {
+            self.set_run(false);
+        }
+        let next = [(8, true), (6, true), (4, true), (3, true), (2, true)]
+            .into_iter()
+            .find_map(|(clearance, hidden)| {
+                let seen: &[Tile] = if hidden { &exposed } else { &[] };
+                self.safe_step(here, to, clearance, seen)
+            });
+        match (next, self.retreat(&exposed)) {
+            (Some(next), _) => self.step_to(next),
+            (None, Some(away)) if self.gap(here) <= ALARM_TILES => self.step_to(away),
+            _ => {
+                self.halt();
+                self.wait(30);
+            }
+        }
+    }
+
+    fn flee(&mut self, exposed: &[Tile]) {
+        let grid = self.mine().grid().clone();
+        let here = self.tile();
+        let from_monster = grid.walking_distances(self.monster_tile());
+        let monster_gap = |tile: Tile| grid.distance_in(&from_monster, tile).unwrap_or(u32::MAX);
+        let ahead = |tile: Tile| {
+            let steps =
+                grid.walking_distances_through(tile, |next| next == here || monster_gap(next) > 2);
+            grid.distance_in(&steps, here)
+                .filter(|steps| monster_gap(tile) > *steps + 3)
+        };
+        let from_lift = grid.walking_distances(lift(self));
+        let shelter = grid
+            .tiles()
+            .filter(|tile| !grid.blocks_walking(*tile) && !grid.is_dead_end(*tile))
+            .filter_map(|tile| ahead(tile).map(|steps| (tile, steps)))
+            .max_by_key(|(tile, steps)| {
+                let away = grid
+                    .distance_in(&from_lift, *tile)
+                    .unwrap_or(0)
+                    .min(HEED_TILES);
+                let score = i64::from(monster_gap(*tile).min(HEED_TILES)) + i64::from(away) * 2
+                    - i64::from(*steps) / 2;
+                (!exposed.contains(tile), score)
+            })
+            .map(|(tile, _)| tile);
+        let next = match shelter {
+            Some(tile) => {
+                grid.next_step_through(here, tile, |next| next == here || monster_gap(next) > 2)
+            }
+            None => self.retreat(exposed),
+        };
+        match next {
+            Some(next) if next != here => {
+                let urgent = self.hunted() || self.gap(here) <= ALARM_TILES;
+                if self.run != urgent {
+                    self.set_run(urgent);
+                }
+                self.step_to(next);
+            }
+            _ => {
+                self.halt();
+                self.wait(30);
+            }
+        }
+    }
+
+    fn safe_step(&self, from: Tile, to: Tile, clearance: u32, seen: &[Tile]) -> Option<Tile> {
+        let grid = self.mine().grid();
+        let from_monster = grid.walking_distances(self.monster_tile());
+        let safe = |tile: Tile| {
+            !seen.contains(&tile)
+                && grid
+                    .distance_in(&from_monster, tile)
+                    .is_none_or(|d| d >= clearance)
+        };
+        grid.next_step_through(from, to, |tile| tile == from || safe(tile))
+            .filter(|next| safe(*next))
+    }
+
+    fn retreat(&self, exposed: &[Tile]) -> Option<Tile> {
+        let grid = self.mine().grid();
+        let here = self.tile();
+        here.neighbours()
+            .into_iter()
+            .filter(|t| !grid.blocks_walking(*t) && self.gap(*t) > self.gap(here))
+            .max_by_key(|t| (!exposed.contains(t), self.gap(*t)))
+    }
+
+    fn go(&mut self, to: Tile) {
+        while self.playing() && self.tile() != to {
+            self.tend_lamp();
+            self.advance_one(to);
+        }
+        self.halt();
+    }
+
+    fn nearest_can(&self) -> Option<Tile> {
+        let mine = self.mine();
+        let grid = mine.grid();
+        mine.world()
+            .query::<FuelCan>()
+            .into_iter()
+            .map(|(entity, _)| {
+                let at = mine.location(entity);
+                grid.tile_at(at.x, at.y)
+            })
+            .filter_map(|tile| grid.path(self.tile(), tile).map(|path| (path.len(), tile)))
+            .min()
+            .map(|(_, tile)| tile)
+    }
+
+    fn beside(&self, cell: u8) -> Tile {
+        let grid = self.mine().grid();
+        let target = grid.find(cell)[0];
+        target
+            .neighbours()
+            .into_iter()
+            .filter(|tile| !grid.blocks_walking(*tile))
+            .filter_map(|tile| grid.path(self.tile(), tile).map(|path| (path.len(), tile)))
+            .min()
+            .map(|(_, tile)| tile)
+            .expect("the generator can be reached")
+    }
+
+    fn fetch(&mut self, cans: u32) {
+        while self.playing() && self.player().cans < cans {
+            let Some(can) = self.nearest_can() else {
+                return;
+            };
+            self.go(can);
+            if self.playing() {
+                self.use_it();
+            }
+        }
+    }
+
+    fn feed(&mut self) {
+        let engine = self.beside(b'G');
+        self.go(engine);
+        while self.playing() && self.mine().prompt() == Some(Action::Pour.prompt()) {
+            self.use_it();
+        }
+        if self.playing() && !self.mine().lamps_powered() && self.generator().fuel > 0 {
+            self.use_it();
+        }
+    }
+
+    fn coming(&self) -> bool {
+        self.hunted()
+            || mode(self) == Mode::Investigate && self.gap(self.tile()) <= HEED_TILES
+            || self.gap(self.tile()) <= LEAVE_TILES
+    }
+
+    fn hide(&mut self) {
+        let lift = lift(self);
+        while self.playing() && (self.coming() || self.gap(lift) <= LEAVE_TILES) {
+            self.flee(&self.exposed());
+        }
+        if self.run {
+            self.set_run(false);
+        }
+        self.halt();
+    }
+
+    fn ride(&mut self) {
+        let to = lift(self);
+        self.go(to);
+        while self.playing() && self.mine().lamps_powered() {
+            if self.careful && self.coming() {
+                self.hide();
+                return;
+            }
+            if !self.mine().winching() {
+                if self.tile() != to {
+                    return;
+                }
+                self.use_it();
+            }
+            if !self.careful {
+                self.tend_lamp();
+            }
+            self.wait(10);
+        }
+    }
+
+    fn escape(&mut self) {
+        while self.playing() {
+            let (done, needed) = self.mine().winch_fraction();
+            let walk = self
+                .mine()
+                .grid()
+                .path(self.tile(), lift(self))
+                .map_or(0, |path| path.len() as u32);
+            let pace = if self.careful { 75 } else { 40 };
+            let wanted = needed - done + walk * pace;
+            let held = self.generator().fuel + self.player().cans * power::CAN_FUEL;
+            if held < wanted && self.nearest_can().is_some() {
+                let short = (wanted - held).div_ceil(power::CAN_FUEL);
+                self.fetch(self.player().cans + short.min(2));
+                continue;
+            }
+            if self.player().cans > 0 && self.generator().fuel <= power::MAX_FUEL - power::CAN_FUEL
+                || !self.mine().lamps_powered()
+            {
+                if self.generator().fuel == 0 && self.player().cans == 0 {
+                    return;
+                }
+                self.feed();
+                continue;
+            }
+            self.ride();
         }
         self.halt();
     }
@@ -230,71 +499,50 @@ impl Bot {
     }
 }
 
-fn safe_step(
-    grid: &Grid,
-    from: Tile,
-    to: Tile,
-    from_monster: &[Option<u32>],
-    clearance: u32,
-    seen: &[Tile],
-) -> Option<Tile> {
-    let mut rows: Vec<String> = (0..grid.rows())
-        .map(|row| {
-            (0..grid.columns())
-                .map(|column| grid.cell(Tile::new(row, column)) as char)
-                .collect()
-        })
-        .collect();
-    for tile in grid.tiles() {
-        let close = grid
-            .distance_in(from_monster, tile)
-            .is_some_and(|d| d < clearance)
-            || seen.contains(&tile);
-        let landmark = b"SLGM".contains(&grid.cell(tile));
-        if close && !landmark && tile != from {
-            rows[tile.row as usize].replace_range(tile.column as usize..=tile.column as usize, "#");
-        }
-    }
-    let masked = Grid::parse(&rows.join("\n")).ok()?;
-    let next = masked.next_step(from, to)?;
-    let safe = !seen.contains(&next)
-        && grid
-            .distance_in(from_monster, next)
-            .is_none_or(|d| d >= clearance);
-    safe.then_some(next)
-}
-
 fn lift(bot: &Bot) -> Tile {
     bot.mine().grid().find(b'L')[0]
 }
 
-fn straight(seed: u64, run: bool) -> Bot {
+fn straight(seed: u64) -> Bot {
     let mut bot = Bot::new(seed);
-    bot.set_run(run);
+    bot.set_run(true);
     bot.follow(lift(&bot));
+    bot.use_it();
+    bot.wait(u64::from(power::WINCH_TICKS) * 2);
+    bot
+}
+
+fn careless(seed: u64) -> Bot {
+    let mut bot = Bot::new(seed);
+    bot.careful = false;
+    bot.set_run(true);
+    bot.escape();
     bot
 }
 
 fn careful(seed: u64) -> Bot {
     let mut bot = Bot::new(seed);
-    bot.sneak(lift(&bot));
+    bot.escape();
     bot
 }
 
 fn balance(seeds: u64) {
     for (name, policy) in [
-        (
-            "straight run",
-            (|seed| straight(seed, true)) as fn(u64) -> Bot,
-        ),
-        ("straight walk", |seed| straight(seed, false)),
+        ("straight to the lift, no can", straight as fn(u64) -> Bot),
+        ("careless, running with the lamp on", careless),
         ("careful, knows where the monster is", careful),
     ] {
-        let mut escaped = 0;
-        let mut caught = 0;
+        let mut escaped = 0_u32;
+        let mut caught = 0_u32;
+        let mut hunted = 0;
         let mut ticks = 0;
+        let mut close = 0_u32;
+        let mut heard = 0_u32;
         for seed in 0..seeds {
             let bot = policy(seed);
+            hunted += u32::from(bot.first(sounds::MONSTER_ALERT).is_some());
+            close += u32::from(bot.closest_cm < 1_500.0);
+            heard += u32::from(bot.first(sounds::MONSTER_GROWL).is_some());
             match bot.mine().outcome() {
                 Outcome::Escaped => {
                     escaped += 1;
@@ -304,10 +552,10 @@ fn balance(seeds: u64) {
                 Outcome::Playing => {}
             }
         }
-        let mean = ticks.checked_div(escaped).unwrap_or(0) / 60;
+        let mean = ticks.checked_div(u64::from(escaped)).unwrap_or(0) / 60;
         println!(
-            "{name}: {escaped} escaped, {caught} caught, {} neither, of {seeds}; mean escape {mean} s",
-            seeds - escaped - caught
+            "{name}: {escaped} escaped, {caught} caught, {} neither, {hunted} hunted, {close} within 15 m, {heard} heard, of {seeds}; mean escape {mean} s",
+            seeds - u64::from(escaped) - u64::from(caught)
         );
     }
 }
@@ -336,28 +584,31 @@ fn write_win() {
         .map(careful)
         .find(|bot| {
             bot.mine().outcome() == Outcome::Escaped
+                && bot.first(sounds::MONSTER_GROWL).is_some()
                 && bot.closest_cm < 1_500.0
-                && bot.tick() < 5_000
+                && bot.tick() < 12_000
         })
         .expect("some seed is winnable");
     let end = bot.tick();
     println!("win: closest the monster came {:.0} cm", bot.closest_cm);
     bot.write(
         "mine-win.json",
-        "mine: keeping clear of the monster, the player walks from the start to the lift",
+        "mine: the player fuels the generator, runs the winch out of the monster's way and rides the lift",
         vec![
             field(0, 0, "player.outcome", json!("playing")),
+            field(end - 1, 3, "winch.progress", json!(power::WINCH_TICKS - 1)),
             field(end - 1, 0, "player.outcome", json!("playing")),
+            field(end, 3, "winch.progress", json!(power::WINCH_TICKS)),
             field(end, 0, "player.outcome", json!("escaped")),
             heard(end - 60, end, sounds::ESCAPED, 1),
             heard(end - 60, end, sounds::CAUGHT, 0),
         ],
     );
-    let shots = [1, 700, 1_400, 3_150, end - 38];
+    let shots = [1, end / 5, end * 2 / 5, end * 7 / 10, end - 38];
     bot.write_until(
         end - 37,
         "mine-look.json",
-        "mine: what the player sees on the way to the lift",
+        "mine: what the player sees on the way out",
         shots
             .into_iter()
             .enumerate()
@@ -368,8 +619,8 @@ fn write_win() {
 
 fn write_lose() {
     let bot = (0..)
-        .map(|seed| straight(seed, true))
-        .find(|bot| bot.mine().outcome() == Outcome::Caught)
+        .map(careless)
+        .find(|bot| bot.mine().outcome() == Outcome::Caught && bot.tick() < 6_000)
         .expect("some seed catches a runner");
     let end = bot.tick();
     let alert = bot.first(sounds::MONSTER_ALERT).expect("a hunt started");
@@ -386,7 +637,7 @@ fn write_lose() {
     bot.runner.step(&bot.log);
     bot.write(
         "mine-lose.json",
-        "mine: running straight for the lift, the player is caught, and restart gives a new attempt",
+        "mine: running about with the lamp lit, the player is caught, and restart gives a new attempt",
         vec![
             field(alert + 1, 1, "monster.mode", json!("hunt")),
             field(end, 0, "player.outcome", json!("caught")),
@@ -566,43 +817,14 @@ fn write_light() {
 
 fn refuel(seed: u64) -> (Bot, [u64; 3]) {
     let mut bot = Bot::new(seed);
-    let grid = bot.mine().grid().clone();
-    let can = grid
-        .find(b'F')
-        .into_iter()
-        .min_by_key(|can| grid.path(bot.tile(), *can).map_or(usize::MAX, |p| p.len()))
-        .expect("the mine has fuel cans");
-    let engine = grid.find(b'G')[0];
-    let beside = engine
-        .neighbours()
-        .into_iter()
-        .filter(|tile| !grid.blocks_walking(*tile))
-        .min_by_key(|tile| grid.path(can, *tile).map_or(usize::MAX, |p| p.len()))
-        .expect("the generator can be reached");
+    let can = bot.nearest_can().expect("the mine has fuel cans");
     bot.follow(can);
     let picked = bot.tick();
-    bot.press(Command::Use);
-    bot.wait(1);
+    bot.use_it();
+    let beside = bot.beside(b'G');
     bot.follow(beside);
-    let facing = bot.tile();
-    let lean = match (engine.row - facing.row, engine.column - facing.column) {
-        (-1, 0) => 0,
-        (0, 1) => 9_000,
-        (1, 0) => 18_000,
-        _ => 27_000,
-    };
-    bot.press(Command::Look {
-        yaw: lean - bot.yaw,
-        pitch: 0,
-    });
-    bot.press(Command::Move {
-        forward: 1,
-        right: 0,
-    });
-    bot.wait(20);
-    bot.halt();
-    let dry = 3_600;
-    bot.wait(dry + 120 - bot.tick().min(dry + 120));
+    let dry = u64::from(power::START_FUEL);
+    bot.wait((dry + 120).saturating_sub(bot.tick()));
     let poured = bot.tick();
     bot.press(Command::Use);
     bot.wait(60);
@@ -612,18 +834,14 @@ fn refuel(seed: u64) -> (Bot, [u64; 3]) {
 fn write_fuel() {
     let (bot, [picked, dry, poured]) = (0..2_000)
         .map(refuel)
-        .find(|(bot, _)| {
-            let generator: &Generator = bot.mine().get(bot.mine().generator());
-            let player: &Player = bot.mine().get(bot.mine().player());
-            bot.playing() && generator.running && player.cans == 0
-        })
+        .find(|(bot, _)| bot.playing() && bot.generator().running && bot.player().cans == 0)
         .expect("some seed lets the player refuel");
     let end = bot.tick();
     let sputters = bot.starts(dry - 60, dry, sounds::SPUTTER);
     assert!(sputters > 0, "a dying generator sputters");
     bot.write(
         "mine-fuel.json",
-        "mine: the generator runs dry after 60 s, a carried can starts it again and the lamps with it",
+        "mine: the generator runs dry after 20 s, a carried can starts it again and the lamps with it",
         vec![
             field(picked + 1, 0, "player.cans", json!(1)),
             field(dry - 1, 2, "generator.running", json!(true)),
@@ -633,7 +851,7 @@ fn write_fuel() {
             heard(dry - 60, dry, sounds::SPUTTER, sputters),
             heard(dry - 60, dry, sounds::GENERATOR_STOP, 1),
             field(poured + 1, 2, "generator.running", json!(true)),
-            field(poured + 1, 2, "generator.fuel", json!(2_699)),
+            field(poured + 1, 2, "generator.fuel", json!(power::CAN_FUEL - 1)),
             field(poured + 1, 0, "player.cans", json!(0)),
             heard(picked, picked + 3, sounds::CAN_PICKUP, 1),
             heard(poured, poured + 3, sounds::CAN_POUR, 1),
@@ -669,9 +887,9 @@ fn listen(folder: &Path) {
     let lost = (0..400)
         .map(|seed| {
             waiting(seed, 1_500, |bot| {
-                bot.press(Command::Lamp);
+                bot.careful = false;
                 bot.set_run(true);
-                bot.follow(lift(bot));
+                bot.escape();
             })
         })
         .filter(|bot| bot.mine().outcome() == Outcome::Caught)
@@ -688,7 +906,7 @@ fn listen(folder: &Path) {
         })
         .expect("some seed catches a runner");
     let won = (0..400)
-        .map(|seed| waiting(seed, 600, |bot| bot.sneak(lift(bot))))
+        .map(|seed| waiting(seed, 600, Bot::escape))
         .find(|bot| bot.mine().outcome() == Outcome::Escaped && bot.closest_cm < 1_500.0)
         .expect("some seed is winnable");
     fs::create_dir_all(folder).expect("the listening folder can be made");

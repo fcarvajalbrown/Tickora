@@ -30,11 +30,7 @@ macro_rules! object {
     ($maps:ident, $name:literal) => {
         load_mesh(
             $name,
-            include_bytes!(concat!(
-                "../../../assets/gen/mine/objects/meshes/",
-                $name,
-                ".glb"
-            )),
+            include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
             $maps,
         )
     };

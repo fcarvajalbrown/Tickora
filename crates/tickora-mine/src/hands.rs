@@ -134,7 +134,13 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         scene.instances.push(instance);
     };
     place(&assets.lamp_arm, pose.lamp, None);
-    let flame = if lamp_on { FLAME_LIT } else { FLAME_OUT };
+    let shining = lamp_on && mine.lamp_charge().0 > 0;
+    let brightness = crate::look::lamp_brightness(mine.lamp_charge().0);
+    let flame = if shining {
+        [0, 1, 2, 3].map(|i| if i < 3 { FLAME_LIT[i] * brightness } else { FLAME_LIT[i] })
+    } else {
+        FLAME_OUT
+    };
     place(&assets.flame, pose.lamp, Some(flame));
     if let Some(offset) = pose.carrying {
         place(&assets.can_arm, offset, None);
@@ -143,14 +149,14 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
     }
-    if lamp_on {
+    if shining {
         let glow = [0, 1, 2].map(|i| (pose.lamp[i] + FLAME_LOCAL[i] + GLOW_FROM_FLAME[i]) * SCALE);
         let player: &Player = mine.get(mine.player());
         let fading = 1.0 - fallen(player, tick) as f32;
         scene.lights.push(PointLight {
             location: world(eye, glow),
             color: [1.0, 0.8, 0.52],
-            intensity: GLOW_INTENSITY * fading,
+            intensity: GLOW_INTENSITY * brightness * fading,
             attenuation_radius: GLOW_RADIUS_CM,
             falloff_pow: 1.0,
             specular_color: None,
@@ -202,17 +208,6 @@ struct Assets {
 }
 
 macro_rules! rig {
-    (objects $name:literal, $turn:expr) => {
-        rig(
-            $name,
-            include_bytes!(concat!(
-                "../../../assets/gen/mine/objects/meshes/",
-                $name,
-                ".glb"
-            )),
-            $turn,
-        )
-    };
     ($name:literal, $turn:expr) => {
         rig(
             $name,
@@ -333,10 +328,10 @@ fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
 fn assets() -> &'static Assets {
     static ASSETS: OnceLock<Assets> = OnceLock::new();
     ASSETS.get_or_init(|| Assets {
-        lamp_arm: rig!(objects "hand_lamp", upright),
-        flame: rig!(objects "hand_lamp_flame", upright),
+        lamp_arm: rig!("hand_lamp", upright),
+        flame: rig!("hand_lamp_flame", upright),
         can_arm: rig!("hand_can", gripping_the_handle),
-        can: rig!(objects "fuel_can", hanging_can),
+        can: rig!("fuel_can", hanging_can),
         reach_arm: rig!("hand_reach", open_palm),
         textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
         materials: BTreeMap::from([
@@ -360,10 +355,15 @@ mod tests {
     use tickora_render::camera::NEAR_PLANE;
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
+    const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
     const ARM_TRIANGLES: usize = 1_600;
 
     fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
-        let grid = Grid::parse(YARD).unwrap();
+        played_on(YARD, script)
+    }
+
+    fn played_on(layout: &str, script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
+        let grid = Grid::parse(layout).unwrap();
         let mut runner = Runner::new(Mine::with_grid(grid, Rng::from_seed(1)), 1);
         let mut log = InputLog::new();
         for (ticks, commands) in script {
@@ -518,8 +518,21 @@ mod tests {
 
     #[test]
     fn the_hands_drop_out_of_view_after_the_end() {
-        let script = |ticks| [(1, vec![turn(), Command::Lamp]), (ticks, vec![walk(1)])];
-        let escaped = played(&script(600));
+        let west = Command::Look {
+            yaw: -9_000,
+            pitch: 0,
+        };
+        let escaped = played_on(
+            SHAFT,
+            &[
+                (40, vec![west, Command::Lamp, walk(1)]),
+                (1, vec![walk(0), Command::Use]),
+                (40, vec![walk(-1)]),
+                (1, vec![walk(0), Command::Use]),
+                (75, vec![walk(-1)]),
+                (1_600, vec![walk(0), Command::Use]),
+            ],
+        );
         assert_eq!(escaped.sim().outcome(), Outcome::Escaped);
         let scene = look::scene3(escaped.sim(), escaped.tick(), look::eye(escaped.sim()));
         assert!(rig_of(&scene).is_empty());

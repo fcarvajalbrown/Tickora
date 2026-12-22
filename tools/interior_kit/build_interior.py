@@ -21,6 +21,13 @@ def load(spec_dir, name):
     return json.loads((spec_dir / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def load_pieces(spec_dir):
+    pieces = load(spec_dir, "pieces")
+    for extra in sorted(spec_dir.glob("*/pieces.json")):
+        pieces.update(load(extra.parent, "pieces"))
+    return pieces
+
+
 def facing_yaw(at, target, forward_deg):
     return math.degrees(math.atan2(target[1] - at[1], target[0] - at[0])) - forward_deg
 
@@ -79,7 +86,7 @@ def expanded(spec):
 
 def build(spec_dir, out):
     meshkit, parts = meshkit_modules()
-    pieces = load(spec_dir, "pieces")
+    pieces = load_pieces(spec_dir)
     placements = load(spec_dir, "placements") if (spec_dir / "placements.json").exists() else None
     (out / "meshes").mkdir(parents=True, exist_ok=True)
     named = load(spec_dir, "normal_maps") if (spec_dir / "normal_maps.json").exists() else {}

@@ -7,17 +7,18 @@ use tickora_render::{
     Rotator, Sampling, Scene3, ShadowResolution, SpotLight,
 };
 
-use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
+use crate::component::{FuelCan, Generator, Lamp, Player};
+use crate::creature;
 use crate::gobo;
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::hands;
 use crate::objects::{self, Objects};
+use crate::power::{self, Flicker};
 use crate::sim::Mine;
 
 pub const EYE_HEIGHT_CM: f64 = 170.0;
 pub const FOV: f64 = 80.0;
 pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
-pub const FLICKER_FUEL_TICKS: u32 = 300;
 pub const MAX_LIT_LAMPS: usize = 9;
 pub const SHADOWED_LAMPS: usize = 1;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
@@ -123,7 +124,6 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
-    frame.monster(&seen);
     let mut scene = Scene3 {
         background: [0, 0, 0, 255],
         ambient: AMBIENT,
@@ -141,6 +141,10 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         tick,
         camera: eye.camera(),
     };
+    let monster = mine.location(mine.monster());
+    if seen.contains(&mine.grid().tile_at(monster.x, monster.y)) {
+        creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
+    }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     scene
 }
@@ -230,7 +234,8 @@ impl Frame<'_> {
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
         self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
-        if !on {
+        let charge = lamp_brightness(self.mine.lamp_charge().0);
+        if !on || charge <= 0.0 {
             return;
         }
         let location = hands::beam_origin(self.mine, tick, eye);
@@ -243,7 +248,7 @@ impl Frame<'_> {
         );
         let mut beam = SpotLight::new(location, aim);
         beam.color = TORCH_COLOUR;
-        beam.intensity = TORCH_INTENSITY;
+        beam.intensity = TORCH_INTENSITY * charge;
         beam.attenuation_radius = TORCH_RADIUS_CM;
         beam.fov = TORCH_FOV;
         beam.gobo = Some(GoboRef::still(TORCH_GOBO));
@@ -252,7 +257,7 @@ impl Frame<'_> {
         beam.shadow_resolution = ShadowResolution::Medium;
         beam.haze = TORCH_HAZE;
         self.spots.push(beam);
-        self.point(eye.location, TORCH_COLOUR, 0.14, 420.0);
+        self.point(eye.location, TORCH_COLOUR, 0.14 * charge, 420.0);
     }
 
     fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
@@ -342,31 +347,6 @@ impl Frame<'_> {
             }
         }
     }
-
-    fn monster(&mut self, seen: &[Tile]) {
-        let at = self.mine.location(self.mine.monster());
-        let tile = self.grid().tile_at(at.x, at.y);
-        if !seen.contains(&tile) {
-            return;
-        }
-        let assets = self.assets;
-        let monster: &Monster = self.mine.get(self.mine.monster());
-        let [x, y] = [at.x.to_f64(), at.y.to_f64()];
-        let [fx, fy] = centre(self.grid(), monster.facing);
-        let watching = monster.sees_player || self.mine.outcome() == Outcome::Caught;
-        let (to_x, to_y) = if !watching && (fx - x).hypot(fy - y) > 1.0 {
-            (fx - x, fy - y)
-        } else {
-            (self.eye.location[0] - x, self.eye.location[1] - y)
-        };
-        let travelled = (at.x.floor_to_int() + at.y.floor_to_int()).unsigned_abs();
-        let mesh = if monster.mode == Mode::Hunt {
-            &assets.monster_reach[(travelled / 60) as usize % assets.monster_reach.len()]
-        } else {
-            &assets.monster_walk[(travelled / 40) as usize % assets.monster_walk.len()]
-        };
-        self.place(mesh, [x, y, 0.0], to_y.atan2(to_x).to_degrees());
-    }
 }
 
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
@@ -399,10 +379,19 @@ fn lamp_power(generator: Generator, tile: Tile, tick: u64) -> f32 {
     if !generator.running {
         return 0.0;
     }
-    if generator.fuel > FLICKER_FUEL_TICKS {
-        return 1.0;
+    match power::flicker(generator) {
+        Flicker::Steady => 1.0,
+        Flicker::Rare if hash(tile, tick / 5).is_multiple_of(48) => 0.35,
+        Flicker::Rare => 1.0,
+        Flicker::Heavy => [0.0, 0.12, 0.55, 1.0][(hash(tile, tick / 5) % 4) as usize],
     }
-    [0.0, 0.12, 0.55, 1.0][(hash(tile, tick / 5) % 4) as usize]
+}
+
+pub(crate) fn lamp_brightness(charge: u32) -> f32 {
+    if charge == 0 {
+        return 0.0;
+    }
+    (charge as f32 / power::LAMP_DIM_TICKS as f32).clamp(0.25, 1.0)
 }
 
 fn hash(tile: Tile, salt: u64) -> u64 {
@@ -514,8 +503,6 @@ struct Assets {
     lamp: Arc<Mesh>,
     lamp_bulb: Arc<Mesh>,
     objects: Objects,
-    monster_walk: [Arc<Mesh>; 4],
-    monster_reach: [Arc<Mesh>; 2],
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
     gobos: BTreeMap<String, Vec<Arc<Image>>>,
@@ -547,9 +534,6 @@ pub(crate) fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) ->
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
-        if primitive.material == "eye" {
-            primitive.base_color = [12.5, 9.0, 4.2, 1.0];
-        }
         if let Some(map) = &mut primitive.normal_map {
             match maps.iter().find(|known| **known == map.image) {
                 Some(known) => map.image = known.clone(),
@@ -606,20 +590,11 @@ fn load_assets() -> Assets {
         lamp: mesh!(maps, "lamp"),
         lamp_bulb: mesh!(maps, "lamp_bulb"),
         objects: objects::load(&mut maps),
-        monster_walk: [
-            mesh!(maps, "monster_walk0"),
-            mesh!(maps, "monster_walk1"),
-            mesh!(maps, "monster_walk2"),
-            mesh!(maps, "monster_walk3"),
-        ],
-        monster_reach: [mesh!(maps, "monster_reach0"), mesh!(maps, "monster_reach1")],
         textures: BTreeMap::from([
-            texture!("bone"),
             texture!("gravel"),
             texture!("paint"),
             texture!("rock"),
             texture!("rust"),
-            texture!("skin"),
             texture!("timber"),
         ]),
         materials: BTreeMap::from([
@@ -628,8 +603,6 @@ fn load_assets() -> Assets {
             material("rust", 0.08, 0.55),
             material("paint", 0.1, 0.55),
             material("timber", 0.01, 0.3),
-            material("skin", 0.06, 0.45),
-            material("bone", 0.08, 0.5),
         ]),
         gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
     };
@@ -692,7 +665,7 @@ mod tests {
         };
         let full = Generator {
             running: true,
-            fuel: 1_000,
+            fuel: power::FLICKER_RARE_TICKS + 1,
         };
         let low = Generator {
             running: true,

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, look};
+use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3};
 use winit::keyboard::KeyCode;
@@ -335,6 +335,9 @@ impl Play {
         if before == View::Playing {
             self.play_key(input, fresh);
         } else if !input.pressed {
+            if input.code == KeyCode::KeyR {
+                self.controls.release(Key::Wind);
+            }
             if let Some(key) = key_for(input.code) {
                 self.controls.release(key);
             }
@@ -345,8 +348,14 @@ impl Play {
     }
 
     fn play_key(&mut self, input: KeyInput, fresh: bool) {
-        if input.code == KeyCode::KeyR && input.pressed {
-            if fresh && self.game.mine().outcome() != Outcome::Playing {
+        if input.code == KeyCode::KeyR {
+            let playing = self.game.mine().outcome() == Outcome::Playing;
+            if !input.pressed {
+                self.controls.release(Key::Wind);
+                self.controls.release(Key::Restart);
+            } else if playing {
+                self.controls.press(Key::Wind, fresh);
+            } else if fresh {
                 self.restart();
             }
             return;
@@ -500,7 +509,9 @@ impl Play {
                 let eye = self
                     .game
                     .eye(self.pacer.alpha(), self.controls.pending_look());
-                look::scene3(self.game.mine(), self.game.ticks(), eye)
+                let mut scene = look::scene3(self.game.mine(), self.game.ticks(), eye);
+                creature::repose(&mut scene, &self.game.creature(self.pacer.alpha()));
+                scene
             }
         };
         (scene, self.overlay(width, height))
@@ -656,20 +667,25 @@ mod tests {
     }
 
     #[test]
-    fn restarting_from_the_pause_asks_once() {
+    fn restarting_from_the_pause_asks_once_and_r_winds_in_play() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
         play.key(key(KeyCode::KeyR, true));
         run(&mut play, 5);
-        assert!(commands(&play).is_empty());
+        assert_eq!(commands(&play), [Command::Wind(true)]);
         play.key(key(KeyCode::KeyR, false));
+        run(&mut play, 5);
+        assert_eq!(commands(&play), [Command::Wind(true), Command::Wind(false)]);
         play.pause();
         assert_eq!(play.key(key(KeyCode::KeyR, true)), Action::Stay);
         assert_eq!(play.selected(), Some(Item::No));
         play.key(key(KeyCode::KeyD, true));
         assert_eq!(play.key(key(KeyCode::Space, true)), Action::TakeMouse);
         run(&mut play, 5);
-        assert_eq!(commands(&play), [Command::Restart]);
+        assert_eq!(
+            commands(&play),
+            [Command::Wind(true), Command::Wind(false), Command::Restart]
+        );
     }
 
     fn menu() -> Play {

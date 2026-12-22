@@ -152,6 +152,14 @@ impl Grid {
     }
 
     pub fn walking_distances(&self, to: Tile) -> Vec<Option<u32>> {
+        self.walking_distances_through(to, |_| true)
+    }
+
+    pub fn walking_distances_through(
+        &self,
+        to: Tile,
+        passable: impl Fn(Tile) -> bool,
+    ) -> Vec<Option<u32>> {
         let mut distances = vec![None; (self.rows * self.columns) as usize];
         if self.blocks_walking(to) {
             return distances;
@@ -160,7 +168,10 @@ impl Grid {
         let mut queue = VecDeque::from([(to, 0_u32)]);
         while let Some((tile, distance)) = queue.pop_front() {
             for next in tile.neighbours() {
-                if !self.blocks_walking(next) && distances[self.index(next)].is_none() {
+                if !self.blocks_walking(next)
+                    && passable(next)
+                    && distances[self.index(next)].is_none()
+                {
                     distances[self.index(next)] = Some(distance + 1);
                     queue.push_back((next, distance + 1));
                 }
@@ -177,7 +188,16 @@ impl Grid {
     }
 
     pub fn next_step(&self, from: Tile, to: Tile) -> Option<Tile> {
-        let distances = self.walking_distances(to);
+        self.next_step_through(from, to, |_| true)
+    }
+
+    pub fn next_step_through(
+        &self,
+        from: Tile,
+        to: Tile,
+        passable: impl Fn(Tile) -> bool,
+    ) -> Option<Tile> {
+        let distances = self.walking_distances_through(to, passable);
         let here = self.distance_in(&distances, from)?;
         from.neighbours().into_iter().find(|next| {
             self.distance_in(&distances, *next)
@@ -199,6 +219,16 @@ impl Grid {
             path.push(tile);
         }
         Some(path)
+    }
+
+    pub fn is_dead_end(&self, tile: Tile) -> bool {
+        !self.blocks_walking(tile)
+            && tile
+                .neighbours()
+                .into_iter()
+                .filter(|next| !self.blocks_walking(*next))
+                .count()
+                <= 1
     }
 
     fn index(&self, tile: Tile) -> usize {

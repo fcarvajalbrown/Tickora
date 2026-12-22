@@ -23,6 +23,10 @@
   "alpha": false,
   "tile_m": 1.5
  },
+ "hide": {
+  "alpha": false,
+  "tile_m": 0.7
+ },
  "iron": {
   "alpha": false,
   "tile_m": 0.9
@@ -43,7 +47,7 @@
   "alpha": false,
   "tile_m": 1.0
  },
- "skin": {
+ "slate": {
   "alpha": false,
   "tile_m": 0.7
  },

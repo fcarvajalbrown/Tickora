@@ -38,16 +38,19 @@ pub const MONSTER_GROWL: &str = "monster_growl";
 pub const MONSTER_EXHALE: &str = "monster_exhale";
 pub const SPUTTER: &str = "generator_sputter";
 pub const DRY_CLICK: &str = "dry_click";
+pub const WINCH_LOOP: &str = "winch_loop";
+pub const WIND_RATCHET: &str = "wind_ratchet";
 
-pub const LOOPS: [&str; 6] = [
+pub const LOOPS: [&str; 7] = [
     LAMP_LOOP,
     GENERATOR_LOOP,
     MONSTER_LOOP,
     MINE_LOOP,
     MONSTER_HUNT_LOOP,
     FUEL_TONE,
+    WINCH_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 22] = [
+pub const ONE_SHOTS: [&str; 23] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -70,6 +73,7 @@ pub const ONE_SHOTS: [&str; 22] = [
     MONSTER_EXHALE,
     SPUTTER,
     DRY_CLICK,
+    WIND_RATCHET,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -174,11 +178,11 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
     match name {
         STEP_WALK => STEP_WALK_WAVS,
         STEP_RUN => STEP_RUN_WAVS,
-        LAMP_CLICK => LAMP_CLICK_WAVS,
+        LAMP_CLICK | WIND_RATCHET => LAMP_CLICK_WAVS,
         LAMP_LOOP => LAMP_LOOP_WAVS,
         GENERATOR_START => GENERATOR_START_WAVS,
         GENERATOR_STOP => GENERATOR_STOP_WAVS,
-        GENERATOR_LOOP => GENERATOR_LOOP_WAVS,
+        GENERATOR_LOOP | WINCH_LOOP => GENERATOR_LOOP_WAVS,
         CAN_PICKUP => CAN_PICKUP_WAVS,
         CAN_POUR => CAN_POUR_WAVS,
         MONSTER_STEP => MONSTER_STEP_WAVS,
@@ -227,7 +231,7 @@ fn source(name: &str) -> Source {
 
 fn attenuation(name: &str) -> Attenuation {
     let (inner, reach) = match name {
-        GENERATOR_LOOP | GENERATOR_START | GENERATOR_STOP => (300, 3_000),
+        GENERATOR_LOOP | GENERATOR_START | GENERATOR_STOP | WINCH_LOOP => (300, 3_000),
         MONSTER_STEP => (200, 2_000),
         MONSTER_LOOP => (150, 1_500),
         MONSTER_ALERT => (300, 4_000),
@@ -248,6 +252,14 @@ fn attenuation(name: &str) -> Attenuation {
 fn variation(name: &str) -> Variation {
     let percent = |value: i64| Fx::from_ratio(value, 100);
     match name {
+        WINCH_LOOP => Variation {
+            gain: (percent(100), percent(100)),
+            pitch: (percent(170), percent(170)),
+        },
+        WIND_RATCHET => Variation {
+            gain: (percent(60), percent(75)),
+            pitch: (percent(150), percent(170)),
+        },
         STEP_WALK | STEP_RUN => Variation {
             gain: (percent(80), percent(100)),
             pitch: (percent(93), percent(107)),

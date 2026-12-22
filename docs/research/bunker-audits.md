@@ -45,3 +45,11 @@ One entry per big change: the same views before and after, beside the closest fr
 - Weaker than the reference: flat facets on every round part, the skin still shows little of the knuckles and nails in this light, there is no glass on the lantern, and the cable into the hole is barely seen from the floor. No powered lamp stands near the can or the lift, so their two lightings look almost alike.
 - Cost: not measured after the change. The heaviest frame in the triangle test has 13,846 triangles against the limit of 25,000.
 - Checked by the builder only.
+
+## Monster
+
+- Looked at: the monster at 12 m, 9 m and 4 m, lamp only and powered, listening, lunging and caught, a walk, eight frames of a right-angle turn, and the caught moment in the game, beside `launch-trailer/038.jpg` and the coal face photo `veta_carbon`.
+- Better: before, a pale upright stick figure with two white cubes for eyes. Now a low four-legged mass with a humped back, thick jointed forelimbs, wet coal hide with relief, shale plates and three broken props. The head sits in the shoulders with no snout, the mouth is a gap with a few broken shards, the two small eyes are uneven and glint only in the lamp beam, and a faint light behind it outlines it from far off. Its paws stay where they land while it walks and stay under it through a turn.
+- Weaker than the reference: the shards still read as teeth, the hide is speckled where the photo has broad planes of shine, at 12 m the eyes carry it more than the outline, and in the game the death fade leaves the caught face almost black.
+- Cost: about 4,200 triangles and one unshadowed point light while it is in the beam past 4.8 m. Frame time not measured, because the machine was in use.
+- Verdict: not yet judged by Felipe.
