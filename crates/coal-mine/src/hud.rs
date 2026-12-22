@@ -1,152 +1,228 @@
-use tickora_mine::Outcome;
-use tickora_render::PixelRect;
-
+use crate::canvas::Canvas;
 use crate::font;
+use crate::screens::{AMBER, DIM, Metrics, TEXT, faded, shadowed};
 
-pub const HINT_TICKS: u64 = 8 * 60;
-pub const HINT: [&str; 2] = [
-    "WASD MOVE  SHIFT RUN  MOUSE LOOK",
-    "F LAMP  E USE  ESC PAUSE",
+pub const GOAL: [&str; 2] = [
+    "Find the shaft lift and get out.",
+    "Something is down here with you.",
 ];
-pub const END_DELAY_TICKS: u64 = 50;
-pub const PAUSED: &str = "PAUSED";
-pub const PAUSED_LINE: &str = "CLICK OR ESC  RESUME   R  RESTART   Q  QUIT";
-pub const RESTART_LINE: &str = "R  RESTART";
-const TEXT: [u8; 4] = [230, 225, 210, 255];
-const SHADOW: [u8; 4] = [0, 0, 0, 200];
+pub const KEY_HINTS: [&str; 2] = [
+    "WASD walk    Shift run    Mouse look",
+    "F lamp    E use    Esc pause",
+];
+pub const CARD_TICKS: u64 = 6 * 60;
+pub const HINT_TICKS: u64 = 13 * 60;
+pub const CANS_TICKS: u64 = 3 * 60;
+const CARD_FADE: u64 = 75;
+const PROMPT_FADE: u32 = 12;
+const CANS_FADE: u64 = 30;
 
-#[derive(Clone, Copy, Debug)]
-pub struct View<'a> {
-    pub outcome: Outcome,
-    pub prompt: Option<&'a str>,
-    pub ticks: u64,
-    pub ticks_since_end: u64,
-    pub paused: bool,
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hud {
+    prompt: Option<&'static str>,
+    level: u32,
+    cans: u32,
+    since_cans: Option<u64>,
 }
 
-pub fn end_title(outcome: Outcome) -> Option<&'static str> {
-    match outcome {
-        Outcome::Playing => None,
-        Outcome::Escaped => Some("YOU MADE IT OUT"),
-        Outcome::Caught => Some("IT FOUND YOU"),
-    }
+fn remaining(age: u64, length: u64, fade: u64) -> f64 {
+    (length.saturating_sub(age) as f64 / fade as f64).min(1.0)
 }
 
-pub fn build(width: u32, height: u32, view: View) -> Vec<PixelRect> {
-    let mut rects = Vec::new();
-    let body = (height / 240).max(1);
-    let title = end_title(view.outcome);
-    let screen = if view.paused {
-        Some((PAUSED, PAUSED_LINE))
-    } else {
-        title
-            .filter(|_| view.ticks_since_end >= END_DELAY_TICKS)
-            .map(|title| (title, RESTART_LINE))
-    };
-    if let Some((title, line)) = screen {
-        rects.push(PixelRect {
-            x0: 0,
-            y0: 0,
-            x1: width,
-            y1: height,
-            color: [0, 0, 0, 170],
-        });
-        centred(&mut rects, title, width, height * 2 / 5, body * 2);
-        centred(&mut rects, line, width, height * 3 / 5, body);
-        return rects;
-    }
-    if title.is_some() {
-        return rects;
-    }
-    if let Some(prompt) = view.prompt {
-        centred(&mut rects, prompt, width, height * 5 / 6, body);
-    }
-    if view.ticks < HINT_TICKS {
-        for (index, line) in HINT.iter().enumerate() {
-            let y = height / 12 + index as u32 * (font::GLYPH_HEIGHT + 4) * body;
-            centred(&mut rects, line, width, y, body);
+fn sentence(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().map(|c| c.to_ascii_uppercase());
+    first
+        .into_iter()
+        .chain(letters.map(|c| c.to_ascii_lowercase()))
+        .collect()
+}
+
+impl Hud {
+    pub fn tick(&mut self, prompt: Option<&'static str>, cans: u32) {
+        match prompt {
+            Some(_) => {
+                if self.prompt != prompt {
+                    self.level = 0;
+                    self.prompt = prompt;
+                }
+                self.level = (self.level + 1).min(PROMPT_FADE);
+            }
+            None => self.level = self.level.saturating_sub(1),
+        }
+        self.since_cans = self.since_cans.map(|age| age + 1);
+        if cans != self.cans {
+            self.cans = cans;
+            self.since_cans = Some(0);
         }
     }
-    rects
+
+    pub fn draw(&self, canvas: &mut Canvas, run_ticks: u64) {
+        let metrics = Metrics::new(canvas.width, canvas.height);
+        let (width, height) = (canvas.width as i32, canvas.height as i32);
+        let card = remaining(run_ticks, CARD_TICKS, CARD_FADE);
+        if card > 0.0 {
+            for (index, (line, color)) in GOAL.iter().zip([TEXT, DIM]).enumerate() {
+                let wanted = [metrics.body, metrics.small][index];
+                let face = font::fitted(wanted, line, 0, canvas.width * 9 / 10);
+                let x = (width - face.width(line, 0) as i32) / 2;
+                let y = height * 22 / 100 + index as i32 * metrics.body as i32 * 3 / 2;
+                shadowed(canvas, face, line, (x, y), 0, faded(color, card));
+            }
+        }
+        let hints = remaining(run_ticks, HINT_TICKS, CARD_FADE);
+        if hints > 0.0 {
+            hint_lines(canvas, &metrics, faded(DIM, hints));
+        }
+        if let Some(prompt) = self.prompt
+            && self.level > 0
+        {
+            let alpha = f64::from(self.level) / f64::from(PROMPT_FADE);
+            draw_prompt(canvas, &metrics, prompt, alpha);
+        }
+        if let Some(age) = self.since_cans {
+            let alpha = remaining(age, CANS_TICKS, CANS_FADE);
+            let text = format!("Fuel cans  {}", self.cans);
+            let face = font::face(metrics.small);
+            let x = width - metrics.margin - face.width(&text, 0) as i32;
+            let y = height * 82 / 100;
+            shadowed(canvas, face, &text, (x, y), 0, faded(TEXT, alpha));
+        }
+    }
 }
 
-fn centred(rects: &mut Vec<PixelRect>, text: &str, width: u32, y: u32, wanted: u32) {
-    let mut scale = wanted;
-    while scale > 1 && font::width(text, scale) > width {
-        scale -= 1;
+pub fn hint_lines(canvas: &mut Canvas, metrics: &Metrics, color: [u8; 4]) {
+    for (index, line) in KEY_HINTS.iter().enumerate() {
+        let face = font::fitted(metrics.small, line, 0, canvas.width * 19 / 20);
+        let x = (canvas.width as i32 - face.width(line, 0) as i32) / 2;
+        let size = face.size as i32;
+        let first = (canvas.height as i32 * 89 / 100).min(canvas.height as i32 - size * 3);
+        let y = first + index as i32 * size * 3 / 2;
+        shadowed(canvas, face, line, (x, y), 0, color);
     }
-    let x = width.saturating_sub(font::width(text, scale)) / 2;
-    let offset = (scale / 2).max(1);
-    rects.extend(font::layout(text, x + offset, y + offset, scale, SHADOW));
-    rects.extend(font::layout(text, x, y, scale, TEXT));
+}
+
+fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, prompt: &str, alpha: f64) {
+    let (key, action) = match prompt.split_once("  ") {
+        Some((key, action)) => (Some(key), sentence(action)),
+        None => (None, sentence(prompt)),
+    };
+    let face = font::fitted(metrics.body, &action, 0, canvas.width * 3 / 4);
+    let pad = face.cap as i32 * 3 / 5;
+    let key_width = key.map_or(0, |key| face.width(key, 0) as i32 + 2 * pad);
+    let gap = key.map_or(0, |_| pad * 2);
+    let total = key_width + gap + face.width(&action, 0) as i32;
+    let x = (canvas.width as i32 - total) / 2;
+    let y = canvas.height as i32 * 74 / 100;
+    canvas.fill(
+        (x - pad, y - 2 * pad),
+        (x + total + pad, y + face.cap as i32 + 2 * pad),
+        faded([0, 0, 0, 150], alpha),
+    );
+    if let Some(key) = key {
+        let line = (metrics.height / 540).max(1) as i32;
+        let (top, bottom) = (y - pad, y + face.cap as i32 + pad);
+        let color = faded(AMBER, alpha * 0.8);
+        canvas.fill(
+            (x, top),
+            (x + key_width, bottom),
+            faded([0, 0, 0, 150], alpha),
+        );
+        canvas.fill((x, top), (x + key_width, top + line), color);
+        canvas.fill((x, bottom - line), (x + key_width, bottom), color);
+        canvas.fill((x, top + line), (x + line, bottom - line), color);
+        canvas.fill(
+            (x + key_width - line, top + line),
+            (x + key_width, bottom - line),
+            color,
+        );
+        shadowed(canvas, face, key, (x + pad, y), 0, faded(AMBER, alpha));
+    }
+    shadowed(
+        canvas,
+        face,
+        &action,
+        (x + key_width + gap, y),
+        0,
+        faded(TEXT, alpha),
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const PLAYING: View = View {
-        outcome: Outcome::Playing,
-        prompt: None,
-        ticks: HINT_TICKS,
-        ticks_since_end: 0,
-        paused: false,
-    };
-
-    #[test]
-    fn nothing_is_drawn_without_a_prompt_after_the_hint() {
-        let quiet = PLAYING;
-        let drawn = |view| !build(1280, 720, view).is_empty();
-        assert!(!drawn(quiet));
-        assert!(drawn(View { ticks: 0, ..quiet }));
-        assert!(drawn(View {
-            prompt: Some("E  TAKE"),
-            ..quiet
-        }));
-        assert!(drawn(View {
-            paused: true,
-            ..quiet
-        }));
+    fn drawn(hud: &Hud, ticks: u64) -> usize {
+        let mut canvas = Canvas::new(1280, 720);
+        hud.draw(&mut canvas, ticks);
+        canvas.rects.len()
     }
 
     #[test]
-    fn the_end_screen_waits_so_the_catch_is_seen() {
-        let caught = View {
-            outcome: Outcome::Caught,
-            ..PLAYING
-        };
-        assert!(build(1280, 720, caught).is_empty());
-        let later = View {
-            ticks_since_end: END_DELAY_TICKS,
-            ..caught
-        };
-        assert!(!build(1280, 720, later).is_empty());
+    fn the_card_and_hints_fade_and_then_nothing_is_left() {
+        let hud = Hud::default();
+        assert!(drawn(&hud, 0) > drawn(&hud, CARD_TICKS));
+        assert!(drawn(&hud, CARD_TICKS) > 0);
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
     }
 
     #[test]
-    fn text_stays_inside_small_and_large_windows() {
-        for (width, height) in [(320, 240), (1280, 720), (2048, 1152)] {
-            for outcome in [Outcome::Playing, Outcome::Escaped, Outcome::Caught] {
-                for paused in [false, true] {
-                    let view = View {
-                        outcome,
-                        prompt: Some("E  POUR FUEL"),
-                        ticks: 0,
-                        ticks_since_end: END_DELAY_TICKS,
-                        paused,
-                    };
-                    for rect in build(width, height, view) {
-                        assert!(rect.x1 <= width && rect.y1 <= height, "{rect:?}");
-                    }
+    fn a_prompt_fades_in_and_out() {
+        let mut hud = Hud::default();
+        let level = |hud: &Hud| hud.level;
+        hud.tick(Some("E  POUR FUEL"), 0);
+        assert_eq!(level(&hud), 1);
+        for _ in 0..40 {
+            hud.tick(Some("E  POUR FUEL"), 0);
+        }
+        assert_eq!(level(&hud), PROMPT_FADE);
+        assert!(drawn(&hud, HINT_TICKS) > 0);
+        hud.tick(None, 0);
+        assert_eq!(level(&hud), PROMPT_FADE - 1);
+        for _ in 0..40 {
+            hud.tick(None, 0);
+        }
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
+    }
+
+    #[test]
+    fn the_can_count_shows_only_after_it_changes() {
+        let mut hud = Hud::default();
+        hud.tick(None, 0);
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
+        hud.tick(None, 1);
+        assert!(drawn(&hud, HINT_TICKS) > 0);
+        for _ in 0..CANS_TICKS {
+            hud.tick(None, 1);
+        }
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
+        hud.tick(None, 0);
+        assert!(drawn(&hud, HINT_TICKS) > 0);
+    }
+
+    #[test]
+    fn the_card_prompt_and_count_fit_every_frame() {
+        for (width, height) in [(320, 240), (1280, 720), (2048, 1152), (720, 1280)] {
+            for prompt in [
+                "E  PICK UP FUEL",
+                "E  START GENERATOR",
+                "E  STOP GENERATOR",
+                "NO FUEL",
+            ] {
+                let mut hud = Hud::default();
+                for _ in 0..PROMPT_FADE {
+                    hud.tick(Some(prompt), 4);
                 }
+                let mut canvas = Canvas::new(width, height);
+                hud.draw(&mut canvas, 0);
+                assert_eq!(canvas.spilled, 0, "{prompt} {width}x{height}");
             }
         }
     }
 
     #[test]
-    fn end_screens_have_their_titles() {
-        assert_eq!(end_title(Outcome::Escaped), Some("YOU MADE IT OUT"));
-        assert_eq!(end_title(Outcome::Caught), Some("IT FOUND YOU"));
-        assert_eq!(end_title(Outcome::Playing), None);
+    fn prompts_read_as_sentences() {
+        assert_eq!(sentence("PICK UP FUEL"), "Pick up fuel");
+        assert_eq!(sentence(""), "");
     }
 }

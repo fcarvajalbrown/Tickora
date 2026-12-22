@@ -197,6 +197,13 @@ def check_steps(steps):
             raise ValueError(f"unknown key {value!r}")
 
 
+def game_arguments(options):
+    name = os.path.basename(options.exe).lower()
+    if name.startswith("coal-mine") and "--skip-menu" not in options.arguments:
+        return ["--skip-menu", *options.arguments]
+    return options.arguments
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Launch a game and drive it with real keyboard and mouse input."
@@ -210,7 +217,7 @@ def main():
     with open(options.steps, encoding="utf-8") as handle:
         steps = json.load(handle)
     check_steps(steps)
-    probe = Probe(subprocess.Popen([os.path.abspath(options.exe), *options.arguments]))
+    probe = Probe(subprocess.Popen([os.path.abspath(options.exe), *game_arguments(options)]))
     try:
         probe.find_window(20)
         probe.bring_to_foreground(5)

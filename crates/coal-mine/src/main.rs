@@ -47,7 +47,7 @@ fn measure_headless(options: &Options, seconds: f64) -> Result<(), String> {
         chosen => chosen,
     };
     let seed = options.seed.unwrap_or(1);
-    let text = measure::headless(seed, options.size, seconds, choice)?;
+    let text = measure::headless(seed, options.window_size(), seconds, choice)?;
     print!("{text}");
     Ok(())
 }

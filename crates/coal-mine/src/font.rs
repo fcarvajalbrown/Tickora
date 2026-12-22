@@ -1,147 +1,190 @@
-use tickora_render::PixelRect;
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
 
-pub const GLYPH_WIDTH: u32 = 5;
-pub const GLYPH_HEIGHT: u32 = 7;
-pub const ADVANCE: u32 = GLYPH_WIDTH + 1;
+use crate::canvas::Canvas;
 
-pub type Glyph = [u8; GLYPH_HEIGHT as usize];
+const BAKED: &[u8] = include_bytes!("../assets/type.bin");
+const FALLBACK: char = '?';
 
-#[rustfmt::skip]
-pub fn glyph(character: char) -> Glyph {
-    match character.to_ascii_uppercase() {
-        ' ' => [0, 0, 0, 0, 0, 0, 0],
-        'A' => [0b01110, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'B' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10001, 0b10001, 0b11110],
-        'C' => [0b01110, 0b10001, 0b10000, 0b10000, 0b10000, 0b10001, 0b01110],
-        'D' => [0b11110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b11110],
-        'E' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b11111],
-        'F' => [0b11111, 0b10000, 0b10000, 0b11110, 0b10000, 0b10000, 0b10000],
-        'G' => [0b01110, 0b10001, 0b10000, 0b10111, 0b10001, 0b10001, 0b01111],
-        'H' => [0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001],
-        'I' => [0b01110, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        'J' => [0b00111, 0b00010, 0b00010, 0b00010, 0b00010, 0b10010, 0b01100],
-        'K' => [0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001],
-        'L' => [0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111],
-        'M' => [0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001],
-        'N' => [0b10001, 0b10001, 0b11001, 0b10101, 0b10011, 0b10001, 0b10001],
-        'O' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'P' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10000, 0b10000, 0b10000],
-        'Q' => [0b01110, 0b10001, 0b10001, 0b10001, 0b10101, 0b10010, 0b01101],
-        'R' => [0b11110, 0b10001, 0b10001, 0b11110, 0b10100, 0b10010, 0b10001],
-        'S' => [0b01111, 0b10000, 0b10000, 0b01110, 0b00001, 0b00001, 0b11110],
-        'T' => [0b11111, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
-        'U' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01110],
-        'V' => [0b10001, 0b10001, 0b10001, 0b10001, 0b10001, 0b01010, 0b00100],
-        'W' => [0b10001, 0b10001, 0b10001, 0b10101, 0b10101, 0b10101, 0b01010],
-        'X' => [0b10001, 0b10001, 0b01010, 0b00100, 0b01010, 0b10001, 0b10001],
-        'Y' => [0b10001, 0b10001, 0b01010, 0b00100, 0b00100, 0b00100, 0b00100],
-        'Z' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0b11111],
-        '0' => [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
-        '1' => [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-        '2' => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111],
-        '3' => [0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110],
-        '4' => [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-        '5' => [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-        '6' => [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
-        '7' => [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-        '8' => [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-        '9' => [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
-        '.' => [0, 0, 0, 0, 0, 0b01100, 0b01100],
-        ',' => [0, 0, 0, 0, 0b01100, 0b00100, 0b01000],
-        ':' => [0, 0b01100, 0b01100, 0, 0b01100, 0b01100, 0],
-        ';' => [0, 0b01100, 0b01100, 0, 0b01100, 0b00100, 0b01000],
-        '!' => [0b00100, 0b00100, 0b00100, 0b00100, 0b00100, 0, 0b00100],
-        '-' => [0, 0, 0, 0b11111, 0, 0, 0],
-        '+' => [0, 0b00100, 0b00100, 0b11111, 0b00100, 0b00100, 0],
-        '\'' => [0b00100, 0b00100, 0b01000, 0, 0, 0, 0],
-        '"' => [0b01010, 0b01010, 0b01010, 0, 0, 0, 0],
-        '/' => [0, 0b00001, 0b00010, 0b00100, 0b01000, 0b10000, 0],
-        '(' => [0b00010, 0b00100, 0b01000, 0b01000, 0b01000, 0b00100, 0b00010],
-        ')' => [0b01000, 0b00100, 0b00010, 0b00010, 0b00010, 0b00100, 0b01000],
-        '[' => [0b01110, 0b01000, 0b01000, 0b01000, 0b01000, 0b01000, 0b01110],
-        ']' => [0b01110, 0b00010, 0b00010, 0b00010, 0b00010, 0b00010, 0b01110],
-        '=' => [0, 0, 0b11111, 0, 0b11111, 0, 0],
-        '_' => [0, 0, 0, 0, 0, 0, 0b11111],
-        '%' => [0b11000, 0b11001, 0b00010, 0b00100, 0b01000, 0b10011, 0b00011],
-        _ => [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0, 0b00100],
+#[derive(Clone, Copy, Debug)]
+struct Run {
+    dx: i32,
+    dy: i32,
+    width: i32,
+    height: i32,
+    alpha: u8,
+}
+
+#[derive(Debug)]
+struct Glyph {
+    advance: u32,
+    runs: Vec<Run>,
+}
+
+#[derive(Debug)]
+pub struct Face {
+    pub size: u32,
+    pub line: u32,
+    cap_top: i32,
+    pub cap: u32,
+    glyphs: BTreeMap<char, Glyph>,
+}
+
+impl Face {
+    fn glyph(&self, character: char) -> &Glyph {
+        self.glyphs
+            .get(&character)
+            .unwrap_or_else(|| &self.glyphs[&FALLBACK])
     }
-}
 
-pub fn width(text: &str, scale: u32) -> u32 {
-    let characters = text.chars().count() as u32;
-    (characters * ADVANCE).saturating_sub(ADVANCE - GLYPH_WIDTH) * scale
-}
+    pub fn has(&self, character: char) -> bool {
+        self.glyphs.contains_key(&character)
+    }
 
-pub fn layout(text: &str, x: u32, y: u32, scale: u32, color: [u8; 4]) -> Vec<PixelRect> {
-    let mut rects = Vec::new();
-    for (index, character) in text.chars().enumerate() {
-        let left = x + index as u32 * ADVANCE * scale;
-        for (row, bits) in glyph(character).into_iter().enumerate() {
-            let top = y + row as u32 * scale;
-            let lit =
-                |column: u32| column < GLYPH_WIDTH && bits & (1 << (GLYPH_WIDTH - 1 - column)) != 0;
-            let mut column = 0;
-            while column < GLYPH_WIDTH {
-                if !lit(column) {
-                    column += 1;
-                    continue;
-                }
-                let start = column;
-                while lit(column) {
-                    column += 1;
-                }
-                rects.push(PixelRect {
-                    x0: left + start * scale,
-                    y0: top,
-                    x1: left + column * scale,
-                    y1: top + scale,
-                    color,
-                });
+    pub fn width(&self, text: &str, tracking: u32) -> u32 {
+        let advances: u32 = text.chars().map(|c| self.glyph(c).advance + tracking).sum();
+        advances.saturating_sub(tracking)
+    }
+
+    pub fn draw(
+        &self,
+        canvas: &mut Canvas,
+        text: &str,
+        (x, y): (i32, i32),
+        tracking: u32,
+        color: [u8; 4],
+    ) {
+        if canvas.dry {
+            return;
+        }
+        let mut left = x;
+        let top = y - self.cap_top;
+        for character in text.chars() {
+            let glyph = self.glyph(character);
+            for run in &glyph.runs {
+                let alpha = (u32::from(color[3]) * u32::from(run.alpha) + 127) / 255;
+                canvas.fill(
+                    (left + run.dx, top + run.dy),
+                    (left + run.dx + run.width, top + run.dy + run.height),
+                    [color[0], color[1], color[2], alpha as u8],
+                );
             }
+            left += (glyph.advance + tracking) as i32;
         }
     }
-    rects
+}
+
+struct Reader(&'static [u8]);
+
+impl Reader {
+    fn take<const N: usize>(&mut self) -> [u8; N] {
+        let (head, rest) = self
+            .0
+            .split_first_chunk::<N>()
+            .expect("the baked font is complete");
+        self.0 = rest;
+        *head
+    }
+
+    fn byte(&mut self) -> u8 {
+        self.take::<1>()[0]
+    }
+
+    fn short(&mut self) -> u16 {
+        u16::from_le_bytes(self.take())
+    }
+
+    fn face(&mut self) -> Face {
+        let size = u32::from(self.short());
+        let line = u32::from(self.byte());
+        let cap_top = i32::from(self.byte());
+        let cap = u32::from(self.byte());
+        let count = self.short();
+        let glyphs = (0..count)
+            .map(|_| {
+                let character = char::from_u32(u32::from_le_bytes(self.take()))
+                    .expect("the baked font holds characters");
+                let advance = u32::from(self.byte());
+                let runs = (0..self.short())
+                    .map(|_| Run {
+                        dx: i32::from(self.byte() as i8),
+                        dy: i32::from(i16::from_le_bytes(self.take())),
+                        width: i32::from(self.byte()),
+                        height: i32::from(self.byte()),
+                        alpha: self.byte(),
+                    })
+                    .collect();
+                (character, Glyph { advance, runs })
+            })
+            .collect();
+        Face {
+            size,
+            line,
+            cap_top,
+            cap,
+            glyphs,
+        }
+    }
+}
+
+static FACES: LazyLock<Vec<Face>> = LazyLock::new(|| {
+    let mut reader = Reader(BAKED);
+    assert_eq!(&reader.take::<4>(), b"TKTY", "the baked font has its magic");
+    let count = reader.byte();
+    (0..count).map(|_| reader.face()).collect()
+});
+
+pub fn faces() -> &'static [Face] {
+    &FACES
+}
+
+pub fn face(wanted: u32) -> &'static Face {
+    FACES
+        .iter()
+        .rev()
+        .find(|face| face.size <= wanted)
+        .unwrap_or(&FACES[0])
+}
+
+pub fn fitted(wanted: u32, text: &str, tracking: u32, room: u32) -> &'static Face {
+    FACES
+        .iter()
+        .rev()
+        .find(|face| face.size <= wanted && face.width(text, tracking) <= room)
+        .unwrap_or(&FACES[0])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    const WHITE: [u8; 4] = [255; 4];
-
     #[test]
-    fn a_dash_is_one_run_in_the_middle_row() {
-        assert_eq!(
-            layout("-", 10, 20, 2, WHITE),
-            [PixelRect {
-                x0: 10,
-                y0: 26,
-                x1: 20,
-                y1: 28,
-                color: WHITE
-            }]
-        );
-    }
-
-    #[test]
-    fn glyphs_advance_by_six_columns() {
-        let one = layout("I", 0, 0, 3, WHITE);
-        let two = layout(" I", 0, 0, 3, WHITE);
-        assert_eq!(two.len(), one.len());
-        assert!(one.iter().zip(&two).all(|(a, b)| b.x0 == a.x0 + 18));
-        assert_eq!(width("AB", 3), 33);
-        assert_eq!(width("", 3), 0);
-    }
-
-    #[test]
-    fn letters_and_digits_are_drawn_and_distinct() {
-        let all: Vec<Glyph> = ('A'..='Z').chain('0'..='9').map(glyph).collect();
-        for (index, first) in all.iter().enumerate() {
-            assert!(first.iter().any(|&bits| bits != 0));
-            assert!(first.iter().all(|&bits| bits < 32));
-            assert!(!all[index + 1..].contains(first));
+    fn every_size_has_the_printable_characters_and_grows() {
+        let mut previous = 0;
+        for face in faces() {
+            assert!((32..127u8).all(|code| face.has(char::from(code))));
+            let spanish = "\u{c1}\u{c9}\u{cd}\u{d3}\u{da}\u{d1}\u{dc}\u{e1}\u{e9}\u{ed}\u{f3}\u{fa}\u{f1}\u{fc}\u{a1}\u{bf}";
+            assert!(spanish.chars().all(|c| face.has(c)));
+            assert!(face.has('\u{f8}') && face.has('\u{a9}'));
+            assert!(face.size > previous && face.cap > 0);
+            previous = face.size;
         }
-        assert_eq!(glyph('a'), glyph('A'));
-        assert_eq!(glyph('~'), glyph('?'));
+    }
+
+    #[test]
+    fn a_wanted_size_picks_the_largest_face_that_fits() {
+        assert_eq!(face(1).size, faces()[0].size);
+        assert_eq!(face(29).size, 28);
+        let narrow = fitted(100, "COAL MINE", 0, 200);
+        assert!(narrow.width("COAL MINE", 0) <= 200 && narrow.size < 100);
+    }
+
+    #[test]
+    fn text_is_smooth_edged_and_clipped_to_the_frame() {
+        let mut canvas = Canvas::new(64, 32);
+        face(28).draw(&mut canvas, "Og", (-5, 20), 0, [255; 4]);
+        assert!(canvas.rects.iter().any(|r| r.color[3] < 255));
+        assert!(canvas.rects.iter().any(|r| r.color[3] == 255));
+        assert!(canvas.rects.iter().all(|r| r.x1 <= 64 && r.y1 <= 32));
     }
 }

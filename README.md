@@ -31,6 +31,8 @@ cargo run --release -p coal-mine
 
 You need the [Rust toolchain](https://rustup.rs). On Windows that includes the Visual Studio C++ Build Tools. On Linux the game runs without sound unless you install the ALSA headers and add `--features alsa`.
 
+The game opens on its main menu, under the title El Chiflón del Diablo, the mine in Lota, Chile, that it is set in. Menus take the arrows or W and S, Enter and Esc, or the mouse.
+
 | Key | Action |
 | --- | --- |
 | W A S D | Walk |
@@ -38,8 +40,19 @@ You need the [Rust toolchain](https://rustup.rs). On Windows that includes the V
 | Shift | Run, which is loud |
 | F | Lamp on or off; it hisses, and it makes you easy to see |
 | E | Pick up fuel, pour it into the generator, start or stop the generator |
-| Esc | Pause. While paused: Esc or a click resumes, R restarts, Q quits |
-| R | Restart, after an ending or while paused |
+| Esc | Pause, and resume |
+| R | Restart after an ending; while paused it asks first |
+| Q | While paused, quit; it asks first |
+
+Settings has brightness with a calibration picture, volume, mouse sensitivity, inverted Y, hold or toggle run and fullscreen. They are saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
+
+| Option | Effect |
+| --- | --- |
+| `--skip-menu` | Start playing at once; `--seed` and `--measure` do the same |
+| `--seed N` | Seed of the run |
+| `--sensitivity F` | Mouse sensitivity multiplier |
+| `--windowed-size WxH` | A window of this size instead of fullscreen |
+| `--mute` | Start silent |
 
 - The generator lights the tunnels until its fuel runs out. There are cans in the side tunnels.
 - Lit tunnels show you the way, and they show you to the monster. In the dark it only sees you up close.

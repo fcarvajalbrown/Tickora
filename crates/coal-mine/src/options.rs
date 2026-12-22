@@ -1,42 +1,33 @@
 use std::path::PathBuf;
 
+pub const DEFAULT_WINDOW: (u32, u32) = (1280, 720);
+
 pub const HELP: &str = "coal-mine [options]
   --seed N                 seed of the run (default: from the clock)
-  --sensitivity F          mouse sensitivity multiplier (default 1)
-  --windowed-size WxH      window size in pixels (default 1280x720)
-  --mute                   no audio
+  --skip-menu              start playing at once; --seed and --measure do too
+  --sensitivity F          mouse sensitivity multiplier (default: the saved setting, or 1)
+  --windowed-size WxH      window of this size, not fullscreen (default 1280x720)
+  --mute                   start silent; with --measure, open no audio at all
   --measure SECONDS        run without vsync, print frame times and exit
   --headless               with --measure: draw offscreen, no window, no audio
   --replay PATH            replay a saved .tkil headless and compare hashes
   --help                   this text
 Keys: WASD move, Shift run, mouse look, F lamp, E use.
-Esc pauses; while paused, Esc or a click resumes, R restarts and Q quits.";
+Menus: arrows or W and S, Enter, Esc, or the mouse.
+Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
+Settings are saved in work/settings.txt; these options win over them.";
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pub seed: Option<u64>,
-    pub sensitivity: f64,
-    pub size: (u32, u32),
+    pub sensitivity: Option<f64>,
+    pub size: Option<(u32, u32)>,
+    pub skip_menu: bool,
     pub mute: bool,
     pub measure: Option<f64>,
     pub headless: bool,
     pub replay: Option<PathBuf>,
     pub help: bool,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Options {
-            seed: None,
-            sensitivity: 1.0,
-            size: (1280, 720),
-            mute: false,
-            measure: None,
-            headless: false,
-            replay: None,
-            help: false,
-        }
-    }
 }
 
 pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
@@ -56,9 +47,10 @@ pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Options, Str
                         .map_err(|_| format!("--seed must be a whole number, got {text:?}"))?,
                 );
             }
-            "--sensitivity" => options.sensitivity = positive(&name, &value()?)?,
+            "--sensitivity" => options.sensitivity = Some(positive(&name, &value()?)?),
             "--measure" => options.measure = Some(positive(&name, &value()?)?),
-            "--windowed-size" => options.size = size(&value()?)?,
+            "--windowed-size" => options.size = Some(size(&value()?)?),
+            "--skip-menu" => options.skip_menu = true,
             "--replay" => options.replay = Some(PathBuf::from(value()?)),
             "--mute" => options.mute = true,
             "--headless" => options.headless = true,
@@ -70,6 +62,16 @@ pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Options, Str
         return Err("--headless only goes with --measure".to_string());
     }
     Ok(options)
+}
+
+impl Options {
+    pub fn opens_menu(&self) -> bool {
+        !self.skip_menu && self.seed.is_none() && self.measure.is_none()
+    }
+
+    pub fn window_size(&self) -> (u32, u32) {
+        self.size.unwrap_or(DEFAULT_WINDOW)
+    }
 }
 
 fn positive(name: &str, text: &str) -> Result<f64, String> {
@@ -102,15 +104,16 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --help",
+            "--seed 4 --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
             options,
             Options {
                 seed: Some(4),
-                sensitivity: 1.5,
-                size: (800, 600),
+                sensitivity: Some(1.5),
+                size: Some((800, 600)),
+                skip_menu: true,
                 mute: true,
                 measure: Some(10.0),
                 headless: true,
@@ -118,6 +121,20 @@ mod tests {
                 help: true,
             }
         );
+    }
+
+    #[test]
+    fn only_a_plain_start_opens_the_menu() {
+        assert!(run("").unwrap().opens_menu());
+        assert!(run("--mute --sensitivity 2").unwrap().opens_menu());
+        for line in [
+            "--seed 3",
+            "--skip-menu",
+            "--measure 2",
+            "--measure 2 --headless",
+        ] {
+            assert!(!run(line).unwrap().opens_menu(), "{line}");
+        }
     }
 
     #[test]
