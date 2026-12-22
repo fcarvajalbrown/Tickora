@@ -23,6 +23,7 @@ pub struct Hud {
     level: u32,
     cans: u32,
     since_cans: Option<u64>,
+    working: Option<(u32, u32)>,
 }
 
 fn remaining(age: u64, length: u64, fade: u64) -> f64 {
@@ -39,6 +40,10 @@ fn sentence(text: &str) -> String {
 }
 
 impl Hud {
+    pub fn work(&mut self, done_of_total: Option<(u32, u32)>) {
+        self.working = done_of_total;
+    }
+
     pub fn tick(&mut self, prompt: Option<&'static str>, cans: u32) {
         match prompt {
             Some(_) => {
@@ -80,6 +85,9 @@ impl Hud {
             let alpha = f64::from(self.level) / f64::from(PROMPT_FADE);
             draw_prompt(canvas, &metrics, prompt, alpha);
         }
+        if let Some((done, total)) = self.working {
+            draw_bar(canvas, &metrics, done, total);
+        }
         if let Some(age) = self.since_cans {
             let alpha = remaining(age, CANS_TICKS, CANS_FADE);
             let text = format!("Fuel cans  {}", self.cans);
@@ -100,6 +108,16 @@ pub fn hint_lines(canvas: &mut Canvas, metrics: &Metrics, color: [u8; 4]) {
         let y = first + index as i32 * size * 3 / 2;
         shadowed(canvas, face, line, (x, y), 0, color);
     }
+}
+
+fn draw_bar(canvas: &mut Canvas, metrics: &Metrics, done: u32, total: u32) {
+    let width = canvas.width as i32 / 6;
+    let thick = (metrics.height as i32 / 216).max(3);
+    let x = (canvas.width as i32 - width) / 2;
+    let y = canvas.height as i32 * 74 / 100 + metrics.body as i32 * 2;
+    let filled = (i64::from(width) * i64::from(done.min(total)) / i64::from(total.max(1))) as i32;
+    canvas.fill((x, y), (x + width, y + thick), [0, 0, 0, 150]);
+    canvas.fill((x, y), (x + filled, y + thick), faded(AMBER, 0.9));
 }
 
 fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, prompt: &str, alpha: f64) {
@@ -182,6 +200,25 @@ mod tests {
         for _ in 0..40 {
             hud.tick(None, 0);
         }
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
+    }
+
+    #[test]
+    fn the_work_bar_grows_with_the_work_and_fits_every_frame() {
+        for (width, height) in [(320, 240), (1280, 720), (2048, 1152), (720, 1280)] {
+            let widest = |done| {
+                let mut hud = Hud::default();
+                hud.work(Some((done, 10)));
+                let mut canvas = Canvas::new(width, height);
+                hud.draw(&mut canvas, HINT_TICKS);
+                assert_eq!(canvas.spilled, 0, "{width}x{height}");
+                canvas.rects.len()
+            };
+            assert!(widest(5) > widest(0));
+        }
+        let mut hud = Hud::default();
+        hud.work(Some((3, 10)));
+        hud.work(None);
         assert_eq!(drawn(&hud, HINT_TICKS), 0);
     }
 

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use tickora_mine::component::Player;
 use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3};
@@ -64,6 +65,16 @@ pub struct Play {
     quitting: bool,
     unpausable: bool,
     record: Option<Record>,
+}
+
+fn working(mine: &Mine) -> Option<(u32, u32)> {
+    if mine.winching() {
+        Some(mine.winch_fraction())
+    } else if mine.get::<Player>(mine.player()).winding {
+        Some(mine.lamp_charge())
+    } else {
+        None
+    }
 }
 
 pub fn key_for(code: KeyCode) -> Option<Key> {
@@ -476,6 +487,7 @@ impl Play {
             }
             self.hud
                 .tick(self.game.mine().prompt(), self.game.cans_carried());
+            self.hud.work(working(self.game.mine()));
             on_tick(self.game.mine(), restarted);
             if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
                 self.menu.selected = 0;
