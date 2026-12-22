@@ -36,3 +36,11 @@ One entry per big change: the same views before and after, beside the closest fr
 - Weaker than the reference: the middle of the beam is still too bright on a near wall, and nothing drifts in the air.
 - Cost: median 4.4 ms before and 6.0 ms after at 1920x1080 on the RTX 3060, measured with the machine quiet. After all merges it measured 7.0 to 7.2 ms while another build was running.
 - Verdict: accepted.
+
+## Monster
+
+- Looked at: the monster at 12 m, 9 m and 4 m, lamp only and powered, listening, lunging and caught, and eight walk poses, beside `launch-trailer/038.jpg` and the coal face photo `veta_carbon`.
+- Better: before, a pale upright stick figure with two white cubes for eyes. Now a low four-legged mass with a humped back, thick jointed forelimbs, near-black faceted hide, shale plates, three broken props and a jaw that opens on the lunge. Its paws stay where they land while it walks.
+- Weaker than the reference: flat facets read as low-poly from the side, the hide shows no wetness beyond facet glints, and at 12 m with only the lamp it is very hard to see.
+- Cost: about 4,100 triangles. Frame time not measured, because the machine was in use.
+- Verdict: not yet judged by Felipe.
