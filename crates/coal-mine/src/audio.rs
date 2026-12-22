@@ -16,6 +16,7 @@ mod device {
         ring: Arc<Mutex<Ring>>,
         resampler: Resampler,
         mixer: Mixer,
+        gain: f32,
     }
 
     impl Output {
@@ -39,7 +40,12 @@ mod device {
                 ring,
                 resampler: Resampler::new(mixer.format().sample_rate(), config.sample_rate),
                 mixer,
+                gain: 1.0,
             })
+        }
+
+        pub fn set_gain(&mut self, gain: f32) {
+            self.gain = gain;
         }
 
         pub fn tick(&mut self, mine: &Mine, restarted: bool) {
@@ -47,12 +53,12 @@ mod device {
                 self.mixer = sounds::mixer();
             }
             let block = self.mixer.render(mine.world());
-            let scale = FULL_SCALE as f32;
+            let scale = self.gain / FULL_SCALE as f32;
             let frames = self.resampler.push(
                 block
                     .frames
                     .iter()
-                    .map(|frame| frame.map(|value| value as f32 / scale)),
+                    .map(|frame| frame.map(|value| value as f32 * scale)),
             );
             self.ring
                 .lock()
@@ -103,6 +109,8 @@ mod device {
             Err("this build has no audio output (on Linux build with --features alsa)".to_string())
         }
 
+        pub fn set_gain(&mut self, _gain: f32) {}
+
         pub fn tick(&mut self, _mine: &Mine, _restarted: bool) {}
     }
 }
@@ -110,6 +118,12 @@ mod device {
 pub struct Audio(Option<device::Output>);
 
 impl Audio {
+    pub fn set_gain(&mut self, gain: f32) {
+        if let Some(output) = &mut self.0 {
+            output.set_gain(gain);
+        }
+    }
+
     pub fn open(mute: bool) -> Self {
         if mute {
             return Audio(None);

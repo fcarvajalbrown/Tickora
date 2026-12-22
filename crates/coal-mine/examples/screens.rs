@@ -2,31 +2,38 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
+use coal_mine::canvas::Canvas;
+use coal_mine::hud::{self, Hud};
+use coal_mine::menu::View;
 use coal_mine::play::{KeyInput, Play};
-use tickora_mine::Outcome;
-use tickora_render::{AdapterChoice, Display, OffscreenSurface, Renderer, ViewMode};
+use coal_mine::screens::{self, Info, Summary};
+use tickora_mine::component::Generator;
+use tickora_mine::{Eye, Mine, Outcome, Tile, look};
+use tickora_render::{
+    AdapterChoice, Display, OffscreenSurface, PixelRect, Renderer, Scene3, ViewMode,
+};
 use winit::keyboard::KeyCode;
 
-const SIZE: (u32, u32) = (1280, 720);
+const SIZES: [(u32, u32); 2] = [(1280, 720), (1920, 1080)];
 const TICK: Duration = Duration::from_micros(16_667);
 const PATIENCE: u32 = 60 * 60 * 10;
 
 struct Booth {
     renderer: Renderer,
     target: OffscreenSurface,
+    size: (u32, u32),
     folder: PathBuf,
 }
 
 impl Booth {
-    fn shoot(&mut self, play: &Play, name: &str) {
-        let (scene, overlay) = play.picture(SIZE.0, SIZE.1);
+    fn shoot(&mut self, name: &str, (scene, overlay): (Scene3, Vec<PixelRect>), display: Display) {
         self.renderer
             .draw3(
                 &mut self.target,
                 &scene,
                 &scene.camera,
                 ViewMode::Lit,
-                &Display::default(),
+                &display,
                 &overlay,
             )
             .expect("the frame draws");
@@ -34,16 +41,28 @@ impl Booth {
             .renderer
             .read_offscreen(&self.target)
             .expect("the frame reads back");
-        let path = self.folder.join(format!("{name}.png"));
+        let path = self.folder.join(format!("{name}-{}.png", self.size.1));
         fs::write(&path, image.to_png().expect("the frame encodes")).expect("the folder exists");
-        println!("{}", path.display());
+        println!("{} rects={}", path.display(), overlay.len());
+    }
+
+    fn play(&mut self, name: &str, play: &mut Play) {
+        play.resize(self.size.0, self.size.1);
+        let picture = play.picture(self.size.0, self.size.1);
+        let display = play.display();
+        self.shoot(name, picture, display);
     }
 }
 
-fn press(play: &mut Play, code: KeyCode) {
+fn tap(play: &mut Play, code: KeyCode) {
+    hold(play, code, true);
+    hold(play, code, false);
+}
+
+fn hold(play: &mut Play, code: KeyCode, pressed: bool) {
     play.key(KeyInput {
         code,
-        pressed: true,
+        pressed,
         repeat: false,
         synthetic: false,
     });
@@ -55,38 +74,144 @@ fn run(play: &mut Play, ticks: u32) {
     }
 }
 
-fn main() {
-    let folder = PathBuf::from("target/screens");
-    fs::create_dir_all(&folder).expect("target/ is writable");
-    let renderer = Renderer::new(AdapterChoice::Auto).expect("a graphics adapter");
-    let target = renderer.offscreen(SIZE.0, SIZE.1).expect("a target");
-    let mut booth = Booth {
-        renderer,
-        target,
-        folder,
-    };
+fn menu() -> Play {
+    let mut play = Play::new(1, 1.0);
+    play.open_menu();
+    play.focus(true);
+    run(&mut play, 90);
+    play
+}
+
+fn menu_screens(booth: &mut Booth) {
+    let mut play = menu();
+    booth.play("01-title", &mut play);
+    for (name, steps) in [("02-settings", 1), ("03-controls", 2), ("04-credits", 3)] {
+        let mut play = menu();
+        for _ in 0..steps {
+            tap(&mut play, KeyCode::ArrowDown);
+        }
+        tap(&mut play, KeyCode::Enter);
+        booth.play(name, &mut play);
+    }
+    let mut play = menu();
+    tap(&mut play, KeyCode::Enter);
+    run(&mut play, 30);
+    booth.play("05-start-card", &mut play);
+    run(&mut play, 6 * 60);
+    booth.play("06-hints", &mut play);
+    tap(&mut play, KeyCode::Escape);
+    booth.play("07-pause", &mut play);
+    tap(&mut play, KeyCode::KeyR);
+    booth.play("08-confirm", &mut play);
+    tap(&mut play, KeyCode::Escape);
+    tap(&mut play, KeyCode::ArrowDown);
+    tap(&mut play, KeyCode::ArrowDown);
+    tap(&mut play, KeyCode::Enter);
+    tap(&mut play, KeyCode::ArrowDown);
+    booth.play("09-settings-in-run", &mut play);
+}
+
+fn caught_screens(booth: &mut Booth) {
     let mut play = Play::new(1, 1.0);
     play.focus(true);
     run(&mut play, 30);
-    booth.shoot(&play, "1-hint");
-    play.pause();
-    booth.shoot(&play, "2-paused");
-    play.resume();
-    press(&mut play, KeyCode::KeyF);
-    press(&mut play, KeyCode::ShiftLeft);
-    press(&mut play, KeyCode::KeyW);
+    tap(&mut play, KeyCode::KeyF);
+    hold(&mut play, KeyCode::ShiftLeft, true);
+    hold(&mut play, KeyCode::KeyW, true);
     let mut waited = 0;
     while play.game().mine().outcome() == Outcome::Playing && waited < PATIENCE {
         run(&mut play, 1);
         waited += 1;
     }
     for (name, ticks) in [
-        ("3-caught", 0),
-        ("4-turning", 7),
-        ("5-face", 18),
-        ("6-end", 40),
+        ("10-caught", 0),
+        ("11-face", 25),
+        ("12-fading", 55),
+        ("13-end-caught", 120),
     ] {
         run(&mut play, ticks);
-        booth.shoot(&play, name);
+        booth.play(name, &mut play);
+    }
+}
+
+fn staged(row: f64, column: f64, yaw: f64, lamp: bool) -> Scene3 {
+    let mine = Mine::new(1);
+    let corner = mine.grid().centre(Tile::new(row as i32, column as i32));
+    let eye = Eye {
+        location: [corner.x.to_f64(), corner.y.to_f64(), look::EYE_HEIGHT_CM],
+        yaw,
+        pitch: -6.0,
+    };
+    let generator: Generator = *mine.get(mine.generator());
+    look::staged(&mine, 0, eye, generator, lamp)
+}
+
+fn composed_screens(booth: &mut Booth) {
+    let (width, height) = booth.size;
+    for (name, prompt, cans, scene) in [
+        (
+            "14-prompt-can",
+            "E  PICK UP FUEL",
+            1,
+            staged(3.0, 2.0, 0.0, true),
+        ),
+        (
+            "15-prompt-generator",
+            "E  POUR FUEL",
+            0,
+            staged(10.0, 11.0, 270.0, true),
+        ),
+    ] {
+        let mut hud = Hud::default();
+        hud.tick(None, 1 - cans.min(1));
+        for _ in 0..20 {
+            hud.tick(Some(prompt), cans);
+        }
+        let mut canvas = Canvas::new(width, height);
+        hud.draw(&mut canvas, hud::HINT_TICKS);
+        booth.shoot(name, (scene, canvas.rects), Display::default());
+    }
+    let settings = Play::new(1, 1.0).settings();
+    let mut canvas = Canvas::new(width, height);
+    screens::draw(
+        &mut canvas,
+        &Info {
+            view: View::End(Outcome::Escaped),
+            selected: 0,
+            in_run: true,
+            settings: &settings,
+            summary: Summary {
+                seconds: 252,
+                found: 3,
+                total: 5,
+                seed: 1,
+            },
+            end_age: 1_000,
+        },
+    );
+    booth.shoot(
+        "16-end-escaped",
+        (staged(3.0, 23.0, 0.0, true), canvas.rects),
+        Display::default(),
+    );
+}
+
+fn main() {
+    let folder = PathBuf::from("target/audit");
+    fs::create_dir_all(&folder).expect("target/ is writable");
+    let only = std::env::args().nth(1);
+    let wanted = |size: &(u32, u32)| only.as_ref().is_none_or(|h| *h == size.1.to_string());
+    for size in SIZES.into_iter().filter(wanted) {
+        let renderer = Renderer::new(AdapterChoice::Auto).expect("a graphics adapter");
+        let target = renderer.offscreen(size.0, size.1).expect("a target");
+        let mut booth = Booth {
+            renderer,
+            target,
+            size,
+            folder: folder.clone(),
+        };
+        menu_screens(&mut booth);
+        caught_screens(&mut booth);
+        composed_screens(&mut booth);
     }
 }

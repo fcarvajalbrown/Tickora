@@ -102,8 +102,7 @@ impl Settings {
     pub fn adjust(&mut self, field: Field, direction: i32) {
         match field {
             Field::Brightness => {
-                self.brightness =
-                    (self.brightness + direction).clamp(BRIGHTNESS.0, BRIGHTNESS.1);
+                self.brightness = (self.brightness + direction).clamp(BRIGHTNESS.0, BRIGHTNESS.1);
             }
             Field::Volume => {
                 self.volume = self
@@ -113,9 +112,8 @@ impl Settings {
             }
             Field::Sensitivity => {
                 let steps = (self.sensitivity / SENSITIVITY_STEP).round() + f64::from(direction);
-                self.sensitivity =
-                    ((steps * SENSITIVITY_STEP * 10.0).round() / 10.0)
-                        .clamp(SENSITIVITY.0, SENSITIVITY.1);
+                self.sensitivity = ((steps * SENSITIVITY_STEP * 10.0).round() / 10.0)
+                    .clamp(SENSITIVITY.0, SENSITIVITY.1);
             }
             Field::InvertY => self.invert_y = !self.invert_y,
             Field::Run => self.run_toggle = !self.run_toggle,
@@ -138,8 +136,7 @@ impl Settings {
     pub fn filled(&self, field: Field) -> Option<f64> {
         match field {
             Field::Brightness => Some(
-                f64::from(self.brightness - BRIGHTNESS.0)
-                    / f64::from(BRIGHTNESS.1 - BRIGHTNESS.0),
+                f64::from(self.brightness - BRIGHTNESS.0) / f64::from(BRIGHTNESS.1 - BRIGHTNESS.0),
             ),
             Field::Volume => Some(f64::from(self.volume) / f64::from(VOLUME_STEPS)),
             Field::Sensitivity => Some(
@@ -388,7 +385,11 @@ mod tests {
         let mut config = Config::new(changed(), overrides, None);
         let effective = config.effective();
         assert_eq!(
-            (effective.sensitivity, effective.volume, effective.fullscreen),
+            (
+                effective.sensitivity,
+                effective.volume,
+                effective.fullscreen
+            ),
             (3.0, 0, false)
         );
         config.adjust(Field::InvertY, 1);

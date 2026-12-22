@@ -5,17 +5,18 @@ use std::time::{Duration, Instant};
 use coal_mine::measure;
 use coal_mine::options::Options;
 use coal_mine::play::{Action, KeyInput, Play};
-use tickora_render::{AdapterChoice, Display, Presented, Renderer, ViewMode, WindowSurface};
+use coal_mine::settings::{self, Config, Overrides, Settings};
+use tickora_render::{AdapterChoice, Presented, Renderer, ViewMode, WindowSurface};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
-use winit::window::{CursorGrabMode, Window, WindowId};
+use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
 use crate::audio::Audio;
 
-const TITLE: &str = "Coal mine - Tickora";
+const TITLE: &str = "EL CHIFL\u{d3}N DEL DIABLO";
 const MEASURE_PATIENCE: f64 = 30.0;
 
 struct Graphics {
@@ -44,14 +45,17 @@ pub struct App {
 
 impl App {
     pub fn new(options: Options, seed: u64, path: PathBuf) -> Self {
-        let mut play = Play::new(seed, options.sensitivity);
+        let mut play = Play::with_config(seed, config(&options));
         if options.measure.is_some() {
             play.never_pause();
+        }
+        if options.opens_menu() {
+            play.open_menu();
         }
         println!("session {}", path.display());
         play.record_to(path);
         App {
-            audio: Audio::open(options.mute),
+            audio: Audio::open(options.mute && options.measure.is_some()),
             options,
             play,
             last: Instant::now(),
@@ -62,10 +66,11 @@ impl App {
     }
 
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Graphics, String> {
-        let (width, height) = self.options.size;
+        let (width, height) = self.options.window_size();
         let attributes = Window::default_attributes()
             .with_title(TITLE)
-            .with_inner_size(PhysicalSize::new(width, height));
+            .with_inner_size(PhysicalSize::new(width, height))
+            .with_fullscreen(self.fullscreen());
         let window = Arc::new(
             event_loop
                 .create_window(attributes)
@@ -95,7 +100,7 @@ impl App {
         let Some(graphics) = &self.graphics else {
             return;
         };
-        if self.play.grabbed() || self.options.measure.is_some() {
+        if self.play.grabbed() || !self.play.wants_mouse() || self.options.measure.is_some() {
             return;
         }
         let window = &graphics.window;
@@ -139,11 +144,52 @@ impl App {
             repeat: event.repeat,
             synthetic,
         });
+        self.act(event_loop, action);
+    }
+
+    fn act(&mut self, event_loop: &ActiveEventLoop, action: Action) {
         match action {
             Action::Stay => {}
             Action::ReleaseMouse => self.ungrab(),
             Action::TakeMouse => self.grab(),
             Action::Quit => event_loop.exit(),
+        }
+        self.apply();
+    }
+
+    fn fullscreen(&self) -> Option<Fullscreen> {
+        self.play
+            .settings()
+            .fullscreen
+            .then_some(Fullscreen::Borderless(None))
+    }
+
+    fn apply(&mut self) {
+        self.audio.set_gain(self.play.settings().gain());
+        if let Some(graphics) = &self.graphics {
+            let wanted = self.fullscreen();
+            if graphics.window.fullscreen().is_some() != wanted.is_some() {
+                graphics.window.set_fullscreen(wanted);
+            }
+        }
+        if !self.play.wants_mouse() && self.play.grabbed() {
+            self.ungrab();
+        }
+    }
+
+    fn pointer(&mut self, x: f64, y: f64) {
+        let Some(graphics) = &self.graphics else {
+            return;
+        };
+        let window = graphics.window.inner_size();
+        let Some((width, height)) = graphics.surface.size() else {
+            return;
+        };
+        if window.width > 0 && window.height > 0 {
+            self.play.pointer(
+                x * f64::from(width) / f64::from(window.width),
+                y * f64::from(height) / f64::from(window.height),
+            );
         }
     }
 
@@ -154,19 +200,23 @@ impl App {
         let audio = &mut self.audio;
         self.play
             .advance(elapsed, |mine, restarted| audio.tick(mine, restarted));
+        if !self.play.wants_mouse() && self.play.grabbed() {
+            self.ungrab();
+        }
         let Some(graphics) = &mut self.graphics else {
             return;
         };
         let Some((width, height)) = graphics.surface.size() else {
             return;
         };
+        self.play.resize(width, height);
         let (scene, overlay) = self.play.picture(width, height);
         let presented = graphics.renderer.present3(
             &mut graphics.surface,
             &scene,
             &scene.camera,
             ViewMode::Lit,
-            &Display::default(),
+            &self.play.display(),
             &overlay,
         );
         match presented {
@@ -203,6 +253,23 @@ impl App {
     }
 }
 
+fn config(options: &Options) -> Config {
+    let overrides = Overrides {
+        sensitivity: options.sensitivity,
+        mute: options.mute,
+        windowed: options.size.is_some(),
+    };
+    if options.measure.is_some() {
+        return Config::new(Settings::default(), overrides, None);
+    }
+    let path = PathBuf::from(settings::FILE);
+    let (stored, messages) = settings::load(&path);
+    for message in messages {
+        eprintln!("{message}");
+    }
+    Config::new(stored, overrides, Some(path))
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.graphics.is_some() {
@@ -211,7 +278,11 @@ impl ApplicationHandler for App {
         match self.open(event_loop) {
             Ok(graphics) => {
                 let focused = graphics.window.has_focus();
+                if let Some((width, height)) = graphics.surface.size() {
+                    self.play.resize(width, height);
+                }
                 self.graphics = Some(graphics);
+                self.apply();
                 self.last = Instant::now();
                 self.measure.created = Some(Instant::now());
                 if focused {
@@ -230,6 +301,9 @@ impl ApplicationHandler for App {
                     graphics
                         .renderer
                         .resize(&mut graphics.surface, size.width, size.height);
+                    if let Some((width, height)) = graphics.surface.size() {
+                        self.play.resize(width, height);
+                    }
                 }
             }
             WindowEvent::Focused(focused) => self.set_focus(focused),
@@ -238,15 +312,14 @@ impl ApplicationHandler for App {
                 is_synthetic,
                 ..
             } => self.keyboard(event_loop, event, is_synthetic),
+            WindowEvent::CursorMoved { position, .. } => self.pointer(position.x, position.y),
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
                 ..
             } => {
-                if !self.play.running() {
-                    self.play.resume();
-                }
-                self.grab();
+                let action = self.play.click();
+                self.act(event_loop, action);
             }
             WindowEvent::RedrawRequested => self.frame(event_loop),
             _ => {}

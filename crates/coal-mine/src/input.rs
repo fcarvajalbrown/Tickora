@@ -242,7 +242,10 @@ mod tests {
         controls.release(Key::RunLeft);
         controls.press(Key::RunLeft, true);
         controls.release_all();
-        assert_eq!(controls.take_tick(), [Command::Run(true), Command::Run(false)]);
+        assert_eq!(
+            controls.take_tick(),
+            [Command::Run(true), Command::Run(false)]
+        );
     }
 
     #[test]
