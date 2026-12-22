@@ -27,6 +27,9 @@ impl Key {
 #[derive(Debug)]
 pub struct Controls {
     per_count: f64,
+    invert_y: bool,
+    run_toggle: bool,
+    run_switched: bool,
     held: [bool; KEYS],
     sent_move: (i8, i8),
     sent_run: bool,
@@ -39,6 +42,9 @@ impl Controls {
     pub fn new(sensitivity: f64) -> Self {
         Controls {
             per_count: HUNDREDTHS_PER_COUNT * sensitivity,
+            invert_y: false,
+            run_toggle: false,
+            run_switched: false,
             held: [false; KEYS],
             sent_move: (0, 0),
             sent_run: false,
@@ -48,11 +54,24 @@ impl Controls {
         }
     }
 
+    pub fn configure(&mut self, sensitivity: f64, invert_y: bool, run_toggle: bool) {
+        self.per_count = HUNDREDTHS_PER_COUNT * sensitivity;
+        self.invert_y = invert_y;
+        if self.run_toggle != run_toggle {
+            self.run_toggle = run_toggle;
+            self.run_switched = false;
+            self.sync();
+        }
+    }
+
     pub fn press(&mut self, key: Key, fresh: bool) {
         if self.held[key as usize] || (key.is_action() && !fresh) {
             return;
         }
         self.held[key as usize] = true;
+        if fresh && matches!(key, Key::RunLeft | Key::RunRight) {
+            self.run_switched = !self.run_switched;
+        }
         match key {
             Key::Lamp => self.queue.push(Command::Lamp),
             Key::Use => self.queue.push(Command::Use),
@@ -75,6 +94,7 @@ impl Controls {
 
     pub fn release_all(&mut self) {
         self.held = [false; KEYS];
+        self.run_switched = false;
         self.yaw = 0.0;
         self.pitch = 0.0;
         self.sync();
@@ -82,7 +102,8 @@ impl Controls {
 
     pub fn mouse(&mut self, dx: f64, dy: f64) {
         self.yaw += dx * self.per_count;
-        self.pitch -= dy * self.per_count;
+        let up = if self.invert_y { dy } else { -dy };
+        self.pitch += up * self.per_count;
     }
 
     pub fn pending_look(&self) -> (i32, i32) {
@@ -105,7 +126,11 @@ impl Controls {
         let held = |key: Key| self.held[key as usize];
         let axis = |plus: Key, minus: Key| i8::from(held(plus)) - i8::from(held(minus));
         let wanted = (axis(Key::Forward, Key::Back), axis(Key::Right, Key::Left));
-        let run = held(Key::RunLeft) || held(Key::RunRight);
+        let run = if self.run_toggle {
+            self.run_switched
+        } else {
+            held(Key::RunLeft) || held(Key::RunRight)
+        };
         if wanted != self.sent_move {
             self.sent_move = wanted;
             self.queue.push(Command::Move {
@@ -192,6 +217,32 @@ mod tests {
         controls.release_all();
         controls.press(Key::Restart, false);
         assert_eq!(controls.take_tick(), [Command::Lamp]);
+    }
+
+    #[test]
+    fn inverted_y_turns_the_pitch_round_and_leaves_yaw() {
+        let mut controls = Controls::new(1.0);
+        controls.configure(2.0, true, false);
+        controls.mouse(1.0, 1.0);
+        assert_eq!(controls.take_tick(), [Command::Look { yaw: 10, pitch: 10 }]);
+    }
+
+    #[test]
+    fn toggled_run_switches_on_each_fresh_press() {
+        let mut controls = Controls::new(1.0);
+        controls.configure(1.0, false, true);
+        controls.press(Key::RunLeft, true);
+        controls.release(Key::RunLeft);
+        assert_eq!(controls.take_tick(), [Command::Run(true)]);
+        controls.press(Key::RunRight, false);
+        controls.release(Key::RunRight);
+        assert!(controls.take_tick().is_empty());
+        controls.press(Key::RunLeft, true);
+        assert_eq!(controls.take_tick(), [Command::Run(false)]);
+        controls.release(Key::RunLeft);
+        controls.press(Key::RunLeft, true);
+        controls.release_all();
+        assert_eq!(controls.take_tick(), [Command::Run(true), Command::Run(false)]);
     }
 
     #[test]

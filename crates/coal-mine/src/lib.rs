@@ -7,4 +7,5 @@ pub mod options;
 pub mod pacing;
 pub mod play;
 pub mod session;
+pub mod settings;
 pub mod sound;
