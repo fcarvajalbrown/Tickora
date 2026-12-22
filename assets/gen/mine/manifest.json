@@ -221,7 +221,20 @@
    ],
    "name": "monster_arm",
    "piece": "monster_arm",
-   "triangles": 240
+   "triangles": 264
+  },
+  "monster_eye": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_eye.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "eye"
+   ],
+   "name": "monster_eye",
+   "piece": "monster_eye",
+   "triangles": 36
   },
   "monster_foot": {
    "collision": "none",
@@ -230,8 +243,8 @@
    ],
    "instance": false,
    "materials": [
-    "hide",
-    "slate"
+    "fang",
+    "hide"
    ],
    "name": "monster_foot",
    "piece": "monster_foot",
@@ -248,7 +261,7 @@
    ],
    "name": "monster_forearm",
    "piece": "monster_forearm",
-   "triangles": 240
+   "triangles": 264
   },
   "monster_hand": {
    "collision": "none",
@@ -257,8 +270,8 @@
    ],
    "instance": false,
    "materials": [
-    "hide",
-    "slate"
+    "fang",
+    "hide"
    ],
    "name": "monster_hand",
    "piece": "monster_hand",
@@ -272,14 +285,14 @@
    "instance": false,
    "materials": [
     "bone",
-    "eye",
+    "fang",
+    "gullet",
     "hide",
-    "maw",
-    "slate"
+    "maw"
    ],
    "name": "monster_head",
    "piece": "monster_head",
-   "triangles": 518
+   "triangles": 444
   },
   "monster_jaw": {
    "collision": "none",
@@ -289,12 +302,13 @@
    "instance": false,
    "materials": [
     "bone",
-    "hide",
-    "maw"
+    "fang",
+    "gullet",
+    "hide"
    ],
    "name": "monster_jaw",
    "piece": "monster_jaw",
-   "triangles": 168
+   "triangles": 190
   },
   "monster_shin": {
    "collision": "none",
@@ -307,7 +321,7 @@
    ],
    "name": "monster_shin",
    "piece": "monster_shin",
-   "triangles": 160
+   "triangles": 202
   },
   "monster_thigh": {
    "collision": "none",
@@ -320,7 +334,7 @@
    ],
    "name": "monster_thigh",
    "piece": "monster_thigh",
-   "triangles": 184
+   "triangles": 210
   },
   "monster_torso": {
    "collision": "none",
@@ -335,7 +349,7 @@
    ],
    "name": "monster_torso",
    "piece": "monster_torso",
-   "triangles": 1058
+   "triangles": 902
   },
   "wall_a": {
    "collision": "none",
@@ -419,6 +433,9 @@
   ],
   "monster_arm": [
    "monster_arm"
+  ],
+  "monster_eye": [
+   "monster_eye"
   ],
   "monster_foot": [
    "monster_foot"

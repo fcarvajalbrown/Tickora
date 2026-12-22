@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, OnceLock};
 
-use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator, Scene3};
+use tickora_render::mesh::vertex_tangents;
+use tickora_render::scene3::MAX_LIGHTS;
+use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3};
 
 use crate::component::{Mode, Monster, Outcome, Player};
 use crate::sim::Mine;
@@ -18,7 +20,7 @@ const LOWER_CM: [f64; 4] = [68.0, 68.0, 55.0, 55.0];
 const HIPS: [f64; 3] = [-55.0, 0.0, 82.0];
 const SHOULDER: [f64; 3] = [92.0, 50.0, 14.0];
 const HIP: [f64; 3] = [2.0, 30.0, -2.0];
-const NECK: [f64; 3] = [132.0, 0.0, 8.0];
+const NECK: [f64; 3] = [113.0, 0.0, 3.0];
 const HINGE: [f64; 3] = [0.0, 0.0, -8.0];
 const MOVING_CM: f64 = 0.5;
 const JUMP_CM: f64 = 60.0;
@@ -29,6 +31,19 @@ const LUNGE_FROM_CM: f64 = 270.0;
 const LUNGE_FULL_CM: f64 = 130.0;
 const LUNGE_BACK_CM: f64 = 68.0;
 const LUNGE_TICKS: f64 = 9.0;
+const REACH_AHEAD_CM: f64 = 56.0;
+const REACH_ASIDE_CM: f64 = 12.0;
+const EYE_SOCKETS: [[f64; 3]; 2] = [[24.6, -9.5, 5.5], [23.6, 12.5, 2.6]];
+const EYE_SIZES: [f64; 2] = [1.0, 0.68];
+const EYE_GLOW: [f32; 2] = [1.0, 0.38];
+const EYE_COLOUR: [f32; 3] = [1.0, 0.78, 0.4];
+const EYE_DULL: f64 = 0.3;
+const RIM_COLOUR: [f32; 3] = [0.56, 0.63, 0.8];
+const RIM_INTENSITY: f32 = 1.5;
+const RIM_RADIUS_CM: f64 = 430.0;
+const RIM_FROM_CM: f64 = 480.0;
+const CREASE_COSINE: f32 = 0.62;
+const RELIEF: f32 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
@@ -61,7 +76,9 @@ impl Body {
             walked: monster.stride.to_f64(),
             paws: [[0.0; 3]; 4],
             hunt: flag(monster.mode == Mode::Hunt),
-            listen: flag(monster.mode == Mode::Search),
+            listen: flag(
+                monster.mode == Mode::Search || monster.mode == Mode::Patrol && monster.timer > 0,
+            ),
             lunge: lunge_goal(mine, tick, at, eye),
             time: tick as f64,
         };
@@ -97,6 +114,19 @@ impl Body {
         self.ground(paw, 0.0)
     }
 
+    fn within_reach(&self, paw: usize, at: [f64; 3]) -> [f64; 3] {
+        let [home_x, home_y] = PAW_HOME[paw];
+        let (sin, cos) = self.heading.to_radians().sin_cos();
+        let (dx, dy) = (at[0] - self.at[0], at[1] - self.at[1]);
+        let x = (dx * cos + dy * sin).clamp(home_x - REACH_AHEAD_CM, home_x + REACH_AHEAD_CM);
+        let y = (dy * cos - dx * sin).clamp(home_y - REACH_ASIDE_CM, home_y + REACH_ASIDE_CM);
+        [
+            self.at[0] + cos * x - sin * y,
+            self.at[1] + sin * x + cos * y,
+            at[2],
+        ]
+    }
+
     fn ground(&self, paw: usize, ahead: f64) -> [f64; 3] {
         let [x, y] = PAW_HOME[paw];
         let (sin, cos) = self.heading.to_radians().sin_cos();
@@ -119,7 +149,10 @@ pub struct Gait {
 
 impl Gait {
     pub fn new(mine: &Mine, tick: u64, eye: [f64; 3]) -> Gait {
-        let body = Body::of(mine, tick, eye);
+        Gait::from_body(Body::of(mine, tick, eye))
+    }
+
+    pub fn from_body(body: Body) -> Gait {
         Gait {
             previous: body,
             current: body,
@@ -129,21 +162,24 @@ impl Gait {
     }
 
     pub fn step(&mut self, mine: &Mine, tick: u64, eye: [f64; 3]) {
-        let truth = Body::of(mine, tick, eye);
+        let monster: &Monster = mine.get(mine.monster());
+        let caught = mine.outcome() == Outcome::Caught;
+        self.follow(Body::of(mine, tick, eye), monster.sees_player, caught);
+    }
+
+    pub fn follow(&mut self, truth: Body, watching: bool, caught: bool) {
         let delta = [
             truth.at[0] - self.current.at[0],
             truth.at[1] - self.current.at[1],
         ];
         let moved = delta[0].hypot(delta[1]);
         if moved > JUMP_CM {
-            *self = Gait::new(mine, tick, eye);
+            *self = Gait::from_body(truth);
             return;
         }
         self.previous = self.current;
-        let monster: &Monster = mine.get(mine.monster());
-        let caught = mine.outcome() == Outcome::Caught;
         let body = &mut self.current;
-        let wanted = if moved > MOVING_CM && !monster.sees_player && !caught {
+        let wanted = if moved > MOVING_CM && !watching && !caught {
             delta[1].atan2(delta[0]).to_degrees()
         } else {
             truth.heading
@@ -161,6 +197,9 @@ impl Gait {
         } else {
             self.settle();
         }
+        for paw in 0..4 {
+            self.current.paws[paw] = self.current.within_reach(paw, self.current.paws[paw]);
+        }
     }
 
     fn walk(&mut self) {
@@ -172,6 +211,7 @@ impl Gait {
                     self.planted[paw] = self.current.ground(paw, front - phase * CYCLE_CM);
                     self.swinging[paw] = false;
                 }
+                self.planted[paw] = self.current.within_reach(paw, self.planted[paw]);
                 self.current.paws[paw] = self.planted[paw];
             } else {
                 self.swinging[paw] = true;
@@ -392,7 +432,20 @@ fn reach(root: Vector, target: Vector, upper: f64, lower: f64, pole: Vector) -> 
     (elbow, add(root, scaled(direction, distance)))
 }
 
+fn beam_on(scene: &Scene3, at: Vector) -> (f64, f64) {
+    let Some(beam) = scene.spots.iter().find(|spot| spot.gobo.is_some()) else {
+        return (0.0, 0.0);
+    };
+    let [forward, _, _] = beam.rotation.axes();
+    let line = sub(at, beam.location);
+    let distance = dot(line, line).sqrt();
+    let inside = dot(unit(line), forward);
+    let edge = (beam.fov / 2.0 + 8.0).to_radians().cos();
+    (smooth((inside - edge) / ((1.0 - edge) * 0.6)), distance)
+}
+
 pub fn appear(scene: &mut Scene3, body: &Body) {
+    let (shine, distance) = beam_on(scene, [body.at[0], body.at[1], 135.0]);
     let assets = assets();
     scene.textures.extend(
         assets
@@ -411,6 +464,7 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
         instance.rotation = joint.rotation();
         scene.instances.push(instance);
     };
+    let mut eyes = Vec::new();
     let stride = TAU * body.walked / CYCLE_CM;
     let (hunt, listen, lunge) = (body.hunt, body.listen, body.lunge);
     let breath = (body.time / 34.0).sin();
@@ -431,18 +485,34 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let neck = hips
         .child(add(
             NECK,
-            [6.0 * hunt, 0.0, 16.0 * listen + 1.5 * breath + 14.0 * lunge],
+            [5.0 * hunt, 0.0, 9.0 * listen + breath + 44.0 * lunge],
         ))
         .pitched(
-            -hips.forward[2].asin().to_degrees() - 9.0 + 5.0 * hunt + 24.0 * listen + 6.0 * lunge,
+            -hips.forward[2].asin().to_degrees() - 12.0 + 5.0 * hunt + 20.0 * listen + 14.0 * lunge,
         )
         .yawed(36.0 * scan * listen * (1.0 - lunge))
-        .rolled(-10.0 * scan * listen);
+        .rolled(-10.0 * scan * listen - 8.0 * lunge);
     put(&assets.head, neck);
-    let gape = 5.0 + 2.0 * breath + 9.0 * hunt + 4.0 * listen;
+    let glow = mix(
+        EYE_DULL,
+        0.55 + 3.4 * ((distance - 350.0) / 650.0).clamp(0.0, 1.5),
+        shine,
+    ) as f32;
+    let grown = 0.6 + ((distance - 300.0) / 400.0).clamp(0.0, 1.9) * shine;
+    for side in 0..2 {
+        eyes.push((
+            neck.child(EYE_SOCKETS[side]),
+            EYE_SIZES[side] * grown,
+            glow * EYE_GLOW[side],
+        ));
+    }
+    let gape = 2.0 + breath + 6.0 * hunt + 2.0 * listen;
     put(
         &assets.jaw,
-        neck.child(HINGE).pitched(-mix(gape, 39.0, lunge)),
+        neck.child([HINGE[0], 2.5 * lunge, HINGE[2] - 6.0 * lunge])
+            .yawed(6.0 * lunge)
+            .rolled(10.0 * lunge)
+            .pitched(-mix(gape, 33.0, lunge)),
     );
 
     for paw in 0..4 {
@@ -495,6 +565,32 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
                 .pitched(claws - 1.2 * body.paws[paw][2] * (1.0 - lunge)),
         );
     }
+    for (joint, size, glow) in eyes {
+        let mut instance = MeshInstance::new(assets.eye.clone(), joint.origin);
+        instance.rotation = joint.rotation();
+        instance.scale = size;
+        let [r, g, b] = EYE_COLOUR.map(|channel| channel * glow);
+        instance.color = Some([r, g, b, 1.0]);
+        scene.instances.push(instance);
+    }
+    let strength = shine * smooth((distance - RIM_FROM_CM) / 350.0);
+    if strength > 0.0 && scene.lights.len() < MAX_LIGHTS {
+        let eye = scene.camera.location;
+        let away = unit([body.at[0] - eye[0], body.at[1] - eye[1], 0.0]);
+        scene.lights.push(PointLight {
+            location: [
+                body.at[0] + away[0] * 170.0,
+                body.at[1] + away[1] * 170.0,
+                185.0,
+            ],
+            color: RIM_COLOUR,
+            intensity: RIM_INTENSITY * strength as f32,
+            attenuation_radius: RIM_RADIUS_CM,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+        });
+    }
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
@@ -503,6 +599,7 @@ pub fn repose(scene: &mut Scene3, body: &Body) {
     scene
         .instances
         .retain(|instance| !assets.owns(&instance.mesh));
+    scene.lights.retain(|light| light.color != RIM_COLOUR);
     if scene.instances.len() < before {
         appear(scene, body);
     }
@@ -518,6 +615,7 @@ struct Assets {
     thigh: Arc<Mesh>,
     shin: Arc<Mesh>,
     foot: Arc<Mesh>,
+    eye: Arc<Mesh>,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
 }
@@ -534,6 +632,7 @@ impl Assets {
             &self.thigh,
             &self.shin,
             &self.foot,
+            &self.eye,
         ]
         .into_iter()
         .any(|own| Arc::ptr_eq(own, mesh))
@@ -569,11 +668,45 @@ fn load_mesh(name: &str, bytes: &[u8]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
-        if primitive.material == "eye" {
-            primitive.base_color = [0.95, 0.76, 0.38, 1.0];
+        if primitive.material == "hide" {
+            smooth_normals(primitive);
         }
     }
     Arc::new(mesh)
+}
+
+fn smooth_normals(primitive: &mut Primitive) {
+    let key = |at: [f32; 3]| at.map(|value| (value * 20.0).round() as i32);
+    let mut around: BTreeMap<[i32; 3], Vec<[f32; 3]>> = BTreeMap::new();
+    for (&at, &normal) in primitive.positions.iter().zip(&primitive.normals) {
+        around.entry(key(at)).or_default().push(normal);
+    }
+    let smoothed = primitive
+        .positions
+        .iter()
+        .zip(&primitive.normals)
+        .map(|(&at, &own)| {
+            let mut sum = [0.0f32; 3];
+            for normal in &around[&key(at)] {
+                let cosine: f32 = (0..3).map(|i| own[i] * normal[i]).sum();
+                if cosine > CREASE_COSINE {
+                    sum = std::array::from_fn(|i| sum[i] + normal[i]);
+                }
+            }
+            let length = sum.iter().map(|v| v * v).sum::<f32>().sqrt();
+            sum.map(|v| v / length)
+        })
+        .collect();
+    primitive.normals = smoothed;
+    if let Some(map) = &mut primitive.normal_map {
+        map.scale *= RELIEF;
+        map.tangents = vertex_tangents(
+            &primitive.positions,
+            &primitive.normals,
+            &primitive.uvs,
+            &primitive.indices,
+        );
+    }
 }
 
 fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
@@ -596,13 +729,15 @@ fn assets() -> &'static Assets {
         thigh: mesh!("monster_thigh"),
         shin: mesh!("monster_shin"),
         foot: mesh!("monster_foot"),
+        eye: mesh!("monster_eye"),
         textures: BTreeMap::from([texture!("bone"), texture!("hide"), texture!("slate")]),
         materials: BTreeMap::from([
-            material("hide", 0.18, 0.52),
+            material("hide", 0.12, 0.42),
             material("slate", 0.08, 0.45),
-            material("bone", 0.25, 0.55),
+            material("bone", 0.12, 0.55),
+            material("fang", 0.2, 0.6),
             material("eye", 0.8, 0.7),
-            material("maw", 0.2, 0.6),
+            material("maw", 0.12, 0.6),
         ]),
     })
 }
@@ -616,12 +751,7 @@ mod tests {
         body.heading = heading;
         body.walked = 0.0;
         body.stand();
-        Gait {
-            previous: body,
-            current: body,
-            planted: body.paws,
-            swinging: [false; 4],
-        }
+        Gait::from_body(body)
     }
 
     fn advance(gait: &mut Gait, cm: f64) {
@@ -660,6 +790,32 @@ mod tests {
             }
             assert!(planted > 300 && swung > 100, "{planted} {swung}");
         }
+    }
+
+    #[test]
+    fn a_right_angle_turn_keeps_every_paw_under_its_shoulder() {
+        let mut gait = standing(0.0);
+        let mut truth = gait.current;
+        for tick in 0..120 {
+            if tick < 60 {
+                truth.at[0] += 3.0;
+            } else {
+                truth.at[1] += 3.0;
+                truth.heading = 90.0;
+            }
+            gait.follow(truth, false, false);
+            let body = gait.current;
+            let (sin, cos) = body.heading.to_radians().sin_cos();
+            for (paw, at) in body.paws.iter().enumerate() {
+                let (dx, dy) = (at[0] - body.at[0], at[1] - body.at[1]);
+                let [x, y] = PAW_HOME[paw];
+                let ahead = (dx * cos + dy * sin - x).abs();
+                let aside = (dy * cos - dx * sin - y).abs();
+                assert!(ahead < REACH_AHEAD_CM + 1e-6, "{tick} {paw} {ahead}");
+                assert!(aside < REACH_ASIDE_CM + 1e-6, "{tick} {paw} {aside}");
+            }
+        }
+        assert!(turn(gait.current.heading, 90.0).abs() < 1e-6);
     }
 
     #[test]
@@ -707,6 +863,7 @@ mod tests {
         let assets = assets();
         let once = [&assets.torso, &assets.head, &assets.jaw];
         let each = [
+            &assets.eye,
             &assets.arm,
             &assets.forearm,
             &assets.hand,
