@@ -1,18 +1,23 @@
-use tickora_audio::component::{self as audio, audio_rng};
+use tickora_audio::component::{self as audio, SoundEmitter, audio_rng};
 use tickora_audio::{Listener, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::input::InputEvent;
-use tickora_core::noise::{self, Location};
+use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
 
 use crate::command::Command;
 use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 use crate::grid::Grid;
-use crate::power::{CAN_FUEL, START_FUEL};
+use crate::power::{self, Action, CAN_FUEL, MAX_FUEL, START_FUEL};
 use crate::{monster, movement, sounds};
+
+pub const WALK_LOUDNESS: Fx = Fx::from_raw(644_245_094);
+pub const RUN_LOUDNESS: Fx = Fx::ONE;
+pub const LAMP_LOUDNESS: Fx = Fx::from_raw(1_503_238_554);
+pub const LAMP_NOISE_TICKS: u32 = 30;
 
 pub struct Mine {
     grid: Grid,
@@ -58,6 +63,13 @@ impl Mine {
                 sees_player: false,
             },
         );
+        put(
+            &mut world,
+            monster,
+            Hearing {
+                range: Fx::from_int(monster::HEARING_CM),
+            },
+        );
         let generator = place(&mut world, grid.centre(at(b'G')));
         put(
             &mut world,
@@ -82,6 +94,10 @@ impl Mine {
             audio_rng,
             takes: TakeHistory::new(),
         };
+        mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
+        mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
+        let ambience = mine.world.spawn();
+        mine.start_loop(ambience, sounds::MINE_LOOP);
         mine.follow_with_listener();
         mine
     }
@@ -125,7 +141,40 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
-        None
+        self.action().map(Action::prompt)
+    }
+
+    pub fn lamps_powered(&self) -> bool {
+        self.get::<Generator>(self.generator).running
+    }
+
+    pub fn fuel_fraction(&self) -> (u32, u32) {
+        (self.get::<Generator>(self.generator).fuel, MAX_FUEL)
+    }
+
+    pub fn player_lit(&self) -> bool {
+        self.get::<Lamp>(self.player).on
+            || self.lamps_powered() && power::is_lit(&self.grid, &self.location(self.player))
+    }
+
+    fn action(&self) -> Option<Action> {
+        let player: &Player = self.get(self.player);
+        if player.outcome != Outcome::Playing {
+            return None;
+        }
+        let cans: Vec<(Entity, Location)> = self
+            .world
+            .query2::<FuelCan, Location>()
+            .into_iter()
+            .map(|(entity, _, at)| (entity, *at))
+            .collect();
+        power::action(
+            &self.grid,
+            self.location(self.player),
+            player.cans,
+            *self.get(self.generator),
+            &cans,
+        )
     }
 
     fn edit<T: Component>(&mut self, entity: Entity) -> &mut T {
@@ -148,6 +197,115 @@ impl Mine {
         .expect("audio::register was called on this world");
     }
 
+    fn start_loop(&mut self, entity: Entity, sound: &str) {
+        let bank = sounds::sound_bank();
+        let sound = bank.id(sound).expect("the mine bank has its sounds");
+        let emitter = audio::emitter(bank, &mut self.audio_rng, sound)
+            .expect("the mine loops are single sources");
+        put(&mut self.world, entity, emitter);
+    }
+
+    fn stop_loop(&mut self, entity: Entity) {
+        self.world
+            .remove::<SoundEmitter>(entity)
+            .expect("audio::register was called on this world");
+    }
+
+    fn make_noise(&mut self, at: Location, loudness: Fx) {
+        let mut heard = Noise::new(at, loudness);
+        heard.instigator = Some(self.player);
+        noise::emit(&mut self.world, heard);
+    }
+
+    fn toggle_lamp(&mut self) {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.on = !lamp.on;
+        lamp.ticks_on = 0;
+        let on = lamp.on;
+        let at = self.location(self.player);
+        self.play(sounds::LAMP_CLICK, at);
+        if on {
+            self.start_loop(self.player, sounds::LAMP_LOOP);
+        } else {
+            self.stop_loop(self.player);
+        }
+    }
+
+    fn burn_lamp(&mut self) {
+        let lamp: &mut Lamp = self.edit(self.player);
+        if !lamp.on {
+            return;
+        }
+        lamp.ticks_on = lamp.ticks_on.wrapping_add(1);
+        if lamp.ticks_on.is_multiple_of(LAMP_NOISE_TICKS) {
+            let at = self.location(self.player);
+            self.make_noise(at, LAMP_LOUDNESS);
+        }
+    }
+
+    fn use_nearby(&mut self) {
+        let generator = self.location(self.generator);
+        let here = self.location(self.player);
+        match self.action() {
+            Some(Action::PickUp(can)) => {
+                self.world.despawn(can);
+                self.edit::<Player>(self.player).cans += 1;
+                self.play(sounds::CAN_PICKUP, here);
+            }
+            Some(Action::Pour) => {
+                self.edit::<Player>(self.player).cans -= 1;
+                power::pour(self.edit(self.generator), CAN_FUEL);
+                self.play(sounds::CAN_POUR, generator);
+                if !self.lamps_powered() {
+                    self.start_generator();
+                }
+            }
+            Some(Action::Start) => self.start_generator(),
+            Some(Action::Stop) => {
+                self.edit::<Generator>(self.generator).running = false;
+                self.stop_generator_sound();
+            }
+            Some(Action::NoFuel) | None => {}
+        }
+    }
+
+    fn start_generator(&mut self) {
+        self.edit::<Generator>(self.generator).running = true;
+        self.play(sounds::GENERATOR_START, self.location(self.generator));
+        self.start_loop(self.generator, sounds::GENERATOR_LOOP);
+    }
+
+    fn stop_generator_sound(&mut self) {
+        self.play(sounds::GENERATOR_STOP, self.location(self.generator));
+        self.stop_loop(self.generator);
+    }
+
+    fn burn_fuel(&mut self) {
+        if power::burn(self.edit(self.generator)) {
+            self.stop_generator_sound();
+        }
+    }
+
+    fn hunt(&mut self, tick: u64, rng: &mut Rng) {
+        let quarry = monster::Quarry {
+            entity: self.player,
+            at: self.location(self.player),
+            lit: self.player_lit(),
+        };
+        let report = monster::step(&mut self.world, &self.grid, tick, rng, self.monster, quarry);
+        let at = self.location(self.monster);
+        if report.alerted {
+            self.play(sounds::MONSTER_ALERT, at);
+        }
+        if report.footfall {
+            self.play(sounds::MONSTER_STEP, at);
+        }
+        if report.caught {
+            self.edit::<Player>(self.player).outcome = Outcome::Caught;
+            self.play(sounds::CAUGHT, quarry.at);
+        }
+    }
+
     fn restart(&mut self) {
         *self = Mine::with_grid(self.grid.clone(), self.audio_rng.clone());
     }
@@ -155,6 +313,9 @@ impl Mine {
     fn apply(&mut self, command: Command) {
         if command == Command::Restart {
             self.restart();
+            return;
+        }
+        if self.outcome() != Outcome::Playing {
             return;
         }
         let player_entity = self.player;
@@ -165,10 +326,10 @@ impl Mine {
                 player.right = right;
             }
             Command::Run(on) => player.run = on,
-            Command::Look { yaw, pitch } if player.outcome == Outcome::Playing => {
-                movement::turn(player, yaw, pitch);
-            }
-            _ => {}
+            Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
+            Command::Lamp => self.toggle_lamp(),
+            Command::Use => self.use_nearby(),
+            Command::Restart => {}
         }
     }
 
@@ -177,6 +338,17 @@ impl Mine {
         let from = self.location(self.player);
         let to = movement::slide(&self.grid, from, movement::velocity(&player));
         *self.edit::<Location>(self.player) = to;
+        let (length, sound, loudness) = if player.run {
+            (movement::RUN_STRIDE_CM, sounds::STEP_RUN, RUN_LOUDNESS)
+        } else {
+            (movement::WALK_STRIDE_CM, sounds::STEP_WALK, WALK_LOUDNESS)
+        };
+        let travelled = movement::distance(from, to);
+        let stride = &mut self.edit::<Player>(self.player).stride;
+        if movement::footfall(stride, travelled, length) {
+            self.play(sound, to);
+            self.make_noise(to, loudness);
+        }
     }
 
     fn follow_with_listener(&mut self) {
@@ -218,8 +390,12 @@ impl Sim for Mine {
         }
         if self.outcome() == Outcome::Playing {
             self.walk();
-            monster::step(&mut self.world, &self.grid, tick, rng);
-            self.reach_lift();
+            self.burn_lamp();
+            self.burn_fuel();
+            self.hunt(tick, rng);
+            if self.outcome() == Outcome::Playing {
+                self.reach_lift();
+            }
         }
         self.follow_with_listener();
     }

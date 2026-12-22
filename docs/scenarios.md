@@ -7,7 +7,7 @@ A scenario is a JSON file that seeds a simulation, feeds it inputs at fixed tick
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `name` | no | Free text shown in reports. |
-| `host` | no | The simulation the scenario runs on: `"arena"` (the default) or `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`. The lighting host takes no inputs; its only state is the tick. |
+| `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). The lighting host takes no inputs; its only state is the tick. |
 | `seed` | yes | Unsigned 64-bit seed, as an integer or a decimal string for values above 2^53. |
 | `inputs` | no | List of `{ "at": tick, "inputs": [...] }`. Each input is the same object `tickora_step` takes. Ticks strictly increasing. |
 | `run_to` | yes | Final tick, at most 1,000,000. At least the last input tick + 1 and at least the last assertion tick. |
@@ -75,6 +75,27 @@ The host renders one block of audio per tick, offline: 800 stereo samples at 48,
 - Levels are dBFS against 2^23, computed from exact integer peaks and sums of squares; only the final dB value is a float. A silent range reads `null`: it passes a `max` and fails a `min`.
 - Loudness, onsets and sound are heard: the host replays the range once per run and every heard check on that range shares the result. A range gated to nothing (under 0.4 s, or silent) reads `null` loudness, with the same `min` and `max` rule. Onsets need at least 3 ticks; a shorter range fails with the reason. Loudness reads about 0.25 dB below a strict BS.1770 meter, because listen.py's K-weighting is an approximation that the port keeps.
 - A golden WAV is never compared. The hash pins the audio exactly; `--wav` writes it out to listen to.
+
+## The mine host
+
+`"host": "mine"` runs the game of `docs/design/phase-9-playable-mine.md` through the same `tickora-mine` simulation the window runs, so a scenario is a scripted playthrough.
+
+Inputs are strict: every listed key is required, any other key is rejected, and a bad input fails the whole step.
+
+| Input | Shape |
+| --- | --- |
+| Move, held until changed | `{"type":"move","forward":1,"right":0}`, each -1 to 1 |
+| Run, held | `{"type":"run","on":true}` |
+| Look, relative | `{"type":"look","yaw":9000,"pitch":0}`, hundredths of a degree, -36000 to 36000; positive yaw turns right |
+| Lamp toggle | `{"type":"lamp"}` |
+| Use | `{"type":"use"}` |
+| New attempt | `{"type":"restart"}` |
+
+Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be written tile by tile.
+
+Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`location`), then one per fuel can (`fuel_can`, `location`). A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left). The ceiling lamps are lit exactly while `generator.running` is true.
+
+The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mcp --example mine_bot -- scenarios`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
 
 ## Running
 

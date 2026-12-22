@@ -9,6 +9,7 @@ use tickora_core::sim::Runner;
 use tickora_mcp::Host;
 use tickora_mcp::demo::{Arena, ArenaHost, Command};
 use tickora_mcp::lighting::LightingHost;
+use tickora_mcp::mine::MineHost;
 use tickora_mcp::scenario::{self, HostKind};
 use tickora_mcp::tools;
 
@@ -56,6 +57,7 @@ fn every_scenario_in_the_repo_has_its_expected_outcome() {
         let report = match parsed.host {
             HostKind::Arena => scenario::run(&mut ArenaHost::new(0), &parsed),
             HostKind::Lighting => scenario::run(&mut LightingHost::new(0), &parsed),
+            HostKind::Mine => scenario::run(&mut MineHost::new(0), &parsed),
         }
         .unwrap();
         assert_eq!(

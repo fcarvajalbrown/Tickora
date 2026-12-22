@@ -1,0 +1,17 @@
+{
+  "name": "mine: the monster sees a player who lights the lamp down its gallery",
+  "host": "mine",
+  "seed": 2,
+  "inputs": [
+    {"at":0,"inputs":[{"forward":0,"right":0,"type":"move"}]},
+    {"at":1361,"inputs":[{"type":"lamp"}]}
+  ],
+  "run_to": 1363,
+  "expect": [
+    {"at":1361,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":1362,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":true}},
+    {"at":1362,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":true}},
+    {"at":1362,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"hunt"}},
+    {"at":1363,"audio":[1361,1363],"sound":"monster_alert","starts":{"eq":1}}
+  ]
+}

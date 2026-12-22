@@ -1869,6 +1869,7 @@ dependencies = [
  "serde_json",
  "tickora-audio",
  "tickora-core",
+ "tickora-mine",
  "tickora-render",
  "winresource",
 ]

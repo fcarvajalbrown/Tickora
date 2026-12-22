@@ -11,6 +11,8 @@ pub const RUN_CM_PER_TICK: Fx = Fx::from_raw(15 << 31);
 pub const HALF_WIDTH_CM: i32 = 35;
 pub const MAX_PITCH: i32 = 8_000;
 pub const FULL_TURN: i32 = 36_000;
+pub const WALK_STRIDE_CM: i32 = 150;
+pub const RUN_STRIDE_CM: i32 = 200;
 const HALF_SQRT_2: Fx = Fx::from_raw(3_037_000_500);
 
 pub fn turn(player: &mut Player, yaw: i32, pitch: i32) {
@@ -49,6 +51,26 @@ pub fn slide(grid: &Grid, from: Location, velocity: [Fx; 2]) -> Location {
     at.x = stop_at_rock(at.x, velocity[0], |x| free(grid, x, at.y));
     at.y = stop_at_rock(at.y, velocity[1], |y| free(grid, at.x, y));
     at
+}
+
+pub fn distance(a: Location, b: Location) -> Fx {
+    let dx = i128::from(b.x.raw()) - i128::from(a.x.raw());
+    let dy = i128::from(b.y.raw()) - i128::from(a.y.raw());
+    let length = (dx * dx + dy * dy).unsigned_abs().isqrt();
+    Fx::from_raw(i64::try_from(length).unwrap_or(i64::MAX))
+}
+
+pub fn footfall(stride: &mut Fx, travelled: Fx, length_cm: i32) -> bool {
+    if travelled == Fx::ZERO {
+        return false;
+    }
+    *stride += travelled;
+    let length = Fx::from_int(length_cm);
+    let fell = *stride >= length;
+    if fell {
+        *stride -= length;
+    }
+    fell
 }
 
 pub fn free(grid: &Grid, x: Fx, y: Fx) -> bool {

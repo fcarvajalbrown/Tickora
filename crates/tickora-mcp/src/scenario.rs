@@ -48,6 +48,7 @@ pub enum HostKind {
     #[default]
     Arena,
     Lighting,
+    Mine,
 }
 
 impl HostKind {
@@ -55,6 +56,7 @@ impl HostKind {
         match self {
             HostKind::Arena => "arena",
             HostKind::Lighting => "lighting",
+            HostKind::Mine => "mine",
         }
     }
 
@@ -62,8 +64,9 @@ impl HostKind {
         match value.as_str() {
             Some("arena") => Ok(HostKind::Arena),
             Some("lighting") => Ok(HostKind::Lighting),
+            Some("mine") => Ok(HostKind::Mine),
             _ => Err(format!(
-                "host must be \"arena\" or \"lighting\", found {value}"
+                "host must be \"arena\", \"lighting\" or \"mine\", found {value}"
             )),
         }
     }
@@ -1134,6 +1137,8 @@ mod tests {
             );
         }
         assert_eq!(HostKind::Lighting.name(), "lighting");
+        assert_eq!(with(Some(json!("mine"))).unwrap().host, HostKind::Mine);
+        assert_eq!(HostKind::Mine.name(), "mine");
     }
 
     #[test]

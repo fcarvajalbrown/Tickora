@@ -1,0 +1,31 @@
+{
+  "name": "mine: running up and down the first gallery draws the monster to investigate",
+  "host": "mine",
+  "seed": 2,
+  "inputs": [
+    {"at":900,"inputs":[{"on":true,"type":"run"},{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":940,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":980,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1020,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1060,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1100,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1140,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1180,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1220,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":-18000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1260,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1300,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1340,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1380,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1420,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1460,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1500,"inputs":[{"forward":1,"right":0,"type":"move"}]}
+  ],
+  "run_to": 1540,
+  "expect": [
+    {"at":900,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
+    {"at":1540,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"investigate"}},
+    {"at":1540,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":1540,"audio":[1240,1540],"sound":"step_run","starts":{"eq":12}},
+    {"at":1540,"audio":[1240,1540],"sound":"monster_alert","starts":{"eq":0}}
+  ]
+}
