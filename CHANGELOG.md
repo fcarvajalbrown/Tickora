@@ -12,6 +12,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - The mine's player has visible arms: the lamp hand, the right hand holding a carried fuel can or reaching on Use, moving with the stride, and the beam and a small glow coming from the lamp. `mine_shot --hands` renders the poses.
 - `tickora-render` draws to a window and to an offscreen target, with a pixel overlay.
 - Normal maps from a GLB material's `normalTexture`, and per-scene sampling (`Scene3::sampling`) with trilinear and anisotropic filtering over CPU-built mip chains; nearest sampling stays the default (`docs/design/phase-8-normal-maps-filtering.md`). The mine uses both, with CC0 normal maps on rock, gravel, timber, rust and paint.
+- Opt-in distance fog, beam haze, bloom, film grain, vignette and saturation (`docs/design/phase-8-air.md`). The mine uses them with a narrower, dimmer, near neutral torch beam, the coal-mine window holds one frame of latency, and turning no longer changes the lamp's shadows.
 - `tools/build/gnu-env.sh` builds on Windows without the Visual Studio tools; `tools/build/linux-check.sh` runs cargo on a revision inside WSL.
 
 ### Fixed
