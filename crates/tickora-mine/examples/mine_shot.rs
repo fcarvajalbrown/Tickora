@@ -12,6 +12,7 @@ ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional
 lit is the generator running, lamp is the player's lamp with the generator off, dark is neither. \
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
+--turn renders eight frames of the monster walking round a right angle. \
 --hands renders the player's arms after driving the rules to each pose, at 1280x720.";
 
 struct View {
@@ -192,6 +193,35 @@ fn acted(view: &View, act: Act) -> Result<Scene3, String> {
     Ok(scene)
 }
 
+fn turning() -> Result<Vec<(String, Scene3)>, String> {
+    let mut over = view("turn", (10.2, 7.0), 0.0, "lamp", Some((9, 7)));
+    over.pitch = -20.0;
+    let grid = Grid::parse(&layout_with_monster(over.monster)?)?;
+    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mut truth = creature::Body::of(&mine, 0, scene(&over)?.camera.location);
+    let corner = truth.at;
+    truth.at[0] += 90.0;
+    truth.heading = 180.0;
+    truth.stand();
+    let mut gait = creature::Gait::from_body(truth);
+    let mut frames = Vec::new();
+    for tick in 1..=58 {
+        if truth.at[0] > corner[0] {
+            truth.at[0] -= 3.0;
+        } else {
+            truth.at[1] += 3.0;
+            truth.heading = 90.0;
+        }
+        gait.follow(truth, false, false);
+        if tick >= 23 && (tick - 23) % 5 == 0 {
+            let mut scene = scene(&over)?;
+            creature::repose(&mut scene, &gait.sample(1.0));
+            frames.push((format!("turn{}", frames.len()), scene));
+        }
+    }
+    Ok(frames)
+}
+
 struct Pose {
     name: &'static str,
     start: (i32, i32),
@@ -353,7 +383,9 @@ fn main() -> Result<(), String> {
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
-    let (size, scenes) = if monster {
+    let (size, scenes) = if args.first().is_some_and(|arg| arg == "--turn") {
+        ((640, 360), turning()?)
+    } else if monster {
         let scenes = creature_views()
             .into_iter()
             .filter(|(view, _)| args.len() == 1 || args[1..].contains(&view.name))
