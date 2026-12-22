@@ -12,6 +12,11 @@ Read `PRD.md` first.
 - Hard rule: when something about HPL3 is not found, run four times as many web searches before reporting it as unknown or asking Felipe to choose without it.
 - Unreal is a would-like, mainly for Blueprints-style scripting and mesh modification, and the reference where HPL3 is silent. Features already built from Unreal (camera, viewports, screenshots, automation tests, naming) stay as they are.
 
+## Minimum hardware: GTX 1080
+
+- Hard rule (Felipe): the engine and its games run on an NVIDIA GTX 1080, so no one is left behind. Never require a GPU feature or limit that card lacks: no hardware ray tracing, mesh shaders, DLSS or other RTX-only features, not even behind a default. Anything beyond it is optional, off by default, and the game must look and play right without it.
+- Every renderer change reports its frame time cost, and a cost that threatens the GTX 1080 is cut or made a setting.
+
 ## Review images in paint.net
 
 - When Felipe is asked to review an image, render or contact sheet, open it in paint.net (`C:\Program Files\paint.net\paintdotnet.exe <file>`) in the same turn; nothing else works on this machine. A path alone is not enough.
