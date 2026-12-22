@@ -139,7 +139,7 @@
    ],
    "name": "hand_lamp",
    "piece": "hand_lamp",
-   "triangles": 2392
+   "triangles": 2344
   },
   "hand_lamp_lens": {
    "collision": "none",
@@ -152,7 +152,7 @@
    ],
    "name": "hand_lamp_lens",
    "piece": "hand_lamp",
-   "triangles": 56
+   "triangles": 48
   },
   "hand_reach": {
    "collision": "none",
