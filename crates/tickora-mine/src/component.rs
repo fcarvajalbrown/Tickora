@@ -35,7 +35,7 @@ pub struct Player {
     pub gait: u32,
     pub hurry: u32,
     pub reach: u32,
-    pub fall: u32,
+    pub ended: u64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,7 +101,7 @@ impl Component for Player {
         hasher.write_u32(self.gait);
         hasher.write_u32(self.hurry);
         hasher.write_u32(self.reach);
-        hasher.write_u32(self.fall);
+        hasher.write_u64(self.ended);
     }
 
     fn fields(&self) -> Fields {
@@ -117,7 +117,7 @@ impl Component for Player {
             ("gait", FieldValue::Int(i64::from(self.gait))),
             ("hurry", FieldValue::Int(i64::from(self.hurry))),
             ("reach", FieldValue::Int(i64::from(self.reach))),
-            ("fall", FieldValue::Int(i64::from(self.fall))),
+            ("ended", FieldValue::Int(self.ended as i64)),
         ]
     }
 }

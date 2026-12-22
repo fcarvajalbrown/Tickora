@@ -11,7 +11,7 @@ use tickora_core::sim::Sim;
 use crate::command::Command;
 use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 use crate::grid::Grid;
-use crate::hands::{FALL_TICKS, GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
+use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{self, Action, CAN_FUEL, MAX_FUEL, START_FUEL};
 use crate::{monster, movement, sounds};
 
@@ -316,16 +316,19 @@ impl Mine {
         *self = Mine::with_grid(self.grid.clone(), self.audio_rng.clone());
     }
 
-    fn settle_hands(&mut self) {
+    fn settle_hands(&mut self, tick: u64) {
         let playing = self.outcome() == Outcome::Playing;
+        if !playing {
+            let player: &mut Player = self.edit(self.player);
+            if player.ended == 0 {
+                player.ended = tick + 1;
+            }
+            return;
+        }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
         let player: &mut Player = self.edit(self.player);
         player.reach = player.reach.saturating_sub(1);
-        if !playing {
-            player.fall = (player.fall + 1).min(FALL_TICKS);
-            return;
-        }
         let moving = player.forward != 0 || player.right != 0;
         let ramp = |value: u32, up: bool| {
             if up {
@@ -425,7 +428,7 @@ impl Sim for Mine {
                 self.reach_lift();
             }
         }
-        self.settle_hands();
+        self.settle_hands(tick);
         self.follow_with_listener();
     }
 

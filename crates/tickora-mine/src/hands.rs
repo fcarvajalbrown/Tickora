@@ -41,6 +41,7 @@ const REACH_YAW: f64 = 22.0;
 const CAN_SCALE: f64 = 0.8;
 const CAN_HANDLE: [f64; 3] = [-4.0, 0.0, 45.0];
 const CREASE_COSINE: f32 = 0.25;
+const FALL_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {
@@ -67,7 +68,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         / f64::from(REACH_TICKS))
     .sin();
     let reach = if player.reach == 0 { 0.0 } else { reach };
-    let fallen = smooth(f64::from(player.fall) / f64::from(FALL_TICKS));
+    let fallen = fallen(player, tick);
     let time = tick as f64;
     let swing = gait * (0.9 + 1.4 * hurry);
     let body = |side: f64| {
@@ -79,7 +80,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         [
             idle[0] + swing * 0.5 * side * phase.sin() - 2.0 * hurry,
             idle[1] + swing * 0.6 * phase.sin(),
-            idle[2] - swing * phase.cos() - 5.0 * hurry - 40.0 * fallen,
+            idle[2] - swing * phase.cos() - 5.0 * hurry - FALL_CM * fallen,
         ]
     };
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
@@ -94,14 +95,14 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
         carrying,
         reaching,
-        shown: mine.outcome() == Outcome::Playing || player.fall < FALL_TICKS,
+        shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
     }
 }
 
 pub fn beam_origin(mine: &Mine, tick: u64, eye: Eye) -> [f64; 3] {
     let mut pose = pose(mine, tick, true);
     let player: &Player = mine.get(mine.player());
-    pose.lamp[2] += 40.0 * smooth(f64::from(player.fall) / f64::from(FALL_TICKS));
+    pose.lamp[2] += FALL_CM * fallen(player, tick);
     let lens = tilted(BEAM_LOCAL);
     let mut at = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i]) * SCALE);
     while at[0] > BEAM_MIN_FORWARD_CM && near_rock(mine.grid(), world(eye, at), eye) {
@@ -146,7 +147,7 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         let lens = tilted(LENS_LOCAL);
         let glow = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i] + GLOW_FROM_LENS[i]) * SCALE);
         let player: &Player = mine.get(mine.player());
-        let fading = 1.0 - player.fall.min(FALL_TICKS) as f32 / FALL_TICKS as f32;
+        let fading = 1.0 - fallen(player, tick) as f32;
         scene.lights.push(PointLight {
             location: world(eye, glow),
             color: [1.0, 0.8, 0.52],
@@ -157,6 +158,13 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
             cast_specular: true,
         });
     }
+}
+
+fn fallen(player: &Player, tick: u64) -> f64 {
+    if player.ended == 0 {
+        return 0.0;
+    }
+    smooth(tick.saturating_sub(player.ended) as f64 / f64::from(FALL_TICKS))
 }
 
 fn world(eye: Eye, local: [f64; 3]) -> [f64; 3] {
