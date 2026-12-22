@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use tickora_audio::component::{self, audio_rng};
 use tickora_audio::{
-    Attenuation, AudioFormat, Capture, Envelope, Listener, MixGraph, Mixer, SoundBank, SoundDef,
-    Source, SubmixDef, TakeHistory, Variation,
+    Attenuation, AudioFormat, Capture, Envelope, Listener, MixGraph, Mixer, Occluder, SoundBank,
+    SoundDef, Source, SubmixDef, TakeHistory, Variation,
 };
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
@@ -11,6 +11,19 @@ use tickora_core::noise::Location;
 
 const TICKS: u64 = 240;
 const PINNED: u64 = 708_255_716_613_875_523;
+const PINNED_RAMPED_AND_OCCLUDED: u64 = 3_595_601_005_829_153_354;
+
+struct PastY;
+
+impl Occluder for PastY {
+    fn occlusion(&self, _: Location, source: Location) -> i64 {
+        if source.y > Fx::ZERO {
+            tickora_audio::mixer::UNITY * 3 / 4
+        } else {
+            0
+        }
+    }
+}
 
 fn fx(value: i32) -> Fx {
     Fx::from_int(value)
@@ -122,9 +135,16 @@ fn bank(graph: &MixGraph) -> SoundBank {
 }
 
 fn render() -> Capture {
+    render_with(false)
+}
+
+fn render_with(muffled: bool) -> Capture {
     let graph = graph();
     let bank = Arc::new(bank(&graph));
     let mut mixer = Mixer::new(AudioFormat::DEFAULT, bank.clone(), graph).unwrap();
+    if muffled {
+        mixer = mixer.ramped();
+    }
     let mut world = World::new();
     world.register::<Location>();
     component::register(&mut world);
@@ -206,7 +226,12 @@ fn render() -> Capture {
         {
             location.y += fx(5);
         }
-        capture.push(mixer.render(&world).summary);
+        let block = if muffled {
+            mixer.render_occluded(&world, &PastY)
+        } else {
+            mixer.render(&world)
+        };
+        capture.push(block.summary);
     }
     capture
 }
@@ -226,4 +251,12 @@ fn the_same_world_renders_the_same_blocks() {
 #[test]
 fn the_audio_hash_of_the_test_world_is_pinned() {
     assert_eq!(render().hash(0, TICKS).unwrap(), PINNED);
+}
+
+#[test]
+fn the_ramped_and_occluded_hash_is_pinned_too() {
+    let capture = render_with(true);
+    assert_ne!(capture.blocks(), render().blocks());
+    assert_eq!(capture.meters(0, TICKS).unwrap().clipped, 0);
+    assert_eq!(capture.hash(0, TICKS).unwrap(), PINNED_RAMPED_AND_OCCLUDED);
 }

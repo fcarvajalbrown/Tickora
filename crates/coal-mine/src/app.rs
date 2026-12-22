@@ -127,6 +127,13 @@ impl App {
         if self.play.focus(focused) {
             self.grab();
         }
+        self.quieten_if_paused();
+    }
+
+    fn quieten_if_paused(&mut self) {
+        if !self.play.running() {
+            self.audio.pause();
+        }
     }
 
     fn keyboard(&mut self, event_loop: &ActiveEventLoop, event: KeyEvent, synthetic: bool) {
@@ -145,6 +152,7 @@ impl App {
             Action::TakeMouse => self.grab(),
             Action::Quit => event_loop.exit(),
         }
+        self.quieten_if_paused();
     }
 
     fn frame(&mut self, event_loop: &ActiveEventLoop) {

@@ -2,10 +2,13 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_audio::wav::read_mono16;
 use tickora_audio::{
-    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, Source,
+    Attenuation, AudioFormat, Block, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, Source,
     SubmixDef, Variation,
 };
 use tickora_core::fx::Fx;
+
+use crate::occlusion::Rock;
+use crate::sim::Mine;
 
 pub const STEP_WALK: &str = "step_walk";
 pub const STEP_RUN: &str = "step_run";
@@ -22,9 +25,29 @@ pub const MONSTER_ALERT: &str = "monster_alert";
 pub const CAUGHT: &str = "caught";
 pub const ESCAPED: &str = "escaped";
 pub const MINE_LOOP: &str = "mine_loop";
+pub const MONSTER_HUNT_LOOP: &str = "monster_hunt_loop";
+pub const FUEL_TONE: &str = "fuel_tone";
+pub const CREAK: &str = "creak";
+pub const PEBBLES: &str = "pebbles";
+pub const DRIP: &str = "drip";
+pub const FAR_THUD: &str = "far_thud";
+pub const ROCK_SCRAPE: &str = "rock_scrape";
+pub const HEARTBEAT: &str = "heartbeat";
+pub const BREATH: &str = "breath";
+pub const MONSTER_GROWL: &str = "monster_growl";
+pub const MONSTER_EXHALE: &str = "monster_exhale";
+pub const SPUTTER: &str = "generator_sputter";
+pub const DRY_CLICK: &str = "dry_click";
 
-pub const LOOPS: [&str; 4] = [LAMP_LOOP, GENERATOR_LOOP, MONSTER_LOOP, MINE_LOOP];
-pub const ONE_SHOTS: [&str; 11] = [
+pub const LOOPS: [&str; 6] = [
+    LAMP_LOOP,
+    GENERATOR_LOOP,
+    MONSTER_LOOP,
+    MINE_LOOP,
+    MONSTER_HUNT_LOOP,
+    FUEL_TONE,
+];
+pub const ONE_SHOTS: [&str; 22] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -36,6 +59,17 @@ pub const ONE_SHOTS: [&str; 11] = [
     MONSTER_ALERT,
     CAUGHT,
     ESCAPED,
+    CREAK,
+    PEBBLES,
+    DRIP,
+    FAR_THUD,
+    ROCK_SCRAPE,
+    HEARTBEAT,
+    BREATH,
+    MONSTER_GROWL,
+    MONSTER_EXHALE,
+    SPUTTER,
+    DRY_CLICK,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -88,6 +122,51 @@ const ESCAPED_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/
 const MINE_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/mine_loop.wav"
 )];
+const MONSTER_HUNT_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_hunt_loop.wav"
+)];
+const FUEL_TONE_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/fuel_tone.wav"
+)];
+const CREAK_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/creak_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/creak_2.wav"),
+];
+const PEBBLES_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/pebbles_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/pebbles_2.wav"),
+];
+const DRIP_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/drip_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/drip_2.wav"),
+];
+const FAR_THUD_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/far_thud.wav"
+)];
+const ROCK_SCRAPE_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/rock_scrape.wav"
+)];
+const HEARTBEAT_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/heartbeat.wav"
+)];
+const BREATH_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/breath_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/breath_2.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/breath_3.wav"),
+];
+const MONSTER_GROWL_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_growl.wav"
+)];
+const MONSTER_EXHALE_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_exhale.wav"
+)];
+const SPUTTER_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/generator_sputter_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/generator_sputter_2.wav"),
+];
+const DRY_CLICK_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/dry_click.wav"
+)];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
@@ -108,6 +187,19 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         CAUGHT => CAUGHT_WAVS,
         ESCAPED => ESCAPED_WAVS,
         MINE_LOOP => MINE_LOOP_WAVS,
+        MONSTER_HUNT_LOOP => MONSTER_HUNT_LOOP_WAVS,
+        FUEL_TONE => FUEL_TONE_WAVS,
+        CREAK => CREAK_WAVS,
+        PEBBLES => PEBBLES_WAVS,
+        DRIP => DRIP_WAVS,
+        FAR_THUD => FAR_THUD_WAVS,
+        ROCK_SCRAPE => ROCK_SCRAPE_WAVS,
+        HEARTBEAT => HEARTBEAT_WAVS,
+        BREATH => BREATH_WAVS,
+        MONSTER_GROWL => MONSTER_GROWL_WAVS,
+        MONSTER_EXHALE => MONSTER_EXHALE_WAVS,
+        SPUTTER => SPUTTER_WAVS,
+        DRY_CLICK => DRY_CLICK_WAVS,
         _ => &[],
     }
 }
@@ -139,6 +231,12 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_STEP => (200, 2_000),
         MONSTER_LOOP => (150, 1_500),
         MONSTER_ALERT => (300, 4_000),
+        MONSTER_HUNT_LOOP => (150, 1_800),
+        MONSTER_GROWL => (300, 3_000),
+        MONSTER_EXHALE => (200, 1_800),
+        SPUTTER => (300, 3_000),
+        DRY_CLICK => (300, 1_000),
+        CREAK | PEBBLES | DRIP | FAR_THUD | ROCK_SCRAPE => (200, 2_200),
         _ => return Attenuation::None,
     };
     Attenuation::Linear {
@@ -161,6 +259,18 @@ fn variation(name: &str) -> Variation {
         CAN_PICKUP | LAMP_CLICK => Variation {
             gain: (percent(90), percent(100)),
             pitch: (percent(96), percent(104)),
+        },
+        CREAK | PEBBLES | DRIP | FAR_THUD | ROCK_SCRAPE => Variation {
+            gain: (percent(70), percent(100)),
+            pitch: (percent(88), percent(112)),
+        },
+        BREATH => Variation {
+            gain: (percent(85), percent(100)),
+            pitch: (percent(96), percent(104)),
+        },
+        SPUTTER => Variation {
+            gain: (percent(80), percent(100)),
+            pitch: (percent(90), percent(108)),
         },
         _ => Variation::default(),
     }
@@ -209,6 +319,11 @@ pub fn sound_bank() -> &'static Arc<SoundBank> {
 pub fn mixer() -> Mixer {
     Mixer::new(AudioFormat::DEFAULT, sound_bank().clone(), mix_graph())
         .expect("the mine bank feeds the mine graph")
+        .ramped()
+}
+
+pub fn render(mixer: &mut Mixer, mine: &Mine) -> Block {
+    mixer.render_occluded(mine.world(), &Rock::new(mine.grid()))
 }
 
 #[cfg(test)]
@@ -266,6 +381,43 @@ mod tests {
         for (name, metres) in [(GENERATOR_LOOP, 30), (MONSTER_STEP, 20)] {
             assert!(gain_at(name, metres - 2) > 0.0, "{name}");
             assert_eq!(gain_at(name, metres + 1), 0.0, "{name}");
+        }
+    }
+
+    fn heard_at(name: &str, metres: i32) -> f64 {
+        loudest_window_dbfs(name) + 20.0 * gain_at(name, metres).log10() - 6.02
+    }
+
+    #[test]
+    fn levels_at_the_listener() {
+        for name in LOOPS.into_iter().chain(ONE_SHOTS) {
+            let near = loudest_window_dbfs(name) - 6.02;
+            match def(name).attenuation {
+                Attenuation::None => println!("LEVEL {name} {near:.1}"),
+                _ => println!(
+                    "LEVEL {name} {near:.1} 5m {:.1} 10m {:.1}",
+                    heard_at(name, 5),
+                    heard_at(name, 10)
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn the_living_mine_stays_under_the_footsteps() {
+        let step = loudest_window_dbfs(STEP_WALK) - 6.02;
+        for name in [CREAK, PEBBLES, DRIP, FAR_THUD, ROCK_SCRAPE] {
+            let nearest = heard_at(name, 5);
+            assert!(nearest < step - 3.0, "{name} {nearest:.1}, step {step:.1}");
+        }
+    }
+
+    #[test]
+    fn the_monster_voice_is_heard_over_the_mine_at_ten_metres() {
+        let bed = loudest_window_dbfs(MINE_LOOP) - 6.02;
+        for name in [MONSTER_GROWL, MONSTER_HUNT_LOOP, MONSTER_EXHALE] {
+            let heard = heard_at(name, 10);
+            assert!(heard > bed + 3.0, "{name} {heard:.1}, bed {bed:.1}");
         }
     }
 

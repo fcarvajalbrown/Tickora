@@ -13,6 +13,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `tickora-render` draws to a window and to an offscreen target, with a pixel overlay.
 - Normal maps from a GLB material's `normalTexture`, and per-scene sampling (`Scene3::sampling`) with trilinear and anisotropic filtering over CPU-built mip chains; nearest sampling stays the default (`docs/design/phase-8-normal-maps-filtering.md`). The mine uses both, with CC0 normal maps on rock, gravel, timber, rust and paint.
 - `tools/build/gnu-env.sh` builds on Windows without the Visual Studio tools; `tools/build/linux-check.sh` runs cargo on a revision inside WSL.
+- Mixer options that leave existing output unchanged: gain ramps across each block, and an `Occluder` that ducks and low-passes a source over 33 ticks in and 12 out.
+- Coal-mine sound: rock muffles what is behind it, the mine creaks and drips every 8 to 25 s, heartbeat and breathing follow threat and running, the monster growls, snarls and exhales, the generator has a falling tone and sputters when nearly dry, loops fade under the end screen, and window output trims its rate, fades its edges and counts underruns and drops. `mine_bot listen` writes a lost and a won run as WAVs.
 
 ### Fixed
 

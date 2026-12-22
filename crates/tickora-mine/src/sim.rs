@@ -15,6 +15,13 @@ use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{self, Action, CAN_FUEL, MAX_FUEL, START_FUEL};
 use crate::{monster, movement, sounds};
 
+mod soundscape;
+use soundscape::Soundscape;
+pub use soundscape::{
+    AMBIENT_FAR_CM, AMBIENT_MAX_TICKS, AMBIENT_MIN_TICKS, AMBIENT_NEAR_CM, GROWL_COOLDOWN_TICKS,
+    SPUTTER_FUEL_TICKS,
+};
+
 pub const WALK_LOUDNESS: Fx = Fx::from_raw(644_245_094);
 pub const RUN_LOUDNESS: Fx = Fx::ONE;
 pub const LAMP_LOUDNESS: Fx = Fx::from_raw(1_503_238_554);
@@ -29,6 +36,7 @@ pub struct Mine {
     lift: Entity,
     audio_rng: Rng,
     takes: TakeHistory,
+    scape: Soundscape,
 }
 
 impl Mine {
@@ -85,6 +93,7 @@ impl Mine {
             let can = place(&mut world, grid.centre(tile));
             put(&mut world, can, FuelCan { ticks: CAN_FUEL });
         }
+        let scape = Soundscape::new(&mut world, &audio_rng);
         let mut mine = Mine {
             grid,
             world,
@@ -94,11 +103,13 @@ impl Mine {
             lift,
             audio_rng,
             takes: TakeHistory::new(),
+            scape,
         };
         mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
         let ambience = mine.world.spawn();
         mine.start_loop(ambience, sounds::MINE_LOOP);
+        mine.fuel_tone();
         mine.follow_with_listener();
         mine
     }
@@ -271,7 +282,8 @@ impl Mine {
                 self.edit::<Generator>(self.generator).running = false;
                 self.stop_generator_sound();
             }
-            Some(Action::NoFuel) | None => {}
+            Some(Action::NoFuel) => self.dry_click(),
+            None => {}
         }
     }
 
@@ -306,6 +318,7 @@ impl Mine {
         if report.footfall {
             self.play(sounds::MONSTER_STEP, at);
         }
+        self.monster_voice(report.from, report.to);
         if report.caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry.at);
@@ -313,7 +326,11 @@ impl Mine {
     }
 
     fn restart(&mut self) {
+        let audible = self.scape.is_on();
         *self = Mine::with_grid(self.grid.clone(), self.audio_rng.clone());
+        if !audible {
+            self.silence_soundscape();
+        }
     }
 
     fn settle_hands(&mut self, tick: u64) {
@@ -429,6 +446,7 @@ impl Sim for Mine {
             }
         }
         self.settle_hands(tick);
+        self.soundscape();
         self.follow_with_listener();
     }
 
@@ -438,5 +456,6 @@ impl Sim for Mine {
         hasher.write_u64(state);
         hasher.write_u64(increment);
         self.takes.hash_into(hasher);
+        self.scape.hash_into(hasher);
     }
 }

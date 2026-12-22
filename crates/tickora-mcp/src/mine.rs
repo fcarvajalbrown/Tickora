@@ -162,7 +162,7 @@ impl Host for MineHost {
             self.log.push(self.runner.tick(), input);
         }
         self.runner.step(&self.log);
-        let block = self.mixer.render(self.runner.sim().world());
+        let block = sounds::render(&mut self.mixer, self.runner.sim());
         self.capture.push(block.summary);
         Ok(())
     }
@@ -214,7 +214,7 @@ impl Host for MineHost {
         let mut mixer = sounds::mixer();
         for tick in 0..to {
             runner.step(&self.log);
-            let block = mixer.render(runner.sim().world());
+            let block = sounds::render(&mut mixer, runner.sim());
             sink(tick, &block, &mixer)?;
         }
         Ok(())

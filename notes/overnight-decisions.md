@@ -53,3 +53,13 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **GTX 1080 is the minimum card** (Felipe, hard rule, in `CLAUDE.md`). The renderer already asks only for wgpu's `downlevel_defaults` limits and no optional features. No frame rate was given, so the target I chose is 60 fps at 1920x1080, 16.7 ms a frame. On the RTX 3060 the demo takes about 5.2 ms (median, headless, 1920x1080, start view, with hands and normal maps). No GTX 1080 has run it.
 - **Exterior opening:** Felipe pointed out that The Bunker starts outside, in the trenches. I read that as wanting one here: a short walk through the mine yard at night, then underground with the way back closed. It has no monster, to teach the controls before the dark. Not built yet. Reverse: start the player at the old `S` tile.
 - **Setting: El Chiflón del Diablo, Lota** (Felipe). Facts and sources are in `docs/research/chiflon-del-diablo.md`. The monster and the plot stay fiction and are never presented as history. I kept the crate and file names (`coal-mine`, `tickora-mine`), and changed only what the player sees. The menus stay in English and the signs inside the mine are in Spanish. The exterior becomes the real entrance cutting and surface sheds instead of an invented mine yard. No photo of the mine ships with the game.
+
+## Sound
+
+- **Nobody has listened to any of it.** Levels were set with Keel's meter and checked with the hearing tools; timbre is unjudged.
+- **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3's are unknown and were not searched for in this pass. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
+- **The new cues use their own rng stream**, so no monster or player step changed; `tests/soundscape.rs` compares trajectories with the cues on and off.
+- **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
+- **The monster hears none of the new sounds**, the generator included.
+- **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
+

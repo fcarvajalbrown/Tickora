@@ -181,6 +181,143 @@
     "id": "escaped"
    },
    "trim_db": -4
+  },
+  "creak_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "creak_1"
+   },
+   "trim_db": -15
+  },
+  "creak_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "creak_2"
+   },
+   "trim_db": -15
+  },
+  "pebbles_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "pebbles_1"
+   },
+   "trim_db": -15
+  },
+  "pebbles_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "pebbles_2"
+   },
+   "trim_db": -15
+  },
+  "drip_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "drip_1"
+   },
+   "trim_db": -18
+  },
+  "drip_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "drip_2"
+   },
+   "trim_db": -18
+  },
+  "far_thud": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "far_thud"
+   },
+   "trim_db": -20
+  },
+  "rock_scrape": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "rock_scrape"
+   },
+   "trim_db": -17
+  },
+  "heartbeat": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "heartbeat"
+   },
+   "trim_db": -14
+  },
+  "breath_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "breath_1"
+   },
+   "trim_db": -14
+  },
+  "breath_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "breath_2"
+   },
+   "trim_db": -14
+  },
+  "breath_3": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "breath_3"
+   },
+   "trim_db": -14
+  },
+  "monster_growl": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_growl"
+   },
+   "trim_db": -2
+  },
+  "monster_exhale": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_exhale"
+   },
+   "trim_db": -3
+  },
+  "monster_hunt_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_hunt_loop"
+   },
+   "trim_db": 0,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "generator_sputter_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "generator_sputter_1"
+   },
+   "trim_db": -9
+  },
+  "generator_sputter_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "generator_sputter_2"
+   },
+   "trim_db": -9
+  },
+  "dry_click": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "dry_click"
+   },
+   "trim_db": -16
+  },
+  "fuel_tone": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "fuel_tone"
+   },
+   "trim_db": -24,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
   }
  }
 }

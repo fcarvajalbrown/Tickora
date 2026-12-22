@@ -12,6 +12,7 @@ use crate::component::{Listener, PlaySound, SoundEmitter, audio_rng};
 use crate::format::{AudioFormat, MAX_SAMPLE};
 use crate::graph::{MixGraph, SubmixId};
 use crate::math::{QUARTER, cosine, isqrt, mul_fx, ratio_fx, sine, sine_table};
+use crate::occlusion::{Muffle, Occluder, approach, duck};
 
 pub const MAX_VOICES: usize = 64;
 pub const MAX_PITCH: Fx = Fx::from_int(16);
@@ -69,6 +70,9 @@ struct Voice {
     position: u64,
     noise: Rng,
     held: i32,
+    gains: [i64; 2],
+    occlusion: i64,
+    muffle: Muffle,
 }
 
 #[derive(Clone, Copy)]
@@ -104,6 +108,9 @@ impl Voice {
             position: 0,
             noise,
             held,
+            gains: [0; 2],
+            occlusion: 0,
+            muffle: Muffle::default(),
         };
         if let Origin::At(_) = origin {
             voice.end = Some(voice.one_shot_length(def, rate));
@@ -335,6 +342,7 @@ pub struct Mixer {
     last_plays: Vec<Entity>,
     next_id: u64,
     events: Vec<VoiceEvent>,
+    ramped: bool,
 }
 
 impl Mixer {
@@ -353,7 +361,13 @@ impl Mixer {
             last_plays: Vec::new(),
             next_id: 0,
             events: Vec::new(),
+            ramped: false,
         })
+    }
+
+    pub fn ramped(mut self) -> Self {
+        self.ramped = true;
+        self
     }
 
     pub fn format(&self) -> AudioFormat {
@@ -373,6 +387,14 @@ impl Mixer {
     }
 
     pub fn render(&mut self, world: &World) -> Block {
+        self.render_through(world, None)
+    }
+
+    pub fn render_occluded(&mut self, world: &World, occluder: &dyn Occluder) -> Block {
+        self.render_through(world, Some(occluder))
+    }
+
+    fn render_through(&mut self, world: &World, occluder: Option<&dyn Occluder>) -> Block {
         let mut dropped = self.start_plays(world);
         dropped += self.follow_emitters(world);
         let listener = world
@@ -393,9 +415,31 @@ impl Mixer {
                 Origin::At(location) => Some(location),
                 Origin::Emitter(entity) => world.get::<Location>(entity).copied(),
             };
-            let [left, right] = spatial_gains(&def.attenuation, listener.as_ref(), location)
-                .map(|channel| mul_fx(channel, voice.gain.raw()));
-            if !voice.reported {
+            let positional = matches!(def.attenuation, Attenuation::Linear { .. });
+            let muffler = occluder.filter(|_| positional);
+            let blocked = match (muffler, listener, location) {
+                (Some(occluder), Some(listener), Some(location)) => occluder
+                    .occlusion(listener.location, location)
+                    .clamp(0, UNITY),
+                _ => 0,
+            };
+            let first = !voice.reported;
+            let occlusion_from = if first { blocked } else { voice.occlusion };
+            let occlusion_to = if first {
+                blocked
+            } else {
+                approach(voice.occlusion, blocked)
+            };
+            let to = spatial_gains(&def.attenuation, listener.as_ref(), location)
+                .map(|channel| mul_fx(mul_fx(channel, voice.gain.raw()), duck(occlusion_to)));
+            let from = if self.ramped && !first {
+                voice.gains
+            } else {
+                to
+            };
+            voice.gains = to;
+            voice.occlusion = occlusion_to;
+            if first {
                 voice.reported = true;
                 self.events.push(VoiceEvent::Start(VoiceStart {
                     id: voice.id,
@@ -405,19 +449,31 @@ impl Mixer {
                     gain: voice.gain,
                     pitch: voice.pitch,
                     distance: listener_distance(listener.as_ref(), location),
-                    gains: [left, right],
+                    gains: to,
                     submix: def.submix,
                 }));
             }
             let rates = voice.rates(def, rate);
-            for frame in buses[def.submix.0 as usize].iter_mut() {
+            for (index, frame) in buses[def.submix.0 as usize].iter_mut().enumerate() {
                 if voice.finished() {
                     break;
                 }
+                let along = |from: i64, to: i64| {
+                    if from == to {
+                        to
+                    } else {
+                        from + (to - from) * (index as i64 + 1) / samples as i64
+                    }
+                };
                 let level = voice.level(&def.envelope);
-                let value = mul_fx(i64::from(voice.next(def, rates)), level);
-                frame[0] += mul_fx(value, left);
-                frame[1] += mul_fx(value, right);
+                let mut value = mul_fx(i64::from(voice.next(def, rates)), level);
+                if muffler.is_some() {
+                    value = voice
+                        .muffle
+                        .apply(value, along(occlusion_from, occlusion_to));
+                }
+                frame[0] += mul_fx(value, along(from[0], to[0]));
+                frame[1] += mul_fx(value, along(from[1], to[1]));
                 voice.played += 1;
             }
         }
@@ -987,6 +1043,130 @@ mod tests {
         drop(reseeded);
         let mut third = mixer(vec![def(Source::Noise, 800)], MixGraph::default());
         assert_ne!(a.summary.hash, third.render(&world).summary.hash);
+    }
+
+    fn steady(value: i32) -> SoundDef {
+        SoundDef {
+            attenuation: Attenuation::Linear {
+                inner_radius: fx(10_000),
+                falloff_distance: fx(100),
+            },
+            ..def(
+                Source::Pcm {
+                    samples: vec![value; 48_000].into(),
+                    rate: 48_000,
+                },
+                0,
+            )
+        }
+    }
+
+    fn facing(world: &mut World, yaw: i32) {
+        let listener = world.query::<Listener>().first().map(|(entity, _)| *entity);
+        let listener = listener.unwrap_or_else(|| world.spawn());
+        world
+            .insert(
+                listener,
+                Listener {
+                    location: Location::default(),
+                    yaw: fx(yaw),
+                },
+            )
+            .unwrap();
+    }
+
+    fn beside(world: &mut World) {
+        let entity = world.spawn();
+        world.insert(entity, at(0, 500, 0)).unwrap();
+        world
+            .insert(
+                entity,
+                SoundEmitter {
+                    sound: SoundId(0),
+                    gain: Fx::ONE,
+                    pitch: Fx::ONE,
+                    seed: 0,
+                },
+            )
+            .unwrap();
+    }
+
+    fn largest_step(mixer: &mut Mixer) -> i32 {
+        let mut world = world();
+        facing(&mut world, 0);
+        beside(&mut world);
+        let mut frames = mixer.render(&world).frames;
+        for yaw in [180, 90, 0] {
+            facing(&mut world, yaw);
+            frames.extend(mixer.render(&world).frames);
+        }
+        frames
+            .windows(2)
+            .flat_map(|pair| [0, 1].map(|c| (pair[1][c] - pair[0][c]).abs()))
+            .max()
+            .unwrap()
+    }
+
+    #[test]
+    fn a_ramped_mixer_spreads_a_turn_of_the_head_across_the_block() {
+        let value = 4_000_000;
+        let stepped = largest_step(&mut mixer(vec![steady(value)], MixGraph::default()));
+        let ramped = largest_step(&mut mixer(vec![steady(value)], MixGraph::default()).ramped());
+        assert!(stepped >= value - 1, "{stepped}");
+        assert!(ramped <= value / 800 + 2, "{ramped}");
+    }
+
+    #[test]
+    fn a_ramped_mixer_with_nothing_moving_gives_the_same_bytes() {
+        let mut plain = mixer(vec![steady(1_234_567)], MixGraph::default());
+        let mut ramped = mixer(vec![steady(1_234_567)], MixGraph::default()).ramped();
+        let mut world = world();
+        facing(&mut world, 30);
+        beside(&mut world);
+        for _ in 0..3 {
+            assert_eq!(plain.render(&world), ramped.render(&world));
+        }
+    }
+
+    struct Wall;
+
+    impl Occluder for Wall {
+        fn occlusion(&self, _: Location, _: Location) -> i64 {
+            UNITY
+        }
+    }
+
+    fn square(hz: i32, blocked: bool) -> Block {
+        let buzz = SoundDef {
+            source: Source::Square { hz: fx(hz) },
+            envelope: Envelope {
+                attack: 0,
+                release: 0,
+                duration: 8_000,
+            },
+            ..steady(0)
+        };
+        let mut mixer = mixer(vec![buzz], MixGraph::default());
+        let mut world = world();
+        facing(&mut world, 0);
+        play(&mut world, 0, Fx::from_ratio(1, 2));
+        if blocked {
+            mixer.render_occluded(&world, &Wall)
+        } else {
+            mixer.render(&world)
+        }
+    }
+
+    #[test]
+    fn a_blocked_source_is_quieter_and_duller() {
+        let kept = |hz: i32| {
+            let energy = |block: Block| block.summary.sum_squares[0] as f64;
+            energy(square(hz, true)) / energy(square(hz, false))
+        };
+        let (low, high) = (kept(120), kept(4_000));
+        assert!(low < 0.3, "{low}");
+        assert!(high < low / 20.0, "{high} {low}");
+        assert_eq!(square(4_000, true), square(4_000, true));
     }
 
     #[test]
