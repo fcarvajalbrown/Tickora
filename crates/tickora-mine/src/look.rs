@@ -3,6 +3,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
+    Fog,
     Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Sampling, Scene3,
     ShadowResolution, SpotLight,
 };
@@ -21,6 +22,15 @@ pub const SHADOWED_LAMPS: usize = 1;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
 const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
+const FOG: Fog = Fog {
+    start: 250.0,
+    end: 2_200.0,
+    density: 0.85,
+    falloff_exp: 1.0,
+    height_base: 40.0,
+    height_falloff: 0.25,
+    color: [0.0042, 0.0040, 0.0048],
+};
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
 const BEHIND_MARGIN_CM: f64 = 260.0;
@@ -102,7 +112,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         gobos: BTreeMap::new(),
         materials: assets.materials.clone(),
         sampling: SAMPLING,
-        fog: Default::default(),
+        fog: FOG,
         post: Default::default(),
         tick,
         camera: eye.camera(),
