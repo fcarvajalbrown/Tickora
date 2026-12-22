@@ -16,6 +16,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Mixer options that leave existing output unchanged: gain ramps across each block, and an `Occluder` that ducks and low-passes a source over 33 ticks in and 12 out.
 - Coal-mine sound: rock muffles what is behind it, the mine creaks and drips every 8 to 25 s, heartbeat and breathing follow threat and running, the monster growls, snarls and exhales, the generator has a falling tone and sputters when nearly dry, loops fade under the end screen, and window output trims its rate, fades its edges and counts underruns and drops. `mine_bot listen` writes a lost and a won run as WAVs.
 
+### Changed
+
+- Coal-mine rules tie light, noise and fuel together: the lift needs generator power and a 25 s loud winch, the generator starts with 20 s of fuel, a powered monster keeps to unlit dead ends and ignores quiet noise, an unpowered one drifts towards the player, the hand lamp runs down and is wound with R, and cans and the lamp switch make noise. State and replay hashes changed, so older sessions no longer replay to the same hashes. `wind` is a new input and the earlier inputs are encoded as before.
+
 ### Fixed
 
 - `meshkit` tube start caps and bent tubes were wound inwards.
