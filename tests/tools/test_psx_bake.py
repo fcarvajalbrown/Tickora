@@ -37,6 +37,20 @@ class PsxBakeTest(unittest.TestCase):
             self.assertEqual(table["painted"]["tile_m"], 1.0)
             self.assertFalse((root / "out" / "painted.png").exists())
 
+    def test_normal_maps_are_averaged_as_vectors_and_renormalised(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = np.zeros((2, 4, 3), dtype=np.uint8)
+            source[:, 0] = [218, 128, 218]
+            source[:, 1] = [128, 218, 218]
+            source[:, 2:] = [128, 128, 255]
+            source = np.repeat(source, 2, axis=0)
+            Image.fromarray(source).save(Path(folder) / "Sheet_NormalGL.png")
+            built = np.asarray(psx_bake.bake_normal(Path(folder), 2), dtype=np.float64) / 255.0 * 2.0 - 1.0
+        self.assertEqual(built.shape, (2, 2, 3))
+        self.assertTrue(np.all(np.abs(np.linalg.norm(built, axis=2) - 1.0) < 0.01))
+        self.assertAlmostEqual(built[0, 0, 0], built[0, 0, 1])
+        self.assertGreater(built[0, 0, 0], 0.3)
+        self.assertLess(abs(built[0, 1, 0]), 0.01)
 
 if __name__ == "__main__":
     unittest.main()

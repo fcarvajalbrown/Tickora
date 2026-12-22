@@ -82,13 +82,15 @@ def build(spec_dir, out):
     pieces = load(spec_dir, "pieces")
     placements = load(spec_dir, "placements") if (spec_dir / "placements.json").exists() else None
     (out / "meshes").mkdir(parents=True, exist_ok=True)
+    named = load(spec_dir, "normal_maps") if (spec_dir / "normal_maps.json").exists() else {}
+    normal_maps = {material: (spec_dir / path).read_bytes() for material, path in named.items()}
     meshes, piece_meshes = {}, {}
     for piece in sorted(pieces):
         spec = pieces[piece]
         piece_meshes[piece] = []
         for group, mesh in sorted(parts.build_piece(expanded(spec)).items()):
             name = piece if group == "main" else f"{piece}_{group}"
-            meshkit.write_glb(mesh, out / "meshes" / f"{name}.glb", spec.get("uv_tile", meshkit.UV_TILE_METRES), spec.get("uv_axes"))
+            meshkit.write_glb(mesh, out / "meshes" / f"{name}.glb", spec.get("uv_tile", meshkit.UV_TILE_METRES), spec.get("uv_axes"), normal_maps)
             meshes[name] = {
                 "name": name, "files": [f"meshes/{name}.glb"], "piece": piece, "collision": spec.get("collision", "none"),
                 "instance": spec.get("instance", False), "materials": sorted(mesh.merged().keys()), "triangles": mesh.triangle_count(),

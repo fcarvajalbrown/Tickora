@@ -7,7 +7,7 @@ from PIL import Image
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Bake ambientCG maps into PSX albedo textures: colour times occlusion and height shading, tinted, alpha from the opacity map, downsized to one power-of-two size.")
+    parser = argparse.ArgumentParser(description="Bake ambientCG maps into PSX albedo textures: colour times occlusion and height shading, tinted, alpha from the opacity map, downsized to one power-of-two size. Materials listed under normal_maps also get their OpenGL normal map downsized as vectors into the normal_out folder.")
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path("."))
     return parser.parse_args(argv)
@@ -54,6 +54,20 @@ def bake(folder, entry, size):
     return Image.fromarray(pixels, "RGB")
 
 
+def bake_normal(folder, size):
+    path = find_map(folder, "NormalGL")
+    if path is None:
+        raise SystemExit(f"{folder}: no OpenGL normal map")
+    source = np.asarray(Image.open(path).convert("RGB"), dtype=np.float64) / 255.0 * 2.0 - 1.0
+    height, width = source.shape[:2]
+    if height % size or width % size:
+        raise SystemExit(f"{path}: {width}x{height} does not divide into {size} texel blocks")
+    blocks = source.reshape(size, height // size, size, width // size, 3).mean(axis=(1, 3))
+    length = np.linalg.norm(blocks, axis=2, keepdims=True)
+    unit = np.where(length > 1e-6, blocks / np.maximum(length, 1e-6), [0.0, 0.0, 1.0])
+    return Image.fromarray(np.floor((unit * 0.5 + 0.5) * 255.0 + 0.5).astype(np.uint8), "RGB")
+
+
 def main(argv=None):
     args = parse_args(argv)
     spec = json.loads(args.spec.read_text(encoding="utf-8"))
@@ -65,6 +79,12 @@ def main(argv=None):
         image = bake(args.root / spec["source_root"] / entry["asset"], entry, int(spec["size"]))
         image.save(out / f"{name}.png", optimize=False)
         print(f"{name}: {entry['asset']} -> {out / (name + '.png')}")
+    for name in spec.get("normal_maps", []):
+        normals = args.root / spec["normal_out"]
+        normals.mkdir(parents=True, exist_ok=True)
+        entry = spec["materials"][name]
+        bake_normal(args.root / spec["source_root"] / entry["asset"], int(spec["size"])).save(normals / f"{name}.png", optimize=False)
+        print(f"{name}: {entry['asset']} -> {normals / (name + '.png')}")
     table = {}
     for name, entry in spec["materials"].items():
         table[name] = {"tile_m": float(entry["tile_m"]), "alpha": bool(entry.get("alpha", False))}
