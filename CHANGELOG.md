@@ -4,6 +4,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ## [Unreleased]
 
+### Added
+
+- Canary logo in `assets/brand/`: SVG, `.ico`, favicon and PNG sizes, exported by `tools/icon/render_icon.py`.
+
 ## [0.7.0]
 
 Audio: noise as simulation state a monster can hear, a headless integer mixer that renders one block per tick, CC0 and generated sounds levelled with Keel, and agent hearing, which describes rendered audio in text and checks it in scenarios.

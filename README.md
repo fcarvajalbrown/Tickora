@@ -1,3 +1,5 @@
+<img src="assets/brand/tickora.svg" width="128" height="128" alt="Tickora logo: a black canary on yellow">
+
 # Tickora
 
 A deterministic game engine in Rust with a built-in MCP server, for building games with coding agents and no editor. The agent writes the game, the engine runs it headless and checks it against scenario tests, and then a person plays it.
