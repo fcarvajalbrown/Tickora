@@ -30,6 +30,8 @@ pub struct Report {
     pub alerted: bool,
     pub footfall: bool,
     pub caught: bool,
+    pub from: Mode,
+    pub to: Mode,
 }
 
 pub fn step(
@@ -51,7 +53,10 @@ pub fn step(
     let mut monster = *world
         .get::<Monster>(entity)
         .expect("the monster entity has its component");
-    let mut report = Report::default();
+    let mut report = Report {
+        from: monster.mode,
+        ..Report::default()
+    };
     let here = grid.tile_at(from.x, from.y);
     let there = grid.tile_at(quarry.at.x, quarry.at.y);
     let distances = grid.walking_distances(here);
@@ -116,6 +121,7 @@ pub fn step(
         _ => {}
     }
 
+    report.to = monster.mode;
     *world
         .get_mut::<Location>(entity)
         .expect("the monster stands somewhere") = to;
