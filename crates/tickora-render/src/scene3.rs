@@ -5,11 +5,12 @@ use crate::camera::{PerspectiveCamera, Rotator};
 use crate::image::Image;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
 use crate::math::{Mat4, Vec3};
-use crate::mesh::Mesh;
+use crate::mesh::{self, Mesh};
 use crate::scene::Color;
 use crate::texture::Sampling;
 
 pub const VERTEX_SIZE: u64 = 48;
+pub const TANGENT_SIZE: u64 = 24;
 pub const MAX_LIGHTS: usize = 16;
 pub const MAX_SPOTS: usize = 16;
 pub const MAX_GOBO_FRAMES: usize = 64;
@@ -331,6 +332,13 @@ pub struct Scene3 {
 pub struct Batch {
     pub material: String,
     pub vertices: Vec<u8>,
+    pub bump: Option<Bump>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Bump {
+    pub normal_map: Arc<Image>,
+    pub tangents: Vec<u8>,
 }
 
 impl Batch {
@@ -338,6 +346,8 @@ impl Batch {
         (self.vertices.len() as u64 / VERTEX_SIZE) as u32
     }
 }
+
+type Surface = (Vec<u8>, Vec<u8>);
 
 impl Scene3 {
     pub fn gobo_layers(&self) -> Result<GoboLayers<'_>, String> {
@@ -617,40 +627,62 @@ impl Scene3 {
     }
 
     fn batches(&self, select: impl Fn(&[u32]) -> Vec<u32>) -> Vec<Batch> {
-        let mut by_material: BTreeMap<&str, Vec<u8>> = BTreeMap::new();
+        let mut normal_maps: Vec<&Arc<Image>> = Vec::new();
+        let mut grouped: BTreeMap<(&str, usize), Surface> = BTreeMap::new();
         for instance in &self.instances {
             let model = instance.model();
             let rows = model.rows();
+            let turn = |v: [f64; 3]| {
+                let turned = [0, 1, 2]
+                    .map(|row| rows[row][0] * v[0] + rows[row][1] * v[1] + rows[row][2] * v[2]);
+                let length = turned.iter().map(|v| v * v).sum::<f64>().sqrt();
+                turned.map(|v| if length > 0.0 { v / length } else { v })
+            };
             for primitive in &instance.mesh.primitives {
                 let color = instance.color.unwrap_or(primitive.base_color);
-                let bytes = by_material.entry(&primitive.material).or_default();
+                let slot = primitive.normal_map.as_ref().map_or(0, |map| {
+                    let known = normal_maps.iter().position(|image| **image == map.image);
+                    1 + known.unwrap_or_else(|| {
+                        normal_maps.push(&map.image);
+                        normal_maps.len() - 1
+                    })
+                });
+                let (bytes, tangents) = grouped.entry((&primitive.material, slot)).or_default();
                 for index in select(&primitive.indices) {
                     let index = index as usize;
                     let p = primitive.positions[index].map(f64::from);
                     let n = primitive.normals[index].map(f64::from);
                     let world = model.apply([p[0], p[1], p[2], 1.0]);
-                    let turned = [0, 1, 2]
-                        .map(|row| rows[row][0] * n[0] + rows[row][1] * n[1] + rows[row][2] * n[2]);
-                    let length = turned.iter().map(|v| v * v).sum::<f64>().sqrt();
-                    let normal = turned.map(|v| if length > 0.0 { v / length } else { v });
                     for value in [world[0], world[1], world[2]]
                         .into_iter()
-                        .chain(normal)
+                        .chain(turn(n))
                         .map(|v| v as f32)
                         .chain(primitive.uvs[index])
                         .chain(color)
                     {
                         bytes.extend_from_slice(&value.to_le_bytes());
                     }
+                    if let Some(map) = &primitive.normal_map {
+                        let [x, y, z, hand] = map.tangents[index].map(f64::from);
+                        let across = mesh::cross(n, [x, y, z]).map(|v| v * hand);
+                        for value in turn([x, y, z]).into_iter().chain(turn(across)) {
+                            let scaled = value as f32 * map.scale;
+                            tangents.extend_from_slice(&scaled.to_le_bytes());
+                        }
+                    }
                 }
             }
         }
-        by_material
+        grouped
             .into_iter()
-            .filter(|(_, vertices)| !vertices.is_empty())
-            .map(|(material, vertices)| Batch {
+            .filter(|(_, (vertices, _))| !vertices.is_empty())
+            .map(|((material, slot), (vertices, tangents))| Batch {
                 material: material.to_string(),
                 vertices,
+                bump: slot.checked_sub(1).map(|at| Bump {
+                    normal_map: normal_maps[at].clone(),
+                    tangents,
+                }),
             })
             .collect()
     }
@@ -659,7 +691,7 @@ impl Scene3 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::mesh::Primitive;
+    use crate::mesh::{NormalMap, Primitive};
 
     fn quad_mesh(material: &str) -> Arc<Mesh> {
         Arc::new(Mesh {
@@ -676,6 +708,7 @@ mod tests {
                 normals: vec![[-1.0, 0.0, 0.0]; 4],
                 uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
                 indices: vec![0, 1, 2, 0, 2, 3],
+                normal_map: None,
             }],
         })
     }
@@ -733,6 +766,41 @@ mod tests {
             [
                 100.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0
             ]
+        );
+    }
+
+    #[test]
+    fn equal_normal_maps_share_a_batch_apart_from_unmapped_surfaces() {
+        let mapped = || {
+            let mut mesh = Mesh::clone(&quad_mesh("stone"));
+            let primitive = &mut mesh.primitives[0];
+            primitive.normal_map = Some(NormalMap {
+                image: gobo(2, 2),
+                scale: 0.5,
+                tangents: mesh::vertex_tangents(
+                    &primitive.positions,
+                    &primitive.normals,
+                    &primitive.uvs,
+                    &primitive.indices,
+                ),
+            });
+            Arc::new(mesh)
+        };
+        let plain = scene(vec![MeshInstance::new(quad_mesh("stone"), [1.0, 0.0, 0.0])]);
+        let mixed = scene(vec![
+            MeshInstance::new(mapped(), [2.0, 0.0, 0.0]),
+            MeshInstance::new(quad_mesh("stone"), [1.0, 0.0, 0.0]),
+            MeshInstance::new(mapped(), [3.0, 0.0, 0.0]),
+        ])
+        .triangles();
+        assert_eq!(mixed.len(), 2);
+        assert_eq!(mixed[0], plain.triangles()[0]);
+        assert_eq!(mixed[1].vertex_count(), 12);
+        let bump = mixed[1].bump.as_ref().unwrap();
+        assert_eq!(bump.tangents.len() as u64, 12 * TANGENT_SIZE);
+        assert_eq!(
+            floats(&bump.tangents[..TANGENT_SIZE as usize]),
+            [0.0, 0.5, 0.0, 0.0, 0.0, -0.5]
         );
     }
 

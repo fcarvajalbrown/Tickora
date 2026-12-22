@@ -77,6 +77,7 @@ struct Frame {
 @group(0) @binding(2) var shadow_maps: texture_depth_2d_array;
 @group(1) @binding(0) var albedo: texture_2d<f32>;
 @group(1) @binding(1) var albedo_sampler: sampler;
+@group(1) @binding(2) var normal_map: texture_2d<f32>;
 
 struct Out {
     @builtin(position) position: vec4<f32>,
@@ -209,10 +210,8 @@ fn spot_gobo(spot: Spot, world: vec3<f32>) -> vec3<f32> {
     return pow(textureLoad(gobos, texel, layer, 0).rgb, vec3<f32>(CONTENT_GAMMA));
 }
 
-@fragment
-fn fs_lit(input: Out) -> @location(0) vec4<f32> {
+fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>) -> vec4<f32> {
     let base = decoded(input.uv);
-    let normal = normalize(input.normal);
     let shine = input.specular_power.rgb;
     let shiny = any(shine > vec3<f32>(0.0));
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
@@ -246,7 +245,7 @@ fn fs_lit(input: Out) -> @location(0) vec4<f32> {
             shape = spot_gobo(spot, input.world);
         }
         if spot.shadow_layer_side_transition_far.x >= 0.0 {
-            shape = shape * spot_shadow(spot, input.world, normal, direction);
+            shape = shape * spot_shadow(spot, input.world, geometric, direction);
         }
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * lambert * falloff * shape;
         if shiny {
@@ -260,6 +259,65 @@ fn fs_lit(input: Out) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(colour, 1.0);
 }
+
+@fragment
+fn fs_lit(input: Out) -> @location(0) vec4<f32> {
+    let normal = normalize(input.normal);
+    return lit(input, normal, normal);
+}
+
+struct Bumped {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
+    @location(4) @interpolate(flat) specular_power: vec4<f32>,
+    @location(5) tangent: vec3<f32>,
+    @location(6) bitangent: vec3<f32>,
+}
+
+@vertex
+fn vs_bumped(
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) color: vec4<f32>,
+    @location(4) specular_power: vec4<f32>,
+    @location(5) tangent: vec3<f32>,
+    @location(6) bitangent: vec3<f32>,
+) -> Bumped {
+    var out: Bumped;
+    out.position = frame.view_projection * vec4<f32>(position, 1.0);
+    out.world = position;
+    out.normal = normal;
+    out.uv = uv;
+    out.color = color;
+    out.specular_power = specular_power;
+    out.tangent = tangent;
+    out.bitangent = bitangent;
+    return out;
+}
+
+@fragment
+fn fs_lit_bumped(input: Bumped) -> @location(0) vec4<f32> {
+    let geometric = normalize(input.normal);
+    let texel = textureSample(normal_map, albedo_sampler, input.uv).xyz * 2.0 - 1.0;
+    let bent = input.tangent * texel.x + input.bitangent * texel.y + geometric * texel.z;
+    var normal = geometric;
+    if dot(bent, bent) > 0.000001 {
+        normal = normalize(bent);
+    }
+    let surface = Out(
+        input.position,
+        input.world,
+        input.normal,
+        input.uv,
+        input.color,
+        input.specular_power,
+    );
+    return lit(surface, normal, geometric);
+}
 ";
 
 const SHADOW_SHADER: &str = "
@@ -270,6 +328,8 @@ fn vs(@location(0) clip: vec4<f32>) -> @builtin(position) vec4<f32> {
 ";
 
 const CLIP_VERTEX_SIZE: u64 = 16;
+const TRIANGLES: wgpu::PrimitiveTopology = wgpu::PrimitiveTopology::TriangleList;
+const LINES: wgpu::PrimitiveTopology = wgpu::PrimitiveTopology::LineList;
 
 const TONE_SHADER: &str = "
 const A: f32 = 0.15;
@@ -308,6 +368,8 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 }
 ";
 
+type TextureOf<'a> = dyn FnMut(Option<&Arc<Image>>, Option<&Arc<Image>>) -> wgpu::BindGroup + 'a;
+
 struct Frame3<'a> {
     scene: &'a Scene3,
     camera: &'a PerspectiveCamera,
@@ -326,6 +388,8 @@ struct TonePipeline {
 
 struct MeshPipelines {
     lit: wgpu::RenderPipeline,
+    bumped: wgpu::RenderPipeline,
+    bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
     texture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -349,6 +413,14 @@ impl ShadowPipelines {
             .or_insert_with(|| shadow_pipeline(device, &self.module, &self.layout, bias))
             .clone()
     }
+}
+
+struct Draw<'a> {
+    batch: &'a Batch,
+    vertices: wgpu::Buffer,
+    material: wgpu::Buffer,
+    textures: wgpu::BindGroup,
+    tangents: Option<wgpu::Buffer>,
 }
 
 struct ShadowDraw {
@@ -515,9 +587,9 @@ impl Renderer {
                 output: &frame_view,
                 tone: &self.tone,
             },
-            &mut |image| {
-                let albedo = image.map_or(&self.mesh.white, |image| image.as_ref());
-                self.texture_group(albedo, scene.sampling)
+            &mut |albedo, normal| {
+                let albedo = albedo.map_or(&self.mesh.white, |image| image.as_ref());
+                self.texture_group(albedo, normal.map(Arc::as_ref), scene.sampling)
             },
         )?;
         let image = self.read_back(encoder, &frame, width, height)?;
@@ -528,7 +600,7 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         frame: Frame3<'_>,
-        texture_of: &mut dyn FnMut(Option<&Arc<Image>>) -> wgpu::BindGroup,
+        texture_of: &mut TextureOf<'_>,
     ) -> Result<(), String> {
         let Frame3 {
             scene,
@@ -643,7 +715,7 @@ impl Renderer {
                 },
             ],
         });
-        let draws: Vec<(&Batch, wgpu::Buffer, wgpu::Buffer, wgpu::BindGroup)> = batches
+        let draws: Vec<Draw<'_>> = batches
             .iter()
             .map(|batch| {
                 let buffer = self
@@ -669,7 +741,22 @@ impl Renderer {
                             contents: &material.bytes(),
                             usage: wgpu::BufferUsages::VERTEX,
                         });
-                (batch, buffer, material_buffer, texture_of(image))
+                let bump = batch.bump.as_ref().filter(|_| lit);
+                let tangents = bump.map(|bump| {
+                    self.device
+                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                            label: Some("tickora mesh tangents"),
+                            contents: &bump.tangents,
+                            usage: wgpu::BufferUsages::VERTEX,
+                        })
+                });
+                Draw {
+                    batch,
+                    vertices: buffer,
+                    material: material_buffer,
+                    textures: texture_of(image, bump.map(|bump| &bump.normal_map)),
+                    tangents,
+                }
             })
             .collect();
         let curve = if view_mode == ViewMode::Lit { 1.0 } else { 0.0 };
@@ -768,13 +855,19 @@ impl Renderer {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &frame_group, &[]);
-            for (batch, buffer, material, texture) in &draws {
-                pass.set_bind_group(1, texture, &[]);
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.set_vertex_buffer(1, material.slice(..));
-                pass.draw(0..batch.vertex_count(), 0..1);
+            for draw in &draws {
+                pass.set_pipeline(match draw.tangents {
+                    Some(_) => &self.mesh.bumped,
+                    None => pipeline,
+                });
+                pass.set_bind_group(1, &draw.textures, &[]);
+                pass.set_vertex_buffer(0, draw.vertices.slice(..));
+                pass.set_vertex_buffer(1, draw.material.slice(..));
+                if let Some(tangents) = &draw.tangents {
+                    pass.set_vertex_buffer(2, tangents.slice(..));
+                }
+                pass.draw(0..draw.batch.vertex_count(), 0..1);
             }
         }
         {
@@ -842,22 +935,37 @@ impl Renderer {
         })
     }
 
-    fn texture_group(&self, image: &Image, sampling: Sampling) -> wgpu::BindGroup {
-        let view = self.texture_view(image, Content::Colour, sampling);
+    fn texture_group(
+        &self,
+        albedo: &Image,
+        normal: Option<&Image>,
+        sampling: Sampling,
+    ) -> wgpu::BindGroup {
+        let colour = self.texture_view(albedo, Content::Colour, sampling);
+        let normal = normal.map(|image| self.texture_view(image, Content::Normal, sampling));
         let sampler = self.sampler(sampling);
+        let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&colour),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(&sampler),
+            },
+        ];
+        let mut layout = &self.mesh.texture_layout;
+        if let Some(view) = &normal {
+            layout = &self.mesh.bumped_texture_layout;
+            entries.push(wgpu::BindGroupEntry {
+                binding: 2,
+                resource: wgpu::BindingResource::TextureView(view),
+            });
+        }
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("tickora albedo"),
-            layout: &self.mesh.texture_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
+            label: Some("tickora surface"),
+            layout,
+            entries: &entries,
         })
     }
 
@@ -1279,22 +1387,26 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
     let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora albedo"),
         entries: &[
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Texture {
-                    sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                    view_dimension: wgpu::TextureViewDimension::D2,
-                    multisampled: false,
-                },
-                count: None,
-            },
+            texture_entry(0),
             wgpu::BindGroupLayoutEntry {
                 binding: 1,
                 visibility: wgpu::ShaderStages::FRAGMENT,
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
+        ],
+    });
+    let bumped_texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("tickora albedo and normal map"),
+        entries: &[
+            texture_entry(0),
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                count: None,
+            },
+            texture_entry(2),
         ],
     });
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -1318,26 +1430,42 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         3 => Float32x4
     ];
     let material_attributes = wgpu::vertex_attr_array![4 => Float32x4];
-    let build = |topology: wgpu::PrimitiveTopology, fragment: &str| {
+    let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x3, 6 => Float32x3];
+    let buffers = [
+        Some(wgpu::VertexBufferLayout {
+            array_stride: scene3::VERTEX_SIZE,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &attributes,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: scene3::MATERIAL_BYTES_SIZE as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &material_attributes,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: scene3::TANGENT_SIZE,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &tangent_attributes,
+        }),
+    ];
+    let bumped_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("tickora bumped meshes"),
+        bind_group_layouts: &[Some(&frame_layout), Some(&bumped_texture_layout)],
+        ..Default::default()
+    });
+    let build = |layout: &wgpu::PipelineLayout,
+                 topology: wgpu::PrimitiveTopology,
+                 vertex: &str,
+                 buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+                 fragment: &str| {
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("tickora meshes"),
-            layout: Some(&layout),
+            layout: Some(layout),
             vertex: wgpu::VertexState {
                 module: &module,
-                entry_point: Some("vs"),
+                entry_point: Some(vertex),
                 compilation_options: Default::default(),
-                buffers: &[
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: scene3::VERTEX_SIZE,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &attributes,
-                    }),
-                    Some(wgpu::VertexBufferLayout {
-                        array_stride: scene3::MATERIAL_BYTES_SIZE as u64,
-                        step_mode: wgpu::VertexStepMode::Instance,
-                        attributes: &material_attributes,
-                    }),
-                ],
+                buffers,
             },
             primitive: wgpu::PrimitiveState {
                 topology,
@@ -1382,9 +1510,17 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
     };
     MeshPipelines {
         shadow,
-        lit: build(wgpu::PrimitiveTopology::TriangleList, "fs_lit"),
-        triangles: build(wgpu::PrimitiveTopology::TriangleList, "fs_unlit"),
-        lines: build(wgpu::PrimitiveTopology::LineList, "fs_unlit"),
+        lit: build(&layout, TRIANGLES, "vs", &buffers[..2], "fs_lit"),
+        bumped: build(
+            &bumped_layout,
+            TRIANGLES,
+            "vs_bumped",
+            &buffers,
+            "fs_lit_bumped",
+        ),
+        triangles: build(&layout, TRIANGLES, "vs", &buffers[..2], "fs_unlit"),
+        lines: build(&layout, LINES, "vs", &buffers[..2], "fs_unlit"),
+        bumped_texture_layout,
         frame_layout,
         texture_layout,
         sampler,
@@ -1393,6 +1529,19 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             height: 1,
             pixels: vec![255; 4],
         },
+    }
+}
+
+fn texture_entry(binding: u32) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        },
+        count: None,
     }
 }
 

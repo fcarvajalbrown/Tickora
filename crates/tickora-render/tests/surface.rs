@@ -1,5 +1,5 @@
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use tickora_render::{
     AdapterChoice, Display, Image, Mesh, MeshInstance, PerspectiveCamera, Primitive, Renderer,
@@ -9,8 +9,9 @@ use tickora_render::{
 const SIDE: u32 = 64;
 const FILTERED: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
-fn renderer() -> Renderer {
-    Renderer::new(AdapterChoice::from_env().unwrap()).unwrap()
+fn renderer() -> &'static Renderer {
+    static RENDERER: OnceLock<Renderer> = OnceLock::new();
+    RENDERER.get_or_init(|| Renderer::new(AdapterChoice::from_env().unwrap()).unwrap())
 }
 
 fn checker() -> Arc<Image> {
@@ -38,6 +39,7 @@ fn wall(sampling: Sampling, texture: Arc<Image>) -> Scene3 {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0, 3.0], [3.0, 3.0], [3.0, 0.0], [0.0, 0.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            normal_map: None,
         }],
     };
     Scene3 {
@@ -82,8 +84,8 @@ fn spread(image: &Image) -> u8 {
 #[test]
 fn filtered_sampling_calms_a_minified_checker_that_nearest_sampling_aliases() {
     let renderer = renderer();
-    let nearest = render(&renderer, &wall(Sampling::default(), checker()));
-    let filtered = render(&renderer, &wall(FILTERED, checker()));
+    let nearest = render(renderer, &wall(Sampling::default(), checker()));
+    let filtered = render(renderer, &wall(FILTERED, checker()));
     assert!(spread(&nearest) > 80, "{}", spread(&nearest));
     assert!(spread(&filtered) < 12, "{}", spread(&filtered));
 }
@@ -107,7 +109,7 @@ fn the_window_cache_follows_a_sampling_change_and_drops_the_old_entry() {
             .unwrap();
         assert_eq!(
             renderer.read_offscreen(&target).unwrap(),
-            render(&renderer, &scene)
+            render(renderer, &scene)
         );
         assert_eq!(target.cached_textures(), 1);
     }

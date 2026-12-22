@@ -37,8 +37,10 @@ pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
     Some((shrink(width), shrink(height)))
 }
 
+type Key = (usize, usize, Sampling);
+
 struct Cached {
-    _image: Arc<Image>,
+    _images: [Option<Arc<Image>>; 2],
     group: wgpu::BindGroup,
     used: bool,
 }
@@ -55,7 +57,7 @@ pub struct WindowSurface {
 struct Painter {
     tone: TonePipeline,
     overlay: wgpu::RenderPipeline,
-    textures: HashMap<(usize, Sampling), Cached>,
+    textures: HashMap<Key, Cached>,
     white: Option<wgpu::BindGroup>,
 }
 
@@ -310,21 +312,30 @@ impl Renderer {
                 output,
                 tone,
             },
-            &mut |image| match image {
-                Some(image) => {
-                    let cached = textures
-                        .entry((Arc::as_ptr(image) as usize, sampling))
-                        .or_insert_with(|| Cached {
-                            _image: image.clone(),
-                            group: self.texture_group(image, sampling),
-                            used: true,
-                        });
-                    cached.used = true;
-                    cached.group.clone()
+            &mut |albedo, normal| {
+                if albedo.is_none() && normal.is_none() {
+                    return white
+                        .get_or_insert_with(|| {
+                            self.texture_group(&self.mesh.white, None, Sampling::Nearest)
+                        })
+                        .clone();
                 }
-                None => white
-                    .get_or_insert_with(|| self.texture_group(&self.mesh.white, Sampling::Nearest))
-                    .clone(),
+                let at = |image: Option<&Arc<Image>>| {
+                    image.map_or(0, |image| Arc::as_ptr(image) as usize)
+                };
+                let cached = textures
+                    .entry((at(albedo), at(normal), sampling))
+                    .or_insert_with(|| Cached {
+                        _images: [albedo.cloned(), normal.cloned()],
+                        group: self.texture_group(
+                            albedo.map_or(&self.mesh.white, |image| image.as_ref()),
+                            normal.map(Arc::as_ref),
+                            sampling,
+                        ),
+                        used: true,
+                    });
+                cached.used = true;
+                cached.group.clone()
             },
         )?;
         textures.retain(|_, cached| cached.used);

@@ -15,7 +15,7 @@ pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
 pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
-pub use mesh::{Mesh, Primitive};
+pub use mesh::{Mesh, NormalMap, Primitive};
 pub use renderer::{
     AdapterChoice, AdapterInfo, OffscreenSurface, Presented, Renderer, WindowSurface, surface_size,
 };

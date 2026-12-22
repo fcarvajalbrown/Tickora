@@ -173,7 +173,7 @@ mod tests {
 
     #[test]
     fn flat_colour_survives_every_level_of_an_odd_image() {
-        let flat = image(7, 5, &vec![[13, 101, 250, 40]; 35]);
+        let flat = image(7, 5, &[[13, 101, 250, 40]; 35]);
         for level in mip_chain(&flat, Content::Colour) {
             assert!(level.pixels.chunks(4).all(|p| p == [13, 101, 250, 40]));
         }
