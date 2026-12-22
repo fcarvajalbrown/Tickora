@@ -1,6 +1,6 @@
 use crate::tone;
 
-pub const HAZE_STEPS: u32 = 32;
+pub const HAZE_STEPS: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fog {
