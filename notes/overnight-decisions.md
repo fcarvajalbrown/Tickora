@@ -47,3 +47,5 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Comparison with The Bunker** is in `docs/research/bunker-comparison.md`; its plan is being built in rank order, as Felipe asked for everything possible.
 - **The lift needs generator power.** Felipe's decision, replacing the brief's "reaching the lift wins". With the generator off the lift does nothing and says why. Not built yet.
 - **Not built, waiting for Felipe:** a generator the monster hears. The brief lists only running and the lamp as noises.
+- **Normal maps:** rock, gravel, timber, rust and paint have them; the monster does not, because its skin borrows the metal texture. The filtering is off by default and on in the mine, so older goldens are unchanged. Reverse: `look::SAMPLING`.
+- **Known problem:** test programs that create several renderers at once sometimes hang or crash on this GPU (roughly 1 run in 12 to 50). A hang also happened with the code from before tonight's renderer work. The game creates one renderer. Cause not found.
