@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, look};
+use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3};
 use winit::keyboard::KeyCode;
@@ -500,7 +500,9 @@ impl Play {
                 let eye = self
                     .game
                     .eye(self.pacer.alpha(), self.controls.pending_look());
-                look::scene3(self.game.mine(), self.game.ticks(), eye)
+                let mut scene = look::scene3(self.game.mine(), self.game.ticks(), eye);
+                creature::repose(&mut scene, &self.game.creature(self.pacer.alpha()));
+                scene
             }
         };
         (scene, self.overlay(width, height))
