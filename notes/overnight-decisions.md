@@ -81,3 +81,19 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **The generator is still silent to the monster.** Not decided.
 - **The winch and the ratchet reuse recordings:** `winch_loop` is the generator loop at 1.7 pitch, `wind_ratchet` the lamp click at about 1.6. Nobody has listened to either and they were not levelled.
 - **Balance, 200 seeds** (`mine_bot balance 200`): straight to the lift with no can 0 escaped; careless running with the lamp on 0 escaped, 200 caught; careful, knowing where the monster is, 137 escaped, 57 caught, 6 still playing at 10 minutes, 65 hunted, 152 with the monster within 15 m, mean escape 143 s. No person has played it.
+
+## El Chiflón del Diablo plan
+
+- **Plan:** `docs/research/chiflon-plan.md`. Of 35 proposed changes, 27 survived a second check. I take its recommended answers: pre-dawn winter, no dates on the sign, loosely Lillo's time, no headframe (no photo shows one).
+- **The monster is redesigned** as a low, heavy, four-limbed mass of coal and shale instead of the pale stick figure. Fiction.
+- **The hand lamp becomes a brass lantern.** The winding rule stays as a charge the player restores loudly; the action will be renamed to fit a lantern.
+- **Weak roof tiles and a roof fall that closes the entrance** come from Lillo's story. Running under a weak roof can bring it down.
+
+## Menus, light and fog
+
+- **Menus:** Special Elite typewriter font (Apache 2.0), English text, no field of view option. The wording on screen was not passed through the writing pass.
+- **Beam haze and fog colour** were turned down after comparing pictures: `TORCH_HAZE` and `FOG` in `look.rs`.
+- **Cost:** about 6 ms a frame at 1920x1080 on the RTX 3060, under the 16.7 ms target. Single frames near 100 ms still appear in every measurement and are not explained yet.
+- **The demo is the engine's showcase first** (Felipe, hard rule, in `CLAUDE.md`).
+- **Settings like an Unreal game's** (Felipe): tabs, quality presets and a switch for each effect the renderer really has, plus a frame time readout and the lit, unlit and wireframe views. Nothing is listed that the engine cannot do.
+- **More than three builders at once**, because Felipe asked for more agents. The brief's limit was three.

@@ -38,6 +38,8 @@ fn scene(texture: Arc<Image>) -> Scene3 {
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
     }

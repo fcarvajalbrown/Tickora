@@ -1,3 +1,4 @@
+pub mod atmosphere;
 pub mod camera;
 pub mod compare;
 pub mod golden;
@@ -11,6 +12,7 @@ pub mod scene3;
 pub mod texture;
 pub mod tone;
 
+pub use atmosphere::{Bloom, Fog, Post};
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
 pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;

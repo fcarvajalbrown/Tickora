@@ -1,16 +1,28 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use tickora_mine::{Mine, Outcome, look};
+use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, look};
+use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3};
 use winit::keyboard::KeyCode;
 
+use crate::canvas::Canvas;
 use crate::game::Game;
+use crate::hud::Hud;
 use crate::input::{Controls, Key};
+use crate::menu::{Ask, Item, Menu, Page, View};
 use crate::pacing::Pacer;
-use crate::{hud, session};
+use crate::screens::{self, BLACKOUT_TICKS, Hit, Info, Summary};
+use crate::session;
+use crate::settings::{Config, Field, Overrides, Settings};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
+pub const END_DELAY_TICKS: u64 = 50;
+const BACKDROP_TILE: (i32, i32) = (13, 7);
+const BACKDROP_YAW: f64 = 0.0;
+const BACKDROP_SWAY: f64 = 7.0;
+const BACKDROP_SECONDS: f64 = 48.0;
+const HANDS_REACH_CM: f64 = 70.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -38,10 +50,18 @@ pub struct Play {
     game: Game,
     controls: Controls,
     pacer: Pacer,
+    menu: Menu,
+    config: Config,
+    hud: Hud,
+    backdrop: Option<Mine>,
+    clock: Duration,
+    size: (u32, u32),
+    pointer: (f64, f64),
     focused: bool,
     grabbed: bool,
     started: bool,
-    paused: bool,
+    restarting: bool,
+    quitting: bool,
     unpausable: bool,
     record: Option<Record>,
 }
@@ -63,21 +83,48 @@ pub fn key_for(code: KeyCode) -> Option<Key> {
 
 impl Play {
     pub fn new(seed: u64, sensitivity: f64) -> Self {
-        Play {
+        let overrides = Overrides {
+            sensitivity: Some(sensitivity),
+            ..Overrides::default()
+        };
+        Play::with_config(seed, Config::new(Settings::default(), overrides, None))
+    }
+
+    pub fn with_config(seed: u64, config: Config) -> Self {
+        let mut menu = Menu::default();
+        menu.show(true, true);
+        let mut play = Play {
             game: Game::new(seed),
-            controls: Controls::new(sensitivity),
+            controls: Controls::new(1.0),
             pacer: Pacer::default(),
+            menu,
+            config,
+            hud: Hud::default(),
+            backdrop: None,
+            clock: Duration::ZERO,
+            size: (1280, 720),
+            pointer: (-1.0, -1.0),
             focused: false,
             grabbed: false,
             started: false,
-            paused: true,
+            restarting: false,
+            quitting: false,
             unpausable: false,
             record: None,
-        }
+        };
+        play.configure();
+        play
+    }
+
+    pub fn open_menu(&mut self) {
+        self.backdrop
+            .get_or_insert_with(|| Mine::new(self.game.seed()));
+        self.menu.show(false, false);
     }
 
     pub fn never_pause(&mut self) {
         self.unpausable = true;
+        self.menu.paused = false;
     }
 
     pub fn record_to(&mut self, path: PathBuf) {
@@ -115,8 +162,39 @@ impl Play {
         &self.game
     }
 
+    pub fn settings(&self) -> Settings {
+        self.config.effective()
+    }
+
+    pub fn display(&self) -> Display {
+        Display {
+            gamma: self.settings().gamma(),
+            ..Display::default()
+        }
+    }
+
+    fn ended(&self) -> Option<Outcome> {
+        let outcome = self.game.mine().outcome();
+        let shown = !self.restarting
+            && outcome != Outcome::Playing
+            && self.game.ticks_since_end() >= END_DELAY_TICKS;
+        shown.then_some(outcome)
+    }
+
+    pub fn view(&self) -> View {
+        self.menu.view(self.ended())
+    }
+
+    pub fn selected(&self) -> Option<Item> {
+        self.menu.item(self.view())
+    }
+
     pub fn running(&self) -> bool {
-        self.unpausable || (self.focused && !self.paused)
+        self.unpausable || (self.focused && matches!(self.view(), View::Playing | View::End(_)))
+    }
+
+    pub fn wants_mouse(&self) -> bool {
+        self.view() == View::Playing
     }
 
     pub fn grabbed(&self) -> bool {
@@ -128,13 +206,16 @@ impl Play {
     }
 
     pub fn pause(&mut self) {
-        self.paused = true;
+        if self.view() == View::Playing {
+            self.menu.paused = true;
+            self.menu.selected = 0;
+        }
         self.grabbed = false;
         self.controls.release_all();
     }
 
     pub fn resume(&mut self) {
-        self.paused = false;
+        self.menu.show(true, false);
         self.pacer = Pacer::default();
     }
 
@@ -146,47 +227,138 @@ impl Play {
         }
         let first = !self.started;
         self.started = true;
-        if first {
+        if first && self.menu.in_run {
             self.resume();
+            return true;
         }
-        first
+        false
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if width > 0 && height > 0 {
+            self.size = (width, height);
+        }
+    }
+
+    fn configure(&mut self) {
+        let settings = self.settings();
+        self.controls
+            .configure(settings.sensitivity, settings.invert_y, settings.run_toggle);
+    }
+
+    fn adjust(&mut self, field: Field, direction: i32) {
+        self.config.adjust(field, direction);
+        self.configure();
+    }
+
+    fn restart(&mut self) {
+        self.resume();
+        self.controls.release_all();
+        self.controls.press(Key::Restart, true);
+        self.controls.release(Key::Restart);
+        self.restarting = true;
+        self.hud = Hud::default();
+    }
+
+    fn leave(&mut self) {
+        self.controls.release_all();
+        self.restarting = false;
+        self.open_menu();
+    }
+
+    fn end_ready(&self) -> bool {
+        self.game.ticks_since_end() >= END_DELAY_TICKS + BLACKOUT_TICKS
+    }
+
+    fn activate(&mut self, item: Item) {
+        let ended = matches!(self.view(), View::End(_));
+        if ended && !self.end_ready() {
+            return;
+        }
+        match item {
+            Item::Start => {
+                if self.game.ticks() > 0 {
+                    self.restart();
+                } else {
+                    self.resume();
+                }
+            }
+            Item::Resume => self.resume(),
+            Item::Restart if ended => self.restart(),
+            Item::Restart => self.menu.open(Page::Confirm(Ask::Restart)),
+            Item::MainMenu if ended => self.leave(),
+            Item::MainMenu => self.menu.open(Page::Confirm(Ask::Leave)),
+            Item::Settings => self.menu.open(Page::Settings),
+            Item::Controls => self.menu.open(Page::Controls),
+            Item::Credits => self.menu.open(Page::Credits),
+            Item::Quit if self.menu.in_run => self.menu.open(Page::Confirm(Ask::Quit)),
+            Item::Quit => self.quitting = true,
+            Item::Set(field) => {
+                if field.is_switch() {
+                    self.adjust(field, 1);
+                }
+            }
+            Item::Back | Item::No => self.menu.back(),
+            Item::Yes => match self.view() {
+                View::Page(Page::Confirm(Ask::Restart)) => self.restart(),
+                View::Page(Page::Confirm(Ask::Leave)) => self.leave(),
+                View::Page(Page::Confirm(Ask::Quit)) => self.quitting = true,
+                _ => {}
+            },
+        }
+    }
+
+    fn acted(&self, before: View) -> Action {
+        let playing = |view| view == View::Playing;
+        match (playing(before), playing(self.view())) {
+            _ if self.quitting => Action::Quit,
+            (true, false) => Action::ReleaseMouse,
+            (false, true) => Action::TakeMouse,
+            _ => Action::Stay,
+        }
     }
 
     pub fn key(&mut self, input: KeyInput) -> Action {
+        let before = self.view();
         let fresh = !input.repeat && !input.synthetic;
         if input.code == KeyCode::Escape {
-            return match (input.pressed && fresh, self.paused) {
-                (false, _) => Action::Stay,
-                (true, false) => {
-                    self.pause();
-                    Action::ReleaseMouse
+            if input.pressed && fresh {
+                match before {
+                    View::Playing => self.pause(),
+                    View::Pause => self.resume(),
+                    View::Page(_) => self.menu.back(),
+                    View::Title | View::End(_) => {}
                 }
-                (true, true) => {
-                    self.resume();
-                    Action::TakeMouse
-                }
-            };
+            }
+            return self.acted(before);
         }
-        if self.paused && input.pressed {
-            return match (input.code, fresh) {
-                (KeyCode::KeyQ, true) => Action::Quit,
-                (KeyCode::KeyR, true) => {
-                    self.resume();
-                    self.controls.press(Key::Restart, true);
-                    Action::TakeMouse
-                }
-                _ => Action::Stay,
-            };
+        if before == View::Playing {
+            self.play_key(input, fresh);
+        } else if !input.pressed {
+            if input.code == KeyCode::KeyR {
+                self.controls.release(Key::Wind);
+            }
+            if let Some(key) = key_for(input.code) {
+                self.controls.release(key);
+            }
+        } else if !input.synthetic {
+            self.menu_key(before, input.code, fresh);
         }
-        let playing = self.game.mine().outcome() == Outcome::Playing;
-        if input.code == KeyCode::KeyR && (playing || !input.pressed) {
-            if input.pressed {
-                self.controls.press(Key::Wind, fresh);
-            } else {
+        self.acted(before)
+    }
+
+    fn play_key(&mut self, input: KeyInput, fresh: bool) {
+        if input.code == KeyCode::KeyR {
+            let playing = self.game.mine().outcome() == Outcome::Playing;
+            if !input.pressed {
                 self.controls.release(Key::Wind);
                 self.controls.release(Key::Restart);
+            } else if playing {
+                self.controls.press(Key::Wind, fresh);
+            } else if fresh {
+                self.restart();
             }
-            return Action::Stay;
+            return;
         }
         if let Some(key) = key_for(input.code) {
             if input.pressed {
@@ -195,44 +367,171 @@ impl Play {
                 self.controls.release(key);
             }
         }
-        Action::Stay
+    }
+
+    fn menu_key(&mut self, view: View, code: KeyCode, fresh: bool) {
+        let ended = matches!(view, View::End(_));
+        if ended && !fresh {
+            return;
+        }
+        let item = self.menu.item(view);
+        let sideways = |play: &mut Self, direction| match item {
+            Some(Item::Set(field)) => play.adjust(field, direction),
+            Some(Item::No | Item::Yes) => play.menu.step(view, direction),
+            _ => {}
+        };
+        match code {
+            KeyCode::KeyW | KeyCode::ArrowUp => self.menu.step(view, -1),
+            KeyCode::KeyS | KeyCode::ArrowDown => self.menu.step(view, 1),
+            KeyCode::KeyA | KeyCode::ArrowLeft => sideways(self, -1),
+            KeyCode::KeyD | KeyCode::ArrowRight => sideways(self, 1),
+            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Space if fresh => {
+                if let Some(item) = item {
+                    self.activate(item);
+                }
+            }
+            KeyCode::KeyQ if fresh && view == View::Pause => {
+                self.menu.open(Page::Confirm(Ask::Quit));
+            }
+            KeyCode::KeyR if fresh && view == View::Pause => {
+                self.menu.open(Page::Confirm(Ask::Restart));
+            }
+            KeyCode::KeyR if fresh && ended => self.restart(),
+            _ => {}
+        }
+    }
+
+    fn info<'a>(&self, settings: &'a Settings) -> Info<'a> {
+        let (found, total) = self.game.cans_found();
+        Info {
+            view: self.view(),
+            selected: self.menu.selected,
+            in_run: self.menu.in_run,
+            settings,
+            summary: Summary {
+                seconds: self.game.run_ticks() / 60,
+                found,
+                total,
+                seed: self.game.seed(),
+            },
+            end_age: self.game.ticks_since_end().saturating_sub(END_DELAY_TICKS),
+        }
+    }
+
+    pub fn hits(&self) -> Vec<Hit> {
+        let mut canvas = Canvas::dry(self.size.0, self.size.1);
+        let settings = self.settings();
+        screens::draw(&mut canvas, &self.info(&settings))
+    }
+
+    fn hit(&self) -> Option<Hit> {
+        let (x, y) = self.pointer;
+        self.hits().into_iter().find(|hit| hit.contains(x, y))
+    }
+
+    pub fn pointer(&mut self, x: f64, y: f64) {
+        self.pointer = (x, y);
+        if self.view() != View::Playing
+            && let Some(hit) = self.hit()
+        {
+            self.menu.selected = hit.index;
+        }
+    }
+
+    pub fn click(&mut self) -> Action {
+        let before = self.view();
+        if before == View::Playing {
+            return Action::TakeMouse;
+        }
+        if let Some(hit) = self.hit() {
+            self.menu.selected = hit.index;
+            if let Some(item) = self.menu.item(before) {
+                match (item, hit.step) {
+                    (Item::Set(field), Some(direction)) => self.adjust(field, direction),
+                    _ => self.activate(item),
+                }
+            }
+        }
+        self.acted(before)
     }
 
     pub fn mouse(&mut self, dx: f64, dy: f64) {
-        if self.grabbed && self.focused {
+        if self.grabbed && self.focused && self.view() == View::Playing {
             self.controls.mouse(dx, dy);
         }
     }
 
     pub fn advance(&mut self, elapsed: Duration, mut on_tick: impl FnMut(&Mine, bool)) {
+        self.clock += elapsed;
         if !self.running() {
             return;
         }
         for _ in 0..self.pacer.advance(elapsed) {
+            let before = self.view();
             let commands = self.controls.take_tick();
             let restarted = self.game.step(&commands);
+            if restarted {
+                self.restarting = false;
+                self.hud = Hud::default();
+            }
+            self.hud
+                .tick(self.game.mine().prompt(), self.game.cans_carried());
             on_tick(self.game.mine(), restarted);
+            if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
+                self.menu.selected = 0;
+            }
         }
     }
 
+    fn backdrop_scene(&self, backdrop: &Mine) -> Scene3 {
+        let grid: &Grid = backdrop.grid();
+        let at = grid.centre(Tile::new(BACKDROP_TILE.0, BACKDROP_TILE.1));
+        let turn = self.clock.as_secs_f64() / BACKDROP_SECONDS * std::f64::consts::TAU;
+        let eye = Eye {
+            location: [at.x.to_f64(), at.y.to_f64(), look::EYE_HEIGHT_CM],
+            yaw: BACKDROP_YAW + BACKDROP_SWAY * turn.sin(),
+            pitch: -3.0,
+        };
+        let tick = (self.clock.as_secs_f64() * 60.0) as u64;
+        let generator = *backdrop.get(backdrop.generator());
+        let mut scene = look::staged(backdrop, tick, eye, generator, false);
+        scene.instances.retain(|instance| {
+            let away = [0, 1, 2].map(|i| instance.location[i] - eye.location[i]);
+            away.iter().map(|v| v * v).sum::<f64>() > HANDS_REACH_CM * HANDS_REACH_CM
+        });
+        scene
+    }
+
     pub fn picture(&self, width: u32, height: u32) -> (Scene3, Vec<PixelRect>) {
-        let eye = self
-            .game
-            .eye(self.pacer.alpha(), self.controls.pending_look());
-        let mine = self.game.mine();
-        let scene = look::scene3(mine, self.game.ticks(), eye);
-        let overlay = hud::build(
-            width,
-            height,
-            hud::View {
-                outcome: mine.outcome(),
-                prompt: mine.prompt(),
-                ticks: self.game.ticks(),
-                ticks_since_end: self.game.ticks_since_end(),
-                paused: !self.running(),
-            },
-        );
-        (scene, overlay)
+        let scene = match &self.backdrop {
+            Some(backdrop) if !self.menu.in_run => self.backdrop_scene(backdrop),
+            _ => {
+                let eye = self
+                    .game
+                    .eye(self.pacer.alpha(), self.controls.pending_look());
+                look::scene3(self.game.mine(), self.game.ticks(), eye)
+            }
+        };
+        (scene, self.overlay(width, height))
+    }
+
+    pub fn overlay(&self, width: u32, height: u32) -> Vec<PixelRect> {
+        let mut canvas = Canvas::new(width, height);
+        let settings = self.settings();
+        let info = self.info(&settings);
+        if info.view == View::Playing {
+            if self.game.mine().outcome() == Outcome::Playing || self.restarting {
+                let ticks = if self.restarting {
+                    0
+                } else {
+                    self.game.run_ticks()
+                };
+                self.hud.draw(&mut canvas, ticks);
+            }
+        } else {
+            screens::draw(&mut canvas, &info);
+        }
+        canvas.rects
     }
 }
 
@@ -322,7 +621,7 @@ mod tests {
     }
 
     #[test]
-    fn escape_pauses_and_resumes_and_only_q_quits() {
+    fn escape_pauses_and_resumes_and_quitting_a_run_asks_once() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
         play.set_grabbed(true);
@@ -339,8 +638,18 @@ mod tests {
         assert_eq!(play.key(key(KeyCode::Escape, true)), Action::TakeMouse);
         assert!(play.running());
         assert_eq!(play.key(key(KeyCode::KeyQ, true)), Action::Stay);
+        assert_eq!(play.view(), View::Playing);
         play.pause();
-        assert_eq!(play.key(key(KeyCode::KeyQ, true)), Action::Quit);
+        assert_eq!(play.key(key(KeyCode::KeyQ, true)), Action::Stay);
+        assert_eq!(play.view(), View::Page(Page::Confirm(Ask::Quit)));
+        assert_eq!(play.key(key(KeyCode::Enter, true)), Action::Stay);
+        assert_eq!(play.view(), View::Pause);
+        play.key(key(KeyCode::KeyQ, true));
+        assert_eq!(play.key(key(KeyCode::Escape, true)), Action::Stay);
+        assert_eq!(play.view(), View::Pause);
+        play.key(key(KeyCode::KeyQ, true));
+        play.key(key(KeyCode::ArrowDown, true));
+        assert_eq!(play.key(key(KeyCode::Enter, true)), Action::Quit);
     }
 
     #[test]
@@ -356,7 +665,7 @@ mod tests {
     }
 
     #[test]
-    fn restart_needs_the_pause_or_the_end_screen_and_r_winds_in_play() {
+    fn restarting_from_the_pause_asks_once_and_r_winds_in_play() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
         play.key(key(KeyCode::KeyR, true));
@@ -366,12 +675,250 @@ mod tests {
         run(&mut play, 5);
         assert_eq!(commands(&play), [Command::Wind(true), Command::Wind(false)]);
         play.pause();
-        assert_eq!(play.key(key(KeyCode::KeyR, true)), Action::TakeMouse);
+        assert_eq!(play.key(key(KeyCode::KeyR, true)), Action::Stay);
+        assert_eq!(play.selected(), Some(Item::No));
+        play.key(key(KeyCode::KeyD, true));
+        assert_eq!(play.key(key(KeyCode::Space, true)), Action::TakeMouse);
         run(&mut play, 5);
         assert_eq!(
             commands(&play),
             [Command::Wind(true), Command::Wind(false), Command::Restart]
         );
+    }
+
+    fn menu() -> Play {
+        let mut play = Play::new(1, 1.0);
+        play.open_menu();
+        play.focus(true);
+        play
+    }
+
+    fn tap(play: &mut Play, code: KeyCode) -> Action {
+        let action = play.key(key(code, true));
+        play.key(key(code, false));
+        action
+    }
+
+    fn point_at(play: &mut Play, index: usize, step: Option<i32>) {
+        let hit = play
+            .hits()
+            .into_iter()
+            .find(|hit| hit.index == index && hit.step == step)
+            .unwrap();
+        let middle = |from: i32, to: i32| f64::from(from + to) / 2.0;
+        play.pointer(middle(hit.from.0, hit.to.0), middle(hit.from.1, hit.to.1));
+    }
+
+    #[test]
+    fn the_menu_waits_and_start_takes_the_mouse() {
+        let mut play = menu();
+        assert_eq!(play.view(), View::Title);
+        run(&mut play, 30);
+        assert_eq!(play.game().ticks(), 0);
+        assert_eq!(tap(&mut play, KeyCode::Escape), Action::Stay);
+        assert_eq!(tap(&mut play, KeyCode::KeyR), Action::Stay);
+        assert_eq!(tap(&mut play, KeyCode::KeyQ), Action::Stay);
+        assert_eq!(play.view(), View::Title);
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
+        run(&mut play, 5);
+        assert_eq!(play.game().ticks(), 3);
+    }
+
+    #[test]
+    fn keys_reach_every_page_and_come_back() {
+        let mut play = menu();
+        for (steps, page) in [(1, Page::Settings), (2, Page::Controls), (3, Page::Credits)] {
+            for _ in 0..steps {
+                tap(&mut play, KeyCode::ArrowDown);
+            }
+            tap(&mut play, KeyCode::Enter);
+            assert_eq!(play.view(), View::Page(page));
+            tap(&mut play, KeyCode::Escape);
+            assert_eq!(play.view(), View::Title);
+            for _ in 0..steps {
+                tap(&mut play, KeyCode::KeyW);
+            }
+            assert_eq!(play.selected(), Some(Item::Start));
+        }
+        tap(&mut play, KeyCode::KeyW);
+        assert_eq!(play.selected(), Some(Item::Quit));
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::Quit);
+    }
+
+    #[test]
+    fn leaving_a_run_asks_once_and_start_begins_again() {
+        let mut play = menu();
+        tap(&mut play, KeyCode::Enter);
+        run(&mut play, 20);
+        tap(&mut play, KeyCode::Escape);
+        for _ in 0..4 {
+            tap(&mut play, KeyCode::ArrowDown);
+        }
+        assert_eq!(play.selected(), Some(Item::MainMenu));
+        tap(&mut play, KeyCode::Enter);
+        assert_eq!(play.view(), View::Page(Page::Confirm(Ask::Leave)));
+        tap(&mut play, KeyCode::ArrowDown);
+        tap(&mut play, KeyCode::Enter);
+        assert_eq!(play.view(), View::Title);
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
+        run(&mut play, 5);
+        assert_eq!(commands(&play), [Command::Restart]);
+    }
+
+    #[test]
+    fn the_mouse_hovers_clicks_and_turns_settings() {
+        let mut play = menu();
+        point_at(&mut play, 1, None);
+        assert_eq!(play.selected(), Some(Item::Settings));
+        assert_eq!(play.click(), Action::Stay);
+        assert_eq!(play.view(), View::Page(Page::Settings));
+        point_at(&mut play, 0, Some(1));
+        play.click();
+        assert_eq!(play.settings().brightness, 1);
+        point_at(&mut play, 0, Some(-1));
+        play.click();
+        play.click();
+        assert_eq!(play.settings().brightness, -1);
+        point_at(&mut play, 3, None);
+        play.click();
+        assert!(play.settings().invert_y);
+        tap(&mut play, KeyCode::ArrowDown);
+        tap(&mut play, KeyCode::ArrowRight);
+        assert!(play.settings().run_toggle);
+        play.pointer(5.0, 5.0);
+        assert_eq!(play.click(), Action::Stay);
+        point_at(&mut play, 6, None);
+        play.click();
+        assert_eq!(play.view(), View::Title);
+        point_at(&mut play, 0, None);
+        assert_eq!(play.click(), Action::TakeMouse);
+    }
+
+    #[test]
+    fn hit_targets_move_with_the_window() {
+        let mut play = menu();
+        let large = play.hits();
+        play.resize(640, 480);
+        let small = play.hits();
+        assert_ne!(large, small);
+        play.resize(0, 0);
+        assert_eq!(play.hits(), small);
+        point_at(&mut play, 1, None);
+        play.click();
+        assert_eq!(play.view(), View::Page(Page::Settings));
+    }
+
+    #[test]
+    fn focus_loss_keeps_every_screen_and_only_a_run_pauses() {
+        let pages: [&[KeyCode]; 4] = [
+            &[],
+            &[KeyCode::ArrowDown, KeyCode::Enter],
+            &[KeyCode::Enter, KeyCode::Escape],
+            &[KeyCode::Enter, KeyCode::Escape, KeyCode::KeyR],
+        ];
+        for keys in pages {
+            let mut play = menu();
+            for &code in keys {
+                tap(&mut play, code);
+            }
+            let view = play.view();
+            let ticks = play.game().ticks();
+            assert!(!play.focus(false));
+            run(&mut play, 10);
+            assert!(!play.focus(true));
+            play.resize(800, 600);
+            assert_eq!(play.view(), view);
+            assert_eq!(play.game().ticks(), ticks);
+            assert!(!play.picture(800, 600).1.is_empty());
+        }
+        let mut play = menu();
+        tap(&mut play, KeyCode::Enter);
+        play.focus(false);
+        play.focus(true);
+        assert_eq!(play.view(), View::Pause);
+    }
+
+    fn caught() -> Play {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        play.key(key(KeyCode::KeyF, true));
+        play.key(key(KeyCode::ShiftLeft, true));
+        play.key(key(KeyCode::KeyW, true));
+        for _ in 0..60_000 {
+            run(&mut play, 1);
+            if matches!(play.view(), View::End(_)) {
+                return play;
+            }
+        }
+        panic!("the monster never came");
+    }
+
+    #[test]
+    fn the_end_screen_waits_for_its_fade_and_restarts_or_leaves() {
+        let mut play = caught();
+        assert_eq!(play.view(), View::End(Outcome::Caught));
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::Stay);
+        assert_eq!(tap(&mut play, KeyCode::Escape), Action::Stay);
+        assert!(matches!(play.view(), View::End(_)));
+        run(&mut play, 200);
+        assert!(!play.focus(false));
+        assert!(!play.running());
+        play.focus(true);
+        assert!(play.running());
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
+        assert_eq!(play.view(), View::Playing);
+        run(&mut play, 5);
+        assert_eq!(commands(&play).last(), Some(&Command::Restart));
+        assert!(play.game().run_ticks() < 10);
+
+        let mut play = caught();
+        run(&mut play, 200);
+        tap(&mut play, KeyCode::ArrowDown);
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::Stay);
+        assert_eq!(play.view(), View::Title);
+    }
+
+    #[test]
+    fn settings_and_menus_stay_out_of_the_simulation() {
+        let mut plain = Play::new(5, 1.0);
+        let mut menus = menu();
+        plain.focus(true);
+        tap(&mut menus, KeyCode::ArrowDown);
+        tap(&mut menus, KeyCode::Enter);
+        for _ in 0..3 {
+            tap(&mut menus, KeyCode::ArrowRight);
+            tap(&mut menus, KeyCode::ArrowDown);
+        }
+        tap(&mut menus, KeyCode::Escape);
+        run(&mut menus, 50);
+        assert_eq!(menus.game().ticks(), 0);
+        assert!(menus.game().log().events().is_empty());
+        assert_eq!(plain.game().summary().ticks, 0);
+
+        let settings = Settings {
+            brightness: 5,
+            volume: 0,
+            sensitivity: 2.3,
+            invert_y: true,
+            run_toggle: true,
+            head_bob: 0,
+            fullscreen: true,
+        };
+        let mut play = Play::with_config(9, Config::new(settings, Overrides::default(), None));
+        play.focus(true);
+        play.set_grabbed(true);
+        tap(&mut play, KeyCode::ShiftLeft);
+        play.key(key(KeyCode::KeyW, true));
+        for _ in 0..90 {
+            play.mouse(7.0, 3.0);
+            run(&mut play, 1);
+        }
+        tap(&mut play, KeyCode::Escape);
+        run(&mut play, 30);
+        let summary = play.game().summary();
+        let replayed = session::replay(play.game().log(), summary.seed, summary.ticks);
+        assert_eq!(replayed.summary, summary);
+        assert!(commands(&play).contains(&Command::Run(true)));
     }
 
     #[test]

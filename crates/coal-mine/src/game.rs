@@ -1,5 +1,7 @@
 use tickora_core::input::InputLog;
+use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
+use tickora_mine::component::{FuelCan, Player};
 use tickora_mine::{Command, Eye, Mine, Outcome, look};
 
 use crate::session::Summary;
@@ -13,18 +15,23 @@ pub struct Game {
     log: InputLog<Command>,
     previous: [f64; 3],
     ended: Option<u64>,
+    started: u64,
+    cans: usize,
 }
 
 impl Game {
     pub fn new(seed: u64) -> Self {
         let runner = Runner::new(Mine::new(seed), seed);
         let previous = look::eye(runner.sim()).location;
+        let cans = remaining_cans(runner.sim());
         Game {
             seed,
             runner,
             log: InputLog::new(),
             previous,
             ended: None,
+            started: 0,
+            cans,
         }
     }
 
@@ -63,6 +70,7 @@ impl Game {
         }
         if restarted {
             self.previous = look::eye(self.mine()).location;
+            self.started = self.runner.tick();
         }
         restarted
     }
@@ -70,6 +78,27 @@ impl Game {
     pub fn ticks_since_end(&self) -> u64 {
         self.ended
             .map_or(0, |ended| self.runner.tick().saturating_sub(ended))
+    }
+
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    pub fn run_ticks(&self) -> u64 {
+        self.ended
+            .unwrap_or_else(|| self.runner.tick())
+            .saturating_sub(self.started)
+    }
+
+    pub fn cans_carried(&self) -> u32 {
+        self.mine().get::<Player>(self.mine().player()).cans
+    }
+
+    pub fn cans_found(&self) -> (usize, usize) {
+        (
+            self.cans.saturating_sub(remaining_cans(self.mine())),
+            self.cans,
+        )
     }
 
     fn turned_to_monster(&self, mut eye: Eye, alpha: f64) -> Eye {
@@ -99,6 +128,10 @@ impl Game {
         }
         eye
     }
+}
+
+fn remaining_cans(mine: &Mine) -> usize {
+    mine.world().query2::<FuelCan, Location>().len()
 }
 
 #[cfg(test)]

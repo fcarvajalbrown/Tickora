@@ -1,5 +1,6 @@
 pub mod command;
 pub mod component;
+pub mod gobo;
 pub mod grid;
 pub mod hands;
 pub mod look;

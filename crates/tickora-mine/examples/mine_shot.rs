@@ -47,6 +47,8 @@ fn standard() -> Vec<View> {
         view("monster_12m", (13.0, 7.0), 0.0, "lamp", Some((9, 7))),
         view("monster_4m_power", (10.33, 7.0), 0.0, "lit", Some((9, 7))),
         view("monster_12m_power", (13.0, 7.0), 0.0, "lit", Some((9, 7))),
+        view("lamp_near", (8.0, 6.3), 270.0, "lit", None),
+        view("wall_2m", (8.17, 8.0), 0.0, "lamp", None),
     ]
 }
 

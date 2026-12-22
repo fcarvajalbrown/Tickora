@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crate::atmosphere::{Fog, Post};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::image::Image;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
@@ -104,6 +105,7 @@ pub struct SpotLight {
     pub shadow_slope_bias_mul: f32,
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
+    pub haze: f32,
 }
 
 impl SpotLight {
@@ -126,6 +128,7 @@ impl SpotLight {
             shadow_slope_bias_mul: 1.0,
             specular_color: None,
             cast_specular: true,
+            haze: 0.0,
         }
     }
 
@@ -211,6 +214,9 @@ impl SpotLight {
             return Err(
                 "a shadow-casting spot light needs near_plane below attenuation_radius".to_string(),
             );
+        }
+        if !(self.haze.is_finite() && self.haze >= 0.0) {
+            return Err("spot light haze must be finite and at least 0".to_string());
         }
         check_specular_color("spot light", self.specular_color)
     }
@@ -324,6 +330,8 @@ pub struct Scene3 {
     pub gobos: BTreeMap<String, Vec<Arc<Image>>>,
     pub materials: BTreeMap<String, Material>,
     pub sampling: Sampling,
+    pub fog: Fog,
+    pub post: Post,
     pub tick: u64,
     pub camera: PerspectiveCamera,
 }
@@ -752,6 +760,8 @@ mod tests {
             gobos: BTreeMap::new(),
             materials: BTreeMap::new(),
             sampling: Sampling::default(),
+            fog: Default::default(),
+            post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
         }

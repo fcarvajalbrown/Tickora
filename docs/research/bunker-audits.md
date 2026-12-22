@@ -18,3 +18,21 @@ One entry per big change: the same views before and after, beside the closest fr
 - Better: the view has a person in it. The left hand comes from the lower left like the reference, fingers and thumb close around the grip, the cuff is wrapped, the lens glows from the side, and the lamp sinks into the dark when off. The right hand carries the can and reaches for things.
 - Weaker than the reference: the skin is smooth and evenly lit, without veins, dirt or cuts. The lamp throws no visible light into the air, and close to a wall the whole hand is lit flat.
 - Verdict: accepted. Skin relief and haze in the beam are the next steps for it.
+
+## Menus, prompts and end screens
+
+- Looked at: 16 screens at 1280x720 and 1920x1080, beside the gameplay demo's inventory at 264 s and 444 s.
+- Better: before, there was no menu and the text was a pixel font. Now a typewriter face, an amber marker for the chosen line, a dimmed live view of the mine behind, brightness marks, a goal card and end screens with the run's numbers.
+- Fixed after looking: "Pour fuel" was lost against the bright generator, so prompts sit on a dark plate.
+- Weaker than the reference: the Bunker's pause screen is an object, a worn leather satchel with paper notes. Ours is plain text on black.
+- Not proven: mouse, hover, fullscreen and focus changes in a real window.
+- Verdict: accepted.
+
+## Torch beam, haze, fog, bloom and grain
+
+- Looked at: 14 standard views before and after, beside the gameplay demo at 252 s, 276 s, 360 s, 396 s and 576 s and store screenshot 0, with brightness and saturation measured; then five fog and haze strengths side by side.
+- Better: this is the largest step towards the reference so far. The beam is narrow and uneven, the lamps glow and light the air below them, the timber is no longer orange, and unlit stretches are dark.
+- Changed after looking: the far end of a tunnel read as a flat grey rectangle and the monster could not be seen at 12 m. The cause was haze in the player's own beam, not the fog. The beam's haze is a sixth of what was built and the fog colour is half.
+- Weaker than the reference: the middle of the beam is still too bright on a near wall, and nothing drifts in the air.
+- Cost: median 4.4 ms before and 6.0 ms after at 1920x1080 on the RTX 3060, measured with the machine quiet. After all merges it measured 7.0 to 7.2 ms while another build was running.
+- Verdict: accepted.

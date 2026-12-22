@@ -45,7 +45,13 @@ struct Cached {
     used: bool,
 }
 
+struct Acquired {
+    texture: wgpu::SurfaceTexture,
+    stale: bool,
+}
+
 pub struct WindowSurface {
+    acquired: Option<Acquired>,
     instance: wgpu::Instance,
     target: Box<dyn Fn() -> wgpu::SurfaceTarget<'static>>,
     surface: wgpu::Surface<'static>,
@@ -127,6 +133,7 @@ impl Renderer {
             .get_default_config(&adapter, first_width, first_height)
             .ok_or("the adapter cannot present to this window")?;
         config.format = format;
+        config.desired_maximum_frame_latency = 1;
         config.present_mode = if vsync {
             wgpu::PresentMode::Fifo
         } else {
@@ -134,6 +141,7 @@ impl Renderer {
         };
         surface.configure(&renderer.device, &config);
         let window = WindowSurface {
+            acquired: None,
             painter: renderer.painter(format),
             instance,
             target,
@@ -145,12 +153,43 @@ impl Renderer {
     }
 
     pub fn resize(&self, window: &mut WindowSurface, width: u32, height: u32) {
+        window.acquired = None;
         window.size = surface_size(width, height);
         if let Some((width, height)) = window.size {
             window.config.width = width;
             window.config.height = height;
             window.surface.configure(&self.device, &window.config);
         }
+    }
+
+    pub fn acquire(&self, window: &mut WindowSurface) -> Result<bool, String> {
+        if window.size.is_none() {
+            return Ok(false);
+        }
+        if window.acquired.is_some() {
+            return Ok(true);
+        }
+        let (texture, stale) = match window.surface.get_current_texture() {
+            wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
+            wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return Ok(false);
+            }
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                window.surface.configure(&self.device, &window.config);
+                return Ok(false);
+            }
+            wgpu::CurrentSurfaceTexture::Lost => {
+                window.surface = create_surface(&window.instance, (window.target)())?;
+                window.surface.configure(&self.device, &window.config);
+                return Ok(false);
+            }
+            wgpu::CurrentSurfaceTexture::Validation => {
+                return Err("the window surface failed validation".to_string());
+            }
+        };
+        window.acquired = Some(Acquired { texture, stale });
+        Ok(true)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -167,26 +206,11 @@ impl Renderer {
             return Ok(Presented::Skipped);
         };
         check_exposure(scene, display)?;
-        let _frame = self.lock_frame();
-        let (texture, stale) = match window.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
-            wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
-            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(Presented::Skipped);
-            }
-            wgpu::CurrentSurfaceTexture::Outdated => {
-                window.surface.configure(&self.device, &window.config);
-                return Ok(Presented::Skipped);
-            }
-            wgpu::CurrentSurfaceTexture::Lost => {
-                window.surface = create_surface(&window.instance, (window.target)())?;
-                window.surface.configure(&self.device, &window.config);
-                return Ok(Presented::Skipped);
-            }
-            wgpu::CurrentSurfaceTexture::Validation => {
-                return Err("the window surface failed validation".to_string());
-            }
+        self.acquire(window)?;
+        let Some(Acquired { texture, stale }) = window.acquired.take() else {
+            return Ok(Presented::Skipped);
         };
+        let _frame = self.lock_frame();
         let view = texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());

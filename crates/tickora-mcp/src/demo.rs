@@ -244,6 +244,8 @@ impl Arena {
             gobos: BTreeMap::new(),
             materials: BTreeMap::new(),
             sampling: Default::default(),
+            fog: Default::default(),
+            post: Default::default(),
             tick: 0,
             camera: default_camera(),
         }
