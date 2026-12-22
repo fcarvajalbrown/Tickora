@@ -1,0 +1,15 @@
+[
+  {"wait": 1.0},
+  {"press": "w"},
+  {"wait": 1.0},
+  {"release": "w"},
+  {"mouse": [400, 0]},
+  {"wait": 0.2},
+  {"press": "shift"},
+  {"press": "w"},
+  {"wait": 0.5},
+  {"release": "w"},
+  {"release": "shift"},
+  {"wait": 0.3},
+  {"close": true}
+]
