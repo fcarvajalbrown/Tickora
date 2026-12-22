@@ -134,7 +134,8 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         scene.instances.push(instance);
     };
     place(&assets.lamp_arm, pose.lamp, None);
-    let lens = if lamp_on { LENS_LIT } else { LENS_DARK };
+    let shining = lamp_on && mine.lamp_charge().0 > 0;
+    let lens = if shining { LENS_LIT } else { LENS_DARK };
     place(&assets.lens, pose.lamp, Some(lens));
     if let Some(offset) = pose.carrying {
         place(&assets.can_arm, offset, None);
@@ -143,7 +144,7 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
     }
-    if lamp_on {
+    if shining {
         let lens = tilted(LENS_LOCAL);
         let glow = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i] + GLOW_FROM_LENS[i]) * SCALE);
         let player: &Player = mine.get(mine.player());
@@ -334,10 +335,15 @@ mod tests {
     use tickora_render::camera::NEAR_PLANE;
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
+    const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
     const ARM_TRIANGLES: usize = 1_600;
 
     fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
-        let grid = Grid::parse(YARD).unwrap();
+        played_on(YARD, script)
+    }
+
+    fn played_on(layout: &str, script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
+        let grid = Grid::parse(layout).unwrap();
         let mut runner = Runner::new(Mine::with_grid(grid, Rng::from_seed(1)), 1);
         let mut log = InputLog::new();
         for (ticks, commands) in script {
@@ -492,8 +498,21 @@ mod tests {
 
     #[test]
     fn the_hands_drop_out_of_view_after_the_end() {
-        let script = |ticks| [(1, vec![turn(), Command::Lamp]), (ticks, vec![walk(1)])];
-        let escaped = played(&script(600));
+        let west = Command::Look {
+            yaw: -9_000,
+            pitch: 0,
+        };
+        let escaped = played_on(
+            SHAFT,
+            &[
+                (40, vec![west, Command::Lamp, walk(1)]),
+                (1, vec![walk(0), Command::Use]),
+                (40, vec![walk(-1)]),
+                (1, vec![walk(0), Command::Use]),
+                (75, vec![walk(-1)]),
+                (1_600, vec![walk(0), Command::Use]),
+            ],
+        );
         assert_eq!(escaped.sim().outcome(), Outcome::Escaped);
         let scene = look::scene3(escaped.sim(), escaped.tick(), look::eye(escaped.sim()));
         assert!(rig_of(&scene).is_empty());

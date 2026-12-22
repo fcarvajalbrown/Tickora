@@ -23,7 +23,7 @@ The data model is an ECS and game logic is written as Rust crates. There is no v
 
 ## Play the coal mine
 
-A short first-person game built on the engine: find the shaft lift and get out of an abandoned coal mine. Something else is down there. It comes to noise, and it hunts what it can see in the light.
+A short first-person game built on the engine: fuel the generator, run the shaft lift's winch and get out of an abandoned coal mine. Something else is down there. It comes to noise, and it hunts what it can see in the light.
 
 ```
 cargo run --release -p coal-mine
@@ -39,9 +39,10 @@ The game opens on its main menu, under the title El Chiflón del Diablo, the min
 | Mouse | Look |
 | Shift | Run, which is loud |
 | F | Lamp on or off; it hisses, and it makes you easy to see |
-| E | Pick up fuel, pour it into the generator, start or stop the generator |
+| E | Pick up fuel, pour it into the generator, start or stop the generator, start the lift's winch |
+| R | Held during play, winds the lamp, which is loud and stops you running |
 | Esc | Pause, and resume |
-| R | Restart after an ending; while paused it asks first |
+| R, after an ending or while paused | Restart; while paused it asks first |
 | Q | While paused, quit; it asks first |
 
 Settings has brightness with a calibration picture, volume, mouse sensitivity, inverted Y, hold or toggle run and fullscreen. They are saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
@@ -54,8 +55,11 @@ Settings has brightness with a calibration picture, volume, mouse sensitivity, i
 | `--windowed-size WxH` | A window of this size instead of fullscreen |
 | `--mute` | Start silent |
 
-- The generator lights the tunnels until its fuel runs out. There are cans in the side tunnels.
-- Lit tunnels show you the way, and they show you to the monster. In the dark it only sees you up close.
+- The generator starts with 20 seconds of fuel. There are cans in the side tunnels, each worth a minute.
+- While the generator runs, the monster patrols the unlit dead ends and ignores quiet noises. A loud noise still draws it into the light. In the dark it moves faster and drifts towards you.
+- Lit tunnels also show you to the monster. In the dark it only sees you up close.
+- The lift needs power. Its winch takes 25 seconds with you beside it, is very loud, and keeps its progress when it stops.
+- The lamp runs down after 40 seconds of light. Winding it brings it back.
 - Walking is quiet. Running can be heard 24 m away, through rock.
 - The lift is a red cage under a pale blue light, at the far end of the mine from where you start.
 

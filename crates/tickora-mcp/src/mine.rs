@@ -22,10 +22,11 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "move" => &["forward", "right"],
         "run" => &["on"],
         "look" => &["yaw", "pitch"],
+        "wind" => &["on"],
         "lamp" | "use" | "restart" => &[],
         other => {
             return Err(format!(
-                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\" or \"restart\""
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\", \"restart\" or \"wind\""
             ));
         }
     };
@@ -52,6 +53,12 @@ pub fn command(value: &Value) -> Result<Command, String> {
             yaw: whole(input, "yaw", MAX_LOOK)?,
             pitch: whole(input, "pitch", MAX_LOOK)?,
         },
+        "wind" => Command::Wind(
+            input
+                .get("on")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| format!("wind input {value} needs a boolean \"on\""))?,
+        ),
         "lamp" => Command::Lamp,
         "use" => Command::Use,
         _ => Command::Restart,
@@ -81,6 +88,7 @@ pub fn to_json(command: Command) -> Value {
         Command::Lamp => json!({ "type": "lamp" }),
         Command::Use => json!({ "type": "use" }),
         Command::Restart => json!({ "type": "restart" }),
+        Command::Wind(on) => json!({ "type": "wind", "on": on }),
     }
 }
 
@@ -240,6 +248,7 @@ mod tests {
             Command::Lamp,
             Command::Use,
             Command::Restart,
+            Command::Wind(true),
         ] {
             assert_eq!(command(&to_json(input)), Ok(input));
         }

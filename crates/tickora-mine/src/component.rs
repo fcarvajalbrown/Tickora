@@ -36,6 +36,13 @@ pub struct Player {
     pub hurry: u32,
     pub reach: u32,
     pub ended: u64,
+    pub winding: bool,
+}
+
+impl Player {
+    pub fn sprinting(&self) -> bool {
+        self.run && !self.winding
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -43,6 +50,8 @@ pub struct Lamp {
     pub on: bool,
     pub ticks_on: u32,
     pub easing: u32,
+    pub charge: u32,
+    pub wound: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,12 +82,20 @@ pub struct Monster {
     pub timer: u32,
     pub stride: Fx,
     pub sees_player: bool,
+    pub drawn: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Generator {
     pub running: bool,
     pub fuel: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Winch {
+    pub running: bool,
+    pub progress: u32,
+    pub refused: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -102,6 +119,7 @@ impl Component for Player {
         hasher.write_u32(self.hurry);
         hasher.write_u32(self.reach);
         hasher.write_u64(self.ended);
+        hasher.write_bool(self.winding);
     }
 
     fn fields(&self) -> Fields {
@@ -118,6 +136,7 @@ impl Component for Player {
             ("hurry", FieldValue::Int(i64::from(self.hurry))),
             ("reach", FieldValue::Int(i64::from(self.reach))),
             ("ended", FieldValue::Int(self.ended as i64)),
+            ("winding", FieldValue::Bool(self.winding)),
         ]
     }
 }
@@ -129,6 +148,8 @@ impl Component for Lamp {
         hasher.write_bool(self.on);
         hasher.write_u32(self.ticks_on);
         hasher.write_u32(self.easing);
+        hasher.write_u32(self.charge);
+        hasher.write_u32(self.wound);
     }
 
     fn fields(&self) -> Fields {
@@ -136,6 +157,8 @@ impl Component for Lamp {
             ("on", FieldValue::Bool(self.on)),
             ("ticks_on", FieldValue::Int(i64::from(self.ticks_on))),
             ("easing", FieldValue::Int(i64::from(self.easing))),
+            ("charge", FieldValue::Int(i64::from(self.charge))),
+            ("wound", FieldValue::Int(i64::from(self.wound))),
         ]
     }
 }
@@ -152,6 +175,7 @@ impl Component for Monster {
         hasher.write_u32(self.timer);
         self.stride.hash_into(hasher);
         hasher.write_bool(self.sees_player);
+        hasher.write_bool(self.drawn);
     }
 
     fn fields(&self) -> Fields {
@@ -170,6 +194,7 @@ impl Component for Monster {
             ("timer", FieldValue::Int(i64::from(self.timer))),
             ("stride", FieldValue::Fx(self.stride)),
             ("sees_player", FieldValue::Bool(self.sees_player)),
+            ("drawn", FieldValue::Bool(self.drawn)),
         ]
     }
 }
@@ -186,6 +211,24 @@ impl Component for Generator {
         vec![
             ("running", FieldValue::Bool(self.running)),
             ("fuel", FieldValue::Int(i64::from(self.fuel))),
+        ]
+    }
+}
+
+impl Component for Winch {
+    const NAME: &'static str = "winch";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_bool(self.running);
+        hasher.write_u32(self.progress);
+        hasher.write_u32(self.refused);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![
+            ("running", FieldValue::Bool(self.running)),
+            ("progress", FieldValue::Int(i64::from(self.progress))),
+            ("refused", FieldValue::Int(i64::from(self.refused))),
         ]
     }
 }

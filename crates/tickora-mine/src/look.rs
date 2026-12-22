@@ -12,12 +12,12 @@ use crate::creature;
 use crate::gobo;
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::hands;
+use crate::power::{self, Flicker};
 use crate::sim::Mine;
 
 pub const EYE_HEIGHT_CM: f64 = 170.0;
 pub const FOV: f64 = 80.0;
 pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
-pub const FLICKER_FUEL_TICKS: u32 = 300;
 pub const MAX_LIT_LAMPS: usize = 9;
 pub const SHADOWED_LAMPS: usize = 1;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
@@ -233,7 +233,8 @@ impl Frame<'_> {
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
         self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
-        if !on {
+        let charge = lamp_brightness(self.mine.lamp_charge().0);
+        if !on || charge <= 0.0 {
             return;
         }
         let location = hands::beam_origin(self.mine, tick, eye);
@@ -246,7 +247,7 @@ impl Frame<'_> {
         );
         let mut beam = SpotLight::new(location, aim);
         beam.color = TORCH_COLOUR;
-        beam.intensity = TORCH_INTENSITY;
+        beam.intensity = TORCH_INTENSITY * charge;
         beam.attenuation_radius = TORCH_RADIUS_CM;
         beam.fov = TORCH_FOV;
         beam.gobo = Some(GoboRef::still(TORCH_GOBO));
@@ -255,7 +256,7 @@ impl Frame<'_> {
         beam.shadow_resolution = ShadowResolution::Medium;
         beam.haze = TORCH_HAZE;
         self.spots.push(beam);
-        self.point(eye.location, TORCH_COLOUR, 0.14, 420.0);
+        self.point(eye.location, TORCH_COLOUR, 0.14 * charge, 420.0);
     }
 
     fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
@@ -386,10 +387,19 @@ fn lamp_power(generator: Generator, tile: Tile, tick: u64) -> f32 {
     if !generator.running {
         return 0.0;
     }
-    if generator.fuel > FLICKER_FUEL_TICKS {
-        return 1.0;
+    match power::flicker(generator) {
+        Flicker::Steady => 1.0,
+        Flicker::Rare if hash(tile, tick / 5).is_multiple_of(48) => 0.35,
+        Flicker::Rare => 1.0,
+        Flicker::Heavy => [0.0, 0.12, 0.55, 1.0][(hash(tile, tick / 5) % 4) as usize],
     }
-    [0.0, 0.12, 0.55, 1.0][(hash(tile, tick / 5) % 4) as usize]
+}
+
+fn lamp_brightness(charge: u32) -> f32 {
+    if charge == 0 {
+        return 0.0;
+    }
+    (charge as f32 / power::LAMP_DIM_TICKS as f32).clamp(0.25, 1.0)
 }
 
 fn hash(tile: Tile, salt: u64) -> u64 {
@@ -666,7 +676,7 @@ mod tests {
         };
         let full = Generator {
             running: true,
-            fuel: 1_000,
+            fuel: power::FLICKER_RARE_TICKS + 1,
         };
         let low = Generator {
             running: true,

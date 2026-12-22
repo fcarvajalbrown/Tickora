@@ -10,6 +10,7 @@ pub enum Command {
     Lamp,
     Use,
     Restart,
+    Wind(bool),
 }
 
 impl Command {
@@ -44,6 +45,7 @@ impl InputCodec for Command {
             Command::Lamp => out.push(3),
             Command::Use => out.push(4),
             Command::Restart => out.push(5),
+            Command::Wind(on) => out.extend_from_slice(&[6, u8::from(on)]),
         }
     }
 
@@ -61,6 +63,7 @@ impl InputCodec for Command {
             [3] => Command::Lamp,
             [4] => Command::Use,
             [5] => Command::Restart,
+            [6, on @ (0 | 1)] => Command::Wind(on == 1),
             _ => return None,
         };
         command.is_valid().then_some(command)
@@ -87,6 +90,8 @@ mod tests {
             Command::Lamp,
             Command::Use,
             Command::Restart,
+            Command::Wind(true),
+            Command::Wind(false),
         ] {
             let mut bytes = Vec::new();
             command.encode(&mut bytes);
@@ -96,7 +101,7 @@ mod tests {
 
     #[test]
     fn bad_payloads_are_refused() {
-        for bytes in [&[][..], &[9], &[1, 2], &[0, 5, 0], &[3, 0]] {
+        for bytes in [&[][..], &[9], &[1, 2], &[0, 5, 0], &[3, 0], &[6], &[6, 2]] {
             assert_eq!(Command::decode(bytes), None);
         }
     }

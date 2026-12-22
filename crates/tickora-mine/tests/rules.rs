@@ -4,9 +4,14 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Noise;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
-use tickora_mine::power::{CAN_FUEL, MAX_FUEL, START_FUEL};
+use tickora_mine::power::{
+    CAN_FUEL, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK,
+    LIFT_REFUSED_TICKS, MAX_FUEL, START_FUEL, WINCH_TICKS,
+};
 use tickora_mine::{
-    Command, Generator, Grid, Lamp, Mine, Monster, Outcome, Player, Tile, monster, movement, sounds,
+    CLICK_LOUDNESS, Command, Flicker, Generator, Grid, Lamp, Mine, Mode, Monster, Outcome,
+    PICKUP_LOUDNESS, POUR_LOUDNESS, Player, RUN_LOUDNESS, Tile, WINCH_LOUDNESS, WIND_LOUDNESS,
+    Winch, monster, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -101,7 +106,9 @@ fn walking_makes_a_step_every_150_cm_and_walking_into_rock_is_silent() {
     game.wait(100);
     for _ in 0..200 {
         game.wait(1);
-        assert_eq!((game.noises(), game.heard().len()), (0, 0));
+        let mut heard = game.heard();
+        heard.retain(|sound| *sound != sounds::SPUTTER);
+        assert_eq!((game.noises(), heard.len()), (0, 0));
     }
 }
 
@@ -117,7 +124,7 @@ fn the_lit_lamp_clicks_loops_and_is_heard_twice_a_second() {
         game.wait(1);
         noises += game.noises();
     }
-    assert_eq!(noises, 4);
+    assert_eq!(noises, 5);
     game.press(&[Command::Lamp]);
     assert_eq!(game.loops(), quiet);
     assert!(!game.mine().get::<Lamp>(game.mine().player()).on);
@@ -294,4 +301,198 @@ fn a_saved_log_replays_to_the_same_hashes_through_restarts() {
         (replay, runner.state_hash())
     };
     assert_eq!(replay(&log), replay(&loaded));
+}
+
+const ENGINE_BESIDE_LIFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
+const DARK_AND_LIT: &str = "##########\n#S.......#\n#M...o...#\n#G......L#\n##########\n";
+const WEST: Command = Command::Look {
+    yaw: -9_000,
+    pitch: 0,
+};
+const BACK: Command = Command::Move {
+    forward: -1,
+    right: 0,
+};
+
+impl Game {
+    fn fuelled_by_the_lift() -> Game {
+        let mut game = Game::on(ENGINE_BESIDE_LIFT);
+        game.press(&[WEST, AHEAD]);
+        game.wait(39);
+        game.press(&[STOP, Command::Use]);
+        game.press(&[BACK]);
+        game.wait(39);
+        game.press(&[STOP, Command::Use]);
+        game.press(&[BACK]);
+        game.wait(74);
+        game.press(&[STOP]);
+        game
+    }
+
+    fn winch(&self) -> Winch {
+        *self.mine().get(self.mine().lift())
+    }
+
+    fn loudest(&self) -> Option<Fx> {
+        self.mine()
+            .world()
+            .query::<Noise>()
+            .into_iter()
+            .map(|(_, noise)| noise.loudness)
+            .max()
+    }
+}
+
+#[test]
+fn an_unpowered_lift_does_nothing_but_click_and_say_why() {
+    let mut game = Game::on(ENGINE_BESIDE_LIFT);
+    game.press(&[WEST, BACK]);
+    game.wait(74);
+    game.press(&[STOP]);
+    game.wait(u64::from(START_FUEL));
+    assert!(!game.mine().lamps_powered());
+    assert_eq!(game.mine().prompt(), Some("THE LIFT HAS NO POWER"));
+    game.press(&[Command::Use]);
+    assert_eq!(game.heard(), [sounds::DRY_CLICK]);
+    assert!(game.mine().lift_refused());
+    assert!(!game.mine().winching());
+    assert_eq!(game.winch().progress, 0);
+    assert_eq!(game.mine().outcome(), Outcome::Playing);
+    game.wait(u64::from(LIFT_REFUSED_TICKS));
+    assert!(!game.mine().lift_refused());
+}
+
+#[test]
+fn the_winch_is_loud_keeps_its_progress_and_only_runs_with_the_player_beside_it() {
+    let mut game = Game::fuelled_by_the_lift();
+    assert_eq!(game.mine().prompt(), Some("E  START THE WINCH"));
+    game.press(&[Command::Use]);
+    assert_eq!(game.mine().prompt(), Some("STAY BY THE LIFT"));
+    assert_eq!(game.loudest(), Some(WINCH_LOUDNESS));
+    assert!(WINCH_LOUDNESS > RUN_LOUDNESS);
+    game.wait(99);
+    assert_eq!(game.mine().winch_fraction(), (100, WINCH_TICKS));
+    game.press(&[AHEAD]);
+    game.wait(120);
+    assert!(!game.mine().winching());
+    let kept = game.winch().progress;
+    assert!((100..WINCH_TICKS).contains(&kept));
+    game.press(&[BACK]);
+    game.wait(120);
+    game.press(&[STOP]);
+    assert_eq!(game.winch().progress, kept);
+    game.press(&[Command::Use]);
+    game.wait(u64::from(WINCH_TICKS - kept) - 2);
+    assert_eq!(game.mine().outcome(), Outcome::Playing);
+    game.wait(1);
+    assert_eq!(game.mine().outcome(), Outcome::Escaped);
+}
+
+#[test]
+fn a_run_that_never_pours_a_can_cannot_win_even_at_the_winch_from_the_first_tick() {
+    let mut game = Game::on("######\n#SLG##\n##.###\n#M####\n######\n");
+    game.press(&[EAST, AHEAD]);
+    game.wait(40);
+    game.press(&[STOP]);
+    for _ in 0..200 {
+        game.press(&[Command::Use]);
+        game.wait(20);
+    }
+    assert!(!game.mine().lamps_powered());
+    assert_eq!(game.mine().outcome(), Outcome::Playing);
+    assert!(game.winch().progress > 0);
+    assert!(game.winch().progress < START_FUEL);
+    assert_eq!(game.player().cans, 0);
+}
+
+#[test]
+fn a_patrolling_monster_stays_out_of_lamp_light_and_ignores_quiet_noise() {
+    let grid = Grid::parse(DARK_AND_LIT).unwrap();
+    let lit = power::lit_tiles(&grid);
+    assert!(!lit.is_empty());
+    let mut game = Game::on(DARK_AND_LIT);
+    for _ in 0..u64::from(START_FUEL) - 1 {
+        game.wait(1);
+        let at = game.mine().location(game.mine().monster());
+        let monster: Monster = *game.mine().get(game.mine().monster());
+        if monster.mode == Mode::Patrol && !monster.drawn {
+            assert!(!lit.contains(&grid.tile_at(at.x, at.y)));
+        }
+        if game.mine().outcome() != Outcome::Playing {
+            break;
+        }
+    }
+}
+
+#[test]
+fn power_decides_whether_a_quiet_noise_draws_the_monster() {
+    const APART: &str = "#########\n#S......#\n#####.###\n#M......#\n#G###L###\n#########\n";
+    let after_the_lamp_hiss = |wait: u64| {
+        let mut game = Game::on(APART);
+        game.wait(wait);
+        game.press(&[Command::Lamp]);
+        game.wait(31);
+        let monster: Monster = *game.mine().get(game.mine().monster());
+        (game.mine().lamps_powered(), monster.mode)
+    };
+    assert_eq!(after_the_lamp_hiss(0), (true, Mode::Patrol));
+    assert_eq!(
+        after_the_lamp_hiss(u64::from(START_FUEL)),
+        (false, Mode::Investigate)
+    );
+}
+
+#[test]
+fn handling_cans_and_the_lamp_makes_noise_quiet_medium_quiet() {
+    assert!(CLICK_LOUDNESS < PICKUP_LOUDNESS && PICKUP_LOUDNESS < POUR_LOUDNESS);
+    assert!(POUR_LOUDNESS < RUN_LOUDNESS);
+    let mut game = Game::on(ENGINE_BESIDE_LIFT);
+    game.press(&[Command::Lamp]);
+    assert_eq!(game.loudest(), Some(CLICK_LOUDNESS));
+    game.press(&[Command::Lamp, WEST, AHEAD]);
+    game.wait(39);
+    game.press(&[STOP, Command::Use]);
+    assert_eq!(game.loudest(), Some(PICKUP_LOUDNESS));
+    game.press(&[BACK]);
+    game.wait(39);
+    game.press(&[STOP, Command::Use]);
+    assert_eq!(game.loudest(), Some(POUR_LOUDNESS));
+}
+
+#[test]
+fn the_lamp_runs_down_goes_dark_and_winding_it_is_loud_and_stops_running() {
+    let mut game = Game::on(SEALED);
+    game.press(&[Command::Lamp]);
+    let dark = game.loops() - 1;
+    game.wait(u64::from(LAMP_CHARGE_TICKS));
+    assert_eq!(game.mine().lamp_charge(), (0, LAMP_CHARGE_TICKS));
+    assert!(!game.mine().lamp_shining());
+    assert!(game.loops() <= dark);
+    assert!(!game.mine().player_lit());
+    game.press(&[Command::Run(true), Command::Wind(true)]);
+    assert!(!game.player().sprinting());
+    assert_eq!(game.loudest(), Some(WIND_LOUDNESS));
+    assert!(game.heard().contains(&sounds::WIND_RATCHET));
+    assert!(game.mine().lamp_shining());
+    game.wait(u64::from(LAMP_CHARGE_TICKS / (LAMP_WIND_PER_TICK - 1)) + 2);
+    assert_eq!(game.mine().lamp_charge().0 + 1, LAMP_CHARGE_TICKS);
+    game.press(&[Command::Wind(false)]);
+    assert!(game.player().sprinting());
+}
+
+#[test]
+fn the_tank_is_read_as_a_fraction_and_a_flicker_stage() {
+    let stage = |fuel| {
+        power::flicker(Generator {
+            running: true,
+            fuel,
+        })
+    };
+    assert_eq!(stage(FLICKER_RARE_TICKS + 1), Flicker::Steady);
+    assert_eq!(stage(FLICKER_RARE_TICKS), Flicker::Rare);
+    assert_eq!(stage(FLICKER_HEAVY_TICKS + 1), Flicker::Rare);
+    assert_eq!(stage(FLICKER_HEAVY_TICKS), Flicker::Heavy);
+    let game = Game::on(SEALED);
+    assert_eq!(game.mine().fuel_fraction(), (START_FUEL, MAX_FUEL));
+    assert_eq!(game.mine().flicker_stage(), Flicker::Rare);
 }

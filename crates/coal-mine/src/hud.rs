@@ -3,12 +3,12 @@ use crate::font;
 use crate::screens::{AMBER, DIM, Metrics, TEXT, faded, shadowed};
 
 pub const GOAL: [&str; 2] = [
-    "Find the shaft lift and get out.",
+    "Power the lift and get out.",
     "Something is down here with you.",
 ];
 pub const KEY_HINTS: [&str; 2] = [
     "WASD walk    Shift run    Mouse look",
-    "F lamp    E use    Esc pause",
+    "F lamp    Hold R to wind it    E use    Esc pause",
 ];
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
