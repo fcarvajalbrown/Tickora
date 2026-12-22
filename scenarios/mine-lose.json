@@ -36,16 +36,16 @@
     {"at":1200,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":1240,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":1280,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":1306,"inputs":[{"type":"restart"}]}
+    {"at":1309,"inputs":[{"type":"restart"}]}
   ],
-  "run_to": 1307,
+  "run_to": 1310,
   "expect": [
     {"at":1267,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"hunt"}},
-    {"at":1306,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"caught"}},
+    {"at":1309,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"caught"}},
     {"at":1267,"audio":[1266,1267],"sound":"monster_alert","starts":{"eq":1}},
-    {"at":1306,"audio":[1276,1306],"sound":"caught","starts":{"eq":1}},
-    {"at":1307,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
-    {"at":1307,"entity":{"generation":0,"index":0},"field":"player.forward","value":{"eq":0}},
-    {"at":1307,"entity":{"generation":0,"index":0},"field":"player.run","value":{"eq":false}}
+    {"at":1309,"audio":[1279,1309],"sound":"caught","starts":{"eq":1}},
+    {"at":1310,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":1310,"entity":{"generation":0,"index":0},"field":"player.forward","value":{"eq":0}},
+    {"at":1310,"entity":{"generation":0,"index":0},"field":"player.run","value":{"eq":false}}
   ]
 }

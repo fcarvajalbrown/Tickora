@@ -1,0 +1,387 @@
+{
+ "name": "mine-look-monster",
+ "host": "mine",
+ "seed": 1,
+ "inputs": [
+  {
+   "at": 0,
+   "inputs": [
+    {
+     "on": true,
+     "type": "run"
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 40,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 80,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 120,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": 9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 160,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 200,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 240,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 280,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": -9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 320,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 360,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 400,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 440,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 480,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 520,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 560,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 600,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 640,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": 9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 680,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 720,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 760,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": -9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 800,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 840,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 880,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": 9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 920,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 960,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": -9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1000,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1040,
+   "inputs": [
+    {
+     "pitch": 0,
+     "type": "look",
+     "yaw": 9000
+    },
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1080,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1120,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1160,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1200,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1240,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  },
+  {
+   "at": 1280,
+   "inputs": [
+    {
+     "forward": 1,
+     "right": 0,
+     "type": "move"
+    }
+   ]
+  }
+ ],
+ "run_to": 1291,
+ "expect": [
+  {
+   "at": 1290,
+   "screenshot": "goldens/mine/mine-lose-1290",
+   "viewport": "perspective",
+   "width": 640,
+   "height": 360,
+   "tolerance": "low"
+  }
+ ]
+}

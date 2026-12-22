@@ -39,7 +39,7 @@ Esc frees the mouse, Esc again quits.
 - Noise uses `tickora_core::noise`: walking steps 0.15 loud, running steps 1.0, the lit lamp 0.35 twice a second. Monster hearing range 24 m, so 3.6 m, 24 m and 8.4 m. Noise passes through rock, as Unreal's rule has it.
 - The player is lit when the lamp is on, or when the generator runs and a ceiling lamp is within 7.5 m with a clear line.
 - The monster sees the player with a clear line, inside a 120 degree cone, within 24 m when lit and 2.4 m when not.
-- Monster modes: `patrol` between lamp tiles picked by the sim's rng (3 cm a tick), `investigate` the last heard noise (5), `hunt` while it sees the player and then to the last seen or heard place (8, faster than running), `search` there for 3 seconds, then `patrol`. It walks shortest paths over tiles. Within 110 cm with a clear line it catches the player.
+- Monster modes: `patrol` between lamp tiles picked by the sim's rng (3 cm a tick), `investigate` the last heard noise (5), `hunt` while it sees the player and then to the last seen or heard place (7, a little slower than running), `search` there for 3 seconds, then `patrol`. It walks shortest paths over tiles. Within 110 cm with a clear line it catches the player.
 - The generator starts running with 60 s of fuel and stops when dry. `Use` within 2 m of its tile's edge pours one carried can (45 s, up to 180 s in the tank) and starts it, or with no can switches it on or off. `Use` within 1.5 m of a can picks it up.
 - Standing on the lift tile wins. After winning or losing, only `Restart` does anything.
 
