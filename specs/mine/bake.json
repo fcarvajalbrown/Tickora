@@ -1,0 +1,186 @@
+{
+ "sample_rate": 48000,
+ "reference_lufs": -18.0,
+ "momentary_window_s": 0.4,
+ "momentary_hop_s": 0.1,
+ "fade_in_s": 0.002,
+ "fade_out_s": 0.02,
+ "sounds": {
+  "step_walk_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_walk_1"
+   },
+   "trim_db": -15
+  },
+  "step_walk_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_walk_2"
+   },
+   "trim_db": -15
+  },
+  "step_walk_3": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_walk_3"
+   },
+   "trim_db": -15
+  },
+  "step_walk_4": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_walk_4"
+   },
+   "trim_db": -15
+  },
+  "step_run_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_run_1"
+   },
+   "trim_db": -10
+  },
+  "step_run_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_run_2"
+   },
+   "trim_db": -10
+  },
+  "step_run_3": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_run_3"
+   },
+   "trim_db": -10
+  },
+  "step_run_4": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_run_4"
+   },
+   "trim_db": -10
+  },
+  "monster_step_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_step_1"
+   },
+   "trim_db": -5
+  },
+  "monster_step_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_step_2"
+   },
+   "trim_db": -5
+  },
+  "monster_step_3": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_step_3"
+   },
+   "trim_db": -5
+  },
+  "monster_step_4": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_step_4"
+   },
+   "trim_db": -5
+  },
+  "lamp_click": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "lamp_click"
+   },
+   "trim_db": -12
+  },
+  "lamp_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "lamp_loop"
+   },
+   "trim_db": -26,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "generator_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "generator_loop"
+   },
+   "trim_db": -5,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "generator_start": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "generator_start"
+   },
+   "trim_db": -4
+  },
+  "generator_stop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "generator_stop"
+   },
+   "trim_db": -6
+  },
+  "can_pickup": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "can_pickup"
+   },
+   "trim_db": -9
+  },
+  "can_pour": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "can_pour"
+   },
+   "trim_db": -9
+  },
+  "mine_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mine_loop"
+   },
+   "trim_db": -17,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "monster_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_loop"
+   },
+   "trim_db": -1,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "monster_alert": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_alert"
+   },
+   "trim_db": 1
+  },
+  "caught": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "caught"
+   },
+   "trim_db": 2
+  },
+  "escaped": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "escaped"
+   },
+   "trim_db": -4
+  }
+ }
+}
