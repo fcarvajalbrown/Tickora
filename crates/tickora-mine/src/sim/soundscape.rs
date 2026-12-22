@@ -198,7 +198,7 @@ impl Mine {
             .world
             .get_mut::<PlaySound>(entity)
             .expect("play inserted it");
-        play.gain = play.gain * gain;
+        play.gain *= gain;
     }
 
     fn fade_loops(&mut self) {
