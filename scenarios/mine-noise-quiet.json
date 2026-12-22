@@ -26,6 +26,7 @@
     {"at":2100,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
     {"at":2100,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
     {"at":2100,"audio":[1800,2100],"sound":"step_walk","starts":{"eq":8}},
-    {"at":2100,"audio":[1800,2100],"sound":"monster_alert","starts":{"eq":0}}
+    {"at":2100,"audio":[1800,2100],"sound":"monster_alert","starts":{"eq":0}},
+    {"at":2100,"audio":[900,2100],"sound":"monster_growl","starts":{"eq":0}}
   ]
 }

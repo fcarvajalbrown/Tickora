@@ -3,11 +3,13 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 use tickora_audio::component::PlaySound;
+use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mcp::mine::to_json;
 use tickora_mine::{
-    Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Tile, monster, power, sounds,
+    Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, SPUTTER_FUEL_TICKS, Tile,
+    monster, power, sounds,
 };
 
 const LIMIT: u64 = 36_000;
@@ -378,6 +380,8 @@ fn write_lose() {
         "mine: the monster just before it catches the player",
         vec![frame(end - 15, "monster")],
     );
+    let beats = bot.starts(alert, end, sounds::HEARTBEAT);
+    assert!(beats > 0, "the hunt is heard in the player's chest");
     let mut bot = bot;
     bot.log.push(end, Command::Restart);
     bot.runner.step(&bot.log);
@@ -389,6 +393,7 @@ fn write_lose() {
             field(end, 0, "player.outcome", json!("caught")),
             heard(alert, alert + 1, sounds::MONSTER_ALERT, 1),
             heard(end - 30, end, sounds::CAUGHT, 1),
+            heard(alert, end, sounds::HEARTBEAT, beats),
             field(end + 1, 0, "player.outcome", json!("playing")),
             field(end + 1, 0, "player.forward", json!(0)),
             field(end + 1, 0, "player.run", json!(false)),
@@ -430,6 +435,8 @@ fn write_noise() {
                 && loud.playing()
                 && loud.starts(0, LIMIT, sounds::MONSTER_ALERT) == 0
                 && mode(&loud) == Mode::Investigate
+                && quiet.starts(0, LIMIT, sounds::MONSTER_GROWL) == 0
+                && loud.starts(before, LIMIT, sounds::MONSTER_GROWL) == 1
         })
         .expect("some seed tells running from walking");
     for (run, file, name, wanted) in [
@@ -462,6 +469,7 @@ fn write_noise() {
                 field(end, 0, "player.outcome", json!("playing")),
                 heard(end - 300, end, steps, bot.starts(end - 300, end, steps)),
                 heard(end - 300, end, sounds::MONSTER_ALERT, 0),
+                heard(before, end, sounds::MONSTER_GROWL, usize::from(run)),
             ],
         );
     }
@@ -609,6 +617,9 @@ fn write_fuel() {
         })
         .expect("some seed lets the player refuel");
     let end = bot.tick();
+    let sputtering = dry - u64::from(SPUTTER_FUEL_TICKS) - 1;
+    let sputters = bot.starts(sputtering, dry, sounds::SPUTTER);
+    assert!(sputters > 0, "a dying generator sputters");
     bot.write(
         "mine-fuel.json",
         "mine: the generator runs dry after 60 s, a carried can starts it again and the lamps with it",
@@ -618,6 +629,8 @@ fn write_fuel() {
             field(dry - 1, 2, "generator.fuel", json!(1)),
             field(dry, 2, "generator.running", json!(false)),
             field(dry, 2, "generator.fuel", json!(0)),
+            heard(0, sputtering, sounds::SPUTTER, 0),
+            heard(sputtering, dry, sounds::SPUTTER, sputters),
             heard(dry - 2, dry, sounds::GENERATOR_STOP, 1),
             field(poured + 1, 2, "generator.running", json!(true)),
             field(poured + 1, 2, "generator.fuel", json!(2_699)),
@@ -629,6 +642,75 @@ fn write_fuel() {
             field(end, 0, "player.outcome", json!("playing")),
         ],
     );
+}
+
+fn render(bot: &Bot, to: u64) -> (Vec<[i32; 2]>, u32) {
+    let mut runner = Runner::new(Mine::new(bot.seed), bot.seed);
+    let mut mixer = sounds::mixer();
+    let mut frames = Vec::new();
+    let mut clipped = 0;
+    for _ in 0..to {
+        runner.step(&bot.log);
+        let block = sounds::render(&mut mixer, runner.sim());
+        clipped += block.summary.clipped;
+        frames.extend(block.frames);
+    }
+    (frames, clipped)
+}
+
+fn waiting(seed: u64, before: u64, policy: impl Fn(&mut Bot)) -> Bot {
+    let mut bot = Bot::new(seed);
+    bot.wait(before);
+    policy(&mut bot);
+    bot
+}
+
+fn listen(folder: &Path) {
+    let lost = (0..400)
+        .map(|seed| {
+            waiting(seed, 1_500, |bot| {
+                bot.press(Command::Lamp);
+                bot.set_run(true);
+                bot.follow(lift(bot));
+            })
+        })
+        .filter(|bot| bot.mine().outcome() == Outcome::Caught)
+        .max_by_key(|bot| {
+            [
+                sounds::MONSTER_GROWL,
+                sounds::HEARTBEAT,
+                sounds::BREATH,
+                sounds::MONSTER_ALERT,
+            ]
+            .into_iter()
+            .filter(|sound| bot.first(sound).is_some())
+            .count()
+        })
+        .expect("some seed catches a runner");
+    let won = (0..400)
+        .map(|seed| waiting(seed, 600, |bot| bot.sneak(lift(bot))))
+        .find(|bot| bot.mine().outcome() == Outcome::Escaped && bot.closest_cm < 1_500.0)
+        .expect("some seed is winnable");
+    fs::create_dir_all(folder).expect("the listening folder can be made");
+    for (name, bot) in [("mine-lost.wav", lost), ("mine-won.wav", won)] {
+        let ticks = bot.tick() + 240;
+        let (frames, clipped) = render(&bot, ticks);
+        let peak = frames
+            .iter()
+            .flatten()
+            .map(|sample| sample.unsigned_abs())
+            .max()
+            .unwrap_or(0);
+        let bytes = wav::encode(48_000, &frames).expect("the run fits in a WAV");
+        fs::write(folder.join(name), bytes).expect("the listening folder is writable");
+        println!(
+            "wrote {name}: seed {}, {} s, {:?}, peak {:.1} dBFS, {clipped} clipped",
+            bot.seed,
+            ticks / 60,
+            bot.mine().outcome(),
+            20.0 * (f64::from(peak) / f64::from(1 << 23)).log10(),
+        );
+    }
 }
 
 fn main() {
@@ -646,6 +728,9 @@ fn main() {
                 .and_then(|seeds| seeds.parse().ok())
                 .unwrap_or(200),
         ),
-        _ => eprintln!("usage: mine_bot scenarios | balance [seeds]"),
+        Some("listen") => listen(Path::new(
+            args.get(1).map_or("target/listen", String::as_str),
+        )),
+        _ => eprintln!("usage: mine_bot scenarios | balance [seeds] | listen [folder]"),
     }
 }
