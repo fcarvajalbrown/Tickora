@@ -228,7 +228,7 @@ impl Frame<'_> {
 
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        self.point(eye.location, [0.55, 0.65, 0.85], 0.1, 550.0);
+        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
         if !on {
             return;
         }
