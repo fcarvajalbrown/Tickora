@@ -15,6 +15,7 @@ use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
 mod post;
+mod scratch;
 mod window;
 
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
@@ -483,6 +484,7 @@ pub struct Renderer {
     tone: TonePipeline,
     air: air::AirPipeline,
     bloom: post::BloomPipelines,
+    scratch: scratch::Scratch,
     info: AdapterInfo,
     one_frame_at_a_time: Mutex<()>,
 }
@@ -520,6 +522,7 @@ impl Renderer {
             tone,
             air,
             bloom,
+            scratch: scratch::Scratch::default(),
             info,
             one_frame_at_a_time: Mutex::new(()),
         })
@@ -781,19 +784,19 @@ impl Renderer {
                 contents: &tone_bytes,
                 usage: wgpu::BufferUsages::UNIFORM,
             });
-        let light_target = |label| {
-            self.target(
-                label,
+        let light_view = self
+            .target(
+                "tickora light buffer",
                 LIGHT_FORMAT,
                 wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
                 width,
                 height,
             )
-            .create_view(&wgpu::TextureViewDescriptor::default())
-        };
-        let light_view = light_target("tickora light buffer");
-        let aired_view =
-            (lit && air::needed(scene)).then(|| light_target("tickora aired light buffer"));
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let aired_view = (lit && air::needed(scene)).then(|| {
+            self.scratch
+                .view(&self.device, scratch::Slot::Aired, (width, height))
+        });
         let shown_view = aired_view.as_ref().unwrap_or(&light_view);
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
@@ -892,6 +895,7 @@ impl Renderer {
         if let Some(aired) = &aired_view {
             self.air.record(
                 &self.device,
+                &self.scratch,
                 encoder,
                 air::AirPass {
                     scene,
@@ -908,6 +912,7 @@ impl Renderer {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
                 self.bloom.record(
                     &self.device,
+                    &self.scratch,
                     encoder,
                     post::BloomFrame {
                         source: shown_view,

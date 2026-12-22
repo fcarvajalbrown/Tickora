@@ -1,5 +1,6 @@
 use wgpu::util::DeviceExt;
 
+use super::scratch::{Scratch, Slot};
 use super::{LIGHT_FORMAT, MESH_SHADER, fullscreen_pass, fullscreen_pipeline, uniform_entry};
 use crate::atmosphere::HAZE_STEPS;
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
@@ -350,6 +351,7 @@ impl AirPipeline {
     pub(super) fn record(
         &self,
         device: &wgpu::Device,
+        scratch: &Scratch,
         encoder: &mut wgpu::CommandEncoder,
         pass: AirPass<'_>,
     ) {
@@ -374,25 +376,8 @@ impl AirPipeline {
                 entries,
             })
         };
-        let haze_view = hazy(pass.scene).then(|| {
-            device
-                .create_texture(&wgpu::TextureDescriptor {
-                    label: Some("tickora haze"),
-                    size: wgpu::Extent3d {
-                        width: width.div_ceil(2),
-                        height: height.div_ceil(2),
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: 1,
-                    dimension: wgpu::TextureDimension::D2,
-                    format: LIGHT_FORMAT,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::TEXTURE_BINDING,
-                    view_formats: &[],
-                })
-                .create_view(&wgpu::TextureViewDescriptor::default())
-        });
+        let haze_view = hazy(pass.scene)
+            .then(|| scratch.view(device, Slot::Haze, (width.div_ceil(2), height.div_ceil(2))));
         if let Some(view) = &haze_view {
             let haze_group = group(&self.haze_layout, &[entry(4, pass.depth), uniform_entry()]);
             fullscreen_pass(

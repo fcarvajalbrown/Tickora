@@ -1,5 +1,6 @@
 use wgpu::util::DeviceExt;
 
+use super::scratch::{Scratch, Slot};
 use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, uniform_entry};
 use crate::atmosphere::Post;
 
@@ -235,25 +236,6 @@ pub(super) fn grade_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat)
     }
 }
 
-fn level_target(device: &wgpu::Device, (width, height): (u32, u32)) -> wgpu::TextureView {
-    device
-        .create_texture(&wgpu::TextureDescriptor {
-            label: Some("tickora bloom level"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: LIGHT_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        })
-        .create_view(&wgpu::TextureViewDescriptor::default())
-}
-
 fn bytes_of(values: &[f32]) -> Vec<u8> {
     values
         .iter()
@@ -280,6 +262,7 @@ impl BloomPipelines {
     pub(super) fn record(
         &self,
         device: &wgpu::Device,
+        scratch: &Scratch,
         encoder: &mut wgpu::CommandEncoder,
         frame: BloomFrame<'_>,
     ) -> [wgpu::TextureView; BLOOM_LEVELS] {
@@ -316,8 +299,8 @@ impl BloomPipelines {
                 (width >> (level + 2)).max(1),
                 (height >> (level + 2)).max(1),
             );
-            let blurred = level_target(device, size);
-            let across = level_target(device, size);
+            let blurred = scratch.view(device, Slot::Bloom(level), size);
+            let across = scratch.view(device, Slot::BloomAcross(level), size);
             let threshold = [0.0, 0.0, frame.post.bloom.threshold, frame.exposure];
             match levels.last() {
                 None => run(&self.bright, frame.source, &blurred, threshold),
