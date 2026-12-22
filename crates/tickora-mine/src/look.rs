@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
-    Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3,
+    Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Sampling, Scene3,
     ShadowResolution, SpotLight,
 };
 
@@ -17,6 +17,7 @@ pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
 pub const FLICKER_FUEL_TICKS: u32 = 300;
 pub const MAX_LIT_LAMPS: usize = 9;
 pub const SHADOWED_LAMPS: usize = 1;
+pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
 const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
 const TILE: f64 = TILE_CM as f64;
@@ -100,7 +101,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         textures: assets.textures.clone(),
         gobos: BTreeMap::new(),
         materials: assets.materials.clone(),
-        sampling: Default::default(),
+        sampling: SAMPLING,
         tick,
         camera: eye.camera(),
     }
@@ -469,10 +470,11 @@ struct Assets {
 }
 
 macro_rules! mesh {
-    ($name:literal) => {
+    ($maps:ident, $name:literal) => {
         load_mesh(
             $name,
             include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
+            &mut $maps,
         )
     };
 }
@@ -489,12 +491,18 @@ macro_rules! texture {
     };
 }
 
-fn load_mesh(name: &str, bytes: &[u8]) -> Arc<Mesh> {
+fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
         if primitive.material == "eye" {
             primitive.base_color = [40.0, 30.0, 14.0, 1.0];
+        }
+        if let Some(map) = &mut primitive.normal_map {
+            match maps.iter().find(|known| **known == map.image) {
+                Some(known) => map.image = known.clone(),
+                None => maps.push(map.image.clone()),
+            }
         }
     }
     Arc::new(mesh)
@@ -514,25 +522,34 @@ fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
 
 fn assets() -> &'static Assets {
     static ASSETS: OnceLock<Assets> = OnceLock::new();
-    ASSETS.get_or_init(|| Assets {
-        floor_track: mesh!("floor_track"),
-        floor_plain: mesh!("floor_plain"),
-        walls: [mesh!("wall_a"), mesh!("wall_b"), mesh!("wall_c")],
-        ceilings: [mesh!("ceiling_a"), mesh!("ceiling_b")],
-        frame: mesh!("frame"),
-        lamp: mesh!("lamp"),
-        lamp_bulb: mesh!("lamp_bulb"),
-        generator: mesh!("generator"),
-        generator_led: mesh!("generator_led"),
-        fuel_can: mesh!("fuel_can"),
-        lift: mesh!("lift"),
-        monster_walk: [
-            mesh!("monster_walk0"),
-            mesh!("monster_walk1"),
-            mesh!("monster_walk2"),
-            mesh!("monster_walk3"),
+    ASSETS.get_or_init(load_assets)
+}
+
+fn load_assets() -> Assets {
+    let mut maps = Vec::new();
+    Assets {
+        floor_track: mesh!(maps, "floor_track"),
+        floor_plain: mesh!(maps, "floor_plain"),
+        walls: [
+            mesh!(maps, "wall_a"),
+            mesh!(maps, "wall_b"),
+            mesh!(maps, "wall_c"),
         ],
-        monster_reach: [mesh!("monster_reach0"), mesh!("monster_reach1")],
+        ceilings: [mesh!(maps, "ceiling_a"), mesh!(maps, "ceiling_b")],
+        frame: mesh!(maps, "frame"),
+        lamp: mesh!(maps, "lamp"),
+        lamp_bulb: mesh!(maps, "lamp_bulb"),
+        generator: mesh!(maps, "generator"),
+        generator_led: mesh!(maps, "generator_led"),
+        fuel_can: mesh!(maps, "fuel_can"),
+        lift: mesh!(maps, "lift"),
+        monster_walk: [
+            mesh!(maps, "monster_walk0"),
+            mesh!(maps, "monster_walk1"),
+            mesh!(maps, "monster_walk2"),
+            mesh!(maps, "monster_walk3"),
+        ],
+        monster_reach: [mesh!(maps, "monster_reach0"), mesh!(maps, "monster_reach1")],
         textures: BTreeMap::from([
             texture!("bone"),
             texture!("gravel"),
@@ -551,7 +568,7 @@ fn assets() -> &'static Assets {
             material("skin", 0.06, 0.45),
             material("bone", 0.08, 0.5),
         ]),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -614,6 +631,33 @@ mod tests {
             .collect();
         assert!(flicker.len() > 1);
         assert_eq!(lamp_power(low, tile, 40), lamp_power(low, tile, 40));
+    }
+
+    #[test]
+    fn surfaces_filter_and_share_one_normal_map_per_material() {
+        let assets = assets();
+        let mut maps: BTreeMap<&str, &Arc<Image>> = BTreeMap::new();
+        let meshes = assets.walls.iter().chain(&assets.ceilings).chain([
+            &assets.floor_plain,
+            &assets.floor_track,
+            &assets.frame,
+            &assets.lift,
+            &assets.generator,
+            &assets.fuel_can,
+        ]);
+        for primitive in meshes.flat_map(|mesh| &mesh.primitives) {
+            let name = primitive.material.as_str();
+            let mapped = ["rock", "gravel", "timber", "rust", "paint"].contains(&name);
+            assert_eq!(primitive.normal_map.is_some(), mapped, "{name}");
+            if let Some(map) = &primitive.normal_map {
+                let first = maps.entry(name).or_insert(&map.image);
+                assert!(Arc::ptr_eq(first, &map.image), "{name}");
+            }
+        }
+        assert_eq!(maps.len(), 5);
+        let mine = Mine::new(7);
+        let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
+        assert_eq!(scene.sampling, SAMPLING);
     }
 
     #[test]
