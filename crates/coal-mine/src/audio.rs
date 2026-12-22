@@ -46,7 +46,7 @@ mod device {
             if restarted {
                 self.mixer = sounds::mixer();
             }
-            let block = self.mixer.render(mine.world());
+            let block = sounds::render(&mut self.mixer, mine);
             let scale = FULL_SCALE as f32;
             let frames = self.resampler.push(
                 block

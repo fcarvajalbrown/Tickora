@@ -4,6 +4,7 @@ pub mod grid;
 pub mod look;
 pub mod monster;
 pub mod movement;
+pub mod occlusion;
 pub mod power;
 pub mod sim;
 pub mod sounds;

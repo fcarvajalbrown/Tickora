@@ -2,10 +2,13 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_audio::wav::read_mono16;
 use tickora_audio::{
-    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, Source,
+    Attenuation, AudioFormat, Block, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, Source,
     SubmixDef, Variation,
 };
 use tickora_core::fx::Fx;
+
+use crate::occlusion::Rock;
+use crate::sim::Mine;
 
 pub const STEP_WALK: &str = "step_walk";
 pub const STEP_RUN: &str = "step_run";
@@ -209,6 +212,11 @@ pub fn sound_bank() -> &'static Arc<SoundBank> {
 pub fn mixer() -> Mixer {
     Mixer::new(AudioFormat::DEFAULT, sound_bank().clone(), mix_graph())
         .expect("the mine bank feeds the mine graph")
+        .ramped()
+}
+
+pub fn render(mixer: &mut Mixer, mine: &Mine) -> Block {
+    mixer.render_occluded(mine.world(), &Rock::new(mine.grid()))
 }
 
 #[cfg(test)]
