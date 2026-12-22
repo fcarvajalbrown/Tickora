@@ -106,13 +106,19 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         lights: Vec::new(),
         spots: Vec::new(),
     };
-    for &tile in &seen {
-        if frame.in_view(tile) {
+    let lamps = lamps_by_distance(mine.grid(), &seen, eye);
+    let casting: Vec<Tile> = match generator.running {
+        true => lamps.iter().take(SHADOWED_LAMPS).copied().collect(),
+        false => Vec::new(),
+    };
+    for tile in mine.grid().tiles() {
+        let shown = seen.contains(&tile) && frame.in_view(tile);
+        if shown || shades(mine.grid(), &casting, tile) {
             frame.tunnel(tile);
         }
     }
     frame.torch(tick, lamp_on);
-    frame.ceiling_lamps(&seen, generator, tick);
+    frame.ceiling_lamps(&lamps, generator, tick);
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
@@ -248,19 +254,9 @@ impl Frame<'_> {
         self.point(eye.location, TORCH_COLOUR, 0.14, 420.0);
     }
 
-    fn ceiling_lamps(&mut self, seen: &[Tile], generator: Generator, tick: u64) {
+    fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
         let assets = self.assets;
-        let mut lamps: Vec<(f64, Tile)> = seen
-            .iter()
-            .filter(|tile| self.grid().cell(**tile) == b'o')
-            .map(|&tile| {
-                let [x, y] = centre(self.grid(), tile);
-                let distance = (x - self.eye.location[0]).hypot(y - self.eye.location[1]);
-                (distance, tile)
-            })
-            .collect();
-        lamps.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        for (index, &(_, tile)) in lamps.iter().enumerate() {
+        for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
             let top = f64::from(CEILING_CM);
             let power = if index < MAX_LIT_LAMPS {
@@ -379,6 +375,32 @@ impl Frame<'_> {
         };
         self.place(mesh, [x, y, 0.0], to_y.atan2(to_x).to_degrees());
     }
+}
+
+fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
+    let mut lamps: Vec<(f64, Tile)> = seen
+        .iter()
+        .filter(|tile| grid.cell(**tile) == b'o')
+        .map(|&tile| {
+            let [x, y] = centre(grid, tile);
+            let distance = (x - eye.location[0]).hypot(y - eye.location[1]);
+            (distance, tile)
+        })
+        .collect();
+    lamps.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    lamps.into_iter().map(|(_, tile)| tile).collect()
+}
+
+fn shades(grid: &Grid, casting: &[Tile], tile: Tile) -> bool {
+    if grid.is_rock(tile) {
+        return false;
+    }
+    let [x, y] = centre(grid, tile);
+    casting.iter().any(|&lamp| {
+        let [from_x, from_y] = centre(grid, lamp);
+        let beyond = |along: f64| (along.abs() - TILE / 2.0).max(0.0);
+        beyond(x - from_x).hypot(beyond(y - from_y)) < LAMP_RADIUS_CM
+    })
 }
 
 fn lamp_power(generator: Generator, tile: Tile, tick: u64) -> f32 {
@@ -721,6 +743,51 @@ mod tests {
         let mine = Mine::new(7);
         let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
         assert_eq!(scene.sampling, SAMPLING);
+    }
+
+    #[test]
+    fn turning_in_place_keeps_the_shadowed_lamp_and_everything_that_shades_it() {
+        let mine = Mine::new(7);
+        let generator = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let grid = mine.grid();
+        for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            let [x, y] = centre(grid, tile);
+            let mut first = None;
+            for heading in 0..8 {
+                let view = Eye {
+                    location: [x, y, EYE_HEIGHT_CM],
+                    yaw: f64::from(heading) * 45.0,
+                    pitch: 0.0,
+                };
+                let scene = staged(&mine, 0, view, generator, false);
+                let casting: Vec<[f64; 3]> = scene
+                    .spots
+                    .iter()
+                    .filter(|spot| spot.cast_shadows)
+                    .map(|spot| spot.location)
+                    .collect();
+                let near = |at: [f64; 3]| {
+                    casting
+                        .iter()
+                        .any(|lamp| (at[0] - lamp[0]).hypot(at[1] - lamp[1]) < LAMP_RADIUS_CM)
+                };
+                let walls = &assets().walls;
+                let mut shading: Vec<[i64; 2]> = scene
+                    .instances
+                    .iter()
+                    .filter(|instance| walls.iter().any(|w| Arc::ptr_eq(w, &instance.mesh)))
+                    .filter(|instance| near(instance.location))
+                    .map(|instance| [instance.location[0] as i64, instance.location[1] as i64])
+                    .collect();
+                shading.sort();
+                let seen = (casting, shading);
+                let kept = first.get_or_insert_with(|| seen.clone());
+                assert_eq!(*kept, seen, "{tile:?} at heading {heading}");
+            }
+        }
     }
 
     #[test]
