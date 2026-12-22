@@ -42,6 +42,16 @@ const RIM_COLOUR: [f32; 3] = [0.56, 0.63, 0.8];
 const RIM_INTENSITY: f32 = 1.5;
 const RIM_RADIUS_CM: f64 = 430.0;
 const RIM_FROM_CM: f64 = 480.0;
+const FLARE_COLOUR: [f32; 3] = [1.0, 0.7, 0.4];
+const FLARE_INTENSITY: f32 = 15.0;
+const FLARE_RADIUS_CM: f64 = 220.0;
+const FLARE_FACE: [f64; 3] = [24.0, 1.5, 4.0];
+const FLARE_OFF_FACE_CM: [f64; 3] = [48.0, 20.0, -16.0];
+const FLARE_EYE_SIZE: f64 = 1.6;
+const FLARE_EYE_GLOW: f64 = 1.7;
+const FLARE_CATCHES_TICKS: f64 = 3.0;
+const FLARE_HOLDS_TICKS: f64 = 52.0;
+const FLARE_DIES_TICKS: f64 = 22.0;
 const CREASE_COSINE: f32 = 0.62;
 const RELIEF: f32 = 1.0;
 
@@ -54,6 +64,7 @@ pub struct Body {
     pub hunt: f64,
     pub listen: f64,
     pub lunge: f64,
+    pub flare: f64,
     pub time: f64,
 }
 
@@ -80,6 +91,7 @@ impl Body {
                 monster.mode == Mode::Search || monster.mode == Mode::Patrol && monster.timer > 0,
             ),
             lunge: lunge_goal(mine, tick, at, eye),
+            flare: flare_at(mine, tick),
             time: tick as f64,
         };
         body.stand();
@@ -188,6 +200,7 @@ impl Gait {
         body.heading += turn(body.heading, wanted).clamp(-limit, limit);
         body.at = truth.at;
         body.time = truth.time;
+        body.flare = truth.flare;
         body.hunt = towards(body.hunt, truth.hunt, 0.05);
         body.listen = towards(body.listen, truth.listen, 0.04);
         body.lunge = towards(body.lunge, truth.lunge, 1.0 / LUNGE_TICKS);
@@ -253,6 +266,7 @@ impl Gait {
             hunt: value(from.hunt, to.hunt),
             listen: value(from.listen, to.listen),
             lunge: value(from.lunge, to.lunge),
+            flare: value(from.flare, to.flare),
             time: value(from.time, to.time),
         }
     }
@@ -269,6 +283,43 @@ fn lunge_goal(mine: &Mine, tick: u64, at: [f64; 2], eye: [f64; 3]) -> f64 {
     }
     let distance = (eye[0] - at[0]).hypot(eye[1] - at[1]);
     smooth((LUNGE_FROM_CM - distance) / (LUNGE_FROM_CM - LUNGE_FULL_CM))
+}
+
+fn flare_at(mine: &Mine, tick: u64) -> f64 {
+    if mine.outcome() != Outcome::Caught {
+        return 0.0;
+    }
+    let player: &Player = mine.get(mine.player());
+    flare_after(tick.saturating_sub(player.ended) as f64)
+}
+
+fn flare_after(since: f64) -> f64 {
+    let caught = smooth((since + 1.0) / FLARE_CATCHES_TICKS);
+    let gutter = 1.0 - smooth((since - FLARE_HOLDS_TICKS) / FLARE_DIES_TICKS);
+    let flicker = 0.9 + 0.1 * (since * 1.7).sin() * (since * 0.6).cos();
+    caught * gutter * flicker
+}
+
+fn flare(scene: &mut Scene3, face: Joint, strength: f64) {
+    let at = face.origin;
+    let eye = scene.camera.location;
+    let toward = unit(sub(eye, at));
+    let aside = unit([-toward[1], toward[0], 0.0]);
+    let [ahead, side, up] = FLARE_OFF_FACE_CM;
+    let location = add(
+        add(at, scaled(toward, ahead)),
+        add(scaled(aside, side), [0.0, 0.0, up]),
+    );
+    scene.lights.truncate(MAX_LIGHTS - 1);
+    scene.lights.push(PointLight {
+        location,
+        color: FLARE_COLOUR,
+        intensity: FLARE_INTENSITY * strength as f32,
+        attenuation_radius: FLARE_RADIUS_CM,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: true,
+    });
 }
 
 fn flag(on: bool) -> f64 {
@@ -497,8 +548,10 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
         EYE_DULL,
         0.55 + 3.4 * ((distance - 350.0) / 650.0).clamp(0.0, 1.5),
         shine,
-    ) as f32;
-    let grown = 0.6 + ((distance - 300.0) / 400.0).clamp(0.0, 1.9) * shine;
+    )
+    .max(FLARE_EYE_GLOW * body.flare) as f32;
+    let grown = (0.6 + ((distance - 300.0) / 400.0).clamp(0.0, 1.9) * shine)
+        .max(FLARE_EYE_SIZE * body.flare);
     for side in 0..2 {
         eyes.push((
             neck.child(EYE_SOCKETS[side]),
@@ -506,6 +559,7 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
             glow * EYE_GLOW[side],
         ));
     }
+    let face = neck.child(FLARE_FACE);
     let gape = 2.0 + breath + 6.0 * hunt + 2.0 * listen;
     put(
         &assets.jaw,
@@ -591,6 +645,9 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
             cast_specular: true,
         });
     }
+    if body.flare > 0.0 {
+        flare(scene, face, body.flare);
+    }
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
@@ -599,7 +656,9 @@ pub fn repose(scene: &mut Scene3, body: &Body) {
     scene
         .instances
         .retain(|instance| !assets.owns(&instance.mesh));
-    scene.lights.retain(|light| light.color != RIM_COLOUR);
+    scene
+        .lights
+        .retain(|light| light.color != RIM_COLOUR && light.color != FLARE_COLOUR);
     if scene.instances.len() < before {
         appear(scene, body);
     }
@@ -745,6 +804,15 @@ fn assets() -> &'static Assets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_catch_flare_lights_at_once_holds_until_the_fade_and_goes_out() {
+        assert!(flare_after(0.0) > 0.2);
+        for since in [5.0, 15.0, 25.0, 45.0] {
+            assert!(flare_after(since) > 0.75, "{since}");
+        }
+        assert_eq!(flare_after(FLARE_HOLDS_TICKS + FLARE_DIES_TICKS), 0.0);
+    }
 
     fn standing(heading: f64) -> Gait {
         let mut body = Body::of(&Mine::new(1), 0, [0.0, 0.0, 170.0]);

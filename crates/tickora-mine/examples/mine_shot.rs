@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Command, Eye, Grid, Mine, Tile, creature, look};
+use tickora_mine::{Command, Eye, Grid, Mine, Outcome, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -13,6 +13,7 @@ lit is the generator running, lamp is the player's lamp with the generator off, 
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --turn renders eight frames of the monster walking round a right angle. \
+--catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
 --hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
 
 struct View {
@@ -374,6 +375,70 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
     ))
 }
 
+const CATCH_TICKS: [u64; 4] = [5, 15, 25, 45];
+const CATCH_PATIENCE: u64 = 3_600;
+
+fn catches() -> Result<Vec<(String, Scene3)>, String> {
+    let mut scenes = Vec::new();
+    for (state, lamp_lit, charge) in [
+        ("on", true, u32::MAX),
+        ("off", false, u32::MAX),
+        ("rundown", true, 0),
+    ] {
+        let layout = layout_with_monster(Some(Tile::new(9, 7)))?.replacen('S', ".", 1);
+        let mut rows: Vec<Vec<u8>> = layout.lines().map(|line| line.bytes().collect()).collect();
+        rows[12][7] = b'S';
+        let layout: String = rows
+            .into_iter()
+            .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
+            .collect();
+        let mine = Mine::with_grid(Grid::parse(&layout)?, tickora_core::rng::Rng::from_seed(1))
+            .with_lamp_charge(charge);
+        let mut runner = Runner::new(mine, 1);
+        let mut log = InputLog::new();
+        if lamp_lit {
+            log.push(0, Command::Lamp);
+        }
+        log.push(0, Command::Run(true));
+        log.push(
+            0,
+            Command::Move {
+                forward: 1,
+                right: 0,
+            },
+        );
+        let at = look::eye(runner.sim()).location;
+        let mut gait = creature::Gait::new(runner.sim(), 0, at);
+        let mut caught = None;
+        while runner.tick() < CATCH_PATIENCE {
+            runner.step(&log);
+            let at = look::eye(runner.sim()).location;
+            gait.step(runner.sim(), runner.tick(), at);
+            if runner.sim().outcome() != Outcome::Playing {
+                let since = runner.tick() - *caught.get_or_insert(runner.tick());
+                if CATCH_TICKS.contains(&since) {
+                    let mine = runner.sim();
+                    let mut eye = look::eye(mine);
+                    let monster = mine.location(mine.monster());
+                    eye.yaw = (monster.y.to_f64() - eye.location[1])
+                        .atan2(monster.x.to_f64() - eye.location[0])
+                        .to_degrees();
+                    eye.pitch = 0.0;
+                    let mut scene = look::scene3(mine, runner.tick(), eye);
+                    creature::repose(&mut scene, &gait.sample(1.0));
+                    scenes.push((format!("catch_{state}_{since:02}"), scene));
+                }
+                if since >= CATCH_TICKS[3] {
+                    break;
+                }
+            }
+        }
+        let (charge, _) = runner.sim().lamp_charge();
+        println!("{state}: caught at tick {caught:?}, lamp charge {charge}");
+    }
+    Ok(scenes)
+}
+
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = PathBuf::from("target/mine-shots");
@@ -383,7 +448,9 @@ fn main() -> Result<(), String> {
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
-    let (size, scenes) = if args.first().is_some_and(|arg| arg == "--turn") {
+    let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
+        ((640, 360), catches()?)
+    } else if args.first().is_some_and(|arg| arg == "--turn") {
         ((640, 360), turning()?)
     } else if monster {
         let scenes = creature_views()

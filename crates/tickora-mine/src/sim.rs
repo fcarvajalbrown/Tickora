@@ -57,6 +57,11 @@ impl Mine {
         Mine::with_grid(Grid::mine(), audio_rng(seed))
     }
 
+    pub fn with_lamp_charge(mut self, charge: u32) -> Self {
+        self.edit::<Lamp>(self.player).charge = charge.min(LAMP_CHARGE_TICKS);
+        self
+    }
+
     pub fn with_grid(grid: Grid, audio_rng: Rng) -> Self {
         let mut world = World::new();
         world.register::<Player>();
