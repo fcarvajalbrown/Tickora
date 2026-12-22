@@ -47,3 +47,13 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **README text went out without the writing pass** that your rules ask me to choose with you.
 - **Comparison with The Bunker** is in `docs/research/bunker-comparison.md`; its plan is being built in rank order, as Felipe asked for everything possible.
 - **Not built, waiting for Felipe:** the plan's lift that needs generator power, and a generator the monster hears. Both contradict the brief (reaching the lift wins; running and the lamp are the noises).
+
+## Sound
+
+- **Nobody has listened to any of it.** Levels were set with Keel's meter and checked with the hearing tools; timbre is unjudged.
+- **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3's are unknown and were not searched for in this pass. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
+- **The new cues use their own rng stream**, so no monster or player step changed; `tests/soundscape.rs` compares trajectories with the cues on and off.
+- **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
+- **The monster hears none of the new sounds**, the generator included.
+- **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
+
