@@ -11,7 +11,7 @@ use tickora_core::sim::Sim;
 use crate::command::Command;
 use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 use crate::grid::Grid;
-use crate::power::{CAN_FUEL, START_FUEL};
+use crate::power::{self, Action, CAN_FUEL, MAX_FUEL, START_FUEL};
 use crate::{monster, movement, sounds};
 
 pub const WALK_LOUDNESS: Fx = Fx::from_raw(644_245_094);
@@ -87,6 +87,7 @@ impl Mine {
             audio_rng,
             takes: TakeHistory::new(),
         };
+        mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
         let ambience = mine.world.spawn();
         mine.start_loop(ambience, sounds::MINE_LOOP);
@@ -133,7 +134,40 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
-        None
+        self.action().map(Action::prompt)
+    }
+
+    pub fn lamps_powered(&self) -> bool {
+        self.get::<Generator>(self.generator).running
+    }
+
+    pub fn fuel_fraction(&self) -> (u32, u32) {
+        (self.get::<Generator>(self.generator).fuel, MAX_FUEL)
+    }
+
+    pub fn player_lit(&self) -> bool {
+        self.get::<Lamp>(self.player).on
+            || self.lamps_powered() && power::is_lit(&self.grid, &self.location(self.player))
+    }
+
+    fn action(&self) -> Option<Action> {
+        let player: &Player = self.get(self.player);
+        if player.outcome != Outcome::Playing {
+            return None;
+        }
+        let cans: Vec<(Entity, Location)> = self
+            .world
+            .query2::<FuelCan, Location>()
+            .into_iter()
+            .map(|(entity, _, at)| (entity, *at))
+            .collect();
+        power::action(
+            &self.grid,
+            self.location(self.player),
+            player.cans,
+            *self.get(self.generator),
+            &cans,
+        )
     }
 
     fn edit<T: Component>(&mut self, entity: Entity) -> &mut T {
@@ -202,6 +236,49 @@ impl Mine {
         }
     }
 
+    fn use_nearby(&mut self) {
+        let generator = self.location(self.generator);
+        let here = self.location(self.player);
+        match self.action() {
+            Some(Action::PickUp(can)) => {
+                self.world.despawn(can);
+                self.edit::<Player>(self.player).cans += 1;
+                self.play(sounds::CAN_PICKUP, here);
+            }
+            Some(Action::Pour) => {
+                self.edit::<Player>(self.player).cans -= 1;
+                power::pour(self.edit(self.generator), CAN_FUEL);
+                self.play(sounds::CAN_POUR, generator);
+                if !self.lamps_powered() {
+                    self.start_generator();
+                }
+            }
+            Some(Action::Start) => self.start_generator(),
+            Some(Action::Stop) => {
+                self.edit::<Generator>(self.generator).running = false;
+                self.stop_generator_sound();
+            }
+            Some(Action::NoFuel) | None => {}
+        }
+    }
+
+    fn start_generator(&mut self) {
+        self.edit::<Generator>(self.generator).running = true;
+        self.play(sounds::GENERATOR_START, self.location(self.generator));
+        self.start_loop(self.generator, sounds::GENERATOR_LOOP);
+    }
+
+    fn stop_generator_sound(&mut self) {
+        self.play(sounds::GENERATOR_STOP, self.location(self.generator));
+        self.stop_loop(self.generator);
+    }
+
+    fn burn_fuel(&mut self) {
+        if power::burn(self.edit(self.generator)) {
+            self.stop_generator_sound();
+        }
+    }
+
     fn restart(&mut self) {
         *self = Mine::with_grid(self.grid.clone(), self.audio_rng.clone());
     }
@@ -224,7 +301,8 @@ impl Mine {
             Command::Run(on) => player.run = on,
             Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
             Command::Lamp => self.toggle_lamp(),
-            Command::Use | Command::Restart => {}
+            Command::Use => self.use_nearby(),
+            Command::Restart => {}
         }
     }
 
@@ -286,6 +364,7 @@ impl Sim for Mine {
         if self.outcome() == Outcome::Playing {
             self.walk();
             self.burn_lamp();
+            self.burn_fuel();
             monster::step(&mut self.world, &self.grid, tick, rng);
             self.reach_lift();
         }
