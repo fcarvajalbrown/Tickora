@@ -237,7 +237,7 @@ impl Mine {
             return;
         }
         lamp.ticks_on = lamp.ticks_on.wrapping_add(1);
-        if lamp.ticks_on % LAMP_NOISE_TICKS == 0 {
+        if lamp.ticks_on.is_multiple_of(LAMP_NOISE_TICKS) {
             let at = self.location(self.player);
             self.make_noise(at, LAMP_LOUDNESS);
         }
@@ -292,14 +292,7 @@ impl Mine {
             at: self.location(self.player),
             lit: self.player_lit(),
         };
-        let report = monster::step(
-            &mut self.world,
-            &self.grid,
-            tick,
-            rng,
-            self.monster,
-            quarry,
-        );
+        let report = monster::step(&mut self.world, &self.grid, tick, rng, self.monster, quarry);
         let at = self.location(self.monster);
         if report.alerted {
             self.play(sounds::MONSTER_ALERT, at);

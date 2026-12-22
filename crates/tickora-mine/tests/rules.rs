@@ -217,7 +217,7 @@ fn the_monster_reaches_every_walkable_tile_it_targets_without_entering_rock() {
         .tiles()
         .filter(|tile| !grid.blocks_walking(*tile))
         .collect();
-    let starts = [b'M', b'S', b'L'].map(|cell| grid.find(cell)[0]);
+    let starts = (*b"MSL").map(|cell| grid.find(cell)[0]);
     for start in starts {
         for target in &walkable {
             let steps = grid.path(start, *target).expect("the mine is connected");

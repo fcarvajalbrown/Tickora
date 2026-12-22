@@ -33,7 +33,9 @@ pub fn command(value: &Value) -> Result<Command, String> {
         .keys()
         .find(|key| *key != "type" && !keys.contains(&key.as_str()))
     {
-        return Err(format!("{kind} input {value} has an unknown key {unknown:?}"));
+        return Err(format!(
+            "{kind} input {value} has an unknown key {unknown:?}"
+        ));
     }
     Ok(match kind {
         "move" => Command::Move {
@@ -155,10 +157,7 @@ impl Host for MineHost {
     }
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
-        let commands = inputs
-            .iter()
-            .map(command)
-            .collect::<Result<Vec<_>, _>>()?;
+        let commands = inputs.iter().map(command).collect::<Result<Vec<_>, _>>()?;
         for input in commands {
             self.log.push(self.runner.tick(), input);
         }
@@ -260,7 +259,11 @@ mod tests {
             json!({ "type": "look", "yaw": 36_001, "pitch": 0 }),
             json!({ "type": "use", "on": true }),
         ] {
-            assert!(host.step(&[json!({ "type": "lamp" }), bad.clone()]).is_err(), "{bad}");
+            assert!(
+                host.step(&[json!({ "type": "lamp" }), bad.clone()])
+                    .is_err(),
+                "{bad}"
+            );
         }
         assert_eq!(host.tick(), 0);
         assert!(host.log().is_empty());
@@ -269,8 +272,11 @@ mod tests {
     #[test]
     fn the_replayed_audio_matches_the_captured_audio() {
         let mut host = MineHost::new(3);
-        host.step(&[json!({ "type": "lamp" }), json!({ "type": "move", "forward": 1, "right": 0 })])
-            .unwrap();
+        host.step(&[
+            json!({ "type": "lamp" }),
+            json!({ "type": "move", "forward": 1, "right": 0 }),
+        ])
+        .unwrap();
         for _ in 0..90 {
             host.step(&[]).unwrap();
         }

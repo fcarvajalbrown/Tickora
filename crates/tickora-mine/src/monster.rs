@@ -101,7 +101,7 @@ pub fn step(
             if monster.timer == 0 {
                 monster.mode = Mode::Patrol;
                 monster.target = wander(grid, here, rng);
-            } else if monster.timer % TURN_TICKS == 0 {
+            } else if monster.timer.is_multiple_of(TURN_TICKS) {
                 monster.facing = turned(here, monster.facing);
             }
         }
@@ -140,8 +140,8 @@ pub fn sees(grid: &Grid, monster: &Monster, from: Location, quarry: Quarry) -> b
     let x = i128::from(quarry.at.x.raw()) - i128::from(from.x.raw());
     let y = i128::from(quarry.at.y.raw()) - i128::from(from.y.raw());
     let dot = ahead_x * x + ahead_y * y;
-    let inside_cone = dot >= 0
-        && 4 * dot * dot >= (ahead_x * ahead_x + ahead_y * ahead_y) * (x * x + y * y);
+    let inside_cone =
+        dot >= 0 && 4 * dot * dot >= (ahead_x * ahead_x + ahead_y * ahead_y) * (x * x + y * y);
     inside_cone && grid.line_clear(&from, &quarry.at)
 }
 
@@ -204,8 +204,7 @@ fn turned(here: Tile, facing: Tile) -> Tile {
 
 fn wander(grid: &Grid, here: Tile, rng: &mut Rng) -> Tile {
     let distances = grid.walking_distances(here);
-    let reachable =
-        |tile: &Tile| *tile != here && grid.distance_in(&distances, *tile).is_some();
+    let reachable = |tile: &Tile| *tile != here && grid.distance_in(&distances, *tile).is_some();
     let mut choices: Vec<Tile> = grid.find(b'o').into_iter().filter(reachable).collect();
     if choices.is_empty() {
         choices = grid.tiles().filter(reachable).collect();
