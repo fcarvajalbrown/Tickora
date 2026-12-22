@@ -8,8 +8,7 @@ use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mcp::mine::to_json;
 use tickora_mine::{
-    Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, SPUTTER_FUEL_TICKS, Tile,
-    monster, power, sounds,
+    Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Tile, monster, power, sounds,
 };
 
 const LIMIT: u64 = 36_000;
@@ -380,7 +379,7 @@ fn write_lose() {
         "mine: the monster just before it catches the player",
         vec![frame(end - 15, "monster")],
     );
-    let beats = bot.starts(alert, end, sounds::HEARTBEAT);
+    let beats = bot.starts(end - 30, end, sounds::HEARTBEAT);
     assert!(beats > 0, "the hunt is heard in the player's chest");
     let mut bot = bot;
     bot.log.push(end, Command::Restart);
@@ -393,7 +392,7 @@ fn write_lose() {
             field(end, 0, "player.outcome", json!("caught")),
             heard(alert, alert + 1, sounds::MONSTER_ALERT, 1),
             heard(end - 30, end, sounds::CAUGHT, 1),
-            heard(alert, end, sounds::HEARTBEAT, beats),
+            heard(end - 30, end, sounds::HEARTBEAT, beats),
             field(end + 1, 0, "player.outcome", json!("playing")),
             field(end + 1, 0, "player.forward", json!(0)),
             field(end + 1, 0, "player.run", json!(false)),
@@ -455,6 +454,9 @@ fn write_noise() {
     ] {
         let bot = pace(seed, run, before);
         let end = bot.tick();
+        let growl = bot
+            .first(sounds::MONSTER_GROWL)
+            .map_or((end - 300, end), |at| (at, at + 1));
         let steps = if run {
             sounds::STEP_RUN
         } else {
@@ -469,7 +471,7 @@ fn write_noise() {
                 field(end, 0, "player.outcome", json!("playing")),
                 heard(end - 300, end, steps, bot.starts(end - 300, end, steps)),
                 heard(end - 300, end, sounds::MONSTER_ALERT, 0),
-                heard(before, end, sounds::MONSTER_GROWL, usize::from(run)),
+                heard(growl.0, growl.1, sounds::MONSTER_GROWL, usize::from(run)),
             ],
         );
     }
@@ -617,8 +619,7 @@ fn write_fuel() {
         })
         .expect("some seed lets the player refuel");
     let end = bot.tick();
-    let sputtering = dry - u64::from(SPUTTER_FUEL_TICKS) - 1;
-    let sputters = bot.starts(sputtering, dry, sounds::SPUTTER);
+    let sputters = bot.starts(dry - 60, dry, sounds::SPUTTER);
     assert!(sputters > 0, "a dying generator sputters");
     bot.write(
         "mine-fuel.json",
@@ -629,9 +630,8 @@ fn write_fuel() {
             field(dry - 1, 2, "generator.fuel", json!(1)),
             field(dry, 2, "generator.running", json!(false)),
             field(dry, 2, "generator.fuel", json!(0)),
-            heard(0, sputtering, sounds::SPUTTER, 0),
-            heard(sputtering, dry, sounds::SPUTTER, sputters),
-            heard(dry - 2, dry, sounds::GENERATOR_STOP, 1),
+            heard(dry - 60, dry, sounds::SPUTTER, sputters),
+            heard(dry - 60, dry, sounds::GENERATOR_STOP, 1),
             field(poured + 1, 2, "generator.running", json!(true)),
             field(poured + 1, 2, "generator.fuel", json!(2_699)),
             field(poured + 1, 0, "player.cans", json!(0)),

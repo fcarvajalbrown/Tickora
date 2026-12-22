@@ -44,7 +44,7 @@
     {"at":1315,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"caught"}},
     {"at":1306,"audio":[1305,1306],"sound":"monster_alert","starts":{"eq":1}},
     {"at":1315,"audio":[1285,1315],"sound":"caught","starts":{"eq":1}},
-    {"at":1315,"audio":[1305,1315],"sound":"heartbeat","starts":{"eq":1}},
+    {"at":1315,"audio":[1285,1315],"sound":"heartbeat","starts":{"eq":1}},
     {"at":1316,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
     {"at":1316,"entity":{"generation":0,"index":0},"field":"player.forward","value":{"eq":0}},
     {"at":1316,"entity":{"generation":0,"index":0},"field":"player.run","value":{"eq":false}}
