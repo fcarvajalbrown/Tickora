@@ -54,6 +54,8 @@ fn near_and_far(near_first: bool) -> Scene3 {
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick: 0,
         camera: eye(),
     }
@@ -153,6 +155,8 @@ fn plus_y_is_screen_right_and_plus_z_is_screen_up() {
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick: 0,
         camera: eye(),
     };
@@ -183,6 +187,8 @@ fn psx_bake_texture_shows_its_texels_unlit() {
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick: 0,
         camera: eye(),
     };
@@ -208,6 +214,8 @@ fn lit_cube(lights: Vec<PointLight>) -> Scene3 {
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick: 0,
         camera: eye(),
     }
@@ -404,6 +412,8 @@ fn wall(spots: Vec<SpotLight>, lights: Vec<PointLight>) -> Scene3 {
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
         tick: 0,
         camera: eye(),
     }
