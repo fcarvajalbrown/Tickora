@@ -36,6 +36,13 @@ def bake(folder, entry, size):
         height = grey(height_path, size)
         span = max(float(height.max() - height.min()), 1e-6)
         shade *= 1.0 - entry["height_shade"] * (1.0 - (height - height.min()) / span)
+    if "grime" in entry:
+        dirt = find_map(folder.parent / entry["grime"]["asset"], "Color")
+        if dirt is None:
+            raise SystemExit(f"{folder}: grime asset has no colour map")
+        blotch = grey(dirt, size)
+        span = max(float(blotch.max() - blotch.min()), 1e-6)
+        shade *= 1.0 - entry["grime"]["strength"] * (1.0 - (blotch - blotch.min()) / span)
     contrast = float(entry.get("contrast", 1.0))
     if contrast != 1.0:
         rgb = rgb.mean(axis=(0, 1)) + (rgb - rgb.mean(axis=(0, 1))) * contrast
