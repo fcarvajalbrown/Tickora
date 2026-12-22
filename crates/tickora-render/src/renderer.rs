@@ -284,8 +284,7 @@ fn vs_bumped(
     @location(2) uv: vec2<f32>,
     @location(3) color: vec4<f32>,
     @location(4) specular_power: vec4<f32>,
-    @location(5) tangent: vec3<f32>,
-    @location(6) bitangent: vec3<f32>,
+    @location(5) tangent: vec4<f32>,
 ) -> Bumped {
     var out: Bumped;
     out.position = frame.view_projection * vec4<f32>(position, 1.0);
@@ -294,8 +293,8 @@ fn vs_bumped(
     out.uv = uv;
     out.color = color;
     out.specular_power = specular_power;
-    out.tangent = tangent;
-    out.bitangent = bitangent;
+    out.tangent = tangent.xyz;
+    out.bitangent = cross(normal, tangent.xyz) * tangent.w;
     return out;
 }
 
@@ -1430,7 +1429,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         3 => Float32x4
     ];
     let material_attributes = wgpu::vertex_attr_array![4 => Float32x4];
-    let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x3, 6 => Float32x3];
+    let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x4];
     let buffers = [
         Some(wgpu::VertexBufferLayout {
             array_stride: scene3::VERTEX_SIZE,

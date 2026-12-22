@@ -5,12 +5,12 @@ use crate::camera::{PerspectiveCamera, Rotator};
 use crate::image::Image;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
 use crate::math::{Mat4, Vec3};
-use crate::mesh::{self, Mesh};
+use crate::mesh::Mesh;
 use crate::scene::Color;
 use crate::texture::Sampling;
 
 pub const VERTEX_SIZE: u64 = 48;
-pub const TANGENT_SIZE: u64 = 24;
+pub const TANGENT_SIZE: u64 = 16;
 pub const MAX_LIGHTS: usize = 16;
 pub const MAX_SPOTS: usize = 16;
 pub const MAX_GOBO_FRAMES: usize = 64;
@@ -349,6 +349,32 @@ impl Batch {
 
 type Surface = (Vec<u8>, Vec<u8>);
 
+fn tangent_bytes(
+    instance: &MeshInstance,
+    rows: &[[f64; 4]; 4],
+    [x, y, z, hand]: [f32; 4],
+    strength: f32,
+) -> [u8; TANGENT_SIZE as usize] {
+    let size = instance.scale.abs();
+    let fit = if size > 0.0 {
+        f64::from(strength) / size
+    } else {
+        0.0
+    };
+    let [x, y, z] = [x, y, z].map(f64::from);
+    let turned = [0, 1, 2]
+        .map(|row| ((rows[row][0] * x + rows[row][1] * y + rows[row][2] * z) * fit) as f32);
+    let hand = if instance.scale < 0.0 { -hand } else { hand };
+    let mut bytes = [0; TANGENT_SIZE as usize];
+    for (slot, value) in bytes
+        .chunks_exact_mut(4)
+        .zip([turned[0], turned[1], turned[2], hand])
+    {
+        slot.copy_from_slice(&value.to_le_bytes());
+    }
+    bytes
+}
+
 impl Scene3 {
     pub fn gobo_layers(&self) -> Result<GoboLayers<'_>, String> {
         let side_ok =
@@ -663,12 +689,12 @@ impl Scene3 {
                         bytes.extend_from_slice(&value.to_le_bytes());
                     }
                     if let Some(map) = &primitive.normal_map {
-                        let [x, y, z, hand] = map.tangents[index].map(f64::from);
-                        let across = mesh::cross(n, [x, y, z]).map(|v| v * hand);
-                        for value in turn([x, y, z]).into_iter().chain(turn(across)) {
-                            let scaled = value as f32 * map.scale;
-                            tangents.extend_from_slice(&scaled.to_le_bytes());
-                        }
+                        tangents.extend_from_slice(&tangent_bytes(
+                            instance,
+                            &rows,
+                            map.tangents[index],
+                            map.scale,
+                        ));
                     }
                 }
             }
@@ -777,7 +803,7 @@ mod tests {
             primitive.normal_map = Some(NormalMap {
                 image: gobo(2, 2),
                 scale: 0.5,
-                tangents: mesh::vertex_tangents(
+                tangents: crate::mesh::vertex_tangents(
                     &primitive.positions,
                     &primitive.normals,
                     &primitive.uvs,
@@ -800,7 +826,7 @@ mod tests {
         assert_eq!(bump.tangents.len() as u64, 12 * TANGENT_SIZE);
         assert_eq!(
             floats(&bump.tangents[..TANGENT_SIZE as usize]),
-            [0.0, 0.5, 0.0, 0.0, 0.0, -0.5]
+            [0.0, 0.5, 0.0, 1.0]
         );
     }
 

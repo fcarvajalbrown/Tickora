@@ -28,9 +28,9 @@ Up to item 4 every texture is sampled nearest with one mip level, and light sees
 | Where the map comes from | The GLB material's `normalTexture`, an embedded PNG on `TEXCOORD_0`, with its `scale` | Keeps a mesh self-contained. Anything else is refused with an error. |
 | Lighting | Diffuse and specular use the bent normal; the shadow receiver offset keeps the triangle's normal | The offset is a property of the geometry casting the shadow. |
 
-Tangents are computed from the positions after the glTF to Unreal axis swap, so the reflection is already in them. Vertices merge only when their position, normal and handedness all match; HPL2 merges without looking at handedness, which cancels the tangent along a mirrored seam. The renderer turns tangent and bitangent by the instance's rotation and sends both, so the shader needs no handedness sign.
+Tangents are computed from the positions after the glTF to Unreal axis swap, so the reflection is already in them. Vertices merge only when their position, normal and handedness all match; HPL2 merges without looking at handedness, which cancels the tangent along a mirrored seam. The renderer turns the tangent by the instance's rotation and the vertex shader rebuilds the bitangent from the normal and the handedness, as HPL2's fourth component is meant to be used.
 
-A surface without a normal map uses the same vertex data, the same pipeline and the same shader arithmetic as before. Normal-mapped batches have a second pipeline and a third vertex buffer with 24 bytes per vertex. The unlit and wireframe views ignore normal maps.
+A surface without a normal map uses the same vertex data, the same pipeline and the same shader arithmetic as before. Normal-mapped batches have a second pipeline and a third vertex buffer with 16 bytes per vertex: the turned tangent and the handedness. The unlit and wireframe views ignore normal maps.
 
 ## The mine
 
