@@ -4,7 +4,7 @@ use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::input::InputEvent;
-use tickora_core::noise::{self, Location, Noise};
+use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
 
@@ -61,6 +61,13 @@ impl Mine {
                 timer: 0,
                 stride: Fx::ZERO,
                 sees_player: false,
+            },
+        );
+        put(
+            &mut world,
+            monster,
+            Hearing {
+                range: Fx::from_int(monster::HEARING_CM),
             },
         );
         let generator = place(&mut world, grid.centre(at(b'G')));
@@ -279,6 +286,33 @@ impl Mine {
         }
     }
 
+    fn hunt(&mut self, tick: u64, rng: &mut Rng) {
+        let quarry = monster::Quarry {
+            entity: self.player,
+            at: self.location(self.player),
+            lit: self.player_lit(),
+        };
+        let report = monster::step(
+            &mut self.world,
+            &self.grid,
+            tick,
+            rng,
+            self.monster,
+            quarry,
+        );
+        let at = self.location(self.monster);
+        if report.alerted {
+            self.play(sounds::MONSTER_ALERT, at);
+        }
+        if report.footfall {
+            self.play(sounds::MONSTER_STEP, at);
+        }
+        if report.caught {
+            self.edit::<Player>(self.player).outcome = Outcome::Caught;
+            self.play(sounds::CAUGHT, quarry.at);
+        }
+    }
+
     fn restart(&mut self) {
         *self = Mine::with_grid(self.grid.clone(), self.audio_rng.clone());
     }
@@ -365,8 +399,10 @@ impl Sim for Mine {
             self.walk();
             self.burn_lamp();
             self.burn_fuel();
-            monster::step(&mut self.world, &self.grid, tick, rng);
-            self.reach_lift();
+            self.hunt(tick, rng);
+            if self.outcome() == Outcome::Playing {
+                self.reach_lift();
+            }
         }
         self.follow_with_listener();
     }
