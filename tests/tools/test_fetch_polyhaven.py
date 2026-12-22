@@ -20,6 +20,11 @@ class FetchPolyHavenTest(unittest.TestCase):
         self.assertEqual(sorted(urls), ["AmbientOcclusion", "Color"])
         self.assertEqual(fetch_polyhaven.file_name("pine_bark", "1k", "jpg", "Color"), "pine_bark_1k_Color.jpg")
 
+    def test_opengl_normal_map_is_fetched_only_when_asked(self):
+        urls = fetch_polyhaven.map_urls(FILES, "1k", "jpg", normals=True)
+        self.assertEqual(sorted(urls), ["AmbientOcclusion", "Color", "NormalGL"])
+        self.assertEqual(urls["NormalGL"], "https://example/nor.jpg")
+
     def test_missing_diffuse_is_refused(self):
         with self.assertRaises(KeyError):
             fetch_polyhaven.map_urls({"AO": FILES["AO"]}, "1k", "jpg")

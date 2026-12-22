@@ -116,6 +116,27 @@ class MineAssetsTest(unittest.TestCase):
             with Image.open(MINE / "textures" / f"{name}.png") as image:
                 self.assertTrue(np.array_equal(np.asarray(image), np.asarray(built)), name)
 
+    def test_normal_maps_cover_their_materials_at_texture_size(self):
+        spec = json.loads((SPECS / "psx_bake.json").read_text(encoding="utf-8"))
+        named = json.loads((SPECS / "normal_maps.json").read_text(encoding="utf-8"))
+        self.assertEqual(sorted(named), sorted(spec["normal_maps"]))
+        self.assertEqual(sorted(path.stem for path in (MINE / "normals").glob("*.png")), sorted(spec["normal_maps"]))
+        for name, path in named.items():
+            with Image.open(SPECS / path) as image:
+                self.assertEqual((image.mode, image.size), ("RGB", (spec["size"], spec["size"])), name)
+                vectors = np.asarray(image, dtype=np.float64) / 255.0 * 2.0 - 1.0
+            self.assertTrue(np.all(np.abs(np.linalg.norm(vectors, axis=2) - 1.0) < 0.02), name)
+            self.assertTrue(np.all(vectors[..., 2] > 0.0), name)
+
+    def test_baked_normal_maps_match_their_downloads_when_present(self):
+        spec = json.loads((SPECS / "psx_bake.json").read_text(encoding="utf-8"))
+        if not (ROOT / spec["source_root"]).is_dir():
+            self.skipTest("the raw downloads are not in work/")
+        for name in spec["normal_maps"]:
+            built = psx_bake.bake_normal(ROOT / spec["source_root"] / spec["materials"][name]["asset"], spec["size"])
+            with Image.open(MINE / "normals" / f"{name}.png") as image:
+                self.assertTrue(np.array_equal(np.asarray(image), np.asarray(built)), name)
+
     def test_credits_are_what_build_credits_writes_from_the_spec(self):
         spec = json.loads((SPECS / "credits.json").read_text(encoding="utf-8"))
         expected = build_credits.markdown(build_credits.build(spec, ROOT))

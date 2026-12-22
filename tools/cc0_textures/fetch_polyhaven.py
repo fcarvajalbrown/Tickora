@@ -9,15 +9,16 @@ API = "https://api.polyhaven.com/files/{asset}"
 INFO = "https://api.polyhaven.com/info/{asset}"
 USER_AGENT = "tickora-cc0-fetch"
 MAPS = {"Diffuse": "Color", "AO": "AmbientOcclusion", "Displacement": "Displacement", "Rough": "Roughness"}
+NORMAL_MAPS = {"nor_gl": "NormalGL"}
 
 
 def request(url):
     return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": USER_AGENT}), timeout=120)
 
 
-def map_urls(files, resolution, kind):
+def map_urls(files, resolution, kind, normals=False):
     found = {}
-    for source, role in MAPS.items():
+    for source, role in {**MAPS, **(NORMAL_MAPS if normals else {})}.items():
         entry = files.get(source, {}).get(resolution, {}).get(kind)
         if entry:
             found[role] = entry["url"]
@@ -30,11 +31,13 @@ def file_name(asset, resolution, kind, role):
     return f"{asset}_{resolution}_{role}.{kind}"
 
 
-def fetch(asset, resolution, kind, dest):
+def fetch(asset, resolution, kind, dest, normals=False):
     info = json.load(request(INFO.format(asset=asset)))
     if info.get("type") != 1:
         raise KeyError(f"{asset} is not a Poly Haven texture")
-    urls = map_urls(json.load(request(API.format(asset=asset))), resolution, kind)
+    urls = map_urls(json.load(request(API.format(asset=asset))), resolution, kind, normals)
+    if normals and "NormalGL" not in urls:
+        raise KeyError(f"{asset} has no {resolution} {kind} OpenGL normal map")
     folder = dest / asset
     folder.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
@@ -58,14 +61,15 @@ def merge_manifest(manifest, records):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Download CC0 textures from Poly Haven (colour, occlusion, height, roughness maps) and record source, licence, author and SHA-256 in the same manifest as fetch_ambientcg.py.")
+    parser = argparse.ArgumentParser(description="Download CC0 textures from Poly Haven (colour, occlusion, height, roughness maps, and the OpenGL normal map with --normals) and record source, licence, author and SHA-256 in the same manifest as fetch_ambientcg.py.")
     parser.add_argument("assets", nargs="+")
     parser.add_argument("--dest", type=Path, default=Path("work/cc0"))
     parser.add_argument("--manifest", type=Path, default=Path("specs/textures/cc0_manifest.json"))
     parser.add_argument("--resolution", default="1k")
     parser.add_argument("--kind", default="jpg")
+    parser.add_argument("--normals", action="store_true")
     args = parser.parse_args(argv)
-    records = [fetch(asset, args.resolution, args.kind, args.dest) for asset in args.assets]
+    records = [fetch(asset, args.resolution, args.kind, args.dest, args.normals) for asset in args.assets]
     merge_manifest(args.manifest, records)
     for record in records:
         print(f"{record['asset']}: {len(record['files'])} images, sha256 {record['sha256'][:12]}")

@@ -23,6 +23,7 @@ fn scene(texture: Arc<Image>) -> Scene3 {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            normal_map: None,
         }],
     };
     Scene3 {
@@ -36,6 +37,7 @@ fn scene(texture: Arc<Image>) -> Scene3 {
         textures: BTreeMap::from([("wall".to_string(), texture)]),
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
+        sampling: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
     }

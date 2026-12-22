@@ -229,6 +229,7 @@ pub fn scene3(tick: u64) -> Scene3 {
         textures: BTreeMap::new(),
         gobos: assets.gobos.clone(),
         materials: materials(),
+        sampling: Default::default(),
         tick,
         camera: default_camera(),
     }

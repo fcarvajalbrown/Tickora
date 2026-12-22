@@ -1,7 +1,11 @@
+use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use gltf::buffer::Source;
 use gltf::mesh::Mode;
+
+use crate::image::Image;
 
 pub const CENTIMETRES_PER_METRE: f32 = 100.0;
 
@@ -13,6 +17,14 @@ pub struct Primitive {
     pub normals: Vec<[f32; 3]>,
     pub uvs: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
+    pub normal_map: Option<NormalMap>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct NormalMap {
+    pub image: Arc<Image>,
+    pub scale: f32,
+    pub tangents: Vec<[f32; 4]>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -178,6 +190,22 @@ fn read_primitive(
     for triangle in indices.chunks_mut(3) {
         triangle.swap(1, 2);
     }
+    let normal_map = match material.normal_texture() {
+        Some(texture) => {
+            if texture.tex_coord() != 0 {
+                return Err(format!(
+                    "primitive {label:?}: the normal map must use TEXCOORD_0"
+                ));
+            }
+            Some(NormalMap {
+                image: normal_image(texture.texture().source().source(), blob)
+                    .map_err(|e| format!("primitive {label:?}: normal map {e}"))?,
+                scale: texture.scale(),
+                tangents: vertex_tangents(&positions, &normals, &uvs, &indices),
+            })
+        }
+        None => None,
+    };
     Ok(Primitive {
         material: label,
         base_color: material.pbr_metallic_roughness().base_color_factor(),
@@ -185,7 +213,102 @@ fn read_primitive(
         normals,
         uvs,
         indices,
+        normal_map,
     })
+}
+
+fn normal_image(
+    source: gltf::image::Source<'_>,
+    blob: Option<&[u8]>,
+) -> Result<Arc<Image>, String> {
+    let gltf::image::Source::View { view, mime_type } = source else {
+        return Err("must be embedded in the file".to_string());
+    };
+    if mime_type != "image/png" {
+        return Err(format!("is {mime_type}, only image/png is supported"));
+    }
+    let bytes = blob
+        .and_then(|blob| blob.get(view.offset()..view.offset() + view.length()))
+        .ok_or("lies outside the buffer")?;
+    let image = Image::from_png(bytes)?;
+    if image.width.max(image.height) > crate::MAX_SIZE {
+        return Err(format!("is larger than {} pixels", crate::MAX_SIZE));
+    }
+    Ok(Arc::new(image))
+}
+
+pub fn vertex_tangents(
+    positions: &[[f32; 3]],
+    normals: &[[f32; 3]],
+    uvs: &[[f32; 2]],
+    indices: &[u32],
+) -> Vec<[f32; 4]> {
+    let mut welded: BTreeMap<([u32; 6], bool), [[f64; 3]; 2]> = BTreeMap::new();
+    let mut keys: Vec<Option<([u32; 6], bool)>> = vec![None; positions.len()];
+    for triangle in indices.chunks(3) {
+        let [a, b, c] = [0, 1, 2].map(|i| triangle[i] as usize);
+        let edge = |to: usize| [0, 1, 2].map(|i| f64::from(positions[to][i] - positions[a][i]));
+        let step = |to: usize| [0, 1].map(|i| f64::from(uvs[to][i] - uvs[a][i]));
+        let (first, second) = (edge(b), edge(c));
+        let ([u1, v1], [u2, v2]) = (step(b), step(c));
+        let area = u1 * v2 - u2 * v1;
+        if area.abs() < 1e-12 {
+            continue;
+        }
+        let along_u = [0, 1, 2].map(|i| (first[i] * v2 - second[i] * v1) / area);
+        let along_v = [0, 1, 2].map(|i| (second[i] * u1 - first[i] * u2) / area);
+        for vertex in [a, b, c] {
+            let normal = normals[vertex].map(f64::from);
+            let mirrored = dot(cross(normal, along_u), along_v) > 0.0;
+            let bits = [positions[vertex], normals[vertex]];
+            let key = (
+                [0, 1, 2, 3, 4, 5].map(|i| bits[i / 3][i % 3].to_bits()),
+                mirrored,
+            );
+            let [sum_u, sum_v] = welded.entry(key).or_default();
+            for i in 0..3 {
+                sum_u[i] += along_u[i];
+                sum_v[i] += along_v[i];
+            }
+            keys[vertex].get_or_insert(key);
+        }
+    }
+    keys.iter()
+        .zip(normals)
+        .map(|(key, normal)| {
+            let Some([along_u, along_v]) = key.and_then(|key| welded.get(&key)) else {
+                return [0.0, 0.0, 0.0, 1.0];
+            };
+            let normal = normal.map(f64::from);
+            let lean = dot(normal, *along_u);
+            let flat = [0, 1, 2].map(|i| along_u[i] - normal[i] * lean);
+            let length = dot(flat, flat).sqrt();
+            let tangent = flat.map(|v| if length > 0.0 { v / length } else { 0.0 });
+            let hand = if dot(cross(normal, tangent), *along_v) > 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            [
+                tangent[0] as f32,
+                tangent[1] as f32,
+                tangent[2] as f32,
+                hand,
+            ]
+        })
+        .collect()
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 
 #[cfg(test)]
@@ -285,6 +408,52 @@ mod tests {
         let (low, high) = fixture("cube").bounds().unwrap();
         assert!(close(low, [-50.0, -50.0, 0.0]), "{low:?}");
         assert!(close(high, [50.0, 50.0, 100.0]), "{high:?}");
+    }
+
+    #[test]
+    fn tangents_follow_u_and_flip_their_hand_when_the_mapping_is_mirrored() {
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 1.0, 1.0],
+            [0.0, 0.0, 1.0],
+        ];
+        let normals = [[-1.0, 0.0, 0.0]; 4];
+        let indices = [0, 1, 2, 0, 2, 3];
+        let plain = [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]];
+        let tangents = vertex_tangents(&positions, &normals, &plain, &indices);
+        for [x, y, z, hand] in tangents {
+            assert_eq!([x, y, z], [0.0, 1.0, 0.0]);
+            let up = cross([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).map(|v| v * f64::from(hand));
+            assert_eq!(up, [0.0, 0.0, 1.0]);
+        }
+        let mirrored = plain.map(|[u, v]| [1.0 - u, v]);
+        let tangents = vertex_tangents(&positions, &normals, &mirrored, &indices);
+        for [x, y, z, hand] in tangents {
+            assert_eq!([x, y, z], [0.0, -1.0, 0.0]);
+            let up = cross([-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]).map(|v| v * f64::from(hand));
+            assert_eq!(up, [0.0, 0.0, 1.0]);
+        }
+    }
+
+    #[test]
+    fn a_mapping_with_no_area_gives_no_tangent() {
+        let positions = [[0.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 1.0, 1.0]];
+        let normals = [[-1.0, 0.0, 0.0]; 3];
+        let tangents = vertex_tangents(&positions, &normals, &[[0.5, 0.5]; 3], &[0, 1, 2]);
+        assert_eq!(tangents, [[0.0, 0.0, 0.0, 1.0]; 3]);
+    }
+
+    #[test]
+    fn a_mesh_without_a_normal_texture_has_no_normal_map() {
+        for name in ["marker", "cube", "floor"] {
+            assert!(
+                fixture(name)
+                    .primitives
+                    .iter()
+                    .all(|p| p.normal_map.is_none())
+            );
+        }
     }
 
     #[test]

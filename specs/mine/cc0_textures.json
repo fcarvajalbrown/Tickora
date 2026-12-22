@@ -6,11 +6,12 @@
   "page": "https://polyhaven.com/a/rock_face_03",
   "licence": "CC0 1.0",
   "author": "Dario Barresi, Rico Cilliers",
-  "sha256": "af8cb20dadce98628cab0f039a55e0660863ad42afa26c5276612ca1f8253e70",
+  "sha256": "167fd61a708a38cae73cf412ccedfa46790bca6f1a3dca8aefe3330bf73e5d41",
   "files": [
    "rock_face_03_1k_AmbientOcclusion.jpg",
    "rock_face_03_1k_Color.jpg",
    "rock_face_03_1k_Displacement.jpg",
+   "rock_face_03_1k_NormalGL.jpg",
    "rock_face_03_1k_Roughness.jpg"
   ]
  },
@@ -21,11 +22,12 @@
   "page": "https://polyhaven.com/a/rocks_ground_02",
   "licence": "CC0 1.0",
   "author": "Rob Tuytel",
-  "sha256": "6a4fb6f1460f525529d0c50750d492ba8e02c2ad3ddbafe10bdaeaeb3dbe0731",
+  "sha256": "7826c5c00e99cb167362d279951837a647633b922992d1646abc960c3564b81b",
   "files": [
    "rocks_ground_02_1k_AmbientOcclusion.jpg",
    "rocks_ground_02_1k_Color.jpg",
    "rocks_ground_02_1k_Displacement.jpg",
+   "rocks_ground_02_1k_NormalGL.jpg",
    "rocks_ground_02_1k_Roughness.jpg"
   ]
  },
@@ -36,11 +38,12 @@
   "page": "https://polyhaven.com/a/rough_wood",
   "licence": "CC0 1.0",
   "author": "Rob Tuytel",
-  "sha256": "0779118e2bfbde96939cfd044529ee0f3a6596e82db97bf93fa97d84e5862878",
+  "sha256": "6f4ec1fc75ed1443c5f540ca8d5de82faf95b35ca92f24a6a1c543a0858225ff",
   "files": [
    "rough_wood_1k_AmbientOcclusion.jpg",
    "rough_wood_1k_Color.jpg",
    "rough_wood_1k_Displacement.jpg",
+   "rough_wood_1k_NormalGL.jpg",
    "rough_wood_1k_Roughness.jpg"
   ]
  },
@@ -51,11 +54,12 @@
   "page": "https://polyhaven.com/a/rusty_metal_02",
   "licence": "CC0 1.0",
   "author": "Rob Tuytel",
-  "sha256": "63f1db7d6aea99910cf1dc36c1c1d24b695a4839cb7b8cbc749598a530f2929e",
+  "sha256": "87dab9e0969fab19dbba76e86f0fd10f4e35ecd70be1ef25ee7a1b945d64fbc0",
   "files": [
    "rusty_metal_02_1k_AmbientOcclusion.jpg",
    "rusty_metal_02_1k_Color.jpg",
    "rusty_metal_02_1k_Displacement.jpg",
+   "rusty_metal_02_1k_NormalGL.jpg",
    "rusty_metal_02_1k_Roughness.jpg"
   ]
  }

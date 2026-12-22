@@ -243,6 +243,7 @@ impl Arena {
             textures,
             gobos: BTreeMap::new(),
             materials: BTreeMap::new(),
+            sampling: Default::default(),
             tick: 0,
             camera: default_camera(),
         }

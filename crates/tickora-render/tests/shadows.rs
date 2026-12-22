@@ -58,6 +58,7 @@ fn plate_mesh(plate: &Plate, material: &str) -> Arc<Mesh> {
             normals: vec![[0.0, 0.0, 1.0]; 4],
             uvs: vec![[0.0, 0.0]; 4],
             indices: vec![0, 1, 2, 0, 2, 3],
+            normal_map: None,
         }],
     })
 }
@@ -106,6 +107,7 @@ fn scene(plates: &[Plate], spots: Vec<SpotLight>, camera: PerspectiveCamera) -> 
         textures: BTreeMap::new(),
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
+        sampling: Default::default(),
         tick: 0,
         camera,
     }

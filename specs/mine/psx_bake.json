@@ -2,6 +2,8 @@
  "out": "assets/gen/mine/textures",
  "source_root": "work/cc0",
  "size": 128,
+ "normal_out": "assets/gen/mine/normals",
+ "normal_maps": ["rock", "gravel", "timber", "rust", "paint"],
  "materials": {
   "rock": {
    "asset": "rock_face_03",

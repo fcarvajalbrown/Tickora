@@ -262,10 +262,11 @@ def box_uv(triangles, tile=UV_TILE_METRES, axes=None):
     return uv
 
 
-def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None):
+def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None, normal_maps=None):
     merged = mesh.merged()
     binary = bytearray()
     views, accessors, primitives, materials = [], [], [], []
+    images = []
 
     def push(array, target, component, kind, minmax=False):
         while len(binary) % 4:
@@ -294,6 +295,14 @@ def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None):
         indices_accessor = push(indices, 34963, 5125, "SCALAR")
         colour = [(c / 255) ** CONTENT_GAMMA for c in PALETTE.get(material, (180, 180, 180))] + [1.0]
         materials.append({"name": material, "pbrMetallicRoughness": {"baseColorFactor": colour, "metallicFactor": 0.0, "roughnessFactor": 0.9}})
+        if normal_maps and material in normal_maps:
+            while len(binary) % 4:
+                binary.append(0)
+            png = normal_maps[material]
+            views.append({"buffer": 0, "byteOffset": len(binary), "byteLength": len(png)})
+            binary.extend(png)
+            materials[-1]["normalTexture"] = {"index": len(images)}
+            images.append({"bufferView": len(views) - 1, "mimeType": "image/png", "name": f"{material}_normal"})
         primitives.append({"attributes": attributes, "indices": indices_accessor, "material": index})
 
     document = {
@@ -307,6 +316,9 @@ def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None):
         "bufferViews": views,
         "accessors": accessors,
     }
+    if images:
+        document["images"] = images
+        document["textures"] = [{"source": index} for index in range(len(images))]
     body = json.dumps(document, separators=(",", ":")).encode()
     body += b" " * (-len(body) % 4)
     while len(binary) % 4:
