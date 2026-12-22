@@ -4,7 +4,7 @@
 
 A deterministic game engine in Rust with a built-in MCP server, for building games with coding agents and no editor. The agent writes the game, the engine runs it headless and checks it against scenario tests, and then a person plays it.
 
-![Status](https://img.shields.io/badge/status-planning-orange)
+![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![Language](https://img.shields.io/badge/language-Rust-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)
 
@@ -20,6 +20,33 @@ I work in Unreal and Godot. When an agent works on those engines it goes through
 - Headless screenshots through wgpu offscreen rendering.
 
 The data model is an ECS and game logic is written as Rust crates. There is no visual editor in v1.
+
+## Play the coal mine
+
+A short first-person game built on the engine: find the shaft lift and get out of an abandoned coal mine. Something else is down there. It comes to noise, and it hunts what it can see in the light.
+
+```
+cargo run --release -p coal-mine
+```
+
+You need the [Rust toolchain](https://rustup.rs). On Windows that includes the Visual Studio C++ Build Tools; without them, `tools/build/gnu-env.sh` runs the same command on the GNU toolchain. On Linux the game runs without sound unless you install the ALSA headers and add `--features alsa`.
+
+| Key | Action |
+| --- | --- |
+| W A S D | Walk |
+| Mouse | Look |
+| Shift | Run, which is loud |
+| F | Lamp on or off; it hisses, and it makes you easy to see |
+| E | Pick up fuel, pour it into the generator, start or stop the generator |
+| R | Restart |
+| Esc | Free the mouse; press it again to quit |
+
+- The generator lights the tunnels until its fuel runs out. There are cans in the side tunnels.
+- Lit tunnels show you the way, and they show you to the monster. In the dark it only sees you up close.
+- Walking is quiet. Running can be heard 24 m away, through rock.
+- The lift is a red cage under a pale blue light, at the far end of the mine from where you start.
+
+Every session is saved in `work/sessions/`. `cargo run --release -p coal-mine -- --replay work/sessions/<file>.tkil` plays its inputs again with no window and checks that the game ends in the same state. `--help` lists the other options.
 
 ## Scenario files
 
@@ -51,6 +78,6 @@ Tickora takes ideas from HPL3, the Frictional Games engine behind SOMA, Amnesia:
 
 ## Roadmap
 
-Tickora is built for first-person 3D games in the style of Frictional Games. Phases 1 to 4 (core, MCP server, scenarios, screenshots) are done. Next come the asset pipeline, a grey-box 3D renderer, audio, a demo set in an abandoned coal mine, and a public release. Live status is in [ROADMAP.md](ROADMAP.md) and every release is in [CHANGELOG.md](CHANGELOG.md).
+Tickora is built for first-person 3D games in the style of Frictional Games. Phases 1 to 7 are done: core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer and audio. Phase 8, the look of Amnesia: The Bunker, has linear HDR lighting, spot lights, shadows and specular highlights; normal maps, exposure areas and fog come next. The coal mine above is phase 9, in progress and playable. A public release follows. Live status is in [ROADMAP.md](ROADMAP.md) and every release is in [CHANGELOG.md](CHANGELOG.md).
 
 Platforms for v1 are Windows and Linux.
