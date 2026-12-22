@@ -1,4 +1,52 @@
 {
+ "breath_1": {
+  "file": "breath_1.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "breath_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -14,
+  "seconds": 1.15,
+  "lufs_before": -12.55,
+  "gain_db": -19.45,
+  "lufs_after": -32.0,
+  "peak_dbfs": -20.45,
+  "sha256": "994e27ddf3f2a637800a33c13583d1a81c3cd8232d7915849da90c6fb78c6269"
+ },
+ "breath_2": {
+  "file": "breath_2.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "breath_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -14,
+  "seconds": 1.3,
+  "lufs_before": -12.46,
+  "gain_db": -19.54,
+  "lufs_after": -32.0,
+  "peak_dbfs": -20.54,
+  "sha256": "26ad21a6fb93dfa2a173c29df1c11ce3f2a4a51500a9ffe63ae8e82041f2a2ae"
+ },
+ "breath_3": {
+  "file": "breath_3.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "breath_3"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -14,
+  "seconds": 1.35,
+  "lufs_before": -12.18,
+  "gain_db": -19.82,
+  "lufs_after": -32.0,
+  "peak_dbfs": -20.82,
+  "sha256": "85a9e04de4bc910250602356fbbc3af2179ea9027ebaf5595dc9b42ec6c0885d"
+ },
  "can_pickup": {
   "file": "can_pickup.wav",
   "source": {
@@ -47,6 +95,86 @@
   "peak_dbfs": -2.66,
   "sha256": "cb3c4830d2a0049a78be8570ed4a9baecd81074b944e1c3ab4f5f7a00e0d8c4d"
  },
+ "creak_1": {
+  "file": "creak_1.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "creak_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -15,
+  "seconds": 1.6,
+  "lufs_before": -19.75,
+  "gain_db": -13.25,
+  "lufs_after": -33.0,
+  "peak_dbfs": -14.25,
+  "sha256": "2f184ddf5e0639c4a650fa468b77e072264b8de277d5021f7f3334cc2244f260"
+ },
+ "creak_2": {
+  "file": "creak_2.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "creak_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -15,
+  "seconds": 1.6,
+  "lufs_before": -17.16,
+  "gain_db": -15.84,
+  "lufs_after": -33.0,
+  "peak_dbfs": -16.84,
+  "sha256": "bee6ed51331862c095fa010d264ec75a9470b87eaea021dba2bde1ef5c53ba06"
+ },
+ "drip_1": {
+  "file": "drip_1.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "drip_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -18,
+  "seconds": 1.3,
+  "lufs_before": -20.7,
+  "gain_db": -15.3,
+  "lufs_after": -36.0,
+  "peak_dbfs": -16.3,
+  "sha256": "c6eb6daa891c1eb706b7b9720f3f5649d2d8973ae5a12b5dda8a8b3662cee8d4"
+ },
+ "drip_2": {
+  "file": "drip_2.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "drip_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -18,
+  "seconds": 1.3,
+  "lufs_before": -18.3,
+  "gain_db": -17.7,
+  "lufs_after": -36.0,
+  "peak_dbfs": -18.7,
+  "sha256": "491ae5fe1d55e11a7b915356cac7083a93b461c82b1a6cd40c82c7114f28757e"
+ },
+ "dry_click": {
+  "file": "dry_click.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "dry_click"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -16,
+  "seconds": 0.16,
+  "lufs_before": -28.2,
+  "gain_db": -5.8,
+  "lufs_after": -34.0,
+  "peak_dbfs": -6.8,
+  "sha256": "8c7432734357575a070998f49c2ff0c216c3c9e29ad3875bf2411c5276b7638d"
+ },
  "escaped": {
   "file": "escaped.wav",
   "source": {
@@ -63,6 +191,38 @@
   "peak_dbfs": -7.2,
   "sha256": "5ec28aa1553b33d19f4b1cea727480f68a108471eb6c3296ff7bf709b8d0d6ff"
  },
+ "far_thud": {
+  "file": "far_thud.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "far_thud"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -20,
+  "seconds": 2.6,
+  "lufs_before": -13.21,
+  "gain_db": -24.79,
+  "lufs_after": -38.0,
+  "peak_dbfs": -25.79,
+  "sha256": "5ec7271300e599b6fd1d2be43f9d5569907818651932ae2df8d21b0fe6e73999"
+ },
+ "fuel_tone": {
+  "file": "fuel_tone.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "fuel_tone"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -24,
+  "seconds": 2.0,
+  "lufs_before": -7.78,
+  "gain_db": -34.22,
+  "lufs_after": -42.0,
+  "peak_dbfs": -35.22,
+  "sha256": "be6993df3e0288ea63d162b962d9d9563cb00fce31b9d21d61681787d9d6bf1f"
+ },
  "generator_loop": {
   "file": "generator_loop.wav",
   "source": {
@@ -78,6 +238,38 @@
   "lufs_after": -23.0,
   "peak_dbfs": -10.07,
   "sha256": "2fbe5bf1081730a9329ccfda3aec498fbc3c423266ccdc90ba87556c759aaa05"
+ },
+ "generator_sputter_1": {
+  "file": "generator_sputter_1.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "generator_sputter_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -9,
+  "seconds": 0.55,
+  "lufs_before": -17.12,
+  "gain_db": -9.88,
+  "lufs_after": -27.0,
+  "peak_dbfs": -10.88,
+  "sha256": "a6b0cdc179971ce7491c4f5ae2cc31cd55b3d0d5cdd81d4f69cc1b9091db893c"
+ },
+ "generator_sputter_2": {
+  "file": "generator_sputter_2.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "generator_sputter_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -9,
+  "seconds": 0.55,
+  "lufs_before": -17.83,
+  "gain_db": -9.17,
+  "lufs_after": -27.0,
+  "peak_dbfs": -10.17,
+  "sha256": "3ff4a2079080a96cd652cf35647cec91f26fb70e9ad572d2fc58b2581e0318dd"
  },
  "generator_start": {
   "file": "generator_start.wav",
@@ -110,6 +302,22 @@
   "lufs_after": -24.0,
   "peak_dbfs": -10.01,
   "sha256": "0795cc9bfb454896cd34df195a3187418ea900aa29b67d25bfd5ffb1873c5e51"
+ },
+ "heartbeat": {
+  "file": "heartbeat.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "heartbeat"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -14,
+  "seconds": 0.55,
+  "lufs_before": -17.79,
+  "gain_db": -14.21,
+  "lufs_after": -32.0,
+  "peak_dbfs": -15.21,
+  "sha256": "51576c108519d646bd85951a665a0537e1d181abc1f75e29f53d86f0e2190d23"
  },
  "lamp_click": {
   "file": "lamp_click.wav",
@@ -174,6 +382,54 @@
   "lufs_after": -17.0,
   "peak_dbfs": -5.31,
   "sha256": "e0fc162f7aa51318d63f65c8af7cafcd8367ee7102381b1d0f71af450c8ee6de"
+ },
+ "monster_exhale": {
+  "file": "monster_exhale.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_exhale"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 2.6,
+  "lufs_before": -12.57,
+  "gain_db": -8.43,
+  "lufs_after": -21.0,
+  "peak_dbfs": -9.43,
+  "sha256": "4781fcb937fcec45c4ebcab7d447305fb212822f55b7f3e01cfc26eb6c77b807"
+ },
+ "monster_growl": {
+  "file": "monster_growl.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_growl"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -2,
+  "seconds": 2.0,
+  "lufs_before": -14.7,
+  "gain_db": -5.3,
+  "lufs_after": -20.0,
+  "peak_dbfs": -6.3,
+  "sha256": "6bf401a4e379f8a0c6f358eeee0ffdcd5bad880e982c383e8e0532e739cf3440"
+ },
+ "monster_hunt_loop": {
+  "file": "monster_hunt_loop.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_hunt_loop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": 0,
+  "seconds": 5.0,
+  "lufs_before": -12.99,
+  "gain_db": -5.01,
+  "lufs_after": -18.0,
+  "peak_dbfs": -6.01,
+  "sha256": "4c06cdef2b1d956fb9481bf18e4f3618f052f389d7d1b1c34b0ebf95426f01fa"
  },
  "monster_loop": {
   "file": "monster_loop.wav",
@@ -254,6 +510,54 @@
   "lufs_after": -23.0,
   "peak_dbfs": -1.71,
   "sha256": "5efa6183dc6c9ad57249ba6aa3b8b6e55ed46ac796b77be29a6a7281a7d6c0fa"
+ },
+ "pebbles_1": {
+  "file": "pebbles_1.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "pebbles_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -15,
+  "seconds": 1.4,
+  "lufs_before": -22.12,
+  "gain_db": -10.88,
+  "lufs_after": -33.0,
+  "peak_dbfs": -11.88,
+  "sha256": "69d2d31e56a9998303da303f4431e5c5268348c1a3aa28a2bb04a0321f6c0c8e"
+ },
+ "pebbles_2": {
+  "file": "pebbles_2.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "pebbles_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -15,
+  "seconds": 1.4,
+  "lufs_before": -22.39,
+  "gain_db": -10.61,
+  "lufs_after": -33.0,
+  "peak_dbfs": -11.61,
+  "sha256": "f2e2cac97970083fda6d0dcabf9f50a8f8829ae1a2066ee106ec74eb753b9c71"
+ },
+ "rock_scrape": {
+  "file": "rock_scrape.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "rock_scrape"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -17,
+  "seconds": 2.2,
+  "lufs_before": -18.12,
+  "gain_db": -16.88,
+  "lufs_after": -35.0,
+  "peak_dbfs": -17.88,
+  "sha256": "d8d7ea759a2e861358c876f2b758ec6703a4119748c0aad8c965e9523154235e"
  },
  "step_run_1": {
   "file": "step_run_1.wav",
