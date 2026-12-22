@@ -142,6 +142,7 @@ impl App {
         match action {
             Action::Stay => {}
             Action::ReleaseMouse => self.ungrab(),
+            Action::TakeMouse => self.grab(),
             Action::Quit => event_loop.exit(),
         }
     }
@@ -241,7 +242,12 @@ impl ApplicationHandler for App {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
                 ..
-            } => self.grab(),
+            } => {
+                if !self.play.running() {
+                    self.play.resume();
+                }
+                self.grab();
+            }
             WindowEvent::RedrawRequested => self.frame(event_loop),
             _ => {}
         }

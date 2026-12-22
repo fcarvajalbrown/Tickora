@@ -29,7 +29,7 @@ A short first-person game built on the engine: find the shaft lift and get out o
 cargo run --release -p coal-mine
 ```
 
-You need the [Rust toolchain](https://rustup.rs). On Windows that includes the Visual Studio C++ Build Tools; without them, `tools/build/gnu-env.sh` runs the same command on the GNU toolchain. On Linux the game runs without sound unless you install the ALSA headers and add `--features alsa`.
+You need the [Rust toolchain](https://rustup.rs). On Windows that includes the Visual Studio C++ Build Tools. On Linux the game runs without sound unless you install the ALSA headers and add `--features alsa`.
 
 | Key | Action |
 | --- | --- |
@@ -38,8 +38,8 @@ You need the [Rust toolchain](https://rustup.rs). On Windows that includes the V
 | Shift | Run, which is loud |
 | F | Lamp on or off; it hisses, and it makes you easy to see |
 | E | Pick up fuel, pour it into the generator, start or stop the generator |
-| R | Restart |
-| Esc | Free the mouse; press it again to quit |
+| Esc | Pause. While paused: Esc or a click resumes, R restarts, Q quits |
+| R | Restart, after an ending or while paused |
 
 - The generator lights the tunnels until its fuel runs out. There are cans in the side tunnels.
 - Lit tunnels show you the way, and they show you to the monster. In the dark it only sees you up close.

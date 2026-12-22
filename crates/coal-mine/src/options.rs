@@ -9,8 +9,8 @@ pub const HELP: &str = "coal-mine [options]
   --headless               with --measure: draw offscreen, no window, no audio
   --replay PATH            replay a saved .tkil headless and compare hashes
   --help                   this text
-Keys: WASD move, Shift run, mouse look, F lamp, E use, R restart,
-Esc frees the mouse, Esc again quits, click takes the mouse back.";
+Keys: WASD move, Shift run, mouse look, F lamp, E use.
+Esc pauses; while paused, Esc or a click resumes, R restarts and Q quits.";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Options {

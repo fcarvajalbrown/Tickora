@@ -5,6 +5,8 @@ use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::{Command, Mine, Outcome};
 
+pub const MAX_REPLAY_TICKS: u64 = 24 * 60 * 60 * 60;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Summary {
     pub seed: u64,
@@ -89,7 +91,14 @@ pub fn load(path: &Path) -> Result<(InputLog<Command>, Summary), String> {
     let log = InputLog::from_bytes(&read(path)?).map_err(|e| e.to_string())?;
     let text = String::from_utf8(read(&sidecar(path))?)
         .map_err(|_| "the sidecar is not text".to_string())?;
-    Ok((log, Summary::parse(&text)?))
+    let summary = Summary::parse(&text)?;
+    if summary.ticks > MAX_REPLAY_TICKS {
+        return Err(format!(
+            "the sidecar asks for {} ticks; the limit is {MAX_REPLAY_TICKS}, 24 hours of play",
+            summary.ticks
+        ));
+    }
+    Ok((log, summary))
 }
 
 pub fn replay(log: &InputLog<Command>, seed: u64, ticks: u64) -> Replayed {
@@ -158,6 +167,18 @@ mod tests {
         fs::write(&path, b"nonsense").unwrap();
         assert!(load(&path).is_err());
         assert!(Summary::parse("seed=1\nticks=x\n").is_err());
+        save(
+            &path,
+            &InputLog::new(),
+            &Summary {
+                seed: 1,
+                ticks: u64::MAX,
+                state_hash: 0,
+                replay_hash: 0,
+            },
+        )
+        .unwrap();
+        assert!(load(&path).unwrap_err().contains("24 hours"));
         fs::remove_dir_all(&directory).unwrap();
     }
 }

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use tickora_mine::{Mine, look};
+use tickora_mine::{Mine, Outcome, look};
 use tickora_render::{PixelRect, Scene3};
 use winit::keyboard::KeyCode;
 
@@ -16,6 +16,7 @@ pub const SAVE_EVERY: Duration = Duration::from_secs(10);
 pub enum Action {
     Stay,
     ReleaseMouse,
+    TakeMouse,
     Quit,
 }
 
@@ -39,7 +40,8 @@ pub struct Play {
     pacer: Pacer,
     focused: bool,
     grabbed: bool,
-    grabbed_once: bool,
+    started: bool,
+    paused: bool,
     unpausable: bool,
     record: Option<Record>,
 }
@@ -67,7 +69,8 @@ impl Play {
             pacer: Pacer::default(),
             focused: false,
             grabbed: false,
-            grabbed_once: false,
+            started: false,
+            paused: true,
             unpausable: false,
             record: None,
         }
@@ -113,7 +116,7 @@ impl Play {
     }
 
     pub fn running(&self) -> bool {
-        self.focused || self.unpausable
+        self.unpausable || (self.focused && !self.paused)
     }
 
     pub fn grabbed(&self) -> bool {
@@ -122,29 +125,64 @@ impl Play {
 
     pub fn set_grabbed(&mut self, grabbed: bool) {
         self.grabbed = grabbed;
-        self.grabbed_once |= grabbed;
+    }
+
+    pub fn pause(&mut self) {
+        self.paused = true;
+        self.grabbed = false;
+        self.controls.release_all();
+    }
+
+    pub fn resume(&mut self) {
+        self.paused = false;
+        self.pacer = Pacer::default();
     }
 
     pub fn focus(&mut self, focused: bool) -> bool {
         self.focused = focused;
-        if focused {
-            self.pacer = Pacer::default();
-            !self.grabbed_once
-        } else {
-            self.controls.release_all();
-            self.grabbed = false;
-            false
+        if !focused {
+            self.pause();
+            return false;
         }
+        let first = !self.started;
+        self.started = true;
+        if first {
+            self.resume();
+        }
+        first
     }
 
     pub fn key(&mut self, input: KeyInput) -> Action {
         let fresh = !input.repeat && !input.synthetic;
         if input.code == KeyCode::Escape {
-            return match (input.pressed && fresh, self.grabbed) {
+            return match (input.pressed && fresh, self.paused) {
                 (false, _) => Action::Stay,
-                (true, true) => Action::ReleaseMouse,
-                (true, false) => Action::Quit,
+                (true, false) => {
+                    self.pause();
+                    Action::ReleaseMouse
+                }
+                (true, true) => {
+                    self.resume();
+                    Action::TakeMouse
+                }
             };
+        }
+        if self.paused && input.pressed {
+            return match (input.code, fresh) {
+                (KeyCode::KeyQ, true) => Action::Quit,
+                (KeyCode::KeyR, true) => {
+                    self.resume();
+                    self.controls.press(Key::Restart, true);
+                    Action::TakeMouse
+                }
+                _ => Action::Stay,
+            };
+        }
+        if input.code == KeyCode::KeyR
+            && input.pressed
+            && self.game.mine().outcome() == Outcome::Playing
+        {
+            return Action::Stay;
         }
         if let Some(key) = key_for(input.code) {
             if input.pressed {
@@ -182,9 +220,13 @@ impl Play {
         let overlay = hud::build(
             width,
             height,
-            mine.outcome(),
-            mine.prompt(),
-            self.game.ticks(),
+            hud::View {
+                outcome: mine.outcome(),
+                prompt: mine.prompt(),
+                ticks: self.game.ticks(),
+                ticks_since_end: self.game.ticks_since_end(),
+                paused: !self.running(),
+            },
         );
         (scene, overlay)
     }
@@ -255,6 +297,9 @@ mod tests {
         run(&mut play, 20);
         assert_eq!(play.game().ticks(), paused);
         assert!(!play.focus(true));
+        run(&mut play, 20);
+        assert_eq!(play.game().ticks(), paused);
+        play.resume();
         play.mouse(100.0, 0.0);
         run(&mut play, 5);
         assert_eq!(
@@ -273,18 +318,51 @@ mod tests {
     }
 
     #[test]
-    fn escape_frees_the_mouse_and_then_quits() {
+    fn escape_pauses_and_resumes_and_only_q_quits() {
         let mut play = Play::new(1, 1.0);
+        play.focus(true);
         play.set_grabbed(true);
         assert_eq!(play.key(key(KeyCode::Escape, true)), Action::ReleaseMouse);
-        play.set_grabbed(false);
+        assert!(!play.running());
+        run(&mut play, 10);
+        assert_eq!(play.game().ticks(), 0);
         assert_eq!(play.key(key(KeyCode::Escape, false)), Action::Stay);
         let held = KeyInput {
             repeat: true,
             ..key(KeyCode::Escape, true)
         };
         assert_eq!(play.key(held), Action::Stay);
-        assert_eq!(play.key(key(KeyCode::Escape, true)), Action::Quit);
+        assert_eq!(play.key(key(KeyCode::Escape, true)), Action::TakeMouse);
+        assert!(play.running());
+        assert_eq!(play.key(key(KeyCode::KeyQ, true)), Action::Stay);
+        play.pause();
+        assert_eq!(play.key(key(KeyCode::KeyQ, true)), Action::Quit);
+    }
+
+    #[test]
+    fn coming_back_to_the_window_waits_paused_and_escape_does_not_quit() {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        play.set_grabbed(true);
+        play.focus(false);
+        play.focus(true);
+        assert!(!play.running());
+        assert_eq!(play.key(key(KeyCode::Escape, true)), Action::TakeMouse);
+        assert!(play.running());
+    }
+
+    #[test]
+    fn restart_needs_the_pause_or_the_end_screen() {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        play.key(key(KeyCode::KeyR, true));
+        run(&mut play, 5);
+        assert!(commands(&play).is_empty());
+        play.key(key(KeyCode::KeyR, false));
+        play.pause();
+        assert_eq!(play.key(key(KeyCode::KeyR, true)), Action::TakeMouse);
+        run(&mut play, 5);
+        assert_eq!(commands(&play), [Command::Restart]);
     }
 
     #[test]

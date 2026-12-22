@@ -5,12 +5,14 @@ use tickora_mine::{Command, Eye, Mine, Outcome, look};
 use crate::session::Summary;
 
 pub const MAX_EYE_PITCH: f64 = 80.0;
+pub const FACE_MONSTER_TICKS: f64 = 14.0;
 
 pub struct Game {
     seed: u64,
     runner: Runner<Mine>,
     log: InputLog<Command>,
     previous: [f64; 3],
+    ended: Option<u64>,
 }
 
 impl Game {
@@ -22,6 +24,7 @@ impl Game {
             runner,
             log: InputLog::new(),
             previous,
+            ended: None,
         }
     }
 
@@ -53,10 +56,32 @@ impl Game {
         }
         self.previous = look::eye(self.mine()).location;
         self.runner.step(&self.log);
+        if self.mine().outcome() == Outcome::Playing {
+            self.ended = None;
+        } else if self.ended.is_none() {
+            self.ended = Some(self.runner.tick());
+        }
         if restarted {
             self.previous = look::eye(self.mine()).location;
         }
         restarted
+    }
+
+    pub fn ticks_since_end(&self) -> u64 {
+        self.ended
+            .map_or(0, |ended| self.runner.tick().saturating_sub(ended))
+    }
+
+    fn turned_to_monster(&self, mut eye: Eye, alpha: f64) -> Eye {
+        let at = self.mine().location(self.mine().monster());
+        let across = at.x.to_f64() - eye.location[0];
+        let along = at.y.to_f64() - eye.location[1];
+        let turn = (along.atan2(across).to_degrees() - eye.yaw + 180.0).rem_euclid(360.0) - 180.0;
+        let linear = ((self.ticks_since_end() as f64 + alpha) / FACE_MONSTER_TICKS).min(1.0);
+        let eased = linear * linear * (3.0 - 2.0 * linear);
+        eye.yaw += turn * eased;
+        eye.pitch *= 1.0 - eased;
+        eye
     }
 
     pub fn eye(&self, alpha: f64, pending_look: (i32, i32)) -> Eye {
@@ -68,6 +93,9 @@ impl Game {
             eye.yaw += f64::from(pending_look.0) / 100.0;
             eye.pitch = (eye.pitch + f64::from(pending_look.1) / 100.0)
                 .clamp(-MAX_EYE_PITCH, MAX_EYE_PITCH);
+        }
+        if self.mine().outcome() == Outcome::Caught {
+            eye = self.turned_to_monster(eye, alpha);
         }
         eye
     }
