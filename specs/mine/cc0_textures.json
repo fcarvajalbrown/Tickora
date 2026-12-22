@@ -1,5 +1,35 @@
 [
  {
+  "asset": "denim_fabric",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/denim_fabric/denim_fabric_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/denim_fabric",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "958d05525239313aea102c4e1b350dfe68a16e1738781dc90fe1ffd0663b605c",
+  "files": [
+   "denim_fabric_1k_AmbientOcclusion.jpg",
+   "denim_fabric_1k_Color.jpg",
+   "denim_fabric_1k_Displacement.jpg",
+   "denim_fabric_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "leather_white",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leather_white/leather_white_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/leather_white",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "259e29077c6f6d79267d5cb53f9d76ddc4a0358dd4d04ed1b0da58606781a821",
+  "files": [
+   "leather_white_1k_AmbientOcclusion.jpg",
+   "leather_white_1k_Color.jpg",
+   "leather_white_1k_Displacement.jpg",
+   "leather_white_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "rock_face_03",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rock_face_03/rock_face_03_diff_1k.jpg",
@@ -27,6 +57,21 @@
    "rocks_ground_02_1k_Color.jpg",
    "rocks_ground_02_1k_Displacement.jpg",
    "rocks_ground_02_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "rough_linen",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/rough_linen",
+  "licence": "CC0 1.0",
+  "author": "Rico Cilliers, colormass",
+  "sha256": "81319d777be9148d8931b21df0094406a4b8c4f0bab0a47a4b8dece6e39a1396",
+  "files": [
+   "rough_linen_1k_AmbientOcclusion.jpg",
+   "rough_linen_1k_Color.jpg",
+   "rough_linen_1k_Displacement.jpg",
+   "rough_linen_1k_Roughness.jpg"
   ]
  },
  {
