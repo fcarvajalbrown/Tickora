@@ -45,3 +45,5 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Assets:** meshes are generated from `specs/mine/pieces.json`; textures are Poly Haven, CC0; sounds are BigSoundBank recordings, CC0, layered with generated noise. Sources are in `assets/gen/mine/CREDITS.md`. Nobody has listened to the sounds: they were judged by level and spectrum only.
 - **Mine goldens recorded locally**, at Felipe's request ("make the goldens locally for now"): Windows on the RTX 3060 (dx12), Linux on Mesa lavapipe in WSL, all looked at. They replace the CI-artifact rule only for `scenarios/goldens/mine/`; re-record from CI artifacts once CI runs on this branch.
 - **README text went out without the writing pass** that your rules ask me to choose with you.
+- **Comparison with The Bunker** is in `docs/research/bunker-comparison.md`; its plan is being built in rank order, as Felipe asked for everything possible.
+- **Not built, waiting for Felipe:** the plan's lift that needs generator power, and a generator the monster hears. Both contradict the brief (reaching the lift wins; running and the lamp are the noises).
