@@ -63,3 +63,9 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **The monster hears none of the new sounds**, the generator included.
 - **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
 
+## El Chiflón del Diablo plan
+
+- **Plan:** `docs/research/chiflon-plan.md`. Of 35 proposed changes, 27 survived a second check. I take its recommended answers: pre-dawn winter, no dates on the sign, loosely Lillo's time, no headframe (no photo shows one).
+- **The monster is redesigned** as a low, heavy, four-limbed mass of coal and shale instead of the pale stick figure. Fiction.
+- **The hand lamp becomes a brass lantern.** The winding rule stays as a charge the player restores loudly; the action will be renamed to fit a lantern.
+- **Weak roof tiles and a roof fall that closes the entrance** come from Lillo's story. Running under a weak roof can bring it down.
