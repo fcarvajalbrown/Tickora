@@ -178,10 +178,14 @@ impl Play {
                 _ => Action::Stay,
             };
         }
-        if input.code == KeyCode::KeyR
-            && input.pressed
-            && self.game.mine().outcome() == Outcome::Playing
-        {
+        let playing = self.game.mine().outcome() == Outcome::Playing;
+        if input.code == KeyCode::KeyR && (playing || !input.pressed) {
+            if input.pressed {
+                self.controls.press(Key::Wind, fresh);
+            } else {
+                self.controls.release(Key::Wind);
+                self.controls.release(Key::Restart);
+            }
             return Action::Stay;
         }
         if let Some(key) = key_for(input.code) {
@@ -352,17 +356,22 @@ mod tests {
     }
 
     #[test]
-    fn restart_needs_the_pause_or_the_end_screen() {
+    fn restart_needs_the_pause_or_the_end_screen_and_r_winds_in_play() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
         play.key(key(KeyCode::KeyR, true));
         run(&mut play, 5);
-        assert!(commands(&play).is_empty());
+        assert_eq!(commands(&play), [Command::Wind(true)]);
         play.key(key(KeyCode::KeyR, false));
+        run(&mut play, 5);
+        assert_eq!(commands(&play), [Command::Wind(true), Command::Wind(false)]);
         play.pause();
         assert_eq!(play.key(key(KeyCode::KeyR, true)), Action::TakeMouse);
         run(&mut play, 5);
-        assert_eq!(commands(&play), [Command::Restart]);
+        assert_eq!(
+            commands(&play),
+            [Command::Wind(true), Command::Wind(false), Command::Restart]
+        );
     }
 
     #[test]

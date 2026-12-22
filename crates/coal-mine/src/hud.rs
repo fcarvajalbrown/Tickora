@@ -6,7 +6,7 @@ use crate::font;
 pub const HINT_TICKS: u64 = 8 * 60;
 pub const HINT: [&str; 2] = [
     "WASD MOVE  SHIFT RUN  MOUSE LOOK",
-    "F LAMP  E USE  ESC PAUSE",
+    "F LAMP  R WIND  E USE  ESC PAUSE",
 ];
 pub const END_DELAY_TICKS: u64 = 50;
 pub const PAUSED: &str = "PAUSED";
