@@ -106,6 +106,7 @@ fn scene(plates: &[Plate], spots: Vec<SpotLight>, camera: PerspectiveCamera) -> 
         textures: BTreeMap::new(),
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
+        sampling: Default::default(),
         tick: 0,
         camera,
     }

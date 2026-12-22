@@ -9,6 +9,7 @@ use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
 use crate::scene3::{self, Batch, Scene3};
+use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
@@ -514,7 +515,10 @@ impl Renderer {
                 output: &frame_view,
                 tone: &self.tone,
             },
-            &mut |image| self.texture_group(image.map_or(&self.mesh.white, |image| image.as_ref())),
+            &mut |image| {
+                let albedo = image.map_or(&self.mesh.white, |image| image.as_ref());
+                self.texture_group(albedo, scene.sampling)
+            },
         )?;
         let image = self.read_back(encoder, &frame, width, height)?;
         Ok((image, scene.off_screen(camera, width, height)))
@@ -536,6 +540,7 @@ impl Renderer {
             output,
             tone,
         } = frame;
+        scene.sampling.check()?;
         let (batches, pipeline) = match view_mode {
             ViewMode::Lit => (scene.triangles(), &self.mesh.lit),
             ViewMode::Unlit => (scene.triangles(), &self.mesh.triangles),
@@ -837,27 +842,9 @@ impl Renderer {
         })
     }
 
-    fn texture_group(&self, image: &Image) -> wgpu::BindGroup {
-        let texture = self.device.create_texture_with_data(
-            &self.queue,
-            &wgpu::TextureDescriptor {
-                label: Some("tickora albedo"),
-                size: wgpu::Extent3d {
-                    width: image.width,
-                    height: image.height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: FORMAT,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            },
-            wgpu::util::TextureDataOrder::LayerMajor,
-            &image.pixels,
-        );
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+    fn texture_group(&self, image: &Image, sampling: Sampling) -> wgpu::BindGroup {
+        let view = self.texture_view(image, Content::Colour, sampling);
+        let sampler = self.sampler(sampling);
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora albedo"),
             layout: &self.mesh.texture_layout,
@@ -868,10 +855,69 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&self.mesh.sampler),
+                    resource: wgpu::BindingResource::Sampler(&sampler),
                 },
             ],
         })
+    }
+
+    fn texture_view(
+        &self,
+        image: &Image,
+        content: Content,
+        sampling: Sampling,
+    ) -> wgpu::TextureView {
+        let (levels, pixels) = match sampling {
+            Sampling::Nearest => (1, image.pixels.clone()),
+            Sampling::Trilinear { .. } => {
+                let chain = texture::mip_chain(image, content);
+                let pixels = chain
+                    .iter()
+                    .flat_map(|level| level.pixels.iter().copied())
+                    .collect();
+                (chain.len() as u32, pixels)
+            }
+        };
+        self.device
+            .create_texture_with_data(
+                &self.queue,
+                &wgpu::TextureDescriptor {
+                    label: Some("tickora surface texture"),
+                    size: wgpu::Extent3d {
+                        width: image.width,
+                        height: image.height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: levels,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: FORMAT,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                },
+                wgpu::util::TextureDataOrder::LayerMajor,
+                &pixels,
+            )
+            .create_view(&wgpu::TextureViewDescriptor::default())
+    }
+
+    fn sampler(&self, sampling: Sampling) -> wgpu::Sampler {
+        match sampling {
+            Sampling::Nearest => self.mesh.sampler.clone(),
+            Sampling::Trilinear { anisotropy } => {
+                self.device.create_sampler(&wgpu::SamplerDescriptor {
+                    label: Some("tickora trilinear repeat"),
+                    address_mode_u: wgpu::AddressMode::Repeat,
+                    address_mode_v: wgpu::AddressMode::Repeat,
+                    address_mode_w: wgpu::AddressMode::Repeat,
+                    mag_filter: wgpu::FilterMode::Linear,
+                    min_filter: wgpu::FilterMode::Linear,
+                    mipmap_filter: wgpu::MipmapFilterMode::Linear,
+                    anisotropy_clamp: anisotropy,
+                    ..Default::default()
+                })
+            }
+        }
     }
 
     fn target(

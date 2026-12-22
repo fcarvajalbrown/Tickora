@@ -8,6 +8,7 @@ pub mod mesh;
 pub mod renderer;
 pub mod scene;
 pub mod scene3;
+pub mod texture;
 pub mod tone;
 
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
@@ -20,6 +21,7 @@ pub use renderer::{
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
 pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
+pub use texture::Sampling;
 pub use tone::Display;
 
 pub const MIN_SIZE: u32 = 16;

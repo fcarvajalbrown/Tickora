@@ -11,6 +11,7 @@ use crate::camera::PerspectiveCamera;
 use crate::image::Image;
 use crate::scene::{PixelRect, ViewMode};
 use crate::scene3::Scene3;
+use crate::texture::Sampling;
 use crate::tone::Display;
 use crate::{MAX_SIZE, MIN_SIZE};
 
@@ -54,7 +55,7 @@ pub struct WindowSurface {
 struct Painter {
     tone: TonePipeline,
     overlay: wgpu::RenderPipeline,
-    textures: HashMap<usize, Cached>,
+    textures: HashMap<(usize, Sampling), Cached>,
     white: Option<wgpu::BindGroup>,
 }
 
@@ -296,6 +297,7 @@ impl Renderer {
         for cached in textures.values_mut() {
             cached.used = false;
         }
+        let sampling = view.scene.sampling;
         self.record3(
             &mut encoder,
             Frame3 {
@@ -311,17 +313,17 @@ impl Renderer {
             &mut |image| match image {
                 Some(image) => {
                     let cached = textures
-                        .entry(Arc::as_ptr(image) as usize)
+                        .entry((Arc::as_ptr(image) as usize, sampling))
                         .or_insert_with(|| Cached {
                             _image: image.clone(),
-                            group: self.texture_group(image),
+                            group: self.texture_group(image, sampling),
                             used: true,
                         });
                     cached.used = true;
                     cached.group.clone()
                 }
                 None => white
-                    .get_or_insert_with(|| self.texture_group(&self.mesh.white))
+                    .get_or_insert_with(|| self.texture_group(&self.mesh.white, Sampling::Nearest))
                     .clone(),
             },
         )?;

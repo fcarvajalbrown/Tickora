@@ -100,6 +100,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         textures: assets.textures.clone(),
         gobos: BTreeMap::new(),
         materials: assets.materials.clone(),
+        sampling: Default::default(),
         tick,
         camera: eye.camera(),
     }

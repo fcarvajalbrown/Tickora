@@ -36,6 +36,7 @@ fn scene(texture: Arc<Image>) -> Scene3 {
         textures: BTreeMap::from([("wall".to_string(), texture)]),
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
+        sampling: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
     }

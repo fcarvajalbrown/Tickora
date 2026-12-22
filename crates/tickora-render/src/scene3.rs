@@ -7,6 +7,7 @@ use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::scene::Color;
+use crate::texture::Sampling;
 
 pub const VERTEX_SIZE: u64 = 48;
 pub const MAX_LIGHTS: usize = 16;
@@ -321,6 +322,7 @@ pub struct Scene3 {
     pub textures: BTreeMap<String, Arc<Image>>,
     pub gobos: BTreeMap<String, Vec<Arc<Image>>>,
     pub materials: BTreeMap<String, Material>,
+    pub sampling: Sampling,
     pub tick: u64,
     pub camera: PerspectiveCamera,
 }
@@ -690,6 +692,7 @@ mod tests {
             textures: BTreeMap::new(),
             gobos: BTreeMap::new(),
             materials: BTreeMap::new(),
+            sampling: Sampling::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
         }
