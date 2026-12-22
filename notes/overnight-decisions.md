@@ -78,3 +78,5 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **The demo is the engine's showcase first** (Felipe, hard rule, in `CLAUDE.md`).
 - **Settings like an Unreal game's** (Felipe): tabs, quality presets and a switch for each effect the renderer really has, plus a frame time readout and the lit, unlit and wireframe views. Nothing is listed that the engine cannot do.
 - **More than three builders at once**, because Felipe asked for more agents. The brief's limit was three.
+- **Objects:** the generator, cage and can go somewhat over the plan's triangle budgets, accepted because the heaviest frame is 13,846 of 25,000. The cage is wider than planned so the player cannot reach through its bars.
+- **A lantern that throws a beam:** the brass lantern fits the mine, but the light keeps the narrow beam that made the picture closest to The Bunker. Reverse: give the lantern a round light in `look.rs`.
