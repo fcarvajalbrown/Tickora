@@ -31,7 +31,6 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Layout:** two parallel mains with crosscuts and panels, the pattern of room-and-pillar plans (Penn State MNG 230, lesson 10.3: https://courses.ems.psu.edu/mng230/book/export/html/899). I searched for a plan of the Chiflón del Diablo at Lota and found none, so the map follows that general pattern and no surveyed mine. Reverse: edit `specs/mine/layout.txt`.
 - **Loop:** fixed 60 Hz steps with a cap on steps per frame. The README says HPL3's main loop also schedules fixed steps; the cap and the interpolated eye are mine, not checked against HPL3, because `research-private/` was not available here.
 - **Numbers:** speeds, noise loudness, sight ranges, fuel and catch distance are my picks, not taken from the Bunker. They are constants in `movement.rs`, `monster.rs` and `power.rs`.
-- **The lift needs no power.** Your brief says reaching it wins, so it does. Requiring the generator for the lift would add tension and is a small change in `sim.rs`.
 - **The generator makes no noise the monster hears.** Your brief lists only running and the lamp as noise.
 - **Walking makes a quiet noise** (3.6 m), so walking right behind the monster is not free. The brief does not ask for it; set `WALK_LOUDNESS` to zero to remove it.
 - **Hunt speed is 6 cm a tick**, down from 8, against a player who walks at 4 and runs at 7.5. Measured with scripted bots over 300 seeds, 155 of which led to a hunt: running without stopping is caught within 30 s in 111 hunts, while running out of sight and then walking is caught in 2. At 7 the second number was 102, so escaping hardly worked; at 5 even running blindly was caught only once. No person has played it. Reverse: `HUNT_CM_PER_TICK` in `monster.rs`, then `mine_bot scenarios`.
@@ -46,4 +45,5 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Mine goldens recorded locally**, at Felipe's request ("make the goldens locally for now"): Windows on the RTX 3060 (dx12), Linux on Mesa lavapipe in WSL, all looked at. They replace the CI-artifact rule only for `scenarios/goldens/mine/`; re-record from CI artifacts once CI runs on this branch.
 - **README text went out without the writing pass** that your rules ask me to choose with you.
 - **Comparison with The Bunker** is in `docs/research/bunker-comparison.md`; its plan is being built in rank order, as Felipe asked for everything possible.
-- **Not built, waiting for Felipe:** the plan's lift that needs generator power, and a generator the monster hears. Both contradict the brief (reaching the lift wins; running and the lamp are the noises).
+- **The lift needs generator power.** Felipe's decision, replacing the brief's "reaching the lift wins". With the generator off the lift does nothing and says why. Not built yet.
+- **Not built, waiting for Felipe:** a generator the monster hears. The brief lists only running and the lamp as noises.
