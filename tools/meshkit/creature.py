@@ -30,8 +30,8 @@ def arm(mesh, side, shoulder, swing, reach):
         wrist = elbow + np.array([0.52, -side * 0.1, 0.02 + 0.12 * swing])
         pointing = np.array([1.0, -side * 0.1, -0.15])
     else:
-        elbow = shoulder + around(-0.12 + 0.45 * swing, 0.62) + np.array([0.0, side * 0.17, 0.0])
-        wrist = elbow + around(0.28 + 0.4 * swing, 0.66) + np.array([0.0, side * 0.02, 0.0])
+        elbow = shoulder + around(-0.12 + 0.45 * swing, 0.64) + np.array([0.0, side * 0.21, 0.0])
+        wrist = elbow + around(0.28 + 0.4 * swing, 0.66) + np.array([0.0, -side * 0.06, 0.0])
         pointing = np.array([0.35, 0.0, -0.94])
     pointing = pointing / np.linalg.norm(pointing)
     limb(mesh, "skin", [shoulder, elbow], [0.062, 0.036])
@@ -43,16 +43,16 @@ def arm(mesh, side, shoulder, swing, reach):
 
 
 def head(mesh, neck, reach):
-    crown = neck + np.array([0.02, 0.0, 0.13])
-    brow = neck + np.array([0.19, 0.0, 0.07])
+    crown = neck + np.array([0.02, 0.03, 0.14])
+    brow = neck + np.array([0.2, 0.02, 0.09])
     snout = neck + np.array([0.31, 0.0, -0.05])
     limb(mesh, "skin", [neck + np.array([-0.04, 0.0, 0.05]), crown, brow, snout], [0.05, 0.11, 0.085, 0.035], 6)
-    drop = 0.14 if reach else 0.07
+    drop = 0.22 if reach else 0.13
     hinge = neck + np.array([0.06, 0.0, -0.02])
     chin = neck + np.array([0.27, 0.0, -0.1 - drop])
     limb(mesh, "skin", [hinge, chin], [0.045, 0.018], 4)
     for side in (-1.0, 1.0):
-        eye = brow + np.array([0.075, side * 0.042, -0.002])
+        eye = brow + np.array([0.075, side * 0.048, -0.004])
         limb(mesh, "eye", [eye, eye + np.array([0.03, side * 0.004, 0.0])], [0.017, 0.008], 4)
         for step in range(3):
             root = snout + np.array([-0.02 - 0.045 * step, side * (0.022 + 0.008 * step), -0.012])
@@ -68,8 +68,8 @@ def build(part):
     pelvis = np.array([-0.12, 0.0, 1.04 + bob])
     waist = pelvis + np.array([0.02, 0.01 * swing, 0.22])
     chest = pelvis + np.array([0.13, 0.02 * swing, 0.52])
-    hump = pelvis + np.array([0.21, 0.0, 0.7])
-    neck = pelvis + np.array([0.46 if reach else 0.4, -0.02 * swing, 0.6 if reach else 0.68])
+    hump = pelvis + np.array([0.2, 0.0, 0.74])
+    neck = pelvis + np.array([0.52 if reach else 0.46, 0.03 - 0.02 * swing, 0.45 if reach else 0.52])
     limb(mesh, "skin", [pelvis + np.array([0.0, 0.0, -0.06]), waist, chest, hump, neck], [0.11, 0.06, 0.15, 0.1, 0.045], 6)
     for index in range(4):
         height = 0.5 - 0.075 * index
@@ -85,7 +85,7 @@ def build(part):
         lift = max(0.0, side * math.cos(phase))
         leg(mesh, side, pelvis + np.array([0.0, side * 0.12, 0.0]), side * swing, lift)
         drop = 0.0 if side > 0 else 0.07
-        shoulder = chest + np.array([0.0, side * 0.27, 0.12 - drop])
+        shoulder = chest + np.array([0.0, side * 0.34, 0.2 - drop])
         limb(mesh, "skin", [hump, shoulder], [0.06, 0.065])
         arm(mesh, side, shoulder, -side * swing, reach)
     head(mesh, neck, reach)

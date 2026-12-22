@@ -65,12 +65,12 @@
   "skin": {
    "asset": "rusty_metal_02",
    "tile_m": 0.7,
-   "saturation": 0.22,
-   "contrast": 0.55,
+   "saturation": 0.2,
+   "contrast": 0.8,
    "tint": [
-    0.82,
-    0.68,
-    0.66
+    0.6,
+    0.55,
+    0.53
    ]
   },
   "bone": {
@@ -79,9 +79,9 @@
    "saturation": 0.15,
    "contrast": 0.3,
    "tint": [
-    0.9,
-    0.84,
-    0.7
+    0.62,
+    0.56,
+    0.45
    ]
   }
  }

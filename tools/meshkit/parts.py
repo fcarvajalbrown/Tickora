@@ -115,7 +115,7 @@ def relief_grid(p):
             if 0 < i < columns and 0 < j < rows:
                 u += rng.uniform(-jitter, jitter) / columns
                 v += rng.uniform(-jitter, jitter) / rows
-                depth = p["depth"] * rng.uniform(0.2, 1.0)
+                depth = p["depth"] * rng.uniform(0.0, 1.0)
             points.append((round((u - 0.5) * width, 2), round(v * height, 2), round(depth, 2)))
     front = []
     for j in range(rows):
