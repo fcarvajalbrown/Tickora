@@ -14,3 +14,7 @@ pub use component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 pub use grid::{Grid, TILE_CM, Tile};
 pub use look::Eye;
 pub use sim::Mine;
+pub use sim::{
+    AMBIENT_FAR_CM, AMBIENT_MAX_TICKS, AMBIENT_MIN_TICKS, AMBIENT_NEAR_CM, GROWL_COOLDOWN_TICKS,
+    SPUTTER_FUEL_TICKS,
+};

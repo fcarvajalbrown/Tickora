@@ -148,7 +148,7 @@ fn cans_and_the_generator_answer_use_and_the_prompt_says_what_it_will_do() {
     game.press(&[Command::Use]);
     assert_eq!(game.heard(), [sounds::GENERATOR_STOP]);
     assert!(!game.mine().lamps_powered());
-    assert_eq!(game.loops(), loops - 1);
+    assert_eq!(game.loops(), loops - 2);
     assert_eq!(game.mine().prompt(), Some("E  START GENERATOR"));
     game.press(&[Command::Use]);
     assert_eq!(game.heard(), [sounds::GENERATOR_START]);
@@ -173,6 +173,7 @@ fn the_tank_runs_dry_the_lamps_go_out_and_an_empty_handed_player_reads_no_fuel()
     assert!(!game.mine().player_lit());
     assert_eq!(game.mine().prompt(), Some("NO FUEL"));
     game.press(&[Command::Use]);
+    assert_eq!(game.heard(), [sounds::DRY_CLICK]);
     assert!(!game.mine().lamps_powered());
 }
 
