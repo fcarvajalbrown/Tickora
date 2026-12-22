@@ -143,9 +143,8 @@ impl Mine {
         self.body();
     }
 
-    pub(super) fn dry_click(&mut self) {
+    pub(super) fn dry_click(&mut self, at: Location) {
         if self.scape.on {
-            let at = self.location(self.generator);
             self.cue(sounds::DRY_CLICK, at, Fx::ONE);
         }
     }
@@ -292,7 +291,7 @@ impl Mine {
         }
         self.scape.heart_in = self.scape.heart_in.saturating_sub(1);
 
-        let running = player.run && (player.forward != 0 || player.right != 0);
+        let running = player.sprinting() && (player.forward != 0 || player.right != 0);
         self.scape.strain = if running {
             (self.scape.strain + 2).min(STRAIN_MOST)
         } else {
