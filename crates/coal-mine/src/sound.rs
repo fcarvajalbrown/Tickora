@@ -2,12 +2,17 @@ use std::collections::VecDeque;
 
 pub const TARGET_MILLISECONDS: u32 = 50;
 pub const LIMIT_MILLISECONDS: u32 = 80;
+pub const FADE_MILLISECONDS: u32 = 5;
+pub const TRIM_ONE: i64 = 10_000;
+pub const MOST_TRIM: i64 = 50;
+const TRIM_PER_TARGET_OFF: i64 = 100;
 
 #[derive(Debug)]
 pub struct Resampler {
     from: u64,
     to: u64,
     phase: u64,
+    trim: i64,
     previous: [f32; 2],
 }
 
@@ -17,21 +22,28 @@ impl Resampler {
             from: u64::from(from.max(1)),
             to: u64::from(to.max(1)),
             phase: 0,
+            trim: 0,
             previous: [0.0; 2],
         }
     }
 
+    pub fn set_trim(&mut self, trim: i64) {
+        self.trim = trim.clamp(-MOST_TRIM, MOST_TRIM);
+    }
+
     pub fn push(&mut self, input: impl IntoIterator<Item = [f32; 2]>) -> Vec<[f32; 2]> {
         let mut output = Vec::new();
+        let step = self.from * (TRIM_ONE + self.trim) as u64;
+        let period = self.to * TRIM_ONE as u64;
         for next in input {
-            while self.phase < self.to {
-                let fraction = self.phase as f32 / self.to as f32;
+            while self.phase < period {
+                let fraction = (self.phase as f64 / period as f64) as f32;
                 output.push([0, 1].map(|channel| {
                     self.previous[channel] + (next[channel] - self.previous[channel]) * fraction
                 }));
-                self.phase += self.from;
+                self.phase += step;
             }
-            self.phase -= self.to;
+            self.phase -= period;
             self.previous = next;
         }
         output
@@ -43,7 +55,12 @@ pub struct Ring {
     frames: VecDeque<[f32; 2]>,
     target: usize,
     limit: usize,
+    fade: usize,
+    level: usize,
     playing: bool,
+    paused: bool,
+    underruns: u64,
+    dropped: u64,
 }
 
 impl Ring {
@@ -54,7 +71,12 @@ impl Ring {
             frames: VecDeque::new(),
             target: frames(TARGET_MILLISECONDS),
             limit: frames(LIMIT_MILLISECONDS),
+            fade: frames(FADE_MILLISECONDS).max(1),
+            level: 0,
             playing: false,
+            paused: false,
+            underruns: 0,
+            dropped: 0,
         }
     }
 
@@ -66,10 +88,56 @@ impl Ring {
         self.frames.is_empty()
     }
 
+    pub fn underruns(&self) -> u64 {
+        self.underruns
+    }
+
+    pub fn dropped(&self) -> u64 {
+        self.dropped
+    }
+
+    pub fn trim(&self) -> i64 {
+        let off = self.frames.len() as i64 - self.target as i64;
+        (off * TRIM_PER_TARGET_OFF / self.target.max(1) as i64).clamp(-MOST_TRIM, MOST_TRIM)
+    }
+
     pub fn push(&mut self, frames: &[[f32; 2]]) {
+        self.paused = false;
         self.frames.extend(frames);
         let excess = self.frames.len().saturating_sub(self.limit);
+        if excess == 0 {
+            return;
+        }
+        let across = self.fade.min(excess).min(self.frames.len() - excess);
+        for index in 0..across {
+            let old = self.frames[index];
+            let new = &mut self.frames[excess + index];
+            let along = (index + 1) as f32 / (across + 1) as f32;
+            *new = [0, 1].map(|channel| old[channel] + (new[channel] - old[channel]) * along);
+        }
         self.frames.drain(..excess);
+        self.dropped += excess as u64;
+    }
+
+    fn fade_out(&mut self) {
+        self.frames.truncate(self.fade);
+        let count = self.frames.len();
+        for (index, frame) in self.frames.iter_mut().enumerate() {
+            let left = (count - index - 1) as f32 / count as f32;
+            *frame = frame.map(|sample| sample * left);
+        }
+    }
+
+    pub fn pause(&mut self) {
+        if !self.paused {
+            self.fade_out();
+            self.paused = true;
+        }
+    }
+
+    pub fn cut(&mut self) {
+        self.fade_out();
+        self.frames.resize(self.target * 2 / 3, [0.0; 2]);
     }
 
     pub fn pop(&mut self) -> [f32; 2] {
@@ -77,10 +145,22 @@ impl Ring {
         if !self.playing {
             return [0.0; 2];
         }
-        self.frames.pop_front().unwrap_or_else(|| {
+        let wanted = self.frames.len().min(self.fade);
+        self.level = if wanted > self.level {
+            self.level + 1
+        } else {
+            wanted
+        };
+        let gain = self.level as f32 / self.fade as f32;
+        let frame = self.frames.pop_front().unwrap_or_default();
+        if self.frames.is_empty() {
             self.playing = false;
-            [0.0; 2]
-        })
+            self.level = 0;
+            if !self.paused {
+                self.underruns += 1;
+            }
+        }
+        frame.map(|sample| sample * gain)
     }
 }
 
@@ -98,6 +178,17 @@ mod tests {
 
     fn ramp(count: u32) -> impl Iterator<Item = [f32; 2]> {
         (0..count).map(|n| [n as f32, -(n as f32)])
+    }
+
+    fn drain(ring: &mut Ring, count: usize) -> Vec<f32> {
+        (0..count).map(|_| ring.pop()[0]).collect()
+    }
+
+    fn largest_step(samples: &[f32]) -> f32 {
+        samples
+            .windows(2)
+            .map(|pair| (pair[1] - pair[0]).abs())
+            .fold(0.0, f32::max)
     }
 
     #[test]
@@ -120,20 +211,89 @@ mod tests {
     }
 
     #[test]
-    fn the_ring_waits_for_its_target_is_bounded_and_plays_silence_when_empty() {
+    fn trimming_the_rate_makes_slightly_fewer_or_more_frames() {
+        let count = |trim: i64| {
+            let mut resampler = Resampler::new(48_000, 48_000);
+            resampler.set_trim(trim);
+            (0..600)
+                .map(|_| resampler.push(ramp(800)).len())
+                .sum::<usize>()
+        };
+        assert_eq!(count(0), 480_000);
+        assert!((477_600..477_700).contains(&count(50)), "{}", count(50));
+        assert!((482_400..482_500).contains(&count(-50)), "{}", count(-50));
+        assert_eq!(count(5_000), count(MOST_TRIM));
+    }
+
+    #[test]
+    fn the_trim_pulls_the_ring_back_towards_its_target() {
+        let mut ring = Ring::new(1_000);
+        ring.push(&[[1.0; 2]; 50]);
+        assert_eq!(ring.trim(), 0);
+        ring.push(&[[1.0; 2]; 10]);
+        assert_eq!(ring.trim(), 20);
+        ring.push(&[[1.0; 2]; 100]);
+        assert_eq!(ring.trim(), MOST_TRIM);
+        ring.pause();
+        assert_eq!(ring.trim(), -MOST_TRIM);
+    }
+
+    #[test]
+    fn the_ring_waits_for_its_target_and_fades_in_and_out_around_an_underrun() {
         let mut ring = Ring::new(1_000);
         ring.push(&[[1.0; 2]; 49]);
         assert_eq!(ring.pop(), [0.0; 2]);
         ring.push(&[[1.0; 2]; 1]);
-        assert_eq!(ring.pop(), [1.0; 2]);
-        ring.push(&[[1.0; 2]; 500]);
-        assert_eq!(ring.len(), 80);
-        for _ in 0..80 {
-            assert_eq!(ring.pop(), [1.0; 2]);
-        }
-        assert_eq!(ring.pop(), [0.0; 2]);
+        let heard = drain(&mut ring, 60);
+        assert_eq!(heard[..6], [0.2, 0.4, 0.6, 0.8, 1.0, 1.0]);
+        assert_eq!(heard[45..51], [1.0, 0.8, 0.6, 0.4, 0.2, 0.0]);
+        assert!(largest_step(&heard) <= 0.2 + 1e-6);
+        assert_eq!(ring.underruns(), 1);
         ring.push(&[[1.0; 2]; 10]);
         assert_eq!(ring.pop(), [0.0; 2]);
+    }
+
+    #[test]
+    fn an_overflow_is_bounded_counted_and_joined_without_a_jump() {
+        let mut ring = Ring::new(1_000);
+        let frames: Vec<[f32; 2]> = (0..120).map(|n| [n as f32 / 100.0; 2]).collect();
+        ring.push(&frames[..60]);
+        let mut heard = drain(&mut ring, 10);
+        ring.push(&frames[60..]);
+        assert_eq!(ring.len(), 80);
+        assert_eq!(ring.dropped(), 30);
+        heard.extend(drain(&mut ring, 20));
+        assert!(largest_step(&heard) < 0.08, "{heard:?}");
+    }
+
+    #[test]
+    fn a_pause_fades_the_little_it_keeps_and_is_not_an_underrun() {
+        let mut ring = Ring::new(1_000);
+        ring.push(&[[1.0; 2]; 60]);
+        drain(&mut ring, 10);
+        ring.pause();
+        ring.pause();
+        assert_eq!(ring.len(), 5);
+        let mut heard = vec![1.0];
+        heard.extend(drain(&mut ring, 8));
+        assert!(largest_step(&heard) <= 0.5, "{heard:?}");
+        assert_eq!(heard.last(), Some(&0.0));
+        assert_eq!(ring.underruns(), 0);
+        ring.push(&[[1.0; 2]; 60]);
+        assert_eq!(ring.pop(), [0.2; 2]);
+    }
+
+    #[test]
+    fn a_cut_fades_the_old_run_into_silence_before_the_new_one() {
+        let mut ring = Ring::new(1_000);
+        ring.push(&[[1.0; 2]; 60]);
+        drain(&mut ring, 10);
+        ring.cut();
+        assert_eq!(ring.len(), 33);
+        let mut heard = vec![1.0];
+        heard.extend(drain(&mut ring, 8));
+        assert!(largest_step(&heard) <= 0.21, "{heard:?}");
+        assert_eq!(heard.last(), Some(&0.0));
     }
 
     #[test]

@@ -2,7 +2,7 @@ use tickora_mine::Mine;
 
 #[cfg(any(windows, all(target_os = "linux", feature = "alsa")))]
 mod device {
-    use std::sync::{Arc, Mutex, PoisonError};
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
     use coal_mine::sound::{Resampler, Ring, spread};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -45,6 +45,7 @@ mod device {
         pub fn tick(&mut self, mine: &Mine, restarted: bool) {
             if restarted {
                 self.mixer = sounds::mixer();
+                self.ring().cut();
             }
             let block = sounds::render(&mut self.mixer, mine);
             let scale = FULL_SCALE as f32;
@@ -54,10 +55,31 @@ mod device {
                     .iter()
                     .map(|frame| frame.map(|value| value as f32 / scale)),
             );
-            self.ring
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push(&frames);
+            let trim = {
+                let mut ring = self.ring();
+                ring.push(&frames);
+                ring.trim()
+            };
+            self.resampler.set_trim(trim);
+        }
+
+        pub fn pause(&mut self) {
+            self.ring().pause();
+        }
+
+        fn ring(&self) -> MutexGuard<'_, Ring> {
+            self.ring.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+    }
+
+    impl Drop for Output {
+        fn drop(&mut self) {
+            let ring = self.ring();
+            println!(
+                "audio: {} underruns, {} frames dropped",
+                ring.underruns(),
+                ring.dropped()
+            );
         }
     }
 
@@ -104,6 +126,8 @@ mod device {
         }
 
         pub fn tick(&mut self, _mine: &Mine, _restarted: bool) {}
+
+        pub fn pause(&mut self) {}
     }
 }
 
@@ -126,6 +150,12 @@ impl Audio {
     pub fn tick(&mut self, mine: &Mine, restarted: bool) {
         if let Some(output) = &mut self.0 {
             output.tick(mine, restarted);
+        }
+    }
+
+    pub fn pause(&mut self) {
+        if let Some(output) = &mut self.0 {
+            output.pause();
         }
     }
 }
