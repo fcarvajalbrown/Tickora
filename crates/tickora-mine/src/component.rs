@@ -32,12 +32,17 @@ pub struct Player {
     pub stride: Fx,
     pub cans: u32,
     pub outcome: Outcome,
+    pub gait: u32,
+    pub hurry: u32,
+    pub reach: u32,
+    pub fall: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Lamp {
     pub on: bool,
     pub ticks_on: u32,
+    pub easing: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -93,6 +98,10 @@ impl Component for Player {
         self.stride.hash_into(hasher);
         hasher.write_u32(self.cans);
         hasher.write_len_prefixed(self.outcome.name().as_bytes());
+        hasher.write_u32(self.gait);
+        hasher.write_u32(self.hurry);
+        hasher.write_u32(self.reach);
+        hasher.write_u32(self.fall);
     }
 
     fn fields(&self) -> Fields {
@@ -105,6 +114,10 @@ impl Component for Player {
             ("stride", FieldValue::Fx(self.stride)),
             ("cans", FieldValue::Int(i64::from(self.cans))),
             ("outcome", FieldValue::Text(self.outcome.name().to_string())),
+            ("gait", FieldValue::Int(i64::from(self.gait))),
+            ("hurry", FieldValue::Int(i64::from(self.hurry))),
+            ("reach", FieldValue::Int(i64::from(self.reach))),
+            ("fall", FieldValue::Int(i64::from(self.fall))),
         ]
     }
 }
@@ -115,12 +128,14 @@ impl Component for Lamp {
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_bool(self.on);
         hasher.write_u32(self.ticks_on);
+        hasher.write_u32(self.easing);
     }
 
     fn fields(&self) -> Fields {
         vec![
             ("on", FieldValue::Bool(self.on)),
             ("ticks_on", FieldValue::Int(i64::from(self.ticks_on))),
+            ("easing", FieldValue::Int(i64::from(self.easing))),
         ]
     }
 }
