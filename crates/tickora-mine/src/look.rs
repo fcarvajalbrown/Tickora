@@ -3,7 +3,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
-    Fog,
+    Bloom, Fog, Post,
     Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Sampling, Scene3,
     ShadowResolution, SpotLight,
 };
@@ -30,6 +30,17 @@ const FOG: Fog = Fog {
     height_base: 40.0,
     height_falloff: 0.25,
     color: [0.0042, 0.0040, 0.0048],
+};
+const POST: Post = Post {
+    bloom: Bloom {
+        strength: 12.0,
+        threshold: 11.2,
+        width: 1.5,
+        tint: [1.0, 0.95, 0.86],
+    },
+    grain: 0.0,
+    vignette: 0.0,
+    saturation: 1.0,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
@@ -115,7 +126,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         materials: assets.materials.clone(),
         sampling: SAMPLING,
         fog: FOG,
-        post: Default::default(),
+        post: POST,
         tick,
         camera: eye.camera(),
     };
