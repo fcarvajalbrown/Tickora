@@ -10,6 +10,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Playable coal mine (`docs/design/phase-9-playable-mine.md`): `cargo run --release -p coal-mine` opens a first-person game with a lamp, a monster that comes to noise and hunts on sight, a generator that burns limited fuel, a lift to reach and restart. Sessions are saved and `--replay` checks them against their hashes.
 - `tickora-mine`, the mine's deterministic rules, meshes, lights and sounds, and the `"host": "mine"` scenario host with seven scenarios.
 - `tickora-render` draws to a window and to an offscreen target, with a pixel overlay.
+- Normal maps from a GLB material's `normalTexture`, and per-scene sampling (`Scene3::sampling`) with trilinear and anisotropic filtering over CPU-built mip chains; nearest sampling stays the default (`docs/design/phase-8-normal-maps-filtering.md`). The mine uses both, with CC0 normal maps on rock, gravel, timber, rust and paint.
 - `tools/build/gnu-env.sh` builds on Windows without the Visual Studio tools; `tools/build/linux-check.sh` runs cargo on a revision inside WSL.
 
 ### Fixed
