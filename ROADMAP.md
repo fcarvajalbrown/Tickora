@@ -38,13 +38,13 @@ Status: **In Progress**, on the branch `overnight/playable-mine` ahead of phase 
 
 1. Done, for review. Where the demo lives and the default host: crates `tickora-mine` and `coal-mine`; the arena stays the default host.
 2. Done, for review. Demo game design and layout.
-3. In Progress. Mine tile grid built into meshes by the generators.
-4. In Progress. Miner: walk, run, lamp; running and the lamp make noise.
-5. In Progress. Monster: investigates noise, hunts on sight in light.
-6. In Progress. Pump generator burning limited fuel keeps tunnels lit.
-7. In Progress. Shaft lift as the exit.
-8. In Progress. Proof scenarios and goldens; whether CI runs them (Felipe decides). CI on the branch is blocked by the GitHub token's missing `workflow` scope.
-9. In Progress. A window a human plays the game in, with audio and saved sessions.
+3. Done, for review. Mine tile grid built into meshes by the generators.
+4. Done, for review. Miner: walk, run, lamp; running and the lamp make noise.
+5. Done, for review. Monster: investigates noise, hunts on sight in light.
+6. Done, for review. Pump generator burning limited fuel keeps tunnels lit.
+7. Done, for review. Shaft lift as the exit.
+8. In Progress. Seven proof scenarios pass on Windows and in WSL; goldens wait in `scenarios/mine-look*.pending.json`; whether CI runs them (Felipe decides). CI on the branch is blocked by the GitHub token's missing `workflow` scope.
+9. In Progress. A window a human plays the game in, with audio and saved sessions. Built and tested headless; not yet checked: the open window, real mouse and keyboard, sound on a device, frame time in the window and on the RTX 2050.
 
 ## Phase 10: public release, 0.10.0
 
