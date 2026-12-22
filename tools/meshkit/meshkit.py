@@ -279,6 +279,17 @@ def box_uv(triangles, tile=UV_TILE_METRES, axes=None):
     return uv
 
 
+def welded(*columns):
+    rows = np.concatenate(columns, axis=1)
+    _, first, inverse = np.unique(rows, axis=0, return_index=True, return_inverse=True)
+    order = np.argsort(first)
+    rank = np.empty(len(order), dtype=np.int64)
+    rank[order] = np.arange(len(order))
+    kept = rows[first[order]]
+    splits = np.cumsum([column.shape[1] for column in columns])[:-1]
+    return np.split(kept, splits, axis=1), rank[inverse.reshape(-1)]
+
+
 def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None, normal_maps=None):
     merged = mesh.merged()
     binary = bytearray()
@@ -303,13 +314,16 @@ def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None, normal_maps=None
         normals = np.repeat(face_normals(yup)[:, None, :], 3, axis=1).reshape(-1, 3).astype(np.float32)
         uv = box_uv(triangles, uv_tile, uv_axes).reshape(-1, 2).astype(np.float32)
         positions = yup.reshape(-1, 3).astype(np.float32)
-        indices = np.arange(len(positions), dtype=np.uint32)
+        (positions, normals, uv), shared = welded(positions, normals, uv)
+        positions, normals, uv = (np.ascontiguousarray(a) for a in (positions, normals, uv))
+        small = len(positions) <= 65535
+        indices = shared.astype(np.uint16 if small else np.uint32)
         attributes = {
             "POSITION": push(positions, 34962, 5126, "VEC3", True),
             "NORMAL": push(normals, 34962, 5126, "VEC3"),
             "TEXCOORD_0": push(uv, 34962, 5126, "VEC2"),
         }
-        indices_accessor = push(indices, 34963, 5125, "SCALAR")
+        indices_accessor = push(indices, 34963, 5123 if small else 5125, "SCALAR")
         colour = [(c / 255) ** CONTENT_GAMMA for c in PALETTE.get(material, (180, 180, 180))] + [1.0]
         materials.append({"name": material, "pbrMetallicRoughness": {"baseColorFactor": colour, "metallicFactor": 0.0, "roughnessFactor": 0.9}})
         if normal_maps and material in normal_maps:
