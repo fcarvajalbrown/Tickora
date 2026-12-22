@@ -394,10 +394,7 @@ impl AirPipeline {
                 .create_view(&wgpu::TextureViewDescriptor::default())
         });
         if let Some(view) = &haze_view {
-            let haze_group = group(
-                &self.haze_layout,
-                &[entry(4, pass.depth), uniform_entry()],
-            );
+            let haze_group = group(&self.haze_layout, &[entry(4, pass.depth), uniform_entry()]);
             fullscreen_pass(
                 encoder,
                 "tickora haze",
