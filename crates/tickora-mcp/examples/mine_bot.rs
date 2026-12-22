@@ -208,7 +208,10 @@ impl Bot {
     }
 
     fn write(&self, file: &str, name: &str, expect: Vec<Value>) {
-        let run_to = self.tick();
+        self.write_until(self.tick(), file, name, expect);
+    }
+
+    fn write_until(&self, run_to: u64, file: &str, name: &str, expect: Vec<Value>) {
         let line = |value: &Value| format!("    {value}");
         let block = |values: &[Value]| values.iter().map(line).collect::<Vec<_>>().join(",\n");
         let text = format!(
@@ -316,6 +319,17 @@ fn heard(from: u64, to: u64, sound: &str, starts: usize) -> Value {
     json!({ "at": to, "audio": [from, to], "sound": sound, "starts": { "eq": starts } })
 }
 
+fn frame(at: u64, golden: &str) -> Value {
+    json!({
+        "at": at,
+        "screenshot": format!("goldens/mine/{golden}"),
+        "viewport": "perspective",
+        "width": 640,
+        "height": 360,
+        "tolerance": "low"
+    })
+}
+
 fn write_win() {
     let bot = (0..)
         .map(careful)
@@ -338,6 +352,17 @@ fn write_win() {
             heard(end - 60, end, sounds::CAUGHT, 0),
         ],
     );
+    let shots = [1, 700, 1_400, 3_150, end - 38];
+    bot.write_until(
+        end - 37,
+        "mine-look.json",
+        "mine: what the player sees on the way to the lift",
+        shots
+            .into_iter()
+            .enumerate()
+            .map(|(index, at)| frame(at, &format!("walk-{index}")))
+            .collect(),
+    );
 }
 
 fn write_lose() {
@@ -347,6 +372,12 @@ fn write_lose() {
         .expect("some seed catches a runner");
     let end = bot.tick();
     let alert = bot.first(sounds::MONSTER_ALERT).expect("a hunt started");
+    bot.write_until(
+        end - 14,
+        "mine-look-monster.json",
+        "mine: the monster just before it catches the player",
+        vec![frame(end - 15, "monster")],
+    );
     let mut bot = bot;
     bot.log.push(end, Command::Restart);
     bot.runner.step(&bot.log);

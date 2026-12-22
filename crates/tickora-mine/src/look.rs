@@ -7,7 +7,7 @@ use tickora_render::{
     ShadowResolution, SpotLight,
 };
 
-use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Player};
+use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::sim::Mine;
 
@@ -324,7 +324,8 @@ impl Frame<'_> {
         let monster: &Monster = self.mine.get(self.mine.monster());
         let [x, y] = [at.x.to_f64(), at.y.to_f64()];
         let [fx, fy] = centre(self.grid(), monster.facing);
-        let (to_x, to_y) = if (fx - x).hypot(fy - y) > 1.0 {
+        let watching = monster.sees_player || self.mine.outcome() == Outcome::Caught;
+        let (to_x, to_y) = if !watching && (fx - x).hypot(fy - y) > 1.0 {
             (fx - x, fy - y)
         } else {
             (self.eye.location[0] - x, self.eye.location[1] - y)
@@ -557,6 +558,13 @@ fn assets() -> &'static Assets {
 mod tests {
     use super::*;
     use tickora_render::ShadowQuality;
+
+    #[test]
+    fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
+        let reach = f64::from(crate::power::LAMP_REACH_CM);
+        let to_the_feet = reach.hypot(LAMP_HEIGHT_CM);
+        assert!(to_the_feet < LAMP_RADIUS_CM, "{to_the_feet}");
+    }
 
     #[test]
     fn every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap() {

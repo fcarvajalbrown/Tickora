@@ -9,7 +9,7 @@ use crate::movement;
 pub const START_FUEL: u32 = 3_600;
 pub const MAX_FUEL: u32 = 10_800;
 pub const CAN_FUEL: u32 = 2_700;
-pub const LAMP_REACH_CM: i32 = 750;
+pub const LAMP_REACH_CM: i32 = 450;
 pub const GENERATOR_REACH_CM: i32 = 200;
 pub const CAN_REACH_CM: i32 = 150;
 
@@ -54,7 +54,7 @@ pub fn action(
     if distance_to_edge(grid.centre(tile), at) > Fx::from_int(GENERATOR_REACH_CM) {
         return None;
     }
-    Some(if carried > 0 && generator.fuel < MAX_FUEL {
+    Some(if carried > 0 && generator.fuel <= MAX_FUEL - CAN_FUEL {
         Action::Pour
     } else if generator.running {
         Action::Stop

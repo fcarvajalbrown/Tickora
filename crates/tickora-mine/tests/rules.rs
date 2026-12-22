@@ -22,6 +22,7 @@ const EAST: Command = Command::Look {
     pitch: 0,
 };
 const SEALED: &str = "########\n#SF.GoL#\n########\n#M######\n########\n";
+const LAMP_BY_GENERATOR: &str = "########\n#SFoG.L#\n########\n#M######\n########\n";
 const GALLERY: &str = "#########\n#M....SG#\n#L#######\n#########\n";
 
 struct Game {
@@ -157,7 +158,7 @@ fn cans_and_the_generator_answer_use_and_the_prompt_says_what_it_will_do() {
 
 #[test]
 fn the_tank_runs_dry_the_lamps_go_out_and_an_empty_handed_player_reads_no_fuel() {
-    let mut game = Game::on(SEALED);
+    let mut game = Game::on(LAMP_BY_GENERATOR);
     game.press(&[EAST, AHEAD]);
     game.wait(150);
     game.press(&[STOP]);

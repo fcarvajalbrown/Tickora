@@ -9,7 +9,7 @@ use crate::movement;
 
 pub const PATROL_CM_PER_TICK: i32 = 3;
 pub const INVESTIGATE_CM_PER_TICK: i32 = 5;
-pub const HUNT_CM_PER_TICK: i32 = 7;
+pub const HUNT_CM_PER_TICK: i32 = 6;
 pub const STRIDE_CM: i32 = 150;
 pub const CATCH_CM: i32 = 110;
 pub const SIGHT_LIT_CM: i32 = 2_400;
