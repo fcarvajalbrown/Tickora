@@ -39,8 +39,8 @@ One entry per big change: the same views before and after, beside the closest fr
 
 ## Monster
 
-- Looked at: the monster at 12 m, 9 m and 4 m, lamp only and powered, listening, lunging and caught, and eight walk poses, beside `launch-trailer/038.jpg` and the coal face photo `veta_carbon`.
-- Better: before, a pale upright stick figure with two white cubes for eyes. Now a low four-legged mass with a humped back, thick jointed forelimbs, near-black faceted hide, shale plates, three broken props and a jaw that opens on the lunge. Its paws stay where they land while it walks.
-- Weaker than the reference: flat facets read as low-poly from the side, the hide shows no wetness beyond facet glints, and at 12 m with only the lamp it is very hard to see.
-- Cost: about 4,100 triangles. Frame time not measured, because the machine was in use.
+- Looked at: the monster at 12 m, 9 m and 4 m, lamp only and powered, listening, lunging and caught, a walk, eight frames of a right-angle turn, and the caught moment in the game, beside `launch-trailer/038.jpg` and the coal face photo `veta_carbon`.
+- Better: before, a pale upright stick figure with two white cubes for eyes. Now a low four-legged mass with a humped back, thick jointed forelimbs, wet coal hide with relief, shale plates and three broken props. The head sits in the shoulders with no snout, the mouth is a gap with a few broken shards, the two small eyes are uneven and glint only in the lamp beam, and a faint light behind it outlines it from far off. Its paws stay where they land while it walks and stay under it through a turn.
+- Weaker than the reference: the shards still read as teeth, the hide is speckled where the photo has broad planes of shine, at 12 m the eyes carry it more than the outline, and in the game the death fade leaves the caught face almost black.
+- Cost: about 4,200 triangles and one unshadowed point light while it is in the beam past 4.8 m. Frame time not measured, because the machine was in use.
 - Verdict: not yet judged by Felipe.
