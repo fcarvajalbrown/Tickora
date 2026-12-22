@@ -1,0 +1,151 @@
+{
+ "meshes": {
+  "fuel_can": {
+   "collision": "none",
+   "files": [
+    "meshes/fuel_can.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "enamel",
+    "iron",
+    "rust"
+   ],
+   "name": "fuel_can",
+   "piece": "fuel_can",
+   "triangles": 768
+  },
+  "generator": {
+   "collision": "none",
+   "files": [
+    "meshes/generator.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "dial",
+    "enamel",
+    "iron",
+    "rust",
+    "timber"
+   ],
+   "name": "generator",
+   "piece": "generator",
+   "triangles": 2654
+  },
+  "generator_led": {
+   "collision": "none",
+   "files": [
+    "meshes/generator_led.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "lamp"
+   ],
+   "name": "generator_led",
+   "piece": "generator",
+   "triangles": 56
+  },
+  "generator_needle": {
+   "collision": "none",
+   "files": [
+    "meshes/generator_needle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "iron"
+   ],
+   "name": "generator_needle",
+   "piece": "generator",
+   "triangles": 56
+  },
+  "generator_wheel": {
+   "collision": "none",
+   "files": [
+    "meshes/generator_wheel.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "iron",
+    "rust"
+   ],
+   "name": "generator_wheel",
+   "piece": "generator",
+   "triangles": 370
+  },
+  "hand_lamp": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_lamp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "flesh",
+    "iron",
+    "nail",
+    "sleeve",
+    "timber",
+    "wrap"
+   ],
+   "name": "hand_lamp",
+   "piece": "hand_lamp",
+   "triangles": 2410
+  },
+  "hand_lamp_flame": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_lamp_flame.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "flame"
+   ],
+   "name": "hand_lamp_flame",
+   "piece": "hand_lamp_flame",
+   "triangles": 76
+  },
+  "lift": {
+   "collision": "none",
+   "files": [
+    "meshes/lift.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "iron",
+    "rust",
+    "timber",
+    "tread",
+    "void",
+    "wrap",
+    "yellow"
+   ],
+   "name": "lift",
+   "piece": "lift",
+   "triangles": 1298
+  }
+ },
+ "pieces": {
+  "fuel_can": [
+   "fuel_can"
+  ],
+  "generator": [
+   "generator_led",
+   "generator",
+   "generator_needle",
+   "generator_wheel"
+  ],
+  "hand_lamp": [
+   "hand_lamp"
+  ],
+  "hand_lamp_flame": [
+   "hand_lamp_flame"
+  ],
+  "lift": [
+   "lift"
+  ]
+ }
+}

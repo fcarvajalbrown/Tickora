@@ -3,7 +3,15 @@
  "source_root": "work/cc0",
  "size": 128,
  "normal_out": "assets/gen/mine/normals",
- "normal_maps": ["rock", "gravel", "timber", "rust", "paint"],
+ "normal_maps": [
+  "rock",
+  "gravel",
+  "timber",
+  "rust",
+  "paint",
+  "flesh",
+  "tread"
+ ],
  "materials": {
   "rock": {
    "asset": "rock_face_03",
@@ -89,14 +97,18 @@
   "flesh": {
    "asset": "leather_white",
    "tile_m": 0.14,
-   "saturation": 0.6,
-   "contrast": 1.6,
-   "ao": 0.7,
+   "saturation": 0.75,
+   "contrast": 2.1,
+   "ao": 0.9,
    "tint": [
-    0.6,
-    0.45,
+    0.7,
+    0.49,
     0.38
-   ]
+   ],
+   "grime": {
+    "asset": "rocks_ground_02",
+    "strength": 0.55
+   }
   },
   "sleeve": {
    "asset": "denim_fabric",
@@ -120,6 +132,88 @@
     0.6,
     0.55,
     0.46
+   ]
+  },
+  "nail": {
+   "asset": "leather_white",
+   "tile_m": 0.05,
+   "saturation": 0.5,
+   "contrast": 0.8,
+   "tint": [
+    0.66,
+    0.5,
+    0.42
+   ]
+  },
+  "brass": {
+   "asset": "rusty_metal_02",
+   "tile_m": 0.45,
+   "saturation": 0.3,
+   "contrast": 0.7,
+   "tint": [
+    1.2,
+    0.86,
+    0.44
+   ]
+  },
+  "iron": {
+   "asset": "rusty_metal_02",
+   "tile_m": 0.9,
+   "saturation": 0.18,
+   "contrast": 0.9,
+   "tint": [
+    0.36,
+    0.36,
+    0.38
+   ]
+  },
+  "enamel": {
+   "asset": "rusty_painted_metal",
+   "tile_m": 0.45,
+   "saturation": 1.0,
+   "contrast": 1.3,
+   "tint": [
+    0.92,
+    0.66,
+    0.62
+   ],
+   "grime": {
+    "asset": "rocks_ground_02",
+    "strength": 0.45
+   }
+  },
+  "yellow": {
+   "asset": "green_metal_rust",
+   "tile_m": 0.8,
+   "saturation": 0.0,
+   "contrast": 2.0,
+   "tint": [
+    1.9,
+    1.4,
+    0.22
+   ]
+  },
+  "tread": {
+   "asset": "metal_plate",
+   "tile_m": 0.8,
+   "saturation": 0.3,
+   "contrast": 1.2,
+   "ao": 0.6,
+   "tint": [
+    0.9,
+    0.85,
+    0.8
+   ]
+  },
+  "dial": {
+   "asset": "rough_linen",
+   "tile_m": 0.3,
+   "saturation": 0.25,
+   "contrast": 0.4,
+   "tint": [
+    1.55,
+    1.45,
+    1.15
    ]
   }
  }

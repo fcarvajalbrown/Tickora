@@ -68,48 +68,6 @@
    "piece": "frame",
    "triangles": 108
   },
-  "fuel_can": {
-   "collision": "none",
-   "files": [
-    "meshes/fuel_can.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "paint",
-    "rust"
-   ],
-   "name": "fuel_can",
-   "piece": "fuel_can",
-   "triangles": 80
-  },
-  "generator": {
-   "collision": "none",
-   "files": [
-    "meshes/generator.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "paint",
-    "rust",
-    "timber"
-   ],
-   "name": "generator",
-   "piece": "generator",
-   "triangles": 216
-  },
-  "generator_led": {
-   "collision": "none",
-   "files": [
-    "meshes/generator_led.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "generator_led",
-   "piece": "generator",
-   "triangles": 12
-  },
   "hand_can": {
    "collision": "none",
    "files": [
@@ -118,41 +76,13 @@
    "instance": false,
    "materials": [
     "flesh",
+    "nail",
     "sleeve",
     "wrap"
    ],
    "name": "hand_can",
    "piece": "hand_can",
-   "triangles": 1544
-  },
-  "hand_lamp": {
-   "collision": "none",
-   "files": [
-    "meshes/hand_lamp.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "flesh",
-    "rust",
-    "sleeve",
-    "wrap"
-   ],
-   "name": "hand_lamp",
-   "piece": "hand_lamp",
-   "triangles": 2344
-  },
-  "hand_lamp_lens": {
-   "collision": "none",
-   "files": [
-    "meshes/hand_lamp_lens.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "hand_lamp_lens",
-   "piece": "hand_lamp",
-   "triangles": 48
+   "triangles": 1734
   },
   "hand_reach": {
    "collision": "none",
@@ -162,12 +92,13 @@
    "instance": false,
    "materials": [
     "flesh",
+    "nail",
     "sleeve",
     "wrap"
    ],
    "name": "hand_reach",
    "piece": "hand_reach",
-   "triangles": 1546
+   "triangles": 1736
   },
   "lamp": {
    "collision": "none",
@@ -194,21 +125,6 @@
    "name": "lamp_bulb",
    "piece": "lamp",
    "triangles": 24
-  },
-  "lift": {
-   "collision": "none",
-   "files": [
-    "meshes/lift.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "paint",
-    "rust",
-    "timber"
-   ],
-   "name": "lift",
-   "piece": "lift",
-   "triangles": 296
   },
   "monster_reach0": {
    "collision": "none",
@@ -356,19 +272,8 @@
   "frame": [
    "frame"
   ],
-  "fuel_can": [
-   "fuel_can"
-  ],
-  "generator": [
-   "generator_led",
-   "generator"
-  ],
   "hand_can": [
    "hand_can"
-  ],
-  "hand_lamp": [
-   "hand_lamp_lens",
-   "hand_lamp"
   ],
   "hand_reach": [
    "hand_reach"
@@ -376,9 +281,6 @@
   "lamp": [
    "lamp_bulb",
    "lamp"
-  ],
-  "lift": [
-   "lift"
   ],
   "monster_reach0": [
    "monster_reach0"

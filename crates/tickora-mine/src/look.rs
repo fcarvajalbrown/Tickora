@@ -11,6 +11,7 @@ use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player}
 use crate::gobo;
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::hands;
+use crate::objects::{self, Objects};
 use crate::sim::Mine;
 
 pub const EYE_HEIGHT_CM: f64 = 170.0;
@@ -302,24 +303,11 @@ impl Frame<'_> {
         if !seen.contains(&tile) {
             return;
         }
-        let assets = self.assets;
         let [x, y] = [at.x.to_f64(), at.y.to_f64()];
-        let facing = opening_yaw(self.grid(), tile);
-        let yaw = facing + 90.0;
-        self.place(&assets.generator, [x, y, 0.0], yaw);
-        let (led, color, intensity) = if generator.running {
-            ([0.3, 20.0, 2.0, 1.0], [0.8, 1.0, 0.75], 1.3)
-        } else {
-            ([9.0, 0.3, 0.2, 1.0], [1.0, 0.15, 0.1], 0.35)
-        };
-        self.glowing(&assets.generator_led, [x, y, 0.0], yaw, led);
-        let (sin, cos) = facing.to_radians().sin_cos();
-        self.point(
-            [x + cos * 80.0, y + sin * 80.0, 140.0],
-            color,
-            intensity,
-            240.0,
-        );
+        let yaw = opening_yaw(self.grid(), tile) + 90.0;
+        let (parts, panel) = self.assets.objects.generator([x, y], yaw, generator);
+        self.instances.extend(parts);
+        self.lights.push(panel);
     }
 
     fn lift(&mut self, seen: &[Tile]) {
@@ -331,7 +319,7 @@ impl Frame<'_> {
         let [x, y] = [at.x.to_f64(), at.y.to_f64()];
         let yaw = opening_yaw(self.grid(), tile);
         let assets = self.assets;
-        self.place(&assets.lift, [x, y, 0.0], yaw);
+        self.place(&assets.objects.lift, [x, y, 0.0], yaw);
         self.point([x, y, 195.0], [0.5, 0.72, 1.0], 2.2, 420.0);
     }
 
@@ -346,7 +334,11 @@ impl Frame<'_> {
             let tile = mine.grid().tile_at(at.x, at.y);
             if seen.contains(&tile) {
                 let yaw = f64::from((hash(tile, 9) % 360) as u32);
-                self.place(&assets.fuel_can, [at.x.to_f64(), at.y.to_f64(), 0.0], yaw);
+                self.place(
+                    &assets.objects.fuel_can,
+                    [at.x.to_f64(), at.y.to_f64(), 0.0],
+                    yaw,
+                );
             }
         }
     }
@@ -521,10 +513,7 @@ struct Assets {
     frame: Arc<Mesh>,
     lamp: Arc<Mesh>,
     lamp_bulb: Arc<Mesh>,
-    generator: Arc<Mesh>,
-    generator_led: Arc<Mesh>,
-    fuel_can: Arc<Mesh>,
-    lift: Arc<Mesh>,
+    objects: Objects,
     monster_walk: [Arc<Mesh>; 4],
     monster_reach: [Arc<Mesh>; 2],
     textures: BTreeMap<String, Arc<Image>>,
@@ -554,7 +543,7 @@ macro_rules! texture {
     };
 }
 
-fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> {
+pub(crate) fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
@@ -571,7 +560,7 @@ fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> 
     Arc::new(mesh)
 }
 
-fn load_texture(name: &str, bytes: &[u8]) -> Arc<Image> {
+pub(crate) fn load_texture(name: &str, bytes: &[u8]) -> Arc<Image> {
     let mut image = Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded {name}.png: {e}"));
     if let Some(&(_, kept)) = MUTED.iter().find(|(muted, _)| *muted == name) {
         mute(&mut image, kept);
@@ -589,7 +578,7 @@ fn mute(image: &mut Image, kept: i32) {
     }
 }
 
-fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
+pub(crate) fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
     let shine = Material {
         specular: [specular; 3],
         specular_power: power,
@@ -604,7 +593,7 @@ fn assets() -> &'static Assets {
 
 fn load_assets() -> Assets {
     let mut maps = Vec::new();
-    Assets {
+    let mut assets = Assets {
         floor_track: mesh!(maps, "floor_track"),
         floor_plain: mesh!(maps, "floor_plain"),
         walls: [
@@ -616,10 +605,7 @@ fn load_assets() -> Assets {
         frame: mesh!(maps, "frame"),
         lamp: mesh!(maps, "lamp"),
         lamp_bulb: mesh!(maps, "lamp_bulb"),
-        generator: mesh!(maps, "generator"),
-        generator_led: mesh!(maps, "generator_led"),
-        fuel_can: mesh!(maps, "fuel_can"),
-        lift: mesh!(maps, "lift"),
+        objects: objects::load(&mut maps),
         monster_walk: [
             mesh!(maps, "monster_walk0"),
             mesh!(maps, "monster_walk1"),
@@ -646,7 +632,10 @@ fn load_assets() -> Assets {
             material("bone", 0.08, 0.5),
         ]),
         gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
-    }
+    };
+    assets.textures.extend(objects::textures());
+    assets.materials.extend(objects::materials());
+    assets
 }
 
 #[cfg(test)]
@@ -726,20 +715,25 @@ mod tests {
             &assets.floor_plain,
             &assets.floor_track,
             &assets.frame,
-            &assets.lift,
-            &assets.generator,
-            &assets.fuel_can,
+            &assets.objects.lift,
+            &assets.objects.generator,
+            &assets.objects.fuel_can,
         ]);
         for primitive in meshes.flat_map(|mesh| &mesh.primitives) {
             let name = primitive.material.as_str();
-            let mapped = ["rock", "gravel", "timber", "rust", "paint"].contains(&name);
+            let mapped = [
+                "rock", "gravel", "timber", "rust", "paint", "iron", "brass", "enamel", "yellow",
+                "tread",
+            ]
+            .contains(&name);
             assert_eq!(primitive.normal_map.is_some(), mapped, "{name}");
             if let Some(map) = &primitive.normal_map {
                 let first = maps.entry(name).or_insert(&map.image);
                 assert!(Arc::ptr_eq(first, &map.image), "{name}");
             }
         }
-        assert_eq!(maps.len(), 5);
+        let distinct: BTreeSet<*const Image> = maps.values().map(|map| Arc::as_ptr(map)).collect();
+        assert_eq!(distinct.len(), 5);
         let mine = Mine::new(7);
         let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
         assert_eq!(scene.sampling, SAMPLING);

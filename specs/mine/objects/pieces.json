@@ -1,0 +1,15 @@
+{
+ "hand_lamp": {"uv_tile": 0.14, "parts": [
+  {"t": "hand", "pose": "bail_arm", "hand_triangles": 700, "arm_triangles": 400, "twist": 38, "rot": [90, 0, 0], "at": [0.25, 0.0, 0.155]},
+  {"t": "object", "name": "lantern", "at": [0.25, 0.0, -0.125]}
+ ]},
+ "hand_lamp_flame": {"uv_tile": 0.14, "parts": [{"t": "object", "name": "flame", "at": [0.25, 0.0, -0.125]}]},
+ "generator": {"uv_tile": 0.9, "parts": [
+  {"t": "object", "name": "generator"},
+  {"t": "object", "name": "flywheel", "group": "wheel"},
+  {"t": "object", "name": "needle", "group": "needle"},
+  {"t": "object", "name": "status_lamp", "group": "led"}
+ ]},
+ "fuel_can": {"uv_tile": 0.45, "parts": [{"t": "object", "name": "fuel_can"}]},
+ "lift": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "cage"}]}
+}

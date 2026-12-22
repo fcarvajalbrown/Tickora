@@ -23,8 +23,11 @@ import psx_bake
 
 SPECS = ROOT / "specs" / "mine"
 MINE = ROOT / "assets" / "gen" / "mine"
+OBJECT_SPECS = SPECS / "objects"
+OBJECTS = MINE / "objects"
 BUDGETS = {"wall": 60, "ceiling": 60, "monster": 800, "hand": 2500}
 PROP_BUDGET = 300
+OBJECT_BUDGETS = {"generator": 2700, "generator_wheel": 400, "generator_needle": 80, "generator_led": 80, "fuel_can": 800, "lift": 1300, "hand_lamp": 2500, "hand_lamp_flame": 100}
 COMMITTED_LIMIT = 12 * 1024 * 1024
 AUDIO = MINE / "audio"
 
@@ -46,10 +49,28 @@ class MineAssetsTest(unittest.TestCase):
             out = Path(folder)
             build_interior.build(SPECS, out)
             built = sorted(path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file())
-            committed = sorted(path.relative_to(MINE).as_posix() for path in MINE.rglob("*") if path.is_file() and (path.parent.name == "meshes" or path == MINE / "manifest.json"))
+            committed = sorted(path.relative_to(MINE).as_posix() for path in [*(MINE / "meshes").iterdir(), MINE / "manifest.json"])
             self.assertEqual(built, committed)
             for name in built:
                 self.assertEqual((out / name).read_bytes(), (MINE / name).read_bytes(), name)
+
+    def test_committed_objects_are_what_interior_kit_builds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            build_interior.build(OBJECT_SPECS, out)
+            built = sorted(path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file())
+            committed = sorted(path.relative_to(OBJECTS).as_posix() for path in OBJECTS.rglob("*") if path.is_file())
+            self.assertEqual(built, committed)
+            for name in built:
+                self.assertEqual((out / name).read_bytes(), (OBJECTS / name).read_bytes(), name)
+
+    def test_every_object_passes_the_gate_and_its_triangle_budget(self):
+        found = sorted((OBJECTS / "meshes").glob("*.glb"))
+        self.assertEqual(sorted(path.stem for path in found), sorted(OBJECT_BUDGETS))
+        for path in found:
+            report = check_mesh.check(path)
+            self.assertEqual(mesh_gate.failures(report), [], path.name)
+            self.assertLessEqual(report["triangles"], OBJECT_BUDGETS[path.stem], path.name)
 
     def test_every_mesh_passes_the_gate_and_its_triangle_budget(self):
         for path in sorted((MINE / "meshes").glob("*.glb")):

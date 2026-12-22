@@ -6,6 +6,7 @@ pub mod hands;
 pub mod look;
 pub mod monster;
 pub mod movement;
+pub mod objects;
 pub mod occlusion;
 pub mod power;
 pub mod sim;

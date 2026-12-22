@@ -4,6 +4,7 @@ import math
 import numpy as np
 
 import meshkit as mk
+import objects
 
 CM = 0.01
 MIN_AREA_CM2 = 0.03
@@ -280,6 +281,40 @@ def forearm(mesh, wrist, elbow, triangles):
     skin(mesh, "sleeve", [roll, cloth], 0.6, triangles // 2)
 
 
+def nail(mesh, at, along, out, length, width):
+    along = np.array(along, dtype=float)
+    out = np.array(out, dtype=float)
+    out /= np.linalg.norm(out)
+    along -= out * (along @ out)
+    along /= np.linalg.norm(along)
+    side = np.cross(out, along)
+    shape = ((-0.5, -0.32), (-0.3, -0.5), (0.34, -0.42), (0.52, 0.0), (0.34, 0.42), (-0.3, 0.5), (-0.5, 0.32))
+    rings = [
+        [np.array(at) + along * (a * length * grow) + side * (b * width * grow) + out * height for a, b in shape]
+        for height, grow in ((-0.25, 1.0), (0.08, 1.0), (0.2, 0.7))
+    ]
+    objects.loft(mesh, "nail", [np.array(ring) * CM for ring in rings])
+
+
+def grip_nails(mesh, mirror):
+    flip = lambda p: (p[0], p[1] * mirror, p[2])
+    for height, girth in zip(FINGER_HEIGHTS, FINGER_GIRTH):
+        a, b = around(166, 2.5, height - 0.3), around(222, 2.25, height - 0.4)
+        mid = lerp(a, b, 0.55)
+        out = np.array((mid[0], mid[1], 0.0)) / math.hypot(mid[0], mid[1])
+        at = np.array(mid) + out * (0.86 * girth)
+        nail(mesh, flip(at), flip([b[i] - a[i] for i in range(3)]), flip(out), 1.15, 1.05 * girth)
+    a, b = (-1.8, -2.3, 4.7), (0.2, -2.9, 4.6)
+    mid = lerp(a, b, 0.6)
+    out = np.array((mid[0] * 0.35, mid[1], (mid[2] - 1.0) * 0.6))
+    out /= np.linalg.norm(out)
+    nail(mesh, flip(np.array(mid) + out * 0.93), flip([b[i] - a[i] for i in range(3)]), flip(out), 1.35, 1.15)
+
+
+def knuckles(joints, girth):
+    return [chain([joint, lerp(joint, (0.0, 0.0, joint[2]), 0.08)], [size * girth, size * girth * 0.9], 0.3) for joint, size in ((joints[0], 1.42), (joints[1], 1.16))]
+
+
 def grip_hand(mirror):
     flip = lambda p: (p[0], p[1] * mirror, p[2])
     wrist = (-6.6, 4.6, -2.6)
@@ -287,6 +322,7 @@ def grip_hand(mirror):
     for height, girth in zip(FINGER_HEIGHTS, FINGER_GIRTH):
         joints = [around(28, 3.05, height), around(98, 2.75, height - 0.15), around(166, 2.5, height - 0.3), around(222, 2.25, height - 0.4)]
         groups.append(finger([flip(p) for p in joints], girth, 0.25))
+        groups.extend(knuckles([flip(p) for p in joints], girth))
         root = lerp(wrist, (0.0, 2.0, height * 0.6), 0.2)
         groups.append(chain([flip(root), flip(joints[0])], [1.9, 1.3 * girth], 0.9))
     heel = chain([flip(wrist), flip((-1.4, 3.1, -2.2))], [2.55, 1.9], 0.9)
@@ -295,11 +331,15 @@ def grip_hand(mirror):
     return flip(wrist), [heel, thenar, *groups, thumb]
 
 
-def lamp_arm(p):
+def bail_arm(p):
     mesh = mk.Mesh()
     wrist, groups = grip_hand(1.0)
-    skin(mesh, "flesh", groups, 0.32, int(p["hand_triangles"]))
-    forearm(mesh, wrist, (-17.0, 11.5, -15.0), int(p["arm_triangles"]))
+    fist = mk.Mesh()
+    skin(fist, "flesh", groups, 0.32, int(p["hand_triangles"]))
+    grip_nails(fist, 1.0)
+    turn = mk.rotation_z(math.radians(float(p.get("twist", 0.0))))
+    mesh.include(fist, turn)
+    forearm(mesh, tuple(turn @ np.array(wrist)), (-26.0, -17.0, -19.0), int(p["arm_triangles"]))
     return mesh
 
 
@@ -307,6 +347,7 @@ def can_arm(p):
     mesh = mk.Mesh()
     wrist, groups = grip_hand(-1.0)
     skin(mesh, "flesh", groups, 0.32, int(p["hand_triangles"]))
+    grip_nails(mesh, -1.0)
     forearm(mesh, wrist, (-13.0, 17.0, -17.0), int(p["arm_triangles"]))
     return mesh
 
@@ -315,6 +356,7 @@ def reach_arm(p):
     mesh = mk.Mesh()
     wrist = (0.0, 0.0, 0.0)
     groups = []
+    ends = []
     for index, (y, length, girth) in enumerate(((2.75, 0.97, 1.0), (0.85, 1.05, 1.02), (-1.05, 0.99, 0.96), (-2.85, 0.82, 0.83))):
         spread = (y * 0.16, y * 0.26, y * 0.34)
         knuckle = (8.4 - 0.25 * index, y, 0.0)
@@ -323,14 +365,21 @@ def reach_arm(p):
         tip = (distal[0] + 1.9 * length, y + spread[2], -2.8 - 0.7 * index)
         groups.append(finger([knuckle, middle, distal, tip], girth, 0.25))
         groups.append(chain([(1.2, y * 0.45, 0.0), knuckle], [1.9, 1.25 * girth], 0.8))
+        groups.append(chain([knuckle, (knuckle[0] + 0.2, y, 0.25)], [1.4 * girth, 1.2 * girth], 0.3))
+        ends.append((distal, tip, girth))
     heel = chain([wrist, (3.0, -1.6, -0.3)], [2.5, 1.9], 0.9)
     thumb = chain([(1.6, 1.8, -0.6), (4.6, 4.4, -1.3), (7.4, 5.5, -2.0), (9.6, 5.7, -2.7)], [2.1, 1.45, 1.1, 0.8], 0.6)
     skin(mesh, "flesh", [heel, *groups, thumb], 0.32, int(p["hand_triangles"]))
+    for distal, tip, girth in [*ends, ((7.4, 5.5, -2.0), (9.6, 5.7, -2.7), 1.15)]:
+        along = [tip[i] - distal[i] for i in range(3)]
+        out = (-along[2], 0.0, along[0])
+        at = np.array(lerp(distal, tip, 0.6)) + np.array(out) / np.linalg.norm(out) * (0.86 * girth)
+        nail(mesh, at, along, out, 1.2, 1.05 * girth)
     forearm(mesh, wrist, (-20.0, -18.0, -1.0), int(p["arm_triangles"]))
     return mesh
 
 
-BUILDERS = {"lamp_arm": lamp_arm, "can_arm": can_arm, "reach_arm": reach_arm}
+BUILDERS = {"bail_arm": bail_arm, "can_arm": can_arm, "reach_arm": reach_arm}
 
 
 def build(part):

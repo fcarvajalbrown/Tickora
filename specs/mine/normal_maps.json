@@ -3,5 +3,7 @@
  "gravel": "../../assets/gen/mine/normals/gravel.png",
  "timber": "../../assets/gen/mine/normals/timber.png",
  "rust": "../../assets/gen/mine/normals/rust.png",
- "paint": "../../assets/gen/mine/normals/paint.png"
+ "paint": "../../assets/gen/mine/normals/paint.png",
+ "flesh": "../../assets/gen/mine/normals/flesh.png",
+ "tread": "../../assets/gen/mine/normals/tread.png"
 }

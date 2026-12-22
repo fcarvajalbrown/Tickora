@@ -22,24 +22,24 @@ const ROCK_RELIEF_CM: f64 = 32.0;
 
 const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
-const CAN_REST: [f64; 3] = [43.0, 15.0, -9.5];
+const CAN_REST: [f64; 3] = [45.0, 15.0, -7.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const REACH_HIDDEN: [f64; 3] = [30.0, 19.0, -34.0];
 const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
-const LENS_LOCAL: [f64; 3] = [7.2, 0.4, 9.6];
+const FLAME_LOCAL: [f64; 3] = [25.0, 0.0, -1.5];
 const BEAM_LOCAL: [f64; 3] = [10.0, 0.4, 9.6];
-const GLOW_FROM_LENS: [f64; 3] = [-2.0, 9.0, -4.0];
+const GLOW_FROM_FLAME: [f64; 3] = [-11.0, 9.0, 15.0];
 const GLOW_INTENSITY: f32 = 1.9;
 const GLOW_RADIUS_CM: f64 = 15.0;
-const LENS_LIT: [f32; 4] = [7.0, 5.0, 2.8, 1.0];
-const LENS_DARK: [f32; 4] = [0.5, 0.55, 0.6, 1.0];
+const FLAME_LIT: [f32; 4] = [12.0, 7.0, 2.2, 1.0];
+const FLAME_OUT: [f32; 4] = [0.02, 0.015, 0.01, 1.0];
 const LAMP_ROLL: f64 = 12.0;
 const LAMP_PITCH: f64 = 8.0;
 const REACH_ROLL: f64 = 28.0;
 const REACH_PITCH: f64 = 8.0;
 const REACH_YAW: f64 = 22.0;
 const CAN_SCALE: f64 = 0.8;
-const CAN_HANDLE: [f64; 3] = [-4.0, 0.0, 45.0];
+const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
 const CREASE_COSINE: f32 = 0.25;
 const FALL_CM: f64 = 40.0;
 
@@ -134,8 +134,8 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         scene.instances.push(instance);
     };
     place(&assets.lamp_arm, pose.lamp, None);
-    let lens = if lamp_on { LENS_LIT } else { LENS_DARK };
-    place(&assets.lens, pose.lamp, Some(lens));
+    let flame = if lamp_on { FLAME_LIT } else { FLAME_OUT };
+    place(&assets.flame, pose.lamp, Some(flame));
     if let Some(offset) = pose.carrying {
         place(&assets.can_arm, offset, None);
         place(&assets.can, offset, None);
@@ -144,8 +144,7 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         place(&assets.reach_arm, offset, None);
     }
     if lamp_on {
-        let lens = tilted(LENS_LOCAL);
-        let glow = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i] + GLOW_FROM_LENS[i]) * SCALE);
+        let glow = [0, 1, 2].map(|i| (pose.lamp[i] + FLAME_LOCAL[i] + GLOW_FROM_FLAME[i]) * SCALE);
         let player: &Player = mine.get(mine.player());
         let fading = 1.0 - fallen(player, tick) as f32;
         scene.lights.push(PointLight {
@@ -194,7 +193,7 @@ fn tilted(p: [f64; 3]) -> [f64; 3] {
 
 struct Assets {
     lamp_arm: Arc<Mesh>,
-    lens: Arc<Mesh>,
+    flame: Arc<Mesh>,
     can_arm: Arc<Mesh>,
     can: Arc<Mesh>,
     reach_arm: Arc<Mesh>,
@@ -203,6 +202,17 @@ struct Assets {
 }
 
 macro_rules! rig {
+    (objects $name:literal, $turn:expr) => {
+        rig(
+            $name,
+            include_bytes!(concat!(
+                "../../../assets/gen/mine/objects/meshes/",
+                $name,
+                ".glb"
+            )),
+            $turn,
+        )
+    };
     ($name:literal, $turn:expr) => {
         rig(
             $name,
@@ -243,11 +253,23 @@ fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
             let length = direction.iter().map(|v| v * v).sum::<f64>().sqrt();
             *normal = direction.map(|v| (v / length.max(1e-9)) as f32);
         }
+        let rotated = |v: [f32; 3]| {
+            let moved = turn(v.map(f64::from));
+            [0, 1, 2].map(|i| (moved[i] - origin[i]) as f32)
+        };
+        if let Some(map) = &mut primitive.normal_map {
+            for tangent in &mut map.tangents {
+                let [x, y, z, hand] = *tangent;
+                let [x, y, z] = rotated([x, y, z]);
+                let length = x.hypot(y).hypot(z).max(1e-9);
+                *tangent = [x / length, y / length, z / length, hand];
+            }
+        }
         let shade: [f32; 3] = match primitive.material.as_str() {
-            "flesh" => [0.55, 0.6, 0.63],
+            "flesh" => [0.92, 0.9, 0.9],
+            "nail" => [1.15, 1.1, 1.08],
             "wrap" => [0.68, 0.68, 0.66],
             "sleeve" => [0.3, 0.3, 0.3],
-            "rust" => [0.32, 0.34, 0.38],
             _ => [1.0; 3],
         };
         for (channel, factor) in primitive.base_color.iter_mut().zip(shade) {
@@ -285,6 +307,10 @@ fn gripping_the_handle(p: [f64; 3]) -> [f64; 3] {
     [p[0], -p[2], p[1]]
 }
 
+fn upright(p: [f64; 3]) -> [f64; 3] {
+    p
+}
+
 fn open_palm(p: [f64; 3]) -> [f64; 3] {
     let [x, y, z] = pitched(rolled(p, REACH_ROLL), REACH_PITCH);
     let (sin, cos) = REACH_YAW.to_radians().sin_cos();
@@ -307,14 +333,14 @@ fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
 fn assets() -> &'static Assets {
     static ASSETS: OnceLock<Assets> = OnceLock::new();
     ASSETS.get_or_init(|| Assets {
-        lamp_arm: rig!("hand_lamp", tilted),
-        lens: rig!("hand_lamp_lens", tilted),
+        lamp_arm: rig!(objects "hand_lamp", upright),
+        flame: rig!(objects "hand_lamp_flame", upright),
         can_arm: rig!("hand_can", gripping_the_handle),
-        can: rig!("fuel_can", hanging_can),
+        can: rig!(objects "fuel_can", hanging_can),
         reach_arm: rig!("hand_reach", open_palm),
         textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
         materials: BTreeMap::from([
-            material("flesh", 0.012, 0.35),
+            material("flesh", 0.03, 0.4),
             material("sleeve", 0.004, 0.2),
             material("wrap", 0.004, 0.2),
         ]),
@@ -396,7 +422,7 @@ mod tests {
         let assets = assets();
         let meshes = [
             &assets.lamp_arm,
-            &assets.lens,
+            &assets.flame,
             &assets.can_arm,
             &assets.can,
             &assets.reach_arm,
