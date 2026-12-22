@@ -43,7 +43,7 @@ Status: **In Progress**, on the branch `overnight/playable-mine` ahead of phase 
 5. Done, for review. Monster: investigates noise, hunts on sight in light.
 6. Done, for review. Pump generator burning limited fuel keeps tunnels lit.
 7. Done, for review. Shaft lift as the exit.
-8. In Progress. Seven proof scenarios pass on Windows and in WSL; goldens wait in `scenarios/mine-look*.pending.json`; whether CI runs them (Felipe decides). CI on the branch is blocked by the GitHub token's missing `workflow` scope.
+8. In Progress. Seven proof scenarios pass on Windows and in WSL; goldens recorded locally until CI runs on the branch; whether CI runs them (Felipe decides). CI on the branch is blocked by the GitHub token's missing `workflow` scope.
 9. In Progress. A window a human plays the game in, with audio and saved sessions. Built and tested headless; not yet checked: the open window, real mouse and keyboard, sound on a device, frame time in the window and on the RTX 2050.
 
 ## Phase 10: public release, 0.10.0
