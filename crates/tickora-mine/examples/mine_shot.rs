@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Command, Eye, Grid, Mine, Tile, look};
+use tickora_mine::{Command, Eye, Grid, Mine, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -11,6 +11,7 @@ const USAGE: &str = "mine_shot [--out DIR] [NAME ROW COLUMN YAW PITCH lit|lamp|d
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, dark is neither. \
 Without a view it renders the standard set. \
+--creature [NAME...] renders the monster's ranges and poses. \
 --hands renders the player's arms after driving the rules to each pose, at 1280x720.";
 
 struct View {
@@ -112,6 +113,83 @@ fn scene(view: &View) -> Result<Scene3, String> {
         fuel: 1_000,
     };
     Ok(look::staged(&mine, 0, eye, generator, view.light == "lamp"))
+}
+
+type Act = fn(&mut creature::Body);
+
+fn creature_views() -> Vec<(View, Act)> {
+    let still: Act = |_| {};
+    let quarter: Act = |body| {
+        body.heading += 40.0;
+        body.stand();
+    };
+    let side: Act = |body| {
+        body.heading += 90.0;
+        body.stand();
+    };
+    let listening: Act = |body| {
+        body.listen = 1.0;
+        body.time = 38.0;
+        body.heading += 25.0;
+        body.stand();
+    };
+    let lunge: Act = |body| body.lunge = 1.0;
+    let hunting: Act = |body| {
+        body.hunt = 1.0;
+        body.stride(55.0);
+    };
+    let far = (13.0, 7.0);
+    let near = (10.33, 7.0);
+    let middle = (11.0, 7.0);
+    let caught = (9.37, 7.0);
+    let mut views: Vec<(View, Act)> = [
+        ("far_lamp", far, "lamp", still),
+        ("far_power", far, "lit", still),
+        ("nine_lamp", (12.0, 7.0), "lamp", still),
+        ("middle_lamp", middle, "lamp", hunting),
+        ("near_lamp", near, "lamp", still),
+        ("near_power", near, "lit", still),
+        ("near_quarter", near, "lamp", quarter),
+        ("near_side", near, "lamp", side),
+        ("near_side_power", near, "lit", side),
+        ("idle", near, "lit", still),
+        ("listening", near, "lamp", listening),
+        ("lunge", near, "lamp", lunge),
+        ("caught", caught, "lamp", lunge),
+    ]
+    .into_iter()
+    .map(|(name, at, light, act)| (view(name, at, 0.0, light, Some((9, 7))), act))
+    .collect();
+    let walks: [Act; 8] = [
+        |body| walking(body, 0),
+        |body| walking(body, 1),
+        |body| walking(body, 2),
+        |body| walking(body, 3),
+        |body| walking(body, 4),
+        |body| walking(body, 5),
+        |body| walking(body, 6),
+        |body| walking(body, 7),
+    ];
+    for (index, act) in walks.into_iter().enumerate() {
+        let name = format!("walk{index}");
+        views.push((view(&name, near, 0.0, "lamp", Some((9, 7))), act));
+    }
+    views
+}
+
+fn walking(body: &mut creature::Body, step: u8) {
+    body.heading += 90.0;
+    body.stride(f64::from(step) * creature::CYCLE_CM / 8.0);
+}
+
+fn acted(view: &View, act: Act) -> Result<Scene3, String> {
+    let mut scene = scene(view)?;
+    let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
+    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mut body = creature::Body::of(&mine, 0, scene.camera.location);
+    act(&mut body);
+    creature::repose(&mut scene, &body);
+    Ok(scene)
 }
 
 struct Pose {
@@ -274,7 +352,15 @@ fn main() -> Result<(), String> {
         args.drain(..2);
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
-    let (size, scenes) = if hands {
+    let monster = args.first().is_some_and(|arg| arg == "--creature");
+    let (size, scenes) = if monster {
+        let scenes = creature_views()
+            .into_iter()
+            .filter(|(view, _)| args.len() == 1 || args[1..].contains(&view.name))
+            .map(|(view, act)| Ok((view.name.clone(), acted(&view, act)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        ((960, 540), scenes)
+    } else if hands {
         let scenes = poses()
             .iter()
             .map(|pose| Ok((pose.name.to_string(), posed(pose)?)))
