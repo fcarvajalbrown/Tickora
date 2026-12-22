@@ -56,42 +56,38 @@ const MONSTER_STEP_WAVS: &[&[u8]] = &[
     include_bytes!("../../../assets/gen/mine/audio/monster_step_3.wav"),
     include_bytes!("../../../assets/gen/mine/audio/monster_step_4.wav"),
 ];
-const LAMP_CLICK_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/lamp_click.wav"),
-];
-const LAMP_LOOP_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/lamp_loop.wav"),
-];
-const GENERATOR_START_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/generator_start.wav"),
-];
-const GENERATOR_STOP_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/generator_stop.wav"),
-];
-const GENERATOR_LOOP_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/generator_loop.wav"),
-];
-const CAN_PICKUP_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/can_pickup.wav"),
-];
-const CAN_POUR_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/can_pour.wav"),
-];
-const MONSTER_LOOP_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/monster_loop.wav"),
-];
-const MONSTER_ALERT_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/monster_alert.wav"),
-];
-const CAUGHT_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/caught.wav"),
-];
-const ESCAPED_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/escaped.wav"),
-];
-const MINE_LOOP_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/mine_loop.wav"),
-];
+const LAMP_CLICK_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/lamp_click.wav"
+)];
+const LAMP_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/lamp_loop.wav"
+)];
+const GENERATOR_START_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/generator_start.wav"
+)];
+const GENERATOR_STOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/generator_stop.wav"
+)];
+const GENERATOR_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/generator_loop.wav"
+)];
+const CAN_PICKUP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/can_pickup.wav"
+)];
+const CAN_POUR_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/can_pour.wav"
+)];
+const MONSTER_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_loop.wav"
+)];
+const MONSTER_ALERT_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_alert.wav"
+)];
+const CAUGHT_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/caught.wav")];
+const ESCAPED_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/escaped.wav")];
+const MINE_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/mine_loop.wav"
+)];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
