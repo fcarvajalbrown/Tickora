@@ -6,6 +6,7 @@ pub mod graph;
 pub mod listen;
 pub mod math;
 pub mod mixer;
+pub mod occlusion;
 pub mod take;
 pub mod wav;
 
@@ -15,4 +16,5 @@ pub use component::{Listener, PlaySound, SoundEmitter};
 pub use format::AudioFormat;
 pub use graph::{MixGraph, SubmixDef, SubmixId};
 pub use mixer::{Block, Mixer, Origin, VoiceEvent, VoiceStart};
+pub use occlusion::Occluder;
 pub use take::TakeHistory;
