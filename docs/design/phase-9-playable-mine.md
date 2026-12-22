@@ -43,6 +43,10 @@ Esc frees the mouse, Esc again quits.
 - The generator starts running with 60 s of fuel and stops when dry. `Use` within 2 m of its tile's edge pours one carried can (45 s, up to 180 s in the tank) and starts it, or with no can switches it on or off. `Use` within 1.5 m of a can picks it up.
 - Standing on the lift tile wins. After winning or losing, only `Restart` does anything.
 
+## Arms
+
+`crates/tickora-mine/src/hands.rs` draws the arms from the rules state and the tick. The meshes come from `tools/meshkit/hands.py`, modelled around the eye at viewing distance and drawn at 0.34 of that size, which looks the same on screen and keeps every vertex within 35 cm of the eye. The player and lamp carry `gait`, `hurry`, `reach`, `ended` and `easing` for their motion. The beam starts at the lamp, pulls back when rock is close, and has a 30 cm shadow near plane so the arms cast nothing into it.
+
 ## Who owns which files
 
 | Builder | Files |

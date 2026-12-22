@@ -1,6 +1,7 @@
 pub mod command;
 pub mod component;
 pub mod grid;
+pub mod hands;
 pub mod look;
 pub mod monster;
 pub mod movement;
