@@ -137,7 +137,13 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     let shining = lamp_on && mine.lamp_charge().0 > 0;
     let brightness = crate::look::lamp_brightness(mine.lamp_charge().0);
     let flame = if shining {
-        [0, 1, 2, 3].map(|i| if i < 3 { FLAME_LIT[i] * brightness } else { FLAME_LIT[i] })
+        [0, 1, 2, 3].map(|i| {
+            if i < 3 {
+                FLAME_LIT[i] * brightness
+            } else {
+                FLAME_LIT[i]
+            }
+        })
     } else {
         FLAME_OUT
     };
