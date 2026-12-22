@@ -29,7 +29,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0042, 0.0040, 0.0048],
+    color: [0.0021, 0.0020, 0.0024],
 };
 const POST: Post = Post {
     bloom: Bloom {
@@ -62,7 +62,7 @@ const TORCH_FOV: f64 = 56.0;
 const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
 const TORCH_GOBO: &str = "torch";
 const MUTED: [(&str, i32); 2] = [("timber", 140), ("gravel", 160)];
-const TORCH_HAZE: f32 = 0.0025;
+const TORCH_HAZE: f32 = 0.0004;
 const LAMP_HAZE: f32 = 0.007;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

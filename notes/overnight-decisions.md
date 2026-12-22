@@ -69,3 +69,9 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **The monster is redesigned** as a low, heavy, four-limbed mass of coal and shale instead of the pale stick figure. Fiction.
 - **The hand lamp becomes a brass lantern.** The winding rule stays as a charge the player restores loudly; the action will be renamed to fit a lantern.
 - **Weak roof tiles and a roof fall that closes the entrance** come from Lillo's story. Running under a weak roof can bring it down.
+
+## Menus, light and fog
+
+- **Menus:** Special Elite typewriter font (Apache 2.0), English text, no field of view option. The wording on screen was not passed through the writing pass.
+- **Beam haze and fog colour** were turned down after comparing pictures: `TORCH_HAZE` and `FOG` in `look.rs`.
+- **Cost:** about 6 ms a frame at 1920x1080 on the RTX 3060, under the 16.7 ms target. Single frames near 100 ms still appear in every measurement and are not explained yet.
