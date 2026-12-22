@@ -34,16 +34,17 @@ Status: **In Progress**. Builds on phase 6; visuals like Amnesia: The Bunker (PR
 
 ## Phase 9: coal-mine demo, 0.9.0
 
-Status: **Not Started**. PRD section 5.
+Status: **In Progress**, on the branch `overnight/playable-mine` ahead of phase 8's rest. PRD section 5, design `docs/design/phase-9-playable-mine.md`; decisions made overnight for Felipe to review in `notes/overnight-decisions.md`.
 
-1. Not Started. Where the demo lives and the default host (Felipe decides).
-2. Not Started. Demo game design (Felipe decides); layout from real mine plans with branching paths and lights, not one linear or spiral tunnel.
-3. Not Started. Mine tile grid built into meshes by the generators.
-4. Not Started. Miner: walk, run, lamp; running and the lamp make noise.
-5. Not Started. Monster: investigates noise, hunts on sight in light.
-6. Not Started. Pump generator burning limited fuel keeps tunnels lit.
-7. Not Started. Shaft lift as the exit.
-8. Not Started. Proof scenarios and goldens; whether CI runs them (Felipe decides).
+1. Done, for review. Where the demo lives and the default host: crates `tickora-mine` and `coal-mine`; the arena stays the default host.
+2. Done, for review. Demo game design and layout.
+3. In Progress. Mine tile grid built into meshes by the generators.
+4. In Progress. Miner: walk, run, lamp; running and the lamp make noise.
+5. In Progress. Monster: investigates noise, hunts on sight in light.
+6. In Progress. Pump generator burning limited fuel keeps tunnels lit.
+7. In Progress. Shaft lift as the exit.
+8. In Progress. Proof scenarios and goldens; whether CI runs them (Felipe decides). CI on the branch is blocked by the GitHub token's missing `workflow` scope.
+9. In Progress. A window a human plays the game in, with audio and saved sessions.
 
 ## Phase 10: public release, 0.10.0
 
@@ -57,7 +58,6 @@ Status: **Not Started**. PRD sections 9 and 12.
 
 - MCP: one simulation per process; no `outputSchema`; no input-log export or replay tool.
 - ECS: derive macro, systems and schedules, `query3` and above, trig tables (ADR 0001).
-- A window a human plays the game in.
 - After v1: a scripting layer and a node editor for teammates who don't use agents, with graphs stored as text an agent can edit too (`docs/research/scripting-language.md`).
 - Physics and 3D collision (ADR 0003).
 - Anti-aliasing, after the coal-mine demo (Felipe), FXAA included; the tolerance table is measured again when it lands.
