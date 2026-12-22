@@ -210,95 +210,132 @@
    "piece": "lift",
    "triangles": 296
   },
-  "monster_reach0": {
+  "monster_arm": {
    "collision": "none",
    "files": [
-    "meshes/monster_reach0.glb"
+    "meshes/monster_arm.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide"
    ],
-   "name": "monster_reach0",
-   "piece": "monster_reach0",
-   "triangles": 744
+   "name": "monster_arm",
+   "piece": "monster_arm",
+   "triangles": 240
   },
-  "monster_reach1": {
+  "monster_foot": {
    "collision": "none",
    "files": [
-    "meshes/monster_reach1.glb"
+    "meshes/monster_foot.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide",
+    "slate"
    ],
-   "name": "monster_reach1",
-   "piece": "monster_reach1",
-   "triangles": 744
+   "name": "monster_foot",
+   "piece": "monster_foot",
+   "triangles": 178
   },
-  "monster_walk0": {
+  "monster_forearm": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk0.glb"
+    "meshes/monster_forearm.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide"
    ],
-   "name": "monster_walk0",
-   "piece": "monster_walk0",
-   "triangles": 744
+   "name": "monster_forearm",
+   "piece": "monster_forearm",
+   "triangles": 240
   },
-  "monster_walk1": {
+  "monster_hand": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk1.glb"
+    "meshes/monster_hand.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide",
+    "slate"
    ],
-   "name": "monster_walk1",
-   "piece": "monster_walk1",
-   "triangles": 744
+   "name": "monster_hand",
+   "piece": "monster_hand",
+   "triangles": 178
   },
-  "monster_walk2": {
+  "monster_head": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk2.glb"
+    "meshes/monster_head.glb"
    ],
    "instance": false,
    "materials": [
     "bone",
     "eye",
-    "skin"
+    "hide",
+    "maw",
+    "slate"
    ],
-   "name": "monster_walk2",
-   "piece": "monster_walk2",
-   "triangles": 744
+   "name": "monster_head",
+   "piece": "monster_head",
+   "triangles": 518
   },
-  "monster_walk3": {
+  "monster_jaw": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk3.glb"
+    "meshes/monster_jaw.glb"
    ],
    "instance": false,
    "materials": [
     "bone",
-    "eye",
-    "skin"
+    "hide",
+    "maw"
    ],
-   "name": "monster_walk3",
-   "piece": "monster_walk3",
-   "triangles": 744
+   "name": "monster_jaw",
+   "piece": "monster_jaw",
+   "triangles": 168
+  },
+  "monster_shin": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_shin.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "hide"
+   ],
+   "name": "monster_shin",
+   "piece": "monster_shin",
+   "triangles": 160
+  },
+  "monster_thigh": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_thigh.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "hide"
+   ],
+   "name": "monster_thigh",
+   "piece": "monster_thigh",
+   "triangles": 184
+  },
+  "monster_torso": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_torso.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "hide",
+    "slate",
+    "timber"
+   ],
+   "name": "monster_torso",
+   "piece": "monster_torso",
+   "triangles": 1058
   },
   "wall_a": {
    "collision": "none",
@@ -380,23 +417,32 @@
   "lift": [
    "lift"
   ],
-  "monster_reach0": [
-   "monster_reach0"
+  "monster_arm": [
+   "monster_arm"
   ],
-  "monster_reach1": [
-   "monster_reach1"
+  "monster_foot": [
+   "monster_foot"
   ],
-  "monster_walk0": [
-   "monster_walk0"
+  "monster_forearm": [
+   "monster_forearm"
   ],
-  "monster_walk1": [
-   "monster_walk1"
+  "monster_hand": [
+   "monster_hand"
   ],
-  "monster_walk2": [
-   "monster_walk2"
+  "monster_head": [
+   "monster_head"
   ],
-  "monster_walk3": [
-   "monster_walk3"
+  "monster_jaw": [
+   "monster_jaw"
+  ],
+  "monster_shin": [
+   "monster_shin"
+  ],
+  "monster_thigh": [
+   "monster_thigh"
+  ],
+  "monster_torso": [
+   "monster_torso"
   ],
   "wall_a": [
    "wall_a"

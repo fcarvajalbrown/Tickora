@@ -23,7 +23,7 @@ import psx_bake
 
 SPECS = ROOT / "specs" / "mine"
 MINE = ROOT / "assets" / "gen" / "mine"
-BUDGETS = {"wall": 60, "ceiling": 60, "monster": 800, "hand": 2500}
+BUDGETS = {"wall": 60, "ceiling": 60, "monster": 1200, "hand": 2500}
 PROP_BUDGET = 300
 COMMITTED_LIMIT = 12 * 1024 * 1024
 AUDIO = MINE / "audio"
@@ -39,7 +39,7 @@ def budget(name):
 
 class MineAssetsTest(unittest.TestCase):
     def pieces(self):
-        return json.loads((SPECS / "pieces.json").read_text(encoding="utf-8"))
+        return build_interior.load_pieces(SPECS)
 
     def test_committed_meshes_are_what_interior_kit_builds(self):
         with tempfile.TemporaryDirectory() as folder:

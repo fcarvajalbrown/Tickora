@@ -3,7 +3,7 @@
  "source_root": "work/cc0",
  "size": 128,
  "normal_out": "assets/gen/mine/normals",
- "normal_maps": ["rock", "gravel", "timber", "rust", "paint"],
+ "normal_maps": ["rock", "gravel", "timber", "rust", "paint", "slate"],
  "materials": {
   "rock": {
    "asset": "rock_face_03",
@@ -64,15 +64,29 @@
     0.2
    ]
   },
-  "skin": {
-   "asset": "rusty_metal_02",
+  "hide": {
+   "asset": "rock_face_03",
    "tile_m": 0.7,
-   "saturation": 0.2,
-   "contrast": 0.8,
+   "saturation": 0.05,
+   "contrast": 2.2,
+   "height_shade": 0.3,
+   "ao": 0.5,
    "tint": [
-    0.6,
-    0.55,
-    0.53
+    0.085,
+    0.088,
+    0.098
+   ]
+  },
+  "slate": {
+   "asset": "rock_face_03",
+   "tile_m": 0.7,
+   "saturation": 0.1,
+   "contrast": 1.3,
+   "ao": 0.4,
+   "tint": [
+    0.3,
+    0.3,
+    0.33
    ]
   },
   "bone": {
