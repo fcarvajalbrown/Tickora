@@ -9,7 +9,7 @@ Branch `overnight/playable-mine`. Each entry: what was chosen, why, how to rever
 - **The window was not opened.** During the night you wrote "DONT OPEN WINDOWS USE HEADLESS", which replaces the earlier permission for short window tests. Real mouse and keyboard input, a session played in the window, frame time in the window and sound on the audio device are therefore not verified. Everything around them is tested headless.
 - **GitHub was unreachable from this machine for part of the night** (connections to port 443 timed out), so some commits were pushed late.
 
-- **WSL has no internet, and it is not repaired.** Name lookups work but nothing gets past the WSL gateway (192.168.48.1), so Windows is not translating its traffic; the Ethernet port is disconnected and Wi-Fi is in use, which may be what broke it (not proven). I left it because `hunt_loop.sh` and Docker were running inside kali-linux and the usual fix stops them, and restarting the Windows network services needs an administrator prompt. To fix it when the hunt loop can stop: `wsl --shutdown` in PowerShell, then open kali-linux again. The hunt loop has had no internet either.
+- **WSL lost its internet for part of the night** and got it back while Felipe was working through admin commands. The cause is not known: `Restart-Service SharedAccess` reported that it could not stop the service, and IP forwarding still read Disabled once it worked. If it happens again, `wsl --shutdown` rebuilds the network but stops everything running in kali-linux. It was not shut down tonight.
 
 ## Environment
 
