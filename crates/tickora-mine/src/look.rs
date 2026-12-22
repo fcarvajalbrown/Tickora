@@ -3,12 +3,12 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
-    Bloom, Fog, Post,
-    Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Sampling, Scene3,
-    ShadowResolution, SpotLight,
+    Bloom, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
+    Rotator, Sampling, Scene3, ShadowResolution, SpotLight,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
+use crate::gobo;
 use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::hands;
 use crate::sim::Mine;
@@ -40,7 +40,7 @@ const POST: Post = Post {
     },
     grain: 0.08,
     vignette: 0.35,
-    saturation: 0.62,
+    saturation: 0.75,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
@@ -55,10 +55,14 @@ const LAMP_INTENSITY: f32 = 22.0;
 const GLOW_HEIGHT_CM: f64 = 201.0;
 const GLOW_RADIUS_CM: f64 = 390.0;
 
-const TORCH_AIM_CM: f64 = 1_290.0;
-const TORCH_RADIUS_CM: f64 = 2_000.0;
-const TORCH_INTENSITY: f32 = 11.0;
-const TORCH_HAZE: f32 = 0.0012;
+const TORCH_AIM_CM: f64 = 700.0;
+const TORCH_RADIUS_CM: f64 = 1_300.0;
+const TORCH_INTENSITY: f32 = 7.0;
+const TORCH_FOV: f64 = 56.0;
+const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
+const TORCH_GOBO: &str = "torch";
+const MUTED: [(&str, i32); 2] = [("timber", 140), ("gravel", 160)];
+const TORCH_HAZE: f32 = 0.0025;
 const LAMP_HAZE: f32 = 0.007;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -122,7 +126,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         lights: frame.lights,
         spots: frame.spots,
         textures: assets.textures.clone(),
-        gobos: BTreeMap::new(),
+        gobos: assets.gobos.clone(),
         materials: assets.materials.clone(),
         sampling: SAMPLING,
         fog: FOG,
@@ -218,7 +222,7 @@ impl Frame<'_> {
 
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 650.0);
+        self.point(eye.location, [0.55, 0.65, 0.85], 0.1, 550.0);
         if !on {
             return;
         }
@@ -231,17 +235,17 @@ impl Frame<'_> {
             0.0,
         );
         let mut beam = SpotLight::new(location, aim);
-        beam.color = [1.0, 0.84, 0.58];
+        beam.color = TORCH_COLOUR;
         beam.intensity = TORCH_INTENSITY;
         beam.attenuation_radius = TORCH_RADIUS_CM;
-        beam.fov = 68.0;
-        beam.spot_falloff_pow = 0.8;
+        beam.fov = TORCH_FOV;
+        beam.gobo = Some(GoboRef::still(TORCH_GOBO));
         beam.cast_shadows = true;
         beam.near_plane = hands::BEAM_NEAR_CM;
         beam.shadow_resolution = ShadowResolution::Medium;
         beam.haze = TORCH_HAZE;
         self.spots.push(beam);
-        self.point(eye.location, [1.0, 0.82, 0.55], 0.45, 450.0);
+        self.point(eye.location, TORCH_COLOUR, 0.14, 420.0);
     }
 
     fn ceiling_lamps(&mut self, seen: &[Tile], generator: Generator, tick: u64) {
@@ -503,6 +507,7 @@ struct Assets {
     monster_reach: [Arc<Mesh>; 2],
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
+    gobos: BTreeMap<String, Vec<Arc<Image>>>,
 }
 
 macro_rules! mesh {
@@ -532,7 +537,7 @@ fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> 
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
         if primitive.material == "eye" {
-            primitive.base_color = [40.0, 30.0, 14.0, 1.0];
+            primitive.base_color = [12.5, 9.0, 4.2, 1.0];
         }
         if let Some(map) = &mut primitive.normal_map {
             match maps.iter().find(|known| **known == map.image) {
@@ -545,7 +550,21 @@ fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> 
 }
 
 fn load_texture(name: &str, bytes: &[u8]) -> Arc<Image> {
-    Arc::new(Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded {name}.png: {e}")))
+    let mut image = Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded {name}.png: {e}"));
+    if let Some(&(_, kept)) = MUTED.iter().find(|(muted, _)| *muted == name) {
+        mute(&mut image, kept);
+    }
+    Arc::new(image)
+}
+
+fn mute(image: &mut Image, kept: i32) {
+    for pixel in image.pixels.chunks_exact_mut(4) {
+        let luma =
+            (54 * i32::from(pixel[0]) + 183 * i32::from(pixel[1]) + 19 * i32::from(pixel[2])) / 256;
+        for channel in &mut pixel[..3] {
+            *channel = (luma + (i32::from(*channel) - luma) * kept / 256).clamp(0, 255) as u8;
+        }
+    }
 }
 
 fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
@@ -604,6 +623,7 @@ fn load_assets() -> Assets {
             material("skin", 0.06, 0.45),
             material("bone", 0.08, 0.5),
         ]),
+        gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
     }
 }
 
