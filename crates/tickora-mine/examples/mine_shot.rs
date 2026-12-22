@@ -11,7 +11,7 @@ const USAGE: &str = "mine_shot [--out DIR] [NAME ROW COLUMN YAW PITCH lit|lamp|d
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, dark is neither. \
 Without a view it renders the standard set. \
---hands renders the player's arms after driving the rules to each pose, at 1280x720.";
+--hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
 
 struct View {
     name: String,
@@ -275,8 +275,10 @@ fn main() -> Result<(), String> {
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let (size, scenes) = if hands {
+        let wanted = &args[1..];
         let scenes = poses()
             .iter()
+            .filter(|pose| wanted.is_empty() || wanted.iter().any(|name| name == pose.name))
             .map(|pose| Ok((pose.name.to_string(), posed(pose)?)))
             .collect::<Result<Vec<_>, String>>()?;
         ((1_280, 720), scenes)
