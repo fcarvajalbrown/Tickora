@@ -38,9 +38,9 @@ const POST: Post = Post {
         width: 1.5,
         tint: [1.0, 0.95, 0.86],
     },
-    grain: 0.0,
-    vignette: 0.0,
-    saturation: 1.0,
+    grain: 0.08,
+    vignette: 0.35,
+    saturation: 0.62,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
