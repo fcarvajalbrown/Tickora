@@ -1,0 +1,788 @@
+{
+ "sample_rate": 48000,
+ "sources": {
+  "gravel": {
+   "path": "work/bigsoundbank/bsb_3216.wav",
+   "sha256": "8e7f5bdecf9729c32e040a08027dcb9735d3eab34b49535bcd2852d8bd6daf18",
+   "name": "Footsteps on Gravels #4",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/footsteps-on-gravels-4-s3216.html"
+  },
+  "gravel_run": {
+   "path": "work/bigsoundbank/bsb_1117.wav",
+   "sha256": "44237b5bb27a5e5690acb8b816a0a737d51cf6cdc47adcedcf27e3b1499c88f3",
+   "name": "Footsteps on gravels #2",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/footsteps-on-gravels-2-s1117.html"
+  },
+  "diesel": {
+   "path": "work/bigsoundbank/bsb_0967.wav",
+   "sha256": "84349d8a6ef95cb790be9099bf5bdc3fcf271c0ee73cc2a2fbc4b829623fbb64",
+   "name": "Big diesel engine",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/big-diesel-engine-s0967.html"
+  },
+  "starter": {
+   "path": "work/bigsoundbank/bsb_0761.wav",
+   "sha256": "1aeb9008de264bdab6e1b209e8e6c2e32d98d7e211af1853ab58eb59b85bf438",
+   "name": "Generator: Attempts to start",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/generator-attempts-to-start-s0761.html"
+  },
+  "switch": {
+   "path": "work/bigsoundbank/bsb_0321.wav",
+   "sha256": "b155a53781380a0d0d5737b265b7b0c24baf59575b824c9cfea5f587725be416",
+   "name": "Switch #5",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/switch-5-s0321.html"
+  },
+  "tin": {
+   "path": "work/bigsoundbank/bsb_0246.wav",
+   "sha256": "388a1b930abaf248c7c4b1665bbf5d10ebfa6f864f2a250bb709a8e8fb82bf7d",
+   "name": "Tin can #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/tin-1-s0246.html"
+  },
+  "water": {
+   "path": "work/bigsoundbank/bsb_1242.wav",
+   "sha256": "caf1b64bf28a5411fdcfbec30b5ad1154094b596b4b424b01c73a0a3ea3f877b",
+   "name": "Glass of water, filling #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/glass-of-water-filling-1-s1242.html"
+  },
+  "cave": {
+   "path": "work/bigsoundbank/bsb_2135.wav",
+   "sha256": "4420e7f0a5be6a30c9eec2a80ff54833dc5d7e078c00e97da3014add10e10155",
+   "name": "Cave #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/cave-1-s2135.html"
+  },
+  "drips": {
+   "path": "work/bigsoundbank/bsb_1384.wav",
+   "sha256": "9b5da355e01be095a63ba1639bd3d08e2b8b973a8a88f249a721880ec96efef1",
+   "name": "Drops of water #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/drops-of-water-1-s1384.html"
+  },
+  "breath": {
+   "path": "work/bigsoundbank/bsb_2195.wav",
+   "sha256": "d077b2743eeeaa69f5f2f993ee16b4441d1cd32211774c22bc885c29150d2bb6",
+   "name": "Man Breathing",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/man-breathing-s2195.html"
+  },
+  "zombie_a": {
+   "path": "work/bigsoundbank/bsb_2106.wav",
+   "sha256": "1ac34880a4c1255d34e60754c177055f43cf7194418d8ec171106f0c7173fd27",
+   "name": "Zombie #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/zombie-1-s2106.html"
+  },
+  "zombie_b": {
+   "path": "work/bigsoundbank/bsb_2107.wav",
+   "sha256": "a1a4c55e7c64edbb99d24f37c67324494d2ea0685ec2a5b454fb60e3427112f7",
+   "name": "Zombie #2",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/zombie-2-s2107.html"
+  },
+  "zombie_c": {
+   "path": "work/bigsoundbank/bsb_2112.wav",
+   "sha256": "6b593f3f7f2a9c8c39ae5daf780cd762a4108111a2d44f86251f4ea0088607dc",
+   "name": "Zombie #7",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/zombie-7-s2112.html"
+  },
+  "elevator": {
+   "path": "work/bigsoundbank/bsb_1711.wav",
+   "sha256": "80f0ad120e7d833c43f4bc60383a921384002f312817373898713181d0a87b8d",
+   "name": "Elevator, 3 floors",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/elevator-3-floors-s1711.html"
+  },
+  "gate": {
+   "path": "work/bigsoundbank/bsb_0683.wav",
+   "sha256": "e1228a560ddd15f886d18a1e49b6849d85b698aa4a9c37507fb4fa765e11a12d",
+   "name": "Grinding metal gate",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/grinding-metal-gate-s0683.html"
+  }
+ },
+ "sounds": {
+  "step_walk_1": {
+   "seconds": 0.42,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 0.185,
+     "hold": 0.32,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 180,
+     "gain_db": -14,
+     "decay": 0.05
+    }
+   ]
+  },
+  "step_walk_2": {
+   "seconds": 0.42,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 0.93,
+     "hold": 0.32,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 180,
+     "gain_db": -14,
+     "decay": 0.05
+    }
+   ]
+  },
+  "step_walk_3": {
+   "seconds": 0.42,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 3.035,
+     "hold": 0.32,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 180,
+     "gain_db": -14,
+     "decay": 0.05
+    }
+   ]
+  },
+  "step_walk_4": {
+   "seconds": 0.42,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 5.145,
+     "hold": 0.32,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 180,
+     "gain_db": -14,
+     "decay": 0.05
+    }
+   ]
+  },
+  "step_run_1": {
+   "seconds": 0.34,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel_run",
+     "start": 0.465,
+     "pitch": 0.92,
+     "hold": 0.24,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 220,
+     "gain_db": -8,
+     "decay": 0.06
+    }
+   ]
+  },
+  "step_run_2": {
+   "seconds": 0.34,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel_run",
+     "start": 1.47,
+     "pitch": 0.92,
+     "hold": 0.24,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 220,
+     "gain_db": -8,
+     "decay": 0.06
+    }
+   ]
+  },
+  "step_run_3": {
+   "seconds": 0.34,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel_run",
+     "start": 6.335,
+     "pitch": 0.92,
+     "hold": 0.24,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 220,
+     "gain_db": -8,
+     "decay": 0.06
+    }
+   ]
+  },
+  "step_run_4": {
+   "seconds": 0.34,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel_run",
+     "start": 5.06,
+     "pitch": 0.92,
+     "hold": 0.24,
+     "release": 0.1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 220,
+     "gain_db": -8,
+     "decay": 0.06
+    }
+   ]
+  },
+  "monster_step_1": {
+   "seconds": 0.6,
+   "mix_filter": {
+    "highpass": 30
+   },
+   "room": {
+    "decay_s": 0.5,
+    "wet_db": -10,
+    "seed": 1
+   },
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 4.41,
+     "pitch": 0.55,
+     "gain_db": -4,
+     "hold": 0.4,
+     "release": 0.15
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 130,
+     "poles": 2,
+     "decay": 0.09,
+     "attack": 0.004
+    },
+    {
+     "type": "tone",
+     "freq": [
+      95,
+      45
+     ],
+     "gain_db": -8,
+     "attack": 0.003,
+     "decay": 0.08
+    }
+   ]
+  },
+  "monster_step_2": {
+   "seconds": 0.6,
+   "mix_filter": {
+    "highpass": 30
+   },
+   "room": {
+    "decay_s": 0.5,
+    "wet_db": -10,
+    "seed": 2
+   },
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 9.28,
+     "pitch": 0.6,
+     "gain_db": -4,
+     "hold": 0.4,
+     "release": 0.15
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 130,
+     "poles": 2,
+     "decay": 0.09,
+     "attack": 0.004
+    },
+    {
+     "type": "tone",
+     "freq": [
+      95,
+      45
+     ],
+     "gain_db": -8,
+     "attack": 0.003,
+     "decay": 0.08
+    }
+   ]
+  },
+  "monster_step_3": {
+   "seconds": 0.6,
+   "mix_filter": {
+    "highpass": 30
+   },
+   "room": {
+    "decay_s": 0.5,
+    "wet_db": -10,
+    "seed": 3
+   },
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 14.12,
+     "pitch": 0.52,
+     "gain_db": -4,
+     "hold": 0.4,
+     "release": 0.15
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 130,
+     "poles": 2,
+     "decay": 0.09,
+     "attack": 0.004
+    },
+    {
+     "type": "tone",
+     "freq": [
+      95,
+      45
+     ],
+     "gain_db": -8,
+     "attack": 0.003,
+     "decay": 0.08
+    }
+   ]
+  },
+  "monster_step_4": {
+   "seconds": 0.6,
+   "mix_filter": {
+    "highpass": 30
+   },
+   "room": {
+    "decay_s": 0.5,
+    "wet_db": -10,
+    "seed": 4
+   },
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 6.535,
+     "pitch": 0.58,
+     "gain_db": -4,
+     "hold": 0.4,
+     "release": 0.15
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 130,
+     "poles": 2,
+     "decay": 0.09,
+     "attack": 0.004
+    },
+    {
+     "type": "tone",
+     "freq": [
+      95,
+      45
+     ],
+     "gain_db": -8,
+     "attack": 0.003,
+     "decay": 0.08
+    }
+   ]
+  },
+  "lamp_click": {
+   "seconds": 0.18,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "switch",
+     "start": 0.255,
+     "hold": 0.12,
+     "release": 0.05
+    }
+   ]
+  },
+  "lamp_loop": {
+   "seconds": 3.0,
+   "loop": true,
+   "crossfade_s": 0.5,
+   "layers": [
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 3500,
+     "lowpass": 6500,
+     "poles": 2
+    },
+    {
+     "type": "tone",
+     "freq": [
+      100,
+      100
+     ],
+     "gain_db": -18,
+     "envelope": false
+    }
+   ]
+  },
+  "generator_loop": {
+   "seconds": 6.0,
+   "loop": true,
+   "crossfade_s": 1.0,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "diesel",
+     "start": 18.0,
+     "envelope": false
+    }
+   ]
+  },
+  "generator_start": {
+   "seconds": 3.4,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "starter",
+     "start": 4.9,
+     "hold": 1.5,
+     "release": 0.25
+    },
+    {
+     "type": "sample",
+     "source": "diesel",
+     "start": 0.8,
+     "at": 1.4,
+     "attack": 0.3,
+     "hold": 1.5,
+     "release": 0.5
+    }
+   ]
+  },
+  "generator_stop": {
+   "seconds": 2.6,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "diesel",
+     "start": 30.0,
+     "pitch": 0.8,
+     "decay": 0.7
+    },
+    {
+     "type": "sample",
+     "source": "diesel",
+     "start": 31.0,
+     "pitch": 0.55,
+     "gain_db": -3,
+     "at": 0.5,
+     "attack": 0.3,
+     "decay": 0.5,
+     "hold": 1.6,
+     "release": 0.4
+    },
+    {
+     "type": "clicks",
+     "rate": 7,
+     "jitter": 0.3,
+     "click_s": 0.05,
+     "lowpass": 700,
+     "gain_db": -14,
+     "at": 0.7,
+     "decay": 0.6
+    }
+   ]
+  },
+  "can_pickup": {
+   "seconds": 0.8,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "tin",
+     "start": 0.0,
+     "pitch": 0.7,
+     "hold": 0.6,
+     "release": 0.15
+    }
+   ]
+  },
+  "can_pour": {
+   "seconds": 2.4,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "water",
+     "start": 0.3,
+     "pitch": 0.8,
+     "attack": 0.08,
+     "hold": 2.0,
+     "release": 0.35
+    },
+    {
+     "type": "sample",
+     "source": "tin",
+     "start": 0.44,
+     "pitch": 0.6,
+     "gain_db": -12,
+     "hold": 0.3,
+     "release": 0.1
+    }
+   ]
+  },
+  "mine_loop": {
+   "seconds": 16.0,
+   "loop": true,
+   "crossfade_s": 2.0,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "cave",
+     "start": 6.0,
+     "pitch": 0.8,
+     "envelope": false,
+     "lowpass": 1400,
+     "poles": 2
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 110,
+     "poles": 2,
+     "gain_db": -9
+    },
+    {
+     "type": "sample",
+     "source": "drips",
+     "start": 1.55,
+     "at": 3.1,
+     "gain_db": -14,
+     "hold": 0.9,
+     "release": 0.3
+    },
+    {
+     "type": "sample",
+     "source": "drips",
+     "start": 5.84,
+     "pitch": 0.82,
+     "at": 9.7,
+     "gain_db": -18,
+     "hold": 0.9,
+     "release": 0.3
+    },
+    {
+     "type": "sample",
+     "source": "drips",
+     "start": 11.6,
+     "pitch": 1.15,
+     "at": 13.4,
+     "gain_db": -20,
+     "hold": 0.8,
+     "release": 0.3
+    }
+   ],
+   "room": {
+    "decay_s": 1.2,
+    "wet_db": -10
+   }
+  },
+  "monster_loop": {
+   "seconds": 9.0,
+   "loop": true,
+   "crossfade_s": 1.0,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "breath",
+     "start": 8.0,
+     "pitch": 0.68,
+     "envelope": false
+    },
+    {
+     "type": "sample",
+     "source": "zombie_b",
+     "start": 0.2,
+     "pitch": 0.5,
+     "at": 2.6,
+     "gain_db": -12,
+     "attack": 0.3,
+     "hold": 1.6,
+     "release": 0.6
+    },
+    {
+     "type": "sample",
+     "source": "zombie_a",
+     "start": 8.0,
+     "pitch": 0.45,
+     "at": 6.4,
+     "gain_db": -14,
+     "attack": 0.3,
+     "hold": 1.4,
+     "release": 0.6
+    }
+   ]
+  },
+  "monster_alert": {
+   "seconds": 2.4,
+   "room": {
+    "decay_s": 1.4,
+    "wet_db": -8
+   },
+   "layers": [
+    {
+     "type": "sample",
+     "source": "zombie_b",
+     "start": 0.0,
+     "pitch": 0.72,
+     "hold": 1.8,
+     "release": 0.5
+    },
+    {
+     "type": "sample",
+     "source": "zombie_c",
+     "start": 0.0,
+     "pitch": 0.55,
+     "gain_db": -3,
+     "hold": 1.6,
+     "release": 0.5
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 160,
+     "gain_db": -12,
+     "decay": 0.4
+    }
+   ]
+  },
+  "caught": {
+   "seconds": 3.0,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "zombie_c",
+     "start": 0.0,
+     "pitch": 0.8,
+     "hold": 2.0,
+     "release": 0.3
+    },
+    {
+     "type": "sample",
+     "source": "zombie_a",
+     "start": 2.8,
+     "pitch": 0.65,
+     "at": 0.25,
+     "gain_db": -2,
+     "hold": 2.3,
+     "release": 0.4
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 300,
+     "gain_db": -4,
+     "decay": 0.25
+    },
+    {
+     "type": "tone",
+     "freq": [
+      70,
+      30
+     ],
+     "decay": 0.9,
+     "gain_db": -6
+    }
+   ]
+  },
+  "escaped": {
+   "seconds": 5.0,
+   "room": {
+    "decay_s": 0.8,
+    "wet_db": -14
+   },
+   "layers": [
+    {
+     "type": "sample",
+     "source": "gate",
+     "start": 1.0,
+     "hold": 1.2,
+     "release": 0.4,
+     "gain_db": -4
+    },
+    {
+     "type": "sample",
+     "source": "elevator",
+     "start": 9.0,
+     "at": 0.9,
+     "attack": 0.4,
+     "hold": 3.3,
+     "release": 0.7
+    },
+    {
+     "type": "tone",
+     "freq": [
+      880,
+      880
+     ],
+     "harmonics": [
+      [
+       2.76,
+       0.3
+      ]
+     ],
+     "at": 0.5,
+     "decay": 0.5,
+     "gain_db": -16
+    }
+   ]
+  }
+ }
+}

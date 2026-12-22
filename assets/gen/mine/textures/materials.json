@@ -1,0 +1,30 @@
+{
+ "bone": {
+  "alpha": false,
+  "tile_m": 0.7
+ },
+ "gravel": {
+  "alpha": false,
+  "tile_m": 1.5
+ },
+ "paint": {
+  "alpha": false,
+  "tile_m": 0.5
+ },
+ "rock": {
+  "alpha": false,
+  "tile_m": 1.5
+ },
+ "rust": {
+  "alpha": false,
+  "tile_m": 1.0
+ },
+ "skin": {
+  "alpha": false,
+  "tile_m": 0.7
+ },
+ "timber": {
+  "alpha": false,
+  "tile_m": 1.0
+ }
+}

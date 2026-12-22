@@ -1,0 +1,13 @@
+{
+ "header": [
+  "Tickora: the coal mine",
+  "made by Felipe Carvajal Brown",
+  "Brøwn Marcó Studios",
+  "© Felipe Carvajal Brown. All rights reserved."
+ ],
+ "sections": [
+  {"title": "Tools", "entries": [{"name": "Keel", "lines": ["Felipe Carvajal Brown", "GNU AGPL-3.0"]}]},
+  {"title": "Sound", "from": "synth_sources", "path": "specs/mine/synth.json"},
+  {"title": "Textures", "from": "textures", "path": "specs/mine/cc0_textures.json"}
+ ]
+}

@@ -1,17 +1,41 @@
-use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, OnceLock};
 
+use tickora_core::fx::Fx;
 use tickora_render::{
-    Mesh, MeshInstance, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
+    Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3,
+    ShadowResolution, SpotLight,
 };
 
-use crate::component::{Lamp, Player};
-use crate::grid::{CEILING_CM, TILE_CM};
+use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Player};
+use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
 use crate::sim::Mine;
 
 pub const EYE_HEIGHT_CM: f64 = 170.0;
 pub const FOV: f64 = 80.0;
 pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
+pub const FLICKER_FUEL_TICKS: u32 = 300;
+pub const MAX_LIT_LAMPS: usize = 9;
+pub const SHADOWED_LAMPS: usize = 1;
+
+const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
+const TILE: f64 = TILE_CM as f64;
+const SIGHT_STEP_CM: f64 = 20.0;
+const BEHIND_MARGIN_CM: f64 = 260.0;
+const SIDE_MARGIN_CM: f64 = 340.0;
+const WEDGE_SLOPE: f64 = 1.2;
+const STEEP_PITCH: f64 = 35.0;
+
+const LAMP_HEIGHT_CM: f64 = 207.0;
+const LAMP_RADIUS_CM: f64 = 520.0;
+const LAMP_INTENSITY: f32 = 22.0;
+const GLOW_HEIGHT_CM: f64 = 201.0;
+const GLOW_RADIUS_CM: f64 = 390.0;
+
+const TORCH_RIGHT_CM: f64 = 18.0;
+const TORCH_DOWN_CM: f64 = 16.0;
+const TORCH_RADIUS_CM: f64 = 2_000.0;
+const TORCH_INTENSITY: f32 = 11.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -38,95 +62,564 @@ pub fn eye(mine: &Mine) -> Eye {
 }
 
 pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
-    let near =
-        |x: f64, y: f64| (x - eye.location[0]).hypot(y - eye.location[1]) <= DRAW_DISTANCE_CM;
-    let slab = Arc::new(box_mesh([f64::from(TILE_CM), f64::from(TILE_CM), 10.0]));
-    let rock = Arc::new(box_mesh([
-        f64::from(TILE_CM),
-        f64::from(TILE_CM),
-        f64::from(CEILING_CM),
-    ]));
-    let grid = mine.grid();
-    let mut instances = Vec::new();
-    for tile in grid.tiles() {
-        let centre = grid.centre(tile);
-        let (x, y) = (centre.x.to_f64(), centre.y.to_f64());
-        if !near(x, y) {
-            continue;
-        }
-        if grid.is_rock(tile) {
-            instances.push(MeshInstance::new(rock.clone(), [x, y, 0.0]));
-        } else {
-            instances.push(MeshInstance::new(slab.clone(), [x, y, -10.0]));
-            instances.push(MeshInstance::new(
-                slab.clone(),
-                [x, y, f64::from(CEILING_CM)],
-            ));
+    let generator: &Generator = mine.get(mine.generator());
+    let lamp: &Lamp = mine.get(mine.player());
+    staged(mine, tick, eye, *generator, lamp.on)
+}
+
+pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: bool) -> Scene3 {
+    let assets = assets();
+    let seen = tiles_in_sight(mine.grid(), eye);
+    let mut frame = Frame {
+        assets,
+        mine,
+        eye,
+        instances: Vec::new(),
+        lights: Vec::new(),
+        spots: Vec::new(),
+    };
+    for &tile in &seen {
+        if frame.in_view(tile) {
+            frame.tunnel(tile);
         }
     }
-    let lamp: &Lamp = mine.get(mine.player());
+    frame.torch(lamp_on);
+    frame.ceiling_lamps(&seen, generator, tick);
+    frame.generator(&seen, generator);
+    frame.lift(&seen);
+    frame.cans(&seen);
+    frame.monster(&seen);
     Scene3 {
         background: [0, 0, 0, 255],
-        ambient: [0.02; 3],
+        ambient: AMBIENT,
         exposure: 1.0,
         white_point: 11.2,
-        instances,
-        lights: vec![PointLight {
-            location: eye.location,
-            color: [1.0, 0.85, 0.6],
-            intensity: if lamp.on { 4.0 } else { 1.0 },
-            attenuation_radius: 1_200.0,
-            falloff_pow: 2.0,
-            specular_color: None,
-            cast_specular: true,
-        }],
-        spots: Vec::new(),
-        textures: BTreeMap::new(),
+        instances: frame.instances,
+        lights: frame.lights,
+        spots: frame.spots,
+        textures: assets.textures.clone(),
         gobos: BTreeMap::new(),
-        materials: BTreeMap::new(),
+        materials: assets.materials.clone(),
         tick,
         camera: eye.camera(),
     }
 }
 
-pub fn box_mesh(size: [f64; 3]) -> Mesh {
-    let half = [size[0] / 2.0, size[1] / 2.0];
-    let mut primitive = Primitive {
-        material: "grey".to_string(),
-        base_color: [0.4, 0.4, 0.42, 1.0],
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        indices: Vec::new(),
-    };
-    for axis in 0..3 {
-        for sign in [-1.0_f64, 1.0] {
-            let mut normal = [0.0_f32; 3];
-            normal[axis] = sign as f32;
-            let (a, b) = ((axis + 1) % 3, (axis + 2) % 3);
-            let first = primitive.positions.len() as u32;
-            for (u, v) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-                let mut unit = [0.0_f64; 3];
-                unit[axis] = sign;
-                unit[a] = u;
-                unit[b] = v;
-                primitive.positions.push([
-                    (unit[0] * half[0]) as f32,
-                    (unit[1] * half[1]) as f32,
-                    ((unit[2] + 1.0) / 2.0 * size[2]) as f32,
-                ]);
-                primitive.normals.push(normal);
-                primitive
-                    .uvs
-                    .push([(u as f32 + 1.0) / 2.0, (v as f32 + 1.0) / 2.0]);
-            }
-            primitive
-                .indices
-                .extend([0, 1, 2, 0, 2, 3].map(|index| first + index));
+struct Frame<'a> {
+    assets: &'static Assets,
+    mine: &'a Mine,
+    eye: Eye,
+    instances: Vec<MeshInstance>,
+    lights: Vec<PointLight>,
+    spots: Vec<SpotLight>,
+}
+
+impl Frame<'_> {
+    fn grid(&self) -> &Grid {
+        self.mine.grid()
+    }
+
+    fn in_view(&self, tile: Tile) -> bool {
+        if self.eye.pitch.abs() > STEEP_PITCH {
+            return true;
+        }
+        let [x, y] = centre(self.grid(), tile);
+        let (dx, dy) = (x - self.eye.location[0], y - self.eye.location[1]);
+        let (sin, cos) = self.eye.yaw.to_radians().sin_cos();
+        let forward = dx * cos + dy * sin;
+        let side = dy * cos - dx * sin;
+        forward > -BEHIND_MARGIN_CM && side.abs() < forward.max(0.0) * WEDGE_SLOPE + SIDE_MARGIN_CM
+    }
+
+    fn place(&mut self, mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64) {
+        let mut instance = MeshInstance::new(mesh.clone(), location);
+        instance.rotation = Rotator::new(0.0, yaw, 0.0);
+        self.instances.push(instance);
+    }
+
+    fn glowing(&mut self, mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64, color: [f32; 4]) {
+        self.place(mesh, location, yaw);
+        if let Some(instance) = self.instances.last_mut() {
+            instance.color = Some(color);
         }
     }
-    Mesh {
-        name: "box".to_string(),
-        primitives: vec![primitive],
+
+    fn point(&mut self, location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) {
+        self.lights.push(PointLight {
+            location,
+            color,
+            intensity,
+            attenuation_radius: radius,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+        });
+    }
+
+    fn tunnel(&mut self, tile: Tile) {
+        let assets = self.assets;
+        let [x, y] = centre(self.grid(), tile);
+        let noise = hash(tile, 0);
+        let along = tunnel_yaw(self.grid(), tile);
+        match along {
+            Some(yaw) => self.place(&assets.floor_track, [x, y, 0.0], yaw),
+            None => self.place(&assets.floor_plain, [x, y, 0.0], quarter(noise >> 3)),
+        }
+        let ceiling = &assets.ceilings[noise as usize % assets.ceilings.len()];
+        self.place(ceiling, [x, y, 0.0], quarter(noise >> 7));
+        for (side, neighbour) in tile.neighbours().into_iter().enumerate() {
+            if !self.grid().is_rock(neighbour) {
+                continue;
+            }
+            let [nx, ny] = centre(self.grid(), neighbour);
+            let wall = hash(tile, 1 + side as u64) as usize % assets.walls.len();
+            let inward = (y - ny).atan2(x - nx).to_degrees();
+            self.place(
+                &assets.walls[wall],
+                [(x + nx) / 2.0, (y + ny) / 2.0, 0.0],
+                inward,
+            );
+        }
+        let lamp = self.grid().cell(tile) == b'o';
+        let spaced = straight(self.grid(), tile) && (tile.row + tile.column) % 2 == 0;
+        if lamp || spaced {
+            self.place(&assets.frame, [x, y, 0.0], along.unwrap_or(0.0));
+        }
+    }
+
+    fn torch(&mut self, on: bool) {
+        let eye = self.eye;
+        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 650.0);
+        if !on {
+            return;
+        }
+        let [_, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+        let location =
+            [0, 1, 2].map(|i| eye.location[i] + right[i] * TORCH_RIGHT_CM - up[i] * TORCH_DOWN_CM);
+        let mut beam = SpotLight::new(location, Rotator::new(eye.pitch + 0.8, eye.yaw - 0.8, 0.0));
+        beam.color = [1.0, 0.84, 0.58];
+        beam.intensity = TORCH_INTENSITY;
+        beam.attenuation_radius = TORCH_RADIUS_CM;
+        beam.fov = 68.0;
+        beam.spot_falloff_pow = 0.8;
+        beam.cast_shadows = true;
+        beam.shadow_resolution = ShadowResolution::Medium;
+        self.spots.push(beam);
+        self.point(eye.location, [1.0, 0.82, 0.55], 0.45, 450.0);
+    }
+
+    fn ceiling_lamps(&mut self, seen: &[Tile], generator: Generator, tick: u64) {
+        let assets = self.assets;
+        let mut lamps: Vec<(f64, Tile)> = seen
+            .iter()
+            .filter(|tile| self.grid().cell(**tile) == b'o')
+            .map(|&tile| {
+                let [x, y] = centre(self.grid(), tile);
+                let distance = (x - self.eye.location[0]).hypot(y - self.eye.location[1]);
+                (distance, tile)
+            })
+            .collect();
+        lamps.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        for (index, &(_, tile)) in lamps.iter().enumerate() {
+            let [x, y] = centre(self.grid(), tile);
+            let top = f64::from(CEILING_CM);
+            let power = if index < MAX_LIT_LAMPS {
+                lamp_power(generator, tile, tick)
+            } else {
+                0.0
+            };
+            if self.in_view(tile) {
+                self.place(&assets.lamp, [x, y, top], 0.0);
+                let bulb = if generator.running {
+                    let shine = power.max(0.05);
+                    [30.0 * shine, 22.0 * shine, 12.0 * shine, 1.0]
+                } else {
+                    [0.25, 0.25, 0.25, 1.0]
+                };
+                self.glowing(&assets.lamp_bulb, [x, y, top], 0.0, bulb);
+            }
+            if power <= 0.0 {
+                continue;
+            }
+            let mut spot = SpotLight::new([x, y, LAMP_HEIGHT_CM], Rotator::new(-90.0, 0.0, 0.0));
+            spot.color = [1.0, 0.78, 0.45];
+            spot.intensity = LAMP_INTENSITY * power;
+            spot.attenuation_radius = LAMP_RADIUS_CM;
+            spot.fov = 165.0;
+            spot.spot_falloff_pow = 1.1;
+            spot.cast_shadows = index < SHADOWED_LAMPS;
+            spot.shadow_resolution = ShadowResolution::Low;
+            self.spots.push(spot);
+            self.point(
+                [x, y, GLOW_HEIGHT_CM],
+                [1.0, 0.75, 0.4],
+                1.3 * power,
+                GLOW_RADIUS_CM,
+            );
+        }
+    }
+
+    fn generator(&mut self, seen: &[Tile], generator: Generator) {
+        let at = self.mine.location(self.mine.generator());
+        let tile = self.grid().tile_at(at.x, at.y);
+        if !seen.contains(&tile) {
+            return;
+        }
+        let assets = self.assets;
+        let [x, y] = [at.x.to_f64(), at.y.to_f64()];
+        let facing = opening_yaw(self.grid(), tile);
+        let yaw = facing + 90.0;
+        self.place(&assets.generator, [x, y, 0.0], yaw);
+        let (led, color, intensity) = if generator.running {
+            ([0.3, 20.0, 2.0, 1.0], [0.8, 1.0, 0.75], 1.3)
+        } else {
+            ([9.0, 0.3, 0.2, 1.0], [1.0, 0.15, 0.1], 0.35)
+        };
+        self.glowing(&assets.generator_led, [x, y, 0.0], yaw, led);
+        let (sin, cos) = facing.to_radians().sin_cos();
+        self.point(
+            [x + cos * 80.0, y + sin * 80.0, 140.0],
+            color,
+            intensity,
+            240.0,
+        );
+    }
+
+    fn lift(&mut self, seen: &[Tile]) {
+        let at = self.mine.location(self.mine.lift());
+        let tile = self.grid().tile_at(at.x, at.y);
+        if !seen.contains(&tile) {
+            return;
+        }
+        let [x, y] = [at.x.to_f64(), at.y.to_f64()];
+        let yaw = opening_yaw(self.grid(), tile);
+        let assets = self.assets;
+        self.place(&assets.lift, [x, y, 0.0], yaw);
+        self.point([x, y, 195.0], [0.5, 0.72, 1.0], 2.2, 420.0);
+    }
+
+    fn cans(&mut self, seen: &[Tile]) {
+        let mine = self.mine;
+        let assets = self.assets;
+        for (entity, can) in mine.world().query::<FuelCan>() {
+            if can.ticks == 0 {
+                continue;
+            }
+            let at = mine.location(entity);
+            let tile = mine.grid().tile_at(at.x, at.y);
+            if seen.contains(&tile) {
+                let yaw = f64::from((hash(tile, 9) % 360) as u32);
+                self.place(&assets.fuel_can, [at.x.to_f64(), at.y.to_f64(), 0.0], yaw);
+            }
+        }
+    }
+
+    fn monster(&mut self, seen: &[Tile]) {
+        let at = self.mine.location(self.mine.monster());
+        let tile = self.grid().tile_at(at.x, at.y);
+        if !seen.contains(&tile) {
+            return;
+        }
+        let assets = self.assets;
+        let monster: &Monster = self.mine.get(self.mine.monster());
+        let [x, y] = [at.x.to_f64(), at.y.to_f64()];
+        let [fx, fy] = centre(self.grid(), monster.facing);
+        let (to_x, to_y) = if (fx - x).hypot(fy - y) > 1.0 {
+            (fx - x, fy - y)
+        } else {
+            (self.eye.location[0] - x, self.eye.location[1] - y)
+        };
+        let travelled = (at.x.floor_to_int() + at.y.floor_to_int()).unsigned_abs();
+        let mesh = if monster.mode == Mode::Hunt {
+            &assets.monster_reach[(travelled / 60) as usize % assets.monster_reach.len()]
+        } else {
+            &assets.monster_walk[(travelled / 40) as usize % assets.monster_walk.len()]
+        };
+        self.place(mesh, [x, y, 0.0], to_y.atan2(to_x).to_degrees());
+    }
+}
+
+fn lamp_power(generator: Generator, tile: Tile, tick: u64) -> f32 {
+    if !generator.running {
+        return 0.0;
+    }
+    if generator.fuel > FLICKER_FUEL_TICKS {
+        return 1.0;
+    }
+    [0.0, 0.12, 0.55, 1.0][(hash(tile, tick / 5) % 4) as usize]
+}
+
+fn hash(tile: Tile, salt: u64) -> u64 {
+    let mut value = (tile.row as u64)
+        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        .wrapping_add((tile.column as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F))
+        .wrapping_add(salt.wrapping_mul(0x1656_67B1_9E37_79F9));
+    value ^= value >> 31;
+    value = value.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value ^ (value >> 29)
+}
+
+fn quarter(value: u64) -> f64 {
+    f64::from((value % 4) as u32) * 90.0
+}
+
+fn centre(grid: &Grid, tile: Tile) -> [f64; 2] {
+    let at = grid.centre(tile);
+    [at.x.to_f64(), at.y.to_f64()]
+}
+
+fn open_sides(grid: &Grid, tile: Tile) -> [bool; 4] {
+    tile.neighbours().map(|next| !grid.is_rock(next))
+}
+
+fn tunnel_yaw(grid: &Grid, tile: Tile) -> Option<f64> {
+    let [up, right, down, left] = open_sides(grid, tile);
+    if up && down {
+        Some(0.0)
+    } else if left && right {
+        Some(90.0)
+    } else {
+        None
+    }
+}
+
+fn straight(grid: &Grid, tile: Tile) -> bool {
+    matches!(
+        open_sides(grid, tile),
+        [true, false, true, false] | [false, true, false, true]
+    )
+}
+
+fn opening_yaw(grid: &Grid, tile: Tile) -> f64 {
+    let [x, y] = centre(grid, tile);
+    tile.neighbours()
+        .into_iter()
+        .find(|next| !grid.blocks_walking(*next))
+        .map_or(0.0, |next| {
+            let [nx, ny] = centre(grid, next);
+            (ny - y).atan2(nx - x).to_degrees()
+        })
+}
+
+fn tile_under(grid: &Grid, x: f64, y: f64) -> Tile {
+    let whole = |value: f64| Fx::from_int(value.floor() as i32);
+    grid.tile_at(whole(x), whole(y))
+}
+
+fn tiles_in_sight(grid: &Grid, eye: Eye) -> Vec<Tile> {
+    let from = [eye.location[0], eye.location[1]];
+    let start = tile_under(grid, from[0], from[1]);
+    let near = |tile: Tile| {
+        let [x, y] = centre(grid, tile);
+        (x - from[0]).hypot(y - from[1]) <= DRAW_DISTANCE_CM
+    };
+    let mut reached = BTreeSet::from([start]);
+    let mut queue = vec![start];
+    let mut seen = Vec::new();
+    while let Some(tile) = queue.pop() {
+        if tile == start || visible(grid, from, tile) {
+            seen.push(tile);
+        }
+        for next in tile.neighbours() {
+            if !grid.is_rock(next) && near(next) && reached.insert(next) {
+                queue.push(next);
+            }
+        }
+    }
+    seen.sort();
+    seen
+}
+
+fn visible(grid: &Grid, from: [f64; 2], tile: Tile) -> bool {
+    let [x, y] = centre(grid, tile);
+    let reach = TILE / 2.0 - 5.0;
+    [0.0, -reach, reach].into_iter().any(|dx| {
+        [0.0, -reach, reach]
+            .into_iter()
+            .any(|dy| clear(grid, from, [x + dx, y + dy]))
+    })
+}
+
+fn clear(grid: &Grid, from: [f64; 2], to: [f64; 2]) -> bool {
+    let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+    let steps = (dx.hypot(dy) / SIGHT_STEP_CM).ceil() as u32;
+    (1..steps).all(|step| {
+        let along = f64::from(step) / f64::from(steps);
+        !grid.is_rock(tile_under(grid, from[0] + dx * along, from[1] + dy * along))
+    })
+}
+
+struct Assets {
+    floor_track: Arc<Mesh>,
+    floor_plain: Arc<Mesh>,
+    walls: [Arc<Mesh>; 3],
+    ceilings: [Arc<Mesh>; 2],
+    frame: Arc<Mesh>,
+    lamp: Arc<Mesh>,
+    lamp_bulb: Arc<Mesh>,
+    generator: Arc<Mesh>,
+    generator_led: Arc<Mesh>,
+    fuel_can: Arc<Mesh>,
+    lift: Arc<Mesh>,
+    monster_walk: [Arc<Mesh>; 4],
+    monster_reach: [Arc<Mesh>; 2],
+    textures: BTreeMap<String, Arc<Image>>,
+    materials: BTreeMap<String, Material>,
+}
+
+macro_rules! mesh {
+    ($name:literal) => {
+        load_mesh(
+            $name,
+            include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
+        )
+    };
+}
+
+macro_rules! texture {
+    ($name:literal) => {
+        (
+            $name.to_string(),
+            load_texture(
+                $name,
+                include_bytes!(concat!("../../../assets/gen/mine/textures/", $name, ".png")),
+            ),
+        )
+    };
+}
+
+fn load_mesh(name: &str, bytes: &[u8]) -> Arc<Mesh> {
+    let mut mesh =
+        Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
+    for primitive in &mut mesh.primitives {
+        if primitive.material == "eye" {
+            primitive.base_color = [40.0, 30.0, 14.0, 1.0];
+        }
+    }
+    Arc::new(mesh)
+}
+
+fn load_texture(name: &str, bytes: &[u8]) -> Arc<Image> {
+    Arc::new(Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded {name}.png: {e}")))
+}
+
+fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
+    let shine = Material {
+        specular: [specular; 3],
+        specular_power: power,
+    };
+    (name.to_string(), shine)
+}
+
+fn assets() -> &'static Assets {
+    static ASSETS: OnceLock<Assets> = OnceLock::new();
+    ASSETS.get_or_init(|| Assets {
+        floor_track: mesh!("floor_track"),
+        floor_plain: mesh!("floor_plain"),
+        walls: [mesh!("wall_a"), mesh!("wall_b"), mesh!("wall_c")],
+        ceilings: [mesh!("ceiling_a"), mesh!("ceiling_b")],
+        frame: mesh!("frame"),
+        lamp: mesh!("lamp"),
+        lamp_bulb: mesh!("lamp_bulb"),
+        generator: mesh!("generator"),
+        generator_led: mesh!("generator_led"),
+        fuel_can: mesh!("fuel_can"),
+        lift: mesh!("lift"),
+        monster_walk: [
+            mesh!("monster_walk0"),
+            mesh!("monster_walk1"),
+            mesh!("monster_walk2"),
+            mesh!("monster_walk3"),
+        ],
+        monster_reach: [mesh!("monster_reach0"), mesh!("monster_reach1")],
+        textures: BTreeMap::from([
+            texture!("bone"),
+            texture!("gravel"),
+            texture!("paint"),
+            texture!("rock"),
+            texture!("rust"),
+            texture!("skin"),
+            texture!("timber"),
+        ]),
+        materials: BTreeMap::from([
+            material("rock", 0.035, 0.45),
+            material("gravel", 0.015, 0.35),
+            material("rust", 0.08, 0.55),
+            material("paint", 0.1, 0.55),
+            material("timber", 0.01, 0.3),
+            material("skin", 0.06, 0.45),
+            material("bone", 0.08, 0.5),
+        ]),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tickora_render::ShadowQuality;
+
+    #[test]
+    fn every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap() {
+        let mine = Mine::new(7);
+        let generator = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let mut most = 0;
+        let grid = mine.grid();
+        for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            let [x, y] = centre(grid, tile);
+            for heading in 0..8 {
+                let view = Eye {
+                    location: [x, y, EYE_HEIGHT_CM],
+                    yaw: f64::from(heading) * 45.0,
+                    pitch: 0.0,
+                };
+                let scene = staged(&mine, 0, view, generator, true);
+                scene
+                    .light_bytes(&scene.camera, ShadowQuality::default())
+                    .unwrap();
+                let triangles: usize = scene
+                    .instances
+                    .iter()
+                    .map(|instance| instance.mesh.triangle_count())
+                    .sum();
+                most = most.max(triangles);
+            }
+        }
+        println!("the heaviest frame has {most} triangles");
+        assert!(most < 25_000, "{most} triangles");
+    }
+
+    #[test]
+    fn lamps_die_with_the_generator_and_flicker_near_the_end() {
+        let tile = Tile::new(3, 3);
+        let off = Generator {
+            running: false,
+            fuel: 1_000,
+        };
+        let full = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let low = Generator {
+            running: true,
+            fuel: 100,
+        };
+        assert_eq!(lamp_power(off, tile, 0), 0.0);
+        assert_eq!(lamp_power(full, tile, 0), 1.0);
+        let flicker: BTreeSet<u32> = (0..300)
+            .map(|tick| lamp_power(low, tile, tick).to_bits())
+            .collect();
+        assert!(flicker.len() > 1);
+        assert_eq!(lamp_power(low, tile, 40), lamp_power(low, tile, 40));
+    }
+
+    #[test]
+    fn rock_hides_what_is_behind_it() {
+        let grid = Grid::parse("#####\n#S#M#\n#.#.#\n#G#L#\n#####\n").unwrap();
+        let [x, y] = centre(&grid, Tile::new(1, 1));
+        assert!(visible(&grid, [x, y], Tile::new(2, 1)));
+        assert!(!visible(&grid, [x, y], Tile::new(1, 3)));
     }
 }

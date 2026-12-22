@@ -1,0 +1,88 @@
+{
+ "out": "assets/gen/mine/textures",
+ "source_root": "work/cc0",
+ "size": 128,
+ "materials": {
+  "rock": {
+   "asset": "rock_face_03",
+   "tile_m": 1.5,
+   "saturation": 0.12,
+   "contrast": 1.7,
+   "height_shade": 0.35,
+   "ao": 0.6,
+   "tint": [
+    0.8,
+    0.8,
+    0.84
+   ]
+  },
+  "gravel": {
+   "asset": "rocks_ground_02",
+   "tile_m": 1.5,
+   "saturation": 0.35,
+   "contrast": 1.0,
+   "ao": 0.6,
+   "tint": [
+    0.82,
+    0.76,
+    0.7
+   ]
+  },
+  "timber": {
+   "asset": "rough_wood",
+   "tile_m": 1.0,
+   "saturation": 1.0,
+   "contrast": 1.3,
+   "ao": 0.6,
+   "tint": [
+    0.98,
+    0.8,
+    0.6
+   ]
+  },
+  "rust": {
+   "asset": "rusty_metal_02",
+   "tile_m": 1.0,
+   "saturation": 0.7,
+   "contrast": 0.6,
+   "tint": [
+    0.55,
+    0.46,
+    0.4
+   ]
+  },
+  "paint": {
+   "asset": "rusty_metal_02",
+   "tile_m": 0.5,
+   "saturation": 0.9,
+   "contrast": 0.6,
+   "tint": [
+    0.85,
+    0.32,
+    0.2
+   ]
+  },
+  "skin": {
+   "asset": "rusty_metal_02",
+   "tile_m": 0.7,
+   "saturation": 0.2,
+   "contrast": 0.8,
+   "tint": [
+    0.6,
+    0.55,
+    0.53
+   ]
+  },
+  "bone": {
+   "asset": "rusty_metal_02",
+   "tile_m": 0.7,
+   "saturation": 0.15,
+   "contrast": 0.3,
+   "tint": [
+    0.62,
+    0.56,
+    0.45
+   ]
+  }
+ }
+}
