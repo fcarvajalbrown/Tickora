@@ -80,7 +80,7 @@ def expanded(spec):
 def build(spec_dir, out):
     meshkit, parts = meshkit_modules()
     pieces = load(spec_dir, "pieces")
-    placements = load(spec_dir, "placements")
+    placements = load(spec_dir, "placements") if (spec_dir / "placements.json").exists() else None
     (out / "meshes").mkdir(parents=True, exist_ok=True)
     meshes, piece_meshes = {}, {}
     for piece in sorted(pieces):
@@ -88,30 +88,35 @@ def build(spec_dir, out):
         piece_meshes[piece] = []
         for group, mesh in sorted(parts.build_piece(expanded(spec)).items()):
             name = piece if group == "main" else f"{piece}_{group}"
-            meshkit.write_glb(mesh, out / "meshes" / f"{name}.glb")
+            meshkit.write_glb(mesh, out / "meshes" / f"{name}.glb", spec.get("uv_tile", meshkit.UV_TILE_METRES), spec.get("uv_axes"))
             meshes[name] = {
                 "name": name, "files": [f"meshes/{name}.glb"], "piece": piece, "collision": spec.get("collision", "none"),
                 "instance": spec.get("instance", False), "materials": sorted(mesh.merged().keys()), "triangles": mesh.triangle_count(),
             }
             piece_meshes[piece].append(name)
-    instanced = {piece: spec.get("instance", False) for piece, spec in pieces.items()}
-    rows = placement_rows(placements, instanced) + anchor_rows(placements.get("anchors", {}), placements.get("forward_deg", -90.0))
-    unknown = sorted({row["piece"] for row in rows if not row["piece"].startswith("anchor_") and row["piece"] not in pieces})
-    if unknown:
-        raise SystemExit(f"placements name unknown pieces: {unknown}")
-    with (out / "layout.csv").open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle, lineterminator="\n")
-        writer.writerow(COLUMNS)
-        for row in rows:
-            writer.writerow(csv_row(row))
+    rows = write_layout(pieces, placements, out / "layout.csv") if placements is not None else []
     manifest = {"meshes": meshes, "pieces": piece_meshes}
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     return meshes, rows
 
 
+def write_layout(pieces, placements, path):
+    instanced = {piece: spec.get("instance", False) for piece, spec in pieces.items()}
+    rows = placement_rows(placements, instanced) + anchor_rows(placements.get("anchors", {}), placements.get("forward_deg", -90.0))
+    unknown = sorted({row["piece"] for row in rows if not row["piece"].startswith("anchor_") and row["piece"] not in pieces})
+    if unknown:
+        raise SystemExit(f"placements name unknown pieces: {unknown}")
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle, lineterminator="\n")
+        writer.writerow(COLUMNS)
+        for row in rows:
+            writer.writerow(csv_row(row))
+    return rows
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build an interior from meshkit pieces and a placement list: GLBs, layout.csv (meshkit's Unreal convention) and manifest.json.")
-    parser.add_argument("--spec", type=Path, required=True, help="folder with pieces.json and placements.json")
+    parser.add_argument("--spec", type=Path, required=True, help="folder with pieces.json and, for a layout.csv, placements.json")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     meshes, rows = build(args.spec, args.out)

@@ -1,7 +1,9 @@
 import math
+import random
 
 import numpy as np
 
+import creature
 import meshkit as mk
 
 SIDING_PITCH = 0.14
@@ -101,7 +103,54 @@ def make_roof(p):
     return mesh.include(flat, mk.rotation_x(pitch))
 
 
+def relief_grid(p):
+    rng = random.Random(int(p["seed"]))
+    width, height = p["size"]
+    columns, rows = p["cells"]
+    jitter = float(p.get("jitter", 0.3))
+    points = []
+    for j in range(rows + 1):
+        for i in range(columns + 1):
+            u, v, depth = i / columns, j / rows, 0.0
+            if 0 < i < columns and 0 < j < rows:
+                u += rng.uniform(-jitter, jitter) / columns
+                v += rng.uniform(-jitter, jitter) / rows
+                depth = p["depth"] * rng.uniform(0.2, 1.0)
+            points.append((round((u - 0.5) * width, 2), round(v * height, 2), round(depth, 2)))
+    front = []
+    for j in range(rows):
+        for i in range(columns):
+            a = j * (columns + 1) + i
+            b, c, d = a + 1, a + columns + 2, a + columns + 1
+            front += [(a, b, c), (a, c, d)] if rng.random() < 0.5 else [(a, b, d), (b, c, d)]
+    return points, front
+
+
+def make_relief(p):
+    points, front = relief_grid(p)
+    height = p["size"][1]
+    back = float(p.get("back", 0.5))
+    if p["plane"] == "wall":
+        placed = [(depth, u, v) for u, v, depth in points] + [(-back, 0.0, height / 2)]
+        faces = front
+    else:
+        ceiling = float(p["z"])
+        placed = [(u, v - height / 2, ceiling - depth) for u, v, depth in points] + [(0.0, 0.0, ceiling + back)]
+        faces = [(a, c, b) for a, b, c in front]
+    edges = {(face[k], face[(k + 1) % 3]) for face in faces for k in range(3)}
+    apex = len(placed) - 1
+    skirt = [(b, a, apex) for a, b in sorted(edges) if (b, a) not in edges]
+    triangles = np.array([[placed[index] for index in face] for face in faces + skirt], dtype=float)
+    return mk.Mesh().add(p["m"], triangles)
+
+
+def make_creature(p):
+    return creature.build(p)
+
+
 BUILDERS = {
+    "relief": make_relief,
+    "creature": make_creature,
     "box": make_box,
     "cyl": make_cyl,
     "extrude": make_extrude,

@@ -1,0 +1,342 @@
+{
+ "meshes": {
+  "ceiling_a": {
+   "collision": "none",
+   "files": [
+    "meshes/ceiling_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "ceiling_a",
+   "piece": "ceiling_a",
+   "triangles": 48
+  },
+  "ceiling_b": {
+   "collision": "none",
+   "files": [
+    "meshes/ceiling_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "ceiling_b",
+   "piece": "ceiling_b",
+   "triangles": 48
+  },
+  "floor_plain": {
+   "collision": "none",
+   "files": [
+    "meshes/floor_plain.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel",
+    "rock"
+   ],
+   "name": "floor_plain",
+   "piece": "floor_plain",
+   "triangles": 60
+  },
+  "floor_track": {
+   "collision": "none",
+   "files": [
+    "meshes/floor_track.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel",
+    "rust",
+    "timber"
+   ],
+   "name": "floor_track",
+   "piece": "floor_track",
+   "triangles": 84
+  },
+  "frame": {
+   "collision": "none",
+   "files": [
+    "meshes/frame.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "frame",
+   "piece": "frame",
+   "triangles": 108
+  },
+  "fuel_can": {
+   "collision": "none",
+   "files": [
+    "meshes/fuel_can.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "paint",
+    "rust"
+   ],
+   "name": "fuel_can",
+   "piece": "fuel_can",
+   "triangles": 80
+  },
+  "generator": {
+   "collision": "none",
+   "files": [
+    "meshes/generator.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "paint",
+    "rust",
+    "timber"
+   ],
+   "name": "generator",
+   "piece": "generator",
+   "triangles": 216
+  },
+  "generator_led": {
+   "collision": "none",
+   "files": [
+    "meshes/generator_led.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "generator_led",
+   "piece": "generator",
+   "triangles": 12
+  },
+  "lamp": {
+   "collision": "none",
+   "files": [
+    "meshes/lamp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust"
+   ],
+   "name": "lamp",
+   "piece": "lamp",
+   "triangles": 44
+  },
+  "lamp_bulb": {
+   "collision": "none",
+   "files": [
+    "meshes/lamp_bulb.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "lamp_bulb",
+   "piece": "lamp",
+   "triangles": 24
+  },
+  "lift": {
+   "collision": "none",
+   "files": [
+    "meshes/lift.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "paint",
+    "rust",
+    "timber"
+   ],
+   "name": "lift",
+   "piece": "lift",
+   "triangles": 296
+  },
+  "monster_reach0": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_reach0.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "eye",
+    "skin"
+   ],
+   "name": "monster_reach0",
+   "piece": "monster_reach0",
+   "triangles": 744
+  },
+  "monster_reach1": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_reach1.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "eye",
+    "skin"
+   ],
+   "name": "monster_reach1",
+   "piece": "monster_reach1",
+   "triangles": 744
+  },
+  "monster_walk0": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_walk0.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "eye",
+    "skin"
+   ],
+   "name": "monster_walk0",
+   "piece": "monster_walk0",
+   "triangles": 744
+  },
+  "monster_walk1": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_walk1.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "eye",
+    "skin"
+   ],
+   "name": "monster_walk1",
+   "piece": "monster_walk1",
+   "triangles": 744
+  },
+  "monster_walk2": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_walk2.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "eye",
+    "skin"
+   ],
+   "name": "monster_walk2",
+   "piece": "monster_walk2",
+   "triangles": 744
+  },
+  "monster_walk3": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_walk3.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "eye",
+    "skin"
+   ],
+   "name": "monster_walk3",
+   "piece": "monster_walk3",
+   "triangles": 744
+  },
+  "wall_a": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_a",
+   "piece": "wall_a",
+   "triangles": 58
+  },
+  "wall_b": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_b",
+   "piece": "wall_b",
+   "triangles": 58
+  },
+  "wall_c": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_c",
+   "piece": "wall_c",
+   "triangles": 58
+  }
+ },
+ "pieces": {
+  "ceiling_a": [
+   "ceiling_a"
+  ],
+  "ceiling_b": [
+   "ceiling_b"
+  ],
+  "floor_plain": [
+   "floor_plain"
+  ],
+  "floor_track": [
+   "floor_track"
+  ],
+  "frame": [
+   "frame"
+  ],
+  "fuel_can": [
+   "fuel_can"
+  ],
+  "generator": [
+   "generator_led",
+   "generator"
+  ],
+  "lamp": [
+   "lamp_bulb",
+   "lamp"
+  ],
+  "lift": [
+   "lift"
+  ],
+  "monster_reach0": [
+   "monster_reach0"
+  ],
+  "monster_reach1": [
+   "monster_reach1"
+  ],
+  "monster_walk0": [
+   "monster_walk0"
+  ],
+  "monster_walk1": [
+   "monster_walk1"
+  ],
+  "monster_walk2": [
+   "monster_walk2"
+  ],
+  "monster_walk3": [
+   "monster_walk3"
+  ],
+  "wall_a": [
+   "wall_a"
+  ],
+  "wall_b": [
+   "wall_b"
+  ],
+  "wall_c": [
+   "wall_c"
+  ]
+ }
+}

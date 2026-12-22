@@ -22,6 +22,15 @@ PALETTE = {
     "straw": (200, 175, 100),
     "cloth": (150, 70, 60),
     "wall": (160, 125, 88),
+    "rock": (255, 255, 255),
+    "gravel": (255, 255, 255),
+    "timber": (255, 255, 255),
+    "rust": (255, 255, 255),
+    "paint": (255, 255, 255),
+    "skin": (255, 255, 255),
+    "bone": (255, 255, 255),
+    "eye": (255, 255, 255),
+    "glass": (255, 255, 255),
 }
 UV_TILE_METRES = 2.0
 MIN_TRIANGLE_AREA = 1e-6
@@ -169,30 +178,30 @@ def tube_triangles(path, radii, sections=5, capped=True, cap_start=True):
     count = len(path)
     angles = np.linspace(0, 2 * math.pi, sections, endpoint=False)
     rings = []
+    side = None
     for index in range(count):
         ahead = path[min(index + 1, count - 1)] - path[max(index - 1, 0)]
         axis = ahead / (np.linalg.norm(ahead) or 1.0)
-        helper = np.array([0.0, 0.0, 1.0]) if abs(axis[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
-        side = np.cross(axis, helper)
-        side /= np.linalg.norm(side)
+        if side is None or np.linalg.norm(side - axis * np.dot(side, axis)) < 1e-3:
+            helper = np.array([0.0, 0.0, 1.0]) if abs(axis[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+            side = np.cross(axis, helper)
+        else:
+            side = side - axis * np.dot(side, axis)
+        side = side / np.linalg.norm(side)
         lift = np.cross(axis, side)
         rings.append(np.array([path[index] + radii[index] * (math.cos(a) * side + math.sin(a) * lift) for a in angles]))
     triangles = []
-    anchors = []
     for index in range(count - 1):
         for i in range(sections):
             j = (i + 1) % sections
             triangles += [(rings[index][i], rings[index][j], rings[index + 1][j]), (rings[index][i], rings[index + 1][j], rings[index + 1][i])]
-            anchors += [(path[index] + path[index + 1]) / 2] * 2
     if capped:
-        for end, ring in ((0, rings[0]), (count - 1, rings[-1])):
-            if end == 0 and not cap_start:
-                continue
-            for i in range(sections):
-                j = (i + 1) % sections
-                triangles.append((path[end], ring[i], ring[j]))
-                anchors.append(path[end] - (path[min(end + 1, count - 1)] - path[max(end - 1, 0)]) * 0.5)
-    return orient_away(np.array(triangles), np.array(anchors, dtype=float))
+        for i in range(sections):
+            j = (i + 1) % sections
+            if cap_start:
+                triangles.append((path[0], rings[0][j], rings[0][i]))
+            triangles.append((path[-1], rings[-1][i], rings[-1][j]))
+    return np.array(triangles)
 
 
 class Mesh:
@@ -241,17 +250,19 @@ class Mesh:
         return stacked.min(axis=0), stacked.max(axis=0)
 
 
-def box_uv(triangles):
+def box_uv(triangles, tile=UV_TILE_METRES, axes=None):
+    if axes is not None:
+        return triangles[..., list(axes)] / tile
     normals = face_normals(triangles)
     axis = np.abs(normals).argmax(axis=1)
     uv = np.zeros((len(triangles), 3, 2))
     for index, dominant in enumerate(axis):
         pair = [(1, 2), (0, 2), (0, 1)][dominant]
-        uv[index] = triangles[index][:, pair] / UV_TILE_METRES
+        uv[index] = triangles[index][:, pair] / tile
     return uv
 
 
-def write_glb(mesh, path):
+def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None):
     merged = mesh.merged()
     binary = bytearray()
     views, accessors, primitives, materials = [], [], [], []
@@ -272,7 +283,7 @@ def write_glb(mesh, path):
     for index, (material, triangles) in enumerate(sorted(merged.items())):
         yup = np.stack([triangles[..., 0], triangles[..., 2], -triangles[..., 1]], axis=-1)
         normals = np.repeat(face_normals(yup)[:, None, :], 3, axis=1).reshape(-1, 3).astype(np.float32)
-        uv = box_uv(triangles).reshape(-1, 2).astype(np.float32)
+        uv = box_uv(triangles, uv_tile, uv_axes).reshape(-1, 2).astype(np.float32)
         positions = yup.reshape(-1, 3).astype(np.float32)
         indices = np.arange(len(positions), dtype=np.uint32)
         attributes = {
