@@ -60,6 +60,21 @@ pub enum Start {
     Underground,
 }
 
+impl Start {
+    pub const ALL: [Start; 2] = [Start::Surface, Start::Underground];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Start::Surface => "surface",
+            Start::Underground => "underground",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Start> {
+        Start::ALL.into_iter().find(|start| start.name() == name)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Grid {
     cells: grid::Grid,

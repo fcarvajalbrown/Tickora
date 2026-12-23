@@ -100,11 +100,6 @@ pub fn to_json(command: Command) -> Value {
     }
 }
 
-const STARTS: [(&str, Start); 2] = [
-    ("surface", Start::Surface),
-    ("underground", Start::Underground),
-];
-
 pub struct MineHost {
     seed: u64,
     start: Start,
@@ -181,25 +176,19 @@ impl Host for MineHost {
     }
 
     fn start_at(&mut self, start: &str) -> Result<(), String> {
-        let (_, start) = STARTS
-            .into_iter()
-            .find(|(name, _)| *name == start)
-            .ok_or_else(|| {
-                format!("start {start:?} is unknown; expected \"surface\" or \"underground\"")
-            })?;
+        let start = Start::from_name(start).ok_or_else(|| {
+            format!("start {start:?} is unknown; expected \"surface\" or \"underground\"")
+        })?;
         *self = MineHost::starting(self.seed, start);
         Ok(())
     }
 
     fn start(&self) -> Option<&str> {
-        STARTS
-            .into_iter()
-            .find(|(_, start)| *start == self.start)
-            .map(|(name, _)| name)
+        Some(self.start.name())
     }
 
     fn start_of_unmarked_logs(&self) -> Option<&str> {
-        Some("underground")
+        Some(Start::Underground.name())
     }
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
@@ -294,6 +283,19 @@ mod tests {
         ] {
             assert_eq!(command(&to_json(input)), Ok(input));
         }
+    }
+
+    #[test]
+    fn a_named_start_moves_the_player_and_a_reset_returns_to_the_surface() {
+        let mut host = MineHost::new(5);
+        assert_eq!(host.start(), Some("surface"));
+        assert!(host.mine().on_surface());
+        host.start_at("underground").unwrap();
+        assert_eq!((host.start(), host.seed()), (Some("underground"), 5));
+        assert!(!host.mine().on_surface() && host.mine().has_lamp());
+        assert!(host.start_at("cellar").unwrap_err().contains("surface"));
+        host.reset(6);
+        assert!(host.mine().on_surface());
     }
 
     fn matches_schema(schema: &Value, value: &Value) -> bool {

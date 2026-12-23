@@ -198,6 +198,10 @@ impl Mine {
         self.lift
     }
 
+    pub fn start(&self) -> Start {
+        self.start
+    }
+
     pub fn hunting_ground(&self) -> &Grid {
         &self.hunting_ground
     }

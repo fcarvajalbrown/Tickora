@@ -495,10 +495,7 @@ impl Bot {
     fn write_until(&self, run_to: u64, file: &str, name: &str, expect: Vec<Value>) {
         let line = |value: &Value| format!("    {value}");
         let block = |values: &[Value]| values.iter().map(line).collect::<Vec<_>>().join(",\n");
-        let start = match self.start {
-            Start::Surface => "\"surface\"",
-            Start::Underground => "\"underground\"",
-        };
+        let start = json!(self.start.name());
         let text = format!(
             "{{\n  \"name\": {},\n  \"host\": \"mine\",\n  \"seed\": {},\n  \"start\": {start},\n  \"inputs\": [\n{}\n  ],\n  \"run_to\": {run_to},\n  \"expect\": [\n{}\n  ]\n}}\n",
             json!(name),
