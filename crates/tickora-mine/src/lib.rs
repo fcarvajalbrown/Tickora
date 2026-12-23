@@ -10,6 +10,7 @@ pub mod movement;
 pub mod objects;
 pub mod occlusion;
 pub mod power;
+mod shared;
 pub mod sim;
 pub mod sounds;
 

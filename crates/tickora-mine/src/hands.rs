@@ -9,6 +9,7 @@ use crate::component::{Lamp, Outcome, Player};
 use crate::grid::Grid;
 use crate::look::Eye;
 use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
+use crate::shared;
 use crate::sim::Mine;
 
 pub const SCALE: f64 = 0.34;
@@ -243,13 +244,9 @@ macro_rules! texture {
     ($name:literal) => {
         (
             $name.to_string(),
-            Arc::new(
-                Image::from_png(include_bytes!(concat!(
-                    "../../../assets/gen/mine/textures/",
-                    $name,
-                    ".png"
-                )))
-                .unwrap_or_else(|e| panic!("embedded {}.png: {e}", $name)),
+            shared::png(
+                $name,
+                include_bytes!(concat!("../../../assets/gen/mine/textures/", $name, ".png")),
             ),
         )
     };
@@ -259,6 +256,7 @@ fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
+        shared::normal_map(primitive);
         smooth_normals(&primitive.positions, &mut primitive.normals);
         for position in &mut primitive.positions {
             *position = turn(position.map(f64::from)).map(|v| v as f32);

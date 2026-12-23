@@ -18,6 +18,7 @@ use crate::grid::{Grid, TILE_CM, Tile};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
+use crate::shared;
 use crate::sim::Mine;
 
 pub const EYE_HEIGHT_CM: f64 = 170.0;
@@ -513,16 +514,11 @@ macro_rules! texture {
     };
 }
 
-pub(crate) fn load_mesh(name: &str, bytes: &[u8], maps: &mut Vec<Arc<Image>>) -> Arc<Mesh> {
+pub(crate) fn load_mesh(name: &str, bytes: &[u8]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
-        if let Some(map) = &mut primitive.normal_map {
-            match maps.iter().find(|known| **known == map.image) {
-                Some(known) => map.image = known.clone(),
-                None => maps.push(map.image.clone()),
-            }
-        }
+        shared::normal_map(primitive);
     }
     Arc::new(mesh)
 }
@@ -532,7 +528,7 @@ pub(crate) fn load_texture(name: &str, bytes: &[u8]) -> Arc<Image> {
     if let Some(&(_, kept)) = MUTED.iter().find(|(muted, _)| *muted == name) {
         mute(&mut image, kept);
     }
-    Arc::new(image)
+    shared::image(image)
 }
 
 fn mute(image: &mut Image, kept: i32) {
@@ -559,10 +555,9 @@ fn assets() -> &'static Assets {
 }
 
 fn load_assets() -> Assets {
-    let mut maps = Vec::new();
     let mut assets = Assets {
-        gallery: gallery::load(&mut maps),
-        objects: objects::load(&mut maps),
+        gallery: gallery::load(),
+        objects: objects::load(),
         textures: BTreeMap::from([texture!("paint"), texture!("rust")]),
         materials: BTreeMap::from([material("rust", 0.08, 0.55), material("paint", 0.1, 0.55)]),
         gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
