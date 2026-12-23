@@ -116,6 +116,12 @@ Work: use one path check for all six tools and resolve links before opening. Tes
 
 ## Can follow 1.0 (proposed)
 
+### Bloom draws nothing on the Windows 10 software renderer (S)
+
+Evidence: with `TICKORA_ADAPTER=software` on Windows 10, `bloom_spills_light_around_a_source_above_the_threshold` fails and the settings tests count 0 changed pixels for bloom. The same tests pass on hardware, on the CI Windows runner's software renderer and on lavapipe. Code from before the speed pass fails too.
+
+Work: find which bloom stage comes out black there and use a form that renderer draws, or name the limit in the docs.
+
 ### Remaining CI gaps (M)
 
 Evidence: .github/workflows/ci.yml:52-60: Python tests run first, so a failure there skips the Rust steps (noted in notes/sessions/chat-18.md:14). Clippy and tests never build the alsa feature, the only path with Linux sound. There is no dependency cache, no licence or advisory check, no replay of a saved session across the two systems, and actions are pinned to moving tags.
