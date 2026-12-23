@@ -1855,6 +1855,7 @@ dependencies = [
  "cpal",
  "tickora-audio",
  "tickora-core",
+ "tickora-play",
  "tickora-render",
  "winit",
 ]

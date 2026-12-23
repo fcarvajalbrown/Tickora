@@ -20,5 +20,13 @@ cpal = "0.18.2"
 [target.'cfg(target_os = "linux")'.dependencies]
 cpal = { version = "0.18.2", optional = true }
 
+[dev-dependencies]
+tickora-play = { version = "0.7.0", path = "../tickora-play" }
+
+[[example]]
+name = "one_room"
+path = "examples/one_room/main.rs"
+test = true
+
 [lints]
 workspace = true
