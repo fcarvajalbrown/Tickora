@@ -2,13 +2,13 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;
 
-use super::cost::{self, FrameCost};
+use super::cost::FrameCost;
+use super::pages::{Kept, Pages};
 use super::stream::Stream;
 use crate::math::Mat4;
 use crate::mesh::Mesh;
 use crate::scene3::{self, Group, Scene3};
 
-const KEPT_BYTES: u64 = 16 << 20;
 const MOVING_BYTES: u64 = 4 << 20;
 const CLIP_BYTES: u64 = 2 << 20;
 const SETTLED_FRAMES: u64 = 30;
@@ -25,11 +25,6 @@ pub(super) struct Key {
     lines: bool,
 }
 
-struct Kept {
-    vertices: Range<u64>,
-    tangents: Range<u64>,
-}
-
 struct Entry {
     _mesh: Arc<Mesh>,
     vertices: Vec<u8>,
@@ -41,7 +36,7 @@ struct Entry {
 }
 
 pub(super) struct Piece {
-    pub kept: bool,
+    pub page: Option<usize>,
     pub vertices: Range<u64>,
     pub tangents: Range<u64>,
     pub count: u32,
@@ -51,8 +46,7 @@ pub(super) struct Geometry {
     entries: HashMap<Key, Entry>,
     shown: Vec<Key>,
     frame: u64,
-    kept: Option<wgpu::Buffer>,
-    kept_bytes: u64,
+    pages: Pages,
     full: bool,
     pub moving: Stream,
     clips: [Stream; scene3::MAX_SHADOW_SPOTS],
@@ -64,8 +58,7 @@ impl Default for Geometry {
             entries: HashMap::new(),
             shown: Vec::new(),
             frame: 0,
-            kept: None,
-            kept_bytes: 0,
+            pages: Pages::default(),
             full: false,
             moving: Stream::vertices("tickora moving meshes", MOVING_BYTES),
             clips: std::array::from_fn(|_| Stream::vertices("tickora shadow casters", CLIP_BYTES)),
@@ -75,14 +68,29 @@ impl Default for Geometry {
 
 impl Geometry {
     pub(super) fn begin(&mut self) {
+        if self.full {
+            self.drop_unseen();
+            self.full = false;
+        }
         self.frame += 1;
         self.shown.clear();
         self.moving.bytes.clear();
-        if self.full {
-            self.entries.clear();
-            self.kept_bytes = 0;
-            self.full = false;
-        }
+    }
+
+    fn drop_unseen(&mut self) {
+        let Geometry {
+            entries,
+            pages,
+            frame,
+            ..
+        } = self;
+        entries.retain(|_, entry| {
+            let seen = entry.last == *frame;
+            if let Some(kept) = entry.kept.as_ref().filter(|_| !seen) {
+                pages.give(kept);
+            }
+            seen
+        });
     }
 
     pub(super) fn gather(
@@ -95,15 +103,8 @@ impl Geometry {
         cost: &mut FrameCost,
     ) -> Vec<Vec<Piece>> {
         let frame = self.frame;
-        let kept_buffer = self.kept.get_or_insert_with(|| {
-            cost.allocations += 1;
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("tickora static meshes"),
-                size: KEPT_BYTES,
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            })
-        });
+        let pages = &mut self.pages;
+        pages.open_first(device, cost);
         let pieces = groups
             .iter()
             .map(|group| {
@@ -147,34 +148,19 @@ impl Geometry {
                         self.shown.push(key);
                         let count = (entry.vertices.len() as u64 / scene3::VERTEX_SIZE) as u32;
                         if entry.kept.is_none() && frame - entry.since >= SETTLED_FRAMES {
-                            let size = (entry.vertices.len() + entry.tangents.len()) as u64;
-                            if self.kept_bytes + size > KEPT_BYTES {
-                                self.full = true;
-                            } else {
-                                let mut put = |bytes: &[u8]| {
-                                    let start = self.kept_bytes;
-                                    if !bytes.is_empty() {
-                                        queue.write_buffer(kept_buffer, start, bytes);
-                                    }
-                                    self.kept_bytes += bytes.len() as u64;
-                                    start..self.kept_bytes
-                                };
-                                entry.kept = Some(Kept {
-                                    vertices: put(&entry.vertices),
-                                    tangents: put(&entry.tangents),
-                                });
-                                cost.uploaded_kb += cost::kilobytes(size as usize);
-                            }
+                            entry.kept =
+                                pages.put(device, queue, &entry.vertices, &entry.tangents, cost);
+                            self.full |= entry.kept.is_none();
                         }
                         Some(match &entry.kept {
                             Some(kept) => Piece {
-                                kept: true,
+                                page: Some(kept.page),
                                 vertices: kept.vertices.clone(),
                                 tangents: kept.tangents.clone(),
                                 count,
                             },
                             None => Piece {
-                                kept: false,
+                                page: None,
                                 vertices: self.moving.push(&entry.vertices),
                                 tangents: self.moving.push(&entry.tangents),
                                 count,
@@ -189,8 +175,8 @@ impl Geometry {
         pieces
     }
 
-    pub(super) fn kept(&self) -> Option<&wgpu::Buffer> {
-        self.kept.as_ref()
+    pub(super) fn page(&self, page: usize) -> &wgpu::Buffer {
+        self.pages.buffer(page)
     }
 
     pub(super) fn casters(
@@ -238,5 +224,87 @@ fn clip_vertices(vertices: &[u8], view_projection: &Mat4, bytes: &mut Vec<u8>) {
         for value in clip {
             bytes.extend_from_slice(&(value as f32).to_le_bytes());
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::Primitive;
+    use crate::renderer::{AdapterChoice, Renderer};
+    use crate::{MeshInstance, PerspectiveCamera, Rotator};
+
+    const TRIANGLE_BYTES: u64 = 3 * scene3::VERTEX_SIZE;
+
+    fn scene(places: &[f64]) -> Scene3 {
+        let mesh = Arc::new(Mesh {
+            name: "part".to_string(),
+            primitives: vec![Primitive {
+                material: "part".to_string(),
+                base_color: [1.0; 4],
+                positions: vec![[0.0; 3], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+                normals: vec![[1.0, 0.0, 0.0]; 3],
+                uvs: vec![[0.0; 2]; 3],
+                indices: vec![0, 1, 2],
+                normal_map: None,
+            }],
+        });
+        Scene3 {
+            background: [0, 0, 0, 255],
+            ambient: [1.0; 3],
+            exposure: 1.0,
+            white_point: 11.2,
+            instances: places
+                .iter()
+                .map(|&x| MeshInstance::new(mesh.clone(), [x, 0.0, 0.0]))
+                .collect(),
+            lights: Vec::new(),
+            spots: Vec::new(),
+            textures: Default::default(),
+            gobos: Default::default(),
+            materials: Default::default(),
+            sampling: Default::default(),
+            fog: Default::default(),
+            post: Default::default(),
+            tick: 0,
+            camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+        }
+    }
+
+    fn gather(geometry: &mut Geometry, renderer: &Renderer, scene: &Scene3) -> (u32, usize) {
+        let mut cost = FrameCost::default();
+        geometry.begin();
+        let pieces = geometry.gather(
+            &renderer.device,
+            &renderer.queue,
+            scene,
+            &scene.groups(),
+            false,
+            &mut cost,
+        );
+        let kept = pieces.iter().flatten().filter(|p| p.page.is_some()).count();
+        (cost.chunks_baked, kept)
+    }
+
+    #[test]
+    fn a_full_budget_keeps_what_fits_and_makes_room_from_what_left() {
+        let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let mut geometry = Geometry {
+            pages: Pages::new(TRIANGLE_BYTES, 2 * TRIANGLE_BYTES),
+            ..Geometry::default()
+        };
+        let three = scene(&[0.0, 10.0, 20.0]);
+        assert_eq!(gather(&mut geometry, &renderer, &three), (3, 0));
+        for _ in 0..SETTLED_FRAMES - 1 {
+            assert_eq!(gather(&mut geometry, &renderer, &three), (0, 0));
+        }
+        for _ in 0..3 * SETTLED_FRAMES {
+            assert_eq!(gather(&mut geometry, &renderer, &three), (0, 2));
+        }
+        let mut moved = scene(&[]);
+        moved.instances = three.instances[1..].to_vec();
+        gather(&mut geometry, &renderer, &moved);
+        gather(&mut geometry, &renderer, &moved);
+        assert_eq!(gather(&mut geometry, &renderer, &moved), (0, 2));
     }
 }

@@ -17,6 +17,7 @@ use crate::{MAX_SIZE, MIN_SIZE};
 mod air;
 mod cost;
 mod geometry;
+mod pages;
 mod post;
 mod scratch;
 mod stream;
@@ -900,10 +901,7 @@ impl Renderer {
                     pass.set_bind_group(1, &draw.textures, &[]);
                     pass.set_vertex_buffer(1, moving.slice(draw.material.clone()));
                     for piece in &draw.pieces {
-                        let buffer = match geometry.kept().filter(|_| piece.kept) {
-                            Some(kept) => kept,
-                            None => moving,
-                        };
+                        let buffer = piece.page.map_or(moving, |page| geometry.page(page));
                         pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
                         if draw.bumped {
                             pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
