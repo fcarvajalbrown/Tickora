@@ -4,6 +4,8 @@ Read from the code and docs, then checked by a second reader. Status here is the
 
 ## Needed for a credible 1.0 (proposed)
 
+Built since this list was written: named hosts in a registry, `--host` for the live server, a first-person default screenshot, `wind` in the schema, and saving, loading and exporting live sessions.
+
 ### No template and no documented path to a new game (L)
 
 Evidence: A search of README.md and docs/ finds no 'getting started', 'new game' or 'template'; README.md goes from playing the mine to scenario files. crates/ holds only the engine crates plus the mine. docs/research/scripting-language.md:13 states tickora-mcp must be rebuilt for every new game. To start today a newcomer copies: the simulation shape (crates/tickora-mine/src/sim.rs:42-145), the input codec (crates/tickora-mine/src/command.rs:31-71), a 13-method Host written by hand (crates/tickora-mcp/src/mine.rs:95-230), the asset loading macros (crates/tickora-mine/src/look.rs:511-571) and the window crate (crates/coal-mine/src/app.rs, play.rs, session.rs, sound.rs, audio.rs, input.rs, settings.rs).
@@ -105,6 +107,12 @@ Work: Set rust-version to 1.88 and add a CI job on that version. After Felipe co
 Evidence: notes/overnight-decisions.md:9: mouse and keyboard input, a session played in the window, window frame time and sound on a device are not verified. The Sound section of that file says nobody has listened to any of the audio, and the Rules section says no person has played the balance. ROADMAP.md:47 lists the same open checks.
 
 Work: Prepare a short playtest checklist and a build: focus loss, mouse capture, resize, fullscreen, sound device change, both endings, replay of the saved session. Fix what it finds. An agent can prepare and fix; the playing and listening need Felipe.
+
+### MCP screenshot, listen and run-scenario tools accept any path (S)
+
+Evidence: `path` and `sheet` in `crates/tickora-mcp/src/tools.rs` go to disk unchecked for these three tools, while `tickora_save_log`, `tickora_load_session` and `tickora_export_scenario` accept only relative paths without `..`. That check reads the text only, so a link inside the working directory is followed.
+
+Work: use one path check for all six tools and resolve links before opening. Tests that write to a temporary folder must start the server there.
 
 ## Can follow 1.0 (proposed)
 
