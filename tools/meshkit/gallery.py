@@ -10,6 +10,7 @@ WALL_COLUMNS = 8
 WALL_ROWS = (0.0, 0.62, 1.24, 1.3, 1.55, 1.63, 2.04, 2.5)
 WALL_EDGE = (0.0,) * len(WALL_ROWS)
 WALL_RELIEF = ((0.0, 0.0), (0.0, 0.09), (0.0, 0.05), (0.07, 0.1), (0.04, 0.09), (0.0, 0.03), (0.0, 0.1), (0.0, 0.0))
+BAND_ROWS = (2, 3, 4)
 VAULT_LEFT = -2.3
 VAULT_RIGHT = 1.45
 VAULT_SPRING = 1.3
@@ -73,12 +74,19 @@ def band_thickness(rng, columns, pinches):
     return thickness
 
 
+def eased(values, passes=2):
+    for _ in range(passes):
+        inner = [(before + 2 * here + after) / 4 for before, here, after in zip(values, values[1:], values[2:])]
+        values = [values[0], *inner, values[-1]]
+    return values
+
+
 def wall(p):
     rng = random.Random(int(p["seed"]))
     columns = WALL_COLUMNS
     thickness = band_thickness(rng, columns, int(p.get("thin", 1)))
     band = "olive" if p.get("olive") else "pale"
-    grid = []
+    lines = []
     for i in range(columns + 1):
         edge = i in (0, columns)
         y = -HALF + 2 * HALF * i / columns
@@ -95,7 +103,12 @@ def wall(p):
             depths[4] = 0.02 + (depths[4] - 0.02) * thickness[i]
             heights[5] = heights[4] + rng.uniform(0.05, 0.12)
             heights[6] += rng.uniform(-0.15, 0.15)
-        grid.append([(round(x, 3), round(y, 3), round(z, 3)) for x, z in zip(depths, heights)])
+        lines.append((y, depths, heights))
+    for row in BAND_ROWS:
+        for part in (1, 2):
+            for line, value in zip(lines, eased([line[part][row] for line in lines])):
+                line[part][row] = value
+    grid = [[(round(x, 3), round(y, 3), round(z, 3)) for x, z in zip(depths, heights)] for y, depths, heights in lines]
 
     kept = range(len(WALL_ROWS))
     if p.get("far"):
