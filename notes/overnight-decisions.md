@@ -155,3 +155,4 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Areas are sorted by distance from the eye,** so turning never reorders them, but overlapping boxes can blend in the wrong order. Reverse: `farthest_first` in `atmosphere.rs`.
 - **The cost is measured in the renderer's own example,** not in `effect_cost`, which gets its variants when the mine gains areas.
 - **`tickora_screenshot` reports a `fog_areas` count.** Reverse: remove it from `shot.rs` and `schemas.rs`.
+- **Failing before this work too, and left alone:** `a_preloaded_walk_uploads_nothing_new_and_draws_what_a_fresh_renderer_draws` in `tickora-mine` finds two textures that `look::stock` does not preload since the gallery merge; `mine-look.json` and `mine-look-monster.json` fail on WARP; the bloom test fails on WARP.
