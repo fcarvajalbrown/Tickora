@@ -1,6 +1,6 @@
 # tickora-assets
 
-Reads a generated asset folder into meshes, textures, normal maps, gobos, material values, sounds and a layout. The same files can come from a folder during development or from one pack file embedded in a release build. Both give an equal `AssetSet`.
+Reads a generated asset folder into meshes, textures, normal maps, gobos, material values, sounds and a layout. The same files can come from a folder during development, from one pack file, or from files a build embeds one by one with `include_bytes!` (`Embedded`). All give an equal `AssetSet`.
 
 ```rust
 use tickora_assets::{AssetSet, Folder, pack};
@@ -31,7 +31,7 @@ Everything except `manifest.json` may be absent. A folder with textures or audio
 
 ### Material values
 
-No generator writes this section yet. `specular` is one number of at least 0 or three, `specular_power` is from 0 to 1:
+`specular` is one number of at least 0 or three, `specular_power` is from 0 to 1. They come from the `materials` section of `manifest.json`. Without that section, they come from the entries of `textures/materials.json` that have them, as `tools/signs/paint.py` writes. `alpha` and `tile_m` in that table are optional:
 
 ```json
 { "materials": { "rock": { "specular": 0.035, "specular_power": 0.45 } } }

@@ -24,7 +24,7 @@ const LAYOUT: &str = "layout.csv";
 pub struct Texture {
     pub image: Arc<Image>,
     pub alpha: bool,
-    pub tile_m: f64,
+    pub tile_m: Option<f64>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -174,7 +174,7 @@ impl Loader<'_> {
             gobos: self.gobos()?,
             materials: match root.get("materials") {
                 Some(table) => materials(&table)?,
-                None => BTreeMap::new(),
+                None => self.texture_materials()?,
             },
             sounds: self.sound_table()?,
             meshes,
@@ -262,12 +262,33 @@ impl Loader<'_> {
             })?;
             let texture = Texture {
                 image,
-                alpha: entry.need("alpha")?.flag()?,
-                tile_m: entry.need("tile_m")?.number()?,
+                alpha: match entry.get("alpha") {
+                    Some(alpha) => alpha.flag()?,
+                    None => false,
+                },
+                tile_m: match entry.get("tile_m") {
+                    Some(tile_m) => Some(tile_m.number()?),
+                    None => None,
+                },
             };
             textures.insert(name.to_string(), texture);
         }
         Ok(textures)
+    }
+
+    fn texture_materials(&self) -> Result<BTreeMap<String, Material>, AssetError> {
+        let mut found = BTreeMap::new();
+        if self.source.list("textures")?.is_empty() {
+            return Ok(found);
+        }
+        let file = known(TEXTURE_TABLE)?;
+        let table = json::parse(&file, &self.source.read(&file)?)?;
+        for (name, entry) in Node::root(&file, &table).fields()? {
+            if entry.get("specular").is_some() {
+                found.insert(name.to_string(), material(&entry)?);
+            }
+        }
+        Ok(found)
     }
 
     fn gobos(&self) -> Result<BTreeMap<String, Vec<Arc<Image>>>, AssetError> {
@@ -397,31 +418,34 @@ fn pieces(
 }
 
 fn materials(table: &Node) -> Result<BTreeMap<String, Material>, AssetError> {
-    let mut materials = BTreeMap::new();
-    for (name, entry) in table.fields()? {
-        let shine = entry.need("specular")?;
-        let specular = if shine.is_list() {
-            let [red, green, blue] = &shine.items()?[..] else {
-                return Err(shine.error("should have three numbers"));
-            };
-            [red.number()?, green.number()?, blue.number()?]
-        } else {
-            [shine.number()?; 3]
-        }
-        .map(|value| value as f32);
-        if specular.iter().any(|v| !v.is_finite() || *v < 0.0) {
-            return Err(shine.error("should be finite and at least 0"));
-        }
-        let gloss = entry.need("specular_power")?;
-        let specular_power = gloss.number()? as f32;
-        if !(0.0..=1.0).contains(&specular_power) {
-            return Err(gloss.error("should be from 0 to 1"));
-        }
-        let material = Material {
-            specular,
-            specular_power,
+    table
+        .fields()?
+        .into_iter()
+        .map(|(name, entry)| Ok((name.to_string(), material(&entry)?)))
+        .collect()
+}
+
+fn material(entry: &Node) -> Result<Material, AssetError> {
+    let shine = entry.need("specular")?;
+    let specular = if shine.is_list() {
+        let [red, green, blue] = &shine.items()?[..] else {
+            return Err(shine.error("should have three numbers"));
         };
-        materials.insert(name.to_string(), material);
+        [red.number()?, green.number()?, blue.number()?]
+    } else {
+        [shine.number()?; 3]
     }
-    Ok(materials)
+    .map(|value| value as f32);
+    if specular.iter().any(|v| !v.is_finite() || *v < 0.0) {
+        return Err(shine.error("should be finite and at least 0"));
+    }
+    let gloss = entry.need("specular_power")?;
+    let specular_power = gloss.number()? as f32;
+    if !(0.0..=1.0).contains(&specular_power) {
+        return Err(gloss.error("should be from 0 to 1"));
+    }
+    Ok(Material {
+        specular,
+        specular_power,
+    })
 }

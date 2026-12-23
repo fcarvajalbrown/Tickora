@@ -15,4 +15,4 @@ pub use layout::{Layout, Placement};
 pub use pack::Pack;
 pub use path::AssetPath;
 pub use set::{AssetSet, Texture};
-pub use source::{AssetSource, Folder};
+pub use source::{AssetSource, Embedded, Folder};
