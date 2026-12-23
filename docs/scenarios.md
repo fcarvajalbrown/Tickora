@@ -117,7 +117,7 @@ fn main() -> ExitCode {
 }
 ```
 
-With no arguments the binary serves MCP on stdio with the default host; `--host <name>` serves another one, as in `tickora-mine-mcp --host mine`. The state tools report the active host.
+With no arguments the binary serves MCP on stdio with the default host; `--host <name>` serves another one, as in `tickora-mine-mcp --host mine`. The state tools report the active host, and the server instructions describe the loop an agent works in: step, look, listen, prove.
 
 `CellarHost::new` takes the seed. The first registered name is the default; `Registry::new()` starts empty, for a binary without the built-in hosts. A scenario with no `host` key runs on the default.
 

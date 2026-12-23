@@ -16,8 +16,6 @@ pub const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 const CACHEABLE_METHODS: [&str; 2] = ["server/discover", "tools/list"];
 const CACHE_TTL_MS: u64 = 3_600_000;
 
-const INSTRUCTIONS: &str = "Tickora deterministic simulation. Step it with tickora_step, read state with tickora_list_components, tickora_query and tickora_get_entity, and compare runs with tickora_state_hash. The same seed and the same call sequence always give the same hashes.";
-
 pub struct Server {
     session: Session,
     legacy_version: Option<&'static str>,
@@ -100,7 +98,7 @@ impl Server {
             "server/discover" => json!({
                 "supportedVersions": MODERN_VERSIONS,
                 "capabilities": capabilities(),
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions(&self.session),
             }),
             "ping" => json!({}),
             "tools/list" => json!({ "tools": tools::definitions(&self.session) }),
@@ -132,7 +130,7 @@ impl Server {
                     "protocolVersion": version,
                     "capabilities": capabilities(),
                     "serverInfo": server_info(),
-                    "instructions": INSTRUCTIONS,
+                    "instructions": instructions(&self.session),
                 }))
             }
             "ping" => Ok(json!({})),
@@ -144,6 +142,15 @@ impl Server {
             _ => Err(method_not_found(method)),
         }
     }
+}
+
+fn instructions(session: &Session) -> String {
+    let registered: Vec<&str> = session.registry().names().collect();
+    format!(
+        "Tickora deterministic simulation. The live host is \"{}\"; this server registers {}, and --host <name> at start picks the live one. Work in a loop of step, look, listen, prove. Step: tickora_step applies inputs and advances ticks; read the result with tickora_list_components, tickora_query and tickora_get_entity. Look: tickora_screenshot returns a frame of the current tick from the host's default viewport. Listen: tickora_listen says which sounds played at which tick and how loud they were. Prove: tickora_export_scenario writes the run with its hashes, tickora_run_scenario replays a scenario on a fresh simulation, and tickora_state_hash compares runs; the same seed and the same calls always give the same hashes. tickora_save_log keeps a run as a session and tickora_load_session brings one back, also one a person played.",
+        session.name(),
+        registered.join(", ")
+    )
 }
 
 fn capabilities() -> Value {
@@ -228,6 +235,14 @@ mod tests {
         assert_eq!(result["capabilities"], json!({ "tools": {} }));
         assert_eq!(result["ttlMs"], CACHE_TTL_MS);
         assert_eq!(result["cacheScope"], "public");
+        let instructions = result["instructions"].as_str().unwrap();
+        for part in [
+            "live host is \"arena\"",
+            "registers arena, lighting",
+            "step, look, listen, prove",
+        ] {
+            assert!(instructions.contains(part), "{part}: {instructions}");
+        }
         assert_eq!(result["_meta"][META_SERVER_INFO]["name"], "tickora-mcp");
     }
 

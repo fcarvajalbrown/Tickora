@@ -62,7 +62,7 @@ In the top view shapes snap to whole pixels and there is no anti-aliasing, so th
 
 ## MCP tool
 
-`tickora_screenshot` takes the camera and drawing arguments above, all optional, plus `path` to also write the PNG, relative to the server's working directory.
+`tickora_screenshot` renders the live simulation of the active host (`--host`). It takes the camera and drawing arguments above, all optional, plus `path` to also write the PNG, relative to the server's working directory.
 
 The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 
