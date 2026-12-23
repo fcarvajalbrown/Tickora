@@ -1,0 +1,270 @@
+use tickora_audio::math::{TABLE_ONE, cosine, sine};
+use tickora_audio::mixer::yaw_phase;
+use tickora_core::ecs::{Component, FieldValue, Fields};
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
+
+use crate::grid::Grid;
+
+pub const FULL_TURN: i32 = 36_000;
+const HALF_SQRT_2: Fx = Fx::from_raw(3_037_000_500);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MoverTuning {
+    pub walk_cm_per_tick: Fx,
+    pub run_cm_per_tick: Fx,
+    pub half_width_cm: i32,
+    pub max_pitch: i32,
+    pub walk_stride_cm: i32,
+    pub run_stride_cm: i32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mover {
+    pub yaw: i32,
+    pub pitch: i32,
+    pub forward: i8,
+    pub right: i8,
+    pub running: bool,
+    pub stride: Fx,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stride {
+    pub to: Location,
+    pub footfall: bool,
+}
+
+impl Mover {
+    pub fn turn(&mut self, tuning: &MoverTuning, yaw: i32, pitch: i32) {
+        self.yaw = (self.yaw + yaw).rem_euclid(FULL_TURN);
+        self.pitch = (self.pitch + pitch).clamp(-tuning.max_pitch, tuning.max_pitch);
+    }
+
+    pub fn velocity(&self, tuning: &MoverTuning) -> [Fx; 2] {
+        let speed = if self.running {
+            tuning.run_cm_per_tick
+        } else {
+            tuning.walk_cm_per_tick
+        };
+        let (forward, right) = (i32::from(self.forward), i32::from(self.right));
+        let speed = if forward != 0 && right != 0 {
+            speed * HALF_SQRT_2
+        } else {
+            speed
+        };
+        let [ahead_x, ahead_y] = heading(self.yaw);
+        let (forward, right) = (Fx::from_int(forward), Fx::from_int(right));
+        [
+            (ahead_x * forward - ahead_y * right) * speed,
+            (ahead_y * forward + ahead_x * right) * speed,
+        ]
+    }
+
+    pub fn step(&mut self, tuning: &MoverTuning, grid: &Grid, from: Location) -> Stride {
+        let to = slide(grid, tuning.half_width_cm, from, self.velocity(tuning));
+        let length = if self.running {
+            tuning.run_stride_cm
+        } else {
+            tuning.walk_stride_cm
+        };
+        Stride {
+            to,
+            footfall: footfall(&mut self.stride, distance(from, to), length),
+        }
+    }
+}
+
+impl Component for Mover {
+    const NAME: &'static str = "mover";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_i32(self.yaw);
+        hasher.write_i32(self.pitch);
+        hasher.write_i32(i32::from(self.forward));
+        hasher.write_i32(i32::from(self.right));
+        hasher.write_bool(self.running);
+        self.stride.hash_into(hasher);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![
+            ("yaw", FieldValue::Int(i64::from(self.yaw))),
+            ("pitch", FieldValue::Int(i64::from(self.pitch))),
+            ("forward", FieldValue::Int(i64::from(self.forward))),
+            ("right", FieldValue::Int(i64::from(self.right))),
+            ("running", FieldValue::Bool(self.running)),
+            ("stride", FieldValue::Fx(self.stride)),
+        ]
+    }
+}
+
+pub fn heading(yaw: i32) -> [Fx; 2] {
+    let phase = yaw_phase(Fx::from_ratio(i64::from(yaw), 100));
+    let unit = |value: i32| Fx::from_ratio(i64::from(value), i64::from(TABLE_ONE));
+    [unit(cosine(phase)), unit(sine(phase))]
+}
+
+pub fn slide(grid: &Grid, half_width_cm: i32, from: Location, velocity: [Fx; 2]) -> Location {
+    let stop = |at: Fx, step: Fx, is_free: &dyn Fn(Fx) -> bool| {
+        stop_at_wall(grid.tile_cm(), half_width_cm, at, step, is_free)
+    };
+    let mut at = from;
+    at.x = stop(at.x, velocity[0], &|x| {
+        is_free(grid, half_width_cm, x, at.y)
+    });
+    at.y = stop(at.y, velocity[1], &|y| {
+        is_free(grid, half_width_cm, at.x, y)
+    });
+    at
+}
+
+pub fn distance(a: Location, b: Location) -> Fx {
+    let dx = i128::from(b.x.raw()) - i128::from(a.x.raw());
+    let dy = i128::from(b.y.raw()) - i128::from(a.y.raw());
+    let length = (dx * dx + dy * dy).unsigned_abs().isqrt();
+    Fx::from_raw(i64::try_from(length).unwrap_or(i64::MAX))
+}
+
+pub fn approach(from: Location, to: Location, speed: Fx) -> Location {
+    let length = distance(from, to);
+    if length <= speed {
+        let mut arrived = from;
+        arrived.x = to.x;
+        arrived.y = to.y;
+        return arrived;
+    }
+    let part = |from: Fx, to: Fx| {
+        let delta = i128::from(to.raw()) - i128::from(from.raw());
+        let step = delta * i128::from(speed.raw()) / i128::from(length.raw());
+        from + Fx::from_raw(step as i64)
+    };
+    let mut next = from;
+    next.x = part(from.x, to.x);
+    next.y = part(from.y, to.y);
+    next
+}
+
+pub fn footfall(stride: &mut Fx, travelled: Fx, length_cm: i32) -> bool {
+    if travelled == Fx::ZERO {
+        return false;
+    }
+    *stride += travelled;
+    let length = Fx::from_int(length_cm);
+    let fell = *stride >= length;
+    if fell {
+        *stride -= length;
+    }
+    fell
+}
+
+pub fn is_free(grid: &Grid, half_width_cm: i32, x: Fx, y: Fx) -> bool {
+    let half = Fx::from_int(half_width_cm);
+    let high = half - Fx::EPSILON;
+    [(x - half), (x + high)].into_iter().all(|x| {
+        [(y - half), (y + high)]
+            .into_iter()
+            .all(|y| !grid.blocks_walking(grid.tile_at(x, y)))
+    })
+}
+
+fn stop_at_wall(
+    tile_cm: i32,
+    half_width_cm: i32,
+    from: Fx,
+    step: Fx,
+    is_free: &dyn Fn(Fx) -> bool,
+) -> Fx {
+    let to = from + step;
+    if step == Fx::ZERO || is_free(to) {
+        return to;
+    }
+    let half = Fx::from_int(half_width_cm);
+    let tile = i64::from(tile_cm);
+    let edge = if step > Fx::ZERO {
+        let index = (to + half).floor_to_int().div_euclid(tile);
+        Fx::from_int((index * tile) as i32) - half
+    } else {
+        let index = (to - half).floor_to_int().div_euclid(tile) + 1;
+        Fx::from_int((index * tile) as i32) + half
+    };
+    if is_free(edge) { edge } else { from }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::{Cell, Legend, Tile};
+
+    const TUNING: MoverTuning = MoverTuning {
+        walk_cm_per_tick: Fx::from_int(6),
+        run_cm_per_tick: Fx::from_int(12),
+        half_width_cm: 25,
+        max_pitch: 4_500,
+        walk_stride_cm: 60,
+        run_stride_cm: 120,
+    };
+
+    fn room() -> Grid {
+        let legend = Legend::new(&[Cell::open(b' '), Cell::wall(b'H')], b'H', 100).unwrap();
+        Grid::parse(legend, "HHHHH\nH   H\nH   H\nHHHHH").unwrap()
+    }
+
+    #[test]
+    fn a_mover_stops_flush_with_each_wall_and_slides_along_it() {
+        let grid = room();
+        for (yaw, x, y) in [
+            (0, Some(275), None),
+            (9_000, None, Some(375)),
+            (18_000, Some(125), None),
+            (27_000, None, Some(125)),
+        ] {
+            let mut mover = Mover {
+                yaw,
+                forward: 1,
+                ..Mover::default()
+            };
+            let mut at = grid.centre(Tile::new(2, 2));
+            for _ in 0..100 {
+                at = mover.step(&TUNING, &grid, at).to;
+                assert!(is_free(&grid, TUNING.half_width_cm, at.x, at.y));
+            }
+            assert!(x.is_none_or(|x| at.x == Fx::from_int(x)), "yaw {yaw}");
+            assert!(y.is_none_or(|y| at.y == Fx::from_int(y)), "yaw {yaw}");
+            assert!(!mover.step(&TUNING, &grid, at).footfall);
+        }
+    }
+
+    #[test]
+    fn strides_count_ground_covered_and_walking_slantwise_is_no_faster() {
+        let grid = room();
+        let mut mover = Mover {
+            forward: 1,
+            ..Mover::default()
+        };
+        let mut at = Location::new(Fx::from_int(125), Fx::from_int(200), Fx::ZERO);
+        let falls: Vec<bool> = (0..20)
+            .map(|_| {
+                let stride = mover.step(&TUNING, &grid, at);
+                at = stride.to;
+                stride.footfall
+            })
+            .collect();
+        assert_eq!(falls.iter().filter(|fell| **fell).count(), 2);
+        assert!(falls[9] && falls[19]);
+        mover.right = 1;
+        let [x, y] = mover.velocity(&TUNING);
+        let slant = distance(Location::default(), Location::new(x, y, Fx::ZERO));
+        assert!((slant - Fx::from_int(6)).abs() < Fx::from_ratio(1, 1_000));
+    }
+
+    #[test]
+    fn turning_wraps_the_yaw_and_holds_the_pitch() {
+        let mut mover = Mover::default();
+        mover.turn(&TUNING, -9_000, 9_000);
+        assert_eq!((mover.yaw, mover.pitch), (27_000, 4_500));
+        mover.turn(&TUNING, 18_000, -36_000);
+        assert_eq!((mover.yaw, mover.pitch), (9_000, -4_500));
+    }
+}
