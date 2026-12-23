@@ -1,5 +1,3 @@
-use wgpu::util::DeviceExt;
-
 use super::scratch::{Scratch, Slot};
 use super::{LIGHT_FORMAT, MESH_SHADER, fullscreen_pass, fullscreen_pipeline, uniform_entry};
 use crate::atmosphere::HAZE_STEPS;
@@ -299,7 +297,12 @@ pub(super) fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayo
     }
 }
 
-fn uniforms(scene: &Scene3, camera: &PerspectiveCamera, width: u32, height: u32) -> Vec<u8> {
+pub(super) fn uniforms(
+    scene: &Scene3,
+    camera: &PerspectiveCamera,
+    width: u32,
+    height: u32,
+) -> Vec<u8> {
     let [forward, right, up] = camera.rotation.axes();
     let half = (camera.fov.to_radians() / 2.0).tan();
     let aspect = f64::from(width) / f64::from(height);
@@ -339,7 +342,6 @@ fn uniforms(scene: &Scene3, camera: &PerspectiveCamera, width: u32, height: u32)
 
 pub(super) struct AirPass<'a> {
     pub scene: &'a Scene3,
-    pub camera: &'a PerspectiveCamera,
     pub size: (u32, u32),
     pub frame_group: &'a wgpu::BindGroup,
     pub lit: &'a wgpu::TextureView,
@@ -352,15 +354,11 @@ impl AirPipeline {
         &self,
         device: &wgpu::Device,
         scratch: &Scratch,
+        buffer: &wgpu::Buffer,
         encoder: &mut wgpu::CommandEncoder,
         pass: AirPass<'_>,
     ) {
         let (width, height) = pass.size;
-        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("tickora air uniforms"),
-            contents: &uniforms(pass.scene, pass.camera, width, height),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
         let entry = |binding, view| wgpu::BindGroupEntry {
             binding,
             resource: wgpu::BindingResource::TextureView(view),

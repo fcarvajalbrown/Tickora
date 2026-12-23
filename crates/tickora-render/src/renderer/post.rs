@@ -1,6 +1,6 @@
-use wgpu::util::DeviceExt;
-
+use super::cost::FrameCost;
 use super::scratch::{Scratch, Slot};
+use super::uniforms::{Uniform, Uniforms};
 use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, uniform_entry};
 use crate::atmosphere::Post;
 
@@ -243,12 +243,18 @@ fn bytes_of(values: &[f32]) -> Vec<u8> {
         .collect()
 }
 
-fn uniform(device: &wgpu::Device, values: &[f32]) -> wgpu::Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some("tickora post uniforms"),
-        contents: &bytes_of(values),
-        usage: wgpu::BufferUsages::UNIFORM,
-    })
+pub(super) struct Recording<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub uniforms: &'a mut Uniforms,
+    pub cost: &'a mut FrameCost,
+}
+
+impl Recording<'_> {
+    fn uniform(&mut self, which: Uniform, values: &[f32]) -> wgpu::Buffer {
+        self.uniforms
+            .buffer(self.device, self.queue, which, &bytes_of(values), self.cost)
+    }
 }
 
 pub(super) struct BloomFrame<'a> {
@@ -261,18 +267,21 @@ pub(super) struct BloomFrame<'a> {
 impl BloomPipelines {
     pub(super) fn record(
         &self,
-        device: &wgpu::Device,
+        recording: &mut Recording<'_>,
         scratch: &Scratch,
         encoder: &mut wgpu::CommandEncoder,
         frame: BloomFrame<'_>,
     ) -> [wgpu::TextureView; BLOOM_LEVELS] {
         let (width, height) = frame.size;
         let spread = frame.post.bloom.width * height as f32 / REFERENCE_HEIGHT;
+        let device = recording.device;
+        let mut pass = 0;
         let mut run = |pipeline: &wgpu::RenderPipeline,
                        from: &wgpu::TextureView,
                        to: &wgpu::TextureView,
                        settings: [f32; 4]| {
-            let buffer = uniform(device, &settings);
+            let buffer = recording.uniform(Uniform::Bloom(pass), &settings);
+            pass += 1;
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("tickora bloom"),
                 layout: &self.layout,
@@ -332,14 +341,15 @@ pub(super) struct GradeFrame<'a> {
 impl GradePipeline {
     pub(super) fn record(
         &self,
-        device: &wgpu::Device,
+        recording: &mut Recording<'_>,
         encoder: &mut wgpu::CommandEncoder,
         frame: GradeFrame<'_>,
     ) {
         let post = frame.post;
         let glow = post.bloom.tint.map(|tint| tint * post.bloom.strength);
-        let buffer = uniform(
-            device,
+        let device = recording.device;
+        let buffer = recording.uniform(
+            Uniform::Grade,
             &[
                 frame.exposure,
                 frame.white_point,

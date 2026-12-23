@@ -355,7 +355,31 @@ impl Batch {
     }
 }
 
-type Surface = (Vec<u8>, Vec<u8>);
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Chunk {
+    pub instance: usize,
+    pub primitive: usize,
+}
+
+pub(crate) struct Group<'a> {
+    pub material: &'a str,
+    pub normal_map: Option<&'a Arc<Image>>,
+    pub chunks: Vec<Chunk>,
+}
+
+fn edge_indices(indices: &[u32]) -> Vec<u32> {
+    let mut edges = std::collections::BTreeSet::new();
+    for triangle in indices.chunks(3) {
+        for (a, b) in [
+            (triangle[0], triangle[1]),
+            (triangle[1], triangle[2]),
+            (triangle[2], triangle[0]),
+        ] {
+            edges.insert((a.min(b), a.max(b)));
+        }
+    }
+    edges.into_iter().flat_map(|(a, b)| [a, b]).collect()
+}
 
 fn tangent_bytes(
     instance: &MeshInstance,
@@ -620,23 +644,11 @@ impl Scene3 {
     }
 
     pub fn triangles(&self) -> Vec<Batch> {
-        self.batches(|indices| indices.to_vec())
+        self.batches(false)
     }
 
     pub fn lines(&self) -> Vec<Batch> {
-        self.batches(|indices| {
-            let mut edges = std::collections::BTreeSet::new();
-            for triangle in indices.chunks(3) {
-                for (a, b) in [
-                    (triangle[0], triangle[1]),
-                    (triangle[1], triangle[2]),
-                    (triangle[2], triangle[0]),
-                ] {
-                    edges.insert((a.min(b), a.max(b)));
-                }
-            }
-            edges.into_iter().flat_map(|(a, b)| [a, b]).collect()
-        })
+        self.batches(true)
     }
 
     pub fn off_screen(&self, camera: &PerspectiveCamera, width: u32, height: u32) -> usize {
@@ -660,63 +672,104 @@ impl Scene3 {
             .count()
     }
 
-    fn batches(&self, select: impl Fn(&[u32]) -> Vec<u32>) -> Vec<Batch> {
+    pub(crate) fn groups(&self) -> Vec<Group<'_>> {
         let mut normal_maps: Vec<&Arc<Image>> = Vec::new();
-        let mut grouped: BTreeMap<(&str, usize), Surface> = BTreeMap::new();
-        for instance in &self.instances {
-            let model = instance.model();
-            let rows = model.rows();
-            let turn = |v: [f64; 3]| {
-                let turned = [0, 1, 2]
-                    .map(|row| rows[row][0] * v[0] + rows[row][1] * v[1] + rows[row][2] * v[2]);
-                let length = turned.iter().map(|v| v * v).sum::<f64>().sqrt();
-                turned.map(|v| if length > 0.0 { v / length } else { v })
-            };
-            for primitive in &instance.mesh.primitives {
-                let color = instance.color.unwrap_or(primitive.base_color);
-                let slot = primitive.normal_map.as_ref().map_or(0, |map| {
+        let mut grouped: BTreeMap<(&str, usize), Vec<Chunk>> = BTreeMap::new();
+        for (instance, placed) in self.instances.iter().enumerate() {
+            for (primitive, part) in placed.mesh.primitives.iter().enumerate() {
+                let slot = part.normal_map.as_ref().map_or(0, |map| {
                     let known = normal_maps.iter().position(|image| **image == map.image);
                     1 + known.unwrap_or_else(|| {
                         normal_maps.push(&map.image);
                         normal_maps.len() - 1
                     })
                 });
-                let (bytes, tangents) = grouped.entry((&primitive.material, slot)).or_default();
-                for index in select(&primitive.indices) {
-                    let index = index as usize;
-                    let p = primitive.positions[index].map(f64::from);
-                    let n = primitive.normals[index].map(f64::from);
-                    let world = model.apply([p[0], p[1], p[2], 1.0]);
-                    for value in [world[0], world[1], world[2]]
-                        .into_iter()
-                        .chain(turn(n))
-                        .map(|v| v as f32)
-                        .chain(primitive.uvs[index])
-                        .chain(color)
-                    {
-                        bytes.extend_from_slice(&value.to_le_bytes());
-                    }
-                    if let Some(map) = &primitive.normal_map {
-                        tangents.extend_from_slice(&tangent_bytes(
-                            instance,
-                            &rows,
-                            map.tangents[index],
-                            map.scale,
-                        ));
-                    }
-                }
+                grouped
+                    .entry((&part.material, slot))
+                    .or_default()
+                    .push(Chunk {
+                        instance,
+                        primitive,
+                    });
             }
         }
         grouped
             .into_iter()
-            .filter(|(_, (vertices, _))| !vertices.is_empty())
-            .map(|((material, slot), (vertices, tangents))| Batch {
-                material: material.to_string(),
-                vertices,
-                bump: slot.checked_sub(1).map(|at| Bump {
-                    normal_map: normal_maps[at].clone(),
-                    tangents,
-                }),
+            .map(|((material, slot), chunks)| Group {
+                material,
+                normal_map: slot.checked_sub(1).map(|at| normal_maps[at]),
+                chunks,
+            })
+            .collect()
+    }
+
+    pub(crate) fn bake(
+        &self,
+        chunk: Chunk,
+        lines: bool,
+        bytes: &mut Vec<u8>,
+        tangents: &mut Vec<u8>,
+    ) {
+        let instance = &self.instances[chunk.instance];
+        let primitive = &instance.mesh.primitives[chunk.primitive];
+        let model = instance.model();
+        let rows = model.rows();
+        let turn = |v: [f64; 3]| {
+            let turned = [0, 1, 2]
+                .map(|row| rows[row][0] * v[0] + rows[row][1] * v[1] + rows[row][2] * v[2]);
+            let length = turned.iter().map(|v| v * v).sum::<f64>().sqrt();
+            turned.map(|v| if length > 0.0 { v / length } else { v })
+        };
+        let color = instance.color.unwrap_or(primitive.base_color);
+        let edges;
+        let indices: &[u32] = if lines {
+            edges = edge_indices(&primitive.indices);
+            &edges
+        } else {
+            &primitive.indices
+        };
+        for &index in indices {
+            let index = index as usize;
+            let p = primitive.positions[index].map(f64::from);
+            let n = primitive.normals[index].map(f64::from);
+            let world = model.apply([p[0], p[1], p[2], 1.0]);
+            for value in [world[0], world[1], world[2]]
+                .into_iter()
+                .chain(turn(n))
+                .map(|v| v as f32)
+                .chain(primitive.uvs[index])
+                .chain(color)
+            {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+            if let Some(map) = &primitive.normal_map {
+                tangents.extend_from_slice(&tangent_bytes(
+                    instance,
+                    &rows,
+                    map.tangents[index],
+                    map.scale,
+                ));
+            }
+        }
+    }
+
+    fn batches(&self, lines: bool) -> Vec<Batch> {
+        self.groups()
+            .into_iter()
+            .filter_map(|group| {
+                let mut vertices = Vec::new();
+                let mut tangents = Vec::new();
+                for chunk in group.chunks {
+                    self.bake(chunk, lines, &mut vertices, &mut tangents);
+                }
+                (!vertices.is_empty()).then(|| Batch {
+                    material: group.material.to_string(),
+                    vertices,
+                    bump: group.normal_map.map(|normal_map| Bump {
+                        normal_map: normal_map.clone(),
+                        tangents,
+                    }),
+                })
             })
             .collect()
     }

@@ -13,6 +13,7 @@ pub struct FrameCost {
     pub pipelines_created: u32,
     pub allocations: u32,
     pub uploaded_kb: u32,
+    pub chunks_baked: u32,
 }
 
 pub(super) fn milliseconds(since: Instant) -> f64 {

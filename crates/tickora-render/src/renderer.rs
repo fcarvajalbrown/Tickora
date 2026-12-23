@@ -9,15 +9,21 @@ use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
-use crate::scene3::{self, Batch, Scene3};
+use crate::scene3::{self, Scene3};
 use crate::texture::{self, Content, Sampling};
 use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
 mod cost;
+mod geometry;
 mod post;
 mod scratch;
+mod stream;
+mod uniforms;
+
+use geometry::CLIP_VERTEX_SIZE;
+use uniforms::{Uniform, Uniforms};
 mod window;
 
 pub use cost::FrameCost;
@@ -332,7 +338,6 @@ fn vs(@location(0) clip: vec4<f32>) -> @builtin(position) vec4<f32> {
 }
 ";
 
-const CLIP_VERTEX_SIZE: u64 = 16;
 const TRIANGLES: wgpu::PrimitiveTopology = wgpu::PrimitiveTopology::TriangleList;
 const LINES: wgpu::PrimitiveTopology = wgpu::PrimitiveTopology::LineList;
 
@@ -433,18 +438,26 @@ impl ShadowPipelines {
     }
 }
 
-struct Draw<'a> {
-    batch: &'a Batch,
-    vertices: wgpu::Buffer,
-    material: wgpu::Buffer,
+struct Draw {
+    pieces: Vec<geometry::Piece>,
+    material: std::ops::Range<u64>,
     textures: wgpu::BindGroup,
-    tangents: Option<wgpu::Buffer>,
+    bumped: bool,
 }
 
 struct ShadowDraw {
     view: wgpu::TextureView,
     casters: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
     side: u32,
+}
+
+type Gobos = (Vec<Arc<Image>>, wgpu::TextureView);
+
+#[derive(Default)]
+struct Retained {
+    geometry: geometry::Geometry,
+    uniforms: Uniforms,
+    gobos: Option<Gobos>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -500,6 +513,7 @@ pub struct Renderer {
     air: air::AirPipeline,
     bloom: post::BloomPipelines,
     scratch: scratch::Scratch,
+    retained: Mutex<Retained>,
     info: AdapterInfo,
     one_frame_at_a_time: Mutex<()>,
 }
@@ -538,6 +552,7 @@ impl Renderer {
             air,
             bloom,
             scratch: scratch::Scratch::default(),
+            retained: Mutex::new(Retained::default()),
             info,
             one_frame_at_a_time: Mutex::new(()),
         })
@@ -644,13 +659,18 @@ impl Renderer {
         scene.sampling.check()?;
         scene.fog.check()?;
         scene.post.check()?;
-        let start = Instant::now();
-        let (batches, pipeline) = match view_mode {
-            ViewMode::Lit => (scene.triangles(), &self.mesh.lit),
-            ViewMode::Unlit => (scene.triangles(), &self.mesh.triangles),
-            ViewMode::Wireframe => (scene.lines(), &self.mesh.lines),
+        let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
+        let Retained {
+            geometry,
+            uniforms: kept_uniforms,
+            gobos: kept_gobos,
+        } = &mut *retained;
+        let allocations_before = self.scratch.allocations();
+        let pipeline = match view_mode {
+            ViewMode::Lit => &self.mesh.lit,
+            ViewMode::Unlit => &self.mesh.triangles,
+            ViewMode::Wireframe => &self.mesh.lines,
         };
-        cost.geometry_ms = cost::milliseconds(start);
         let mut uniforms: Vec<u8> = camera
             .view_projection(width, height)
             .column_major_f32()
@@ -659,40 +679,55 @@ impl Renderer {
             .collect();
         uniforms.extend(scene.light_bytes(camera, display.shadow_quality)?);
         let start = Instant::now();
-        let gobo_layers = scene.gobo_layers()?;
-        let gobo_view = self.gobo_view(&gobo_layers);
+        let gobo_view = self.gobo_view(kept_gobos, scene, cost)?;
         cost.textures_ms += cost::milliseconds(start);
-        cost.allocations += 1;
-        cost.uploaded_kb += cost::kilobytes(
-            gobo_layers
-                .frames
-                .iter()
-                .map(|image| image.pixels.len())
-                .sum(),
-        );
         let shadow_layers = scene.shadow_layers()?;
         let lit = view_mode == ViewMode::Lit;
         let shadow_side = if lit { shadow_layers.side.max(1) } else { 1 };
         let shadow_count = if lit { shadow_layers.count.max(1) } else { 1 };
-        let shadow_texture = self.device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("tickora shadow maps"),
-            size: wgpu::Extent3d {
-                width: shadow_side,
-                height: shadow_side,
-                depth_or_array_layers: shadow_count as u32,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: DEPTH_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-            view_formats: &[],
-        });
-        cost.allocations += 1;
-        let shadow_view = shadow_texture.create_view(&wgpu::TextureViewDescriptor {
-            dimension: Some(wgpu::TextureViewDimension::D2Array),
-            ..Default::default()
-        });
+        let shadow_maps = self
+            .scratch
+            .shadow_maps(&self.device, shadow_side, shadow_count as u32);
+        let start = Instant::now();
+        geometry.begin();
+        let groups = scene.groups();
+        let pieces = geometry.gather(
+            &self.device,
+            &self.queue,
+            scene,
+            &groups,
+            view_mode == ViewMode::Wireframe,
+            cost,
+        );
+        let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
+        for (group, pieces) in groups.iter().zip(pieces) {
+            if pieces.is_empty() {
+                continue;
+            }
+            let image = match view_mode {
+                ViewMode::Wireframe => None,
+                _ => scene.textures.get(group.material),
+            };
+            let material = if lit {
+                scene.material(group.material)
+            } else {
+                scene3::Material::default()
+            };
+            let bump = group.normal_map.filter(|_| lit);
+            let started = Instant::now();
+            let textures = texture_of(image, bump);
+            cost.textures_ms += cost::milliseconds(started);
+            draws.push(Draw {
+                pieces,
+                material: geometry.moving.push(&material.bytes()),
+                textures,
+                bumped: bump.is_some(),
+            });
+        }
+        let moving = geometry.moving.upload(&self.device, &self.queue, cost);
+        cost.geometry_ms = cost::milliseconds(start);
+        let start = Instant::now();
+        let pipelines_before = cost.pipelines_ms;
         let casting: Vec<&scene3::SpotLight> = if lit {
             scene
                 .spots
@@ -702,52 +737,36 @@ impl Renderer {
         } else {
             Vec::new()
         };
-        let start = Instant::now();
-        let pipelines_before = cost.pipelines_ms;
         let shadow_draws: Vec<ShadowDraw> = casting
             .iter()
+            .zip(&shadow_maps.layers)
             .enumerate()
-            .map(|(layer, spot)| {
-                let clips = clip_vertices(&batches, &spot.shadow_projection());
-                let count = (clips.len() as u64 / CLIP_VERTEX_SIZE) as u32;
-                let buffer = (count > 0).then(|| {
-                    let buffer =
-                        self.device
-                            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                                label: Some("tickora shadow casters"),
-                                contents: &clips,
-                                usage: wgpu::BufferUsages::VERTEX,
-                            });
-                    let pipeline =
-                        self.mesh
-                            .shadow
-                            .get(&self.device, spot.shadow_raster_bias(), cost);
-                    cost.allocations += 1;
-                    cost.uploaded_kb += cost::kilobytes(clips.len());
-                    (buffer, count, pipeline)
-                });
-                let view = shadow_texture.create_view(&wgpu::TextureViewDescriptor {
-                    dimension: Some(wgpu::TextureViewDimension::D2),
-                    base_array_layer: layer as u32,
-                    array_layer_count: Some(1),
-                    ..Default::default()
-                });
+            .map(|(layer, (spot, view))| {
+                let casters = geometry
+                    .casters(
+                        &self.device,
+                        &self.queue,
+                        layer,
+                        &spot.shadow_projection(),
+                        cost,
+                    )
+                    .map(|(buffer, count)| {
+                        let pipeline =
+                            self.mesh
+                                .shadow
+                                .get(&self.device, spot.shadow_raster_bias(), cost);
+                        (buffer, count, pipeline)
+                    });
                 ShadowDraw {
-                    view,
-                    casters: buffer,
+                    view: view.clone(),
+                    casters,
                     side: spot.shadow_resolution.side(),
                 }
             })
             .collect();
         cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
-        cost.allocations += 4;
-        let frame_buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("tickora frame uniforms"),
-                contents: &uniforms,
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
+        let frame_buffer =
+            kept_uniforms.buffer(&self.device, &self.queue, Uniform::Frame, &uniforms, cost);
         let frame_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora frame uniforms"),
             layout: &self.mesh.frame_layout,
@@ -762,82 +781,20 @@ impl Renderer {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&shadow_view),
+                    resource: wgpu::BindingResource::TextureView(&shadow_maps.all),
                 },
             ],
         });
-        let draws: Vec<Draw<'_>> = batches
-            .iter()
-            .map(|batch| {
-                let buffer = self
-                    .device
-                    .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("tickora mesh batch"),
-                        contents: &batch.vertices,
-                        usage: wgpu::BufferUsages::VERTEX,
-                    });
-                let image = match view_mode {
-                    ViewMode::Wireframe => None,
-                    _ => scene.textures.get(&batch.material),
-                };
-                let material = if lit {
-                    scene.material(&batch.material)
-                } else {
-                    scene3::Material::default()
-                };
-                cost.allocations += 2 + u32::from(batch.bump.is_some() && lit);
-                cost.uploaded_kb += cost::kilobytes(batch.vertices.len());
-                let material_buffer =
-                    self.device
-                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("tickora material"),
-                            contents: &material.bytes(),
-                            usage: wgpu::BufferUsages::VERTEX,
-                        });
-                let bump = batch.bump.as_ref().filter(|_| lit);
-                let tangents = bump.map(|bump| {
-                    self.device
-                        .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                            label: Some("tickora mesh tangents"),
-                            contents: &bump.tangents,
-                            usage: wgpu::BufferUsages::VERTEX,
-                        })
-                });
-                Draw {
-                    batch,
-                    vertices: buffer,
-                    material: material_buffer,
-                    textures: {
-                        let start = Instant::now();
-                        let group = texture_of(image, bump.map(|bump| &bump.normal_map));
-                        cost.textures_ms += cost::milliseconds(start);
-                        group
-                    },
-                    tangents,
-                }
-            })
-            .collect();
         let curve = if view_mode == ViewMode::Lit { 1.0 } else { 0.0 };
         let tone_bytes: Vec<u8> = [scene.exposure, scene.white_point, display.gamma, curve]
             .iter()
             .flat_map(|value| value.to_le_bytes())
             .collect();
-        let tone_buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("tickora tone uniforms"),
-                contents: &tone_bytes,
-                usage: wgpu::BufferUsages::UNIFORM,
-            });
+        let tone_buffer =
+            kept_uniforms.buffer(&self.device, &self.queue, Uniform::Tone, &tone_bytes, cost);
         let light_view = self
-            .target(
-                "tickora light buffer",
-                LIGHT_FORMAT,
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-                width,
-                height,
-            )
-            .create_view(&wgpu::TextureViewDescriptor::default());
+            .scratch
+            .view(&self.device, scratch::Slot::Light, (width, height));
         let aired_view = (lit && air::needed(scene)).then(|| {
             self.scratch
                 .view(&self.device, scratch::Slot::Aired, (width, height))
@@ -857,19 +814,13 @@ impl Renderer {
                 },
             ],
         });
-        let (depth_usage, depth_store) = match aired_view {
-            Some(_) => (
-                wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-                wgpu::StoreOp::Store,
-            ),
-            None => (
-                wgpu::TextureUsages::RENDER_ATTACHMENT,
-                wgpu::StoreOp::Discard,
-            ),
+        let depth_store = match aired_view {
+            Some(_) => wgpu::StoreOp::Store,
+            None => wgpu::StoreOp::Discard,
         };
         let depth_view = self
-            .target("tickora depth", DEPTH_FORMAT, depth_usage, width, height)
-            .create_view(&wgpu::TextureViewDescriptor::default());
+            .scratch
+            .view(&self.device, scratch::Slot::Depth, (width, height));
         for ShadowDraw {
             view,
             casters,
@@ -923,28 +874,44 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_bind_group(0, &frame_group, &[]);
-            for draw in &draws {
-                pass.set_pipeline(match draw.tangents {
-                    Some(_) => &self.mesh.bumped,
-                    None => pipeline,
-                });
-                pass.set_bind_group(1, &draw.textures, &[]);
-                pass.set_vertex_buffer(0, draw.vertices.slice(..));
-                pass.set_vertex_buffer(1, draw.material.slice(..));
-                if let Some(tangents) = &draw.tangents {
-                    pass.set_vertex_buffer(2, tangents.slice(..));
+            if let Some(moving) = &moving {
+                for draw in &draws {
+                    pass.set_pipeline(if draw.bumped {
+                        &self.mesh.bumped
+                    } else {
+                        pipeline
+                    });
+                    pass.set_bind_group(1, &draw.textures, &[]);
+                    pass.set_vertex_buffer(1, moving.slice(draw.material.clone()));
+                    for piece in &draw.pieces {
+                        let buffer = match geometry.kept().filter(|_| piece.kept) {
+                            Some(kept) => kept,
+                            None => moving,
+                        };
+                        pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
+                        if draw.bumped {
+                            pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
+                        }
+                        pass.draw(0..piece.count, 0..1);
+                    }
                 }
-                pass.draw(0..draw.batch.vertex_count(), 0..1);
             }
         }
         if let Some(aired) = &aired_view {
+            let air_buffer = kept_uniforms.buffer(
+                &self.device,
+                &self.queue,
+                Uniform::Air,
+                &air::uniforms(scene, camera, width, height),
+                cost,
+            );
             self.air.record(
                 &self.device,
                 &self.scratch,
+                &air_buffer,
                 encoder,
                 air::AirPass {
                     scene,
-                    camera,
                     size: (width, height),
                     frame_group: &frame_group,
                     lit: &light_view,
@@ -956,7 +923,12 @@ impl Renderer {
         if lit && scene.post.active() {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
                 self.bloom.record(
-                    &self.device,
+                    &mut post::Recording {
+                        device: &self.device,
+                        queue: &self.queue,
+                        uniforms: kept_uniforms,
+                        cost,
+                    },
                     &self.scratch,
                     encoder,
                     post::BloomFrame {
@@ -968,7 +940,12 @@ impl Renderer {
                 )
             });
             tone.grade.record(
-                &self.device,
+                &mut post::Recording {
+                    device: &self.device,
+                    queue: &self.queue,
+                    uniforms: kept_uniforms,
+                    cost,
+                },
                 encoder,
                 post::GradeFrame {
                     light: shown_view,
@@ -990,6 +967,7 @@ impl Renderer {
                 &[&tone_group],
             );
         }
+        cost.allocations += self.scratch.allocations() - allocations_before;
         cost.record_ms = cost::milliseconds(recording)
             - cost.geometry_ms
             - cost.shadows_ms
@@ -1004,7 +982,20 @@ impl Renderer {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn gobo_view(&self, layers: &scene3::GoboLayers<'_>) -> wgpu::TextureView {
+    fn gobo_view(
+        &self,
+        kept: &mut Option<Gobos>,
+        scene: &Scene3,
+        cost: &mut FrameCost,
+    ) -> Result<wgpu::TextureView, String> {
+        let layers = scene.gobo_layers()?;
+        let images = || scene.gobos.values().flatten();
+        if let Some((made, view)) = kept
+            && made.len() == layers.frames.len()
+            && made.iter().zip(images()).all(|(a, b)| Arc::ptr_eq(a, b))
+        {
+            return Ok(view.clone());
+        }
         let frames = if layers.frames.is_empty() {
             vec![&self.mesh.white]
         } else {
@@ -1033,10 +1024,14 @@ impl Renderer {
             wgpu::util::TextureDataOrder::LayerMajor,
             &pixels,
         );
-        texture.create_view(&wgpu::TextureViewDescriptor {
+        let view = texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
-        })
+        });
+        cost.allocations += 1;
+        cost.uploaded_kb += cost::kilobytes(pixels.len());
+        *kept = Some((images().cloned().collect(), view.clone()));
+        Ok(view)
     }
 
     fn texture_group(
@@ -1259,28 +1254,6 @@ impl Renderer {
         readback.unmap();
         Image::new(width, height, pixels)
     }
-}
-
-fn clip_vertices(batches: &[Batch], view_projection: &crate::math::Mat4) -> Vec<u8> {
-    let stride = scene3::VERTEX_SIZE as usize;
-    let mut bytes = Vec::new();
-    for batch in batches {
-        for vertex in batch.vertices.chunks(stride) {
-            let read = |at: usize| {
-                f64::from(f32::from_le_bytes([
-                    vertex[at],
-                    vertex[at + 1],
-                    vertex[at + 2],
-                    vertex[at + 3],
-                ]))
-            };
-            let clip = view_projection.apply([read(0), read(4), read(8), 1.0]);
-            for value in clip {
-                bytes.extend_from_slice(&(value as f32).to_le_bytes());
-            }
-        }
-    }
-    bytes
 }
 
 fn check_size(width: u32, height: u32) -> Result<(), String> {
