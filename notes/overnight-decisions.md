@@ -99,3 +99,13 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **More than three builders at once**, because Felipe asked for more agents. The brief's limit was three.
 - **Objects:** the generator, cage and can go somewhat over the plan's triangle budgets, accepted because the heaviest frame is 13,846 of 25,000. The cage is wider than planned so the player cannot reach through its bars.
 - **A lantern that throws a beam:** the brass lantern fits the mine, but the light keeps the narrow beam that made the picture closest to The Bunker. Reverse: give the lantern a round light in `look.rs`.
+
+## Speed pass
+
+- **Meshes are cached already placed in the world, not drawn with a model matrix per instance.** A matrix in the shader would round differently and change pixels; this way the vertex data is the same as before and 71 `mine_shot` views and 32 window screens hash the same. Reverse: revert the `perf(render)` commit.
+- **A placed mesh moves to the static buffer after 30 frames in a row** (`SETTLED_FRAMES`), so the arms and the monster do not fill it. The buffer is 16 MiB (`KEPT_BYTES`) and starts over when full. Both are in `renderer/geometry.rs`.
+- **Preloaded textures are never dropped;** others still leave the cache when a frame does not use them. The window and the headless measure preload `look::stock`, one of every mesh and texture, so the window stays blank for about 0.2 s longer at start. Reverse: remove the `preload_window` call in `app.rs`.
+- **Shadow maps only grow.** One depth array sized for the most casting spots and the largest side seen.
+- **Software renderers share one frame lock in the whole process.** Six WARP devices at once crashed 6 of 10 runs; with the shared lock 0 of 25. Hardware renderers are unchanged. Reverse: drop `ONE_SOFTWARE_DEVICE_AT_A_TIME` in `renderer.rs`.
+- **Median frame at 1920x1080 on the RTX 3060, five alternated runs of the static headless measure with other builds running:** 7.3 to 11.1 ms before, 4.2 to 4.9 ms after. Frames over 16.7 ms after the first second: 7 to 83 before, 0 to 4 after. The ones left have no upload or allocation and their time falls in a different phase each time, which points to the shared machine; not proven. Walking and turning were not timed, and the window path was not run.
+- **Not fixed:** `bloom_spills_light_around_a_source_above_the_threshold` fails on WARP, with or without this change.
