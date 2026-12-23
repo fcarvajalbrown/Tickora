@@ -37,6 +37,23 @@ class PsxBakeTest(unittest.TestCase):
             self.assertEqual(table["painted"]["tile_m"], 1.0)
             self.assertFalse((root / "out" / "painted.png").exists())
 
+    def test_patches_tint_the_asked_share_where_the_other_map_is_bright(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("Plain", "Blotch"):
+                (root / name).mkdir()
+            ramp = np.repeat(np.arange(64, dtype=np.uint8)[None, :] * 4, 64, axis=0)
+            Image.fromarray(np.full((64, 64, 3), 200, dtype=np.uint8)).save(root / "Plain" / "Plain_Color.png")
+            Image.fromarray(np.dstack([ramp] * 3)).save(root / "Blotch" / "Blotch_Color.png")
+            patch = {"asset": "Blotch", "cover": 0.25, "tint": [1.0, 0.0, 0.0]}
+            plain = np.asarray(psx_bake.bake(root / "Plain", {"tint": [1.0, 1.0, 1.0]}, 64))
+            patched = np.asarray(psx_bake.bake(root / "Plain", {"tint": [1.0, 1.0, 1.0], "patches": [patch]}, 64))
+            self.assertTrue(np.all(plain == 200))
+            share = float((patched[..., 1] < 100).mean())
+            self.assertAlmostEqual(share, 0.25, delta=0.06)
+            self.assertTrue(np.all(patched[:, 10:30, 1] == 200))
+            self.assertTrue(np.all(patched[..., 0] == 200))
+
     def test_normal_maps_are_averaged_as_vectors_and_renormalised(self):
         with tempfile.TemporaryDirectory() as folder:
             source = np.zeros((2, 4, 3), dtype=np.uint8)
