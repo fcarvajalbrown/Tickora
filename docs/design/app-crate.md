@@ -1,0 +1,60 @@
+# tickora-app: the window, the loop and everything around a game
+
+`crates/tickora-app` turns a simulation into a program a person can start. It was cut out of `crates/coal-mine`, which is its first user. It depends on `tickora-core`, `tickora-audio` and `tickora-render`, and on winit and cpal, which moved here with the code. It names no game.
+
+## Pieces
+
+| Module | What it gives |
+| --- | --- |
+| `game` | The `Game` trait, `Picture`, `KeyInput`, `Action`, `Preferences` and `advance`, which runs the ticks a frame owes |
+| `stage` | `Stage<S>`: the running simulation, its input log, the pacer, focus, pause and mouse state, frame times and the saved session. Every game holds one |
+| `pacing` | `Pacer` (fixed 60 Hz ticks, at most 5 a frame) and `Limiter` (frame limit) |
+| `input` | `bound` (key tables), `Held` (which keys are down) and `MouseLook` (mouse counts to whole hundredths of a degree, the rest carried over) |
+| `session` | `.tkil` files with their `.txt` hashes: save, load, replay |
+| `store` | `key=value` settings files: the `Stored` trait, load, save and value readers |
+| `options` | The common command line and its help |
+| `measure` | Frame time statistics and the headless measure |
+| `sound` | `Resampler` and `Ring` between the 60 Hz mixer and the sound device |
+| `canvas`, `font`, `paint` | Overlay rectangles, the baked typeface, and text with shadows and sizes that follow the window |
+| `readout` | The frame time, triangle, light, tick and hash panel |
+| `menu` | Selection, pages, back and confirm over a game's own `Book` of items |
+| private `window`, `device` | The winit window and mouse grab, the cpal stream |
+
+## The trait
+
+`tickora_app::run::<MyGame>()` is the whole `main`. A game says:
+
+- `Sim`, `NAME`, `TITLE`: its simulation and its names.
+- `sim(seed)`: a fresh simulation. Replay uses it too, so it must depend on the seed alone.
+- `new(seed, options)`: the game around that simulation.
+- `stage`, `stage_mut`: where its `Stage` is.
+- `key(input)`: a key went down or up.
+- `tick()`: gather commands, step the stage, say whether the run started again.
+- `draw(width, height)`: the scene and the overlay.
+
+Everything else has a default: mouse, sound (silent), menus (none), preferences, preloading, extra replay lines and help text. The default pause is Esc or losing focus.
+
+`examples/one_room` is a whole game on it: one room, walk and look, a footstep, a saved session. Its tests run it with no window.
+
+## What stays in coal-mine
+
+`play.rs` (its screens and what each key does), `game.rs` (eye interpolation, the monster's gait, the end of a run), `screens.rs`, `hud.rs`, `graphics.rs` (presets), `settings.rs` (its fields) and the tables that name its keys and menu items.
+
+## Decisions, and how to reverse them
+
+- **The game owns its `Stage`; the engine does not own the game's state.** The mine's tests and pictures drive a game with no window, and this keeps that possible. The cost is two one-line accessors in every game. Reverse: hold the stage in the window code and pass it to each method.
+- **One trait with defaults, not one per subject.** A newcomer reads one page. Reverse: split sound and preferences into traits of their own.
+- **A game with menus keeps its own pause.** `Stage` pauses on Esc and lost focus. The mine overrides `focus`, `running` and `wants_mouse`, because its pause is a screen. Reverse: let `Stage` hold a `Menu`.
+- **Menu state is in the engine, menu drawing is not.** Only the mine has drawn menus so far, and its screens are its look. Reverse: move `column`, `marker` and `heading` from the mine's `screens.rs` once a second game wants them.
+- **Settings fields belong to the game.** The engine reads and writes the lines and asks for `Preferences` (fullscreen, vsync, frame limit, gain). Reverse: add a common settings struct next to `Stored`.
+- **`--skip-menu` exists only for a game that says `HAS_MENU`,** so help never lists something that does nothing.
+- **The typeface moved with the font code,** so a new game has readable text at once. Reverse: move `assets/type.bin` back and make `font` take the bytes.
+- **`KeyCode` is re-exported,** so a game needs no winit dependency of its own.
+- **Paths are relative to the working directory,** as before: `work/sessions` and the game's own settings file. Moving them to the user's data folder is the packaging work in `docs/research/road-to-1.0.md`.
+
+## Checking that the mine did not change
+
+- State and replay hashes: `replay_fingerprint` in `tickora-mine`, the mine scenarios, and a session saved by the old binary and replayed by the new one.
+- Screens: every picture of `cargo run --release -p coal-mine --example screens`, compared byte for byte.
+- Command line: the text of `--help`.
+- Frame time: alternating `coal-mine --headless --mute --measure 10 --windowed-size 1920x1080 --seed 1` runs of both builds.
