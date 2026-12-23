@@ -99,3 +99,14 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **More than three builders at once**, because Felipe asked for more agents. The brief's limit was three.
 - **Objects:** the generator, cage and can go somewhat over the plan's triangle budgets, accepted because the heaviest frame is 13,846 of 25,000. The cage is wider than planned so the player cannot reach through its bars.
 - **A lantern that throws a beam:** the brass lantern fits the mine, but the light keeps the narrow beam that made the picture closest to The Bunker. Reverse: give the lantern a round light in `look.rs`.
+
+## Gallery shell and vault
+
+- **Two levels of detail by distance.** Gallery pieces farther than 8 m (`NEAR_CM` in `look/gallery.rs`) use simpler meshes, which keeps the heaviest frame at 22,138 triangles. Without them it was 32,082. Reverse: raise `NEAR_CM`, and the triangle test says what it costs.
+- **Gallery meshes carry no embedded normal maps.** `look/gallery.rs` attaches them at load from `assets/gen/mine/normals`, so the asset folder grew by about 90 KB under its cap. Reverse: drop `"embed_normals": false` from `specs/mine/gallery/pieces.json` and load them with `load_mesh`.
+- **The `rock` and `gravel` textures were repurposed** as grey shale and the grey-brown walkway, rather than adding two more.
+- **Timber is browner grey:** the load-time saturation of `timber` went from 140 to 100 of 256, which also reaches the timber on the objects and the monster.
+- **Frame caps sit at the top of the allowed height** (1.976 to 1.98 m) and the lamp glass hangs to 1.95 m, so a ceiling lamp is not fully hidden behind the caps. The glass is an inverted cone because the lamp's own light is below it.
+- **The haulage way is the shortest way from the start to the lift**, listed as `HAULAGE` in `look/gallery.rs`. Wave 0 has to move it when the map changes. Reverse: edit the list.
+- **The vault is a function and not on the map:** `look::vault(run, yaw, powered, lamps_lit)` takes tile centres south to north and returns meshes and at most two lights within the nine-lamp limit. Wave 0 calls it for the `A`, `b` and `t` tiles, draws no gallery pieces there, and uses `look::roof_cm` for any new roof height.
+- **Frame time went up** by about 2 ms (see `bunker-audits.md`). It was left in because the run medians stay under 16.7 ms. If a quiet machine or a GTX 1080 says otherwise, draw one timber set a tile instead of three.

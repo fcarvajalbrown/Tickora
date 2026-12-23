@@ -54,3 +54,13 @@ One entry per big change: the same views before and after, beside the closest fr
 - Cost: about 4,200 triangles and one unshadowed point light while it is in the beam past 4.8 m. The merged frame time is in the entry above; the start view it was measured from does not show the monster.
 - Changed after looking: at the catch one eye glared like a headlamp and hid the face. Its size and glow are lower; twelve catch frames were rendered before and after, and the eye is now a small glint.
 - Verdict: not yet judged by Felipe.
+
+## Gallery shell and vault
+
+- Looked at: the 14 standard `mine_shot` views before and after, extra views of side walls, a bend, a junction and a lamp at several distances, and five `vault_shot` views, beside the photos `veta_carbon`, `tosca`, `Interior_mina`, `Walking_through_Chiflon`, `interior_entrada` and `bio_bajando` and the gameplay demo and launch trailer frames.
+- Better: the walls read as strata (near-black coal, a lip, a pale band with olive-yellow patches, a thin ochre seam, grey shale), three timber sets a tile give the close rhythm of the photos, the roof is low and stepped, black banks edge the walkway, rails follow one haulage way to the lift, and the vault is close to `interior_entrada` with its courses, handrail, two cables and warm crown bulbs.
+- Weaker than before: the walls under a powered lamp are much darker, because the coal is near black and the timber shades the rest, and from more than about 5 m a ceiling lamp is only a small bright point behind the caps, without the glow it had.
+- Weaker than the reference: the shale roof is barely lit, the pale band has straight lower and upper edges between its vertices and repeats five shapes, the coal shows little glint outside the lamp beam, and the vault brick changes direction of mapping where the arch turns.
+- Cost: at 1920x1080 on the RTX 3060, six alternating headless runs each while other builds used the machine: median of the run medians 9.9 ms before and 12.2 ms after, p99 27.9 and 35.6 ms, longest frame 162 and 225 ms. The numbers are noisy (run medians 7.6 to 13.5 ms before, 11.3 to 14.1 ms after), but every pair was slower after. The heaviest frame in the triangle test has 22,138 triangles, up from 13,846, against the limit of 25,000.
+- Not wired in: the vault has no tiles yet, so it is drawn only by `vault_shot`.
+- Checked by the builder only.
