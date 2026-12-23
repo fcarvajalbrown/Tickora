@@ -144,3 +144,20 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Coal is slightly less black** (tint 0.23, was 0.17), and the banks use the coal texture under their own material, `culm`, with almost no shine.
 - **Texture patches:** a texture can take patches of a second tint where another CC0 colour map is bright (`patches` in `specs/mine/psx_bake.json`). Reverse: delete the `patches` entries and bake again.
 - **The mesh writer's two fixes from `overnight/playable-mine`** (cc4b252, 4cad779) were cherry-picked here so the committed meshes are what the merged generator builds.
+
+## Wave 0: the way in
+
+- **The monster's surface rule is a second map.** It gets `Grid::hunting_ground()`, where every surface tile, the foot of the stair included, is rock. Noises made up there are not sent to it. Waiting on the surface is therefore safe and can be abused until the roof fall of a later wave. Reverse: pass `&self.grid` to `monster::step` in `sim.rs`.
+- **The lamp lights when it is taken, and the door opens by itself.** The player needs light for the shed and learns what the lamp does. Reverse: drop `toggle_lamp` or `open_door` from the `TakeLamp` arm in `sim.rs`.
+- **The generator burns no fuel before the player has gone down once** (`Player::descended`), or its 20 s would be gone before the stair. Reverse: the check in `burn_fuel`.
+- **Underground starts skip all of it:** lamp in hand and unlit, door open, same tile and heading as before. A mine log or session with no start line counts as underground. Reverse: `start_of_unmarked_logs` in `tickora-mine-mcp` and `Summary::parse` in `coal-mine/src/session.rs`.
+- **State hashes changed for every mine run,** because the player, the lamp and the door carry new hashed fields. Old playthroughs changed too, for one reason only: the wrecked cart `k` takes a walkable tile, which moves the monster's random picks. With `k` replaced by floor, all seven old scenarios without pictures passed untouched. Seven files were written again by `mine_bot`: win, look, fuel, noise, noise-quiet, light and light-dark. Lose and look-monster only gained the start line. Reverse: put `.` back at row 3, column 8.
+- **The surface kit is loaded by `tickora-assets` from bytes in the program** (`Embedded`), and the shine is read from its texture table. No size cap was raised. Reverse: revert the `feat(assets)` commit and write a loader in `look/surface.rs`.
+- **Dusk, fog and sky** blend with the height of the eye (`daylight` in `look/surface.rs`). The sky is one flat colour. Reverse: the `DUSK` constants there.
+- **The vault's first tile slopes** by shearing the finished vault mesh in code by the stair's 5 in 9, so no new asset was needed. Reverse: `sloped` in `look/gallery.rs`.
+- **What the arch hides is not drawn:** `hidden` in `look/surface.rs` drops the mine seen from the yard and the yard seen from below. It is there to stay under 25,000 triangles; how much it saves was not measured. Reverse: remove the `retain` in `staged`.
+- **The rail swerves over the first gallery tile,** from the vault's side track to the middle. It replaces the half rail. Reverse: `Rail::Swerve` in `look/gallery.rs`.
+- **The wrecked cart is a kit cart on its side,** a placeholder until it has a piece. Weak roofs look like any tunnel, because they do nothing yet.
+- **Commit dd8d9f5 from `overnight/playable-mine`** was cherry-picked here, because without one copy of each image the preload test uploads two textures again.
+- **`vault_shot` is gone;** `mine_shot --way` shows the vault in its place.
+- **`coal-mine` was edited only for the start:** the session file and its replay, `Game::starting`, `Play::begin_at`, and tests and examples that need the underground start.
