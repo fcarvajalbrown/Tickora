@@ -20,7 +20,8 @@ pub use image::Image;
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use renderer::{
-    AdapterChoice, AdapterInfo, OffscreenSurface, Presented, Renderer, WindowSurface, surface_size,
+    AdapterChoice, AdapterInfo, FrameCost, OffscreenSurface, Presented, Renderer, WindowSurface,
+    surface_size,
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
 pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};

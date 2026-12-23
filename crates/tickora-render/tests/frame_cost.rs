@@ -1,0 +1,185 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use tickora_render::{
+    AdapterChoice, Display, FrameCost, Image, Mesh, MeshInstance, OffscreenSurface,
+    PerspectiveCamera, PixelRect, Primitive, Renderer, Rotator, Scene3, SpotLight, ViewMode,
+};
+
+const SIDE: u32 = 64;
+const SETTLED: usize = 40;
+
+fn wall(material: &str, quads: usize) -> Arc<Mesh> {
+    let corners = [
+        [200.0, -60.0, -60.0],
+        [200.0, 60.0, -60.0],
+        [200.0, 60.0, 60.0],
+        [200.0, -60.0, 60.0],
+    ];
+    Arc::new(Mesh {
+        name: material.to_string(),
+        primitives: vec![Primitive {
+            material: material.to_string(),
+            base_color: [1.0; 4],
+            positions: corners.to_vec(),
+            normals: vec![[-1.0, 0.0, 0.0]; 4],
+            uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+            indices: [vec![0, 1, 2, 0, 2, 3], vec![0; 6 * (quads - 1)]].concat(),
+            normal_map: None,
+        }],
+    })
+}
+
+fn scene(instances: Vec<MeshInstance>) -> Scene3 {
+    let mut spot = SpotLight::new([0.0, 0.0, 0.0], Rotator::default());
+    spot.cast_shadows = true;
+    Scene3 {
+        background: [0, 0, 0, 255],
+        ambient: [0.2; 3],
+        exposure: 1.0,
+        white_point: 11.2,
+        instances,
+        lights: Vec::new(),
+        spots: vec![spot],
+        textures: BTreeMap::new(),
+        gobos: BTreeMap::new(),
+        materials: BTreeMap::new(),
+        sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
+        tick: 0,
+        camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+    }
+}
+
+fn renderer() -> Renderer {
+    Renderer::new(AdapterChoice::from_env().unwrap()).unwrap()
+}
+
+fn draw(renderer: &Renderer, target: &mut OffscreenSurface, scene: &Scene3) -> FrameCost {
+    renderer
+        .draw3(
+            target,
+            scene,
+            &scene.camera,
+            ViewMode::Lit,
+            &Display::default(),
+            &[],
+        )
+        .unwrap();
+    target.cost()
+}
+
+fn assert_like_a_fresh_renderer(renderer: &Renderer, target: &OffscreenSurface, scene: &Scene3) {
+    let fresh = self::renderer();
+    let mut fresh_target = fresh.offscreen(SIDE, SIDE).unwrap();
+    draw(&fresh, &mut fresh_target, scene);
+    assert!(
+        renderer.read_offscreen(target).unwrap() == fresh.read_offscreen(&fresh_target).unwrap()
+    );
+}
+
+#[test]
+fn no_phase_is_negative_on_a_frame_that_uploads_a_texture() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let mut scene = scene(vec![MeshInstance::new(wall("wall", 1), [0.0; 3])]);
+    scene.textures.insert(
+        "wall".to_string(),
+        Arc::new(Image::new(2048, 2048, [200, 120, 40, 255].repeat(2048 * 2048)).unwrap()),
+    );
+    let cost = draw(&renderer, &mut target, &scene);
+    assert_eq!(cost.textures_uploaded, 1);
+    for phase in [
+        cost.geometry_ms,
+        cost.shadows_ms,
+        cost.textures_ms,
+        cost.pipelines_ms,
+        cost.record_ms,
+        cost.submit_ms,
+        cost.gpu_wait_ms,
+    ] {
+        assert!(phase >= 0.0, "{cost:?}");
+    }
+}
+
+#[test]
+fn a_still_scene_uploads_no_shadow_casters_again() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let scene = scene(vec![MeshInstance::new(wall("wall", 1_000), [0.0; 3])]);
+    for _ in 0..SETTLED {
+        draw(&renderer, &mut target, &scene);
+    }
+    let cost = draw(&renderer, &mut target, &scene);
+    assert!(cost.uploaded_kb <= 4, "{cost:?}");
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
+}
+
+#[test]
+fn only_the_caster_that_moved_is_uploaded_again() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let small = wall("crate", 1);
+    let mut scene = scene(vec![
+        MeshInstance::new(wall("back", 1_000), [100.0, 0.0, 0.0]),
+        MeshInstance::new(small, [-50.0, 0.0, 0.0]),
+    ]);
+    for _ in 0..SETTLED {
+        draw(&renderer, &mut target, &scene);
+    }
+    for step in 1..5 {
+        scene.instances[1].location[1] = f64::from(step) * 20.0;
+        let cost = draw(&renderer, &mut target, &scene);
+        assert!(cost.uploaded_kb <= 8, "{cost:?}");
+        assert_like_a_fresh_renderer(&renderer, &target, &scene);
+    }
+    scene.spots[0].rotation.yaw = 10.0;
+    draw(&renderer, &mut target, &scene);
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
+    scene.instances.remove(0);
+    draw(&renderer, &mut target, &scene);
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
+}
+
+#[test]
+fn an_unchanged_overlay_is_uploaded_once() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let scene = scene(Vec::new());
+    let mut rects = vec![
+        PixelRect {
+            x0: 4,
+            y0: 4,
+            x1: 12,
+            y1: 12,
+            color: [255, 0, 0, 255],
+        };
+        1_000
+    ];
+    let mut show = |rects: &[PixelRect]| {
+        renderer
+            .draw3(
+                &mut target,
+                &scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                rects,
+            )
+            .unwrap();
+        let red = renderer.read_offscreen(&target).unwrap().pixels[4 * (6 * SIDE as usize + 6)];
+        (target.cost().uploaded_kb, red)
+    };
+    let (first, red) = show(&rects);
+    assert!(first > 50 && red == 255);
+    let (again, red) = show(&rects);
+    assert!(again <= 4 && red == 255);
+    let (none, red) = show(&[]);
+    assert!(none <= 4 && red < 255);
+    let (back, red) = show(&rects);
+    assert!(back <= 4 && red == 255);
+    rects.iter_mut().for_each(|rect| rect.color[0] = 0);
+    let (changed, red) = show(&rects);
+    assert!(changed > 50 && red == 0);
+}

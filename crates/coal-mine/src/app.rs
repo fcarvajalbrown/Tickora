@@ -7,6 +7,7 @@ use coal_mine::options::Options;
 use coal_mine::pacing::Limiter;
 use coal_mine::play::{Action, KeyInput, Play};
 use coal_mine::settings::{self, Config, Overrides, Settings};
+use tickora_mine::look;
 use tickora_render::{AdapterChoice, Presented, Renderer, WindowSurface};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -31,7 +32,9 @@ struct Measure {
     created: Option<Instant>,
     first: Option<Instant>,
     last: Option<Instant>,
-    milliseconds: Vec<f64>,
+    advance_ms: f64,
+    scene_ms: f64,
+    frames: Vec<measure::Frame>,
 }
 
 pub struct App {
@@ -80,7 +83,7 @@ impl App {
                 .map_err(|e| format!("cannot open a window: {e}"))?,
         );
         let size = window.inner_size();
-        let (renderer, surface) = Renderer::for_window(
+        let (renderer, mut surface) = Renderer::for_window(
             window.clone(),
             size.width,
             size.height,
@@ -90,6 +93,13 @@ impl App {
         let info = renderer.info();
         self.play
             .set_adapter(format!("{} ({})", info.name, info.backend));
+        if let Some((width, height)) = surface.size() {
+            self.play.resize(width, height);
+            let (mut everything, _) = self.play.picture(width, height);
+            look::stock(&mut everything);
+            renderer.preload_window(&mut surface, &everything, &self.play.display())?;
+        }
+        self.last = Instant::now();
         Ok(Graphics {
             surface,
             renderer,
@@ -237,6 +247,7 @@ impl App {
         let audio = &mut self.audio;
         self.play
             .advance(elapsed, |mine, restarted| audio.tick(mine, restarted));
+        self.measure.advance_ms = now.elapsed().as_secs_f64() * 1000.0;
         if !self.play.wants_mouse() && self.play.grabbed() {
             self.ungrab();
         }
@@ -247,7 +258,9 @@ impl App {
             return;
         };
         self.play.resize(width, height);
+        let picturing = Instant::now();
         let (scene, overlay) = self.play.picture(width, height);
+        self.measure.scene_ms = picturing.elapsed().as_secs_f64() * 1000.0;
         let presented = graphics.renderer.present3(
             &mut graphics.surface,
             &scene,
@@ -273,21 +286,33 @@ impl App {
             return;
         };
         let now = Instant::now();
-        if let Some(last) = self.measure.last {
-            let interval = now.duration_since(last).as_secs_f64() * 1000.0;
-            self.measure.milliseconds.push(interval);
+        let first = *self.measure.first.get_or_insert(now);
+        if let (Some(last), Some(graphics)) = (self.measure.last, &self.graphics) {
+            self.measure.frames.push(measure::Frame {
+                at_s: now.duration_since(first).as_secs_f64(),
+                total_ms: now.duration_since(last).as_secs_f64() * 1000.0,
+                advance_ms: self.measure.advance_ms,
+                scene_ms: self.measure.scene_ms,
+                cost: graphics.surface.cost(),
+            });
         }
         self.measure.last = Some(now);
-        let first = *self.measure.first.get_or_insert(now);
         if now.duration_since(first).as_secs_f64() >= seconds {
             if let Some(graphics) = &self.graphics {
+                let milliseconds: Vec<f64> = self
+                    .measure
+                    .frames
+                    .iter()
+                    .map(|frame| frame.total_ms)
+                    .collect();
                 print!(
-                    "{}",
+                    "{}{}",
                     measure::report(
                         graphics.renderer.info(),
                         graphics.surface.size().unwrap_or_default(),
-                        &self.measure.milliseconds,
-                    )
+                        &milliseconds,
+                    ),
+                    measure::breakdown(&self.measure.frames)
                 );
             }
             event_loop.exit();
