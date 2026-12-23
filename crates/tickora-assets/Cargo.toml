@@ -1,0 +1,23 @@
+[package]
+name = "tickora-assets"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "tickora-pack"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1.0.154"
+tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
+tickora-core = { version = "0.7.0", path = "../tickora-core" }
+tickora-render = { version = "0.7.0", path = "../tickora-render" }
+
+[dev-dependencies]
+tickora-mcp = { version = "0.7.0", path = "../tickora-mcp" }
+tickora-mine = { version = "0.7.0", path = "../tickora-mine" }
+
+[lints]
+workspace = true

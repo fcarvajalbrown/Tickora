@@ -1,0 +1,109 @@
+use std::borrow::Cow;
+use std::fs;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+
+use crate::error::{AssetError, Problem};
+use crate::path::AssetPath;
+
+pub trait AssetSource {
+    fn label(&self) -> String;
+
+    fn read(&self, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError>;
+
+    fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError>;
+}
+
+#[derive(Clone, Debug)]
+pub struct Folder {
+    label: String,
+    root: PathBuf,
+}
+
+impl Folder {
+    pub fn open(path: impl AsRef<Path>) -> Result<Folder, AssetError> {
+        let path = path.as_ref();
+        let label = path.display().to_string();
+        let root = fs::canonicalize(path).map_err(|e| io_error(&label, &e))?;
+        if !root.is_dir() {
+            return Err(AssetError::malformed(&label, "is not a folder"));
+        }
+        Ok(Folder { label, root })
+    }
+
+    fn resolve(&self, file: &AssetPath) -> Result<PathBuf, AssetError> {
+        let real =
+            fs::canonicalize(self.root.join(file.as_str())).map_err(|e| io_error(file, &e))?;
+        let inside = real.strip_prefix(&self.root).ok();
+        if inside.is_some_and(|inside| spelled(inside, file)) {
+            return Ok(real);
+        }
+        let reason = match inside {
+            Some(inside) => format!("is really {}", inside.display()),
+            None => "is a link that leaves the asset folder".to_string(),
+        };
+        Err(AssetError::new(file, Problem::BadPath, reason))
+    }
+}
+
+fn spelled(inside: &Path, file: &AssetPath) -> bool {
+    inside
+        .iter()
+        .map(|part| part.to_str())
+        .eq(file.as_str().split('/').map(Some))
+}
+
+fn io_error(file: impl std::fmt::Display, error: &std::io::Error) -> AssetError {
+    match error.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => {
+            AssetError::new(file, Problem::Missing, "does not exist")
+        }
+        _ => AssetError::new(
+            file,
+            Problem::Unreadable,
+            format!("cannot be read: {error}"),
+        ),
+    }
+}
+
+impl AssetSource for Folder {
+    fn label(&self) -> String {
+        self.label.clone()
+    }
+
+    fn read(&self, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError> {
+        let real = self.resolve(file)?;
+        if !real.is_file() {
+            return Err(AssetError::malformed(file, "is not a file"));
+        }
+        fs::read(real)
+            .map(Cow::Owned)
+            .map_err(|e| io_error(file, &e))
+    }
+
+    fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
+        let entries = match fs::read_dir(self.root.join(folder)) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(io_error(folder, &e)),
+        };
+        let mut files = Vec::new();
+        for entry in entries {
+            let entry = entry.map_err(|e| io_error(folder, &e))?;
+            if !entry.path().is_file() {
+                continue;
+            }
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            let text = match folder {
+                "" => name.into_owned(),
+                _ => format!("{folder}/{name}"),
+            };
+            files.push(
+                AssetPath::new(&text).map_err(|e| AssetError::new(&text, Problem::BadPath, e))?,
+            );
+        }
+        files.sort();
+        Ok(files)
+    }
+}
