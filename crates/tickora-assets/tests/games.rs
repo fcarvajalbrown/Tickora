@@ -10,7 +10,7 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mcp::{demo, lighting};
 use tickora_mine::creature::{self, Body};
-use tickora_mine::{Command, Eye, Grid, Mine, TILE_CM, look, objects, sounds};
+use tickora_mine::{Command, Eye, Grid, Mine, look, objects, sounds};
 use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 2] = ["gravel", "timber"];
@@ -119,14 +119,10 @@ fn mine_scenes() -> Vec<Scene3> {
         scenes.push(look::scene3(mine, runner.tick(), look::eye(mine)));
     }
     let mine = Mine::new(7);
-    let tile = f64::from(TILE_CM);
     let grid = mine.grid();
     for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
-        let location = [
-            (f64::from(open.column) + 0.5) * tile,
-            (f64::from(open.row) + 0.5) * tile,
-            170.0,
-        ];
+        let centre = grid.centre(open);
+        let location = [centre.x.to_f64(), centre.y.to_f64(), 170.0];
         for heading in 0..4 {
             let eye = Eye {
                 location,
