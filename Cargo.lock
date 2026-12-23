@@ -1879,6 +1879,7 @@ version = "0.7.0"
 dependencies = [
  "tickora-audio",
  "tickora-core",
+ "tickora-play",
  "tickora-render",
 ]
 
