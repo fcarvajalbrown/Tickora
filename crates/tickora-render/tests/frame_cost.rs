@@ -1,0 +1,94 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use tickora_render::{
+    AdapterChoice, Display, FrameCost, Image, Mesh, MeshInstance, OffscreenSurface,
+    PerspectiveCamera, Primitive, Renderer, Rotator, Scene3, SpotLight, ViewMode,
+};
+
+const SIDE: u32 = 64;
+
+fn wall(material: &str, quads: usize) -> Arc<Mesh> {
+    let corners = [
+        [200.0, -60.0, -60.0],
+        [200.0, 60.0, -60.0],
+        [200.0, 60.0, 60.0],
+        [200.0, -60.0, 60.0],
+    ];
+    Arc::new(Mesh {
+        name: material.to_string(),
+        primitives: vec![Primitive {
+            material: material.to_string(),
+            base_color: [1.0; 4],
+            positions: corners.to_vec(),
+            normals: vec![[-1.0, 0.0, 0.0]; 4],
+            uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+            indices: [vec![0, 1, 2, 0, 2, 3], vec![0; 6 * (quads - 1)]].concat(),
+            normal_map: None,
+        }],
+    })
+}
+
+fn scene(instances: Vec<MeshInstance>) -> Scene3 {
+    let mut spot = SpotLight::new([0.0, 0.0, 0.0], Rotator::default());
+    spot.cast_shadows = true;
+    Scene3 {
+        background: [0, 0, 0, 255],
+        ambient: [0.2; 3],
+        exposure: 1.0,
+        white_point: 11.2,
+        instances,
+        lights: Vec::new(),
+        spots: vec![spot],
+        textures: BTreeMap::new(),
+        gobos: BTreeMap::new(),
+        materials: BTreeMap::new(),
+        sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
+        tick: 0,
+        camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+    }
+}
+
+fn renderer() -> Renderer {
+    Renderer::new(AdapterChoice::from_env().unwrap()).unwrap()
+}
+
+fn draw(renderer: &Renderer, target: &mut OffscreenSurface, scene: &Scene3) -> FrameCost {
+    renderer
+        .draw3(
+            target,
+            scene,
+            &scene.camera,
+            ViewMode::Lit,
+            &Display::default(),
+            &[],
+        )
+        .unwrap();
+    target.cost()
+}
+
+#[test]
+fn no_phase_is_negative_on_a_frame_that_uploads_a_texture() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let mut scene = scene(vec![MeshInstance::new(wall("wall", 1), [0.0; 3])]);
+    scene.textures.insert(
+        "wall".to_string(),
+        Arc::new(Image::new(2048, 2048, [200, 120, 40, 255].repeat(2048 * 2048)).unwrap()),
+    );
+    let cost = draw(&renderer, &mut target, &scene);
+    assert_eq!(cost.textures_uploaded, 1);
+    for phase in [
+        cost.geometry_ms,
+        cost.shadows_ms,
+        cost.textures_ms,
+        cost.pipelines_ms,
+        cost.record_ms,
+        cost.submit_ms,
+        cost.gpu_wait_ms,
+    ] {
+        assert!(phase >= 0.0, "{cost:?}");
+    }
+}

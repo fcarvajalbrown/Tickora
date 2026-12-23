@@ -704,6 +704,7 @@ impl Renderer {
             .scratch
             .shadow_maps(&self.device, shadow_side, shadow_count as u32);
         let start = Instant::now();
+        let textures_before = cost.textures_ms;
         geometry.begin();
         let groups = scene.groups();
         let pieces = geometry.gather(
@@ -740,7 +741,7 @@ impl Renderer {
             });
         }
         let moving = geometry.moving.upload(&self.device, &self.queue, cost);
-        cost.geometry_ms = cost::milliseconds(start);
+        cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
         let start = Instant::now();
         let pipelines_before = cost.pipelines_ms;
         let casting: Vec<&scene3::SpotLight> = if lit {
