@@ -6,7 +6,7 @@ use tickora_audio::component::PlaySound;
 use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mine::grid::{DOOR, FUEL_CAN, HAND_LAMPS};
+use tickora_mine::grid::{DOOR, HAND_LAMPS};
 use tickora_mine::power::Action;
 use tickora_mine::{
     Command, FuelCan, Generator, Grid, Lamp, Mine, Mode, Monster, Outcome, Player, Start, Tile,
@@ -19,7 +19,6 @@ const ALARM_TILES: u32 = 7;
 const CALM_TILES: u32 = 11;
 const LEAVE_TILES: u32 = 10;
 const HEED_TILES: u32 = 18;
-const SCAPE_ENTITIES: u32 = 2;
 
 struct Bot {
     runner: Runner<Mine>,
@@ -686,7 +685,11 @@ fn write_surface_win() {
         .find(|descent| descent.bot.mine().outcome() == Outcome::Escaped)
         .expect("some seed is winnable from the surface");
     let end = bot.tick();
-    let door = 4 + (bot.mine().grid().marked(FUEL_CAN).len() as u32) + SCAPE_ENTITIES;
+    let door = bot
+        .mine()
+        .door_entity()
+        .expect("the mine has a door")
+        .index();
     bot.write(
         "mine-surface-win.json",
         "mine: from the lamp room the player takes a lamp, walks down the stair and rides the lift out",

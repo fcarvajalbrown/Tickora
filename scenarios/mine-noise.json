@@ -1,7 +1,7 @@
 {
   "name": "mine: running up and down the first gallery draws the monster to investigate",
   "host": "mine",
-  "seed": 1,
+  "seed": 0,
   "start": "underground",
   "inputs": [
     {"at":1800,"inputs":[{"on":true,"type":"run"},{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
@@ -28,6 +28,6 @@
     {"at":2440,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
     {"at":2440,"audio":[2140,2440],"sound":"step_run","starts":{"eq":12}},
     {"at":2440,"audio":[2140,2440],"sound":"monster_alert","starts":{"eq":0}},
-    {"at":2254,"audio":[2253,2254],"sound":"monster_growl","starts":{"eq":1}}
+    {"at":1960,"audio":[1959,1960],"sound":"monster_growl","starts":{"eq":1}}
   ]
 }
