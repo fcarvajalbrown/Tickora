@@ -5,7 +5,7 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 
-use crate::grid::Grid;
+use crate::grid::{Grid, Tile};
 
 pub const FULL_TURN: i32 = 36_000;
 const HALF_SQRT_2: Fx = Fx::from_raw(3_037_000_500);
@@ -107,8 +107,18 @@ pub fn heading(yaw: i32) -> [Fx; 2] {
 }
 
 pub fn slide(grid: &Grid, half_width_cm: i32, from: Location, velocity: [Fx; 2]) -> Location {
-    let stop = |at: Fx, step: Fx, is_free: &dyn Fn(Fx) -> bool| {
-        stop_at_wall(grid.tile_cm(), half_width_cm, at, step, is_free)
+    let longest = Fx::from_int(grid.tile_cm());
+    let stop = |mut at: Fx, mut left: Fx, is_free: &dyn Fn(Fx) -> bool| {
+        while left != Fx::ZERO {
+            let step = left.clamp(-longest, longest);
+            let to = stop_at_wall(grid.tile_cm(), half_width_cm, at, step, is_free);
+            if to != at + step {
+                return to;
+            }
+            at = to;
+            left -= step;
+        }
+        at
     };
     let mut at = from;
     at.x = stop(at.x, velocity[0], &|x| {
@@ -162,10 +172,14 @@ pub fn footfall(stride: &mut Fx, travelled: Fx, length_cm: i32) -> bool {
 pub fn is_free(grid: &Grid, half_width_cm: i32, x: Fx, y: Fx) -> bool {
     let half = Fx::from_int(half_width_cm);
     let high = half - Fx::EPSILON;
-    [(x - half), (x + high)].into_iter().all(|x| {
-        [(y - half), (y + high)]
-            .into_iter()
-            .all(|y| !grid.blocks_walking(grid.tile_at(x, y)))
+    let low = grid.tile_at(x - half, y - half);
+    let high = grid.tile_at(x + high, y + high);
+    let mut rows = low.row.min(high.row)..=low.row.max(high.row);
+    let columns = low.column.min(high.column)..=low.column.max(high.column);
+    rows.all(|row| {
+        columns
+            .clone()
+            .all(|column| !grid.blocks_walking(Tile::new(row, column)))
     })
 }
 
@@ -177,7 +191,7 @@ fn stop_at_wall(
     is_free: &dyn Fn(Fx) -> bool,
 ) -> Fx {
     let to = from + step;
-    if step == Fx::ZERO || is_free(to) {
+    if is_free(to) {
         return to;
     }
     let half = Fx::from_int(half_width_cm);
@@ -195,7 +209,7 @@ fn stop_at_wall(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::grid::{Cell, Legend, Tile};
+    use crate::grid::{Cell, Legend};
 
     const TUNING: MoverTuning = MoverTuning {
         walk_cm_per_tick: Fx::from_int(6),
@@ -234,6 +248,43 @@ mod tests {
             assert!(y.is_none_or(|y| at.y == Fx::from_int(y)), "yaw {yaw}");
             assert!(!mover.step(&TUNING, &grid, at).footfall);
         }
+    }
+
+    fn pillar(tile_cm: i32) -> Grid {
+        let legend = Legend::new(&[Cell::open(b' '), Cell::wall(b'H')], b'H', tile_cm).unwrap();
+        Grid::parse(
+            legend,
+            "HHHHHHHHH\nH       H\nH   H   H\nH       H\nHHHHHHHHH",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_body_wider_than_a_tile_stops_at_a_single_wall_tile() {
+        let grid = pillar(50);
+        let start = grid.centre(Tile::new(2, 2));
+        let far = grid.centre(Tile::new(2, 6));
+        for (from, step, stop) in [(start, 4, 200 - 35), (far, -4, 250 + 35)] {
+            let mut at = from;
+            for _ in 0..200 {
+                at = slide(&grid, 35, at, [Fx::ZERO, Fx::from_int(step)]);
+            }
+            assert_eq!(at.y, Fx::from_int(stop));
+        }
+    }
+
+    #[test]
+    fn a_step_longer_than_the_wall_is_thick_still_stops_at_it() {
+        let grid = pillar(50);
+        let start = grid.centre(Tile::new(2, 2));
+        let far = grid.centre(Tile::new(2, 6));
+        for (from, step, stop) in [(start, 180, 200 - 10), (far, -180, 250 + 10)] {
+            let at = slide(&grid, 10, from, [Fx::ZERO, Fx::from_int(step)]);
+            assert_eq!(at.y, Fx::from_int(stop));
+        }
+        let above = grid.centre(Tile::new(1, 2));
+        let at = slide(&grid, 10, above, [Fx::ZERO, Fx::from_int(180)]);
+        assert_eq!(at.y, above.y + Fx::from_int(180));
     }
 
     #[test]

@@ -18,6 +18,8 @@
 
 A stalker is shy while `Senses::shunned_light` is given and bold while it is `None`. Shy, it patrols dark dead ends, keeps out of the light and ignores quiet noise; bold, it prowls toward the quarry and answers any noise. Its hearing range is the `Hearing` component of `tickora-core`, not a tuning number.
 
+A mover may be wider than a tile and may step further than one in a tick: every tile it covers is checked, and a step longer than a tile is taken in parts.
+
 ## Cells that change state
 
 A state is a cell of its own in the legend, so a door is two cells:
