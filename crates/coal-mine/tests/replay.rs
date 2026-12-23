@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::Duration;
 
-use coal_mine::play::{KeyInput, Play};
-use winit::keyboard::KeyCode;
+use coal_mine::play::Play;
+use tickora_app::{Game as _, KeyCode, KeyInput, advance};
 
 fn scratch(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -22,9 +22,9 @@ fn replay(path: &Path) -> Output {
 
 fn record(path: &Path) {
     let mut play = Play::new(1, 1.0);
-    play.record_to(path.to_path_buf());
+    play.stage_mut().record_to(path.to_path_buf());
     play.focus(true);
-    play.set_grabbed(true);
+    play.stage_mut().set_grabbed(true);
     let key = |play: &mut Play, code, pressed| {
         play.key(KeyInput {
             code,
@@ -35,7 +35,7 @@ fn record(path: &Path) {
     };
     let frames = |play: &mut Play, count| {
         for _ in 0..count {
-            play.advance(Duration::from_millis(7), |_, _| {});
+            advance(play, Duration::from_millis(7), |_, _| {});
         }
     };
     frames(&mut play, 20);

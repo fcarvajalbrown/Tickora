@@ -1,6 +1,6 @@
 # Astigmatic: Special Elite
 
-- Used for: all on-screen text of the coal mine, baked into `crates/coal-mine/assets/type.bin` by `tools/font_bake/bake_font.py`.
+- Used for: on-screen text of any game on `tickora-app`, the coal mine first, baked into `crates/tickora-app/assets/type.bin` by `tools/font_bake/bake_font.py`.
 - Taken from: `assets/fonts/special-elite/`, copied unchanged from the Google Fonts repository, `apache/specialelite/`.
 - Author: Brian J. Bonislawsky, Astigmatic (AOETI), http://www.astigmatic.com
 - Source: https://fonts.google.com/specimen/Special+Elite and https://github.com/google/fonts/tree/main/apache/specialelite

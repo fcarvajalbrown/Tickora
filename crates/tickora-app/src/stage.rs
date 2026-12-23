@@ -1,0 +1,243 @@
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use tickora_core::input::{InputCodec, InputLog};
+use tickora_core::sim::{Runner, Sim};
+use tickora_render::Scene3;
+use winit::keyboard::KeyCode;
+
+use crate::game::{Action, KeyInput, Preferences};
+use crate::pacing::Pacer;
+use crate::readout::{FrameTimes, Readout};
+use crate::session::{self, Summary};
+
+pub const SAVE_EVERY: Duration = Duration::from_secs(10);
+
+struct Record {
+    path: PathBuf,
+    saved: Instant,
+    reported: bool,
+}
+
+pub struct Stage<S: Sim<Input: InputCodec>> {
+    seed: u64,
+    runner: Runner<S>,
+    log: InputLog<S::Input>,
+    pacer: Pacer,
+    record: Option<Record>,
+    size: (u32, u32),
+    focused: bool,
+    grabbed: bool,
+    started: bool,
+    paused: bool,
+    unpausable: bool,
+    frame_times: FrameTimes,
+    adapter: String,
+    pub preferences: Preferences,
+}
+
+impl<S: Sim<Input: InputCodec>> Stage<S> {
+    pub fn new(sim: S, seed: u64) -> Self {
+        Stage {
+            seed,
+            runner: Runner::new(sim, seed),
+            log: InputLog::new(),
+            pacer: Pacer::default(),
+            record: None,
+            size: (1280, 720),
+            focused: false,
+            grabbed: false,
+            started: false,
+            paused: true,
+            unpausable: false,
+            frame_times: FrameTimes::default(),
+            adapter: String::new(),
+            preferences: Preferences::default(),
+        }
+    }
+
+    pub fn sim(&self) -> &S {
+        self.runner.sim()
+    }
+
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    pub fn ticks(&self) -> u64 {
+        self.runner.tick()
+    }
+
+    pub fn log(&self) -> &InputLog<S::Input> {
+        &self.log
+    }
+
+    pub fn state_hash(&self) -> u64 {
+        self.runner.state_hash()
+    }
+
+    pub fn summary(&self) -> Summary {
+        Summary::of(&self.runner, self.seed)
+    }
+
+    pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
+        for command in commands {
+            self.log.push(self.runner.tick(), command);
+        }
+        self.runner.step(&self.log);
+    }
+
+    pub fn ticks_due(&mut self, elapsed: Duration) -> u32 {
+        self.pacer.advance(elapsed)
+    }
+
+    pub fn alpha(&self) -> f64 {
+        self.pacer.alpha()
+    }
+
+    pub fn restart_clock(&mut self) {
+        self.pacer = Pacer::default();
+    }
+
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    pub fn resize(&mut self, width: u32, height: u32) {
+        if width > 0 && height > 0 {
+            self.size = (width, height);
+        }
+    }
+
+    pub fn focused(&self) -> bool {
+        self.focused
+    }
+
+    pub fn set_focused(&mut self, focused: bool) -> bool {
+        self.focused = focused;
+        let first = focused && !self.started;
+        self.started |= focused;
+        first
+    }
+
+    pub fn grabbed(&self) -> bool {
+        self.grabbed
+    }
+
+    pub fn set_grabbed(&mut self, grabbed: bool) {
+        self.grabbed = grabbed;
+    }
+
+    pub fn never_pause(&mut self) {
+        self.unpausable = true;
+        self.paused = false;
+    }
+
+    pub fn never_pauses(&self) -> bool {
+        self.unpausable
+    }
+
+    pub fn paused(&self) -> bool {
+        self.paused
+    }
+
+    pub fn pause(&mut self) {
+        self.paused = true;
+        self.grabbed = false;
+    }
+
+    pub fn resume(&mut self) {
+        self.paused = false;
+        self.restart_clock();
+    }
+
+    pub fn running(&self) -> bool {
+        self.unpausable || (self.focused && !self.paused)
+    }
+
+    pub fn focus(&mut self, focused: bool) -> bool {
+        let first = self.set_focused(focused);
+        if !focused {
+            self.pause();
+        }
+        if first {
+            self.resume();
+        }
+        first
+    }
+
+    pub fn escape(&mut self, input: KeyInput) -> Option<Action> {
+        if input.code != KeyCode::Escape {
+            return None;
+        }
+        if !input.pressed || !input.is_fresh() {
+            return Some(Action::Stay);
+        }
+        Some(if self.paused {
+            self.resume();
+            Action::TakeMouse
+        } else {
+            self.pause();
+            Action::ReleaseMouse
+        })
+    }
+
+    pub fn record_to(&mut self, path: PathBuf) {
+        self.record = Some(Record {
+            path,
+            saved: Instant::now(),
+            reported: false,
+        });
+        self.save();
+    }
+
+    pub fn save(&mut self) {
+        let Some(record) = &mut self.record else {
+            return;
+        };
+        record.saved = Instant::now();
+        let summary = Summary::of(&self.runner, self.seed);
+        let result = session::save(&record.path, &self.log, &summary);
+        if let (Err(error), false) = (result, record.reported) {
+            record.reported = true;
+            eprintln!("session not saved: {error}");
+        }
+    }
+
+    pub fn save_if_due(&mut self, now: Instant) {
+        let due = self
+            .record
+            .as_ref()
+            .is_some_and(|record| now.saturating_duration_since(record.saved) >= SAVE_EVERY);
+        if due {
+            self.save();
+        }
+    }
+
+    pub fn set_adapter(&mut self, adapter: String) {
+        self.adapter = adapter;
+    }
+
+    pub fn frame_time(&mut self, elapsed: Duration) {
+        self.frame_times.add(elapsed);
+    }
+
+    pub fn readout(&self, scene: &Scene3) -> Readout {
+        let (frame_ms, worst_ms) = self.frame_times.mean_and_worst();
+        Readout {
+            frame_ms,
+            worst_ms,
+            tick: self.ticks(),
+            adapter: self.adapter.clone(),
+            state_hash: self.state_hash(),
+            ..Readout::default()
+        }
+        .count(scene)
+    }
+}
+
+impl<S: Sim<Input: InputCodec>> Drop for Stage<S> {
+    fn drop(&mut self) {
+        self.save();
+    }
+}

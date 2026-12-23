@@ -1,0 +1,139 @@
+use winit::keyboard::KeyCode;
+
+pub const HUNDREDTHS_PER_COUNT: f64 = 5.0;
+const LOOK_LIMIT: f64 = 36_000.0;
+
+pub fn bound<K: Copy>(bindings: &[(KeyCode, K)], code: KeyCode) -> Option<K> {
+    bindings
+        .iter()
+        .find(|(bound, _)| *bound == code)
+        .map(|&(_, key)| key)
+}
+
+#[derive(Clone, Debug)]
+pub struct Held<K>(Vec<K>);
+
+impl<K> Default for Held<K> {
+    fn default() -> Self {
+        Held(Vec::new())
+    }
+}
+
+impl<K: Copy + PartialEq> Held<K> {
+    pub fn is_down(&self, key: K) -> bool {
+        self.0.contains(&key)
+    }
+
+    pub fn press(&mut self, key: K) {
+        if !self.is_down(key) {
+            self.0.push(key);
+        }
+    }
+
+    pub fn release(&mut self, key: K) {
+        self.0.retain(|held| *held != key);
+    }
+
+    pub fn set(&mut self, key: K, down: bool) {
+        if down {
+            self.press(key);
+        } else {
+            self.release(key);
+        }
+    }
+
+    pub fn release_all(&mut self) {
+        self.0.clear();
+    }
+
+    pub fn axis(&self, plus: K, minus: K) -> i8 {
+        i8::from(self.is_down(plus)) - i8::from(self.is_down(minus))
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct MouseLook {
+    per_count: f64,
+    invert_y: bool,
+    yaw: f64,
+    pitch: f64,
+}
+
+impl MouseLook {
+    pub fn new(sensitivity: f64) -> Self {
+        MouseLook {
+            per_count: HUNDREDTHS_PER_COUNT * sensitivity,
+            invert_y: false,
+            yaw: 0.0,
+            pitch: 0.0,
+        }
+    }
+
+    pub fn configure(&mut self, sensitivity: f64, invert_y: bool) {
+        self.per_count = HUNDREDTHS_PER_COUNT * sensitivity;
+        self.invert_y = invert_y;
+    }
+
+    pub fn moved(&mut self, dx: f64, dy: f64) {
+        self.yaw += dx * self.per_count;
+        let up = if self.invert_y { dy } else { -dy };
+        self.pitch += up * self.per_count;
+    }
+
+    pub fn pending(&self) -> (i32, i32) {
+        let whole = |value: f64| value.trunc().clamp(-LOOK_LIMIT, LOOK_LIMIT) as i32;
+        (whole(self.yaw), whole(self.pitch))
+    }
+
+    pub fn take(&mut self) -> Option<(i32, i32)> {
+        let (yaw, pitch) = self.pending();
+        self.yaw -= f64::from(yaw);
+        self.pitch -= f64::from(pitch);
+        ((yaw, pitch) != (0, 0)).then_some((yaw, pitch))
+    }
+
+    pub fn clear(&mut self) {
+        self.yaw = 0.0;
+        self.pitch = 0.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn held_keys_make_an_axis_and_pressing_twice_needs_one_release() {
+        let mut held = Held::default();
+        held.press('w');
+        held.press('w');
+        assert_eq!(held.axis('w', 's'), 1);
+        held.press('s');
+        assert_eq!(held.axis('w', 's'), 0);
+        held.set('w', false);
+        assert_eq!(held.axis('w', 's'), -1);
+        held.release_all();
+        assert_eq!(held.axis('w', 's'), 0);
+    }
+
+    #[test]
+    fn a_key_table_finds_only_what_it_lists() {
+        let table = [(KeyCode::KeyW, 1), (KeyCode::KeyE, 2)];
+        assert_eq!(bound(&table, KeyCode::KeyE), Some(2));
+        assert_eq!(bound(&table, KeyCode::KeyQ), None);
+    }
+
+    #[test]
+    fn mouse_look_keeps_the_fraction_and_splits_a_huge_turn() {
+        let mut look = MouseLook::new(0.1);
+        look.moved(3.0, 0.0);
+        assert_eq!(look.take(), Some((1, 0)));
+        assert_eq!(look.take(), None);
+        look.moved(1.0, 0.0);
+        assert_eq!(look.take(), Some((1, 0)));
+        look.configure(1.0, true);
+        look.moved(8_000.0, 1.0);
+        assert_eq!(look.take(), Some((36_000, 5)));
+        assert_eq!(look.take(), Some((4_000, 0)));
+    }
+}

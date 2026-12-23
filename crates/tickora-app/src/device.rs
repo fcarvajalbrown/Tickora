@@ -1,26 +1,26 @@
-use tickora_mine::Mine;
+use crate::sound::Sound;
 
 #[cfg(any(windows, all(target_os = "linux", feature = "alsa")))]
-mod device {
+mod output {
     use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-    use coal_mine::sound::{Resampler, Ring, spread};
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, SampleFormat, SizedSample};
-    use tickora_audio::Mixer;
     use tickora_audio::format::FULL_SCALE;
-    use tickora_mine::{Mine, sounds};
 
-    pub struct Output {
+    use crate::sound::{Resampler, Ring, Sound, spread};
+
+    pub struct Output<S> {
         _stream: cpal::Stream,
         ring: Arc<Mutex<Ring>>,
         resampler: Resampler,
-        mixer: Mixer,
+        sound: Sound<S>,
+        fresh: fn() -> Option<Sound<S>>,
         gain: f32,
     }
 
-    impl Output {
-        pub fn open() -> Result<Self, String> {
+    impl<S> Output<S> {
+        pub fn open(sound: Sound<S>, fresh: fn() -> Option<Sound<S>>) -> Result<Self, String> {
             let device = cpal::default_host()
                 .default_output_device()
                 .ok_or("no output device")?;
@@ -34,12 +34,12 @@ mod device {
                 other => Err(format!("unsupported sample format {other}")),
             }?;
             stream.play().map_err(|e| e.to_string())?;
-            let mixer = sounds::mixer();
             Ok(Output {
                 _stream: stream,
                 ring,
-                resampler: Resampler::new(mixer.format().sample_rate(), config.sample_rate),
-                mixer,
+                resampler: Resampler::new(sound.mixer.format().sample_rate(), config.sample_rate),
+                sound,
+                fresh,
                 gain: 1.0,
             })
         }
@@ -48,12 +48,14 @@ mod device {
             self.gain = gain;
         }
 
-        pub fn tick(&mut self, mine: &Mine, restarted: bool) {
+        pub fn tick(&mut self, sim: &S, restarted: bool) {
             if restarted {
-                self.mixer = sounds::mixer();
+                if let Some(sound) = (self.fresh)() {
+                    self.sound = sound;
+                }
                 self.ring().cut();
             }
-            let block = sounds::render(&mut self.mixer, mine);
+            let block = (self.sound.render)(&mut self.sound.mixer, sim);
             let scale = self.gain / FULL_SCALE as f32;
             let frames = self.resampler.push(
                 block
@@ -78,7 +80,7 @@ mod device {
         }
     }
 
-    impl Drop for Output {
+    impl<S> Drop for Output<S> {
         fn drop(&mut self) {
             let ring = self.ring();
             println!(
@@ -121,38 +123,43 @@ mod device {
 }
 
 #[cfg(not(any(windows, all(target_os = "linux", feature = "alsa"))))]
-mod device {
-    use tickora_mine::Mine;
+mod output {
+    use std::marker::PhantomData;
 
-    pub struct Output;
+    use crate::sound::Sound;
 
-    impl Output {
-        pub fn open() -> Result<Self, String> {
+    pub struct Output<S>(PhantomData<S>);
+
+    impl<S> Output<S> {
+        pub fn open(_sound: Sound<S>, _fresh: fn() -> Option<Sound<S>>) -> Result<Self, String> {
             Err("this build has no audio output (on Linux build with --features alsa)".to_string())
         }
 
         pub fn set_gain(&mut self, _gain: f32) {}
 
-        pub fn tick(&mut self, _mine: &Mine, _restarted: bool) {}
+        pub fn tick(&mut self, _sim: &S, _restarted: bool) {}
 
         pub fn pause(&mut self) {}
     }
 }
 
-pub struct Audio(Option<device::Output>);
+pub struct Audio<S>(Option<output::Output<S>>);
 
-impl Audio {
+impl<S> Audio<S> {
     pub fn set_gain(&mut self, gain: f32) {
         if let Some(output) = &mut self.0 {
             output.set_gain(gain);
         }
     }
 
-    pub fn open(mute: bool) -> Self {
+    pub fn open(mute: bool, fresh: fn() -> Option<Sound<S>>) -> Self {
         if mute {
             return Audio(None);
         }
-        match device::Output::open() {
+        let Some(sound) = fresh() else {
+            return Audio(None);
+        };
+        match output::Output::open(sound, fresh) {
             Ok(output) => Audio(Some(output)),
             Err(error) => {
                 eprintln!("running without sound: {error}");
@@ -161,9 +168,9 @@ impl Audio {
         }
     }
 
-    pub fn tick(&mut self, mine: &Mine, restarted: bool) {
+    pub fn tick(&mut self, sim: &S, restarted: bool) {
         if let Some(output) = &mut self.0 {
-            output.tick(mine, restarted);
+            output.tick(sim, restarted);
         }
     }
 

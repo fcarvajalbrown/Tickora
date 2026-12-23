@@ -1,11 +1,18 @@
 use std::collections::VecDeque;
 
+use tickora_audio::{Block, Mixer};
+
 pub const TARGET_MILLISECONDS: u32 = 50;
 pub const LIMIT_MILLISECONDS: u32 = 80;
 pub const FADE_MILLISECONDS: u32 = 5;
 pub const TRIM_ONE: i64 = 10_000;
 pub const MOST_TRIM: i64 = 50;
 const TRIM_PER_TARGET_OFF: i64 = 100;
+
+pub struct Sound<S> {
+    pub mixer: Mixer,
+    pub render: fn(&mut Mixer, &S) -> Block,
+}
 
 #[derive(Debug)]
 pub struct Resampler {

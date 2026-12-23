@@ -1,8 +1,8 @@
 use std::fmt::Write;
-use std::fs;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
+use tickora_app::store::{self, Stored, flag, listed, turned, within};
+use tickora_app::{Options, Preferences};
 use tickora_render::{ShadowQuality, ViewMode, tone};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
@@ -137,12 +137,6 @@ impl Field {
     }
 }
 
-fn turned<T: Copy + PartialEq>(values: &[T], current: T, direction: i32) -> T {
-    let at = values.iter().position(|&value| value == current);
-    let next = at.map_or(0, |at| at as i32 + direction);
-    values[next.rem_euclid(values.len() as i32) as usize]
-}
-
 fn view_name(view: ViewMode) -> &'static str {
     match view {
         ViewMode::Lit => "Lit",
@@ -198,6 +192,15 @@ impl Settings {
 
     pub fn head_bob_strength(&self) -> f64 {
         f64::from(self.head_bob) / f64::from(HEAD_BOB_STEPS)
+    }
+
+    pub fn preferences(&self) -> Preferences {
+        Preferences {
+            fullscreen: self.fullscreen,
+            vsync: self.vsync,
+            frame_limit: self.frame_limit,
+            gain: self.gain(),
+        }
     }
 
     pub fn adjust(&mut self, field: Field, direction: i32) {
@@ -304,8 +307,10 @@ impl Settings {
             _ => None,
         }
     }
+}
 
-    pub fn to_text(&self) -> String {
+impl Stored for Settings {
+    fn to_text(&self) -> String {
         let mut text = String::new();
         let _ = write!(
             text,
@@ -341,44 +346,7 @@ impl Settings {
         text
     }
 
-    pub fn parse(text: &str) -> (Settings, Vec<String>) {
-        let mut settings = Settings::default();
-        let mut messages = Vec::new();
-        for line in text.lines().map(str::trim).filter(|line| !line.is_empty()) {
-            let read = line
-                .split_once('=')
-                .is_some_and(|(name, value)| settings.read(name.trim(), value.trim()));
-            if !read {
-                messages.push(format!("settings: ignored the line {line:?}"));
-            }
-        }
-        (settings, messages)
-    }
-
     fn read(&mut self, name: &str, value: &str) -> bool {
-        fn within<T: std::str::FromStr + PartialOrd>(
-            text: &str,
-            low: T,
-            high: T,
-            into: &mut T,
-        ) -> bool {
-            let found = text
-                .parse::<T>()
-                .ok()
-                .filter(|value| *value >= low && *value <= high);
-            found.map(|value| *into = value).is_some()
-        }
-        fn listed<T: std::str::FromStr + PartialEq + Copy>(
-            text: &str,
-            values: &[T],
-            into: &mut T,
-        ) -> bool {
-            let found = text.parse().ok().filter(|value| values.contains(value));
-            found.map(|value| *into = value).is_some()
-        }
-        fn flag(text: &str, into: &mut bool) -> bool {
-            text.parse().map(|value| *into = value).is_ok()
-        }
         match name {
             "brightness" => within(value, BRIGHTNESS.0, BRIGHTNESS.1, &mut self.brightness),
             "volume" => within(value, 0, VOLUME_STEPS, &mut self.volume),
@@ -409,34 +377,6 @@ impl Settings {
     }
 }
 
-pub fn load(path: &Path) -> (Settings, Vec<String>) {
-    let shown = path.display();
-    match fs::read_to_string(path) {
-        Ok(text) => Settings::parse(&text),
-        Err(error) if error.kind() == ErrorKind::NotFound => (
-            Settings::default(),
-            vec![format!("settings: no {shown} yet, using the defaults")],
-        ),
-        Err(error) => (
-            Settings::default(),
-            vec![format!(
-                "settings: cannot read {shown}, using the defaults: {error}"
-            )],
-        ),
-    }
-}
-
-pub fn save(path: &Path, settings: &Settings) -> Result<(), String> {
-    let mut temporary = path.as_os_str().to_owned();
-    temporary.push(".tmp");
-    let temporary = PathBuf::from(temporary);
-    path.parent()
-        .map_or(Ok(()), fs::create_dir_all)
-        .and_then(|()| fs::write(&temporary, settings.to_text()))
-        .and_then(|()| fs::rename(&temporary, path))
-        .map_err(|e| format!("cannot write {}: {e}", path.display()))
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Overrides {
     pub sensitivity: Option<f64>,
@@ -458,6 +398,23 @@ impl Config {
             overrides,
             path,
         }
+    }
+
+    pub fn open(options: &Options) -> Self {
+        let overrides = Overrides {
+            sensitivity: options.sensitivity,
+            mute: options.mute,
+            windowed: options.size.is_some(),
+        };
+        if options.measure.is_some() {
+            return Config::new(Settings::default(), overrides, None);
+        }
+        let path = PathBuf::from(FILE);
+        let (stored, messages) = store::load(&path);
+        for message in messages {
+            eprintln!("{message}");
+        }
+        Config::new(stored, overrides, Some(path))
     }
 
     pub fn effective(&self) -> Settings {
@@ -493,7 +450,7 @@ impl Config {
             _ => self.stored.adjust(field, direction),
         }
         if let Some(path) = &self.path
-            && let Err(error) = save(path, &self.stored)
+            && let Err(error) = store::save(path, &self.stored)
         {
             eprintln!("settings not saved: {error}");
         }
@@ -502,6 +459,10 @@ impl Config {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use tickora_app::store::{load, save};
+
     use super::*;
 
     fn changed() -> Settings {
@@ -542,12 +503,12 @@ mod tests {
     fn missing_and_bad_files_fall_back_to_defaults_with_a_message() {
         let directory = scratch("settings-bad");
         let path = directory.join("settings.txt");
-        let (settings, messages) = load(&path);
+        let (settings, messages) = load::<Settings>(&path);
         assert_eq!(settings, Settings::default());
         assert_eq!(messages.len(), 1);
         fs::create_dir_all(&directory).unwrap();
         fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
-        let (settings, messages) = load(&path);
+        let (settings, messages) = load::<Settings>(&path);
         assert_eq!(settings, Settings::default());
         assert_eq!(messages.len(), 1);
         fs::write(
@@ -555,7 +516,7 @@ mod tests {
             "volume=3\nbrightness=99\nsensitivity=nan\ninvert_y=yes\nnonsense\nfov=90\n",
         )
         .unwrap();
-        let (settings, messages) = load(&path);
+        let (settings, messages) = load::<Settings>(&path);
         assert_eq!(
             settings,
             Settings {

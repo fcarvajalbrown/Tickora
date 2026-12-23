@@ -1,6 +1,8 @@
-use crate::canvas::Canvas;
-use crate::font;
-use crate::screens::{AMBER, DIM, Metrics, TEXT, faded, shadowed};
+use tickora_app::canvas::Canvas;
+use tickora_app::font;
+use tickora_app::paint::{DIM, Metrics, TEXT, faded, shadowed};
+
+use crate::screens::AMBER;
 
 pub const GOAL: [&str; 2] = [
     "Power the lift and get out.",

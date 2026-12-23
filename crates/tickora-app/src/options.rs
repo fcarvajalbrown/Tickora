@@ -2,21 +2,24 @@ use std::path::PathBuf;
 
 pub const DEFAULT_WINDOW: (u32, u32) = (1280, 720);
 
-pub const HELP: &str = "coal-mine [options]
-  --seed N                 seed of the run (default: from the clock)
-  --skip-menu              start playing at once; --seed and --measure do too
-  --sensitivity F          mouse sensitivity multiplier (default: the saved setting, or 1)
+const SEED_HELP: &str = "  --seed N                 seed of the run (default: from the clock)
+";
+const MENU_HELP: &str =
+    "  --skip-menu              start playing at once; --seed and --measure do too
+";
+const REST_HELP: &str =
+    "  --sensitivity F          mouse sensitivity multiplier (default: the saved setting, or 1)
   --windowed-size WxH      window of this size, not fullscreen (default 1280x720)
   --mute                   start silent; with --measure, open no audio at all
   --measure SECONDS        run without vsync, print frame times and exit
   --headless               with --measure: draw offscreen, no window, no audio
   --replay PATH            replay a saved .tkil headless and compare hashes
-  --help                   this text
-Keys: WASD move, Shift run, mouse look, F lamp, E use.
-Menus: arrows or W and S, Enter, Esc, or the mouse.
-In the settings, Q and E or Tab change tabs.
-Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
-Settings are saved in work/settings.txt; these options win over them.";
+  --help                   this text";
+
+pub fn help(name: &str, has_menu: bool, notes: &str) -> String {
+    let menu = if has_menu { MENU_HELP } else { "" };
+    format!("{name} [options]\n{SEED_HELP}{menu}{REST_HELP}{notes}")
+}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
@@ -31,7 +34,10 @@ pub struct Options {
     pub help: bool,
 }
 
-pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Options, String> {
+pub fn parse(
+    arguments: impl IntoIterator<Item = String>,
+    has_menu: bool,
+) -> Result<Options, String> {
     let mut options = Options::default();
     let mut arguments = arguments.into_iter();
     while let Some(name) = arguments.next() {
@@ -51,7 +57,7 @@ pub fn parse(arguments: impl IntoIterator<Item = String>) -> Result<Options, Str
             "--sensitivity" => options.sensitivity = Some(positive(&name, &value()?)?),
             "--measure" => options.measure = Some(positive(&name, &value()?)?),
             "--windowed-size" => options.size = Some(size(&value()?)?),
-            "--skip-menu" => options.skip_menu = true,
+            "--skip-menu" if has_menu => options.skip_menu = true,
             "--replay" => options.replay = Some(PathBuf::from(value()?)),
             "--mute" => options.mute = true,
             "--headless" => options.headless = true,
@@ -94,7 +100,7 @@ mod tests {
     use super::*;
 
     fn run(line: &str) -> Result<Options, String> {
-        parse(line.split_whitespace().map(str::to_string))
+        parse(line.split_whitespace().map(str::to_string), true)
     }
 
     #[test]
@@ -136,6 +142,13 @@ mod tests {
         ] {
             assert!(!run(line).unwrap().opens_menu(), "{line}");
         }
+    }
+
+    #[test]
+    fn a_game_without_a_menu_has_no_option_to_skip_it() {
+        assert!(parse(["--skip-menu".to_string()], false).is_err());
+        assert!(help("game", true, "").contains("--skip-menu"));
+        assert!(!help("game", false, "").contains("--skip-menu"));
     }
 
     #[test]

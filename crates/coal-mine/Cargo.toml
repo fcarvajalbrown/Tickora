@@ -6,20 +6,13 @@ publish.workspace = true
 rust-version.workspace = true
 
 [features]
-alsa = ["dep:cpal"]
+alsa = ["tickora-app/alsa"]
 
 [dependencies]
-tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
+tickora-app = { version = "0.7.0", path = "../tickora-app" }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-mine = { version = "0.7.0", path = "../tickora-mine" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
-winit = "0.30.12"
-
-[target.'cfg(windows)'.dependencies]
-cpal = "0.18.2"
-
-[target.'cfg(target_os = "linux")'.dependencies]
-cpal = { version = "0.18.2", optional = true }
 
 [lints]
 workspace = true

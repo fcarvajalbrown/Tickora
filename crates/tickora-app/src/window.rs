@@ -2,12 +2,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use coal_mine::measure;
-use coal_mine::options::Options;
-use coal_mine::pacing::Limiter;
-use coal_mine::play::{Action, KeyInput, Play};
-use coal_mine::settings::{self, Config, Overrides, Settings};
-use tickora_mine::look;
 use tickora_render::{AdapterChoice, Presented, Renderer, WindowSurface};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -16,9 +10,12 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
 
-use crate::audio::Audio;
+use crate::device::Audio;
+use crate::game::{Action, Game, KeyInput, advance};
+use crate::measure;
+use crate::options::Options;
+use crate::pacing::Limiter;
 
-const TITLE: &str = "EL CHIFL\u{d3}N DEL DIABLO";
 const MEASURE_PATIENCE: f64 = 30.0;
 
 struct Graphics {
@@ -37,10 +34,10 @@ struct Measure {
     frames: Vec<measure::Frame>,
 }
 
-pub struct App {
+pub struct App<G: Game> {
     options: Options,
-    play: Play,
-    audio: Audio,
+    game: G,
+    audio: Audio<G::Sim>,
     last: Instant,
     measure: Measure,
     limiter: Limiter,
@@ -48,21 +45,21 @@ pub struct App {
     pub error: Option<String>,
 }
 
-impl App {
+impl<G: Game> App<G> {
     pub fn new(options: Options, seed: u64, path: PathBuf) -> Self {
-        let mut play = Play::with_config(seed, config(&options));
+        let mut game = G::new(seed, &options);
         if options.measure.is_some() {
-            play.never_pause();
+            game.stage_mut().never_pause();
         }
-        if options.opens_menu() {
-            play.open_menu();
+        if options.mute {
+            game.stage_mut().preferences.gain = 0.0;
         }
         println!("session {}", path.display());
-        play.record_to(path);
+        game.stage_mut().record_to(path);
         App {
-            audio: Audio::open(options.mute && options.measure.is_some()),
+            audio: Audio::open(options.mute && options.measure.is_some(), G::sound),
             options,
-            play,
+            game,
             last: Instant::now(),
             measure: Measure::default(),
             limiter: Limiter::default(),
@@ -74,7 +71,7 @@ impl App {
     fn open(&mut self, event_loop: &ActiveEventLoop) -> Result<Graphics, String> {
         let (width, height) = self.options.window_size();
         let attributes = Window::default_attributes()
-            .with_title(TITLE)
+            .with_title(G::TITLE)
             .with_inner_size(PhysicalSize::new(width, height))
             .with_fullscreen(self.fullscreen());
         let window = Arc::new(
@@ -91,13 +88,14 @@ impl App {
             AdapterChoice::from_env()?,
         )?;
         let info = renderer.info();
-        self.play
+        self.game
+            .stage_mut()
             .set_adapter(format!("{} ({})", info.name, info.backend));
         if let Some((width, height)) = surface.size() {
-            self.play.resize(width, height);
-            let (mut everything, _) = self.play.picture(width, height);
-            look::stock(&mut everything);
-            renderer.preload_window(&mut surface, &everything, &self.play.display())?;
+            self.game.stage_mut().resize(width, height);
+            let mut everything = self.game.draw(width, height);
+            self.game.preload(&mut everything.scene);
+            renderer.preload_window(&mut surface, &everything.scene, &everything.display)?;
         }
         self.last = Instant::now();
         Ok(Graphics {
@@ -116,7 +114,8 @@ impl App {
         let Some(graphics) = &self.graphics else {
             return;
         };
-        if self.play.grabbed() || !self.play.wants_mouse() || self.options.measure.is_some() {
+        if self.game.stage().grabbed() || !self.game.wants_mouse() || self.options.measure.is_some()
+        {
             return;
         }
         let window = &graphics.window;
@@ -126,7 +125,7 @@ impl App {
         match grabbed {
             Ok(()) => {
                 window.set_cursor_visible(false);
-                self.play.set_grabbed(true);
+                self.game.stage_mut().set_grabbed(true);
             }
             Err(error) => eprintln!("cannot grab the mouse: {error}"),
         }
@@ -137,7 +136,7 @@ impl App {
             let _ = graphics.window.set_cursor_grab(CursorGrabMode::None);
             graphics.window.set_cursor_visible(true);
         }
-        self.play.set_grabbed(false);
+        self.game.stage_mut().set_grabbed(false);
     }
 
     fn set_focus(&mut self, focused: bool) {
@@ -145,14 +144,14 @@ impl App {
             self.ungrab();
         }
         self.last = Instant::now();
-        if self.play.focus(focused) {
+        if self.game.focus(focused) {
             self.grab();
         }
         self.quieten_if_paused();
     }
 
     fn quieten_if_paused(&mut self) {
-        if !self.play.running() {
+        if !self.game.running() {
             self.audio.pause();
         }
     }
@@ -161,7 +160,7 @@ impl App {
         let PhysicalKey::Code(code) = event.physical_key else {
             return;
         };
-        let action = self.play.key(KeyInput {
+        let action = self.game.key(KeyInput {
             code,
             pressed: event.state == ElementState::Pressed,
             repeat: event.repeat,
@@ -182,18 +181,18 @@ impl App {
     }
 
     fn fullscreen(&self) -> Option<Fullscreen> {
-        self.play
-            .settings()
+        self.game
+            .preferences()
             .fullscreen
             .then_some(Fullscreen::Borderless(None))
     }
 
     fn vsync(&self) -> bool {
-        self.play.settings().vsync && self.options.measure.is_none()
+        self.game.preferences().vsync && self.options.measure.is_none()
     }
 
     fn apply(&mut self) {
-        self.audio.set_gain(self.play.settings().gain());
+        self.audio.set_gain(self.game.preferences().gain);
         let vsync = self.vsync();
         let wanted = self.fullscreen();
         if let Some(graphics) = &mut self.graphics {
@@ -202,7 +201,7 @@ impl App {
                 graphics.window.set_fullscreen(wanted);
             }
         }
-        if !self.play.wants_mouse() && self.play.grabbed() {
+        if !self.game.wants_mouse() && self.game.stage().grabbed() {
             self.ungrab();
         }
     }
@@ -216,7 +215,7 @@ impl App {
             return;
         };
         if window.width > 0 && window.height > 0 {
-            self.play.pointer(
+            self.game.pointer(
                 x * f64::from(width) / f64::from(window.width),
                 y * f64::from(height) / f64::from(window.height),
             );
@@ -243,12 +242,13 @@ impl App {
         let now = Instant::now();
         let elapsed = now.duration_since(self.last);
         self.last = now;
-        self.play.frame_time(elapsed);
+        self.game.stage_mut().frame_time(elapsed);
         let audio = &mut self.audio;
-        self.play
-            .advance(elapsed, |mine, restarted| audio.tick(mine, restarted));
+        advance(&mut self.game, elapsed, |sim, restarted| {
+            audio.tick(sim, restarted);
+        });
         self.measure.advance_ms = now.elapsed().as_secs_f64() * 1000.0;
-        if !self.play.wants_mouse() && self.play.grabbed() {
+        if !self.game.wants_mouse() && self.game.stage().grabbed() {
             self.ungrab();
         }
         let Some(graphics) = &mut self.graphics else {
@@ -257,17 +257,17 @@ impl App {
         let Some((width, height)) = graphics.surface.size() else {
             return;
         };
-        self.play.resize(width, height);
+        self.game.stage_mut().resize(width, height);
         let picturing = Instant::now();
-        let (scene, overlay) = self.play.picture(width, height);
+        let picture = self.game.draw(width, height);
         self.measure.scene_ms = picturing.elapsed().as_secs_f64() * 1000.0;
         let presented = graphics.renderer.present3(
             &mut graphics.surface,
-            &scene,
-            &scene.camera,
-            self.play.view_mode(),
-            &self.play.display(),
-            &overlay,
+            &picture.scene,
+            &picture.scene.camera,
+            picture.view,
+            &picture.display,
+            &picture.overlay,
         );
         match presented {
             Ok(Presented::Shown) => {
@@ -320,24 +320,7 @@ impl App {
     }
 }
 
-fn config(options: &Options) -> Config {
-    let overrides = Overrides {
-        sensitivity: options.sensitivity,
-        mute: options.mute,
-        windowed: options.size.is_some(),
-    };
-    if options.measure.is_some() {
-        return Config::new(Settings::default(), overrides, None);
-    }
-    let path = PathBuf::from(settings::FILE);
-    let (stored, messages) = settings::load(&path);
-    for message in messages {
-        eprintln!("{message}");
-    }
-    Config::new(stored, overrides, Some(path))
-}
-
-impl ApplicationHandler for App {
+impl<G: Game> ApplicationHandler for App<G> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.graphics.is_some() {
             return;
@@ -346,7 +329,7 @@ impl ApplicationHandler for App {
             Ok(graphics) => {
                 let focused = graphics.window.has_focus();
                 if let Some((width, height)) = graphics.surface.size() {
-                    self.play.resize(width, height);
+                    self.game.stage_mut().resize(width, height);
                 }
                 self.graphics = Some(graphics);
                 self.apply();
@@ -369,7 +352,7 @@ impl ApplicationHandler for App {
                         .renderer
                         .resize(&mut graphics.surface, size.width, size.height);
                     if let Some((width, height)) = graphics.surface.size() {
-                        self.play.resize(width, height);
+                        self.game.stage_mut().resize(width, height);
                     }
                 }
             }
@@ -385,7 +368,7 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => {
-                let action = self.play.click();
+                let action = self.game.click();
                 self.act(event_loop, action);
             }
             WindowEvent::RedrawRequested => self.frame(event_loop),
@@ -394,13 +377,16 @@ impl ApplicationHandler for App {
     }
 
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
-        if let DeviceEvent::MouseMotion { delta } = event {
-            self.play.mouse(delta.0, delta.1);
+        if let DeviceEvent::MouseMotion { delta } = event
+            && self.game.stage().grabbed()
+            && self.game.stage().focused()
+        {
+            self.game.mouse(delta.0, delta.1);
         }
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        self.play.save_if_due(Instant::now());
+        self.game.stage_mut().save_if_due(Instant::now());
         if let (Some(seconds), Some(created)) = (self.options.measure, self.measure.created)
             && created.elapsed().as_secs_f64() > seconds + MEASURE_PATIENCE
         {
@@ -409,7 +395,7 @@ impl ApplicationHandler for App {
                 "the window showed too few frames to measure".to_string(),
             );
         }
-        let limit = self.play.settings().frame_limit;
+        let limit = self.game.preferences().frame_limit;
         let Some(graphics) = &self.graphics else {
             return;
         };

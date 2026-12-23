@@ -1,76 +1,48 @@
 use std::cell::RefCell;
-use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use tickora_app::canvas::Canvas;
+use tickora_app::input::bound;
+use tickora_app::readout::Readout;
+use tickora_app::{Action, KeyCode, KeyInput, Options, Picture, Preferences, Sound, Stage};
 use tickora_mine::component::Player;
-use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look};
+use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3, ViewMode};
-use winit::keyboard::KeyCode;
 
-use crate::canvas::Canvas;
-use crate::engine::{FrameTimes, Readout};
 use crate::game::Game;
 use crate::graphics::Flattened;
 use crate::hud::Hud;
-use crate::input::{Controls, Key};
+use crate::input::{Controls, KEYS, Key};
 use crate::menu::{Ask, Item, Menu, Page, Tab, View};
-use crate::pacing::Pacer;
 use crate::screens::{self, BLACKOUT_TICKS, Hit, Info, Summary};
-use crate::session;
 use crate::settings::{Config, Field, Overrides, Settings};
 
-pub const SAVE_EVERY: Duration = Duration::from_secs(10);
 pub const END_DELAY_TICKS: u64 = 50;
 const BACKDROP_TILE: (i32, i32) = (13, 7);
 const BACKDROP_YAW: f64 = 0.0;
 const BACKDROP_SWAY: f64 = 7.0;
 const BACKDROP_SECONDS: f64 = 48.0;
 const HANDS_REACH_CM: f64 = 70.0;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Action {
-    Stay,
-    ReleaseMouse,
-    TakeMouse,
-    Quit,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct KeyInput {
-    pub code: KeyCode,
-    pub pressed: bool,
-    pub repeat: bool,
-    pub synthetic: bool,
-}
-
-struct Record {
-    path: PathBuf,
-    saved: Instant,
-    reported: bool,
-}
+const HELP: &str = "
+Keys: WASD move, Shift run, mouse look, F lamp, E use.
+Menus: arrows or W and S, Enter, Esc, or the mouse.
+In the settings, Q and E or Tab change tabs.
+Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
+Settings are saved in work/settings.txt; these options win over them.";
 
 pub struct Play {
     game: Game,
     controls: Controls,
-    pacer: Pacer,
     menu: Menu,
     config: Config,
     hud: Hud,
     backdrop: Option<Mine>,
     clock: Duration,
-    size: (u32, u32),
     pointer: (f64, f64),
-    focused: bool,
-    grabbed: bool,
-    started: bool,
     restarting: bool,
     quitting: bool,
-    unpausable: bool,
-    record: Option<Record>,
     flattened: RefCell<Flattened>,
-    frame_times: FrameTimes,
-    adapter: String,
 }
 
 fn working(mine: &Mine) -> Option<(u32, u32)> {
@@ -80,21 +52,6 @@ fn working(mine: &Mine) -> Option<(u32, u32)> {
         Some(mine.lamp_charge())
     } else {
         None
-    }
-}
-
-pub fn key_for(code: KeyCode) -> Option<Key> {
-    match code {
-        KeyCode::KeyW => Some(Key::Forward),
-        KeyCode::KeyS => Some(Key::Back),
-        KeyCode::KeyA => Some(Key::Left),
-        KeyCode::KeyD => Some(Key::Right),
-        KeyCode::ShiftLeft => Some(Key::RunLeft),
-        KeyCode::ShiftRight => Some(Key::RunRight),
-        KeyCode::KeyF => Some(Key::Lamp),
-        KeyCode::KeyE => Some(Key::Use),
-        KeyCode::KeyR => Some(Key::Restart),
-        _ => None,
     }
 }
 
@@ -113,24 +70,15 @@ impl Play {
         let mut play = Play {
             game: Game::new(seed),
             controls: Controls::new(1.0),
-            pacer: Pacer::default(),
             menu,
             config,
             hud: Hud::default(),
             backdrop: None,
             clock: Duration::ZERO,
-            size: (1280, 720),
             pointer: (-1.0, -1.0),
-            focused: false,
-            grabbed: false,
-            started: false,
             restarting: false,
             quitting: false,
-            unpausable: false,
-            record: None,
             flattened: RefCell::default(),
-            frame_times: FrameTimes::default(),
-            adapter: String::new(),
         };
         play.configure();
         play
@@ -143,39 +91,8 @@ impl Play {
     }
 
     pub fn never_pause(&mut self) {
-        self.unpausable = true;
+        self.game.stage.never_pause();
         self.menu.paused = false;
-    }
-
-    pub fn record_to(&mut self, path: PathBuf) {
-        self.record = Some(Record {
-            path,
-            saved: Instant::now(),
-            reported: false,
-        });
-        self.save();
-    }
-
-    pub fn save(&mut self) {
-        let Some(record) = &mut self.record else {
-            return;
-        };
-        record.saved = Instant::now();
-        let result = session::save(&record.path, self.game.log(), &self.game.summary());
-        if let (Err(error), false) = (result, record.reported) {
-            record.reported = true;
-            eprintln!("session not saved: {error}");
-        }
-    }
-
-    pub fn save_if_due(&mut self, now: Instant) {
-        let due = self
-            .record
-            .as_ref()
-            .is_some_and(|record| now.saturating_duration_since(record.saved) >= SAVE_EVERY);
-        if due {
-            self.save();
-        }
     }
 
     pub fn game(&self) -> &Game {
@@ -198,29 +115,10 @@ impl Play {
         self.settings().view
     }
 
-    pub fn set_adapter(&mut self, adapter: String) {
-        self.adapter = adapter;
-    }
-
-    pub fn frame_time(&mut self, elapsed: Duration) {
-        self.frame_times.add(elapsed);
-    }
-
     fn readout(&self, scene: &Scene3) -> Option<Readout> {
         let wanted =
             self.settings().stats || matches!(self.view(), View::Page(Page::Settings(Tab::Engine)));
-        wanted.then(|| {
-            let (frame_ms, worst_ms) = self.frame_times.mean_and_worst();
-            Readout {
-                frame_ms,
-                worst_ms,
-                tick: self.game.ticks(),
-                adapter: self.adapter.clone(),
-                state_hash: self.game.state_hash(),
-                ..Readout::default()
-            }
-            .count(scene)
-        })
+        wanted.then(|| self.game.stage.readout(scene))
     }
 
     fn ended(&self) -> Option<Outcome> {
@@ -239,55 +137,18 @@ impl Play {
         self.menu.item(self.view())
     }
 
-    pub fn running(&self) -> bool {
-        self.unpausable || (self.focused && matches!(self.view(), View::Playing | View::End(_)))
-    }
-
-    pub fn wants_mouse(&self) -> bool {
-        self.view() == View::Playing
-    }
-
-    pub fn grabbed(&self) -> bool {
-        self.grabbed
-    }
-
-    pub fn set_grabbed(&mut self, grabbed: bool) {
-        self.grabbed = grabbed;
-    }
-
     pub fn pause(&mut self) {
         if self.view() == View::Playing {
             self.menu.paused = true;
             self.menu.selected = 0;
         }
-        self.grabbed = false;
+        self.game.stage.set_grabbed(false);
         self.controls.release_all();
     }
 
     pub fn resume(&mut self) {
         self.menu.show(true, false);
-        self.pacer = Pacer::default();
-    }
-
-    pub fn focus(&mut self, focused: bool) -> bool {
-        self.focused = focused;
-        if !focused {
-            self.pause();
-            return false;
-        }
-        let first = !self.started;
-        self.started = true;
-        if first && self.menu.in_run {
-            self.resume();
-            return true;
-        }
-        false
-    }
-
-    pub fn resize(&mut self, width: u32, height: u32) {
-        if width > 0 && height > 0 {
-            self.size = (width, height);
-        }
+        self.game.stage.restart_clock();
     }
 
     fn configure(&mut self) {
@@ -368,35 +229,6 @@ impl Play {
         }
     }
 
-    pub fn key(&mut self, input: KeyInput) -> Action {
-        let before = self.view();
-        let fresh = !input.repeat && !input.synthetic;
-        if input.code == KeyCode::Escape {
-            if input.pressed && fresh {
-                match before {
-                    View::Playing => self.pause(),
-                    View::Pause => self.resume(),
-                    View::Page(_) => self.menu.back(),
-                    View::Title | View::End(_) => {}
-                }
-            }
-            return self.acted(before);
-        }
-        if before == View::Playing {
-            self.play_key(input, fresh);
-        } else if !input.pressed {
-            if input.code == KeyCode::KeyR {
-                self.controls.release(Key::Wind);
-            }
-            if let Some(key) = key_for(input.code) {
-                self.controls.release(key);
-            }
-        } else if !input.synthetic {
-            self.menu_key(before, input.code, fresh);
-        }
-        self.acted(before)
-    }
-
     fn play_key(&mut self, input: KeyInput, fresh: bool) {
         if input.code == KeyCode::KeyR {
             let playing = self.game.mine().outcome() == Outcome::Playing;
@@ -410,7 +242,7 @@ impl Play {
             }
             return;
         }
-        if let Some(key) = key_for(input.code) {
+        if let Some(key) = bound(&KEYS, input.code) {
             if input.pressed {
                 self.controls.press(key, fresh);
             } else {
@@ -432,7 +264,7 @@ impl Play {
             };
             if let Some(turn) = turn {
                 if fresh {
-                    self.menu.turn_to(tab.beside(turn));
+                    self.menu.turn_to(Page::Settings(tab.beside(turn)));
                 }
                 return;
             }
@@ -483,7 +315,8 @@ impl Play {
     }
 
     pub fn hits(&self) -> Vec<Hit> {
-        let mut canvas = Canvas::dry(self.size.0, self.size.1);
+        let (width, height) = self.game.stage.size();
+        let mut canvas = Canvas::dry(width, height);
         let settings = self.settings();
         screens::draw(&mut canvas, &self.info(&settings))
     }
@@ -491,64 +324,6 @@ impl Play {
     fn hit(&self) -> Option<Hit> {
         let (x, y) = self.pointer;
         self.hits().into_iter().find(|hit| hit.contains(x, y))
-    }
-
-    pub fn pointer(&mut self, x: f64, y: f64) {
-        self.pointer = (x, y);
-        if self.view() != View::Playing
-            && let Some(hit) = self.hit()
-            && hit.tab.is_none()
-        {
-            self.menu.selected = hit.index;
-        }
-    }
-
-    pub fn click(&mut self) -> Action {
-        let before = self.view();
-        if before == View::Playing {
-            return Action::TakeMouse;
-        }
-        if let Some(tab) = self.hit().and_then(|hit| hit.tab) {
-            self.menu.turn_to(tab);
-        } else if let Some(hit) = self.hit() {
-            self.menu.selected = hit.index;
-            if let Some(item) = self.menu.item(before) {
-                match (item, hit.step) {
-                    (Item::Set(field), Some(direction)) => self.adjust(field, direction),
-                    _ => self.activate(item),
-                }
-            }
-        }
-        self.acted(before)
-    }
-
-    pub fn mouse(&mut self, dx: f64, dy: f64) {
-        if self.grabbed && self.focused && self.view() == View::Playing {
-            self.controls.mouse(dx, dy);
-        }
-    }
-
-    pub fn advance(&mut self, elapsed: Duration, mut on_tick: impl FnMut(&Mine, bool)) {
-        self.clock += elapsed;
-        if !self.running() {
-            return;
-        }
-        for _ in 0..self.pacer.advance(elapsed) {
-            let before = self.view();
-            let commands = self.controls.take_tick();
-            let restarted = self.game.step(&commands);
-            if restarted {
-                self.restarting = false;
-                self.hud = Hud::default();
-            }
-            self.hud
-                .tick(self.game.mine().prompt(), self.game.cans_carried());
-            self.hud.work(working(self.game.mine()));
-            on_tick(self.game.mine(), restarted);
-            if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
-                self.menu.selected = 0;
-            }
-        }
     }
 
     fn backdrop_scene(&self, backdrop: &Mine) -> Scene3 {
@@ -576,9 +351,9 @@ impl Play {
             _ => {
                 let eye = self
                     .game
-                    .eye(self.pacer.alpha(), self.controls.pending_look());
+                    .eye(self.game.stage.alpha(), self.controls.pending_look());
                 let mut scene = look::scene3(self.game.mine(), self.game.ticks(), eye);
-                creature::repose(&mut scene, &self.game.creature(self.pacer.alpha()));
+                creature::repose(&mut scene, &self.game.creature(self.game.stage.alpha()));
                 scene
             }
         };
@@ -613,14 +388,185 @@ impl Play {
     }
 }
 
-impl Drop for Play {
-    fn drop(&mut self) {
-        self.save();
+impl tickora_app::Game for Play {
+    type Sim = Mine;
+
+    const NAME: &'static str = "coal-mine";
+    const TITLE: &'static str = "EL CHIFL\u{d3}N DEL DIABLO";
+    const HELP: &'static str = HELP;
+    const HAS_MENU: bool = true;
+
+    fn sim(seed: u64) -> Mine {
+        Mine::new(seed)
+    }
+
+    fn new(seed: u64, options: &Options) -> Self {
+        let mut play = Play::with_config(seed, Config::open(options));
+        if options.measure.is_some() {
+            play.never_pause();
+        }
+        if options.opens_menu() {
+            play.open_menu();
+        }
+        play
+    }
+
+    fn stage(&self) -> &Stage<Mine> {
+        &self.game.stage
+    }
+
+    fn stage_mut(&mut self) -> &mut Stage<Mine> {
+        &mut self.game.stage
+    }
+
+    fn key(&mut self, input: KeyInput) -> Action {
+        let before = self.view();
+        let fresh = input.is_fresh();
+        if input.code == KeyCode::Escape {
+            if input.pressed && fresh {
+                match before {
+                    View::Playing => self.pause(),
+                    View::Pause => self.resume(),
+                    View::Page(_) => self.menu.back(),
+                    View::Title | View::End(_) => {}
+                }
+            }
+            return self.acted(before);
+        }
+        if before == View::Playing {
+            self.play_key(input, fresh);
+        } else if !input.pressed {
+            if input.code == KeyCode::KeyR {
+                self.controls.release(Key::Wind);
+            }
+            if let Some(key) = bound(&KEYS, input.code) {
+                self.controls.release(key);
+            }
+        } else if !input.synthetic {
+            self.menu_key(before, input.code, fresh);
+        }
+        self.acted(before)
+    }
+
+    fn tick(&mut self) -> bool {
+        let before = self.view();
+        let commands = self.controls.take_tick();
+        let restarted = self.game.step(&commands);
+        if restarted {
+            self.restarting = false;
+            self.hud = Hud::default();
+        }
+        self.hud
+            .tick(self.game.mine().prompt(), self.game.cans_carried());
+        self.hud.work(working(self.game.mine()));
+        if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
+            self.menu.selected = 0;
+        }
+        restarted
+    }
+
+    fn draw(&self, width: u32, height: u32) -> Picture {
+        let (scene, overlay) = self.picture(width, height);
+        Picture {
+            display: self.display(),
+            view: self.view_mode(),
+            ..Picture::new(scene, overlay)
+        }
+    }
+
+    fn pointer(&mut self, x: f64, y: f64) {
+        self.pointer = (x, y);
+        if self.view() != View::Playing
+            && let Some(hit) = self.hit()
+            && hit.tab.is_none()
+        {
+            self.menu.selected = hit.index;
+        }
+    }
+
+    fn click(&mut self) -> Action {
+        let before = self.view();
+        if before == View::Playing {
+            return Action::TakeMouse;
+        }
+        if let Some(tab) = self.hit().and_then(|hit| hit.tab) {
+            self.menu.turn_to(Page::Settings(tab));
+        } else if let Some(hit) = self.hit() {
+            self.menu.selected = hit.index;
+            if let Some(item) = self.menu.item(before) {
+                match (item, hit.step) {
+                    (Item::Set(field), Some(direction)) => self.adjust(field, direction),
+                    _ => self.activate(item),
+                }
+            }
+        }
+        self.acted(before)
+    }
+
+    fn mouse(&mut self, dx: f64, dy: f64) {
+        if self.game.stage.grabbed() && self.game.stage.focused() && self.view() == View::Playing {
+            self.controls.mouse(dx, dy);
+        }
+    }
+
+    fn focus(&mut self, focused: bool) -> bool {
+        let first = self.game.stage.set_focused(focused);
+        if !focused {
+            self.pause();
+            return false;
+        }
+        if first && self.menu.in_run {
+            self.resume();
+            return true;
+        }
+        false
+    }
+
+    fn running(&self) -> bool {
+        let stage = &self.game.stage;
+        stage.never_pauses()
+            || (stage.focused() && matches!(self.view(), View::Playing | View::End(_)))
+    }
+
+    fn wants_mouse(&self) -> bool {
+        self.view() == View::Playing
+    }
+
+    fn preferences(&self) -> Preferences {
+        self.settings().preferences()
+    }
+
+    fn elapsed(&mut self, elapsed: Duration) {
+        self.clock += elapsed;
+    }
+
+    fn sound() -> Option<Sound<Mine>> {
+        Some(Sound {
+            mixer: sounds::mixer(),
+            render: sounds::render,
+        })
+    }
+
+    fn preload(&self, scene: &mut Scene3) {
+        look::stock(scene);
+    }
+
+    fn replay_lines(start: &Mine, end: &Mine) -> Vec<String> {
+        let position = |mine: &Mine| {
+            let at = mine.location(mine.player());
+            format!("{:.2} {:.2}", at.x.to_f64(), at.y.to_f64())
+        };
+        vec![
+            format!("player: start {} end {}", position(start), position(end)),
+            format!("outcome: {}", end.outcome().name()),
+        ]
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use tickora_app::{Game as _, advance, session};
+
     use super::*;
     use crate::graphics::Preset;
     use tickora_mine::Command;
@@ -638,7 +584,7 @@ mod tests {
 
     fn run(play: &mut Play, frames: u32) {
         for _ in 0..frames {
-            play.advance(FRAME, |_, _| {});
+            advance(play, FRAME, |_, _| {});
         }
     }
 
@@ -669,12 +615,12 @@ mod tests {
     fn losing_focus_releases_keys_and_the_mouse_and_pauses() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
-        play.set_grabbed(true);
+        play.stage_mut().set_grabbed(true);
         play.key(key(KeyCode::KeyW, true));
         run(&mut play, 5);
         play.mouse(100.0, 0.0);
         play.focus(false);
-        assert!(!play.grabbed());
+        assert!(!play.stage().grabbed());
         let paused = play.game().ticks();
         run(&mut play, 20);
         assert_eq!(play.game().ticks(), paused);
@@ -703,7 +649,7 @@ mod tests {
     fn escape_pauses_and_resumes_and_quitting_a_run_asks_once() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
-        play.set_grabbed(true);
+        play.stage_mut().set_grabbed(true);
         assert_eq!(play.key(key(KeyCode::Escape, true)), Action::ReleaseMouse);
         assert!(!play.running());
         run(&mut play, 10);
@@ -735,7 +681,7 @@ mod tests {
     fn coming_back_to_the_window_waits_paused_and_escape_does_not_quit() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
-        play.set_grabbed(true);
+        play.stage_mut().set_grabbed(true);
         play.focus(false);
         play.focus(true);
         assert!(!play.running());
@@ -959,8 +905,8 @@ mod tests {
     fn the_engine_readout_counts_the_frame_that_is_drawn() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
-        play.set_adapter("adapter".to_string());
-        play.frame_time(Duration::from_millis(8));
+        play.stage_mut().set_adapter("adapter".to_string());
+        play.stage_mut().frame_time(Duration::from_millis(8));
         run(&mut play, 5);
         let (scene, plain) = play.picture(1280, 720);
         assert!(play.readout(&scene).is_none());
@@ -979,9 +925,10 @@ mod tests {
         for (width, height) in [(1280, 720), (1920, 1080)] {
             let mut play = Play::new(1, 1.0);
             play.focus(true);
-            play.set_adapter("NVIDIA GeForce RTX 3060 (dx12)".to_string());
+            play.stage_mut()
+                .set_adapter("NVIDIA GeForce RTX 3060 (dx12)".to_string());
             play.adjust(Field::Stats, 1);
-            play.resize(width, height);
+            play.stage_mut().resize(width, height);
             let (scene, overlay) = play.picture(width, height);
             let mut alone = Canvas::new(width, height);
             play.readout(&scene).unwrap().draw(&mut alone);
@@ -1002,10 +949,10 @@ mod tests {
     fn hit_targets_move_with_the_window() {
         let mut play = menu();
         let large = play.hits();
-        play.resize(640, 480);
+        play.stage_mut().resize(640, 480);
         let small = play.hits();
         assert_ne!(large, small);
-        play.resize(0, 0);
+        play.stage_mut().resize(0, 0);
         assert_eq!(play.hits(), small);
         point_at(&mut play, 1, None);
         play.click();
@@ -1030,7 +977,7 @@ mod tests {
             assert!(!play.focus(false));
             run(&mut play, 10);
             assert!(!play.focus(true));
-            play.resize(800, 600);
+            play.stage_mut().resize(800, 600);
             assert_eq!(play.view(), view);
             assert_eq!(play.game().ticks(), ticks);
             assert!(!play.picture(800, 600).1.is_empty());
@@ -1117,7 +1064,7 @@ mod tests {
         };
         let mut play = Play::with_config(9, Config::new(settings, Overrides::default(), None));
         play.focus(true);
-        play.set_grabbed(true);
+        play.stage_mut().set_grabbed(true);
         tap(&mut play, KeyCode::ShiftLeft);
         play.key(key(KeyCode::KeyW, true));
         for _ in 0..90 {
@@ -1127,8 +1074,13 @@ mod tests {
         tap(&mut play, KeyCode::Escape);
         run(&mut play, 30);
         let summary = play.game().summary();
-        let replayed = session::replay(play.game().log(), summary.seed, summary.ticks);
-        assert_eq!(replayed.summary, summary);
+        let replayed = session::replay(
+            Mine::new(summary.seed),
+            play.game().log(),
+            summary.seed,
+            summary.ticks,
+        );
+        assert_eq!(session::Summary::of(&replayed, summary.seed), summary);
         assert!(commands(&play).contains(&Command::Run(true)));
     }
 
@@ -1136,7 +1088,7 @@ mod tests {
     fn the_picture_follows_the_mouse_before_the_next_tick() {
         let mut play = Play::new(1, 1.0);
         play.focus(true);
-        play.set_grabbed(true);
+        play.stage_mut().set_grabbed(true);
         let (before, hint) = play.picture(1280, 720);
         play.mouse(200.0, 0.0);
         let (after, _) = play.picture(1280, 720);

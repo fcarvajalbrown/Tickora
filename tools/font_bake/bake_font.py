@@ -14,7 +14,7 @@ MARGIN = 16
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Bake a TrueType font into anti-aliased rectangle runs for the coal mine overlay.")
     parser.add_argument("--font", type=Path, default=Path("assets/fonts/special-elite/SpecialElite-Regular.ttf"))
-    parser.add_argument("--out", type=Path, default=Path("crates/coal-mine/assets/type.bin"))
+    parser.add_argument("--out", type=Path, default=Path("crates/tickora-app/assets/type.bin"))
     return parser.parse_args(argv)
 
 

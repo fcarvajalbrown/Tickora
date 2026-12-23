@@ -5,7 +5,7 @@ use tickora_render::Scene3;
 
 use crate::canvas::Canvas;
 use crate::font;
-use crate::screens::{DIM, Metrics, PLATE, TEXT, shadowed};
+use crate::paint::{DIM, Metrics, PLATE, TEXT, shadowed};
 
 const KEPT_FRAMES: usize = 60;
 
