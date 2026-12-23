@@ -14,6 +14,27 @@ pub struct Sound<S> {
     pub render: fn(&mut Mixer, &S) -> Block,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Mute {
+    since: Option<f32>,
+}
+
+impl Mute {
+    pub(crate) fn new(muted: bool, gain: f32) -> Self {
+        Mute {
+            since: muted.then_some(gain),
+        }
+    }
+
+    pub(crate) fn gain(&mut self, wanted: f32) -> f32 {
+        if self.since == Some(wanted) {
+            return 0.0;
+        }
+        self.since = None;
+        wanted
+    }
+}
+
 #[derive(Debug)]
 pub struct Resampler {
     from: u64,
@@ -196,6 +217,20 @@ mod tests {
             .windows(2)
             .map(|pair| (pair[1] - pair[0]).abs())
             .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn muted_stays_silent_until_the_volume_changes() {
+        let mut mute = Mute::new(true, 0.8);
+        assert_eq!([0.8, 0.8].map(|gain| mute.gain(gain)), [0.0; 2]);
+        assert_eq!([0.9, 0.8].map(|gain| mute.gain(gain)), [0.9, 0.8]);
+        assert_eq!(Mute::new(false, 0.8).gain(0.8), 0.8);
+    }
+
+    #[test]
+    fn a_game_that_mutes_itself_is_heard_once_it_raises_its_volume() {
+        let mut mute = Mute::new(true, 0.0);
+        assert_eq!([0.0, 0.1].map(|gain| mute.gain(gain)), [0.0, 0.1]);
     }
 
     #[test]

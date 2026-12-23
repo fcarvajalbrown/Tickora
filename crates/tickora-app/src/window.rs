@@ -15,6 +15,7 @@ use crate::game::{Action, Game, KeyInput, advance};
 use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
+use crate::sound::Mute;
 
 const MEASURE_PATIENCE: f64 = 30.0;
 
@@ -38,6 +39,7 @@ pub struct App<G: Game> {
     options: Options,
     game: G,
     audio: Audio<G::Sim>,
+    mute: Mute,
     last: Instant,
     measure: Measure,
     limiter: Limiter,
@@ -51,13 +53,11 @@ impl<G: Game> App<G> {
         if options.measure.is_some() {
             game.stage_mut().never_pause();
         }
-        if options.mute {
-            game.stage_mut().preferences.gain = 0.0;
-        }
         println!("session {}", path.display());
         game.stage_mut().record_to(path);
         App {
             audio: Audio::open(options.mute && options.measure.is_some(), G::sound),
+            mute: Mute::new(options.mute, game.preferences().gain),
             options,
             game,
             last: Instant::now(),
@@ -192,7 +192,8 @@ impl<G: Game> App<G> {
     }
 
     fn apply(&mut self) {
-        self.audio.set_gain(self.game.preferences().gain);
+        let gain = self.mute.gain(self.game.preferences().gain);
+        self.audio.set_gain(gain);
         let vsync = self.vsync();
         let wanted = self.fullscreen();
         if let Some(graphics) = &mut self.graphics {
