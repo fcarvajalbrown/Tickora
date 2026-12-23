@@ -597,16 +597,14 @@ impl Play {
             ..self.info(&settings)
         };
         if info.view == View::Playing {
-            if let Some(readout) = readout {
-                readout.draw(&mut canvas);
-            }
+            let taken = readout.map_or(0, |readout| readout.draw(&mut canvas));
             if self.game.mine().outcome() == Outcome::Playing || self.restarting {
                 let ticks = if self.restarting {
                     0
                 } else {
                     self.game.run_ticks()
                 };
-                self.hud.draw(&mut canvas, ticks);
+                self.hud.draw_below(&mut canvas, ticks, taken);
             }
         } else {
             screens::draw(&mut canvas, &info);
@@ -974,6 +972,30 @@ mod tests {
         assert_eq!(readout.tick, play.game().ticks());
         assert_eq!(readout.state_hash, play.game().summary().state_hash);
         assert!((readout.frame_ms - 8.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_stats_overlay_stays_clear_of_the_start_card() {
+        for (width, height) in [(1280, 720), (1920, 1080)] {
+            let mut play = Play::new(1, 1.0);
+            play.focus(true);
+            play.set_adapter("NVIDIA GeForce RTX 3060 (dx12)".to_string());
+            play.adjust(Field::Stats, 1);
+            play.resize(width, height);
+            let (scene, overlay) = play.picture(width, height);
+            let mut alone = Canvas::new(width, height);
+            play.readout(&scene).unwrap().draw(&mut alone);
+            let plate = alone.rects[0];
+            let rest = &overlay[alone.rects.len()..];
+            assert_eq!(overlay[..alone.rects.len()], alone.rects[..]);
+            assert!(!rest.is_empty());
+            assert!(rest.iter().all(|rect| {
+                rect.x1 <= plate.x0
+                    || rect.x0 >= plate.x1
+                    || rect.y1 <= plate.y0
+                    || rect.y0 >= plate.y1
+            }));
+        }
     }
 
     #[test]

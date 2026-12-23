@@ -71,7 +71,7 @@ impl Readout {
         ]
     }
 
-    pub fn draw(&self, canvas: &mut Canvas) {
+    pub fn draw(&self, canvas: &mut Canvas) -> i32 {
         let metrics = Metrics::new(canvas.width, canvas.height);
         let face = font::face(metrics.small * 4 / 5);
         let rows = self.rows();
@@ -99,6 +99,7 @@ impl Readout {
             let shown = fitted.shortened(shown, room);
             shadowed(canvas, fitted, &shown, (second, y), 0, TEXT);
         }
+        bottom
     }
 }
 

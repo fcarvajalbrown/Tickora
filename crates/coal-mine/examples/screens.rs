@@ -239,6 +239,9 @@ fn settings_screens(booth: &mut Booth) {
     tap(&mut play, KeyCode::Escape);
     tap(&mut play, KeyCode::ArrowUp);
     tap(&mut play, KeyCode::Enter);
+    run(&mut play, 30);
+    play.frame_time(TICK);
+    booth.play("25-stats-start-card", &mut play);
     run(&mut play, 14 * 60);
     play.frame_time(TICK);
     booth.play("24-stats-in-play", &mut play);
