@@ -6,6 +6,7 @@ pub mod hearing;
 pub mod host;
 pub mod jsonrpc;
 pub mod lighting;
+pub mod paths;
 pub mod registry;
 pub mod saved;
 pub mod scenario;

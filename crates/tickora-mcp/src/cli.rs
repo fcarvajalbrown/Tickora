@@ -1,5 +1,4 @@
 use std::env;
-use std::fs::File;
 use std::io::{self, BufWriter, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -10,6 +9,7 @@ use crate::doctor;
 use crate::hearing::{self, Hearing};
 use crate::host::{self, Host};
 use crate::registry::Registry;
+use crate::saved;
 use crate::scenario::{self, Record, Report, Scenario};
 use crate::server::Server;
 use crate::session::Session;
@@ -202,7 +202,7 @@ impl Extras {
 
     fn finish(&self, host: &dyn Host, file: &str) -> Result<Option<Hearing>, String> {
         let mut wav = match &self.wav {
-            Some(path) => Some(BufWriter::new(create(path)?)),
+            Some(path) => Some(BufWriter::new(saved::create(Path::new(path))?)),
             None => None,
         };
         let heard = if self.listen || self.sheet.is_some() {
@@ -220,21 +220,12 @@ impl Extras {
         }
         if let (Some(path), Some(heard)) = (&self.sheet, &heard) {
             let image = heard.sheet.as_ref().ok_or_else(|| heard.reading.clone())?;
-            create(path)?
+            saved::create(Path::new(path))?
                 .write_all(&image.to_png()?)
                 .map_err(|e| format!("cannot write {path}: {e}"))?;
         }
         Ok(heard)
     }
-}
-
-fn create(path: &str) -> Result<File, String> {
-    let path = Path::new(path);
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent)
-            .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
-    }
-    File::create(path).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 fn print_report(file: &str, report: &Report) {

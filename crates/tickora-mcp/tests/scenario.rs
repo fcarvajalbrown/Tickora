@@ -1,15 +1,17 @@
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 
 use serde_json::{Value, json};
+use support::{Client, Era};
 use tickora_core::hash::StateHasher;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
+use tickora_mcp::Registry;
 use tickora_mcp::demo::{Arena, ArenaHost, Command};
 use tickora_mcp::scenario;
-use tickora_mcp::tools;
-use tickora_mcp::{Registry, Session};
 
 const EXPECTED_TO_FAIL: &str = ".fail.json";
 const AWAITING_GOLDENS: &str = ".pending.json";
@@ -197,16 +199,18 @@ fn listen_and_sheet_hear_the_whole_run_in_the_same_pass_as_the_wav() {
 
 #[test]
 fn the_mcp_tool_runs_a_scenario_file_by_path() {
-    let mut session = Session::start(Registry::builtin(), "arena", 0).unwrap();
-    let params = json!({
-        "name": "tickora_run_scenario",
-        "arguments": { "path": arena_file().to_str().unwrap() },
-    });
-    let reply = tools::call(&mut session, params.as_object().unwrap()).unwrap();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut client = Client::start(env!("CARGO_BIN_EXE_tickora-mcp"), &[], &root);
+    let reply = client.call(
+        Era::Modern,
+        "tickora_run_scenario",
+        json!({ "path": "scenarios/arena.json" }),
+    );
     assert_eq!(reply["isError"], false, "{reply}");
     let report = &reply["structuredContent"];
     assert_eq!(report["passed"], true);
     assert_eq!(report["state_hash"], "8903675243730010471");
     assert_eq!(report["results"].as_array().unwrap().len(), 42);
-    assert_eq!(session.host().tick(), 0);
+    let live = client.call(Era::Modern, "tickora_state_hash", json!({}));
+    assert_eq!(live["structuredContent"]["tick"], 0);
 }

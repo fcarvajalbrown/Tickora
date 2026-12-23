@@ -1,4 +1,9 @@
+mod support;
+
+use std::path::Path;
+
 use serde_json::{Value, json};
+use support::{Client, Folder};
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
@@ -71,6 +76,30 @@ impl Script {
             .lines()
             .map(|line| serde_json::from_str(line).unwrap())
             .collect()
+    }
+
+    fn run_in(&self, folder: &Path, seed: u64) -> Vec<Value> {
+        let seed = seed.to_string();
+        let mut client = Client::start(
+            env!("CARGO_BIN_EXE_tickora-mcp"),
+            &["--host", "arena"],
+            folder,
+        );
+        client.call(
+            support::Era::Modern,
+            "tickora_reset",
+            json!({ "seed": seed }),
+        );
+        let replies = self
+            .lines
+            .iter()
+            .map(|line| {
+                client.send(line.as_bytes());
+                client.receive().unwrap()
+            })
+            .collect();
+        assert!(client.finish().success());
+        replies
     }
 }
 
@@ -365,8 +394,8 @@ fn a_scenario_runs_on_a_fresh_sim_and_leaves_the_live_one_alone() {
 
 #[test]
 fn listen_measures_rendered_audio_and_writes_a_wav_without_stepping() {
-    let path = std::env::temp_dir().join(format!("tickora-listen-{}.wav", std::process::id()));
-    let sheet = std::env::temp_dir().join(format!("tickora-listen-{}.png", std::process::id()));
+    let folder = Folder::new("listen");
+    let (path, sheet) = ("heard/range.wav", "sheet.png");
     let mut script = Script::new(Era::Modern);
     script.call("tickora_listen", json!({}));
     script.call(
@@ -376,22 +405,19 @@ fn listen_measures_rendered_audio_and_writes_a_wav_without_stepping() {
     script.call("tickora_listen", json!({}));
     script.call(
         "tickora_listen",
-        json!({ "from": 1, "to": 3, "path": path.to_str().unwrap() }),
+        json!({ "from": 1, "to": 3, "path": path }),
     );
     script.call("tickora_state_hash", json!({}));
     script.call("tickora_listen", json!({ "to": 4 }));
     script.call("tickora_listen", json!({ "from": 2, "to": 1 }));
     script.call("tickora_listen", json!({ "volume": 1 }));
     script.call("tickora_listen", json!({ "describe": false }));
+    script.call("tickora_listen", json!({ "sheet": sheet }));
     script.call(
         "tickora_listen",
-        json!({ "sheet": sheet.to_str().unwrap() }),
+        json!({ "describe": false, "sheet": sheet }),
     );
-    script.call(
-        "tickora_listen",
-        json!({ "describe": false, "sheet": sheet.to_str().unwrap() }),
-    );
-    let replies = script.run(4);
+    let replies = script.run_in(&folder.path(), 4);
 
     let silent = structured(&replies[1]);
     assert_eq!(silent["to"], 0);
@@ -412,10 +438,9 @@ fn listen_measures_rendered_audio_and_writes_a_wav_without_stepping() {
     assert!(heard["hash"].as_str().unwrap().parse::<u64>().is_ok());
 
     let written = structured(&replies[4]);
-    assert_eq!(written["path"], path.to_str().unwrap());
+    assert_eq!(written["path"], path);
     assert_ne!(written["hash"], heard["hash"]);
-    let bytes = std::fs::read(&path).unwrap();
-    std::fs::remove_file(&path).unwrap();
+    let bytes = std::fs::read(folder.path().join(path)).unwrap();
     assert_eq!(bytes.len(), 44 + 2 * 800 * 6);
 
     assert_eq!(
@@ -455,9 +480,8 @@ fn listen_measures_rendered_audio_and_writes_a_wav_without_stepping() {
     assert!(plain.get("reading").is_none() && plain.get("sounds").is_none());
     assert_eq!(replies[9]["result"]["content"].as_array().unwrap().len(), 1);
     let sheeted = structured(&replies[10]);
-    assert_eq!(sheeted["sheet"], sheet.to_str().unwrap());
-    let png = std::fs::read(&sheet).unwrap();
-    std::fs::remove_file(&sheet).unwrap();
+    assert_eq!(sheeted["sheet"], sheet);
+    let png = std::fs::read(folder.path().join(sheet)).unwrap();
     assert_eq!(&png[1..4], b"PNG");
     assert!(tool_error(&replies[11]).contains("sheet needs describe"));
 }
@@ -472,25 +496,22 @@ fn tool_error(reply: &Value) -> String {
 
 #[test]
 fn screenshot_returns_an_image_block_and_metadata_without_stepping() {
-    let path = std::env::temp_dir().join(format!("tickora-shot-{}.png", std::process::id()));
+    let folder = Folder::new("shot");
+    let path = "frames/shot.png";
     let mut script = Script::new(Era::Modern);
     script.call(
         "tickora_step",
         json!({ "ticks": 3, "inputs": [{"type": "spawn"}, {"type": "spawn"}] }),
     );
-    script.call(
-        "tickora_screenshot",
-        json!({ "path": path.to_str().unwrap() }),
-    );
+    script.call("tickora_screenshot", json!({ "path": path }));
     script.call("tickora_state_hash", json!({}));
-    let replies = script.run(0xC0FFEE);
+    let replies = script.run_in(&folder.path(), 0xC0FFEE);
     let content = replies[2]["result"]["content"].as_array().unwrap();
     assert_eq!(content[0]["type"], "image");
     assert_eq!(content[0]["mimeType"], "image/png");
     assert_eq!(content[1]["type"], "text");
     let meta = structured(&replies[2]);
-    let png = std::fs::read(&path).unwrap();
-    std::fs::remove_file(&path).unwrap();
+    let png = std::fs::read(folder.path().join(path)).unwrap();
     assert_eq!(content[0]["data"], tickora_mcp::base64::encode(&png));
     let image = Image::from_png(&png).unwrap();
     assert_eq!(meta["pixel_hash"], image.pixel_hash().to_string());
@@ -503,7 +524,7 @@ fn screenshot_returns_an_image_block_and_metadata_without_stepping() {
     assert_eq!(meta["view_mode"], "unlit");
     assert_eq!(meta["show_grid"], true);
     assert_eq!(meta["off_screen"], 0);
-    assert_eq!(meta["path"], path.to_str().unwrap());
+    assert_eq!(meta["path"], path);
     let backend = if cfg!(windows) { "dx12" } else { "vulkan" };
     assert_eq!(meta["adapter"]["backend"], backend);
     assert_eq!(
