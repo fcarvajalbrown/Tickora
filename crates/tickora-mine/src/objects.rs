@@ -27,11 +27,10 @@ pub struct Objects {
 }
 
 macro_rules! object {
-    ($maps:ident, $name:literal) => {
+    ($name:literal) => {
         load_mesh(
             $name,
             include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
-            $maps,
         )
     };
 }
@@ -48,14 +47,14 @@ macro_rules! texture {
     };
 }
 
-pub fn load(maps: &mut Vec<Arc<Image>>) -> Objects {
+pub fn load() -> Objects {
     Objects {
-        generator: object!(maps, "generator"),
-        wheel: object!(maps, "generator_wheel"),
-        needle: object!(maps, "generator_needle"),
-        status_lamp: object!(maps, "generator_led"),
-        fuel_can: object!(maps, "fuel_can"),
-        lift: object!(maps, "lift"),
+        generator: object!("generator"),
+        wheel: object!("generator_wheel"),
+        needle: object!("generator_needle"),
+        status_lamp: object!("generator_led"),
+        fuel_can: object!("fuel_can"),
+        lift: object!("lift"),
     }
 }
 

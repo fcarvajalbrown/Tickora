@@ -8,6 +8,7 @@ use super::{
     tunnel_yaw,
 };
 use crate::grid::{Grid, Tile};
+use crate::shared;
 
 pub const ROOF_CM: f64 = 220.0;
 pub const HIGH_ROOF_CM: f64 = 250.0;
@@ -99,8 +100,8 @@ macro_rules! png {
 }
 
 macro_rules! normal {
-    ($maps:ident, $name:literal) => {
-        shared($maps, png!("normals", $name))
+    ($name:literal) => {
+        shared::png($name, png!("normals", $name))
     };
 }
 
@@ -111,17 +112,6 @@ macro_rules! texture {
             load_texture($name, png!("textures", $name)),
         )
     };
-}
-
-fn shared(maps: &mut Vec<Arc<Image>>, bytes: &[u8]) -> Arc<Image> {
-    let image = Image::from_png(bytes).unwrap_or_else(|e| panic!("embedded normal map: {e}"));
-    match maps.iter().find(|known| ***known == image) {
-        Some(known) => known.clone(),
-        None => {
-            maps.push(Arc::new(image));
-            maps[maps.len() - 1].clone()
-        }
-    }
 }
 
 struct Normals {
@@ -210,16 +200,16 @@ impl Gallery {
     }
 }
 
-pub(super) fn load(maps: &mut Vec<Arc<Image>>) -> Gallery {
+pub(super) fn load() -> Gallery {
     let normals = Normals {
-        rock: normal!(maps, "rock"),
-        gravel: normal!(maps, "gravel"),
-        timber: normal!(maps, "timber"),
-        rust: normal!(maps, "rust"),
-        slate: normal!(maps, "slate"),
-        tread: normal!(maps, "tread"),
-        brick: normal!(maps, "brick"),
-        paint: normal!(maps, "paint"),
+        rock: normal!("rock"),
+        gravel: normal!("gravel"),
+        timber: normal!("timber"),
+        rust: normal!("rust"),
+        slate: normal!("slate"),
+        tread: normal!("tread"),
+        brick: normal!("brick"),
+        paint: normal!("paint"),
     };
     macro_rules! piece {
         ($name:literal) => {
