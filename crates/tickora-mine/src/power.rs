@@ -37,7 +37,11 @@ pub enum Action {
 }
 
 impl Action {
-    pub fn prompt(self) -> Prompt {
+    pub fn prompt(self) -> &'static str {
+        self.offer().text
+    }
+
+    pub fn offer(self) -> Prompt {
         match self {
             Action::PickUp(_) => Prompt::offer("E  PICK UP FUEL"),
             Action::Pour => Prompt::offer("E  POUR FUEL"),

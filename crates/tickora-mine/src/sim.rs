@@ -172,7 +172,7 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
-        self.action().map(|action| action.prompt().text)
+        self.action().map(Action::prompt)
     }
 
     pub fn lamps_powered(&self) -> bool {
@@ -356,7 +356,7 @@ impl Mine {
         let generator = self.location(self.generator);
         let here = self.location(self.player);
         let action = self.action();
-        if action.is_some_and(|action| action.prompt().usable) {
+        if action.is_some_and(|action| action.offer().usable) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
         }
         match action {
