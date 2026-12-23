@@ -55,6 +55,7 @@ struct Acquired {
 
 pub struct WindowSurface {
     acquired: Option<Acquired>,
+    acquire_ms: f64,
     instance: wgpu::Instance,
     target: Box<dyn Fn() -> wgpu::SurfaceTarget<'static>>,
     surface: wgpu::Surface<'static>,
@@ -156,6 +157,7 @@ impl Renderer {
         surface.configure(&renderer.device, &config);
         let window = WindowSurface {
             acquired: None,
+            acquire_ms: 0.0,
             painter: renderer.painter(format),
             instance,
             target,
@@ -183,6 +185,13 @@ impl Renderer {
         if window.acquired.is_some() {
             return Ok(true);
         }
+        let start = Instant::now();
+        let acquired = self.acquire_texture(window);
+        window.acquire_ms += cost::milliseconds(start);
+        acquired
+    }
+
+    fn acquire_texture(&self, window: &mut WindowSurface) -> Result<bool, String> {
         let (texture, stale) = match window.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
             wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
@@ -240,10 +249,13 @@ impl Renderer {
                 overlay,
             },
         )?;
+        let start = Instant::now();
         self.queue.present(texture);
         if stale {
             window.surface.configure(&self.device, &window.config);
         }
+        window.painter.cost.present_ms = cost::milliseconds(start);
+        window.painter.cost.acquire_ms = std::mem::take(&mut window.acquire_ms);
         Ok(Presented::Shown)
     }
 

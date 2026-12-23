@@ -46,7 +46,7 @@ pub struct Frame {
 }
 
 impl Frame {
-    fn phases(&self) -> [(&'static str, f64); 9] {
+    fn phases(&self) -> [(&'static str, f64); 11] {
         let cost = self.cost;
         [
             ("advance", self.advance_ms),
@@ -58,6 +58,8 @@ impl Frame {
             ("record", cost.record_ms),
             ("submit", cost.submit_ms),
             ("gpu_wait", cost.gpu_wait_ms),
+            ("acquire", cost.acquire_ms),
+            ("present", cost.present_ms),
         ]
     }
 
@@ -72,8 +74,12 @@ impl Frame {
         let cost = self.cost;
         let _ = write!(
             text,
-            "; textures_uploaded {} pipelines_created {} allocations {} uploaded_kb {}",
-            cost.textures_uploaded, cost.pipelines_created, cost.allocations, cost.uploaded_kb
+            "; textures_uploaded {} pipelines_created {} allocations {} uploaded_kb {} chunks_baked {}",
+            cost.textures_uploaded,
+            cost.pipelines_created,
+            cost.allocations,
+            cost.uploaded_kb,
+            cost.chunks_baked
         );
         text
     }
@@ -110,6 +116,17 @@ pub fn breakdown(frames: &[Frame]) -> String {
                 stats.median, stats.p99, stats.max
             );
         }
+    }
+    let uploads: Vec<f64> = frames
+        .iter()
+        .map(|frame| f64::from(frame.cost.uploaded_kb))
+        .collect();
+    if let Some(stats) = stats(&uploads) {
+        let _ = writeln!(
+            text,
+            "uploaded_kb: median {} p99 {} max {}",
+            stats.median, stats.p99, stats.max
+        );
     }
     let mut worst: Vec<usize> = (0..frames.len()).collect();
     worst.sort_by(|a, b| frames[*b].total_ms.total_cmp(&frames[*a].total_ms));
@@ -197,6 +214,23 @@ pub fn headless(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_breakdown_names_the_window_waits() {
+        let frame = Frame {
+            total_ms: 20.0,
+            cost: FrameCost {
+                acquire_ms: 11.0,
+                present_ms: 3.0,
+                uploaded_kb: 7,
+                ..FrameCost::default()
+            },
+            ..Frame::default()
+        };
+        let text = breakdown(&[frame]);
+        assert!(text.contains("acquire 11.000 present 3.000"), "{text}");
+        assert!(text.contains("uploaded_kb: median 7 p99 7 max 7"), "{text}");
+    }
 
     #[test]
     fn percentiles_use_the_nearest_rank() {

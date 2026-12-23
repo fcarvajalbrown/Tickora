@@ -9,6 +9,8 @@ pub struct FrameCost {
     pub record_ms: f64,
     pub submit_ms: f64,
     pub gpu_wait_ms: f64,
+    pub acquire_ms: f64,
+    pub present_ms: f64,
     pub textures_uploaded: u32,
     pub pipelines_created: u32,
     pub allocations: u32,
