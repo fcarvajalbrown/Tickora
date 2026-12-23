@@ -131,10 +131,6 @@ impl Host for LightingHost {
         json!({ "not": {} })
     }
 
-    fn fresh(&self, seed: u64) -> Self {
-        LightingHost::new(seed)
-    }
-
     fn reset(&mut self, seed: u64) {
         *self = LightingHost::new(seed);
     }
@@ -517,7 +513,7 @@ mod tests {
         assert_eq!(host.tick(), 30);
         assert_eq!(host.state_hash(), twin.state_hash());
         assert_eq!(host.scene3().tick, 30);
-        let mut again = host.fresh(5);
+        let mut again = LightingHost::new(5);
         for _ in 0..30 {
             again.step(&[]).unwrap();
         }

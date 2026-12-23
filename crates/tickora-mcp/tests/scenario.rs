@@ -6,12 +6,10 @@ use serde_json::{Value, json};
 use tickora_core::hash::StateHasher;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mcp::Host;
 use tickora_mcp::demo::{Arena, ArenaHost, Command};
-use tickora_mcp::lighting::LightingHost;
-use tickora_mcp::mine::MineHost;
-use tickora_mcp::scenario::{self, HostKind};
+use tickora_mcp::scenario;
 use tickora_mcp::tools;
+use tickora_mcp::{Registry, Session};
 
 const EXPECTED_TO_FAIL: &str = ".fail.json";
 const AWAITING_GOLDENS: &str = ".pending.json";
@@ -49,24 +47,24 @@ fn cli(args: &[&Path]) -> (i32, String) {
 
 #[test]
 fn every_scenario_in_the_repo_has_its_expected_outcome() {
-    let files = scenario_files();
-    assert!(files.len() >= 2, "{files:?}");
-    for file in files {
+    let registry = Registry::builtin();
+    let mut run = 0;
+    for file in scenario_files() {
         let name = file.file_name().unwrap().to_str().unwrap();
         let parsed = scenario::load(&file).unwrap();
-        let report = match parsed.host {
-            HostKind::Arena => scenario::run(&mut ArenaHost::new(0), &parsed),
-            HostKind::Lighting => scenario::run(&mut LightingHost::new(0), &parsed),
-            HostKind::Mine => scenario::run(&mut MineHost::new(0), &parsed),
-        }
-        .unwrap();
+        let Ok(mut host) = registry.create_for(parsed.host.as_deref(), parsed.seed) else {
+            continue;
+        };
+        let report = scenario::run(host.as_mut(), &parsed).unwrap();
         assert_eq!(
             report.passed,
             !name.ends_with(EXPECTED_TO_FAIL),
             "{name}: {}",
             report.to_json()
         );
+        run += 1;
     }
+    assert!(run >= 4, "{run}");
 }
 
 #[test]
@@ -199,16 +197,16 @@ fn listen_and_sheet_hear_the_whole_run_in_the_same_pass_as_the_wav() {
 
 #[test]
 fn the_mcp_tool_runs_a_scenario_file_by_path() {
-    let mut host = ArenaHost::new(0);
+    let mut session = Session::start(Registry::builtin(), "arena", 0).unwrap();
     let params = json!({
         "name": "tickora_run_scenario",
         "arguments": { "path": arena_file().to_str().unwrap() },
     });
-    let reply = tools::call(&mut host, params.as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, params.as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], false, "{reply}");
     let report = &reply["structuredContent"];
     assert_eq!(report["passed"], true);
     assert_eq!(report["state_hash"], "8903675243730010471");
     assert_eq!(report["results"].as_array().unwrap().len(), 42);
-    assert_eq!(host.tick(), 0);
+    assert_eq!(session.host().tick(), 0);
 }

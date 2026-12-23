@@ -3,12 +3,19 @@ use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
+use tickora_mcp::demo::BACKGROUND;
+use tickora_mcp::{Host, Registry};
 use tickora_mine::command::MAX_LOOK;
 use tickora_mine::{Command, Mine, look, sounds};
 use tickora_render::{Scene, Scene3, ViewMode};
 
-use crate::demo::BACKGROUND;
-use crate::host::Host;
+pub fn registry() -> Registry {
+    Registry::builtin().with(
+        "mine",
+        "the coal-mine game, with move, run, look, lamp, wind, use and restart inputs",
+        MineHost::new,
+    )
+}
 
 pub fn command(value: &Value) -> Result<Command, String> {
     let input = value
@@ -154,10 +161,6 @@ impl Host for MineHost {
             plain("use"),
             plain("restart"),
         ] })
-    }
-
-    fn fresh(&self, seed: u64) -> Self {
-        MineHost::new(seed)
     }
 
     fn reset(&mut self, seed: u64) {

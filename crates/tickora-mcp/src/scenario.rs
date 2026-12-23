@@ -43,39 +43,10 @@ pub enum Record {
     Alternative,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum HostKind {
-    #[default]
-    Arena,
-    Lighting,
-    Mine,
-}
-
-impl HostKind {
-    pub fn name(self) -> &'static str {
-        match self {
-            HostKind::Arena => "arena",
-            HostKind::Lighting => "lighting",
-            HostKind::Mine => "mine",
-        }
-    }
-
-    fn parse(value: &Value) -> Result<Self, String> {
-        match value.as_str() {
-            Some("arena") => Ok(HostKind::Arena),
-            Some("lighting") => Ok(HostKind::Lighting),
-            Some("mine") => Ok(HostKind::Mine),
-            _ => Err(format!(
-                "host must be \"arena\", \"lighting\" or \"mine\", found {value}"
-            )),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct Scenario {
     pub name: Option<String>,
-    pub host: HostKind,
+    pub host: Option<String>,
     pub seed: u64,
     pub inputs: Vec<Batch>,
     pub run_to: u64,
@@ -227,8 +198,13 @@ pub fn from_json(value: &Value) -> Result<Scenario, String> {
         Some(_) => return Err("name must be a string".to_string()),
     };
     let host = match root.get("host") {
-        None => HostKind::default(),
-        Some(value) => HostKind::parse(value)?,
+        None => None,
+        Some(Value::String(host)) => Some(host.clone()),
+        Some(value) => {
+            return Err(format!(
+                "host must be a string naming a registered host, found {value}"
+            ));
+        }
     };
     let seed = seed(need(root, "scenario", "seed")?)?;
     let run_to = unsigned(need(root, "scenario", "run_to")?, "run_to")?;
@@ -735,11 +711,11 @@ impl Report {
     }
 }
 
-pub fn run<H: Host>(host: &mut H, scenario: &Scenario) -> Result<Report, String> {
+pub fn run<H: Host + ?Sized>(host: &mut H, scenario: &Scenario) -> Result<Report, String> {
     run_recording(host, scenario, Record::Off)
 }
 
-pub fn run_recording<H: Host>(
+pub fn run_recording<H: Host + ?Sized>(
     host: &mut H,
     scenario: &Scenario,
     record: Record,
@@ -799,7 +775,7 @@ pub fn run_recording<H: Host>(
     })
 }
 
-fn evaluate<H: Host>(
+fn evaluate<H: Host + ?Sized>(
     host: &H,
     check: &Check,
     heard: &mut BTreeMap<(u64, u64), Result<Hearing, String>>,
@@ -871,7 +847,7 @@ fn evaluate<H: Host>(
     }
 }
 
-fn screenshot<H: Host>(
+fn screenshot<H: Host + ?Sized>(
     host: &H,
     dir: &Path,
     shot: &Shot,
@@ -1113,7 +1089,7 @@ mod tests {
     }
 
     #[test]
-    fn host_defaults_to_the_arena_and_names_only_known_hosts() {
+    fn the_host_key_is_an_optional_name() {
         let with = |host: Option<Value>| {
             let mut root =
                 json!({ "seed": 1, "run_to": 1, "expect": [{ "at": 1, "entities": { "eq": 0 } }] });
@@ -1122,13 +1098,12 @@ mod tests {
             }
             from_json(&root)
         };
-        assert_eq!(with(None).unwrap().host, HostKind::Arena);
-        assert_eq!(with(Some(json!("arena"))).unwrap().host, HostKind::Arena);
+        assert_eq!(with(None).unwrap().host, None);
         assert_eq!(
-            with(Some(json!("lighting"))).unwrap().host,
-            HostKind::Lighting
+            with(Some(json!("lighting"))).unwrap().host.as_deref(),
+            Some("lighting")
         );
-        for bad in [json!("cellar"), json!(1), json!(null), json!("Lighting")] {
+        for bad in [json!(1), json!(null), json!(["arena"])] {
             assert!(
                 with(Some(bad.clone()))
                     .unwrap_err()
@@ -1136,9 +1111,6 @@ mod tests {
                 "{bad}"
             );
         }
-        assert_eq!(HostKind::Lighting.name(), "lighting");
-        assert_eq!(with(Some(json!("mine"))).unwrap().host, HostKind::Mine);
-        assert_eq!(HostKind::Mine.name(), "mine");
     }
 
     #[test]

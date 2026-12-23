@@ -2,8 +2,8 @@ use std::io::{self, BufRead, Write};
 
 use serde_json::{Map, Value, json};
 
-use crate::host::Host;
 use crate::jsonrpc::{self, METHOD_NOT_FOUND, Message, RpcError, UNSUPPORTED_PROTOCOL_VERSION};
+use crate::session::Session;
 use crate::tools;
 
 pub const MODERN_VERSIONS: [&str; 1] = ["2026-07-28"];
@@ -18,21 +18,21 @@ const CACHE_TTL_MS: u64 = 3_600_000;
 
 const INSTRUCTIONS: &str = "Tickora deterministic simulation. Step it with tickora_step, read state with tickora_list_components, tickora_query and tickora_get_entity, and compare runs with tickora_state_hash. The same seed and the same call sequence always give the same hashes.";
 
-pub struct Server<H> {
-    host: H,
+pub struct Server {
+    session: Session,
     legacy_version: Option<&'static str>,
 }
 
-impl<H: Host> Server<H> {
-    pub fn new(host: H) -> Self {
+impl Server {
+    pub fn new(session: Session) -> Self {
         Self {
-            host,
+            session,
             legacy_version: None,
         }
     }
 
-    pub fn host(&self) -> &H {
-        &self.host
+    pub fn session(&self) -> &Session {
+        &self.session
     }
 
     pub fn serve<R: BufRead, W: Write>(&mut self, mut reader: R, mut writer: W) -> io::Result<()> {
@@ -103,8 +103,8 @@ impl<H: Host> Server<H> {
                 "instructions": INSTRUCTIONS,
             }),
             "ping" => json!({}),
-            "tools/list" => json!({ "tools": tools::definitions(&self.host) }),
-            "tools/call" => tools::call(&mut self.host, params)?,
+            "tools/list" => json!({ "tools": tools::definitions(&self.session) }),
+            "tools/call" => tools::call(&mut self.session, params)?,
             _ => return Err(method_not_found(method)),
         };
         if CACHEABLE_METHODS.contains(&method) {
@@ -139,8 +139,8 @@ impl<H: Host> Server<H> {
             _ if self.legacy_version.is_none() => Err(RpcError::invalid_params(format!(
                 "missing {META_PROTOCOL_VERSION} in _meta; send it on every request or call initialize first"
             ))),
-            "tools/list" => Ok(json!({ "tools": tools::definitions(&self.host) })),
-            "tools/call" => tools::call(&mut self.host, params),
+            "tools/list" => Ok(json!({ "tools": tools::definitions(&self.session) })),
+            "tools/call" => tools::call(&mut self.session, params),
             _ => Err(method_not_found(method)),
         }
     }
@@ -167,13 +167,15 @@ fn unsupported_version(requested: &str) -> RpcError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demo::ArenaHost;
+    use crate::registry::Registry;
+
+    fn arena() -> Server {
+        Server::new(Session::start(Registry::builtin(), "arena", 0).unwrap())
+    }
 
     fn run(input: &str) -> Vec<Value> {
         let mut output = Vec::new();
-        Server::new(ArenaHost::new(0))
-            .serve(input.as_bytes(), &mut output)
-            .unwrap();
+        arena().serve(input.as_bytes(), &mut output).unwrap();
         String::from_utf8(output)
             .unwrap()
             .lines()
@@ -208,9 +210,7 @@ mod tests {
     #[test]
     fn invalid_utf8_is_a_parse_error_not_a_crash() {
         let mut output = Vec::new();
-        Server::new(ArenaHost::new(0))
-            .serve(&b"\xff\xfe\n"[..], &mut output)
-            .unwrap();
+        arena().serve(&b"\xff\xfe\n"[..], &mut output).unwrap();
         let reply: Value = serde_json::from_slice(output.trim_ascii()).unwrap();
         assert_eq!(reply["error"]["code"], jsonrpc::PARSE_ERROR);
     }

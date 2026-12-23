@@ -3,9 +3,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 
 use serde_json::{Value, json};
-use tickora_mcp::demo::ArenaHost;
 use tickora_mcp::lighting::LightingHost;
-use tickora_mcp::{Host, scenario, shot, tools};
+use tickora_mcp::{Registry, Session, scenario, shot, tools};
+
+fn arena() -> Session {
+    Session::start(Registry::builtin(), "arena", 0).unwrap()
+}
 
 fn workspace(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tickora-shots-{name}-{}", std::process::id()));
@@ -159,7 +162,7 @@ fn malformed_screenshot_assertions_are_rejected() {
 
 #[test]
 fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() {
-    let mut host = ArenaHost::new(0);
+    let mut session = arena();
     let params = json!({
         "name": "tickora_run_scenario",
         "arguments": { "scenario": {
@@ -168,7 +171,7 @@ fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() 
             "expect": [{ "at": 0, "screenshot": "target/no-such-golden-dir", "width": 32, "height": 32 }],
         } },
     });
-    let reply = tools::call(&mut host, params.as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, params.as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], false, "{reply}");
     let report = &reply["structuredContent"];
     assert_eq!(report["passed"], false);
@@ -199,7 +202,7 @@ fn lighting_captures_report_their_light_counts() {
 
 #[test]
 fn the_host_key_runs_an_inline_scenario_on_the_lighting_host() {
-    let mut host = ArenaHost::new(0);
+    let mut session = arena();
     let scenario = |host_name: &str| {
         json!({
             "name": "tickora_run_scenario",
@@ -212,16 +215,16 @@ fn the_host_key_runs_an_inline_scenario_on_the_lighting_host() {
             } },
         })
     };
-    let reply = tools::call(&mut host, scenario("arena").as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, scenario("arena").as_object().unwrap()).unwrap();
     assert_eq!(reply["structuredContent"]["passed"], true, "{reply}");
-    let reply = tools::call(&mut host, scenario("lighting").as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, scenario("lighting").as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], true, "{reply}");
     assert!(reply.to_string().contains("takes no inputs"), "{reply}");
     let bad = json!({
         "name": "tickora_run_scenario",
         "arguments": { "scenario": { "host": "cellar", "seed": 1, "run_to": 0, "expect": [{ "at": 0, "entities": { "eq": 0 } }] } },
     });
-    let reply = tools::call(&mut host, bad.as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, bad.as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], true, "{reply}");
-    assert_eq!(host.tick(), 0);
+    assert_eq!(session.host().tick(), 0);
 }

@@ -7,17 +7,24 @@ use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE};
 
 use crate::host::Host;
 use crate::jsonrpc::RpcError;
-use crate::lighting::LightingHost;
-use crate::mine::MineHost;
-use crate::scenario::HostKind;
+use crate::registry::Registry;
+use crate::session::Session;
 use crate::{base64, hearing, scenario, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
 
+const SCENARIO_FORMAT: &str = "optional inputs as [{at, inputs}] applied in the step from tick at to at + 1, run_to, and expect: a list of {at} plus one check, which is state_hash or replay_hash (decimal string), entities (count), component with count, query (component names) with count, or entity {index, generation} with field \"component.field\" and value, or audio [from, to] (ticks, to <= at) with one of hash (decimal string), channel \"left\" or \"right\" plus peak_dbfs or rms_dbfs as {min, max}, voices (count), clipped (count), loudness_lufs as {min, max} (integrated, null for a range too quiet or short to gate), onsets (count of transients) or sound (a sound name) with starts (count of its voice starts). Counts and int values take {eq} or {min, max}; bool and text take {eq}; fx takes {raw} (Q32.32 decimal string), {raw_min, raw_max} or {approx, tol}. A failed assertion returns passed false, not a tool error.";
+
 type Args = Map<String, Value>;
 
-pub fn definitions<H: Host>(host: &H) -> Value {
+pub fn definitions(session: &Session) -> Value {
+    let host = session.host();
+    let run_scenario = format!(
+        "Run a scenario on a fresh simulation, leaving the live one untouched, and report every assertion. Give exactly one of path (a JSON scenario file, relative to the server's working directory) or scenario (the same object inline). A scenario has an optional host, one of {} (default \"{}\"), seed, {SCENARIO_FORMAT}",
+        session.registry().describe(),
+        session.registry().default_name().unwrap_or_default()
+    );
     let entity_ref = json!({ "type": "integer", "minimum": 0, "maximum": u32::MAX });
     let seed = json!({
         "type": ["integer", "string"],
@@ -68,7 +75,7 @@ pub fn definitions<H: Host>(host: &H) -> Value {
         ),
         tool(
             "tickora_run_scenario",
-            "Run a scenario on a fresh simulation, leaving the live one untouched, and report every assertion. Give exactly one of path (a JSON scenario file, relative to the server's working directory) or scenario (the same object inline). A scenario has an optional host, \"arena\" (default), \"lighting\" (a fixed room with spot lights, gobos and point lights that takes no inputs) or \"mine\" (the coal-mine game, with move, run, look, lamp, use and restart inputs), seed, optional inputs as [{at, inputs}] applied in the step from tick at to at + 1, run_to, and expect: a list of {at} plus one check, which is state_hash or replay_hash (decimal string), entities (count), component with count, query (component names) with count, or entity {index, generation} with field \"component.field\" and value, or audio [from, to] (ticks, to <= at) with one of hash (decimal string), channel \"left\" or \"right\" plus peak_dbfs or rms_dbfs as {min, max}, voices (count), clipped (count), loudness_lufs as {min, max} (integrated, null for a range too quiet or short to gate), onsets (count of transients) or sound (a sound name) with starts (count of its voice starts). Counts and int values take {eq} or {min, max}; bool and text take {eq}; fx takes {raw} (Q32.32 decimal string), {raw_min, raw_max} or {approx, tol}. A failed assertion returns passed false, not a tool error.",
+            &run_scenario,
             json!({
                 "path": { "type": "string" },
                 "scenario": { "type": "object" },
@@ -110,7 +117,7 @@ pub fn definitions<H: Host>(host: &H) -> Value {
     ])
 }
 
-pub fn call<H: Host>(host: &mut H, params: &Map<String, Value>) -> Result<Value, RpcError> {
+pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value, RpcError> {
     let name = params
         .get("name")
         .and_then(Value::as_str)
@@ -123,15 +130,17 @@ pub fn call<H: Host>(host: &mut H, params: &Map<String, Value>) -> Result<Value,
     };
     let plain = |structured: Value| (structured, None);
     let outcome = match name {
-        "tickora_step" => step(host, args).map(plain),
-        "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(host))),
-        "tickora_list_components" => only(args, &[]).map(|()| plain(list_components(host))),
-        "tickora_query" => query(host, args).map(plain),
-        "tickora_get_entity" => get_entity(host, args).map(plain),
-        "tickora_reset" => reset(host, args).map(plain),
-        "tickora_run_scenario" => run_scenario(host, args).map(plain),
-        "tickora_screenshot" => screenshot(host, args),
-        "tickora_listen" => listen(host, args),
+        "tickora_step" => step(session.host_mut(), args).map(plain),
+        "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(session.host()))),
+        "tickora_list_components" => {
+            only(args, &[]).map(|()| plain(list_components(session.host())))
+        }
+        "tickora_query" => query(session.host(), args).map(plain),
+        "tickora_get_entity" => get_entity(session.host(), args).map(plain),
+        "tickora_reset" => reset(session.host_mut(), args).map(plain),
+        "tickora_run_scenario" => run_scenario(session.registry(), args).map(plain),
+        "tickora_screenshot" => screenshot(session.host(), args),
+        "tickora_listen" => listen(session.host(), args),
         _ => return Err(RpcError::invalid_params(format!("unknown tool {name}"))),
     };
     Ok(match outcome {
@@ -181,7 +190,7 @@ fn required<T: for<'de> Deserialize<'de>>(args: &Args, key: &str) -> Result<T, S
     typed(args, key)?.ok_or_else(|| format!("missing argument {key:?}"))
 }
 
-fn hashes<H: Host>(host: &H) -> Value {
+fn hashes(host: &dyn Host) -> Value {
     json!({
         "tick": host.tick(),
         "seed": host.seed().to_string(),
@@ -190,7 +199,7 @@ fn hashes<H: Host>(host: &H) -> Value {
     })
 }
 
-fn step<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
+fn step(host: &mut dyn Host, args: &Args) -> Result<Value, String> {
     only(args, &["ticks", "inputs"])?;
     let ticks: u64 = typed(args, "ticks")?.unwrap_or(1);
     if !(1..=MAX_STEP_TICKS).contains(&ticks) {
@@ -204,7 +213,7 @@ fn step<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
     Ok(hashes(host))
 }
 
-fn list_components<H: Host>(host: &H) -> Value {
+fn list_components(host: &dyn Host) -> Value {
     let world = host.world();
     let components: Vec<Value> = world
         .component_names()
@@ -214,7 +223,7 @@ fn list_components<H: Host>(host: &H) -> Value {
     json!({ "tick": host.tick(), "entities": world.entity_count(), "components": components })
 }
 
-fn query<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
+fn query(host: &dyn Host, args: &Args) -> Result<Value, String> {
     only(args, &["components", "limit"])?;
     let names: Vec<String> = required(args, "components")?;
     let limit: u64 = typed(args, "limit")?.unwrap_or(DEFAULT_QUERY_LIMIT);
@@ -236,7 +245,7 @@ fn query<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
     }))
 }
 
-fn get_entity<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
+fn get_entity(host: &dyn Host, args: &Args) -> Result<Value, String> {
     only(args, &["index", "generation"])?;
     let entity = Entity::new(required(args, "index")?, required(args, "generation")?);
     let components = host.world().describe(entity).ok_or_else(|| {
@@ -259,7 +268,7 @@ fn get_entity<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
     Ok(json!({ "tick": host.tick(), "entity": entity_json(entity), "components": components }))
 }
 
-fn reset<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
+fn reset(host: &mut dyn Host, args: &Args) -> Result<Value, String> {
     only(args, &["seed"])?;
     let seed = match args.get("seed") {
         None => host.seed(),
@@ -272,7 +281,7 @@ fn reset<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
     Ok(hashes(host))
 }
 
-fn run_scenario<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
+fn run_scenario(registry: &Registry, args: &Args) -> Result<Value, String> {
     only(args, &["path", "scenario"])?;
     let parsed = match (args.get("path"), args.get("scenario")) {
         (Some(Value::String(path)), None) => scenario::load(Path::new(path)),
@@ -280,15 +289,11 @@ fn run_scenario<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
         (None, Some(inline)) => scenario::from_json(inline),
         _ => Err("give exactly one of \"path\" or \"scenario\"".to_string()),
     }?;
-    let report = match parsed.host {
-        HostKind::Arena => scenario::run(&mut host.fresh(parsed.seed), &parsed),
-        HostKind::Lighting => scenario::run(&mut LightingHost::new(parsed.seed), &parsed),
-        HostKind::Mine => scenario::run(&mut MineHost::new(parsed.seed), &parsed),
-    };
-    report.map(|report| report.to_json())
+    let mut host = registry.create_for(parsed.host.as_deref(), parsed.seed)?;
+    scenario::run(host.as_mut(), &parsed).map(|report| report.to_json())
 }
 
-fn screenshot<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), String> {
+fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     let mut allowed = shot::SHOT_KEYS.to_vec();
     allowed.push("path");
     only(args, &allowed)?;
@@ -337,7 +342,7 @@ fn create_parent(path: &Path) -> Result<(), String> {
     }
 }
 
-fn listen<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), String> {
+fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     only(args, &["from", "to", "path", "describe", "sheet"])?;
     let from: u64 = typed(args, "from")?.unwrap_or(0);
     let to: u64 = typed(args, "to")?.unwrap_or(host.tick());

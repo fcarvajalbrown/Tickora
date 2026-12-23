@@ -7,7 +7,7 @@ A scenario is a JSON file that seeds a simulation, feeds it inputs at fixed tick
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `name` | no | Free text shown in reports. |
-| `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). The lighting host takes no inputs; its only state is the tick. |
+| `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). A game registers its own names (see "Hosts and binaries"). The lighting host takes no inputs; its only state is the tick. |
 | `seed` | yes | Unsigned 64-bit seed, as an integer or a decimal string for values above 2^53. |
 | `inputs` | no | List of `{ "at": tick, "inputs": [...] }`. Each input is the same object `tickora_step` takes. Ticks strictly increasing. |
 | `run_to` | yes | Final tick, at most 1,000,000. At least the last input tick + 1 and at least the last assertion tick. |
@@ -96,7 +96,28 @@ Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be writ
 
 Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`location`), then one per fuel can (`fuel_can`, `location`). A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left). The ceiling lamps are lit exactly while `generator.running` is true.
 
-The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mcp --example mine_bot -- scenarios`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
+The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
+
+The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mine-mcp --example mine_bot -- scenarios`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
+
+## Hosts and binaries
+
+A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
+
+A game gets the MCP server and the scenario CLI with a binary of its own:
+
+```rust
+use std::process::ExitCode;
+
+use tickora_mcp::Registry;
+
+fn main() -> ExitCode {
+    let registry = Registry::builtin().with("cellar", "one room with a lamp", CellarHost::new);
+    tickora_mcp::run(registry)
+}
+```
+
+`CellarHost::new` takes the seed. The first registered name is the default; `Registry::new()` starts empty, for a binary without the built-in hosts. A scenario with no `host` key runs on the default.
 
 ## Running
 

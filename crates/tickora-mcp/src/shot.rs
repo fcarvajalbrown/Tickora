@@ -96,7 +96,7 @@ pub fn renderer() -> Result<&'static Renderer, String> {
         .map_err(Clone::clone)
 }
 
-pub fn capture<H: Host>(host: &H, shot: &Shot) -> Result<Capture, String> {
+pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, String> {
     let renderer = renderer()?;
     let (image, camera, off_screen, details) = match &shot.view {
         View::Top(camera) => {

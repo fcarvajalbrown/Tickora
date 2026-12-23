@@ -1869,7 +1869,6 @@ dependencies = [
  "serde_json",
  "tickora-audio",
  "tickora-core",
- "tickora-mine",
  "tickora-render",
  "winresource",
 ]
@@ -1880,6 +1879,18 @@ version = "0.7.0"
 dependencies = [
  "tickora-audio",
  "tickora-core",
+ "tickora-render",
+]
+
+[[package]]
+name = "tickora-mine-mcp"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "tickora-audio",
+ "tickora-core",
+ "tickora-mcp",
+ "tickora-mine",
  "tickora-render",
 ]
 

@@ -2,9 +2,9 @@ use serde_json::{Value, json};
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
-use tickora_mcp::Server;
-use tickora_mcp::demo::{Arena, ArenaHost, Command};
+use tickora_mcp::demo::{Arena, Command};
 use tickora_mcp::jsonrpc::INVALID_PARAMS;
+use tickora_mcp::{Registry, Server, Session};
 use tickora_render::Image;
 
 #[derive(Clone, Copy)]
@@ -63,7 +63,7 @@ impl Script {
     fn run(&self, seed: u64) -> Vec<Value> {
         let input = self.lines.join("\n") + "\n";
         let mut output = Vec::new();
-        Server::new(ArenaHost::new(seed))
+        Server::new(Session::start(Registry::builtin(), "arena", seed).unwrap())
             .serve(input.as_bytes(), &mut output)
             .unwrap();
         String::from_utf8(output)

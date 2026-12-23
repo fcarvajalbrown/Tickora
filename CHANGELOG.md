@@ -20,6 +20,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.
 - Coal-mine rules tie light, noise and fuel together: the lift needs generator power and a 25 s loud winch, the generator starts with 20 s of fuel, a powered monster keeps to unlit dead ends and ignores quiet noise, an unpowered one drifts towards the player, the hand lamp runs down and is wound with R, and cans and the lamp switch make noise. State and replay hashes changed, so older sessions no longer replay to the same hashes. `wind` is a new input and the earlier inputs are encoded as before.
 
 ### Fixed

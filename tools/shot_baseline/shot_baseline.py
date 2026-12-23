@@ -130,7 +130,7 @@ def main(argv: list[str]) -> int:
     rec.add_argument(
         "--binary",
         type=Path,
-        default=ROOT / "target" / "verify" / "release" / ("tickora-mcp.exe" if os.name == "nt" else "tickora-mcp"),
+        default=ROOT / "target" / "verify" / "release" / ("tickora-mine-mcp.exe" if os.name == "nt" else "tickora-mine-mcp"),
     )
     rec.add_argument("scenarios", nargs="*", default=DEFAULT_SCENARIOS)
     cmp = commands.add_parser("compare", help="compare BEFORE and AFTER, exit 1 when any shared shot changed")
