@@ -1,6 +1,7 @@
 use std::fmt::Write;
 use std::time::Instant;
 
+use tickora_mine::look;
 use tickora_render::{AdapterChoice, AdapterInfo, Display, FrameCost, Renderer, ViewMode};
 
 use crate::play::Play;
@@ -120,11 +121,7 @@ pub fn breakdown(frames: &[Frame]) -> String {
         .iter()
         .max_by(|a, b| a.1.total_ms.total_cmp(&b.1.total_ms))
     {
-        let _ = writeln!(
-            text,
-            "worst after {LOADING_S} s: {}",
-            frame.line(*index)
-        );
+        let _ = writeln!(text, "worst after {LOADING_S} s: {}", frame.line(*index));
     }
     text
 }
@@ -159,6 +156,11 @@ pub fn headless(
     let mut target = renderer.offscreen(size.0, size.1)?;
     let mut play = Play::new(seed, 1.0);
     play.never_pause();
+    let loading = Instant::now();
+    let (mut everything, _) = play.picture(size.0, size.1);
+    look::stock(&mut everything);
+    renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
+    let load_ms = loading.elapsed().as_secs_f64() * 1000.0;
     let mut frames = Vec::new();
     let start = Instant::now();
     let mut last = start;
@@ -187,6 +189,7 @@ pub fn headless(
     }
     let milliseconds: Vec<f64> = frames.iter().map(|frame| frame.total_ms).collect();
     let mut text = report(renderer.info(), target.size(), &milliseconds);
+    let _ = writeln!(text, "load_ms: {load_ms:.3}");
     text.push_str(&breakdown(&frames));
     Ok(text)
 }

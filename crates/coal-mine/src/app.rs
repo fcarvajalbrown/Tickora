@@ -6,6 +6,7 @@ use coal_mine::measure;
 use coal_mine::options::Options;
 use coal_mine::play::{Action, KeyInput, Play};
 use coal_mine::settings::{self, Config, Overrides, Settings};
+use tickora_mine::look;
 use tickora_render::{AdapterChoice, Presented, Renderer, ViewMode, WindowSurface};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
@@ -79,13 +80,20 @@ impl App {
                 .map_err(|e| format!("cannot open a window: {e}"))?,
         );
         let size = window.inner_size();
-        let (renderer, surface) = Renderer::for_window(
+        let (renderer, mut surface) = Renderer::for_window(
             window.clone(),
             size.width,
             size.height,
             self.options.measure.is_none(),
             AdapterChoice::from_env()?,
         )?;
+        if let Some((width, height)) = surface.size() {
+            self.play.resize(width, height);
+            let (mut everything, _) = self.play.picture(width, height);
+            look::stock(&mut everything);
+            renderer.preload_window(&mut surface, &everything, &self.play.display())?;
+        }
+        self.last = Instant::now();
         Ok(Graphics {
             surface,
             renderer,

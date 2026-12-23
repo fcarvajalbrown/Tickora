@@ -171,6 +171,22 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     }
 }
 
+pub(crate) fn stock(scene: &mut Scene3) {
+    let assets = assets();
+    scene.textures.extend(assets.textures.clone());
+    scene.materials.extend(assets.materials.clone());
+    let meshes = [
+        &assets.lamp_arm,
+        &assets.flame,
+        &assets.can_arm,
+        &assets.can,
+        &assets.reach_arm,
+    ];
+    scene
+        .instances
+        .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+}
+
 fn fallen(player: &Player, tick: u64) -> f64 {
     if player.ended == 0 {
         return 0.0;

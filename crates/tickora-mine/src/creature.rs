@@ -664,6 +664,27 @@ pub fn repose(scene: &mut Scene3, body: &Body) {
     }
 }
 
+pub(crate) fn stock(scene: &mut Scene3) {
+    let assets = assets();
+    scene.textures.extend(assets.textures.clone());
+    scene.materials.extend(assets.materials.clone());
+    let meshes = [
+        &assets.torso,
+        &assets.head,
+        &assets.jaw,
+        &assets.arm,
+        &assets.forearm,
+        &assets.hand,
+        &assets.thigh,
+        &assets.shin,
+        &assets.foot,
+        &assets.eye,
+    ];
+    scene
+        .instances
+        .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+}
+
 struct Assets {
     torso: Arc<Mesh>,
     head: Arc<Mesh>,
