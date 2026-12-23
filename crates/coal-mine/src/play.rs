@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use tickora_mine::component::Player;
-use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look};
+use tickora_mine::{Eye, Grid, Mine, Outcome, Start, Tile, creature, look};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3, ViewMode};
 use winit::keyboard::KeyCode;
@@ -134,6 +134,10 @@ impl Play {
         };
         play.configure();
         play
+    }
+
+    pub fn begin_at(&mut self, start: Start) {
+        self.game = Game::starting(self.game.seed(), start);
     }
 
     pub fn open_menu(&mut self) {
@@ -1044,6 +1048,7 @@ mod tests {
 
     fn caught() -> Play {
         let mut play = Play::new(1, 1.0);
+        play.begin_at(Start::Underground);
         play.focus(true);
         play.key(key(KeyCode::KeyF, true));
         play.key(key(KeyCode::ShiftLeft, true));
@@ -1127,7 +1132,12 @@ mod tests {
         tap(&mut play, KeyCode::Escape);
         run(&mut play, 30);
         let summary = play.game().summary();
-        let replayed = session::replay(play.game().log(), summary.seed, summary.ticks);
+        let replayed = session::replay(
+            play.game().log(),
+            summary.seed,
+            summary.start,
+            summary.ticks,
+        );
         assert_eq!(replayed.summary, summary);
         assert!(commands(&play).contains(&Command::Run(true)));
     }

@@ -2,7 +2,7 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_mine::component::{FuelCan, Player};
-use tickora_mine::{Command, Eye, Mine, Outcome, creature, look};
+use tickora_mine::{Command, Eye, Mine, Outcome, Start, creature, look};
 
 use crate::session::Summary;
 
@@ -22,7 +22,11 @@ pub struct Game {
 
 impl Game {
     pub fn new(seed: u64) -> Self {
-        let runner = Runner::new(Mine::new(seed), seed);
+        Game::starting(seed, Start::Surface)
+    }
+
+    pub fn starting(seed: u64, start: Start) -> Self {
+        let runner = Runner::new(Mine::starting(seed, start), seed);
         let previous = look::eye(runner.sim()).location;
         let cans = remaining_cans(runner.sim());
         let creature = creature::Gait::new(runner.sim(), 0, previous);
@@ -57,6 +61,7 @@ impl Game {
     pub fn summary(&self) -> Summary {
         Summary {
             seed: self.seed,
+            start: self.mine().start(),
             ticks: self.runner.tick(),
             state_hash: self.runner.state_hash(),
             replay_hash: self.runner.replay_hash().hash,
@@ -160,7 +165,7 @@ mod tests {
 
     #[test]
     fn the_eye_is_interpolated_and_the_latest_look_applies_at_once() {
-        let mut game = Game::new(1);
+        let mut game = Game::starting(1, Start::Underground);
         let start = game.eye(1.0, (0, 0));
         game.step(&[AHEAD]);
         let end = game.eye(1.0, (0, 0));

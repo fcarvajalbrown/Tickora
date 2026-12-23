@@ -3,13 +3,14 @@ use std::path::{Path, PathBuf};
 
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mine::{Command, Mine, Outcome};
+use tickora_mine::{Command, Mine, Outcome, Start};
 
 pub const MAX_REPLAY_TICKS: u64 = 24 * 60 * 60 * 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Summary {
     pub seed: u64,
+    pub start: Start,
     pub ticks: u64,
     pub state_hash: u64,
     pub replay_hash: u64,
@@ -18,8 +19,12 @@ pub struct Summary {
 impl Summary {
     pub fn to_text(&self) -> String {
         format!(
-            "seed={}\nticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n",
-            self.seed, self.ticks, self.state_hash, self.replay_hash
+            "seed={}\nstart={}\nticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n",
+            self.seed,
+            self.start.name(),
+            self.ticks,
+            self.state_hash,
+            self.replay_hash
         )
     }
 
@@ -37,6 +42,11 @@ impl Summary {
         };
         Ok(Summary {
             seed: number("seed", 10)?,
+            start: match value("start") {
+                Ok(name) => Start::from_name(name)
+                    .ok_or_else(|| format!("the sidecar has an unknown start {name:?}"))?,
+                Err(_) => Start::Underground,
+            },
             ticks: number("ticks", 10)?,
             state_hash: number("state_hash", 16)?,
             replay_hash: number("replay_hash", 16)?,
@@ -101,22 +111,23 @@ pub fn load(path: &Path) -> Result<(InputLog<Command>, Summary), String> {
     Ok((log, summary))
 }
 
-pub fn replay(log: &InputLog<Command>, seed: u64, ticks: u64) -> Replayed {
-    let mut runner = Runner::new(Mine::new(seed), seed);
+pub fn replay(log: &InputLog<Command>, seed: u64, start: Start, ticks: u64) -> Replayed {
+    let mut runner = Runner::new(Mine::starting(seed, start), seed);
     let position = |mine: &Mine| {
         let at = mine.location(mine.player());
         [at.x.to_f64(), at.y.to_f64()]
     };
-    let start = position(runner.sim());
+    let from = position(runner.sim());
     let hash = runner.run(log, ticks);
     Replayed {
         summary: Summary {
             seed,
+            start,
             ticks,
             state_hash: runner.state_hash(),
             replay_hash: hash.hash,
         },
-        start,
+        start: from,
         end: position(runner.sim()),
         outcome: runner.sim().outcome(),
     }
@@ -152,10 +163,19 @@ mod tests {
         let (log, summary) = load(&path).unwrap();
         assert_eq!(&log, game.log());
         assert_eq!(summary, game.summary());
-        let replayed = replay(&log, summary.seed, summary.ticks);
+        let replayed = replay(&log, summary.seed, summary.start, summary.ticks);
         assert_eq!(replayed.summary, summary);
         assert_ne!(replayed.start, replayed.end);
         fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[test]
+    fn a_sidecar_without_a_start_is_an_old_underground_session() {
+        let text = "seed=1\nticks=2\nstate_hash=3\nreplay_hash=4\n";
+        assert_eq!(Summary::parse(text).unwrap().start, Start::Underground);
+        let named = Summary::parse(&format!("{text}start=surface\n")).unwrap();
+        assert_eq!(named.start, Start::Surface);
+        assert!(Summary::parse(&format!("{text}start=cellar\n")).is_err());
     }
 
     #[test]
@@ -172,6 +192,7 @@ mod tests {
             &InputLog::new(),
             &Summary {
                 seed: 1,
+                start: Start::Surface,
                 ticks: u64::MAX,
                 state_hash: 0,
                 replay_hash: 0,

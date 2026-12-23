@@ -1,7 +1,7 @@
 use coal_mine::graphics::{Flattened, Graphics, Preset};
 use coal_mine::settings::{Field, Settings};
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, Tile, look};
+use tickora_mine::{Eye, Mine, Start, Tile, look};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
 const SIZE: (u32, u32) = (640, 360);
@@ -21,7 +21,7 @@ const SWITCHES: [Field; 12] = [
 ];
 
 fn views() -> Vec<Scene3> {
-    let mine = Mine::new(1);
+    let mine = Mine::starting(1, Start::Underground);
     let fuelled = Generator {
         running: true,
         fuel: 1_000,

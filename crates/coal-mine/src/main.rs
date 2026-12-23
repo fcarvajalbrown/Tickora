@@ -76,7 +76,7 @@ fn replay(path: &Path) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let replayed = session::replay(&log, saved.seed, saved.ticks);
+    let replayed = session::replay(&log, saved.seed, saved.start, saved.ticks);
     let got = replayed.summary;
     println!("seed: {}  ticks: {}", saved.seed, saved.ticks);
     println!(
