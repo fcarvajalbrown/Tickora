@@ -15,18 +15,51 @@
   ]
  },
  {
+  "asset": "green_metal_rust",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/green_metal_rust/green_metal_rust_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/green_metal_rust",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "534090e34d8446315534dc5f8a4f83e109c344ae5da536785fe56c4f6a2a9daa",
+  "files": [
+   "green_metal_rust_1k_AmbientOcclusion.jpg",
+   "green_metal_rust_1k_Color.jpg",
+   "green_metal_rust_1k_Displacement.jpg",
+   "green_metal_rust_1k_NormalGL.jpg",
+   "green_metal_rust_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "leather_white",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leather_white/leather_white_diff_1k.jpg",
   "page": "https://polyhaven.com/a/leather_white",
   "licence": "CC0 1.0",
   "author": "Rob Tuytel",
-  "sha256": "259e29077c6f6d79267d5cb53f9d76ddc4a0358dd4d04ed1b0da58606781a821",
+  "sha256": "c9520a3c3e532d610a0d9c4e1757ac85d94ccf3842ab6f69d9134c1229fb2777",
   "files": [
    "leather_white_1k_AmbientOcclusion.jpg",
    "leather_white_1k_Color.jpg",
    "leather_white_1k_Displacement.jpg",
+   "leather_white_1k_NormalGL.jpg",
    "leather_white_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "metal_plate",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/metal_plate",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "d5a422543ce60e48afbf3eceb3e0e47705a3c4f42d6cde83b0eb8039658e96d5",
+  "files": [
+   "metal_plate_1k_AmbientOcclusion.jpg",
+   "metal_plate_1k_Color.jpg",
+   "metal_plate_1k_Displacement.jpg",
+   "metal_plate_1k_NormalGL.jpg",
+   "metal_plate_1k_Roughness.jpg"
   ]
  },
  {
@@ -106,6 +139,22 @@
    "rusty_metal_02_1k_Displacement.jpg",
    "rusty_metal_02_1k_NormalGL.jpg",
    "rusty_metal_02_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "rusty_painted_metal",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_painted_metal/rusty_painted_metal_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/rusty_painted_metal",
+  "licence": "CC0 1.0",
+  "author": "Amal Kumar",
+  "sha256": "0d19e101aacca3fb656de1e02d73ce2a1fab47b1905f0965833ac9d43c08d5bf",
+  "files": [
+   "rusty_painted_metal_1k_AmbientOcclusion.jpg",
+   "rusty_painted_metal_1k_Color.jpg",
+   "rusty_painted_metal_1k_Displacement.jpg",
+   "rusty_painted_metal_1k_NormalGL.jpg",
+   "rusty_painted_metal_1k_Roughness.jpg"
   ]
  }
 ]

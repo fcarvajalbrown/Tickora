@@ -1,7 +1,7 @@
 {
-  "name": "mine: the generator runs dry after 60 s, a carried can starts it again and the lamps with it",
+  "name": "mine: the generator runs dry after 20 s, a carried can starts it again and the lamps with it",
   "host": "mine",
-  "seed": 0,
+  "seed": 2,
   "inputs": [
     {"at":0,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
@@ -34,26 +34,24 @@
     {"at":2026,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":2101,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":2176,"inputs":[{"pitch":0,"type":"look","yaw":-27000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":2251,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":27000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":2271,"inputs":[{"forward":0,"right":0,"type":"move"}]},
-    {"at":3720,"inputs":[{"type":"use"}]}
+    {"at":2251,"inputs":[{"forward":0,"right":0,"type":"move"},{"type":"use"}]}
   ],
-  "run_to": 3780,
+  "run_to": 2311,
   "expect": [
     {"at":1276,"entity":{"generation":0,"index":0},"field":"player.cans","value":{"eq":1}},
-    {"at":3599,"entity":{"generation":0,"index":2},"field":"generator.running","value":{"eq":true}},
-    {"at":3599,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":1}},
-    {"at":3600,"entity":{"generation":0,"index":2},"field":"generator.running","value":{"eq":false}},
-    {"at":3600,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":0}},
-    {"at":3600,"audio":[3540,3600],"sound":"generator_sputter","starts":{"eq":2}},
-    {"at":3600,"audio":[3540,3600],"sound":"generator_stop","starts":{"eq":1}},
-    {"at":3721,"entity":{"generation":0,"index":2},"field":"generator.running","value":{"eq":true}},
-    {"at":3721,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":2699}},
-    {"at":3721,"entity":{"generation":0,"index":0},"field":"player.cans","value":{"eq":0}},
+    {"at":1199,"entity":{"generation":0,"index":2},"field":"generator.running","value":{"eq":true}},
+    {"at":1199,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":1}},
+    {"at":1200,"entity":{"generation":0,"index":2},"field":"generator.running","value":{"eq":false}},
+    {"at":1200,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":0}},
+    {"at":1200,"audio":[1140,1200],"sound":"generator_sputter","starts":{"eq":1}},
+    {"at":1200,"audio":[1140,1200],"sound":"generator_stop","starts":{"eq":1}},
+    {"at":2252,"entity":{"generation":0,"index":2},"field":"generator.running","value":{"eq":true}},
+    {"at":2252,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":3599}},
+    {"at":2252,"entity":{"generation":0,"index":0},"field":"player.cans","value":{"eq":0}},
     {"at":1278,"audio":[1275,1278],"sound":"can_pickup","starts":{"eq":1}},
-    {"at":3723,"audio":[3720,3723],"sound":"can_pour","starts":{"eq":1}},
-    {"at":3723,"audio":[3720,3723],"sound":"generator_start","starts":{"eq":1}},
-    {"at":3723,"audio":[3720,3723],"sound":"generator_loop","starts":{"eq":1}},
-    {"at":3780,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}}
+    {"at":2254,"audio":[2251,2254],"sound":"can_pour","starts":{"eq":1}},
+    {"at":2254,"audio":[2251,2254],"sound":"generator_start","starts":{"eq":1}},
+    {"at":2254,"audio":[2251,2254],"sound":"generator_loop","starts":{"eq":1}},
+    {"at":2311,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}}
   ]
 }

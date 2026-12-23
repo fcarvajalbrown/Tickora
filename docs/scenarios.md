@@ -88,6 +88,7 @@ Inputs are strict: every listed key is required, any other key is rejected, and 
 | Run, held | `{"type":"run","on":true}` |
 | Look, relative | `{"type":"look","yaw":9000,"pitch":0}`, hundredths of a degree, -36000 to 36000; positive yaw turns right |
 | Lamp toggle | `{"type":"lamp"}` |
+| Wind the lamp, held | `{"type":"wind","on":true}` |
 | Use | `{"type":"use"}` |
 | New attempt | `{"type":"restart"}` |
 

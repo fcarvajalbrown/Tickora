@@ -2,7 +2,7 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_mine::component::{FuelCan, Player};
-use tickora_mine::{Command, Eye, Mine, Outcome, look};
+use tickora_mine::{Command, Eye, Mine, Outcome, creature, look};
 
 use crate::session::Summary;
 
@@ -14,6 +14,7 @@ pub struct Game {
     runner: Runner<Mine>,
     log: InputLog<Command>,
     previous: [f64; 3],
+    creature: creature::Gait,
     ended: Option<u64>,
     started: u64,
     cans: usize,
@@ -24,11 +25,13 @@ impl Game {
         let runner = Runner::new(Mine::new(seed), seed);
         let previous = look::eye(runner.sim()).location;
         let cans = remaining_cans(runner.sim());
+        let creature = creature::Gait::new(runner.sim(), 0, previous);
         Game {
             seed,
             runner,
             log: InputLog::new(),
             previous,
+            creature,
             ended: None,
             started: 0,
             cans,
@@ -68,11 +71,19 @@ impl Game {
         } else if self.ended.is_none() {
             self.ended = Some(self.runner.tick());
         }
+        let at = look::eye(self.mine()).location;
+        self.creature
+            .step(self.runner.sim(), self.runner.tick(), at);
         if restarted {
-            self.previous = look::eye(self.mine()).location;
+            self.previous = at;
+            self.creature = creature::Gait::new(self.runner.sim(), self.runner.tick(), at);
             self.started = self.runner.tick();
         }
         restarted
+    }
+
+    pub fn creature(&self, alpha: f64) -> creature::Body {
+        self.creature.sample(alpha)
     }
 
     pub fn ticks_since_end(&self) -> u64 {

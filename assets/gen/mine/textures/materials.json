@@ -3,6 +3,18 @@
   "alpha": false,
   "tile_m": 0.7
  },
+ "brass": {
+  "alpha": false,
+  "tile_m": 0.45
+ },
+ "dial": {
+  "alpha": false,
+  "tile_m": 0.3
+ },
+ "enamel": {
+  "alpha": false,
+  "tile_m": 0.45
+ },
  "flesh": {
   "alpha": false,
   "tile_m": 0.14
@@ -10,6 +22,18 @@
  "gravel": {
   "alpha": false,
   "tile_m": 1.5
+ },
+ "hide": {
+  "alpha": false,
+  "tile_m": 0.7
+ },
+ "iron": {
+  "alpha": false,
+  "tile_m": 0.9
+ },
+ "nail": {
+  "alpha": false,
+  "tile_m": 0.05
  },
  "paint": {
   "alpha": false,
@@ -23,7 +47,7 @@
   "alpha": false,
   "tile_m": 1.0
  },
- "skin": {
+ "slate": {
   "alpha": false,
   "tile_m": 0.7
  },
@@ -35,8 +59,16 @@
   "alpha": false,
   "tile_m": 1.0
  },
+ "tread": {
+  "alpha": false,
+  "tile_m": 0.8
+ },
  "wrap": {
   "alpha": false,
   "tile_m": 0.1
+ },
+ "yellow": {
+  "alpha": false,
+  "tile_m": 0.8
  }
 }

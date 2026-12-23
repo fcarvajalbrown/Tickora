@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Command, Eye, Grid, Mine, Tile, look};
+use tickora_mine::{Command, Eye, Grid, Mine, Outcome, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -11,7 +11,10 @@ const USAGE: &str = "mine_shot [--out DIR] [NAME ROW COLUMN YAW PITCH lit|lamp|d
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, dark is neither. \
 Without a view it renders the standard set. \
---hands renders the player's arms after driving the rules to each pose, at 1280x720.";
+--creature [NAME...] renders the monster's ranges and poses. \
+--turn renders eight frames of the monster walking round a right angle. \
+--catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
+--hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
 
 struct View {
     name: String,
@@ -112,6 +115,112 @@ fn scene(view: &View) -> Result<Scene3, String> {
         fuel: 1_000,
     };
     Ok(look::staged(&mine, 0, eye, generator, view.light == "lamp"))
+}
+
+type Act = fn(&mut creature::Body);
+
+fn creature_views() -> Vec<(View, Act)> {
+    let still: Act = |_| {};
+    let quarter: Act = |body| {
+        body.heading += 40.0;
+        body.stand();
+    };
+    let side: Act = |body| {
+        body.heading += 90.0;
+        body.stand();
+    };
+    let listening: Act = |body| {
+        body.listen = 1.0;
+        body.time = 38.0;
+        body.heading += 25.0;
+        body.stand();
+    };
+    let lunge: Act = |body| body.lunge = 1.0;
+    let hunting: Act = |body| {
+        body.hunt = 1.0;
+        body.stride(55.0);
+    };
+    let far = (13.0, 7.0);
+    let near = (10.33, 7.0);
+    let middle = (11.0, 7.0);
+    let caught = (9.37, 7.0);
+    let mut views: Vec<(View, Act)> = [
+        ("far_lamp", far, "lamp", still),
+        ("far_power", far, "lit", still),
+        ("nine_lamp", (12.0, 7.0), "lamp", still),
+        ("middle_lamp", middle, "lamp", hunting),
+        ("near_lamp", near, "lamp", still),
+        ("near_power", near, "lit", still),
+        ("near_quarter", near, "lamp", quarter),
+        ("near_side", near, "lamp", side),
+        ("near_side_power", near, "lit", side),
+        ("idle", near, "lit", still),
+        ("listening", near, "lamp", listening),
+        ("lunge", near, "lamp", lunge),
+        ("caught", caught, "lamp", lunge),
+    ]
+    .into_iter()
+    .map(|(name, at, light, act)| (view(name, at, 0.0, light, Some((9, 7))), act))
+    .collect();
+    let walks: [Act; 8] = [
+        |body| walking(body, 0),
+        |body| walking(body, 1),
+        |body| walking(body, 2),
+        |body| walking(body, 3),
+        |body| walking(body, 4),
+        |body| walking(body, 5),
+        |body| walking(body, 6),
+        |body| walking(body, 7),
+    ];
+    for (index, act) in walks.into_iter().enumerate() {
+        let name = format!("walk{index}");
+        views.push((view(&name, near, 0.0, "lamp", Some((9, 7))), act));
+    }
+    views
+}
+
+fn walking(body: &mut creature::Body, step: u8) {
+    body.heading += 90.0;
+    body.stride(f64::from(step) * creature::CYCLE_CM / 8.0);
+}
+
+fn acted(view: &View, act: Act) -> Result<Scene3, String> {
+    let mut scene = scene(view)?;
+    let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
+    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mut body = creature::Body::of(&mine, 0, scene.camera.location);
+    act(&mut body);
+    creature::repose(&mut scene, &body);
+    Ok(scene)
+}
+
+fn turning() -> Result<Vec<(String, Scene3)>, String> {
+    let mut over = view("turn", (10.2, 7.0), 0.0, "lamp", Some((9, 7)));
+    over.pitch = -20.0;
+    let grid = Grid::parse(&layout_with_monster(over.monster)?)?;
+    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mut truth = creature::Body::of(&mine, 0, scene(&over)?.camera.location);
+    let corner = truth.at;
+    truth.at[0] += 90.0;
+    truth.heading = 180.0;
+    truth.stand();
+    let mut gait = creature::Gait::from_body(truth);
+    let mut frames = Vec::new();
+    for tick in 1..=58 {
+        if truth.at[0] > corner[0] {
+            truth.at[0] -= 3.0;
+        } else {
+            truth.at[1] += 3.0;
+            truth.heading = 90.0;
+        }
+        gait.follow(truth, false, false);
+        if tick >= 23 && (tick - 23) % 5 == 0 {
+            let mut scene = scene(&over)?;
+            creature::repose(&mut scene, &gait.sample(1.0));
+            frames.push((format!("turn{}", frames.len()), scene));
+        }
+    }
+    Ok(frames)
 }
 
 struct Pose {
@@ -266,6 +375,70 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
     ))
 }
 
+const CATCH_TICKS: [u64; 4] = [5, 15, 25, 45];
+const CATCH_PATIENCE: u64 = 3_600;
+
+fn catches() -> Result<Vec<(String, Scene3)>, String> {
+    let mut scenes = Vec::new();
+    for (state, lamp_lit, charge) in [
+        ("on", true, u32::MAX),
+        ("off", false, u32::MAX),
+        ("rundown", true, 0),
+    ] {
+        let layout = layout_with_monster(Some(Tile::new(9, 7)))?.replacen('S', ".", 1);
+        let mut rows: Vec<Vec<u8>> = layout.lines().map(|line| line.bytes().collect()).collect();
+        rows[12][7] = b'S';
+        let layout: String = rows
+            .into_iter()
+            .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
+            .collect();
+        let mine = Mine::with_grid(Grid::parse(&layout)?, tickora_core::rng::Rng::from_seed(1))
+            .with_lamp_charge(charge);
+        let mut runner = Runner::new(mine, 1);
+        let mut log = InputLog::new();
+        if lamp_lit {
+            log.push(0, Command::Lamp);
+        }
+        log.push(0, Command::Run(true));
+        log.push(
+            0,
+            Command::Move {
+                forward: 1,
+                right: 0,
+            },
+        );
+        let at = look::eye(runner.sim()).location;
+        let mut gait = creature::Gait::new(runner.sim(), 0, at);
+        let mut caught = None;
+        while runner.tick() < CATCH_PATIENCE {
+            runner.step(&log);
+            let at = look::eye(runner.sim()).location;
+            gait.step(runner.sim(), runner.tick(), at);
+            if runner.sim().outcome() != Outcome::Playing {
+                let since = runner.tick() - *caught.get_or_insert(runner.tick());
+                if CATCH_TICKS.contains(&since) {
+                    let mine = runner.sim();
+                    let mut eye = look::eye(mine);
+                    let monster = mine.location(mine.monster());
+                    eye.yaw = (monster.y.to_f64() - eye.location[1])
+                        .atan2(monster.x.to_f64() - eye.location[0])
+                        .to_degrees();
+                    eye.pitch = 0.0;
+                    let mut scene = look::scene3(mine, runner.tick(), eye);
+                    creature::repose(&mut scene, &gait.sample(1.0));
+                    scenes.push((format!("catch_{state}_{since:02}"), scene));
+                }
+                if since >= CATCH_TICKS[3] {
+                    break;
+                }
+            }
+        }
+        let (charge, _) = runner.sim().lamp_charge();
+        println!("{state}: caught at tick {caught:?}, lamp charge {charge}");
+    }
+    Ok(scenes)
+}
+
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut out = PathBuf::from("target/mine-shots");
@@ -274,9 +447,23 @@ fn main() -> Result<(), String> {
         args.drain(..2);
     }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
-    let (size, scenes) = if hands {
+    let monster = args.first().is_some_and(|arg| arg == "--creature");
+    let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
+        ((640, 360), catches()?)
+    } else if args.first().is_some_and(|arg| arg == "--turn") {
+        ((640, 360), turning()?)
+    } else if monster {
+        let scenes = creature_views()
+            .into_iter()
+            .filter(|(view, _)| args.len() == 1 || args[1..].contains(&view.name))
+            .map(|(view, act)| Ok((view.name.clone(), acted(&view, act)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        ((960, 540), scenes)
+    } else if hands {
+        let wanted = &args[1..];
         let scenes = poses()
             .iter()
+            .filter(|pose| wanted.is_empty() || wanted.iter().any(|name| name == pose.name))
             .map(|pose| Ok((pose.name.to_string(), posed(pose)?)))
             .collect::<Result<Vec<_>, String>>()?;
         ((1_280, 720), scenes)

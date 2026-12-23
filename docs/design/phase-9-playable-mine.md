@@ -18,7 +18,7 @@ A session is its seed, its tick count and its input log. Replaying those headles
 
 `specs/mine/layout.txt`, 25 by 22 tiles of 3 m, 2.5 m high: two mains joined by crosscuts, with dead-end panels off them, as in room-and-pillar plans. `#` rock, `.` tunnel, `o` tunnel with a ceiling lamp, `S` start, `L` lift, `G` generator (solid), `F` fuel can, `M` monster start. Rows run from +X (top) to 0, columns along +Y; yaw 0 looks up the map. Shortest way to the lift: 39 tiles.
 
-Entities, spawned in this order: 0 player (`player`, `lamp`, `location`, `listener`), 1 monster (`monster`, `location`, `hearing`), 2 generator (`generator`, `location`), 3 lift (`location`), then the fuel cans (`fuel_can`, `location`).
+Entities, spawned in this order: 0 player (`player`, `lamp`, `location`, `listener`), 1 monster (`monster`, `location`, `hearing`), 2 generator (`generator`, `location`), 3 lift (`winch`, `location`), then the fuel cans (`fuel_can`, `location`).
 
 ## Input
 
@@ -29,19 +29,26 @@ Entities, spawned in this order: 0 player (`player`, `lamp`, `location`, `listen
 | `Look { yaw, pitch }`, hundredths of a degree, relative; positive yaw right, positive pitch up | `{"type":"look","yaw":9000,"pitch":0}` | Mouse |
 | `Lamp`, toggles | `{"type":"lamp"}` | F |
 | `Use` | `{"type":"use"}` | E |
-| `Restart` | `{"type":"restart"}` | R |
+| `Restart` | `{"type":"restart"}` | R, paused or after an ending |
+| `Wind(bool)`, held | `{"type":"wind","on":true}` | R during play |
+
+`Wind` is payload tag 6 in the input log. Tags 0 to 5 are unchanged, so older logs still load, but the rules changed and their hashes no longer match.
 
 Esc frees the mouse, Esc again quits.
 
 ## Rules
 
 - Walk 4 cm a tick, run 7.5. The player is a 70 cm square that slides along rock.
-- Noise uses `tickora_core::noise`: walking steps 0.15 loud, running steps 1.0, the lit lamp 0.35 twice a second. Monster hearing range 24 m, so 3.6 m, 24 m and 8.4 m. Noise passes through rock, as Unreal's rule has it.
-- The player is lit when the lamp is on, or when the generator runs and a ceiling lamp is within 4.5 m with a clear line, just inside the 5.2 m its light reaches.
+- Noise uses `tickora_core::noise` with a monster hearing range of 24 m, and passes through rock, as Unreal's rule has it. Loudness: lamp click 0.1, walking step 0.15, picking up a can 0.2, the lit lamp 0.35 twice a second, pouring 0.5, winding 0.8 three times a second, running step 1.0, the winch 1.25 twice a second. The generator makes none. A noise of 0.75 or more is loud.
+- The player is lit when the lamp is on and has charge, or when the generator runs and a ceiling lamp is within 4.5 m with a clear line, just inside the 5.2 m its light reaches.
 - The monster sees the player with a clear line, inside a 120 degree cone, within 24 m when lit and 2.4 m when not.
-- Monster modes: `patrol` between lamp tiles picked by the sim's rng (3 cm a tick), `investigate` the last heard noise (5), `hunt` while it sees the player and then to the last seen or heard place (6, slower than running at 7.5), `search` there for 3 seconds, then `patrol`. It walks shortest paths over tiles. Within 110 cm with a clear line it catches the player.
-- The generator starts running with 60 s of fuel and stops when dry. `Use` within 2 m of its tile's edge pours one carried can (45 s, up to 180 s in the tank) and starts it, or with no can switches it on or off. `Use` within 1.5 m of a can picks it up.
-- Standing on the lift tile wins. After winning or losing, only `Restart` does anything.
+- Monster modes: `patrol`, `investigate` the last heard noise (5 cm a tick), `hunt` while it sees the player and then to the last seen or heard place (6, slower than running at 7.5), `search` there, then `patrol`. It walks shortest paths over tiles. Within 110 cm with a clear line it catches the player.
+- Generator running: it patrols unlit dead ends at 3 cm a tick without entering a tile a ceiling lamp lights, waits 2 seconds at each, and ignores noises that are not loud unless it is hunting. It crosses light only while hunting, investigating a loud noise, or walking back to an unlit dead end afterwards. It searches for 3 seconds.
+- Generator off: it patrols at 4 cm a tick, waits half a second, picks each goal as the nearest to the player of 3 random tiles, investigates any noise and searches for 1.5 seconds.
+- The generator starts running with 20 s of fuel and stops when dry. `Use` within 2 m of its tile's edge pours one carried can (60 s, up to 180 s in the tank) and starts it, or with no can switches it on or off. `Use` within 1.5 m of a can picks it up.
+- `Use` within 2 m of the lift tile's edge starts the winch if the generator runs; otherwise it clicks dry and the prompt reads that the lift has no power. The winch runs while the generator does and the player stays within that reach, keeps its progress when it stops, and needs `Use` to start again. After 25 s of running the player wins. The starting fuel is less than that, so a run that never pours a can cannot win. After winning or losing, only `Restart` does anything.
+- The lamp holds 40 s of light and its brightness falls over the last 10 s, down to a quarter, then goes dark with the switch still on. Holding `Wind` refills it in about 4 s and stops the player running.
+- `fuel_fraction` gives the tank, and `flicker_stage` reads rare at 30 s of fuel or less and heavy at 5 s or less.
 
 ## Arms
 

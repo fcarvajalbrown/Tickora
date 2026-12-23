@@ -27,7 +27,7 @@ pub const CONTROLS: [(&str, &str); 7] = [
     ("F", "Lamp on or off"),
     ("E", "Take, pour, start, stop"),
     ("Esc", "Pause"),
-    ("R", "Restart, after the end"),
+    ("R", "Hold to wind the lamp, loud"),
 ];
 pub const RULES: [&str; 3] = [
     "It comes to noise.",

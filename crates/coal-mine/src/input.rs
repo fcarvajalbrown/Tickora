@@ -14,13 +14,14 @@ pub enum Key {
     Lamp,
     Use,
     Restart,
+    Wind,
 }
 
-const KEYS: usize = 9;
+const KEYS: usize = 10;
 
 impl Key {
     fn is_action(self) -> bool {
-        matches!(self, Key::Lamp | Key::Use | Key::Restart)
+        matches!(self, Key::Lamp | Key::Use | Key::Restart | Key::Wind)
     }
 }
 
@@ -33,6 +34,7 @@ pub struct Controls {
     held: [bool; KEYS],
     sent_move: (i8, i8),
     sent_run: bool,
+    sent_wind: bool,
     queue: Vec<Command>,
     yaw: f64,
     pitch: f64,
@@ -48,6 +50,7 @@ impl Controls {
             held: [false; KEYS],
             sent_move: (0, 0),
             sent_run: false,
+            sent_wind: false,
             queue: Vec::new(),
             yaw: 0.0,
             pitch: 0.0,
@@ -79,6 +82,7 @@ impl Controls {
                 self.queue.push(Command::Restart);
                 self.sent_move = (0, 0);
                 self.sent_run = false;
+                self.sent_wind = false;
                 self.yaw = 0.0;
                 self.pitch = 0.0;
                 self.sync();
@@ -141,6 +145,11 @@ impl Controls {
         if run != self.sent_run {
             self.sent_run = run;
             self.queue.push(Command::Run(run));
+        }
+        let wind = self.held[Key::Wind as usize];
+        if wind != self.sent_wind {
+            self.sent_wind = wind;
+            self.queue.push(Command::Wind(wind));
         }
     }
 }

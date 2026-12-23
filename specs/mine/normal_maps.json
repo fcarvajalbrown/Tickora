@@ -3,5 +3,13 @@
  "gravel": "../../assets/gen/mine/normals/gravel.png",
  "timber": "../../assets/gen/mine/normals/timber.png",
  "rust": "../../assets/gen/mine/normals/rust.png",
- "paint": "../../assets/gen/mine/normals/paint.png"
+ "paint": "../../assets/gen/mine/normals/paint.png",
+ "flesh": "../../assets/gen/mine/normals/flesh.png",
+ "tread": "../../assets/gen/mine/normals/tread.png",
+ "iron": "../../assets/gen/mine/normals/rust.png",
+ "brass": "../../assets/gen/mine/normals/paint.png",
+ "enamel": "../../assets/gen/mine/normals/paint.png",
+ "yellow": "../../assets/gen/mine/normals/paint.png",
+ "hide": "../../assets/gen/mine/normals/hide.png",
+ "slate": "../../assets/gen/mine/normals/slate.png"
 }

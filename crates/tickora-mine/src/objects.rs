@@ -1,0 +1,164 @@
+use std::sync::Arc;
+
+use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator};
+
+use crate::component::Generator;
+use crate::look::{load_mesh, load_texture, material};
+use crate::power::MAX_FUEL;
+
+const WHEEL_CM: [f64; 3] = [70.0, -36.0, 52.0];
+const GAUGE_CM: [f64; 3] = [-36.0, -30.0, 98.0];
+const STATUS_LAMP_CM: [f64; 3] = [-58.0, -30.0, 98.0];
+const DIAL_SWEEP: f64 = 60.0;
+const WHEEL_DEGREES_PER_TICK: u32 = 7;
+const RUNNING_LAMP: [f32; 4] = [0.2, 7.0, 0.9, 1.0];
+const STOPPED_LAMP: [f32; 4] = [5.0, 0.18, 0.12, 1.0];
+const PANEL_LIGHT_AHEAD_CM: f64 = 80.0;
+const PANEL_LIGHT_HEIGHT_CM: f64 = 140.0;
+const PANEL_LIGHT_RADIUS_CM: f64 = 240.0;
+
+pub struct Objects {
+    pub generator: Arc<Mesh>,
+    pub wheel: Arc<Mesh>,
+    pub needle: Arc<Mesh>,
+    pub status_lamp: Arc<Mesh>,
+    pub fuel_can: Arc<Mesh>,
+    pub lift: Arc<Mesh>,
+}
+
+macro_rules! object {
+    ($maps:ident, $name:literal) => {
+        load_mesh(
+            $name,
+            include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
+            $maps,
+        )
+    };
+}
+
+macro_rules! texture {
+    ($name:literal) => {
+        (
+            $name.to_string(),
+            load_texture(
+                $name,
+                include_bytes!(concat!("../../../assets/gen/mine/textures/", $name, ".png")),
+            ),
+        )
+    };
+}
+
+pub fn load(maps: &mut Vec<Arc<Image>>) -> Objects {
+    Objects {
+        generator: object!(maps, "generator"),
+        wheel: object!(maps, "generator_wheel"),
+        needle: object!(maps, "generator_needle"),
+        status_lamp: object!(maps, "generator_led"),
+        fuel_can: object!(maps, "fuel_can"),
+        lift: object!(maps, "lift"),
+    }
+}
+
+pub fn textures() -> [(String, Arc<Image>); 7] {
+    [
+        texture!("brass"),
+        texture!("dial"),
+        texture!("enamel"),
+        texture!("iron"),
+        texture!("nail"),
+        texture!("tread"),
+        texture!("yellow"),
+    ]
+}
+
+pub fn materials() -> [(String, Material); 9] {
+    [
+        material("brass", 0.45, 0.62),
+        material("dial", 0.02, 0.3),
+        material("enamel", 0.14, 0.6),
+        material("iron", 0.22, 0.55),
+        material("nail", 0.09, 0.6),
+        material("tread", 0.12, 0.5),
+        material("yellow", 0.07, 0.45),
+        material("wrap", 0.004, 0.2),
+        material("void", 0.0, 0.1),
+    ]
+}
+
+pub fn needle_pitch(fuel: u32) -> f64 {
+    let fraction = f64::from(fuel.min(MAX_FUEL)) / f64::from(MAX_FUEL);
+    DIAL_SWEEP * (2.0 * fraction - 1.0)
+}
+
+pub fn wheel_pitch(fuel: u32) -> f64 {
+    -f64::from((fuel % 360) * WHEEL_DEGREES_PER_TICK % 360)
+}
+
+fn placed(mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64, pitch: f64) -> MeshInstance {
+    let mut instance = MeshInstance::new(mesh.clone(), location);
+    instance.rotation = Rotator::new(pitch, yaw, 0.0);
+    instance
+}
+
+fn offset(at: [f64; 2], yaw: f64, local: [f64; 3]) -> [f64; 3] {
+    let (sin, cos) = yaw.to_radians().sin_cos();
+    [
+        at[0] + cos * local[0] - sin * local[1],
+        at[1] + sin * local[0] + cos * local[1],
+        local[2],
+    ]
+}
+
+impl Objects {
+    pub fn generator(
+        &self,
+        at: [f64; 2],
+        yaw: f64,
+        state: Generator,
+    ) -> ([MeshInstance; 4], PointLight) {
+        let wheel = placed(
+            &self.wheel,
+            offset(at, yaw, WHEEL_CM),
+            yaw,
+            wheel_pitch(state.fuel),
+        );
+        let needle = placed(
+            &self.needle,
+            offset(at, yaw, GAUGE_CM),
+            yaw,
+            needle_pitch(state.fuel),
+        );
+        let mut lamp = placed(&self.status_lamp, offset(at, yaw, STATUS_LAMP_CM), yaw, 0.0);
+        let (shine, colour, intensity) = if state.running {
+            (RUNNING_LAMP, [0.92, 0.95, 0.82], 1.0)
+        } else {
+            (STOPPED_LAMP, [1.0, 0.15, 0.1], 0.3)
+        };
+        lamp.color = Some(shine);
+        let panel = PointLight {
+            location: offset(at, yaw, [0.0, -PANEL_LIGHT_AHEAD_CM, PANEL_LIGHT_HEIGHT_CM]),
+            color: colour,
+            intensity,
+            attenuation_radius: PANEL_LIGHT_RADIUS_CM,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+        };
+        let body = placed(&self.generator, [at[0], at[1], 0.0], yaw, 0.0);
+        ([body, wheel, needle, lamp], panel)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_needle_sweeps_from_empty_to_full_and_the_wheel_stops_with_the_fuel() {
+        assert_eq!(needle_pitch(0), -DIAL_SWEEP);
+        assert_eq!(needle_pitch(MAX_FUEL / 2), 0.0);
+        assert_eq!(needle_pitch(MAX_FUEL), DIAL_SWEEP);
+        assert_ne!(wheel_pitch(100), wheel_pitch(99));
+        assert_eq!(wheel_pitch(0), 0.0);
+    }
+}

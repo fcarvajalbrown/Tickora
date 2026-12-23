@@ -27,7 +27,7 @@ pub fn heading(yaw: i32) -> [Fx; 2] {
 }
 
 pub fn velocity(player: &Player) -> [Fx; 2] {
-    let speed = if player.run {
+    let speed = if player.sprinting() {
         RUN_CM_PER_TICK
     } else {
         Fx::from_int(WALK_CM_PER_TICK)

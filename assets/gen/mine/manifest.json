@@ -75,12 +75,13 @@
    ],
    "instance": false,
    "materials": [
-    "paint",
+    "enamel",
+    "iron",
     "rust"
    ],
    "name": "fuel_can",
    "piece": "fuel_can",
-   "triangles": 80
+   "triangles": 768
   },
   "generator": {
    "collision": "none",
@@ -89,13 +90,16 @@
    ],
    "instance": false,
    "materials": [
-    "paint",
+    "brass",
+    "dial",
+    "enamel",
+    "iron",
     "rust",
     "timber"
    ],
    "name": "generator",
    "piece": "generator",
-   "triangles": 216
+   "triangles": 2654
   },
   "generator_led": {
    "collision": "none",
@@ -104,11 +108,40 @@
    ],
    "instance": false,
    "materials": [
-    "glass"
+    "lamp"
    ],
    "name": "generator_led",
    "piece": "generator",
-   "triangles": 12
+   "triangles": 56
+  },
+  "generator_needle": {
+   "collision": "none",
+   "files": [
+    "meshes/generator_needle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "iron"
+   ],
+   "name": "generator_needle",
+   "piece": "generator",
+   "triangles": 56
+  },
+  "generator_wheel": {
+   "collision": "none",
+   "files": [
+    "meshes/generator_wheel.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "iron",
+    "rust"
+   ],
+   "name": "generator_wheel",
+   "piece": "generator",
+   "triangles": 370
   },
   "hand_can": {
    "collision": "none",
@@ -118,12 +151,13 @@
    "instance": false,
    "materials": [
     "flesh",
+    "nail",
     "sleeve",
     "wrap"
    ],
    "name": "hand_can",
    "piece": "hand_can",
-   "triangles": 1544
+   "triangles": 1734
   },
   "hand_lamp": {
    "collision": "none",
@@ -132,27 +166,30 @@
    ],
    "instance": false,
    "materials": [
+    "brass",
     "flesh",
-    "rust",
+    "iron",
+    "nail",
     "sleeve",
+    "timber",
     "wrap"
    ],
    "name": "hand_lamp",
    "piece": "hand_lamp",
-   "triangles": 2344
+   "triangles": 2410
   },
-  "hand_lamp_lens": {
+  "hand_lamp_flame": {
    "collision": "none",
    "files": [
-    "meshes/hand_lamp_lens.glb"
+    "meshes/hand_lamp_flame.glb"
    ],
    "instance": false,
    "materials": [
-    "glass"
+    "flame"
    ],
-   "name": "hand_lamp_lens",
-   "piece": "hand_lamp",
-   "triangles": 48
+   "name": "hand_lamp_flame",
+   "piece": "hand_lamp_flame",
+   "triangles": 76
   },
   "hand_reach": {
    "collision": "none",
@@ -162,12 +199,13 @@
    "instance": false,
    "materials": [
     "flesh",
+    "nail",
     "sleeve",
     "wrap"
    ],
    "name": "hand_reach",
    "piece": "hand_reach",
-   "triangles": 1546
+   "triangles": 1736
   },
   "lamp": {
    "collision": "none",
@@ -202,103 +240,159 @@
    ],
    "instance": false,
    "materials": [
-    "paint",
+    "brass",
+    "iron",
     "rust",
-    "timber"
+    "timber",
+    "tread",
+    "void",
+    "wrap",
+    "yellow"
    ],
    "name": "lift",
    "piece": "lift",
-   "triangles": 296
+   "triangles": 1298
   },
-  "monster_reach0": {
+  "monster_arm": {
    "collision": "none",
    "files": [
-    "meshes/monster_reach0.glb"
+    "meshes/monster_arm.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "hide"
+   ],
+   "name": "monster_arm",
+   "piece": "monster_arm",
+   "triangles": 264
+  },
+  "monster_eye": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_eye.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "eye"
+   ],
+   "name": "monster_eye",
+   "piece": "monster_eye",
+   "triangles": 36
+  },
+  "monster_foot": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_foot.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "fang",
+    "hide"
+   ],
+   "name": "monster_foot",
+   "piece": "monster_foot",
+   "triangles": 178
+  },
+  "monster_forearm": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_forearm.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "hide"
+   ],
+   "name": "monster_forearm",
+   "piece": "monster_forearm",
+   "triangles": 264
+  },
+  "monster_hand": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_hand.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "fang",
+    "hide"
+   ],
+   "name": "monster_hand",
+   "piece": "monster_hand",
+   "triangles": 178
+  },
+  "monster_head": {
+   "collision": "none",
+   "files": [
+    "meshes/monster_head.glb"
    ],
    "instance": false,
    "materials": [
     "bone",
-    "eye",
-    "skin"
+    "fang",
+    "gullet",
+    "hide",
+    "maw"
    ],
-   "name": "monster_reach0",
-   "piece": "monster_reach0",
-   "triangles": 744
+   "name": "monster_head",
+   "piece": "monster_head",
+   "triangles": 444
   },
-  "monster_reach1": {
+  "monster_jaw": {
    "collision": "none",
    "files": [
-    "meshes/monster_reach1.glb"
+    "meshes/monster_jaw.glb"
    ],
    "instance": false,
    "materials": [
     "bone",
-    "eye",
-    "skin"
+    "fang",
+    "gullet",
+    "hide"
    ],
-   "name": "monster_reach1",
-   "piece": "monster_reach1",
-   "triangles": 744
+   "name": "monster_jaw",
+   "piece": "monster_jaw",
+   "triangles": 190
   },
-  "monster_walk0": {
+  "monster_shin": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk0.glb"
+    "meshes/monster_shin.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide"
    ],
-   "name": "monster_walk0",
-   "piece": "monster_walk0",
-   "triangles": 744
+   "name": "monster_shin",
+   "piece": "monster_shin",
+   "triangles": 202
   },
-  "monster_walk1": {
+  "monster_thigh": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk1.glb"
+    "meshes/monster_thigh.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide"
    ],
-   "name": "monster_walk1",
-   "piece": "monster_walk1",
-   "triangles": 744
+   "name": "monster_thigh",
+   "piece": "monster_thigh",
+   "triangles": 210
   },
-  "monster_walk2": {
+  "monster_torso": {
    "collision": "none",
    "files": [
-    "meshes/monster_walk2.glb"
+    "meshes/monster_torso.glb"
    ],
    "instance": false,
    "materials": [
-    "bone",
-    "eye",
-    "skin"
+    "hide",
+    "slate",
+    "timber"
    ],
-   "name": "monster_walk2",
-   "piece": "monster_walk2",
-   "triangles": 744
-  },
-  "monster_walk3": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_walk3.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "bone",
-    "eye",
-    "skin"
-   ],
-   "name": "monster_walk3",
-   "piece": "monster_walk3",
-   "triangles": 744
+   "name": "monster_torso",
+   "piece": "monster_torso",
+   "triangles": 902
   },
   "wall_a": {
    "collision": "none",
@@ -361,14 +455,18 @@
   ],
   "generator": [
    "generator_led",
-   "generator"
+   "generator",
+   "generator_needle",
+   "generator_wheel"
   ],
   "hand_can": [
    "hand_can"
   ],
   "hand_lamp": [
-   "hand_lamp_lens",
    "hand_lamp"
+  ],
+  "hand_lamp_flame": [
+   "hand_lamp_flame"
   ],
   "hand_reach": [
    "hand_reach"
@@ -380,23 +478,35 @@
   "lift": [
    "lift"
   ],
-  "monster_reach0": [
-   "monster_reach0"
+  "monster_arm": [
+   "monster_arm"
   ],
-  "monster_reach1": [
-   "monster_reach1"
+  "monster_eye": [
+   "monster_eye"
   ],
-  "monster_walk0": [
-   "monster_walk0"
+  "monster_foot": [
+   "monster_foot"
   ],
-  "monster_walk1": [
-   "monster_walk1"
+  "monster_forearm": [
+   "monster_forearm"
   ],
-  "monster_walk2": [
-   "monster_walk2"
+  "monster_hand": [
+   "monster_hand"
   ],
-  "monster_walk3": [
-   "monster_walk3"
+  "monster_head": [
+   "monster_head"
+  ],
+  "monster_jaw": [
+   "monster_jaw"
+  ],
+  "monster_shin": [
+   "monster_shin"
+  ],
+  "monster_thigh": [
+   "monster_thigh"
+  ],
+  "monster_torso": [
+   "monster_torso"
   ],
   "wall_a": [
    "wall_a"

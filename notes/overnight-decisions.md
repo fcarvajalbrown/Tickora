@@ -45,7 +45,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Mine goldens recorded locally**, at Felipe's request ("make the goldens locally for now"): Windows on the RTX 3060 (dx12), Linux on Mesa lavapipe in WSL, all looked at. They replace the CI-artifact rule only for `scenarios/goldens/mine/`; re-record from CI artifacts once CI runs on this branch.
 - **README text went out without the writing pass** that your rules ask me to choose with you.
 - **Comparison with The Bunker** is in `docs/research/bunker-comparison.md`; its plan is being built in rank order, as Felipe asked for everything possible.
-- **The lift needs generator power.** Felipe's decision, replacing the brief's "reaching the lift wins". With the generator off the lift does nothing and says why. Not built yet.
+- **The lift needs generator power.** Felipe's decision, replacing the brief's "reaching the lift wins". With the generator off the lift does nothing and says why. Built; see Rules.
 - **Not built, waiting for Felipe:** a generator the monster hears. The brief lists only running and the lamp as noises.
 - **Normal maps:** rock, gravel, timber, rust and paint have them; the monster does not, because its skin borrows the metal texture. The filtering is off by default and on in the mine, so older goldens are unchanged. Reverse: `look::SAMPLING`.
 - **Known problem:** test programs that create several renderers at once sometimes hang or crash on this GPU (roughly 1 run in 12 to 50). A hang also happened with the code from before tonight's renderer work. The game creates one renderer. Cause not found.
@@ -62,6 +62,25 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
 - **The monster hears none of the new sounds**, the generator included.
 - **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
+
+## Rules
+
+Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of `tickora-mine`; after any change run `mine_bot balance`, then `mine_bot scenarios`.
+
+- **Winch 25 s** (`WINCH_TICKS` 1500), inside the 20 to 30 s asked for. It stops when the player leaves the lift or power goes, keeps its progress and needs Use again. Reach 2 m from the lift tile's edge (`LIFT_REACH_CM`), the generator's reach. The dry click and the prompt stay the answer to an unpowered lift, with `lift_refused` held 3 s for the HUD (`LIFT_REFUSED_TICKS`).
+- **Starting fuel 20 s** (`START_FUEL` 1200, was 3600). A compile-time check keeps it below the winch, which is what makes a run with no can unwinnable.
+- **A can is 60 s** (`CAN_FUEL` 3600, was 2700). With 45 s one can did not cover the walk from the generator and the winch. The tank still holds 180 s.
+- **Winch loudness 1.25** (`WINCH_LOUDNESS`, heard 30 m), twice a second. Measured over 200 seeds with the careful bot: with the final monster rule and bot, 2.0 gave 68 escapes and 3.0 gave 3; 1.25 gave 137 and 1.5 gave 132.
+- **Other loudness:** click 0.1, pickup 0.2, pour 0.5, winding 0.8 every 20 ticks. Loud starts at 0.75 (`monster::LOUD`), so running, winding and the winch are loud.
+- **Lamp:** 40 s of light (`LAMP_CHARGE_TICKS`), dimming over the last 10 s to a quarter (`LAMP_DIM_TICKS`), about 4 s to wind from empty (`LAMP_WIND_PER_TICK` 10 a tick, 9 net while lit). At empty the switch stays on and winding relights it. R winds during play, since R only restarted from the pause and end screens.
+- **Flicker:** rare from 30 s of fuel, heavy from 5 s (`FLICKER_RARE_TICKS`, `FLICKER_HEAVY_TICKS`).
+- **Powered monster:** waits 2 s at each dead end (`WAIT_LIT_TICKS`), searches 3 s.
+- **Unpowered monster:** 4 cm a tick (`PROWL_CM_PER_TICK`), waits 0.5 s, searches 1.5 s, goes to the nearest to the player of 3 random tiles (`PROWL_PICKS`).
+- **The way back from the light is my reading of the rule, to confirm.** After a loud noise or a hunt draws the monster out, it walks back through light to a random unlit dead end. Without that it stayed in whatever dark pocket the noise left it in, such as the lift's, and waited there for good. Reverse: in the `Mode::Search` arm of `monster.rs`, pick the target with `skulk` instead of `home` and leave `drawn` false.
+- **On this map a patrolling monster barely moves.** The lamps cut the dark into 21 pockets, the largest 12 tiles, so under power it paces one pocket until a loud noise moves it. A map with fewer lamps widens its rounds.
+- **The generator is still silent to the monster.** Not decided.
+- **The winch and the ratchet reuse recordings:** `winch_loop` is the generator loop at 1.7 pitch, `wind_ratchet` the lamp click at about 1.6. Nobody has listened to either and they were not levelled.
+- **Balance, 200 seeds** (`mine_bot balance 200`): straight to the lift with no can 0 escaped; careless running with the lamp on 0 escaped, 200 caught; careful, knowing where the monster is, 137 escaped, 57 caught, 6 still playing at 10 minutes, 65 hunted, 152 with the monster within 15 m, mean escape 143 s. No person has played it.
 
 ## El Chiflón del Diablo plan
 

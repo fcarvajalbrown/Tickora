@@ -6,6 +6,7 @@ import numpy as np
 import creature
 import hands
 import meshkit as mk
+import objects
 
 SIDING_PITCH = 0.14
 SIDING_LAP = 0.02
@@ -153,10 +154,15 @@ def make_hand(p):
     return hands.build(p)
 
 
+def make_object(p):
+    return objects.build(p)
+
+
 BUILDERS = {
     "relief": make_relief,
     "creature": make_creature,
     "hand": make_hand,
+    "object": make_object,
     "box": make_box,
     "cyl": make_cyl,
     "extrude": make_extrude,
