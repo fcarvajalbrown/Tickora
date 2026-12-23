@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
+use tickora_core::rng::Rng;
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Grid, Mine, look};
+use tickora_mine::{Grid, Mine, Start, look};
 use tickora_render::{AdapterChoice, Display, Renderer, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -36,8 +37,7 @@ fn main() -> Result<(), String> {
         args.drain(..2);
     }
     let grid = Grid::parse(LAYOUT)?;
-    let rows = f64::from(grid.rows());
-    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     for (name, row, column, yaw, pitch) in VIEWS {
@@ -46,15 +46,7 @@ fn main() -> Result<(), String> {
             if !args.is_empty() && !args.iter().any(|word| name.contains(word.as_str())) {
                 continue;
             }
-            let eye = Eye {
-                location: [
-                    (rows - 0.5 - row) * 300.0,
-                    (column + 0.5) * 300.0,
-                    look::EYE_HEIGHT_CM,
-                ],
-                yaw,
-                pitch,
-            };
+            let eye = look::eye_at(mine.grid(), (row, column), yaw, pitch);
             let generator = Generator { running, fuel };
             let scene = look::staged(&mine, 0, eye, generator, true);
             let (image, _) = renderer.render3(

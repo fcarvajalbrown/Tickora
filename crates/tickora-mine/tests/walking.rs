@@ -1,7 +1,7 @@
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mine::{Command, Eye, Mine, Outcome, Tile, look};
+use tickora_mine::{Command, Eye, Mine, Outcome, Start, Tile, look};
 
 const AHEAD: Command = Command::Move {
     forward: 1,
@@ -14,7 +14,7 @@ fn walk(commands: &[(u64, Command)], ticks: u64) -> Runner<Mine> {
     for (tick, command) in commands {
         log.push(*tick, *command);
     }
-    let mut runner = Runner::new(Mine::new(7), 7);
+    let mut runner = Runner::new(Mine::starting(7, Start::Underground), 7);
     runner.run(&log, ticks);
     runner
 }

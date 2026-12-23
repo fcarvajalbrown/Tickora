@@ -134,8 +134,8 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         instance.color = color;
         scene.instances.push(instance);
     };
-    place(&assets.lamp_arm, pose.lamp, None);
-    let shining = lamp_on && mine.lamp_charge().0 > 0;
+    let held = mine.has_lamp();
+    let shining = held && lamp_on && mine.lamp_charge().0 > 0;
     let brightness = crate::look::lamp_brightness(mine.lamp_charge().0);
     let flame = if shining {
         [0, 1, 2, 3].map(|i| {
@@ -148,7 +148,10 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     } else {
         FLAME_OUT
     };
-    place(&assets.flame, pose.lamp, Some(flame));
+    if held {
+        place(&assets.lamp_arm, pose.lamp, None);
+        place(&assets.flame, pose.lamp, Some(flame));
+    }
     if let Some(offset) = pose.carrying {
         place(&assets.can_arm, offset, None);
         place(&assets.can, offset, None);

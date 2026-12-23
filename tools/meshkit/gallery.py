@@ -237,6 +237,28 @@ def rail(p):
     return mesh
 
 
+def swerve(p):
+    rng = random.Random(int(p["seed"]))
+    mesh = mk.Mesh()
+    aside = float(p["aside"])
+
+    def middle(x):
+        part = (x + HALF) / (2 * HALF)
+        return aside * (1.0 - part * part * (3.0 - 2.0 * part))
+
+    alongs = [-HALF + 2 * HALF * k / 8 for k in range(9)]
+    for side in (-0.3, 0.3):
+        for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
+            stations = [[(x, middle(x) + side + y, z) for y, z in ((-width, low), (-width, high), (width, high), (width, low))] for x in alongs]
+            prism(mesh, material, stations)
+    for k in range(5):
+        x = -HALF + 0.3 + 0.6 * k
+        lean = math.atan2(middle(x + 0.05) - middle(x - 0.05), 0.1)
+        sleeper = mk.Mesh().box("slate", (rng.uniform(0.15, 0.21), rng.uniform(0.92, 1.1), 0.07))
+        mesh.include(sleeper, mk.rotation_z(lean), (x, middle(x), 0.012))
+    return mesh
+
+
 def curve(p):
     rng = random.Random(int(p["seed"]))
     mesh = mk.Mesh()
@@ -322,6 +344,7 @@ KINDS = {
     "frame": frame,
     "rail": rail,
     "curve": curve,
+    "swerve": swerve,
     "lamp": lamp,
     "lamp_glass": lamp_glass,
     "step": step,

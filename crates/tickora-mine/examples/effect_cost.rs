@@ -1,13 +1,12 @@
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, look};
+use tickora_mine::{Mine, Start, look};
 use tickora_render::{AdapterChoice, Display, Fog, Post, Renderer, Scene3, ViewMode};
 
 const USAGE: &str = "effect_cost [ROUNDS [WIDTH HEIGHT]]\n\
 Draws views of the coal mine headless with each air and film effect alone, round robin, \
 and prints the median frame time of each.";
-const TILE_CM: f64 = 300.0;
 
 #[derive(Clone, Copy)]
 enum Effects {
@@ -56,8 +55,7 @@ fn only(full: &Scene3, effects: Effects) -> Scene3 {
 }
 
 fn views() -> Vec<Scene3> {
-    let mine = Mine::new(1);
-    let rows = f64::from(mine.grid().rows());
+    let mine = Mine::starting(1, Start::Underground);
     let generator = Generator {
         running: true,
         fuel: 1_000,
@@ -69,16 +67,8 @@ fn views() -> Vec<Scene3> {
         ((3.2, 23.0), 0.0),
     ]
     .into_iter()
-    .map(|((row, column), yaw)| {
-        let eye = Eye {
-            location: [
-                (rows - 0.5 - row) * TILE_CM,
-                (column + 0.5) * TILE_CM,
-                look::EYE_HEIGHT_CM,
-            ],
-            yaw,
-            pitch: -4.0,
-        };
+    .map(|(at, yaw)| {
+        let eye = look::eye_at(mine.grid(), at, yaw, -4.0);
         look::staged(&mine, 0, eye, generator, true)
     })
     .collect()

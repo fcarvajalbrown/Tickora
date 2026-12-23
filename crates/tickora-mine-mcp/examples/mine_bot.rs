@@ -6,10 +6,11 @@ use tickora_audio::component::PlaySound;
 use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
+use tickora_mine::grid::{DOOR, FUEL_CAN, HAND_LAMPS};
 use tickora_mine::power::Action;
 use tickora_mine::{
-    Command, FuelCan, Generator, Lamp, Mine, Mode, Monster, Outcome, Player, Tile, monster, power,
-    sounds,
+    Command, FuelCan, Generator, Grid, Lamp, Mine, Mode, Monster, Outcome, Player, Start, Tile,
+    monster, power, sounds,
 };
 use tickora_mine_mcp::to_json;
 
@@ -18,11 +19,13 @@ const ALARM_TILES: u32 = 7;
 const CALM_TILES: u32 = 11;
 const LEAVE_TILES: u32 = 10;
 const HEED_TILES: u32 = 18;
+const SCAPE_ENTITIES: u32 = 2;
 
 struct Bot {
     runner: Runner<Mine>,
     log: InputLog<Command>,
     seed: u64,
+    start: Start,
     yaw: i32,
     run: bool,
     heard: Vec<(u64, u32)>,
@@ -32,11 +35,18 @@ struct Bot {
 
 impl Bot {
     fn new(seed: u64) -> Self {
+        Bot::starting(seed, Start::Underground)
+    }
+
+    fn starting(seed: u64, start: Start) -> Self {
+        let mine = Mine::starting(seed, start);
+        let yaw = mine.get::<Player>(mine.player()).yaw.rem_euclid(36_000);
         Bot {
-            runner: Runner::new(Mine::new(seed), seed),
+            runner: Runner::new(mine, seed),
             log: InputLog::new(),
             seed,
-            yaw: 0,
+            start,
+            yaw,
             run: false,
             heard: Vec::new(),
             closest_cm: f64::MAX,
@@ -46,6 +56,10 @@ impl Bot {
 
     fn mine(&self) -> &Mine {
         self.runner.sim()
+    }
+
+    fn grid(&self) -> &Grid {
+        ground(self.mine())
     }
 
     fn tick(&self) -> u64 {
@@ -79,12 +93,12 @@ impl Bot {
 
     fn tile(&self) -> Tile {
         let at = self.mine().location(self.mine().player());
-        self.mine().grid().tile_at(at.x, at.y)
+        self.grid().tile_at(at.x, at.y)
     }
 
     fn monster_tile(&self) -> Tile {
         let at = self.mine().location(self.mine().monster());
-        self.mine().grid().tile_at(at.x, at.y)
+        self.grid().tile_at(at.x, at.y)
     }
 
     fn step_to(&mut self, next: Tile) {
@@ -123,7 +137,6 @@ impl Bot {
 
     fn follow(&mut self, to: Tile) {
         let path = self
-            .mine()
             .grid()
             .path(self.tile(), to)
             .expect("the tile is reachable");
@@ -138,7 +151,7 @@ impl Bot {
 
     fn exposed(&self) -> Vec<Tile> {
         let mine = self.mine();
-        let grid = mine.grid();
+        let grid = ground(mine);
         let from = mine.location(mine.monster());
         let watcher: &Monster = mine.get(mine.monster());
         grid.tiles()
@@ -170,7 +183,7 @@ impl Bot {
     }
 
     fn gap(&self, tile: Tile) -> u32 {
-        let grid = self.mine().grid();
+        let grid = self.grid();
         let distances = grid.walking_distances(self.monster_tile());
         grid.distance_in(&distances, tile).unwrap_or(u32::MAX)
     }
@@ -215,7 +228,7 @@ impl Bot {
     }
 
     fn advance_one(&mut self, to: Tile) {
-        let grid = self.mine().grid().clone();
+        let grid = self.grid().clone();
         let here = self.tile();
         if !self.careful {
             match grid.next_step(here, to) {
@@ -252,7 +265,7 @@ impl Bot {
     }
 
     fn flee(&mut self, exposed: &[Tile]) {
-        let grid = self.mine().grid().clone();
+        let grid = self.grid().clone();
         let here = self.tile();
         let from_monster = grid.walking_distances(self.monster_tile());
         let monster_gap = |tile: Tile| grid.distance_in(&from_monster, tile).unwrap_or(u32::MAX);
@@ -299,7 +312,7 @@ impl Bot {
     }
 
     fn safe_step(&self, from: Tile, to: Tile, clearance: u32, seen: &[Tile]) -> Option<Tile> {
-        let grid = self.mine().grid();
+        let grid = self.grid();
         let from_monster = grid.walking_distances(self.monster_tile());
         let safe = |tile: Tile| {
             !seen.contains(&tile)
@@ -312,7 +325,7 @@ impl Bot {
     }
 
     fn retreat(&self, exposed: &[Tile]) -> Option<Tile> {
-        let grid = self.mine().grid();
+        let grid = self.grid();
         let here = self.tile();
         here.neighbours()
             .into_iter()
@@ -330,7 +343,7 @@ impl Bot {
 
     fn nearest_can(&self) -> Option<Tile> {
         let mine = self.mine();
-        let grid = mine.grid();
+        let grid = ground(mine);
         mine.world()
             .query::<FuelCan>()
             .into_iter()
@@ -344,7 +357,7 @@ impl Bot {
     }
 
     fn beside(&self, cell: u8) -> Tile {
-        let grid = self.mine().grid();
+        let grid = self.grid();
         let target = grid.find(cell)[0];
         target
             .neighbours()
@@ -421,7 +434,6 @@ impl Bot {
         while self.playing() {
             let (done, needed) = self.mine().winch_fraction();
             let walk = self
-                .mine()
                 .grid()
                 .path(self.tile(), lift(self))
                 .map_or(0, |path| path.len() as u32);
@@ -484,8 +496,12 @@ impl Bot {
     fn write_until(&self, run_to: u64, file: &str, name: &str, expect: Vec<Value>) {
         let line = |value: &Value| format!("    {value}");
         let block = |values: &[Value]| values.iter().map(line).collect::<Vec<_>>().join(",\n");
+        let start = match self.start {
+            Start::Surface => "\"surface\"",
+            Start::Underground => "\"underground\"",
+        };
         let text = format!(
-            "{{\n  \"name\": {},\n  \"host\": \"mine\",\n  \"seed\": {},\n  \"inputs\": [\n{}\n  ],\n  \"run_to\": {run_to},\n  \"expect\": [\n{}\n  ]\n}}\n",
+            "{{\n  \"name\": {},\n  \"host\": \"mine\",\n  \"seed\": {},\n  \"start\": {start},\n  \"inputs\": [\n{}\n  ],\n  \"run_to\": {run_to},\n  \"expect\": [\n{}\n  ]\n}}\n",
             json!(name),
             self.seed,
             block(&self.batches(run_to)),
@@ -499,8 +515,16 @@ impl Bot {
     }
 }
 
+fn ground(mine: &Mine) -> &Grid {
+    if mine.on_surface() {
+        mine.grid()
+    } else {
+        mine.hunting_ground()
+    }
+}
+
 fn lift(bot: &Bot) -> Tile {
-    bot.mine().grid().find(b'L')[0]
+    bot.grid().find(b'L')[0]
 }
 
 fn straight(seed: u64) -> Bot {
@@ -614,6 +638,78 @@ fn write_win() {
             .enumerate()
             .map(|(index, at)| frame(at, &format!("walk-{index}")))
             .collect(),
+    );
+}
+
+struct Descent {
+    bot: Bot,
+    at_the_door: u64,
+    at_the_lamps: u64,
+    at_the_vault: u64,
+}
+
+fn descend(seed: u64) -> Descent {
+    let mut bot = Bot::starting(seed, Start::Surface);
+    let grid = bot.mine().grid().clone();
+    let door = grid.marked(DOOR)[0];
+    let lamps = grid.marked(HAND_LAMPS)[0];
+    let vault = grid.way_down().expect("the mine has a way down");
+    let before_the_door = Tile::new(door.row, door.column + 1);
+    bot.follow(before_the_door);
+    let at_the_door = bot.tick();
+    bot.wait(60);
+    bot.follow(lamps);
+    let at_the_lamps = bot.tick();
+    bot.use_it();
+    bot.follow(vault);
+    let at_the_vault = bot.tick();
+    Descent {
+        bot,
+        at_the_door,
+        at_the_lamps,
+        at_the_vault,
+    }
+}
+
+fn write_surface_win() {
+    let Descent {
+        bot,
+        at_the_door,
+        at_the_lamps,
+        at_the_vault,
+    } = (0..200)
+        .map(|seed| {
+            let mut descent = descend(seed);
+            descent.bot.escape();
+            descent
+        })
+        .find(|descent| descent.bot.mine().outcome() == Outcome::Escaped)
+        .expect("some seed is winnable from the surface");
+    let end = bot.tick();
+    let door = 4 + (bot.mine().grid().marked(FUEL_CAN).len() as u32) + SCAPE_ENTITIES;
+    bot.write(
+        "mine-surface-win.json",
+        "mine: from the lamp room the player takes a lamp, walks down the stair and rides the lift out",
+        vec![
+            field(0, 0, "lamp.held", json!(false)),
+            field(0, door, "door.open", json!(false)),
+            field(at_the_door + 30, door, "door.open", json!(false)),
+            field(at_the_lamps, 0, "lamp.held", json!(false)),
+            field(at_the_lamps + 1, 0, "lamp.held", json!(true)),
+            field(at_the_lamps + 1, door, "door.open", json!(true)),
+            heard(at_the_lamps, at_the_lamps + 3, sounds::CREAK, 1),
+            field(at_the_lamps + 1, 0, "player.descended", json!(false)),
+            field(
+                at_the_lamps + 1,
+                2,
+                "generator.fuel",
+                json!(power::START_FUEL),
+            ),
+            field(at_the_vault, 0, "player.descended", json!(true)),
+            field(end - 1, 0, "player.outcome", json!("playing")),
+            field(end, 3, "winch.progress", json!(power::WINCH_TICKS)),
+            field(end, 0, "player.outcome", json!("escaped")),
+        ],
     );
 }
 
@@ -747,7 +843,7 @@ fn sighting(seed: u64, stand: Tile) -> Option<u64> {
             && apart > 900.0
             && watcher.mode == Mode::Patrol
             && !mine.player_lit()
-            && monster::sees(mine.grid(), watcher, from, quarry(true))
+            && monster::sees(ground(mine), watcher, from, quarry(true))
         {
             return Some(bot.tick());
         }
@@ -863,7 +959,7 @@ fn write_fuel() {
 }
 
 fn render(bot: &Bot, to: u64) -> (Vec<[i32; 2]>, u32) {
-    let mut runner = Runner::new(Mine::new(bot.seed), bot.seed);
+    let mut runner = Runner::new(Mine::starting(bot.seed, bot.start), bot.seed);
     let mut mixer = sounds::mixer();
     let mut frames = Vec::new();
     let mut clipped = 0;
@@ -944,6 +1040,7 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("scenarios") => {
             write_win();
+            write_surface_win();
             write_lose();
             write_noise();
             write_light();

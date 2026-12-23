@@ -2,6 +2,7 @@
   "name": "mine: the same place and tick in the dark, and the monster does not see the player",
   "host": "mine",
   "seed": 1,
+  "start": "underground",
   "inputs": [
     {"at":0,"inputs":[{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
     {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},

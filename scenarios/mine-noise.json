@@ -2,6 +2,7 @@
   "name": "mine: running up and down the first gallery draws the monster to investigate",
   "host": "mine",
   "seed": 1,
+  "start": "underground",
   "inputs": [
     {"at":1800,"inputs":[{"on":true,"type":"run"},{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
     {"at":1840,"inputs":[{"forward":1,"right":0,"type":"move"}]},

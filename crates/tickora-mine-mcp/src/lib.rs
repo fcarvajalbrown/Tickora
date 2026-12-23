@@ -7,7 +7,7 @@ use tickora_mcp::host;
 use tickora_mcp::scenario::Batch;
 use tickora_mcp::{Host, Registry};
 use tickora_mine::command::MAX_LOOK;
-use tickora_mine::{Command, Mine, look, sounds};
+use tickora_mine::{Command, Mine, Start, look, sounds};
 use tickora_render::{Scene3, Viewport};
 
 pub fn registry() -> Registry {
@@ -100,8 +100,14 @@ pub fn to_json(command: Command) -> Value {
     }
 }
 
+const STARTS: [(&str, Start); 2] = [
+    ("surface", Start::Surface),
+    ("underground", Start::Underground),
+];
+
 pub struct MineHost {
     seed: u64,
+    start: Start,
     runner: Runner<Mine>,
     log: InputLog<Command>,
     mixer: Mixer,
@@ -110,9 +116,14 @@ pub struct MineHost {
 
 impl MineHost {
     pub fn new(seed: u64) -> Self {
+        MineHost::starting(seed, Start::Surface)
+    }
+
+    pub fn starting(seed: u64, start: Start) -> Self {
         MineHost {
             seed,
-            runner: Runner::new(Mine::new(seed), seed),
+            start,
+            runner: Runner::new(Mine::starting(seed, start), seed),
             log: InputLog::new(),
             mixer: sounds::mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
@@ -167,6 +178,28 @@ impl Host for MineHost {
 
     fn reset(&mut self, seed: u64) {
         *self = MineHost::new(seed);
+    }
+
+    fn start_at(&mut self, start: &str) -> Result<(), String> {
+        let (_, start) = STARTS
+            .into_iter()
+            .find(|(name, _)| *name == start)
+            .ok_or_else(|| {
+                format!("start {start:?} is unknown; expected \"surface\" or \"underground\"")
+            })?;
+        *self = MineHost::starting(self.seed, start);
+        Ok(())
+    }
+
+    fn start(&self) -> Option<&str> {
+        STARTS
+            .into_iter()
+            .find(|(_, start)| *start == self.start)
+            .map(|(name, _)| name)
+    }
+
+    fn start_of_unmarked_logs(&self) -> Option<&str> {
+        Some("underground")
     }
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
@@ -227,7 +260,7 @@ impl Host for MineHost {
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
         self.capture.range(0, to)?;
-        let mut runner = Runner::new(Mine::new(self.seed), self.seed);
+        let mut runner = Runner::new(Mine::starting(self.seed, self.start), self.seed);
         let mut mixer = sounds::mixer();
         for tick in 0..to {
             runner.step(&self.log);

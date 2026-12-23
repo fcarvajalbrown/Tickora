@@ -2,10 +2,10 @@ use std::collections::BTreeSet;
 
 use tickora_core::ecs::Entity;
 use tickora_core::noise::Location;
-use tickora_play::{Charge, Prompt, Spot, interact, light};
+use tickora_play::{Charge, DoorTuning, Prompt, Spot, interact, light};
 
 use crate::component::Generator;
-use crate::grid::{CEILING_LAMP, GENERATOR, Grid, LIFT, Tile};
+use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
 
 pub const START_FUEL: u32 = 1_200;
 pub const MAX_FUEL: u32 = 10_800;
@@ -14,6 +14,12 @@ pub const LAMP_REACH_CM: i32 = 450;
 pub const GENERATOR_REACH_CM: i32 = 200;
 pub const CAN_REACH_CM: i32 = 150;
 pub const LIFT_REACH_CM: i32 = 200;
+pub const HAND_LAMP_REACH_CM: i32 = 60;
+pub const DOOR_REACH_CM: i32 = 100;
+pub const DOOR_TUNING: DoorTuning = DoorTuning {
+    open_cell: OPEN_DOOR,
+    swing_ticks: 75,
+};
 pub const WINCH_TICKS: u32 = 1_500;
 pub const LIFT_REFUSED_TICKS: u32 = 180;
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;
@@ -26,6 +32,8 @@ const _: () = assert!(START_FUEL < WINCH_TICKS);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
+    TakeLamp,
+    NoLamp,
     PickUp(Entity),
     Pour,
     Start,
@@ -43,6 +51,8 @@ impl Action {
 
     pub fn offer(self) -> Prompt {
         match self {
+            Action::TakeLamp => Prompt::offer("E  TAKE A LAMP"),
+            Action::NoLamp => Prompt::notice("TAKE A LAMP FIRST"),
             Action::PickUp(_) => Prompt::offer("E  PICK UP FUEL"),
             Action::Pour => Prompt::offer("E  POUR FUEL"),
             Action::Start => Prompt::offer("E  START GENERATOR"),
@@ -58,6 +68,7 @@ impl Action {
 pub fn action(
     grid: &Grid,
     at: Location,
+    has_lamp: bool,
     carried: u32,
     generator: Generator,
     winching: bool,
@@ -74,8 +85,12 @@ pub fn action(
             Near::Generator,
             GENERATOR_REACH_CM,
         ))
-        .chain(machine(grid, LIFT, Near::Lift, LIFT_REACH_CM));
+        .chain(machine(grid, LIFT, Near::Lift, LIFT_REACH_CM))
+        .chain(machine(grid, HAND_LAMPS, Near::HandLamps, HAND_LAMP_REACH_CM).filter(|_| !has_lamp))
+        .chain(machine(grid, DOOR, Near::Door, DOOR_REACH_CM).filter(|_| !has_lamp));
     Some(match interact::choose(at, spots)? {
+        Near::HandLamps => Action::TakeLamp,
+        Near::Door => Action::NoLamp,
         Near::Can(entity) => Action::PickUp(entity),
         Near::Lift if !generator.running => Action::NoPower,
         Near::Lift if winching => Action::Winching,
@@ -93,6 +108,8 @@ pub fn by_lift(grid: &Grid, at: Location) -> bool {
 
 #[derive(Clone, Copy)]
 enum Near {
+    HandLamps,
+    Door,
     Can(Entity),
     Generator,
     Lift,
