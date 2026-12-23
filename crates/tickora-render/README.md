@@ -1,0 +1,71 @@
+# tickora-render
+
+Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, fog and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
+
+Coordinates follow Unreal: centimetres, X forward, Y right, Z up.
+
+## A headless screenshot
+
+No window opens. A machine with no usable adapter gets an error from `Renderer::new`, and this example stops there.
+
+```rust
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use tickora_render::{
+    AdapterChoice, Display, Mesh, MeshInstance, PerspectiveCamera, Renderer, Rotator, Scene3,
+    ViewMode,
+};
+
+fn main() -> Result<(), String> {
+    let renderer = match Renderer::new(AdapterChoice::from_env()?) {
+        Ok(renderer) => renderer,
+        Err(reason) => {
+            println!("skipped: {reason}");
+            return Ok(());
+        }
+    };
+
+    let cube = Arc::new(Mesh::load(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/gen/render_fixtures/meshes/cube.glb"
+    )))?);
+    let camera = PerspectiveCamera::new([0.0, 0.0, 50.0], Rotator::default(), 90.0)?;
+    let scene = Scene3 {
+        background: [24, 24, 28, 255],
+        ambient: [1.0; 3],
+        exposure: 1.0,
+        white_point: 11.2,
+        instances: vec![MeshInstance::new(cube, [300.0, 0.0, 0.0])],
+        lights: Vec::new(),
+        spots: Vec::new(),
+        textures: BTreeMap::new(),
+        gobos: BTreeMap::new(),
+        materials: BTreeMap::new(),
+        sampling: Default::default(),
+        fog: Default::default(),
+        post: Default::default(),
+        tick: 0,
+        camera,
+    };
+
+    let (image, off_screen) = renderer.render3(
+        &scene,
+        &scene.camera,
+        ViewMode::Lit,
+        &Display::default(),
+        320,
+        180,
+    )?;
+
+    assert_eq!(off_screen, 0);
+    assert_eq!((image.width, image.height), (320, 180));
+    assert_ne!(image.pixel(160, 90), image.pixel(2, 2));
+    let png = image.to_png()?;
+    assert!(png.starts_with(b"\x89PNG"));
+    Ok(())
+}
+```
+
+Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image sides must be between `MIN_SIZE` and `MAX_SIZE`. Create one `Renderer` per process and share it: programs that create several at once have hung or crashed, and the cause has not been found.
