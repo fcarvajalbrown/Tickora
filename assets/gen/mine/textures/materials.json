@@ -7,6 +7,14 @@
   "alpha": false,
   "tile_m": 0.45
  },
+ "brick": {
+  "alpha": false,
+  "tile_m": 1.4
+ },
+ "coal": {
+  "alpha": false,
+  "tile_m": 1.9
+ },
  "dial": {
   "alpha": false,
   "tile_m": 0.3
@@ -21,7 +29,7 @@
  },
  "gravel": {
   "alpha": false,
-  "tile_m": 1.5
+  "tile_m": 1.7
  },
  "hide": {
   "alpha": false,
@@ -35,13 +43,25 @@
   "alpha": false,
   "tile_m": 0.05
  },
+ "ochre": {
+  "alpha": false,
+  "tile_m": 1.9
+ },
+ "olive": {
+  "alpha": false,
+  "tile_m": 1.9
+ },
  "paint": {
   "alpha": false,
   "tile_m": 0.5
  },
+ "pale": {
+  "alpha": false,
+  "tile_m": 1.9
+ },
  "rock": {
   "alpha": false,
-  "tile_m": 1.5
+  "tile_m": 1.9
  },
  "rust": {
   "alpha": false,
@@ -54,6 +74,10 @@
  "sleeve": {
   "alpha": false,
   "tile_m": 0.16
+ },
+ "steel": {
+  "alpha": false,
+  "tile_m": 0.8
  },
  "timber": {
   "alpha": false,

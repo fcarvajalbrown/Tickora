@@ -7,6 +7,7 @@ use tickora_render::scene3::MAX_LIGHTS;
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Primitive, Rotator, Scene3};
 
 use crate::component::{Mode, Monster, Outcome, Player};
+use crate::shared;
 use crate::sim::Mine;
 
 pub const CYCLE_CM: f64 = 150.0;
@@ -732,13 +733,9 @@ macro_rules! texture {
     ($name:literal) => {
         (
             $name.to_string(),
-            Arc::new(
-                Image::from_png(include_bytes!(concat!(
-                    "../../../assets/gen/mine/textures/",
-                    $name,
-                    ".png"
-                )))
-                .unwrap_or_else(|e| panic!("embedded {}.png: {e}", $name)),
+            shared::png(
+                $name,
+                include_bytes!(concat!("../../../assets/gen/mine/textures/", $name, ".png")),
             ),
         )
     };
@@ -748,6 +745,7 @@ fn load_mesh(name: &str, bytes: &[u8]) -> Arc<Mesh> {
     let mut mesh =
         Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
     for primitive in &mut mesh.primitives {
+        shared::normal_map(primitive);
         if primitive.material == "hide" {
             smooth_normals(primitive);
         }

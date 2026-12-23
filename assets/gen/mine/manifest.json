@@ -1,73 +1,5 @@
 {
  "meshes": {
-  "ceiling_a": {
-   "collision": "none",
-   "files": [
-    "meshes/ceiling_a.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "rock"
-   ],
-   "name": "ceiling_a",
-   "piece": "ceiling_a",
-   "triangles": 48
-  },
-  "ceiling_b": {
-   "collision": "none",
-   "files": [
-    "meshes/ceiling_b.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "rock"
-   ],
-   "name": "ceiling_b",
-   "piece": "ceiling_b",
-   "triangles": 48
-  },
-  "floor_plain": {
-   "collision": "none",
-   "files": [
-    "meshes/floor_plain.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "gravel",
-    "rock"
-   ],
-   "name": "floor_plain",
-   "piece": "floor_plain",
-   "triangles": 60
-  },
-  "floor_track": {
-   "collision": "none",
-   "files": [
-    "meshes/floor_track.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "gravel",
-    "rust",
-    "timber"
-   ],
-   "name": "floor_track",
-   "piece": "floor_track",
-   "triangles": 84
-  },
-  "frame": {
-   "collision": "none",
-   "files": [
-    "meshes/frame.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "timber"
-   ],
-   "name": "frame",
-   "piece": "frame",
-   "triangles": 108
-  },
   "fuel_can": {
    "collision": "none",
    "files": [
@@ -82,6 +14,570 @@
    "name": "fuel_can",
    "piece": "fuel_can",
    "triangles": 768
+  },
+  "gallery_bank_a": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_bank_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "culm",
+    "slate"
+   ],
+   "name": "gallery_bank_a",
+   "piece": "gallery_bank_a",
+   "triangles": 40
+  },
+  "gallery_bank_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_bank_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "culm"
+   ],
+   "name": "gallery_bank_a_far",
+   "piece": "gallery_bank_a",
+   "triangles": 20
+  },
+  "gallery_bank_b": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_bank_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "culm",
+    "slate"
+   ],
+   "name": "gallery_bank_b",
+   "piece": "gallery_bank_b",
+   "triangles": 40
+  },
+  "gallery_bank_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_bank_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "culm"
+   ],
+   "name": "gallery_bank_b_far",
+   "piece": "gallery_bank_b",
+   "triangles": 20
+  },
+  "gallery_floor_a": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_floor_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel"
+   ],
+   "name": "gallery_floor_a",
+   "piece": "gallery_floor_a",
+   "triangles": 42
+  },
+  "gallery_floor_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_floor_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel"
+   ],
+   "name": "gallery_floor_a_far",
+   "piece": "gallery_floor_a",
+   "triangles": 6
+  },
+  "gallery_floor_b": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_floor_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel"
+   ],
+   "name": "gallery_floor_b",
+   "piece": "gallery_floor_b",
+   "triangles": 42
+  },
+  "gallery_floor_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_floor_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel"
+   ],
+   "name": "gallery_floor_b_far",
+   "piece": "gallery_floor_b",
+   "triangles": 6
+  },
+  "gallery_frame_a": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_frame_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "gallery_frame_a",
+   "piece": "gallery_frame_a",
+   "triangles": 72
+  },
+  "gallery_frame_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_frame_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "gallery_frame_a_far",
+   "piece": "gallery_frame_a",
+   "triangles": 36
+  },
+  "gallery_frame_b": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_frame_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "gallery_frame_b",
+   "piece": "gallery_frame_b",
+   "triangles": 72
+  },
+  "gallery_frame_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_frame_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "gallery_frame_b_far",
+   "piece": "gallery_frame_b",
+   "triangles": 36
+  },
+  "gallery_frame_c": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_frame_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "gallery_frame_c",
+   "piece": "gallery_frame_c",
+   "triangles": 72
+  },
+  "gallery_frame_c_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_frame_c_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "gallery_frame_c_far",
+   "piece": "gallery_frame_c",
+   "triangles": 36
+  },
+  "gallery_lamp": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_lamp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust"
+   ],
+   "name": "gallery_lamp",
+   "piece": "gallery_lamp",
+   "triangles": 32
+  },
+  "gallery_lamp_bulb": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_lamp_bulb.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "gallery_lamp_bulb",
+   "piece": "gallery_lamp",
+   "triangles": 64
+  },
+  "gallery_rail": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_rail.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust",
+    "slate",
+    "steel"
+   ],
+   "name": "gallery_rail",
+   "piece": "gallery_rail",
+   "triangles": 108
+  },
+  "gallery_rail_curve": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_rail_curve.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust",
+    "slate",
+    "steel"
+   ],
+   "name": "gallery_rail_curve",
+   "piece": "gallery_rail_curve",
+   "triangles": 256
+  },
+  "gallery_rail_half": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_rail_half.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust",
+    "slate",
+    "steel"
+   ],
+   "name": "gallery_rail_half",
+   "piece": "gallery_rail_half",
+   "triangles": 72
+  },
+  "gallery_roof_a": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_a",
+   "piece": "gallery_roof_a",
+   "triangles": 78
+  },
+  "gallery_roof_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_a_far",
+   "piece": "gallery_roof_a",
+   "triangles": 58
+  },
+  "gallery_roof_b": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_b",
+   "piece": "gallery_roof_b",
+   "triangles": 78
+  },
+  "gallery_roof_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_b_far",
+   "piece": "gallery_roof_b",
+   "triangles": 58
+  },
+  "gallery_roof_c": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_c",
+   "piece": "gallery_roof_c",
+   "triangles": 78
+  },
+  "gallery_roof_c_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_c_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_c_far",
+   "piece": "gallery_roof_c",
+   "triangles": 58
+  },
+  "gallery_roof_sag": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_sag.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_sag",
+   "piece": "gallery_roof_sag",
+   "triangles": 78
+  },
+  "gallery_roof_sag_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_roof_sag_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_roof_sag_far",
+   "piece": "gallery_roof_sag",
+   "triangles": 58
+  },
+  "gallery_step": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_step.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "gallery_step",
+   "piece": "gallery_step",
+   "triangles": 12
+  },
+  "gallery_wall_a": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_a",
+   "piece": "gallery_wall_a",
+   "triangles": 142
+  },
+  "gallery_wall_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_a_far",
+   "piece": "gallery_wall_a",
+   "triangles": 58
+  },
+  "gallery_wall_b": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "pale",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_b",
+   "piece": "gallery_wall_b",
+   "triangles": 142
+  },
+  "gallery_wall_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "pale",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_b_far",
+   "piece": "gallery_wall_b",
+   "triangles": 58
+  },
+  "gallery_wall_c": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_c",
+   "piece": "gallery_wall_c",
+   "triangles": 142
+  },
+  "gallery_wall_c_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_c_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_c_far",
+   "piece": "gallery_wall_c",
+   "triangles": 58
+  },
+  "gallery_wall_d": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_d.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "pale",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_d",
+   "piece": "gallery_wall_d",
+   "triangles": 142
+  },
+  "gallery_wall_d_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_d_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "pale",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_d_far",
+   "piece": "gallery_wall_d",
+   "triangles": 58
+  },
+  "gallery_wall_e": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_e.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_e",
+   "piece": "gallery_wall_e",
+   "triangles": 142
+  },
+  "gallery_wall_e_far": {
+   "collision": "none",
+   "files": [
+    "meshes/gallery_wall_e_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "gallery_wall_e_far",
+   "piece": "gallery_wall_e",
+   "triangles": 58
   },
   "generator": {
    "collision": "none",
@@ -206,32 +702,6 @@
    "name": "hand_reach",
    "piece": "hand_reach",
    "triangles": 1736
-  },
-  "lamp": {
-   "collision": "none",
-   "files": [
-    "meshes/lamp.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "rust"
-   ],
-   "name": "lamp",
-   "piece": "lamp",
-   "triangles": 44
-  },
-  "lamp_bulb": {
-   "collision": "none",
-   "files": [
-    "meshes/lamp_bulb.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "glass"
-   ],
-   "name": "lamp_bulb",
-   "piece": "lamp",
-   "triangles": 24
   },
   "lift": {
    "collision": "none",
@@ -394,64 +864,145 @@
    "piece": "monster_torso",
    "triangles": 902
   },
-  "wall_a": {
+  "vault_end": {
    "collision": "none",
    "files": [
-    "meshes/wall_a.glb"
+    "meshes/vault_end.glb"
    ],
    "instance": false,
    "materials": [
-    "rock"
+    "brick"
    ],
-   "name": "wall_a",
-   "piece": "wall_a",
-   "triangles": 58
+   "name": "vault_end",
+   "piece": "vault_end",
+   "triangles": 56
   },
-  "wall_b": {
+  "vault_fittings": {
    "collision": "none",
    "files": [
-    "meshes/wall_b.glb"
+    "meshes/vault_fittings.glb"
    ],
    "instance": false,
    "materials": [
-    "rock"
+    "iron",
+    "yellow"
    ],
-   "name": "wall_b",
-   "piece": "wall_b",
-   "triangles": 58
+   "name": "vault_fittings",
+   "piece": "vault_fittings",
+   "triangles": 152
   },
-  "wall_c": {
+  "vault_floor": {
    "collision": "none",
    "files": [
-    "meshes/wall_c.glb"
+    "meshes/vault_floor.glb"
    ],
    "instance": false,
    "materials": [
+    "coal",
+    "gravel",
     "rock"
    ],
-   "name": "wall_c",
-   "piece": "wall_c",
-   "triangles": 58
+   "name": "vault_floor",
+   "piece": "vault_floor",
+   "triangles": 50
+  },
+  "vault_shell": {
+   "collision": "none",
+   "files": [
+    "meshes/vault_shell.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brick"
+   ],
+   "name": "vault_shell",
+   "piece": "vault_shell",
+   "triangles": 84
   }
  },
  "pieces": {
-  "ceiling_a": [
-   "ceiling_a"
-  ],
-  "ceiling_b": [
-   "ceiling_b"
-  ],
-  "floor_plain": [
-   "floor_plain"
-  ],
-  "floor_track": [
-   "floor_track"
-  ],
-  "frame": [
-   "frame"
-  ],
   "fuel_can": [
    "fuel_can"
+  ],
+  "gallery_bank_a": [
+   "gallery_bank_a_far",
+   "gallery_bank_a"
+  ],
+  "gallery_bank_b": [
+   "gallery_bank_b_far",
+   "gallery_bank_b"
+  ],
+  "gallery_floor_a": [
+   "gallery_floor_a_far",
+   "gallery_floor_a"
+  ],
+  "gallery_floor_b": [
+   "gallery_floor_b_far",
+   "gallery_floor_b"
+  ],
+  "gallery_frame_a": [
+   "gallery_frame_a_far",
+   "gallery_frame_a"
+  ],
+  "gallery_frame_b": [
+   "gallery_frame_b_far",
+   "gallery_frame_b"
+  ],
+  "gallery_frame_c": [
+   "gallery_frame_c_far",
+   "gallery_frame_c"
+  ],
+  "gallery_lamp": [
+   "gallery_lamp_bulb",
+   "gallery_lamp"
+  ],
+  "gallery_rail": [
+   "gallery_rail"
+  ],
+  "gallery_rail_curve": [
+   "gallery_rail_curve"
+  ],
+  "gallery_rail_half": [
+   "gallery_rail_half"
+  ],
+  "gallery_roof_a": [
+   "gallery_roof_a_far",
+   "gallery_roof_a"
+  ],
+  "gallery_roof_b": [
+   "gallery_roof_b_far",
+   "gallery_roof_b"
+  ],
+  "gallery_roof_c": [
+   "gallery_roof_c_far",
+   "gallery_roof_c"
+  ],
+  "gallery_roof_sag": [
+   "gallery_roof_sag_far",
+   "gallery_roof_sag"
+  ],
+  "gallery_step": [
+   "gallery_step"
+  ],
+  "gallery_wall_a": [
+   "gallery_wall_a_far",
+   "gallery_wall_a"
+  ],
+  "gallery_wall_b": [
+   "gallery_wall_b_far",
+   "gallery_wall_b"
+  ],
+  "gallery_wall_c": [
+   "gallery_wall_c_far",
+   "gallery_wall_c"
+  ],
+  "gallery_wall_d": [
+   "gallery_wall_d_far",
+   "gallery_wall_d"
+  ],
+  "gallery_wall_e": [
+   "gallery_wall_e_far",
+   "gallery_wall_e"
   ],
   "generator": [
    "generator_led",
@@ -470,10 +1021,6 @@
   ],
   "hand_reach": [
    "hand_reach"
-  ],
-  "lamp": [
-   "lamp_bulb",
-   "lamp"
   ],
   "lift": [
    "lift"
@@ -508,14 +1055,17 @@
   "monster_torso": [
    "monster_torso"
   ],
-  "wall_a": [
-   "wall_a"
+  "vault_end": [
+   "vault_end"
   ],
-  "wall_b": [
-   "wall_b"
+  "vault_fittings": [
+   "vault_fittings"
   ],
-  "wall_c": [
-   "wall_c"
+  "vault_floor": [
+   "vault_floor"
+  ],
+  "vault_shell": [
+   "vault_shell"
   ]
  }
 }

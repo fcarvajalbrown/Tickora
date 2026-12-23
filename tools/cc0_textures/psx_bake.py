@@ -6,8 +6,11 @@ import numpy as np
 from PIL import Image
 
 
+PATCH_EDGE = 0.03
+
+
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Bake ambientCG maps into PSX albedo textures: colour times occlusion and height shading, tinted, alpha from the opacity map, downsized to one power-of-two size. Materials listed under normal_maps also get their OpenGL normal map downsized as vectors into the normal_out folder.")
+    parser = argparse.ArgumentParser(description="Bake ambientCG maps into PSX albedo textures: colour times occlusion and height shading, tinted, with patches of a second tint where another colour map is bright, alpha from the opacity map, downsized to one power-of-two size. Materials listed under normal_maps also get their OpenGL normal map downsized as vectors into the normal_out folder.")
     parser.add_argument("--spec", type=Path, required=True)
     parser.add_argument("--root", type=Path, default=Path("."))
     return parser.parse_args(argv)
@@ -20,6 +23,19 @@ def find_map(folder, suffix):
 
 def grey(path, size):
     return np.asarray(Image.open(path).convert("L").resize((size, size), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+
+
+def patch_mask(folder, patch, size):
+    source = find_map(folder.parent / patch["asset"], "Color")
+    if source is None:
+        raise SystemExit(f"{folder}: patch asset has no colour map")
+    level = np.roll(grey(source, size), tuple(patch.get("shift", (0, 0))), axis=(0, 1))
+    broad = level
+    for axis in (0, 1):
+        broad = sum(np.roll(broad, step, axis=axis) for step in range(-4, 5)) / 9.0
+    mixed = level * 0.35 + broad * 0.65
+    edge = np.quantile(mixed, 1.0 - float(patch["cover"]))
+    return np.clip((mixed - edge) / PATCH_EDGE + 0.5, 0.0, 1.0)
 
 
 def bake(folder, entry, size):
@@ -50,7 +66,11 @@ def bake(folder, entry, size):
     if saturation != 1.0:
         luma = rgb @ np.asarray([0.2126, 0.7152, 0.0722], dtype=np.float32)
         rgb = luma[..., None] + (rgb - luma[..., None]) * saturation
-    rgb = np.clip(rgb * shade[..., None] * np.asarray(entry.get("tint", [1, 1, 1]), dtype=np.float32), 0.0, 1.0)
+    tint = np.tile(np.asarray(entry.get("tint", [1, 1, 1]), dtype=np.float32), (size, size, 1))
+    for patch in entry.get("patches", []):
+        mask = patch_mask(folder, patch, size)[..., None]
+        tint = tint * (1.0 - mask) + np.asarray(patch["tint"], dtype=np.float32) * mask
+    rgb = np.clip(rgb * shade[..., None] * tint, 0.0, 1.0)
     pixels = (rgb * 255.0 + 0.5).astype(np.uint8)
     if entry.get("alpha", False):
         opacity_path = find_map(folder, "Opacity")

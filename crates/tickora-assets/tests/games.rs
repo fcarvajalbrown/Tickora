@@ -222,7 +222,7 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
 #[test]
 fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
     let set = loaded("mine");
-    let embedded = objects::load(&mut Vec::new());
+    let embedded = objects::load();
     for mesh in [
         &embedded.generator,
         &embedded.wheel,

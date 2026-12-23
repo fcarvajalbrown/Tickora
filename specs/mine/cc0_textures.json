@@ -1,5 +1,21 @@
 [
  {
+  "asset": "castle_brick_07",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_brick_07/castle_brick_07_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/castle_brick_07",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "1192fa3bcb6e06fa5e6fa019ce2264190eb5045e3cfe3bd46523842326f91c27",
+  "files": [
+   "castle_brick_07_1k_AmbientOcclusion.jpg",
+   "castle_brick_07_1k_Color.jpg",
+   "castle_brick_07_1k_Displacement.jpg",
+   "castle_brick_07_1k_NormalGL.jpg",
+   "castle_brick_07_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "denim_fabric",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/denim_fabric/denim_fabric_diff_1k.jpg",

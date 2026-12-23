@@ -1,5 +1,6 @@
 {
- "rock": "../../assets/gen/mine/normals/rock.png",
+  "rock": "../../assets/gen/mine/normals/rock.png",
+ "brick": "../../assets/gen/mine/normals/brick.png",
  "gravel": "../../assets/gen/mine/normals/gravel.png",
  "timber": "../../assets/gen/mine/normals/timber.png",
  "rust": "../../assets/gen/mine/normals/rust.png",
