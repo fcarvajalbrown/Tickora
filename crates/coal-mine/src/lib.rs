@@ -1,6 +1,8 @@
 pub mod canvas;
+pub mod engine;
 pub mod font;
 pub mod game;
+pub mod graphics;
 pub mod hud;
 pub mod input;
 pub mod measure;

@@ -46,6 +46,17 @@ impl Face {
         advances.saturating_sub(tracking)
     }
 
+    pub fn shortened(&self, text: &str, room: u32) -> String {
+        let mut kept = text.to_string();
+        if self.width(text, 0) <= room {
+            return kept;
+        }
+        while !kept.is_empty() && self.width(&kept, 0) + self.width("...", 0) > room {
+            kept.pop();
+        }
+        kept + "..."
+    }
+
     pub fn draw(
         &self,
         canvas: &mut Canvas,

@@ -1,17 +1,20 @@
+use std::cell::RefCell;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use tickora_mine::component::Player;
 use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look};
 use tickora_render::tone::Display;
-use tickora_render::{PixelRect, Scene3};
+use tickora_render::{PixelRect, Scene3, ViewMode};
 use winit::keyboard::KeyCode;
 
 use crate::canvas::Canvas;
+use crate::engine::{FrameTimes, Readout};
 use crate::game::Game;
+use crate::graphics::Flattened;
 use crate::hud::Hud;
 use crate::input::{Controls, Key};
-use crate::menu::{Ask, Item, Menu, Page, View};
+use crate::menu::{Ask, Item, Menu, Page, Tab, View};
 use crate::pacing::Pacer;
 use crate::screens::{self, BLACKOUT_TICKS, Hit, Info, Summary};
 use crate::session;
@@ -65,6 +68,9 @@ pub struct Play {
     quitting: bool,
     unpausable: bool,
     record: Option<Record>,
+    flattened: RefCell<Flattened>,
+    frame_times: FrameTimes,
+    adapter: String,
 }
 
 fn working(mine: &Mine) -> Option<(u32, u32)> {
@@ -122,6 +128,9 @@ impl Play {
             quitting: false,
             unpausable: false,
             record: None,
+            flattened: RefCell::default(),
+            frame_times: FrameTimes::default(),
+            adapter: String::new(),
         };
         play.configure();
         play
@@ -178,10 +187,40 @@ impl Play {
     }
 
     pub fn display(&self) -> Display {
+        let settings = self.settings();
         Display {
-            gamma: self.settings().gamma(),
-            ..Display::default()
+            gamma: settings.gamma(),
+            shadow_quality: settings.graphics.shadow_filter,
         }
+    }
+
+    pub fn view_mode(&self) -> ViewMode {
+        self.settings().view
+    }
+
+    pub fn set_adapter(&mut self, adapter: String) {
+        self.adapter = adapter;
+    }
+
+    pub fn frame_time(&mut self, elapsed: Duration) {
+        self.frame_times.add(elapsed);
+    }
+
+    fn readout(&self, scene: &Scene3) -> Option<Readout> {
+        let wanted =
+            self.settings().stats || matches!(self.view(), View::Page(Page::Settings(Tab::Engine)));
+        wanted.then(|| {
+            let (frame_ms, worst_ms) = self.frame_times.mean_and_worst();
+            Readout {
+                frame_ms,
+                worst_ms,
+                tick: self.game.ticks(),
+                adapter: self.adapter.clone(),
+                state_hash: self.game.state_hash(),
+                ..Readout::default()
+            }
+            .count(scene)
+        })
     }
 
     fn ended(&self) -> Option<Outcome> {
@@ -299,7 +338,7 @@ impl Play {
             Item::Restart => self.menu.open(Page::Confirm(Ask::Restart)),
             Item::MainMenu if ended => self.leave(),
             Item::MainMenu => self.menu.open(Page::Confirm(Ask::Leave)),
-            Item::Settings => self.menu.open(Page::Settings),
+            Item::Settings => self.menu.open(Page::Settings(Tab::Graphics)),
             Item::Controls => self.menu.open(Page::Controls),
             Item::Credits => self.menu.open(Page::Credits),
             Item::Quit if self.menu.in_run => self.menu.open(Page::Confirm(Ask::Quit)),
@@ -385,6 +424,19 @@ impl Play {
         if ended && !fresh {
             return;
         }
+        if let View::Page(Page::Settings(tab)) = view {
+            let turn = match code {
+                KeyCode::KeyQ => Some(-1),
+                KeyCode::KeyE | KeyCode::Tab => Some(1),
+                _ => None,
+            };
+            if let Some(turn) = turn {
+                if fresh {
+                    self.menu.turn_to(tab.beside(turn));
+                }
+                return;
+            }
+        }
         let item = self.menu.item(view);
         let sideways = |play: &mut Self, direction| match item {
             Some(Item::Set(field)) => play.adjust(field, direction),
@@ -426,6 +478,7 @@ impl Play {
                 seed: self.game.seed(),
             },
             end_age: self.game.ticks_since_end().saturating_sub(END_DELAY_TICKS),
+            readout: None,
         }
     }
 
@@ -444,6 +497,7 @@ impl Play {
         self.pointer = (x, y);
         if self.view() != View::Playing
             && let Some(hit) = self.hit()
+            && hit.tab.is_none()
         {
             self.menu.selected = hit.index;
         }
@@ -454,7 +508,9 @@ impl Play {
         if before == View::Playing {
             return Action::TakeMouse;
         }
-        if let Some(hit) = self.hit() {
+        if let Some(tab) = self.hit().and_then(|hit| hit.tab) {
+            self.menu.turn_to(tab);
+        } else if let Some(hit) = self.hit() {
             self.menu.selected = hit.index;
             if let Some(item) = self.menu.item(before) {
                 match (item, hit.step) {
@@ -515,7 +571,7 @@ impl Play {
     }
 
     pub fn picture(&self, width: u32, height: u32) -> (Scene3, Vec<PixelRect>) {
-        let scene = match &self.backdrop {
+        let mut scene = match &self.backdrop {
             Some(backdrop) if !self.menu.in_run => self.backdrop_scene(backdrop),
             _ => {
                 let eye = self
@@ -526,14 +582,24 @@ impl Play {
                 scene
             }
         };
-        (scene, self.overlay(width, height))
+        self.settings()
+            .graphics
+            .apply(&mut scene, &mut self.flattened.borrow_mut());
+        let overlay = self.overlay(width, height, self.readout(&scene).as_ref());
+        (scene, overlay)
     }
 
-    pub fn overlay(&self, width: u32, height: u32) -> Vec<PixelRect> {
+    fn overlay(&self, width: u32, height: u32, readout: Option<&Readout>) -> Vec<PixelRect> {
         let mut canvas = Canvas::new(width, height);
         let settings = self.settings();
-        let info = self.info(&settings);
+        let info = Info {
+            readout,
+            ..self.info(&settings)
+        };
         if info.view == View::Playing {
+            if let Some(readout) = readout {
+                readout.draw(&mut canvas);
+            }
             if self.game.mine().outcome() == Outcome::Playing || self.restarting {
                 let ticks = if self.restarting {
                     0
@@ -558,6 +624,7 @@ impl Drop for Play {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::graphics::Preset;
     use tickora_mine::Command;
 
     const FRAME: Duration = Duration::from_millis(10);
@@ -741,7 +808,11 @@ mod tests {
     #[test]
     fn keys_reach_every_page_and_come_back() {
         let mut play = menu();
-        for (steps, page) in [(1, Page::Settings), (2, Page::Controls), (3, Page::Credits)] {
+        for (steps, page) in [
+            (1, Page::Settings(Tab::Graphics)),
+            (2, Page::Controls),
+            (3, Page::Credits),
+        ] {
             for _ in 0..steps {
                 tap(&mut play, KeyCode::ArrowDown);
             }
@@ -779,33 +850,130 @@ mod tests {
         assert_eq!(commands(&play), [Command::Restart]);
     }
 
+    fn click_tab(play: &mut Play, tab: Tab) {
+        let hit = play
+            .hits()
+            .into_iter()
+            .find(|hit| hit.tab == Some(tab))
+            .unwrap();
+        play.pointer(
+            f64::from(hit.from.0 + hit.to.0) / 2.0,
+            f64::from(hit.from.1 + hit.to.1) / 2.0,
+        );
+        play.click();
+    }
+
+    fn open_tab(play: &mut Play) -> Tab {
+        match play.view() {
+            View::Page(Page::Settings(tab)) => tab,
+            view => panic!("{view:?} is not the settings"),
+        }
+    }
+
     #[test]
     fn the_mouse_hovers_clicks_and_turns_settings() {
         let mut play = menu();
         point_at(&mut play, 1, None);
         assert_eq!(play.selected(), Some(Item::Settings));
         assert_eq!(play.click(), Action::Stay);
-        assert_eq!(play.view(), View::Page(Page::Settings));
-        point_at(&mut play, 0, Some(1));
+        assert_eq!(open_tab(&mut play), Tab::Graphics);
+        point_at(&mut play, 6, None);
+        play.click();
+        assert!(!play.settings().graphics.fog);
+        assert_eq!(play.settings().value_text(Field::Quality), "Custom");
+        point_at(&mut play, 0, Some(-1));
+        play.click();
+        assert_eq!(play.settings().graphics, Preset::Low.graphics());
+        click_tab(&mut play, Tab::Display);
+        assert_eq!(open_tab(&mut play), Tab::Display);
+        point_at(&mut play, 1, Some(1));
         play.click();
         assert_eq!(play.settings().brightness, 1);
-        point_at(&mut play, 0, Some(-1));
+        point_at(&mut play, 1, Some(-1));
         play.click();
         play.click();
         assert_eq!(play.settings().brightness, -1);
-        point_at(&mut play, 3, None);
+        point_at(&mut play, 2, None);
+        play.click();
+        assert!(!play.settings().vsync);
+        point_at(&mut play, 3, Some(1));
+        play.click();
+        assert_eq!(play.settings().frame_limit, 30);
+        click_tab(&mut play, Tab::Audio);
+        point_at(&mut play, 0, Some(-1));
+        play.click();
+        assert_eq!(play.settings().volume, 9);
+        click_tab(&mut play, Tab::Controls);
+        point_at(&mut play, 1, None);
         play.click();
         assert!(play.settings().invert_y);
         tap(&mut play, KeyCode::ArrowDown);
         tap(&mut play, KeyCode::ArrowRight);
         assert!(play.settings().run_toggle);
+        click_tab(&mut play, Tab::Engine);
+        point_at(&mut play, 0, Some(1));
+        play.click();
+        assert_eq!(play.view_mode(), ViewMode::Unlit);
         play.pointer(5.0, 5.0);
         assert_eq!(play.click(), Action::Stay);
-        point_at(&mut play, 6, None);
+        point_at(&mut play, 2, None);
         play.click();
         assert_eq!(play.view(), View::Title);
         point_at(&mut play, 0, None);
         assert_eq!(play.click(), Action::TakeMouse);
+    }
+
+    #[test]
+    fn keys_walk_the_tabs_and_change_every_row() {
+        let mut play = menu();
+        tap(&mut play, KeyCode::ArrowDown);
+        tap(&mut play, KeyCode::Enter);
+        for expected in Tab::ALL {
+            assert_eq!(open_tab(&mut play), expected);
+            for index in 0..expected.items().len() - 1 {
+                let Some(Item::Set(field)) = play.selected() else {
+                    panic!("row {index} of {expected:?} is not a setting");
+                };
+                let before = play.settings().value_text(field);
+                let key = if field == Field::Volume {
+                    KeyCode::ArrowLeft
+                } else {
+                    KeyCode::ArrowRight
+                };
+                tap(&mut play, key);
+                assert_ne!(play.settings().value_text(field), before, "{field:?}");
+                tap(&mut play, KeyCode::ArrowDown);
+            }
+            assert_eq!(play.selected(), Some(Item::Back));
+            tap(&mut play, KeyCode::KeyE);
+        }
+        assert_eq!(open_tab(&mut play), Tab::Graphics);
+        tap(&mut play, KeyCode::KeyQ);
+        assert_eq!(open_tab(&mut play), Tab::Engine);
+        tap(&mut play, KeyCode::Tab);
+        assert_eq!(open_tab(&mut play), Tab::Graphics);
+        tap(&mut play, KeyCode::Escape);
+        assert_eq!(play.view(), View::Title);
+        assert!(play.game().log().events().is_empty());
+    }
+
+    #[test]
+    fn the_engine_readout_counts_the_frame_that_is_drawn() {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        play.set_adapter("adapter".to_string());
+        play.frame_time(Duration::from_millis(8));
+        run(&mut play, 5);
+        let (scene, plain) = play.picture(1280, 720);
+        assert!(play.readout(&scene).is_none());
+        play.adjust(Field::Stats, 1);
+        let (scene, shown) = play.picture(1280, 720);
+        assert!(shown.len() > plain.len());
+        let readout = play.readout(&scene).unwrap();
+        assert!(readout.triangles > 1_000 && readout.lights > 0);
+        assert_eq!(readout.tick, play.game().ticks());
+        assert_eq!(readout.state_hash, play.game().summary().state_hash);
+        assert!((readout.frame_ms - 8.0).abs() < 1e-9);
     }
 
     #[test]
@@ -819,7 +987,7 @@ mod tests {
         assert_eq!(play.hits(), small);
         point_at(&mut play, 1, None);
         play.click();
-        assert_eq!(play.view(), View::Page(Page::Settings));
+        assert_eq!(play.view(), View::Page(Page::Settings(Tab::Graphics)));
     }
 
     #[test]
@@ -899,9 +1067,12 @@ mod tests {
         plain.focus(true);
         tap(&mut menus, KeyCode::ArrowDown);
         tap(&mut menus, KeyCode::Enter);
-        for _ in 0..3 {
-            tap(&mut menus, KeyCode::ArrowRight);
-            tap(&mut menus, KeyCode::ArrowDown);
+        for _ in Tab::ALL {
+            for _ in 0..3 {
+                tap(&mut menus, KeyCode::ArrowRight);
+                tap(&mut menus, KeyCode::ArrowDown);
+            }
+            tap(&mut menus, KeyCode::KeyE);
         }
         tap(&mut menus, KeyCode::Escape);
         run(&mut menus, 50);
@@ -917,6 +1088,10 @@ mod tests {
             run_toggle: true,
             head_bob: 0,
             fullscreen: true,
+            graphics: Preset::Low.graphics(),
+            view: ViewMode::Wireframe,
+            stats: true,
+            ..Settings::default()
         };
         let mut play = Play::with_config(9, Config::new(settings, Overrides::default(), None));
         play.focus(true);

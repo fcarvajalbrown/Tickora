@@ -1,7 +1,7 @@
 use std::fmt::Write;
 use std::time::Instant;
 
-use tickora_render::{AdapterChoice, AdapterInfo, Display, Renderer, ViewMode};
+use tickora_render::{AdapterChoice, AdapterInfo, Renderer};
 
 use crate::play::Play;
 
@@ -73,8 +73,8 @@ pub fn headless(
             &mut target,
             &scene,
             &scene.camera,
-            ViewMode::Lit,
-            &Display::default(),
+            play.view_mode(),
+            &play.display(),
             &overlay,
         )?;
         milliseconds.push(now.elapsed().as_secs_f64() * 1000.0);
