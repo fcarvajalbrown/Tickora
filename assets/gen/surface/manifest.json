@@ -1,0 +1,808 @@
+{
+ "meshes": {
+  "brace_east_high": {
+   "collision": "none",
+   "files": [
+    "meshes/brace_east_high.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "brace_east_high",
+   "piece": "brace_east_high",
+   "triangles": 80
+  },
+  "brace_east_low": {
+   "collision": "none",
+   "files": [
+    "meshes/brace_east_low.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "brace_east_low",
+   "piece": "brace_east_low",
+   "triangles": 80
+  },
+  "brace_west_high": {
+   "collision": "none",
+   "files": [
+    "meshes/brace_west_high.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "brace_west_high",
+   "piece": "brace_west_high",
+   "triangles": 80
+  },
+  "brace_west_low": {
+   "collision": "none",
+   "files": [
+    "meshes/brace_west_low.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "brace_west_low",
+   "piece": "brace_west_low",
+   "triangles": 80
+  },
+  "broken_planks": {
+   "collision": "none",
+   "files": [
+    "meshes/broken_planks.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "grey_boards",
+    "timber"
+   ],
+   "name": "broken_planks",
+   "piece": "broken_planks",
+   "triangles": 204
+  },
+  "cart_full": {
+   "collision": "none",
+   "files": [
+    "meshes/cart_full.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "grey_boards",
+    "iron",
+    "rock",
+    "rust",
+    "timber"
+   ],
+   "name": "cart_full",
+   "piece": "cart_full",
+   "triangles": 564
+  },
+  "cart_low": {
+   "collision": "none",
+   "files": [
+    "meshes/cart_low.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "grey_boards",
+    "iron",
+    "rock",
+    "rust",
+    "timber"
+   ],
+   "name": "cart_low",
+   "piece": "cart_low",
+   "triangles": 528
+  },
+  "cutting_wall": {
+   "collision": "none",
+   "files": [
+    "meshes/cutting_wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cutting_brick",
+    "step"
+   ],
+   "name": "cutting_wall",
+   "piece": "cutting_wall",
+   "triangles": 90
+  },
+  "cutting_wall_moss": {
+   "collision": "none",
+   "files": [
+    "meshes/cutting_wall_moss.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brick_moss_high",
+    "brick_moss_low",
+    "cutting_brick",
+    "step"
+   ],
+   "name": "cutting_wall_moss",
+   "piece": "cutting_wall_moss",
+   "triangles": 180
+  },
+  "door_leaf_north": {
+   "collision": "none",
+   "files": [
+    "meshes/door_leaf_north.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards",
+    "iron",
+    "pane",
+    "timber"
+   ],
+   "name": "door_leaf_north",
+   "piece": "door_leaf_north",
+   "triangles": 192
+  },
+  "door_leaf_south": {
+   "collision": "none",
+   "files": [
+    "meshes/door_leaf_south.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards",
+    "iron",
+    "pane",
+    "timber"
+   ],
+   "name": "door_leaf_south",
+   "piece": "door_leaf_south",
+   "triangles": 192
+  },
+  "facade": {
+   "collision": "none",
+   "files": [
+    "meshes/facade.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "facade"
+   ],
+   "name": "facade",
+   "piece": "facade",
+   "triangles": 248
+  },
+  "ground_apron": {
+   "collision": "none",
+   "files": [
+    "meshes/ground_apron.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "earth",
+    "rock"
+   ],
+   "name": "ground_apron",
+   "piece": "ground_apron",
+   "triangles": 48
+  },
+  "ground_shed": {
+   "collision": "none",
+   "files": [
+    "meshes/ground_shed.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "earth",
+    "rock"
+   ],
+   "name": "ground_shed",
+   "piece": "ground_shed",
+   "triangles": 60
+  },
+  "handrail_flat": {
+   "collision": "none",
+   "files": [
+    "meshes/handrail_flat.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust",
+    "yellow"
+   ],
+   "name": "handrail_flat",
+   "piece": "handrail_flat",
+   "triangles": 92
+  },
+  "handrail_slope": {
+   "collision": "none",
+   "files": [
+    "meshes/handrail_slope.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust",
+    "yellow"
+   ],
+   "name": "handrail_slope",
+   "piece": "handrail_slope",
+   "triangles": 92
+  },
+  "haul_cable": {
+   "collision": "none",
+   "files": [
+    "meshes/haul_cable.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "haul_cable",
+   "piece": "haul_cable",
+   "triangles": 176
+  },
+  "lamp_board": {
+   "collision": "none",
+   "files": [
+    "meshes/lamp_board.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "lamp_board"
+   ],
+   "name": "lamp_board",
+   "piece": "lamp_board",
+   "triangles": 12
+  },
+  "lamp_hooks": {
+   "collision": "none",
+   "files": [
+    "meshes/lamp_hooks.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "iron",
+    "timber"
+   ],
+   "name": "lamp_hooks",
+   "piece": "lamp_hooks",
+   "triangles": 624
+  },
+  "landing": {
+   "collision": "none",
+   "files": [
+    "meshes/landing.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "step"
+   ],
+   "name": "landing",
+   "piece": "landing",
+   "triangles": 24
+  },
+  "lettered_wall": {
+   "collision": "none",
+   "files": [
+    "meshes/lettered_wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "lettered"
+   ],
+   "name": "lettered_wall",
+   "piece": "lettered_wall",
+   "triangles": 140
+  },
+  "log_stack": {
+   "collision": "none",
+   "files": [
+    "meshes/log_stack.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cutwood",
+    "timber"
+   ],
+   "name": "log_stack",
+   "piece": "log_stack",
+   "triangles": 696
+  },
+  "rack_lantern": {
+   "collision": "none",
+   "files": [
+    "meshes/rack_lantern.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "glass",
+    "iron"
+   ],
+   "name": "rack_lantern",
+   "piece": "rack_lantern",
+   "triangles": 132
+  },
+  "rails_flat": {
+   "collision": "none",
+   "files": [
+    "meshes/rails_flat.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cutwood",
+    "gravel",
+    "rock",
+    "rust"
+   ],
+   "name": "rails_flat",
+   "piece": "rails_flat",
+   "triangles": 192
+  },
+  "rails_shed": {
+   "collision": "none",
+   "files": [
+    "meshes/rails_shed.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cutwood",
+    "rust"
+   ],
+   "name": "rails_shed",
+   "piece": "rails_shed",
+   "triangles": 120
+  },
+  "rails_slope_a": {
+   "collision": "none",
+   "files": [
+    "meshes/rails_slope_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cutwood",
+    "gravel",
+    "rock",
+    "rust"
+   ],
+   "name": "rails_slope_a",
+   "piece": "rails_slope_a",
+   "triangles": 192
+  },
+  "rails_slope_b": {
+   "collision": "none",
+   "files": [
+    "meshes/rails_slope_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cutwood",
+    "gravel",
+    "rock",
+    "rust"
+   ],
+   "name": "rails_slope_b",
+   "piece": "rails_slope_b",
+   "triangles": 192
+  },
+  "register": {
+   "collision": "none",
+   "files": [
+    "meshes/register.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "ledger"
+   ],
+   "name": "register",
+   "piece": "register",
+   "triangles": 44
+  },
+  "room_shell": {
+   "collision": "none",
+   "files": [
+    "meshes/room_shell.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards",
+    "pale_boards",
+    "timber"
+   ],
+   "name": "room_shell",
+   "piece": "room_shell",
+   "triangles": 504
+  },
+  "shed_corner_post": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_corner_post.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "shed_corner_post",
+   "piece": "shed_corner_post",
+   "triangles": 24
+  },
+  "shed_end": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_end.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards"
+   ],
+   "name": "shed_end",
+   "piece": "shed_end",
+   "triangles": 88
+  },
+  "shed_end_wide": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_end_wide.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards"
+   ],
+   "name": "shed_end_wide",
+   "piece": "shed_end_wide",
+   "triangles": 88
+  },
+  "shed_post": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_post.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "shed_post",
+   "piece": "shed_post",
+   "triangles": 24
+  },
+  "shed_roof_a": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_roof_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards"
+   ],
+   "name": "shed_roof_a",
+   "piece": "shed_roof_a",
+   "triangles": 216
+  },
+  "shed_roof_b": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_roof_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards"
+   ],
+   "name": "shed_roof_b",
+   "piece": "shed_roof_b",
+   "triangles": 204
+  },
+  "shed_truss": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_truss.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "shed_truss",
+   "piece": "shed_truss",
+   "triangles": 72
+  },
+  "shed_wall_east": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_wall_east.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards"
+   ],
+   "name": "shed_wall_east",
+   "piece": "shed_wall_east",
+   "triangles": 88
+  },
+  "shed_wall_west": {
+   "collision": "none",
+   "files": [
+    "meshes/shed_wall_west.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "grey_boards"
+   ],
+   "name": "shed_wall_west",
+   "piece": "shed_wall_west",
+   "triangles": 88
+  },
+  "stair_flight": {
+   "collision": "none",
+   "files": [
+    "meshes/stair_flight.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock",
+    "step"
+   ],
+   "name": "stair_flight",
+   "piece": "stair_flight",
+   "triangles": 164
+  },
+  "stove": {
+   "collision": "none",
+   "files": [
+    "meshes/stove.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "stove",
+   "piece": "stove",
+   "triangles": 758
+  },
+  "stove_embers": {
+   "collision": "none",
+   "files": [
+    "meshes/stove_embers.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "ember"
+   ],
+   "name": "stove_embers",
+   "piece": "stove",
+   "triangles": 148
+  },
+  "stretcher": {
+   "collision": "none",
+   "files": [
+    "meshes/stretcher.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "stretcher",
+   "piece": "stretcher",
+   "triangles": 388
+  },
+  "table": {
+   "collision": "none",
+   "files": [
+    "meshes/table.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "cutwood",
+    "desk",
+    "iron"
+   ],
+   "name": "table",
+   "piece": "table",
+   "triangles": 316
+  },
+  "wall_cables": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_cables.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "wall_cables",
+   "piece": "wall_cables",
+   "triangles": 300
+  },
+  "winch": {
+   "collision": "none",
+   "files": [
+    "meshes/winch.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "iron",
+    "rust",
+    "timber"
+   ],
+   "name": "winch",
+   "piece": "winch",
+   "triangles": 1416
+  },
+  "window": {
+   "collision": "none",
+   "files": [
+    "meshes/window.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "pane",
+    "timber"
+   ],
+   "name": "window",
+   "piece": "window",
+   "triangles": 144
+  }
+ },
+ "pieces": {
+  "brace_east_high": [
+   "brace_east_high"
+  ],
+  "brace_east_low": [
+   "brace_east_low"
+  ],
+  "brace_west_high": [
+   "brace_west_high"
+  ],
+  "brace_west_low": [
+   "brace_west_low"
+  ],
+  "broken_planks": [
+   "broken_planks"
+  ],
+  "cart_full": [
+   "cart_full"
+  ],
+  "cart_low": [
+   "cart_low"
+  ],
+  "cutting_wall": [
+   "cutting_wall"
+  ],
+  "cutting_wall_moss": [
+   "cutting_wall_moss"
+  ],
+  "door_leaf_north": [
+   "door_leaf_north"
+  ],
+  "door_leaf_south": [
+   "door_leaf_south"
+  ],
+  "facade": [
+   "facade"
+  ],
+  "ground_apron": [
+   "ground_apron"
+  ],
+  "ground_shed": [
+   "ground_shed"
+  ],
+  "handrail_flat": [
+   "handrail_flat"
+  ],
+  "handrail_slope": [
+   "handrail_slope"
+  ],
+  "haul_cable": [
+   "haul_cable"
+  ],
+  "lamp_board": [
+   "lamp_board"
+  ],
+  "lamp_hooks": [
+   "lamp_hooks"
+  ],
+  "landing": [
+   "landing"
+  ],
+  "lettered_wall": [
+   "lettered_wall"
+  ],
+  "log_stack": [
+   "log_stack"
+  ],
+  "rack_lantern": [
+   "rack_lantern"
+  ],
+  "rails_flat": [
+   "rails_flat"
+  ],
+  "rails_shed": [
+   "rails_shed"
+  ],
+  "rails_slope_a": [
+   "rails_slope_a"
+  ],
+  "rails_slope_b": [
+   "rails_slope_b"
+  ],
+  "register": [
+   "register"
+  ],
+  "room_shell": [
+   "room_shell"
+  ],
+  "shed_corner_post": [
+   "shed_corner_post"
+  ],
+  "shed_end": [
+   "shed_end"
+  ],
+  "shed_end_wide": [
+   "shed_end_wide"
+  ],
+  "shed_post": [
+   "shed_post"
+  ],
+  "shed_roof_a": [
+   "shed_roof_a"
+  ],
+  "shed_roof_b": [
+   "shed_roof_b"
+  ],
+  "shed_truss": [
+   "shed_truss"
+  ],
+  "shed_wall_east": [
+   "shed_wall_east"
+  ],
+  "shed_wall_west": [
+   "shed_wall_west"
+  ],
+  "stair_flight": [
+   "stair_flight"
+  ],
+  "stove": [
+   "stove_embers",
+   "stove"
+  ],
+  "stretcher": [
+   "stretcher"
+  ],
+  "table": [
+   "table"
+  ],
+  "wall_cables": [
+   "wall_cables"
+  ],
+  "winch": [
+   "winch"
+  ],
+  "window": [
+   "window"
+  ]
+ }
+}

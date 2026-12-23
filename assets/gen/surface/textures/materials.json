@@ -1,0 +1,130 @@
+{
+ "beam": {
+  "size": [
+   128,
+   128
+  ],
+  "specular": 0.01,
+  "specular_power": 0.3
+ },
+ "brick_moss_high": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.05,
+  "specular_power": 0.4
+ },
+ "brick_moss_low": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.05,
+  "specular_power": 0.4
+ },
+ "cutting_brick": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.03,
+  "specular_power": 0.4
+ },
+ "cutwood": {
+  "size": [
+   128,
+   128
+  ],
+  "specular": 0.012,
+  "specular_power": 0.3
+ },
+ "desk": {
+  "size": [
+   128,
+   128
+  ],
+  "specular": 0.05,
+  "specular_power": 0.5
+ },
+ "earth": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.012,
+  "specular_power": 0.3
+ },
+ "ember": {
+  "size": [
+   128,
+   128
+  ],
+  "specular": 0.0,
+  "specular_power": 0.3
+ },
+ "facade": {
+  "size": [
+   512,
+   1024
+  ],
+  "specular": 0.02,
+  "specular_power": 0.35
+ },
+ "grey_boards": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.012,
+  "specular_power": 0.3
+ },
+ "lamp_board": {
+  "size": [
+   512,
+   256
+  ],
+  "specular": 0.02,
+  "specular_power": 0.35
+ },
+ "ledger": {
+  "size": [
+   128,
+   128
+  ],
+  "specular": 0.01,
+  "specular_power": 0.3
+ },
+ "lettered": {
+  "size": [
+   1024,
+   512
+  ],
+  "specular": 0.02,
+  "specular_power": 0.35
+ },
+ "pale_boards": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.02,
+  "specular_power": 0.35
+ },
+ "pane": {
+  "size": [
+   128,
+   128
+  ],
+  "specular": 0.12,
+  "specular_power": 0.7
+ },
+ "step": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.03,
+  "specular_power": 0.4
+ }
+}

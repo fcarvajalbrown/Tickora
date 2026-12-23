@@ -1,0 +1,10 @@
+{
+ "header": [
+  "Tickora: the coal mine, surface and entrance",
+  "made by Felipe Carvajal Brown",
+  "Brøwn Marcó Studios"
+ ],
+ "sections": [
+  {"title": "Textures", "from": "textures", "path": "specs/mine/surface/cc0_textures.json"}
+ ]
+}
