@@ -1,6 +1,12 @@
+use tickora_core::area::AreaBox;
+use tickora_core::noise::Location;
+
+use crate::math::Vec3;
 use crate::tone;
 
 pub const HAZE_STEPS: u32 = 8;
+pub const MAX_FOG_AREAS: usize = 8;
+const LEAST_SLOPE: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fog {
@@ -33,26 +39,12 @@ impl Fog {
     }
 
     pub fn amount(&self, distance: f64, height_factor: f64) -> f64 {
-        let along = ((distance - self.start) / (self.end - self.start)).clamp(0.0, 1.0);
-        let curve = if along > 0.0 {
-            along.powf(f64::from(self.falloff_exp))
-        } else {
-            0.0
-        };
+        let curve = grown(distance, self.start, self.end, self.falloff_exp);
         curve * f64::from(self.density) * height_factor
     }
 
     pub fn check(&self) -> Result<(), String> {
-        if !(self.start.is_finite() && self.end.is_finite() && self.end > self.start) {
-            return Err("fog end must be finite and beyond its start".to_string());
-        }
-        if !(0.0..=1.0).contains(&self.density) {
-            return Err(format!(
-                "fog density must be from 0 to 1, got {}",
-                self.density
-            ));
-        }
-        tone::check_positive("fog falloff_exp", f64::from(self.falloff_exp))?;
+        check_growth("fog", self.start, self.end, self.density, self.falloff_exp)?;
         if !(self.height_base.is_finite()
             && self.height_falloff.is_finite()
             && self.height_falloff >= 0.0)
@@ -61,6 +53,158 @@ impl Fog {
         }
         check_colour("fog color", self.color)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FogArea {
+    pub min: Vec3,
+    pub max: Vec3,
+    pub start: f64,
+    pub end: f64,
+    pub density: f32,
+    pub falloff_exp: f32,
+    pub color: [f32; 3],
+    pub show_backside_inside: bool,
+    pub show_backside_outside: bool,
+}
+
+impl FogArea {
+    pub fn new(min: Vec3, max: Vec3) -> FogArea {
+        FogArea {
+            min,
+            max,
+            start: 0.0,
+            end: 1_000.0,
+            density: 0.0,
+            falloff_exp: 1.0,
+            color: [0.0; 3],
+            show_backside_inside: true,
+            show_backside_outside: true,
+        }
+    }
+
+    pub fn filling(volume: &AreaBox) -> FogArea {
+        let corner = |at: &Location| [at.x, at.y, at.z].map(|value| value.to_f64());
+        FogArea::new(corner(&volume.min), corner(&volume.max))
+    }
+
+    pub fn active(&self) -> bool {
+        self.density > 0.0
+    }
+
+    pub fn shows_backside(&self, eye: Vec3) -> bool {
+        let inside = (0..3).all(|axis| self.min[axis] <= eye[axis] && eye[axis] < self.max[axis]);
+        if inside {
+            self.show_backside_inside
+        } else {
+            self.show_backside_outside
+        }
+    }
+
+    pub fn distance_from(&self, eye: Vec3) -> f64 {
+        (0..3)
+            .map(|axis| eye[axis] - eye[axis].clamp(self.min[axis], self.max[axis]))
+            .map(|gap| gap * gap)
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    pub fn travelled(&self, eye: Vec3, direction: Vec3, reach: f64) -> f64 {
+        let (mut entry, mut exit) = (0.0_f64, f64::INFINITY);
+        for axis in 0..3 {
+            let slope = if direction[axis].abs() < LEAST_SLOPE {
+                LEAST_SLOPE.copysign(direction[axis])
+            } else {
+                direction[axis]
+            };
+            let one = (self.min[axis] - eye[axis]) / slope;
+            let other = (self.max[axis] - eye[axis]) / slope;
+            entry = entry.max(one.min(other));
+            exit = exit.min(one.max(other));
+        }
+        if exit <= entry {
+            return 0.0;
+        }
+        let last = if self.shows_backside(eye) {
+            exit.min(reach)
+        } else {
+            reach
+        };
+        (last - entry).max(0.0)
+    }
+
+    pub fn amount(&self, eye: Vec3, direction: Vec3, reach: f64) -> f64 {
+        let travelled = self.travelled(eye, direction, reach);
+        grown(travelled, self.start, self.end, self.falloff_exp) * f64::from(self.density)
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        let sound = (0..3).all(|axis| {
+            let (low, high) = (self.min[axis], self.max[axis]);
+            low.is_finite() && high.is_finite() && high > low
+        });
+        if !sound {
+            return Err("fog area box must be finite with max above min on each axis".to_string());
+        }
+        if self.start < 0.0 {
+            return Err(format!(
+                "fog area start must be at least 0, got {}",
+                self.start
+            ));
+        }
+        check_growth(
+            "fog area",
+            self.start,
+            self.end,
+            self.density,
+            self.falloff_exp,
+        )?;
+        check_colour("fog area color", self.color)
+    }
+}
+
+pub fn check_fog_areas(areas: &[FogArea]) -> Result<(), String> {
+    for area in areas {
+        area.check()?;
+    }
+    let active = areas.iter().filter(|area| area.active()).count();
+    if active > MAX_FOG_AREAS {
+        return Err(format!(
+            "a scene can hold {MAX_FOG_AREAS} active fog areas, got {active}"
+        ));
+    }
+    Ok(())
+}
+
+pub fn farthest_first(areas: &[FogArea], eye: Vec3) -> Vec<FogArea> {
+    let mut sorted: Vec<FogArea> = areas.iter().filter(|area| area.active()).copied().collect();
+    sorted.sort_by(|a, b| b.distance_from(eye).total_cmp(&a.distance_from(eye)));
+    sorted
+}
+
+fn grown(distance: f64, start: f64, end: f64, falloff_exp: f32) -> f64 {
+    let along = ((distance - start) / (end - start)).clamp(0.0, 1.0);
+    if along > 0.0 {
+        along.powf(f64::from(falloff_exp))
+    } else {
+        0.0
+    }
+}
+
+fn check_growth(
+    name: &str,
+    start: f64,
+    end: f64,
+    density: f32,
+    falloff_exp: f32,
+) -> Result<(), String> {
+    if !(start.is_finite() && end.is_finite() && end > start) {
+        return Err(format!("{name} end must be finite and beyond its start"));
+    }
+    if !(0.0..=1.0).contains(&density) {
+        return Err(format!("{name} density must be from 0 to 1, got {density}"));
+    }
+    tone::check_positive(&format!("{name} falloff_exp"), f64::from(falloff_exp))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -164,6 +308,146 @@ mod tests {
         assert_eq!(fog.amount(200.0, 1.0), 0.0);
         assert!((fog.amount(600.0, 1.0) - 0.15).abs() < 1e-6);
         assert!((fog.amount(5_000.0, 1.0) - 0.6).abs() < 1e-6);
+    }
+
+    const AHEAD: Vec3 = [1.0, 0.0, 0.0];
+
+    fn room() -> FogArea {
+        FogArea {
+            density: 0.8,
+            end: 400.0,
+            ..FogArea::new([100.0, -50.0, 0.0], [300.0, 50.0, 200.0])
+        }
+    }
+
+    fn close(value: f64, wanted: f64) {
+        assert!((value - wanted).abs() < 1e-3, "{value} {wanted}");
+    }
+
+    #[test]
+    fn a_ray_counts_only_the_part_inside_the_box() {
+        let room = room();
+        let outside = [0.0, 0.0, 100.0];
+        close(room.travelled(outside, AHEAD, 1_000.0), 200.0);
+        close(room.travelled(outside, AHEAD, 250.0), 150.0);
+        close(room.travelled(outside, AHEAD, 100.0), 0.0);
+        close(room.travelled([200.0, 0.0, 100.0], AHEAD, 1_000.0), 100.0);
+        close(room.travelled([200.0, 0.0, 100.0], AHEAD, 60.0), 60.0);
+        close(room.travelled([400.0, 0.0, 100.0], AHEAD, 1_000.0), 0.0);
+        close(room.travelled([0.0, 80.0, 100.0], AHEAD, 1_000.0), 0.0);
+        close(
+            room.travelled([200.0, 0.0, 500.0], [0.0, 0.0, -1.0], 1_000.0),
+            200.0,
+        );
+        let slant = [0.6, 0.0, 0.8];
+        close(
+            room.travelled([100.0, 0.0, 0.0], slant, 1_000.0),
+            200.0 / 0.8,
+        );
+    }
+
+    #[test]
+    fn a_hidden_backside_lets_fog_run_on_to_the_surface() {
+        let hidden = FogArea {
+            show_backside_inside: false,
+            show_backside_outside: false,
+            ..room()
+        };
+        let (outside, inside) = ([0.0, 0.0, 100.0], [200.0, 0.0, 100.0]);
+        close(hidden.travelled(outside, AHEAD, 1_000.0), 900.0);
+        close(hidden.travelled(inside, AHEAD, 1_000.0), 1_000.0);
+        close(hidden.travelled(outside, [-1.0, 0.0, 0.0], 1_000.0), 0.0);
+        let half = FogArea {
+            show_backside_inside: true,
+            ..hidden
+        };
+        close(half.travelled(inside, AHEAD, 1_000.0), 100.0);
+        close(half.travelled(outside, AHEAD, 1_000.0), 900.0);
+    }
+
+    #[test]
+    fn walking_through_a_face_changes_the_amount_smoothly() {
+        let room = room();
+        for direction in [AHEAD, [-1.0, 0.0, 0.0], [0.6, 0.64, 0.48]] {
+            let at = |step: i32| {
+                let eye = [f64::from(step) * 0.5, 3.0, 90.0];
+                room.amount(eye, direction, 5_000.0)
+            };
+            for step in 0..800 {
+                let change = (at(step + 1) - at(step)).abs();
+                assert!(change < 0.003, "{direction:?} {step} {change}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_amount_follows_the_curve() {
+        let mut room = room();
+        let eye = [0.0, 0.0, 100.0];
+        close(room.amount(eye, AHEAD, 400.0), 0.4);
+        room.falloff_exp = 2.0;
+        close(room.amount(eye, AHEAD, 400.0), 0.2);
+        room.start = 200.0;
+        close(room.amount(eye, AHEAD, 400.0), 0.0);
+    }
+
+    #[test]
+    fn areas_are_sorted_from_the_eye_and_ties_keep_their_order() {
+        let near = room();
+        let far = FogArea {
+            min: [500.0, 0.0, 0.0],
+            max: [600.0, 10.0, 10.0],
+            ..near
+        };
+        let twin = FogArea {
+            color: [1.0; 3],
+            ..near
+        };
+        let off = FogArea {
+            density: 0.0,
+            ..near
+        };
+        let sorted = farthest_first(&[near, off, far, twin], [0.0; 3]);
+        assert_eq!(sorted, [far, near, twin]);
+        close(near.distance_from([0.0, 0.0, 100.0]), 100.0);
+        close(near.distance_from([200.0, 0.0, 100.0]), 0.0);
+    }
+
+    #[test]
+    fn a_core_box_becomes_a_fog_area_that_is_off() {
+        use tickora_core::fx::Fx;
+        let at = |x, y, z| Location::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
+        let area = FogArea::filling(&AreaBox::new(at(-10, 0, 5), at(20, 30, 40)));
+        assert_eq!(area.min, [-10.0, 0.0, 5.0]);
+        assert_eq!(area.max, [20.0, 30.0, 40.0]);
+        assert!(!area.active());
+        assert!(area.check().is_ok());
+    }
+
+    #[test]
+    fn fog_area_mistakes_are_errors() {
+        let changed = |change: fn(&mut FogArea)| {
+            let mut area = room();
+            change(&mut area);
+            check_fog_areas(&[area])
+        };
+        assert!(changed(|_| {}).is_ok());
+        assert!(changed(|a| a.max[1] = a.min[1]).is_err());
+        assert!(changed(|a| a.min[2] = f64::NEG_INFINITY).is_err());
+        assert!(changed(|a| a.max[0] = f64::NAN).is_err());
+        assert!(changed(|a| a.start = -1.0).is_err());
+        assert!(changed(|a| a.start = f64::NAN).is_err());
+        assert!(changed(|a| a.end = a.start).is_err());
+        assert!(changed(|a| a.density = 1.1).is_err());
+        assert!(changed(|a| a.falloff_exp = 0.0).is_err());
+        assert!(changed(|a| a.color[2] = -0.1).is_err());
+        assert!(check_fog_areas(&[room(); MAX_FOG_AREAS]).is_ok());
+        assert!(check_fog_areas(&[room(); MAX_FOG_AREAS + 1]).is_err());
+        let off = FogArea {
+            density: 0.0,
+            ..room()
+        };
+        assert!(check_fog_areas(&[off; 30]).is_ok());
     }
 
     #[test]
