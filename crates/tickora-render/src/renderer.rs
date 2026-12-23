@@ -516,6 +516,18 @@ pub struct Renderer {
     retained: Mutex<Retained>,
     info: AdapterInfo,
     one_frame_at_a_time: Mutex<()>,
+    software: bool,
+}
+
+static ONE_SOFTWARE_DEVICE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+struct FrameGuard<'a> {
+    _own: MutexGuard<'a, ()>,
+    _process: Option<MutexGuard<'static, ()>>,
+}
+
+fn unpoisoned(lock: &Mutex<()>) -> MutexGuard<'_, ()> {
+    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl Renderer {
@@ -532,6 +544,8 @@ impl Renderer {
             backend: raw.backend.to_str().to_string(),
             device_type: device_type(raw.device_type).to_string(),
         };
+        let software = raw.device_type == wgpu::DeviceType::Cpu;
+        let _loading = software.then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME));
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("tickora"),
             required_limits: wgpu::Limits::downlevel_defaults(),
@@ -555,6 +569,7 @@ impl Renderer {
             retained: Mutex::new(Retained::default()),
             info,
             one_frame_at_a_time: Mutex::new(()),
+            software,
         })
     }
 
@@ -976,10 +991,13 @@ impl Renderer {
         Ok(())
     }
 
-    fn lock_frame(&self) -> MutexGuard<'_, ()> {
-        self.one_frame_at_a_time
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    fn lock_frame(&self) -> FrameGuard<'_> {
+        FrameGuard {
+            _process: self
+                .software
+                .then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME)),
+            _own: unpoisoned(&self.one_frame_at_a_time),
+        }
     }
 
     fn gobo_view(

@@ -2,9 +2,9 @@ use tickora_mine::component::Generator;
 use tickora_mine::{Eye, Mine, creature, look};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
-const WIDTH: u32 = 320;
-const HEIGHT: u32 = 180;
-const HELD_FRAMES: usize = 40;
+const WIDTH: u32 = 160;
+const HEIGHT: u32 = 90;
+const HELD_FRAMES: usize = 32;
 
 fn renderer() -> Renderer {
     Renderer::new(AdapterChoice::from_env().unwrap()).unwrap()
@@ -26,7 +26,7 @@ fn walk(mine: &Mine) -> Vec<Scene3> {
         .collect();
     tiles
         .iter()
-        .step_by(tiles.len() / 12)
+        .step_by(tiles.len() / 6)
         .enumerate()
         .map(|(step, &tile)| {
             let at = grid.centre(tile);
