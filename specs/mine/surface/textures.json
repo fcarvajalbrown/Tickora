@@ -1,0 +1,19 @@
+{
+ "materials": {
+  "brick": {"kind": "brick", "seed": 11, "size": [256, 256], "colours": 96, "asset": "castle_brick_07", "normal_size": 256, "saturation": 0.62, "contrast": 1.1, "ao": 0.7, "tint": [0.80, 0.74, 0.70], "soot": 0.88, "specular": 0.03, "specular_power": 0.4},
+  "pale_boards": {"kind": "boards", "seed": 5, "size": [256, 256], "colours": 64, "asset": "rough_wood", "boards": 8, "tone": 0.14, "joint": 0.42, "dirt": 0.35, "saturation": 0.3, "contrast": 0.42, "tint": [1.62, 1.42, 0.92], "specular": 0.02, "specular_power": 0.35},
+  "grey_boards": {"kind": "boards", "seed": 8, "size": [256, 256], "colours": 64, "asset": "rough_wood", "boards": 8, "tone": 0.40, "joint": 0.30, "dirt": 0.45, "saturation": 0.6, "contrast": 1.15, "ao": 0.5, "tint": [0.80, 0.73, 0.66], "specular": 0.012, "specular_power": 0.3},
+  "desk": {"kind": "boards", "seed": 3, "size": [128, 128], "colours": 64, "asset": "rough_wood", "boards": 3, "tone": 0.2, "joint": 0.4, "dirt": 0.4, "saturation": 1.0, "contrast": 1.0, "tint": [0.74, 0.44, 0.32], "specular": 0.05, "specular_power": 0.5},
+  "earth": {"kind": "plain", "seed": 1, "size": [256, 256], "colours": 96, "asset": "rocks_ground_02", "saturation": 0.55, "contrast": 0.6, "ao": 0.5, "tint": [0.66, 0.54, 0.46], "specular": 0.012, "specular_power": 0.3},
+  "step": {"kind": "step", "seed": 9, "size": [256, 256], "colours": 48, "asset": "rock_face_03", "tile_m": 1.5, "ridge_m": 0.05, "saturation": 0.12, "contrast": 0.55, "tint": [0.98, 0.97, 0.95], "specular": 0.03, "specular_power": 0.4},
+  "beam": {"kind": "plain", "seed": 1, "turned": true, "size": [128, 128], "colours": 64, "asset": "rough_wood", "saturation": 0.75, "contrast": 1.3, "ao": 0.6, "tint": [0.92, 0.78, 0.62], "specular": 0.01, "specular_power": 0.3},
+  "cutwood": {"kind": "plain", "seed": 1, "size": [128, 128], "colours": 48, "asset": "rough_wood", "saturation": 0.5, "contrast": 0.8, "tint": [0.98, 0.90, 0.78], "specular": 0.012, "specular_power": 0.3},
+  "moss": {"kind": "moss", "seed": 21, "size": [128, 128], "colours": 48, "specular": 0.04, "specular_power": 0.5},
+  "lettered": {"kind": "lettered", "seed": 2, "size": [1024, 512], "colours": 64, "cap_m": 0.86, "letter_width": 0.62, "letter_gap": 0.13, "small_cap": 0.32, "word_gap_m": 0.2, "base_m": 2.75, "specular": 0.02, "specular_power": 0.35},
+  "facade": {"kind": "facade", "seed": 6, "size": [512, 1024], "colours": 224, "cap_m": 0.27, "letter_width": 0.60, "letter_gap": 0.15, "word_gap_m": 0.16, "specular": 0.02, "specular_power": 0.35},
+  "lamp_board": {"kind": "lamp_board", "seed": 4, "size": [512, 256], "colours": 48, "specular": 0.02, "specular_power": 0.35},
+  "ledger": {"kind": "ledger", "seed": 7, "size": [128, 128], "colours": 32, "specular": 0.01, "specular_power": 0.3},
+  "ember": {"kind": "ember", "seed": 13, "size": [128, 128], "colours": 64, "specular": 0.0, "specular_power": 0.3},
+  "pane": {"kind": "pane", "seed": 17, "size": [128, 128], "colours": 48, "panes": 4, "tints": [[74, 92, 108], [64, 78, 94], [78, 94, 106], [98, 88, 62]], "specular": 0.12, "specular_power": 0.7}
+ }
+}
