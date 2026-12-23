@@ -1,39 +1,29 @@
-use std::fs;
-use std::path::{Component, Path, PathBuf};
+use std::fs::{self, File};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
 use crate::host::Host;
+use crate::paths;
 use crate::scenario::{Batch, MAX_RUN_TICKS};
 use crate::session::Session;
 
 pub const LOG_EXTENSION: &str = "tkil";
 
-pub fn confined(path: &str) -> Result<PathBuf, String> {
-    let target = Path::new(path);
-    let inside = target
-        .components()
-        .all(|part| matches!(part, Component::Normal(_) | Component::CurDir));
-    if path.is_empty() || !inside {
-        return Err(format!(
-            "path {path:?} must be relative and stay inside the server's working directory"
-        ));
-    }
-    Ok(target.to_path_buf())
-}
-
-fn log_path(path: &str) -> Result<PathBuf, String> {
-    let target = confined(path)?;
+fn log_and_sidecar(path: &str) -> Result<(PathBuf, PathBuf), String> {
+    let target = paths::file(path)?;
     if target
         .extension()
         .is_none_or(|extension| extension != LOG_EXTENSION)
     {
         return Err(format!("path {path:?} must end in .{LOG_EXTENSION}"));
     }
-    Ok(target)
+    let sidecar = paths::file(&target.with_extension("txt").to_string_lossy())?;
+    Ok((target, sidecar))
 }
 
-fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub fn create(path: &Path) -> Result<File, String> {
     if let Some(parent) = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -41,7 +31,13 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
         fs::create_dir_all(parent)
             .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
     }
-    fs::write(path, bytes).map_err(|e| format!("cannot write {}: {e}", path.display()))
+    File::create(path).map_err(|e| format!("cannot write {}: {e}", path.display()))
+}
+
+pub fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    create(path)?
+        .write_all(bytes)
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -103,10 +99,10 @@ impl Summary {
 }
 
 pub fn save_log(session: &Session, path: &str) -> Result<Value, String> {
-    let target = log_path(path)?;
+    let (target, sidecar) = log_and_sidecar(path)?;
     let summary = Summary::of(session);
     write(&target, &session.host().input_log())?;
-    write(&target.with_extension("txt"), summary.to_text().as_bytes())?;
+    write(&sidecar, summary.to_text().as_bytes())?;
     Ok(json!({
         "host": session.name(),
         "path": path,
@@ -118,9 +114,9 @@ pub fn save_log(session: &Session, path: &str) -> Result<Value, String> {
 }
 
 pub fn load_session(session: &mut Session, path: &str, tick: Option<u64>) -> Result<Value, String> {
-    let target = log_path(path)?;
-    let text = String::from_utf8(read(&target.with_extension("txt"))?)
-        .map_err(|_| "the sidecar is not text".to_string())?;
+    let (target, sidecar) = log_and_sidecar(path)?;
+    let text =
+        String::from_utf8(read(&sidecar)?).map_err(|_| "the sidecar is not text".to_string())?;
     let summary = Summary::parse(&text)?;
     if let Some(host) = summary.host.as_deref().filter(|&h| h != session.name()) {
         return Err(format!(
@@ -173,7 +169,7 @@ fn replay(host: &mut dyn Host, batches: &[Batch], to: u64) -> Result<(), String>
 }
 
 pub fn export_scenario(session: &Session, path: &str, name: Option<&str>) -> Result<Value, String> {
-    let target = confined(path)?;
+    let target = paths::file(path)?;
     let host = session.host();
     let tick = host.tick();
     if tick > MAX_RUN_TICKS {
@@ -221,18 +217,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn paths_must_stay_inside_the_working_directory() {
-        for good in ["a.tkil", "./work/a.tkil", "work/sessions/1.tkil"] {
-            assert!(log_path(good).is_ok(), "{good}");
-        }
-        for bad in ["", "../a.tkil", "work/../../a.tkil", "/tmp/a.tkil"] {
-            assert!(confined(bad).is_err(), "{bad}");
-        }
-        assert!(log_path("a.txt").is_err());
-        if cfg!(windows) {
-            assert!(confined("C:\\a.tkil").is_err());
-            assert!(confined("C:a.tkil").is_err());
-        }
+    fn a_log_path_needs_its_extension_and_names_a_sidecar_beside_it() {
+        assert_eq!(
+            log_and_sidecar("work/a.tkil").unwrap(),
+            (PathBuf::from("work/a.tkil"), PathBuf::from("work/a.txt"))
+        );
+        assert!(log_and_sidecar("a.txt").is_err());
+        assert!(log_and_sidecar("../a.tkil").is_err());
     }
 
     #[test]

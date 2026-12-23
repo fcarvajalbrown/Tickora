@@ -137,4 +137,4 @@ Every assertion is evaluated; a run does not stop at the first failure.
 - `tickora_save_log` writes the recorded inputs to a `.tkil` file and a `.txt` beside it with the host, seed, ticks and hashes. The coal-mine game saves its sessions in the same format, under `work/sessions/`, without the host line.
 - `tickora_load_session` replays such a session on the active host, up to `tick` if given, and makes it the live simulation. `matches_recorded` compares the hashes when the whole session is replayed. A bug hit while playing the mine is loaded with a server started as `tickora-mine-mcp --host mine`.
 
-These three tools take only relative paths without `..`, resolved from the server's working directory. The check is on the path text, so a link inside that directory is followed. The `path` and `sheet` arguments of `tickora_screenshot` and `tickora_listen` and the `path` of `tickora_run_scenario` are not restricted.
+File arguments of the MCP tools are relative and stay inside the server's working directory, links included, and so do the golden folders a scenario names when it runs over MCP. The rules are in `docs/mcp.md`. The command line is not restricted.

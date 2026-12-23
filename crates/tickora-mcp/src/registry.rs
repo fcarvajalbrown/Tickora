@@ -56,6 +56,12 @@ impl Registry {
         self.entries.iter().map(|entry| entry.name.as_str())
     }
 
+    pub fn descriptions(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.entries
+            .iter()
+            .map(|entry| (entry.name.as_str(), entry.about.as_str()))
+    }
+
     pub fn default_name(&self) -> Option<&str> {
         self.names().next()
     }
