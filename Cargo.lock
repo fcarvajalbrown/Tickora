@@ -1851,6 +1851,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-assets"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "tickora-audio",
+ "tickora-core",
+ "tickora-mcp",
+ "tickora-mine",
+ "tickora-render",
+]
+
+[[package]]
 name = "tickora-audio"
 version = "0.7.0"
 dependencies = [

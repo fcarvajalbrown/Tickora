@@ -1,0 +1,303 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use tickora_assets::AssetSet;
+use tickora_audio::{Pick, Source};
+use tickora_core::input::InputLog;
+use tickora_core::rng::Rng;
+use tickora_core::sim::Runner;
+use tickora_mcp::{demo, lighting};
+use tickora_mine::creature::{self, Body};
+use tickora_mine::{Command, Eye, Grid, Mine, TILE_CM, look, objects, sounds};
+use tickora_render::{Image, Mesh, Scene3};
+
+const FADED_TEXTURES: [&str; 2] = ["gravel", "timber"];
+const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
+const MINE_MESHES: [&str; 30] = [
+    "ceiling_a",
+    "ceiling_b",
+    "floor_plain",
+    "floor_track",
+    "frame",
+    "fuel_can",
+    "generator",
+    "generator_led",
+    "generator_needle",
+    "generator_wheel",
+    "hand_can",
+    "hand_lamp",
+    "hand_lamp_flame",
+    "hand_reach",
+    "lamp",
+    "lamp_bulb",
+    "lift",
+    "monster_arm",
+    "monster_eye",
+    "monster_foot",
+    "monster_forearm",
+    "monster_hand",
+    "monster_head",
+    "monster_jaw",
+    "monster_shin",
+    "monster_thigh",
+    "monster_torso",
+    "wall_a",
+    "wall_b",
+    "wall_c",
+];
+
+fn folder(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../assets/gen")
+        .join(name)
+}
+
+fn loaded(name: &str) -> AssetSet {
+    AssetSet::from_folder(folder(name)).unwrap()
+}
+
+#[test]
+fn the_lighting_folder_gives_the_scene_the_lighting_host_embeds() {
+    let set = loaded("lighting");
+    let scene = lighting::scene3(0);
+    assert_eq!(set.instances().unwrap(), scene.instances);
+    for (name, frames) in &scene.gobos {
+        assert_eq!(set.gobo(name).unwrap(), frames, "{name}");
+    }
+    assert_eq!(scene.gobos.len(), 2);
+    assert_eq!(set.gobo("flicker").unwrap().len(), 4);
+}
+
+#[test]
+fn the_arena_folders_give_what_the_arena_embeds() {
+    let set = loaded("render_fixtures");
+    let scene = demo::Arena::new(1).scene3();
+    assert!(!scene.instances.is_empty());
+    for instance in &scene.instances {
+        assert_eq!(set.mesh(&instance.mesh.name).unwrap(), &instance.mesh);
+    }
+    for image in scene.textures.values() {
+        assert_eq!(&set.texture("checker").unwrap().image, image);
+    }
+    let sounds = loaded("audio");
+    for name in [demo::SPAWN_SOUND, demo::HIT_SOUND] {
+        let bank = demo::sound_bank();
+        let source = &bank.get(bank.id(name).unwrap()).unwrap().source;
+        assert_eq!(sounds.recordings(name).unwrap(), takes(source), "{name}");
+    }
+}
+
+fn takes(source: &Source) -> Vec<Arc<[i32]>> {
+    match source {
+        Source::Pcm { samples, .. } => vec![samples.clone()],
+        Source::Takes { takes, .. } => takes.to_vec(),
+        other => panic!("{other:?} is not recorded"),
+    }
+}
+
+#[test]
+fn the_mine_folder_gives_every_sound_the_mine_embeds() {
+    let set = loaded("mine");
+    let bank = sounds::sound_bank();
+    for name in sounds::LOOPS.into_iter().chain(sounds::ONE_SHOTS) {
+        let recording = match name {
+            sounds::WINCH_LOOP => sounds::GENERATOR_LOOP,
+            sounds::WIND_RATCHET => sounds::LAMP_CLICK,
+            own => own,
+        };
+        let embedded = &bank.get(bank.id(name).unwrap()).unwrap().source;
+        let source = set.sound_source(recording, Pick::NoRepeats(2)).unwrap();
+        assert!(source == *embedded, "{name}");
+    }
+}
+
+fn played(steps: &[(u32, Vec<Command>)]) -> Runner<Mine> {
+    let grid = Grid::parse(SHAFT).unwrap();
+    let mut runner = Runner::new(Mine::with_grid(grid, Rng::from_seed(1)), 1);
+    let mut log = InputLog::new();
+    for (count, commands) in steps {
+        for &command in commands {
+            log.push(runner.tick(), command);
+        }
+        for _ in 0..*count {
+            runner.step(&log);
+        }
+    }
+    runner
+}
+
+fn mine_scenes() -> Vec<Scene3> {
+    let walk = |forward| Command::Move { forward, right: 0 };
+    let west = Command::Look {
+        yaw: -9_000,
+        pitch: 0,
+    };
+    let fetch_and_pour = [
+        (40, vec![west, Command::Lamp, walk(1)]),
+        (1, vec![walk(0), Command::Use]),
+        (40, vec![walk(-1)]),
+        (1, vec![walk(0), Command::Use]),
+    ];
+    let mut scenes = Vec::new();
+    for steps in 1..=fetch_and_pour.len() {
+        let runner = played(&fetch_and_pour[..steps]);
+        let mine = runner.sim();
+        scenes.push(look::scene3(mine, runner.tick(), look::eye(mine)));
+    }
+    let mine = Mine::new(7);
+    let tile = f64::from(TILE_CM);
+    let grid = mine.grid();
+    for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+        let location = [
+            (f64::from(open.column) + 0.5) * tile,
+            (f64::from(open.row) + 0.5) * tile,
+            170.0,
+        ];
+        for heading in 0..4 {
+            let eye = Eye {
+                location,
+                yaw: f64::from(heading) * 90.0,
+                pitch: 0.0,
+            };
+            scenes.push(look::scene3(&mine, 0, eye));
+        }
+    }
+    let body = Body::of(&mine, 0, [0.0, 0.0, 170.0]);
+    if let Some(scene) = scenes.last_mut() {
+        creature::appear(scene, &body);
+    }
+    scenes
+}
+
+fn same_surface(own: &Mesh, embedded: &Mesh) {
+    let name = &own.name;
+    let posed = name.starts_with("hand_") || name == "fuel_can";
+    assert_eq!(own.primitives.len(), embedded.primitives.len(), "{name}");
+    for (own, embedded) in own.primitives.iter().zip(&embedded.primitives) {
+        assert_eq!(own.material, embedded.material, "{name}");
+        assert!(own.uvs == embedded.uvs, "{name}");
+        assert!(own.indices == embedded.indices, "{name}");
+        assert_eq!(own.positions.len(), embedded.positions.len(), "{name}");
+        let map = |mesh: &tickora_render::Primitive| {
+            mesh.normal_map.as_ref().map(|map| map.image.clone())
+        };
+        assert!(map(own) == map(embedded), "{name}");
+        assert!(posed || own.positions == embedded.positions, "{name}");
+    }
+}
+
+#[test]
+fn the_mine_folder_gives_every_mesh_the_mine_draws() {
+    let set = loaded("mine");
+    let mut seen = BTreeSet::new();
+    let mut identical = BTreeSet::new();
+    let mut checked = BTreeSet::new();
+    let scenes = mine_scenes();
+    for instance in scenes.iter().flat_map(|scene| &scene.instances) {
+        let mesh = &instance.mesh;
+        if !checked.insert(Arc::as_ptr(mesh)) {
+            continue;
+        }
+        let own = set.mesh(&mesh.name).unwrap();
+        same_surface(own, mesh);
+        seen.insert(mesh.name.as_str());
+        if own == mesh {
+            identical.insert(mesh.name.as_str());
+        }
+    }
+    println!("{} seen, identical: {identical:?}", seen.len());
+    for name in MINE_MESHES {
+        assert!(seen.contains(name), "{name} never appears");
+        let altered = name.starts_with("hand_") || name.starts_with("monster_");
+        assert!(altered || identical.contains(name), "{name}");
+    }
+}
+
+#[test]
+fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
+    let set = loaded("mine");
+    let embedded = objects::load(&mut Vec::new());
+    for mesh in [
+        &embedded.generator,
+        &embedded.wheel,
+        &embedded.needle,
+        &embedded.status_lamp,
+        &embedded.fuel_can,
+        &embedded.lift,
+    ] {
+        assert!(set.mesh(&mesh.name).unwrap() == mesh, "{}", mesh.name);
+    }
+    let mut maps: Vec<&Arc<Image>> = Vec::new();
+    for primitive in set.meshes.values().flat_map(|mesh| &mesh.primitives) {
+        let Some(map) = &primitive.normal_map else {
+            continue;
+        };
+        match maps.iter().find(|known| ***known == map.image) {
+            Some(known) => assert!(Arc::ptr_eq(known, &map.image), "{}", primitive.material),
+            None => maps.push(&map.image),
+        }
+    }
+    for map in set.normal_maps.values() {
+        let twin = maps.iter().find(|known| ***known == *map);
+        assert!(twin.is_none_or(|known| Arc::ptr_eq(known, map)));
+    }
+    assert!(!maps.is_empty());
+}
+
+#[test]
+fn the_mine_folder_gives_every_texture_the_mine_embeds() {
+    let set = loaded("mine");
+    let mut embedded: BTreeMap<String, Arc<Image>> = BTreeMap::new();
+    for scene in mine_scenes() {
+        embedded.extend(scene.textures);
+    }
+    assert!(embedded.len() >= 18, "{}", embedded.len());
+    for (name, image) in &embedded {
+        let own = &set.texture(name).unwrap().image;
+        if FADED_TEXTURES.contains(&name.as_str()) {
+            assert!(faded_from(own, image), "{name}");
+        } else {
+            assert!(own == image, "{name}");
+        }
+    }
+}
+
+fn faded_from(own: &Image, faded: &Image) -> bool {
+    let grey =
+        |p: &[u8]| (54 * i32::from(p[0]) + 183 * i32::from(p[1]) + 19 * i32::from(p[2])) / 256;
+    own.width == faded.width
+        && own.height == faded.height
+        && own
+            .pixels
+            .chunks_exact(4)
+            .zip(faded.pixels.chunks_exact(4))
+            .all(|(own, faded)| {
+                let grey = grey(own);
+                own[3] == faded[3]
+                    && (0..3).all(|channel| {
+                        let from = i32::from(own[channel]);
+                        (from.min(grey)..=from.max(grey)).contains(&i32::from(faded[channel]))
+                    })
+            })
+}
+
+#[test]
+fn every_file_decodes_to_the_same_content_as_through_the_engine_readers() {
+    for name in ["mine", "lighting", "render_fixtures"] {
+        let set = loaded(name);
+        for (mesh, own) in &set.meshes {
+            let bytes = fs::read(folder(name).join(format!("meshes/{mesh}.glb"))).unwrap();
+            assert!(**own == Mesh::from_glb(mesh, &bytes).unwrap(), "{mesh}");
+        }
+        for (texture, own) in &set.textures {
+            let bytes = fs::read(folder(name).join(format!("textures/{texture}.png"))).unwrap();
+            assert!(*own.image == Image::from_png(&bytes).unwrap(), "{texture}");
+        }
+        for (map, own) in &set.normal_maps {
+            let bytes = fs::read(folder(name).join(format!("normals/{map}.png"))).unwrap();
+            assert!(**own == Image::from_png(&bytes).unwrap(), "{map}");
+        }
+    }
+}
