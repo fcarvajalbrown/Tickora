@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- MCP tools `tickora_save_log`, `tickora_load_session` and `tickora_export_scenario`, and `--host <name>` to serve any registered host live.
 - Canary logo in `assets/brand/`: SVG, `.ico`, favicon and PNG sizes, exported by `tools/icon/render_icon.py`. The Windows `tickora-mcp.exe` carries the icon.
 - Playable coal mine (`docs/design/phase-9-playable-mine.md`): `cargo run --release -p coal-mine` opens a first-person game with a lamp, a monster that comes to noise and hunts on sight, a generator that burns limited fuel, a lift to reach and restart. Sessions are saved and `--replay` checks them against their hashes.
 - `tickora-mine`, the mine's deterministic rules, meshes, lights and sounds, and the `"host": "mine"` scenario host with seven scenarios.

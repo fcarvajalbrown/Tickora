@@ -10,7 +10,7 @@ use tickora_audio::{
 use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::input::{InputEvent, InputLog};
+use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::sim::{Runner, Sim};
@@ -21,7 +21,8 @@ use tickora_render::{
     Scene3, ViewMode,
 };
 
-use crate::host::Host;
+use crate::host::{self, Host};
+use crate::scenario::Batch;
 
 pub const BACKGROUND: Color = [24, 24, 28, 255];
 pub const GRID_LINE: Color = [48, 48, 56, 255];
@@ -131,6 +132,35 @@ impl Command {
             other => Err(format!(
                 "unknown input type {other:?}; expected \"spawn\" or \"damage\""
             )),
+        }
+    }
+}
+
+impl InputCodec for Command {
+    fn encode(&self, out: &mut Vec<u8>) {
+        match *self {
+            Command::Spawn => out.push(0),
+            Command::Damage(amount) => {
+                out.push(1);
+                out.extend_from_slice(&amount.to_le_bytes());
+            }
+        }
+    }
+
+    fn decode(bytes: &[u8]) -> Option<Self> {
+        match *bytes {
+            [0] => Some(Command::Spawn),
+            [1, a, b, c, d] => Some(Command::Damage(u32::from_le_bytes([a, b, c, d]))),
+            _ => None,
+        }
+    }
+}
+
+impl Command {
+    pub fn to_json(self) -> Value {
+        match self {
+            Command::Spawn => json!({ "type": "spawn" }),
+            Command::Damage(amount) => json!({ "type": "damage", "amount": amount }),
         }
     }
 }
@@ -559,6 +589,14 @@ impl Host for ArenaHost {
 
     fn audio(&self) -> &Capture {
         &self.capture
+    }
+
+    fn input_log(&self) -> Vec<u8> {
+        self.log.to_bytes()
+    }
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String> {
+        host::batches(bytes, |command: &Command| command.to_json())
     }
 
     fn replay_audio(

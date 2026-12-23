@@ -229,7 +229,7 @@ fn reset_returns_to_a_fresh_run() {
 }
 
 #[test]
-fn tools_list_exposes_the_nine_tools_with_object_schemas() {
+fn tools_list_exposes_the_twelve_tools_with_object_schemas() {
     let mut script = Script::new(Era::Modern);
     script.request("tools/list", json!({}));
     let replies = script.run(0);
@@ -249,6 +249,9 @@ fn tools_list_exposes_the_nine_tools_with_object_schemas() {
             "tickora_run_scenario",
             "tickora_screenshot",
             "tickora_listen",
+            "tickora_save_log",
+            "tickora_load_session",
+            "tickora_export_scenario",
         ]
     );
     for tool in tools {

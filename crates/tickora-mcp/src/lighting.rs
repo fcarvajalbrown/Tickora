@@ -7,7 +7,7 @@ use tickora_audio::{AudioFormat, Block, Capture, MixGraph, Mixer, SoundBank};
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::input::{InputEvent, InputLog};
+use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::sim::{Runner, Sim};
@@ -18,7 +18,8 @@ use tickora_render::{
 };
 
 use crate::demo::{BACKGROUND, EXPOSURE, EYE_HEIGHT_CM, WHITE_POINT};
-use crate::host::Host;
+use crate::host::{self, Host};
+use crate::scenario::Batch;
 
 pub const AMBIENT: [f32; 3] = [0.05, 0.05, 0.05];
 pub const LIGHT_INTENSITY: f32 = 4.0;
@@ -70,6 +71,18 @@ const FLICKER_PNGS: [&[u8]; 4] = [
     include_bytes!("../../../assets/gen/lighting/gobos/flicker_3.png"),
 ];
 
+pub enum NoInput {}
+
+impl InputCodec for NoInput {
+    fn encode(&self, _out: &mut Vec<u8>) {
+        match *self {}
+    }
+
+    fn decode(_bytes: &[u8]) -> Option<Self> {
+        None
+    }
+}
+
 pub struct Lighting {
     ticks: u64,
     world: World,
@@ -95,9 +108,9 @@ impl Default for Lighting {
 }
 
 impl Sim for Lighting {
-    type Input = ();
+    type Input = NoInput;
 
-    fn step(&mut self, _tick: u64, _inputs: &[InputEvent<()>], _rng: &mut Rng) {
+    fn step(&mut self, _tick: u64, _inputs: &[InputEvent<NoInput>], _rng: &mut Rng) {
         self.ticks += 1;
     }
 
@@ -109,7 +122,7 @@ impl Sim for Lighting {
 pub struct LightingHost {
     seed: u64,
     runner: Runner<Lighting>,
-    log: InputLog<()>,
+    log: InputLog<NoInput>,
     mixer: Mixer,
     capture: Capture,
 }
@@ -175,6 +188,14 @@ impl Host for LightingHost {
 
     fn audio(&self) -> &Capture {
         &self.capture
+    }
+
+    fn input_log(&self) -> Vec<u8> {
+        self.log.to_bytes()
+    }
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String> {
+        host::batches(bytes, |input: &NoInput| match *input {})
     }
 
     fn replay_audio(

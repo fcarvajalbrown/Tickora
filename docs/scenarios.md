@@ -102,7 +102,7 @@ The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp
 
 ## Hosts and binaries
 
-A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
+A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. Besides stepping, hashing and rendering it returns its input log as bytes and reads one back as inputs (`input_log`, `read_log`; `tickora_mcp::host::batches` does the reading for any `InputCodec` command). `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
 
 A game gets the MCP server and the scenario CLI with a binary of its own:
 
@@ -130,3 +130,11 @@ With no arguments the binary serves MCP on stdio with the default host; `--host 
 - MCP: `tickora_run_scenario` with exactly one of `path` (relative to the server's working directory) or `scenario` (the object inline). It runs on a fresh simulation of the scenario's `host` and leaves the live one untouched. A failed assertion is a normal result with `passed: false`; a malformed scenario is a tool error.
 
 Every assertion is evaluated; a run does not stop at the first failure.
+
+## From a live run
+
+- `tickora_export_scenario` writes the live run as a scenario file: its host, seed, every recorded input, `run_to` at the current tick, and assertions of the state hash, replay hash and audio hash of the whole run. `tickora_run_scenario` on the same path proves it replays. Add assertions about what the run shows before keeping the file as a test.
+- `tickora_save_log` writes the recorded inputs to a `.tkil` file and a `.txt` beside it with the host, seed, ticks and hashes. The coal-mine game saves its sessions in the same format, under `work/sessions/`, without the host line.
+- `tickora_load_session` replays such a session on the active host, up to `tick` if given, and makes it the live simulation. `matches_recorded` compares the hashes when the whole session is replayed. A bug hit while playing the mine is loaded with a server started as `tickora-mine-mcp --host mine`.
+
+These three tools take only relative paths without `..`, resolved from the server's working directory. The check is on the path text, so a link inside that directory is followed. The `path` and `sheet` arguments of `tickora_screenshot` and `tickora_listen` and the `path` of `tickora_run_scenario` are not restricted.

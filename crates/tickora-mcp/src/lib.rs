@@ -6,6 +6,7 @@ pub mod host;
 pub mod jsonrpc;
 pub mod lighting;
 pub mod registry;
+pub mod saved;
 pub mod scenario;
 pub mod server;
 pub mod session;

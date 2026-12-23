@@ -3,6 +3,8 @@ use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
+use tickora_mcp::host;
+use tickora_mcp::scenario::Batch;
 use tickora_mcp::{Host, Registry};
 use tickora_mine::command::MAX_LOOK;
 use tickora_mine::{Command, Mine, look, sounds};
@@ -209,6 +211,14 @@ impl Host for MineHost {
 
     fn audio(&self) -> &Capture {
         &self.capture
+    }
+
+    fn input_log(&self) -> Vec<u8> {
+        self.log.to_bytes()
+    }
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String> {
+        host::batches(bytes, |command: &Command| to_json(*command))
     }
 
     fn replay_audio(

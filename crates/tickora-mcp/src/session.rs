@@ -32,4 +32,8 @@ impl Session {
     pub fn host_mut(&mut self) -> &mut dyn Host {
         self.host.as_mut()
     }
+
+    pub fn replace_host(&mut self, host: Box<dyn Host>) {
+        self.host = host;
+    }
 }

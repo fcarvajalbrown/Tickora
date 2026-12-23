@@ -3,9 +3,11 @@ use std::io::Write;
 use serde_json::Value;
 use tickora_audio::{Block, Capture, Mixer, wav};
 use tickora_core::ecs::World;
+use tickora_core::input::{InputCodec, InputLog};
 use tickora_render::{Scene, Scene3, ViewMode, Viewport};
 
 use crate::demo::BACKGROUND;
+use crate::scenario::Batch;
 
 pub trait Host {
     fn input_schema(&self) -> Value;
@@ -40,11 +42,34 @@ pub trait Host {
 
     fn audio(&self) -> &Capture;
 
+    fn input_log(&self) -> Vec<u8>;
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String>;
+
     fn replay_audio(
         &self,
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String>;
+}
+
+pub fn batches<I: InputCodec>(
+    bytes: &[u8],
+    to_json: impl Fn(&I) -> Value,
+) -> Result<Vec<Batch>, String> {
+    let log = InputLog::<I>::from_bytes(bytes).map_err(|e| e.to_string())?;
+    let mut batches: Vec<Batch> = Vec::new();
+    for event in log.events() {
+        let input = to_json(&event.input);
+        match batches.last_mut() {
+            Some(batch) if batch.at == event.tick => batch.inputs.push(input),
+            _ => batches.push(Batch {
+                at: event.tick,
+                inputs: vec![input],
+            }),
+        }
+    }
+    Ok(batches)
 }
 
 pub fn write_wav<H: Host + ?Sized>(

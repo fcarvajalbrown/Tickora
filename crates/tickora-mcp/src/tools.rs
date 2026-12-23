@@ -9,7 +9,7 @@ use crate::host::Host;
 use crate::jsonrpc::RpcError;
 use crate::registry::Registry;
 use crate::session::Session;
-use crate::{base64, hearing, scenario, shot};
+use crate::{base64, hearing, saved, scenario, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
@@ -114,6 +114,27 @@ pub fn definitions(session: &Session) -> Value {
             }),
             &[],
         ),
+        tool(
+            "tickora_save_log",
+            "Save the live run's recorded inputs as a session: the input log at path, which must end in .tkil, and beside it a .txt with the host, seed, ticks and hashes, the format the coal-mine game writes and replays. Without stepping. path must be relative and stay inside the server's working directory.",
+            json!({ "path": { "type": "string" } }),
+            &["path"],
+        ),
+        tool(
+            "tickora_load_session",
+            "Replace the live simulation with a saved session (the .tkil and its .txt, from tickora_save_log or the coal-mine game), replayed on the active host up to tick, default every recorded tick. matches_recorded says whether the replay reached the saved state and replay hashes, and is null for an earlier tick. A failed load leaves the live simulation as it was. path must be relative and stay inside the server's working directory.",
+            json!({
+                "path": { "type": "string" },
+                "tick": { "type": "integer", "minimum": 0, "maximum": scenario::MAX_RUN_TICKS },
+            }),
+            &["path"],
+        ),
+        tool(
+            "tickora_export_scenario",
+            "Write the live run as a scenario file: host, seed, every recorded input, and assertions of the state, replay and audio hashes at the current tick. Prove it with tickora_run_scenario on the same path. path must be relative and stay inside the server's working directory.",
+            json!({ "path": { "type": "string" }, "name": { "type": "string" } }),
+            &["path"],
+        ),
     ])
 }
 
@@ -139,6 +160,9 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
         "tickora_run_scenario" => run_scenario(session.registry(), args).map(plain),
         "tickora_screenshot" => screenshot(session.host(), args),
         "tickora_listen" => listen(session.host(), args),
+        "tickora_save_log" => save_log(session, args).map(plain),
+        "tickora_load_session" => load_session(session, args).map(plain),
+        "tickora_export_scenario" => export_scenario(session, args).map(plain),
         _ => return Err(RpcError::invalid_params(format!("unknown tool {name}"))),
     };
     Ok(match outcome {
@@ -431,6 +455,25 @@ fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String
         |png| json!({ "type": "image", "data": base64::encode(&png), "mimeType": "image/png" }),
     );
     Ok((structured, image))
+}
+
+fn save_log(session: &Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path"])?;
+    let path: String = required(args, "path")?;
+    saved::save_log(session, &path)
+}
+
+fn load_session(session: &mut Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path", "tick"])?;
+    let path: String = required(args, "path")?;
+    saved::load_session(session, &path, typed(args, "tick")?)
+}
+
+fn export_scenario(session: &Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path", "name"])?;
+    let path: String = required(args, "path")?;
+    let name: Option<String> = typed(args, "name")?;
+    saved::export_scenario(session, &path, name.as_deref())
 }
 
 fn entity_json(entity: Entity) -> Value {
