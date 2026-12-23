@@ -321,16 +321,15 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
         ("fog and one area", fog, vec![everywhere]),
         ("fog and 8 areas", fog, full),
     ];
+    let room = scene(&IN_THE_ROOM)?;
     let scenes: Vec<Scene3> = variants
         .iter()
-        .map(|(_, fog, fog_areas)| {
-            scene(&IN_THE_ROOM).map(|scene| Scene3 {
-                fog: *fog,
-                fog_areas: fog_areas.clone(),
-                ..scene
-            })
+        .map(|(_, fog, fog_areas)| Scene3 {
+            fog: *fog,
+            fog_areas: fog_areas.clone(),
+            ..room.clone()
         })
-        .collect::<Result<_, _>>()?;
+        .collect();
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(width, height)?;
     let mut times = vec![Vec::with_capacity(rounds); scenes.len()];
