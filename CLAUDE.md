@@ -1,9 +1,5 @@
 # Tickora
 
-## Handoff
-
-- Before anything else, read `HANDOFF.md` in this folder and tell Felipe in a few lines where the work stands. Once read, delete `HANDOFF.md` and this whole section, then commit and push.
-
 Read `PRD.md` first.
 
 ## Goal
