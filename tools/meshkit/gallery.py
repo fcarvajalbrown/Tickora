@@ -249,7 +249,7 @@ def swerve(p):
     alongs = [-HALF + 2 * HALF * k / 6 for k in range(7)]
     for side in (-0.3, 0.3):
         for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
-            stations = [[(x, middle(x) + side + y, z) for y, z in ((-width, low), (-width, high), (width, high), (width, low))] for x in alongs]
+            stations = [[(x, middle(x) + side + y, z) for y, z in ((width, low), (width, high), (-width, high), (-width, low))] for x in alongs]
             prism(mesh, material, stations)
     for k in range(5):
         x = -HALF + 0.3 + 0.6 * k
@@ -270,7 +270,7 @@ def curve(p):
 
     for radius in (1.2, 1.8):
         for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
-            stations = [[point(a, radius + width, low), point(a, radius + width, high), point(a, radius - width, high), point(a, radius - width, low)] for a in angles]
+            stations = [[point(a, radius - width, low), point(a, radius - width, high), point(a, radius + width, high), point(a, radius + width, low)] for a in angles]
             prism(mesh, material, stations)
     for k in range(4):
         angle = math.radians(-90.0 + 90.0 * (k + 0.5) / 4 + rng.uniform(-3, 3))
