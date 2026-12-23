@@ -26,12 +26,20 @@ impl Tile {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Floor {
+    Level(i32),
+    Slope,
+    LikeNeighbour,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cell {
     pub symbol: u8,
     pub blocks_walking: bool,
     pub blocks_sight: bool,
     pub marks: &'static [&'static str],
     pub exactly_one: bool,
+    pub floor: Floor,
 }
 
 impl Cell {
@@ -42,6 +50,7 @@ impl Cell {
             blocks_sight: false,
             marks: &[],
             exactly_one: false,
+            floor: Floor::Level(0),
         }
     }
 
@@ -74,6 +83,27 @@ impl Cell {
     pub const fn exactly_one(self) -> Cell {
         Cell {
             exactly_one: true,
+            ..self
+        }
+    }
+
+    pub const fn at_height(self, cm: i32) -> Cell {
+        Cell {
+            floor: Floor::Level(cm),
+            ..self
+        }
+    }
+
+    pub const fn sloping(self) -> Cell {
+        Cell {
+            floor: Floor::Slope,
+            ..self
+        }
+    }
+
+    pub const fn level_with_neighbour(self) -> Cell {
+        Cell {
+            floor: Floor::LikeNeighbour,
             ..self
         }
     }
@@ -182,6 +212,18 @@ impl Grid {
     pub fn with_origin_row(mut self, row: i32) -> Grid {
         self.origin_row = row;
         self
+    }
+
+    pub fn origin_row(&self) -> i32 {
+        self.origin_row
+    }
+
+    pub fn closed_off(&self, symbol: u8, shut: impl Fn(Tile) -> bool) -> Result<Grid, String> {
+        let mut grid = self.clone();
+        for tile in self.tiles().filter(|tile| shut(*tile)) {
+            grid.set_cell(tile, symbol)?;
+        }
+        Ok(grid)
     }
 
     pub fn rows(&self) -> i32 {
@@ -297,6 +339,60 @@ impl Grid {
     pub fn tile_at(&self, x: Fx, y: Fx) -> Tile {
         let index = |v: Fx| v.floor_to_int().div_euclid(i64::from(self.tile_cm())) as i32;
         Tile::new(self.origin_row - index(x), index(y))
+    }
+
+    pub fn floor_height(&self, x: Fx, y: Fx) -> Fx {
+        let tile = self.tile_at(x, y);
+        match self.kind(tile).floor {
+            Floor::Level(cm) => Fx::from_int(cm),
+            Floor::Slope => self.slope_height(tile, x, y),
+            Floor::LikeNeighbour => tile
+                .neighbours()
+                .into_iter()
+                .find(|next| {
+                    !self.blocks_walking(*next) && self.kind(*next).floor != Floor::LikeNeighbour
+                })
+                .map_or(Fx::ZERO, |next| {
+                    let centre = self.centre(next);
+                    let half = Fx::from_int(self.tile_cm() / 2);
+                    let inside = |value: Fx, middle: Fx| {
+                        value.clamp(middle - half, middle + half - Fx::EPSILON)
+                    };
+                    self.floor_height(inside(x, centre.x), inside(y, centre.y))
+                }),
+        }
+    }
+
+    fn slope_height(&self, tile: Tile, x: Fx, y: Fx) -> Fx {
+        let size = i128::from(self.tile_cm()) * i128::from(Fx::ONE.raw());
+        let along_x = i128::from(self.origin_row - tile.row + 1) * size - i128::from(x.raw());
+        let along_y = i128::from(y.raw()) - i128::from(tile.column) * size;
+        let mut only_end = None;
+        for (rows, columns, into) in [(1, 0, along_x), (0, 1, along_y)] {
+            let before = self.end_of_slope(tile, -rows, -columns);
+            let after = self.end_of_slope(tile, rows, columns);
+            if let (Some((from, back)), Some((to, ahead))) = (before, after) {
+                let length = (back + ahead - 1) * size;
+                let done = (back - 1) * size + into;
+                let rise = i128::from(to - from) * i128::from(Fx::ONE.raw());
+                return Fx::from_int(from) + Fx::from_raw((rise * done / length) as i64);
+            }
+            only_end = only_end.or(before).or(after);
+        }
+        only_end.map_or(Fx::ZERO, |(height, _)| Fx::from_int(height))
+    }
+
+    fn end_of_slope(&self, from: Tile, rows: i32, columns: i32) -> Option<(i32, i128)> {
+        let mut tile = from;
+        let mut steps = 0;
+        while self.kind(tile).floor == Floor::Slope {
+            tile = Tile::new(tile.row + rows, tile.column + columns);
+            steps += 1;
+        }
+        match self.kind(tile).floor {
+            Floor::Level(height) if !self.blocks_walking(tile) => Some((height, steps)),
+            _ => None,
+        }
     }
 
     pub fn line_clear(&self, a: &Location, b: &Location) -> bool {
@@ -426,7 +522,7 @@ impl Grid {
 mod tests {
     use super::*;
 
-    const CELLS: [Cell; 7] = [
+    const CELLS: [Cell; 10] = [
         Cell::open(b'_'),
         Cell::wall(b'X'),
         Cell::solid(b'='),
@@ -434,6 +530,9 @@ mod tests {
         Cell::wall(b'D').marked(&["door"]),
         Cell::open(b'd').marked(&["door", "way"]),
         Cell::open(b'@').marked(&["start"]).exactly_one(),
+        Cell::open(b'/').sloping(),
+        Cell::solid(b'|').level_with_neighbour(),
+        Cell::open(b'^').at_height(300),
     ];
 
     fn grid(text: &str) -> Grid {
@@ -533,6 +632,46 @@ mod tests {
             &after.centre(Tile::new(0, 2)),
             &after.centre(Tile::new(2, 2))
         ));
+    }
+
+    #[test]
+    fn a_ramp_joins_the_level_floors_at_its_ends_and_a_rail_beside_it_follows() {
+        let height = |grid: &Grid, x: i32, y: i32| {
+            grid.floor_height(Fx::from_int(x), Fx::from_int(y)).to_f64()
+        };
+        let down = grid("@X\n/|\n/|\n^|");
+        for (x, expected) in [
+            (700, 0.0),
+            (600, 0.0),
+            (500, 75.0),
+            (300, 225.0),
+            (199, 300.0),
+        ] {
+            assert!((height(&down, x, 100) - expected).abs() < 1e-6, "{x}");
+        }
+        assert_eq!(height(&down, 500, 300), 75.0);
+        assert_eq!(height(&down, 250, 399), 262.5);
+        assert_eq!(height(&down, 50, 300), 300.0);
+        let up = grid("^X\n/X\n@X");
+        assert_eq!(height(&up, 350, 100), 225.0);
+        let sideways = grid("@//^");
+        assert_eq!(height(&sideways, 100, 300), 75.0);
+        assert_eq!(height(&sideways, 100, 500), 225.0);
+        assert_eq!(height(&grid("@X\n^X\n/X"), 100, 100), 300.0);
+        assert_eq!(height(&grid("@X/"), 100, 500), 0.0);
+        assert_eq!(height(&grid("@X|"), 100, 500), 0.0);
+        let shifted = grid("@X\n/X\n^X").with_origin_row(0);
+        assert_eq!(height(&shifted, -100, 100), 150.0);
+    }
+
+    #[test]
+    fn a_grid_closed_off_for_someone_leaves_the_first_one_open() {
+        let whole = grid("@__\n___");
+        let part = whole.closed_off(b'X', |tile| tile.row == 1).unwrap();
+        assert!(part.blocks_sight(Tile::new(1, 0)));
+        assert!(!part.blocks_walking(Tile::new(0, 2)));
+        assert_eq!(whole.changed().count(), 0);
+        assert!(whole.closed_off(b'?', |_| true).is_err());
     }
 
     #[test]
