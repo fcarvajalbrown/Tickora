@@ -6,6 +6,7 @@ import numpy as np
 import meshkit as mk
 
 HALF = 1.5
+WALL_COLUMNS = 8
 WALL_ROWS = (0.0, 0.62, 1.24, 1.3, 1.55, 1.63, 2.04, 2.5)
 WALL_EDGE = (0.0,) * len(WALL_ROWS)
 WALL_RELIEF = ((0.0, 0.0), (0.0, 0.09), (0.0, 0.05), (0.07, 0.1), (0.04, 0.09), (0.0, 0.03), (0.0, 0.1), (0.0, 0.0))
@@ -63,42 +64,47 @@ def lump(mesh, material, rng, at, size):
     return mesh.add(material, mk.orient_away(triangles, np.tile(corners.mean(axis=0), (4, 1))))
 
 
+def band_thickness(rng, columns, pinches):
+    centres = [rng.uniform(1.5, columns - 1.5) for _ in range(pinches)]
+    thickness = []
+    for i in range(columns + 1):
+        closeness = max((math.exp(-((i - centre) / 1.8) ** 2) for centre in centres), default=0.0)
+        thickness.append(1.0 - 0.66 * closeness)
+    return thickness
+
+
 def wall(p):
     rng = random.Random(int(p["seed"]))
-    columns = 5
-    thin = set(rng.sample(range(1, columns), int(p.get("thin", 1))))
-    olive = set(rng.sample(range(columns), int(p.get("olive", 1))))
+    columns = WALL_COLUMNS
+    thickness = band_thickness(rng, columns, int(p.get("thin", 1)))
+    band = "olive" if p.get("olive") else "pale"
     grid = []
     for i in range(columns + 1):
         edge = i in (0, columns)
         y = -HALF + 2 * HALF * i / columns
-        if not edge:
-            y += rng.uniform(-0.17, 0.17)
         heights = list(WALL_ROWS)
         depths = list(WALL_EDGE)
         if not edge:
+            y += rng.uniform(-0.11, 0.11)
             depths = [rng.uniform(low, high) for low, high in WALL_RELIEF]
             heights[1] += rng.uniform(-0.25, 0.25)
-            heights[2] += rng.uniform(-0.04, 0.03)
-            heights[3] = heights[2] + 0.05
-            heights[4] += rng.uniform(-0.02, 0.035)
-            if i in thin:
-                heights[4] = heights[3] + 0.09
-                depths[3], depths[4] = 0.03, 0.02
-            heights[5] = heights[4] + rng.uniform(0.03, 0.07)
+            heights[2] += rng.uniform(-0.05, 0.04)
+            heights[3] = heights[2] + rng.uniform(0.04, 0.07)
+            heights[4] = heights[3] + (WALL_ROWS[4] - WALL_ROWS[3]) * thickness[i] + rng.uniform(-0.015, 0.02)
+            depths[3] = 0.03 + (depths[3] - 0.03) * thickness[i]
+            depths[4] = 0.02 + (depths[4] - 0.02) * thickness[i]
+            heights[5] = heights[4] + rng.uniform(0.05, 0.12)
             heights[6] += rng.uniform(-0.15, 0.15)
         grid.append([(round(x, 3), round(y, 3), round(z, 3)) for x, z in zip(depths, heights)])
 
-    kept = (0, 2, 3, 4, 5, 7) if p.get("far") else range(len(WALL_ROWS))
+    kept = range(len(WALL_ROWS))
+    if p.get("far"):
+        kept = (0, 2, 3, 4, 5, 7)
+        grid = grid[::2]
     grid = [[line[j] for j in kept] for line in grid]
 
     def material(i, j):
-        row = kept[j]
-        if row == 3:
-            if i in olive:
-                return ("olive", "pale") if i % 2 else ("pale", "olive")
-            return "pale"
-        return ("coal", "coal", "slate", "pale", "ochre", "rock", "rock")[row]
+        return ("coal", "coal", "slate", band, "ochre", "rock", "rock")[kept[j]]
 
     return sheet(mk.Mesh(), grid, material, (-0.5, 0.0, 1.25))
 
@@ -171,10 +177,10 @@ def bank(p):
             toe = rng.uniform(0.24, 0.36)
         stations.append([(-0.08, y, -0.03), (-0.08, y, high), (toe * 0.5, y, middle), (toe, y, -0.03)])
     if p.get("far"):
-        return prism(mk.Mesh(), "coal", [stations[0], stations[2], stations[3]])
-    mesh = prism(mk.Mesh(), "coal", stations)
+        return prism(mk.Mesh(), "culm", [stations[0], stations[2], stations[3]])
+    mesh = prism(mk.Mesh(), "culm", stations)
     for _ in range(3):
-        lump(mesh, rng.choice(("coal", "coal", "rock")), rng, (rng.uniform(0.06, 0.3), rng.uniform(-1.35, 1.35), rng.uniform(0.02, 0.09)), rng.uniform(0.04, 0.08))
+        lump(mesh, rng.choice(("culm", "culm", "slate")), rng, (rng.uniform(0.06, 0.3), rng.uniform(-1.35, 1.35), rng.uniform(0.02, 0.09)), rng.uniform(0.04, 0.08))
     return mesh
 
 
@@ -209,7 +215,7 @@ def rail(p):
     centre = -HALF + length / 2
     for y in (-0.3, 0.3):
         mesh.box("rust", (length, 0.05, 0.06), (centre, y, 0.06))
-        mesh.box("tread", (length, 0.042, 0.018), (centre, y, 0.096))
+        mesh.box("steel", (length, 0.042, 0.018), (centre, y, 0.096))
     x = -HALF + 0.3
     while x < -HALF + length:
         sleeper = mk.Mesh().box("slate", (rng.uniform(0.15, 0.21), rng.uniform(0.92, 1.1), 0.07))
@@ -228,7 +234,7 @@ def curve(p):
         return centre + np.array([radius * math.cos(angle), radius * math.sin(angle), z])
 
     for radius in (1.2, 1.8):
-        for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("tread", 0.021, 0.087, 0.105)):
+        for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
             stations = [[point(a, radius + width, low), point(a, radius + width, high), point(a, radius - width, high), point(a, radius - width, low)] for a in angles]
             prism(mesh, material, stations)
     for k in range(4):
@@ -245,7 +251,8 @@ def lamp(p):
 
 
 def lamp_glass(p):
-    return mk.Mesh().frustum("glass", 0.012, 0.1, 0.14, -0.249, 6)
+    path = [(0.0, 0.0, z) for z in (-0.249, -0.232, -0.2, -0.11)]
+    return mk.Mesh().tube("glass", path, [0.035, 0.066, 0.082, 0.07], 8)
 
 
 def step(p):

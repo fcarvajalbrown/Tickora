@@ -75,6 +75,10 @@
   "alpha": false,
   "tile_m": 0.16
  },
+ "steel": {
+  "alpha": false,
+  "tile_m": 0.8
+ },
  "timber": {
   "alpha": false,
   "tile_m": 1.0

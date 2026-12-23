@@ -59,7 +59,8 @@ const LAMP_DROP_CM: f64 = 27.0;
 const LAMP_RADIUS_CM: f64 = 520.0;
 const LAMP_INTENSITY: f32 = 22.0;
 const GLOW_DROP_CM: f64 = 31.0;
-const GLOW_RADIUS_CM: f64 = 390.0;
+const GLOW_RADIUS_CM: f64 = 520.0;
+const GLOW_INTENSITY: f32 = 3.6;
 
 const TORCH_AIM_CM: f64 = 700.0;
 const TORCH_RADIUS_CM: f64 = 1_300.0;
@@ -270,7 +271,7 @@ impl Frame<'_> {
             self.point(
                 [x, y, top - GLOW_DROP_CM],
                 [1.0, 0.75, 0.4],
-                1.3 * power,
+                GLOW_INTENSITY * power,
                 GLOW_RADIUS_CM,
             );
         }
@@ -643,7 +644,7 @@ mod tests {
             let name = primitive.material.as_str();
             let mapped = [
                 "rock", "gravel", "timber", "rust", "paint", "iron", "brass", "enamel", "yellow",
-                "tread", "coal", "pale", "olive", "ochre", "slate", "brick",
+                "tread", "coal", "culm", "pale", "olive", "ochre", "slate", "brick",
             ]
             .contains(&name);
             assert_eq!(primitive.normal_map.is_some(), mapped, "{name}");

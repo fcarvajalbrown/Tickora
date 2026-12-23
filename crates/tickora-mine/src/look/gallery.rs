@@ -17,6 +17,7 @@ const VAULT_BULB_DROP_CM: f64 = 31.0;
 const FRAME_SPACING_CM: f64 = 100.0;
 const NEAR_CM: f64 = 800.0;
 const HALF_TILE_CM: f64 = 150.0;
+const WALL_TEXTURE_STEP: f32 = 0.37;
 
 const HAULAGE: [(i32, i32); 40] = [
     (20, 3),
@@ -137,7 +138,7 @@ struct Normals {
 impl Normals {
     fn of(&self, material: &str) -> Option<&Arc<Image>> {
         match material {
-            "rock" | "coal" | "pale" | "olive" | "ochre" => Some(&self.rock),
+            "rock" | "coal" | "culm" | "pale" | "olive" | "ochre" => Some(&self.rock),
             "gravel" => Some(&self.gravel),
             "timber" => Some(&self.timber),
             "rust" | "iron" => Some(&self.rust),
@@ -150,6 +151,10 @@ impl Normals {
     }
 
     fn mesh(&self, name: &str, bytes: &[u8]) -> Arc<Mesh> {
+        self.slid(name, bytes, 0.0)
+    }
+
+    fn slid(&self, name: &str, bytes: &[u8], texture_offset: f32) -> Arc<Mesh> {
         let mut mesh =
             Mesh::from_glb(name, bytes).unwrap_or_else(|e| panic!("embedded {name}.glb: {e}"));
         for primitive in &mut mesh.primitives {
@@ -157,6 +162,10 @@ impl Normals {
                 primitive.material = "timber".to_string();
                 primitive.uvs.iter_mut().for_each(|uv| uv.swap(0, 1));
             }
+            primitive
+                .uvs
+                .iter_mut()
+                .for_each(|uv| uv[0] += texture_offset);
             primitive.normal_map = self.of(&primitive.material).map(|image| NormalMap {
                 image: image.clone(),
                 scale: 1.0,
@@ -194,15 +203,26 @@ pub(super) fn load(maps: &mut Vec<Arc<Image>>) -> Gallery {
                 )),
             )
         };
+        ($name:literal, $texture_offset:expr) => {
+            normals.slid(
+                $name,
+                include_bytes!(concat!(
+                    "../../../../assets/gen/mine/meshes/",
+                    $name,
+                    ".glb"
+                )),
+                $texture_offset,
+            )
+        };
     }
     Gallery {
         near: Detail {
             walls: [
-                piece!("gallery_wall_a"),
-                piece!("gallery_wall_b"),
-                piece!("gallery_wall_c"),
-                piece!("gallery_wall_d"),
-                piece!("gallery_wall_e"),
+                piece!("gallery_wall_a", 0.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_b", 1.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_c", 2.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_d", 3.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_e", 4.0 * WALL_TEXTURE_STEP),
             ],
             roofs: [
                 piece!("gallery_roof_a"),
@@ -220,11 +240,11 @@ pub(super) fn load(maps: &mut Vec<Arc<Image>>) -> Gallery {
         },
         far: Detail {
             walls: [
-                piece!("gallery_wall_a_far"),
-                piece!("gallery_wall_b_far"),
-                piece!("gallery_wall_c_far"),
-                piece!("gallery_wall_d_far"),
-                piece!("gallery_wall_e_far"),
+                piece!("gallery_wall_a_far", 0.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_b_far", 1.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_c_far", 2.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_d_far", 3.0 * WALL_TEXTURE_STEP),
+                piece!("gallery_wall_e_far", 4.0 * WALL_TEXTURE_STEP),
             ],
             roofs: [
                 piece!("gallery_roof_a_far"),
@@ -253,8 +273,13 @@ pub(super) fn load(maps: &mut Vec<Arc<Image>>) -> Gallery {
     }
 }
 
-pub(super) fn textures() -> [(String, Arc<Image>); 9] {
+pub(super) fn textures() -> [(String, Arc<Image>); 11] {
     [
+        (
+            "culm".to_string(),
+            load_texture("coal", png!("textures", "coal")),
+        ),
+        texture!("steel"),
         texture!("brick"),
         texture!("coal"),
         texture!("gravel"),
@@ -267,8 +292,10 @@ pub(super) fn textures() -> [(String, Arc<Image>); 9] {
     ]
 }
 
-pub(super) fn materials() -> [(String, Material); 9] {
+pub(super) fn materials() -> [(String, Material); 11] {
     [
+        material("culm", 0.02, 0.4),
+        material("steel", 0.2, 0.55),
         material("brick", 0.03, 0.4),
         material("coal", 0.2, 0.62),
         material("gravel", 0.015, 0.35),

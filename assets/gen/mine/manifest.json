@@ -22,8 +22,8 @@
    ],
    "instance": false,
    "materials": [
-    "coal",
-    "rock"
+    "culm",
+    "slate"
    ],
    "name": "gallery_bank_a",
    "piece": "gallery_bank_a",
@@ -36,7 +36,7 @@
    ],
    "instance": false,
    "materials": [
-    "coal"
+    "culm"
    ],
    "name": "gallery_bank_a_far",
    "piece": "gallery_bank_a",
@@ -49,8 +49,8 @@
    ],
    "instance": false,
    "materials": [
-    "coal",
-    "rock"
+    "culm",
+    "slate"
    ],
    "name": "gallery_bank_b",
    "piece": "gallery_bank_b",
@@ -63,7 +63,7 @@
    ],
    "instance": false,
    "materials": [
-    "coal"
+    "culm"
    ],
    "name": "gallery_bank_b_far",
    "piece": "gallery_bank_b",
@@ -229,7 +229,7 @@
    ],
    "name": "gallery_lamp_bulb",
    "piece": "gallery_lamp",
-   "triangles": 24
+   "triangles": 64
   },
   "gallery_rail": {
    "collision": "none",
@@ -240,7 +240,7 @@
    "materials": [
     "rust",
     "slate",
-    "tread"
+    "steel"
    ],
    "name": "gallery_rail",
    "piece": "gallery_rail",
@@ -255,7 +255,7 @@
    "materials": [
     "rust",
     "slate",
-    "tread"
+    "steel"
    ],
    "name": "gallery_rail_curve",
    "piece": "gallery_rail_curve",
@@ -270,7 +270,7 @@
    "materials": [
     "rust",
     "slate",
-    "tread"
+    "steel"
    ],
    "name": "gallery_rail_half",
    "piece": "gallery_rail_half",
@@ -419,13 +419,12 @@
     "coal",
     "ochre",
     "olive",
-    "pale",
     "rock",
     "slate"
    ],
    "name": "gallery_wall_a",
    "piece": "gallery_wall_a",
-   "triangles": 94
+   "triangles": 142
   },
   "gallery_wall_a_far": {
    "collision": "none",
@@ -437,13 +436,12 @@
     "coal",
     "ochre",
     "olive",
-    "pale",
     "rock",
     "slate"
    ],
    "name": "gallery_wall_a_far",
    "piece": "gallery_wall_a",
-   "triangles": 70
+   "triangles": 58
   },
   "gallery_wall_b": {
    "collision": "none",
@@ -460,7 +458,7 @@
    ],
    "name": "gallery_wall_b",
    "piece": "gallery_wall_b",
-   "triangles": 94
+   "triangles": 142
   },
   "gallery_wall_b_far": {
    "collision": "none",
@@ -477,7 +475,7 @@
    ],
    "name": "gallery_wall_b_far",
    "piece": "gallery_wall_b",
-   "triangles": 70
+   "triangles": 58
   },
   "gallery_wall_c": {
    "collision": "none",
@@ -489,13 +487,12 @@
     "coal",
     "ochre",
     "olive",
-    "pale",
     "rock",
     "slate"
    ],
    "name": "gallery_wall_c",
    "piece": "gallery_wall_c",
-   "triangles": 94
+   "triangles": 142
   },
   "gallery_wall_c_far": {
    "collision": "none",
@@ -507,13 +504,12 @@
     "coal",
     "ochre",
     "olive",
-    "pale",
     "rock",
     "slate"
    ],
    "name": "gallery_wall_c_far",
    "piece": "gallery_wall_c",
-   "triangles": 70
+   "triangles": 58
   },
   "gallery_wall_d": {
    "collision": "none",
@@ -530,7 +526,7 @@
    ],
    "name": "gallery_wall_d",
    "piece": "gallery_wall_d",
-   "triangles": 94
+   "triangles": 142
   },
   "gallery_wall_d_far": {
    "collision": "none",
@@ -547,7 +543,7 @@
    ],
    "name": "gallery_wall_d_far",
    "piece": "gallery_wall_d",
-   "triangles": 70
+   "triangles": 58
   },
   "gallery_wall_e": {
    "collision": "none",
@@ -559,13 +555,12 @@
     "coal",
     "ochre",
     "olive",
-    "pale",
     "rock",
     "slate"
    ],
    "name": "gallery_wall_e",
    "piece": "gallery_wall_e",
-   "triangles": 94
+   "triangles": 142
   },
   "gallery_wall_e_far": {
    "collision": "none",
@@ -577,13 +572,12 @@
     "coal",
     "ochre",
     "olive",
-    "pale",
     "rock",
     "slate"
    ],
    "name": "gallery_wall_e_far",
    "piece": "gallery_wall_e",
-   "triangles": 70
+   "triangles": 58
   },
   "generator": {
    "collision": "none",
