@@ -1,3 +1,5 @@
+mod gallery;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
@@ -512,7 +514,11 @@ macro_rules! mesh {
     ($maps:ident, $name:literal) => {
         load_mesh(
             $name,
-            include_bytes!(concat!("../../../assets/gen/mine/meshes/", $name, ".glb")),
+            include_bytes!(concat!(
+                "../../../../assets/gen/mine/meshes/",
+                $name,
+                ".glb"
+            )),
             &mut $maps,
         )
     };
@@ -524,7 +530,11 @@ macro_rules! texture {
             $name.to_string(),
             load_texture(
                 $name,
-                include_bytes!(concat!("../../../assets/gen/mine/textures/", $name, ".png")),
+                include_bytes!(concat!(
+                    "../../../../assets/gen/mine/textures/",
+                    $name,
+                    ".png"
+                )),
             ),
         )
     };
