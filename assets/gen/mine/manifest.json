@@ -274,7 +274,7 @@
    ],
    "name": "gallery_rail_swerve",
    "piece": "gallery_rail_swerve",
-   "triangles": 332
+   "triangles": 268
   },
   "gallery_roof_a": {
    "collision": "none",

@@ -246,7 +246,7 @@ def swerve(p):
         part = (x + HALF) / (2 * HALF)
         return aside * (1.0 - part * part * (3.0 - 2.0 * part))
 
-    alongs = [-HALF + 2 * HALF * k / 8 for k in range(9)]
+    alongs = [-HALF + 2 * HALF * k / 6 for k in range(7)]
     for side in (-0.3, 0.3):
         for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
             stations = [[(x, middle(x) + side + y, z) for y, z in ((-width, low), (-width, high), (width, high), (width, low))] for x in alongs]
