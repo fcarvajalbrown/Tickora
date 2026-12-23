@@ -63,7 +63,7 @@ I work in Unreal and Godot. When an agent works on those engines it goes through
 
 A game is a Rust crate. The state of its simulation lives in an ECS, and a small binary of its own gives it the MCP server and the scenario runner ([docs/scenarios.md](docs/scenarios.md), "Hosts and binaries").
 
-What is missing: a starter template, an asset loader, doors and triggers, skinned meshes, and movement on anything but a flat grid. Movement, the monster and the window still live in the demo's crates, not the engine's. Tickora is not on crates.io.
+What is missing: a starter template, an asset loader, doors and triggers, skinned meshes, and movement on anything but a flat grid. The window, loop, sound device, sessions and settings files are engine code now (`tickora-app`), and so are grid movement and the monster's senses (`tickora-play`). Tickora is not on crates.io.
 
 ## Play the coal mine
 
@@ -148,10 +148,12 @@ Meshes, textures and sounds are built by Python scripts from JSON specs, so an a
 | [tickora-core](crates/tickora-core/README.md) | Simulation, replay, ECS, noise events. No dependencies |
 | [tickora-audio](crates/tickora-audio/README.md) | Sound bank, mixer and the text description of sound |
 | [tickora-render](crates/tickora-render/README.md) | 3D scenes, headless screenshots, golden comparison |
+| [tickora-app](crates/tickora-app/README.md) | Window, loop, sound device, saved sessions, settings files, text and menus for any game |
+| `tickora-play` | Grid movement, a stalking monster, light and sound through walls, prompts |
 | `tickora-mcp` | MCP server and scenario runner for any registered game |
-| `tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: its rules and look, its server, its window |
+| `tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: its rules and look, its server, its screens |
 
-The examples in the three READMEs are compiled and run as tests. `cargo doc --no-deps --open` builds the API reference. [docs/compatibility.md](docs/compatibility.md) proposes what would stay compatible from 1.0; until then anything can change.
+The examples in the linked READMEs are compiled as tests. `crates/tickora-app/examples/one_room` is a whole small game: `cargo run --release -p tickora-app --example one_room`. `cargo doc --no-deps --open` builds the API reference. [docs/compatibility.md](docs/compatibility.md) proposes what would stay compatible from 1.0; until then anything can change.
 
 ## Inspired by HPL3
 

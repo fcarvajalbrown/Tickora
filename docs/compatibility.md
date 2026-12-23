@@ -33,7 +33,7 @@ These twelve names stay, with their arguments and the meaning of the keys they r
 
 ### Public Rust API
 
-- The public items of `tickora-core`, `tickora-audio`, `tickora-render` and `tickora-mcp` follow Semantic Versioning: nothing is removed or changed incompatibly within 1.x.
+- The public items of `tickora-core`, `tickora-audio`, `tickora-render`, `tickora-app` and `tickora-mcp` follow Semantic Versioning: nothing is removed or changed incompatibly within 1.x.
 - `tickora-mine`, `tickora-mine-mcp` and `coal-mine` are the demo, not the engine. They promise nothing.
 - Raising the minimum Rust version is a minor release, noted in the changelog.
 

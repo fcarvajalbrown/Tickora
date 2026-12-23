@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `tickora-app` (`docs/design/app-crate.md`): window, fixed-step loop, mouse, sound device, saved sessions and replay, settings files, canvas, font, menu state, headless measuring and the common command line, for any game that implements its `Game` trait. `examples/one_room` is a whole game on it.
 - MCP tools `tickora_save_log`, `tickora_load_session` and `tickora_export_scenario`, and `--host <name>` to serve any registered host live.
 - Canary logo in `assets/brand/`: SVG, `.ico`, favicon and PNG sizes, exported by `tools/icon/render_icon.py`. The Windows `tickora-mcp.exe` carries the icon.
 - Playable coal mine (`docs/design/phase-9-playable-mine.md`): `cargo run --release -p coal-mine` opens a first-person game with a lamp, a monster that comes to noise and hunts on sight, a generator that burns limited fuel, a lift to reach and restart. Sessions are saved and `--replay` checks them against their hashes.
@@ -23,6 +24,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 ### Changed
 
 - A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.
+- `coal-mine` runs on `tickora-app` and keeps only its screens, HUD, keys, graphics presets and settings. Its sessions, settings file, options and pictures are the same.
 - Coal-mine rules tie light, noise and fuel together: the lift needs generator power and a 25 s loud winch, the generator starts with 20 s of fuel, a powered monster keeps to unlit dead ends and ignores quiet noise, an unpowered one drifts towards the player, the hand lamp runs down and is wound with R, and cans and the lamp switch make noise. State and replay hashes changed, so older sessions no longer replay to the same hashes. `wind` is a new input and the earlier inputs are encoded as before.
 
 ### Fixed

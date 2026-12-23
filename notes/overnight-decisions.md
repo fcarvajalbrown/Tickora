@@ -43,7 +43,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Being caught turns the view to the monster** for about a second before the end screen.
 - **A can is poured only when all of it fits**; otherwise Use switches the generator.
 - **Searching monster turns a quarter every 45 ticks**, so it can spot someone behind it. With a can and the generator both in reach, Use picks up the can.
-- **Window and sound libraries:** winit 0.30.13 and cpal 0.18.2, both open source and permissively licensed. On Linux, sound needs `--features alsa`, so the workspace builds without the ALSA headers. Reverse: they are used only by `crates/coal-mine`.
+- **Window and sound libraries:** winit 0.30.13 and cpal 0.18.2, both open source and permissively licensed. On Linux, sound needs `--features alsa`, so the workspace builds without the ALSA headers. Reverse: they are used only by `crates/tickora-app`.
 - **Window behaviour:** losing focus pauses the game and drops held keys; the seed comes from the clock unless `--seed` is given; sessions are saved in the git-ignored `work/sessions/`.
 - **Assets:** meshes are generated from `specs/mine/pieces.json`; textures are Poly Haven, CC0; sounds are BigSoundBank recordings, CC0, layered with generated noise. Sources are in `assets/gen/mine/CREDITS.md`. Nobody has listened to the sounds: they were judged by level and spectrum only.
 - **Mine goldens recorded locally**, at Felipe's request ("make the goldens locally for now"): Windows on the RTX 3060 (dx12), Linux on Mesa lavapipe in WSL, all looked at. They replace the CI-artifact rule only for `scenarios/goldens/mine/`; re-record from CI artifacts once CI runs on this branch.
@@ -144,3 +144,16 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Coal is slightly less black** (tint 0.23, was 0.17), and the banks use the coal texture under their own material, `culm`, with almost no shine.
 - **Texture patches:** a texture can take patches of a second tint where another CC0 colour map is bright (`patches` in `specs/mine/psx_bake.json`). Reverse: delete the `patches` entries and bake again.
 - **The mesh writer's two fixes from `overnight/playable-mine`** (cc4b252, 4cad779) were cherry-picked here so the committed meshes are what the merged generator builds.
+
+## tickora-app
+
+Design and the full list of choices: `docs/design/app-crate.md`.
+
+- **A `Game` trait with ten required items and defaults for the rest.** The game owns a `Stage` (simulation, log, clock, focus, saved session) and the engine calls the game. Reverse: hold the stage in `window.rs` and pass it to each method.
+- **The mine keeps its own pause, menus on screen and settings fields.** Menu state (`menu.rs`) and the settings file reader (`store.rs`) are the engine's; the drawing stays in `screens.rs`. Reverse: move `column`, `marker` and `heading` to `tickora-app` when a second game wants them.
+- **The typeface moved to `crates/tickora-app/assets/type.bin`,** and `bake_font.py` writes there. Reverse: move the file back and pass its bytes to `font`.
+- **winit and cpal moved with the window.** `coal-mine` depends on neither; `KeyCode` comes from `tickora_app`. On Linux `--features alsa` still works on `coal-mine` and is passed on.
+- **`--skip-menu` is offered only by a game that has a menu** (`Game::HAS_MENU`). The mine's help is unchanged, byte for byte.
+- **The engine passes mouse movement to a game only while the mouse is grabbed and the window has focus.** The mine already ignored it otherwise. Reverse: the condition in `App::device_event`.
+- **The replay reads the start position from a fresh simulation** instead of the one it is about to run. The printed lines are the same.
+- **Not tried in a window:** no window may open here, so the moved window code is checked by reading and by its unchanged structure, not by running it. The headless paths, sessions and pictures were run.
