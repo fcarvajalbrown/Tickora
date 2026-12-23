@@ -4,11 +4,12 @@ Runs a Tickora game: the window and mouse, 60 ticks a second at any frame rate, 
 
 ## A game in one file
 
-This one has a lamp you turn round and nothing to bump into. It is complete: it opens a window, pauses on Esc or when it loses focus, saves its session and replays it.
+This one is a lit room with eight coloured walls, and the mouse turns you round in it. It is complete, needs no asset files and is `examples/look_around.rs`, so `cargo run --release -p tickora-app --example look_around` starts it. It opens a window, pauses on Esc or when it loses focus, saves its session and replays it.
 
 ```rust,no_run
 use std::collections::BTreeMap;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use tickora_app::input::MouseLook;
 use tickora_app::{Action, Game, KeyInput, Options, Picture, Stage};
@@ -16,7 +17,9 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
-use tickora_render::{PerspectiveCamera, Rotator, Scene3};
+use tickora_render::{
+    Mesh, MeshInstance, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
+};
 
 struct Turn(i32);
 
@@ -49,9 +52,50 @@ impl Sim for Head {
     }
 }
 
+const SIDES: u32 = 8;
+const TO_THE_WALL_CM: f32 = 300.0;
+
+fn wall() -> Mesh {
+    let half = TO_THE_WALL_CM * (std::f32::consts::PI / SIDES as f32).tan();
+    Mesh {
+        name: "wall".to_string(),
+        primitives: vec![Primitive {
+            material: "wall".to_string(),
+            base_color: [1.0; 4],
+            positions: vec![
+                [0.0, -half, 0.0],
+                [0.0, half, 0.0],
+                [0.0, half, 330.0],
+                [0.0, -half, 330.0],
+            ],
+            normals: vec![[-1.0, 0.0, 0.0]; 4],
+            uvs: vec![[0.0; 2]; 4],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            normal_map: None,
+        }],
+    }
+}
+
+fn walls(mesh: &Arc<Mesh>) -> Vec<MeshInstance> {
+    (0..SIDES)
+        .map(|side| {
+            let yaw = 360.0 * f64::from(side) / f64::from(SIDES);
+            let (sin, cos) = yaw.to_radians().sin_cos();
+            let away = f64::from(TO_THE_WALL_CM);
+            let shade = 0.3 + 0.08 * side as f32;
+            MeshInstance {
+                rotation: Rotator::new(0.0, yaw, 0.0),
+                color: Some([shade, 0.45, 0.4, 1.0]),
+                ..MeshInstance::new(mesh.clone(), [away * cos, away * sin, 0.0])
+            }
+        })
+        .collect()
+}
+
 struct LookAround {
     stage: Stage<Head>,
     look: MouseLook,
+    wall: Arc<Mesh>,
 }
 
 impl Game for LookAround {
@@ -68,6 +112,7 @@ impl Game for LookAround {
         LookAround {
             stage: Stage::new(Self::sim(seed), seed),
             look: MouseLook::new(options.sensitivity.unwrap_or(1.0)),
+            wall: Arc::new(wall()),
         }
     }
 
@@ -98,12 +143,20 @@ impl Game for LookAround {
         let camera = PerspectiveCamera::new([0.0, 0.0, 165.0], Rotator::new(0.0, yaw, 0.0), 80.0)
             .expect("the eye is finite");
         let scene = Scene3 {
-            background: [24, 24, 28, 255],
-            ambient: [0.1; 3],
+            background: [0, 0, 0, 255],
+            ambient: [0.02; 3],
             exposure: 1.0,
             white_point: 11.2,
-            instances: Vec::new(),
-            lights: Vec::new(),
+            instances: walls(&self.wall),
+            lights: vec![PointLight {
+                location: [150.0, 0.0, 220.0],
+                color: [1.0, 0.8, 0.55],
+                intensity: 1.5,
+                attenuation_radius: 700.0,
+                falloff_pow: 1.0,
+                specular_color: None,
+                cast_specular: true,
+            }],
             spots: Vec::new(),
             textures: BTreeMap::new(),
             gobos: BTreeMap::new(),
@@ -123,7 +176,7 @@ fn main() -> ExitCode {
 }
 ```
 
-`examples/one_room` is the next step up: walls, walking, a footstep and a paused screen, in one file with its tests beside it. `cargo run --release -p tickora-app --example one_room` plays it. The coal mine (`crates/coal-mine`) is the large user, with menus, settings and a HUD.
+`examples/one_room` is the next step up: walking, walls that stop you, a footstep and a paused screen, in one file with its tests beside it. `cargo run --release -p tickora-app --example one_room` plays it. The coal mine (`crates/coal-mine`) is the large user, with menus, settings and a HUD.
 
 ## What a game must and may say
 
@@ -141,7 +194,7 @@ Only commands given to `Stage::step` reach the simulation. They go into the save
 | `--skip-menu` | Start playing at once; only for a game with `HAS_MENU` |
 | `--sensitivity F` | Mouse sensitivity multiplier, for the game to use |
 | `--windowed-size WxH` | Size of the window |
-| `--mute` | Start silent |
+| `--mute` | Start silent, whatever `preferences` says, until the volume it gives changes |
 | `--measure SECONDS` | Run without vsync, print frame times and exit |
 | `--headless` | With `--measure`: draw offscreen, with no window and no sound |
 | `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read |
