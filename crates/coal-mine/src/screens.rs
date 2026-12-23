@@ -128,6 +128,12 @@ pub fn shadowed(
 ) {
     let offset = (face.size / 18).max(1) as i32;
     let shadow = [0, 0, 0, (u32::from(color[3]) * 3 / 4) as u8];
+    if canvas.outlined {
+        for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1)] {
+            let at = (x + dx * offset * 2, y + dy * offset * 2);
+            face.draw(canvas, text, at, tracking, shadow);
+        }
+    }
     face.draw(canvas, text, (x + offset, y + offset), tracking, shadow);
     face.draw(canvas, text, (x, y), tracking, color);
 }
@@ -356,9 +362,9 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
     let label_x = metrics.margin;
     let value_x = label_x + widest + body * 2;
     let group = body * 10;
-    if tab == Tab::Engine || info.settings.view == ViewMode::Wireframe {
-        let right = (value_x + group + body * 7).min(width);
-        canvas.fill((0, 0), (right, height), PLATE);
+    if info.settings.view == ViewMode::Wireframe {
+        canvas.shade_left(0.8, 230.0);
+        canvas.outlined = true;
     }
     heading(canvas, metrics, "SETTINGS", height * 7 / 100);
     tabs(canvas, metrics, tab, height * 18 / 100, hits);
