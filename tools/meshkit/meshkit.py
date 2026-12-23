@@ -57,6 +57,7 @@ PALETTE = {
 }
 UV_TILE_METRES = 2.0
 EQUAL_NORMAL_AXES = 1e-6
+WRITTEN_DECIMALS = 6
 MIN_TRIANGLE_AREA = 1e-6
 
 
@@ -287,6 +288,10 @@ def box_uv(triangles, tile=UV_TILE_METRES, axes=None):
     return uv
 
 
+def settled(values):
+    return np.round(values, WRITTEN_DECIMALS) + 0.0
+
+
 def welded(*columns):
     rows = np.concatenate(columns, axis=1)
     _, first, inverse = np.unique(rows, axis=0, return_index=True, return_inverse=True)
@@ -319,9 +324,9 @@ def write_glb(mesh, path, uv_tile=UV_TILE_METRES, uv_axes=None, normal_maps=None
 
     for index, (material, triangles) in enumerate(sorted(merged.items())):
         yup = np.stack([triangles[..., 0], triangles[..., 2], -triangles[..., 1]], axis=-1)
-        normals = np.repeat(face_normals(yup)[:, None, :], 3, axis=1).reshape(-1, 3).astype(np.float32)
-        uv = box_uv(triangles, uv_tile, uv_axes).reshape(-1, 2).astype(np.float32)
-        positions = yup.reshape(-1, 3).astype(np.float32)
+        normals = settled(np.repeat(face_normals(yup)[:, None, :], 3, axis=1).reshape(-1, 3)).astype(np.float32)
+        uv = settled(box_uv(triangles, uv_tile, uv_axes).reshape(-1, 2)).astype(np.float32)
+        positions = settled(yup.reshape(-1, 3)).astype(np.float32)
         (positions, normals, uv), shared = welded(positions, normals, uv)
         positions, normals, uv = (np.ascontiguousarray(a) for a in (positions, normals, uv))
         small = len(positions) <= 65535
