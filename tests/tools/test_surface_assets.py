@@ -1,0 +1,238 @@
+import csv
+import json
+import sys
+import tempfile
+import unittest
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+for tool in ("interior_kit", "meshkit", "check_mesh", "mesh_gate", "credits", "signs", "cc0_textures"):
+    sys.path.insert(0, str(ROOT / "tools" / tool))
+import build_credits
+import build_interior
+import build_surface
+import check_mesh
+import mesh_gate
+import meshkit
+import paint
+import psx_bake
+import surface
+
+SPECS = ROOT / "specs" / "mine" / "surface"
+OUT = ROOT / "assets" / "gen" / "surface"
+MINE = ROOT / "assets" / "gen" / "mine"
+CC0 = ROOT / "work" / "cc0"
+COMMITTED_LIMIT = 3 * 1024 * 1024
+PLACED_LIMIT = 18_000
+UNTEXTURED = {"glass"}
+EYE_HEIGHT = 1.7
+BODY_HALF = 0.35
+NEAR_CORNER = 0.14
+FLOOR = 5.0
+WALKABLE = {
+    -33: "234", -30: "234", -27: "3456", -24: "356", -21: "3", -18: "3", -15: "3", -12: "3", -9: "3",
+}
+
+
+def floor_at(x):
+    return FLOOR - max(0.0, x + 12.0) * surface.SLOPE
+
+
+def walkable(x, east):
+    start = np.floor(x / 3.0).astype(int) * 3
+    return str(int(np.floor(east / 3.0))) in WALKABLE.get(int(start), "")
+
+
+def standing_places():
+    places = []
+    for x in np.arange(-32.65, -6.0, 0.05):
+        for east in np.arange(6.35, 21.0, 0.05):
+            if all(walkable(x + dx, east + de) for dx in (-0.349, 0.349) for de in (-0.349, 0.349)):
+                places.append((x, east))
+    return np.array(places)
+
+
+def sampled(triangle, spacing):
+    longest = max(np.linalg.norm(triangle[k] - triangle[(k + 1) % 3]) for k in range(3))
+    count = int(np.ceil(longest / spacing)) + 1
+    u, v = np.meshgrid(np.linspace(0, 1, count), np.linspace(0, 1, count))
+    inside = u + v <= 1.0 + 1e-9
+    u, v = u[inside][:, None], v[inside][:, None]
+    return triangle[0] * (1 - u - v) + triangle[1] * u + triangle[2] * v
+
+
+def overlap_area(first, second):
+    polygon = [tuple(point) for point in first]
+    turn = np.sign((second[1][0] - second[0][0]) * (second[2][1] - second[0][1]) - (second[1][1] - second[0][1]) * (second[2][0] - second[0][0]))
+    for k in range(3):
+        a, b = second[k], second[(k + 1) % 3]
+        side = [turn * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) for p in polygon]
+        clipped = []
+        for i, here in enumerate(polygon):
+            j = (i + 1) % len(polygon)
+            if side[i] >= 0:
+                clipped.append(here)
+            if side[i] * side[j] < 0:
+                t = side[i] / (side[i] - side[j])
+                clipped.append((here[0] + (polygon[j][0] - here[0]) * t, here[1] + (polygon[j][1] - here[1]) * t))
+        polygon = clipped
+        if len(polygon) < 3:
+            return 0.0
+    return abs(meshkit.signed_area(polygon))
+
+
+class SurfaceAssetsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.specs = build_interior.load_pieces(build_surface.SPEC)
+        cls.pieces = build_surface.built_pieces()
+        cls.rows = build_surface.placed_rows()
+        cls.placed = build_surface.assembled(cls.rows, cls.pieces)
+        cls.textures = json.loads((SPECS / "textures.json").read_text(encoding="utf-8"))
+
+    def test_committed_meshes_and_layout_are_what_the_spec_builds(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            build_interior.build(build_surface.SPEC, out)
+            built = sorted(path.relative_to(out).as_posix() for path in out.rglob("*") if path.is_file())
+            committed = sorted(path.relative_to(OUT).as_posix() for path in [*(OUT / "meshes").iterdir(), OUT / "manifest.json", OUT / "layout.csv"])
+            self.assertEqual(built, committed)
+            for name in built:
+                self.assertEqual((out / name).read_bytes(), (OUT / name).read_bytes(), name)
+
+    def test_every_mesh_passes_the_gate(self):
+        for path in sorted((OUT / "meshes").glob("*.glb")):
+            self.assertEqual(mesh_gate.failures(check_mesh.check(path)), [], path.name)
+
+    def test_every_piece_keeps_to_its_triangle_budget_and_is_placed(self):
+        used = {row["piece"] for row in self.rows}
+        for name, groups in self.pieces.items():
+            self.assertLessEqual(sum(mesh.triangle_count() for mesh in groups.values()), self.specs[name]["budget"], name)
+            self.assertIn(name, used)
+
+    def test_no_face_leans_exactly_between_two_texture_sides(self):
+        for name, groups in self.pieces.items():
+            if "uv_axes" in self.specs[name]:
+                continue
+            for group in groups.values():
+                for material, triangles in group.merged().items():
+                    sizes = np.sort(np.abs(meshkit.face_normals(triangles)), axis=1)
+                    self.assertEqual(int(np.sum(sizes[:, 2] - sizes[:, 1] < 1e-5)), 0, f"{name} {material}")
+
+    def test_the_whole_surface_drawn_at_once_stays_far_under_the_frame_limit(self):
+        total = sum(len(triangles) for _, group in self.placed for triangles in group.values())
+        self.assertLess(total, PLACED_LIMIT)
+
+    def test_no_two_faces_of_the_assembled_surface_fight_for_the_same_plane(self):
+        planes = defaultdict(list)
+        for piece, group in self.placed:
+            for triangles in group.values():
+                for normal, triangle in zip(meshkit.face_normals(triangles), triangles):
+                    buried = normal[2] < -0.99999 and triangle[:, 2].max() < FLOOR + 0.03
+                    if np.abs(normal).max() > 0.99999 and not buried:
+                        axis = int(np.abs(normal).argmax())
+                        planes[(axis, normal[axis] > 0, round(float(triangle[:, axis].mean()), 3))].append((piece, np.delete(triangle, axis, axis=1)))
+        clashes = set()
+        for (axis, up, level), faces in planes.items():
+            low = np.array([face.min(axis=0) for _, face in faces])
+            high = np.array([face.max(axis=0) for _, face in faces])
+            for index, (piece, face) in enumerate(faces):
+                near = np.all((low[index + 1:] < high[index] - 1e-4) & (high[index + 1:] > low[index] + 1e-4), axis=1)
+                for other in np.flatnonzero(near) + index + 1:
+                    if overlap_area(face, faces[other][1]) > 1e-4:
+                        clashes.add((piece, faces[other][0], "xyz"[axis], bool(up), level))
+        self.assertEqual(sorted(clashes), [])
+
+    def test_nothing_reaches_the_eye_of_a_player_walking_the_plan(self):
+        places = standing_places()
+        anchors = build_interior.load(build_surface.SPEC, "placements")["anchors"]
+        rows = [row for row in self.rows if not row["piece"].startswith("door_leaf")]
+        rows += [{"piece": f"door_leaf_{side}", "at": anchors[f"door_{side}_open"]["at"], "yaw": anchors[f"door_{side}_open"]["yaw"]} for side in ("south", "north")]
+        blocked = set()
+        for piece, group in build_surface.assembled(rows, self.pieces):
+            for triangles in group.values():
+                for triangle in triangles:
+                    middle = floor_at(float(np.clip(triangle[:, 0].mean(), -33, -6))) + EYE_HEIGHT
+                    if triangle[:, 2].max() < middle - 1.2 or triangle[:, 2].min() > middle + 1.2:
+                        continue
+                    points = sampled(triangle, 0.06)
+                    level = np.array([floor_at(x) for x in points[:, 0]]) + EYE_HEIGHT
+                    points = points[np.abs(points[:, 2] - level) < 0.1]
+                    if not len(points):
+                        continue
+                    for point in points:
+                        if np.min((places[:, 0] - point[0]) ** 2 + (places[:, 1] + point[1]) ** 2) < NEAR_CORNER ** 2:
+                            blocked.add(piece)
+                            break
+        self.assertEqual(sorted(blocked), [])
+
+    def test_every_material_has_an_opaque_texture(self):
+        manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))
+        used = {name for entry in manifest["meshes"].values() for name in entry["materials"]}
+        own = {path.stem for path in (OUT / "textures").glob("*.png")}
+        shared = {path.stem for path in (MINE / "textures").glob("*.png")}
+        self.assertEqual(own, set(self.textures["materials"]))
+        self.assertEqual(own & shared, set())
+        self.assertEqual(own - used, set())
+        self.assertEqual(used - own - shared, UNTEXTURED)
+        for name, entry in self.textures["materials"].items():
+            with Image.open(OUT / "textures" / f"{name}.png") as image:
+                self.assertEqual((image.mode, list(image.size)), ("P", entry["size"]), name)
+                self.assertNotIn("transparency", image.info, name)
+                self.assertTrue(all(side & (side - 1) == 0 and side <= 1024 for side in image.size), name)
+
+    def test_painted_textures_are_what_the_spec_paints(self):
+        for name, entry in self.textures["materials"].items():
+            if entry["kind"] in paint.PAINTED:
+                self.assert_same_picture(OUT / "textures" / f"{name}.png", paint.paint(entry), name)
+
+    def test_baked_textures_match_their_downloads_when_present(self):
+        if not CC0.is_dir():
+            self.skipTest("the raw downloads are not in work/")
+        for name, entry in self.textures["materials"].items():
+            if entry["kind"] in paint.BAKED:
+                self.assert_same_picture(OUT / "textures" / f"{name}.png", paint.paint(entry, CC0), name)
+            if "normal_size" in entry:
+                self.assert_same_picture(OUT / "normals" / f"{name}.png", psx_bake.bake_normal(CC0 / entry["asset"], entry["normal_size"]), name)
+
+    def assert_same_picture(self, path, expected, name):
+        with Image.open(path) as image:
+            self.assertTrue(np.array_equal(np.asarray(image.convert("RGB")), np.asarray(expected.convert("RGB"))), name)
+
+    def test_material_table_matches_the_spec(self):
+        table = json.loads((OUT / "textures" / "materials.json").read_text(encoding="utf-8"))
+        self.assertEqual(table, {name: {key: entry[key] for key in ("size", "specular", "specular_power")} for name, entry in self.textures["materials"].items()})
+
+    def test_every_downloaded_source_is_cc0_and_recorded(self):
+        records = {row["asset"]: row for row in json.loads((SPECS / "cc0_textures.json").read_text(encoding="utf-8"))}
+        self.assertEqual({entry["asset"] for entry in self.textures["materials"].values() if "asset" in entry}, set(records))
+        self.assertEqual({row["licence"] for row in records.values()}, {"CC0 1.0"})
+
+    def test_rack_lanterns_hang_on_the_hooks_that_are_not_empty(self):
+        board = next(row for row in self.rows if row["piece"] == "lamp_hooks")
+        hung = {(round(-row["at"][1], 2), round(row["at"][2], 2)) for row in self.rows if row["piece"] == "rack_lantern" and row["folder"] == "LampRoom"}
+        hooks = {(round(e - board["at"][1], 2), round(z + board["at"][2], 2)) for row, column, e, z in surface.hooks() if (row, column) not in surface.EMPTY_HOOKS}
+        self.assertEqual(hung, hooks)
+
+    def test_layout_is_in_the_mine_grid_centimetres(self):
+        with (OUT / "layout.csv").open(encoding="utf-8", newline="") as handle:
+            rows = {row["piece"]: row for row in csv.DictReader(handle)}
+        start, facade = rows["anchor_start"], rows["facade"]
+        self.assertEqual((float(start["x_cm"]), float(start["y_cm"]), float(start["z_cm"]), float(start["yaw_deg"])), (-2550.0, 1950.0, 500.0, -90.0))
+        self.assertAlmostEqual(float(facade["x_cm"]), -600.0, delta=0.5)
+        self.assertEqual(float(facade["y_cm"]), 750.0)
+
+    def test_credits_are_what_build_credits_writes_from_the_spec(self):
+        spec = json.loads((SPECS / "credits.json").read_text(encoding="utf-8"))
+        self.assertEqual((OUT / "CREDITS.md").read_text(encoding="utf-8"), build_credits.markdown(build_credits.build(spec, ROOT)))
+
+    def test_committed_assets_stay_within_their_size_budget(self):
+        self.assertLess(sum(path.stat().st_size for path in OUT.rglob("*") if path.is_file()), COMMITTED_LIMIT)
+
+
+if __name__ == "__main__":
+    unittest.main()
