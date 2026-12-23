@@ -36,6 +36,8 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 
 `examples/one_room` is a whole game on it: one room, walk and look, a footstep, a saved session. Its tests run it with no window.
 
+`examples/look_around.rs` is the smallest one and the first code in the README. `tests/readme.rs` checks that the two are the same text and that turning the mouse changes the picture.
+
 ## What stays in coal-mine
 
 `play.rs` (its screens and what each key does), `game.rs` (eye interpolation, the monster's gait, the end of a run), `screens.rs`, `hud.rs`, `graphics.rs` (presets), `settings.rs` (its fields) and the tables that name its keys and menu items.
@@ -50,6 +52,7 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 - **`--skip-menu` exists only for a game that says `HAS_MENU`,** so help never lists something that does nothing.
 - **The typeface moved with the font code,** so a new game has readable text at once. Reverse: move `assets/type.bin` back and make `font` take the bytes.
 - **`KeyCode` is re-exported,** so a game needs no winit dependency of its own.
+- **The engine applies `--mute`, over whatever volume the game asks for,** until that volume changes, so a player can turn the sound on from the settings and a new game has nothing to handle. The mine still shows its volume as 0 while muted. Reverse: `Mute` in `sound.rs`, and let each game read `options.mute`.
 - **Paths are relative to the working directory,** as before: `work/sessions` and the game's own settings file. Moving them to the user's data folder is the packaging work in `docs/research/road-to-1.0.md`.
 
 ## Checking that the mine did not change
