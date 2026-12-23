@@ -34,6 +34,7 @@ Cell::open(b'/').marked(&["gate"]),
 - `Grid::hash_changes` writes every changed cell and writes nothing while the map is as it was parsed. The mine already calls it in `hash_state`, so its first changing cell is hashed with no further work and today's hashes stay the same.
 - `Grid::undo_changes` gives the parsed map back. The mine calls it on restart.
 - Lit tiles are worked out once and kept by the game. After a change that affects sight or lamps, call `light::lit_tiles` again. In the mine that is the `lamplight` field.
+- A stalker whose target can no longer be reached gives up at once: from Hunt or Investigate it goes to Search, and on Patrol it picks another target. It hunts again when it senses the quarry and has a way to it.
 - Nothing pushes a body out of a cell that closes on it. The game decides what happens to whoever stands there.
 - `exactly_one` is checked when the map is parsed, not after a change.
 - `Grid::with_origin_row` names the row whose lower edge is x = 0. Rows added below it get negative x and every existing coordinate stays. This is what the surface rows of `docs/research/chiflon-plan.md` need.

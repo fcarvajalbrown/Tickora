@@ -186,6 +186,18 @@ impl Stalker {
         {
             self.target = skulk(grid, here, &dark, rng);
         }
+        let cut_off = self.target != here && !reachable(self.target);
+        match self.mode {
+            Mode::Hunt | Mode::Investigate if cut_off => {
+                self.mode = Mode::Search;
+                self.timer = temper.search_ticks;
+            }
+            Mode::Patrol if cut_off && shy => self.target = home(grid, here, &dark, rng),
+            Mode::Patrol if cut_off => {
+                self.target = prowl(grid, here, there, tuning.prowl_picks, rng);
+            }
+            _ => {}
+        }
 
         let speed = match self.mode {
             Mode::Patrol if self.timer > 0 => Fx::ZERO,

@@ -387,6 +387,58 @@ fn a_patrolling_warden_keeps_out_of_the_lantern_light_until_a_loud_noise() {
 }
 
 #[test]
+fn a_warden_cut_off_from_its_target_gives_up_and_walks_on() {
+    let start = Tile::new(4, 10);
+    let shut = Tile::new(2, 10);
+    let target = Tile::new(1, 10);
+    let unlit = BTreeSet::new();
+    for shunned_light in [None, Some(&unlit)] {
+        for mode in [Mode::Hunt, Mode::Investigate, Mode::Patrol] {
+            let mut grid = garden_grid();
+            let mut rng = Rng::from_seed(4);
+            let mut at = grid.centre(start);
+            let mut warden = Stalker {
+                mode,
+                target,
+                facing: Tile::new(3, 10),
+                drawn: true,
+                ..Stalker::at(start)
+            };
+            let senses = Senses {
+                quarry: Quarry {
+                    at: grid.centre(target),
+                    lit: mode == Mode::Hunt,
+                },
+                heard: None,
+                shunned_light,
+            };
+            for _ in 0..10 {
+                at = warden.step(&WARDEN, &grid, at, senses, &mut rng).to;
+            }
+            assert_eq!((warden.mode, warden.target), (mode, target));
+            assert_ne!(at, grid.centre(start));
+
+            grid.set_cell(shut, b'H').unwrap();
+            at = warden.step(&WARDEN, &grid, at, senses, &mut rng).to;
+            if mode == Mode::Patrol {
+                assert_eq!(warden.mode, Mode::Patrol);
+                assert!(grid.path(start, warden.target).is_some());
+            } else {
+                assert_eq!(warden.mode, Mode::Search);
+            }
+            let mut visited = BTreeSet::new();
+            for _ in 0..2_000 {
+                at = warden.step(&WARDEN, &grid, at, senses, &mut rng).to;
+                visited.insert(grid.tile_at(at.x, at.y));
+            }
+            assert_eq!(warden.mode, Mode::Patrol);
+            assert!(visited.len() > 2, "{mode:?} stayed at {visited:?}");
+            assert!(visited.iter().all(|tile| tile.row > shut.row));
+        }
+    }
+}
+
+#[test]
 fn the_candle_burns_down_and_an_unlit_walker_is_seen_only_up_close() {
     let garden = garden_grid();
     let warden = garden.centre(Tile::new(4, 8));
