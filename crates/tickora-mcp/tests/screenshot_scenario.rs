@@ -3,8 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command as Process;
 
 use serde_json::{Value, json};
+use tickora_mcp::demo::ArenaHost;
 use tickora_mcp::lighting::LightingHost;
-use tickora_mcp::{Registry, Session, scenario, shot, tools};
+use tickora_mcp::{Host, Registry, Session, scenario, shot, tools};
 
 fn arena() -> Session {
     Session::start(Registry::builtin(), "arena", 0).unwrap()
@@ -129,15 +130,12 @@ fn malformed_screenshot_assertions_are_rejected() {
         json!({ "tolerance": { "max_global_error": 2 } }),
         json!({ "tolerance": { "ignore_aa": 1 } }),
         json!({ "tolerance": { "blur": 1 } }),
-        json!({ "view_mode": "lit" }),
         json!({ "viewport": "side" }),
         json!({ "zoom": 2 }),
         json!({ "screenshot": "" }),
         json!({ "camera": "top 0 0 1", "ortho_width": 2 }),
-        json!({ "gamma": 2.2 }),
         json!({ "viewport": "perspective", "gamma": -1 }),
         json!({ "viewport": "perspective", "gamma": "2.2" }),
-        json!({ "shadow_quality": "low" }),
         json!({ "viewport": "perspective", "shadow_quality": "ultra" }),
         json!({ "viewport": "perspective", "shadow_quality": 1 }),
     ] {
@@ -152,6 +150,16 @@ fn malformed_screenshot_assertions_are_rejected() {
     assert!(ok.is_ok(), "{ok:?}");
     let gamma = scenario::from_json(&base(json!({ "viewport": "perspective", "gamma": 1.8 })));
     assert!(gamma.is_ok(), "{gamma:?}");
+    for extra in [
+        json!({ "view_mode": "lit" }),
+        json!({ "gamma": 2.2 }),
+        json!({ "shadow_quality": "low" }),
+    ] {
+        let parsed = scenario::from_json(&base(extra.clone())).unwrap();
+        let error = scenario::run(&mut ArenaHost::new(0), &parsed).unwrap_err();
+        assert!(error.starts_with("expect[0]:"), "{extra}: {error}");
+        assert!(scenario::run(&mut LightingHost::new(0), &parsed).is_ok());
+    }
     for quality in ["low", "medium", "high"] {
         let parsed = scenario::from_json(&base(
             json!({ "viewport": "perspective", "shadow_quality": quality }),
@@ -187,9 +195,8 @@ fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() 
 fn lighting_captures_report_their_light_counts() {
     let host = LightingHost::new(0);
     let shot = shot::from_args(
-        json!({ "viewport": "perspective", "width": 64, "height": 48 })
-            .as_object()
-            .unwrap(),
+        json!({ "width": 64, "height": 48 }).as_object().unwrap(),
+        host.default_viewport(),
     )
     .unwrap();
     let details = shot::capture(&host, &shot).unwrap().details.unwrap();

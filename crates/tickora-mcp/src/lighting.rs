@@ -14,7 +14,7 @@ use tickora_core::sim::{Runner, Sim};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{
     GoboAnim, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator,
-    Scene, Scene3, ShadowResolution, SpotLight, ViewMode,
+    Scene3, ShadowResolution, SpotLight, Viewport,
 };
 
 use crate::demo::{BACKGROUND, EXPOSURE, EYE_HEIGHT_CM, WHITE_POINT};
@@ -165,12 +165,8 @@ impl Host for LightingHost {
         self.runner.sim().world()
     }
 
-    fn scene(&self, _view_mode: ViewMode) -> Scene {
-        Scene {
-            background: BACKGROUND,
-            grid: None,
-            quads: Vec::new(),
-        }
+    fn default_viewport(&self) -> Viewport {
+        Viewport::Perspective
     }
 
     fn scene3(&self) -> Scene3 {

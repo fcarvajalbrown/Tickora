@@ -83,7 +83,7 @@ fn a_live_mine_session_steps_queries_screenshots_and_listens() {
             ("tickora_list_components", json!({})),
             (
                 "tickora_screenshot",
-                json!({ "viewport": "perspective", "width": 160, "height": 90, "path": "frame.png" }),
+                json!({ "width": 160, "height": 90, "path": "frame.png" }),
             ),
             ("tickora_listen", json!({})),
             ("tickora_reset", json!({ "seed": 4 })),
@@ -100,6 +100,8 @@ fn a_live_mine_session_steps_queries_screenshots_and_listens() {
     assert_eq!(structured(&replies[5])["host"], "mine");
     let shot = structured(&replies[6]);
     assert_eq!(shot["tick"], 60);
+    assert!(shot["camera"].as_str().unwrap().starts_with("perspective "));
+    assert_eq!(shot["view_mode"], "lit");
     assert!(colours(&dir.join("frame.png")) > 50);
     let heard = structured(&replies[7]);
     assert_eq!(heard["to"], 60);

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 use tickora_audio::Meters;
 use tickora_core::ecs::{Entity, FieldValue};
-use tickora_render::Tolerance;
 use tickora_render::golden;
+use tickora_render::{Tolerance, Viewport};
 
 use crate::hearing::{self, Hearing};
 use crate::host::Host;
@@ -88,7 +88,7 @@ pub enum Check {
     },
     Screenshot {
         golden: String,
-        shot: Shot,
+        shot: Map<String, Value>,
         tolerance: Tolerance,
     },
     Audio {
@@ -325,7 +325,7 @@ fn parse_assertion(value: &Value, path: &str) -> Result<Assertion, String> {
             }
             Check::Screenshot {
                 golden,
-                shot: shot::from_args(entry).map_err(|e| format!("{path}: {e}"))?,
+                shot: shot_args(entry).map_err(|e| format!("{path}: {e}"))?,
                 tolerance: match entry.get("tolerance") {
                     None => Tolerance::ZERO,
                     Some(value) => tolerance(value, &at_path("tolerance"))?,
@@ -399,6 +399,12 @@ fn parse_assertion(value: &Value, path: &str) -> Result<Assertion, String> {
         check,
         source: value.clone(),
     })
+}
+
+fn shot_args(entry: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+    shot::from_args(entry, Viewport::Top)
+        .or_else(|error| shot::from_args(entry, Viewport::Perspective).map_err(|_| error))?;
+    Ok(entry.clone())
 }
 
 fn tolerance(value: &Value, path: &str) -> Result<Tolerance, String> {
@@ -721,6 +727,17 @@ pub fn run_recording<H: Host + ?Sized>(
     record: Record,
 ) -> Result<Report, String> {
     host.reset(scenario.seed);
+    let shots = scenario
+        .expect
+        .iter()
+        .enumerate()
+        .map(|(index, assertion)| match &assertion.check {
+            Check::Screenshot { shot, .. } => shot::from_args(shot, host.default_viewport())
+                .map(Some)
+                .map_err(|e| format!("expect[{index}]: {e}")),
+            _ => Ok(None),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     let mut order: Vec<usize> = (0..scenario.expect.len()).collect();
     order.sort_by_key(|&index| scenario.expect[index].at);
     let mut pending = order.into_iter().peekable();
@@ -731,12 +748,13 @@ pub fn run_recording<H: Host + ?Sized>(
         let tick = host.tick();
         while let Some(index) = pending.next_if(|&index| scenario.expect[index].at == tick) {
             let assertion = &scenario.expect[index];
-            let (passed, actual, message) = match &assertion.check {
-                Check::Screenshot {
-                    golden,
-                    shot,
-                    tolerance,
-                } => screenshot(
+            let (passed, actual, message) = match (&assertion.check, &shots[index]) {
+                (
+                    Check::Screenshot {
+                        golden, tolerance, ..
+                    },
+                    Some(shot),
+                ) => screenshot(
                     host,
                     &scenario.base_dir.join(golden),
                     shot,
@@ -744,7 +762,7 @@ pub fn run_recording<H: Host + ?Sized>(
                     record,
                 )
                 .map_err(|e| format!("expect[{index}] at {tick}: {e}"))?,
-                check => evaluate(host, check, &mut heard),
+                (check, _) => evaluate(host, check, &mut heard),
             };
             outcomes.push(Outcome {
                 index,

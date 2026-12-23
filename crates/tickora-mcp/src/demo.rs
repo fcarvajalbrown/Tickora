@@ -626,6 +626,27 @@ mod tests {
     }
 
     #[test]
+    fn every_command_matches_one_schema_entry_key_for_key() {
+        let schema = ArenaHost::new(0).input_schema();
+        for value in [
+            json!({"type": "spawn"}),
+            json!({"type": "damage", "amount": 0}),
+            json!({"type": "damage", "amount": u32::MAX}),
+        ] {
+            assert!(Command::from_json(&value).is_ok(), "{value}");
+            let entry = schema["oneOf"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|entry| entry["properties"]["type"]["const"] == value["type"])
+                .unwrap();
+            let keys: Vec<&String> = value.as_object().unwrap().keys().collect();
+            let listed: Vec<&String> = entry["properties"].as_object().unwrap().keys().collect();
+            assert_eq!(keys, listed);
+        }
+    }
+
+    #[test]
     fn scene_does_not_change_state() {
         let mut host = ArenaHost::new(7);
         host.step(&[json!({"type": "spawn"})]).unwrap();

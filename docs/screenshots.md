@@ -4,7 +4,7 @@ Tickora renders the simulation offscreen with wgpu and returns PNG frames. No wi
 
 ## Camera
 
-The camera follows Unreal's viewport model. `viewport` is `top` (default) or `perspective`; `front` and `side` are reserved.
+The camera follows Unreal's viewport model. `viewport` is `top` or `perspective`; `front` and `side` are reserved. Without `viewport` or `camera` the host's default is used: `perspective` for a first-person 3D host (`mine`, `lighting`), `top` for the arena. The `top` view is a debug view, and the mine and the lighting room draw nothing in it.
 
 `perspective` is the first-person 3D view, in Unreal's axes and units: centimetres, X forward, Y right, Z up.
 

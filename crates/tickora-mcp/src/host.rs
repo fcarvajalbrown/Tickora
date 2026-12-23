@@ -3,7 +3,9 @@ use std::io::Write;
 use serde_json::Value;
 use tickora_audio::{Block, Capture, Mixer, wav};
 use tickora_core::ecs::World;
-use tickora_render::{Scene, Scene3, ViewMode};
+use tickora_render::{Scene, Scene3, ViewMode, Viewport};
+
+use crate::demo::BACKGROUND;
 
 pub trait Host {
     fn input_schema(&self) -> Value;
@@ -22,7 +24,17 @@ pub trait Host {
 
     fn world(&self) -> &World;
 
-    fn scene(&self, view_mode: ViewMode) -> Scene;
+    fn default_viewport(&self) -> Viewport {
+        Viewport::Top
+    }
+
+    fn scene(&self, _view_mode: ViewMode) -> Scene {
+        Scene {
+            background: BACKGROUND,
+            grid: None,
+            quads: Vec::new(),
+        }
+    }
 
     fn scene3(&self) -> Scene3;
 

@@ -25,6 +25,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A screenshot of a first-person host without arguments is a perspective frame instead of a blank top view; each host declares its default viewport.
+- The mine's input schema lists `wind`.
 - `meshkit` tube start caps and bent tubes were wound inwards.
 
 ## [0.7.0]
