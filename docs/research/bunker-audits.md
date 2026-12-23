@@ -54,3 +54,12 @@ One entry per big change: the same views before and after, beside the closest fr
 - Cost: about 4,200 triangles and one unshadowed point light while it is in the beam past 4.8 m. The merged frame time is in the entry above; the start view it was measured from does not show the monster.
 - Changed after looking: at the catch one eye glared like a headlamp and hid the face. Its size and glow are lower; twelve catch frames were rendered before and after, and the eye is now a small glint.
 - Verdict: not yet judged by Felipe.
+
+## Settings tabs, graphics switches and the engine tab
+
+- Looked at: the five settings tabs, the unlit and wireframe views and the stats overlay at 1280x720 and 1920x1080, and two views of the mine for every preset and every switch turned once. The Bunker's pause screen at 264 s and 444 s of the gameplay demo is the closest reference.
+- Better: the graphics and engine tabs barely veil the mine, so a switch shows its effect behind the list. The engine's lit, unlit and wireframe views and its numbers can be seen from inside the game.
+- Unchanged: every other screen of `examples/screens` at both sizes is identical pixel for pixel to the build before this change, so Epic is the old look.
+- Weaker than the reference: the Bunker's menus are part of its world; ours is a list of text. Shadows off, shadow edges and filtering are hard to tell apart at a glance in these two views.
+- Cost: none at Epic beyond noise. Median of six alternating headless runs at 1920x1080 on the RTX 3060, other builds running: 11.65 ms before and 11.44 ms after. With the machine quieter, `graphics_shots` medians were Low 4.7, Medium 7.6, High 8.1 and Epic 8.2 ms.
+- Verdict: not yet judged by Felipe.

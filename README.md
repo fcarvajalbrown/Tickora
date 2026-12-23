@@ -45,7 +45,7 @@ The game opens on its main menu, under the title El Chiflón del Diablo, the min
 | R, after an ending or while paused | Restart; while paused it asks first |
 | Q | While paused, quit; it asks first |
 
-Settings has brightness with a calibration picture, volume, mouse sensitivity, inverted Y, hold or toggle run and fullscreen. They are saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
+Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, Medium, High and Epic presets and a switch for shadows, shadow edges, normal maps, specular, texture filtering, fog, light haze, bloom, film grain, vignette, colour grade and the beam pattern; Epic is the default look. Display has fullscreen, brightness with a calibration picture, vsync and a frame limit. Audio has volume, Controls has mouse sensitivity, inverted Y and hold or toggle run, and Engine switches between lit, unlit and wireframe views and shows frame time, triangles, lights, tick, state hash and adapter, on screen while playing if asked. Everything but the view is saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
 
 | Option | Effect |
 | --- | --- |
