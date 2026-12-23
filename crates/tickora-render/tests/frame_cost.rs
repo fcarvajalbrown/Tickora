@@ -70,6 +70,15 @@ fn draw(renderer: &Renderer, target: &mut OffscreenSurface, scene: &Scene3) -> F
     target.cost()
 }
 
+fn assert_like_a_fresh_renderer(renderer: &Renderer, target: &OffscreenSurface, scene: &Scene3) {
+    let fresh = self::renderer();
+    let mut fresh_target = fresh.offscreen(SIDE, SIDE).unwrap();
+    draw(&fresh, &mut fresh_target, scene);
+    assert!(
+        renderer.read_offscreen(target).unwrap() == fresh.read_offscreen(&fresh_target).unwrap()
+    );
+}
+
 #[test]
 fn no_phase_is_negative_on_a_frame_that_uploads_a_texture() {
     let renderer = renderer();
@@ -92,6 +101,45 @@ fn no_phase_is_negative_on_a_frame_that_uploads_a_texture() {
     ] {
         assert!(phase >= 0.0, "{cost:?}");
     }
+}
+
+#[test]
+fn a_still_scene_uploads_no_shadow_casters_again() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let scene = scene(vec![MeshInstance::new(wall("wall", 5_000), [0.0; 3])]);
+    for _ in 0..SETTLED {
+        draw(&renderer, &mut target, &scene);
+    }
+    let cost = draw(&renderer, &mut target, &scene);
+    assert!(cost.uploaded_kb <= 4, "{cost:?}");
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
+}
+
+#[test]
+fn only_the_caster_that_moved_is_uploaded_again() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let small = wall("crate", 1);
+    let mut scene = scene(vec![
+        MeshInstance::new(wall("back", 5_000), [100.0, 0.0, 0.0]),
+        MeshInstance::new(small, [-50.0, 0.0, 0.0]),
+    ]);
+    for _ in 0..SETTLED {
+        draw(&renderer, &mut target, &scene);
+    }
+    for step in 1..5 {
+        scene.instances[1].location[1] = f64::from(step) * 20.0;
+        let cost = draw(&renderer, &mut target, &scene);
+        assert!(cost.uploaded_kb <= 8, "{cost:?}");
+        assert_like_a_fresh_renderer(&renderer, &target, &scene);
+    }
+    scene.spots[0].rotation.yaw = 10.0;
+    draw(&renderer, &mut target, &scene);
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
+    scene.instances.remove(0);
+    draw(&renderer, &mut target, &scene);
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
 }
 
 #[test]

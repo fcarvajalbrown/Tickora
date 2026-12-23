@@ -26,6 +26,7 @@ pub(super) struct Key {
 }
 
 struct Entry {
+    id: u64,
     _mesh: Arc<Mesh>,
     vertices: Vec<u8>,
     tangents: Vec<u8>,
@@ -42,14 +43,21 @@ pub(super) struct Piece {
     pub count: u32,
 }
 
+struct Casters {
+    stream: Stream,
+    projection: [u64; 16],
+    placed: Vec<(u64, u64)>,
+}
+
 pub(super) struct Geometry {
     entries: HashMap<Key, Entry>,
     shown: Vec<Key>,
     frame: u64,
+    baked: u64,
     pages: Pages,
     full: bool,
     pub moving: Stream,
-    clips: [Stream; scene3::MAX_SHADOW_SPOTS],
+    casters: [Casters; scene3::MAX_SHADOW_SPOTS],
 }
 
 impl Default for Geometry {
@@ -58,10 +66,15 @@ impl Default for Geometry {
             entries: HashMap::new(),
             shown: Vec::new(),
             frame: 0,
+            baked: 0,
             pages: Pages::default(),
             full: false,
             moving: Stream::vertices("tickora moving meshes", MOVING_BYTES),
-            clips: std::array::from_fn(|_| Stream::vertices("tickora shadow casters", CLIP_BYTES)),
+            casters: std::array::from_fn(|_| Casters {
+                stream: Stream::vertices("tickora shadow casters", CLIP_BYTES),
+                projection: [0; 16],
+                placed: Vec::new(),
+            }),
         }
     }
 }
@@ -128,7 +141,9 @@ impl Geometry {
                             let mut tangents = Vec::new();
                             scene.bake(chunk, lines, &mut vertices, &mut tangents);
                             cost.chunks_baked += 1;
+                            self.baked += 1;
                             Entry {
+                                id: self.baked,
                                 _mesh: instance.mesh.clone(),
                                 vertices,
                                 tangents,
@@ -189,23 +204,45 @@ impl Geometry {
     ) -> Option<(wgpu::Buffer, u32)> {
         let rows = view_projection.rows();
         let projection: [u64; 16] = std::array::from_fn(|at| rows[at / 4][at % 4].to_bits());
-        let stream = &mut self.clips[layer];
-        stream.bytes.clear();
-        for key in &self.shown {
-            let Some(entry) = self.entries.get_mut(key) else {
-                continue;
-            };
-            let clip = entry.clips[layer].get_or_insert_with(|| ([0; 16], Vec::new()));
-            if clip.0 != projection || clip.1.is_empty() {
-                clip.0 = projection;
-                clip.1.clear();
-                clip_vertices(&entry.vertices, view_projection, &mut clip.1);
+        let Casters {
+            stream,
+            projection: last_projection,
+            placed: last_placed,
+        } = &mut self.casters[layer];
+        let same_view = *last_projection == projection;
+        let shown = self.shown.iter().map(|key| self.entries[key].id);
+        if !same_view || !shown.eq(last_placed.iter().map(|(id, _)| *id)) {
+            stream.bytes.clear();
+            let mut placed = Vec::with_capacity(self.shown.len());
+            let mut changed: Vec<Range<u64>> = Vec::new();
+            for key in &self.shown {
+                let Some(entry) = self.entries.get_mut(key) else {
+                    continue;
+                };
+                let clip = entry.clips[layer].get_or_insert_with(|| ([0; 16], Vec::new()));
+                if clip.0 != projection || clip.1.is_empty() {
+                    clip.0 = projection;
+                    clip.1.clear();
+                    clip_vertices(&entry.vertices, view_projection, &mut clip.1);
+                }
+                let range = stream.push(&clip.1);
+                let place = (entry.id, range.start);
+                if !same_view || last_placed.get(placed.len()) != Some(&place) {
+                    match changed.last_mut() {
+                        Some(run) if run.end == range.start => run.end = range.end,
+                        _ => changed.push(range),
+                    }
+                }
+                placed.push(place);
             }
-            stream.bytes.extend_from_slice(&clip.1);
+            stream.upload_parts(device, queue, &changed, cost);
+            *last_projection = projection;
+            *last_placed = placed;
         }
         let count = (stream.bytes.len() as u64 / CLIP_VERTEX_SIZE) as u32;
         stream
-            .upload(device, queue, cost)
+            .buffer()
+            .filter(|_| count > 0)
             .map(|buffer| (buffer, count))
     }
 }
