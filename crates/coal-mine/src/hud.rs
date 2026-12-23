@@ -63,15 +63,20 @@ impl Hud {
     }
 
     pub fn draw(&self, canvas: &mut Canvas, run_ticks: u64) {
+        self.draw_below(canvas, run_ticks, 0);
+    }
+
+    pub fn draw_below(&self, canvas: &mut Canvas, run_ticks: u64, taken: i32) {
         let metrics = Metrics::new(canvas.width, canvas.height);
         let (width, height) = (canvas.width as i32, canvas.height as i32);
         let card = remaining(run_ticks, CARD_TICKS, CARD_FADE);
         if card > 0.0 {
+            let top = (height * 22 / 100).max(taken + metrics.small as i32);
             for (index, (line, color)) in GOAL.iter().zip([TEXT, DIM]).enumerate() {
                 let wanted = [metrics.body, metrics.small][index];
                 let face = font::fitted(wanted, line, 0, canvas.width * 9 / 10);
                 let x = (width - face.width(line, 0) as i32) / 2;
-                let y = height * 22 / 100 + index as i32 * metrics.body as i32 * 3 / 2;
+                let y = top + index as i32 * metrics.body as i32 * 3 / 2;
                 shadowed(canvas, face, line, (x, y), 0, faded(color, card));
             }
         }

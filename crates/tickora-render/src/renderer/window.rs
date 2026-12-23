@@ -134,11 +134,7 @@ impl Renderer {
             .ok_or("the adapter cannot present to this window")?;
         config.format = format;
         config.desired_maximum_frame_latency = 1;
-        config.present_mode = if vsync {
-            wgpu::PresentMode::Fifo
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
+        config.present_mode = present_mode(vsync);
         surface.configure(&renderer.device, &config);
         let window = WindowSurface {
             acquired: None,
@@ -150,6 +146,18 @@ impl Renderer {
             size,
         };
         Ok((renderer, window))
+    }
+
+    pub fn set_vsync(&self, window: &mut WindowSurface, vsync: bool) {
+        let mode = present_mode(vsync);
+        if window.config.present_mode == mode {
+            return;
+        }
+        window.acquired = None;
+        window.config.present_mode = mode;
+        if window.size.is_some() {
+            window.surface.configure(&self.device, &window.config);
+        }
     }
 
     pub fn resize(&self, window: &mut WindowSurface, width: u32, height: u32) {
@@ -406,6 +414,14 @@ impl Renderer {
         pass.set_pipeline(pipeline);
         pass.set_vertex_buffer(0, buffer.slice(..));
         pass.draw(0..(vertices.len() as u64 / VERTEX_SIZE) as u32, 0..1);
+    }
+}
+
+fn present_mode(vsync: bool) -> wgpu::PresentMode {
+    if vsync {
+        wgpu::PresentMode::Fifo
+    } else {
+        wgpu::PresentMode::AutoNoVsync
     }
 }
 

@@ -5,6 +5,7 @@ pub struct Canvas {
     pub width: u32,
     pub height: u32,
     pub dry: bool,
+    pub outlined: bool,
     pub spilled: usize,
     pub rects: Vec<PixelRect>,
 }
@@ -15,6 +16,7 @@ impl Canvas {
             width,
             height,
             dry: false,
+            outlined: false,
             spilled: 0,
             rects: Vec::new(),
         }

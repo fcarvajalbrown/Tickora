@@ -26,13 +26,19 @@ struct Booth {
 }
 
 impl Booth {
-    fn shoot(&mut self, name: &str, (scene, overlay): (Scene3, Vec<PixelRect>), display: Display) {
+    fn shoot(
+        &mut self,
+        name: &str,
+        (scene, overlay): (Scene3, Vec<PixelRect>),
+        display: Display,
+        view: ViewMode,
+    ) {
         self.renderer
             .draw3(
                 &mut self.target,
                 &scene,
                 &scene.camera,
-                ViewMode::Lit,
+                view,
                 &display,
                 &overlay,
             )
@@ -49,8 +55,8 @@ impl Booth {
     fn play(&mut self, name: &str, play: &mut Play) {
         play.resize(self.size.0, self.size.1);
         let picture = play.picture(self.size.0, self.size.1);
-        let display = play.display();
-        self.shoot(name, picture, display);
+        let (display, view) = (play.display(), play.view_mode());
+        self.shoot(name, picture, display, view);
     }
 }
 
@@ -169,7 +175,12 @@ fn composed_screens(booth: &mut Booth) {
         }
         let mut canvas = Canvas::new(width, height);
         hud.draw(&mut canvas, hud::HINT_TICKS);
-        booth.shoot(name, (scene, canvas.rects), Display::default());
+        booth.shoot(
+            name,
+            (scene, canvas.rects),
+            Display::default(),
+            ViewMode::Lit,
+        );
     }
     let settings = Play::new(1, 1.0).settings();
     let mut canvas = Canvas::new(width, height);
@@ -187,13 +198,53 @@ fn composed_screens(booth: &mut Booth) {
                 seed: 1,
             },
             end_age: 1_000,
+            readout: None,
         },
     );
     booth.shoot(
         "16-end-escaped",
         (staged(3.0, 23.0, 0.0, true), canvas.rects),
         Display::default(),
+        ViewMode::Lit,
     );
+}
+
+fn settings_screens(booth: &mut Booth) {
+    let mut play = menu();
+    play.set_adapter(format!(
+        "{} ({})",
+        booth.renderer.info().name,
+        booth.renderer.info().backend
+    ));
+    tap(&mut play, KeyCode::ArrowDown);
+    tap(&mut play, KeyCode::Enter);
+    for name in [
+        "17-tab-graphics",
+        "18-tab-display",
+        "19-tab-audio",
+        "20-tab-controls",
+        "21-tab-engine",
+    ] {
+        booth.play(name, &mut play);
+        tap(&mut play, KeyCode::KeyE);
+    }
+    tap(&mut play, KeyCode::KeyQ);
+    tap(&mut play, KeyCode::ArrowRight);
+    booth.play("22-engine-unlit", &mut play);
+    tap(&mut play, KeyCode::ArrowRight);
+    booth.play("23-engine-wireframe", &mut play);
+    tap(&mut play, KeyCode::ArrowRight);
+    tap(&mut play, KeyCode::ArrowDown);
+    tap(&mut play, KeyCode::ArrowRight);
+    tap(&mut play, KeyCode::Escape);
+    tap(&mut play, KeyCode::ArrowUp);
+    tap(&mut play, KeyCode::Enter);
+    run(&mut play, 30);
+    play.frame_time(TICK);
+    booth.play("25-stats-start-card", &mut play);
+    run(&mut play, 14 * 60);
+    play.frame_time(TICK);
+    booth.play("24-stats-in-play", &mut play);
 }
 
 fn main() {
@@ -213,5 +264,6 @@ fn main() {
         menu_screens(&mut booth);
         caught_screens(&mut booth);
         composed_screens(&mut booth);
+        settings_screens(&mut booth);
     }
 }

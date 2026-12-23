@@ -103,3 +103,17 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **More than three builders at once**, because Felipe asked for more agents. The brief's limit was three.
 - **Objects:** the generator, cage and can go somewhat over the plan's triangle budgets, accepted because the heaviest frame is 13,846 of 25,000. The cage is wider than planned so the player cannot reach through its bars.
 - **A lantern that throws a beam:** the brass lantern fits the mine, but the light keeps the narrow beam that made the picture closest to The Bunker. Reverse: give the lantern a round light in `look.rs`.
+
+## Settings menu
+
+- **Presets:** Epic is the old look. High lowers filtering to 4x and turns bloom off, so it can be told from Epic. Medium adds sharp shadow edges, filtering 2x and no light haze. Low has no shadows, normal maps, specular, haze, bloom or grain, and plain trilinear filtering; fog, vignette, colour grade and beam pattern stay. Reverse: `Preset::graphics` in `crates/coal-mine/src/graphics.rs`.
+- **Switches go past Epic** in two places, shadow edges "Softer" and filtering 16x, which the renderer has; choosing them reads as Custom.
+- **Left out because the engine cannot do it:** resolution scale (the renderer draws at the surface size and has no scaling pass), anti-aliasing, volume groups (the mine's mix has one `sfx` group under master) and head bob (saved, but nothing reads it).
+- **The view mode is not saved**, so the game always starts lit. Reverse: add `view` to `Settings::to_text` and `read` in `settings.rs`.
+- **Keys:** Q, E and Tab change tabs; Left and Right change a value and wrap for choices; Enter steps a choice forward.
+- **One renderer hook:** `Renderer::set_vsync` in `renderer/window.rs`. All graphics switches change the built `Scene3` and `Display` from `coal-mine`.
+- **Normal maps off** uses copies of the meshes without them, made once each.
+- **Changing texture filtering or normal maps reloads the textures**, a single slow frame (about 70 ms on the RTX 3060, from one unwarmed timing run).
+- **Not tried in a window:** vsync switching, the frame limit and the mouse on the tabs are tested without one or not at all.
+- **Stats overlay and start card:** the card moves down to clear the overlay, and the adapter name stays whole. Reverse: pass 0 to `Hud::draw_below` in `Play::overlay`.
+- **Wireframe behind the settings:** a left-to-right fade and outlined text replace the full-height plate. Reverse: the `ViewMode::Wireframe` branch of `settings` in `screens.rs`.

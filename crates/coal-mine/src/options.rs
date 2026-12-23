@@ -14,6 +14,7 @@ pub const HELP: &str = "coal-mine [options]
   --help                   this text
 Keys: WASD move, Shift run, mouse look, F lamp, E use.
 Menus: arrows or W and S, Enter, Esc, or the mouse.
+In the settings, Q and E or Tab change tabs.
 Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
 Settings are saved in work/settings.txt; these options win over them.";
 

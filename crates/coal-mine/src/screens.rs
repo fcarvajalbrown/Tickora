@@ -1,10 +1,11 @@
 use tickora_mine::Outcome;
-use tickora_render::tone;
+use tickora_render::{ViewMode, tone};
 
 use crate::canvas::Canvas;
+use crate::engine::Readout;
 use crate::font::{self, Face};
 use crate::hud;
-use crate::menu::{Ask, Item, Page, View};
+use crate::menu::{Ask, Item, Page, Tab, View};
 use crate::settings::{Field, Settings};
 
 pub const TITLE: [&str; 2] = ["EL CHIFL\u{d3}N", "DEL DIABLO"];
@@ -13,6 +14,7 @@ pub const DIM: [u8; 4] = [152, 145, 130, 255];
 pub const AMBER: [u8; 4] = [218, 172, 74, 255];
 const RED: [u8; 4] = [164, 62, 48, 255];
 const RULE: [u8; 4] = [92, 86, 76, 255];
+pub const PLATE: [u8; 4] = [0, 0, 0, 170];
 pub const BLACKOUT_TICKS: u64 = 60;
 pub const END_TEXT_TICKS: u64 = 45;
 const END_FADE_TICKS: u64 = 30;
@@ -80,6 +82,7 @@ pub struct Hit {
     pub to: (i32, i32),
     pub index: usize,
     pub step: Option<i32>,
+    pub tab: Option<Tab>,
 }
 
 impl Hit {
@@ -107,6 +110,7 @@ pub struct Info<'a> {
     pub settings: &'a Settings,
     pub summary: Summary,
     pub end_age: u64,
+    pub readout: Option<&'a Readout>,
 }
 
 pub fn faded(color: [u8; 4], alpha: f64) -> [u8; 4] {
@@ -124,6 +128,12 @@ pub fn shadowed(
 ) {
     let offset = (face.size / 18).max(1) as i32;
     let shadow = [0, 0, 0, (u32::from(color[3]) * 3 / 4) as u8];
+    if canvas.outlined {
+        for (dx, dy) in [(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1)] {
+            let at = (x + dx * offset * 2, y + dy * offset * 2);
+            face.draw(canvas, text, at, tracking, shadow);
+        }
+    }
     face.draw(canvas, text, (x + offset, y + offset), tracking, shadow);
     face.draw(canvas, text, (x, y), tracking, color);
 }
@@ -143,10 +153,18 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
         View::Title => title(canvas, info, &metrics, &mut hits),
         View::Pause => pause(canvas, info, &metrics, &mut hits),
         View::Page(page) => {
-            canvas.veil([0, 0, 0, if info.in_run { 130 } else { 140 }]);
-            canvas.shade_left(0.85, 150.0);
             match page {
-                Page::Settings => settings(canvas, info, &metrics, &mut hits),
+                Page::Settings(Tab::Graphics | Tab::Engine) => {
+                    canvas.veil([0, 0, 0, 30]);
+                    canvas.shade_left(0.62, 190.0);
+                }
+                _ => {
+                    canvas.veil([0, 0, 0, if info.in_run { 130 } else { 140 }]);
+                    canvas.shade_left(0.85, 150.0);
+                }
+            }
+            match page {
+                Page::Settings(tab) => settings(canvas, info, &metrics, tab, &mut hits),
                 Page::Controls => controls(canvas, info, &metrics, &mut hits),
                 Page::Credits => credits(canvas, info, &metrics, &mut hits),
                 Page::Confirm(ask) => confirm(canvas, info, &metrics, ask, &mut hits),
@@ -197,6 +215,7 @@ fn column(
             to: (x + widest + pad, y - above + step),
             index,
             step: None,
+            tab: None,
         });
     }
 }
@@ -288,13 +307,53 @@ fn back(canvas: &mut Canvas, info: &Info, metrics: &Metrics, y: i32, hits: &mut 
     }
 }
 
-fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
+fn tabs(canvas: &mut Canvas, metrics: &Metrics, open: Tab, y: i32, hits: &mut Vec<Hit>) {
+    let words = |face: &Face| -> u32 {
+        Tab::ALL
+            .iter()
+            .map(|tab| tab.label())
+            .chain(["Q", "E"])
+            .map(|word| face.width(word, 0))
+            .sum()
+    };
+    let gaps = Tab::ALL.len() as u32 + 1;
+    let room = canvas.width - 2 * metrics.margin as u32;
+    let mut face = font::face(metrics.small);
+    let across = words(face) + face.size * gaps;
+    if across > room {
+        face = font::face(face.size * room / across);
+    }
+    let gap = (room.saturating_sub(words(face)) / gaps).min(face.size) as i32;
+    let line = (metrics.height / 360).max(1) as i32;
+    let above = face.size as i32 / 3;
+    let mut x = metrics.margin;
+    face.draw(canvas, "Q", (x, y), 0, DIM);
+    x += face.width("Q", 0) as i32 + gap;
+    for tab in Tab::ALL {
+        let width = face.width(tab.label(), 0) as i32;
+        let chosen = tab == open;
+        let color = if chosen { AMBER } else { TEXT };
+        shadowed(canvas, face, tab.label(), (x, y), 0, color);
+        if chosen {
+            let under = y + face.cap as i32 + above;
+            canvas.fill((x, under), (x + width, under + line), AMBER);
+        }
+        hits.push(Hit {
+            from: (x - gap / 2, y - above),
+            to: (x + width + gap / 2, y + face.cap as i32 + above + line),
+            index: usize::MAX,
+            step: None,
+            tab: Some(tab),
+        });
+        x += width + gap;
+    }
+    face.draw(canvas, "E", (x, y), 0, DIM);
+}
+
+fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits: &mut Vec<Hit>) {
     let (width, height) = (canvas.width as i32, canvas.height as i32);
-    heading(canvas, metrics, "SETTINGS", height * 10 / 100);
     let face = font::face(metrics.small);
     let body = face.size as i32;
-    let step = body * 7 / 4;
-    let top = height * 23 / 100;
     let widest = Field::ALL
         .iter()
         .map(|field| face.width(field.label(), 0))
@@ -302,9 +361,26 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
         .unwrap_or(0) as i32;
     let label_x = metrics.margin;
     let value_x = label_x + widest + body * 2;
-    let group = body * 9;
+    let group = body * 10;
+    if info.settings.view == ViewMode::Wireframe {
+        canvas.shade_left(0.8, 230.0);
+        canvas.outlined = true;
+    }
+    heading(canvas, metrics, "SETTINGS", height * 7 / 100);
+    tabs(canvas, metrics, tab, height * 18 / 100, hits);
+    let fields: Vec<Field> = info
+        .view
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            Item::Set(field) => Some(*field),
+            _ => None,
+        })
+        .collect();
+    let step = (body * 7 / 4).min(height * 60 / 100 / fields.len().max(1) as i32);
+    let top = height * 26 / 100;
     let above = (step - face.cap as i32) / 2;
-    for (index, field) in Field::ALL.into_iter().enumerate() {
+    for (index, &field) in fields.iter().enumerate() {
         let y = top + index as i32 * step;
         let chosen = index == info.selected;
         let color = if chosen { AMBER } else { TEXT };
@@ -329,27 +405,49 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
                 to: (right, to),
                 index,
                 step: turn,
+                tab: None,
             });
         }
     }
-    let rows_end = top + Field::ALL.len() as i32 * step;
-    let side_x = (width * 61 / 100).max(value_x + group + body * 2);
-    let side_width = (width * 93 / 100 - side_x).min(metrics.unit as i32 / 2);
-    let beside = side_width >= metrics.unit as i32 * 36 / 100;
-    let box_height = metrics.unit as i32 * if beside { 30 } else { 19 } / 100;
-    let (panel, back_y) = if beside {
-        let panel = (side_x, top - above, side_width, box_height);
-        (panel, rows_end + step / 2)
-    } else {
-        let panel = (value_x, rows_end, group, box_height);
-        (panel, rows_end + box_height / 3)
-    };
-    calibration_panel(canvas, info.settings.gamma(), metrics, panel);
+    let rows_end = top + fields.len() as i32 * step;
+    let mut back_y = rows_end + metrics.body as i32 / 2;
+    if tab == Tab::Display {
+        let side_x = (width * 61 / 100).max(value_x + group + body * 2);
+        let side_width = (width * 93 / 100 - side_x).min(metrics.unit as i32 / 2);
+        let beside = side_width >= metrics.unit as i32 * 36 / 100;
+        let box_height = metrics.unit as i32 * if beside { 30 } else { 19 } / 100;
+        let panel = if beside {
+            (side_x, top - above, side_width, box_height)
+        } else {
+            back_y = rows_end + box_height + step / 3;
+            (value_x, rows_end, group, box_height)
+        };
+        calibration_panel(canvas, info.settings.gamma(), metrics, panel);
+    }
+    if tab == Tab::Engine {
+        let rows = info.readout.map(Readout::rows).unwrap_or_default();
+        let line = body * 3 / 2;
+        for (index, (name, shown)) in rows.iter().enumerate() {
+            let y = rows_end + step / 2 + index as i32 * line;
+            shadowed(canvas, face, name, (label_x, y), 0, DIM);
+            let room = canvas.width - (value_x + metrics.margin / 2) as u32;
+            let fitted = font::fitted(metrics.small, shown, 0, room);
+            shadowed(
+                canvas,
+                fitted,
+                &fitted.shortened(shown, room),
+                (value_x, y),
+                0,
+                TEXT,
+            );
+        }
+        back_y = rows_end + step + Readout::ROWS as i32 * line;
+    }
     back(canvas, info, metrics, back_y, hits);
-    if let Some(field) = Field::ALL.get(info.selected) {
+    if let Some(field) = fields.get(info.selected) {
         let room = canvas.width - 2 * metrics.margin as u32;
         let line = font::fitted(metrics.small, field.help(), 0, room);
-        let y = (back_y + step * 2).min(height - line.line as i32);
+        let y = height - line.line as i32 - line.size as i32 / 4;
         shadowed(canvas, line, field.help(), (label_x, y), 0, DIM);
     }
 }
@@ -368,6 +466,8 @@ fn value(
     let inner = x + face.size as i32 * 3 / 2;
     let inner_width = group - face.size as i32 * 3;
     let Some(filled) = info.settings.filled(field) else {
+        let face = font::fitted(face.size, &text, 0, inner_width as u32);
+        let text_width = face.width(&text, 0) as i32;
         let at = inner + (inner_width - text_width) / 2;
         shadowed(canvas, face, &text, (at, y), 0, color);
         return;
@@ -593,6 +693,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
             to: (x + text_width + gap * 2, y - above + step),
             index,
             step: None,
+            tab: None,
         });
     }
 }
@@ -640,9 +741,9 @@ mod tests {
             View::End(Outcome::Caught),
             View::End(Outcome::Escaped),
         ];
+        views.extend(Tab::ALL.map(|tab| View::Page(Page::Settings(tab))));
         views.extend(
             [
-                Page::Settings,
                 Page::Controls,
                 Page::Credits,
                 Page::Confirm(Ask::Restart),
@@ -660,7 +761,23 @@ mod tests {
 
     #[test]
     fn every_screen_stays_inside_every_frame_with_separate_targets() {
+        let readout = Readout {
+            frame_ms: 999.9,
+            worst_ms: 999.9,
+            triangles: 9_999_999,
+            lights: 32,
+            shadowed: 4,
+            tick: u64::MAX,
+            adapter: "NVIDIA GeForce RTX 3060 Laptop GPU (dx12)".to_string(),
+            state_hash: u64::MAX,
+        };
         let settings = Settings {
+            graphics: crate::graphics::Graphics {
+                filtering: 16,
+                ..Default::default()
+            },
+            frame_limit: 144,
+            view: tickora_render::ViewMode::Wireframe,
             sensitivity: 86_400.0,
             run_toggle: true,
             fullscreen: true,
@@ -682,6 +799,7 @@ mod tests {
                             seed: u64::MAX,
                         },
                         end_age: 1_000,
+                        readout: Some(&readout),
                     };
                     let hits = draw(&mut canvas, &info);
                     let place = format!("{view:?} {selected} {width}x{height}");

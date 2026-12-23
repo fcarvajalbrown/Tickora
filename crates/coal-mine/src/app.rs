@@ -4,9 +4,10 @@ use std::time::{Duration, Instant};
 
 use coal_mine::measure;
 use coal_mine::options::Options;
+use coal_mine::pacing::Limiter;
 use coal_mine::play::{Action, KeyInput, Play};
 use coal_mine::settings::{self, Config, Overrides, Settings};
-use tickora_render::{AdapterChoice, Presented, Renderer, ViewMode, WindowSurface};
+use tickora_render::{AdapterChoice, Presented, Renderer, WindowSurface};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseButton, WindowEvent};
@@ -39,6 +40,7 @@ pub struct App {
     audio: Audio,
     last: Instant,
     measure: Measure,
+    limiter: Limiter,
     graphics: Option<Graphics>,
     pub error: Option<String>,
 }
@@ -60,6 +62,7 @@ impl App {
             play,
             last: Instant::now(),
             measure: Measure::default(),
+            limiter: Limiter::default(),
             graphics: None,
             error: None,
         }
@@ -81,9 +84,12 @@ impl App {
             window.clone(),
             size.width,
             size.height,
-            self.options.measure.is_none(),
+            self.vsync(),
             AdapterChoice::from_env()?,
         )?;
+        let info = renderer.info();
+        self.play
+            .set_adapter(format!("{} ({})", info.name, info.backend));
         Ok(Graphics {
             surface,
             renderer,
@@ -172,10 +178,16 @@ impl App {
             .then_some(Fullscreen::Borderless(None))
     }
 
+    fn vsync(&self) -> bool {
+        self.play.settings().vsync && self.options.measure.is_none()
+    }
+
     fn apply(&mut self) {
         self.audio.set_gain(self.play.settings().gain());
-        if let Some(graphics) = &self.graphics {
-            let wanted = self.fullscreen();
+        let vsync = self.vsync();
+        let wanted = self.fullscreen();
+        if let Some(graphics) = &mut self.graphics {
+            graphics.renderer.set_vsync(&mut graphics.surface, vsync);
             if graphics.window.fullscreen().is_some() != wanted.is_some() {
                 graphics.window.set_fullscreen(wanted);
             }
@@ -221,6 +233,7 @@ impl App {
         let now = Instant::now();
         let elapsed = now.duration_since(self.last);
         self.last = now;
+        self.play.frame_time(elapsed);
         let audio = &mut self.audio;
         self.play
             .advance(elapsed, |mine, restarted| audio.tick(mine, restarted));
@@ -239,7 +252,7 @@ impl App {
             &mut graphics.surface,
             &scene,
             &scene.camera,
-            ViewMode::Lit,
+            self.play.view_mode(),
             &self.play.display(),
             &overlay,
         );
@@ -371,6 +384,7 @@ impl ApplicationHandler for App {
                 "the window showed too few frames to measure".to_string(),
             );
         }
+        let limit = self.play.settings().frame_limit;
         let Some(graphics) = &self.graphics else {
             return;
         };
@@ -378,6 +392,8 @@ impl ApplicationHandler for App {
             event_loop.set_control_flow(ControlFlow::WaitUntil(
                 Instant::now() + Duration::from_millis(50),
             ));
+        } else if let Some(due) = self.limiter.wait(Instant::now(), limit) {
+            event_loop.set_control_flow(ControlFlow::WaitUntil(due));
         } else {
             event_loop.set_control_flow(ControlFlow::Poll);
             graphics.window.request_redraw();
