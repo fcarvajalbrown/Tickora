@@ -45,6 +45,7 @@ fn main() -> Result<(), String> {
         materials: BTreeMap::new(),
         sampling: Default::default(),
         fog: Default::default(),
+        fog_areas: Vec::new(),
         post: Default::default(),
         tick: 0,
         camera,

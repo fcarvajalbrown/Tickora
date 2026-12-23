@@ -112,10 +112,10 @@ impl FogArea {
     pub fn travelled(&self, eye: Vec3, direction: Vec3, reach: f64) -> f64 {
         let (mut entry, mut exit) = (0.0_f64, f64::INFINITY);
         for axis in 0..3 {
-            let slope = if direction[axis].abs() < LEAST_SLOPE {
-                LEAST_SLOPE.copysign(direction[axis])
-            } else {
-                direction[axis]
+            let slope = match direction[axis] {
+                flat if flat.abs() >= LEAST_SLOPE => flat,
+                down if down < 0.0 => -LEAST_SLOPE,
+                _ => LEAST_SLOPE,
             };
             let one = (self.min[axis] - eye[axis]) / slope;
             let other = (self.max[axis] - eye[axis]) / slope;

@@ -1,26 +1,37 @@
 use super::scratch::{Scratch, Slot};
 use super::{LIGHT_FORMAT, MESH_SHADER, fullscreen_pass, fullscreen_pipeline, uniform_entry};
-use crate::atmosphere::HAZE_STEPS;
+use crate::atmosphere::{HAZE_STEPS, MAX_FOG_AREAS, farthest_first};
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::light::CM_PER_M;
 use crate::scene3::{MAX_SPOTS, Scene3};
 
-const UNIFORM_SIZE: u64 = 7 * 16 + MAX_SPOTS as u64 * 4;
+const FOG_AREA_FLOATS: usize = 16;
+const UNIFORM_SIZE: u64 =
+    7 * 16 + MAX_SPOTS as u64 * 4 + (MAX_FOG_AREAS * FOG_AREA_FLOATS * 4) as u64;
 
 const AIR_SHADER: &str = "
+struct FogArea {
+    min_start: vec4<f32>,
+    max_end: vec4<f32>,
+    colour_density: vec4<f32>,
+    exp_backside: vec4<f32>,
+}
+
 struct Air {
     eye_near: vec4<f32>,
     forward: vec4<f32>,
-    right: vec4<f32>,
+    right_area_count: vec4<f32>,
     up: vec4<f32>,
     fog_colour_density: vec4<f32>,
     fog_start_end_exp_height_falloff: vec4<f32>,
     fog_base_steps_width_height: vec4<f32>,
     haze: array<vec4<f32>, 4>,
+    areas: array<FogArea, 8>,
 }
 
 const FOG_HEIGHT_SAMPLES: i32 = 4;
 const FAR_REACH: f32 = 60000.0;
+const LEAST_SLOPE: f32 = 0.000001;
 
 @group(1) @binding(3) var lit_buffer: texture_2d<f32>;
 @group(1) @binding(4) var scene_depth: texture_depth_2d;
@@ -170,7 +181,7 @@ fn seen_through(at: vec2<i32>) -> Seen {
     let size = air.fog_base_steps_width_height.zw;
     let centre = vec2<f32>(at) + 0.5;
     let ndc = vec2<f32>(centre.x / size.x * 2.0 - 1.0, 1.0 - centre.y / size.y * 2.0);
-    let ray = air.forward.xyz + air.right.xyz * ndc.x + air.up.xyz * ndc.y;
+    let ray = air.forward.xyz + air.right_area_count.xyz * ndc.x + air.up.xyz * ndc.y;
     let stretch = length(ray);
     let depth = textureLoad(scene_depth, at, 0);
     var reach = FAR_REACH;
@@ -214,11 +225,38 @@ fn upsampled_haze(at: vec2<i32>, reach: f32) -> vec3<f32> {
     return sum / total;
 }
 
-@fragment
-fn fs_air(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
-    let at = vec2<i32>(position.xy);
-    var colour = textureLoad(lit_buffer, at, 0).rgb;
-    let seen = seen_through(at);
+fn travelled(area: FogArea, slope: vec3<f32>, reach: f32) -> f32 {
+    let one = (area.min_start.xyz - air.eye_near.xyz) / slope;
+    let other = (area.max_end.xyz - air.eye_near.xyz) / slope;
+    let low = min(one, other);
+    let high = max(one, other);
+    let entry = max(max(low.x, low.y), max(low.z, 0.0));
+    let exit = min(high.x, min(high.y, high.z));
+    if exit <= entry {
+        return 0.0;
+    }
+    let last = select(reach, min(exit, reach), area.exp_backside.y > 0.0);
+    return max(last - entry, 0.0);
+}
+
+fn through_areas(lit: vec3<f32>, seen: Seen) -> vec3<f32> {
+    let facing = select(vec3<f32>(LEAST_SLOPE), vec3<f32>(-LEAST_SLOPE), seen.direction < vec3<f32>(0.0));
+    let slope = select(seen.direction, facing, abs(seen.direction) < vec3<f32>(LEAST_SLOPE));
+    var colour = lit;
+    for (var index = 0; index < i32(air.right_area_count.w); index = index + 1) {
+        let area = air.areas[index];
+        let beyond = travelled(area, slope, seen.reach) - area.min_start.w;
+        if beyond > 0.0 {
+            let along = saturate(beyond / (area.max_end.w - area.min_start.w));
+            let amount = raised(along, area.exp_backside.x) * area.colour_density.w;
+            colour = mix(colour, area.colour_density.rgb, amount);
+        }
+    }
+    return colour;
+}
+
+fn through_air(lit: vec3<f32>, seen: Seen, at: vec2<i32>) -> vec4<f32> {
+    var colour = lit;
     if air.fog_colour_density.w > 0.0 {
         var fogged_to = seen.reach;
         if !seen.surface {
@@ -231,12 +269,27 @@ fn fs_air(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(colour, 1.0);
 }
+
+@fragment
+fn fs_air(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let at = vec2<i32>(position.xy);
+    return through_air(textureLoad(lit_buffer, at, 0).rgb, seen_through(at), at);
+}
+
+@fragment
+fn fs_air_areas(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+    let at = vec2<i32>(position.xy);
+    let seen = seen_through(at);
+    let lit = textureLoad(lit_buffer, at, 0).rgb;
+    return through_air(through_areas(lit, seen), seen, at);
+}
 ";
 
 pub(super) struct AirPipeline {
     haze: wgpu::RenderPipeline,
     haze_layout: wgpu::BindGroupLayout,
     combine: wgpu::RenderPipeline,
+    combine_areas: wgpu::RenderPipeline,
     combine_layout: wgpu::BindGroupLayout,
 }
 
@@ -244,8 +297,12 @@ fn hazy(scene: &Scene3) -> bool {
     scene.spots.iter().any(|spot| spot.haze > 0.0)
 }
 
+fn misty(scene: &Scene3) -> bool {
+    scene.fog_areas.iter().any(|area| area.active())
+}
+
 pub(super) fn needed(scene: &Scene3) -> bool {
-    scene.fog.active() || hazy(scene)
+    scene.fog.active() || hazy(scene) || misty(scene)
 }
 
 pub(super) fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> AirPipeline {
@@ -292,6 +349,7 @@ pub(super) fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayo
     AirPipeline {
         haze: build(&haze_layout, "fs_haze"),
         combine: build(&combine_layout, "fs_air"),
+        combine_areas: build(&combine_layout, "fs_air_areas"),
         haze_layout,
         combine_layout,
     }
@@ -308,13 +366,14 @@ pub(super) fn uniforms(
     let aspect = f64::from(width) / f64::from(height);
     let eye = camera.location;
     let fog = scene.fog;
+    let areas = farthest_first(&scene.fog_areas, eye);
     let row = |v: [f64; 3], scale: f64, w: f64| {
         [v[0] * scale, v[1] * scale, v[2] * scale, w].map(|value| value as f32)
     };
     let mut values: Vec<f32> = [
         row(eye, 1.0, NEAR_PLANE),
         row(forward, 1.0, f64::from(u8::from(hazy(scene)))),
-        row(right, half, 0.0),
+        row(right, half, areas.len() as f64),
         row(up, half / aspect, 0.0),
     ]
     .concat();
@@ -334,6 +393,19 @@ pub(super) fn uniforms(
         let per_metre = scene.spots.get(index).map_or(0.0, |spot| spot.haze);
         (f64::from(per_metre) / CM_PER_M) as f32
     }));
+    for area in &areas {
+        values.extend(row(area.min, 1.0, area.start));
+        values.extend(row(area.max, 1.0, area.end));
+        values.extend(area.color);
+        values.extend([
+            area.density,
+            area.falloff_exp,
+            f32::from(u8::from(area.shows_backside(eye))),
+            0.0,
+            0.0,
+        ]);
+    }
+    values.resize(UNIFORM_SIZE as usize / 4, 0.0);
     values
         .iter()
         .flat_map(|value| value.to_le_bytes())
@@ -399,7 +471,11 @@ impl AirPipeline {
             encoder,
             "tickora air",
             pass.output,
-            &self.combine,
+            if misty(pass.scene) {
+                &self.combine_areas
+            } else {
+                &self.combine
+            },
             &[pass.frame_group, &combine_group],
         );
     }

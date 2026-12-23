@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
+use crate::atmosphere::check_fog_areas;
 use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
@@ -674,6 +675,7 @@ impl Renderer {
         let recording = Instant::now();
         scene.sampling.check()?;
         scene.fog.check()?;
+        check_fog_areas(&scene.fog_areas)?;
         scene.post.check()?;
         let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
         let Retained {
