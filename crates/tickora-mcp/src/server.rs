@@ -8,6 +8,7 @@ use crate::tools;
 
 pub const MODERN_VERSIONS: [&str; 1] = ["2026-07-28"];
 pub const LEGACY_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const FIRST_VERSION_WITH_OUTPUT_SCHEMA: &str = "2025-06-18";
 
 pub const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 pub const META_CLIENT_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
@@ -101,7 +102,7 @@ impl Server {
                 "instructions": instructions(&self.session),
             }),
             "ping" => json!({}),
-            "tools/list" => json!({ "tools": tools::definitions(&self.session) }),
+            "tools/list" => json!({ "tools": tools::definitions(&self.session, true) }),
             "tools/call" => tools::call(&mut self.session, params)?,
             _ => return Err(method_not_found(method)),
         };
@@ -115,8 +116,8 @@ impl Server {
     }
 
     fn legacy(&mut self, method: &str, params: &Map<String, Value>) -> Result<Value, RpcError> {
-        match method {
-            "initialize" => {
+        match (method, self.legacy_version) {
+            ("initialize", _) => {
                 let requested = params
                     .get("protocolVersion")
                     .and_then(Value::as_str)
@@ -133,12 +134,14 @@ impl Server {
                     "instructions": instructions(&self.session),
                 }))
             }
-            "ping" => Ok(json!({})),
-            _ if self.legacy_version.is_none() => Err(RpcError::invalid_params(format!(
+            ("ping", _) => Ok(json!({})),
+            (_, None) => Err(RpcError::invalid_params(format!(
                 "missing {META_PROTOCOL_VERSION} in _meta; send it on every request or call initialize first"
             ))),
-            "tools/list" => Ok(json!({ "tools": tools::definitions(&self.session) })),
-            "tools/call" => tools::call(&mut self.session, params),
+            ("tools/list", Some(version)) => Ok(json!({
+                "tools": tools::definitions(&self.session, version >= FIRST_VERSION_WITH_OUTPUT_SCHEMA),
+            })),
+            ("tools/call", _) => tools::call(&mut self.session, params),
             _ => Err(method_not_found(method)),
         }
     }

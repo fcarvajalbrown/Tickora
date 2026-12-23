@@ -9,7 +9,7 @@ use crate::host::Host;
 use crate::jsonrpc::RpcError;
 use crate::registry::Registry;
 use crate::session::Session;
-use crate::{base64, hearing, saved, scenario, shot};
+use crate::{base64, hearing, saved, scenario, schemas, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
@@ -18,7 +18,19 @@ const SCENARIO_FORMAT: &str = "optional inputs as [{at, inputs}] applied in the 
 
 type Args = Map<String, Value>;
 
-pub fn definitions(session: &Session) -> Value {
+pub fn definitions(session: &Session, output_schemas: bool) -> Value {
+    let mut tools = described(session);
+    if output_schemas {
+        for tool in tools.as_array_mut().into_iter().flatten() {
+            if let Some(schema) = tool["name"].as_str().and_then(schemas::output) {
+                tool["outputSchema"] = schema;
+            }
+        }
+    }
+    tools
+}
+
+fn described(session: &Session) -> Value {
     let host = session.host();
     let run_scenario = format!(
         "Run a scenario on a fresh simulation, leaving the live one untouched, and report every assertion. Give exactly one of path (a JSON scenario file, relative to the server's working directory) or scenario (the same object inline). A scenario has an optional host, one of {} (default \"{}\"), seed, {SCENARIO_FORMAT}",
