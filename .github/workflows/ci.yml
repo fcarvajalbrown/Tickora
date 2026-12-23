@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, overnight/playable-mine]
   pull_request:
 
 jobs:
@@ -12,6 +12,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     env:
       TICKORA_ADAPTER: software
     steps:
@@ -67,6 +68,7 @@ jobs:
           cp -r scenarios target/ci-shots/
           rm -rf target/ci-shots/scenarios/goldens
           cargo run -q --release -p tickora-mcp -- scenario --record target/ci-shots/scenarios/arena.json target/ci-shots/scenarios/lighting.json
+          cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json
       - name: Upload scenario screenshots
         if: always()
         uses: actions/upload-artifact@v4
