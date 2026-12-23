@@ -1,6 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
+pub use tickora_play::Mode;
 
 use crate::grid::Tile;
 
@@ -52,26 +53,6 @@ pub struct Lamp {
     pub easing: u32,
     pub charge: u32,
     pub wound: u32,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Mode {
-    #[default]
-    Patrol,
-    Investigate,
-    Hunt,
-    Search,
-}
-
-impl Mode {
-    pub fn name(self) -> &'static str {
-        match self {
-            Mode::Patrol => "patrol",
-            Mode::Investigate => "investigate",
-            Mode::Hunt => "hunt",
-            Mode::Search => "search",
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

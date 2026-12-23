@@ -1879,6 +1879,7 @@ version = "0.7.0"
 dependencies = [
  "tickora-audio",
  "tickora-core",
+ "tickora-play",
  "tickora-render",
 ]
 
@@ -1892,6 +1893,14 @@ dependencies = [
  "tickora-mcp",
  "tickora-mine",
  "tickora-render",
+]
+
+[[package]]
+name = "tickora-play"
+version = "0.7.0"
+dependencies = [
+ "tickora-audio",
+ "tickora-core",
 ]
 
 [[package]]
