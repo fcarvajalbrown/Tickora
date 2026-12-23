@@ -23,7 +23,7 @@ A spec folder holds `pieces.json`: named pieces, each a list of parts. Sizes are
 ]}
 ```
 
-`t` is the part type: `box`, `cyl`, `extrude`, `tube`, `wall`, `roof_slope`, `relief` (rough rock), `repeat`, `dents` (shallow creased dents scattered over a flat sheet, the same ones for the same `seed`), or one of the modelled sets `object`, `creature` and `hand`. `m` is the material name, which the game later matches to a texture. `at`, `rot`, `yaw` and `scale` place the part. `specs/mine/pieces.json` has examples of most of them. `dents` works only directly in a piece's `parts`, not inside a `repeat`; `tests/tools/test_interior_kit.py` has an example with all its keys.
+`t` is the part type: `box`, `cyl`, `extrude`, `tube`, `wall`, `roof_slope`, `relief` (rough rock), `repeat`, `dents` (shallow creased dents scattered over a flat sheet, the same ones for the same `seed`), or one of the modelled sets `object`, `creature` and `hand`. `m` is the material name, which the game later matches to a texture. `at`, `rot`, `yaw` and `scale` place the part. `specs/mine/pieces.json` has examples of `box`, `cyl`, `tube`, `relief` and `hand`, and the folders `objects` and `creature` beside it have the other two sets. `dents` works only directly in a piece's `parts`, not inside a `repeat`; `tests/tools/test_interior_kit.py` has an example with all its keys.
 
 ```
 python -I tools/interior_kit/build_interior.py --spec specs/render_fixtures --out work/example
