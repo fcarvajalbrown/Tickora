@@ -13,13 +13,17 @@ use crate::scenario::{self, Record, Report, Scenario};
 use crate::server::Server;
 use crate::session::Session;
 
-const USAGE: &str = "usage: [scenario [--json] [--record | --record-alternative] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
+const USAGE: &str = "usage: [--host <name>] | [scenario [--json] [--record | --record-alternative] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
 const MALFORMED: u8 = 2;
 
 pub fn run(registry: Registry) -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     match args.split_first() {
-        None => serve(registry),
+        None => {
+            let name = registry.default_name().unwrap_or_default().to_string();
+            serve(registry, &name)
+        }
+        Some((flag, [name])) if flag == "--host" => serve(registry, name),
         Some((command, rest)) if command == "scenario" => scenarios(&registry, rest),
         Some((other, _)) => {
             eprintln!("unknown command {other:?}; {USAGE}");
@@ -28,9 +32,8 @@ pub fn run(registry: Registry) -> ExitCode {
     }
 }
 
-fn serve(registry: Registry) -> ExitCode {
-    let name = registry.default_name().unwrap_or_default().to_string();
-    let session = match Session::start(registry, &name, 0) {
+fn serve(registry: Registry, name: &str) -> ExitCode {
+    let session = match Session::start(registry, name, 0) {
         Ok(session) => session,
         Err(e) => {
             eprintln!("tickora-mcp: {e}");

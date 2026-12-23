@@ -73,7 +73,7 @@ A scenario is a JSON file with a seed, inputs at given ticks, a final tick and a
 cargo run -p tickora-mcp -- scenario scenarios/arena.json
 ```
 
-The coal mine has its own binary with the same commands, `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`, and it is the one `.mcp.json` registers. The command exits 0 when every assertion passes, 1 when one fails and 2 when a file can't be read or parsed. `--json` prints the full report. Over MCP, `tickora_run_scenario` takes a path or the scenario inline and runs it on its own simulation, so the agent's live one is left alone. The format is described in `docs/scenarios.md`.
+The coal mine has its own binary with the same commands, `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`, and it is the one `.mcp.json` registers. Add `--host mine` to the server to step, query, screenshot and listen on the mine itself. The command exits 0 when every assertion passes, 1 when one fails and 2 when a file can't be read or parsed. `--json` prints the full report. Over MCP, `tickora_run_scenario` takes a path or the scenario inline and runs it on its own simulation, so the agent's live one is left alone. The format is described in `docs/scenarios.md`.
 
 ## Screenshots
 

@@ -29,7 +29,7 @@ One arena unit is 25 cm. The arena x axis becomes Unreal Y and arena y becomes U
 
 ## The lighting scene
 
-Scenarios with `"host": "lighting"` run on a fixed room built for lighting work (`docs/design/phase-8-spot-lights.md`), reached through scenarios only; the live MCP simulation stays the arena. The room is 12 by 8 m and 3.5 m high, centred on the origin, with a doorway in the wall at X -600 and three 60 cm crates, all built by `interior_kit` from `specs/lighting/` into `assets/gen/lighting/`. The default camera stands in the doorway at eye height (170 cm) looking along +X. Ambient is 0.05, exposure 1.0 and the white point 11.2. The lights, each testing one thing:
+Scenarios with `"host": "lighting"` run on a fixed room built for lighting work (`docs/design/phase-8-spot-lights.md`), reached through scenarios, or live with `--host lighting`; the live MCP simulation is the arena by default. The room is 12 by 8 m and 3.5 m high, centred on the origin, with a doorway in the wall at X -600 and three 60 cm crates, all built by `interior_kit` from `specs/lighting/` into `assets/gen/lighting/`. The default camera stands in the doorway at eye height (170 cm) looking along +X. Ambient is 0.05, exposure 1.0 and the white point 11.2. The lights, each testing one thing:
 
 - Two ceiling spots at Z 340 pointing down, fov 60, over X -350 and Y plus or minus 220: spot falloff power 1 at Y 220 and 4 at Y -220.
 - A spot at X 250, Z 175 looking along +X at the far wall, fov 40 and aspect 2, with the static `bars` gobo (a window of 3 by 2 panes).

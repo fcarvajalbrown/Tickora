@@ -42,7 +42,7 @@ pub fn definitions(session: &Session) -> Value {
         ),
         tool(
             "tickora_state_hash",
-            "Read the current tick, seed, state hash and chained replay hash. Hashes and the seed are decimal strings of unsigned 64-bit values.",
+            "Read the active host, current tick, seed, state hash and chained replay hash. Hashes and the seed are decimal strings of unsigned 64-bit values.",
             json!({}),
             &[],
         ),
@@ -130,14 +130,12 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
     };
     let plain = |structured: Value| (structured, None);
     let outcome = match name {
-        "tickora_step" => step(session.host_mut(), args).map(plain),
-        "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(session.host()))),
-        "tickora_list_components" => {
-            only(args, &[]).map(|()| plain(list_components(session.host())))
-        }
+        "tickora_step" => step(session, args).map(plain),
+        "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(session))),
+        "tickora_list_components" => only(args, &[]).map(|()| plain(list_components(session))),
         "tickora_query" => query(session.host(), args).map(plain),
         "tickora_get_entity" => get_entity(session.host(), args).map(plain),
-        "tickora_reset" => reset(session.host_mut(), args).map(plain),
+        "tickora_reset" => reset(session, args).map(plain),
         "tickora_run_scenario" => run_scenario(session.registry(), args).map(plain),
         "tickora_screenshot" => screenshot(session.host(), args),
         "tickora_listen" => listen(session.host(), args),
@@ -190,8 +188,10 @@ fn required<T: for<'de> Deserialize<'de>>(args: &Args, key: &str) -> Result<T, S
     typed(args, key)?.ok_or_else(|| format!("missing argument {key:?}"))
 }
 
-fn hashes(host: &dyn Host) -> Value {
+fn hashes(session: &Session) -> Value {
+    let host = session.host();
     json!({
+        "host": session.name(),
         "tick": host.tick(),
         "seed": host.seed().to_string(),
         "state_hash": host.state_hash().to_string(),
@@ -199,28 +199,35 @@ fn hashes(host: &dyn Host) -> Value {
     })
 }
 
-fn step(host: &mut dyn Host, args: &Args) -> Result<Value, String> {
+fn step(session: &mut Session, args: &Args) -> Result<Value, String> {
     only(args, &["ticks", "inputs"])?;
     let ticks: u64 = typed(args, "ticks")?.unwrap_or(1);
     if !(1..=MAX_STEP_TICKS).contains(&ticks) {
         return Err(format!("ticks must be from 1 to {MAX_STEP_TICKS}"));
     }
     let inputs: Vec<Value> = typed(args, "inputs")?.unwrap_or_default();
+    let host = session.host_mut();
     host.step(&inputs)?;
     for _ in 1..ticks {
         host.step(&[])?;
     }
-    Ok(hashes(host))
+    Ok(hashes(session))
 }
 
-fn list_components(host: &dyn Host) -> Value {
+fn list_components(session: &Session) -> Value {
+    let host = session.host();
     let world = host.world();
     let components: Vec<Value> = world
         .component_names()
         .into_iter()
         .map(|name| json!({ "name": name, "count": world.component_count(name).unwrap_or(0) }))
         .collect();
-    json!({ "tick": host.tick(), "entities": world.entity_count(), "components": components })
+    json!({
+        "host": session.name(),
+        "tick": host.tick(),
+        "entities": world.entity_count(),
+        "components": components,
+    })
 }
 
 fn query(host: &dyn Host, args: &Args) -> Result<Value, String> {
@@ -268,8 +275,9 @@ fn get_entity(host: &dyn Host, args: &Args) -> Result<Value, String> {
     Ok(json!({ "tick": host.tick(), "entity": entity_json(entity), "components": components }))
 }
 
-fn reset(host: &mut dyn Host, args: &Args) -> Result<Value, String> {
+fn reset(session: &mut Session, args: &Args) -> Result<Value, String> {
     only(args, &["seed"])?;
+    let host = session.host_mut();
     let seed = match args.get("seed") {
         None => host.seed(),
         Some(Value::String(text)) => text
@@ -278,7 +286,7 @@ fn reset(host: &mut dyn Host, args: &Args) -> Result<Value, String> {
         Some(_) => required(args, "seed")?,
     };
     host.reset(seed);
-    Ok(hashes(host))
+    Ok(hashes(session))
 }
 
 fn run_scenario(registry: &Registry, args: &Args) -> Result<Value, String> {
