@@ -56,6 +56,7 @@ PALETTE = {
     "void": (0, 0, 0),
 }
 UV_TILE_METRES = 2.0
+EQUAL_NORMAL_AXES = 1e-6
 MIN_TRIANGLE_AREA = 1e-6
 
 
@@ -277,7 +278,8 @@ def box_uv(triangles, tile=UV_TILE_METRES, axes=None):
     if axes is not None:
         return triangles[..., list(axes)] / tile
     normals = face_normals(triangles)
-    axis = np.abs(normals).argmax(axis=1)
+    sizes = np.abs(normals)
+    axis = (sizes >= sizes.max(axis=1, keepdims=True) - EQUAL_NORMAL_AXES).argmax(axis=1)
     uv = np.zeros((len(triangles), 3, 2))
     for index, dominant in enumerate(axis):
         pair = [(1, 2), (0, 2), (0, 1)][dominant]
