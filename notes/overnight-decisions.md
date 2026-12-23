@@ -2,9 +2,13 @@
 
 Branch `overnight/playable-mine`. Each entry: what was chosen, why, how to reverse it.
 
+## Standing permission
+
+- **Merging to `main`:** Felipe allows it always while Felipe is away, and wants the agents to keep working. How it is used: `main` only receives a commit of this branch whose CI run is green on Windows and Linux, as a normal merge, never a force push. Tags, releases, the licence and the project name still wait for Felipe.
+
 ## Blocked
 
-- **CI on this branch.** GitHub refused the push that added this branch to `.github/workflows/ci.yml`: the OAuth token has the scopes `gist`, `read:org` and `repo`, not `workflow`. The commit was taken off the branch so the rest could be pushed. No CI run covers this branch, so nothing here is verified on GitHub's Windows and Linux runners, and no golden comes from CI. To unblock: `gh auth refresh -s workflow`, then change `branches: [main]` to `branches: [main, overnight/playable-mine]` in `ci.yml` and push.
+- **CI on this branch: unblocked.** Felipe granted the `workflow` scope and the branch is in `ci.yml`.
 
 - **The window was not opened.** During the night you wrote "DONT OPEN WINDOWS USE HEADLESS", which replaces the earlier permission for short window tests. Real mouse and keyboard input, a session played in the window, frame time in the window and sound on the audio device are therefore not verified. Everything around them is tested headless.
 - **One window did open, before that message.** The window builder's probe (`tools/play_probe`) opened the game unmuted for about 1.5 s, brought the wrong hidden window to the front, sent no input and was killed. The fix for the wrong window has not been run.
