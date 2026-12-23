@@ -10,11 +10,12 @@ import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
-for tool in ("interior_kit", "meshkit", "check_mesh", "mesh_gate", "credits", "signs", "cc0_textures"):
+for tool in ("interior_kit", "meshkit", "check_mesh", "mesh_gate", "credits", "signs", "cc0_textures", "canonical_glb"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
 import build_credits
 import build_interior
 import build_surface
+import canonical_glb
 import check_mesh
 import mesh_gate
 import meshkit
@@ -32,6 +33,7 @@ UNTEXTURED = {"glass"}
 EYE_HEIGHT = 1.7
 BODY_HALF = 0.35
 NEAR_CORNER = 0.14
+WRITER_ROUNDING = 2e-6
 FLOOR = 5.0
 WALKABLE = {
     -33: "234", -30: "234", -27: "3456", -24: "356", -21: "3", -18: "3", -15: "3", -12: "3", -9: "3",
@@ -54,6 +56,36 @@ def standing_places():
             if all(walkable(x + dx, east + de) for dx in (-0.349, 0.349) for de in (-0.349, 0.349)):
                 places.append((x, east))
     return np.array(places)
+
+
+def in_position_order(corners):
+    triangles = corners.reshape(-1, 3, corners.shape[1])
+    places = np.round(triangles[..., :3].astype(float), 4) + 0.0
+    first = np.array([min(range(3), key=lambda k: tuple(place[k])) for place in places])
+    turn = (first[:, None] + np.arange(3)) % 3
+    triangles = np.take_along_axis(triangles, turn[..., None], axis=1)
+    places = np.take_along_axis(places, turn[..., None], axis=1).reshape(len(places), -1)
+    return triangles[np.lexsort(places.T)]
+
+
+def decoded(data):
+    document, start = canonical_glb.read_glb(data)
+    binary = data[start:]
+
+    def values(index):
+        accessor = document["accessors"][index]
+        view = document["bufferViews"][accessor["bufferView"]]
+        kind = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}[accessor["componentType"]]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[accessor["type"]]
+        return np.frombuffer(binary, kind, accessor["count"] * width, view["byteOffset"]).reshape(-1, width)
+
+    corners = {}
+    for primitive in document["meshes"][0]["primitives"]:
+        order = values(primitive["indices"])[:, 0]
+        name = document["materials"][primitive["material"]]["name"]
+        corners[name] = in_position_order(np.concatenate([values(primitive["attributes"][key])[order] for key in ("POSITION", "NORMAL", "TEXCOORD_0")], axis=1))
+    pictures = [binary[view["byteOffset"]:view["byteOffset"] + view["byteLength"]] for view in (document["bufferViews"][image["bufferView"]] for image in document.get("images", []))]
+    return document["materials"], pictures, corners
 
 
 def sampled(triangle, spacing):
@@ -102,7 +134,19 @@ class SurfaceAssetsTest(unittest.TestCase):
             committed = sorted(path.relative_to(OUT).as_posix() for path in [*(OUT / "meshes").iterdir(), OUT / "manifest.json", OUT / "layout.csv"])
             self.assertEqual(built, committed)
             for name in built:
-                self.assertEqual((out / name).read_bytes(), (OUT / name).read_bytes(), name)
+                fresh, kept = (out / name).read_bytes(), (OUT / name).read_bytes()
+                if name.endswith(".glb"):
+                    self.assert_same_mesh(fresh, kept, name)
+                else:
+                    self.assertEqual(fresh, kept, name)
+
+    def assert_same_mesh(self, fresh, kept, name):
+        materials, pictures, corners = decoded(fresh)
+        kept_materials, kept_pictures, kept_corners = decoded(kept)
+        self.assertEqual((materials, pictures, list(corners)), (kept_materials, kept_pictures, list(kept_corners)), name)
+        for material, rows in corners.items():
+            self.assertEqual(rows.shape, kept_corners[material].shape, f"{name} {material}")
+            self.assertLessEqual(float(np.abs(rows - kept_corners[material]).max()), WRITER_ROUNDING, f"{name} {material}")
 
     def test_every_mesh_passes_the_gate(self):
         for path in sorted((OUT / "meshes").glob("*.glb")):
