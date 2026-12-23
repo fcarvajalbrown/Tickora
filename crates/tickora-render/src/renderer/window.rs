@@ -64,13 +64,19 @@ pub struct WindowSurface {
     painter: Painter,
 }
 
+struct Rects {
+    stream: Stream,
+    drawn: Vec<PixelRect>,
+    size: (u32, u32),
+}
+
 struct Painter {
     tone: TonePipeline,
     overlay: wgpu::RenderPipeline,
     textures: HashMap<Key, Cached>,
     white: Option<wgpu::BindGroup>,
     format: wgpu::TextureFormat,
-    rects: Stream,
+    rects: Rects,
     cost: FrameCost,
 }
 
@@ -328,7 +334,11 @@ impl Renderer {
             textures: HashMap::new(),
             white: None,
             format,
-            rects: Stream::vertices("tickora overlay", OVERLAY_BYTES),
+            rects: Rects {
+                stream: Stream::vertices("tickora overlay", OVERLAY_BYTES),
+                drawn: Vec::new(),
+                size: (0, 0),
+            },
             cost: FrameCost::default(),
         }
     }
@@ -430,14 +440,26 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        (pipeline, stream): (&wgpu::RenderPipeline, &mut Stream),
+        (pipeline, kept): (&wgpu::RenderPipeline, &mut Rects),
         rects: &[PixelRect],
-        (width, height): (u32, u32),
+        size: (u32, u32),
         cost: &mut FrameCost,
     ) {
-        stream.bytes.clear();
-        stream.push(&vertex_bytes(rects, width, height));
-        let Some(buffer) = stream.upload(&self.device, &self.queue, cost) else {
+        if rects.is_empty() {
+            return;
+        }
+        let Rects {
+            stream,
+            drawn,
+            size: drawn_size,
+        } = kept;
+        if *drawn_size != size || drawn != rects {
+            stream.bytes = vertex_bytes(rects, size.0, size.1);
+            stream.upload(&self.device, &self.queue, cost);
+            *drawn = rects.to_vec();
+            *drawn_size = size;
+        }
+        let Some(buffer) = stream.buffer() else {
             return;
         };
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tickora_render::{
     AdapterChoice, Display, FrameCost, Image, Mesh, MeshInstance, OffscreenSurface,
-    PerspectiveCamera, Primitive, Renderer, Rotator, Scene3, SpotLight, ViewMode,
+    PerspectiveCamera, PixelRect, Primitive, Renderer, Rotator, Scene3, SpotLight, ViewMode,
 };
 
 const SIDE: u32 = 64;
@@ -140,4 +140,46 @@ fn only_the_caster_that_moved_is_uploaded_again() {
     scene.instances.remove(0);
     draw(&renderer, &mut target, &scene);
     assert_like_a_fresh_renderer(&renderer, &target, &scene);
+}
+
+#[test]
+fn an_unchanged_overlay_is_uploaded_once() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let scene = scene(Vec::new());
+    let mut rects = vec![
+        PixelRect {
+            x0: 4,
+            y0: 4,
+            x1: 12,
+            y1: 12,
+            color: [255, 0, 0, 255],
+        };
+        1_000
+    ];
+    let mut show = |rects: &[PixelRect]| {
+        renderer
+            .draw3(
+                &mut target,
+                &scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                rects,
+            )
+            .unwrap();
+        let red = renderer.read_offscreen(&target).unwrap().pixels[4 * (6 * SIDE as usize + 6)];
+        (target.cost().uploaded_kb, red)
+    };
+    let (first, red) = show(&rects);
+    assert!(first > 50 && red == 255);
+    let (again, red) = show(&rects);
+    assert!(again <= 4 && red == 255);
+    let (none, red) = show(&[]);
+    assert!(none <= 4 && red < 255);
+    let (back, red) = show(&rects);
+    assert!(back <= 4 && red == 255);
+    rects.iter_mut().for_each(|rect| rect.color[0] = 0);
+    let (changed, red) = show(&rects);
+    assert!(changed > 50 && red == 0);
 }
