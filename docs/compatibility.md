@@ -23,10 +23,12 @@ These twelve names stay, with their arguments and the meaning of the keys they r
 - Descriptions, error messages and the text of a reading are written for an agent to read. They can change, and nothing should parse them.
 - The MCP protocol versions the server accepts follow the MCP specification, so old ones can be dropped.
 
-### Input logs
+### Saved sessions
 
 - A `.tkil` file starts with `TKIL` and a format version, today 1. Every 1.x reads version 1. If the format changes, the version goes up and the older ones are still read.
 - The engine keeps the container: the ticks, and the bytes of each input. What the bytes mean is the game's `InputCodec`, so a game keeps its old sessions readable by never reusing an input tag.
+- A saved session is two files: the `.tkil` and a text sidecar beside it with the same name ending in `.txt`. Loading needs both, because the seed and the length of the run are only in the sidecar.
+- The sidecar has one `key=value` per line, in any order: `seed` and `ticks` in decimal, `state_hash` and `replay_hash` in hexadecimal, and an optional `host`. Every 1.x reads a sidecar with these keys and keeps their meaning. New keys can be added if they are optional, and a reader ignores keys it does not know.
 - A log that still loads can end in a different state, for the reasons under state hashes.
 
 ### Public Rust API
@@ -50,6 +52,6 @@ Two things need settling first. A lot is public today only because another crate
 
 Today a test in `crates/tickora-mcp/tests/session.rs` checks the list of tool names. Still missing:
 
-- A set of 1.0 scenario files and one 1.0 `.tkil` file, kept in the repository and read by every later version.
+- A set of 1.0 scenario files and one 1.0 saved session, the `.tkil` with its `.txt`, kept in the repository and read by every later version.
 - A test that compares the tool schemas with those of 1.0.
 - A comparison of the public API against the last release.
