@@ -11,42 +11,14 @@ use tickora_core::sim::Runner;
 use tickora_mcp::{demo, lighting};
 use tickora_mine::creature::{self, Body};
 use tickora_mine::{Command, Eye, Grid, Mine, TILE_CM, look, objects, sounds};
-use tickora_render::{Image, Mesh, Scene3};
+use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 2] = ["gravel", "timber"];
 const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-const MINE_MESHES: [&str; 30] = [
-    "ceiling_a",
-    "ceiling_b",
-    "floor_plain",
-    "floor_track",
-    "frame",
-    "fuel_can",
-    "generator",
-    "generator_led",
-    "generator_needle",
-    "generator_wheel",
-    "hand_can",
-    "hand_lamp",
-    "hand_lamp_flame",
-    "hand_reach",
-    "lamp",
-    "lamp_bulb",
-    "lift",
-    "monster_arm",
-    "monster_eye",
-    "monster_foot",
-    "monster_forearm",
-    "monster_hand",
-    "monster_head",
-    "monster_jaw",
-    "monster_shin",
-    "monster_thigh",
-    "monster_torso",
-    "wall_a",
-    "wall_b",
-    "wall_c",
-];
+const RENAMED_TEXTURES: [(&str, &str); 1] = [("culm", "coal")];
+const NOT_IN_THE_MINE_YET: &str = "vault_";
+const REDRESSED: &str = "gallery_";
+const UV_ROUNDING: f32 = 1e-4;
 
 fn folder(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -171,20 +143,50 @@ fn mine_scenes() -> Vec<Scene3> {
     scenes
 }
 
-fn same_surface(own: &Mesh, embedded: &Mesh) {
+fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
     let name = &own.name;
     let posed = name.starts_with("hand_") || name == "fuel_can";
     assert_eq!(own.primitives.len(), embedded.primitives.len(), "{name}");
     for (own, embedded) in own.primitives.iter().zip(&embedded.primitives) {
-        assert_eq!(own.material, embedded.material, "{name}");
-        assert!(own.uvs == embedded.uvs, "{name}");
         assert!(own.indices == embedded.indices, "{name}");
         assert_eq!(own.positions.len(), embedded.positions.len(), "{name}");
-        let map = |mesh: &tickora_render::Primitive| {
-            mesh.normal_map.as_ref().map(|map| map.image.clone())
-        };
-        assert!(map(own) == map(embedded), "{name}");
         assert!(posed || own.positions == embedded.positions, "{name}");
+        if name.starts_with(REDRESSED) {
+            assert!(own.normals == embedded.normals, "{name}");
+            same_after_redressing(name, own, embedded, set);
+        } else {
+            assert_eq!(own.material, embedded.material, "{name}");
+            assert!(own.uvs == embedded.uvs, "{name}");
+            assert!(normal_image(own) == normal_image(embedded), "{name}");
+        }
+    }
+}
+
+fn normal_image(primitive: &Primitive) -> Option<&Image> {
+    primitive.normal_map.as_ref().map(|map| &*map.image)
+}
+
+fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set: &AssetSet) {
+    let turned = own.material == "beam" && embedded.material == "timber";
+    assert!(turned || own.material == embedded.material, "{name}");
+    let own_uvs = own.uvs.iter().map(|&[u, v]| match turned {
+        true => [v, u],
+        false => [u, v],
+    });
+    assert_eq!(own.uvs.len(), embedded.uvs.len(), "{name}");
+    let mut slides = own_uvs
+        .zip(&embedded.uvs)
+        .map(|(own, embedded)| [embedded[0] - own[0], embedded[1] - own[1]]);
+    let first = slides.next().unwrap_or_default();
+    assert!(first[0] == 0.0 || name.contains("_wall_"), "{name}");
+    assert!(first[1] == 0.0, "{name}");
+    assert!(
+        slides.all(|slide| (slide[0] - first[0]).abs() < UV_ROUNDING && slide[1] == 0.0),
+        "{name}"
+    );
+    if let Some(image) = normal_image(embedded) {
+        let known = set.normal_maps.values().any(|map| **map == *image);
+        assert!(known, "{name}: {}", embedded.material);
     }
 }
 
@@ -201,16 +203,22 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
             continue;
         }
         let own = set.mesh(&mesh.name).unwrap();
-        same_surface(own, mesh);
+        same_surface(own, mesh, &set);
         seen.insert(mesh.name.as_str());
         if own == mesh {
             identical.insert(mesh.name.as_str());
         }
     }
     println!("{} seen, identical: {identical:?}", seen.len());
-    for name in MINE_MESHES {
+    let drawn = set
+        .meshes
+        .keys()
+        .filter(|name| !name.starts_with(NOT_IN_THE_MINE_YET));
+    for name in drawn.map(String::as_str) {
         assert!(seen.contains(name), "{name} never appears");
-        let altered = name.starts_with("hand_") || name.starts_with("monster_");
+        let altered = ["hand_", "monster_", REDRESSED]
+            .iter()
+            .any(|prefix| name.starts_with(prefix));
         assert!(altered || identical.contains(name), "{name}");
     }
 }
@@ -255,7 +263,9 @@ fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     }
     assert!(embedded.len() >= 18, "{}", embedded.len());
     for (name, image) in &embedded {
-        let own = &set.texture(name).unwrap().image;
+        let renamed = RENAMED_TEXTURES.iter().find(|(drawn, _)| drawn == name);
+        let file = renamed.map_or(name.as_str(), |(_, file)| file);
+        let own = &set.texture(file).unwrap().image;
         if FADED_TEXTURES.contains(&name.as_str()) {
             assert!(faded_from(own, image), "{name}");
         } else {

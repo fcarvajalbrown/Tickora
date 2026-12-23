@@ -228,7 +228,7 @@ mod tests {
     use tickora_core::rng::Rng;
 
     const CUBE: &[u8] = include_bytes!("../../../assets/gen/render_fixtures/meshes/cube.glb");
-    const WALL: &[u8] = include_bytes!("../../../assets/gen/mine/meshes/wall_a.glb");
+    const NEEDLE: &[u8] = include_bytes!("../../../assets/gen/mine/meshes/generator_needle.glb");
 
     fn edited(bytes: &[u8], edit: impl FnOnce(&mut Value)) -> Vec<u8> {
         let (json, rest) = chunk(&bytes[HEADER_BYTES..], b"JSON").unwrap();
@@ -248,10 +248,12 @@ mod tests {
 
     #[test]
     fn a_whole_file_reads_the_same_as_through_the_renderer() {
-        for bytes in [CUBE, WALL] {
+        for bytes in [CUBE, NEEDLE] {
             assert_eq!(read("x", bytes), Mesh::from_glb("x", bytes));
             assert_eq!(read("x", &edited(bytes, |_| {})), read("x", bytes));
         }
+        let needle = read("needle", NEEDLE).unwrap();
+        assert!(needle.primitives.iter().any(|p| p.normal_map.is_some()));
     }
 
     #[test]
@@ -300,7 +302,7 @@ mod tests {
     #[test]
     fn random_damage_never_panics() {
         let mut rng = Rng::from_seed(11);
-        for bytes in [CUBE, WALL] {
+        for bytes in [CUBE, NEEDLE] {
             let json = word(bytes, HEADER_BYTES).unwrap() as u32 + 20;
             for round in 0..6_000 {
                 let mut damaged = bytes.to_vec();
