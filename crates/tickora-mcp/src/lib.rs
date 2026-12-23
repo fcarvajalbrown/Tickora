@@ -1,6 +1,7 @@
 pub mod base64;
 pub mod cli;
 pub mod demo;
+pub mod doctor;
 pub mod hearing;
 pub mod host;
 pub mod jsonrpc;

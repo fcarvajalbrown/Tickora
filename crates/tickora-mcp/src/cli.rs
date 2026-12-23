@@ -6,6 +6,7 @@ use std::process::ExitCode;
 
 use serde_json::{Value, json};
 
+use crate::doctor;
 use crate::hearing::{self, Hearing};
 use crate::host::{self, Host};
 use crate::registry::Registry;
@@ -13,7 +14,7 @@ use crate::scenario::{self, Record, Report, Scenario};
 use crate::server::Server;
 use crate::session::Session;
 
-const USAGE: &str = "usage: [--host <name>] | [scenario [--json] [--record | --record-alternative] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
+const USAGE: &str = "usage: [--host <name>] | [doctor [--json]] | [scenario [--json] [--record | --record-alternative] [--wav <path>] [--listen] [--sheet <path>] <file>...]";
 const MALFORMED: u8 = 2;
 
 pub fn run(registry: Registry) -> ExitCode {
@@ -25,6 +26,14 @@ pub fn run(registry: Registry) -> ExitCode {
         }
         Some((flag, [name])) if flag == "--host" => serve(registry, name),
         Some((command, rest)) if command == "scenario" => scenarios(&registry, rest),
+        Some((command, [])) if command == "doctor" => doctor::run(&registry, false),
+        Some((command, [flag])) if command == "doctor" && flag == "--json" => {
+            doctor::run(&registry, true)
+        }
+        Some((command, _)) if command == "doctor" => {
+            eprintln!("doctor takes only --json; {USAGE}");
+            ExitCode::from(MALFORMED)
+        }
         Some((other, _)) => {
             eprintln!("unknown command {other:?}; {USAGE}");
             ExitCode::from(MALFORMED)
