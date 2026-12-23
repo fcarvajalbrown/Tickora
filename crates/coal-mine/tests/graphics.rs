@@ -65,6 +65,44 @@ fn draw(renderer: &Renderer, scene: &Scene3, graphics: Graphics) -> Image {
         .0
 }
 
+const SEEN: u8 = 8;
+const SEEN_WHERE_SUBTLE: u8 = 2;
+
+fn visibly_changed(
+    renderer: &Renderer,
+    scenes: &[Scene3],
+    (from, to): (Graphics, Graphics),
+    level: u8,
+) -> usize {
+    scenes
+        .iter()
+        .map(|scene| {
+            draw(renderer, scene, to)
+                .pixels
+                .chunks(4)
+                .zip(draw(renderer, scene, from).pixels.chunks(4))
+                .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > level))
+                .count()
+        })
+        .sum()
+}
+
+#[test]
+fn every_preset_looks_unlike_the_one_below_it() {
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let views = views();
+    for pair in Preset::ALL.windows(2) {
+        let changed = visibly_changed(
+            &renderer,
+            &views,
+            (pair[0].graphics(), pair[1].graphics()),
+            SEEN,
+        );
+        println!("{:?} to {:?}: {changed} pixels differ", pair[0], pair[1]);
+        assert!(changed > 1_000, "{pair:?} changed {changed} pixels");
+    }
+}
+
 #[test]
 fn epic_leaves_the_scene_as_built_and_every_switch_changes_the_picture() {
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
@@ -76,25 +114,19 @@ fn epic_leaves_the_scene_as_built_and_every_switch_changes_the_picture() {
         assert!(epic == *scene);
     }
     assert!(flattened.is_empty());
-    let before: Vec<Image> = views
-        .iter()
-        .map(|scene| draw(&renderer, scene, Graphics::default()))
-        .collect();
     for field in SWITCHES {
         let mut settings = Settings::default();
         settings.adjust(field, -1);
-        let changed: usize = views
-            .iter()
-            .zip(&before)
-            .map(|(scene, epic)| {
-                draw(&renderer, scene, settings.graphics)
-                    .pixels
-                    .chunks(4)
-                    .zip(epic.pixels.chunks(4))
-                    .filter(|(a, b)| a != b)
-                    .count()
-            })
-            .sum();
+        if field == Field::Filtering {
+            settings.graphics.filtering = Preset::Low.graphics().filtering;
+        }
+        let level = if matches!(field, Field::Grain | Field::Vignette) {
+            SEEN_WHERE_SUBTLE
+        } else {
+            SEEN
+        };
+        let pair = (Graphics::default(), settings.graphics);
+        let changed = visibly_changed(&renderer, &views, pair, level);
         println!("{field:?}: {changed} pixels differ");
         assert!(changed > 200, "{field:?} changed {changed} pixels");
     }

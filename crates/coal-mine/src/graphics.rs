@@ -29,12 +29,14 @@ impl Preset {
             Preset::Epic => epic,
             Preset::High => Graphics {
                 filtering: 4,
+                bloom: false,
                 ..epic
             },
             Preset::Medium => Graphics {
                 shadow_filter: ShadowQuality::Low,
                 filtering: 2,
                 haze: false,
+                bloom: false,
                 ..epic
             },
             Preset::Low => Graphics {
