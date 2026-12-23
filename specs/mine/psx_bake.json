@@ -3,31 +3,42 @@
  "source_root": "work/cc0",
  "size": 128,
  "normal_out": "assets/gen/mine/normals",
- "normal_maps": ["rock", "gravel", "timber", "rust", "paint", "flesh", "tread", "hide", "slate"],
+ "normal_maps": [
+  "rock",
+  "gravel",
+  "timber",
+  "rust",
+  "paint",
+  "flesh",
+  "tread",
+  "hide",
+  "slate",
+  "brick"
+ ],
  "materials": {
   "rock": {
    "asset": "rock_face_03",
-   "tile_m": 1.5,
+   "tile_m": 1.9,
    "saturation": 0.12,
    "contrast": 1.7,
    "height_shade": 0.35,
    "ao": 0.6,
    "tint": [
-    0.8,
-    0.8,
+    0.7,
+    0.75,
     0.84
    ]
   },
   "gravel": {
    "asset": "rocks_ground_02",
-   "tile_m": 1.5,
-   "saturation": 0.35,
-   "contrast": 1.0,
+   "tile_m": 1.7,
+   "saturation": 0.2,
+   "contrast": 0.9,
    "ao": 0.6,
    "tint": [
-    0.82,
-    0.76,
-    0.7
+    0.74,
+    0.67,
+    0.58
    ]
   },
   "timber": {
@@ -220,6 +231,63 @@
     1.55,
     1.45,
     1.15
+   ]
+  },
+  "coal": {
+   "asset": "rock_face_03",
+   "tile_m": 1.9,
+   "saturation": 0.05,
+   "contrast": 2.3,
+   "ao": 0.6,
+   "tint": [
+    0.17,
+    0.17,
+    0.185
+   ]
+  },
+  "pale": {
+   "asset": "rock_face_03",
+   "tile_m": 1.9,
+   "saturation": 0.2,
+   "contrast": 1.8,
+   "tint": [
+    1.45,
+    1.4,
+    1.26
+   ]
+  },
+  "olive": {
+   "asset": "rock_face_03",
+   "tile_m": 1.9,
+   "saturation": 0.15,
+   "contrast": 1.8,
+   "tint": [
+    1.34,
+    1.27,
+    0.84
+   ]
+  },
+  "ochre": {
+   "asset": "rock_face_03",
+   "tile_m": 1.9,
+   "saturation": 0.25,
+   "contrast": 1.4,
+   "ao": 0.3,
+   "tint": [
+    0.82,
+    0.6,
+    0.38
+   ]
+  },
+  "brick": {
+   "asset": "castle_brick_07",
+   "tile_m": 1.4,
+   "saturation": 0.25,
+   "contrast": 0.9,
+   "tint": [
+    0.74,
+    0.7,
+    0.66
    ]
   }
  }

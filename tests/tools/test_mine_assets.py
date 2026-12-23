@@ -64,15 +64,19 @@ class MineAssetsTest(unittest.TestCase):
         for name, piece in self.pieces().items():
             self.assertEqual(coplanar_check.clashes(piece["parts"]), [], name)
 
-    def test_wall_variants_meet_at_the_same_flat_edges(self):
-        for name, piece in self.pieces().items():
-            if not name.startswith("wall_"):
-                continue
-            points = np.concatenate(list(parts.build_piece(piece)["main"].merged().values())).reshape(-1, 3)
-            front = points[points[:, 0] >= 0.0]
-            edge = front[(np.abs(np.abs(front[:, 1]) - 1.5) < 1e-9) | (front[:, 2] < 1e-9) | (np.abs(front[:, 2] - 2.5) < 1e-9)]
-            self.assertTrue(np.all(edge[:, 0] == 0.0), name)
-            self.assertLessEqual(points[:, 0].max(), 0.22, name)
+    def test_wall_variants_meet_on_the_same_flat_edges(self):
+        for suffix in ("main", "far"):
+            edges = []
+            for name, piece in self.pieces().items():
+                if not name.startswith("gallery_wall_"):
+                    continue
+                points = np.concatenate(list(parts.build_piece(piece)[suffix].merged().values())).reshape(-1, 3)
+                edge = points[(points[:, 0] >= 0.0) & (np.abs(np.abs(points[:, 1]) - 1.5) < 1e-9)]
+                self.assertTrue(np.all(edge[:, 0] == 0.0), name)
+                self.assertLessEqual(points[:, 0].max(), 0.1005, name)
+                edges.append({tuple(point) for point in np.round(edge, 3)})
+            self.assertEqual(len(edges), 5)
+            self.assertTrue(all(edge == edges[0] for edge in edges), suffix)
 
     def test_tube_caps_face_outwards(self):
         mesh = meshkit.Mesh().tube("wood", [[0, 0, 0], [0, 0, 1]], [0.5, 0.5], 6)

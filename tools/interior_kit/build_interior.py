@@ -97,7 +97,7 @@ def build(spec_dir, out):
         piece_meshes[piece] = []
         for group, mesh in sorted(parts.build_piece(expanded(spec)).items()):
             name = piece if group == "main" else f"{piece}_{group}"
-            meshkit.write_glb(mesh, out / "meshes" / f"{name}.glb", spec.get("uv_tile", meshkit.UV_TILE_METRES), spec.get("uv_axes"), normal_maps)
+            meshkit.write_glb(mesh, out / "meshes" / f"{name}.glb", spec.get("uv_tile", meshkit.UV_TILE_METRES), spec.get("uv_axes"), normal_maps if spec.get("embed_normals", True) else None)
             meshes[name] = {
                 "name": name, "files": [f"meshes/{name}.glb"], "piece": piece, "collision": spec.get("collision", "none"),
                 "instance": spec.get("instance", False), "materials": sorted(mesh.merged().keys()), "triangles": mesh.triangle_count(),

@@ -1,5 +1,7 @@
 mod gallery;
 
+pub use gallery::{Vault, roof_cm, vault};
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
@@ -12,7 +14,7 @@ use tickora_render::{
 use crate::component::{FuelCan, Generator, Lamp, Player};
 use crate::creature;
 use crate::gobo;
-use crate::grid::{CEILING_CM, Grid, TILE_CM, Tile};
+use crate::grid::{Grid, TILE_CM, Tile};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
@@ -53,10 +55,10 @@ const SIDE_MARGIN_CM: f64 = 340.0;
 const WEDGE_SLOPE: f64 = 1.2;
 const STEEP_PITCH: f64 = 35.0;
 
-const LAMP_HEIGHT_CM: f64 = 207.0;
+const LAMP_DROP_CM: f64 = 27.0;
 const LAMP_RADIUS_CM: f64 = 520.0;
 const LAMP_INTENSITY: f32 = 22.0;
-const GLOW_HEIGHT_CM: f64 = 201.0;
+const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_RADIUS_CM: f64 = 390.0;
 
 const TORCH_AIM_CM: f64 = 700.0;
@@ -65,7 +67,7 @@ const TORCH_INTENSITY: f32 = 7.0;
 const TORCH_FOV: f64 = 56.0;
 const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
 const TORCH_GOBO: &str = "torch";
-const MUTED: [(&str, i32); 2] = [("timber", 140), ("gravel", 160)];
+const MUTED: [(&str, i32); 1] = [("timber", 100)];
 const TORCH_HAZE: f32 = 0.0004;
 const LAMP_HAZE: f32 = 0.007;
 
@@ -202,37 +204,6 @@ impl Frame<'_> {
         });
     }
 
-    fn tunnel(&mut self, tile: Tile) {
-        let assets = self.assets;
-        let [x, y] = centre(self.grid(), tile);
-        let noise = hash(tile, 0);
-        let along = tunnel_yaw(self.grid(), tile);
-        match along {
-            Some(yaw) => self.place(&assets.floor_track, [x, y, 0.0], yaw),
-            None => self.place(&assets.floor_plain, [x, y, 0.0], quarter(noise >> 3)),
-        }
-        let ceiling = &assets.ceilings[noise as usize % assets.ceilings.len()];
-        self.place(ceiling, [x, y, 0.0], quarter(noise >> 7));
-        for (side, neighbour) in tile.neighbours().into_iter().enumerate() {
-            if !self.grid().is_rock(neighbour) {
-                continue;
-            }
-            let [nx, ny] = centre(self.grid(), neighbour);
-            let wall = hash(tile, 1 + side as u64) as usize % assets.walls.len();
-            let inward = (y - ny).atan2(x - nx).to_degrees();
-            self.place(
-                &assets.walls[wall],
-                [(x + nx) / 2.0, (y + ny) / 2.0, 0.0],
-                inward,
-            );
-        }
-        let lamp = self.grid().cell(tile) == b'o';
-        let spaced = straight(self.grid(), tile) && (tile.row + tile.column) % 2 == 0;
-        if lamp || spaced {
-            self.place(&assets.frame, [x, y, 0.0], along.unwrap_or(0.0));
-        }
-    }
-
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
         self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
@@ -266,26 +237,27 @@ impl Frame<'_> {
         let assets = self.assets;
         for (index, &tile) in lamps.iter().enumerate() {
             let [x, y] = centre(self.grid(), tile);
-            let top = f64::from(CEILING_CM);
+            let top = roof_cm(self.grid(), tile);
             let power = if index < MAX_LIT_LAMPS {
                 lamp_power(generator, tile, tick)
             } else {
                 0.0
             };
             if self.in_view(tile) {
-                self.place(&assets.lamp, [x, y, top], 0.0);
+                self.place(&assets.gallery.lamp, [x, y, top], 0.0);
                 let bulb = if generator.running {
                     let shine = power.max(0.05);
                     [30.0 * shine, 22.0 * shine, 12.0 * shine, 1.0]
                 } else {
                     [0.25, 0.25, 0.25, 1.0]
                 };
-                self.glowing(&assets.lamp_bulb, [x, y, top], 0.0, bulb);
+                self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
             }
             if power <= 0.0 {
                 continue;
             }
-            let mut spot = SpotLight::new([x, y, LAMP_HEIGHT_CM], Rotator::new(-90.0, 0.0, 0.0));
+            let mut spot =
+                SpotLight::new([x, y, top - LAMP_DROP_CM], Rotator::new(-90.0, 0.0, 0.0));
             spot.color = [1.0, 0.78, 0.45];
             spot.intensity = LAMP_INTENSITY * power;
             spot.attenuation_radius = LAMP_RADIUS_CM;
@@ -296,7 +268,7 @@ impl Frame<'_> {
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
             self.point(
-                [x, y, GLOW_HEIGHT_CM],
+                [x, y, top - GLOW_DROP_CM],
                 [1.0, 0.75, 0.4],
                 1.3 * power,
                 GLOW_RADIUS_CM,
@@ -497,31 +469,11 @@ fn clear(grid: &Grid, from: [f64; 2], to: [f64; 2]) -> bool {
 }
 
 struct Assets {
-    floor_track: Arc<Mesh>,
-    floor_plain: Arc<Mesh>,
-    walls: [Arc<Mesh>; 3],
-    ceilings: [Arc<Mesh>; 2],
-    frame: Arc<Mesh>,
-    lamp: Arc<Mesh>,
-    lamp_bulb: Arc<Mesh>,
+    gallery: gallery::Gallery,
     objects: Objects,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
     gobos: BTreeMap<String, Vec<Arc<Image>>>,
-}
-
-macro_rules! mesh {
-    ($maps:ident, $name:literal) => {
-        load_mesh(
-            $name,
-            include_bytes!(concat!(
-                "../../../../assets/gen/mine/meshes/",
-                $name,
-                ".glb"
-            )),
-            &mut $maps,
-        )
-    };
 }
 
 macro_rules! texture {
@@ -588,34 +540,14 @@ fn assets() -> &'static Assets {
 fn load_assets() -> Assets {
     let mut maps = Vec::new();
     let mut assets = Assets {
-        floor_track: mesh!(maps, "floor_track"),
-        floor_plain: mesh!(maps, "floor_plain"),
-        walls: [
-            mesh!(maps, "wall_a"),
-            mesh!(maps, "wall_b"),
-            mesh!(maps, "wall_c"),
-        ],
-        ceilings: [mesh!(maps, "ceiling_a"), mesh!(maps, "ceiling_b")],
-        frame: mesh!(maps, "frame"),
-        lamp: mesh!(maps, "lamp"),
-        lamp_bulb: mesh!(maps, "lamp_bulb"),
+        gallery: gallery::load(&mut maps),
         objects: objects::load(&mut maps),
-        textures: BTreeMap::from([
-            texture!("gravel"),
-            texture!("paint"),
-            texture!("rock"),
-            texture!("rust"),
-            texture!("timber"),
-        ]),
-        materials: BTreeMap::from([
-            material("rock", 0.035, 0.45),
-            material("gravel", 0.015, 0.35),
-            material("rust", 0.08, 0.55),
-            material("paint", 0.1, 0.55),
-            material("timber", 0.01, 0.3),
-        ]),
+        textures: BTreeMap::from([texture!("paint"), texture!("rust")]),
+        materials: BTreeMap::from([material("rust", 0.08, 0.55), material("paint", 0.1, 0.55)]),
         gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
     };
+    assets.textures.extend(gallery::textures());
+    assets.materials.extend(gallery::materials());
     assets.textures.extend(objects::textures());
     assets.materials.extend(objects::materials());
     assets
@@ -629,7 +561,7 @@ mod tests {
     #[test]
     fn a_player_who_counts_as_lit_stands_in_light_that_is_drawn() {
         let reach = f64::from(crate::power::LAMP_REACH_CM);
-        let to_the_feet = reach.hypot(LAMP_HEIGHT_CM);
+        let to_the_feet = reach.hypot(gallery::ROOF_CM - LAMP_DROP_CM);
         assert!(to_the_feet < LAMP_RADIUS_CM, "{to_the_feet}");
     }
 
@@ -694,10 +626,15 @@ mod tests {
     fn surfaces_filter_and_share_one_normal_map_per_material() {
         let assets = assets();
         let mut maps: BTreeMap<&str, &Arc<Image>> = BTreeMap::new();
-        let meshes = assets.walls.iter().chain(&assets.ceilings).chain([
-            &assets.floor_plain,
-            &assets.floor_track,
-            &assets.frame,
+        let gallery = &assets.gallery;
+        let near = &gallery.near;
+        let meshes = near.walls.iter().chain(&near.roofs).chain([
+            &near.floors[0],
+            &near.banks[0],
+            &near.frames[0],
+            &gallery.rail,
+            &gallery.vault_shell,
+            &gallery.vault_fittings,
             &assets.objects.lift,
             &assets.objects.generator,
             &assets.objects.fuel_can,
@@ -706,7 +643,7 @@ mod tests {
             let name = primitive.material.as_str();
             let mapped = [
                 "rock", "gravel", "timber", "rust", "paint", "iron", "brass", "enamel", "yellow",
-                "tread",
+                "tread", "coal", "pale", "olive", "ochre", "slate", "brick",
             ]
             .contains(&name);
             assert_eq!(primitive.normal_map.is_some(), mapped, "{name}");
@@ -716,7 +653,7 @@ mod tests {
             }
         }
         let distinct: BTreeSet<*const Image> = maps.values().map(|map| Arc::as_ptr(map)).collect();
-        assert_eq!(distinct.len(), 5);
+        assert_eq!(distinct.len(), 6);
         let mine = Mine::new(7);
         let scene = staged(&mine, 0, eye(&mine), *mine.get(mine.generator()), true);
         assert_eq!(scene.sampling, SAMPLING);
@@ -751,7 +688,13 @@ mod tests {
                         .iter()
                         .any(|lamp| (at[0] - lamp[0]).hypot(at[1] - lamp[1]) < LAMP_RADIUS_CM)
                 };
-                let walls = &assets().walls;
+                let gallery = &assets().gallery;
+                let walls: Vec<&Arc<Mesh>> = gallery
+                    .near
+                    .walls
+                    .iter()
+                    .chain(&gallery.far.walls)
+                    .collect();
                 let mut shading: Vec<[i64; 2]> = scene
                     .instances
                     .iter()
