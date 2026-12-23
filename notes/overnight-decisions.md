@@ -27,7 +27,7 @@ Branch `overnight/playable-mine`. Each entry: what was chosen, why, how to rever
 
 Full design: `docs/design/phase-9-playable-mine.md`.
 
-- **Where the demo lives:** two new crates in this repo, `tickora-mine` (rules and look) and `coal-mine` (window). Scenario files reach it with `"host": "mine"`; the MCP server's live simulation and the default scenario host stay the arena. Reverse: delete the two crates, `crates/tickora-mcp/src/mine.rs` and the `mine-*` scenarios.
+- **Where the demo lives:** two new crates in this repo, `tickora-mine` (rules and look) and `coal-mine` (window). Scenario files reach it with `"host": "mine"`; the MCP server's live simulation and the default scenario host stay the arena. Reverse: delete `tickora-mine`, `coal-mine`, `tickora-mine-mcp` and the `mine-*` scenarios, and point `.mcp.json` back to `tickora-mcp`.
 - **Layout:** two parallel mains with crosscuts and panels, the pattern of room-and-pillar plans (Penn State MNG 230, lesson 10.3: https://courses.ems.psu.edu/mng230/book/export/html/899). I searched for a plan of the Chiflón del Diablo at Lota and found none, so the map follows that general pattern and no surveyed mine. Reverse: edit `specs/mine/layout.txt`.
 - **Loop:** fixed 60 Hz steps with a cap on steps per frame. The README says HPL3's main loop also schedules fixed steps; the cap and the interpolated eye are mine, not checked against HPL3, because `research-private/` was not available here.
 - **Numbers:** speeds, noise loudness, sight ranges, fuel and catch distance are my picks, not taken from the Bunker. They are constants in `movement.rs`, `monster.rs` and `power.rs`.

@@ -5,7 +5,7 @@ Written overnight on `overnight/playable-mine` with Felipe's leave to decide; ev
 ## Crates
 
 - `crates/tickora-mine` (library): the whole game as a `Sim` in fixed point, plus what is derived from its state: `look::scene3` and the sound bank. Depends on core, audio and render. No window, no clock, no JSON.
-- `crates/tickora-mcp`: `MineHost` in `src/mine.rs` and `"host": "mine"` in scenario files. Input JSON is parsed here.
+- `crates/tickora-mine-mcp`: `MineHost` in `src/lib.rs`, `"host": "mine"` in scenario files and the binary that serves it, over `crates/tickora-mcp`. Input JSON is parsed here.
 - `crates/coal-mine` (binary): window, input, wall clock, audio device, session files. Decides only how many ticks to run and which commands enter them.
 
 ## Loop (HPL3)
@@ -58,6 +58,6 @@ Esc frees the mouse, Esc again quits.
 
 | Builder | Files |
 | --- | --- |
-| Rules | `crates/tickora-mine/src/{grid,monster,power,movement,sim,component}.rs`, `crates/tickora-mcp`, `scenarios/mine-*.json` |
+| Rules | `crates/tickora-mine/src/{grid,monster,power,movement,sim,component}.rs`, `crates/tickora-mine-mcp`, `scenarios/mine-*.json` |
 | Window | `crates/coal-mine`, `crates/tickora-render` |
 | Assets | `crates/tickora-mine/src/{look,sounds}.rs`, `specs/mine` except `layout.txt`, `assets/gen/mine`, `tools/`, `tests/tools/` |
