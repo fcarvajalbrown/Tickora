@@ -192,6 +192,43 @@ fn list_order_does_not_change_separate_boxes() {
 }
 
 #[test]
+fn the_box_in_front_covers_a_long_box_that_passes_closer_to_the_eye() {
+    let pale_beside_the_eye = FogArea {
+        min: [-500.0, 60.0, -800.0],
+        max: [380.0, 900.0, 900.0],
+        ..slab(0.0, 1.0)
+    };
+    let dark_ahead = FogArea {
+        color: [0.02; 3],
+        min: [100.0, -900.0, -800.0],
+        max: [200.0, 50.0, 900.0],
+        ..slab(0.0, 1.0)
+    };
+    let row = HEIGHT / 2;
+    let mut covered = 0;
+    let camera = scene(0.0, Vec::new()).camera;
+    let one = render(&scene(0.0, vec![pale_beside_the_eye, dark_ahead]));
+    let other = render(&scene(0.0, vec![dark_ahead, pale_beside_the_eye]));
+    assert_eq!(one.pixels, other.pixels);
+    for x in 0..WIDTH {
+        let direction = direction_of(&camera, x, row);
+        let reach = WALL_FACE / direction[0];
+        let behind = pale_beside_the_eye.amount(EYE, direction, reach);
+        let ahead = dark_ahead.amount(EYE, direction, reach);
+        if behind < 0.1 || ahead < 0.1 {
+            continue;
+        }
+        covered += 1;
+        let light = 0.5 * behind * (1.0 - ahead) + 0.02 * ahead;
+        let wrong = (0.02 * ahead) * (1.0 - behind) + 0.5 * behind;
+        let seen = one.pixel(x, row)[0];
+        assert!(near(seen, encoded(light, 1.0)), "{x}: {seen} {light}");
+        assert!(!near(seen, encoded(wrong, 1.0)), "{x}: {seen} {wrong}");
+    }
+    assert!(covered >= 8, "{covered}");
+}
+
+#[test]
 fn areas_that_do_nothing_leave_the_frame_byte_identical() {
     let plain = render(&scene(0.5, Vec::new()));
     let behind_the_wall = slab(500.0, 700.0);

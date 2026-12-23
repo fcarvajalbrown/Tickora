@@ -109,6 +109,16 @@ impl FogArea {
             .sqrt()
     }
 
+    pub fn covers(&self, other: &FogArea, eye: Vec3) -> bool {
+        let parted = |near: &FogArea, far: &FogArea| {
+            (0..3).any(|axis| {
+                (near.max[axis] <= far.min[axis] && eye[axis] < far.min[axis])
+                    || (near.min[axis] >= far.max[axis] && eye[axis] > far.max[axis])
+            })
+        };
+        parted(self, other) && !parted(other, self)
+    }
+
     pub fn travelled(&self, eye: Vec3, direction: Vec3, reach: f64) -> f64 {
         let (mut entry, mut exit) = (0.0_f64, f64::INFINITY);
         for axis in 0..3 {
@@ -177,8 +187,21 @@ pub fn check_fog_areas(areas: &[FogArea]) -> Result<(), String> {
 }
 
 pub fn farthest_first(areas: &[FogArea], eye: Vec3) -> Vec<FogArea> {
-    let mut sorted: Vec<FogArea> = areas.iter().filter(|area| area.active()).copied().collect();
-    sorted.sort_by(|a, b| b.distance_from(eye).total_cmp(&a.distance_from(eye)));
+    let mut left: Vec<FogArea> = areas.iter().filter(|area| area.active()).copied().collect();
+    let mut sorted = Vec::with_capacity(left.len());
+    while !left.is_empty() {
+        let covers_another = |area: &FogArea| left.iter().any(|other| area.covers(other, eye));
+        let (next, _) = left
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| {
+                covers_another(a)
+                    .cmp(&covers_another(b))
+                    .then(b.distance_from(eye).total_cmp(&a.distance_from(eye)))
+            })
+            .expect("the list is not empty");
+        sorted.push(left.remove(next));
+    }
     sorted
 }
 
@@ -411,6 +434,137 @@ mod tests {
         assert_eq!(sorted, [far, near, twin]);
         close(near.distance_from([0.0, 0.0, 100.0]), 100.0);
         close(near.distance_from([200.0, 0.0, 100.0]), 0.0);
+    }
+
+    #[test]
+    fn a_long_box_beside_the_eye_does_not_cover_the_box_ahead() {
+        let ahead = FogArea {
+            min: [300.0, -100.0, 0.0],
+            max: [700.0, 120.0, 300.0],
+            ..room()
+        };
+        let beside = FogArea {
+            min: [-500.0, 150.0, 0.0],
+            max: [3_000.0, 400.0, 300.0],
+            ..room()
+        };
+        let eye = [0.0, 0.0, 150.0];
+        assert!(beside.distance_from(eye) < ahead.distance_from(eye));
+        assert!(ahead.covers(&beside, eye));
+        assert!(!beside.covers(&ahead, eye));
+        for areas in [[ahead, beside], [beside, ahead]] {
+            assert_eq!(farthest_first(&areas, eye), [beside, ahead]);
+        }
+        let across = [500.0, 800.0, 150.0];
+        for areas in [[ahead, beside], [beside, ahead]] {
+            assert_eq!(farthest_first(&areas, across), [ahead, beside]);
+        }
+    }
+
+    #[test]
+    fn overlapping_boxes_cover_nothing_and_go_by_distance() {
+        let near = room();
+        let far = FogArea {
+            min: [200.0, -50.0, 0.0],
+            max: [900.0, 50.0, 200.0],
+            ..near
+        };
+        let eye = [0.0, 0.0, 100.0];
+        assert!(!near.covers(&far, eye) && !far.covers(&near, eye));
+        assert_eq!(farthest_first(&[near, far], eye), [far, near]);
+    }
+
+    #[test]
+    fn three_boxes_that_cover_each_other_in_a_ring_are_all_kept() {
+        let bar = |min, max| FogArea { min, max, ..room() };
+        let ring = [
+            bar([10.0, 10.0, 0.0], [20.0, 20.0, 100.0]),
+            bar([20.0, 0.0, 10.0], [30.0, 100.0, 20.0]),
+            bar([0.0, 20.0, 20.0], [100.0, 30.0, 30.0]),
+        ];
+        let eyes = (0..8).map(|corner| {
+            [0, 1, 2].map(|axis| {
+                if corner >> axis & 1 == 0 {
+                    -200.0
+                } else {
+                    200.0
+                }
+            })
+        });
+        let mut rings = 0;
+        for eye in eyes {
+            let covered = |area: &FogArea| ring.iter().filter(|a| area.covers(a, eye)).count();
+            rings += usize::from(ring.iter().all(|area| covered(area) == 1));
+            let sorted = farthest_first(&ring, eye);
+            assert_eq!(sorted.len(), 3);
+            assert!(ring.iter().all(|area| sorted.contains(area)));
+        }
+        assert!(rings > 0);
+    }
+
+    #[test]
+    fn separate_boxes_are_sorted_as_every_ray_meets_them() {
+        let mut state = 7_u64;
+        let mut roll = |below: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % below
+        };
+        let (mut shared_rays, mut rings) = (0, 0);
+        for _ in 0..400 {
+            let mut areas: Vec<FogArea> = Vec::new();
+            while areas.len() < 4 {
+                let min = [0; 3].map(|_| roll(10) as f64 * 100.0);
+                let max = min.map(|low| low + (1 + roll(6)) as f64 * 100.0);
+                let apart = |other: &FogArea| {
+                    (0..3).any(|axis| max[axis] <= other.min[axis] || min[axis] >= other.max[axis])
+                };
+                if areas.iter().all(apart) {
+                    areas.push(FogArea { min, max, ..room() });
+                }
+            }
+            let eye = [0; 3].map(|_| roll(1_600) as f64 + 0.5);
+            let sorted = farthest_first(&areas, eye);
+            let ringed = (0..4).any(|at| {
+                sorted[at + 1..]
+                    .iter()
+                    .any(|later| sorted[at].covers(later, eye))
+            });
+            if ringed {
+                rings += 1;
+                continue;
+            }
+            for _ in 0..200 {
+                let aim = [0; 3].map(|_| roll(1_600) as f64 + 0.25);
+                let ray = [0, 1, 2].map(|axis| aim[axis] - eye[axis]);
+                let length = ray.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let direction = ray.map(|v| v / length);
+                let entries: Vec<f64> = sorted
+                    .iter()
+                    .filter(|area| area.travelled(eye, direction, 9_000.0) > 1e-6)
+                    .map(|area| {
+                        (0..3)
+                            .map(|axis| {
+                                let face = if direction[axis] > 0.0 {
+                                    area.min[axis]
+                                } else {
+                                    area.max[axis]
+                                };
+                                (face - eye[axis]) / direction[axis]
+                            })
+                            .fold(0.0, f64::max)
+                    })
+                    .collect();
+                shared_rays += usize::from(entries.len() > 1);
+                assert!(
+                    entries.windows(2).all(|pair| pair[0] >= pair[1]),
+                    "{sorted:?} {eye:?} {direction:?} {entries:?}"
+                );
+            }
+        }
+        assert!(shared_rays > 1_000, "{shared_rays}");
+        assert!(rings < 20, "{rings}");
     }
 
     #[test]
