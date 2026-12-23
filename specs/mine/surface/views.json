@@ -1,0 +1,21 @@
+{
+ "sky": [27, 32, 42],
+ "size": [960, 540],
+ "fov": 80,
+ "views": {
+  "room_start": {"eye": [-25.5, 19.5, 6.7], "yaw": -90, "pitch": -4},
+  "room_board": {"eye": [-23.6, 19.0, 6.7], "yaw": -8, "pitch": -6},
+  "room_stove": {"eye": [-25.2, 18.2, 6.7], "yaw": -145, "pitch": -12},
+  "room_table": {"eye": [-22.6, 16.9, 6.7], "yaw": -90, "pitch": -18},
+  "porch": {"eye": [-25.5, 13.6, 6.7], "yaw": -90, "pitch": 0},
+  "shed_north": {"eye": [-26.4, 10.6, 6.7], "yaw": 0, "pitch": 0},
+  "shed_carts": {"eye": [-20.6, 11.5, 6.7], "yaw": -90, "pitch": -8},
+  "shed_winch": {"eye": [-18.8, 9.6, 6.7], "yaw": 65, "pitch": -10},
+  "apron_wall": {"eye": [-25.6, 10.5, 6.7], "yaw": 180, "pitch": 6},
+  "apron_shed": {"eye": [-32.4, 9.8, 6.7], "yaw": 6, "pitch": 4},
+  "cutting": {"eye": [-14.2, 10.4, 6.7], "yaw": -3, "pitch": -14},
+  "stair_middle": {"eye": [-9.6, 10.6, 5.37], "yaw": -4, "pitch": -6},
+  "stair_back": {"eye": [-6.6, 10.4, 3.7], "yaw": 180, "pitch": 16},
+  "longest": {"eye": [-32.4, 10.5, 6.7], "yaw": 0, "pitch": 0}
+ }
+}

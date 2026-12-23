@@ -1851,6 +1851,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-assets"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "tickora-audio",
+ "tickora-core",
+ "tickora-mcp",
+ "tickora-mine",
+ "tickora-render",
+]
+
+[[package]]
 name = "tickora-audio"
 version = "0.7.0"
 dependencies = [
@@ -1869,7 +1881,6 @@ dependencies = [
  "serde_json",
  "tickora-audio",
  "tickora-core",
- "tickora-mine",
  "tickora-render",
  "winresource",
 ]
@@ -1880,7 +1891,28 @@ version = "0.7.0"
 dependencies = [
  "tickora-audio",
  "tickora-core",
+ "tickora-play",
  "tickora-render",
+]
+
+[[package]]
+name = "tickora-mine-mcp"
+version = "0.7.0"
+dependencies = [
+ "serde_json",
+ "tickora-audio",
+ "tickora-core",
+ "tickora-mcp",
+ "tickora-mine",
+ "tickora-render",
+]
+
+[[package]]
+name = "tickora-play"
+version = "0.7.0"
+dependencies = [
+ "tickora-audio",
+ "tickora-core",
 ]
 
 [[package]]

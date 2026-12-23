@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-
-use wgpu::util::DeviceExt;
+use std::time::Instant;
 
 use super::{
-    AdapterChoice, FORMAT, Frame3, Renderer, TonePipeline, VERTEX_SIZE, check_exposure, check_size,
-    choose_adapter, new_instance, pipeline, tone_pipeline, vertex_bytes,
+    AdapterChoice, FORMAT, Frame3, FrameCost, Renderer, TonePipeline, VERTEX_SIZE, check_exposure,
+    check_size, choose_adapter, cost, new_instance, pipeline, stream::Stream, tone_pipeline,
+    vertex_bytes,
 };
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
@@ -14,6 +14,8 @@ use crate::scene3::Scene3;
 use crate::texture::Sampling;
 use crate::tone::Display;
 use crate::{MAX_SIZE, MIN_SIZE};
+
+const OVERLAY_BYTES: u64 = 256 << 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presented {
@@ -40,9 +42,10 @@ pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
 type Key = (usize, usize, Sampling);
 
 struct Cached {
-    _images: [Option<Arc<Image>>; 2],
+    images: [Option<Arc<Image>>; 2],
     group: wgpu::BindGroup,
     used: bool,
+    pinned: bool,
 }
 
 struct Acquired {
@@ -52,6 +55,7 @@ struct Acquired {
 
 pub struct WindowSurface {
     acquired: Option<Acquired>,
+    acquire_ms: f64,
     instance: wgpu::Instance,
     target: Box<dyn Fn() -> wgpu::SurfaceTarget<'static>>,
     surface: wgpu::Surface<'static>,
@@ -60,11 +64,20 @@ pub struct WindowSurface {
     painter: Painter,
 }
 
+struct Rects {
+    stream: Stream,
+    drawn: Vec<PixelRect>,
+    size: (u32, u32),
+}
+
 struct Painter {
     tone: TonePipeline,
     overlay: wgpu::RenderPipeline,
     textures: HashMap<Key, Cached>,
     white: Option<wgpu::BindGroup>,
+    format: wgpu::TextureFormat,
+    rects: Rects,
+    cost: FrameCost,
 }
 
 pub struct OffscreenSurface {
@@ -90,6 +103,10 @@ impl WindowSurface {
     pub fn cached_textures(&self) -> usize {
         self.painter.textures.len()
     }
+
+    pub fn cost(&self) -> FrameCost {
+        self.painter.cost
+    }
 }
 
 impl OffscreenSurface {
@@ -99,6 +116,10 @@ impl OffscreenSurface {
 
     pub fn cached_textures(&self) -> usize {
         self.painter.textures.len()
+    }
+
+    pub fn cost(&self) -> FrameCost {
+        self.painter.cost
     }
 }
 
@@ -134,14 +155,11 @@ impl Renderer {
             .ok_or("the adapter cannot present to this window")?;
         config.format = format;
         config.desired_maximum_frame_latency = 1;
-        config.present_mode = if vsync {
-            wgpu::PresentMode::Fifo
-        } else {
-            wgpu::PresentMode::AutoNoVsync
-        };
+        config.present_mode = present_mode(vsync);
         surface.configure(&renderer.device, &config);
         let window = WindowSurface {
             acquired: None,
+            acquire_ms: 0.0,
             painter: renderer.painter(format),
             instance,
             target,
@@ -150,6 +168,18 @@ impl Renderer {
             size,
         };
         Ok((renderer, window))
+    }
+
+    pub fn set_vsync(&self, window: &mut WindowSurface, vsync: bool) {
+        let mode = present_mode(vsync);
+        if window.config.present_mode == mode {
+            return;
+        }
+        window.acquired = None;
+        window.config.present_mode = mode;
+        if window.size.is_some() {
+            window.surface.configure(&self.device, &window.config);
+        }
     }
 
     pub fn resize(&self, window: &mut WindowSurface, width: u32, height: u32) {
@@ -169,6 +199,13 @@ impl Renderer {
         if window.acquired.is_some() {
             return Ok(true);
         }
+        let start = Instant::now();
+        let acquired = self.acquire_texture(window);
+        window.acquire_ms += cost::milliseconds(start);
+        acquired
+    }
+
+    fn acquire_texture(&self, window: &mut WindowSurface) -> Result<bool, String> {
         let (texture, stale) = match window.surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(texture) => (texture, false),
             wgpu::CurrentSurfaceTexture::Suboptimal(texture) => (texture, true),
@@ -226,10 +263,13 @@ impl Renderer {
                 overlay,
             },
         )?;
+        let start = Instant::now();
         self.queue.present(texture);
         if stale {
             window.surface.configure(&self.device, &window.config);
         }
+        window.painter.cost.present_ms = cost::milliseconds(start);
+        window.painter.cost.acquire_ms = std::mem::take(&mut window.acquire_ms);
         Ok(Presented::Shown)
     }
 
@@ -277,9 +317,11 @@ impl Renderer {
                 overlay,
             },
         )?;
+        let start = Instant::now();
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("waiting for the frame failed: {e}"))?;
+        target.painter.cost.gpu_wait_ms = cost::milliseconds(start);
         Ok(())
     }
 
@@ -299,6 +341,13 @@ impl Renderer {
             overlay: pipeline(&self.device, format, Some(wgpu::BlendState::ALPHA_BLENDING)),
             textures: HashMap::new(),
             white: None,
+            format,
+            rects: Rects {
+                stream: Stream::vertices("tickora overlay", OVERLAY_BYTES),
+                drawn: Vec::new(),
+                size: (0, 0),
+            },
+            cost: FrameCost::default(),
         }
     }
 
@@ -319,11 +368,16 @@ impl Renderer {
             overlay,
             textures,
             white,
+            format: _,
+            rects,
+            cost,
         } = painter;
+        *cost = FrameCost::default();
         for cached in textures.values_mut() {
             cached.used = false;
         }
         let sampling = view.scene.sampling;
+        let mut uploaded = (0, 0);
         self.record3(
             &mut encoder,
             Frame3 {
@@ -335,6 +389,7 @@ impl Renderer {
                 height,
                 output,
                 tone,
+                cost,
             },
             &mut |albedo, normal| {
                 if albedo.is_none() && normal.is_none() {
@@ -349,22 +404,43 @@ impl Renderer {
                 };
                 let cached = textures
                     .entry((at(albedo), at(normal), sampling))
-                    .or_insert_with(|| Cached {
-                        _images: [albedo.cloned(), normal.cloned()],
-                        group: self.texture_group(
-                            albedo.map_or(&self.mesh.white, |image| image.as_ref()),
-                            normal.map(Arc::as_ref),
-                            sampling,
-                        ),
-                        used: true,
+                    .or_insert_with(|| {
+                        for image in [albedo, normal].into_iter().flatten() {
+                            uploaded.0 += 1;
+                            uploaded.1 += cost::kilobytes(image.pixels.len());
+                        }
+                        Cached {
+                            images: [albedo.cloned(), normal.cloned()],
+                            group: self.texture_group(
+                                albedo.map_or(&self.mesh.white, |image| image.as_ref()),
+                                normal.map(Arc::as_ref),
+                                sampling,
+                            ),
+                            used: true,
+                            pinned: false,
+                        }
                     });
                 cached.used = true;
                 cached.group.clone()
             },
         )?;
-        textures.retain(|_, cached| cached.used);
-        self.record_overlay(&mut encoder, output, overlay, view.overlay, (width, height));
+        textures.retain(|_, cached| cached.used || cached.pinned);
+        cost.textures_uploaded = uploaded.0;
+        cost.allocations += uploaded.0;
+        cost.uploaded_kb += uploaded.1;
+        let start = Instant::now();
+        self.record_overlay(
+            &mut encoder,
+            output,
+            (overlay, rects),
+            view.overlay,
+            (width, height),
+            cost,
+        );
+        cost.record_ms += cost::milliseconds(start);
+        let start = Instant::now();
         self.queue.submit([encoder.finish()]);
+        cost.submit_ms = cost::milliseconds(start);
         Ok(())
     }
 
@@ -372,21 +448,28 @@ impl Renderer {
         &self,
         encoder: &mut wgpu::CommandEncoder,
         view: &wgpu::TextureView,
-        pipeline: &wgpu::RenderPipeline,
+        (pipeline, kept): (&wgpu::RenderPipeline, &mut Rects),
         rects: &[PixelRect],
-        (width, height): (u32, u32),
+        size: (u32, u32),
+        cost: &mut FrameCost,
     ) {
         if rects.is_empty() {
             return;
         }
-        let vertices = vertex_bytes(rects, width, height);
-        let buffer = self
-            .device
-            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some("tickora overlay"),
-                contents: &vertices,
-                usage: wgpu::BufferUsages::VERTEX,
-            });
+        let Rects {
+            stream,
+            drawn,
+            size: drawn_size,
+        } = kept;
+        if *drawn_size != size || drawn != rects {
+            stream.bytes = vertex_bytes(rects, size.0, size.1);
+            stream.upload(&self.device, &self.queue, cost);
+            *drawn = rects.to_vec();
+            *drawn_size = size;
+        }
+        let Some(buffer) = stream.buffer() else {
+            return;
+        };
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("tickora overlay"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -404,8 +487,75 @@ impl Renderer {
             multiview_mask: None,
         });
         pass.set_pipeline(pipeline);
-        pass.set_vertex_buffer(0, buffer.slice(..));
-        pass.draw(0..(vertices.len() as u64 / VERTEX_SIZE) as u32, 0..1);
+        pass.set_vertex_buffer(0, buffer.slice(..stream.bytes.len() as u64));
+        pass.draw(0..(stream.bytes.len() as u64 / VERTEX_SIZE) as u32, 0..1);
+    }
+
+    fn preload(
+        &self,
+        painter: &mut Painter,
+        (width, height): (u32, u32),
+        scene: &Scene3,
+        display: &Display,
+    ) -> Result<(), String> {
+        check_exposure(scene, display)?;
+        let _frame = self.lock_frame();
+        let hidden = self.target(
+            "tickora preload",
+            painter.format,
+            wgpu::TextureUsages::RENDER_ATTACHMENT,
+            width,
+            height,
+        );
+        self.paint(
+            painter,
+            &hidden.create_view(&wgpu::TextureViewDescriptor::default()),
+            (width, height),
+            View {
+                scene,
+                camera: &scene.camera,
+                view_mode: ViewMode::Lit,
+                display,
+                overlay: &[],
+            },
+        )?;
+        for cached in painter.textures.values_mut() {
+            cached.pinned = cached.images.iter().any(Option::is_some);
+        }
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .map_err(|e| format!("waiting for the preload failed: {e}"))?;
+        Ok(())
+    }
+
+    pub fn preload_offscreen(
+        &self,
+        target: &mut OffscreenSurface,
+        scene: &Scene3,
+        display: &Display,
+    ) -> Result<(), String> {
+        let size = (target.width, target.height);
+        self.preload(&mut target.painter, size, scene, display)
+    }
+
+    pub fn preload_window(
+        &self,
+        window: &mut WindowSurface,
+        scene: &Scene3,
+        display: &Display,
+    ) -> Result<(), String> {
+        match window.size {
+            Some(size) => self.preload(&mut window.painter, size, scene, display),
+            None => Ok(()),
+        }
+    }
+}
+
+fn present_mode(vsync: bool) -> wgpu::PresentMode {
+    if vsync {
+        wgpu::PresentMode::Fifo
+    } else {
+        wgpu::PresentMode::AutoNoVsync
     }
 }
 

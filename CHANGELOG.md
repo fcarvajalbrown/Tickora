@@ -6,11 +6,13 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- MCP tools `tickora_save_log`, `tickora_load_session` and `tickora_export_scenario`, and `--host <name>` to serve any registered host live.
 - Canary logo in `assets/brand/`: SVG, `.ico`, favicon and PNG sizes, exported by `tools/icon/render_icon.py`. The Windows `tickora-mcp.exe` carries the icon.
 - Playable coal mine (`docs/design/phase-9-playable-mine.md`): `cargo run --release -p coal-mine` opens a first-person game with a lamp, a monster that comes to noise and hunts on sight, a generator that burns limited fuel, a lift to reach and restart. Sessions are saved and `--replay` checks them against their hashes.
 - `tickora-mine`, the mine's deterministic rules, meshes, lights and sounds, and the `"host": "mine"` scenario host with seven scenarios.
 - The mine's player has visible arms: the lamp hand, the right hand holding a carried fuel can or reaching on Use, moving with the stride, and the beam and a small glow coming from the lamp. `mine_shot --hands` renders the poses.
 - The mine's interface, under the title El Chiflón del Diablo: main menu over a slow view of the mine, pause menu, controls, credits, settings saved in `work/settings.txt` with a brightness calibration picture, a start card with the goal, fading key hints, prompts and fuel can count, and separate end screens for escape and capture. Text is the Special Elite typeface baked to anti-aliased overlay rectangles by `tools/font_bake`; `--skip-menu` starts playing at once.
+- A tabbed settings menu in the coal mine: graphics presets and a switch per renderer effect, vsync and frame limit, and an engine tab with lit, unlit and wireframe views and a frame time, triangle, light, tick, state hash and adapter readout. `graphics_shots` renders and times every preset and switch.
 - `tickora-render` draws to a window and to an offscreen target, with a pixel overlay.
 - Normal maps from a GLB material's `normalTexture`, and per-scene sampling (`Scene3::sampling`) with trilinear and anisotropic filtering over CPU-built mip chains; nearest sampling stays the default (`docs/design/phase-8-normal-maps-filtering.md`). The mine uses both, with CC0 normal maps on rock, gravel, timber, rust and paint.
 - Opt-in distance fog, beam haze, bloom, film grain, vignette and saturation (`docs/design/phase-8-air.md`). The mine uses them with a narrower, dimmer, near neutral torch beam, the coal-mine window holds one frame of latency, and turning no longer changes the lamp's shadows.
@@ -20,10 +22,13 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.
 - Coal-mine rules tie light, noise and fuel together: the lift needs generator power and a 25 s loud winch, the generator starts with 20 s of fuel, a powered monster keeps to unlit dead ends and ignores quiet noise, an unpowered one drifts towards the player, the hand lamp runs down and is wound with R, and cans and the lamp switch make noise. State and replay hashes changed, so older sessions no longer replay to the same hashes. `wind` is a new input and the earlier inputs are encoded as before.
 
 ### Fixed
 
+- A screenshot of a first-person host without arguments is a perspective frame instead of a blank top view; each host declares its default viewport.
+- The mine's input schema lists `wind`.
 - `meshkit` tube start caps and bent tubes were wound inwards.
 
 ## [0.7.0]

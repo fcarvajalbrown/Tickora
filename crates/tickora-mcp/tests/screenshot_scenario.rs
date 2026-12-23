@@ -5,7 +5,11 @@ use std::process::Command as Process;
 use serde_json::{Value, json};
 use tickora_mcp::demo::ArenaHost;
 use tickora_mcp::lighting::LightingHost;
-use tickora_mcp::{Host, scenario, shot, tools};
+use tickora_mcp::{Host, Registry, Session, scenario, shot, tools};
+
+fn arena() -> Session {
+    Session::start(Registry::builtin(), "arena", 0).unwrap()
+}
 
 fn workspace(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("tickora-shots-{name}-{}", std::process::id()));
@@ -126,15 +130,12 @@ fn malformed_screenshot_assertions_are_rejected() {
         json!({ "tolerance": { "max_global_error": 2 } }),
         json!({ "tolerance": { "ignore_aa": 1 } }),
         json!({ "tolerance": { "blur": 1 } }),
-        json!({ "view_mode": "lit" }),
         json!({ "viewport": "side" }),
         json!({ "zoom": 2 }),
         json!({ "screenshot": "" }),
         json!({ "camera": "top 0 0 1", "ortho_width": 2 }),
-        json!({ "gamma": 2.2 }),
         json!({ "viewport": "perspective", "gamma": -1 }),
         json!({ "viewport": "perspective", "gamma": "2.2" }),
-        json!({ "shadow_quality": "low" }),
         json!({ "viewport": "perspective", "shadow_quality": "ultra" }),
         json!({ "viewport": "perspective", "shadow_quality": 1 }),
     ] {
@@ -149,6 +150,16 @@ fn malformed_screenshot_assertions_are_rejected() {
     assert!(ok.is_ok(), "{ok:?}");
     let gamma = scenario::from_json(&base(json!({ "viewport": "perspective", "gamma": 1.8 })));
     assert!(gamma.is_ok(), "{gamma:?}");
+    for extra in [
+        json!({ "view_mode": "lit" }),
+        json!({ "gamma": 2.2 }),
+        json!({ "shadow_quality": "low" }),
+    ] {
+        let parsed = scenario::from_json(&base(extra.clone())).unwrap();
+        let error = scenario::run(&mut ArenaHost::new(0), &parsed).unwrap_err();
+        assert!(error.starts_with("expect[0]:"), "{extra}: {error}");
+        assert!(scenario::run(&mut LightingHost::new(0), &parsed).is_ok());
+    }
     for quality in ["low", "medium", "high"] {
         let parsed = scenario::from_json(&base(
             json!({ "viewport": "perspective", "shadow_quality": quality }),
@@ -159,7 +170,7 @@ fn malformed_screenshot_assertions_are_rejected() {
 
 #[test]
 fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() {
-    let mut host = ArenaHost::new(0);
+    let mut session = arena();
     let params = json!({
         "name": "tickora_run_scenario",
         "arguments": { "scenario": {
@@ -168,7 +179,7 @@ fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() 
             "expect": [{ "at": 0, "screenshot": "target/no-such-golden-dir", "width": 32, "height": 32 }],
         } },
     });
-    let reply = tools::call(&mut host, params.as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, params.as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], false, "{reply}");
     let report = &reply["structuredContent"];
     assert_eq!(report["passed"], false);
@@ -184,9 +195,8 @@ fn an_inline_scenario_over_mcp_reports_a_missing_golden_as_a_failed_assertion() 
 fn lighting_captures_report_their_light_counts() {
     let host = LightingHost::new(0);
     let shot = shot::from_args(
-        json!({ "viewport": "perspective", "width": 64, "height": 48 })
-            .as_object()
-            .unwrap(),
+        json!({ "width": 64, "height": 48 }).as_object().unwrap(),
+        host.default_viewport(),
     )
     .unwrap();
     let details = shot::capture(&host, &shot).unwrap().details.unwrap();
@@ -199,7 +209,7 @@ fn lighting_captures_report_their_light_counts() {
 
 #[test]
 fn the_host_key_runs_an_inline_scenario_on_the_lighting_host() {
-    let mut host = ArenaHost::new(0);
+    let mut session = arena();
     let scenario = |host_name: &str| {
         json!({
             "name": "tickora_run_scenario",
@@ -212,16 +222,16 @@ fn the_host_key_runs_an_inline_scenario_on_the_lighting_host() {
             } },
         })
     };
-    let reply = tools::call(&mut host, scenario("arena").as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, scenario("arena").as_object().unwrap()).unwrap();
     assert_eq!(reply["structuredContent"]["passed"], true, "{reply}");
-    let reply = tools::call(&mut host, scenario("lighting").as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, scenario("lighting").as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], true, "{reply}");
     assert!(reply.to_string().contains("takes no inputs"), "{reply}");
     let bad = json!({
         "name": "tickora_run_scenario",
         "arguments": { "scenario": { "host": "cellar", "seed": 1, "run_to": 0, "expect": [{ "at": 0, "entities": { "eq": 0 } }] } },
     });
-    let reply = tools::call(&mut host, bad.as_object().unwrap()).unwrap();
+    let reply = tools::call(&mut session, bad.as_object().unwrap()).unwrap();
     assert_eq!(reply["isError"], true, "{reply}");
-    assert_eq!(host.tick(), 0);
+    assert_eq!(session.host().tick(), 0);
 }

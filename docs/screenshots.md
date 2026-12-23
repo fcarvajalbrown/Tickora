@@ -4,7 +4,7 @@ Tickora renders the simulation offscreen with wgpu and returns PNG frames. No wi
 
 ## Camera
 
-The camera follows Unreal's viewport model. `viewport` is `top` (default) or `perspective`; `front` and `side` are reserved.
+The camera follows Unreal's viewport model. `viewport` is `top` or `perspective`; `front` and `side` are reserved. Without `viewport` or `camera` the host's default is used: `perspective` for a first-person 3D host (`mine`, `lighting`), `top` for the arena. The `top` view is a debug view, and the mine and the lighting room draw nothing in it.
 
 `perspective` is the first-person 3D view, in Unreal's axes and units: centimetres, X forward, Y right, Z up.
 
@@ -29,7 +29,7 @@ One arena unit is 25 cm. The arena x axis becomes Unreal Y and arena y becomes U
 
 ## The lighting scene
 
-Scenarios with `"host": "lighting"` run on a fixed room built for lighting work (`docs/design/phase-8-spot-lights.md`), reached through scenarios only; the live MCP simulation stays the arena. The room is 12 by 8 m and 3.5 m high, centred on the origin, with a doorway in the wall at X -600 and three 60 cm crates, all built by `interior_kit` from `specs/lighting/` into `assets/gen/lighting/`. The default camera stands in the doorway at eye height (170 cm) looking along +X. Ambient is 0.05, exposure 1.0 and the white point 11.2. The lights, each testing one thing:
+Scenarios with `"host": "lighting"` run on a fixed room built for lighting work (`docs/design/phase-8-spot-lights.md`), reached through scenarios, or live with `--host lighting`; the live MCP simulation is the arena by default. The room is 12 by 8 m and 3.5 m high, centred on the origin, with a doorway in the wall at X -600 and three 60 cm crates, all built by `interior_kit` from `specs/lighting/` into `assets/gen/lighting/`. The default camera stands in the doorway at eye height (170 cm) looking along +X. Ambient is 0.05, exposure 1.0 and the white point 11.2. The lights, each testing one thing:
 
 - Two ceiling spots at Z 340 pointing down, fov 60, over X -350 and Y plus or minus 220: spot falloff power 1 at Y 220 and 4 at Y -220.
 - A spot at X 250, Z 175 looking along +X at the far wall, fov 40 and aspect 2, with the static `bars` gobo (a window of 3 by 2 panes).
@@ -62,7 +62,7 @@ In the top view shapes snap to whole pixels and there is no anti-aliasing, so th
 
 ## MCP tool
 
-`tickora_screenshot` takes the camera and drawing arguments above, all optional, plus `path` to also write the PNG, relative to the server's working directory.
+`tickora_screenshot` renders the live simulation of the active host (`--host`). It takes the camera and drawing arguments above, all optional, plus `path` to also write the PNG, relative to the server's working directory.
 
 The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 

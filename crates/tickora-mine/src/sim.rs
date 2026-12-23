@@ -9,10 +9,11 @@ use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
+use tickora_play::{Charge, Stalker, Stride};
 
 use crate::command::Command;
-use crate::component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player, Winch};
-use crate::grid::{Grid, Tile};
+use crate::component::{FuelCan, Generator, Lamp, Monster, Outcome, Player, Winch};
+use crate::grid::{FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, START, Tile};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{
     self, Action, CAN_FUEL, Flicker, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, LIFT_REFUSED_TICKS,
@@ -72,8 +73,8 @@ impl Mine {
         world.register::<Winch>();
         noise::register(&mut world);
         audio::register(&mut world);
-        let at = |cell: u8| grid.find(cell)[0];
-        let start = grid.centre(at(b'S'));
+        let at = |mark: &str| grid.marked(mark)[0];
+        let start = grid.centre(at(START));
         let player = place(&mut world, start);
         put(&mut world, player, Player::default());
         put(
@@ -85,20 +86,8 @@ impl Mine {
             },
         );
         put(&mut world, player, Listener::default());
-        let monster = place(&mut world, grid.centre(at(b'M')));
-        put(
-            &mut world,
-            monster,
-            Monster {
-                mode: Mode::Patrol,
-                target: at(b'M'),
-                facing: at(b'M').neighbours()[2],
-                timer: 0,
-                stride: Fx::ZERO,
-                sees_player: false,
-                drawn: false,
-            },
-        );
+        let monster = place(&mut world, grid.centre(at(MONSTER)));
+        put(&mut world, monster, Monster::from(Stalker::at(at(MONSTER))));
         put(
             &mut world,
             monster,
@@ -106,7 +95,7 @@ impl Mine {
                 range: Fx::from_int(monster::HEARING_CM),
             },
         );
-        let generator = place(&mut world, grid.centre(at(b'G')));
+        let generator = place(&mut world, grid.centre(at(GENERATOR)));
         put(
             &mut world,
             generator,
@@ -115,9 +104,9 @@ impl Mine {
                 fuel: START_FUEL,
             },
         );
-        let lift = place(&mut world, grid.centre(at(b'L')));
+        let lift = place(&mut world, grid.centre(at(LIFT)));
         put(&mut world, lift, Winch::default());
-        for tile in grid.find(b'F') {
+        for tile in grid.marked(FUEL_CAN) {
             let can = place(&mut world, grid.centre(tile));
             put(&mut world, can, FuelCan { ticks: CAN_FUEL });
         }
@@ -306,7 +295,9 @@ impl Mine {
             return;
         }
         let lamp: &mut Lamp = self.edit(self.player);
-        lamp.charge -= 1;
+        let mut charge = battery(lamp);
+        charge.drain(1);
+        lamp.charge = charge.left;
         lamp.ticks_on = lamp.ticks_on.wrapping_add(1);
         let (ticks_on, charge) = (lamp.ticks_on, lamp.charge);
         if ticks_on.is_multiple_of(LAMP_NOISE_TICKS) {
@@ -321,12 +312,14 @@ impl Mine {
     fn wind_lamp(&mut self) {
         let winding = self.get::<Player>(self.player).winding;
         let lamp: &mut Lamp = self.edit(self.player);
-        if !winding || lamp.charge >= LAMP_CHARGE_TICKS {
+        let mut charge = battery(lamp);
+        if !winding || charge.is_full() {
             lamp.wound = 0;
             return;
         }
-        let dead = lamp.charge == 0;
-        lamp.charge = (lamp.charge + LAMP_WIND_PER_TICK).min(LAMP_CHARGE_TICKS);
+        let dead = charge.is_empty();
+        charge.fill(LAMP_WIND_PER_TICK);
+        lamp.charge = charge.left;
         lamp.wound += 1;
         let (wound, on) = (lamp.wound, lamp.on);
         if wound % WIND_NOISE_TICKS == 1 {
@@ -363,10 +356,7 @@ impl Mine {
         let generator = self.location(self.generator);
         let here = self.location(self.player);
         let action = self.action();
-        if !matches!(
-            action,
-            None | Some(Action::NoFuel | Action::NoPower | Action::Winching)
-        ) {
+        if action.is_some_and(|action| action.offer().usable) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
         }
         match action {
@@ -444,7 +434,7 @@ impl Mine {
         if report.footfall {
             self.play(sounds::MONSTER_STEP, at);
         }
-        self.monster_voice(report.from, report.to);
+        self.monster_voice(report.before, report.after);
         if report.caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry.at);
@@ -453,7 +443,9 @@ impl Mine {
 
     fn restart(&mut self) {
         let audible = self.scape.is_on();
-        *self = Mine::with_grid(self.grid.clone(), self.audio_rng.clone());
+        let mut grid = self.grid.clone();
+        grid.undo_changes();
+        *self = Mine::with_grid(grid, self.audio_rng.clone());
         if !audible {
             self.silence_soundscape();
         }
@@ -510,18 +502,17 @@ impl Mine {
     }
 
     fn walk(&mut self) {
-        let player: Player = *self.get(self.player);
         let from = self.location(self.player);
-        let to = movement::slide(&self.grid, from, movement::velocity(&player));
+        let mut player: Player = *self.get(self.player);
+        let Stride { to, footfall } = movement::walk(&mut player, &self.grid, from);
+        *self.edit::<Player>(self.player) = player;
         *self.edit::<Location>(self.player) = to;
-        let (length, sound, loudness) = if player.sprinting() {
-            (movement::RUN_STRIDE_CM, sounds::STEP_RUN, RUN_LOUDNESS)
+        let (sound, loudness) = if player.sprinting() {
+            (sounds::STEP_RUN, RUN_LOUDNESS)
         } else {
-            (movement::WALK_STRIDE_CM, sounds::STEP_WALK, WALK_LOUDNESS)
+            (sounds::STEP_WALK, WALK_LOUDNESS)
         };
-        let travelled = movement::distance(from, to);
-        let stride = &mut self.edit::<Player>(self.player).stride;
-        if movement::footfall(stride, travelled, length) {
+        if footfall {
             self.play(sound, to);
             self.make_noise(to, loudness);
         }
@@ -541,6 +532,10 @@ impl Mine {
             self.play(sounds::ESCAPED, at);
         }
     }
+}
+
+fn battery(lamp: &Lamp) -> Charge {
+    Charge::new(lamp.charge, LAMP_CHARGE_TICKS)
 }
 
 fn place(world: &mut World, at: Location) -> Entity {
@@ -582,6 +577,7 @@ impl Sim for Mine {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.world.hash_into(hasher);
+        self.grid.hash_changes(hasher);
         let (state, increment) = self.audio_rng.raw_parts();
         hasher.write_u64(state);
         hasher.write_u64(increment);

@@ -2,12 +2,13 @@ use std::io::{self, BufRead, Write};
 
 use serde_json::{Map, Value, json};
 
-use crate::host::Host;
 use crate::jsonrpc::{self, METHOD_NOT_FOUND, Message, RpcError, UNSUPPORTED_PROTOCOL_VERSION};
+use crate::session::Session;
 use crate::tools;
 
 pub const MODERN_VERSIONS: [&str; 1] = ["2026-07-28"];
 pub const LEGACY_VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const FIRST_VERSION_WITH_OUTPUT_SCHEMA: &str = "2025-06-18";
 
 pub const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 pub const META_CLIENT_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
@@ -16,23 +17,21 @@ pub const META_SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
 const CACHEABLE_METHODS: [&str; 2] = ["server/discover", "tools/list"];
 const CACHE_TTL_MS: u64 = 3_600_000;
 
-const INSTRUCTIONS: &str = "Tickora deterministic simulation. Step it with tickora_step, read state with tickora_list_components, tickora_query and tickora_get_entity, and compare runs with tickora_state_hash. The same seed and the same call sequence always give the same hashes.";
-
-pub struct Server<H> {
-    host: H,
+pub struct Server {
+    session: Session,
     legacy_version: Option<&'static str>,
 }
 
-impl<H: Host> Server<H> {
-    pub fn new(host: H) -> Self {
+impl Server {
+    pub fn new(session: Session) -> Self {
         Self {
-            host,
+            session,
             legacy_version: None,
         }
     }
 
-    pub fn host(&self) -> &H {
-        &self.host
+    pub fn session(&self) -> &Session {
+        &self.session
     }
 
     pub fn serve<R: BufRead, W: Write>(&mut self, mut reader: R, mut writer: W) -> io::Result<()> {
@@ -100,11 +99,11 @@ impl<H: Host> Server<H> {
             "server/discover" => json!({
                 "supportedVersions": MODERN_VERSIONS,
                 "capabilities": capabilities(),
-                "instructions": INSTRUCTIONS,
+                "instructions": instructions(&self.session),
             }),
             "ping" => json!({}),
-            "tools/list" => json!({ "tools": tools::definitions(&self.host) }),
-            "tools/call" => tools::call(&mut self.host, params)?,
+            "tools/list" => json!({ "tools": tools::definitions(&self.session, true) }),
+            "tools/call" => tools::call(&mut self.session, params)?,
             _ => return Err(method_not_found(method)),
         };
         if CACHEABLE_METHODS.contains(&method) {
@@ -117,8 +116,8 @@ impl<H: Host> Server<H> {
     }
 
     fn legacy(&mut self, method: &str, params: &Map<String, Value>) -> Result<Value, RpcError> {
-        match method {
-            "initialize" => {
+        match (method, self.legacy_version) {
+            ("initialize", _) => {
                 let requested = params
                     .get("protocolVersion")
                     .and_then(Value::as_str)
@@ -132,18 +131,29 @@ impl<H: Host> Server<H> {
                     "protocolVersion": version,
                     "capabilities": capabilities(),
                     "serverInfo": server_info(),
-                    "instructions": INSTRUCTIONS,
+                    "instructions": instructions(&self.session),
                 }))
             }
-            "ping" => Ok(json!({})),
-            _ if self.legacy_version.is_none() => Err(RpcError::invalid_params(format!(
+            ("ping", _) => Ok(json!({})),
+            (_, None) => Err(RpcError::invalid_params(format!(
                 "missing {META_PROTOCOL_VERSION} in _meta; send it on every request or call initialize first"
             ))),
-            "tools/list" => Ok(json!({ "tools": tools::definitions(&self.host) })),
-            "tools/call" => tools::call(&mut self.host, params),
+            ("tools/list", Some(version)) => Ok(json!({
+                "tools": tools::definitions(&self.session, version >= FIRST_VERSION_WITH_OUTPUT_SCHEMA),
+            })),
+            ("tools/call", _) => tools::call(&mut self.session, params),
             _ => Err(method_not_found(method)),
         }
     }
+}
+
+fn instructions(session: &Session) -> String {
+    let registered: Vec<&str> = session.registry().names().collect();
+    format!(
+        "Tickora deterministic simulation. The live host is \"{}\"; this server registers {}, and --host <name> at start picks the live one. Work in a loop of step, look, listen, prove. Step: tickora_step applies inputs and advances ticks; read the result with tickora_list_components, tickora_query and tickora_get_entity. Look: tickora_screenshot returns a frame of the current tick from the host's default viewport. Listen: tickora_listen says which sounds played at which tick and how loud they were. Prove: tickora_export_scenario writes the run with its hashes, tickora_run_scenario replays a scenario on a fresh simulation, and tickora_state_hash compares runs; the same seed and the same calls always give the same hashes. tickora_save_log keeps a run as a session and tickora_load_session brings one back, also one a person played.",
+        session.name(),
+        registered.join(", ")
+    )
 }
 
 fn capabilities() -> Value {
@@ -167,13 +177,15 @@ fn unsupported_version(requested: &str) -> RpcError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::demo::ArenaHost;
+    use crate::registry::Registry;
+
+    fn arena() -> Server {
+        Server::new(Session::start(Registry::builtin(), "arena", 0).unwrap())
+    }
 
     fn run(input: &str) -> Vec<Value> {
         let mut output = Vec::new();
-        Server::new(ArenaHost::new(0))
-            .serve(input.as_bytes(), &mut output)
-            .unwrap();
+        arena().serve(input.as_bytes(), &mut output).unwrap();
         String::from_utf8(output)
             .unwrap()
             .lines()
@@ -208,9 +220,7 @@ mod tests {
     #[test]
     fn invalid_utf8_is_a_parse_error_not_a_crash() {
         let mut output = Vec::new();
-        Server::new(ArenaHost::new(0))
-            .serve(&b"\xff\xfe\n"[..], &mut output)
-            .unwrap();
+        arena().serve(&b"\xff\xfe\n"[..], &mut output).unwrap();
         let reply: Value = serde_json::from_slice(output.trim_ascii()).unwrap();
         assert_eq!(reply["error"]["code"], jsonrpc::PARSE_ERROR);
     }
@@ -228,6 +238,14 @@ mod tests {
         assert_eq!(result["capabilities"], json!({ "tools": {} }));
         assert_eq!(result["ttlMs"], CACHE_TTL_MS);
         assert_eq!(result["cacheScope"], "public");
+        let instructions = result["instructions"].as_str().unwrap();
+        for part in [
+            "live host is \"arena\"",
+            "registers arena, lighting",
+            "step, look, listen, prove",
+        ] {
+            assert!(instructions.contains(part), "{part}: {instructions}");
+        }
         assert_eq!(result["_meta"][META_SERVER_INFO]["name"], "tickora-mcp");
     }
 

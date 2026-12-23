@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::PathBuf;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -7,17 +7,36 @@ use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE};
 
 use crate::host::Host;
 use crate::jsonrpc::RpcError;
-use crate::lighting::LightingHost;
-use crate::mine::MineHost;
-use crate::scenario::HostKind;
-use crate::{base64, hearing, scenario, shot};
+use crate::registry::Registry;
+use crate::session::Session;
+use crate::{base64, hearing, paths, saved, scenario, schemas, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
 
+const SCENARIO_FORMAT: &str = "optional inputs as [{at, inputs}] applied in the step from tick at to at + 1, run_to, and expect: a list of {at} plus one check, which is state_hash or replay_hash (decimal string), entities (count), component with count, query (component names) with count, or entity {index, generation} with field \"component.field\" and value, or audio [from, to] (ticks, to <= at) with one of hash (decimal string), channel \"left\" or \"right\" plus peak_dbfs or rms_dbfs as {min, max}, voices (count), clipped (count), loudness_lufs as {min, max} (integrated, null for a range too quiet or short to gate), onsets (count of transients) or sound (a sound name) with starts (count of its voice starts). Counts and int values take {eq} or {min, max}; bool and text take {eq}; fx takes {raw} (Q32.32 decimal string), {raw_min, raw_max} or {approx, tol}. A failed assertion returns passed false, not a tool error.";
+
 type Args = Map<String, Value>;
 
-pub fn definitions<H: Host>(host: &H) -> Value {
+pub fn definitions(session: &Session, output_schemas: bool) -> Value {
+    let mut tools = described(session);
+    if output_schemas {
+        for tool in tools.as_array_mut().into_iter().flatten() {
+            if let Some(schema) = tool["name"].as_str().and_then(schemas::output) {
+                tool["outputSchema"] = schema;
+            }
+        }
+    }
+    tools
+}
+
+fn described(session: &Session) -> Value {
+    let host = session.host();
+    let run_scenario = format!(
+        "Run a scenario on a fresh simulation, leaving the live one untouched, and report every assertion. Give exactly one of path (a JSON scenario file, relative and inside the server's working directory, like the golden folders it names) or scenario (the same object inline). A scenario has an optional host, one of {} (default \"{}\"), seed, {SCENARIO_FORMAT}",
+        session.registry().describe(),
+        session.registry().default_name().unwrap_or_default()
+    );
     let entity_ref = json!({ "type": "integer", "minimum": 0, "maximum": u32::MAX });
     let seed = json!({
         "type": ["integer", "string"],
@@ -35,7 +54,7 @@ pub fn definitions<H: Host>(host: &H) -> Value {
         ),
         tool(
             "tickora_state_hash",
-            "Read the current tick, seed, state hash and chained replay hash. Hashes and the seed are decimal strings of unsigned 64-bit values.",
+            "Read the active host, current tick, seed, state hash and chained replay hash. Hashes and the seed are decimal strings of unsigned 64-bit values.",
             json!({}),
             &[],
         ),
@@ -68,7 +87,7 @@ pub fn definitions<H: Host>(host: &H) -> Value {
         ),
         tool(
             "tickora_run_scenario",
-            "Run a scenario on a fresh simulation, leaving the live one untouched, and report every assertion. Give exactly one of path (a JSON scenario file, relative to the server's working directory) or scenario (the same object inline). A scenario has an optional host, \"arena\" (default), \"lighting\" (a fixed room with spot lights, gobos and point lights that takes no inputs) or \"mine\" (the coal-mine game, with move, run, look, lamp, use and restart inputs), seed, optional inputs as [{at, inputs}] applied in the step from tick at to at + 1, run_to, and expect: a list of {at} plus one check, which is state_hash or replay_hash (decimal string), entities (count), component with count, query (component names) with count, or entity {index, generation} with field \"component.field\" and value, or audio [from, to] (ticks, to <= at) with one of hash (decimal string), channel \"left\" or \"right\" plus peak_dbfs or rms_dbfs as {min, max}, voices (count), clipped (count), loudness_lufs as {min, max} (integrated, null for a range too quiet or short to gate), onsets (count of transients) or sound (a sound name) with starts (count of its voice starts). Counts and int values take {eq} or {min, max}; bool and text take {eq}; fx takes {raw} (Q32.32 decimal string), {raw_min, raw_max} or {approx, tol}. A failed assertion returns passed false, not a tool error.",
+            &run_scenario,
             json!({
                 "path": { "type": "string" },
                 "scenario": { "type": "object" },
@@ -77,9 +96,9 @@ pub fn definitions<H: Host>(host: &H) -> Value {
         ),
         tool(
             "tickora_screenshot",
-            "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (perspective default) lights meshes with the scene's point and spot lights, \"unlit\" (top default) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. With path, the PNG is also written there, relative to the server's working directory.",
+            "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. Without viewport or camera the host's default viewport is used: perspective for a first-person 3D host such as the mine or the lighting room, top for the arena. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (the default in perspective) lights meshes with the scene's point and spot lights, \"unlit\" (the default in top) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. With path, the PNG is also written there. path must be relative and stay inside the server's working directory.",
             json!({
-                "viewport": { "type": "string", "enum": ["top", "perspective"], "default": "top" },
+                "viewport": { "type": "string", "enum": ["top", "perspective"], "default": host.default_viewport().name() },
                 "location": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3, "description": "[x, y] for top, [x, y, z] in centimetres for perspective." },
                 "rotation": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "[pitch, yaw, roll] in degrees, perspective only." },
                 "fov": { "type": "number", "minimum": 5, "maximum": 170, "description": "Horizontal field of view in degrees, perspective only." },
@@ -97,7 +116,7 @@ pub fn definitions<H: Host>(host: &H) -> Value {
         ),
         tool(
             "tickora_listen",
-            "Measure the audio the live simulation has rendered, without stepping it. The host renders one block per tick offline: stereo, 24-bit, 48000 Hz, 800 samples per tick; the block for tick t is the sound of the step from t to t + 1. from and to are a half-open tick range, default 0 to the current tick. Returns the audio hash of the range as a decimal string, per-channel peak and RMS in dBFS (null for silence), clipped samples, the most voices active in any tick of the range, voices active in the last block and dropped voice starts. With path, the range is also written as a WAV, relative to the server's working directory, by replaying the recorded inputs. describe (default true) replays the range once to hear it, at most 36000 ticks: sounds lists every voice start (tick, sound, take, origin, gain, pitch, distance_cm, gain_db left and right after attenuation and pan, submix), end (finished, stopped, or playing at the end of the range) and drop at the voice cap; analysis carries listen.py's measures (integrated LUFS, true peak, short-term range, clipping, DC offset, band shares, centroid, stereo, voice likeness, tones, transients with tick, timeline, loop seam); reading says it in plain words; analysis is null and the reading says why when the range is under 3 ticks; an image block shows a log-frequency spectrogram with short-term loudness and centroid strips, cyan transient marks along the top and a dashed line per sound start in the colour sheet_colours gives its name. With sheet, that PNG is also written there.",
+            "Measure the audio the live simulation has rendered, without stepping it. The host renders one block per tick offline: stereo, 24-bit, 48000 Hz, 800 samples per tick; the block for tick t is the sound of the step from t to t + 1. from and to are a half-open tick range, default 0 to the current tick. Returns the audio hash of the range as a decimal string, per-channel peak and RMS in dBFS (null for silence), clipped samples, the most voices active in any tick of the range, voices active in the last block and dropped voice starts. With path, the range is also written as a WAV by replaying the recorded inputs. describe (default true) replays the range once to hear it, at most 36000 ticks: sounds lists every voice start (tick, sound, take, origin, gain, pitch, distance_cm, gain_db left and right after attenuation and pan, submix), end (finished, stopped, or playing at the end of the range) and drop at the voice cap; analysis carries listen.py's measures (integrated LUFS, true peak, short-term range, clipping, DC offset, band shares, centroid, stereo, voice likeness, tones, transients with tick, timeline, loop seam); reading says it in plain words; analysis is null and the reading says why when the range is under 3 ticks; an image block shows a log-frequency spectrogram with short-term loudness and centroid strips, cyan transient marks along the top and a dashed line per sound start in the colour sheet_colours gives its name. With sheet, that PNG is also written there. path and sheet must be relative and stay inside the server's working directory.",
             json!({
                 "from": { "type": "integer", "minimum": 0, "default": 0 },
                 "to": { "type": "integer", "minimum": 0, "description": "Default: the current tick." },
@@ -107,10 +126,31 @@ pub fn definitions<H: Host>(host: &H) -> Value {
             }),
             &[],
         ),
+        tool(
+            "tickora_save_log",
+            "Save the live run's recorded inputs as a session: the input log at path, which must end in .tkil, and beside it a .txt with the host, seed, ticks and hashes, the format the coal-mine game writes and replays. Without stepping. path must be relative and stay inside the server's working directory.",
+            json!({ "path": { "type": "string" } }),
+            &["path"],
+        ),
+        tool(
+            "tickora_load_session",
+            "Replace the live simulation with a saved session (the .tkil and its .txt, from tickora_save_log or the coal-mine game), replayed on the active host up to tick, default every recorded tick. matches_recorded says whether the replay reached the saved state and replay hashes, and is null for an earlier tick. A failed load leaves the live simulation as it was. path must be relative and stay inside the server's working directory.",
+            json!({
+                "path": { "type": "string" },
+                "tick": { "type": "integer", "minimum": 0, "maximum": scenario::MAX_RUN_TICKS },
+            }),
+            &["path"],
+        ),
+        tool(
+            "tickora_export_scenario",
+            "Write the live run as a scenario file: host, seed, every recorded input, and assertions of the state, replay and audio hashes at the current tick. Prove it with tickora_run_scenario on the same path. path must be relative and stay inside the server's working directory.",
+            json!({ "path": { "type": "string" }, "name": { "type": "string" } }),
+            &["path"],
+        ),
     ])
 }
 
-pub fn call<H: Host>(host: &mut H, params: &Map<String, Value>) -> Result<Value, RpcError> {
+pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value, RpcError> {
     let name = params
         .get("name")
         .and_then(Value::as_str)
@@ -123,15 +163,18 @@ pub fn call<H: Host>(host: &mut H, params: &Map<String, Value>) -> Result<Value,
     };
     let plain = |structured: Value| (structured, None);
     let outcome = match name {
-        "tickora_step" => step(host, args).map(plain),
-        "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(host))),
-        "tickora_list_components" => only(args, &[]).map(|()| plain(list_components(host))),
-        "tickora_query" => query(host, args).map(plain),
-        "tickora_get_entity" => get_entity(host, args).map(plain),
-        "tickora_reset" => reset(host, args).map(plain),
-        "tickora_run_scenario" => run_scenario(host, args).map(plain),
-        "tickora_screenshot" => screenshot(host, args),
-        "tickora_listen" => listen(host, args),
+        "tickora_step" => step(session, args).map(plain),
+        "tickora_state_hash" => only(args, &[]).map(|()| plain(hashes(session))),
+        "tickora_list_components" => only(args, &[]).map(|()| plain(list_components(session))),
+        "tickora_query" => query(session.host(), args).map(plain),
+        "tickora_get_entity" => get_entity(session.host(), args).map(plain),
+        "tickora_reset" => reset(session, args).map(plain),
+        "tickora_run_scenario" => run_scenario(session.registry(), args).map(plain),
+        "tickora_screenshot" => screenshot(session.host(), args),
+        "tickora_listen" => listen(session.host(), args),
+        "tickora_save_log" => save_log(session, args).map(plain),
+        "tickora_load_session" => load_session(session, args).map(plain),
+        "tickora_export_scenario" => export_scenario(session, args).map(plain),
         _ => return Err(RpcError::invalid_params(format!("unknown tool {name}"))),
     };
     Ok(match outcome {
@@ -181,8 +224,10 @@ fn required<T: for<'de> Deserialize<'de>>(args: &Args, key: &str) -> Result<T, S
     typed(args, key)?.ok_or_else(|| format!("missing argument {key:?}"))
 }
 
-fn hashes<H: Host>(host: &H) -> Value {
+fn hashes(session: &Session) -> Value {
+    let host = session.host();
     json!({
+        "host": session.name(),
         "tick": host.tick(),
         "seed": host.seed().to_string(),
         "state_hash": host.state_hash().to_string(),
@@ -190,31 +235,38 @@ fn hashes<H: Host>(host: &H) -> Value {
     })
 }
 
-fn step<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
+fn step(session: &mut Session, args: &Args) -> Result<Value, String> {
     only(args, &["ticks", "inputs"])?;
     let ticks: u64 = typed(args, "ticks")?.unwrap_or(1);
     if !(1..=MAX_STEP_TICKS).contains(&ticks) {
         return Err(format!("ticks must be from 1 to {MAX_STEP_TICKS}"));
     }
     let inputs: Vec<Value> = typed(args, "inputs")?.unwrap_or_default();
+    let host = session.host_mut();
     host.step(&inputs)?;
     for _ in 1..ticks {
         host.step(&[])?;
     }
-    Ok(hashes(host))
+    Ok(hashes(session))
 }
 
-fn list_components<H: Host>(host: &H) -> Value {
+fn list_components(session: &Session) -> Value {
+    let host = session.host();
     let world = host.world();
     let components: Vec<Value> = world
         .component_names()
         .into_iter()
         .map(|name| json!({ "name": name, "count": world.component_count(name).unwrap_or(0) }))
         .collect();
-    json!({ "tick": host.tick(), "entities": world.entity_count(), "components": components })
+    json!({
+        "host": session.name(),
+        "tick": host.tick(),
+        "entities": world.entity_count(),
+        "components": components,
+    })
 }
 
-fn query<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
+fn query(host: &dyn Host, args: &Args) -> Result<Value, String> {
     only(args, &["components", "limit"])?;
     let names: Vec<String> = required(args, "components")?;
     let limit: u64 = typed(args, "limit")?.unwrap_or(DEFAULT_QUERY_LIMIT);
@@ -236,7 +288,7 @@ fn query<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
     }))
 }
 
-fn get_entity<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
+fn get_entity(host: &dyn Host, args: &Args) -> Result<Value, String> {
     only(args, &["index", "generation"])?;
     let entity = Entity::new(required(args, "index")?, required(args, "generation")?);
     let components = host.world().describe(entity).ok_or_else(|| {
@@ -259,8 +311,9 @@ fn get_entity<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
     Ok(json!({ "tick": host.tick(), "entity": entity_json(entity), "components": components }))
 }
 
-fn reset<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
+fn reset(session: &mut Session, args: &Args) -> Result<Value, String> {
     only(args, &["seed"])?;
+    let host = session.host_mut();
     let seed = match args.get("seed") {
         None => host.seed(),
         Some(Value::String(text)) => text
@@ -269,40 +322,36 @@ fn reset<H: Host>(host: &mut H, args: &Args) -> Result<Value, String> {
         Some(_) => required(args, "seed")?,
     };
     host.reset(seed);
-    Ok(hashes(host))
+    Ok(hashes(session))
 }
 
-fn run_scenario<H: Host>(host: &H, args: &Args) -> Result<Value, String> {
+fn run_scenario(registry: &Registry, args: &Args) -> Result<Value, String> {
     only(args, &["path", "scenario"])?;
     let parsed = match (args.get("path"), args.get("scenario")) {
-        (Some(Value::String(path)), None) => scenario::load(Path::new(path)),
+        (Some(Value::String(path)), None) => scenario::load(&paths::file(path)?),
         (Some(_), None) => Err("argument \"path\" must be a string".to_string()),
         (None, Some(inline)) => scenario::from_json(inline),
         _ => Err("give exactly one of \"path\" or \"scenario\"".to_string()),
     }?;
-    let report = match parsed.host {
-        HostKind::Arena => scenario::run(&mut host.fresh(parsed.seed), &parsed),
-        HostKind::Lighting => scenario::run(&mut LightingHost::new(parsed.seed), &parsed),
-        HostKind::Mine => scenario::run(&mut MineHost::new(parsed.seed), &parsed),
-    };
-    report.map(|report| report.to_json())
+    for assertion in &parsed.expect {
+        if let scenario::Check::Screenshot { golden, .. } = &assertion.check {
+            paths::golden_folder(&parsed.base_dir, golden)?;
+        }
+    }
+    let mut host = registry.create_for(parsed.host.as_deref(), parsed.seed)?;
+    scenario::run(host.as_mut(), &parsed).map(|report| report.to_json())
 }
 
-fn screenshot<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), String> {
+fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     let mut allowed = shot::SHOT_KEYS.to_vec();
     allowed.push("path");
     only(args, &allowed)?;
-    let path: Option<String> = typed(args, "path")?;
-    let shot = shot::from_args(args)?;
+    let (path, target) = output_file(args, "path")?;
+    let shot = shot::from_args(args, host.default_viewport())?;
     let capture = shot::capture(host, &shot)?;
     let png = capture.image.to_png()?;
-    if let Some(path) = &path {
-        let path = Path::new(path);
-        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("cannot create {}: {e}", parent.display()))?;
-        }
-        std::fs::write(path, &png).map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    if let Some(target) = &target {
+        saved::write(target, &png)?;
     }
     let mut structured = json!({
         "tick": host.tick(),
@@ -329,34 +378,26 @@ fn screenshot<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), 
     Ok((structured, Some(image)))
 }
 
-fn create_parent(path: &Path) -> Result<(), String> {
-    match path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        Some(parent) => std::fs::create_dir_all(parent)
-            .map_err(|e| format!("cannot create {}: {e}", parent.display())),
-        None => Ok(()),
-    }
+fn output_file(args: &Args, key: &str) -> Result<(Option<String>, Option<PathBuf>), String> {
+    let path: Option<String> = typed(args, key)?;
+    let target = path.as_deref().map(paths::file).transpose()?;
+    Ok((path, target))
 }
 
-fn listen<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), String> {
+fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     only(args, &["from", "to", "path", "describe", "sheet"])?;
     let from: u64 = typed(args, "from")?.unwrap_or(0);
     let to: u64 = typed(args, "to")?.unwrap_or(host.tick());
-    let path: Option<String> = typed(args, "path")?;
+    let (path, target) = output_file(args, "path")?;
     let describe: bool = typed(args, "describe")?.unwrap_or(true);
-    let sheet: Option<String> = typed(args, "sheet")?;
+    let (sheet, sheet_target) = output_file(args, "sheet")?;
     if sheet.is_some() && !describe {
         return Err("sheet needs describe".to_string());
     }
     let capture = host.audio();
     let meters = capture.meters(from, to)?;
-    let mut wav = match &path {
-        Some(path) => {
-            let path = Path::new(path);
-            create_parent(path)?;
-            let file = std::fs::File::create(path)
-                .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-            Some(std::io::BufWriter::new(file))
-        }
+    let mut wav = match &target {
+        Some(target) => Some(std::io::BufWriter::new(saved::create(target)?)),
         None => None,
     };
     let heard = if describe {
@@ -404,11 +445,8 @@ fn listen<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), Stri
         Some(image) => Some(image.to_png()?),
         None => None,
     };
-    if let (Some(sheet), Some(png)) = (&sheet, &png) {
-        let target = Path::new(sheet);
-        create_parent(target)?;
-        std::fs::write(target, png)
-            .map_err(|e| format!("cannot write {}: {e}", target.display()))?;
+    if let (Some(target), Some(png)) = (&sheet_target, &png) {
+        saved::write(target, png)?;
         structured["sheet"] = json!(sheet);
     }
     if let (Value::Object(into), Value::Object(described)) = (&mut structured, heard.to_json()) {
@@ -418,6 +456,25 @@ fn listen<H: Host>(host: &H, args: &Args) -> Result<(Value, Option<Value>), Stri
         |png| json!({ "type": "image", "data": base64::encode(&png), "mimeType": "image/png" }),
     );
     Ok((structured, image))
+}
+
+fn save_log(session: &Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path"])?;
+    let path: String = required(args, "path")?;
+    saved::save_log(session, &path)
+}
+
+fn load_session(session: &mut Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path", "tick"])?;
+    let path: String = required(args, "path")?;
+    saved::load_session(session, &path, typed(args, "tick")?)
+}
+
+fn export_scenario(session: &Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path", "name"])?;
+    let path: String = required(args, "path")?;
+    let name: Option<String> = typed(args, "name")?;
+    saved::export_scenario(session, &path, name.as_deref())
 }
 
 fn entity_json(entity: Entity) -> Value {

@@ -2,9 +2,13 @@
 
 Branch `overnight/playable-mine`. Each entry: what was chosen, why, how to reverse it.
 
+## Standing permission
+
+- **Merging to `main`:** Felipe allows it always while Felipe is away, and wants the agents to keep working. How it is used: `main` only receives a commit of this branch whose CI run is green on Windows and Linux, as a normal merge, never a force push. Tags, releases, the licence and the project name still wait for Felipe.
+
 ## Blocked
 
-- **CI on this branch.** GitHub refused the push that added this branch to `.github/workflows/ci.yml`: the OAuth token has the scopes `gist`, `read:org` and `repo`, not `workflow`. The commit was taken off the branch so the rest could be pushed. No CI run covers this branch, so nothing here is verified on GitHub's Windows and Linux runners, and no golden comes from CI. To unblock: `gh auth refresh -s workflow`, then change `branches: [main]` to `branches: [main, overnight/playable-mine]` in `ci.yml` and push.
+- **CI on this branch: unblocked.** Felipe granted the `workflow` scope and the branch is in `ci.yml`.
 
 - **The window was not opened.** During the night you wrote "DONT OPEN WINDOWS USE HEADLESS", which replaces the earlier permission for short window tests. Real mouse and keyboard input, a session played in the window, frame time in the window and sound on the audio device are therefore not verified. Everything around them is tested headless.
 - **One window did open, before that message.** The window builder's probe (`tools/play_probe`) opened the game unmuted for about 1.5 s, brought the wrong hidden window to the front, sent no input and was killed. The fix for the wrong window has not been run.
@@ -27,7 +31,7 @@ Branch `overnight/playable-mine`. Each entry: what was chosen, why, how to rever
 
 Full design: `docs/design/phase-9-playable-mine.md`.
 
-- **Where the demo lives:** two new crates in this repo, `tickora-mine` (rules and look) and `coal-mine` (window). Scenario files reach it with `"host": "mine"`; the MCP server's live simulation and the default scenario host stay the arena. Reverse: delete the two crates, `crates/tickora-mcp/src/mine.rs` and the `mine-*` scenarios.
+- **Where the demo lives:** two new crates in this repo, `tickora-mine` (rules and look) and `coal-mine` (window). Scenario files reach it with `"host": "mine"`; the MCP server's live simulation and the default scenario host stay the arena. Reverse: delete `tickora-mine`, `coal-mine`, `tickora-mine-mcp` and the `mine-*` scenarios, and point `.mcp.json` back to `tickora-mcp`.
 - **Layout:** two parallel mains with crosscuts and panels, the pattern of room-and-pillar plans (Penn State MNG 230, lesson 10.3: https://courses.ems.psu.edu/mng230/book/export/html/899). I searched for a plan of the Chiflón del Diablo at Lota and found none, so the map follows that general pattern and no surveyed mine. Reverse: edit `specs/mine/layout.txt`.
 - **Loop:** fixed 60 Hz steps with a cap on steps per frame. The README says HPL3's main loop also schedules fixed steps; the cap and the interpolated eye are mine, not checked against HPL3, because `research-private/` was not available here.
 - **Numbers:** speeds, noise loudness, sight ranges, fuel and catch distance are my picks, not taken from the Bunker. They are constants in `movement.rs`, `monster.rs` and `power.rs`.
@@ -100,6 +104,32 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Objects:** the generator, cage and can go somewhat over the plan's triangle budgets, accepted because the heaviest frame is 13,846 of 25,000. The cage is wider than planned so the player cannot reach through its bars.
 - **A lantern that throws a beam:** the brass lantern fits the mine, but the light keeps the narrow beam that made the picture closest to The Bunker. Reverse: give the lantern a round light in `look.rs`.
 
+## Settings menu
+
+- **Presets:** Epic is the old look. High lowers filtering to 4x and turns bloom off, so it can be told from Epic. Medium adds sharp shadow edges, filtering 2x and no light haze. Low has no shadows, normal maps, specular, haze, bloom or grain, and plain trilinear filtering; fog, vignette, colour grade and beam pattern stay. Reverse: `Preset::graphics` in `crates/coal-mine/src/graphics.rs`.
+- **Switches go past Epic** in two places, shadow edges "Softer" and filtering 16x, which the renderer has; choosing them reads as Custom.
+- **Left out because the engine cannot do it:** resolution scale (the renderer draws at the surface size and has no scaling pass), anti-aliasing, volume groups (the mine's mix has one `sfx` group under master) and head bob (saved, but nothing reads it).
+- **The view mode is not saved**, so the game always starts lit. Reverse: add `view` to `Settings::to_text` and `read` in `settings.rs`.
+- **Keys:** Q, E and Tab change tabs; Left and Right change a value and wrap for choices; Enter steps a choice forward.
+- **One renderer hook:** `Renderer::set_vsync` in `renderer/window.rs`. All graphics switches change the built `Scene3` and `Display` from `coal-mine`.
+- **Normal maps off** uses copies of the meshes without them, made once each.
+- **Changing texture filtering or normal maps reloads the textures**, a single slow frame (about 70 ms on the RTX 3060, from one unwarmed timing run).
+- **Not tried in a window:** vsync switching, the frame limit and the mouse on the tabs are tested without one or not at all.
+- **Stats overlay and start card:** the card moves down to clear the overlay, and the adapter name stays whole. Reverse: pass 0 to `Hud::draw_below` in `Play::overlay`.
+- **Wireframe behind the settings:** a left-to-right fade and outlined text replace the full-height plate. Reverse: the `ViewMode::Wireframe` branch of `settings` in `screens.rs`.
+
+## Speed pass
+
+- **Meshes are cached already placed in the world, not drawn with a model matrix per instance.** A matrix in the shader would round differently and change pixels; this way the vertex data is the same as before and 71 `mine_shot` views and 32 window screens hash the same. Reverse: revert the `perf(render)` commit.
+- **A placed mesh moves to a static buffer after 30 frames in a row** (`SETTLED_FRAMES`, `renderer/geometry.rs`), so the arms and the monster do not fill it. Static buffers are pages of 16 MiB, up to 64 MiB in all (`PAGE_BYTES`, `BUDGET_BYTES`, `renderer/pages.rs`). When all are full, meshes the last frame did not draw give up their place; what still does not fit is uploaded each frame but never placed again. Before this, a scene over 16 MiB placed everything again every 31 frames.
+- **Preloaded textures are never dropped;** others still leave the cache when a frame does not use them. The window and the headless measure preload `look::stock`, one of every mesh and texture, so the window stays blank for about 0.2 s longer at start. Reverse: remove the `preload_window` call in `app.rs`.
+- **Shadow maps only grow.** One depth array sized for the most casting spots and the largest side seen.
+- **Software renderers share one frame lock in the whole process.** Six WARP devices at once crashed 6 of 10 runs; with the shared lock 0 of 25. Hardware renderers are unchanged. Reverse: drop `ONE_SOFTWARE_DEVICE_AT_A_TIME` in `renderer.rs`.
+- **Shadow casters and the HUD overlay are uploaded only when they change.** The first version of this pass uploaded every caster and every HUD rectangle each frame, although its commit message says that only what moves is uploaded. What is left, standing at the start view: 424 KB in the median frame, all of it the lamp in the hand, about 1.9 MB when the HUD text also changes and 3.2 MB at most. A shadow lamp that moves still uploads all its casters, because they are projected on the processor to keep the pixels the same. Reverse: revert the two `perf(render): upload` commits.
+- **The frame breakdown** counts texture time once, and has `acquire` and `present` phases for the window. Only the offscreen path fills `gpu_wait`. The two window phases have never been run, because no window may open here.
+- **Frame times at 1920x1080 on the RTX 3060,** five alternated 10 s runs of the headless measure, standing at the start view, median of the five: median 8.5 ms before the pass, 3.9 ms after its first version, 3.0 ms now; p99 11.0, 5.3 and 4.6 ms. The slowest frame of any run was 143.5 ms before and 8.0 ms now, and after the first second 18.0 ms before and 8.0 ms now, so no frame went over 16.7 ms in these runs. An earlier set with a busier machine had single frames of 22 to 24 ms with no upload or allocation in them. Walking and turning were not timed in this set, and an independent walk on a busy machine had 640 of 15,840 frames over 16.7 ms, so the aim is not shown for a moving player.
+- **Not fixed:** `bloom_spills_light_around_a_source_above_the_threshold` fails on WARP, with or without this change.
+
 ## Gallery shell and vault
 
 - **Two levels of detail by distance.** Gallery pieces farther than 8 m (`NEAR_CM` in `look/gallery.rs`) use simpler meshes, which keeps the heaviest frame at 22,590 triangles against the limit of 25,000. Reverse: raise `NEAR_CM`, and the triangle test says what it costs.
@@ -113,5 +143,4 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **The lamp glow** went from 1.3 at 3.9 m to 3.6 at 5.2 m (`GLOW_INTENSITY`, `GLOW_RADIUS_CM` in `look/mod.rs`). It casts no shadow, so it fills the walls the timber shades. `LAMP_REACH_CM` and the rules did not change.
 - **Coal is slightly less black** (tint 0.23, was 0.17), and the banks use the coal texture under their own material, `culm`, with almost no shine.
 - **Texture patches:** a texture can take patches of a second tint where another CC0 colour map is bright (`patches` in `specs/mine/psx_bake.json`). Reverse: delete the `patches` entries and bake again.
-- **The mesh writer's two fixes from `overnight/playable-mine`** (cc4b252, 4cad779) were cherry-picked here so the committed meshes are what the merged generator builds. The branch itself was not merged.
-- **For the merge:** keep the ten old meshes deleted. The `ShadowFilter` check in `crates/coal-mine/tests/graphics.rs` counts 106 changed pixels against its limit of 200, because its four views hold few soft shadow edges in the new gallery; add the view `((8, 8), 0.0)`. With the speed branch, `look::stock` has to list the gallery meshes instead of the old walls, ceilings, floors, frame and lamp.
+- **The mesh writer's two fixes from `overnight/playable-mine`** (cc4b252, 4cad779) were cherry-picked here so the committed meshes are what the merged generator builds.

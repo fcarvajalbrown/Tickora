@@ -181,6 +181,35 @@ impl Normals {
     }
 }
 
+impl Detail {
+    fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
+        self.walls
+            .iter()
+            .chain(&self.roofs)
+            .chain([&self.sagging_roof])
+            .chain(&self.floors)
+            .chain(&self.banks)
+            .chain(&self.frames)
+    }
+}
+
+impl Gallery {
+    pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
+        self.near.meshes().chain(self.far.meshes()).chain([
+            &self.roof_step,
+            &self.rail,
+            &self.rail_half,
+            &self.rail_curve,
+            &self.lamp,
+            &self.lamp_bulb,
+            &self.vault_shell,
+            &self.vault_floor,
+            &self.vault_fittings,
+            &self.vault_end,
+        ])
+    }
+}
+
 pub(super) fn load(maps: &mut Vec<Arc<Image>>) -> Gallery {
     let normals = Normals {
         rock: normal!(maps, "rock"),

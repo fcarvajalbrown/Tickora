@@ -3,7 +3,9 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use tickora_render::tone;
+use tickora_render::{ShadowQuality, ViewMode, tone};
+
+use crate::graphics::{self, FILTERING, Graphics, Preset};
 
 pub const FILE: &str = "work/settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
@@ -12,51 +14,140 @@ pub const HEAD_BOB_STEPS: u32 = 10;
 pub const SENSITIVITY: (f64, f64) = (0.1, 5.0);
 const SENSITIVITY_STEP: f64 = 0.1;
 const GAMMA_STEP: f64 = 0.1;
+pub const FRAME_LIMITS: [u32; 5] = [0, 30, 60, 120, 144];
+const SHADOW_FILTERS: [ShadowQuality; 3] = [
+    ShadowQuality::Low,
+    ShadowQuality::Medium,
+    ShadowQuality::High,
+];
+const VIEW_MODES: [ViewMode; 3] = [ViewMode::Lit, ViewMode::Unlit, ViewMode::Wireframe];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
+    Quality,
+    Shadows,
+    ShadowFilter,
+    NormalMaps,
+    Specular,
+    Filtering,
+    Fog,
+    Haze,
+    Bloom,
+    Grain,
+    Vignette,
+    ColourGrade,
+    BeamPattern,
+    Fullscreen,
     Brightness,
+    VSync,
+    FrameLimit,
     Volume,
     Sensitivity,
     InvertY,
     Run,
-    Fullscreen,
+    View,
+    Stats,
 }
 
 impl Field {
-    pub const ALL: [Field; 6] = [
+    pub const ALL: [Field; 23] = [
+        Field::Quality,
+        Field::Shadows,
+        Field::ShadowFilter,
+        Field::NormalMaps,
+        Field::Specular,
+        Field::Filtering,
+        Field::Fog,
+        Field::Haze,
+        Field::Bloom,
+        Field::Grain,
+        Field::Vignette,
+        Field::ColourGrade,
+        Field::BeamPattern,
+        Field::Fullscreen,
         Field::Brightness,
+        Field::VSync,
+        Field::FrameLimit,
         Field::Volume,
         Field::Sensitivity,
         Field::InvertY,
         Field::Run,
-        Field::Fullscreen,
+        Field::View,
+        Field::Stats,
     ];
 
     pub fn label(self) -> &'static str {
         match self {
+            Field::Quality => "Quality",
+            Field::Shadows => "Shadows",
+            Field::ShadowFilter => "Shadow edges",
+            Field::NormalMaps => "Normal maps",
+            Field::Specular => "Specular",
+            Field::Filtering => "Texture filtering",
+            Field::Fog => "Fog",
+            Field::Haze => "Light haze",
+            Field::Bloom => "Bloom",
+            Field::Grain => "Film grain",
+            Field::Vignette => "Vignette",
+            Field::ColourGrade => "Colour grade",
+            Field::BeamPattern => "Beam pattern",
+            Field::Fullscreen => "Fullscreen",
             Field::Brightness => "Brightness",
+            Field::VSync => "VSync",
+            Field::FrameLimit => "Frame limit",
             Field::Volume => "Volume",
             Field::Sensitivity => "Mouse sensitivity",
             Field::InvertY => "Invert Y",
             Field::Run => "Run",
-            Field::Fullscreen => "Fullscreen",
+            Field::View => "View",
+            Field::Stats => "Stats overlay",
         }
     }
 
     pub fn help(self) -> &'static str {
         match self {
+            Field::Quality => "Sets every graphics switch at once.",
+            Field::Shadows => "Shadow maps from the lantern and the nearest lamp.",
+            Field::ShadowFilter => "How many shadow samples soften the edges.",
+            Field::NormalMaps => "Relief on rock, timber, gravel and metal.",
+            Field::Specular => "Shine where light glances off a surface.",
+            Field::Filtering => "How surfaces are sampled at a slant and far off.",
+            Field::Fog => "Distance and height fog.",
+            Field::Haze => "Light scattered in the air inside the beams.",
+            Field::Bloom => "Glow around the brightest lamps.",
+            Field::Grain => "Noise that changes every tick.",
+            Field::Vignette => "Darker corners.",
+            Field::ColourGrade => "Takes some of the colour out.",
+            Field::BeamPattern => "Rings and a ragged rim in the lantern beam.",
+            Field::Fullscreen => "Fill the screen.",
             Field::Brightness => "Left mark barely there, right mark clear.",
+            Field::VSync => "Wait for the screen before showing a frame.",
+            Field::FrameLimit => "Most frames drawn in a second.",
             Field::Volume => "Listen for it. It listens for you.",
             Field::Sensitivity => "How far the view turns with the mouse.",
             Field::InvertY => "Push the mouse away to look down.",
             Field::Run => "Hold Shift, or press it to switch.",
-            Field::Fullscreen => "Fill the screen.",
+            Field::View => "Lit, unlit or wireframe.",
+            Field::Stats => "Keep the engine readout on screen while you play.",
         }
     }
 
     pub fn is_switch(self) -> bool {
-        matches!(self, Field::InvertY | Field::Run | Field::Fullscreen)
+        !matches!(self, Field::Brightness | Field::Volume | Field::Sensitivity)
+    }
+}
+
+fn turned<T: Copy + PartialEq>(values: &[T], current: T, direction: i32) -> T {
+    let at = values.iter().position(|&value| value == current);
+    let next = at.map_or(0, |at| at as i32 + direction);
+    values[next.rem_euclid(values.len() as i32) as usize]
+}
+
+fn view_name(view: ViewMode) -> &'static str {
+    match view {
+        ViewMode::Lit => "Lit",
+        ViewMode::Unlit => "Unlit",
+        ViewMode::Wireframe => "Wireframe",
     }
 }
 
@@ -69,6 +160,11 @@ pub struct Settings {
     pub run_toggle: bool,
     pub head_bob: u32,
     pub fullscreen: bool,
+    pub vsync: bool,
+    pub frame_limit: u32,
+    pub graphics: Graphics,
+    pub view: ViewMode,
+    pub stats: bool,
 }
 
 impl Default for Settings {
@@ -81,6 +177,11 @@ impl Default for Settings {
             run_toggle: false,
             head_bob: HEAD_BOB_STEPS,
             fullscreen: false,
+            vsync: true,
+            frame_limit: 0,
+            graphics: Graphics::default(),
+            view: ViewMode::Lit,
+            stats: false,
         }
     }
 }
@@ -118,6 +219,37 @@ impl Settings {
             Field::InvertY => self.invert_y = !self.invert_y,
             Field::Run => self.run_toggle = !self.run_toggle,
             Field::Fullscreen => self.fullscreen = !self.fullscreen,
+            Field::VSync => self.vsync = !self.vsync,
+            Field::FrameLimit => {
+                self.frame_limit = turned(&FRAME_LIMITS, self.frame_limit, direction);
+            }
+            Field::Quality => {
+                let next = match self.graphics.preset() {
+                    Some(preset) => turned(&Preset::ALL, preset, direction),
+                    None if direction < 0 => Preset::Low,
+                    None => Preset::Epic,
+                };
+                self.graphics = next.graphics();
+            }
+            Field::Shadows => self.graphics.shadows = !self.graphics.shadows,
+            Field::ShadowFilter => {
+                self.graphics.shadow_filter =
+                    turned(&SHADOW_FILTERS, self.graphics.shadow_filter, direction);
+            }
+            Field::NormalMaps => self.graphics.normal_maps = !self.graphics.normal_maps,
+            Field::Specular => self.graphics.specular = !self.graphics.specular,
+            Field::Filtering => {
+                self.graphics.filtering = turned(&FILTERING, self.graphics.filtering, direction);
+            }
+            Field::Fog => self.graphics.fog = !self.graphics.fog,
+            Field::Haze => self.graphics.haze = !self.graphics.haze,
+            Field::Bloom => self.graphics.bloom = !self.graphics.bloom,
+            Field::Grain => self.graphics.grain = !self.graphics.grain,
+            Field::Vignette => self.graphics.vignette = !self.graphics.vignette,
+            Field::ColourGrade => self.graphics.colour_grade = !self.graphics.colour_grade,
+            Field::BeamPattern => self.graphics.beam_pattern = !self.graphics.beam_pattern,
+            Field::View => self.view = turned(&VIEW_MODES, self.view, direction),
+            Field::Stats => self.stats = !self.stats,
         }
     }
 
@@ -130,6 +262,32 @@ impl Settings {
             Field::InvertY => switch(self.invert_y),
             Field::Run => if self.run_toggle { "Toggle" } else { "Hold" }.to_string(),
             Field::Fullscreen => switch(self.fullscreen),
+            Field::VSync => switch(self.vsync),
+            Field::FrameLimit => match self.frame_limit {
+                0 => "Off".to_string(),
+                limit => limit.to_string(),
+            },
+            Field::Quality => self
+                .graphics
+                .preset()
+                .map_or("Custom", Preset::name)
+                .to_string(),
+            Field::Shadows => switch(self.graphics.shadows),
+            Field::ShadowFilter => {
+                graphics::shadow_filter_name(self.graphics.shadow_filter).to_string()
+            }
+            Field::NormalMaps => switch(self.graphics.normal_maps),
+            Field::Specular => switch(self.graphics.specular),
+            Field::Filtering => graphics::filtering_name(self.graphics.filtering),
+            Field::Fog => switch(self.graphics.fog),
+            Field::Haze => switch(self.graphics.haze),
+            Field::Bloom => switch(self.graphics.bloom),
+            Field::Grain => switch(self.graphics.grain),
+            Field::Vignette => switch(self.graphics.vignette),
+            Field::ColourGrade => switch(self.graphics.colour_grade),
+            Field::BeamPattern => switch(self.graphics.beam_pattern),
+            Field::View => view_name(self.view).to_string(),
+            Field::Stats => switch(self.stats),
         }
     }
 
@@ -159,6 +317,26 @@ impl Settings {
             self.run_toggle,
             self.head_bob,
             self.fullscreen,
+        );
+        let graphics = self.graphics;
+        let _ = write!(
+            text,
+            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\nnormal_maps={}\nspecular={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
+            self.vsync,
+            self.frame_limit,
+            self.stats,
+            graphics.shadows,
+            graphics.shadow_filter.name(),
+            graphics.normal_maps,
+            graphics.specular,
+            graphics.filtering,
+            graphics.fog,
+            graphics.haze,
+            graphics.bloom,
+            graphics.grain,
+            graphics.vignette,
+            graphics.colour_grade,
+            graphics.beam_pattern,
         );
         text
     }
@@ -190,6 +368,14 @@ impl Settings {
                 .filter(|value| *value >= low && *value <= high);
             found.map(|value| *into = value).is_some()
         }
+        fn listed<T: std::str::FromStr + PartialEq + Copy>(
+            text: &str,
+            values: &[T],
+            into: &mut T,
+        ) -> bool {
+            let found = text.parse().ok().filter(|value| values.contains(value));
+            found.map(|value| *into = value).is_some()
+        }
         fn flag(text: &str, into: &mut bool) -> bool {
             text.parse().map(|value| *into = value).is_ok()
         }
@@ -201,6 +387,23 @@ impl Settings {
             "run_toggle" => flag(value, &mut self.run_toggle),
             "head_bob" => within(value, 0, HEAD_BOB_STEPS, &mut self.head_bob),
             "fullscreen" => flag(value, &mut self.fullscreen),
+            "vsync" => flag(value, &mut self.vsync),
+            "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
+            "stats" => flag(value, &mut self.stats),
+            "shadows" => flag(value, &mut self.graphics.shadows),
+            "shadow_filter" => ShadowQuality::parse(value)
+                .map(|filter| self.graphics.shadow_filter = filter)
+                .is_some(),
+            "normal_maps" => flag(value, &mut self.graphics.normal_maps),
+            "specular" => flag(value, &mut self.graphics.specular),
+            "texture_filtering" => listed(value, &FILTERING, &mut self.graphics.filtering),
+            "fog" => flag(value, &mut self.graphics.fog),
+            "light_haze" => flag(value, &mut self.graphics.haze),
+            "bloom" => flag(value, &mut self.graphics.bloom),
+            "grain" => flag(value, &mut self.graphics.grain),
+            "vignette" => flag(value, &mut self.graphics.vignette),
+            "colour_grade" => flag(value, &mut self.graphics.colour_grade),
+            "beam_pattern" => flag(value, &mut self.graphics.beam_pattern),
             _ => false,
         }
     }
@@ -275,7 +478,6 @@ impl Config {
         let mut changed = self.effective();
         changed.adjust(field, direction);
         match field {
-            Field::Brightness => self.stored.brightness = changed.brightness,
             Field::Volume => {
                 self.stored.volume = changed.volume;
                 self.overrides.mute = false;
@@ -284,12 +486,11 @@ impl Config {
                 self.stored.sensitivity = changed.sensitivity;
                 self.overrides.sensitivity = None;
             }
-            Field::InvertY => self.stored.invert_y = changed.invert_y,
-            Field::Run => self.stored.run_toggle = changed.run_toggle,
             Field::Fullscreen => {
                 self.stored.fullscreen = changed.fullscreen;
                 self.overrides.windowed = false;
             }
+            _ => self.stored.adjust(field, direction),
         }
         if let Some(path) = &self.path
             && let Err(error) = save(path, &self.stored)
@@ -312,6 +513,11 @@ mod tests {
             run_toggle: true,
             head_bob: 2,
             fullscreen: true,
+            vsync: false,
+            frame_limit: 120,
+            graphics: Preset::Low.graphics(),
+            view: ViewMode::Lit,
+            stats: true,
         }
     }
 
@@ -368,11 +574,37 @@ mod tests {
             for direction in [-1, 1] {
                 for _ in 0..100 {
                     settings.adjust(field, direction);
-                    let (read, messages) = Settings::parse(&settings.to_text());
+                    let (mut read, messages) = Settings::parse(&settings.to_text());
+                    read.view = settings.view;
                     assert_eq!((read, messages.len()), (settings, 0), "{field:?}");
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_old_file_loads_and_keeps_todays_look() {
+        let old = "brightness=2\nvolume=7\nsensitivity=1.5\ninvert_y=true\nrun_toggle=false\nhead_bob=10\nfullscreen=true\n";
+        let (settings, messages) = Settings::parse(old);
+        assert!(messages.is_empty(), "{messages:?}");
+        assert_eq!((settings.brightness, settings.volume), (2, 7));
+        assert_eq!(settings.graphics.preset(), Some(Preset::Epic));
+        assert_eq!(
+            (settings.vsync, settings.frame_limit, settings.view),
+            (true, 0, ViewMode::Lit)
+        );
+    }
+
+    #[test]
+    fn one_changed_switch_is_custom_and_the_preset_row_leaves_custom() {
+        let mut settings = Settings::default();
+        assert_eq!(settings.value_text(Field::Quality), "Epic");
+        settings.adjust(Field::Fog, 1);
+        assert_eq!(settings.value_text(Field::Quality), "Custom");
+        settings.adjust(Field::Quality, -1);
+        assert_eq!(settings.value_text(Field::Quality), "Low");
+        settings.adjust(Field::Quality, -1);
+        assert_eq!(settings.value_text(Field::Quality), "Epic");
     }
 
     #[test]

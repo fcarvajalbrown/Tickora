@@ -6,12 +6,12 @@ use tickora_audio::component::PlaySound;
 use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mcp::mine::to_json;
 use tickora_mine::power::Action;
 use tickora_mine::{
     Command, FuelCan, Generator, Lamp, Mine, Mode, Monster, Outcome, Player, Tile, monster, power,
     sounds,
 };
+use tickora_mine_mcp::to_json;
 
 const LIMIT: u64 = 36_000;
 const ALARM_TILES: u32 = 7;

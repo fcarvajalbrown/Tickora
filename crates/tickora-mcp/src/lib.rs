@@ -1,14 +1,23 @@
 pub mod base64;
+pub mod cli;
 pub mod demo;
+pub mod doctor;
 pub mod hearing;
 pub mod host;
 pub mod jsonrpc;
 pub mod lighting;
-pub mod mine;
+pub mod paths;
+pub mod registry;
+pub mod saved;
 pub mod scenario;
+pub mod schemas;
 pub mod server;
+pub mod session;
 pub mod shot;
 pub mod tools;
 
+pub use cli::run;
 pub use host::Host;
+pub use registry::Registry;
 pub use server::Server;
+pub use session::Session;

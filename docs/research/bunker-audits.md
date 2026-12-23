@@ -55,6 +55,23 @@ One entry per big change: the same views before and after, beside the closest fr
 - Changed after looking: at the catch one eye glared like a headlamp and hid the face. Its size and glow are lower; twelve catch frames were rendered before and after, and the eye is now a small glint.
 - Verdict: not yet judged by Felipe.
 
+## Settings tabs, graphics switches and the engine tab
+
+- Looked at: the five settings tabs, the unlit and wireframe views and the stats overlay at 1280x720 and 1920x1080, and two views of the mine for every preset and every switch turned once. The Bunker's pause screen at 264 s and 444 s of the gameplay demo is the closest reference.
+- Better: the graphics and engine tabs barely veil the mine, so a switch shows its effect behind the list. The engine's lit, unlit and wireframe views and its numbers can be seen from inside the game.
+- Unchanged: every other screen of `examples/screens` at both sizes is identical pixel for pixel to the build before this change, so Epic is the old look.
+- Weaker than the reference: the Bunker's menus are part of its world; ours is a list of text. Shadows off, shadow edges and filtering are hard to tell apart at a glance in these two views.
+- Cost: none at Epic beyond noise. Median of six alternating headless runs at 1920x1080 on the RTX 3060, other builds running: 11.65 ms before and 11.44 ms after. With the machine quieter, `graphics_shots` medians were Low 4.7, Medium 7.6, High 8.1 and Epic 8.2 ms.
+- Verdict: not yet judged by Felipe.
+
+## Settings review: High preset, stats overlay and the engine tab
+
+- Looked at: the engine tab lit, unlit and wireframe, the stats overlay over the start card, both at 1280x720 and 1920x1080, and the four presets side by side in four views of the mine.
+- Changed after review: the engine tab lost its full-height dark plate, which had hidden the left half of the mine behind a hard edge. Wireframe now has a soft fade and outlined text. The start card moves below the stats overlay instead of printing over it. High now turns bloom off, as does Medium, because at 4x filtering alone it could not be told from Epic.
+- Weaker than the reference: in wireframe the readout sits over dense lines and reads less easily than in the other two views. Grain and vignette change the picture by no more than about 12 levels of 255.
+- Cost: none at Epic beyond noise. Median of three alternating headless runs at 1920x1080 on the RTX 3060, other builds running and the numbers noisy: 10.62 ms before and 8.13 ms after. `graphics_shots` medians: Low 7.1, Medium 9.7, High 10.7, Epic 11.8 ms.
+- Verdict: not yet judged by Felipe.
+
 ## Gallery shell and vault
 
 - Looked at: the 14 standard `mine_shot` views before and after, extra views of side walls, a bend, a junction and a lamp at several distances, and five `vault_shot` views, beside the photos `veta_carbon`, `tosca`, `Interior_mina`, `Walking_through_Chiflon`, `interior_entrada` and `bio_bajando` and the gameplay demo and launch trailer frames.

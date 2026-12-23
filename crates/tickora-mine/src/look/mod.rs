@@ -154,6 +154,26 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     scene
 }
 
+pub fn stock(scene: &mut Scene3) {
+    let assets = assets();
+    scene.textures.extend(assets.textures.clone());
+    scene.materials.extend(assets.materials.clone());
+    let objects = &assets.objects;
+    let meshes = assets.gallery.meshes().chain([
+        &objects.generator,
+        &objects.wheel,
+        &objects.needle,
+        &objects.status_lamp,
+        &objects.fuel_can,
+        &objects.lift,
+    ]);
+    scene
+        .instances
+        .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+    creature::stock(scene);
+    hands::stock(scene);
+}
+
 struct Frame<'a> {
     assets: &'static Assets,
     mine: &'a Mine,

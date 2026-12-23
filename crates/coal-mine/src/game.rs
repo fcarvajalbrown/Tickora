@@ -50,6 +50,10 @@ impl Game {
         &self.log
     }
 
+    pub fn state_hash(&self) -> u64 {
+        self.runner.state_hash()
+    }
+
     pub fn summary(&self) -> Summary {
         Summary {
             seed: self.seed,

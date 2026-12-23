@@ -7,18 +7,19 @@ use tickora_audio::{AudioFormat, Block, Capture, MixGraph, Mixer, SoundBank};
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::input::{InputEvent, InputLog};
+use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::sim::{Runner, Sim};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{
     GoboAnim, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator,
-    Scene, Scene3, ShadowResolution, SpotLight, ViewMode,
+    Scene3, ShadowResolution, SpotLight, Viewport,
 };
 
 use crate::demo::{BACKGROUND, EXPOSURE, EYE_HEIGHT_CM, WHITE_POINT};
-use crate::host::Host;
+use crate::host::{self, Host};
+use crate::scenario::Batch;
 
 pub const AMBIENT: [f32; 3] = [0.05, 0.05, 0.05];
 pub const LIGHT_INTENSITY: f32 = 4.0;
@@ -70,6 +71,18 @@ const FLICKER_PNGS: [&[u8]; 4] = [
     include_bytes!("../../../assets/gen/lighting/gobos/flicker_3.png"),
 ];
 
+pub enum NoInput {}
+
+impl InputCodec for NoInput {
+    fn encode(&self, _out: &mut Vec<u8>) {
+        match *self {}
+    }
+
+    fn decode(_bytes: &[u8]) -> Option<Self> {
+        None
+    }
+}
+
 pub struct Lighting {
     ticks: u64,
     world: World,
@@ -95,9 +108,9 @@ impl Default for Lighting {
 }
 
 impl Sim for Lighting {
-    type Input = ();
+    type Input = NoInput;
 
-    fn step(&mut self, _tick: u64, _inputs: &[InputEvent<()>], _rng: &mut Rng) {
+    fn step(&mut self, _tick: u64, _inputs: &[InputEvent<NoInput>], _rng: &mut Rng) {
         self.ticks += 1;
     }
 
@@ -109,7 +122,7 @@ impl Sim for Lighting {
 pub struct LightingHost {
     seed: u64,
     runner: Runner<Lighting>,
-    log: InputLog<()>,
+    log: InputLog<NoInput>,
     mixer: Mixer,
     capture: Capture,
 }
@@ -129,10 +142,6 @@ impl LightingHost {
 impl Host for LightingHost {
     fn input_schema(&self) -> Value {
         json!({ "not": {} })
-    }
-
-    fn fresh(&self, seed: u64) -> Self {
-        LightingHost::new(seed)
     }
 
     fn reset(&mut self, seed: u64) {
@@ -169,12 +178,8 @@ impl Host for LightingHost {
         self.runner.sim().world()
     }
 
-    fn scene(&self, _view_mode: ViewMode) -> Scene {
-        Scene {
-            background: BACKGROUND,
-            grid: None,
-            quads: Vec::new(),
-        }
+    fn default_viewport(&self) -> Viewport {
+        Viewport::Perspective
     }
 
     fn scene3(&self) -> Scene3 {
@@ -183,6 +188,14 @@ impl Host for LightingHost {
 
     fn audio(&self) -> &Capture {
         &self.capture
+    }
+
+    fn input_log(&self) -> Vec<u8> {
+        self.log.to_bytes()
+    }
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String> {
+        host::batches(bytes, |input: &NoInput| match *input {})
     }
 
     fn replay_audio(
@@ -517,7 +530,7 @@ mod tests {
         assert_eq!(host.tick(), 30);
         assert_eq!(host.state_hash(), twin.state_hash());
         assert_eq!(host.scene3().tick, 30);
-        let mut again = host.fresh(5);
+        let mut again = LightingHost::new(5);
         for _ in 0..30 {
             again.step(&[]).unwrap();
         }

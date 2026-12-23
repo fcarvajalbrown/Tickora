@@ -1,0 +1,207 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use tickora_render::{Bloom, Fog, Mesh, Sampling, Scene3, ShadowQuality};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Preset {
+    Low,
+    Medium,
+    High,
+    Epic,
+}
+
+impl Preset {
+    pub const ALL: [Preset; 4] = [Preset::Low, Preset::Medium, Preset::High, Preset::Epic];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Preset::Low => "Low",
+            Preset::Medium => "Medium",
+            Preset::High => "High",
+            Preset::Epic => "Epic",
+        }
+    }
+
+    pub fn graphics(self) -> Graphics {
+        let epic = Graphics::default();
+        match self {
+            Preset::Epic => epic,
+            Preset::High => Graphics {
+                filtering: 4,
+                bloom: false,
+                ..epic
+            },
+            Preset::Medium => Graphics {
+                shadow_filter: ShadowQuality::Low,
+                filtering: 2,
+                haze: false,
+                bloom: false,
+                ..epic
+            },
+            Preset::Low => Graphics {
+                shadows: false,
+                shadow_filter: ShadowQuality::Low,
+                normal_maps: false,
+                specular: false,
+                filtering: 1,
+                haze: false,
+                bloom: false,
+                grain: false,
+                ..epic
+            },
+        }
+    }
+}
+
+pub const FILTERING: [u16; 6] = [0, 1, 2, 4, 8, 16];
+
+pub fn filtering_name(filtering: u16) -> String {
+    match filtering {
+        0 => "Nearest".to_string(),
+        1 => "Trilinear".to_string(),
+        samples => format!("Aniso {samples}x"),
+    }
+}
+
+pub fn shadow_filter_name(filter: ShadowQuality) -> &'static str {
+    match filter {
+        ShadowQuality::Low => "Sharp",
+        ShadowQuality::Medium => "Soft",
+        ShadowQuality::High => "Softer",
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Graphics {
+    pub shadows: bool,
+    pub shadow_filter: ShadowQuality,
+    pub normal_maps: bool,
+    pub specular: bool,
+    pub filtering: u16,
+    pub fog: bool,
+    pub haze: bool,
+    pub bloom: bool,
+    pub grain: bool,
+    pub vignette: bool,
+    pub colour_grade: bool,
+    pub beam_pattern: bool,
+}
+
+impl Default for Graphics {
+    fn default() -> Self {
+        Graphics {
+            shadows: true,
+            shadow_filter: ShadowQuality::Medium,
+            normal_maps: true,
+            specular: true,
+            filtering: 8,
+            fog: true,
+            haze: true,
+            bloom: true,
+            grain: true,
+            vignette: true,
+            colour_grade: true,
+            beam_pattern: true,
+        }
+    }
+}
+
+impl Graphics {
+    pub fn preset(&self) -> Option<Preset> {
+        Preset::ALL
+            .into_iter()
+            .find(|preset| preset.graphics() == *self)
+    }
+
+    pub fn apply(&self, scene: &mut Scene3, flattened: &mut Flattened) {
+        let epic = Graphics::default();
+        if !self.normal_maps {
+            for instance in &mut scene.instances {
+                instance.mesh = flattened.of(&instance.mesh);
+            }
+        }
+        if !self.specular {
+            scene.materials.clear();
+        }
+        if self.filtering != epic.filtering {
+            scene.sampling = match self.filtering {
+                0 => Sampling::Nearest,
+                anisotropy => Sampling::Trilinear { anisotropy },
+            };
+        }
+        for spot in &mut scene.spots {
+            spot.cast_shadows &= self.shadows;
+            if !self.haze {
+                spot.haze = 0.0;
+            }
+            if !self.beam_pattern {
+                spot.gobo = None;
+            }
+        }
+        if !self.fog {
+            scene.fog = Fog::default();
+        }
+        if !self.bloom {
+            scene.post.bloom = Bloom::default();
+        }
+        if !self.grain {
+            scene.post.grain = 0.0;
+        }
+        if !self.vignette {
+            scene.post.vignette = 0.0;
+        }
+        if !self.colour_grade {
+            scene.post.saturation = 1.0;
+        }
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Flattened(HashMap<usize, (Arc<Mesh>, Arc<Mesh>)>);
+
+impl Flattened {
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    fn of(&mut self, mesh: &Arc<Mesh>) -> Arc<Mesh> {
+        if mesh.primitives.iter().all(|part| part.normal_map.is_none()) {
+            return mesh.clone();
+        }
+        let (_, flat) = self.0.entry(Arc::as_ptr(mesh) as usize).or_insert_with(|| {
+            let mut flat = Mesh::clone(mesh);
+            for part in &mut flat.primitives {
+                part.normal_map = None;
+            }
+            (mesh.clone(), Arc::new(flat))
+        });
+        flat.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_preset_is_recognised_and_one_changed_value_is_custom() {
+        for preset in Preset::ALL {
+            assert_eq!(preset.graphics().preset(), Some(preset));
+        }
+        for preset in Preset::ALL {
+            let mut graphics = preset.graphics();
+            graphics.fog = !graphics.fog;
+            assert_eq!(graphics.preset(), None, "{preset:?}");
+        }
+    }
+
+    #[test]
+    fn epic_is_the_default() {
+        assert_eq!(Graphics::default(), Preset::Epic.graphics());
+    }
+}

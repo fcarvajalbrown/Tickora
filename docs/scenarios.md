@@ -7,7 +7,7 @@ A scenario is a JSON file that seeds a simulation, feeds it inputs at fixed tick
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `name` | no | Free text shown in reports. |
-| `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). The lighting host takes no inputs; its only state is the tick. |
+| `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). A game registers its own names (see "Hosts and binaries"). The lighting host takes no inputs; its only state is the tick. |
 | `seed` | yes | Unsigned 64-bit seed, as an integer or a decimal string for values above 2^53. |
 | `inputs` | no | List of `{ "at": tick, "inputs": [...] }`. Each input is the same object `tickora_step` takes. Ticks strictly increasing. |
 | `run_to` | yes | Final tick, at most 1,000,000. At least the last input tick + 1 and at least the last assertion tick. |
@@ -49,7 +49,7 @@ An assertion on a dead entity, an unknown component or an unknown field fails wi
 A screenshot assertion renders the simulation at its tick and compares the frame with a golden image.
 
 - `screenshot` names the golden folder, relative to the scenario file. For an inline scenario over MCP it is relative to the server's working directory.
-- The frame takes the same keys as `tickora_screenshot`: `camera`, or `viewport`, `location`, `rotation`, `fov` and `ortho_width`, plus `width`, `height`, `view_mode`, `show_grid`, `gamma` and `shadow_quality`, with the same defaults and the same per-viewport rules.
+- The frame takes the same keys as `tickora_screenshot`: `camera`, or `viewport`, `location`, `rotation`, `fov` and `ortho_width`, plus `width`, `height`, `view_mode`, `show_grid`, `gamma` and `shadow_quality`, with the same defaults and the same per-viewport rules. Without `viewport` or `camera` the frame uses the host's default viewport: `perspective` for `mine` and `lighting`, `top` for `arena`.
 - The folder holds one golden per bucket, `<platform>_<backend>.png` (for example `windows_dx12.png` or `linux_vulkan.png`), and alternatives `<bucket>.alt1.png`, `<bucket>.alt2.png` and so on. The frame passes if it matches any golden of its bucket; a failure reports the closest one.
 - `tolerance` is a preset name or an object. Presets: `"zero"` (the default) is an exact match; `"low"`, `"medium"` and `"high"` are Unreal's presets, allowing 16, 24 and 32 per channel, a share of 0.10 in any 16 by 16 block and 0.02 over the frame, with the neighbour search on. The object: `red`, `green`, `blue` and `alpha` are the largest allowed difference per channel (0 to 255, default 0); `max_local_error` is the largest share of differing pixels in any 16 by 16 block, and `max_global_error` the largest share over the whole frame (0 to 1, default 0); `ignore_aa` (default true) lets a pixel match a golden colour in any of its 8 neighbours.
 - A missing golden fails the assertion and names the file to record. A machine with no graphics adapter cannot evaluate the assertion, so the run is a scenario error.
@@ -96,14 +96,45 @@ Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be writ
 
 Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`location`), then one per fuel can (`fuel_can`, `location`). A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left). The ceiling lamps are lit exactly while `generator.running` is true.
 
-The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mcp --example mine_bot -- scenarios`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
+The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
+
+The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mine-mcp --example mine_bot -- scenarios`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
+
+## Hosts and binaries
+
+A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. Besides stepping, hashing and rendering it returns its input log as bytes and reads one back as inputs (`input_log`, `read_log`; `tickora_mcp::host::batches` does the reading for any `InputCodec` command). `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
+
+A game gets the MCP server and the scenario CLI with a binary of its own:
+
+```rust
+use std::process::ExitCode;
+
+use tickora_mcp::Registry;
+
+fn main() -> ExitCode {
+    let registry = Registry::builtin().with("cellar", "one room with a lamp", CellarHost::new);
+    tickora_mcp::run(registry)
+}
+```
+
+With no arguments the binary serves MCP on stdio with the default host; `--host <name>` serves another one, as in `tickora-mine-mcp --host mine`. The state tools report the active host, and the server instructions describe the loop an agent works in: step, look, listen, prove.
+
+`CellarHost::new` takes the seed. The first registered name is the default; `Registry::new()` starts empty, for a binary without the built-in hosts. A scenario with no `host` key runs on the default.
 
 ## Running
 
-- CLI: `tickora-mcp scenario <file>...`, with `--json` for the full report. Each file runs on a fresh simulation of its `host`. Exit code 0 when every assertion passed, 1 when one failed, 2 when a file is malformed. With no arguments the binary serves MCP on stdio.
+- CLI: `tickora-mcp scenario <file>...`, with `--json` for the full report. Each file runs on a fresh simulation of its `host`. Exit code 0 when every assertion passed, 1 when one failed, 2 when a file is malformed. With no arguments, or `--host <name>`, the binary serves MCP on stdio.
 - Recording goldens: `--record` writes or replaces each screenshot's `<bucket>.png`, and `--record-alternative` adds the next `<bucket>.altN.png`. A recorded screenshot counts as passed and prints `RECORDED <path>`. The two flags cannot be combined, and the MCP tool never records.
 - Listening: `--wav <path>` writes the whole run of one scenario file as a 24-bit stereo WAV and prints `WROTE <path>`. The host replays its input log on a fresh simulation to produce the samples, so a run of any length keeps only per-tick summaries in memory.
 - Hearing: `--listen` prints, after the report, the reading of the whole run of one file (listen.py's summary with ticks beside seconds) and the sound list: every voice start with its take, gain, pitch, distance and per-channel level, every end, and every start dropped at the voice cap. `--sheet <path>` writes the spectrogram PNG: log frequency from 20 Hz to 20 kHz, a short-term loudness strip and a centroid strip, cyan transient marks along the top and a dashed line per sound start. With `--json` the sound list, every measure and the reading go into the report as `hearing`. `--wav`, `--listen` and `--sheet` share one replay pass. A run is heard up to 36,000 ticks.
-- MCP: `tickora_run_scenario` with exactly one of `path` (relative to the server's working directory) or `scenario` (the object inline). It runs on a fresh simulation of the scenario's `host` and leaves the live one, always the arena, untouched. A failed assertion is a normal result with `passed: false`; a malformed scenario is a tool error.
+- MCP: `tickora_run_scenario` with exactly one of `path` (relative to the server's working directory) or `scenario` (the object inline). It runs on a fresh simulation of the scenario's `host` and leaves the live one untouched. A failed assertion is a normal result with `passed: false`; a malformed scenario is a tool error.
 
 Every assertion is evaluated; a run does not stop at the first failure.
+
+## From a live run
+
+- `tickora_export_scenario` writes the live run as a scenario file: its host, seed, every recorded input, `run_to` at the current tick, and assertions of the state hash, replay hash and audio hash of the whole run. `tickora_run_scenario` on the same path proves it replays. Add assertions about what the run shows before keeping the file as a test.
+- `tickora_save_log` writes the recorded inputs to a `.tkil` file and a `.txt` beside it with the host, seed, ticks and hashes. The coal-mine game saves its sessions in the same format, under `work/sessions/`, without the host line.
+- `tickora_load_session` replays such a session on the active host, up to `tick` if given, and makes it the live simulation. `matches_recorded` compares the hashes when the whole session is replayed. A bug hit while playing the mine is loaded with a server started as `tickora-mine-mcp --host mine`.
+
+File arguments of the MCP tools are relative and stay inside the server's working directory, links included, and so do the golden folders a scenario names when it runs over MCP. The rules are in `docs/mcp.md`. The command line is not restricted.

@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const TICK_RATE: u128 = 60;
 pub const MAX_TICKS_PER_FRAME: u32 = 5;
@@ -22,6 +22,28 @@ impl Pacer {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Limiter {
+    next: Option<Instant>,
+}
+
+impl Limiter {
+    pub fn wait(&mut self, now: Instant, frames_per_second: u32) -> Option<Instant> {
+        if frames_per_second == 0 {
+            self.next = None;
+            return None;
+        }
+        let period = Duration::from_secs(1) / frames_per_second;
+        let due = self.next.unwrap_or(now);
+        if now < due && due - now <= period {
+            return Some(due);
+        }
+        let behind = now.saturating_duration_since(due) > period;
+        self.next = Some(if behind { now } else { due } + period);
+        None
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -39,6 +61,27 @@ mod tests {
         let mut pacer = Pacer::default();
         assert_eq!(pacer.advance(Duration::from_secs(2)), MAX_TICKS_PER_FRAME);
         assert_eq!(pacer.advance(Duration::ZERO), 0);
+    }
+
+    #[test]
+    fn the_limiter_lets_the_asked_number_of_frames_through() {
+        let start = Instant::now();
+        for limit in [30, 60, 144] {
+            let mut limiter = Limiter::default();
+            let frames = (0..10_000)
+                .filter(|step| {
+                    let now = start + Duration::from_micros(step * 100);
+                    limiter.wait(now, limit).is_none()
+                })
+                .count();
+            assert!(
+                frames.abs_diff(limit as usize) <= 1,
+                "{limit} gave {frames}"
+            );
+        }
+        let mut limiter = Limiter::default();
+        assert_eq!(limiter.wait(start, 0), None);
+        assert_eq!(limiter.wait(start, 0), None);
     }
 
     #[test]

@@ -10,8 +10,52 @@ pub enum Ask {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tab {
+    Graphics,
+    Display,
+    Audio,
+    Controls,
+    Engine,
+}
+
+impl Tab {
+    pub const ALL: [Tab; 5] = [
+        Tab::Graphics,
+        Tab::Display,
+        Tab::Audio,
+        Tab::Controls,
+        Tab::Engine,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Tab::Graphics => "GRAPHICS",
+            Tab::Display => "DISPLAY",
+            Tab::Audio => "AUDIO",
+            Tab::Controls => "CONTROLS",
+            Tab::Engine => "ENGINE",
+        }
+    }
+
+    pub fn beside(self, direction: i32) -> Tab {
+        let at = Tab::ALL.iter().position(|&tab| tab == self).unwrap_or(0) as i32;
+        Tab::ALL[(at + direction).rem_euclid(Tab::ALL.len() as i32) as usize]
+    }
+
+    pub fn items(self) -> &'static [Item] {
+        match self {
+            Tab::Graphics => &GRAPHICS,
+            Tab::Display => &DISPLAY,
+            Tab::Audio => &AUDIO,
+            Tab::Controls => &CONTROLS,
+            Tab::Engine => &ENGINE,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
-    Settings,
+    Settings(Tab),
     Controls,
     Credits,
     Confirm(Ask),
@@ -76,15 +120,37 @@ const PAUSE: [Item; 6] = [
     Item::MainMenu,
     Item::Quit,
 ];
-const SETTINGS: [Item; 7] = [
+const GRAPHICS: [Item; 14] = [
+    Item::Set(Field::Quality),
+    Item::Set(Field::Shadows),
+    Item::Set(Field::ShadowFilter),
+    Item::Set(Field::NormalMaps),
+    Item::Set(Field::Specular),
+    Item::Set(Field::Filtering),
+    Item::Set(Field::Fog),
+    Item::Set(Field::Haze),
+    Item::Set(Field::Bloom),
+    Item::Set(Field::Grain),
+    Item::Set(Field::Vignette),
+    Item::Set(Field::ColourGrade),
+    Item::Set(Field::BeamPattern),
+    Item::Back,
+];
+const DISPLAY: [Item; 5] = [
+    Item::Set(Field::Fullscreen),
     Item::Set(Field::Brightness),
-    Item::Set(Field::Volume),
+    Item::Set(Field::VSync),
+    Item::Set(Field::FrameLimit),
+    Item::Back,
+];
+const AUDIO: [Item; 2] = [Item::Set(Field::Volume), Item::Back];
+const CONTROLS: [Item; 4] = [
     Item::Set(Field::Sensitivity),
     Item::Set(Field::InvertY),
     Item::Set(Field::Run),
-    Item::Set(Field::Fullscreen),
     Item::Back,
 ];
+const ENGINE: [Item; 3] = [Item::Set(Field::View), Item::Set(Field::Stats), Item::Back];
 const BACK: [Item; 1] = [Item::Back];
 const CONFIRM: [Item; 2] = [Item::No, Item::Yes];
 const END: [Item; 2] = [Item::Restart, Item::MainMenu];
@@ -95,7 +161,7 @@ impl View {
             View::Title => &TITLE,
             View::Playing => &[],
             View::Pause => &PAUSE,
-            View::Page(Page::Settings) => &SETTINGS,
+            View::Page(Page::Settings(tab)) => tab.items(),
             View::Page(Page::Controls | Page::Credits) => &BACK,
             View::Page(Page::Confirm(_)) => &CONFIRM,
             View::End(_) => &END,
@@ -127,6 +193,15 @@ impl Menu {
         self.under = self.selected;
         self.selected = 0;
         self.page = Some(page);
+    }
+
+    pub fn turn_to(&mut self, tab: Tab) {
+        if let Some(Page::Settings(current)) = self.page
+            && current != tab
+        {
+            self.page = Some(Page::Settings(tab));
+            self.selected = 0;
+        }
     }
 
     pub fn back(&mut self) {
@@ -168,11 +243,26 @@ mod tests {
         assert_eq!(menu.item(View::Title), Some(Item::Quit));
         menu.step(View::Title, 1);
         menu.step(View::Title, 1);
-        menu.open(Page::Settings);
+        menu.open(Page::Settings(Tab::Graphics));
         assert_eq!(menu.selected, 0);
-        assert_eq!(menu.view(None), View::Page(Page::Settings));
+        assert_eq!(menu.view(None), View::Page(Page::Settings(Tab::Graphics)));
         menu.back();
         assert_eq!(menu.item(View::Title), Some(Item::Settings));
+    }
+
+    #[test]
+    fn every_setting_is_on_exactly_one_tab() {
+        for field in Field::ALL {
+            let tabs = Tab::ALL
+                .iter()
+                .filter(|tab| tab.items().contains(&Item::Set(field)));
+            assert_eq!(tabs.count(), 1, "{field:?}");
+        }
+        for tab in Tab::ALL {
+            assert_eq!(tab.items().last(), Some(&Item::Back));
+            assert_eq!(tab.beside(1).beside(-1), tab);
+        }
+        assert_eq!(Tab::Graphics.beside(-1), Tab::Engine);
     }
 
     #[test]

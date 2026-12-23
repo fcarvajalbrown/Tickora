@@ -3,12 +3,20 @@ use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
+use tickora_mcp::host;
+use tickora_mcp::scenario::Batch;
+use tickora_mcp::{Host, Registry};
 use tickora_mine::command::MAX_LOOK;
 use tickora_mine::{Command, Mine, look, sounds};
-use tickora_render::{Scene, Scene3, ViewMode};
+use tickora_render::{Scene3, Viewport};
 
-use crate::demo::BACKGROUND;
-use crate::host::Host;
+pub fn registry() -> Registry {
+    Registry::builtin().with(
+        "mine",
+        "the coal-mine game, with move, run, look, lamp, wind, use and restart inputs",
+        MineHost::new,
+    )
+}
 
 pub fn command(value: &Value) -> Result<Command, String> {
     let input = value
@@ -153,11 +161,8 @@ impl Host for MineHost {
             plain("lamp"),
             plain("use"),
             plain("restart"),
+            with("wind", json!({ "on": { "type": "boolean" } })),
         ] })
-    }
-
-    fn fresh(&self, seed: u64) -> Self {
-        MineHost::new(seed)
     }
 
     fn reset(&mut self, seed: u64) {
@@ -195,12 +200,8 @@ impl Host for MineHost {
         self.runner.sim().world()
     }
 
-    fn scene(&self, _view_mode: ViewMode) -> Scene {
-        Scene {
-            background: BACKGROUND,
-            grid: None,
-            quads: Vec::new(),
-        }
+    fn default_viewport(&self) -> Viewport {
+        Viewport::Perspective
     }
 
     fn scene3(&self) -> Scene3 {
@@ -210,6 +211,14 @@ impl Host for MineHost {
 
     fn audio(&self) -> &Capture {
         &self.capture
+    }
+
+    fn input_log(&self) -> Vec<u8> {
+        self.log.to_bytes()
+    }
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String> {
+        host::batches(bytes, |command: &Command| to_json(*command))
     }
 
     fn replay_audio(
@@ -254,6 +263,80 @@ mod tests {
         }
     }
 
+    fn matches_schema(schema: &Value, value: &Value) -> bool {
+        if let Some(choices) = schema.get("oneOf").and_then(Value::as_array) {
+            return choices
+                .iter()
+                .filter(|choice| matches_schema(choice, value))
+                .count()
+                == 1;
+        }
+        if let Some(expected) = schema.get("const") {
+            return expected == value;
+        }
+        match schema["type"].as_str() {
+            Some("boolean") => value.is_boolean(),
+            Some("integer") => value.as_i64().is_some_and(|number| {
+                number >= schema["minimum"].as_i64().unwrap()
+                    && number <= schema["maximum"].as_i64().unwrap()
+            }),
+            Some("object") => value.as_object().is_some_and(|object| {
+                schema["required"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|name| object.contains_key(name.as_str().unwrap()))
+                    && object.iter().all(|(name, field)| {
+                        schema["properties"]
+                            .get(name)
+                            .is_some_and(|schema| matches_schema(schema, field))
+                    })
+            }),
+            _ => panic!("the test does not know the schema {schema}"),
+        }
+    }
+
+    #[test]
+    fn every_accepted_command_validates_against_the_schema() {
+        let schema = MineHost::new(1).input_schema();
+        let mut accepted = vec![
+            Command::Run(true),
+            Command::Run(false),
+            Command::Lamp,
+            Command::Use,
+            Command::Restart,
+            Command::Wind(true),
+            Command::Wind(false),
+        ];
+        for forward in -1..=1 {
+            for right in -1..=1 {
+                accepted.push(Command::Move { forward, right });
+            }
+        }
+        for angle in [-MAX_LOOK, 0, MAX_LOOK] {
+            accepted.push(Command::Look {
+                yaw: angle,
+                pitch: -angle,
+            });
+        }
+        let mut kinds = std::collections::BTreeSet::new();
+        for input in accepted {
+            let value = to_json(input);
+            assert_eq!(command(&value), Ok(input));
+            assert!(matches_schema(&schema, &value), "{value}");
+            kinds.insert(match input {
+                Command::Move { .. } => "move",
+                Command::Run(_) => "run",
+                Command::Look { .. } => "look",
+                Command::Lamp => "lamp",
+                Command::Use => "use",
+                Command::Restart => "restart",
+                Command::Wind(_) => "wind",
+            });
+        }
+        assert_eq!(kinds.len(), schema["oneOf"].as_array().unwrap().len());
+    }
+
     #[test]
     fn malformed_inputs_are_refused_and_change_nothing() {
         let mut host = MineHost::new(1);
@@ -268,6 +351,7 @@ mod tests {
             json!({ "type": "look", "yaw": 36_001, "pitch": 0 }),
             json!({ "type": "use", "on": true }),
         ] {
+            assert!(!matches_schema(&host.input_schema(), &bad), "{bad}");
             assert!(
                 host.step(&[json!({ "type": "lamp" }), bad.clone()])
                     .is_err(),

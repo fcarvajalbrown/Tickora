@@ -8,6 +8,7 @@ rust-version.workspace = true
 [dependencies]
 tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
+tickora-play = { version = "0.7.0", path = "../tickora-play" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
 
 [lints]

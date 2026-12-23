@@ -1,0 +1,7 @@
+{
+ "cutting_brick": "../../../../assets/gen/surface/normals/cutting_brick.png",
+ "brick_moss_high": "../../../../assets/gen/surface/normals/cutting_brick.png",
+ "brick_moss_low": "../../../../assets/gen/surface/normals/cutting_brick.png",
+ "timber": "../../../../assets/gen/mine/normals/timber.png",
+ "rust": "../../../../assets/gen/mine/normals/rust.png"
+}

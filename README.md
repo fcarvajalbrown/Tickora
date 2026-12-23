@@ -2,24 +2,68 @@
 
 # Tickora
 
-A deterministic game engine in Rust with a built-in MCP server, for building games with coding agents and no editor. The agent writes the game, the engine runs it headless and checks it against scenario tests, and then a person plays it.
+A deterministic engine in Rust for first-person 3D horror games built with coding agents, with a built-in MCP server and no editor. The agent steps the game, looks at a frame, reads what it sounds like and proves the result with a scenario test. Then a person plays it.
 
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 ![Language](https://img.shields.io/badge/language-Rust-blue)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-blue)
 
+<img src="scenarios/goldens/mine/walk-1/windows_dx12.png" width="640" alt="First-person view of a dark mine tunnel: a hand holds up a lit oil lantern in front of a rock wall">
+
+The coal mine demo, rendered with no window by its own scenario test.
+
+## The agent loop
+
+This is the coal mine played over MCP by calls to its server, with real results, shortened. The run starts with `tickora_reset` and seed 1.
+
+1. **Step.** `tickora_step` turns the player to the right and starts running, then a second call advances to tick 120, two seconds in. `tickora_get_entity` reads the monster: `mode` is `patrol`, `sees_player` is `false`.
+2. **Look.** `tickora_screenshot` returns the frame the player would see at tick 120, with the camera `perspective 450 1950 170 0 90 0 80`. Nothing moves while the agent looks.
+3. **Listen.** `tickora_listen` describes the same two seconds as text: -31.9 LUFS and four transients at ticks 25, 52, 78 and 106, two of them read as "knock, step or voice-band burst".
+4. **Prove.** `tickora_export_scenario` writes the run as a scenario file with its inputs and hashes, and `tickora_run_scenario` replays it on a fresh simulation: `passed: true`, with the same state, replay and audio hashes.
+
+The same seed and inputs always give the same state, so an agent can go back to any tick of a run. A person can hand over a session too: the game saves its inputs, and `tickora_load_session` opens them at the tick where something went wrong.
+
+### Connect an agent
+
+Build the server first. The first build compiles the renderer and takes minutes, which is longer than an MCP client may wait for an answer.
+
+```
+cargo build --release -p tickora-mine-mcp
+```
+
+Then give the binary to your MCP client as a stdio server, started from the repository root. In a `.mcp.json` it looks like this (on Windows the file ends in `.exe`):
+
+```json
+{
+  "mcpServers": {
+    "tickora-mine": {
+      "type": "stdio",
+      "command": "target/release/tickora-mine-mcp",
+      "args": ["--host", "mine"]
+    }
+  }
+}
+```
+
+The `.mcp.json` in this repository registers it through cargo as `tickora`, with the arena as the live game instead of the mine.
+
 ## Why
 
 I work in Unreal and Godot. When an agent works on those engines it goes through the GUI or a bridge plugin, not the engine's own data, and every round trip is slow. Tickora is built for agents from the start, so the agent reads the game state directly and decides when the simulation steps.
 
-## Planned for v1
+## What works today
 
-- A deterministic simulation core with a fixed tick, a seeded RNG and input-log replay. The same seed and inputs give the same state on Windows and Linux, and replay hashes prove it.
-- An MCP server built in, talking over stdio, registered with one command.
-- Scenario files with assertions, so a game can be tested without anyone playing it.
-- Headless screenshots through wgpu offscreen rendering.
+- A deterministic simulation core with a fixed tick, fixed-point numbers, a seeded RNG and input-log replay. Hashes of the state show when two runs differ.
+- A first-person 3D renderer: HDR lighting, point and spot lights, spot light shadows, normal maps, specular highlights, distance fog, bloom and film grain.
+- An offline audio mixer with distance, panning and muffling through rock.
+- Noise events that a creature can hear, after Unreal's hearing sense.
+- An MCP server over stdio and a command line runner for scenario files.
+- Screenshots and audio with no window and no sound device.
+- Scripts that build meshes, textures and sounds from JSON specs.
 
-The data model is an ECS and game logic is written as Rust crates. There is no visual editor in v1.
+A game is a Rust crate. The state of its simulation lives in an ECS, and a small binary of its own gives it the MCP server and the scenario runner ([docs/scenarios.md](docs/scenarios.md), "Hosts and binaries").
+
+What is missing: a starter template, an asset loader, doors and triggers, skinned meshes, and movement on anything but a flat grid. Movement, the monster and the window still live in the demo's crates, not the engine's. Tickora is not on crates.io.
 
 ## Play the coal mine
 
@@ -29,7 +73,7 @@ A short first-person game built on the engine: fuel the generator, run the shaft
 cargo run --release -p coal-mine
 ```
 
-You need the [Rust toolchain](https://rustup.rs). On Windows that includes the Visual Studio C++ Build Tools. On Linux the game runs without sound unless you install the ALSA headers and add `--features alsa`.
+You need the [Rust toolchain](https://rustup.rs), 1.88 or newer. On Windows that includes the Visual Studio C++ Build Tools. On Linux the game runs without sound unless you install the ALSA headers and add `--features alsa`.
 
 The game opens on its main menu, under the title El Chiflón del Diablo, the mine in Lota, Chile, that it is set in. Menus take the arrows or W and S, Enter and Esc, or the mouse.
 
@@ -45,7 +89,7 @@ The game opens on its main menu, under the title El Chiflón del Diablo, the min
 | R, after an ending or while paused | Restart; while paused it asks first |
 | Q | While paused, quit; it asks first |
 
-Settings has brightness with a calibration picture, volume, mouse sensitivity, inverted Y, hold or toggle run and fullscreen. They are saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
+Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, Medium, High and Epic presets and a switch for shadows, shadow edges, normal maps, specular, texture filtering, fog, light haze, bloom, film grain, vignette, colour grade and the beam pattern; Epic is the default look. Display has fullscreen, brightness with a calibration picture, vsync and a frame limit. Audio has volume, Controls has mouse sensitivity, inverted Y and hold or toggle run, and Engine switches between lit, unlit and wireframe views and shows frame time, triangles, lights, tick, state hash and adapter, on screen while playing if asked. Everything but the view is saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
 
 | Option | Effect |
 | --- | --- |
@@ -70,16 +114,22 @@ Every session is saved in `work/sessions/`. `cargo run --release -p coal-mine --
 A scenario is a JSON file with a seed, inputs at given ticks, a final tick and a list of assertions. An assertion can check the state or replay hash, the number of live entities, how many entities hold a component or a set of components, one field of one entity, a screenshot, or the audio of a tick range. `scenarios/arena.json` runs the demo arena for 600 ticks with 42 assertions: 14 screenshots and 12 audio checks.
 
 ```
-cargo run -p tickora-mcp -- scenario scenarios/arena.json
+cargo run --release -p tickora-mcp -- scenario scenarios/arena.json
 ```
 
-The command exits 0 when every assertion passes, 1 when one fails and 2 when a file can't be read or parsed. `--json` prints the full report. Over MCP, `tickora_run_scenario` takes a path or the scenario inline and runs it on its own simulation, so the agent's live one is left alone. The format is described in `docs/scenarios.md`.
+The coal mine has its own binary with the same commands:
+
+```
+cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json
+```
+
+The command exits 0 when every assertion passes, 1 when one fails and 2 when a file can't be read or parsed. `--json` prints the full report. Over MCP, `tickora_run_scenario` takes a path or the scenario inline and runs it on its own simulation, so the agent's live one is left alone. The format is described in [docs/scenarios.md](docs/scenarios.md).
 
 ## Screenshots
 
-The engine renders the simulation offscreen with wgpu (DX12 on Windows, Vulkan on Linux) and no window opens. Over MCP, `tickora_screenshot` returns the frame as an image the agent can look at, plus the tick, state hash and a hash of the pixels. The camera copies Unreal's viewport model: a top orthographic view with a location and an ortho width, and a camera string that brings back the same view later, as BugItGo does in Unreal.
+The engine renders the simulation offscreen with wgpu (DX12 on Windows, Vulkan on Linux) and no window opens. Over MCP, `tickora_screenshot` returns the frame as an image the agent can look at, plus the tick, state hash and a hash of the pixels. The camera is a first-person perspective view with a location, a rotation and a field of view, in Unreal's axes and centimetres. Every frame comes with a camera string that brings back the same view later, as BugItGo does in Unreal. A flat top view exists for debugging the arena.
 
-Scenario files can check a frame against golden images, with the tolerance model of Unreal's screenshot comparer. Shapes snap to whole pixels, and an NVIDIA RTX 2050, WARP and Mesa lavapipe all render the demo arena to identical files, so the goldens match exactly. Details are in `docs/screenshots.md`.
+Scenario files can check a frame against golden images, with the tolerance model of Unreal's screenshot comparer. In the top view, an NVIDIA RTX 2050, WARP and Mesa lavapipe rendered the demo arena to identical files, so those goldens must match exactly. First-person frames differ slightly between adapters and are compared with a small tolerance. Details are in [docs/screenshots.md](docs/screenshots.md).
 
 ## Hearing
 
@@ -87,14 +137,30 @@ An agent can't listen to a WAV, so Tickora describes the audio it renders. Over 
 
 Scenario files can check loudness, how many transients a range has and how many times a named sound started. On the CLI, `--listen` prints the text and `--sheet <path>` writes the image.
 
+## Assets
+
+Meshes, textures and sounds are built by Python scripts from JSON specs, so an agent can change them without an editor. [docs/assets.md](docs/assets.md) goes from a spec to a checked GLB, a texture, a sound and the credits, with every command and its output. Setting the loudness of a sound needs a separate project, Keel; building and running the engine does not.
+
+## Crates
+
+| Crate | What it holds |
+| --- | --- |
+| [tickora-core](crates/tickora-core/README.md) | Simulation, replay, ECS, noise events. No dependencies |
+| [tickora-audio](crates/tickora-audio/README.md) | Sound bank, mixer and the text description of sound |
+| [tickora-render](crates/tickora-render/README.md) | 3D scenes, headless screenshots, golden comparison |
+| `tickora-mcp` | MCP server and scenario runner for any registered game |
+| `tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: its rules and look, its server, its window |
+
+The examples in the three READMEs are compiled and run as tests. `cargo doc --no-deps --open` builds the API reference. [docs/compatibility.md](docs/compatibility.md) proposes what would stay compatible from 1.0; until then anything can change.
+
 ## Inspired by HPL3
 
-Tickora takes ideas from HPL3, the Frictional Games engine behind SOMA, Amnesia: Rebirth and Amnesia: The Bunker, for example how its main loop schedules fixed steps and drives Newton physics.
+Tickora takes ideas from HPL3, the Frictional Games engine behind SOMA, Amnesia: Rebirth and Amnesia: The Bunker, for example how its main loop schedules fixed steps.
 
 `tools/decompile-all` is a batch client for a pyghidra-mcp (Ghidra) server. It saves checkpoints and resumes when rerun.
 
 ## Roadmap
 
-Tickora is built for first-person 3D games in the style of Frictional Games. Phases 1 to 7 are done: core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer and audio. Phase 8, the look of Amnesia: The Bunker, has linear HDR lighting, spot lights, shadows and specular highlights; normal maps, exposure areas and fog come next. The coal mine above is phase 9, in progress and playable. A public release follows. Live status is in [ROADMAP.md](ROADMAP.md) and every release is in [CHANGELOG.md](CHANGELOG.md).
+Tickora is for first-person 3D games in the style of Frictional Games. Phases 1 to 7 are done: core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer and audio. Phase 8 is the look of Amnesia: The Bunker. Its lighting, shadows, normal maps, distance fog, bloom and grain are built; exposure areas, fog volumes, ambient occlusion and ambient light probes are not. Phase 9 is the coal mine above, playable and in progress. A public release follows. Live status is in [ROADMAP.md](ROADMAP.md), every release is in [CHANGELOG.md](CHANGELOG.md), and [docs/research/road-to-1.0.md](docs/research/road-to-1.0.md) lists what stands between Tickora and 1.0.
 
-Platforms for v1 are Windows and Linux.
+Platforms are Windows and Linux. The game is meant to run on an NVIDIA GTX 1080, and the renderer asks only for wgpu's downlevel default limits, but no GTX 1080 has been tested yet.

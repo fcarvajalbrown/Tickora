@@ -96,7 +96,7 @@ pub fn renderer() -> Result<&'static Renderer, String> {
         .map_err(Clone::clone)
 }
 
-pub fn capture<H: Host>(host: &H, shot: &Shot) -> Result<Capture, String> {
+pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, String> {
     let renderer = renderer()?;
     let (image, camera, off_screen, details) = match &shot.view {
         View::Top(camera) => {
@@ -169,7 +169,7 @@ pub const SHOT_KEYS: [&str; 12] = [
 
 const CAMERA_PARTS: [&str; 5] = ["viewport", "location", "rotation", "fov", "ortho_width"];
 
-pub fn from_args(args: &Map<String, Value>) -> Result<Shot, String> {
+pub fn from_args(args: &Map<String, Value>, default: Viewport) -> Result<Shot, String> {
     let view = match text(args, "camera")? {
         Some(camera) => {
             if CAMERA_PARTS.iter().any(|key| args.contains_key(*key)) {
@@ -182,7 +182,7 @@ pub fn from_args(args: &Map<String, Value>) -> Result<Shot, String> {
         }
         None => match text(args, "viewport")? {
             Some(name) => view_from_parts(args, name.parse()?)?,
-            None => view_from_parts(args, Viewport::Top)?,
+            None => view_from_parts(args, default)?,
         },
     };
     let viewport = view.viewport();
@@ -327,9 +327,13 @@ mod tests {
         value.as_object().unwrap().clone()
     }
 
+    fn top(value: Value) -> Result<Shot, String> {
+        from_args(&args(value), Viewport::Top)
+    }
+
     #[test]
     fn defaults_are_top_view_256_unlit_with_grid() {
-        assert_eq!(from_args(&args(json!({}))).unwrap(), Shot::default());
+        assert_eq!(top(json!({})).unwrap(), Shot::default());
         assert_eq!(
             Shot::default().view,
             View::Top(OrthoCamera::new([0.0, 0.0], 256.0).unwrap())
@@ -338,11 +342,11 @@ mod tests {
 
     #[test]
     fn camera_string_and_parts_give_the_same_shot() {
-        let parts = from_args(&args(json!({
+        let parts = top(json!({
             "viewport": "top", "location": [4.5, -2], "ortho_width": 64
-        })))
+        }))
         .unwrap();
-        let string = from_args(&args(json!({ "camera": "top 4.5 -2 64" }))).unwrap();
+        let string = top(json!({ "camera": "top 4.5 -2 64" })).unwrap();
         assert_eq!(parts, string);
         assert_eq!(
             parts.view,
@@ -352,14 +356,11 @@ mod tests {
 
     #[test]
     fn perspective_string_and_parts_give_the_same_shot() {
-        let parts = from_args(&args(json!({
+        let parts = top(json!({
             "viewport": "perspective", "location": [1, 2, 170], "rotation": [-10, 45, 0], "fov": 70
-        })))
+        }))
         .unwrap();
-        let string = from_args(&args(
-            json!({ "camera": "perspective 1 2 170 -10 45 0 70" }),
-        ))
-        .unwrap();
+        let string = top(json!({ "camera": "perspective 1 2 170 -10 45 0 70" })).unwrap();
         assert_eq!(parts, string);
         assert_eq!(parts.view_mode, ViewMode::Lit);
         assert!(!parts.show_grid);
@@ -367,12 +368,22 @@ mod tests {
 
     #[test]
     fn missing_perspective_parts_come_from_the_host_default() {
-        let shot = from_args(&args(json!({ "viewport": "perspective", "fov": 60 }))).unwrap();
+        let shot = top(json!({ "viewport": "perspective", "fov": 60 })).unwrap();
         let default = PerspectiveCamera::new([-5.0, 0.0, 170.0], Rotator::default(), 90.0).unwrap();
         let camera = shot.view.perspective(&default).unwrap();
         assert_eq!(camera.location, default.location);
         assert_eq!(camera.rotation, default.rotation);
         assert_eq!(camera.fov, 60.0);
+    }
+
+    #[test]
+    fn a_3d_host_defaults_to_perspective_and_keeps_top_on_request() {
+        let shot = from_args(&args(json!({})), Viewport::Perspective).unwrap();
+        assert_eq!(shot.view.viewport(), Viewport::Perspective);
+        assert_eq!(shot.view_mode, ViewMode::Lit);
+        assert!(!shot.show_grid);
+        let debug = from_args(&args(json!({ "viewport": "top" })), Viewport::Perspective).unwrap();
+        assert_eq!(debug, Shot::default());
     }
 
     #[test]
@@ -398,15 +409,15 @@ mod tests {
             json!({ "show_grid": "yes" }),
             json!({ "camera": 3 }),
         ] {
-            assert!(from_args(&args(bad.clone())).is_err(), "{bad} was accepted");
+            assert!(top(bad.clone()).is_err(), "{bad} was accepted");
         }
     }
 
     #[test]
     fn reads_size_mode_and_grid() {
-        let shot = from_args(&args(json!({
+        let shot = top(json!({
             "width": 64, "height": 32, "view_mode": "wireframe", "show_grid": false
-        })))
+        }))
         .unwrap();
         assert_eq!((shot.width, shot.height), (64, 32));
         assert_eq!(shot.view_mode, ViewMode::Wireframe);
