@@ -89,6 +89,7 @@ One entry per big change: the same views before and after, beside the closest fr
 - Looked at: 12 views of the `air_areas` example, a lit hall with a door to a dark boiler room, each effect on and off. 51 `mine_shot` and 5 `vault_shot` views, each on the RTX 3060 and on WARP, hash the same before and after, so nothing changed in the mine.
 - Better: the room reads as holding its own damp air from the hall, and the hall stays clear. Raising the exposure to 3 inside brings out the boiler, the floor and the timber without touching a lamp, and the fade shows no jump.
 - Changed after looking: the first version of the example was so dark, and its fog so pale, that the room was a flat grey plate. The lamps are stronger and the fog darker now.
+- Changed after a review: a long pale box beside the eye was drawn over a separate dark box ahead of it, as a pale wedge cutting through the dark fog. Boxes are now sorted by the plane between them; in the same view the dark box covers the pale one where it stands in front. The 12 views of the example did not change.
 - Weaker than the reference: the fog is even through the box, without the noise and movement HPL3 has, and it ignores the lamps, so a raised exposure makes it glow. Mine fog must stay near black. Thick fog over plain walls shows faint bands.
 - Not compared with frames of the game, because the example is not a mine view.
 - Cost: `docs/design/phase-8-exposure-fog-volumes.md`, GPU cost.
