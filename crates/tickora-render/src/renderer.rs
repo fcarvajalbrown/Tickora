@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
@@ -14,10 +15,12 @@ use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
+mod cost;
 mod post;
 mod scratch;
 mod window;
 
+pub use cost::FrameCost;
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
@@ -381,6 +384,7 @@ struct Frame3<'a> {
     height: u32,
     output: &'a wgpu::TextureView,
     tone: &'a TonePipeline,
+    cost: &'a mut FrameCost,
 }
 
 struct TonePipeline {
@@ -409,11 +413,22 @@ struct ShadowPipelines {
 }
 
 impl ShadowPipelines {
-    fn get(&self, device: &wgpu::Device, bias: RasterBias) -> wgpu::RenderPipeline {
+    fn get(
+        &self,
+        device: &wgpu::Device,
+        bias: RasterBias,
+        cost: &mut FrameCost,
+    ) -> wgpu::RenderPipeline {
         let mut by_bias = self.by_bias.lock().unwrap_or_else(|e| e.into_inner());
         by_bias
             .entry((bias.constant, bias.slope_scale.to_bits()))
-            .or_insert_with(|| shadow_pipeline(device, &self.module, &self.layout, bias))
+            .or_insert_with(|| {
+                let start = Instant::now();
+                let pipeline = shadow_pipeline(device, &self.module, &self.layout, bias);
+                cost.pipelines_ms += cost::milliseconds(start);
+                cost.pipelines_created += 1;
+                pipeline
+            })
             .clone()
     }
 }
@@ -597,6 +612,7 @@ impl Renderer {
                 height,
                 output: &frame_view,
                 tone: &self.tone,
+                cost: &mut FrameCost::default(),
             },
             &mut |albedo, normal| {
                 let albedo = albedo.map_or(&self.mesh.white, |image| image.as_ref());
@@ -622,15 +638,19 @@ impl Renderer {
             height,
             output,
             tone,
+            cost,
         } = frame;
+        let recording = Instant::now();
         scene.sampling.check()?;
         scene.fog.check()?;
         scene.post.check()?;
+        let start = Instant::now();
         let (batches, pipeline) = match view_mode {
             ViewMode::Lit => (scene.triangles(), &self.mesh.lit),
             ViewMode::Unlit => (scene.triangles(), &self.mesh.triangles),
             ViewMode::Wireframe => (scene.lines(), &self.mesh.lines),
         };
+        cost.geometry_ms = cost::milliseconds(start);
         let mut uniforms: Vec<u8> = camera
             .view_projection(width, height)
             .column_major_f32()
@@ -638,7 +658,18 @@ impl Renderer {
             .flat_map(|value| value.to_le_bytes())
             .collect();
         uniforms.extend(scene.light_bytes(camera, display.shadow_quality)?);
-        let gobo_view = self.gobo_view(&scene.gobo_layers()?);
+        let start = Instant::now();
+        let gobo_layers = scene.gobo_layers()?;
+        let gobo_view = self.gobo_view(&gobo_layers);
+        cost.textures_ms += cost::milliseconds(start);
+        cost.allocations += 1;
+        cost.uploaded_kb += cost::kilobytes(
+            gobo_layers
+                .frames
+                .iter()
+                .map(|image| image.pixels.len())
+                .sum(),
+        );
         let shadow_layers = scene.shadow_layers()?;
         let lit = view_mode == ViewMode::Lit;
         let shadow_side = if lit { shadow_layers.side.max(1) } else { 1 };
@@ -657,6 +688,7 @@ impl Renderer {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
+        cost.allocations += 1;
         let shadow_view = shadow_texture.create_view(&wgpu::TextureViewDescriptor {
             dimension: Some(wgpu::TextureViewDimension::D2Array),
             ..Default::default()
@@ -670,6 +702,8 @@ impl Renderer {
         } else {
             Vec::new()
         };
+        let start = Instant::now();
+        let pipelines_before = cost.pipelines_ms;
         let shadow_draws: Vec<ShadowDraw> = casting
             .iter()
             .enumerate()
@@ -684,10 +718,12 @@ impl Renderer {
                                 contents: &clips,
                                 usage: wgpu::BufferUsages::VERTEX,
                             });
-                    let pipeline = self
-                        .mesh
-                        .shadow
-                        .get(&self.device, spot.shadow_raster_bias());
+                    let pipeline =
+                        self.mesh
+                            .shadow
+                            .get(&self.device, spot.shadow_raster_bias(), cost);
+                    cost.allocations += 1;
+                    cost.uploaded_kb += cost::kilobytes(clips.len());
                     (buffer, count, pipeline)
                 });
                 let view = shadow_texture.create_view(&wgpu::TextureViewDescriptor {
@@ -703,6 +739,8 @@ impl Renderer {
                 }
             })
             .collect();
+        cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
+        cost.allocations += 4;
         let frame_buffer = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -747,6 +785,8 @@ impl Renderer {
                 } else {
                     scene3::Material::default()
                 };
+                cost.allocations += 2 + u32::from(batch.bump.is_some() && lit);
+                cost.uploaded_kb += cost::kilobytes(batch.vertices.len());
                 let material_buffer =
                     self.device
                         .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -767,7 +807,12 @@ impl Renderer {
                     batch,
                     vertices: buffer,
                     material: material_buffer,
-                    textures: texture_of(image, bump.map(|bump| &bump.normal_map)),
+                    textures: {
+                        let start = Instant::now();
+                        let group = texture_of(image, bump.map(|bump| &bump.normal_map));
+                        cost.textures_ms += cost::milliseconds(start);
+                        group
+                    },
                     tangents,
                 }
             })
@@ -945,6 +990,11 @@ impl Renderer {
                 &[&tone_group],
             );
         }
+        cost.record_ms = cost::milliseconds(recording)
+            - cost.geometry_ms
+            - cost.shadows_ms
+            - cost.textures_ms
+            - cost.pipelines_ms;
         Ok(())
     }
 

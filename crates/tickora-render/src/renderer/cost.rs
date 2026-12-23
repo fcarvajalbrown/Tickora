@@ -1,0 +1,24 @@
+use std::time::Instant;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameCost {
+    pub geometry_ms: f64,
+    pub shadows_ms: f64,
+    pub textures_ms: f64,
+    pub pipelines_ms: f64,
+    pub record_ms: f64,
+    pub submit_ms: f64,
+    pub gpu_wait_ms: f64,
+    pub textures_uploaded: u32,
+    pub pipelines_created: u32,
+    pub allocations: u32,
+    pub uploaded_kb: u32,
+}
+
+pub(super) fn milliseconds(since: Instant) -> f64 {
+    since.elapsed().as_secs_f64() * 1000.0
+}
+
+pub(super) fn kilobytes(bytes: usize) -> u32 {
+    (bytes as u64).div_ceil(1024) as u32
+}

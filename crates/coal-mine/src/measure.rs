@@ -1,7 +1,7 @@
 use std::fmt::Write;
 use std::time::Instant;
 
-use tickora_render::{AdapterChoice, AdapterInfo, Display, Renderer, ViewMode};
+use tickora_render::{AdapterChoice, AdapterInfo, Display, FrameCost, Renderer, ViewMode};
 
 use crate::play::Play;
 
@@ -29,6 +29,104 @@ pub fn stats(milliseconds: &[f64]) -> Option<Stats> {
         p99: rank(99),
         max,
     })
+}
+
+pub const BUDGET_MS: f64 = 1000.0 / 60.0;
+const LOADING_S: f64 = 1.0;
+const WORST_LISTED: usize = 5;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Frame {
+    pub at_s: f64,
+    pub total_ms: f64,
+    pub advance_ms: f64,
+    pub scene_ms: f64,
+    pub cost: FrameCost,
+}
+
+impl Frame {
+    fn phases(&self) -> [(&'static str, f64); 9] {
+        let cost = self.cost;
+        [
+            ("advance", self.advance_ms),
+            ("scene", self.scene_ms),
+            ("geometry", cost.geometry_ms),
+            ("shadows", cost.shadows_ms),
+            ("textures", cost.textures_ms),
+            ("pipelines", cost.pipelines_ms),
+            ("record", cost.record_ms),
+            ("submit", cost.submit_ms),
+            ("gpu_wait", cost.gpu_wait_ms),
+        ]
+    }
+
+    fn line(&self, index: usize) -> String {
+        let mut text = format!(
+            "frame {index} at {:.3} s: {:.3} ms;",
+            self.at_s, self.total_ms
+        );
+        for (name, value) in self.phases() {
+            let _ = write!(text, " {name} {value:.3}");
+        }
+        let cost = self.cost;
+        let _ = write!(
+            text,
+            "; textures_uploaded {} pipelines_created {} allocations {} uploaded_kb {}",
+            cost.textures_uploaded, cost.pipelines_created, cost.allocations, cost.uploaded_kb
+        );
+        text
+    }
+}
+
+pub fn breakdown(frames: &[Frame]) -> String {
+    let mut text = String::new();
+    if frames.is_empty() {
+        return text;
+    }
+    let loaded: Vec<(usize, &Frame)> = frames
+        .iter()
+        .enumerate()
+        .filter(|(_, frame)| frame.at_s >= LOADING_S)
+        .collect();
+    let _ = writeln!(text, "first_frame_ms: {:.3}", frames[0].total_ms);
+    let after = loaded
+        .iter()
+        .map(|(_, frame)| frame.total_ms)
+        .fold(0.0, f64::max);
+    let _ = writeln!(text, "max_after_{LOADING_S}s_ms: {after:.3}");
+    let over = loaded
+        .iter()
+        .filter(|(_, frame)| frame.total_ms > BUDGET_MS)
+        .count();
+    let _ = writeln!(text, "over_budget_after_{LOADING_S}s: {over}");
+    text.push_str("phase: median_ms p99_ms max_ms\n");
+    for (slot, (name, _)) in frames[0].phases().into_iter().enumerate() {
+        let values: Vec<f64> = frames.iter().map(|frame| frame.phases()[slot].1).collect();
+        if let Some(stats) = stats(&values) {
+            let _ = writeln!(
+                text,
+                "{name}: {:.3} {:.3} {:.3}",
+                stats.median, stats.p99, stats.max
+            );
+        }
+    }
+    let mut worst: Vec<usize> = (0..frames.len()).collect();
+    worst.sort_by(|a, b| frames[*b].total_ms.total_cmp(&frames[*a].total_ms));
+    text.push_str("worst frames:\n");
+    for &index in worst.iter().take(WORST_LISTED) {
+        let _ = writeln!(text, "{}", frames[index].line(index));
+    }
+    if let Some((index, frame)) = loaded
+        .iter()
+        .max_by(|a, b| a.1.total_ms.total_cmp(&b.1.total_ms))
+    {
+        let _ = writeln!(
+            text,
+            "worst after {LOADING_S} s: {}",
+            frame.line(*index)
+        );
+    }
+    text
 }
 
 pub fn report(info: &AdapterInfo, size: (u32, u32), milliseconds: &[f64]) -> String {
@@ -61,14 +159,16 @@ pub fn headless(
     let mut target = renderer.offscreen(size.0, size.1)?;
     let mut play = Play::new(seed, 1.0);
     play.never_pause();
-    let mut milliseconds = Vec::new();
+    let mut frames = Vec::new();
     let start = Instant::now();
     let mut last = start;
     while start.elapsed().as_secs_f64() < seconds {
         let now = Instant::now();
         play.advance(now.duration_since(last), |_, _| {});
         last = now;
+        let advanced = Instant::now();
         let (scene, overlay) = play.picture(size.0, size.1);
+        let pictured = Instant::now();
         renderer.draw3(
             &mut target,
             &scene,
@@ -77,9 +177,18 @@ pub fn headless(
             &Display::default(),
             &overlay,
         )?;
-        milliseconds.push(now.elapsed().as_secs_f64() * 1000.0);
+        frames.push(Frame {
+            at_s: now.duration_since(start).as_secs_f64(),
+            total_ms: now.elapsed().as_secs_f64() * 1000.0,
+            advance_ms: advanced.duration_since(now).as_secs_f64() * 1000.0,
+            scene_ms: pictured.duration_since(advanced).as_secs_f64() * 1000.0,
+            cost: target.cost(),
+        });
     }
-    Ok(report(renderer.info(), target.size(), &milliseconds))
+    let milliseconds: Vec<f64> = frames.iter().map(|frame| frame.total_ms).collect();
+    let mut text = report(renderer.info(), target.size(), &milliseconds);
+    text.push_str(&breakdown(&frames));
+    Ok(text)
 }
 
 #[cfg(test)]

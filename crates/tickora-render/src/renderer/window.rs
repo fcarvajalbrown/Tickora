@@ -1,11 +1,12 @@
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
 use super::{
-    AdapterChoice, FORMAT, Frame3, Renderer, TonePipeline, VERTEX_SIZE, check_exposure, check_size,
-    choose_adapter, new_instance, pipeline, tone_pipeline, vertex_bytes,
+    AdapterChoice, FORMAT, Frame3, FrameCost, Renderer, TonePipeline, VERTEX_SIZE, check_exposure,
+    check_size, choose_adapter, cost, new_instance, pipeline, tone_pipeline, vertex_bytes,
 };
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
@@ -65,6 +66,7 @@ struct Painter {
     overlay: wgpu::RenderPipeline,
     textures: HashMap<Key, Cached>,
     white: Option<wgpu::BindGroup>,
+    cost: FrameCost,
 }
 
 pub struct OffscreenSurface {
@@ -90,6 +92,10 @@ impl WindowSurface {
     pub fn cached_textures(&self) -> usize {
         self.painter.textures.len()
     }
+
+    pub fn cost(&self) -> FrameCost {
+        self.painter.cost
+    }
 }
 
 impl OffscreenSurface {
@@ -99,6 +105,10 @@ impl OffscreenSurface {
 
     pub fn cached_textures(&self) -> usize {
         self.painter.textures.len()
+    }
+
+    pub fn cost(&self) -> FrameCost {
+        self.painter.cost
     }
 }
 
@@ -277,9 +287,11 @@ impl Renderer {
                 overlay,
             },
         )?;
+        let start = Instant::now();
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("waiting for the frame failed: {e}"))?;
+        target.painter.cost.gpu_wait_ms = cost::milliseconds(start);
         Ok(())
     }
 
@@ -299,6 +311,7 @@ impl Renderer {
             overlay: pipeline(&self.device, format, Some(wgpu::BlendState::ALPHA_BLENDING)),
             textures: HashMap::new(),
             white: None,
+            cost: FrameCost::default(),
         }
     }
 
@@ -319,11 +332,14 @@ impl Renderer {
             overlay,
             textures,
             white,
+            cost,
         } = painter;
+        *cost = FrameCost::default();
         for cached in textures.values_mut() {
             cached.used = false;
         }
         let sampling = view.scene.sampling;
+        let mut uploaded = (0, 0);
         self.record3(
             &mut encoder,
             Frame3 {
@@ -335,6 +351,7 @@ impl Renderer {
                 height,
                 output,
                 tone,
+                cost,
             },
             &mut |albedo, normal| {
                 if albedo.is_none() && normal.is_none() {
@@ -349,22 +366,35 @@ impl Renderer {
                 };
                 let cached = textures
                     .entry((at(albedo), at(normal), sampling))
-                    .or_insert_with(|| Cached {
-                        _images: [albedo.cloned(), normal.cloned()],
-                        group: self.texture_group(
-                            albedo.map_or(&self.mesh.white, |image| image.as_ref()),
-                            normal.map(Arc::as_ref),
-                            sampling,
-                        ),
-                        used: true,
+                    .or_insert_with(|| {
+                        for image in [albedo, normal].into_iter().flatten() {
+                            uploaded.0 += 1;
+                            uploaded.1 += cost::kilobytes(image.pixels.len());
+                        }
+                        Cached {
+                            _images: [albedo.cloned(), normal.cloned()],
+                            group: self.texture_group(
+                                albedo.map_or(&self.mesh.white, |image| image.as_ref()),
+                                normal.map(Arc::as_ref),
+                                sampling,
+                            ),
+                            used: true,
+                        }
                     });
                 cached.used = true;
                 cached.group.clone()
             },
         )?;
         textures.retain(|_, cached| cached.used);
+        cost.textures_uploaded = uploaded.0;
+        cost.allocations += uploaded.0;
+        cost.uploaded_kb += uploaded.1;
+        let start = Instant::now();
         self.record_overlay(&mut encoder, output, overlay, view.overlay, (width, height));
+        cost.record_ms += cost::milliseconds(start);
+        let start = Instant::now();
         self.queue.submit([encoder.finish()]);
+        cost.submit_ms = cost::milliseconds(start);
         Ok(())
     }
 
