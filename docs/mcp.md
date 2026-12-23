@@ -1,0 +1,112 @@
+# The MCP server
+
+Tickora's MCP server is a program that talks JSON-RPC over stdin and stdout. A client starts it, calls its tools and stops it by closing stdin. There are two binaries with the same commands: `tickora-mine-mcp` serves the coal mine and the two built-in hosts, `tickora-mcp` only the built-in ones. The scenario commands are in `docs/scenarios.md` and the screenshot arguments in `docs/screenshots.md`.
+
+## Build once, then register the binary
+
+Register a built binary, not `cargo run`. With `cargo run` a fresh clone compiles the renderer before the server can answer, and a client with a start-up time limit gives up first.
+
+1. Build:
+
+   ```
+   cargo build --release -p tickora-mine-mcp
+   ```
+
+2. Copy the binary out of `target/`, so a later build does not collide with a running server (see below). `work/` is ignored by git. On Windows, in PowerShell:
+
+   ```
+   New-Item -ItemType Directory -Force work/mcp
+   Copy-Item target/release/tickora-mine-mcp.exe work/mcp/
+   ```
+
+   On Linux:
+
+   ```
+   mkdir -p work/mcp
+   cp target/release/tickora-mine-mcp work/mcp/
+   ```
+
+   The copy needs nothing beside it: meshes, textures and sounds are inside the binary.
+
+3. Check it on this machine:
+
+   ```
+   work/mcp/tickora-mine-mcp doctor
+   ```
+
+4. Register it with the client. Most clients read a JSON file with an `mcpServers` object, such as a project's `.mcp.json`:
+
+   ```json
+   {
+     "mcpServers": {
+       "tickora": {
+         "type": "stdio",
+         "command": "C:/path/to/tickora/work/mcp/tickora-mine-mcp.exe",
+         "args": ["--host", "mine"],
+         "env": {}
+       }
+     }
+   }
+   ```
+
+   Use the absolute path of the copy, without `.exe` on Linux. `--host` picks the live simulation: `mine`, `arena` or `lighting`. Without it the server opens the arena.
+
+The repository's own `.mcp.json` still starts the server through `cargo run`. Replace its `command` and `args` as above if the client times out.
+
+## Updating on Windows: a running server locks its exe
+
+Windows does not let a build replace a program that is running. While a client holds a server started from `target/release`, `cargo build --release` and `cargo test --release` stop with:
+
+```
+error: failed to remove file `...\target\release\tickora-mine-mcp.exe`
+
+Caused by:
+  Access is denied. (os error 5)
+```
+
+`cargo run --release` starts the program from the same folder, so a server registered that way has the same problem.
+
+A server registered from the copy in `work/mcp` leaves `target/` free, and builds and tests work while it runs. The copy itself is locked instead, so to update it: build, disconnect the server in the client, copy the new binary over the old one, connect again. The client keeps talking to the old build until then; `doctor` prints the version.
+
+## Doctor
+
+`doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it renders one test frame and one block of sound. It opens no window and plays nothing.
+
+A frame fails if it cannot be rendered or is one flat colour. A sound block fails if it has the wrong length or if replaying it gives different samples. A silent block is not a failure.
+
+The exit code is 0 when everything passed, 1 when something failed and 2 for a wrong option. `doctor --json` prints the same report as one JSON object, with `passed` at the top and on the adapter, each frame and each sound, and `error` on a part that failed.
+
+`TICKORA_ADAPTER` picks the adapter: `auto`, `hardware` or `software`.
+
+## Files
+
+Every file argument of the tools (`path`, `sheet`, and the golden folder a scenario's `screenshot` names) goes through one check in `crates/tickora-mcp/src/paths.rs`:
+
+- The path is relative, without `..`.
+- It stays inside the server's working directory after links are resolved. A link that leads outside is refused, and so is one whose target is missing.
+- It is not a folder, a device or a pipe.
+- On Windows, names the system reads as something else are refused: devices such as `CON`, streams such as `a.txt:b`, and names ending in a dot or a space.
+
+A refused path is a tool error, so the agent can read the reason and try again. The working directory is the folder the client starts the server in, normally the project.
+
+The check runs just before the file is opened, so it does not protect against another program swapping a file for a link in between. Hard links cannot be told apart from ordinary files and are followed.
+
+The command line has no such limit: `scenario`, `--wav` and `--sheet` take any path.
+
+## Protocol versions and output schemas
+
+The server speaks two eras of the protocol on the same connection: 2026-07-28, where each request carries its version in `_meta`, and the older versions that begin with `initialize` (2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05).
+
+Every tool returns `structuredContent` and declares its shape in `outputSchema`, in JSON Schema 2020-12, with the same JSON repeated in a text block. Output schemas entered the protocol in 2025-06-18, so a client on an older version gets the tool list without them. Every schema has an object at its root, which the versions before 2026-07-28 need. A tool error has `isError: true`, a message and no `structuredContent`.
+
+The schemas are in `crates/tickora-mcp/src/schemas.rs`. They list every field a result can hold, but do not forbid others, so a client with a cached list accepts a newer server.
+
+## Tests
+
+`crates/tickora-mcp/tests/hardening.rs` and `crates/tickora-mine-mcp/tests/hardening.rs` start the built binaries in a temporary folder:
+
+- A handshake in both eras: open, list the tools, call one, stop, with a time limit.
+- Real results from every tool, checked against the schemas the server lists.
+- Malformed messages and arguments from a seeded generator, among them broken JSON, wrong types, extreme numbers, hostile paths and damaged session files. After each one the server must still answer a ping, and nothing may be written outside its folder.
+
+`TICKORA_FUZZ_SEED=<number>` moves the generator to other seeds. A failure prints the seed, the case and the message that caused it.
