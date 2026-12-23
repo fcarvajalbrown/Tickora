@@ -1,4 +1,5 @@
 pub mod charge;
+pub mod door;
 pub mod grid;
 pub mod interact;
 pub mod light;
@@ -7,6 +8,7 @@ pub mod occlusion;
 pub mod stalker;
 
 pub use charge::Charge;
+pub use door::{Door, DoorTuning};
 pub use grid::{Cell, Floor, Grid, Legend, Tile};
 pub use interact::{Prompt, Spot};
 pub use mover::{Mover, MoverTuning, Stride};
