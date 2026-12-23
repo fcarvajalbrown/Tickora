@@ -282,14 +282,6 @@ def painted_pane(entry, rng):
     return colour * (dust * (0.55 + 0.45 * step(rim, 0.0, 0.45)))[..., None]
 
 
-def painted_moss(entry, rng):
-    width, height = entry["size"]
-    clump = layered(rng, height, width, 16, 16, 3)
-    wet = layered(rng, height, width, 4, 4, 2)
-    colour = mix(np.broadcast_to(np.array((26, 30, 18), dtype=float), (height, width, 3)), (66, 82, 36), step(clump, 0.35, 0.72))
-    return mix(colour, (44, 40, 30), step(wet, 0.55, 0.75) * 0.7)
-
-
 def cc0_base(entry, cc0):
     return np.asarray(psx_bake.bake(cc0 / entry["asset"], entry, entry["size"][0]), dtype=float)
 
@@ -323,6 +315,27 @@ def baked_brick(entry, rng, cc0):
     return mix(colour, (112, 108, 102), salt * 0.4)
 
 
+def baked_mossy_brick(entry, rng, cc0):
+    base = baked_brick(entry, rng, cc0)
+    height, width = base.shape[:2]
+    bays = list(surface.MOSS["floors"])
+    bay = bays.index(entry["bay"])
+    moss = np.random.default_rng(entry["moss_seed"])
+    shown = slice(bay * width, (bay + 1) * width)
+    fields = [layered(moss, height, width * len(bays), rows, columns, octaves)[:, shown] for rows, columns, octaves in ((2, 7, 3), (12, 24, 3), (6, 12, 2), (85, 170, 1))]
+    reach, stain, patches, fleck = fields
+    x = (np.arange(width) + 0.5) * surface.WALL_TILE / width
+    z = (np.arange(height) + 0.5) * surface.WALL_TILE / height
+    over = (z[:, None] - surface.MOSS["floors"][entry["bay"]] + surface.SLOPE * x[None, :]) % surface.WALL_TILE
+    over = np.where(over > surface.WALL_TILE - 0.4, 0.0, over)
+    limit = surface.MOSS["top"] * (0.35 + 0.9 * step(reach, 0.25, 0.75))
+    start = step(np.broadcast_to(x + bay * surface.WALL_TILE, over.shape), 0.0, 1.1)
+    cover = (1.0 - step(over / limit, 0.35, 1.0)) * (1.0 - step(over, surface.MOSS["top"] - 0.25, surface.MOSS["top"])) * start
+    colour = mix(base, base * (0.34, 0.40, 0.24) + (6.0, 9.0, 3.0), cover * (0.55 + 0.45 * step(stain, 0.3, 0.6)))
+    bright = step(fleck, 0.66, 0.86) * step(patches, 0.50, 0.66) * step(cover, 0.05, 0.4)
+    return mix(colour, (74, 92, 38), bright * 0.75)
+
+
 def baked_step(entry, rng, cc0):
     base = cc0_base(entry, cc0)
     height, width = base.shape[:2]
@@ -340,8 +353,8 @@ def baked_plain(entry, rng, cc0):
     return base.transpose(1, 0, 2) if entry.get("turned", False) else base
 
 
-PAINTED = {"lettered": painted_lettering, "facade": painted_facade, "lamp_board": painted_board, "ledger": painted_ledger, "ember": painted_ember, "pane": painted_pane, "moss": painted_moss}
-BAKED = {"boards": baked_boards, "brick": baked_brick, "step": baked_step, "plain": baked_plain}
+PAINTED = {"lettered": painted_lettering, "facade": painted_facade, "lamp_board": painted_board, "ledger": painted_ledger, "ember": painted_ember, "pane": painted_pane}
+BAKED = {"boards": baked_boards, "brick": baked_brick, "mossy_brick": baked_mossy_brick, "step": baked_step, "plain": baked_plain}
 
 
 def paint(entry, cc0=None):

@@ -111,12 +111,28 @@
    ],
    "instance": false,
    "materials": [
-    "brick",
+    "cutting_brick",
     "step"
    ],
    "name": "cutting_wall",
    "piece": "cutting_wall",
    "triangles": 90
+  },
+  "cutting_wall_moss": {
+   "collision": "none",
+   "files": [
+    "meshes/cutting_wall_moss.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brick_moss_high",
+    "brick_moss_low",
+    "cutting_brick",
+    "step"
+   ],
+   "name": "cutting_wall_moss",
+   "piece": "cutting_wall_moss",
+   "triangles": 180
   },
   "door_leaf_north": {
    "collision": "none",
@@ -303,32 +319,6 @@
    "piece": "log_stack",
    "triangles": 696
   },
-  "moss_a": {
-   "collision": "none",
-   "files": [
-    "meshes/moss_a.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "moss"
-   ],
-   "name": "moss_a",
-   "piece": "moss_a",
-   "triangles": 44
-  },
-  "moss_b": {
-   "collision": "none",
-   "files": [
-    "meshes/moss_b.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "moss"
-   ],
-   "name": "moss_b",
-   "piece": "moss_b",
-   "triangles": 44
-  },
   "rack_lantern": {
    "collision": "none",
    "files": [
@@ -434,7 +424,7 @@
    ],
    "name": "room_shell",
    "piece": "room_shell",
-   "triangles": 480
+   "triangles": 504
   },
   "shed_corner_post": {
    "collision": "none",
@@ -702,6 +692,9 @@
   "cutting_wall": [
    "cutting_wall"
   ],
+  "cutting_wall_moss": [
+   "cutting_wall_moss"
+  ],
   "door_leaf_north": [
    "door_leaf_north"
   ],
@@ -740,12 +733,6 @@
   ],
   "log_stack": [
    "log_stack"
-  ],
-  "moss_a": [
-   "moss_a"
-  ],
-  "moss_b": [
-   "moss_b"
   ],
   "rack_lantern": [
    "rack_lantern"

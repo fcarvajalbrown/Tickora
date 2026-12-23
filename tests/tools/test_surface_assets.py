@@ -33,29 +33,36 @@ UNTEXTURED = {"glass"}
 EYE_HEIGHT = 1.7
 BODY_HALF = 0.35
 NEAR_CORNER = 0.14
+BODY_HEIGHTS = (0.35, 1.8)
+BODY_CLEARANCE = 0.30
+ACCEPTED_CLEARANCE = {"room_shell": 0.22, "door_leaf_south": 0.22, "door_leaf_north": 0.27, "facade": 0.18}
 WRITER_ROUNDING = 2e-6
+TILE = 3.0
 FLOOR = 5.0
 WALKABLE = {
     -33: "234", -30: "234", -27: "3456", -24: "356", -21: "3", -18: "3", -15: "3", -12: "3", -9: "3",
 }
 
 
-def floor_at(x):
-    return FLOOR - max(0.0, x + 12.0) * surface.SLOPE
+def centre_areas():
+    tiles = {(start, int(east) * TILE) for start, easts in WALKABLE.items() for east in easts}
+    areas = []
+    for x, east in sorted(tiles):
+        for wide, deep in ((1, 1), (2, 1), (1, 2), (2, 2)):
+            if all((x + TILE * i, east + TILE * j) in tiles for i in range(wide) for j in range(deep)):
+                areas.append((x + BODY_HALF, x + TILE * wide - BODY_HALF, east + BODY_HALF, east + TILE * deep - BODY_HALF))
+    return np.array(areas)
 
 
-def walkable(x, east):
-    start = np.floor(x / 3.0).astype(int) * 3
-    return str(int(np.floor(east / 3.0))) in WALKABLE.get(int(start), "")
+def clearances(points, areas):
+    x, east = points[:, 0][:, None], -points[:, 1][:, None]
+    away_x = np.maximum(np.maximum(areas[:, 0] - x, x - areas[:, 1]), 0.0)
+    away_east = np.maximum(np.maximum(areas[:, 2] - east, east - areas[:, 3]), 0.0)
+    return np.hypot(away_x, away_east).min(axis=1)
 
 
-def standing_places():
-    places = []
-    for x in np.arange(-32.65, -6.0, 0.05):
-        for east in np.arange(6.35, 21.0, 0.05):
-            if all(walkable(x + dx, east + de) for dx in (-0.349, 0.349) for de in (-0.349, 0.349)):
-                places.append((x, east))
-    return np.array(places)
+def heights_above_floor(points):
+    return points[:, 2] - FLOOR + np.maximum(0.0, points[:, 0] + 12.0) * surface.SLOPE
 
 
 def in_position_order(corners):
@@ -191,28 +198,38 @@ class SurfaceAssetsTest(unittest.TestCase):
                         clashes.add((piece, faces[other][0], "xyz"[axis], bool(up), level))
         self.assertEqual(sorted(clashes), [])
 
-    def test_nothing_reaches_the_eye_of_a_player_walking_the_plan(self):
-        places = standing_places()
+    def walked_pieces(self):
         anchors = build_interior.load(build_surface.SPEC, "placements")["anchors"]
         rows = [row for row in self.rows if not row["piece"].startswith("door_leaf")]
         rows += [{"piece": f"door_leaf_{side}", "at": anchors[f"door_{side}_open"]["at"], "yaw": anchors[f"door_{side}_open"]["yaw"]} for side in ("south", "north")]
-        blocked = set()
         for piece, group in build_surface.assembled(rows, self.pieces):
-            for triangles in group.values():
-                for triangle in triangles:
-                    middle = floor_at(float(np.clip(triangle[:, 0].mean(), -33, -6))) + EYE_HEIGHT
-                    if triangle[:, 2].max() < middle - 1.2 or triangle[:, 2].min() > middle + 1.2:
-                        continue
-                    points = sampled(triangle, 0.06)
-                    level = np.array([floor_at(x) for x in points[:, 0]]) + EYE_HEIGHT
-                    points = points[np.abs(points[:, 2] - level) < 0.1]
-                    if not len(points):
-                        continue
-                    for point in points:
-                        if np.min((places[:, 0] - point[0]) ** 2 + (places[:, 1] + point[1]) ** 2) < NEAR_CORNER ** 2:
-                            blocked.add(piece)
-                            break
-        self.assertEqual(sorted(blocked), [])
+            yield piece, np.concatenate([sampled(triangle, 0.05) for triangles in group.values() for triangle in triangles])
+
+    def closest_between(self, low, high):
+        areas, closest = centre_areas(), {}
+        for piece, points in self.walked_pieces():
+            heights = heights_above_floor(points)
+            points = points[(heights > low) & (heights < high)]
+            if len(points):
+                closest[piece] = min(closest.get(piece, np.inf), float(clearances(points, areas).min()))
+        return closest
+
+    def test_nothing_reaches_the_eye_of_a_player_walking_the_plan(self):
+        closest = self.closest_between(EYE_HEIGHT - 0.1, EYE_HEIGHT + 0.1)
+        self.assertEqual({piece: away for piece, away in closest.items() if away < NEAR_CORNER}, {})
+
+    def test_nothing_stands_inside_the_body_of_a_player_walking_the_plan(self):
+        closest = self.closest_between(*BODY_HEIGHTS)
+        self.assertEqual({piece: round(away, 3) for piece, away in closest.items() if away < ACCEPTED_CLEARANCE.get(piece, BODY_CLEARANCE)}, {})
+        self.assertEqual({piece for piece in ACCEPTED_CLEARANCE if closest[piece] >= BODY_CLEARANCE}, set())
+
+    def test_moss_is_painted_only_where_the_mossy_faces_show_it_once(self):
+        faces = self.pieces["cutting_wall_moss"]["main"].merged()
+        floor = surface.MOSS["floors"]["brick_moss_high"]
+        shown = faces["cutting_brick"][faces["cutting_brick"][..., 1].min(axis=1) > -0.3]
+        self.assertGreaterEqual(float(surface.above_stair(shown, floor).min()), surface.MOSS["top"])
+        for material in surface.MOSS["floors"]:
+            self.assertLess(float(surface.above_stair(faces[material], floor).max()), surface.WALL_TILE, material)
 
     def test_every_material_has_an_opaque_texture(self):
         manifest = json.loads((OUT / "manifest.json").read_text(encoding="utf-8"))

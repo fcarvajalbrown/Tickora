@@ -6,7 +6,7 @@ import numpy as np
 import meshkit as mk
 import objects
 
-PALETTE = {name: (255, 255, 255) for name in ("brick", "pale_boards", "grey_boards", "desk", "earth", "step", "moss", "cutwood", "beam", "lettered", "facade", "lamp_board", "ledger", "ember", "pane")}
+PALETTE = {name: (255, 255, 255) for name in ("cutting_brick", "pale_boards", "grey_boards", "desk", "earth", "step", "brick_moss_high", "brick_moss_low", "cutwood", "beam", "lettered", "facade", "lamp_board", "ledger", "ember", "pane")}
 
 DROP = 5.0
 RUN = 9.0
@@ -20,6 +20,9 @@ LETTERED = {"width": 10.2, "height": 5.1}
 BOARD = {"width": 3.6, "height": 1.6, "rows": 3, "columns": 8, "first_hook": 0.33, "column_step": 0.42, "top_hook": 1.38, "row_step": 0.5}
 EMPTY_HOOKS = {(0, 5), (1, 1), (1, 6), (2, 0), (2, 3), (2, 7)}
 LEDGER = {"width": 0.56, "depth": 0.38}
+
+WALL_TILE = 3.0
+MOSS = {"top": 1.1, "floors": {"brick_moss_high": 3.7, "brick_moss_low": 3.7 - FLIGHT * SLOPE}}
 
 SHED = {"half": 4.5, "eave": 3.2, "ridge": 4.75}
 
@@ -158,7 +161,10 @@ def room_shell(kit, part):
     for x, z in framed((south - 0.08, north + 0.08), (0.0, high + 0.01), window_x, window_z):
         kit.span(pale, x, (east, east + 0.08), z)
     west = (-0.08, 0.0)
-    for x, z in (((south - 0.08, 0.0), (0.0, high + 0.01)), ((0.0, 3.0), (2.34, high + 0.01)), ((3.0, 3.2), (0.0, high + 0.01)), ((3.2, 5.7), (2.2, high + 0.01)), ((5.7, north + 0.08), (0.0, high + 0.01))):
+    kit.span(pale, (south - 0.06, 0.0), (0.10, 0.18), (0.0, high + 0.005))
+    kit.span(grey, (-0.08, 0.0), (-0.08, 0.10), (2.2, high + 0.005))
+    kit.span(grey, (-0.08, 0.0), (0.002, 0.10), (0.0, 2.2))
+    for x, z in (((0.0, 3.0), (2.34, high + 0.01)), ((3.0, 3.2), (0.0, high + 0.01)), ((3.2, 5.7), (2.2, high + 0.01)), ((5.7, north + 0.08), (0.0, high + 0.01))):
         kit.span(pale, x, west, z)
     for x, z in framed((3.2, 5.7), (0.0, 2.2), (3.85, 5.05), window_z):
         kit.span(pale, x, (-0.98, -0.9), z)
@@ -174,8 +180,8 @@ def room_shell(kit, part):
     for index in range(6):
         x = south + 0.62 + 1.25 * index
         kit.span("beam", (x - 0.07, x + 0.07), (0.0, east), (high - 0.17, high))
-    for x in ((0.0, 0.12), (2.88, 3.0)):
-        kit.span("timber", x, (-0.16, 0.04), (0.0, 2.22))
+    for x, back in (((0.0, 0.12), 0.18), ((2.88, 3.0), 0.04)):
+        kit.span("timber", x, (-0.09, back), (0.0, 2.22))
     kit.span("beam", (0.0, 3.0), (-0.16, 0.04), (2.22, 2.34))
 
 
@@ -570,6 +576,10 @@ def handrail(kit, part):
         kit.rod("yellow", [(x, 0.0, -0.25 - x * fall), (x, 0.0, 0.985 - x * fall)], 0.03, 6)
 
 
+def above_stair(triangles, floor):
+    return triangles[..., 2] - floor + SLOPE * triangles[..., 0]
+
+
 def cutting_wall(kit, part):
     rng = random.Random(part["seed"])
     side, high, columns, rows = 1, FACADE["height"], 4, 7
@@ -587,9 +597,15 @@ def cutting_wall(kit, part):
             a = j * (columns + 1) + i
             b, c, d = a + 1, a + columns + 2, a + columns + 1
             faces += [(a, b, c), (a, c, d)] if rng.random() < 0.5 else [(a, b, d), (b, c, d)]
+    front = len(faces)
     edges = {(face[k], face[(k + 1) % 3]) for face in faces for k in range(3)}
     faces += [(b, a, len(points) - 1) for a, b in sorted(edges) if (b, a) not in edges]
-    kit.mesh.add("brick", oriented(np.array([[points[index] for index in face] for face in faces])))
+    bricks = oriented(np.array([[points[index] for index in face] for face in faces]))
+    mossy = np.zeros(len(bricks), dtype=bool)
+    if "moss" in part:
+        mossy[:front] = above_stair(bricks[:front], MOSS["floors"][part["moss"]]).min(axis=1) < MOSS["top"]
+        kit.mesh.add(part["moss"], bricks[mossy])
+    kit.mesh.add("cutting_brick", bricks[~mossy])
     kit.span("step", (0.0, 3.0), tuple(sorted((-0.05 * side, 0.35 * side))), (high, high + 0.14))
 
 
@@ -598,9 +614,10 @@ def brace_bay(kit, part):
     outline = [(-0.09, 0.0), (0.09, 0.0), (0.09, 0.022), (0.014, 0.022), (0.014, 0.168), (0.09, 0.168), (0.09, 0.19), (-0.09, 0.19), (-0.09, 0.168), (-0.014, 0.168), (-0.014, 0.022), (-0.09, 0.022)]
     kit.mesh.extrude("rust", outline, part["high"])
     a, b = part["strut"]
-    kit.beam("rust", (0.02 * way, -0.10, a), (reach * way, -0.10, b), 0.05, 0.13)
+    out = part.get("out", 0.10)
+    kit.beam("rust", (0.02 * way, -out, a), (reach * way, -out, b), 0.05, 0.13)
     for x, z in ((0.05, a), (reach - 0.03, b)):
-        kit.span("iron", (x * way - 0.12, x * way + 0.12), (-0.135, -0.065), (z - 0.13, z + 0.13))
+        kit.span("iron", (x * way - 0.12, x * way + 0.12), (-out - 0.035, -out + 0.035), (z - 0.13, z + 0.13))
 
 
 def wall_cables(kit, part):
@@ -608,25 +625,6 @@ def wall_cables(kit, part):
         kit.rod("iron", path, radius, 5)
     for x, z in part["hooks"]:
         kit.rod("rust", [(x, -0.02, z), (x, 0.13, z + 0.02), (x + 0.02, 0.16, z - 0.09), (x + 0.03, 0.08, z - 0.14)], 0.02, 4)
-
-
-def moss_patch(kit, part):
-    rng = random.Random(part["seed"])
-    side, sides = part["side"], 11
-    half, high = part["size"][0] / 2, part["size"][1]
-    rim, swell = [], []
-    for index in range(sides):
-        angle = 2 * math.pi * index / sides
-        reach = rng.uniform(0.68, 1.05)
-        x, z = half * reach * math.cos(angle), high * 0.5 + high * 0.5 * reach * math.sin(angle)
-        rim.append(turned((x, side * 0.12, z - SLOPE * x)))
-        swell.append(turned((x * 0.72, -side * rng.uniform(0.012, 0.04), z * 0.76 + high * 0.1 - SLOPE * x * 0.72)))
-    top, back = turned((0.0, -side * 0.045, high * 0.45)), turned((0.0, side * 0.12, high * 0.5))
-    triangles = []
-    for index in range(sides):
-        nxt = (index + 1) % sides
-        triangles += [(rim[index], rim[nxt], swell[nxt]), (rim[index], swell[nxt], swell[index]), (swell[index], swell[nxt], top), (rim[nxt], rim[index], back)]
-    kit.mesh.add("moss", oriented(np.array(triangles)))
 
 
 def facade(kit, part):
@@ -651,7 +649,7 @@ BUILDERS = {
     builder.__name__: builder
     for builder in (
         room_shell, window, door_leaf, stove, table, register, lamp_board, lamp_hooks, rack_lantern, stretcher, shed_truss, shed_roof, shed_post, shed_wall, shed_end, cart, log_stack,
-        broken_planks, winch, haul_cable, yard_ground, lettered_wall, stair_flight, landing, rails, handrail, cutting_wall, brace_bay, wall_cables, moss_patch, facade,
+        broken_planks, winch, haul_cable, yard_ground, lettered_wall, stair_flight, landing, rails, handrail, cutting_wall, brace_bay, wall_cables, facade,
     )
 }
 

@@ -7,7 +7,23 @@
   "specular": 0.01,
   "specular_power": 0.3
  },
- "brick": {
+ "brick_moss_high": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.05,
+  "specular_power": 0.4
+ },
+ "brick_moss_low": {
+  "size": [
+   256,
+   256
+  ],
+  "specular": 0.05,
+  "specular_power": 0.4
+ },
+ "cutting_brick": {
   "size": [
    256,
    256
@@ -86,14 +102,6 @@
   ],
   "specular": 0.02,
   "specular_power": 0.35
- },
- "moss": {
-  "size": [
-   128,
-   128
-  ],
-  "specular": 0.04,
-  "specular_power": 0.5
  },
  "pale_boards": {
   "size": [
