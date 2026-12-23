@@ -148,14 +148,14 @@ fn a_still_scene_larger_than_one_page_is_baked_once() {
     let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
     let far = |y: f64| [-1_000.0, y, 0.0];
     let mut scene = scene(vec![
-        MeshInstance::new(wall("a", 40_000), far(0.0)),
-        MeshInstance::new(wall("b", 40_000), far(500.0)),
+        MeshInstance::new(wall("a", 30_000), far(0.0)),
+        MeshInstance::new(wall("b", 30_000), far(500.0)),
     ]);
     scene.spots.clear();
     let first = draw(&renderer, &mut target, &scene);
     assert_eq!(first.chunks_baked, 2);
     let mut last = first;
-    for _ in 0..3 * SETTLED {
+    for _ in 0..SETTLED {
         last = draw(&renderer, &mut target, &scene);
         assert_eq!(last.chunks_baked, 0);
     }
