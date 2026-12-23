@@ -313,6 +313,16 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
         ..damp_air()
     };
     let full = vec![everywhere; MAX_FOG_AREAS];
+    let in_a_row: Vec<FogArea> = (0..MAX_FOG_AREAS)
+        .map(|index| {
+            let from = 970.0 + 50.0 * index as f64;
+            FogArea {
+                min: [from, -400.0, -50.0],
+                max: [from + 50.0, 400.0, 350.0],
+                ..everywhere
+            }
+        })
+        .collect();
     let variants = [
         ("no air pass", Fog::default(), vec![]),
         ("one area", Fog::default(), vec![everywhere]),
@@ -320,6 +330,7 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
         ("fog", fog, vec![]),
         ("fog and one area", fog, vec![everywhere]),
         ("fog and 8 areas", fog, full),
+        ("fog and 8 in a row", fog, in_a_row),
     ];
     let room = scene(&IN_THE_ROOM)?;
     let scenes: Vec<Scene3> = variants
@@ -361,7 +372,7 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
         samples.sort_by(f64::total_cmp);
         let at = |share: f64| samples[((samples.len() - 1) as f64 * share) as usize];
         println!(
-            "{name:<17} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}",
+            "{name:<18} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}",
             at(0.5),
             at(0.99),
             at(1.0)
