@@ -1,23 +1,22 @@
 use crate::real::Real;
+mod clamp;
+mod convex;
+mod mesh;
+mod motion;
 mod prepare;
-mod restitution;
 mod solve;
 mod store;
-mod warm_start;
 
 use crate::constants::MAX_MANIFOLD_POINTS;
-use crate::core::NULL_INDEX;
-use crate::inverse::{Inverse, InverseMatrix3};
-use crate::math_functions::{
-    MAT2_ZERO, MAT3_ZERO, Mat2, Matrix3, VEC2_ZERO, VEC3_ZERO, Vec2, Vec3,
-};
+use crate::math_functions::{MAT2_ZERO, Mat2, Matrix3, VEC2_ZERO, VEC3_ZERO, Vec2, Vec3};
 use crate::solver::Softness;
 
+pub use clamp::{friction_scale, rolling_scale};
+pub use convex::ConvexRows;
+pub use motion::SolverBody;
 pub use prepare::prepare_contacts;
-pub use restitution::apply_restitution;
-pub use solve::{push_contacts, solve_contacts};
+pub use solve::{apply_restitution, push_contacts, solve_contacts, warm_start_contacts};
 pub use store::{flag_hit_events, store_impulses};
-pub use warm_start::warm_start_contacts;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ManifoldConstraintPoint {
@@ -74,38 +73,13 @@ impl Default for ManifoldConstraint {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ContactConstraint {
     pub constraints: Vec<ManifoldConstraint>,
+    pub convex: Option<Box<ConvexRows>>,
     pub contact_id: i32,
-    pub index_a: i32,
-    pub index_b: i32,
-    pub inv_mass_a: Inverse,
-    pub inv_mass_b: Inverse,
-    pub inv_i_a: InverseMatrix3,
-    pub inv_i_b: InverseMatrix3,
+    pub body_a: SolverBody,
+    pub body_b: SolverBody,
     pub softness: Softness,
     pub rolling_mass: Matrix3,
     pub friction: Real,
     pub restitution: Real,
     pub rolling_resistance: Real,
-    pub manifold_count: i32,
-}
-
-impl Default for ContactConstraint {
-    fn default() -> Self {
-        ContactConstraint {
-            constraints: Vec::new(),
-            contact_id: NULL_INDEX,
-            index_a: NULL_INDEX,
-            index_b: NULL_INDEX,
-            inv_mass_a: Inverse::ZERO,
-            inv_mass_b: Inverse::ZERO,
-            inv_i_a: InverseMatrix3::ZERO,
-            inv_i_b: InverseMatrix3::ZERO,
-            softness: Softness::default(),
-            rolling_mass: MAT3_ZERO,
-            friction: fix!(0.0),
-            restitution: fix!(0.0),
-            rolling_resistance: fix!(0.0),
-            manifold_count: 0,
-        }
-    }
 }
