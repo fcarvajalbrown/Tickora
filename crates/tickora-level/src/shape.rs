@@ -1,3 +1,6 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use tickora_project::{Hundredths, Object, ObjectId, Value};
 use tickora_render::MeshInstance;
 use tickora_render::math::{Mat4, Vec3};
@@ -15,6 +18,7 @@ const FEELERS: [[f64; 2]; 5] = [
 ];
 const FEELERS_WITHIN: f64 = 0.8;
 const LEAST_FALL_CM: f64 = 0.005;
+const FLOOR_SLACK_CM: f64 = 0.001;
 
 fn area_size(object: &Object, source: Source) -> Option<Vec3> {
     if object.kind() != "area" {
@@ -84,49 +88,124 @@ pub(crate) fn extent(points: &[Vec3]) -> Option<(Vec3, Vec3)> {
     }))
 }
 
-impl Source<'_> {
+struct Floor<'a> {
+    id: &'a ObjectId,
+    instance: MeshInstance,
+    bounds: ([f32; 3], [f32; 3]),
+    low: Vec3,
+    high: Vec3,
+}
+
+impl Floor<'_> {
+    fn below(&self, down: &Ray) -> Option<f64> {
+        let within = |axis: usize| {
+            let at = down.from[axis];
+            at >= self.low[axis] - FLOOR_SLACK_CM && at <= self.high[axis] + FLOOR_SLACK_CM
+        };
+        if !within(0) || !within(1) || self.low[2] > down.from[2] + FLOOR_SLACK_CM {
+            return None;
+        }
+        let inside = down.seen_from(&self.instance);
+        let near = inside.meets_box(self.bounds, 0.0);
+        near.then(|| inside.meets_mesh(&self.instance.mesh, 0.0))
+            .flatten()
+    }
+
+    fn sink(&mut self, by: f64) {
+        self.instance.location[2] -= by;
+        self.low[2] -= by;
+        self.high[2] -= by;
+    }
+}
+
+fn fall_onto(floors: &[Floor], id: &ObjectId, (low, high): (Vec3, Vec3)) -> Option<f64> {
+    let middle = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+    let reach = [0, 1].map(|axis| (high[axis] - low[axis]) / 2.0 * FEELERS_WITHIN);
+    let met = FEELERS.iter().filter_map(|[x, y]| {
+        let down = Ray {
+            from: [
+                middle[0] + x * reach[0],
+                middle[1] + y * reach[1],
+                middle[2],
+            ],
+            step: [0.0, 0.0, -1.0],
+        };
+        floors
+            .iter()
+            .filter(|floor| floor.id != id)
+            .filter_map(|floor| floor.below(&down))
+            .min_by(f64::total_cmp)
+    });
+    let fall = met.min_by(f64::total_cmp)? - (middle[2] - low[2]);
+    Some(if fall.abs() < LEAST_FALL_CM {
+        0.0
+    } else {
+        fall
+    })
+}
+
+impl<'a> Source<'a> {
     pub fn extent(&self, id: &ObjectId) -> Option<(Vec3, Vec3)> {
         extent(&points(self.level.object(id)?, *self))
     }
 
-    pub fn fall(&self, id: &ObjectId) -> Option<f64> {
-        let (low, high) = self.extent(id)?;
-        let middle = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
-        let reach = [0, 1].map(|axis| (high[axis] - low[axis]) / 2.0 * FEELERS_WITHIN);
-        let floors: Vec<MeshInstance> = self
-            .level
+    fn floors(&self) -> Vec<Floor<'a>> {
+        let mut known = BTreeMap::new();
+        self.level
             .objects()
-            .filter(|other| other.id() != id && !self.hidden.contains(other.id()))
-            .filter_map(|other| match part(other, *self) {
-                Ok(Part::Mesh(instance)) => Some(instance),
-                _ => None,
+            .filter(|object| !self.hidden.contains(object.id()))
+            .filter_map(|object| {
+                let Ok(Part::Mesh(instance)) = part(object, *self) else {
+                    return None;
+                };
+                let bounds = *known
+                    .entry(Arc::as_ptr(&instance.mesh))
+                    .or_insert_with(|| instance.mesh.bounds());
+                let bounds = bounds?;
+                let model = instance.model();
+                let corners = box_corners(bounds.0.map(f64::from), bounds.1.map(f64::from));
+                let (low, high) = extent(&corners.map(|corner| placed(&model, corner)))?;
+                Some(Floor {
+                    id: object.id(),
+                    instance,
+                    bounds,
+                    low,
+                    high,
+                })
             })
-            .collect();
-        let met = FEELERS.iter().filter_map(|[x, y]| {
-            let down = Ray {
-                from: [
-                    middle[0] + x * reach[0],
-                    middle[1] + y * reach[1],
-                    middle[2],
-                ],
-                step: [0.0, 0.0, -1.0],
-            };
-            floors
-                .iter()
-                .filter_map(|floor| below(&down, floor))
-                .min_by(f64::total_cmp)
-        });
-        let fall = met.min_by(f64::total_cmp)? - (middle[2] - low[2]);
-        Some(if fall.abs() < LEAST_FALL_CM {
-            0.0
-        } else {
-            fall
-        })
+            .collect()
     }
-}
 
-fn below(down: &Ray, floor: &MeshInstance) -> Option<f64> {
-    let inside = down.seen_from(floor);
-    let near = inside.meets_box(floor.mesh.bounds()?, 0.0);
-    near.then(|| inside.meets_mesh(&floor.mesh, 0.0)).flatten()
+    pub fn fall(&self, id: &ObjectId) -> Option<f64> {
+        fall_onto(&self.floors(), id, self.extent(id)?)
+    }
+
+    pub fn dropped(&self, ids: &[ObjectId]) -> Vec<(ObjectId, [Hundredths; 3])> {
+        let mut floors = self.floors();
+        let which: BTreeMap<&ObjectId, usize> = floors
+            .iter()
+            .enumerate()
+            .map(|(at, floor)| (floor.id, at))
+            .collect();
+        let mut from_below: Vec<_> = ids
+            .iter()
+            .filter_map(|id| Some((self.level.object(id)?, self.extent(id)?)))
+            .collect();
+        from_below.sort_by(|(_, one), (_, other)| one.0[2].total_cmp(&other.0[2]));
+        let mut dropped = Vec::with_capacity(from_below.len());
+        for (object, extent) in from_below {
+            let id = object.id();
+            let Some(fall) = fall_onto(&floors, id, extent) else {
+                continue;
+            };
+            let mut at = object.at;
+            let before = at[2].to_f64();
+            at[2] = Hundredths::nearest(before - fall).unwrap_or(at[2]);
+            if let Some(floor) = which.get(id) {
+                floors[*floor].sink(before - at[2].to_f64());
+            }
+            dropped.push((id.clone(), at));
+        }
+        dropped
+    }
 }

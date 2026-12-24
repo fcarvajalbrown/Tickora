@@ -1,10 +1,13 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
 use tickora_assets::AssetSet;
-use tickora_level::{Source, corners};
+use tickora_core::rng::Rng;
+use tickora_level::{Lens, LevelView, Source, corners};
 use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, Value};
+use tickora_render::{PerspectiveCamera, Rotator};
 
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING: BTreeSet<ObjectId> = BTreeSet::new();
@@ -121,4 +124,92 @@ fn the_corners_of_an_area_turn_with_it() {
     assert!(corners(&area, source(&room)).is_some());
     let lamp = object("point_light-lamp", [0, 0, 0]);
     assert_eq!(corners(&lamp, source(&room)), None);
+}
+
+fn heap(count: usize, side: u32) -> Level {
+    let mut rng = Rng::from_seed(41);
+    let mut place = move |span: u32| i16::try_from(rng.below(span)).unwrap();
+    let floor = mesh("mesh-flr1", "floor", [0, 0, 0]);
+    let things = (0..count).map(move |at| {
+        let file = ["crates", "flask", "barrels"][at % 3];
+        let mut thing = mesh(
+            &format!("mesh-{at:04}"),
+            file,
+            [place(side), place(side), place(900) + 30],
+        );
+        thing.turn[1] = Hundredths::whole(place(360));
+        thing
+    });
+    level([floor].into_iter().chain(things))
+}
+
+#[test]
+fn dropping_together_ends_like_dropping_one_after_the_other_from_below() {
+    let mut one_by_one = heap(40, 180);
+    let ids: Vec<ObjectId> = one_by_one.objects().map(|it| it.id().clone()).collect();
+    let ids = &ids[1..];
+    let together = source(&one_by_one).dropped(ids);
+    assert!(together.len() > 30);
+    let mut order: Vec<&ObjectId> = ids.iter().collect();
+    let low = |id: &&ObjectId| source(&one_by_one).extent(id).unwrap().0[2];
+    order.sort_by(|one, other| low(one).total_cmp(&low(other)));
+    let mut expected = Vec::new();
+    for id in order {
+        let Some(fall) = source(&one_by_one).fall(id) else {
+            continue;
+        };
+        let objects = one_by_one.objects().cloned().map(|mut object| {
+            if object.id() == id {
+                let z = Hundredths::nearest(object.at[2].to_f64() - fall).unwrap();
+                object.at[2] = z;
+                expected.push((id.clone(), object.at));
+            }
+            object
+        });
+        one_by_one = level(objects.collect::<Vec<_>>());
+    }
+    assert_eq!(together, expected);
+}
+
+#[test]
+fn a_thousand_objects_are_dropped_without_a_long_wait() {
+    let heap = heap(1000, 3000);
+    let ids: Vec<ObjectId> = heap.objects().map(|it| it.id().clone()).collect();
+    let start = Instant::now();
+    let dropped = source(&heap).dropped(&ids[1..]);
+    let took = start.elapsed();
+    println!("{} objects dropped in {took:?}", dropped.len());
+    assert!(took < Duration::from_secs(2), "it took {took:?}");
+}
+
+#[test]
+fn the_marks_that_no_mesh_hides_are_those_a_ray_reaches_first() {
+    let mut rng = Rng::from_seed(7);
+    let mut crowd = heap(400, 1500);
+    for lamp in 0..150 {
+        let mut place = |span: u32| i16::try_from(rng.below(span)).unwrap();
+        let at = [place(1500), place(1500), place(700)];
+        let lamp = object(&format!("point_light-{lamp:04}"), at);
+        crowd.insert(&KINDS, lamp).unwrap();
+    }
+    let turn = Rotator::new(-15.0, 45.0, 0.0);
+    let camera = PerspectiveCamera::new([-300.0, -300.0, 700.0], turn, 90.0).unwrap();
+    let view = LevelView::new(source(&crowd), Lens::new(camera, 640, 360));
+    let mut marks: Vec<_> = view.marks().iter().collect();
+    marks.sort_by(|one, other| one.depth.total_cmp(&other.depth));
+    let is_mark = |id: &ObjectId| view.marks().iter().any(|mark| mark.id == *id);
+    let reached: Vec<&ObjectId> = marks
+        .iter()
+        .take(100)
+        .filter(|mark| {
+            let hits = view.under(mark.centre);
+            let mut before = hits.iter().take_while(|hit| hit.id != mark.id);
+            before.all(|hit| is_mark(&hit.id))
+        })
+        .map(|mark| &mark.id)
+        .collect();
+    let found = view.nearest_unhidden_marks(100);
+    let found: Vec<&ObjectId> = found.iter().map(|mark| &mark.id).collect();
+    assert_eq!(found, reached);
+    assert!((10..90).contains(&found.len()), "{}", found.len());
 }

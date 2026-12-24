@@ -21,25 +21,17 @@ pub struct Icon {
 }
 
 pub fn icons(level: &LevelView) -> Vec<Icon> {
-    let mut marks: Vec<_> = level.marks().iter().collect();
-    marks.sort_by(|one, other| one.depth.total_cmp(&other.depth));
-    marks.truncate(MOST_ICONS);
-    let mut seen: Vec<Icon> = marks
+    level
+        .nearest_unhidden_marks(MOST_ICONS)
         .into_iter()
-        .filter(|mark| {
-            let hits = level.under(mark.centre);
-            let mut before = hits.iter().take_while(|hit| hit.id != mark.id);
-            before.all(|hit| level.marks().iter().any(|other| other.id == hit.id))
-        })
+        .rev()
         .map(|mark| Icon {
             id: mark.id.clone(),
             kind: mark.kind.clone(),
             centre: mark.centre,
             side: mark.side,
         })
-        .collect();
-    seen.reverse();
-    seen
+        .collect()
 }
 
 pub fn draw_icons(painter: &Painter, sight: &Sight, icons: &[Icon], selection: &Selection) {

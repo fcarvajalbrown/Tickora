@@ -7,9 +7,11 @@ use tickora_render::math::Vec3;
 use tickora_render::{Mesh, MeshInstance};
 
 use crate::lens::Lens;
+use crate::ray::dot;
 
 const MARK_SHARE_OF_WIDTH: f64 = 0.03;
 const LEAST_MARK_PIXELS: f64 = 12.0;
+const BALL_SLACK: f64 = 1.0001;
 
 type Corners = ([f32; 3], [f32; 3]);
 
@@ -54,6 +56,45 @@ impl Mark {
         let half = lens.centimetres_per_pixel(self.depth) * self.side / 2.0;
         (self.depth - half).max(NEAR_PLANE)
     }
+}
+
+pub(crate) fn unhidden<'a>(
+    lens: &Lens,
+    meshes: &[MeshInstance],
+    marks: Vec<&'a Mark>,
+) -> Vec<&'a Mark> {
+    let mut bounds: BTreeMap<*const Mesh, Option<Corners>> = BTreeMap::new();
+    let around: Vec<_> = meshes
+        .iter()
+        .filter_map(|instance| {
+            let mesh = &instance.mesh;
+            let bounds = bounds
+                .entry(Arc::as_ptr(mesh))
+                .or_insert_with(|| mesh.bounds());
+            let (low, high) = (*bounds)?;
+            let half = |of: fn(f64, f64) -> f64| {
+                [0, 1, 2].map(|axis| of(f64::from(high[axis]), f64::from(low[axis])) / 2.0)
+            };
+            let [x, y, z] = half(|high, low| high + low);
+            let [x, y, z, _] = instance.model().apply([x, y, z, 1.0]);
+            let out = half(|high, low| high - low);
+            let radius = dot(out, out).sqrt() * instance.scale.abs() * BALL_SLACK;
+            Some((instance, (low, high), [x, y, z], radius))
+        })
+        .collect();
+    let mut marks = marks;
+    marks.retain(|mark| {
+        let ray = lens.ray(mark.centre);
+        let front = mark.front(lens);
+        !around.iter().any(|(instance, bounds, centre, radius)| {
+            ray.meets_ball_before(*centre, *radius, front) && {
+                let ray = ray.seen_from(instance);
+                ray.meets_box(*bounds, NEAR_PLANE)
+                    && ray.meets_mesh_before(&instance.mesh, NEAR_PLANE, front)
+            }
+        })
+    });
+    marks
 }
 
 pub(crate) fn under<'a>(

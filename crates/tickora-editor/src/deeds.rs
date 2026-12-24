@@ -62,29 +62,11 @@ pub fn delete(objects: &[Object]) -> Deed {
 pub fn drop_to_floor(objects: &[Object], project: &OpenProject) -> Result<Deed, String> {
     let nothing_below = "There is no surface below it";
     let source = project.source().ok_or(nothing_below)?;
-    let mut from_below: Vec<(f64, &Object)> = objects
-        .iter()
-        .filter_map(|object| Some((source.extent(object.id())?.0[2], object)))
+    let ids: Vec<ObjectId> = objects.iter().map(|object| object.id().clone()).collect();
+    let dropped = source.dropped(&ids).into_iter();
+    let edits: Vec<Edit> = dropped
+        .map(|(id, at)| Edit::Change(id, Field::At(at)))
         .collect();
-    from_below.sort_by(|one, other| one.0.total_cmp(&other.0));
-    let mut edits = Vec::new();
-    let mut level = source.level.clone();
-    for (_, object) in from_below {
-        let now = tickora_level::Source {
-            level: &level,
-            ..source
-        };
-        let Some(fall) = now.fall(object.id()) else {
-            continue;
-        };
-        let mut at = object.at;
-        at[2] = Hundredths::nearest(at[2].to_f64() - fall).unwrap_or(at[2]);
-        edits.push(Edit::Change(object.id().clone(), Field::At(at)));
-        level = project
-            .project()
-            .preview(project.file(), edits.clone())
-            .map_err(|error| error.to_string())?;
-    }
     if edits.is_empty() {
         return Err(nothing_below.to_string());
     }

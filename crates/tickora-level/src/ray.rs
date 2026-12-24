@@ -82,19 +82,32 @@ impl Ray {
         inside.then_some(times)
     }
 
-    pub(crate) fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {
-        let mut closest: Option<f64> = None;
-        for part in &mesh.primitives {
-            for corners in part.indices.chunks_exact(3) {
+    fn meetings(&self, mesh: &Mesh, nearest: f64) -> impl Iterator<Item = f64> {
+        mesh.primitives
+            .iter()
+            .flat_map(|part| part.indices.chunks_exact(3).map(move |of| (part, of)))
+            .filter_map(|(part, corners)| {
                 let corners =
                     [0, 1, 2].map(|corner| part.positions[corners[corner] as usize].map(f64::from));
-                let met = self.meets_triangle(corners).filter(|t| *t >= nearest);
-                if let Some(t) = met {
-                    closest = Some(closest.map_or(t, |known| known.min(t)));
-                }
-            }
-        }
-        closest
+                self.meets_triangle(corners)
+            })
+            .filter(move |times| *times >= nearest)
+    }
+
+    pub(crate) fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {
+        self.meetings(mesh, nearest).min_by(f64::total_cmp)
+    }
+
+    pub(crate) fn meets_mesh_before(&self, mesh: &Mesh, nearest: f64, farthest: f64) -> bool {
+        self.meetings(mesh, nearest).any(|times| times < farthest)
+    }
+
+    pub(crate) fn meets_ball_before(&self, centre: Vec3, radius: f64, farthest: f64) -> bool {
+        let to_centre = minus(centre, self.from);
+        let length = dot(self.step, self.step);
+        let nearest = dot(to_centre, self.step) / length;
+        let off = minus(centre, self.at(nearest));
+        dot(off, off) <= radius * radius && nearest - radius / length.sqrt() < farthest
     }
 }
 
