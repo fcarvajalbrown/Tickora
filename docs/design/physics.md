@@ -4,7 +4,7 @@
 
 ## Felipe's answers so far
 
-- **Solver:** our own fixed-point one, on condition that a wide web search on it (64 searches) comes first. Felipe then left the decision to what the research shows, with building to follow. If it points to a floating-point engine, work stops for him, because that needs a new ADR.
+- **Solver:** he chose our own fixed-point one if the web research supported it, and left the final call to that research. It points to porting `fixed3d`, a fixed-point Box3D, to Rust instead of starting from nothing; see `docs/research/physics-solver.md`. The sections below still describe the older plan until the shapes research is in.
 - **Shapes:** every collision shape Unreal Engine supports, not only boxes, after a second wide search (128 searches). The shapes part of this document is out of date until it is rewritten from that.
 - **Where first:** the small `rooms` game, then a review with Felipe, and only then the mine.
 - **How much belongs to 1.0:** open. It is part of a larger discussion on making Tickora as usable as Unreal Engine 4, Blueprints included.
