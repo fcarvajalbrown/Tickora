@@ -70,3 +70,10 @@
 - 1.0.0: remap any key, text size, colour-blind modes, less camera shake and head movement. An easier creature mode is not an engine feature for now.
 
 The ROADMAP order gets its own set of questions, when Felipe says he is ready.
+
+## Saves, change while running, controllers, crashes (1.0.0)
+
+- The engine saves the whole world in one call; a game only chooses when.
+- Everything except Rust updates while the game runs. A Rust change rebuilds and returns to the same moment.
+- Any controller, plus Steam Input.
+- A crash leaves a report folder with log, PC details and session. Nothing is sent.
