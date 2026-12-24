@@ -428,6 +428,12 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Key that stops Play | none, Shift+Esc | Shift+Esc, because Esc belongs to the game | `STOP` in `crates/tickora-editor/src/app.rs` and `takes` in `src/play.rs` |
 | A change to the level while playing | shown at once, at the next Play | at the next Play; showing it at once is written in the design as later work, and no step has it | `run_game` in `crates/tickora-editor/src/app.rs` |
 | A project that is not the game's own | refused with the reason, played with the game's own models | refused | `LinkedGame::plays` in `crates/tickora-editor/src/game.rs` |
+| Name of the option that makes the editor's program the game | `--play` as the design wrote, `--game` | `--game`, first word only: `--play TICKS` already belongs to `--picture` | `AS_THE_GAME` in `crates/tickora-editor/src/apart.rs` |
+| Button for the separate window | a second button beside Play, a list on the Play button as in Unreal | a second button, as the design says, with Alt+Shift+P | `Act::PlayApart` in `crates/tickora-editor/src/app.rs` |
+| How the editor stops the separate game | end it by force, close its input so it saves and ends, a network link | close its input; force after 3 seconds. The game also ends when the editor dies | `crates/tickora-app/src/leash.rs`, `ask_to_end` in `crates/tickora-editor/src/apart.rs` |
+| Closing the editor while the separate game runs | the game ends too, it goes on, ask first | it ends too and is saved, so nothing is left running | `Drop for Apart` in `crates/tickora-editor/src/apart.rs` |
+| How many games at once | one, one in the view and one in a window, any number | one | `what_to_play` in `crates/tickora-editor/src/app.rs` |
+| What `--headless` plays | a number of ticks without keys, keys from a file | `--ticks N` without keys; `--replay` already plays keys with no window | `play_unseen` in `crates/tickora-app/src/run.rs` |
 
 ## Physics after steps 7 to 17
 
