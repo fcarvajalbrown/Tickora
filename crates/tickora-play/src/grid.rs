@@ -658,6 +658,12 @@ mod tests {
                 after.floor_height(centre.x, centre.y),
                 before.floor_height(centre.x, centre.y)
             );
+            for other in before.tiles().map(|tile| before.centre(tile)) {
+                assert_eq!(
+                    after.line_clear(&centre, &other),
+                    before.line_clear(&centre, &other)
+                );
+            }
         }
         let left = after.centre(Tile::new(0, 0));
         assert_eq!(left.y, Fx::from_int(-300));
