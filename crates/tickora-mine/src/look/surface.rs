@@ -3,7 +3,7 @@ use std::sync::Arc;
 use tickora_assets::{AssetSet, Embedded};
 use tickora_render::{Fog, Image, Mesh, MeshInstance, PointLight, Rotator};
 
-use super::gallery::Normals;
+use super::gallery::{Normals, VAULT_CROWN_CM};
 use super::{Eye, Frame, tile_under};
 use crate::grid::{Grid, Tile};
 use crate::power::DOOR_TUNING;
@@ -21,6 +21,7 @@ const DUSK_FOG: Fog = Fog {
 };
 const ARCH_X_CM: f64 = -600.0;
 const ARCH_CROWN_CM: f64 = 400.0;
+const LEVEL_VAULT_X_CM: f64 = -300.0;
 const LANDING_EDGE_X_CM: f64 = -1_200.0;
 const LANDING_CM: f64 = 500.0;
 const NEARBY_CM: f64 = 130.0;
@@ -239,6 +240,13 @@ pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
     let near = f64::from(grid.origin_row() - tile.row) * size;
     let far = near + size;
     let [x, _, z] = eye.location;
+    if x < LANDING_EDGE_X_CM && near >= LEVEL_VAULT_X_CM {
+        let fall = (z - LANDING_CM) / (LANDING_EDGE_X_CM - x);
+        let past_the_landing = LANDING_CM - fall * (LEVEL_VAULT_X_CM - LANDING_EDGE_X_CM);
+        if past_the_landing >= VAULT_CROWN_CM {
+            return true;
+        }
+    }
     if x < ARCH_X_CM && near >= ARCH_X_CM && z > ARCH_CROWN_CM {
         let fall = (z - ARCH_CROWN_CM) / (ARCH_X_CM - x);
         return near > x + z / fall;
@@ -246,7 +254,12 @@ pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
     if x > ARCH_X_CM && far <= LANDING_EDGE_X_CM {
         let over_the_landing = (LANDING_CM - z) / (x - LANDING_EDGE_X_CM);
         let under_the_arch = (ARCH_CROWN_CM - z) / (x - ARCH_X_CM);
-        return over_the_landing >= under_the_arch;
+        let under_the_vault = if x > LEVEL_VAULT_X_CM {
+            (VAULT_CROWN_CM - z) / (x - LEVEL_VAULT_X_CM)
+        } else {
+            f64::INFINITY
+        };
+        return over_the_landing >= under_the_arch.min(under_the_vault);
     }
     false
 }
@@ -353,6 +366,30 @@ impl Frame<'_> {
                     cast_specular: true,
                 });
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::look::eye_at;
+
+    #[test]
+    fn the_shed_and_the_gallery_are_drawn_from_the_stair_and_not_from_each_other() {
+        let grid = Grid::mine();
+        let shed = Tile::new(28, 3);
+        let gallery = Tile::new(20, 3);
+        let stair = Tile::new(24, 3);
+        let looking_back = |row: f64| eye_at(&grid, (row, 3.0), 180.0, 0.0);
+        assert!(!hidden(&grid, looking_back(25.0), shed));
+        assert!(!hidden(&grid, looking_back(22.6), shed));
+        let looking_down = |row: f64| eye_at(&grid, (row, 3.0), 0.0, 0.0);
+        assert!(hidden(&grid, looking_down(30.0), gallery));
+        assert!(!hidden(&grid, looking_down(24.0), gallery));
+        for row in [21.5, 21.0, 20.0, 19.3, 17.0] {
+            assert!(hidden(&grid, looking_back(row), shed), "{row}");
+            assert!(!hidden(&grid, looking_back(row), stair), "{row}");
         }
     }
 }

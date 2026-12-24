@@ -56,6 +56,7 @@ const BEHIND_MARGIN_CM: f64 = 260.0;
 const SIDE_MARGIN_CM: f64 = 340.0;
 const WEDGE_SLOPE: f64 = 1.2;
 const STEEP_PITCH: f64 = 35.0;
+const STEEP_REACH_CM: f64 = 600.0;
 
 const WRECK_AT: [f64; 3] = [30.0, 0.0, 42.0];
 const WRECK_TURN: [f64; 3] = [0.0, 62.0, 80.0];
@@ -132,13 +133,10 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         spots: Vec::new(),
     };
     let lamps = lamps_by_distance(mine.grid(), &seen, eye);
-    let casting: Vec<Tile> = match generator.running {
-        true => lamps.iter().take(SHADOWED_LAMPS).copied().collect(),
-        false => Vec::new(),
-    };
+    let casting = casting_lamps(&lamps, generator);
     let mut shown = Vec::new();
     for tile in mine.grid().tiles() {
-        let in_view = seen.contains(&tile) && frame.in_view(tile);
+        let in_view = seen.contains(&tile) && in_view(mine.grid(), eye, tile);
         if in_view {
             shown.push(tile);
         }
@@ -178,7 +176,8 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         camera: eye.camera(),
     };
     let monster = mine.location(mine.monster());
-    if seen.contains(&mine.grid().tile_at(monster.x, monster.y)) {
+    let lair = mine.grid().tile_at(monster.x, monster.y);
+    if seen.contains(&lair) && monster_shows(mine.grid(), eye, &casting, lair) {
         creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
     }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
@@ -218,18 +217,6 @@ struct Frame<'a> {
 impl Frame<'_> {
     fn grid(&self) -> &Grid {
         self.mine.grid()
-    }
-
-    fn in_view(&self, tile: Tile) -> bool {
-        if self.eye.pitch.abs() > STEEP_PITCH {
-            return true;
-        }
-        let [x, y] = centre(self.grid(), tile);
-        let (dx, dy) = (x - self.eye.location[0], y - self.eye.location[1]);
-        let (sin, cos) = self.eye.yaw.to_radians().sin_cos();
-        let forward = dx * cos + dy * sin;
-        let side = dy * cos - dx * sin;
-        forward > -BEHIND_MARGIN_CM && side.abs() < forward.max(0.0) * WEDGE_SLOPE + SIDE_MARGIN_CM
     }
 
     fn place(&mut self, mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64) {
@@ -296,7 +283,7 @@ impl Frame<'_> {
             } else {
                 0.0
             };
-            if self.in_view(tile) {
+            if in_view(self.grid(), self.eye, tile) {
                 self.place(&assets.gallery.lamp, [x, y, top], 0.0);
                 let bulb = if generator.running {
                     let shine = power.max(0.05);
@@ -412,6 +399,38 @@ impl Frame<'_> {
             }
         }
     }
+}
+
+fn in_view(grid: &Grid, eye: Eye, tile: Tile) -> bool {
+    let [x, y] = centre(grid, tile);
+    let (dx, dy) = (x - eye.location[0], y - eye.location[1]);
+    if eye.pitch.abs() > STEEP_PITCH && dx.hypot(dy) < STEEP_REACH_CM {
+        return true;
+    }
+    let (sin, cos) = eye.yaw.to_radians().sin_cos();
+    let forward = dx * cos + dy * sin;
+    let side = dy * cos - dx * sin;
+    forward > -BEHIND_MARGIN_CM && side.abs() < forward.max(0.0) * WEDGE_SLOPE + SIDE_MARGIN_CM
+}
+
+fn monster_shows(grid: &Grid, eye: Eye, casting: &[Tile], lair: Tile) -> bool {
+    let lights_the_view = |lamp: &Tile| {
+        let [x, y] = centre(grid, *lamp);
+        let (sin, cos) = eye.yaw.to_radians().sin_cos();
+        let forward = (x - eye.location[0]) * cos + (y - eye.location[1]) * sin;
+        forward > -LAMP_RADIUS_CM - BEHIND_MARGIN_CM
+    };
+    in_view(grid, eye, lair)
+        || casting
+            .iter()
+            .any(|lamp| lights_the_view(lamp) && shades(grid, &[*lamp], lair))
+}
+
+fn casting_lamps(lamps: &[Tile], generator: Generator) -> Vec<Tile> {
+    if !generator.running {
+        return Vec::new();
+    }
+    lamps.iter().take(SHADOWED_LAMPS).copied().collect()
 }
 
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {
@@ -673,27 +692,54 @@ mod tests {
         };
         let mut most = 0;
         let mut most_outside = 0;
+        let mut most_with_the_monster = 0;
         let grid = mine.grid();
+        let count = |instances: &[MeshInstance]| -> usize {
+            instances
+                .iter()
+                .map(|instance| instance.mesh.triangle_count())
+                .sum()
+        };
         for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
-            for heading in 0..8 {
-                let view = upright(grid, tile, f64::from(heading) * 45.0);
-                let scene = staged(&mine, 0, view, generator, true);
+            for (heading, pitch) in (0..8).flat_map(|h| [-40.0, 0.0, 40.0].map(|p| (h, p))) {
+                let view = Eye {
+                    pitch,
+                    ..upright(grid, tile, f64::from(heading) * 45.0)
+                };
+                let mut scene = staged(&mine, 0, view, generator, true);
+                scene
+                    .instances
+                    .retain(|instance| !instance.mesh.name.starts_with("monster"));
+                let triangles = count(&scene.instances);
+                most = most.max(triangles);
+                let mut seen = tiles_in_sight(grid, view);
+                seen.retain(|seen| !surface::hidden(grid, view, *seen));
+                let casting = casting_lamps(&lamps_by_distance(grid, &seen, view), generator);
+                let monster_can_show = seen.iter().any(|&lair| {
+                    !grid.on_surface(lair) && monster_shows(grid, view, &casting, lair)
+                });
+                if monster_can_show {
+                    creature::appear(&mut scene, &creature::Body::of(&mine, 0, view.location));
+                    let crowded = count(&scene.instances);
+                    assert!(crowded > triangles);
+                    most_with_the_monster = most_with_the_monster.max(crowded);
+                }
                 scene
                     .light_bytes(&scene.camera, ShadowQuality::default())
                     .unwrap();
-                let triangles: usize = scene
-                    .instances
-                    .iter()
-                    .map(|instance| instance.mesh.triangle_count())
-                    .sum();
-                most = most.max(triangles);
                 if grid.on_surface(tile) {
                     most_outside = most_outside.max(triangles);
                 }
             }
         }
-        println!("the heaviest frame has {most} triangles, {most_outside} above ground");
+        println!(
+            "the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view"
+        );
         assert!(most < 25_000, "{most} triangles");
+        assert!(
+            most_with_the_monster < 25_000,
+            "{most_with_the_monster} triangles with the monster"
+        );
     }
 
     #[test]
