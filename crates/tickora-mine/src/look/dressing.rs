@@ -320,8 +320,7 @@ impl Plan<'_> {
     }
 
     fn walled(&self, tile: Tile, side: usize) -> bool {
-        let next = tile.neighbours()[side];
-        self.grid.is_rock(next)
+        self.grid.is_rock(tile.neighbours()[side])
     }
 
     fn dressed_tiles(&self) -> Vec<Tile> {
