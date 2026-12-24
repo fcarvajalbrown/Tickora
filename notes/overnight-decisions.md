@@ -412,5 +412,5 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 - **Which demo becomes the game: later.** First two auditors, in the role of a publisher, play both.
 - **The editor window, first time in his hands:** no new terminal can be opened, the middle mouse button neither pans nor turns the view, a right click in the view does nothing, and a click on the version shows nothing.
 - **The editor's look is number 2, ash,** because the yellow of canary can be confused with the selection box.
-- **Decision records 0005 to 0008 are accepted:** the editor in 1.0.0, one file for each level, our own physics solver, Rust 1.96. They hold only what he had already decided.
+- **Decision records 0005 to 0012 are accepted:** the editor in 1.0.0, one file for each level, our own physics solver, Rust 1.96, Blueprints as text, separate levels, metal and roughness, behaviour trees. They hold only what he had already decided.
 - **Five strangers test the game too, and a first-time player survives 4 to 7 chapters of 10.**
