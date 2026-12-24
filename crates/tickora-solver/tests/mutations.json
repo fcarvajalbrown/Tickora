@@ -2382,10 +2382,10 @@
     "new": "if length_squared(axis) < fix!(0.0) {"
   },
   {
-    "name": "step 18: comparison, the nearest point moves the capsule side",
+    "name": "step 18: comparison, the point nearest a capsule is halved elsewhere",
     "file": "src/manifold/triangle.rs",
-    "old": "                sub(distance_output.point_a, mul_sv(radius, delta)),\n                distance_output.point_b,",
-    "new": "                distance_output.point_a,\n                sub(distance_output.point_b, mul_sv(radius, delta)),"
+    "old": "mul_sv(\n            fix!(0.5),\n            add(\n                sub(distance_output.point_a, mul_sv(radius, delta)),\n                distance_output.point_b,\n            ),\n        )",
+    "new": "lerp(\n            distance_output.point_a,\n            mul_sub(distance_output.point_b, radius, delta),\n            fix!(0.5),\n        )"
   },
   {
     "name": "step 18: comparison, an edge contact is halved elsewhere",

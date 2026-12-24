@@ -28,7 +28,7 @@ Not ported, on purpose: the 64-bit fast path of the edge test (`b3TestEdgePair64
 
 ## Wrong changes
 
-28 are named `step 18: `. The first run caught 21. Five tests were added for the other seven, which were run again and are caught. The 21 were not run again after that; only tests were added. Two older ones, `lower half: face support takes the nearest point` and `lower half: edge axis is taken from the wrong end`, got new texts and are caught.
+28 are named `step 18: `. The first run caught 21. Five tests were added for the other seven, which were run again and are caught. All 28 were run again after the comparison with the C and are caught. Two older ones, `lower half: face support takes the nearest point` and `lower half: edge axis is taken from the wrong end`, got new texts and are caught.
 
 ## Not settled
 

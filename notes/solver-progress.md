@@ -106,7 +106,7 @@ Worlds are compared at every tick by a hash of all positions, rotations, speeds,
 
 **Differences found and corrected.** Before, 1,114 of 60,000 triangle cases differed, 19 of 50 worlds on meshes and 42 of 50 on height fields. All were in code taken from Rust that step 19 had still to compare:
 
-- `build_triangle_and_capsule_edge_contact` and `collide_triangle_and_capsule` took the radius off the wrong point before halving.
+- `build_triangle_and_capsule_edge_contact` and `collide_triangle_and_capsule` halved between the two points in another way than the C, which rounds differently by one step.
 - `query_triangle_and_hull_edges` and the kept edge pair of `collide_triangle_and_hull` compared rounded products. They now use exact signs and `arc_crossing_axis`, as the C does.
 - `compute_mesh_manifolds` sorted the triangles under a ball with another sort, so equally near triangles came in another order. `contact/closest_first.rs` is the sort of the C.
 - Two sign tests, in `query_triangle_and_capsule_edges` and `collide_triangle_and_sphere`, were corrected by reading. No case notices them: with the old text the 60,000 triangle cases of seed 1 are equal too.
@@ -189,9 +189,9 @@ Both findings were real and are fixed.
 
 ## Checked on Windows
 
-After step 18: all tests of `tickora-solver` in debug (678 pass) and release (676 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). Of the wrong changes, the 28 named `step 18` and two older ones with new texts were run; all are caught.
+After the comparison with the C: all tests of `tickora-solver` in debug and release (677 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). `test_port_box3d.py`, `test_compare_box3d.py` and `test_mutation_check.py` pass. All 33 wrong changes named `step 18` are caught, five of them new and caught only by `tests/box3d.rs`.
 
-Not run after step 18: the other wrong changes, `test_port_box3d.py`, the full workspace tests, Linux, frame time.
+Not run after step 18: the wrong changes of other steps, the full workspace tests, Linux, frame time.
 
 ## Checked on Linux
 
