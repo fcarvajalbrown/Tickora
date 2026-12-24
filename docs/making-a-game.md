@@ -35,7 +35,13 @@ cargo test --release
 
 ## 3. Change the map
 
-Open `assets/layout.txt`. Each character is a 2 m square, and `README.md` lists what they mean. Turn some `#` into `.` and run the game again. Nothing has to be compiled.
+Open `levels/cellar.level.json` and find `rows`. Each character is a 2 m square, and `README.md` lists what they mean. Turn some `#` into `.` and run the game again. Nothing has to be compiled.
+
+The lamps and the fog are in the same file. To begin from nothing instead, start the second level, an empty room:
+
+```
+cargo run --release -- --start empty_room
+```
 
 If the map has a mistake, the game stops and says which: a missing start, a second door, an unknown character. `cargo test --release` also checks that there is a way out, that the door is in it, and that the creature can reach the start once the door is open. The creature may start behind the door.
 
@@ -50,7 +56,7 @@ Open `src/tuning.rs`. Good ones to start with:
 - `hunt_cm_per_tick` in `CREATURE`: 6.5 cm a tick is slower than running and faster than walking
 - `sight_lit_cm`: how far it sees you in the light
 
-The look of the place is at the top of `src/look.rs`: fog, lamp colour and strength, the light from the hatch.
+The lamp in the player's hand and the light from the hatch are at the top of `src/look.rs`. The fog and the hanging lamps are in the level.
 
 ## 5. See and hear it without playing
 
@@ -113,7 +119,7 @@ python -I tools/package/package.py ../drowned-chapel
 python -I tools/package/smoke.py ../drowned-chapel/target/package/drowned-chapel-0.1.0-windows-x86_64.zip
 ```
 
-The first command writes one archive for the system you are on, with the game, its tool server, `assets`, a readme with the controls, the credits and the third-party notices. The second unpacks it elsewhere and runs it without a window. [packaging.md](packaging.md) says what else is in it and where the game keeps its files. The icon is `icon.ico`; put your own there.
+The first command writes one archive for the system you are on, with the game, its tool server, `assets`, `levels`, a readme with the controls, the credits and the third-party notices. The second unpacks it elsewhere and runs it without a window. [packaging.md](packaging.md) says what else is in it and where the game keeps its files. The icon is `icon.ico`; put your own there.
 
 ## How it is put together
 
@@ -125,6 +131,8 @@ The first command writes one archive for the system you are on, with the game, i
 | `tickora-render` | Drawing |
 | `tickora-audio` | Sound |
 | `tickora-assets` | Loading `assets/` |
+| `tickora-project` | Reading `tickora.json` and the levels |
+| `tickora-level` | The lights, meshes and fog of a level, ready to draw |
 | `tickora-mcp` | The tool server and the scenario runner |
 
 The rules are one type, `Cellar`, with two traits. `Sim` steps it and hashes its state. `Playable` says how to start, draw and hear it, and with that `GameHost` serves it to the tools. `Game`, in `src/game.rs`, puts it in a window.

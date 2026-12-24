@@ -37,6 +37,10 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 - Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture. `area` and `start` have no shape by design, so they give no warning; `tiles`, `prefab` and kinds that are not known do.
 - `Lens::from_outside` stands far enough away that every mesh, area and place is in the picture, whatever its shape and field of view.
 
+## In a game
+
+A game that draws its own scene takes a level apart with the same `Source`. `Source::parts` gives the meshes, point lights and spot lights with the id of each, in the order of the ids, and warnings in words. `Source::empty_scene` gives a scene with the settings of the world, the materials and the textures. The game in `templates/starter` does this in `src/level.rs` and `src/look.rs`.
+
 ## What is found
 
 - `under` gives everything below a pixel, the nearest first, with the point where it was met. `object_at` gives the first.

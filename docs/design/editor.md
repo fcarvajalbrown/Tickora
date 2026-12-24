@@ -115,8 +115,8 @@ A kind is a table: name, settings, and for each setting its type, unit, limits, 
 
 | Today | In a level | When |
 | --- | --- | --- |
-| The starter's `layout.txt` | One `tiles` object holding the same rows of text. `Grid` parses them with the game's own legend | Step 13 |
-| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Step 13 |
+| The starter's `layout.txt` | One `tiles` object in `levels/cellar.level.json` holding the rows of text. `Grid` parses them with the game's own legend. Its lamps are light objects, no longer letters | Done, step 13 |
+| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Done, step 13 |
 | `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
 | `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
 | `collision.json` from the physics design | A `collision` setting on `mesh` objects and shape objects; `tools/collision_build` reads the level | With physics step 23 |

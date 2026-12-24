@@ -3,6 +3,7 @@ pub mod cellar;
 pub mod command;
 pub mod game;
 pub mod layout;
+pub mod level;
 pub mod look;
 pub mod parts;
 pub mod sounds;

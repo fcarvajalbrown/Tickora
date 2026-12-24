@@ -3063,8 +3063,10 @@ dependencies = [
  "tickora-assets",
  "tickora-audio",
  "tickora-core",
+ "tickora-level",
  "tickora-mcp",
  "tickora-play",
+ "tickora-project",
  "tickora-render",
  "winresource",
 ]

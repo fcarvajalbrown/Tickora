@@ -14,8 +14,10 @@ tickora-app = { path = "../../crates/tickora-app" }
 tickora-assets = { path = "../../crates/tickora-assets" }
 tickora-audio = { path = "../../crates/tickora-audio" }
 tickora-core = { path = "../../crates/tickora-core" }
+tickora-level = { path = "../../crates/tickora-level" }
 tickora-mcp = { path = "../../crates/tickora-mcp" }
 tickora-play = { path = "../../crates/tickora-play" }
+tickora-project = { path = "../../crates/tickora-project" }
 tickora-render = { path = "../../crates/tickora-render" }
 
 [build-dependencies]

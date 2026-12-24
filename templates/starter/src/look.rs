@@ -5,13 +5,14 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_play::{Charge, Grid, Mover, Stalker, Tile};
 use tickora_render::{
-    Bloom, Fog, Image, MeshInstance, PerspectiveCamera, PointLight, Post, Rotator, Scene3,
-    ShadowResolution, SpotLight,
+    Image, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution,
+    SpotLight,
 };
 
 use crate::assets::ASSETS;
 use crate::cellar::Cellar;
-use crate::layout::{BULB, DOOR, EXIT, STACK};
+use crate::layout::{DOOR, EXIT, STACK};
+use crate::level::Plan;
 use crate::parts::{Door, Gait, Outcome, Player};
 use crate::tuning;
 
@@ -19,10 +20,7 @@ const EYE_CM: f64 = 165.0;
 const HEAD_CM: f64 = 172.0;
 const FIELD_OF_VIEW: f64 = 78.0;
 const BACKGROUND: [u8; 4] = [1, 1, 2, 255];
-const AMBIENT: [f32; 3] = [0.0022, 0.0026, 0.0032];
-const FOG: [f32; 3] = [0.0035, 0.004, 0.0045];
-const FOG_DENSITY: f32 = 0.9;
-const FOG_END_CM: f64 = 2_200.0;
+const DARKEST_AMBIENT: f32 = 1e-6;
 
 const LAMP_COLOR: [f32; 3] = [1.0, 0.62, 0.3];
 const LAMP_BEAM: f32 = 9.0;
@@ -32,12 +30,10 @@ const LAMP_SPILL: f32 = 0.8;
 const LAMP_SPILL_CM: f64 = 420.0;
 const LAMP_AT: [f64; 3] = [12.0, 26.0, -24.0];
 
-const BULB_COLOR: [f32; 3] = [1.0, 0.72, 0.4];
-const BULB_LIGHT: f32 = 4.6;
-const BULB_CM: f64 = 640.0;
 const BULB_HEIGHT_CM: f64 = 198.0;
-const MOST_BULBS: usize = 12;
-const BULBS_WITH_SHADOWS: usize = 2;
+const STRAIGHT_DOWN: f64 = -90.0;
+const MOST_LEVEL_LIGHTS: usize = 12;
+const LEVEL_LIGHTS_WITH_SHADOWS: usize = 2;
 
 const SKY_COLOR: [f32; 3] = [0.5, 0.68, 1.0];
 const SKY_LIGHT: f32 = 8.0;
@@ -61,7 +57,7 @@ pub struct Eye {
     pub at: [f64; 2],
     pub yaw: f64,
     pub pitch: f64,
-    pub creature: [f64; 2],
+    pub creature: Option<[f64; 2]>,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
@@ -70,7 +66,7 @@ pub fn eye(cellar: &Cellar) -> Eye {
         at: flat(cellar.player()),
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
-        creature: flat(cellar.creature()),
+        creature: cellar.creature().map(flat),
     }
 }
 
@@ -79,9 +75,9 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     let ended = cellar.player::<Player>();
     let mut at = [eye.at[0], eye.at[1], EYE_CM];
     let mut facing = Rotator::new(eye.pitch, eye.yaw, 0.0);
-    if ended.outcome == Outcome::Caught {
+    if let (Outcome::Caught, Some(creature)) = (ended.outcome, eye.creature) {
         let fallen = (f64::from(ended.ended_ticks) / 50.0).min(1.0).powi(2);
-        let to = [eye.creature[0] - at[0], eye.creature[1] - at[1]];
+        let to = [creature[0] - at[0], creature[1] - at[1]];
         at[2] -= 95.0 * fallen;
         facing = Rotator::new(
             (HEAD_CM - at[2]).atan2(to[0].hypot(to[1])).to_degrees() * fallen,
@@ -90,45 +86,26 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         );
     }
     let camera = PerspectiveCamera::new(at, facing, FIELD_OF_VIEW).expect("the eye is finite");
-    let mut scene = Scene3 {
-        background: BACKGROUND,
-        ambient: AMBIENT,
-        exposure: 1.5,
-        fog: Fog {
-            end: FOG_END_CM,
-            density: FOG_DENSITY,
-            color: FOG,
-            ..Fog::default()
-        },
-        post: Post {
-            bloom: Bloom {
-                strength: 0.6,
-                threshold: 3.0,
-                ..Bloom::default()
-            },
-            grain: 0.05,
-            vignette: 0.45,
-            saturation: 0.85,
-        },
-        materials: assets.materials.clone(),
-        tick,
-        ..Scene3::new(camera)
-    };
-    scene.textures = assets
-        .textures
-        .iter()
-        .map(|(name, texture)| (name.clone(), texture.image.clone()))
-        .collect();
+    let plan = cellar.plan();
+    let mut scene = plan.empty_scene(camera);
+    scene.background = BACKGROUND;
+    scene.tick = tick;
     scene.textures.insert("void".to_string(), BLACK.clone());
-    build_rooms(&mut scene, assets, cellar.grid());
+    if plan.has_letters {
+        build_rooms(&mut scene, assets, cellar.grid());
+    }
     hang_door(&mut scene, assets, cellar);
     for (_, at) in cellar.flasks() {
         let [x, y] = flat(&at);
         put(&mut scene, assets, "flask", [x, y, 0.0], 30.0);
     }
-    pose_creature(&mut scene, assets, cellar, eye.creature, tick);
+    if let Some(creature) = eye.creature {
+        pose_creature(&mut scene, assets, cellar, creature, tick);
+    }
+    let meshes = plan.parts().meshes.iter();
+    scene.instances.extend(meshes.map(|(_, mesh)| mesh.clone()));
     light_lamp(&mut scene, cellar, tick);
-    light_bulbs(&mut scene, assets, cellar.grid(), tick);
+    light_level(&mut scene, assets, plan, tick);
     light_exit(&mut scene, assets, cellar.grid());
     scene
 }
@@ -189,7 +166,9 @@ fn toward_walls(grid: &Grid, tile: Tile) -> f64 {
 
 fn hang_door(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar) {
     let grid = cellar.grid();
-    let tile = grid.marked(DOOR)[0];
+    let (Some(door), Some(tile)) = (cellar.door::<Door>(), grid.marked(DOOR).pop()) else {
+        return;
+    };
     let beside = Tile {
         column: tile.column + 1,
         ..tile
@@ -197,7 +176,7 @@ fn hang_door(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar) {
     let yaw: f64 = if grid.cell(beside) == b'#' { 0.0 } else { 90.0 };
     let [x, y] = flat(&grid.centre(tile));
     put(scene, assets, "doorway", [x, y, 0.0], yaw);
-    let swung = f64::from(cellar.door::<Door>().swing) / f64::from(tuning::DOOR_SWING_TICKS);
+    let swung = f64::from(door.swing) / f64::from(tuning::DOOR_SWING_TICKS);
     let open = DOOR_OPENS_TO * swung * swung * (3.0 - 2.0 * swung);
     let (sin, cos) = yaw.to_radians().sin_cos();
     for (side, leaf_yaw) in [(1.0, open), (-1.0, 180.0 - open)] {
@@ -217,8 +196,10 @@ fn pose_creature(
     [x, y]: [f64; 2],
     tick: u64,
 ) {
-    let gait: &Gait = cellar.creature();
-    let stalker: &Stalker = cellar.creature();
+    let (Some(gait), Some(stalker)) = (cellar.creature::<Gait>(), cellar.creature::<Stalker>())
+    else {
+        return;
+    };
     let length = f64::from(tuning::CREATURE.stride_cm);
     let through = f64::from(gait.steps) + stalker.stride.to_f64() / length;
     let step = (through * std::f64::consts::PI).sin();
@@ -289,36 +270,44 @@ fn light_lamp(scene: &mut Scene3, cellar: &Cellar, tick: u64) {
     ));
 }
 
-fn light_bulbs(scene: &mut Scene3, assets: &AssetSet, grid: &Grid, tick: u64) {
+fn light_level(scene: &mut Scene3, assets: &AssetSet, plan: &Plan, tick: u64) {
     let eye = scene.camera.location;
-    let away = |at: &[f64; 2]| (at[0] - eye[0]).hypot(at[1] - eye[1]);
-    let mut bulbs: Vec<(usize, [f64; 2])> = grid
-        .marked(BULB)
-        .into_iter()
-        .map(|tile| flat(&grid.centre(tile)))
-        .enumerate()
-        .collect();
-    bulbs.sort_by(|(_, a), (_, b)| away(a).total_cmp(&away(b)));
-    for (nearest, (number, [x, y])) in bulbs.into_iter().take(MOST_BULBS).enumerate() {
-        let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
-        put(scene, assets, "bulb", [x, y, 0.0], 0.0);
-        glow(scene, assets, "bulb_glow", [x, y, 0.0], BULB_COLOR, 5.0);
-        scene.spots.push(SpotLight {
-            color: BULB_COLOR,
-            intensity: BULB_LIGHT * bright as f32,
-            attenuation_radius: BULB_CM,
-            falloff_pow: 1.6,
-            fov: 138.0,
-            cast_shadows: nearest < BULBS_WITH_SHADOWS,
-            shadow_resolution: ShadowResolution::Medium,
-            haze: 0.03,
-            ..SpotLight::new([x, y, BULB_HEIGHT_CM], Rotator::new(-90.0, 0.0, 0.0))
-        });
+    let away = |[x, y, _]: [f64; 3]| (x - eye[0]).hypot(y - eye[1]);
+    let parts = plan.parts();
+    let mut points: Vec<&PointLight> = parts.points.iter().map(|(_, light)| light).collect();
+    points.sort_by(|a, b| away(a.location).total_cmp(&away(b.location)));
+    let nearest = points.into_iter().take(MOST_LEVEL_LIGHTS);
+    scene.lights.extend(nearest.cloned());
+
+    let mut spots: Vec<&SpotLight> = parts.spots.iter().map(|(_, light)| light).collect();
+    spots.sort_by(|a, b| {
+        let ([ax, ay, _], [bx, by, _]) = (a.location, b.location);
+        bx.total_cmp(&ax).then(ay.total_cmp(&by))
+    });
+    let mut spots: Vec<(usize, &SpotLight)> = spots.into_iter().enumerate().collect();
+    spots.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
+    let mut shadows_left = LEVEL_LIGHTS_WITH_SHADOWS;
+    for (number, light) in spots.into_iter().take(MOST_LEVEL_LIGHTS) {
+        let mut light = light.clone();
+        light.cast_shadows &= shadows_left > 0;
+        shadows_left -= usize::from(light.cast_shadows);
+        if light.rotation.pitch == STRAIGHT_DOWN {
+            let [x, y, z] = light.location;
+            let at = [x, y, z - BULB_HEIGHT_CM];
+            let bright = 1.0 - 0.45 * flicker(tick, number as u64 + 11).powi(6);
+            light.intensity *= bright as f32;
+            put(scene, assets, "bulb", at, 0.0);
+            glow(scene, assets, "bulb_glow", at, light.color, 5.0);
+        }
+        scene.spots.push(light);
     }
 }
 
 fn light_exit(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
-    let [x, y] = flat(&grid.centre(grid.marked(EXIT)[0]));
+    let Some(exit) = grid.marked(EXIT).pop() else {
+        return;
+    };
+    let [x, y] = flat(&grid.centre(exit));
     glow(scene, assets, "hatch_sky", [x, y, 0.0], SKY_COLOR, 5.0);
     scene.spots.push(SpotLight {
         color: SKY_COLOR,
@@ -368,7 +357,7 @@ fn glow(
     put(scene, assets, mesh, at, 0.0);
     let ambient = scene.ambient;
     if let Some(instance) = scene.instances.last_mut() {
-        let [r, g, b] = [0, 1, 2].map(|i| color[i] * brightness / ambient[i]);
+        let [r, g, b] = [0, 1, 2].map(|i| color[i] * brightness / ambient[i].max(DARKEST_AMBIENT));
         instance.color = Some([r, g, b, 1.0]);
     }
 }

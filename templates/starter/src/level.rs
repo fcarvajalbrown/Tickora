@@ -1,0 +1,210 @@
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, OnceLock};
+
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
+use tickora_level::{Parts, Source};
+use tickora_play::Grid;
+use tickora_play::mover::is_free;
+use tickora_project::folder::PROJECT_FILE;
+use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
+use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Value};
+use tickora_render::{PerspectiveCamera, Scene3};
+
+use crate::assets::{self, ASSETS};
+use crate::layout::{self, START};
+use crate::tuning::{START_YAW, TILE_CM, WALKER};
+
+const FLOOR: &str = "meshes/floor.glb";
+
+static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
+static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
+
+pub struct Plan {
+    pub grid: Grid,
+    pub start: Location,
+    pub facing: i32,
+    pub lamps: Vec<Location>,
+    pub has_letters: bool,
+    level: Level,
+    parts: OnceLock<Parts>,
+}
+
+impl Plan {
+    pub fn read(bytes: &[u8]) -> Result<Plan, String> {
+        let level = Level::read(&KINDS, bytes).map_err(|error| error.to_string())?;
+        Plan::new(level)
+    }
+
+    pub fn new(level: Level) -> Result<Plan, String> {
+        let start = only(&level, "start")?;
+        let (grid, start, facing) = match (only(&level, "tiles")?, start) {
+            (Some(tiles), None) => {
+                let grid = drawn_with_letters(tiles)?;
+                let start = grid.centre(grid.marked(START)[0]);
+                (grid, start, START_YAW)
+            }
+            (None, Some(start)) => {
+                let grid = layout::around(&floors(&level))?;
+                (grid, on_the_ground(start), yaw(start))
+            }
+            (Some(_), Some(start)) => {
+                return Err(format!(
+                    "the letter S already says where the player starts, so {} has to go",
+                    start.id()
+                ));
+            }
+            (None, None) => return Err("the level has no start".to_string()),
+        };
+        if !is_free(&grid, WALKER.half_width_cm, start.x, start.y) {
+            return Err("the player starts inside a wall or beside the floor".to_string());
+        }
+        let lights = level
+            .objects()
+            .filter(|object| matches!(object.kind(), "point_light" | "spot_light"));
+        Ok(Plan {
+            lamps: lights.map(on_the_ground).collect(),
+            has_letters: only(&level, "tiles")?.is_some(),
+            grid,
+            start,
+            facing,
+            level,
+            parts: OnceLock::new(),
+        })
+    }
+
+    pub fn parts(&self) -> &Parts {
+        self.parts.get_or_init(|| {
+            let mut parts = self.source().parts();
+            let tiles = only(&self.level, "tiles").ok().flatten();
+            let tiles = tiles.map(|tiles| tiles.id().to_string());
+            parts
+                .warnings
+                .retain(|warning| tiles.is_none() || warning.object != tiles);
+            for warning in &parts.warnings {
+                eprintln!("{}: {warning}", self.level.name);
+            }
+            parts
+        })
+    }
+
+    pub fn empty_scene(&self, camera: PerspectiveCamera) -> Scene3 {
+        self.source().empty_scene(camera).0
+    }
+
+    fn source(&self) -> Source<'_> {
+        Source {
+            level: &self.level,
+            kinds: &KINDS,
+            assets: &ASSETS,
+            hidden: &NOTHING_HIDDEN,
+        }
+    }
+}
+
+fn only<'a>(level: &'a Level, kind: &str) -> Result<Option<&'a Object>, String> {
+    let mut found = level.objects().filter(|object| object.kind() == kind);
+    let first = found.next();
+    match found.next() {
+        None => Ok(first),
+        Some(second) => Err(format!(
+            "the level can have one object of the kind {kind}, and {} is one too many",
+            second.id()
+        )),
+    }
+}
+
+fn drawn_with_letters(tiles: &Object) -> Result<Grid, String> {
+    let id = tiles.id();
+    if tiles.at != [Hundredths::ZERO; 3] || tiles.turn != [Hundredths::ZERO; 3] {
+        return Err(format!("{id} should stay at 0, 0, 0 and not be turned"));
+    }
+    if tiles.get(&KINDS, "tile") != Some(&Value::Whole(TILE_CM.into())) {
+        return Err(format!("{id}: this game's tiles are {TILE_CM} cm wide"));
+    }
+    let Some(Value::Lines(rows)) = tiles.get(&KINDS, "rows") else {
+        return Err(format!("{id} has no rows"));
+    };
+    layout::parse(&rows.join("\n")).map_err(|error| format!("{id}: {error}"))
+}
+
+fn floors(level: &Level) -> Vec<[i64; 2]> {
+    let floor = Value::Text(FLOOR.to_string());
+    level
+        .objects()
+        .filter(|object| object.get(&KINDS, "mesh") == Some(&floor))
+        .filter(|object| object.at[2] == Hundredths::ZERO)
+        .map(|object| [object.at[0], object.at[1]].map(|part| part.to_fx().floor_to_int()))
+        .collect()
+}
+
+fn on_the_ground(object: &Object) -> Location {
+    let [x, y, _] = object.at.map(Hundredths::to_fx);
+    Location::new(x, y, Fx::ZERO)
+}
+
+fn yaw(object: &Object) -> i32 {
+    object.turn[1].count().rem_euclid(36_000) as i32
+}
+
+fn project() -> PathBuf {
+    assets::find()
+        .and_then(|assets| assets.parent().map(Path::to_path_buf))
+        .unwrap_or_default()
+}
+
+fn file(name: &str) -> String {
+    format!("{LEVEL_FOLDER}{name}{LEVEL_ENDING}")
+}
+
+fn first(names: &[String]) -> Result<Option<String>, String> {
+    let bytes = read(PROJECT_FILE)?;
+    let about = ProjectFile::read(&bytes).map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
+    let Some(wanted) = about.first_level else {
+        return Ok(names.first().cloned());
+    };
+    let found = names.iter().find(|name| file(name) == wanted.as_str());
+    match found {
+        Some(name) => Ok(Some(name.clone())),
+        None => Err(format!(
+            "{PROJECT_FILE} starts with {wanted}, which is not there"
+        )),
+    }
+}
+
+fn read(inside: &str) -> Result<Vec<u8>, String> {
+    let path = project().join(inside);
+    std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
+}
+
+pub fn names() -> Vec<String> {
+    let entries = std::fs::read_dir(project().join(LEVEL_FOLDER));
+    let mut names: Vec<String> = entries
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter_map(|name| name.strip_suffix(LEVEL_ENDING).map(str::to_string))
+        .collect();
+    names.sort();
+    names
+}
+
+pub fn bytes(name: Option<&str>) -> Result<(String, Vec<u8>), String> {
+    let names = names();
+    let name = match name {
+        Some(name) => names.iter().find(|known| *known == name).cloned(),
+        None => first(&names)?,
+    };
+    let file = file(&name.ok_or_else(|| {
+        let known = names.join(", ");
+        format!("there is no such level in {LEVEL_FOLDER}; there is {known}")
+    })?);
+    read(&file).map(|bytes| (file, bytes))
+}
+
+pub fn open(name: Option<&str>) -> Result<Plan, String> {
+    let (file, bytes) = bytes(name)?;
+    Plan::read(&bytes).map_err(|error| format!("{file}: {error}"))
+}

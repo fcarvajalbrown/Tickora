@@ -7,11 +7,13 @@ use tickora_mcp::Playable;
 
 use crate::cellar::Cellar;
 use crate::command::Command;
-use crate::look;
+use crate::layout::EXIT;
 use crate::parts::{Outcome, Player};
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
+use crate::{level, look};
 
-const OPENING: [&str; 2] = ["Get out through the hatch.", "It can hear you."];
+const A_WAY_OUT: &str = "Get out through the hatch.";
+const A_CREATURE: &str = "It can hear you.";
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -37,6 +39,8 @@ const KEYS: [(KeyCode, Key); 8] = [
     (KeyCode::KeyR, Key::Restart),
 ];
 
+type Places = (Location, Option<Location>);
+
 pub struct Window {
     stage: Stage<Cellar>,
     held: Held<Key>,
@@ -44,7 +48,7 @@ pub struct Window {
     walking: (i8, i8),
     running: bool,
     pressed: Vec<Command>,
-    before: [Location; 2],
+    before: Places,
     began: u64,
 }
 
@@ -60,8 +64,25 @@ impl Game for Window {
         Cellar::start(seed)
     }
 
+    fn starts() -> Vec<String> {
+        level::names()
+    }
+
+    fn level(start: Option<&str>) -> Option<Vec<u8>> {
+        level::bytes(start).ok().map(|(_, bytes)| bytes)
+    }
+
+    fn sim_at(seed: u64, start: Option<&str>) -> Result<Cellar, String> {
+        Cellar::at(seed, start)
+    }
+
     fn new(seed: u64, options: &Options) -> Self {
-        let stage = Stage::new(Cellar::start(seed), seed);
+        let start = options.start.as_deref();
+        let cellar = Cellar::at(seed, start).unwrap_or_else(|error| panic!("{error}"));
+        let mut stage = Stage::new(cellar, seed);
+        if let Some(start) = start {
+            stage = stage.started_at(start);
+        }
         Window {
             before: places(stage.sim()),
             stage,
@@ -144,11 +165,12 @@ impl Game for Window {
 
     fn draw(&self, width: u32, height: u32) -> Picture {
         let cellar = self.stage.sim();
-        let [player, creature] = places(cellar);
+        let (player, creature) = places(cellar);
         let part = self.stage.alpha();
         let mut eye = look::eye(cellar);
-        eye.at = look::between(&self.before[0], &player, part);
-        eye.creature = look::between(&self.before[1], &creature, part);
+        eye.at = look::between(&self.before.0, &player, part);
+        let creature = self.before.1.zip(creature);
+        eye.creature = creature.map(|(before, now)| look::between(&before, &now, part));
         if cellar.outcome() == Outcome::Playing {
             let (yaw, pitch) = self.look.pending();
             let most = look::degrees(WALKER.max_pitch);
@@ -213,7 +235,9 @@ impl Window {
         let since = self.stage.ticks().saturating_sub(self.began);
         if since < OPENING_TICKS {
             let left = (OPENING_TICKS - since) as f64 / f64::from(TICKS_PER_SECOND);
-            for (row, text) in (0..).zip(OPENING) {
+            let exit = (!cellar.grid().marked(EXIT).is_empty()).then_some(A_WAY_OUT);
+            let creature = cellar.creature::<Location>().map(|_| A_CREATURE);
+            for (row, text) in (0..).zip(exit.into_iter().chain(creature)) {
                 let y = height * 3 / 4 + row * line;
                 centred(canvas, body, text, y, 0, faded(TEXT, left));
             }
@@ -221,6 +245,6 @@ impl Window {
     }
 }
 
-fn places(cellar: &Cellar) -> [Location; 2] {
-    [*cellar.player(), *cellar.creature()]
+fn places(cellar: &Cellar) -> Places {
+    (*cellar.player(), cellar.creature().copied())
 }
