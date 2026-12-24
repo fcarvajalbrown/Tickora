@@ -6,7 +6,7 @@ Read first, together with `docs/design/physics.md` (the numbered steps) and "Sta
 
 | Step | Commit | Done check |
 | --- | --- | --- |
-| 1. Sources and import tool | `8042f8d` | `tests/tools/test_port_box3d.py`: 19 tests then, 24 now. `port_box3d.py verify` says both frozen sources are the same as recorded |
+| 1. Sources and import tool | `8042f8d` | `tests/tools/test_port_box3d.py`: 19 tests then, 26 now. `port_box3d.py verify` says both frozen sources are the same as recorded |
 | 2. Numbers | `ffdccf5`, `00bc3eb` | `tests/numbers.rs`: 20 tests, 19 in release because one needs the debug checks |
 | 3. Maths and inverse scale | `8f159c8` | `tests/maths.rs`: 25 tests then, 41 now |
 | 4. Lower half | `3b7b9eb`, `3d072c5` | Compiles with no `f32`, no `unsafe`, no comment: `test_the_solver_has_no_comments_floats_or_unsafe_code`. All functions of its 14 modules are `unchecked` in `ported/`. `tests/lower_half.rs`: 15 tests |
@@ -49,20 +49,35 @@ Changes the steps had asked for in files of others, each read beside the C:
 
 | Table | same | retyped | rewritten | all |
 | --- | --- | --- | --- | --- |
-| `distance` | 7 | 16 | 6 | 29 |
-| `geometry` | 9 | 9 | 7 | 25 |
-| `hull` | 54 | 23 | 68 | 145 |
-| All | 70 | 48 | 81 | 199 |
+| `distance` | 7 | 15 | 7 | 29 |
+| `geometry` | 9 | 8 | 8 | 25 |
+| `hull` | 55 | 21 | 69 | 145 |
+| All | 71 | 44 | 84 | 199 |
 
-41 % say `rewritten`, more than the third at which the first check of the port (after step 18) says stop and ask Felipe. `manifold` has 47 rows today, so two rewritten ones there already pass a third of all three steps. Of the 81, 35 are storage and not arithmetic: 19 in `hull/builder_pool.rs` (lists by index instead of pointers), 14 in `hull/types.rs` and 2 in `geometry/types.rs` (byte layout and defaults).
+42 % say `rewritten`, more than the third at which the first check of the port (after step 18) says stop and ask Felipe. `manifold` has 47 rows today, so these 84 are already more than a third of all three steps. Of the 84, 35 are storage and not arithmetic: 19 in `hull/builder_pool.rs` (lists by index instead of pointers), 14 in `hull/types.rs` and 2 in `geometry/types.rs` (byte layout and defaults).
 
-Review of steps 1 to 3, all findings confirmed and fixed:
+## Review of steps 7 to 17
+
+All four findings were real and are fixed.
+
+- **Sleep and move events.** `body_set_awake(false)` stopped the program, or marked the event of another body, when the body had missed a step or the last step had no time. The event is now marked only when it carries the id of the body.
+- **Time of impact in debug.** The check for parallel edges is gone; such edges give a separation of zero, as release already did. A second stop was found on the way: the root search rounds a time to just past the end, and `lerp` and `nlerp` refused it. In 200,000 pairs of boxes that turn until their sides are parallel, 173 stopped there after the first fix. Now none do, and debug gives the same results as release, which did not change from before the fix. `tests/distance.rs` keeps the first 20,000 of these pairs as one hash. It is our own number, not one of the C.
+- **Faults no test noticed.** Tests now hold the 0.5 of the position term, the 2 on the turned way, and the last quarter before a slider's limit. The two ties matter and have tests too: of two equally tired islands the one with the larger id is split first, and a box as near to both halves of the tree goes into the second. The code already agreed with the C in all five places.
+- **Statuses.** 111 rows were wrong: 28 said too little change, 83 too much. `port_box3d.py check` now compares them with the texts.
+
+All 12 wrong changes named `steps 7 to 17 fixes` are caught. The tests for sleep and for time of impact were also seen to fail on the code before the fixes.
+
+Not run after these fixes: the wrong changes of other steps, the full workspace tests, Linux, frame time. The results were not compared with a run of the C.
+
+## Review of steps 1 to 3
+
+All findings confirmed and fixed:
 
 - `522bce4`: `linux-check.sh` finds the revision in the worktree it is called from and prints the hash.
 - `79c940b`: exact tests for the maths, and `tools/mutation_check/mutation_check.py`, which catches 45 of 45 wrong changes in `crates/tickora-solver/tests/mutations.json`.
 - `6cdd7d2`: tables for `real`, `wide` and `trig`, corrected rows, and `port_box3d.py check`, which prints 0 problems.
 
-No fault was found in the ported code itself; the review changed tests, tables and tools only. `math_functions.csv` has 73 rows marked `rewritten`.
+No fault was found in the ported code itself; the review changed tests, tables and tools only. `math_functions.csv` has 85 rows marked `rewritten`.
 
 ## Step 4: what was not a plain import
 
@@ -121,7 +136,7 @@ Both findings were real and are fixed.
 
 ## Checked on Windows
 
-After steps 7 to 17 were joined: all tests of `tickora-solver` in debug (629 pass, 1 ignored) and release (627 pass, 1 ignored), clippy with `-D warnings` for all targets in debug, formatting, `port_box3d.py check` (0 problems) and `test_port_box3d.py` (25 tests). Of the 357 wrong changes, only the 6 named `join of steps 7 to 17` and `step 13 separations are kept after a move` were run after the join. The last run of the others was in their own lanes.
+After the review of steps 7 to 17: all tests of `tickora-solver` in debug (640 pass, 1 ignored) and release (638 pass, 1 ignored), clippy with `-D warnings` for all targets in debug, formatting, `port_box3d.py check` (0 problems) and `test_port_box3d.py` (26 tests). After the join, only these of the wrong changes were run: the 12 named `steps 7 to 17 fixes`, the 6 named `join of steps 7 to 17` and `step 13 separations are kept after a move`. The last run of the others was in their own lanes.
 
 Not run after the join: the other wrong changes, the full workspace tests, Linux, frame time.
 
