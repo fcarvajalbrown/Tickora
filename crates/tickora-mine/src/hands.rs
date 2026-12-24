@@ -153,8 +153,9 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         place(&assets.flame, pose.lamp, Some(flame));
     }
     if let Some(offset) = pose.carrying {
-        place(&assets.can_arm, offset, None);
-        place(&assets.can, offset, None);
+        for mesh in carried_can() {
+            place(mesh, offset, None);
+        }
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
@@ -173,6 +174,11 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
             cast_specular: true,
         });
     }
+}
+
+pub fn carried_can() -> [&'static Arc<Mesh>; 2] {
+    let assets = assets();
+    [&assets.can_arm, &assets.can]
 }
 
 pub(crate) fn stock(scene: &mut Scene3) {

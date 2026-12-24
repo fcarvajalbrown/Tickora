@@ -800,6 +800,11 @@ mod tests {
                 .map(|instance| instance.mesh.triangle_count())
                 .sum()
         };
+        let burden: usize = hands::carried_can()
+            .map(|mesh| mesh.triangle_count())
+            .iter()
+            .sum();
+        assert!(burden > 0);
         for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
             for (heading, pitch) in
                 (0..8).flat_map(|h| [-80.0, -40.0, 0.0, 40.0, 80.0].map(|p| (h, p)))
@@ -812,11 +817,11 @@ mod tests {
                 scene
                     .instances
                     .retain(|instance| !instance.mesh.name.starts_with("monster"));
-                let triangles = count(&scene.instances);
+                let triangles = count(&scene.instances) + burden;
                 most = most.max(triangles);
                 if can_show_the_monster(grid, view, generator) {
                     creature::appear(&mut scene, &creature::Body::of(&mine, 0, view.location));
-                    let crowded = count(&scene.instances);
+                    let crowded = count(&scene.instances) + burden;
                     assert!(crowded > triangles);
                     most_with_the_monster = most_with_the_monster.max(crowded);
                 }
@@ -829,7 +834,7 @@ mod tests {
             }
         }
         println!(
-            "the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view"
+            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view"
         );
         assert!(most < 25_000, "{most} triangles");
         assert!(

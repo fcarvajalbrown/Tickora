@@ -1,14 +1,13 @@
 use std::collections::BTreeMap;
 
 use tickora_mine::component::Generator;
-use tickora_mine::{Mine, Start, creature, look};
+use tickora_mine::{Mine, Start, creature, hands, look};
 use tickora_render::{MeshInstance, Scene3};
 
 const USAGE: &str = "triangle_sweep [STEPS [HEADINGS [SHOWN]]]\n\
 Counts the triangles of the scenes a player can see: STEPS by STEPS places on every walkable tile, HEADINGS headings and seven pitches at each. \
-The monster is added to every view that draws a floor it can stand on. \
+The player carries a fuel can as well as the lamp, and the monster is added to every view it can show in. \
 It prints the heaviest view of the SHOWN heaviest tiles with their largest meshes. No picture is drawn.";
-const FLOORS: [&str; 2] = ["gallery_floor", "vault_"];
 const REACH: f64 = 0.38;
 const PITCHES: [f64; 7] = [-80.0, -40.0, -20.0, 0.0, 20.0, 40.0, 80.0];
 
@@ -24,32 +23,6 @@ fn triangles(instances: &[MeshInstance]) -> usize {
         .iter()
         .map(|instance| instance.mesh.triangle_count())
         .sum()
-}
-
-fn floors_of_the_monster(mine: &Mine) -> Vec<[f64; 2]> {
-    let ground = mine.hunting_ground();
-    ground
-        .tiles()
-        .filter(|tile| !ground.blocks_walking(*tile))
-        .map(|tile| {
-            let at = ground.centre(tile);
-            [at.x.to_f64(), at.y.to_f64()]
-        })
-        .collect()
-}
-
-fn shows_one_of(floors: &[[f64; 2]], scene: &Scene3) -> bool {
-    let drawn = scene.instances.iter().filter(|instance| {
-        FLOORS
-            .iter()
-            .any(|name| instance.mesh.name.starts_with(name))
-    });
-    let mut places = drawn.map(|instance| [instance.location[0], instance.location[1]]);
-    places.any(|[x, y]| {
-        floors
-            .iter()
-            .any(|at| (at[0] - x).abs() < 1.0 && (at[1] - y).abs() < 1.0)
-    })
 }
 
 fn parts(scene: &Scene3) -> Vec<(String, usize)> {
@@ -93,7 +66,10 @@ fn main() -> Result<(), String> {
         }
     };
     let grid = mine.grid();
-    let floors = floors_of_the_monster(&mine);
+    let burden: usize = hands::carried_can()
+        .map(|mesh| mesh.triangle_count())
+        .iter()
+        .sum();
     let mut tiles = Vec::new();
     let mut views = 0;
     for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
@@ -111,12 +87,12 @@ fn main() -> Result<(), String> {
                     scene
                         .instances
                         .retain(|instance| !instance.mesh.name.starts_with("monster"));
-                    let scenery = triangles(&scene.instances);
-                    let total = if shows_one_of(&floors, &scene) {
+                    let scenery = triangles(&scene.instances) + burden;
+                    let total = if look::can_show_the_monster(grid, eye, running) {
                         let body = creature::Body::of(&mine, 0, eye.location);
                         let mut crowded = scene.clone();
                         creature::appear(&mut crowded, &body);
-                        triangles(&crowded.instances)
+                        triangles(&crowded.instances) + burden
                     } else {
                         scenery
                     };
