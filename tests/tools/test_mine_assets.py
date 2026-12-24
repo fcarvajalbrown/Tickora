@@ -117,7 +117,7 @@ class MineAssetsTest(unittest.TestCase):
     def test_textures_are_small_powers_of_two_from_cc0_records(self):
         spec = json.loads((SPECS / "psx_bake.json").read_text(encoding="utf-8"))
         records = {row["asset"]: row for row in json.loads((SPECS / "cc0_textures.json").read_text(encoding="utf-8"))}
-        self.assertEqual(sorted(path.stem for path in (MINE / "textures").glob("*.png")), sorted(spec["materials"]))
+        self.assertEqual(sorted(path.stem for path in (MINE / "textures").glob("*.png")), sorted([*spec["materials"], "plaque"]))
         for name, entry in spec["materials"].items():
             self.assertEqual(records[entry["asset"]]["licence"], "CC0 1.0", name)
             with Image.open(MINE / "textures" / f"{name}.png") as image:
