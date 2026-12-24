@@ -400,6 +400,12 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | `--start` for the mine | offered, left out | left out, so its command line stays as it was | `starts` in `crates/coal-mine/src/play.rs` |
 | A session whose level has changed | say it and compare, refuse to replay | say it and compare; the hashes decide | `replay` in `crates/tickora-app/src/run.rs` |
 | A game that lists a start and does not begin there | error, ignore it | error | `open` in `crates/tickora-app/src/starts.rs` |
+| Where the empty room lives | a second level of the starter, a template of its own | a second level: `--start empty_room`, or name it in `tickora.json` | `templates/starter/levels/empty_room.level.json` |
+| Lamps of the cellar | light objects that the creature also sees by, the letter `l` with lights beside it | light objects only, so a moved lamp takes its danger along. `l` is gone from the letters | `lamps` in `templates/starter/src/level.rs`, `LEGEND` in `src/layout.rs` |
+| Bulb and flicker | every spot light, only one that points straight down, a mesh in the level | one that points straight down hangs a bulb and flickers; others are plain lights | `light_level` in `templates/starter/src/look.rs` |
+| Walking in a level without letters, before there is physics | on floor meshes, inside areas, everywhere | on `meshes/floor.glb` at height 0, one tile each. Walls and crates placed on a floor do not stop the player until physics does | `floors` in `templates/starter/src/level.rs` |
+| Letters and a `start` object in one level | an error, one of them wins | an error in words | `Plan::new` in `templates/starter/src/level.rs` |
+| Light in the empty room | a lamp with a bulb as in the cellar, a plain light | a plain light without fog, so all walls are seen while building | the `point_light` in `empty_room.level.json` |
 
 ## Physics after steps 7 to 17
 
