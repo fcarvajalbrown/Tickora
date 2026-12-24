@@ -89,5 +89,3 @@ pub fn max_aabb_margin() -> Real {
 }
 
 pub const AABB_MARGIN_FRACTION: Real = fix!(0.125);
-
-pub const MAX_WORKERS: i32 = 32;

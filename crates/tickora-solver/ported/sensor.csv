@@ -1,0 +1,11 @@
+function,c_function,test,status
+sensor::Sensor::new,,,unchecked
+sensor::SensorHit::default,,,unchecked
+sensor::Visitor::default,,,unchecked
+sensor::destroy_sensor,b3DestroySensor,,unchecked
+sensor::make_shape_proxy,b3MakeShapeProxy,,unchecked
+sensor::overlap_sensor,b3OverlapSensor,,unchecked
+sensor::overlap_sensors,b3OverlapSensors,,unchecked
+sensor::publish_sensor_events,,,unchecked
+sensor::sensor_accepts_visitor,,,unchecked
+sensor::sensor_task,b3SensorTask,,unchecked
