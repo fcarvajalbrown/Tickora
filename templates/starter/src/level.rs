@@ -158,9 +158,8 @@ fn file(name: &str) -> String {
     format!("{LEVEL_FOLDER}{name}{LEVEL_ENDING}")
 }
 
-fn first(names: &[String]) -> Result<Option<String>, String> {
-    let bytes = read(PROJECT_FILE)?;
-    let about = ProjectFile::read(&bytes).map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
+fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
+    let about = ProjectFile::read(project).map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
     let Some(wanted) = about.first_level else {
         return Ok(names.first().cloned());
     };
@@ -195,7 +194,7 @@ pub fn bytes(name: Option<&str>) -> Result<(String, Vec<u8>), String> {
     let names = names();
     let name = match name {
         Some(name) => names.iter().find(|known| *known == name).cloned(),
-        None => first(&names)?,
+        None => first(&read(PROJECT_FILE)?, &names)?,
     };
     let file = file(&name.ok_or_else(|| {
         let known = names.join(", ");
@@ -207,4 +206,23 @@ pub fn bytes(name: Option<&str>) -> Result<(String, Vec<u8>), String> {
 pub fn open(name: Option<&str>) -> Result<Plan, String> {
     let (file, bytes) = bytes(name)?;
     Plan::read(&bytes).map_err(|error| format!("{file}: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_project_says_which_level_comes_first() {
+        let names = ["attic", "hall"].map(str::to_string);
+        let first = |rest: &str| {
+            let project = format!(r#"{{"format": "tickora-project 0", "name": "House"{rest}}}"#);
+            first(project.as_bytes(), &names)
+        };
+        let hall = first(r#", "first_level": "levels/hall.level.json""#);
+        assert_eq!(hall, Ok(Some("hall".to_string())));
+        assert_eq!(first(""), Ok(Some("attic".to_string())));
+        let gone = first(r#", "first_level": "levels/well.level.json""#).unwrap_err();
+        assert!(gone.contains("levels/well.level.json"), "{gone}");
+    }
 }
