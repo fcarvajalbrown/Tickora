@@ -27,6 +27,17 @@ Read `PRD.md` first.
 - When a decision comes up in auto mode, go with the recommended option and keep working. Felipe makes the final decision later, so log each one in `notes/overnight-decisions.md` with the options, the choice and how to undo it.
 - Still only with Felipe: ADRs, tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
 
+## Long sessions (from Quillay)
+
+- Long sessions are allowed here: the main session plans, delegates, audits and merges, and may take several tasks in order.
+- `notes/run-state.md` holds the current job, what is running, results not yet written elsewhere, and one "Next step" line. Update and push it before starting anything long, after each finished piece, and during research every 20 or so searches, so a compaction in the middle loses nothing.
+- After any compaction, before anything else: read `notes/run-state.md`, run `git status` and `git log --oneline -10`, and check which agents and processes still run. Never start a second copy of work in flight.
+- Big searches, long documents and logs go to a subagent that writes its findings to a file and returns under 300 words. In the main session, read documents in slices, never whole.
+- Build and fix agents stop at about 80 turns: commit, push, write the "Next step" (the failing test or next file), return; a fresh agent continues from there. Reviewers are not split.
+- Independent status checks go in one message or one chained command, never one per turn.
+- Audit an agent's work before building on it.
+- Before saying a session is done, list the agents and stop the ones you started, then check `tasklist`. Never state it from memory.
+
 ## Minimum hardware: GTX 1080
 
 - Hard rule (Felipe): the engine and its games run on an NVIDIA GTX 1080, so no one is left behind. Never require a GPU feature or limit that card lacks: no hardware ray tracing, mesh shaders, DLSS or other RTX-only features, not even behind a default. Anything beyond it is optional, off by default, and the game must look and play right without it.
