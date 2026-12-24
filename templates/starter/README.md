@@ -52,7 +52,7 @@ The lamps are the other objects, of the kind `spot_light`, and `world` holds the
 
 ## Levels
 
-Every file `levels/<name>.level.json` is a level, and `--start <name>` begins there. `tickora.json` names the one the game begins with. The Tickora editor opens this folder too. It does not draw the `rows` of the cellar yet, only its lamps; the empty room it shows whole.
+Every file `levels/<name>.level.json` is a level, and `--start <name>` begins there. One in a subfolder has the folder in its name: `--start deep/pit` is `levels/deep/pit.level.json`. `tickora.json` names the one the game begins with. The Tickora editor opens this folder too. It does not draw the `rows` of the cellar yet, only its lamps; the empty room it shows whole.
 
 | Object | In this game |
 | --- | --- |

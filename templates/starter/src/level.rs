@@ -9,8 +9,10 @@ use tickora_level::{Parts, Source};
 use tickora_play::Grid;
 use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
-use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
-use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Value};
+use tickora_project::project::LEVEL_FOLDER;
+use tickora_project::{
+    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Value, level_file, level_names,
+};
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
@@ -155,16 +157,14 @@ pub fn home() -> PathBuf {
         .unwrap_or_default()
 }
 
-fn file(name: &str) -> String {
-    format!("{LEVEL_FOLDER}{name}{LEVEL_ENDING}")
-}
-
 fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
     let about = ProjectFile::read(project).map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
     let Some(wanted) = about.first_level else {
         return Ok(names.first().cloned());
     };
-    let found = names.iter().find(|name| file(name) == wanted.as_str());
+    let found = names
+        .iter()
+        .find(|name| level_file(name) == wanted.as_str());
     match found {
         Some(name) => Ok(Some(name.clone())),
         None => Err(format!(
@@ -183,16 +183,7 @@ fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {
 }
 
 pub fn names(project: Option<&Path>) -> Vec<String> {
-    let entries = std::fs::read_dir(folder(project).join(LEVEL_FOLDER));
-    let mut names: Vec<String> = entries
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| name.strip_suffix(LEVEL_ENDING).map(str::to_string))
-        .collect();
-    names.sort();
-    names
+    level_names(&folder(project)).unwrap_or_default()
 }
 
 pub fn bytes(place: Place) -> Result<(String, Vec<u8>), String> {
@@ -201,7 +192,7 @@ pub fn bytes(place: Place) -> Result<(String, Vec<u8>), String> {
         Some(name) => names.iter().find(|known| *known == name).cloned(),
         None => first(&read(place.project, PROJECT_FILE)?, &names)?,
     };
-    let file = file(&name.ok_or_else(|| {
+    let file = level_file(&name.ok_or_else(|| {
         let known = names.join(", ");
         format!("there is no such level in {LEVEL_FOLDER}; there is {known}")
     })?);

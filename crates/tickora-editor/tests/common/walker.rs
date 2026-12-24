@@ -91,7 +91,7 @@ pub struct Walker {
 }
 
 fn file(place: Place) -> Option<Vec<u8>> {
-    let file = format!("levels/{}.level.json", place.start?);
+    let file = tickora_project::level_file(place.start?);
     std::fs::read(place.project?.join(file)).ok()
 }
 
@@ -120,12 +120,8 @@ impl Game for Walker {
     }
 
     fn starts(project: Option<&Path>) -> Vec<String> {
-        let entries = project.map(|project| std::fs::read_dir(project.join("levels")));
-        let entries = entries.into_iter().flatten().flatten().flatten();
-        entries
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter_map(|name| name.strip_suffix(".level.json").map(str::to_string))
-            .collect()
+        let names = project.map(tickora_project::level_names);
+        names.and_then(Result::ok).unwrap_or_default()
     }
 
     fn level(place: Place) -> Option<Vec<u8>> {

@@ -195,6 +195,34 @@ fn half_saved(file: &AssetPath, error: &std::io::Error, written: &[AssetPath]) -
     format!("{failed}; already saved: {}", written.join(", "))
 }
 
+pub fn level_file(name: &str) -> String {
+    format!("{LEVEL_FOLDER}{name}{LEVEL_ENDING}")
+}
+
+pub fn level_name(file: &AssetPath) -> Option<&str> {
+    file.as_str()
+        .strip_prefix(LEVEL_FOLDER)?
+        .strip_suffix(LEVEL_ENDING)
+}
+
+fn level_files(root: &Path, warnings: &mut Vec<Warning>) -> Result<Vec<AssetPath>, String> {
+    let shown = LEVEL_FOLDER.trim_end_matches('/');
+    let folder = place(root, &plain(shown))?;
+    let mut files = Vec::new();
+    find_levels(&folder, shown, &mut files, warnings)?;
+    files.sort();
+    Ok(files)
+}
+
+pub fn level_names(root: &Path) -> Result<Vec<String>, String> {
+    let files = level_files(root, &mut Vec::new())?;
+    Ok(files
+        .iter()
+        .filter_map(level_name)
+        .map(str::to_string)
+        .collect())
+}
+
 impl ProjectFolder {
     pub fn open(root: &Path, kinds: Kinds) -> Result<(ProjectFolder, Project), String> {
         let file = plain(PROJECT_FILE);
@@ -226,7 +254,7 @@ impl ProjectFolder {
         let mut folder = ProjectFolder::around(root, ProjectFile::new(name), true);
         let mut project = folder.read_levels(kinds)?;
         if project.levels().len() == 0 {
-            let file = plain(&format!("{LEVEL_FOLDER}{FIRST_LEVEL}{LEVEL_ENDING}"));
+            let file = plain(&level_file(FIRST_LEVEL));
             project = Project::new(
                 project.kinds().clone(),
                 [(file, Level::new(FIRST_LEVEL_NAME))],
@@ -248,11 +276,7 @@ impl ProjectFolder {
     }
 
     fn read_levels(&mut self, kinds: Kinds) -> Result<Project, String> {
-        let shown = LEVEL_FOLDER.trim_end_matches('/');
-        let folder = place(&self.root, &plain(shown))?;
-        let mut files = Vec::new();
-        find_levels(&folder, shown, &mut files, &mut self.warnings)?;
-        files.sort();
+        let files = level_files(&self.root, &mut self.warnings)?;
         let mut faults = Vec::new();
         for file in files {
             let read = contents(&place(&self.root, &file)?, &file)?

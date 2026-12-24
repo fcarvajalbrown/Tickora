@@ -3,7 +3,7 @@ use std::sync::Arc;
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
-use starter_game::level::{Plan, names, open};
+use starter_game::level::{Plan, home, names, open};
 use starter_game::look;
 use tickora_app::{Game, Options, Place};
 use tickora_audio::component::audio_rng;
@@ -83,6 +83,28 @@ fn every_level_opens_and_shows_all_it_holds() {
     }
     assert!(Cellar::at(1, Place::named("attic")).is_err());
     assert_eq!(Window::level(Place::named("attic")), None);
+}
+
+#[test]
+fn a_level_in_a_subfolder_is_listed_and_can_be_played() {
+    let project = std::env::temp_dir().join(format!("starter-deep-{}", std::process::id()));
+    let deep = project.join("levels/deep");
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::copy(home().join("tickora.json"), project.join("tickora.json")).unwrap();
+    let room = home().join("levels/empty_room.level.json");
+    std::fs::copy(room, deep.join("pit.level.json")).unwrap();
+    assert_eq!(Window::starts(Some(&project)), ["deep/pit"]);
+    let place = Place {
+        project: Some(&project),
+        start: Some("deep/pit"),
+    };
+    let same = Cellar::at(1, Place::named(ROOM)).unwrap();
+    assert_eq!(Cellar::at(1, place).unwrap().plan().grid, same.plan().grid);
+    let words = ["--headless", "--ticks", "5", "--start", "deep/pit"];
+    let words = words.map(str::to_string).into_iter();
+    let folder = ["--project".to_string(), project.display().to_string()];
+    assert_eq!(tickora_app::run_from::<Window>(words.chain(folder)), 0);
+    std::fs::remove_dir_all(project).unwrap();
 }
 
 #[test]
