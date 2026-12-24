@@ -29,7 +29,7 @@ Status: **In Progress**. Done when steps 8.1 to 8.4 pass.
 
 | Step | What | Status | Done when |
 | --- | --- | --- | --- |
-| 8.1 | Merge `overnight/merge`: dressing, roof falls, lift bell, packaging, contact shadows at strength 3 with a menu switch | In Progress, being tested on its branch | Full tests; with contact shadows off the pictures are as before; new goldens on both systems |
+| 8.1 | Merge `overnight/merge`: dressing, roof falls, lift bell, packaging, contact shadows at strength 3 with a menu switch | In Progress: merged; goldens recorded on both systems, CI pending | Full tests; with contact shadows off the pictures are as before; new goldens on both systems |
 | 8.2 | Time per effect on the graphics card, with a limit that can fail a test | Not Started | A scene made too heavy fails; the mine passes |
 | 8.3 | Fog and exposure areas in the mine | In Progress: dust from roof falls uses fog areas on `overnight/merge`; no exposure areas yet | Goldens; a scenario reads the exposure change between two areas |
 | 8.4 | Baked light with bounces in the mine | Not Started; the baker exists | The bake gives the same bytes on both systems; cost under its limit |

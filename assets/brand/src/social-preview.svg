@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img">
+  <title>Tickora: a Rust engine for first-person horror, for people and coding agents</title>
+  <image href="../press/screens/gallery.jpg" x="351" y="0" width="1138" height="640" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="560" height="640" fill="#FFD21F"/>
+  <g transform="translate(34 8) scale(1.1)">{bird}</g>
+  <text x="56" y="412" font-family="Barlow Condensed ExtraBold" font-size="158" fill="#1C1B1A">Tickora</text>
+  <text x="58" y="482" font-family="Barlow Condensed Medium" font-size="43" fill="#1C1B1A">A Rust engine for first-person</text>
+  <text x="58" y="532" font-family="Barlow Condensed Medium" font-size="43" fill="#1C1B1A">horror, for people</text>
+  <text x="58" y="582" font-family="Barlow Condensed Medium" font-size="43" fill="#1C1B1A">and coding agents</text>
+</svg>
