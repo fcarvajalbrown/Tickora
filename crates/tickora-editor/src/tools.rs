@@ -94,7 +94,12 @@ impl Tools {
             }
         }
         ui.separator();
-        let (now, other, about) = match self.axes {
+        let axes = if self.tool == Tool::Size {
+            Axes::Object
+        } else {
+            self.axes
+        };
+        let (now, other, about) = match axes {
             Axes::World => (
                 "World",
                 Axes::Object,
@@ -106,7 +111,9 @@ impl Tools {
                 "The handles follow the axes of the object",
             ),
         };
-        if ui.button(now).on_hover_text(about).clicked() {
+        let button = ui.add_enabled(self.tool != Tool::Size, Button::new(now));
+        let button = button.on_disabled_hover_text("The size always follows the object");
+        if button.on_hover_text(about).clicked() {
             self.axes = other;
         }
         ui.separator();

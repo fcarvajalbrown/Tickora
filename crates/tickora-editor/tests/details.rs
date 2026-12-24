@@ -548,3 +548,22 @@ fn keys_that_change_objects_belong_to_the_text_while_it_is_written() {
         tickora_editor::tools::Tool::Move
     );
 }
+
+#[test]
+fn the_axes_cannot_be_changed_while_sizing_because_size_follows_the_object() {
+    let mut desk = Desk::with_lamp("axes");
+    desk.click(Role::Button, "World");
+    assert!(
+        !desk
+            .find(Role::Button, "Object")
+            .accesskit_node()
+            .is_disabled()
+    );
+    desk.click(Role::Button, "Object");
+    desk.press(Modifiers::NONE, Key::R);
+    assert!(
+        desk.find(Role::Button, "Object")
+            .accesskit_node()
+            .is_disabled()
+    );
+}

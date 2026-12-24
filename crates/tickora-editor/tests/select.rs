@@ -361,6 +361,7 @@ fn escape_and_a_closed_view_drop_the_drag() {
     desk.pull(from, to);
     desk.editor.app_mut().close(Panel::Viewport);
     desk.idle(2);
+    assert!(!desk.editor.app().view().is_dragging());
     desk.button(to, false);
     assert_eq!(desk.text(), before);
     assert!(desk.steps().is_empty());

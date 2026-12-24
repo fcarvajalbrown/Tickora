@@ -41,7 +41,8 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 
 - `under` gives everything below a pixel, the nearest first, with the point where it was met. `object_at` gives the first.
 - A mesh is met on its triangles, from both sides, as the renderer draws them. A click through a gap finds what is behind it.
-- An object without a mesh has a `Mark`: a square around its place, 3% of the picture wide and at least 12 pixels, whatever its distance. A mesh in front of it hides it. The editor's icons belong in these squares.
+- An object without a mesh has a `Mark`: a square around its place, 3% of the picture wide and at least 12 pixels, whatever its distance. A mesh in front of it hides it. The editor draws its icons in these squares.
 - Pixels are counted from the upper left corner, so the middle of the first one is `[0.5, 0.5]`.
+- `corners` gives the eight corners of a mesh or an area, turned and sized. `Source::extent` gives the box around an object, and `Source::fall` how far it can fall until it rests on a mesh, negative when it is sunk into one.
 
 A triangle is met where the ray crosses its plane, when that point is on the inner side of all three sides.
