@@ -8,8 +8,8 @@ use tickora_solver::height_field::{
     create_wave as create_wave_field, dump_height_data, load_height_field,
 };
 use tickora_solver::hull::{
-    convert_bytes_to_hull, create_cylinder, create_hull, create_rock, is_valid_hull, make_box_hull,
-    make_transformed_box_hull,
+    convert_bytes_to_hull, create_cylinder, create_hull, create_rock, find_hull_support_vertex,
+    is_valid_hull, make_box_hull, make_transformed_box_hull,
 };
 use tickora_solver::manifold::{LocalManifold, SatCache, collide_hulls};
 use tickora_solver::math_functions::{Aabb, QUAT_IDENTITY, Quat, Transform, VEC3_ZERO, Vec3};
@@ -64,6 +64,21 @@ fn a_hull_built_from_points_has_the_corners_of_the_box() {
     assert!((hull.volume - fix!(48.0)).abs() <= fix!(0.01));
     let copy = convert_bytes_to_hull(&hull.to_bytes()).unwrap();
     assert_eq!(copy.to_bytes(), hull.to_bytes());
+}
+
+#[test]
+fn hull_corners_follow_the_order_of_the_list_in_the_source() {
+    let points = [vec3(0, 0, 0), vec3(9, 0, 0), vec3(0, 5, 0), vec3(0, 0, 3)];
+    let hull = create_hull(&points, 128).unwrap();
+    assert_eq!(hull.points, [points[2], points[1], points[3], points[0]]);
+}
+
+#[test]
+fn the_support_vertex_is_the_corner_towards_the_direction() {
+    let hull = make_box_hull(fix!(1.0), fix!(2.0), fix!(3.0));
+    for (index, &corner) in hull.box_points.iter().enumerate() {
+        assert_eq!(find_hull_support_vertex(&hull.base, corner), index as i32);
+    }
 }
 
 #[test]

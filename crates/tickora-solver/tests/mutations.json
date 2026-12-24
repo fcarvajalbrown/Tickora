@@ -268,5 +268,95 @@
     "file": "src/wide.rs",
     "old": "    if negative { -magnitude } else { magnitude }\n",
     "new": "    if negative { magnitude } else { magnitude }\n"
+  },
+  {
+    "name": "lower half: list insert skips the link before",
+    "file": "src/hull/builder_pool.rs",
+    "old": "    node_of(store, prev_link).next = node_idx;\n",
+    "new": ""
+  },
+  {
+    "name": "lower half: list remove keeps the node after pointing back",
+    "file": "src/hull/builder_pool.rs",
+    "old": "    node_of(store, node.next).prev = node.prev;\n",
+    "new": ""
+  },
+  {
+    "name": "lower half: list push goes to the front",
+    "file": "src/hull/builder_pool.rs",
+    "old": "let where_link = node_of(store, head).prev;",
+    "new": "let where_link = node_of(store, head).next;"
+  },
+  {
+    "name": "lower half: hull faces and planes swap their offsets",
+    "file": "src/hull/types.rs",
+    "old": "    write_i32_le(buf, h.face_offset);\n    write_i32_le(buf, h.plane_offset);\n",
+    "new": "    write_i32_le(buf, h.plane_offset);\n    write_i32_le(buf, h.face_offset);\n"
+  },
+  {
+    "name": "lower half: box hull places its planes too early",
+    "file": "src/hull/box_hull.rs",
+    "old": "let plane_offset = 528;",
+    "new": "let plane_offset = 526;"
+  },
+  {
+    "name": "lower half: mesh node loses its padding",
+    "file": "src/mesh/types.rs",
+    "old": "    write_u32_le(buf, n.data);\n    write_u32_le(buf, 0);\n",
+    "new": "    write_u32_le(buf, n.data);\n"
+  },
+  {
+    "name": "lower half: strided vertices read four byte numbers",
+    "file": "src/mesh/create.rs",
+    "old": "y: read_real(offset + 8)",
+    "new": "y: read_real(offset + 4)"
+  },
+  {
+    "name": "lower half: height field reads its size elsewhere",
+    "file": "src/height_field/types.rs",
+    "old": "read_i32_le(bytes, 132)",
+    "new": "read_i32_le(bytes, 128)"
+  },
+  {
+    "name": "lower half: written heights are cut, not rounded",
+    "file": "src/height_field/factory.rs",
+    "old": "2 * remainder > one ||",
+    "new": "false ||"
+  },
+  {
+    "name": "lower half: read heights are cut, not rounded",
+    "file": "src/height_field/factory.rs",
+    "old": "scaled + DECIMAL_SCALE / 2",
+    "new": "scaled"
+  },
+  {
+    "name": "lower half: tree node reads its height elsewhere",
+    "file": "src/dynamic_tree/serialize.rs",
+    "old": "height: read_i32(buf, o + 52)",
+    "new": "height: read_i32(buf, o + 48)"
+  },
+  {
+    "name": "lower half: surface material moves its identifier",
+    "file": "src/geometry/types.rs",
+    "old": "u64::from_le_bytes(buf[48..56]",
+    "new": "u64::from_le_bytes(buf[40..48]"
+  },
+  {
+    "name": "lower half: face support takes the nearest point",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "let value = bias - dot(normal, point);",
+    "new": "let value = bias + dot(normal, point);"
+  },
+  {
+    "name": "lower half: edge axis is taken from the wrong end",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "let t = -cba / (dba - cba);",
+    "new": "let t = cba / (dba - cba);"
+  },
+  {
+    "name": "lower half: hull support vertex is the nearest",
+    "file": "src/hull/validate.rs",
+    "old": "let d = dot(direction, point);",
+    "new": "let d = -dot(direction, point);"
   }
 ]

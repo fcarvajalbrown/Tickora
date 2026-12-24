@@ -133,5 +133,5 @@ hull/types::write_real_le,,,unchecked
 hull/types::write_u64_le,,,unchecked
 hull/types::write_vec3,,,unchecked
 hull/validate::find_hull_support_face,b3FindHullSupportFace,,unchecked
-hull/validate::find_hull_support_vertex,b3FindHullSupportVertex,,unchecked
+hull/validate::find_hull_support_vertex,b3FindHullSupportVertex,tests/lower_half.rs,unchecked
 hull/validate::is_valid_hull,b3IsValidHull,tests/lower_half.rs,unchecked

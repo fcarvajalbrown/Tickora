@@ -176,6 +176,16 @@ class TableTest(unittest.TestCase):
     def test_the_tables_of_the_solver_are_complete(self):
         self.assertEqual(port_box3d.check_tables(ROOT / "crates" / "tickora-solver"), [])
 
+    def test_the_solver_has_no_comments_floats_or_unsafe_code(self):
+        source = ROOT / "crates" / "tickora-solver" / "src"
+        found = []
+        for path in sorted(source.rglob("*.rs")):
+            name = path.relative_to(source).as_posix()
+            for token in port_box3d.tokenize(path.read_text(encoding="utf-8")):
+                if port_box3d.is_comment(token) or token[1] == "unsafe" or (token[1] in ("f32", "f64") and name != "real.rs"):
+                    found.append(f"{name}: {token[1]}")
+        self.assertEqual(found, [])
+
 
 class FreezeTest(unittest.TestCase):
     def test_hash_ignores_line_endings_and_git(self):
