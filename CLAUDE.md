@@ -17,6 +17,10 @@ Read `PRD.md` first.
 - Hard rule: when something about HPL3 is not found, run four times as many web searches before reporting it as unknown or asking Felipe to choose without it.
 - Unreal is a would-like, mainly for Blueprints-style scripting and mesh modification, and the reference where HPL3 is silent. Features already built from Unreal (camera, viewports, screenshots, automation tests, naming) stay as they are.
 
+## Reuse before writing
+
+- Hard rule (Felipe): before building any engine system, find what is already written, in this order: any language first (C++ such as Bullet, C, C#), then Rust frameworks. Compare them, then decide in writing: use it, adapt or port it to Rust, or write our own. Writing our own needs the reason the others do not serve. Why: it saves time.
+
 ## Minimum hardware: GTX 1080
 
 - Hard rule (Felipe): the engine and its games run on an NVIDIA GTX 1080, so no one is left behind. Never require a GPU feature or limit that card lacks: no hardware ray tracing, mesh shaders, DLSS or other RTX-only features, not even behind a default. Anything beyond it is optional, off by default, and the game must look and play right without it.
