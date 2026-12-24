@@ -4,7 +4,7 @@ The Tickora editor's window: menus, a toolbar and five panels that can be moved,
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
-- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` draws the level without lights and `--folder assets/meshes` opens that folder in the Content Browser.
+- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` and `--lit` draw the level without its lights or with them and `--folder assets/meshes` opens that folder in the Content Browser.
 
 Hold the right mouse button in the 3D view to fly: the mouse turns, W, A, S and D move, E and Q go up and down, the wheel changes the speed. Without the button the wheel moves forward and back. The view is drawn again only when the level, the camera or its size changed.
 
@@ -14,9 +14,9 @@ Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes 
 
 The Content Browser shows the folders `assets` and `levels`. A double click opens a folder, a click on a name above the files goes back to it, and Search looks for names and types in the folder shown and all below it. Meshes and textures have a small picture, sounds and levels a sign with their type. Files of other types are only counted.
 
-Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. The whole drag is one step; Escape gives it up. A mesh must be listed in `assets/manifest.json`.
+Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. A mesh whose top is at its origin, such as a floor, lies level with that ground instead of on it. The whole drag is one step; Escape gives it up. A mesh must be listed in `assets/manifest.json`.
 
-A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed.
+A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed. Each level keeps its own camera, and whether it is lit, while the project is open.
 
 The small pictures are made by a thread of their own, only for files in sight, and kept in `work/editor/pictures` in the project, which git ignores. One is made again when its mesh, texture or material changes. The folder can be deleted at any time.
 
@@ -26,6 +26,12 @@ A game is linked into its own editor, so the editor runs the game's Rust rules. 
 
 ```rust,ignore
 tickora_editor::run::<MyGame>(&folder_of_the_project)
+```
+
+A level can hold things that only the game understands, such as a map in letters. `run_adding` takes one more function, which gets the open level and answers with an `Added` of `tickora-level`: meshes for the objects that stand for more than they show, warnings, and whether the level is too dark to be edited with its lights on. The editor draws the meshes, a click on one selects its object, other objects can stand on them, and the warnings are counted in the status bar. The function runs again after each change, also during a drag, so it should be quick. If it panics, the editor says so in a warning. The starter's is `src/added.rs`:
+
+```rust,ignore
+tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_the_level)
 ```
 
 The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
@@ -48,7 +54,7 @@ The second process is the editor's own program with `--game` as its first word, 
 
 ## The view
 
-The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
+The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. A level that its game calls too dark opens that way, and the status bar says so. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 
 Ctrl+S saves, Ctrl+Z takes back the last step, Ctrl+Y or Ctrl+Shift+Z does it again. While a text is being written, Ctrl+Z belongs to that text. Closing the window with unsaved changes asks first.
 

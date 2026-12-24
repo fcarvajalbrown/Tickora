@@ -122,7 +122,7 @@ A kind is a table: name, settings, and for each setting its type, unit, limits, 
 | `collision.json` from the physics design | A `collision` setting on `mesh` objects and shape objects; `tools/collision_build` reads the level | With physics step 23 |
 | The coal mine | Stays as it is until Felipe moves it to physics | His decision |
 
-**The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the editor draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.
+**The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the starter's own editor draws its rooms too, because the game says what the letters stand for (`src/added.rs`): [editor-cellar.png](editor-cellar.png). `tickora-editor` alone draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.
 
 A game keeps its rules in Rust and reads where things are from the level. A saved session stores a short fingerprint of its level, so an old recording warns instead of quietly ending differently.
 
