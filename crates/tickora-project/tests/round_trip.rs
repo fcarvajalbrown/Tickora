@@ -2,7 +2,9 @@ mod support;
 
 use tickora_core::hash::StateHasher;
 use tickora_core::rng::Rng;
-use tickora_project::{Json, Kinds, Level};
+use tickora_project::{
+    COLLISION_PROFILES, COLLISIONS, Json, Kinds, Level, PHYSICAL_MATERIALS, Value,
+};
 
 const SEED: u64 = 20;
 const LEVELS: usize = 10_000;
@@ -116,4 +118,37 @@ fn a_program_that_does_not_know_the_kinds_of_a_game_loses_nothing() {
         warned += read.warnings(&engine).len();
     }
     assert!(warned > 100);
+}
+
+#[test]
+fn what_makes_a_mesh_solid_is_written_only_when_it_is_not_the_default() {
+    let kinds = Kinds::engine();
+    let mut level = Level::new("Room");
+    let mut rng = Rng::from_seed(SEED);
+    let id = level.fresh_id("mesh", &mut rng);
+    let mut object = tickora_project::Object::new(id.clone(), "mesh", Default::default());
+    let mesh = Value::Text("meshes/wall.glb".to_string());
+    object.set(&kinds, "mesh", mesh).unwrap();
+    level.insert(&kinds, object).unwrap();
+    let plain = level.write();
+    for (name, choices) in [
+        ("collision", &COLLISIONS[..]),
+        ("collision_profile", &COLLISION_PROFILES[..]),
+        ("physical_material", &PHYSICAL_MATERIALS[..]),
+    ] {
+        for (at, choice) in choices.iter().enumerate() {
+            let object = level.object_mut(&id).unwrap();
+            let value = Value::Text(choice.to_string());
+            object.set(&kinds, name, value.clone()).unwrap();
+            let text = level.write();
+            assert_eq!(text == plain, at == 0, "{name} {choice}");
+            let read = Level::read(&kinds, text.as_bytes()).unwrap();
+            assert_eq!(read.object(&id).unwrap().get(&kinds, name), Some(&value));
+        }
+        let first = Value::Text(choices[0].to_string());
+        let object = level.object_mut(&id).unwrap();
+        object.set(&kinds, name, first).unwrap();
+        let odd = Value::Text("jelly".to_string());
+        assert!(object.set(&kinds, name, odd).is_err());
+    }
 }

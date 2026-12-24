@@ -18,7 +18,9 @@ pub use error::{LevelError, Warning};
 pub use folder::{ProjectFile, ProjectFolder};
 pub use id::ObjectId;
 pub use json::Json;
-pub use kind::{Kind, Kinds, Setting, Type, Unit, Value};
+pub use kind::{
+    COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Setting, Type, Unit, Value,
+};
 pub use level::{Level, Object};
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};

@@ -1,6 +1,8 @@
 use tickora_core::rng::Rng;
-use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Type, Unit, Value};
+use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Setting, Type, Unit, Value};
 
+const NEWER_THAN_THE_PINNED_BYTES: [&str; 3] =
+    ["collision", "collision_profile", "physical_material"];
 pub const NAMES: [&str; 8] = [
     "",
     "Lamp by the stairs",
@@ -101,7 +103,8 @@ pub fn fill(kinds: &Kinds, kind: &Kind, rng: &mut Rng, object: &mut Object) {
     if rng.chance(1, 2) {
         object.turn = place(rng);
     }
-    for setting in kind.settings() {
+    let pinned = |setting: &&Setting| !NEWER_THAN_THE_PINNED_BYTES.contains(&&*setting.name);
+    for setting in kind.settings().filter(pinned) {
         if setting.default.is_none() || rng.chance(1, 2) {
             let value = value(rng, &setting.takes);
             object.set(kinds, &setting.name, value).unwrap();

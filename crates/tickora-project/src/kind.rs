@@ -391,6 +391,9 @@ impl Kinds {
     }
 }
 
+pub const COLLISIONS: [&str; 5] = ["auto", "triangles", "convex", "box", "none"];
+pub const COLLISION_PROFILES: [&str; 3] = ["block_all", "characters_only", "see_through"];
+pub const PHYSICAL_MATERIALS: [&str; 5] = ["default", "wood", "stone", "metal", "flesh"];
 const SMALLEST_REAL: f64 = 0.001;
 const BIGGEST_REAL: f64 = 1_000_000.0;
 
@@ -659,6 +662,27 @@ fn engine_kinds() -> Result<Kinds, String> {
                 Unit::None,
                 cm(1),
                 "Size compared with the model as it was made",
+            )?
+            .has(
+                "collision",
+                Type::choice(&COLLISIONS),
+                Unit::None,
+                Value::Text(COLLISIONS[0].to_string()),
+                "What makes it solid: auto uses the shapes named UBX_, USP_, UCP_ or UCX_ in the model, or else its triangles",
+            )?
+            .has(
+                "collision_profile",
+                Type::choice(&COLLISION_PROFILES),
+                Unit::None,
+                Value::Text(COLLISION_PROFILES[0].to_string()),
+                "What it stops: everything, characters only, or everything but sight and sound",
+            )?
+            .has(
+                "physical_material",
+                Type::choice(&PHYSICAL_MATERIALS),
+                Unit::None,
+                Value::Text(PHYSICAL_MATERIALS[0].to_string()),
+                "What it is made of, for grip, bounce and sound",
             )?,
         light("point_light", "A light that shines in every direction")?,
         spot_light()?,
