@@ -412,3 +412,31 @@ fn only_the_games_own_project_can_be_played() {
     assert!(error.contains("Only the editor of a game"), "{error}");
     assert!(!other.file("work/editor/play").exists());
 }
+
+#[test]
+fn what_is_still_being_typed_is_played_too() {
+    let mut desk = Desk::new("play-typed");
+    let id = desk.start_object();
+    let file = AssetPath::new(cellar::LEVEL).unwrap();
+    let edit = Edit::Change(id.clone(), Field::Name("Way in".to_string()));
+    desk.project()
+        .run(
+            Author::Person,
+            "Name the start",
+            vec![Command::new(&file, edit)],
+        )
+        .unwrap();
+    desk.editor.app_mut().select_all(std::slice::from_ref(&id));
+    desk.idle(3);
+    let texts = desk.editor.texts();
+    let fields = texts.iter().filter(|text| text.text == "Way in");
+    let field = fields.max_by(|one, other| one.place.min.y.total_cmp(&other.place.min.y));
+    let at = field.unwrap().place.center();
+    desk.click(at);
+    desk.does(Event::Text("Typed".to_string()));
+    desk.key(Key::P, true, Modifiers::ALT);
+    let level = desk.project().level().unwrap().write();
+    assert!(level.contains("Typed"), "{level}");
+    let played = desk.play().folder().join(cellar::LEVEL);
+    assert_eq!(std::fs::read_to_string(played).unwrap(), level);
+}
