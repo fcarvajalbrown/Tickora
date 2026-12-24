@@ -4,7 +4,10 @@ pub const MAX_PROBES: usize = 96;
 pub const COEFFICIENTS: usize = 9;
 pub const COVERAGE_GAIN: f64 = 4.0;
 pub const PROBE_SIZE: usize = 144;
-pub const AMBIENT_BYTES_SIZE: usize = 32 + MAX_PROBES * PROBE_SIZE;
+pub const SLABS: usize = 48;
+pub const AMBIENT_BYTES_SIZE: usize = 64 + 3 * SLABS * 16 + MAX_PROBES * PROBE_SIZE;
+
+const SLAB_MARGIN: f64 = 0.01;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hemisphere {
@@ -191,15 +194,59 @@ impl Indirect {
         })
     }
 
+    fn slabs(&self) -> Slabs {
+        let mut slabs = Slabs {
+            origin: [0.0; 3],
+            per_cm: [0.0; 3],
+            masks: [[[0; 4]; SLABS]; 3],
+        };
+        if self.probes.is_empty() {
+            return slabs;
+        }
+        for axis in 0..3 {
+            let reach = |probe: &Probe| {
+                let centre = f64::from(probe.bounds.centre[axis]);
+                let half = f64::from(probe.bounds.half[axis]);
+                (centre - half, centre + half)
+            };
+            let spans = self.probes.iter().map(reach);
+            let (low, high) = spans.fold((f64::INFINITY, f64::NEG_INFINITY), |all, one| {
+                (all.0.min(one.0), all.1.max(one.1))
+            });
+            let per_cm = SLABS as f64 / (high - low);
+            slabs.origin[axis] = low as f32;
+            slabs.per_cm[axis] = per_cm as f32;
+            for (index, probe) in self.probes.iter().enumerate() {
+                let (from, to) = reach(probe);
+                let first = ((from - low) * per_cm - SLAB_MARGIN).max(0.0) as usize;
+                let last = ((to - low) * per_cm + SLAB_MARGIN) as usize;
+                for mask in &mut slabs.masks[axis][first..=last.min(SLABS - 1)] {
+                    mask[index / 32] |= 1 << (index % 32);
+                }
+            }
+        }
+        slabs
+    }
+
     pub(crate) fn bytes(&self) -> Vec<u8> {
         if !self.active() {
             return vec![0; AMBIENT_BYTES_SIZE];
         }
-        let mut values = Vec::with_capacity(AMBIENT_BYTES_SIZE / 4);
-        values.extend(self.hemisphere.sky);
-        values.push(self.probes.len() as f32);
-        values.extend(self.hemisphere.ground);
-        values.push(0.0);
+        let mut bytes = Vec::with_capacity(AMBIENT_BYTES_SIZE);
+        let row = |values: [f32; 3], last: f32| {
+            let [x, y, z] = values;
+            [x, y, z, last]
+                .into_iter()
+                .flat_map(f32::to_le_bytes)
+                .collect::<Vec<u8>>()
+        };
+        let slabs = self.slabs();
+        bytes.extend(row(self.hemisphere.sky, 0.0));
+        bytes.extend(row(self.hemisphere.ground, 0.0));
+        bytes.extend(row(slabs.origin, 0.0));
+        bytes.extend(row(slabs.per_cm, 0.0));
+        let words = slabs.masks.as_flattened().as_flattened();
+        bytes.extend(words.iter().flat_map(|word| word.to_le_bytes()));
         for probe in &self.probes {
             let bounds = &probe.bounds;
             let spare = bounds.centre.into_iter().chain(bounds.half).chain([
@@ -208,13 +255,18 @@ impl Indirect {
                 0.0,
             ]);
             for (term, spare) in probe.light.0.iter().zip(spare) {
-                values.extend(term);
-                values.push(spare);
+                bytes.extend(row(*term, spare));
             }
         }
-        values.resize(AMBIENT_BYTES_SIZE / 4, 0.0);
-        values.into_iter().flat_map(f32::to_le_bytes).collect()
+        bytes.resize(AMBIENT_BYTES_SIZE, 0);
+        bytes
     }
+}
+
+struct Slabs {
+    origin: [f32; 3],
+    per_cm: [f32; 3],
+    masks: [[[u32; 4]; SLABS]; 3],
 }
 
 #[cfg(test)]
@@ -332,6 +384,55 @@ mod tests {
         assert_eq!(indirect.bytes().len(), AMBIENT_BYTES_SIZE);
         let limit = wgpu::Limits::downlevel_defaults().max_uniform_buffer_binding_size;
         assert!(AMBIENT_BYTES_SIZE as u64 <= limit);
+    }
+
+    #[test]
+    fn the_slabs_name_every_box_that_reaches_a_point_and_few_others() {
+        let probes = (0..MAX_PROBES)
+            .map(|index| Probe {
+                bounds: ProbeBox {
+                    centre: [
+                        (index % 12) as f32 * 300.0 - 71.3,
+                        (index / 12) as f32 * 300.0 + 0.7,
+                        125.0,
+                    ],
+                    ..cell(0.0)
+                },
+                light: Irradiance::default(),
+            })
+            .collect();
+        let indirect = Indirect {
+            probes,
+            ..Indirect::default()
+        };
+        let slabs = indirect.slabs();
+        let (mut reached, mut named) = (0, 0);
+        for step in 0..40_000 {
+            let point = [
+                f64::from(step % 200) * 19.3 - 400.0,
+                f64::from(step / 200) * 14.1 - 300.0,
+                125.0,
+            ];
+            let mut mask = [u32::MAX; 3];
+            for (axis, at) in point.into_iter().enumerate() {
+                let place = (at as f32 - slabs.origin[axis]) * slabs.per_cm[axis];
+                let slab = place.clamp(0.0, SLABS as f32 - 1.0) as usize;
+                for (mask, word) in mask.iter_mut().zip(slabs.masks[axis][slab]) {
+                    *mask &= word;
+                }
+            }
+            named += mask.iter().map(|word| word.count_ones()).sum::<u32>();
+            for (index, probe) in indirect.probes.iter().enumerate() {
+                if probe.bounds.weight(point) > 0.0 {
+                    reached += 1;
+                    assert!(
+                        mask[index / 32] >> (index % 32) & 1 == 1,
+                        "{point:?} {index}"
+                    );
+                }
+            }
+        }
+        assert!(named < reached * 3 / 2, "{named} {reached}");
     }
 
     #[test]

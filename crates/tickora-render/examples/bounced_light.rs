@@ -240,21 +240,18 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
         bounds: ProbeBox::new([600.0, 0.0, 140.0], [900.0; 3], 100.0),
         ..baked[0]
     };
-    let far_away = Probe {
-        bounds: ProbeBox::new([90_000.0, 0.0, 0.0], [100.0; 3], 100.0),
-        ..baked[0]
-    };
-    let padded = baked
-        .iter()
-        .copied()
-        .chain(std::iter::repeat(far_away))
-        .take(MAX_PROBES)
+    let level = (0..MAX_PROBES)
+        .map(|index| {
+            let mut probe = baked[index % baked.len()];
+            probe.bounds.centre[1] += (index / baked.len()) as f32 * 560.0;
+            probe
+        })
         .collect();
     let variants = [
         ("no probes", Hemisphere::default(), vec![]),
         ("hemisphere", hemisphere, vec![]),
         ("12 baked", Hemisphere::default(), baked),
-        ("96, 12 in reach", Hemisphere::default(), padded),
+        ("96 over 16 rooms", Hemisphere::default(), level),
         (
             "96 on every pixel",
             hemisphere,

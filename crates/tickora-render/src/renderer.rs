@@ -92,8 +92,11 @@ struct AmbientProbe {
 }
 
 struct Indirect {
-    sky_count: vec4<f32>,
+    sky: vec4<f32>,
     ground: vec4<f32>,
+    slab_origin: vec4<f32>,
+    slabs_per_cm: vec4<f32>,
+    slabs: array<vec4<u32>, 144>,
     probes: array<AmbientProbe, 96>,
 }
 
@@ -312,21 +315,34 @@ fn probe_light(index: u32, n: vec3<f32>) -> vec3<f32> {
         + indirect.probes[index].light[8].rgb * (n.x * n.x - n.y * n.y);
 }
 
+fn probes_near(point: vec3<f32>) -> vec3<u32> {
+    let place = (point - indirect.slab_origin.xyz) * indirect.slabs_per_cm.xyz;
+    let slab = vec3<u32>(clamp(place, vec3<f32>(0.0), vec3<f32>(47.0)));
+    return indirect.slabs[slab.x].xyz
+        & indirect.slabs[48u + slab.y].xyz
+        & indirect.slabs[96u + slab.z].xyz;
+}
+
 fn starting_light(point: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
-    let count = u32(indirect.sky_count.w);
+    let near_probes = probes_near(point);
     var sum = vec3<f32>(0.0);
     var total = 0.0;
-    for (var index = 0u; index < count; index = index + 1u) {
-        let away = abs(point - probe_corner(index, 0u));
-        let inside = (probe_corner(index, 3u) - away) * indirect.probes[index].light[6].w;
-        if all(inside > vec3<f32>(0.0)) {
-            let near = min(inside, vec3<f32>(1.0));
-            let weight = near.x * near.y * near.z;
-            sum = sum + probe_light(index, normal) * weight;
-            total = total + weight;
+    for (var word = 0u; word < 3u; word = word + 1u) {
+        var bits = near_probes[word];
+        while bits != 0u {
+            let index = word * 32u + firstTrailingBit(bits);
+            bits = bits & (bits - 1u);
+            let away = abs(point - probe_corner(index, 0u));
+            let inside = (probe_corner(index, 3u) - away) * indirect.probes[index].light[6].w;
+            if all(inside > vec3<f32>(0.0)) {
+                let near = min(inside, vec3<f32>(1.0));
+                let weight = near.x * near.y * near.z;
+                sum = sum + probe_light(index, normal) * weight;
+                total = total + weight;
+            }
         }
     }
-    let open = mix(indirect.ground.rgb, indirect.sky_count.rgb, 0.5 + 0.5 * normal.z);
+    let open = mix(indirect.ground.rgb, indirect.sky.rgb, 0.5 + 0.5 * normal.z);
     if total <= 0.0 {
         return frame.ambient.rgb + open;
     }
