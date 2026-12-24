@@ -283,6 +283,31 @@ impl Renderer {
 
     pub fn offscreen(&self, width: u32, height: u32) -> Result<OffscreenSurface, String> {
         check_size(width, height)?;
+        let (texture, view) = self.offscreen_target(width, height);
+        Ok(OffscreenSurface {
+            texture,
+            view,
+            width,
+            height,
+            painter: self.painter(FORMAT),
+        })
+    }
+
+    pub fn resize_offscreen(
+        &self,
+        surface: &mut OffscreenSurface,
+        width: u32,
+        height: u32,
+    ) -> Result<(), String> {
+        check_size(width, height)?;
+        if surface.size() != (width, height) {
+            (surface.texture, surface.view) = self.offscreen_target(width, height);
+            (surface.width, surface.height) = (width, height);
+        }
+        Ok(())
+    }
+
+    fn offscreen_target(&self, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
         let texture = self.target(
             "tickora offscreen window",
             FORMAT,
@@ -292,13 +317,8 @@ impl Renderer {
             width,
             height,
         );
-        Ok(OffscreenSurface {
-            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
-            texture,
-            width,
-            height,
-            painter: self.painter(FORMAT),
-        })
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        (texture, view)
     }
 
     #[allow(clippy::too_many_arguments)]
