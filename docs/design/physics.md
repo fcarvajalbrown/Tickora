@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: steps 1 to 18, the solver, are built, and so are step 22, `tickora-physics`, and step 23, collision from levels, which has not been run on Linux. No game uses them yet, so in a game the player still walks through placed things until steps 24 and 25. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built, and so are steps 22 to 25: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. Steps 23 and 25 have not been run on Linux, and Felipe has not walked through `rooms` yet. Only `rooms` uses physics: in the starter, in new games and in the mine the player still walks through placed things. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 
@@ -156,6 +156,23 @@ The sample cannot be copied as it is. Its spring is in floats, it knows no step 
 11. A held body and its holder ignore each other until they are apart again after release.
 
 Creatures use the same code with their own size, mass and limits.
+
+**As built in step 24** (`crates/tickora-physics/src/character/`): points 1 to 6 above. Points 7 to 11 are later steps, so a loose body stops the player and is not pushed.
+
+- Ported from `fixed3d`: `b3SolvePlanes` and `b3ClipVector`, as `mover.rs` in the solver. The rounds of `SolveMove` in `samples/mover.cpp` are followed in `motion.rs`. No code of HPL2 was ported.
+- The spring is a share: each tick the player covers two fifths of the way to the right height. The sample's spring at 4 Hz lags so far on stairs that the next step blocks.
+- A step is noticed 10 cm ahead of the middle. Without this, stairs of 25 by 30 cm stop the player, because the second step touches the body before the middle is over the first.
+- A contact higher than the step limit counts as a wall, unless a tread beside it is itself within reach and near enough.
+- Where the ray finds no floor to walk on, a ball 5 cm narrower than the body looks again. So the player stands at the edge of a ledge and over a gap instead of sinking into it.
+- Before each move a ray looks at the place ahead. Ground that is too steep or a ceiling that is too low there is a wall. Without the second, a ramp under a ceiling squeezes the legs.
+- Three ticks without moving in the air count as standing for a jump, so a ditch with two steep sides is no trap.
+- The eye follows the part of a rise that a slope of 45 degrees explains and lets the rest in slowly. Climbing stairs, it moves at most 6 cm in a tick walking and 10 running.
+- In the air the player keeps his speed, and the keys change it slowly.
+- Standing up tries the place and then 1 cm to each of the four sides.
+- The body rests up to 0.5 cm inside a wall, the solver's own tolerance.
+- One million random ticks in a full room took about 25 s in all, on a busy Ryzen 5 5500, or 25 microseconds a tick. That room has few triangles; step 29 measures properly.
+
+**As built in step 25** (`crates/rooms`): a crooked hall, a stair of 25 cm steps and a ramp of 30 degrees to a ledge 150 cm high, a doorway, a drop into a second room, and a passage 130 cm high back. The game reads `levels/rooms.tkc`, which is committed, and a test fails when it no longer belongs to the level. `scenarios/round.json` goes round once and holds the state and replay hashes from Windows.
 
 ## Things that move
 

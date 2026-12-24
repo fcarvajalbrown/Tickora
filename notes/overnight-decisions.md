@@ -502,3 +502,27 @@ All open. `docs/design/physics.md` describes the result. Nothing here changes a 
 | `.tkc` files of the starter | not committed until a game reads them / committed now | not committed | run the tool and commit |
 | Pinned test of 10,000 random levels | leaves the three new settings out, so its stored hash stays, and a separate test covers them / include them and store a new hash | left out | remove `NEWER_THAN_THE_PINNED_BYTES` in `tickora-project/tests/support/mod.rs` |
 | Where the builder lives | `tools/collision_build` as a program / a command of the editor | the program; the editor can call its library | move the package |
+
+## The walking player and the game rooms (physics steps 24 and 25), for Felipe to confirm
+
+All open. `docs/design/physics.md` describes the result, and `cargo run --release -p rooms` plays it. The numbers are in `CharacterTuning::default`, `crates/tickora-physics/src/character/mod.rs`, unless a row says otherwise.
+
+| Question | Options | Taken | To undo |
+| --- | --- | --- | --- |
+| Speeds | 240 cm/s walking and 480 running, as the starter, 120 crouched / others | those; the crouched one is my estimate | the three speeds |
+| How fast he starts and stops | full walking speed in a tenth of a second / slower and heavier / at once, as the starter | a tenth | `acceleration` |
+| Jump | about 46 cm high / lower / none | 46 cm; HPL3's height was not looked up | `jump_z_velocity`; 0 turns it off |
+| Steering in the air | he keeps his speed and the keys change it slowly / no steering / full steering | the first; running off a ledge carries far | `air_acceleration` |
+| Jumping while crouched | not possible, as the design said / possible | not possible | the test for `Size::Standing` in `step` |
+| Going up steps | body rises quickly and the eye smooths it / a soft spring for both, as the design said | the first; the soft spring gets stuck on stairs | `LEVELLING_SHARE`, `SETTLING_SHARE` |
+| Standing at an edge | he stands until his middle is about 20 cm past it / he falls as soon as his middle is past it | the first | `floor_below` in `character/ground.rs` |
+| Too steep ground and too low ceilings ahead | an unseen wall / he slides back or is squeezed | a wall | `fence` in `character/mod.rs` |
+| Stuck in a ditch with steep sides | he can jump after three still ticks / he stays there | he can jump | `WEDGED_TICKS` |
+| Room needed to stand up | 1 cm to each side tried / more, or none | 1 cm to four sides | `NUDGES` in `character/ground.rs` |
+| Loose things in his way | they stop him until step 28 / he pushes them now | they stop him | step 28 |
+| Crouch key | held, Ctrl or C / pressed once to change | held | `crates/rooms/src/game.rs` |
+| Shape and look of `rooms` | two rooms, stair, ramp, ledge, passage, the starter's stone and wood / something else | those | the level and `art/meshes/pieces.json` in `crates/rooms` |
+| Light in `rooms` | three lamps and a carried lamp that never runs out / a lamp that runs down | the first | `crates/rooms/src/look.rs` |
+| Art of `rooms` | copies of three textures and seven sounds of the starter, about 1 MB / read from the starter's folder | copies, so that the game stands alone | delete them and point `assets.rs` elsewhere |
+| Collision file of `rooms` | committed, with a test that it is not old / built at each start | committed | `level.rs` in `crates/rooms` |
+| The starter and new games | keep the flat grid until you have walked through `rooms` / change to physics now | keep it; there the audit's fault remains | a new item: move `templates/starter` to `CharacterMovement` |

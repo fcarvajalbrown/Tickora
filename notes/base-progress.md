@@ -44,3 +44,24 @@ Open:
 - The first run of the whole workspace had one failure, in `tickora-editor --test look`: a choice was taller than its row. After the fix all tests of the editor pass; the other packages were not run again.
 
 Next step: physics step 24, `crates/tickora-physics/src/character/mod.rs` and `character/ground.rs`, starting with the tests listed in its row.
+
+## Item 3: the walking player and rooms, physics steps 24 and 25
+
+What it does: `docs/design/physics.md`, "The player and creatures". Choices for Felipe: `notes/overnight-decisions.md`, "The walking player and the game rooms".
+
+```
+bash tools/build/gnu-env.sh cargo test --release -j 3 -p tickora-solver -p tickora-physics -p rooms
+bash tools/build/gnu-env.sh cargo run --release -p tickora-collision -- crates/rooms --check
+```
+
+From `crates/rooms`, `cargo run --release --bin rooms-mcp -- scenario --record scenarios/look.json` writes seven pictures to the ignored `work/rooms/`.
+
+Open:
+
+- Linux: not run. `HASH_AFTER_20_000_TICKS` in `crates/tickora-physics/tests/character.rs` and the two hashes in `crates/rooms/scenarios/round.json` come from Windows.
+- Felipe has not walked through `rooms`. The window was not opened; its keys are tested without one.
+- The starter, new games and the mine still let the player through placed things.
+- Changing a level needs a run of `tickora-collision`. The game does not notice an old file, only the test does.
+- `README.md` still says that there are no slopes and no jumping. Left for Felipe's writing pass.
+
+Next step: physics step 26, `crates/tickora-physics/src/character/climb.rs`, starting with the tests in its row. Step 28 does not depend on it.
