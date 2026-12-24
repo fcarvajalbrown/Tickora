@@ -201,7 +201,7 @@ impl Game for OneRoom {
     const NAME: &'static str = "one_room";
     const TITLE: &'static str = "One room";
     const HELP: &'static str = "\nKeys: WASD walk, mouse look, Esc pause.";
-    const SESSIONS: &'static str = "work/one-room";
+    const SESSIONS: &'static str = "one-room";
 
     fn sim(seed: u64) -> Room {
         Room::new(seed)

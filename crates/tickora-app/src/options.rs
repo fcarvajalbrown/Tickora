@@ -14,6 +14,7 @@ const REST_HELP: &str =
   --measure SECONDS        run without vsync, print frame times and exit
   --headless               with --measure: draw offscreen, no window, no audio
   --replay PATH            replay a saved .tkil headless and compare hashes
+  --data FOLDER            keep settings, sessions and the log in this folder
   --help                   this text";
 
 pub fn help(name: &str, has_menu: bool, notes: &str) -> String {
@@ -31,6 +32,7 @@ pub struct Options {
     pub measure: Option<f64>,
     pub headless: bool,
     pub replay: Option<PathBuf>,
+    pub data: Option<PathBuf>,
     pub help: bool,
 }
 
@@ -59,6 +61,7 @@ pub fn parse(
             "--windowed-size" => options.size = Some(size(&value()?)?),
             "--skip-menu" if has_menu => options.skip_menu = true,
             "--replay" => options.replay = Some(PathBuf::from(value()?)),
+            "--data" => options.data = Some(PathBuf::from(value()?)),
             "--mute" => options.mute = true,
             "--headless" => options.headless = true,
             "--help" => options.help = true,
@@ -111,7 +114,7 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --skip-menu --help",
+            "--seed 4 --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --data b --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
@@ -125,6 +128,7 @@ mod tests {
                 measure: Some(10.0),
                 headless: true,
                 replay: Some(PathBuf::from("a.tkil")),
+                data: Some(PathBuf::from("b")),
                 help: true,
             }
         );
@@ -161,6 +165,7 @@ mod tests {
             "--measure 0",
             "--headless",
             "--sensitivity nan",
+            "--data",
             "--windowed-size 800",
             "--windowed-size 10x10",
         ] {

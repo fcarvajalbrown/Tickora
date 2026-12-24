@@ -51,6 +51,8 @@ Register a built binary, not `cargo run`. With `cargo run` a fresh clone compile
 
    Use the absolute path of the copy, without `.exe` on Linux. `--host` picks the live simulation: `mine`, `arena` or `lighting`. Without it the server opens the arena.
 
+A packaged game brings its server already built; its `README.txt` has the entry.
+
 The repository's own `.mcp.json` still starts the server through `cargo run`. Replace its `command` and `args` as above if the client times out.
 
 ## Updating on Windows: a running server locks its exe
@@ -70,11 +72,15 @@ A server registered from the copy in `work/mcp` leaves `target/` free, and build
 
 ## Doctor
 
-`doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it renders one test frame and one block of sound. It opens no window and plays nothing.
+`doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it loads the assets of the first scene and renders one test frame and one block of sound. It opens no window and plays nothing.
 
 A frame fails if it cannot be rendered or is one flat colour. A sound block fails if it has the wrong length or if replaying it gives different samples. A silent block is not a failure.
 
-The exit code is 0 when everything passed, 1 when something failed and 2 for a wrong option. `doctor --json` prints the same report as one JSON object, with `passed` at the top and on the adapter, each frame and each sound, and `error` on a part that failed.
+For a part that failed, a `to do` line says in plain words what usually helps. `register` is the entry for a client's JSON file, with the path of this binary.
+
+In a packaged game ([packaging.md](packaging.md)) `doctor` also reads `package.json` beside the binary and fails if the game was packaged with another version of the engine.
+
+The exit code is 0 when everything passed, 1 when something failed and 2 for a wrong option. `doctor --json` prints the same report as one JSON object, with `passed` at the top and on the package, the adapter and each host's assets, frame and sound, and `error` on a part that failed.
 
 `TICKORA_ADAPTER` picks the adapter: `auto`, `hardware` or `software`.
 

@@ -1,3 +1,4 @@
+use crate::report::tell;
 use crate::sound::Sound;
 
 #[cfg(any(windows, all(target_os = "linux", feature = "alsa")))]
@@ -8,6 +9,7 @@ mod output {
     use cpal::{FromSample, SampleFormat, SizedSample};
     use tickora_audio::format::FULL_SCALE;
 
+    use crate::report::tell;
     use crate::sound::{Resampler, Ring, Sound, spread};
 
     pub struct Output<S> {
@@ -113,7 +115,7 @@ mod output {
                 move |error| {
                     if !reported {
                         reported = true;
-                        eprintln!("audio stream: {error}");
+                        tell(format!("audio stream: {error}"));
                     }
                 },
                 None,
@@ -162,7 +164,10 @@ impl<S> Audio<S> {
         match output::Output::open(sound, fresh) {
             Ok(output) => Audio(Some(output)),
             Err(error) => {
-                eprintln!("running without sound: {error}");
+                tell(format!(
+                    "Playing without sound. Connect speakers or headphones and start the game again.\n\
+                     Details: {error}"
+                ));
                 Audio(None)
             }
         }

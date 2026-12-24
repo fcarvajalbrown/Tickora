@@ -34,7 +34,7 @@ pub const RULES: [&str; 3] = [
     "The lamp makes you easy to see.",
     "In the dark it sees you only up close.",
 ];
-pub const CREDITS: [(&str, &str); 11] = [
+pub const CREDITS: [(&str, &str); 10] = [
     ("A game by", "Felipe Carvajal Brown"),
     ("", "Br\u{f8}wn Marc\u{f3} Studios"),
     ("Engine", "Tickora"),
@@ -45,7 +45,6 @@ pub const CREDITS: [(&str, &str); 11] = [
     ("Typeface", "Special Elite, Astigmatic"),
     ("", "Apache License 2.0"),
     ("Mixing", "Keel"),
-    ("", "\u{a9} Felipe Carvajal Brown"),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

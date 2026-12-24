@@ -97,7 +97,7 @@ The game opens on its main menu, under the title El Chiflón del Diablo, the min
 | R, after an ending or while paused | Restart; while paused it asks first |
 | Q | While paused, quit; it asks first |
 
-Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, Medium, High and Epic presets and a switch for shadows, shadow edges, normal maps, specular, texture filtering, fog, light haze, bloom, film grain, vignette, colour grade and the beam pattern; Epic is the default look. Display has fullscreen, brightness with a calibration picture, vsync and a frame limit. Audio has volume, Controls has mouse sensitivity, inverted Y and hold or toggle run, and Engine switches between lit, unlit and wireframe views and shows frame time, triangles, lights, tick, state hash and adapter, on screen while playing if asked. Everything but the view is saved as `key=value` lines in `work/settings.txt`, and command line options win over the file.
+Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, Medium, High and Epic presets and a switch for shadows, shadow edges, normal maps, specular, texture filtering, fog, light haze, bloom, film grain, vignette, colour grade and the beam pattern; Epic is the default look. Display has fullscreen, brightness with a calibration picture, vsync and a frame limit. Audio has volume, Controls has mouse sensitivity, inverted Y and hold or toggle run, and Engine switches between lit, unlit and wireframe views and shows frame time, triangles, lights, tick, state hash and adapter, on screen while playing if asked. Everything but the view is saved as `key=value` lines in `settings.txt` in your data folder (below), and command line options win over the file.
 
 | Option | Effect |
 | --- | --- |
@@ -106,6 +106,7 @@ Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, M
 | `--sensitivity F` | Mouse sensitivity multiplier |
 | `--windowed-size WxH` | A window of this size instead of fullscreen |
 | `--mute` | Start silent |
+| `--data FOLDER` | Keep settings, sessions and the log in this folder |
 
 - The generator starts with 20 seconds of fuel. There are cans in the side tunnels, each worth a minute.
 - While the generator runs, the monster patrols the unlit dead ends and ignores quiet noises. A loud noise still draws it into the light. In the dark it moves faster and drifts towards you.
@@ -117,7 +118,9 @@ Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, M
 - Walking is quiet. Running can be heard 24 m away, through rock.
 - The lift is a red cage under a pale blue light, at the far end of the mine from where you start.
 
-Every session is saved in `work/sessions/`. `cargo run --release -p coal-mine -- --replay work/sessions/<file>.tkil` plays its inputs again with no window and checks that the game ends in the same state. `--help` lists the other options.
+Settings, sessions and `log.txt` are in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows and `~/.local/share/tickora/coal-mine` on Linux; a debug build uses `work/`. `cargo run --release -p coal-mine -- --replay <file>.tkil` plays the inputs of a saved session again with no window and checks that the game ends in the same state. `--help` lists the other options.
+
+`python -I tools/package/package.py crates/coal-mine` packs the game, its tool server, the credits and the third-party notices into one archive that needs no Rust to run ([docs/packaging.md](docs/packaging.md)).
 
 ## Scenario files
 

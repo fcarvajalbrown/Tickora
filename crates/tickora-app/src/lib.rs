@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 pub mod canvas;
+pub mod data;
 mod device;
 mod files;
 pub mod font;
@@ -11,6 +12,7 @@ pub mod options;
 pub mod pacing;
 pub mod paint;
 pub mod readout;
+pub mod report;
 mod run;
 pub mod session;
 pub mod sound;

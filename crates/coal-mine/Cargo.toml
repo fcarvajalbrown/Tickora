@@ -14,5 +14,14 @@ tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-mine = { version = "0.7.0", path = "../tickora-mine" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
 
+[build-dependencies]
+winresource = "0.1.34"
+
+[package.metadata.tickora]
+title = "El Chiflón del Diablo"
+credits = "../../assets/gen/mine/CREDITS.md"
+server = "tickora-mine-mcp"
+host = "mine"
+
 [lints]
 workspace = true

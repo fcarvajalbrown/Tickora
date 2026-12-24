@@ -3,17 +3,27 @@ set -uo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 distro="${TICKORA_WSL:-kali-linux}"
 if [ -z "${WSL_DISTRO_NAME:-}" ]; then
-  windows_script="$(cygpath -m "$repo/tools/build/linux-check.sh")"
-  drive="$(printf %s "${windows_script:0:1}" | tr A-Z a-z)"
-  MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "/mnt/$drive${windows_script:2}" "$@"
+  in_wsl() {
+    local path drive
+    path="$(cygpath -am "$1")"
+    drive="$(printf %s "${path:0:1}" | tr A-Z a-z)"
+    printf %s "/mnt/$drive${path:2}"
+  }
+  main="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")"
+  MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "$(in_wsl "$repo")/tools/build/linux-check.sh" --from "$(in_wsl "$main")" "$@"
+fi
+if [ "${1:-}" = --from ]; then
+  repo="$2"
+  shift 2
 fi
 revision="${1:?usage: linux-check.sh <revision> <cargo arguments>...}"
 shift
 tools="$HOME/tickora-tools"
 tree="$HOME/tickora-check"
 [ -d "$tree/.git" ] || git -c safe.directory='*' clone -q "$repo" "$tree"
-git -C "$tree" -c safe.directory='*' fetch -q --force "$repo" "$revision"
-git -C "$tree" checkout -q --detach FETCH_HEAD
+git -C "$tree" -c safe.directory='*' fetch -q --force "$repo" "$revision" || exit 1
+git -C "$tree" checkout -q --detach FETCH_HEAD || exit 1
+git -C "$tree" log -1 --format='checking %h %s'
 mkdir -p "$tools/bin"
 printf '#!/bin/sh\nexec "%s/zig/zig" cc "$@"\n' "$tools" > "$tools/bin/zigcc"
 chmod +x "$tools/bin/zigcc"

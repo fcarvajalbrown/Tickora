@@ -76,7 +76,7 @@ pub trait Game: Sized {
     const TITLE: &'static str;
     const HELP: &'static str = "";
     const HAS_MENU: bool = false;
-    const SESSIONS: &'static str = "work/sessions";
+    const SESSIONS: &'static str = "sessions";
 
     fn sim(seed: u64) -> Self::Sim;
 

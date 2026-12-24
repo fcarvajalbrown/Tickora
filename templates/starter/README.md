@@ -17,6 +17,8 @@ cargo run --release
 
 On Linux, sound needs the ALSA headers and `--features alsa`.
 
+A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Tickora\starter-game` on Windows and `~/.local/share/tickora/starter-game` on Linux; `--data <folder>` changes that. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
+
 ## Change it
 
 Start with these two files. Neither needs you to understand the rest.

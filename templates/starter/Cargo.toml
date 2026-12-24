@@ -18,5 +18,8 @@ tickora-mcp = { path = "../../crates/tickora-mcp" }
 tickora-play = { path = "../../crates/tickora-play" }
 tickora-render = { path = "../../crates/tickora-render" }
 
+[build-dependencies]
+winresource = "0.1.34"
+
 [lints.rust]
 unsafe_code = "forbid"

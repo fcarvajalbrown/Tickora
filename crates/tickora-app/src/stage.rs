@@ -9,6 +9,7 @@ use winit::keyboard::KeyCode;
 use crate::game::{Action, KeyInput, Preferences};
 use crate::pacing::Pacer;
 use crate::readout::{FrameTimes, Readout};
+use crate::report::tell;
 use crate::session::{self, Summary};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
@@ -207,7 +208,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         let result = session::save(&record.path, &self.log, &summary);
         if let (Err(error), false) = (result, record.reported) {
             record.reported = true;
-            eprintln!("session not saved: {error}");
+            tell(format!("session not saved: {error}"));
         }
     }
 

@@ -304,3 +304,18 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **Every mine state and replay hash changed,** because of the new hashed components. Of the old scenarios, fuel, light, light-dark, lose, noise, noise-quiet and look-monster keep their inputs and outcome. `win`, `look` and `surface-win` were played again, because their inputs held a winch that is gone. Older saved sessions that reach the lift end differently for the same reason.
 - **Goldens to record at the merge:** `mine/walk-1` to `walk-4`, since `mine-look` is a new playthrough. `walk-0` and `monster` pass as they are.
 - **Not tried by a person:** nothing was played in a window or listened to. The sound was checked by measurement.
+
+## Packaging
+
+- **The licence is open, so an archive claims none for the engine, its demos or their art.** The command prints that, and leaves only our own "© Felipe Carvajal Brown. All rights reserved." line out of the packed `CREDITS.md`, saying so. Every other line stays, whoever it names. Reverse: `without_own_claim` and `OPEN_LICENCE` in `tools/package/package.py`.
+- **The credits screen of the mine no longer ends with "© Felipe Carvajal Brown",** for the same reason. "A game by Felipe Carvajal Brown" stays. Reverse: add the row back to `CREDITS` in `crates/coal-mine/src/screens.rs`.
+- **A release build, also one from `cargo run --release`, now saves in the player's data folder; a debug build stays in `work/`.** Sessions for `tickora_load_session` need `--data work`. Reverse: `folder` in `crates/tickora-app/src/data.rs`.
+- **The folder is `Tickora/<game>` in the local, not the roaming, application data on Windows.** Sessions add up and need not follow the player to another computer. Reverse: `user_folder` in the same file.
+- **Old files are read from `work/` and not moved.** The first change of a setting writes the new file. Reverse: `newer_or_older` in the same file.
+- **The package command turns the console window off, not the source,** by setting the subsystem in the finished `.exe`, as Microsoft's `editbin` does. `cargo run --release` keeps its terminal output. Reverse: `with_subsystem` in `package.py`, and `windows_subsystem` in each `main.rs`.
+- **A small `.com` beside the `.exe` serves the terminal** (`tools/console_relay`), as Visual Studio's `devenv.com` does. Attaching to the caller's console needs `unsafe`, which the workspace forbids, and the terminal would not wait for the game. If someone types `coal-mine.exe --help` in full, the text comes in a message box. Explorer can show both under one name, so `README.txt` says that the one with its own icon is the game. Reverse: drop the relay from `built_programs`.
+- **The message box is shown by PowerShell on Windows and by zenity, kdialog or xmessage on Linux,** for the same reason. Nobody has seen it yet, because it is a window. Reverse: `show` in `crates/tickora-app/src/report.rs`.
+- **The program is linked to its C runtime when built with the Visual Studio tools,** so a player needs no redistributable. Reverse: `rust_flags` in `package.py`.
+- **The starter finds `assets` from the running program, no longer from a path fixed at build time,** which would put a folder name of the builder into the program. A build with a target folder outside the game has to be started by cargo. Reverse: `folder` in `templates/starter/src/assets.rs`.
+- **All licence texts of a crate go in, also where it offers a choice.** `dasp_sample`, `profiling` and `spirv` ship none; they allow Apache 2.0, so that text is used. Reverse: `licence_texts` in `package.py`.
+- **The workflow builds Linux on Ubuntu 22.04,** for its older glibc. It has not run on GitHub. Reverse: `matrix.os` in `package.yml`.

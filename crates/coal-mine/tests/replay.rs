@@ -70,6 +70,24 @@ fn input_driven_play_replays_in_the_binary() {
 }
 
 #[test]
+fn a_session_is_found_by_name_in_the_data_folder_and_in_the_old_one() {
+    let folder = scratch("replay-by-name");
+    record(&folder.join("data/sessions/1.tkil"));
+    record(&folder.join("work/sessions/2.tkil"));
+    let code = |name: &str| {
+        let run = Command::new(env!("CARGO_BIN_EXE_coal-mine"))
+            .current_dir(&folder)
+            .args(["--data", "data", "--replay", name])
+            .output()
+            .unwrap();
+        run.status.code()
+    };
+    assert_eq!(code("1.tkil"), Some(0));
+    assert_eq!(code("2.tkil"), Some(0));
+    assert_eq!(code("3.tkil"), Some(2));
+}
+
+#[test]
 fn a_wrong_sidecar_exits_1_and_an_unreadable_session_exits_2() {
     let directory = scratch("replay-wrong");
     let path = directory.join("1.tkil");

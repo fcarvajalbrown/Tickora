@@ -1,0 +1,70 @@
+name: package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the ALSA headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -y -qq
+          sudo apt-get install -y -qq libasound2-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Package the coal mine and the starter game
+        shell: bash
+        run: |
+          python -I tools/package/package.py crates/coal-mine --out archives
+          python -I tools/package/package.py templates/starter --out archives
+      - uses: actions/upload-artifact@v4
+        with:
+          name: games-${{ runner.os }}
+          path: archives/*
+          if-no-files-found: error
+          compression-level: 0
+
+  smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      TICKORA_ADAPTER: software
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install a software Vulkan driver and the ALSA library
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -y -qq
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libasound2-dev
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: games-${{ runner.os }}
+          path: archives
+      - name: Unpack each archive elsewhere and run it
+        shell: bash
+        run: |
+          for archive in archives/*; do
+            echo "$archive"
+            python -I tools/package/smoke.py "$archive"
+          done

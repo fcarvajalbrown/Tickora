@@ -2,12 +2,12 @@ use std::fmt::Write;
 use std::path::PathBuf;
 
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
-use tickora_app::{Options, Preferences};
+use tickora_app::{Options, Preferences, data, report};
 use tickora_render::{ShadowQuality, ViewMode, tone};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
 
-pub const FILE: &str = "work/settings.txt";
+pub const FILE: &str = "settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
 pub const VOLUME_STEPS: u32 = 10;
 pub const HEAD_BOB_STEPS: u32 = 10;
@@ -406,13 +406,22 @@ impl Config {
             mute: options.mute,
             windowed: options.size.is_some(),
         };
-        if options.measure.is_some() {
-            return Config::new(Settings::default(), overrides, None);
-        }
-        let path = PathBuf::from(FILE);
-        let (stored, messages) = store::load(&path);
+        let folder = match (&options.data, options.measure) {
+            (Some(folder), None) => folder,
+            _ => return Config::new(Settings::default(), overrides, None),
+        };
+        let path = folder.join(FILE);
+        let found = data::existing(folder, FILE);
+        let (stored, messages) = store::load(&found);
         for message in messages {
-            eprintln!("{message}");
+            report::tell(message);
+        }
+        if found != path {
+            report::tell(format!(
+                "settings: read from {}; changes are saved in {}",
+                found.display(),
+                path.display()
+            ));
         }
         Config::new(stored, overrides, Some(path))
     }
@@ -452,7 +461,7 @@ impl Config {
         if let Some(path) = &self.path
             && let Err(error) = store::save(path, &self.stored)
         {
-            eprintln!("settings not saved: {error}");
+            report::tell(format!("settings not saved: {error}"));
         }
     }
 }
@@ -464,6 +473,22 @@ mod tests {
     use tickora_app::store::{load, save};
 
     use super::*;
+
+    #[test]
+    fn settings_are_kept_in_the_data_folder_and_nowhere_without_one() {
+        let folder = std::env::temp_dir().join(format!("coal-mine-kept-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let options = Options {
+            data: Some(folder.clone()),
+            ..Options::default()
+        };
+        Config::open(&options).adjust(Field::Volume, -1);
+        let kept = Config::open(&options).effective();
+        assert_eq!(kept.volume, VOLUME_STEPS - 1);
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(Config::open(&Options::default()).path, None);
+    }
 
     fn changed() -> Settings {
         Settings {
