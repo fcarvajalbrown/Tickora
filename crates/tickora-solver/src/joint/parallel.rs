@@ -2,10 +2,13 @@ use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_t
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
+use crate::inverse::{
+    Inverse, InverseMat2, InverseVec2, inv_mul_mv, scaled_add_mm, scaled_dot, scaled_mul_mv,
+    solve2_across_scales,
+};
 use crate::math_functions::{
-    Mat2, VEC3_AXIS_X, VEC3_AXIS_Y, Vec2, Vec3, add, add_mm, blend2, cross, det, dot, dot_quat,
-    inv_mul_quat, length_squared2, length2, mul_mv, mul_quat, mul_sv, negate_quat, rotate_vector,
-    solve2, sub, sub2,
+    VEC3_AXIS_X, VEC3_AXIS_Y, Vec2, Vec3, add, blend2, cross, dot, dot_quat, inv_mul_quat,
+    length_squared2, length2, mul_quat, mul_sv, negate_quat, rotate_vector, sub, sub2,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -104,8 +107,8 @@ pub fn prepare_parallel_joint(world: &World, base: &mut JointSim, context: &Step
     base.inv_i_a = body_sim_a.inv_inertia_world;
     base.inv_i_b = body_sim_b.inv_inertia_world;
 
-    let inv_inertia_sum = add_mm(base.inv_i_a, base.inv_i_b);
-    base.fixed_rotation = det(inv_inertia_sum) <= Real::ZERO;
+    let inv_inertia_sum = scaled_add_mm(base.inv_i_a, base.inv_i_b);
+    base.fixed_rotation = inv_inertia_sum.trace() == Inverse::ZERO;
 
     let local_frame_a_q = base.local_frame_a.q;
     let local_frame_b_q = base.local_frame_b.q;
@@ -187,8 +190,8 @@ pub fn warm_start_parallel_joint(base: &mut JointSim, states: &mut [BodyState]) 
         joint.perp_axis_y,
     );
 
-    w_a = sub(w_a, mul_mv(i_a, angular_impulse));
-    w_b = add(w_b, mul_mv(i_b, angular_impulse));
+    w_a = sub(w_a, inv_mul_mv(i_a, angular_impulse));
+    w_b = add(w_b, inv_mul_mv(i_b, angular_impulse));
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {
         state_a.angular_velocity = w_a;
@@ -260,14 +263,14 @@ pub fn solve_parallel_joint(base: &mut JointSim, context: &StepContext, states: 
         joint.perp_axis_x = perp_axis_x;
         joint.perp_axis_y = perp_axis_y;
 
-        let inv_inertia_sum = add_mm(i_a, i_b);
-        let kxx = dot(perp_axis_x, mul_mv(inv_inertia_sum, perp_axis_x));
-        let kyy = dot(perp_axis_y, mul_mv(inv_inertia_sum, perp_axis_y));
-        let kxy = dot(perp_axis_x, mul_mv(inv_inertia_sum, perp_axis_y));
+        let inv_inertia_sum = scaled_add_mm(i_a, i_b);
+        let kxx = scaled_dot(scaled_mul_mv(inv_inertia_sum, perp_axis_x), perp_axis_x);
+        let kyy = scaled_dot(scaled_mul_mv(inv_inertia_sum, perp_axis_y), perp_axis_y);
+        let kxy = scaled_dot(scaled_mul_mv(inv_inertia_sum, perp_axis_y), perp_axis_x);
 
-        let k = Mat2 {
-            cx: Vec2 { x: kxx, y: kxy },
-            cy: Vec2 { x: kxy, y: kyy },
+        let k = InverseMat2 {
+            cx: InverseVec2 { x: kxx, y: kxy },
+            cy: InverseVec2 { x: kxy, y: kyy },
         };
 
         let w_rel = sub(w_b, w_a);
@@ -282,7 +285,7 @@ pub fn solve_parallel_joint(base: &mut JointSim, context: &StepContext, states: 
             x: cdot.x + bias.x,
             y: cdot.y + bias.y,
         };
-        let sol = solve2(k, cdot_plus_bias);
+        let sol = solve2_across_scales(k, cdot_plus_bias);
         let mut delta_impulse = Vec2 {
             x: -mass_scale * sol.x - impulse_scale * old_impulse.x,
             y: -mass_scale * sol.y - impulse_scale * old_impulse.y,
@@ -302,8 +305,8 @@ pub fn solve_parallel_joint(base: &mut JointSim, context: &StepContext, states: 
         delta_impulse = sub2(joint.perp_impulse, old_impulse);
 
         let angular_impulse = blend2(delta_impulse.x, perp_axis_x, delta_impulse.y, perp_axis_y);
-        w_a = sub(w_a, mul_mv(i_a, angular_impulse));
-        w_b = add(w_b, mul_mv(i_b, angular_impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, angular_impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, angular_impulse));
     }
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {

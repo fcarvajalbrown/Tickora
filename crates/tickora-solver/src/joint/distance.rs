@@ -3,9 +3,10 @@ use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags, get_body_transform
 use crate::constants::{huge, linear_slop};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
+use crate::inverse::{Inverse, inv_mul_mv, inv_mul_sv, inv_reciprocal, scaled_dot, scaled_mul_mv};
 use crate::math_functions::{
-    Vec3, add, clamp_float, cross, dot, length, max_float, min_float, mul_add, mul_mv, mul_sub,
-    mul_sv, normalize, rotate_vector, sub, sub_pos, transform_world_point,
+    Vec3, add, clamp_float, cross, dot, length, max_float, min_float, mul_sv, normalize,
+    rotate_vector, sub, sub_pos, transform_world_point,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -261,9 +262,12 @@ pub fn prepare_distance_joint(world: &World, base: &mut JointSim, context: &Step
 
     let cr_a = cross(r_a, axis);
     let cr_b = cross(r_b, axis);
-    let k = m_a + m_b + dot(cr_a, mul_mv(i_a, cr_a)) + dot(cr_b, mul_mv(i_b, cr_b));
-    joint.axial_mass = if k > fix!(0.0) {
-        fix!(1.0) / k
+    let k = m_a
+        + m_b
+        + scaled_dot(scaled_mul_mv(i_a, cr_a), cr_a)
+        + scaled_dot(scaled_mul_mv(i_b, cr_b), cr_b);
+    joint.axial_mass = if k > Inverse::ZERO {
+        inv_reciprocal(k)
     } else {
         fix!(0.0)
     };
@@ -314,14 +318,14 @@ pub fn warm_start_distance_joint(base: &mut JointSim, states: &mut [BodyState]) 
     let p = mul_sv(axial_impulse, axis);
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {
-        state_a.linear_velocity = mul_sub(state_a.linear_velocity, m_a, p);
-        state_a.angular_velocity = sub(state_a.angular_velocity, mul_mv(i_a, cross(r_a, p)));
+        state_a.linear_velocity = sub(state_a.linear_velocity, inv_mul_sv(m_a, p));
+        state_a.angular_velocity = sub(state_a.angular_velocity, inv_mul_mv(i_a, cross(r_a, p)));
         states[joint.index_a as usize] = state_a;
     }
 
     if state_b.flags & body_flags::DYNAMIC_FLAG != 0 {
-        state_b.linear_velocity = mul_add(state_b.linear_velocity, m_b, p);
-        state_b.angular_velocity = add(state_b.angular_velocity, mul_mv(i_b, cross(r_b, p)));
+        state_b.linear_velocity = add(state_b.linear_velocity, inv_mul_sv(m_b, p));
+        state_b.angular_velocity = add(state_b.angular_velocity, inv_mul_mv(i_b, cross(r_b, p)));
         states[joint.index_b as usize] = state_b;
     }
 }
@@ -390,10 +394,10 @@ pub fn solve_distance_joint(
             impulse = joint.impulse - old_impulse;
 
             let p = mul_sv(impulse, axis);
-            v_a = mul_sub(v_a, m_a, p);
-            w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
-            v_b = mul_add(v_b, m_b, p);
-            w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+            v_a = sub(v_a, inv_mul_sv(m_a, p));
+            w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
+            v_b = add(v_b, inv_mul_sv(m_b, p));
+            w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
         }
 
         if joint.enable_limit {
@@ -420,10 +424,10 @@ pub fn solve_distance_joint(
                 joint.lower_impulse = new_impulse;
 
                 let p = mul_sv(impulse, axis);
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
             }
 
             {
@@ -449,10 +453,10 @@ pub fn solve_distance_joint(
                 joint.upper_impulse = new_impulse;
 
                 let p = mul_sv(-impulse, axis);
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
             }
         }
 
@@ -467,10 +471,10 @@ pub fn solve_distance_joint(
             impulse = joint.motor_impulse - old_impulse;
 
             let p = mul_sv(impulse, axis);
-            v_a = mul_sub(v_a, m_a, p);
-            w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
-            v_b = mul_add(v_b, m_b, p);
-            w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+            v_a = sub(v_a, inv_mul_sv(m_a, p));
+            w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
+            v_b = add(v_b, inv_mul_sv(m_b, p));
+            w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
         }
     } else {
         let vr = add(sub(v_b, v_a), sub(cross(w_b, r_b), cross(w_a, r_a)));
@@ -491,10 +495,10 @@ pub fn solve_distance_joint(
         joint.impulse += impulse;
 
         let p = mul_sv(impulse, axis);
-        v_a = mul_sub(v_a, m_a, p);
-        w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
-        v_b = mul_add(v_b, m_b, p);
-        w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+        v_a = sub(v_a, inv_mul_sv(m_a, p));
+        w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
+        v_b = add(v_b, inv_mul_sv(m_b, p));
+        w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
     }
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {

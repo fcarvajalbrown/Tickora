@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod scene;
+
 use tickora_solver::real::Real;
 
 pub const SEED: u64 = 0x9E3779B97F4A7C15;

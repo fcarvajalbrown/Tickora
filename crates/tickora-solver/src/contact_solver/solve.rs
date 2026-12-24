@@ -1,9 +1,10 @@
 use super::ContactConstraint;
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
+use crate::inverse::{inv_mul_mv, inv_mul_sv};
 use crate::math_functions::{
-    Vec2, add, blend2, clamp_float, cross, dot, dot2, max_float, mul_add, mul_mv, mul_mv2, mul_sub,
-    mul_sv, neg, rotate_vector, sub, sub2,
+    Vec2, add, blend2, clamp_float, cross, dot, dot2, max_float, mul_mv, mul_mv2, mul_sv, neg,
+    rotate_vector, sub, sub2,
 };
 use crate::real::Real;
 use crate::solver::StepContext;
@@ -89,11 +90,11 @@ pub fn push_contacts(
                 cp.normal_impulse = new_impulse;
 
                 let p = mul_sv(delta_impulse, normal);
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
 
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
             }
         }
 
@@ -185,11 +186,11 @@ pub fn solve_contacts(
                 total_twist_limit += cp.lever_arm * new_impulse;
 
                 let p = mul_sv(delta_impulse, normal);
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
 
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
             }
 
             {
@@ -201,8 +202,14 @@ pub fn solve_contacts(
                     clamp_float(old_impulse + delta_impulse, -max_impulse, max_impulse);
                 delta_impulse = constraint.twist_impulse - old_impulse;
 
-                w_a = sub(w_a, mul_mv(i_a, mul_sv(delta_impulse, constraint.normal)));
-                w_b = add(w_b, mul_mv(i_b, mul_sv(delta_impulse, constraint.normal)));
+                w_a = sub(
+                    w_a,
+                    inv_mul_mv(i_a, mul_sv(delta_impulse, constraint.normal)),
+                );
+                w_b = add(
+                    w_b,
+                    inv_mul_mv(i_b, mul_sv(delta_impulse, constraint.normal)),
+                );
             }
 
             if rolling_resistance > fix!(0.0) {
@@ -219,8 +226,8 @@ pub fn solve_contacts(
 
                 delta_impulse = sub(constraint.rolling_impulse, old_impulse);
 
-                w_a = sub(w_a, mul_mv(i_a, delta_impulse));
-                w_b = add(w_b, mul_mv(i_b, delta_impulse));
+                w_a = sub(w_a, inv_mul_mv(i_a, delta_impulse));
+                w_b = add(w_b, inv_mul_mv(i_b, delta_impulse));
             }
 
             {
@@ -257,10 +264,10 @@ pub fn solve_contacts(
                 constraint.friction_impulse = new_impulse;
 
                 let p = blend2(delta_impulse.x, tangent1, delta_impulse.y, tangent2);
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
             }
         }
 

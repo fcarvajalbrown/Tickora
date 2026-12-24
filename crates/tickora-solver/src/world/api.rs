@@ -6,10 +6,11 @@ use crate::body::{get_body_transform_quick, wake_body};
 use crate::constants::GRAPH_COLOR_COUNT;
 use crate::distance::{DistanceInput, SimplexCache, make_proxy, shape_distance};
 use crate::events::{BodyMoveEvent, ContactEvents, JointEvent, SensorEvents};
+use crate::inverse::{inv_mul_mv, inv_mul_sv};
 use crate::math_functions::{
     Aabb, Pos, TRANSFORM_IDENTITY, VEC3_ZERO, Vec3, aabb_union, add, clamp_float, cross,
-    inv_transform_world_point, is_valid_float, is_valid_position, length_squared, max_int, mul_add,
-    mul_mv, mul_sv, normalize, offset_aabb, rotate_vector, sub,
+    inv_transform_world_point, is_valid_float, is_valid_position, length_squared, max_int, mul_sv,
+    normalize, offset_aabb, rotate_vector, sub,
 };
 use crate::real::Real;
 use crate::shape::{get_shape_centroid, get_shape_projected_area, make_shape_proxy};
@@ -500,12 +501,12 @@ fn explode_shape(
         )
     };
     let state = &mut set.body_states[local_index as usize];
-    state.linear_velocity = mul_add(state.linear_velocity, inv_mass, impulse);
+    state.linear_velocity = add(state.linear_velocity, inv_mul_sv(inv_mass, impulse));
 
     let r = rotate_vector(direction_q, sub(closest_for_torque, local_center));
     state.angular_velocity = add(
         state.angular_velocity,
-        mul_mv(inv_inertia_world, cross(r, impulse)),
+        inv_mul_mv(inv_inertia_world, cross(r, impulse)),
     );
 }
 

@@ -412,5 +412,101 @@
     "file": "src/contact/collide.rs",
     "old": "        if !overlap {",
     "new": "        if overlap {"
+  },
+  {
+    "name": "joint kinds: a huge mass has no inverse",
+    "file": "src/inverse.rs",
+    "old": "inv_from_ratio(mass).max(Inverse::EPSILON)",
+    "new": "inv_from_ratio(mass)"
+  },
+  {
+    "name": "joint kinds: a joint sees only the first mass",
+    "file": "src/inverse.rs",
+    "old": "k.cy.y += mass_a + mass_b;",
+    "new": "k.cy.y += mass_a;"
+  },
+  {
+    "name": "joint kinds: the pull on a joint turns nothing",
+    "file": "src/inverse.rs",
+    "old": "InverseMatrix3::from_same_bits(negate_mat3(turning))",
+    "new": "InverseMatrix3::ZERO"
+  },
+  {
+    "name": "joint kinds: inertia is turned the wrong way",
+    "file": "src/inverse.rs",
+    "old": "mul_mm(turned, transpose(rotation))",
+    "new": "mul_mm(turned, rotation)"
+  },
+  {
+    "name": "joint kinds: a refused inertia still turns",
+    "file": "src/body/mass.rs",
+    "old": "    if can_turn {",
+    "new": "    if true {"
+  },
+  {
+    "name": "joint kinds: a force ignores the time step",
+    "file": "src/solver/integrate.rs",
+    "old": "inv_mul_sv(sim.inv_mass * h, sim.force)",
+    "new": "inv_mul_sv(sim.inv_mass, sim.force)"
+  },
+  {
+    "name": "joint kinds: a torque is ignored",
+    "file": "src/solver/integrate.rs",
+    "old": "inv_mul_mv(sim.inv_inertia_world, sim.torque)",
+    "new": "inv_mul_mv(sim.inv_inertia_world, VEC3_ZERO)"
+  },
+  {
+    "name": "joint kinds: rolling mass is never set",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "matrix_of_inverse(scaled_add_mm(i_a, i_b))",
+    "new": "MAT3_ZERO"
+  },
+  {
+    "name": "joint kinds: hinge counts as locked",
+    "file": "src/joint/revolute.rs",
+    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
+    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
+  },
+  {
+    "name": "joint kinds: weld counts as locked",
+    "file": "src/joint/weld.rs",
+    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
+    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
+  },
+  {
+    "name": "joint kinds: slider counts as locked",
+    "file": "src/joint/prismatic.rs",
+    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
+    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
+  },
+  {
+    "name": "joint kinds: ball joint counts as locked",
+    "file": "src/joint/spherical.rs",
+    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
+    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
+  },
+  {
+    "name": "joint kinds: motor joint counts as locked",
+    "file": "src/joint/motor.rs",
+    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
+    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
+  },
+  {
+    "name": "joint kinds: parallel joint counts as locked",
+    "file": "src/joint/parallel.rs",
+    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
+    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
+  },
+  {
+    "name": "joint kinds: distance joints are not solved",
+    "file": "src/joint/solve.rs",
+    "old": "JointType::Distance => solve_distance_joint(base, context, states, use_bias),",
+    "new": "JointType::Distance => {}"
+  },
+  {
+    "name": "joint kinds: the hinge is not warm started",
+    "file": "src/joint/solve.rs",
+    "old": "JointType::Revolute => warm_start_revolute_joint(base, states),",
+    "new": "JointType::Revolute => {}"
   }
 ]

@@ -8,11 +8,11 @@ use super::types::BodyPlaneResult;
 use crate::core::NULL_INDEX;
 use crate::geometry::{Capsule, MassData, PlaneResult};
 use crate::id::{BodyId, ShapeId};
+use crate::inverse::{InverseMatrix3, fixed_from_inv, fixed_from_inv_matrix, inverse_mass};
 use crate::math_functions::{
-    MAT3_ZERO, Matrix3, Pos, VEC3_ZERO, Vec3, WorldTransform, add, cross, det, inv_rotate_vector,
-    inv_transform_world_point, invert_t, is_valid_float, is_valid_matrix3, is_valid_vec3,
-    length_squared, make_matrix_from_quat, mul_mm, rotate_vector, sub, sub_pos,
-    to_relative_transform, transform_world_point, transpose,
+    MAT3_ZERO, Matrix3, Pos, VEC3_ZERO, Vec3, WorldTransform, add, cross, inv_rotate_vector,
+    inv_transform_world_point, is_valid_float, is_valid_matrix3, is_valid_vec3, length_squared,
+    rotate_vector, sub, sub_pos, to_relative_transform, transform_world_point,
 };
 use crate::real::Real;
 use crate::shape::{ShapeGeometry, collide_mover, should_query_collide};
@@ -33,14 +33,15 @@ pub fn body_get_local_rotational_inertia(world: &World, body_id: BodyId) -> Matr
 pub fn body_get_inverse_mass(world: &World, body_id: BodyId) -> Real {
     let body_index = get_body_full_id(world, body_id);
     let body = &world.bodies[body_index as usize];
-    world.solver_sets[body.set_index as usize].body_sims[body.local_index as usize].inv_mass
+    let sim = &world.solver_sets[body.set_index as usize].body_sims[body.local_index as usize];
+    fixed_from_inv(sim.inv_mass)
 }
 
 pub fn body_get_world_inverse_rotational_inertia(world: &World, body_id: BodyId) -> Matrix3 {
     let body_index = get_body_full_id(world, body_id);
     let body = &world.bodies[body_index as usize];
-    world.solver_sets[body.set_index as usize].body_sims[body.local_index as usize]
-        .inv_inertia_world
+    let sim = &world.solver_sets[body.set_index as usize].body_sims[body.local_index as usize];
+    fixed_from_inv_matrix(sim.inv_inertia_world)
 }
 
 pub fn body_get_local_center(world: &World, body_id: BodyId) -> Vec3 {
@@ -92,11 +93,7 @@ pub fn body_set_mass_data(world: &mut World, body_id: BodyId, mass_data: MassDat
         let center = transform_world_point(sim.transform, mass_data.center);
         sim.center = center;
         sim.center0 = center;
-        sim.inv_mass = if mass_data.mass > fix!(0.0) {
-            fix!(1.0) / mass_data.mass
-        } else {
-            fix!(0.0)
-        };
+        sim.inv_mass = inverse_mass(mass_data.mass);
     }
 
     if let Some(local_index) = get_body_state_index(world, body_index) {
@@ -108,32 +105,15 @@ pub fn body_set_mass_data(world: &mut World, body_id: BodyId, mass_data: MassDat
         state.linear_velocity = add(state.linear_velocity, delta_linear);
     }
 
-    let inertia = world.bodies[body_index as usize].inertia;
-    let d = det(inertia);
-    debug_assert!(d >= fix!(0.0));
-
-    {
-        let sim = get_body_sim_mut(world, body_index);
-        if d > fix!(0.0) {
-            sim.inv_inertia_local = invert_t(inertia);
-            let rotation_matrix = make_matrix_from_quat(sim.transform.q);
-            sim.inv_inertia_world = mul_mm(
-                mul_mm(rotation_matrix, sim.inv_inertia_local),
-                transpose(rotation_matrix),
-            );
-        } else {
-            sim.inv_inertia_local = MAT3_ZERO;
-            sim.inv_inertia_world = MAT3_ZERO;
-        }
-    }
+    super::mass::update_inverse_inertia(world, body_index);
 
     if (world.bodies[body_index as usize].flags & body_flags::FIXED_ROTATION)
         == body_flags::FIXED_ROTATION
     {
         world.bodies[body_index as usize].inertia = MAT3_ZERO;
         let sim = get_body_sim_mut(world, body_index);
-        sim.inv_inertia_local = MAT3_ZERO;
-        sim.inv_inertia_world = MAT3_ZERO;
+        sim.inv_inertia_local = InverseMatrix3::ZERO;
+        sim.inv_inertia_world = InverseMatrix3::ZERO;
     }
 
     update_body_extents_from_shapes(world, body_index, mass_data.center);

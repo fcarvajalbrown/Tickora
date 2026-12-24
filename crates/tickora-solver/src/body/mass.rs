@@ -4,9 +4,12 @@ use crate::constants::huge;
 use crate::core::NULL_INDEX;
 use crate::geometry::MassData;
 use crate::id::BodyId;
+use crate::inverse::{
+    Inverse, InverseMatrix3, inverse_mass, inverse_of_matrix, world_inverse_inertia,
+};
 use crate::math_functions::{
-    MAT3_ZERO, VEC3_ZERO, Vec3, add, add_mm, cross, det, invert_t, make_matrix_from_quat, max,
-    min_float, mul_add, mul_mm, mul_sv, steiner, sub, sub_pos, transform_world_point, transpose,
+    MAT3_ZERO, VEC3_ZERO, Vec3, add, add_mm, cross, max, min_float, mul_add, mul_sv, steiner, sub,
+    sub_pos, transform_world_point,
 };
 use crate::shape::{compute_shape_extent, compute_shape_mass};
 use crate::solver_set::AWAKE_SET;
@@ -31,9 +34,9 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
 
     {
         let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
-        sim.inv_mass = fix!(0.0);
-        sim.inv_inertia_local = MAT3_ZERO;
-        sim.inv_inertia_world = MAT3_ZERO;
+        sim.inv_mass = Inverse::ZERO;
+        sim.inv_inertia_local = InverseMatrix3::ZERO;
+        sim.inv_inertia_world = InverseMatrix3::ZERO;
         sim.local_center = VEC3_ZERO;
         sim.min_extent = huge();
         sim.max_extent = VEC3_ZERO;
@@ -94,9 +97,9 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
 
     let body_mass = world.bodies[body_index as usize].mass;
     if body_mass > fix!(0.0) {
-        let inv_mass = fix!(1.0) / body_mass;
-        world.solver_sets[set_index as usize].body_sims[local_index as usize].inv_mass = inv_mass;
-        local_center = mul_sv(inv_mass, local_center);
+        world.solver_sets[set_index as usize].body_sims[local_index as usize].inv_mass =
+            inverse_mass(body_mass);
+        local_center = mul_sv(fix!(1.0) / body_mass, local_center);
     }
 
     for mass_data in &masses {
@@ -110,19 +113,7 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
             add_mm(world.bodies[body_index as usize].inertia, inertia);
     }
 
-    let inertia = world.bodies[body_index as usize].inertia;
-    let d = det(inertia);
-    debug_assert!(d >= fix!(0.0));
-
-    if d > fix!(0.0) {
-        let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
-        sim.inv_inertia_local = invert_t(inertia);
-        let rotation_matrix = make_matrix_from_quat(sim.transform.q);
-        sim.inv_inertia_world = mul_mm(
-            mul_mm(rotation_matrix, sim.inv_inertia_local),
-            transpose(rotation_matrix),
-        );
-    }
+    update_inverse_inertia(world, body_index);
 
     let old_center = {
         let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
@@ -161,8 +152,28 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
     {
         world.bodies[body_index as usize].inertia = MAT3_ZERO;
         let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
-        sim.inv_inertia_local = MAT3_ZERO;
-        sim.inv_inertia_world = MAT3_ZERO;
+        sim.inv_inertia_local = InverseMatrix3::ZERO;
+        sim.inv_inertia_world = InverseMatrix3::ZERO;
+    }
+}
+
+pub(crate) fn update_inverse_inertia(world: &mut World, body_index: i32) {
+    let inertia = world.bodies[body_index as usize].inertia;
+    let local = inverse_of_matrix(inertia);
+    let can_turn =
+        local.cx.x > Inverse::ZERO || local.cy.y > Inverse::ZERO || local.cz.z > Inverse::ZERO;
+
+    if !can_turn {
+        world.bodies[body_index as usize].inertia = MAT3_ZERO;
+    }
+
+    let sim = get_body_sim_mut(world, body_index);
+    if can_turn {
+        sim.inv_inertia_local = local;
+        sim.inv_inertia_world = world_inverse_inertia(sim.transform.q, local);
+    } else {
+        sim.inv_inertia_local = InverseMatrix3::ZERO;
+        sim.inv_inertia_world = InverseMatrix3::ZERO;
     }
 }
 

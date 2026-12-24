@@ -2,10 +2,13 @@ use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_t
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
+use crate::inverse::{
+    Inverse, inv_mul_mv, inv_mul_sv, matrix_of_inverse, scaled_add_mm, scaled_point_mass,
+    solve3_across_scales,
+};
 use crate::math_functions::{
-    QUAT_IDENTITY, VEC3_ZERO, Vec3, add, add_mm, cross, delta_quat_to_rotation, det, dot_quat,
-    inv_mul_quat, invert_matrix, mul_add, mul_mm, mul_mv, mul_quat, mul_sub, mul_sv, neg,
-    negate_mat3, negate_quat, rotate_vector, skew, solve3, sub, sub_pos,
+    QUAT_IDENTITY, VEC3_ZERO, Vec3, add, cross, delta_quat_to_rotation, dot_quat, inv_mul_quat,
+    mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, rotate_vector, sub, sub_pos,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -101,8 +104,8 @@ pub fn prepare_weld_joint(world: &World, base: &mut JointSim, context: &StepCont
     base.inv_i_a = body_sim_a.inv_inertia_world;
     base.inv_i_b = body_sim_b.inv_inertia_world;
 
-    let inv_inertia_sum = add_mm(base.inv_i_a, base.inv_i_b);
-    base.fixed_rotation = det(inv_inertia_sum) <= Real::ZERO;
+    let inv_inertia_sum = scaled_add_mm(base.inv_i_a, base.inv_i_b);
+    base.fixed_rotation = inv_inertia_sum.trace() == Inverse::ZERO;
 
     let local_frame_a = base.local_frame_a;
     let local_frame_b = base.local_frame_b;
@@ -131,7 +134,7 @@ pub fn prepare_weld_joint(world: &World, base: &mut JointSim, context: &StepCont
     );
 
     let delta_center = sub_pos(body_sim_b.center, body_sim_a.center);
-    let angular_mass = invert_matrix(inv_inertia_sum);
+    let angular_mass = matrix_of_inverse(inv_inertia_sum);
 
     let joint = base.weld_mut();
     joint.index_a = index_a;
@@ -191,19 +194,19 @@ pub fn warm_start_weld_joint(base: &mut JointSim, states: &mut [BodyState]) {
     let r_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
     let r_b = rotate_vector(state_b.delta_rotation, joint.frame_b.p);
 
-    v_a = mul_sub(v_a, m_a, joint.linear_impulse);
+    v_a = sub(v_a, inv_mul_sv(m_a, joint.linear_impulse));
     w_a = sub(
         w_a,
-        mul_mv(
+        inv_mul_mv(
             i_a,
             add(cross(r_a, joint.linear_impulse), joint.angular_impulse),
         ),
     );
 
-    v_b = mul_add(v_b, m_b, joint.linear_impulse);
+    v_b = add(v_b, inv_mul_sv(m_b, joint.linear_impulse));
     w_b = add(
         w_b,
-        mul_mv(
+        inv_mul_mv(
             i_b,
             add(cross(r_b, joint.linear_impulse), joint.angular_impulse),
         ),
@@ -282,8 +285,8 @@ pub fn solve_weld_joint(
         );
         joint.angular_impulse = add(joint.angular_impulse, impulse);
 
-        w_a = sub(w_a, mul_mv(i_a, impulse));
-        w_b = add(w_b, mul_mv(i_b, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, impulse));
     }
 
     {
@@ -306,24 +309,17 @@ pub fn solve_weld_joint(
             impulse_scale = joint.linear_spring.impulse_scale;
         }
 
-        let s_a = skew(r_a);
-        let s_b = skew(r_b);
-        let k_a = mul_mm(s_a, mul_mm(i_a, s_a));
-        let k_b = mul_mm(s_b, mul_mm(i_b, s_b));
-        let mut k = negate_mat3(add_mm(k_a, k_b));
-        k.cx.x += m_a + m_b;
-        k.cy.y += m_a + m_b;
-        k.cz.z += m_a + m_b;
+        let k = scaled_point_mass(m_a, i_a, r_a, m_b, i_b, r_b);
 
-        let b = solve3(k, add(cdot, bias));
+        let b = solve3_across_scales(k, add(cdot, bias));
 
         let impulse = mul_sub(mul_sv(-mass_scale, b), impulse_scale, joint.linear_impulse);
         joint.linear_impulse = add(joint.linear_impulse, impulse);
 
-        v_a = mul_sub(v_a, m_a, impulse);
-        w_a = sub(w_a, mul_mv(i_a, cross(r_a, impulse)));
-        v_b = mul_add(v_b, m_b, impulse);
-        w_b = add(w_b, mul_mv(i_b, cross(r_b, impulse)));
+        v_a = sub(v_a, inv_mul_sv(m_a, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, impulse)));
+        v_b = add(v_b, inv_mul_sv(m_b, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, impulse)));
     }
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {

@@ -1159,10 +1159,38 @@ fn the_inverse_scale_does_the_same_on_the_same_bits() {
         assert_eq!(bits_of_matrix(scaled_add_mm(ia, ib)), add_mm(a, b));
         assert_eq!(bits_of_vec3(scaled_mul_mv(ia, v)), mul_mv(a, v));
         assert_eq!(scaled_dot(ia.cx, v).raw(), dot(a.cx, v).raw());
+        let rotation = make_matrix_from_quat(q);
+        assert_eq!(
+            bits_of_matrix(world_inverse_inertia(q, ia)),
+            mul_mm(mul_mm(rotation, a), transpose(rotation))
+        );
+        assert_eq!(ia.trace().raw(), (a.cx.x + a.cy.y + a.cz.z).raw());
+        let w = random_vec3(&mut state, 1 << 18);
+        let (mass_a, mass_b) = (ia.cx.y, ib.cy.x);
+        let mut k = negate_mat3(add_mm(skew_sandwich(a, v), skew_sandwich(b, w)));
+        for entry in [&mut k.cx.x, &mut k.cy.y, &mut k.cz.z] {
+            *entry += raw(mass_a.raw() + mass_b.raw());
+        }
+        let point_mass = scaled_point_mass(mass_a, ia, v, mass_b, ib, w);
+        assert_eq!(bits_of_matrix(point_mass), k);
+        let factor = random_vec3(&mut state, 1 << 18).x;
+        let product = inv_mul_vs(ia.cx, factor);
+        assert_eq!(product.x, inv_mul(ia.cx.x, factor));
+        assert_eq!(product.y, inv_mul(ia.cx.y, factor));
+        assert_eq!(product.z, inv_mul(ia.cx.z, factor));
         let narrow = fixed_from_inv_matrix(ia);
         assert_eq!(narrow.cy.z, fixed_from_inv(ia.cy.z));
         assert_eq!(narrow.cz.x, fixed_from_inv(ia.cz.x));
     }
+}
+
+#[test]
+fn no_mass_gives_no_inverse_and_no_finite_mass_gives_zero() {
+    assert_eq!(inverse_mass(Real::ZERO), Inverse::ZERO);
+    assert_eq!(inverse_mass(-fix!(1.0)), Inverse::ZERO);
+    assert_eq!(inverse_mass(fix!(1000.0)).raw(), 1099511627);
+    assert_eq!(inverse_mass(raw(i64::MAX)), Inverse::EPSILON);
+    assert_eq!(InverseMatrix3::ZERO, InverseMatrix3::default());
 }
 
 #[test]

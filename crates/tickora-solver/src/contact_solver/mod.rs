@@ -7,6 +7,7 @@ mod warm_start;
 
 use crate::constants::MAX_MANIFOLD_POINTS;
 use crate::core::NULL_INDEX;
+use crate::inverse::{Inverse, InverseMatrix3};
 use crate::math_functions::{
     MAT2_ZERO, MAT3_ZERO, Mat2, Matrix3, VEC2_ZERO, VEC3_ZERO, Vec2, Vec3,
 };
@@ -76,10 +77,10 @@ pub struct ContactConstraint {
     pub contact_id: i32,
     pub index_a: i32,
     pub index_b: i32,
-    pub inv_mass_a: Real,
-    pub inv_mass_b: Real,
-    pub inv_i_a: Matrix3,
-    pub inv_i_b: Matrix3,
+    pub inv_mass_a: Inverse,
+    pub inv_mass_b: Inverse,
+    pub inv_i_a: InverseMatrix3,
+    pub inv_i_b: InverseMatrix3,
     pub softness: Softness,
     pub rolling_mass: Matrix3,
     pub friction: Real,
@@ -95,10 +96,10 @@ impl Default for ContactConstraint {
             contact_id: NULL_INDEX,
             index_a: NULL_INDEX,
             index_b: NULL_INDEX,
-            inv_mass_a: fix!(0.0),
-            inv_mass_b: fix!(0.0),
-            inv_i_a: MAT3_ZERO,
-            inv_i_b: MAT3_ZERO,
+            inv_mass_a: Inverse::ZERO,
+            inv_mass_b: Inverse::ZERO,
+            inv_i_a: InverseMatrix3::ZERO,
+            inv_i_b: InverseMatrix3::ZERO,
             softness: Softness::default(),
             rolling_mass: MAT3_ZERO,
             friction: fix!(0.0),

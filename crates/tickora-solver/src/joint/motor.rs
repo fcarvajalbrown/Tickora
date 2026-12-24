@@ -2,11 +2,14 @@ use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_t
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
+use crate::inverse::{
+    Inverse, inv_mul_mv, inv_mul_sv, matrix_of_inverse, scaled_add_mm, scaled_point_mass,
+    solve3_across_scales,
+};
 use crate::math_functions::{
-    QUAT_IDENTITY, VEC3_ZERO, Vec3, add, add_mm, cross, delta_quat_to_rotation, det, dot_quat,
-    inv_mul_quat, invert_matrix, length_squared, max_float, mul_add, mul_mm, mul_mv, mul_quat,
-    mul_sub, mul_sv, neg, negate_mat3, negate_quat, normalize, rotate_vector, skew, solve3, sub,
-    sub_pos,
+    QUAT_IDENTITY, VEC3_ZERO, Vec3, add, cross, delta_quat_to_rotation, dot_quat, inv_mul_quat,
+    length_squared, max_float, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize,
+    rotate_vector, sub, sub_pos,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -174,8 +177,8 @@ pub fn prepare_motor_joint(world: &World, base: &mut JointSim, context: &StepCon
     base.inv_i_a = body_sim_a.inv_inertia_world;
     base.inv_i_b = body_sim_b.inv_inertia_world;
 
-    let inv_inertia_sum = add_mm(base.inv_i_a, base.inv_i_b);
-    base.fixed_rotation = det(inv_inertia_sum) <= Real::ZERO;
+    let inv_inertia_sum = scaled_add_mm(base.inv_i_a, base.inv_i_b);
+    base.fixed_rotation = inv_inertia_sum.trace() == Inverse::ZERO;
 
     let local_frame_a = base.local_frame_a;
     let local_frame_b = base.local_frame_b;
@@ -202,7 +205,7 @@ pub fn prepare_motor_joint(world: &World, base: &mut JointSim, context: &StepCon
         sub(local_frame_b.p, body_sim_b.local_center),
     );
     let delta_center = sub_pos(body_sim_b.center, body_sim_a.center);
-    let angular_mass = invert_matrix(inv_inertia_sum);
+    let angular_mass = matrix_of_inverse(inv_inertia_sum);
 
     let joint = base.motor_mut();
     joint.index_a = index_a;
@@ -252,15 +255,15 @@ pub fn warm_start_motor_joint(base: &mut JointSim, states: &mut [BodyState]) {
     let linear_impulse = add(joint.linear_velocity_impulse, joint.linear_spring_impulse);
     let angular_impulse = add(joint.angular_velocity_impulse, joint.angular_spring_impulse);
 
-    state_a.linear_velocity = mul_sub(state_a.linear_velocity, m_a, linear_impulse);
+    state_a.linear_velocity = sub(state_a.linear_velocity, inv_mul_sv(m_a, linear_impulse));
     state_a.angular_velocity = sub(
         state_a.angular_velocity,
-        mul_mv(i_a, add(cross(r_a, linear_impulse), angular_impulse)),
+        inv_mul_mv(i_a, add(cross(r_a, linear_impulse), angular_impulse)),
     );
-    state_b.linear_velocity = mul_add(state_b.linear_velocity, m_b, linear_impulse);
+    state_b.linear_velocity = add(state_b.linear_velocity, inv_mul_sv(m_b, linear_impulse));
     state_b.angular_velocity = add(
         state_b.angular_velocity,
-        mul_mv(i_b, add(cross(r_b, linear_impulse), angular_impulse)),
+        inv_mul_mv(i_b, add(cross(r_b, linear_impulse), angular_impulse)),
     );
 
     if joint.index_a != NULL_INDEX {
@@ -330,8 +333,8 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
         }
         impulse = sub(joint.angular_spring_impulse, old_impulse);
 
-        w_a = sub(w_a, mul_mv(i_a, impulse));
-        w_b = add(w_b, mul_mv(i_b, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, impulse));
     }
 
     if joint.max_velocity_torque > fix!(0.0) {
@@ -347,8 +350,8 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
         }
         impulse = sub(joint.angular_velocity_impulse, old_impulse);
 
-        w_a = sub(w_a, mul_mv(i_a, impulse));
-        w_b = add(w_b, mul_mv(i_b, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, impulse));
     }
 
     let r_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
@@ -365,16 +368,9 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
 
         let cdot = sub(add(v_b, cross(w_b, r_b)), add(v_a, cross(w_a, r_a)));
 
-        let s_a = skew(r_a);
-        let s_b = skew(r_b);
-        let k_a = mul_mm(s_a, mul_mm(i_a, s_a));
-        let k_b = mul_mm(s_b, mul_mm(i_b, s_b));
-        let mut k = negate_mat3(add_mm(k_a, k_b));
-        k.cx.x += m_a + m_b;
-        k.cy.y += m_a + m_b;
-        k.cz.z += m_a + m_b;
+        let k = scaled_point_mass(m_a, i_a, r_a, m_b, i_b, r_b);
 
-        let b = solve3(k, add(cdot, bias));
+        let b = solve3_across_scales(k, add(cdot, bias));
 
         let old_impulse = joint.linear_spring_impulse;
         let mut impulse = mul_sub(mul_sv(-mass_scale, b), impulse_scale, old_impulse);
@@ -388,25 +384,18 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
 
         impulse = sub(joint.linear_spring_impulse, old_impulse);
 
-        v_a = mul_sub(v_a, m_a, impulse);
-        w_a = sub(w_a, mul_mv(i_a, cross(r_a, impulse)));
-        v_b = mul_add(v_b, m_b, impulse);
-        w_b = add(w_b, mul_mv(i_b, cross(r_b, impulse)));
+        v_a = sub(v_a, inv_mul_sv(m_a, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, impulse)));
+        v_b = add(v_b, inv_mul_sv(m_b, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, impulse)));
     }
 
     if joint.max_velocity_force > fix!(0.0) {
         let mut cdot = sub(add(v_b, cross(w_b, r_b)), add(v_a, cross(w_a, r_a)));
         cdot = sub(cdot, joint.linear_velocity);
-        let s_a = skew(r_a);
-        let s_b = skew(r_b);
-        let k_a = mul_mm(s_a, mul_mm(i_a, s_a));
-        let k_b = mul_mm(s_b, mul_mm(i_b, s_b));
-        let mut k = negate_mat3(add_mm(k_a, k_b));
-        k.cx.x += m_a + m_b;
-        k.cy.y += m_a + m_b;
-        k.cz.z += m_a + m_b;
+        let k = scaled_point_mass(m_a, i_a, r_a, m_b, i_b, r_b);
 
-        let b = solve3(k, cdot);
+        let b = solve3_across_scales(k, cdot);
         let mut impulse = neg(b);
 
         let old_impulse = joint.linear_velocity_impulse;
@@ -420,10 +409,10 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
 
         impulse = sub(joint.linear_velocity_impulse, old_impulse);
 
-        v_a = mul_sub(v_a, m_a, impulse);
-        w_a = sub(w_a, mul_mv(i_a, cross(r_a, impulse)));
-        v_b = mul_add(v_b, m_b, impulse);
-        w_b = add(w_b, mul_mv(i_b, cross(r_b, impulse)));
+        v_a = sub(v_a, inv_mul_sv(m_a, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, impulse)));
+        v_b = add(v_b, inv_mul_sv(m_b, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, impulse)));
     }
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {

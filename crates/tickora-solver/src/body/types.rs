@@ -1,4 +1,5 @@
 use crate::core::NULL_INDEX;
+use crate::inverse::{Inverse, InverseMatrix3};
 use crate::math_functions::{
     MAT3_ZERO, Matrix3, POS_ZERO, Pos, QUAT_IDENTITY, Quat, VEC3_ZERO, Vec3,
     WORLD_TRANSFORM_IDENTITY, WorldTransform,
@@ -186,10 +187,10 @@ pub struct BodySim {
     pub force: Vec3,
     pub torque: Vec3,
 
-    pub inv_mass: Real,
+    pub inv_mass: Inverse,
 
-    pub inv_inertia_local: Matrix3,
-    pub inv_inertia_world: Matrix3,
+    pub inv_inertia_local: InverseMatrix3,
+    pub inv_inertia_world: InverseMatrix3,
 
     pub min_extent: Real,
     pub max_extent: Vec3,
@@ -212,9 +213,9 @@ impl Default for BodySim {
             local_center: VEC3_ZERO,
             force: VEC3_ZERO,
             torque: VEC3_ZERO,
-            inv_mass: fix!(0.0),
-            inv_inertia_local: MAT3_ZERO,
-            inv_inertia_world: MAT3_ZERO,
+            inv_mass: Inverse::ZERO,
+            inv_inertia_local: InverseMatrix3::ZERO,
+            inv_inertia_world: InverseMatrix3::ZERO,
             min_extent: fix!(0.0),
             max_extent: VEC3_ZERO,
             linear_damping: fix!(0.0),

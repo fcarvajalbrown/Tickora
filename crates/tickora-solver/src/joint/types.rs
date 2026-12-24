@@ -1,4 +1,5 @@
 use crate::core::NULL_INDEX;
+use crate::inverse::{Inverse, InverseMatrix3};
 use crate::math_functions::{
     MAT3_ZERO, Matrix3, QUAT_IDENTITY, Quat, TRANSFORM_IDENTITY, Transform, VEC2_ZERO, VEC3_ZERO,
     Vec2, Vec3,
@@ -596,10 +597,10 @@ pub struct JointSim {
     pub local_frame_a: Transform,
     pub local_frame_b: Transform,
 
-    pub inv_mass_a: Real,
-    pub inv_mass_b: Real,
-    pub inv_i_a: Matrix3,
-    pub inv_i_b: Matrix3,
+    pub inv_mass_a: Inverse,
+    pub inv_mass_b: Inverse,
+    pub inv_i_a: InverseMatrix3,
+    pub inv_i_b: InverseMatrix3,
 
     pub constraint_hertz: Real,
     pub constraint_damping_ratio: Real,
@@ -623,10 +624,10 @@ impl Default for JointSim {
             type_: JointType::Distance,
             local_frame_a: TRANSFORM_IDENTITY,
             local_frame_b: TRANSFORM_IDENTITY,
-            inv_mass_a: fix!(0.0),
-            inv_mass_b: fix!(0.0),
-            inv_i_a: MAT3_ZERO,
-            inv_i_b: MAT3_ZERO,
+            inv_mass_a: Inverse::ZERO,
+            inv_mass_b: Inverse::ZERO,
+            inv_i_a: InverseMatrix3::ZERO,
+            inv_i_b: InverseMatrix3::ZERO,
             constraint_hertz: fix!(0.0),
             constraint_damping_ratio: fix!(0.0),
             constraint_softness: Softness::default(),

@@ -2,12 +2,13 @@ use super::lifecycle::{get_body_full_id, get_body_sim_mut, wake_body, wake_body_
 use crate::constants::speculative_distance;
 use crate::core::NULL_INDEX;
 use crate::id::BodyId;
+use crate::inverse::{inv_mul_mv, inv_mul_sv, world_inverse_inertia};
 use crate::island::split_island;
 use crate::math_functions::{
     Pos, Quat, Vec3, WorldTransform, aabb_contains, aabb_inflate, add, conjugate, cross, dot_quat,
     inv_rotate_vector, is_valid_position, is_valid_quat, is_valid_vec3, is_valid_world_transform,
-    length, length_squared, make_matrix_from_quat, mul, mul_add, mul_mm, mul_mv, mul_quat, mul_sv,
-    negate_quat, normalize, rotate_vector, sub, sub_pos, transform_world_point, transpose,
+    length, length_squared, mul, mul_quat, mul_sv, negate_quat, normalize, rotate_vector, sub,
+    sub_pos, transform_world_point,
 };
 use crate::real::Real;
 use crate::shape::compute_fat_shape_aabb;
@@ -87,13 +88,16 @@ pub fn body_apply_linear_impulse(
         let state = &mut set.body_states[local_index as usize];
         let body_sim = &set.body_sims[local_index as usize];
 
-        state.linear_velocity = mul_add(state.linear_velocity, body_sim.inv_mass, impulse);
+        state.linear_velocity = add(
+            state.linear_velocity,
+            inv_mul_sv(body_sim.inv_mass, impulse),
+        );
 
         if length_squared(state.linear_velocity) > max_linear_speed * max_linear_speed {
             state.linear_velocity = mul_sv(max_linear_speed, normalize(state.linear_velocity));
         }
 
-        let delta = mul_mv(
+        let delta = inv_mul_mv(
             body_sim.inv_inertia_world,
             cross(sub_pos(point, body_sim.center), impulse),
         );
@@ -121,7 +125,10 @@ pub fn body_apply_linear_impulse_to_center(
         let set = &mut world.solver_sets[AWAKE_SET as usize];
         let state = &mut set.body_states[local_index as usize];
         let body_sim = &set.body_sims[local_index as usize];
-        state.linear_velocity = mul_add(state.linear_velocity, body_sim.inv_mass, impulse);
+        state.linear_velocity = add(
+            state.linear_velocity,
+            inv_mul_sv(body_sim.inv_mass, impulse),
+        );
 
         if length_squared(state.linear_velocity) > max_linear_speed * max_linear_speed {
             state.linear_velocity = mul_sv(max_linear_speed, normalize(state.linear_velocity));
@@ -146,7 +153,7 @@ pub fn body_apply_angular_impulse(world: &mut World, body_id: BodyId, impulse: V
         let body_sim = &set.body_sims[local_index as usize];
 
         let local_impulse = inv_rotate_vector(body_sim.transform.q, impulse);
-        let local_angular_velocity_delta = mul_mv(body_sim.inv_inertia_local, local_impulse);
+        let local_angular_velocity_delta = inv_mul_mv(body_sim.inv_inertia_local, local_impulse);
         state.angular_velocity = add(
             state.angular_velocity,
             rotate_vector(body_sim.transform.q, local_angular_velocity_delta),
@@ -168,11 +175,8 @@ pub fn body_set_transform(world: &mut World, body_id: BodyId, position: Pos, rot
         body_sim.transform.q = rotation;
         body_sim.center = transform_world_point(body_sim.transform, body_sim.local_center);
 
-        let rotation_matrix = make_matrix_from_quat(body_sim.transform.q);
-        body_sim.inv_inertia_world = mul_mm(
-            mul_mm(rotation_matrix, body_sim.inv_inertia_local),
-            transpose(rotation_matrix),
-        );
+        body_sim.inv_inertia_world =
+            world_inverse_inertia(body_sim.transform.q, body_sim.inv_inertia_local);
 
         body_sim.rotation0 = body_sim.transform.q;
         body_sim.center0 = body_sim.center;

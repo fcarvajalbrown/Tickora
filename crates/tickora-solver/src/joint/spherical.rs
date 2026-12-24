@@ -2,12 +2,15 @@ use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_t
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags, get_body_transform};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
+use crate::inverse::{
+    Inverse, inv_mul_mv, inv_mul_sv, inv_mul_vs, inv_reciprocal, matrix_of_inverse, scaled_add_mm,
+    scaled_dot, scaled_mul_mv, scaled_point_mass, solve3_across_scales,
+};
 use crate::math_functions::{
-    MAT3_ZERO, PI, Quat, VEC3_AXIS_Z, VEC3_ZERO, Vec3, add, add_mm, clamp_float, cross,
-    delta_quat_to_rotation, det, dot, dot_quat, get_swing_angle, get_twist_angle, inv_mul_quat,
-    invert_matrix, is_valid_float, is_valid_quat, is_valid_vec3, length, max_float, min_float,
-    mul_add, mul_mm, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_mat3, negate_quat, normalize,
-    rotate_vector, skew, solve3, sub, sub_pos,
+    MAT3_ZERO, PI, Quat, VEC3_AXIS_Z, VEC3_ZERO, Vec3, add, clamp_float, cross,
+    delta_quat_to_rotation, dot, dot_quat, get_swing_angle, get_twist_angle, inv_mul_quat,
+    is_valid_float, is_valid_quat, is_valid_vec3, length, max_float, min_float, mul_add, mul_mv,
+    mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize, rotate_vector, sub, sub_pos,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -275,8 +278,8 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
     base.inv_i_a = body_sim_a.inv_inertia_world;
     base.inv_i_b = body_sim_b.inv_inertia_world;
 
-    let inv_inertia_sum = add_mm(base.inv_i_a, base.inv_i_b);
-    base.fixed_rotation = det(inv_inertia_sum) <= Real::ZERO;
+    let inv_inertia_sum = scaled_add_mm(base.inv_i_a, base.inv_i_b);
+    base.fixed_rotation = inv_inertia_sum.trace() == Inverse::ZERO;
 
     let local_frame_a = base.local_frame_a;
     let local_frame_b = base.local_frame_b;
@@ -320,9 +323,9 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
 
         if enable_cone_limit {
             let axis = normalize(cross(cone_axis, twist_axis));
-            let k = dot(axis, mul_mv(inv_inertia_sum, axis));
-            swing_mass = if k > fix!(0.0) {
-                fix!(1.0) / k
+            let k = scaled_dot(scaled_mul_mv(inv_inertia_sum, axis), axis);
+            swing_mass = if k > Inverse::ZERO {
+                inv_reciprocal(k)
             } else {
                 fix!(0.0)
             };
@@ -341,9 +344,9 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
             let swing = normalize(cross(cone_axis, twist_axis));
             let perp_axis = cross(swing, cone_axis);
             let jac = mul_add(cone_axis, tan_theta_over_2, perp_axis);
-            let k = dot(jac, mul_mv(inv_inertia_sum, jac));
-            twist_mass = if k > fix!(0.0) {
-                fix!(1.0) / k
+            let k = scaled_dot(scaled_mul_mv(inv_inertia_sum, jac), jac);
+            twist_mass = if k > Inverse::ZERO {
+                inv_reciprocal(k)
             } else {
                 fix!(0.0)
             };
@@ -355,7 +358,7 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
     }
 
     let rotation_mass = if !base.fixed_rotation {
-        invert_matrix(inv_inertia_sum)
+        matrix_of_inverse(inv_inertia_sum)
     } else {
         MAT3_ZERO
     };
@@ -428,16 +431,16 @@ pub fn warm_start_spherical_joint(base: &mut JointSim, states: &mut [BodyState])
         joint.twist_jacobian,
     );
 
-    v_a = mul_sub(v_a, m_a, joint.linear_impulse);
+    v_a = sub(v_a, inv_mul_sv(m_a, joint.linear_impulse));
     w_a = sub(
         w_a,
-        mul_mv(i_a, add(cross(r_a, joint.linear_impulse), angular_impulse)),
+        inv_mul_mv(i_a, add(cross(r_a, joint.linear_impulse), angular_impulse)),
     );
 
-    v_b = mul_add(v_b, m_b, joint.linear_impulse);
+    v_b = add(v_b, inv_mul_sv(m_b, joint.linear_impulse));
     w_b = add(
         w_b,
-        mul_mv(i_b, add(cross(r_b, joint.linear_impulse), angular_impulse)),
+        inv_mul_mv(i_b, add(cross(r_b, joint.linear_impulse), angular_impulse)),
     );
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {
@@ -504,8 +507,8 @@ pub fn solve_spherical_joint(
         );
         joint.spring_impulse = add(joint.spring_impulse, impulse);
 
-        w_a = sub(w_a, mul_mv(i_a, impulse));
-        w_b = add(w_b, mul_mv(i_b, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, impulse));
     }
 
     if joint.enable_motor && !fixed_rotation {
@@ -522,8 +525,8 @@ pub fn solve_spherical_joint(
         lambda = sub(new_impulse, joint.motor_impulse);
         joint.motor_impulse = new_impulse;
 
-        w_a = sub(w_a, mul_mv(i_a, lambda));
-        w_b = add(w_b, mul_mv(i_b, lambda));
+        w_a = sub(w_a, inv_mul_mv(i_a, lambda));
+        w_b = add(w_b, inv_mul_mv(i_b, lambda));
     }
 
     if joint.enable_twist_limit && !fixed_rotation {
@@ -551,8 +554,14 @@ pub fn solve_spherical_joint(
             joint.lower_twist_impulse = max_float(old_impulse + delta_impulse, fix!(0.0));
             delta_impulse = joint.lower_twist_impulse - old_impulse;
 
-            w_a = mul_sub(w_a, delta_impulse, mul_mv(i_a, twist_jacobian));
-            w_b = mul_add(w_b, delta_impulse, mul_mv(i_b, twist_jacobian));
+            w_a = sub(
+                w_a,
+                inv_mul_vs(scaled_mul_mv(i_a, twist_jacobian), delta_impulse),
+            );
+            w_b = add(
+                w_b,
+                inv_mul_vs(scaled_mul_mv(i_b, twist_jacobian), delta_impulse),
+            );
         }
 
         {
@@ -575,8 +584,14 @@ pub fn solve_spherical_joint(
             joint.upper_twist_impulse = max_float(old_impulse + delta_impulse, fix!(0.0));
             delta_impulse = joint.upper_twist_impulse - old_impulse;
 
-            w_a = mul_add(w_a, delta_impulse, mul_mv(i_a, twist_jacobian));
-            w_b = mul_sub(w_b, delta_impulse, mul_mv(i_b, twist_jacobian));
+            w_a = add(
+                w_a,
+                inv_mul_vs(scaled_mul_mv(i_a, twist_jacobian), delta_impulse),
+            );
+            w_b = sub(
+                w_b,
+                inv_mul_vs(scaled_mul_mv(i_b, twist_jacobian), delta_impulse),
+            );
         }
     }
 
@@ -604,8 +619,14 @@ pub fn solve_spherical_joint(
         joint.swing_impulse = max_float(old_impulse + delta_impulse, fix!(0.0));
         delta_impulse = joint.swing_impulse - old_impulse;
 
-        w_a = mul_add(w_a, delta_impulse, mul_mv(i_a, swing_axis));
-        w_b = mul_sub(w_b, delta_impulse, mul_mv(i_b, swing_axis));
+        w_a = add(
+            w_a,
+            inv_mul_vs(scaled_mul_mv(i_a, swing_axis), delta_impulse),
+        );
+        w_b = sub(
+            w_b,
+            inv_mul_vs(scaled_mul_mv(i_b, swing_axis), delta_impulse),
+        );
     }
 
     {
@@ -629,24 +650,17 @@ pub fn solve_spherical_joint(
             impulse_scale = constraint_softness.impulse_scale;
         }
 
-        let s_a = skew(r_a);
-        let s_b = skew(r_b);
-        let k_a = mul_mm(s_a, mul_mm(i_a, s_a));
-        let k_b = mul_mm(s_b, mul_mm(i_b, s_b));
-        let mut k = negate_mat3(add_mm(k_a, k_b));
-        k.cx.x += m_a + m_b;
-        k.cy.y += m_a + m_b;
-        k.cz.z += m_a + m_b;
+        let k = scaled_point_mass(m_a, i_a, r_a, m_b, i_b, r_b);
 
-        let b = solve3(k, add(cdot, bias));
+        let b = solve3_across_scales(k, add(cdot, bias));
 
         let impulse = mul_sub(mul_sv(-mass_scale, b), impulse_scale, joint.linear_impulse);
         joint.linear_impulse = add(joint.linear_impulse, impulse);
 
-        v_a = mul_sub(v_a, m_a, impulse);
-        w_a = sub(w_a, mul_mv(i_a, cross(r_a, impulse)));
-        v_b = mul_add(v_b, m_b, impulse);
-        w_b = add(w_b, mul_mv(i_b, cross(r_b, impulse)));
+        v_a = sub(v_a, inv_mul_sv(m_a, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, impulse)));
+        v_b = add(v_b, inv_mul_sv(m_b, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, impulse)));
     }
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {

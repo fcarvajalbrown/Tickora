@@ -3,9 +3,12 @@ use crate::body::{BodySim, BodyState, decode_awake_index};
 use crate::constants::{MIN_FRICTION_WEIGHT, speculative_distance};
 use crate::contact::{Contact, contact_flags};
 use crate::core::NULL_INDEX;
+use crate::inverse::{
+    Inverse, InverseMat2, InverseMatrix3, inv_reciprocal, invert2_across_scales, matrix_of_inverse,
+    scaled_add_mm, scaled_dot, scaled_mul_mv,
+};
 use crate::math_functions::{
-    MAT2_ZERO, MAT3_ZERO, VEC3_ZERO, Vec2, add, add_mm, clamp_float, cross, distance, dot,
-    invert_matrix, invert2, mul_add, mul_mv, mul_sv, perp, sub,
+    MAT3_ZERO, VEC3_ZERO, Vec2, add, clamp_float, cross, distance, dot, mul_add, mul_sv, perp, sub,
 };
 use crate::real::Real;
 use crate::solver::StepContext;
@@ -21,14 +24,14 @@ pub fn prepare_one_contact(
     let index_b = decode_awake_index(contact.encoded_body_sim_b);
 
     let (m_a, i_a) = if index_a == NULL_INDEX {
-        (fix!(0.0), MAT3_ZERO)
+        (Inverse::ZERO, InverseMatrix3::ZERO)
     } else {
         let sim_a = &sims[index_a as usize];
         (sim_a.inv_mass, sim_a.inv_inertia_world)
     };
 
     let (m_b, i_b) = if index_b == NULL_INDEX {
-        (fix!(0.0), MAT3_ZERO)
+        (Inverse::ZERO, InverseMatrix3::ZERO)
     } else {
         let sim_b = &sims[index_b as usize];
         (sim_b.inv_mass, sim_b.inv_inertia_world)
@@ -53,7 +56,11 @@ pub fn prepare_one_contact(
         inv_i_a: i_a,
         inv_i_b: i_b,
         softness,
-        rolling_mass: invert_matrix(add_mm(i_a, i_b)),
+        rolling_mass: if contact.rolling_resistance > fix!(0.0) {
+            matrix_of_inverse(scaled_add_mm(i_a, i_b))
+        } else {
+            MAT3_ZERO
+        },
         friction: contact.friction,
         restitution: contact.restitution,
         rolling_resistance: contact.rolling_resistance,
@@ -122,9 +129,12 @@ pub fn prepare_one_contact(
 
             let rn_a = cross(r_a, normal);
             let rn_b = cross(r_b, normal);
-            let k_normal = m_a + m_b + dot(rn_a, mul_mv(i_a, rn_a)) + dot(rn_b, mul_mv(i_b, rn_b));
-            cp.normal_mass = if k_normal > fix!(0.0) {
-                fix!(1.0) / k_normal
+            let k_normal = m_a
+                + m_b
+                + scaled_dot(scaled_mul_mv(i_a, rn_a), rn_a)
+                + scaled_dot(scaled_mul_mv(i_b, rn_b), rn_b);
+            cp.normal_mass = if k_normal > Inverse::ZERO {
+                inv_reciprocal(k_normal)
             } else {
                 fix!(0.0)
             };
@@ -165,13 +175,20 @@ pub fn prepare_one_contact(
         let rt_b2 = cross(center_b, tangent2);
 
         {
-            let mut k = MAT2_ZERO;
-            k.cx.x = m_a + m_b + dot(rt_a1, mul_mv(i_a, rt_a1)) + dot(rt_b1, mul_mv(i_b, rt_b1));
-            k.cy.y = m_a + m_b + dot(rt_a2, mul_mv(i_a, rt_a2)) + dot(rt_b2, mul_mv(i_b, rt_b2));
-            k.cx.y = dot(rt_a1, mul_mv(i_a, rt_a2)) + dot(rt_b1, mul_mv(i_b, rt_b2));
+            let mut k = InverseMat2::default();
+            k.cx.x = m_a
+                + m_b
+                + scaled_dot(scaled_mul_mv(i_a, rt_a1), rt_a1)
+                + scaled_dot(scaled_mul_mv(i_b, rt_b1), rt_b1);
+            k.cy.y = m_a
+                + m_b
+                + scaled_dot(scaled_mul_mv(i_a, rt_a2), rt_a2)
+                + scaled_dot(scaled_mul_mv(i_b, rt_b2), rt_b2);
+            k.cx.y = scaled_dot(scaled_mul_mv(i_a, rt_a2), rt_a1)
+                + scaled_dot(scaled_mul_mv(i_b, rt_b2), rt_b1);
             k.cy.x = k.cx.y;
 
-            mc.tangent_mass = invert2(k);
+            mc.tangent_mass = invert2_across_scales(k);
             mc.friction_impulse = Vec2 {
                 x: warm_start_scale * dot(manifold.friction_impulse, tangent1),
                 y: warm_start_scale * dot(manifold.friction_impulse, tangent2),
@@ -179,9 +196,9 @@ pub fn prepare_one_contact(
         }
 
         {
-            let k = dot(normal, mul_mv(add_mm(i_a, i_b), normal));
-            mc.twist_mass = if k > fix!(0.0) {
-                fix!(1.0) / k
+            let k = scaled_dot(scaled_mul_mv(scaled_add_mm(i_a, i_b), normal), normal);
+            mc.twist_mass = if k > Inverse::ZERO {
+                inv_reciprocal(k)
             } else {
                 fix!(0.0)
             };

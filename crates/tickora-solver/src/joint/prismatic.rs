@@ -5,11 +5,15 @@ use crate::body::{
 };
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
+use crate::inverse::{
+    Inverse, InverseMat2, InverseVec2, inv_mul_mv, inv_mul_sv, inv_reciprocal, matrix_of_inverse,
+    scaled_add_mm, scaled_dot, scaled_mul_mv, solve2_across_scales,
+};
 use crate::math_functions::{
-    Mat2, QUAT_IDENTITY, Transform, VEC3_AXIS_X, VEC3_ZERO, Vec2, Vec3, add, add_mm, add2, blend2,
-    blend3, clamp_float, cross, delta_quat_to_rotation, det, dot, inv_mul_quat, invert_matrix,
-    is_valid_float, is_valid_vec3, make_matrix_from_quat, max_float, min_float, mul_add, mul_mv,
-    mul_quat, mul_sub, mul_sv, mul_sv2, neg, rotate_vector, solve2, sub, sub_pos, sub2,
+    QUAT_IDENTITY, Transform, VEC3_AXIS_X, VEC3_ZERO, Vec2, Vec3, add, add2, blend2, blend3,
+    clamp_float, cross, delta_quat_to_rotation, dot, inv_mul_quat, is_valid_float, is_valid_vec3,
+    make_matrix_from_quat, max_float, min_float, mul_mv, mul_quat, mul_sv, mul_sv2, neg,
+    rotate_vector, sub, sub_pos, sub2,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -263,8 +267,8 @@ pub fn prepare_prismatic_joint(world: &World, base: &mut JointSim, context: &Ste
     base.inv_i_a = i_a;
     base.inv_i_b = i_b;
 
-    let inv_inertia_sum = add_mm(i_a, i_b);
-    base.fixed_rotation = det(inv_inertia_sum) <= Real::ZERO;
+    let inv_inertia_sum = scaled_add_mm(i_a, i_b);
+    base.fixed_rotation = inv_inertia_sum.trace() == Inverse::ZERO;
 
     let local_frame_a = base.local_frame_a;
     let local_frame_b = base.local_frame_b;
@@ -292,7 +296,7 @@ pub fn prepare_prismatic_joint(world: &World, base: &mut JointSim, context: &Ste
     );
 
     let delta_center = sub_pos(body_sim_b.center, body_sim_a.center);
-    let rotation_mass = invert_matrix(inv_inertia_sum);
+    let rotation_mass = matrix_of_inverse(inv_inertia_sum);
 
     let joint = base.prismatic_mut();
     joint.index_a = index_a;
@@ -408,10 +412,10 @@ pub fn warm_start_prismatic_joint(base: &mut JointSim, states: &mut [BodyState])
     let mut w_a = state_a.angular_velocity;
     let mut v_b = state_b.linear_velocity;
     let mut w_b = state_b.angular_velocity;
-    v_a = mul_sub(v_a, m_a, p);
-    w_a = sub(w_a, mul_mv(i_a, l_a));
-    v_b = mul_add(v_b, m_b, p);
-    w_b = add(w_b, mul_mv(i_b, l_b));
+    v_a = sub(v_a, inv_mul_sv(m_a, p));
+    w_a = sub(w_a, inv_mul_mv(i_a, l_a));
+    v_b = add(v_b, inv_mul_sv(m_b, p));
+    w_b = add(w_b, inv_mul_mv(i_b, l_b));
 
     if state_a.flags & body_flags::DYNAMIC_FLAG != 0 {
         state_a.linear_velocity = v_a;
@@ -469,9 +473,12 @@ pub fn solve_prismatic_joint(
     let joint_translation = dot(d, joint_axis);
     let target_translation = joint.target_translation;
 
-    let ka = m_a + m_b + dot(s_ax, mul_mv(i_a, s_ax)) + dot(s_bx, mul_mv(i_b, s_bx));
-    let axial_mass = if ka > fix!(0.0) {
-        fix!(1.0) / ka
+    let ka = m_a
+        + m_b
+        + scaled_dot(scaled_mul_mv(i_a, s_ax), s_ax)
+        + scaled_dot(scaled_mul_mv(i_b, s_bx), s_bx);
+    let axial_mass = if ka > Inverse::ZERO {
+        inv_reciprocal(ka)
     } else {
         fix!(0.0)
     };
@@ -493,10 +500,10 @@ pub fn solve_prismatic_joint(
         let l_a = mul_sv(delta_impulse, s_ax);
         let l_b = mul_sv(delta_impulse, s_bx);
 
-        v_a = mul_sub(v_a, m_a, p);
-        w_a = sub(w_a, mul_mv(i_a, l_a));
-        v_b = mul_add(v_b, m_b, p);
-        w_b = add(w_b, mul_mv(i_b, l_b));
+        v_a = sub(v_a, inv_mul_sv(m_a, p));
+        w_a = sub(w_a, inv_mul_mv(i_a, l_a));
+        v_b = add(v_b, inv_mul_sv(m_b, p));
+        w_b = add(w_b, inv_mul_mv(i_b, l_b));
     }
 
     if joint.enable_motor && !fixed_rotation {
@@ -514,10 +521,10 @@ pub fn solve_prismatic_joint(
         let l_a = mul_sv(delta_impulse, s_ax);
         let l_b = mul_sv(delta_impulse, s_bx);
 
-        v_a = mul_sub(v_a, m_a, p);
-        w_a = sub(w_a, mul_mv(i_a, l_a));
-        v_b = mul_add(v_b, m_b, p);
-        w_b = add(w_b, mul_mv(i_b, l_b));
+        v_a = sub(v_a, inv_mul_sv(m_a, p));
+        w_a = sub(w_a, inv_mul_mv(i_a, l_a));
+        v_b = add(v_b, inv_mul_sv(m_b, p));
+        w_b = add(w_b, inv_mul_mv(i_b, l_b));
     }
 
     if joint.enable_limit && !fixed_rotation {
@@ -550,10 +557,10 @@ pub fn solve_prismatic_joint(
                 let l_a = mul_sv(delta_impulse, s_ax);
                 let l_b = mul_sv(delta_impulse, s_bx);
 
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, l_a));
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, l_b));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, l_a));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, l_b));
             } else {
                 joint.lower_impulse = fix!(0.0);
             }
@@ -586,10 +593,10 @@ pub fn solve_prismatic_joint(
                 let l_a = mul_sv(neg_delta_impulse, s_ax);
                 let l_b = mul_sv(neg_delta_impulse, s_bx);
 
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, l_a));
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, l_b));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, l_a));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, l_b));
             } else {
                 joint.upper_impulse = fix!(0.0);
             }
@@ -622,8 +629,8 @@ pub fn solve_prismatic_joint(
         );
         joint.angular_impulse = add(joint.angular_impulse, impulse);
 
-        w_a = sub(w_a, mul_mv(i_a, impulse));
-        w_b = add(w_b, mul_mv(i_b, impulse));
+        w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+        w_b = add(w_b, inv_mul_mv(i_b, impulse));
     }
 
     {
@@ -657,17 +664,24 @@ pub fn solve_prismatic_joint(
         let s_az = cross(add(r_a, d), perp_z);
         let s_bz = cross(r_b, perp_z);
 
-        let kyy = m_a + m_b + dot(s_ay, mul_mv(i_a, s_ay)) + dot(s_by, mul_mv(i_b, s_by));
-        let kyz = dot(s_ay, mul_mv(i_a, s_az)) + dot(s_by, mul_mv(i_b, s_bz));
-        let kzz = m_a + m_b + dot(s_az, mul_mv(i_a, s_az)) + dot(s_bz, mul_mv(i_b, s_bz));
+        let kyy = m_a
+            + m_b
+            + scaled_dot(scaled_mul_mv(i_a, s_ay), s_ay)
+            + scaled_dot(scaled_mul_mv(i_b, s_by), s_by);
+        let kyz =
+            scaled_dot(scaled_mul_mv(i_a, s_az), s_ay) + scaled_dot(scaled_mul_mv(i_b, s_bz), s_by);
+        let kzz = m_a
+            + m_b
+            + scaled_dot(scaled_mul_mv(i_a, s_az), s_az)
+            + scaled_dot(scaled_mul_mv(i_b, s_bz), s_bz);
 
-        let k = Mat2 {
-            cx: Vec2 { x: kyy, y: kyz },
-            cy: Vec2 { x: kyz, y: kzz },
+        let k = InverseMat2 {
+            cx: InverseVec2 { x: kyy, y: kyz },
+            cy: InverseVec2 { x: kyz, y: kzz },
         };
 
         let old_impulse = joint.perp_impulse;
-        let sol = solve2(k, add2(cdot, bias));
+        let sol = solve2_across_scales(k, add2(cdot, bias));
         let delta_impulse = sub2(
             mul_sv2(-mass_scale, sol),
             mul_sv2(impulse_scale, old_impulse),
@@ -676,15 +690,15 @@ pub fn solve_prismatic_joint(
 
         let p = blend2(delta_impulse.x, perp_y, delta_impulse.y, perp_z);
 
-        v_a = mul_sub(v_a, m_a, p);
+        v_a = sub(v_a, inv_mul_sv(m_a, p));
         w_a = sub(
             w_a,
-            mul_mv(i_a, blend2(delta_impulse.x, s_ay, delta_impulse.y, s_az)),
+            inv_mul_mv(i_a, blend2(delta_impulse.x, s_ay, delta_impulse.y, s_az)),
         );
-        v_b = mul_add(v_b, m_b, p);
+        v_b = add(v_b, inv_mul_sv(m_b, p));
         w_b = add(
             w_b,
-            mul_mv(i_b, blend2(delta_impulse.x, s_by, delta_impulse.y, s_bz)),
+            inv_mul_mv(i_b, blend2(delta_impulse.x, s_by, delta_impulse.y, s_bz)),
         );
     }
 

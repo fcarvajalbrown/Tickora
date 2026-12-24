@@ -5,11 +5,11 @@ use crate::constants::{MAX_ROTATION, TIME_TO_SLEEP, speculative_distance};
 use crate::core::NULL_INDEX;
 use crate::events::BodyMoveEvent;
 use crate::id::BodyId;
+use crate::inverse::{Inverse, inv_mul_mv, inv_mul_sv, matrix_of_inverse, world_inverse_inertia};
 use crate::math_functions::{
-    Matrix3, QUAT_IDENTITY, VEC3_ZERO, Vec3, aabb_contains, aabb_inflate, abs, blend2, dot,
-    integrate_rotation, inv_rotate_vector, invert_matrix, is_valid_vec3, length,
-    make_matrix_from_quat, max_float, modified_cross, mul_add, mul_mm, mul_mv, mul_quat, mul_sv,
-    neg, normalize_quat, offset_pos, rotate_vector, solve3, sub, transpose,
+    Matrix3, QUAT_IDENTITY, VEC3_ZERO, Vec3, aabb_contains, aabb_inflate, abs, add, dot,
+    integrate_rotation, inv_rotate_vector, is_valid_vec3, length, max_float, modified_cross,
+    mul_add, mul_quat, mul_sv, neg, normalize_quat, offset_pos, rotate_vector, solve3, sub,
 };
 use crate::solver_set::AWAKE_SET;
 use crate::types::BodyType;
@@ -33,23 +33,26 @@ pub(super) fn integrate_velocities(world: &mut World, context: &StepContext) {
         let linear_damping = fix!(1.0) / (fix!(1.0) + h * sim.linear_damping);
         let angular_damping = fix!(1.0) / (fix!(1.0) + h * sim.angular_damping);
 
-        let gravity_scale = if sim.inv_mass > fix!(0.0) {
+        let gravity_scale = if sim.inv_mass > Inverse::ZERO {
             sim.gravity_scale
         } else {
             fix!(0.0)
         };
 
-        let linear_velocity_delta = blend2(h * sim.inv_mass, sim.force, h * gravity_scale, gravity);
+        let linear_velocity_delta = add(
+            inv_mul_sv(sim.inv_mass * h, sim.force),
+            mul_sv(h * gravity_scale, gravity),
+        );
         v = mul_add(linear_velocity_delta, linear_damping, v);
 
-        let angular_velocity_delta = mul_sv(h, mul_mv(sim.inv_inertia_world, sim.torque));
+        let angular_velocity_delta = mul_sv(h, inv_mul_mv(sim.inv_inertia_world, sim.torque));
         w = mul_add(angular_velocity_delta, angular_damping, w);
 
         {
             let q0 = sim.transform.q;
             let q = mul_quat(state.delta_rotation, q0);
 
-            let inertia_local = invert_matrix(sim.inv_inertia_local);
+            let inertia_local = matrix_of_inverse(sim.inv_inertia_local);
 
             let omega1 = inv_rotate_vector(q, w);
             let mut omega2 = omega1;
@@ -277,11 +280,7 @@ pub(super) fn finalize_bodies(
             world.bodies[body_id as usize].sleep_time += time_step;
         }
 
-        let rotation_matrix = make_matrix_from_quat(sim.transform.q);
-        sim.inv_inertia_world = mul_mm(
-            mul_mm(rotation_matrix, sim.inv_inertia_local),
-            transpose(rotation_matrix),
-        );
+        sim.inv_inertia_world = world_inverse_inertia(sim.transform.q, sim.inv_inertia_local);
 
         world.solver_sets[AWAKE_SET as usize].body_states[sim_index] = state;
         world.solver_sets[AWAKE_SET as usize].body_sims[sim_index] = sim;

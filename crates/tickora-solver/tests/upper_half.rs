@@ -1,18 +1,18 @@
+mod common;
+
+use common::scene::{add_body, add_box, assert_near, at, step};
 use tickora_solver::body::{
     body_apply_linear_impulse_to_center, body_get_linear_velocity, body_get_mass,
     body_get_position, body_get_transform, body_is_awake, create_body, destroy_body,
 };
 use tickora_solver::fix;
 use tickora_solver::geometry::Sphere;
-use tickora_solver::hull::make_box_hull;
-use tickora_solver::id::{BodyId, ShapeId};
+use tickora_solver::id::BodyId;
 use tickora_solver::joint::{create_filter_joint, destroy_joint};
 use tickora_solver::math_functions::{POS_ZERO, Pos, VEC3_ONE, VEC3_ZERO, Vec3, WorldTransform};
 use tickora_solver::mesh::create_box_mesh;
 use tickora_solver::real::Real;
-use tickora_solver::shape::{
-    create_hull_shape, create_mesh_shape, create_sphere_shape, shape_get_sensor_overlaps,
-};
+use tickora_solver::shape::{create_mesh_shape, create_sphere_shape, shape_get_sensor_overlaps};
 use tickora_solver::types::{
     BodyDef, BodyType, FilterJointDef, ShapeDef, WorldDef, default_query_filter,
 };
@@ -21,35 +21,7 @@ use tickora_solver::world::{
     world_get_contact_events,
 };
 
-const TICK: Real = fix!(0.016666667);
-const SUB_STEPS: i32 = 4;
 const TICKS_TO_SLEEP: i32 = 300;
-
-fn at(x: Real, y: Real, z: Real) -> Pos {
-    Pos { x, y, z }
-}
-
-fn add_body(world: &mut World, type_: BodyType, position: Pos) -> BodyId {
-    let def = BodyDef {
-        type_,
-        position,
-        ..BodyDef::default()
-    };
-    create_body(world, &def)
-}
-
-fn add_box(
-    world: &mut World,
-    type_: BodyType,
-    position: Pos,
-    half: Vec3,
-    shape: &ShapeDef,
-) -> (BodyId, ShapeId) {
-    let body = add_body(world, type_, position);
-    let hull = make_box_hull(half.x, half.y, half.z);
-    let shape = create_hull_shape(world, body, shape, &hull.base);
-    (body, shape)
-}
 
 fn half_cube() -> Vec3 {
     Vec3::new(fix!(0.5), fix!(0.5), fix!(0.5))
@@ -81,12 +53,6 @@ fn add_cube(world: &mut World, height: Real) -> BodyId {
     .0
 }
 
-fn step(world: &mut World, ticks: i32) {
-    for _ in 0..ticks {
-        world.step(TICK, SUB_STEPS);
-    }
-}
-
 fn ticks_until_asleep(world: &mut World) -> i32 {
     for tick in 1..=TICKS_TO_SLEEP {
         step(world, 1);
@@ -95,15 +61,6 @@ fn ticks_until_asleep(world: &mut World) -> i32 {
         }
     }
     panic!("still awake after {TICKS_TO_SLEEP} ticks");
-}
-
-fn assert_near(value: Real, wanted: Real, tolerance: Real) {
-    assert!(
-        (value - wanted).abs() <= tolerance,
-        "{} is not near {}",
-        value.raw(),
-        wanted.raw()
-    );
 }
 
 fn assert_at_rest(world: &World, body: BodyId, height: Real) {
@@ -144,8 +101,8 @@ fn every_build_gives_the_same_bits() {
     let (ticks, lower, upper) = drop_a_box_on_a_box();
     let raw = |p: Pos| [p.x.raw(), p.y.raw(), p.z.raw()];
     assert_eq!(ticks, 76);
-    assert_eq!(raw(lower.p), [-27, 32760, 15]);
-    assert_eq!(raw(upper.p), [-333, 98274, 237]);
+    assert_eq!(raw(lower.p), [-26, 32759, 19]);
+    assert_eq!(raw(upper.p), [-315, 98274, 258]);
 }
 
 #[test]
@@ -362,4 +319,20 @@ fn a_grid_of_boxes_all_lands_on_the_floor() {
     for body in boxes {
         assert_near(body_get_position(&world, body).y, fix!(0.5), fix!(0.01));
     }
+}
+
+#[test]
+fn rolling_resistance_stops_a_rolling_ball() {
+    let distance_rolled = |rolling_resistance: Real| {
+        let mut world = world_with_floor();
+        let mut shape = ShapeDef::default();
+        shape.base_material.rolling_resistance = rolling_resistance;
+        let ball = add_ball(&mut world, fix!(0.5), &shape);
+        let push = Vec3::new(body_get_mass(&world, ball), Real::ZERO, Real::ZERO);
+        body_apply_linear_impulse_to_center(&mut world, ball, push, true);
+        step(&mut world, 180);
+        body_get_position(&world, ball).x
+    };
+    assert!(distance_rolled(Real::ZERO) > fix!(1.5));
+    assert_near(distance_rolled(fix!(0.1)), fix!(0.3), fix!(0.15));
 }

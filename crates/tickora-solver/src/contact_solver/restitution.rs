@@ -1,9 +1,8 @@
 use super::ContactConstraint;
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
-use crate::math_functions::{
-    add, cross, dot, max_float, min_float, mul_add, mul_mv, mul_sub, mul_sv, rotate_vector, sub,
-};
+use crate::inverse::{inv_mul_mv, inv_mul_sv};
+use crate::math_functions::{add, cross, dot, max_float, min_float, mul_sv, rotate_vector, sub};
 use crate::real::Real;
 use crate::solver::StepContext;
 
@@ -105,11 +104,11 @@ pub fn apply_restitution(
                 cp.total_normal_impulse += impulse;
 
                 let p = mul_sv(impulse, normal);
-                v_a = mul_sub(v_a, m_a, p);
-                w_a = sub(w_a, mul_mv(i_a, cross(r_a, p)));
+                v_a = sub(v_a, inv_mul_sv(m_a, p));
+                w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, p)));
 
-                v_b = mul_add(v_b, m_b, p);
-                w_b = add(w_b, mul_mv(i_b, cross(r_b, p)));
+                v_b = add(v_b, inv_mul_sv(m_b, p));
+                w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, p)));
             }
         }
 

@@ -1,7 +1,8 @@
 use super::ContactConstraint;
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
-use crate::math_functions::{add, cross, mul_add, mul_mv, mul_sub, mul_sv, sub};
+use crate::inverse::{inv_mul_mv, inv_mul_sv};
+use crate::math_functions::{add, cross, mul_sv, sub};
 
 fn warm_start_one(contact_constraint: &ContactConstraint, states: &mut [BodyState]) {
     let index_a = contact_constraint.index_a;
@@ -41,10 +42,10 @@ fn warm_start_one(contact_constraint: &ContactConstraint, states: &mut [BodyStat
             let r_b = cp.r_b;
 
             let impulse = mul_sv(cp.normal_impulse, normal);
-            w_a = sub(w_a, mul_mv(i_a, cross(r_a, impulse)));
-            v_a = mul_sub(v_a, m_a, impulse);
-            w_b = add(w_b, mul_mv(i_b, cross(r_b, impulse)));
-            v_b = mul_add(v_b, m_b, impulse);
+            w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, impulse)));
+            v_a = sub(v_a, inv_mul_sv(m_a, impulse));
+            w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, impulse)));
+            v_b = add(v_b, inv_mul_sv(m_b, impulse));
         }
 
         {
@@ -56,22 +57,22 @@ fn warm_start_one(contact_constraint: &ContactConstraint, states: &mut [BodyStat
                 mul_sv(constraint.friction_impulse.y, constraint.tangent2),
             );
 
-            w_a = sub(w_a, mul_mv(i_a, cross(r_a, impulse)));
-            v_a = mul_sub(v_a, m_a, impulse);
-            w_b = add(w_b, mul_mv(i_b, cross(r_b, impulse)));
-            v_b = mul_add(v_b, m_b, impulse);
+            w_a = sub(w_a, inv_mul_mv(i_a, cross(r_a, impulse)));
+            v_a = sub(v_a, inv_mul_sv(m_a, impulse));
+            w_b = add(w_b, inv_mul_mv(i_b, cross(r_b, impulse)));
+            v_b = add(v_b, inv_mul_sv(m_b, impulse));
         }
 
         {
             let impulse = mul_sv(constraint.twist_impulse, constraint.normal);
-            w_a = sub(w_a, mul_mv(i_a, impulse));
-            w_b = add(w_b, mul_mv(i_b, impulse));
+            w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+            w_b = add(w_b, inv_mul_mv(i_b, impulse));
         }
 
         {
             let impulse = constraint.rolling_impulse;
-            w_a = sub(w_a, mul_mv(i_a, impulse));
-            w_b = add(w_b, mul_mv(i_b, impulse));
+            w_a = sub(w_a, inv_mul_mv(i_a, impulse));
+            w_b = add(w_b, inv_mul_mv(i_b, impulse));
         }
     }
 
