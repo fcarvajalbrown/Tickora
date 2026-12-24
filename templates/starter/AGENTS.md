@@ -1,0 +1,76 @@
+# Working on Starter Game
+
+Read `README.md` for the files. This page is about the loop: **step, look, listen, prove**. All of it runs with no window and no sound device.
+
+## The loop
+
+The program `starter-game-mcp` runs the same rules as the window. `.mcp.json` registers it as an MCP server. Build it once before a client starts it, or the client may give up while cargo compiles:
+
+```
+cargo build --release --target-dir target/mcp --bin starter-game-mcp
+```
+
+It has its own target folder so that a running server does not lock your other builds on Windows. The server reads the code, `assets/layout.txt` and the art when it starts: restart it after changing any of them.
+
+1. **Step.** `tickora_reset` with a seed, then `tickora_step` with inputs. 60 ticks are one second. The same seed and inputs always give the same game.
+2. **Look.** `tickora_screenshot` draws what the player sees. Give it `location` and `rotation` to look from anywhere. Open the picture and judge it; a number about a picture is not a look.
+3. **Listen.** `tickora_listen` describes the sound of the ticks so far in words and lists each sound with its distance and level.
+4. **Prove.** `tickora_export_scenario` saves what you just did as a file in `scenarios/`. Add what must be true to its `expect` list, then `tickora_run_scenario`.
+
+Without MCP the same program does it from files:
+
+```
+cargo run --release --bin starter-game-mcp -- scenario scenarios/win.json scenarios/lose.json
+cargo run --release --bin starter-game-mcp -- scenario --listen scenarios/lose.json
+cargo run --release --bin starter-game-mcp -- scenario --record scenarios/look.json
+cargo run --release --bin starter-game-mcp -- doctor
+```
+
+`--record` writes the pictures of `look.json` into `work/look/`. Without `--record` they are compared with the ones already there, which shows whether a change altered the picture.
+
+## Inputs
+
+| Input | Meaning |
+| --- | --- |
+| `{"type":"move","forward":1,"right":0}` | walk, -1 to 1 each, held until the next one |
+| `{"type":"run","on":true}` | run, held |
+| `{"type":"look","yaw":9000,"pitch":0}` | turn by hundredths of a degree; positive yaw is right |
+| `{"type":"lamp"}` | lamp on or off |
+| `{"type":"use"}` | whatever the prompt offers |
+| `{"type":"restart"}` | start again |
+
+Walking crosses one square in 50 ticks, running in 25. Yaw 0 looks towards the top of the map, 9000 towards the right. The player starts at yaw 15000.
+
+## State worth asserting
+
+Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
+
+| Field | Values |
+| --- | --- |
+| `player.outcome` | `playing`, `escaped`, `caught` |
+| `lamp.on`, `charge.left` | the switch, and ticks of light left |
+| `stalker.mode` | `patrol`, `investigate`, `hunt`, `search` |
+| `stalker.sees_quarry` | whether it sees the player now |
+| `door.open` | true or false |
+
+## Rules that keep it working
+
+- `src/cellar.rs` decides the game. It uses `Fx` and integers, never floats, and the random numbers it is handed, never the clock. That is why a recorded game replays.
+- `src/look.rs` and `src/game.rs` only read the state. They may use floats.
+- All state of the game belongs in a component in `src/parts.rs`, with every field in both `hash_into` and `fields`. A field left out of `hash_into` can differ between two runs without anyone noticing.
+- At most 4 lights cast shadows, and a scene holds 16 spot lights and 16 point lights.
+- A change to the rules, the map or a speed moves the recorded games. Rerun them, look at what changed, and record them again only if you meant it.
+
+## Adding something
+
+To add a thing the player can use, follow the oil flask through the code: a character in `src/layout.rs`, a component in `src/parts.rs`, spawned in `Cellar::new`, offered in `Cellar::action`, done in `Cellar::use_nearby`, drawn in `look::scene`.
+
+To add a sound, put a 48 kHz mono 16-bit WAV in `assets/audio/`, name it in `assets/audio/manifest.json` as `{"file": "name.wav"}`, and add a row in `src/sounds.rs`. Files `name_1`, `name_2` are takes of one sound.
+
+## Before you call it done
+
+```
+cargo fmt
+cargo clippy --release --all-targets -- -D warnings
+cargo test --release
+```

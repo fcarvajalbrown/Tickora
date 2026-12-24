@@ -1,0 +1,30 @@
+{
+ "bone": {
+  "alpha": false,
+  "tile_m": 0.5
+ },
+ "hide": {
+  "alpha": false,
+  "tile_m": 0.7
+ },
+ "iron": {
+  "alpha": false,
+  "tile_m": 1.0
+ },
+ "rock": {
+  "alpha": false,
+  "tile_m": 2.0
+ },
+ "slate": {
+  "alpha": false,
+  "tile_m": 2.0
+ },
+ "timber": {
+  "alpha": false,
+  "tile_m": 2.0
+ },
+ "wrap": {
+  "alpha": false,
+  "tile_m": 0.7
+ }
+}

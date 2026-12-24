@@ -1,0 +1,31 @@
+{
+  "name": "walk to the door, open it and climb out",
+  "host": "starter-game",
+  "seed": 1,
+  "inputs": [
+    {"at": 60, "inputs": [{"type": "look", "yaw": 3000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 160, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 161, "inputs": [{"type": "look", "yaw": -9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 361, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 362, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 512, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 513, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 563, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 564, "inputs": [{"type": "look", "yaw": -9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 714, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 745, "inputs": [{"type": "use"}]},
+    {"at": 791, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 941, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 942, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 1092, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 1093, "inputs": [{"type": "use"}]}
+  ],
+  "run_to": 1154,
+  "expect": [
+    {"at": 0, "entity": {"index": 2, "generation": 0}, "field": "door.open", "value": {"eq": false}},
+    {"at": 1094, "entity": {"index": 2, "generation": 0}, "field": "door.open", "value": {"eq": true}},
+    {"at": 1154, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "escaped"}},
+    {"at": 1154, "audio": [0, 1154], "sound": "door_open", "starts": {"eq": 1}},
+    {"at": 1154, "audio": [0, 1154], "sound": "step_walk", "starts": {"min": 20}}
+  ]
+}

@@ -1,0 +1,22 @@
+[package]
+name = "starter-game"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+default-run = "starter-game"
+
+[features]
+alsa = ["tickora-app/alsa"]
+
+[dependencies]
+tickora-app = { path = "../../crates/tickora-app" }
+tickora-assets = { path = "../../crates/tickora-assets" }
+tickora-audio = { path = "../../crates/tickora-audio" }
+tickora-core = { path = "../../crates/tickora-core" }
+tickora-mcp = { path = "../../crates/tickora-mcp" }
+tickora-play = { path = "../../crates/tickora-play" }
+tickora-render = { path = "../../crates/tickora-render" }
+
+[lints.rust]
+unsafe_code = "forbid"

@@ -2,6 +2,7 @@ pub mod base64;
 pub mod cli;
 pub mod demo;
 pub mod doctor;
+pub mod game;
 pub mod hearing;
 pub mod host;
 pub mod jsonrpc;
@@ -17,6 +18,7 @@ pub mod shot;
 pub mod tools;
 
 pub use cli::run;
+pub use game::{Field, Form, GameHost, Playable, Words};
 pub use host::Host;
 pub use registry::Registry;
 pub use server::Server;

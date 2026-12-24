@@ -1,0 +1,344 @@
+{
+ "materials": {
+  "bone": {
+   "specular": 0.05,
+   "specular_power": 0.5
+  },
+  "hide": {
+   "specular": 0.12,
+   "specular_power": 0.6
+  },
+  "iron": {
+   "specular": 0.16,
+   "specular_power": 0.5
+  },
+  "rock": {
+   "specular": 0.03,
+   "specular_power": 0.4
+  },
+  "slate": {
+   "specular": 0.11,
+   "specular_power": 0.55
+  },
+  "timber": {
+   "specular": 0.015,
+   "specular_power": 0.3
+  }
+ },
+ "meshes": {
+  "barrels": {
+   "collision": "none",
+   "files": [
+    "meshes/barrels.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "barrels",
+   "piece": "barrels",
+   "triangles": 576
+  },
+  "bulb": {
+   "collision": "none",
+   "files": [
+    "meshes/bulb.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "bulb",
+   "piece": "bulb",
+   "triangles": 60
+  },
+  "bulb_glow": {
+   "collision": "none",
+   "files": [
+    "meshes/bulb_glow.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "bulb_glow",
+   "piece": "bulb",
+   "triangles": 64
+  },
+  "ceiling": {
+   "collision": "none",
+   "files": [
+    "meshes/ceiling.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "ceiling",
+   "piece": "ceiling",
+   "triangles": 36
+  },
+  "crates": {
+   "collision": "none",
+   "files": [
+    "meshes/crates.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "crates",
+   "piece": "crates",
+   "triangles": 372
+  },
+  "creature_arm": {
+   "collision": "none",
+   "files": [
+    "meshes/creature_arm.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "hide"
+   ],
+   "name": "creature_arm",
+   "piece": "creature_arm",
+   "triangles": 218
+  },
+  "creature_body": {
+   "collision": "none",
+   "files": [
+    "meshes/creature_body.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "hide",
+    "wrap"
+   ],
+   "name": "creature_body",
+   "piece": "creature_body",
+   "triangles": 564
+  },
+  "creature_head": {
+   "collision": "none",
+   "files": [
+    "meshes/creature_head.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "void",
+    "wrap"
+   ],
+   "name": "creature_head",
+   "piece": "creature_head",
+   "triangles": 308
+  },
+  "creature_leg": {
+   "collision": "none",
+   "files": [
+    "meshes/creature_leg.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "bone",
+    "hide"
+   ],
+   "name": "creature_leg",
+   "piece": "creature_leg",
+   "triangles": 120
+  },
+  "door_leaf": {
+   "collision": "none",
+   "files": [
+    "meshes/door_leaf.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "door_leaf",
+   "piece": "door_leaf",
+   "triangles": 204
+  },
+  "doorway": {
+   "collision": "none",
+   "files": [
+    "meshes/doorway.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock",
+    "timber"
+   ],
+   "name": "doorway",
+   "piece": "doorway",
+   "triangles": 48
+  },
+  "flask": {
+   "collision": "none",
+   "files": [
+    "meshes/flask.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "flask",
+   "piece": "flask",
+   "triangles": 100
+  },
+  "floor": {
+   "collision": "none",
+   "files": [
+    "meshes/floor.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "floor",
+   "piece": "floor",
+   "triangles": 12
+  },
+  "hatch": {
+   "collision": "none",
+   "files": [
+    "meshes/hatch.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rock",
+    "timber"
+   ],
+   "name": "hatch",
+   "piece": "hatch",
+   "triangles": 168
+  },
+  "hatch_sky": {
+   "collision": "none",
+   "files": [
+    "meshes/hatch_sky.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "glass"
+   ],
+   "name": "hatch_sky",
+   "piece": "hatch",
+   "triangles": 12
+  },
+  "ladder": {
+   "collision": "none",
+   "files": [
+    "meshes/ladder.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "ladder",
+   "piece": "ladder",
+   "triangles": 192
+  },
+  "wall_a": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_a",
+   "piece": "wall_a",
+   "triangles": 110
+  },
+  "wall_b": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rock"
+   ],
+   "name": "wall_b",
+   "piece": "wall_b",
+   "triangles": 162
+  },
+  "wall_c": {
+   "collision": "none",
+   "files": [
+    "meshes/wall_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "wall_c",
+   "piece": "wall_c",
+   "triangles": 134
+  }
+ },
+ "pieces": {
+  "barrels": [
+   "barrels"
+  ],
+  "bulb": [
+   "bulb_glow",
+   "bulb"
+  ],
+  "ceiling": [
+   "ceiling"
+  ],
+  "crates": [
+   "crates"
+  ],
+  "creature_arm": [
+   "creature_arm"
+  ],
+  "creature_body": [
+   "creature_body"
+  ],
+  "creature_head": [
+   "creature_head"
+  ],
+  "creature_leg": [
+   "creature_leg"
+  ],
+  "door_leaf": [
+   "door_leaf"
+  ],
+  "doorway": [
+   "doorway"
+  ],
+  "flask": [
+   "flask"
+  ],
+  "floor": [
+   "floor"
+  ],
+  "hatch": [
+   "hatch",
+   "hatch_sky"
+  ],
+  "ladder": [
+   "ladder"
+  ],
+  "wall_a": [
+   "wall_a"
+  ],
+  "wall_b": [
+   "wall_b"
+  ],
+  "wall_c": [
+   "wall_c"
+  ]
+ }
+}

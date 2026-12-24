@@ -29,9 +29,11 @@ Everything except `manifest.json` may be absent. A folder with textures or audio
 
 `recordings("hit")` returns the sound `hit`, or the numbered takes `hit_01`, `hit_02` in order.
 
+`with_normal_maps()` gives every surface the normal map of the same name, unless its mesh already carries one. Ten meshes of the same stone then share one map instead of holding a copy each.
+
 ### Material values
 
-`specular` is one number of at least 0 or three, `specular_power` is from 0 to 1. They come from the `materials` section of `manifest.json`. Without that section, they come from the entries of `textures/materials.json` that have them, as `tools/signs/paint.py` writes. `alpha` and `tile_m` in that table are optional:
+`specular` is one number of at least 0 or three, `specular_power` is from 0 to 1. They come from the `materials` section of `manifest.json`, which `tools/interior_kit` copies from a `materials.json` beside the pieces when there is one. Without that section, they come from the entries of `textures/materials.json` that have them, as `tools/signs/paint.py` writes. `alpha` and `tile_m` in that table are optional:
 
 ```json
 { "materials": { "rock": { "specular": 0.035, "specular_power": 0.45 } } }

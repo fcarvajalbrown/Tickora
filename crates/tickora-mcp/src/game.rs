@@ -1,0 +1,405 @@
+use serde_json::{Map, Value, json};
+use tickora_audio::{AudioFormat, Block, Capture, Mixer};
+use tickora_core::ecs::World;
+use tickora_core::input::{InputCodec, InputLog};
+use tickora_core::sim::{Runner, Sim};
+use tickora_render::{Scene3, Viewport};
+
+use crate::host::{self, Host};
+use crate::scenario::Batch;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Field {
+    Whole { name: &'static str, limit: i32 },
+    Flag(&'static str),
+}
+
+impl Field {
+    fn name(self) -> &'static str {
+        match self {
+            Field::Whole { name, .. } | Field::Flag(name) => name,
+        }
+    }
+
+    fn allows(self, value: i32) -> bool {
+        match self {
+            Field::Whole { limit, .. } => (-limit..=limit).contains(&value),
+            Field::Flag(_) => (0..=1).contains(&value),
+        }
+    }
+
+    fn schema(self) -> Value {
+        match self {
+            Field::Whole { limit, .. } => {
+                json!({ "type": "integer", "minimum": -limit, "maximum": limit })
+            }
+            Field::Flag(_) => json!({ "type": "boolean" }),
+        }
+    }
+
+    fn write(self, value: i32) -> Value {
+        match self {
+            Field::Whole { .. } => json!(value),
+            Field::Flag(_) => json!(value != 0),
+        }
+    }
+
+    fn read(self, value: Option<&Value>) -> Result<i32, String> {
+        let found = match self {
+            Field::Whole { .. } => value
+                .and_then(Value::as_i64)
+                .and_then(|value| i32::try_from(value).ok()),
+            Field::Flag(_) => value.and_then(Value::as_bool).map(i32::from),
+        };
+        found
+            .filter(|value| self.allows(*value))
+            .ok_or_else(|| match self {
+                Field::Whole { name, limit } => {
+                    format!("\"{name}\" must be an integer from {} to {limit}", -limit)
+                }
+                Field::Flag(name) => format!("\"{name}\" must be true or false"),
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Form {
+    pub name: &'static str,
+    pub fields: &'static [Field],
+}
+
+pub trait Words: Sized + 'static {
+    const FORMS: &'static [Form];
+
+    fn say(&self) -> (&'static str, Vec<i32>);
+
+    fn hear(name: &str, values: &[i32]) -> Option<Self>;
+}
+
+fn form<W: Words>(name: &str) -> Option<(u8, &'static Form)> {
+    (0..).zip(W::FORMS).find(|(_, form)| form.name == name)
+}
+
+fn spoken<W: Words>(word: &W) -> (u8, &'static Form, Vec<i32>) {
+    let (name, values) = word.say();
+    let (tag, form) = form::<W>(name).expect("say names one of the forms");
+    assert_eq!(values.len(), form.fields.len(), "{name} says every field");
+    (tag, form, values)
+}
+
+pub fn encode<W: Words>(word: &W, out: &mut Vec<u8>) {
+    let (tag, _, values) = spoken(word);
+    out.push(tag);
+    out.extend(values.iter().flat_map(|value| value.to_le_bytes()));
+}
+
+pub fn decode<W: Words>(bytes: &[u8]) -> Option<W> {
+    let (tag, rest) = bytes.split_first()?;
+    let form = W::FORMS.get(usize::from(*tag))?;
+    if rest.len() != form.fields.len() * 4 {
+        return None;
+    }
+    let values: Vec<i32> = rest
+        .chunks_exact(4)
+        .map(|chunk| i32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+        .collect();
+    let allowed = form.fields.iter().zip(&values).all(|(f, v)| f.allows(*v));
+    allowed.then(|| W::hear(form.name, &values)).flatten()
+}
+
+pub fn to_json<W: Words>(word: &W) -> Value {
+    let (_, form, values) = spoken(word);
+    let mut object = Map::from_iter([("type".to_string(), json!(form.name))]);
+    for (field, value) in form.fields.iter().zip(values) {
+        object.insert(field.name().to_string(), field.write(value));
+    }
+    Value::Object(object)
+}
+
+pub fn from_json<W: Words>(value: &Value) -> Result<W, String> {
+    let object = value
+        .as_object()
+        .ok_or_else(|| format!("input {value} must be an object"))?;
+    let name = object
+        .get("type")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("input {value} needs a string \"type\""))?;
+    let (_, form) = form::<W>(name).ok_or_else(|| {
+        let known: Vec<&str> = W::FORMS.iter().map(|form| form.name).collect();
+        format!(
+            "unknown input type {name:?}; expected one of {}",
+            known.join(", ")
+        )
+    })?;
+    let known = |key: &String| key == "type" || form.fields.iter().any(|f| f.name() == key);
+    if let Some(unknown) = object.keys().find(|key| !known(key)) {
+        return Err(format!(
+            "{name} input {value} has an unknown key {unknown:?}"
+        ));
+    }
+    let values = form
+        .fields
+        .iter()
+        .map(|field| field.read(object.get(field.name())))
+        .collect::<Result<Vec<_>, _>>()?;
+    W::hear(name, &values).ok_or_else(|| format!("{name} input {value} is not understood"))
+}
+
+pub fn schema<W: Words>() -> Value {
+    let shape = |form: &Form| {
+        let mut properties = Map::from_iter([("type".to_string(), json!({ "const": form.name }))]);
+        let mut required = vec!["type"];
+        for field in form.fields {
+            properties.insert(field.name().to_string(), field.schema());
+            required.push(field.name());
+        }
+        json!({
+            "type": "object",
+            "properties": properties,
+            "required": required,
+            "additionalProperties": false,
+        })
+    };
+    json!({ "oneOf": W::FORMS.iter().map(shape).collect::<Vec<_>>() })
+}
+
+pub trait Playable: Sim<Input: InputCodec + Words> + 'static {
+    fn start(seed: u64) -> Self;
+
+    fn world(&self) -> &World;
+
+    fn picture(&self, tick: u64) -> Scene3;
+
+    fn mixer() -> Mixer;
+
+    fn sound(mixer: &mut Mixer, sim: &Self) -> Block;
+}
+
+pub struct GameHost<P: Playable> {
+    seed: u64,
+    runner: Runner<P>,
+    log: InputLog<P::Input>,
+    mixer: Mixer,
+    capture: Capture,
+}
+
+impl<P: Playable> GameHost<P> {
+    pub fn new(seed: u64) -> Self {
+        GameHost {
+            seed,
+            runner: Runner::new(P::start(seed), seed),
+            log: InputLog::new(),
+            mixer: P::mixer(),
+            capture: Capture::new(AudioFormat::DEFAULT),
+        }
+    }
+
+    pub fn sim(&self) -> &P {
+        self.runner.sim()
+    }
+}
+
+impl<P: Playable> Host for GameHost<P> {
+    fn input_schema(&self) -> Value {
+        schema::<P::Input>()
+    }
+
+    fn reset(&mut self, seed: u64) {
+        *self = GameHost::new(seed);
+    }
+
+    fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
+        let inputs = inputs
+            .iter()
+            .map(from_json::<P::Input>)
+            .collect::<Result<Vec<_>, _>>()?;
+        for input in inputs {
+            self.log.push(self.runner.tick(), input);
+        }
+        self.runner.step(&self.log);
+        let block = P::sound(&mut self.mixer, self.runner.sim());
+        self.capture.push(block.summary);
+        Ok(())
+    }
+
+    fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    fn tick(&self) -> u64 {
+        self.runner.tick()
+    }
+
+    fn state_hash(&self) -> u64 {
+        self.runner.state_hash()
+    }
+
+    fn replay_hash(&self) -> u64 {
+        self.runner.replay_hash().hash
+    }
+
+    fn world(&self) -> &World {
+        self.runner.sim().world()
+    }
+
+    fn default_viewport(&self) -> Viewport {
+        Viewport::Perspective
+    }
+
+    fn scene3(&self) -> Scene3 {
+        self.runner.sim().picture(self.runner.tick())
+    }
+
+    fn audio(&self) -> &Capture {
+        &self.capture
+    }
+
+    fn input_log(&self) -> Vec<u8> {
+        self.log.to_bytes()
+    }
+
+    fn read_log(&self, bytes: &[u8]) -> Result<Vec<Batch>, String> {
+        host::batches(bytes, to_json::<P::Input>)
+    }
+
+    fn replay_audio(
+        &self,
+        to: u64,
+        sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
+    ) -> Result<(), String> {
+        self.capture.range(0, to)?;
+        let mut runner = Runner::new(P::start(self.seed), self.seed);
+        let mut mixer = P::mixer();
+        for tick in 0..to {
+            runner.step(&self.log);
+            let block = P::sound(&mut mixer, runner.sim());
+            sink(tick, &block, &mixer)?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    enum Order {
+        Go { forward: i8, right: i8 },
+        Crouch(bool),
+        Shout,
+    }
+
+    impl Words for Order {
+        const FORMS: &'static [Form] = &[
+            Form {
+                name: "go",
+                fields: &[
+                    Field::Whole {
+                        name: "forward",
+                        limit: 1,
+                    },
+                    Field::Whole {
+                        name: "right",
+                        limit: 1,
+                    },
+                ],
+            },
+            Form {
+                name: "crouch",
+                fields: &[Field::Flag("on")],
+            },
+            Form {
+                name: "shout",
+                fields: &[],
+            },
+        ];
+
+        fn say(&self) -> (&'static str, Vec<i32>) {
+            match *self {
+                Order::Go { forward, right } => ("go", vec![forward.into(), right.into()]),
+                Order::Crouch(on) => ("crouch", vec![on.into()]),
+                Order::Shout => ("shout", vec![]),
+            }
+        }
+
+        fn hear(name: &str, values: &[i32]) -> Option<Self> {
+            match (name, values) {
+                ("go", &[forward, right]) => Some(Order::Go {
+                    forward: forward as i8,
+                    right: right as i8,
+                }),
+                ("crouch", &[on]) => Some(Order::Crouch(on != 0)),
+                ("shout", []) => Some(Order::Shout),
+                _ => None,
+            }
+        }
+    }
+
+    const ORDERS: [Order; 5] = [
+        Order::Go {
+            forward: -1,
+            right: 1,
+        },
+        Order::Go {
+            forward: 0,
+            right: 0,
+        },
+        Order::Crouch(true),
+        Order::Crouch(false),
+        Order::Shout,
+    ];
+
+    #[test]
+    fn every_order_survives_json_and_bytes() {
+        for order in ORDERS {
+            assert_eq!(from_json(&to_json(&order)), Ok(order));
+            let mut bytes = Vec::new();
+            encode(&order, &mut bytes);
+            assert_eq!(decode(&bytes), Some(order));
+            bytes.push(0);
+            assert_eq!(decode::<Order>(&bytes), None);
+        }
+        assert_eq!(
+            to_json(&ORDERS[0]),
+            json!({ "type": "go", "forward": -1, "right": 1 })
+        );
+    }
+
+    #[test]
+    fn bytes_out_of_range_are_not_an_order() {
+        assert_eq!(decode::<Order>(&[]), None);
+        assert_eq!(decode::<Order>(&[9]), None);
+        assert_eq!(decode::<Order>(&[1, 2, 0, 0, 0]), None);
+    }
+
+    #[test]
+    fn a_wrong_order_says_what_is_wrong() {
+        for (value, word) in [
+            (json!(1), "must be an object"),
+            (json!({}), "needs a string"),
+            (json!({ "type": "fly" }), "go, crouch, shout"),
+            (
+                json!({ "type": "go", "forward": 2, "right": 0 }),
+                "from -1 to 1",
+            ),
+            (json!({ "type": "go", "forward": 1 }), "\"right\""),
+            (json!({ "type": "crouch", "on": 1 }), "true or false"),
+            (json!({ "type": "shout", "on": true }), "unknown key \"on\""),
+        ] {
+            let error = from_json::<Order>(&value).unwrap_err();
+            assert!(error.contains(word), "{error}");
+        }
+    }
+
+    #[test]
+    fn the_schema_lists_every_form_with_its_limits() {
+        let schema = schema::<Order>();
+        let forms = schema["oneOf"].as_array().unwrap();
+        assert_eq!(forms.len(), Order::FORMS.len());
+        assert_eq!(forms[0]["properties"]["forward"]["minimum"], -1);
+        assert_eq!(forms[0]["required"], json!(["type", "forward", "right"]));
+        assert_eq!(forms[1]["properties"]["on"]["type"], "boolean");
+        assert_eq!(forms[2]["additionalProperties"], false);
+    }
+}

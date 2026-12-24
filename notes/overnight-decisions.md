@@ -228,3 +228,21 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **`tickora_screenshot` does not report probes yet,** because no scene it can draw has any. Add a count to `shot.rs` and `schemas.rs` with the mine's bake.
 - **A pixel finds its probes through bit masks of 48 slabs an axis,** because testing all 96 boxes cost nearly 8 ms. 96 probes laid side by side now add 0.36 ms, 12 add 0.27 ms and the hemisphere alone 0.15 ms, at 1920 by 1080 on an RTX 3060. Boxes stacked on the same spot still cost about 0.24 ms each at full screen. Reverse: revert `perf(render): visit only the probes near a pixel`.
 - **The mine's planned boxes overlap 75 cm, not 150,** because 150 cm costs 0.48 ms of the 0.5 ms budget and 75 cm costs 0.40. Side by side in the example rooms the narrower one showed no seam. Nothing is baked yet. Reverse: in "Box weight" of the design, a half size of 225 and a bevel of 150.
+
+## Starter game and tickora-new
+
+- **The template is a real crate in the workspace, `templates/starter`,** so fmt, clippy and the tests cover it like the engine. `tickora-new` copies it and rewrites its three name forms. Reverse: take it out of `members` and keep only the ignored test.
+- **A new game goes beside the engine's folder unless `--path` says otherwise,** and depends on this copy of the engine by path. `--git` and `--rev` use a repository. Reverse: the `None` arm in `create`.
+- **It takes the engine's `Cargo.lock`,** so the first build uses the versions the engine was tested with and works offline. Reverse: drop the `Cargo.lock` push in `create`.
+- **Assets are loose files, looked for beside the program first and in the project second.** A layout change needs no compile. The coal mine embeds its files instead. Reverse: build a pack and use `AssetSet::from_pack`.
+- **`GameHost` in `tickora-mcp` replaces the 13 methods a game had to write.** The mine keeps its own host. Reverse: write `Host` by hand in the game; nothing else uses it.
+- **The scenarios check outcomes and sounds, not hashes,** so changing a number does not break them unless it changes who wins. Reverse: add `state_hash` checks.
+- **The template's pictures are not goldens.** `look.json` records into the ignored `work/look`. Reverse: point it at a tracked folder and record on the CI adapters.
+- **`.mcp.json` builds into `target/mcp`,** so a running server does not lock the game's other builds on Windows. It costs a second build of the engine. Reverse: remove `--target-dir`.
+- **The creature is not afraid of light,** unlike the mine's. Light only shows you to it. Reverse: pass `shunned_light` in `Cellar::hunt`.
+- **The lamp starts with 40 of 60 seconds and one flask fills it.** The door is two leaves so an open one stays inside its square. Reverse: `src/tuning.rs`, and `hang_door` in `src/look.rs`.
+- **Art: six Poly Haven surfaces and ten BigSoundBank recordings, all CC0,** none used through the mine's files. Meshes are built from `art/meshes/pieces.json`. Records are in `art/`, credits in `assets/CREDITS.md`.
+- **The map test lets the creature start behind the door.** It asks only that the creature can reach the start once the door is open, so a sealed-off creature is still reported. Every other rule test plays on a small map of its own, not on the player's. Reverse: move the check above `set_cell` in `tests/rules.rs`.
+- **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
+- **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
+- **No licence is stated for the template or for games made from it.** That is open.

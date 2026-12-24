@@ -1,0 +1,397 @@
+use tickora_audio::component::{self as audio, Listener};
+use tickora_audio::{Block, Mixer, TakeHistory};
+use tickora_core::ecs::{Component, Entity, World};
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::input::InputEvent;
+use tickora_core::noise::{self, Hearing, Location, Noise};
+use tickora_core::rng::Rng;
+use tickora_core::sim::Sim;
+use tickora_mcp::Playable;
+use tickora_play::interact::choose;
+use tickora_play::mover::is_free;
+use tickora_play::{
+    Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, light,
+};
+use tickora_render::Scene3;
+
+use crate::command::Command;
+use crate::layout::{self, BULB, CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR, START};
+use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
+use crate::{look, sounds, tuning};
+
+const EARS_CM: i32 = 165;
+const TURN_PER_TICK: i32 = 500;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    TakeFlask(Entity),
+    OpenDoor,
+    ShutDoor,
+    DoorBlocked,
+    ClimbOut,
+}
+
+impl Action {
+    pub fn prompt(self) -> Prompt {
+        match self {
+            Action::TakeFlask(_) => Prompt::offer("fill the lamp"),
+            Action::OpenDoor => Prompt::offer("open the door"),
+            Action::ShutDoor => Prompt::offer("shut the door"),
+            Action::DoorBlocked => Prompt::notice("something is in the doorway"),
+            Action::ClimbOut => Prompt::offer("climb out"),
+        }
+    }
+}
+
+pub struct Cellar {
+    grid: Grid,
+    world: World,
+    player: Entity,
+    creature: Entity,
+    door: Entity,
+    sound_rng: Rng,
+    takes: TakeHistory,
+}
+
+impl Cellar {
+    pub fn new(grid: Grid, sound_rng: Rng) -> Cellar {
+        let mut world = World::new();
+        world.register::<Player>();
+        world.register::<Lamp>();
+        world.register::<Door>();
+        world.register::<Flask>();
+        world.register::<Gait>();
+        world.register::<Mover>();
+        world.register::<Charge>();
+        world.register::<Stalker>();
+        noise::register(&mut world);
+        audio::register(&mut world);
+        let mut place = |mark: &str| {
+            let entity = world.spawn();
+            put(&mut world, entity, grid.centre(grid.marked(mark)[0]));
+            entity
+        };
+        let [player, creature, door] = [START, CREATURE, DOOR].map(&mut place);
+        let seconds = |count: u32| count * tuning::TICKS_PER_SECOND;
+        put(&mut world, player, Player::default());
+        let mut facing = Mover::default();
+        facing.turn(&tuning::WALKER, tuning::START_YAW, 0);
+        put(&mut world, player, facing);
+        put(&mut world, player, Lamp { on: true });
+        put(
+            &mut world,
+            player,
+            Charge::new(
+                seconds(tuning::LAMP_STARTS_WITH_SECONDS),
+                seconds(tuning::LAMP_SECONDS),
+            ),
+        );
+        put(&mut world, player, Listener::default());
+        put(&mut world, creature, Stalker::at(grid.marked(CREATURE)[0]));
+        put(&mut world, creature, Gait::default());
+        let range = Fx::from_int(tuning::CREATURE_HEARS_CM);
+        put(&mut world, creature, Hearing { range });
+        put(&mut world, door, Door::default());
+        for tile in grid.marked(FLASK) {
+            let flask = world.spawn();
+            put(&mut world, flask, grid.centre(tile));
+            put(&mut world, flask, Flask);
+        }
+        let mut cellar = Cellar {
+            grid,
+            world,
+            player,
+            creature,
+            door,
+            sound_rng,
+            takes: TakeHistory::new(),
+        };
+        let room = cellar.world.spawn();
+        cellar.play_forever("cellar", room);
+        cellar.play_forever("creature_breath", creature);
+        cellar.move_the_ears();
+        cellar
+    }
+
+    pub fn grid(&self) -> &Grid {
+        &self.grid
+    }
+
+    pub fn player<T: Component>(&self) -> &T {
+        self.get(self.player)
+    }
+
+    pub fn creature<T: Component>(&self) -> &T {
+        self.get(self.creature)
+    }
+
+    pub fn door<T: Component>(&self) -> &T {
+        self.get(self.door)
+    }
+
+    pub fn flasks(&self) -> Vec<(Entity, Location)> {
+        let flasks = self.world.query2::<Flask, Location>();
+        flasks.into_iter().map(|(e, _, at)| (e, *at)).collect()
+    }
+
+    pub fn outcome(&self) -> Outcome {
+        self.player::<Player>().outcome
+    }
+
+    pub fn lamp_shines(&self) -> bool {
+        self.player::<Lamp>().on && !self.player::<Charge>().is_empty()
+    }
+
+    pub fn action(&self) -> Option<Action> {
+        if self.outcome() != Outcome::Playing {
+            return None;
+        }
+        let flasks = self
+            .flasks()
+            .into_iter()
+            .map(|(flask, at)| Spot::item(Action::TakeFlask(flask), at, tuning::FLASK_REACH_CM));
+        let tile = |mark: &str, action: Action, reach: i32| {
+            Spot::tile(action, &self.grid, self.grid.marked(mark)[0], reach)
+        };
+        let door = match (self.door::<Door>().open, self.doorway_is_clear()) {
+            (false, _) => Action::OpenDoor,
+            (true, true) => Action::ShutDoor,
+            (true, false) => Action::DoorBlocked,
+        };
+        let fixed = [
+            tile(EXIT, Action::ClimbOut, tuning::EXIT_REACH_CM),
+            tile(DOOR, door, tuning::DOOR_REACH_CM),
+        ];
+        choose(*self.player(), flasks.chain(fixed))
+    }
+
+    fn doorway_is_clear(&self) -> bool {
+        let mut shut = self.grid.clone();
+        set_door(&mut shut, false);
+        [self.player::<Location>(), self.creature()]
+            .into_iter()
+            .all(|at| is_free(&shut, tuning::WALKER.half_width_cm, at.x, at.y))
+    }
+
+    fn get<T: Component>(&self, entity: Entity) -> &T {
+        self.world
+            .get(entity)
+            .expect("the entity keeps its components")
+    }
+
+    fn edit<T: Component>(&mut self, entity: Entity) -> &mut T {
+        self.world
+            .get_mut(entity)
+            .expect("the entity keeps its components")
+    }
+
+    fn play(&mut self, sound: &str, at: Location) {
+        let id = sounds::BANK.id(sound).expect("the sound is in the table");
+        let (world, rng) = (&mut self.world, &mut self.sound_rng);
+        audio::play(world, &sounds::BANK, rng, &mut self.takes, id, at)
+            .expect("the sound is in the bank");
+    }
+
+    fn play_forever(&mut self, sound: &str, source: Entity) {
+        let id = sounds::BANK.id(sound).expect("the sound is in the table");
+        let emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, id)
+            .expect("a loop is one recording");
+        put(&mut self.world, source, emitter);
+    }
+
+    fn make_noise(&mut self, loudness: Fx) {
+        let mut heard = Noise::new(*self.player(), loudness);
+        heard.instigator = Some(self.player);
+        noise::emit(&mut self.world, heard);
+    }
+
+    fn apply(&mut self, command: Command) {
+        if command == Command::Restart {
+            *self = Cellar::new(layout::layout(), self.sound_rng.clone());
+            return;
+        }
+        if self.outcome() != Outcome::Playing {
+            return;
+        }
+        let mover = self.edit::<Mover>(self.player);
+        match command {
+            Command::Move { forward, right } => (mover.forward, mover.right) = (forward, right),
+            Command::Run(on) => mover.running = on,
+            Command::Look { yaw, pitch } => mover.turn(&tuning::WALKER, yaw, pitch),
+            Command::Lamp => {
+                let lamp = self.edit::<Lamp>(self.player);
+                lamp.on = !lamp.on;
+                self.play("lamp", *self.player());
+                self.make_noise(tuning::LAMP_LOUDNESS);
+            }
+            Command::Use => self.use_nearby(),
+            Command::Restart => {}
+        }
+    }
+
+    fn use_nearby(&mut self) {
+        match self.action() {
+            Some(Action::TakeFlask(flask)) => {
+                self.world.despawn(flask);
+                let charge = self.edit::<Charge>(self.player);
+                charge.fill(charge.most);
+                self.play("lamp", *self.player());
+                self.make_noise(tuning::FLASK_LOUDNESS);
+            }
+            Some(Action::OpenDoor) => self.swing_door(true, "door_open"),
+            Some(Action::ShutDoor) => self.swing_door(false, "door_close"),
+            Some(Action::ClimbOut) => self.end(Outcome::Escaped, "escaped"),
+            Some(Action::DoorBlocked) | None => {}
+        }
+    }
+
+    fn swing_door(&mut self, open: bool, sound: &str) {
+        set_door(&mut self.grid, open);
+        self.edit::<Door>(self.door).open = open;
+        self.play(sound, *self.door());
+        self.make_noise(tuning::DOOR_LOUDNESS);
+    }
+
+    fn end(&mut self, outcome: Outcome, sound: &str) {
+        self.edit::<Player>(self.player).outcome = outcome;
+        self.play(sound, *self.player());
+    }
+
+    fn walk(&mut self) {
+        let mut mover: Mover = *self.player();
+        let stride = mover.step(&tuning::WALKER, &self.grid, *self.player());
+        *self.edit(self.player) = mover;
+        *self.edit(self.player) = stride.to;
+        if stride.footfall && mover.running {
+            self.play("step_run", stride.to);
+            self.make_noise(tuning::RUN_LOUDNESS);
+        } else if stride.footfall {
+            self.play("step_walk", stride.to);
+            self.make_noise(tuning::WALK_LOUDNESS);
+        }
+    }
+
+    fn hunt(&mut self, tick: u64, rng: &mut Rng) {
+        noise::hear(&mut self.world, tick);
+        let at: Location = *self.player();
+        let under_a_bulb = light::is_lit(&self.grid, BULB, tuning::BULB_REACH_CM, &at);
+        let senses = Senses {
+            quarry: Quarry {
+                at,
+                lit: self.lamp_shines() || under_a_bulb,
+            },
+            heard: Heard::this_tick(&self.world, self.creature, tick, self.player),
+            shunned_light: None,
+        };
+        let mut stalker: Stalker = *self.creature();
+        let from = *self.creature();
+        let report = stalker.step(&tuning::CREATURE, &self.grid, from, senses, rng);
+        let here = self.grid.tile_at(report.to.x, report.to.y);
+        let wanted = match (
+            here.row - stalker.facing.row,
+            stalker.facing.column - here.column,
+        ) {
+            (0, 1..) => 9_000,
+            (..=-1, _) => 18_000,
+            (0, ..=-1) => 27_000,
+            _ => 0,
+        };
+        let gait = self.edit::<Gait>(self.creature);
+        let left = (wanted - gait.yaw + 18_000).rem_euclid(36_000) - 18_000;
+        gait.yaw = (gait.yaw + left.clamp(-TURN_PER_TICK, TURN_PER_TICK)).rem_euclid(36_000);
+        gait.steps = gait.steps.wrapping_add(report.footfall.into());
+        *self.edit(self.creature) = stalker;
+        *self.edit(self.creature) = report.to;
+        if report.alerted {
+            self.play("creature_alert", report.to);
+        }
+        if report.footfall {
+            self.play("creature_step", report.to);
+        }
+        if report.caught {
+            self.end(Outcome::Caught, "caught");
+        }
+    }
+
+    fn move_the_ears(&mut self) {
+        let mut location: Location = *self.player();
+        location.z = Fx::from_int(EARS_CM);
+        let yaw = Fx::from_ratio(self.player::<Mover>().yaw.into(), 100);
+        *self.edit(self.player) = Listener { location, yaw };
+    }
+}
+
+impl Sim for Cellar {
+    type Input = Command;
+
+    fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
+        audio::clear(&mut self.world);
+        noise::clear(&mut self.world);
+        for event in inputs {
+            self.apply(event.input);
+        }
+        if self.outcome() == Outcome::Playing {
+            self.walk();
+            if self.lamp_shines() {
+                self.edit::<Charge>(self.player).drain(1);
+            }
+            self.hunt(tick, rng);
+        } else {
+            let player = self.edit::<Player>(self.player);
+            player.ended_ticks = player.ended_ticks.saturating_add(1);
+        }
+        let door = self.edit::<Door>(self.door);
+        door.swing = if door.open {
+            (door.swing + 1).min(tuning::DOOR_SWING_TICKS)
+        } else {
+            door.swing.saturating_sub(1)
+        };
+        self.move_the_ears();
+    }
+
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        self.world.hash_into(hasher);
+        self.grid.hash_changes(hasher);
+        self.takes.hash_into(hasher);
+        let (state, stream) = self.sound_rng.raw_parts();
+        hasher.write_u64(state);
+        hasher.write_u64(stream);
+    }
+}
+
+impl Playable for Cellar {
+    fn start(seed: u64) -> Cellar {
+        Cellar::new(layout::layout(), audio::audio_rng(seed))
+    }
+
+    fn world(&self) -> &World {
+        &self.world
+    }
+
+    fn picture(&self, tick: u64) -> Scene3 {
+        look::scene(self, tick, look::eye(self))
+    }
+
+    fn mixer() -> Mixer {
+        sounds::mixer()
+    }
+
+    fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {
+        let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
+        mixer.render_occluded(&cellar.world, &walls)
+    }
+}
+
+fn set_door(grid: &mut Grid, open: bool) {
+    let symbol = if open { OPEN_DOOR } else { SHUT_DOOR };
+    let tile = grid.marked(DOOR)[0];
+    grid.set_cell(tile, symbol)
+        .expect("the door is on the map and in the legend");
+}
+
+fn put<T: Component>(world: &mut World, entity: Entity, component: T) {
+    world
+        .insert(entity, component)
+        .expect("Cellar::new registers every component");
+}

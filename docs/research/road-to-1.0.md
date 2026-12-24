@@ -16,6 +16,8 @@ Evidence: A search of README.md and docs/ finds no 'getting started', 'new game'
 
 Work: After the engine extraction items below, add a small first-person starter game: one room, a lamp, one creature that hears noise, one exit, one passing scenario and its own .mcp.json. Add a `new-game <name>` command that copies it out as a standalone workspace with git or path dependencies. Write docs/making-a-game.md and an agent-facing CLAUDE.md/AGENTS.md inside the template. Done check: CI generates a game in an empty directory, builds it, runs its scenario and takes a screenshot.
 
+Built: `templates/starter`, `cargo run -p tickora-new -- <name>` and `docs/making-a-game.md`. The CI step is in `ci.yml`; it has not run on the CI machines yet. Open: the licence of the template and of the games made from it.
+
 ### Adding a game means editing the engine: hosts are a closed enum and tickora-mcp depends on the demo (M)
 
 Evidence: crates/tickora-mcp/Cargo.toml:13 depends on tickora-mine. HostKind is the closed enum Arena/Lighting/Mine at crates/tickora-mcp/src/scenario.rs:47-52 with a fixed parse list below it. The same match is repeated in crates/tickora-mcp/src/main.rs:92-96 and crates/tickora-mcp/src/tools.rs:283-287. Server<H: Host> is already generic (crates/tickora-mcp/src/server.rs:21-32), but the scenario path is not.

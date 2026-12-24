@@ -21,6 +21,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Bake game sounds from a JSON spec: take each source from a fetcher manifest (SHA-256 checked) or from synth.py, cut its range with short fades, fold to mono, resample, level its loudest momentary window to the reference loudness with Keel's BS.1770-4 meter, and write 16-bit WAVs plus a manifest.")
     parser.add_argument("--spec", type=Path, default=ROOT / "specs" / "audio" / "bake.json")
     parser.add_argument("--out", type=Path, default=ROOT / "assets" / "gen" / "audio")
+    parser.add_argument("--root", type=Path, default=ROOT, help="folder the paths inside the spec start from")
     parser.add_argument("--keel", type=Path, default=Path(os.environ.get("KEEL", r"C:\Projects\Keel")))
     parser.add_argument("--only", nargs="*", default=None)
     return parser.parse_args(argv)
@@ -136,7 +137,7 @@ def main(argv=None):
     for name, sound in sorted(spec["sounds"].items()):
         if args.only and name not in args.only:
             continue
-        manifest[name] = bake(name, sound, spec, meters, ROOT, args.out)
+        manifest[name] = bake(name, sound, spec, meters, args.root, args.out)
         row = manifest[name]
         print(f"{name}: {row['seconds']:.3f} s, {row['lufs_before']:+.2f} -> {row['lufs_after']:+.2f} LUFS ({row['gain_db']:+.2f} dB), peak {row['peak_dbfs']:+.2f} dBFS")
     manifest = {name: manifest[name] for name in sorted(manifest) if name in spec["sounds"]}

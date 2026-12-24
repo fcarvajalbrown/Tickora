@@ -441,6 +441,28 @@ fn tangent_bytes(
 }
 
 impl Scene3 {
+    pub fn new(camera: PerspectiveCamera) -> Self {
+        Scene3 {
+            background: [0, 0, 0, 255],
+            ambient: [0.0; 3],
+            exposure: 1.0,
+            white_point: crate::tone::DEFAULT_WHITE_POINT as f32,
+            instances: Vec::new(),
+            lights: Vec::new(),
+            spots: Vec::new(),
+            textures: BTreeMap::new(),
+            gobos: BTreeMap::new(),
+            materials: BTreeMap::new(),
+            sampling: Sampling::default(),
+            fog: Fog::default(),
+            fog_areas: Vec::new(),
+            indirect: Indirect::default(),
+            post: Post::default(),
+            tick: 0,
+            camera,
+        }
+    }
+
     pub fn gobo_layers(&self) -> Result<GoboLayers<'_>, String> {
         let side_ok =
             |side: u32| side.is_power_of_two() && (MIN_GOBO_SIDE..=MAX_GOBO_SIDE).contains(&side);

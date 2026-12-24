@@ -1,0 +1,240 @@
+{
+ "sample_rate": 48000,
+ "sources": {
+  "steps": {
+   "path": "work/bigsoundbank/bsb_0606.wav",
+   "sha256": "0a1291ca97d6c63ea00777d20e27ff39cd48093c6a3a0da74dc47b21b9a56bf0",
+   "name": "Step, Shoe on Stone Staircase",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html"
+  },
+  "creak": {
+   "path": "work/bigsoundbank/bsb_3205.wav",
+   "sha256": "864dd8c1b216639d334847ceabcd16264e1a6ecacf6cc2353a14d458878eda56",
+   "name": "Creaking Door #2",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/creaking-door-2-s3205.html"
+  },
+  "slam": {
+   "path": "work/bigsoundbank/bsb_1704.wav",
+   "sha256": "61aeb872af64e624148dcbfa95189db46762c516a05020bd93b5cbcaee8fb41c",
+   "name": "Apartment Door, Closing #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/apartment-door-closing-1-s1704.html"
+  },
+  "wind": {
+   "path": "work/bigsoundbank/bsb_1714.wav",
+   "sha256": "d702f14bf95bcb1c3af15c9193d43712295e03208eabce9926e0d82f3e8b2172",
+   "name": "Wind from inside #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/wind-from-inside-1-s1714.html"
+  },
+  "strangled": {
+   "path": "work/bigsoundbank/bsb_1639.wav",
+   "sha256": "f3f23d084d2d91c3e1c317bdd6c343d63bc4c4860a44d2bcca53d6b38fe99e4a",
+   "name": "Strangled man #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/strangled-man-1-s1639.html"
+  },
+  "snore": {
+   "path": "work/bigsoundbank/bsb_0170.wav",
+   "sha256": "15beda9b18ba9b0a6ef311940092a8f29b3e6d95438bca1336eb92c2dc1c60dc",
+   "name": "Man Snoring",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/man-snoring-s0170.html"
+  },
+  "chain": {
+   "path": "work/bigsoundbank/bsb_0359.wav",
+   "sha256": "48efcc0364bf98a47a622b7642254b3e885378f8a241b99885ba5781f3a6c41d",
+   "name": "Heavy chain",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/heavy-chain-s0359.html"
+  },
+  "switch": {
+   "path": "work/bigsoundbank/bsb_0321.wav",
+   "sha256": "b155a53781380a0d0d5737b265b7b0c24baf59575b824c9cfea5f587725be416",
+   "name": "Switch #5",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/switch-5-s0321.html"
+  },
+  "drops": {
+   "path": "work/bigsoundbank/bsb_1384.wav",
+   "sha256": "9b5da355e01be095a63ba1639bd3d08e2b8b973a8a88f249a721880ec96efef1",
+   "name": "Drops of water #1",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/drops-of-water-1-s1384.html"
+  },
+  "roar": {
+   "path": "work/bigsoundbank/bsb_1884.wav",
+   "sha256": "2efd2d28887a9c481e3c85179c535b4ac69d6496f9e02c8269f50ee42a0e8b64",
+   "name": "Cat roar #4",
+   "author": "Joseph Sardin",
+   "licence": "CC0 1.0",
+   "url": "https://bigsoundbank.com/cat-roar-4-s1884.html"
+  }
+ },
+ "sounds": {
+  "step_walk_1": {
+   "seconds": 0.45,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 2.2, "hold": 0.25, "release": 0.15, "lowpass": 2600},
+    {"type": "noise", "colour": "brown", "lowpass": 150, "decay": 0.05, "gain_db": -10}
+   ],
+   "room": {"decay_s": 0.5, "wet_db": -16, "seed": 1}
+  },
+  "step_walk_2": {
+   "seconds": 0.45,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 12.75, "hold": 0.25, "release": 0.15, "lowpass": 2600},
+    {"type": "noise", "colour": "brown", "lowpass": 150, "decay": 0.05, "gain_db": -10}
+   ],
+   "room": {"decay_s": 0.5, "wet_db": -16, "seed": 2}
+  },
+  "step_walk_3": {
+   "seconds": 0.45,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 16.6, "hold": 0.25, "release": 0.15, "lowpass": 2600},
+    {"type": "noise", "colour": "brown", "lowpass": 150, "decay": 0.05, "gain_db": -10}
+   ],
+   "room": {"decay_s": 0.5, "wet_db": -16, "seed": 3}
+  },
+  "step_run_1": {
+   "seconds": 0.45,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 13.45, "pitch": 1.06, "hold": 0.25, "release": 0.15},
+    {"type": "noise", "colour": "brown", "lowpass": 190, "decay": 0.06, "gain_db": -6}
+   ],
+   "room": {"decay_s": 0.7, "wet_db": -12, "seed": 1}
+  },
+  "step_run_2": {
+   "seconds": 0.45,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 17.2, "pitch": 1.06, "hold": 0.25, "release": 0.15},
+    {"type": "noise", "colour": "brown", "lowpass": 190, "decay": 0.06, "gain_db": -6}
+   ],
+   "room": {"decay_s": 0.7, "wet_db": -12, "seed": 2}
+  },
+  "step_run_3": {
+   "seconds": 0.45,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 3.7, "pitch": 1.06, "hold": 0.25, "release": 0.15},
+    {"type": "noise", "colour": "brown", "lowpass": 190, "decay": 0.06, "gain_db": -6}
+   ],
+   "room": {"decay_s": 0.7, "wet_db": -12, "seed": 3}
+  },
+  "creature_step_1": {
+   "seconds": 0.7,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 2.2, "pitch": 0.55, "hold": 0.4, "release": 0.2, "lowpass": 900},
+    {"type": "noise", "colour": "pink", "lowpass": 1500, "highpass": 300, "attack": 0.12, "decay": 0.12, "gain_db": -14, "at": 0.05},
+    {"type": "noise", "colour": "brown", "lowpass": 110, "decay": 0.09, "gain_db": -3}
+   ],
+   "room": {"decay_s": 0.8, "wet_db": -10, "seed": 1}
+  },
+  "creature_step_2": {
+   "seconds": 0.7,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 9.4, "pitch": 0.55, "hold": 0.4, "release": 0.2, "lowpass": 900},
+    {"type": "noise", "colour": "pink", "lowpass": 1500, "highpass": 300, "attack": 0.12, "decay": 0.12, "gain_db": -14, "at": 0.05},
+    {"type": "noise", "colour": "brown", "lowpass": 110, "decay": 0.09, "gain_db": -3}
+   ],
+   "room": {"decay_s": 0.8, "wet_db": -10, "seed": 2}
+  },
+  "creature_step_3": {
+   "seconds": 0.7,
+   "layers": [
+    {"type": "sample", "source": "steps", "start": 14.2, "pitch": 0.55, "hold": 0.4, "release": 0.2, "lowpass": 900},
+    {"type": "noise", "colour": "pink", "lowpass": 1500, "highpass": 300, "attack": 0.12, "decay": 0.12, "gain_db": -14, "at": 0.05},
+    {"type": "noise", "colour": "brown", "lowpass": 110, "decay": 0.09, "gain_db": -3}
+   ],
+   "room": {"decay_s": 0.8, "wet_db": -10, "seed": 3}
+  },
+  "lamp": {"seconds": 0.25, "layers": [{"type": "sample", "source": "switch", "start": 0.72, "hold": 0.18, "release": 0.05, "lowpass": 7000}]},
+  "door_open": {
+   "seconds": 1.9,
+   "layers": [
+    {"type": "sample", "source": "creak", "start": 0.25, "pitch": 0.62, "attack": 0.05, "hold": 1.4, "release": 0.4},
+    {"type": "noise", "colour": "brown", "lowpass": 140, "decay": 0.2, "gain_db": -10}
+   ],
+   "room": {"decay_s": 0.9, "wet_db": -9}
+  },
+  "door_close": {
+   "seconds": 1.5,
+   "layers": [
+    {"type": "sample", "source": "creak", "start": 1.7, "pitch": 0.7, "hold": 0.4, "release": 0.1, "gain_db": -9},
+    {"type": "sample", "source": "slam", "start": 2.25, "pitch": 0.75, "at": 0.3, "hold": 0.7, "release": 0.3},
+    {"type": "noise", "colour": "brown", "lowpass": 120, "at": 0.62, "decay": 0.16, "gain_db": -2}
+   ],
+   "room": {"decay_s": 0.9, "wet_db": -9}
+  },
+  "creature_breath": {
+   "seconds": 5.6,
+   "loop": true,
+   "crossfade_s": 0.6,
+   "layers": [
+    {"type": "sample", "source": "snore", "start": 4.2, "pitch": 0.72, "envelope": false, "lowpass": 1800},
+    {
+     "type": "sample",
+     "source": "strangled",
+     "start": 2.6,
+     "pitch": 0.5,
+     "at": 2.4,
+     "attack": 0.2,
+     "hold": 0.8,
+     "release": 0.5,
+     "gain_db": -14,
+     "lowpass": 1400
+    }
+   ]
+  },
+  "creature_alert": {
+   "seconds": 2.2,
+   "layers": [
+    {"type": "sample", "source": "strangled", "start": 6.9, "pitch": 0.55, "hold": 1.5, "release": 0.4},
+    {"type": "sample", "source": "roar", "start": 0.0, "pitch": 0.42, "hold": 1.3, "release": 0.5, "gain_db": -4},
+    {"type": "noise", "colour": "brown", "lowpass": 130, "decay": 0.5, "gain_db": -9}
+   ],
+   "room": {"decay_s": 1.6, "wet_db": -7}
+  },
+  "caught": {
+   "seconds": 2.6,
+   "layers": [
+    {"type": "sample", "source": "strangled", "start": 1.8, "pitch": 0.7, "hold": 2.0, "release": 0.4},
+    {"type": "sample", "source": "roar", "start": 0.0, "pitch": 0.5, "at": 0.1, "hold": 1.3, "release": 0.4, "gain_db": -2},
+    {"type": "noise", "colour": "brown", "lowpass": 220, "decay": 0.3},
+    {"type": "tone", "freq": [62, 28], "decay": 0.9, "gain_db": -5}
+   ],
+   "room": {"decay_s": 1.2, "wet_db": -12}
+  },
+  "escaped": {
+   "seconds": 3.4,
+   "layers": [
+    {"type": "sample", "source": "chain", "start": 2.1, "pitch": 0.8, "hold": 1.0, "release": 0.3, "gain_db": -6},
+    {"type": "sample", "source": "creak", "start": 0.25, "pitch": 0.5, "at": 0.7, "hold": 1.4, "release": 0.4, "gain_db": -3},
+    {"type": "sample", "source": "wind", "start": 48.0, "at": 1.4, "attack": 1.0, "hold": 1.6, "release": 0.4}
+   ],
+   "room": {"decay_s": 0.9, "wet_db": -9}
+  },
+  "cellar": {
+   "seconds": 9.0,
+   "loop": true,
+   "crossfade_s": 1.5,
+   "layers": [
+    {"type": "sample", "source": "wind", "start": 20.0, "pitch": 0.6, "envelope": false, "lowpass": 500},
+    {"type": "noise", "colour": "brown", "lowpass": 90, "poles": 2, "gain_db": -8, "envelope": false},
+    {"type": "sample", "source": "drops", "start": 4.4, "at": 2.6, "hold": 0.5, "release": 0.3, "gain_db": -17},
+    {"type": "sample", "source": "drops", "start": 7.2, "pitch": 0.85, "at": 6.9, "hold": 0.5, "release": 0.3, "gain_db": -20}
+   ],
+   "room": {"decay_s": 2.2, "wet_db": -7}
+  }
+ }
+}
