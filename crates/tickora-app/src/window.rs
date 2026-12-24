@@ -8,21 +8,36 @@ use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
+use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
 use crate::device::Audio;
 use crate::game::{Action, Game, KeyInput, advance};
 use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
+use crate::report::{no_graphics, note, tell};
 use crate::sound::Mute;
 
 const MEASURE_PATIENCE: f64 = 30.0;
+#[cfg(windows)]
+const ICON_IN_THE_PROGRAM: u16 = 1;
 
 struct Graphics {
     surface: WindowSurface,
     renderer: Renderer,
     window: Arc<Window>,
+}
+
+#[cfg(windows)]
+fn icon() -> Option<Icon> {
+    use winit::platform::windows::IconExtWindows;
+
+    Icon::from_resource(ICON_IN_THE_PROGRAM, None).ok()
+}
+
+#[cfg(not(windows))]
+fn icon() -> Option<Icon> {
+    None
 }
 
 #[derive(Default)]
@@ -54,6 +69,7 @@ impl<G: Game> App<G> {
             game.stage_mut().never_pause();
         }
         println!("session {}", path.display());
+        note(format!("session {}", path.display()));
         game.stage_mut().record_to(path);
         App {
             audio: Audio::open(options.mute && options.measure.is_some(), G::sound),
@@ -72,6 +88,7 @@ impl<G: Game> App<G> {
         let (width, height) = self.options.window_size();
         let attributes = Window::default_attributes()
             .with_title(G::TITLE)
+            .with_window_icon(icon())
             .with_inner_size(PhysicalSize::new(width, height))
             .with_fullscreen(self.fullscreen());
         let window = Arc::new(
@@ -86,8 +103,10 @@ impl<G: Game> App<G> {
             size.height,
             self.vsync(),
             AdapterChoice::from_env()?,
-        )?;
+        )
+        .map_err(no_graphics)?;
         let info = renderer.info();
+        note(format!("adapter {} ({})", info.name, info.backend));
         self.game
             .stage_mut()
             .set_adapter(format!("{} ({})", info.name, info.backend));
@@ -127,7 +146,7 @@ impl<G: Game> App<G> {
                 window.set_cursor_visible(false);
                 self.game.stage_mut().set_grabbed(true);
             }
-            Err(error) => eprintln!("cannot grab the mouse: {error}"),
+            Err(error) => tell(format!("cannot grab the mouse: {error}")),
         }
     }
 

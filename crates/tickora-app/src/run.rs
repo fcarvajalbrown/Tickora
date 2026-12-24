@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -8,7 +9,7 @@ use winit::event_loop::EventLoop;
 use crate::game::Game;
 use crate::options::{self, Options};
 use crate::session::{self, Summary};
-use crate::{measure, window};
+use crate::{data, measure, report, window};
 
 const DONE: u8 = 0;
 const FAILED: u8 = 1;
@@ -21,41 +22,92 @@ pub fn run<G: Game>() -> ExitCode {
 pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
     let options = match options::parse(arguments, G::HAS_MENU) {
         Ok(options) => options,
-        Err(error) => {
-            eprintln!("{error}");
-            return UNUSABLE;
-        }
+        Err(error) => return finish::<G>(Err((UNUSABLE, error))),
     };
     if options.help {
-        println!("{}", options::help(G::NAME, G::HAS_MENU, G::HELP));
-        return DONE;
+        let help = options::help(G::NAME, G::HAS_MENU, G::HELP);
+        return finish::<G>(Ok((DONE, help)));
     }
     if let Some(path) = &options.replay {
-        return replay::<G>(path);
+        let folder = options.data.unwrap_or_else(|| data::folder(G::NAME));
+        return finish::<G>(replay::<G>(&session_file::<G>(path, &folder)));
     }
     if let (Some(seconds), true) = (options.measure, options.headless) {
-        return report(measure_headless::<G>(&options, seconds));
+        let measured = measure_headless::<G>(&options, seconds);
+        return finish::<G>(
+            measured
+                .map(|text| (DONE, text))
+                .map_err(|error| (FAILED, error)),
+        );
     }
-    report(play::<G>(options))
+    play_and_report::<G>(options)
 }
 
-fn report(result: Result<(), String>) -> u8 {
-    match result {
-        Ok(()) => DONE,
-        Err(error) => {
-            eprintln!("{error}");
-            FAILED
+fn finish<G: Game>(answer: Result<(u8, String), (u8, String)>) -> u8 {
+    match answer {
+        Ok((code, text)) => {
+            report::answer(G::TITLE, &text);
+            code
+        }
+        Err((code, error)) => {
+            report::failed(G::TITLE, &error, None);
+            code
         }
     }
 }
 
-fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<(), String> {
+fn session_file<G: Game>(path: &Path, folder: &Path) -> PathBuf {
+    if path.exists() {
+        return path.to_path_buf();
+    }
+    let saved = data::existing(folder, Path::new(G::SESSIONS).join(path));
+    if saved.exists() {
+        saved
+    } else {
+        path.to_path_buf()
+    }
+}
+
+fn play_and_report<G: Game>(mut options: Options) -> u8 {
+    let folder = options.data.get_or_insert_with(|| data::folder(G::NAME));
+    let log = report::open(folder);
+    report::note(format!(
+        "{} on Tickora {}",
+        G::NAME,
+        env!("CARGO_PKG_VERSION")
+    ));
+    let print = panic::take_hook();
+    panic::set_hook(Box::new(move |info: &PanicHookInfo| {
+        report::note(info);
+        print(info);
+    }));
+    let played = panic::catch_unwind(AssertUnwindSafe(|| play::<G>(options)));
+    let error = match played {
+        Ok(Ok(())) => return DONE,
+        Ok(Err(error)) => error,
+        Err(panic) => format!(
+            "The game stopped because of a mistake in it.\n{}",
+            said(&*panic)
+        ),
+    };
+    report::failed(G::TITLE, &error, log.as_deref());
+    FAILED
+}
+
+fn said(panic: &(dyn std::any::Any + Send)) -> &str {
+    panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or_default()
+}
+
+fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<String, String> {
     let choice = match AdapterChoice::from_env()? {
         AdapterChoice::Auto => AdapterChoice::Hardware,
         chosen => chosen,
     };
-    print!("{}", measure::headless::<G>(options, seconds, choice)?);
-    Ok(())
+    measure::headless::<G>(options, seconds, choice)
 }
 
 fn play<G: Game>(options: Options) -> Result<(), String> {
@@ -63,7 +115,8 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     let seed = options.seed.unwrap_or(clock.as_nanos() as u64);
-    let path = session::new_path(Path::new(G::SESSIONS), clock.as_secs());
+    let folder = options.data.clone().unwrap_or_default();
+    let path = session::new_path(&folder.join(G::SESSIONS), clock.as_secs());
     let event_loop =
         EventLoop::new().map_err(|e| format!("cannot start the window system: {e}"))?;
     let mut app = window::App::<G>::new(options, seed, path);
@@ -74,41 +127,43 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
     error.map_or(Ok(()), Err)
 }
 
-fn replay<G: Game>(path: &Path) -> u8 {
-    let (log, saved) = match session::load(path) {
-        Ok(loaded) => loaded,
-        Err(error) => {
-            eprintln!("{error}");
-            return UNUSABLE;
-        }
-    };
+fn replay<G: Game>(path: &Path) -> Result<(u8, String), (u8, String)> {
+    let unusable = |error| (UNUSABLE, error);
+    let (log, saved) = session::load(path).map_err(unusable)?;
     let start = saved.start.as_deref();
-    let (fresh, sim) = match (G::sim_at(saved.seed, start), G::sim_at(saved.seed, start)) {
-        (Ok(fresh), Ok(sim)) => (fresh, sim),
-        (Err(error), _) | (_, Err(error)) => {
-            eprintln!("{error}");
-            return UNUSABLE;
-        }
-    };
+    let fresh = G::sim_at(saved.seed, start).map_err(unusable)?;
+    let sim = G::sim_at(saved.seed, start).map_err(unusable)?;
     let runner = session::replay(sim, &log, saved.seed, saved.ticks);
     let got = Summary::of(&runner, saved.seed, start);
-    println!("seed: {}  ticks: {}", saved.seed, saved.ticks);
-    println!(
-        "state_hash: saved {:016x} replayed {:016x}",
-        saved.state_hash, got.state_hash
-    );
-    println!(
-        "replay_hash: saved {:016x} replayed {:016x}",
-        saved.replay_hash, got.replay_hash
-    );
-    for line in G::replay_lines(&fresh, runner.sim()) {
-        println!("{line}");
-    }
-    if got == saved {
-        println!("match");
-        DONE
+    let (code, verdict) = if got == saved {
+        (DONE, "match")
     } else {
-        println!("MISMATCH");
-        FAILED
+        (FAILED, "MISMATCH")
+    };
+    let mut lines = vec![
+        format!("seed: {}  ticks: {}", saved.seed, saved.ticks),
+        format!(
+            "state_hash: saved {:016x} replayed {:016x}",
+            saved.state_hash, got.state_hash
+        ),
+        format!(
+            "replay_hash: saved {:016x} replayed {:016x}",
+            saved.replay_hash, got.replay_hash
+        ),
+    ];
+    lines.extend(G::replay_lines(&fresh, runner.sim()));
+    lines.push(verdict.to_string());
+    Ok((code, lines.join("\n")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_is_reported_in_its_own_words() {
+        assert_eq!(said(&"plain"), "plain");
+        assert_eq!(said(&format!("made {}", 1)), "made 1");
+        assert_eq!(said(&7), "");
     }
 }
