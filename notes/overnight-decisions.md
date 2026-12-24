@@ -365,3 +365,14 @@ How to use the bots is in `docs/playtests.md`.
 - **The prompt says why:** "Hold E, no power, crank it by hand". It replaces "The lift has no power" and its dry click.
 - **The hand is not fixed to the handle.** It goes round in step with it in front of the player, wherever they look, because no prompt in the mine asks where the player looks.
 - **A run now lasts longer once the fuel is gone** (30 minutes more), and the `dawdler` gets 20 minutes to waste its fuel. Within 10 minutes it was still burning cans. Reverse: `DRY_LIMIT` and `patience` in `bots`.
+
+## Pickaxe
+
+- **It hangs on the belt and takes no slot,** so lamp and can work as before. The other choice was to carry it instead of the can, which would have made the store pointless without two trips. Reverse: `Belt` in `component.rs` and `Item::Pickaxe` in `power.rs`.
+- **Digging holds E,** the same `Hold` input as the crank. No new key.
+- **Five blows of 0.8 s, loudness 1.375 a blow and 1.75 when the wall falls.** They began at 1.75 and 2.5 and were lowered while the bots were tuned, together with the move of the pickaxe, so no run shows what the lower noise did alone. Reverse: `BREACH_TUNING` in `power.rs`, `STRIKE_LOUDNESS` and `WALL_LOUDNESS` in `sim/tools.rs`.
+- **Two weak walls:** a store with two cans at row 13, column 12, and a shortcut at row 14, column 10. The prompt at the store says there is fuel behind it. The pickaxe is at row 20, column 5, on the way from the start; at its first place, row 17, column 10, 20% of the human-like bot's runs took it. Reverse: the letters `W`, `s` and `p` in `specs/mine/layout.txt`.
+- **Allowed, forbidden or absent:** a bot's variant `no-pickaxe` forbids it, and `without-pickaxe` builds the mine without it through `Mine::supplied` and `Tools`. There is no menu switch, and recorded sessions do not store the setting.
+- **A bot digs only when that saves the digging time and 8 more tiles** (`NOISE_IS_WORTH_TILES` in `bots/dig.rs`). My pick, set after seeing results on the same 300 seeds.
+- **It has not earned its place yet:** no bot wins more with it (`docs/playtests.md`). It stays in for the keep-or-remove test.
+- **The shovel moved** from row 11, column 12 to row 11, column 13, because the weak wall is there.
