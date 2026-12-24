@@ -428,3 +428,12 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 - **Menus in English and Spanish,** picked by the player. Signs stay in Spanish.
 - **No saves in the demo.** The state can still be written for tools and tests.
 - **The creature gets a new idea.** Agents make three different ones and he picks from pictures.
+
+## Creatures to pick from (open)
+
+What they are, their sources and how to build them: `notes/creatures.md`.
+
+- **Open: which creature the mine gets.** Options: the stooper, the hide, the blind mare, or none of them. No winner is recommended here on purpose: he picks from the pictures. Until then the game draws the present one.
+- **Open: how the three are switched on.** Chosen: a build feature, `creature-ideas`, plus the environment variable `TICKORA_CREATURE` set to `stooper`, `hide` or `mare`. Without the feature the files are not in the game at all. Other options: always built in with a menu entry, which makes the download larger, or a separate branch, which goes stale. Undo: delete `crates/tickora-mine/src/creature/ideas.rs`, `assets/gen/creatures`, `tools/creatures` and the two `[features]` lines.
+- **Open: how they move before the engine has skeletons.** Chosen: five still poses each, with the walking pose swapped for its mirror image every 75 cm, so they jerk. Other options: more poses for each step, or wait for skeletons. Undo: `STEP_CM` in `ideas.rs`.
+- **Open: the pose for avoiding light is only in the pictures.** The rules make the creature keep away from the ceiling lamps but give the drawing no sign of it. Options: leave it, or add that sign when a creature is picked, which changes no rule.
