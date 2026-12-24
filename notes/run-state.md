@@ -24,7 +24,8 @@ Also decided: start the editor before the ROADMAP order is settled, and draft th
 
 | What | Where | When it ends |
 | --- | --- | --- |
-| Agent: physics steps 1 to 3 (numbers done) | `work/trees/solver`, `overnight/solver` | Audit diff, rerun tests, merge, then steps 4 to 6 one by one, then 7 to 17 in parallel |
+| Workflow `wskp3dalx` (wf_ca2825cc-643): reviews physics steps 1 to 3 (built), then builds and reviews 4 to 6 | `work/trees/solver`, `overnight/solver` | Audit, merge, then steps 7 to 17 in parallel |
+| Workflow `w9a4h7a5v` (wf_fc5ec08e-e38): lighthouse demo | `work/trees/pitch-lighthouse` | Audit, look at the pictures, show Felipe |
 | Agents: game ideas | `docs/research/chiflon-game-idea.md`, `docs/research/lighthouse-game-idea.md` | Audit, then Felipe decides the open questions |
 | FINISHED, not merged: workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
 | Workflow `wpc71r89z` (wf_2ccd8479-05a) | `work/trees/ssao`, `work/trees/package` | Same |
