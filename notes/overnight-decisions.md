@@ -193,3 +193,23 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **Commit dd8d9f5 from `overnight/playable-mine`** was cherry-picked here, because without one copy of each image the preload test uploads two textures again.
 - **`vault_shot` is gone;** `mine_shot --way` shows the vault in its place.
 - **`coal-mine` was edited only for the start:** the session file and its replay, `Game::starting`, `Play::begin_at`, and tests and examples that need the underground start.
+
+## Wave 2, package F: events
+
+Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and cost in `docs/research/bunker-audits.md`.
+
+- **Falls, the called lift and the countdown are engine pieces** (`collapse`, `hoist`, `timeline` in `tickora-play`), not the plan's `roof.rs` and `hoist.rs` in the mine. Reverse: move the three modules into the mine.
+- **The arch falls at the foot of the stair, half a second after its crack,** and cannot catch the player. The growl that answers starts no hunt. Reverse: `ENTRANCE_WARNING_TICKS` in `sim/roof.rs`.
+- **A weak roof groans over a walk and falls 1.5 s after a running step.** Only a player whose centre is on the tile dies; the edge pushes them clear. Reverse: `WEAK_WARNING_TICKS` and the fall in `sim/roof.rs`.
+- **A roof does not kill the monster.** It steps to the next tile. Reverse: `move_monster_off`.
+- **Waiting on the surface ends the run after 210 s, and nobody dies:** the mine closes without the player (`shut_out`). Bells at 90 s, a crack, bells and a prompt at 150 s, and 4 s of cracking before the fall. A chase or a death up there would have needed the monster above ground. Reverse: `GIVE_WAY_TICKS` in `sim/summons.rs`, or drop the `GiveWay` cue.
+- **The timbers groan around the player with those two cracks,** because the crack alone, heard from the lamp room, did not rise above the wind. The groan plays at three times its recorded gain. Reverse: `creak_around_the_player`, and `ROOF_GROAN` in `variation`.
+- **The lift is rung for, not held:** 12 s of travel in place of 25 s of winch beside it. The player can leave and come back. Reverse: `HOIST_TUNING` in `power.rs` for the times.
+- **A landed cage takes the player out without power,** where the plan is silent. Otherwise a player whose last fuel brought it down would be stuck with no way to know. Reverse: add `lamps_powered` to `ride_the_lift` and swap the two lines in `power.rs`.
+- **A mine with no fuel left and no cage called is still a dead end,** as before. 6 of 200 careful bot runs end that way, 7 before. Not changed.
+- **Balance over 200 seeds:** the careful bot escapes 132 times and is caught 53, where it was 111 and 82. The other 15 reach the time limit: the 6 above, and 9 where the bot runs from the monster in circles with the cage open. The mean escape is 107 s, before 137. The two careless bots are still always caught. The lift made the mine easier. Reverse: a longer `travel_ticks`.
+- **Four old sounds are stored at a lower rate** to make room under the 12 MB cap, which was not raised. `mine_loop` had 39.5 dB less energy above its new limit than below, the others at least 75. Reverse: remove their `sample_rate` in `bake.json` and bake again.
+- **For the builder of the dressing:** `WET_TILES` and `DRAUGHTS` in `grid.rs` name the tiles that drip and whistle, so puddles and sacking strips can sit where the sound is.
+- **Every mine state and replay hash changed,** because of the new hashed components. Of the old scenarios, fuel, light, light-dark, lose, noise, noise-quiet and look-monster keep their inputs and outcome. `win`, `look` and `surface-win` were played again, because their inputs held a winch that is gone. Older saved sessions that reach the lift end differently for the same reason.
+- **Goldens to record at the merge:** `mine/walk-1` to `walk-4`, since `mine-look` is a new playthrough. `walk-0` and `monster` pass as they are.
+- **Not tried by a person:** nothing was played in a window or listened to. The sound was checked by measurement.
