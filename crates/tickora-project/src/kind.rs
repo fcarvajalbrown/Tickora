@@ -311,6 +311,18 @@ impl Kind {
         self.settings.get(name)
     }
 
+    pub(crate) fn known(&self, name: &str) -> Result<&Setting, String> {
+        self.setting(name)
+            .ok_or_else(|| format!("the kind {:?} has no setting {name:?}", self.name))
+    }
+
+    pub fn read(&self, name: &str, json: &Json) -> Result<Value, String> {
+        self.known(name)?
+            .takes
+            .read(json)
+            .map_err(|reason| format!("{name:?} {reason}"))
+    }
+
     pub fn settings(&self) -> impl Iterator<Item = &Setting> {
         self.settings.values()
     }

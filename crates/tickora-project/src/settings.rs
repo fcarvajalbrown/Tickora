@@ -45,12 +45,7 @@ impl Settings {
     }
 
     pub(crate) fn set_json(&mut self, kind: &Kind, name: &str, json: &Json) -> Result<(), String> {
-        let setting = known(kind, name)?;
-        let value = setting
-            .takes
-            .read(json)
-            .map_err(|reason| format!("{name:?} {reason}"))?;
-        self.set(kind, name, value)
+        self.set(kind, name, kind.read(name, json)?)
     }
 
     pub(crate) fn set(&mut self, kind: &Kind, name: &str, value: Value) -> Result<(), String> {
@@ -68,12 +63,12 @@ impl Settings {
         let Some(value) = value else {
             return match kind.setting(name) {
                 None if self.0.contains_key(name) => Ok(None),
-                None => known(kind, name).map(|_| None),
+                None => kind.known(name).map(|_| None),
                 Some(setting) if setting.default.is_some() => Ok(None),
                 Some(_) => Err(format!("{name:?} has no default to go back to")),
             };
         };
-        let setting = known(kind, name)?;
+        let setting = kind.known(name)?;
         let value = setting
             .takes
             .accept(value)
@@ -120,7 +115,7 @@ impl Settings {
             .filter(|name| kind.setting(name).is_none())
     }
 
-    pub(crate) fn to_json(&self) -> Json {
+    pub fn to_json(&self) -> Json {
         Json::Object(
             self.0
                 .iter()
@@ -128,9 +123,4 @@ impl Settings {
                 .collect(),
         )
     }
-}
-
-fn known<'a>(kind: &'a Kind, name: &str) -> Result<&'a crate::kind::Setting, String> {
-    kind.setting(name)
-        .ok_or_else(|| format!("the kind {:?} has no setting {name:?}", kind.name()))
 }

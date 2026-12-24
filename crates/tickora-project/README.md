@@ -50,6 +50,14 @@ assert!(project.level(&file).unwrap().object(&id).is_some());
 
 Each `Step` has its name, who made it, and for every change the command and the command that takes it back. A step that changes nothing is not kept. The newest 1,000 steps are kept; `Project::keep_steps` sets another number.
 
+## A project folder
+
+`ProjectFolder::open` reads `tickora.json` and every `levels/**/*.level.json` of a folder; `create` starts one where there is no `tickora.json` yet and writes nothing. `save` writes only the levels that differ from what was read, each through a second file that is then renamed, so a crash leaves the old one whole.
+
+- It saves nothing when another program changed one of those files in the meantime.
+- It never deletes a file: a level that was deleted or moved makes it refuse.
+- Links that leave the folder are not followed. `warnings` lists the ones it skipped.
+
 ## Kinds
 
 `Kinds::engine()` holds `mesh`, `point_light`, `spot_light`, `area`, `start`, `tiles`, `prefab` and the settings of the world. A game adds its own:

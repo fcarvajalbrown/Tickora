@@ -2,6 +2,7 @@
 
 pub mod command;
 pub mod error;
+pub mod folder;
 pub mod id;
 pub mod json;
 pub mod kind;
@@ -14,6 +15,7 @@ mod write;
 
 pub use command::{Command, Edit, Field, Refusal};
 pub use error::{LevelError, Warning};
+pub use folder::{ProjectFile, ProjectFolder};
 pub use id::ObjectId;
 pub use json::Json;
 pub use kind::{Kind, Kinds, Setting, Type, Unit, Value};

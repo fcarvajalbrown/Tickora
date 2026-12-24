@@ -11,10 +11,10 @@ use crate::write::{FORMAT, VERSION};
 const BYTE_ORDER_MARK: &str = "\u{feff}";
 const CONFLICT: &str = "<<<<<<< ";
 
-struct Members<'a>(BTreeMap<&'a str, &'a Json>);
+pub(crate) struct Members<'a>(BTreeMap<&'a str, &'a Json>);
 
 impl<'a> Members<'a> {
-    fn of(json: &'a Json) -> Result<Members<'a>, String> {
+    pub(crate) fn of(json: &'a Json) -> Result<Members<'a>, String> {
         match json {
             Json::Object(members) => Ok(Members(
                 members
@@ -26,20 +26,20 @@ impl<'a> Members<'a> {
         }
     }
 
-    fn need(&mut self, name: &str) -> Result<&'a Json, String> {
+    pub(crate) fn need(&mut self, name: &str) -> Result<&'a Json, String> {
         self.0
             .remove(name)
             .ok_or_else(|| format!("has no {name:?}"))
     }
 
-    fn text(&mut self, name: &str) -> Result<&'a str, String> {
+    pub(crate) fn text(&mut self, name: &str) -> Result<&'a str, String> {
         match self.0.remove(name) {
             None => Ok(""),
             Some(json) => as_text(name, json),
         }
     }
 
-    fn rest(self) -> BTreeMap<String, Json> {
+    pub(crate) fn rest(self) -> BTreeMap<String, Json> {
         self.0
             .into_iter()
             .map(|(name, json)| (name.to_string(), json.clone()))
@@ -81,18 +81,23 @@ fn broken(text: &str, fault: Fault) -> LevelError {
     }
 }
 
-fn check_format(json: &Json) -> Result<(), String> {
+pub(crate) fn check_format(
+    json: &Json,
+    format: &str,
+    reads: u32,
+    what: &str,
+) -> Result<(), String> {
     let text = as_text("format", json)?;
     let version = text
-        .strip_prefix(FORMAT)
+        .strip_prefix(format)
         .and_then(|rest| rest.strip_prefix(' '))
         .and_then(|version| version.parse::<u32>().ok())
-        .ok_or_else(|| format!("is not a Tickora level; its format is {text:?}"))?;
-    if version == VERSION {
+        .ok_or_else(|| format!("is not a Tickora {what}; its format is {text:?}"))?;
+    if version == reads {
         Ok(())
     } else {
         Err(format!(
-            "is a level of format {version}; this Tickora reads format {VERSION}"
+            "is a {what} of format {version}; this Tickora reads format {reads}"
         ))
     }
 }
@@ -140,21 +145,25 @@ fn read_object(kinds: &Kinds, id: ObjectId, json: &Json) -> Result<Object, Strin
     Ok(object)
 }
 
+pub(crate) fn parse(bytes: &[u8]) -> Result<Json, LevelError> {
+    let text = std::str::from_utf8(bytes).map_err(|error| {
+        let good = String::from_utf8_lossy(&bytes[..error.valid_up_to()]);
+        LevelError {
+            object: last_id(&good),
+            line: Some(line_of(&good, good.len())),
+            reason: "is not UTF-8 text".to_string(),
+        }
+    })?;
+    let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
+    Json::parse(text).map_err(|fault| broken(text, fault))
+}
+
 impl Level {
     pub fn read(kinds: &Kinds, bytes: &[u8]) -> Result<Level, LevelError> {
-        let text = std::str::from_utf8(bytes).map_err(|error| {
-            let good = String::from_utf8_lossy(&bytes[..error.valid_up_to()]);
-            LevelError {
-                object: last_id(&good),
-                line: Some(line_of(&good, good.len())),
-                reason: "is not UTF-8 text".to_string(),
-            }
-        })?;
-        let text = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
-        let json = Json::parse(text).map_err(|fault| broken(text, fault))?;
+        let json = parse(bytes)?;
         let mut members = Members::of(&json).map_err(LevelError::new)?;
         let format = members.need("format").map_err(LevelError::new)?;
-        check_format(format).map_err(LevelError::new)?;
+        check_format(format, FORMAT, VERSION, "level").map_err(LevelError::new)?;
         let list = members.need("objects").map_err(LevelError::new)?;
         let Json::List(items) = list else {
             return Err(LevelError::new(format!(
