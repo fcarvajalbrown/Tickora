@@ -229,6 +229,8 @@ pub fn stock(scene: &mut Scene3) {
         &objects.lift,
         &objects.lift_landing,
         &objects.lift_gate,
+        &objects.crank,
+        &objects.crank_handle,
     ]);
     scene
         .instances

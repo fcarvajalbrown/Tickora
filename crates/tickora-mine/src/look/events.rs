@@ -214,6 +214,8 @@ impl Frame<'_> {
         let yaw = opening_yaw(self.grid(), tile);
         let parts: &objects::Objects = &self.assets.objects;
         self.place(&parts.lift_landing, [x, y, 0.0], yaw);
+        self.instances
+            .extend(parts.hand_winch([x, y], yaw, *self.mine.crank()));
         if !self.mine.cage_is_here() {
             self.place(&parts.lift_gate, [x, y, 0.0], yaw);
         }

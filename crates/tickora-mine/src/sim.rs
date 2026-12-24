@@ -9,7 +9,7 @@ use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
-use tickora_play::{Charge, Collapse, Door, Hoist, Stalker, Stride, Timeline};
+use tickora_play::{Charge, Collapse, Crank, Door, Hoist, Stalker, Stride, Timeline};
 
 use crate::command::Command;
 use crate::component::{FuelCan, Generator, Lamp, Monster, Outcome, Player};
@@ -25,7 +25,7 @@ mod lift;
 mod roof;
 mod soundscape;
 mod summons;
-pub use lift::BELL_LOUDNESS;
+pub use lift::{BELL_LOUDNESS, CRANK_LOUDNESS};
 pub use roof::{
     ENTRANCE_WARNING_TICKS, LAST_WARNING_TICKS, ROOF_LOUDNESS, SETTLE_TICKS, WEAK_ROOF_NOTICE_CM,
     WEAK_WARNING_TICKS,
@@ -97,6 +97,7 @@ impl Mine {
         world.register::<Generator>();
         world.register::<FuelCan>();
         world.register::<Hoist>();
+        world.register::<Crank>();
         world.register::<Door>();
         world.register::<Collapse>();
         world.register::<Timeline>();
@@ -145,6 +146,7 @@ impl Mine {
         );
         let lift = place(&mut world, grid.centre(at(LIFT)));
         put(&mut world, lift, Hoist::default());
+        put(&mut world, lift, Crank::default());
         for tile in grid.marked(FUEL_CAN) {
             let can = place(&mut world, grid.centre(tile));
             put(&mut world, can, FuelCan { ticks: CAN_FUEL });
@@ -354,7 +356,7 @@ impl Mine {
     }
 
     fn refresh_hunting_ground(&mut self) {
-        self.hunting_ground = if self.hoist().called {
+        self.hunting_ground = if self.shaft_in_use() {
             self.grid.hunting_ground_with_the_shaft_shut()
         } else {
             self.grid.hunting_ground()
@@ -463,12 +465,8 @@ impl Mine {
                 self.stop_generator_sound();
             }
             Some(Action::NoFuel) => self.dry_click(generator),
-            Some(Action::NoPower) => {
-                let lift = self.location(self.lift);
-                self.dry_click(lift);
-            }
             Some(Action::RingBell) => self.ring_for_the_cage(),
-            Some(Action::NoLamp | Action::CageComing | Action::Board) | None => {}
+            Some(Action::NoLamp | Action::CageComing | Action::Board | Action::Crank) | None => {}
         }
     }
 
@@ -571,9 +569,14 @@ impl Mine {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
+        let cranking = self.crank().turning;
         let player: &mut Player = self.edit(self.player);
-        player.reach = player.reach.saturating_sub(1);
-        let moving = player.forward != 0 || player.right != 0;
+        player.reach = match player.reach {
+            0 if cranking => REACH_TICKS,
+            reach if cranking => (reach - 1).max(REACH_TICKS / 2),
+            reach => reach.saturating_sub(1),
+        };
+        let moving = !player.standing();
         let sprinting = player.sprinting();
         let ramp = |value: u32, up: bool| {
             if up {
@@ -608,6 +611,7 @@ impl Mine {
             Command::Run(on) => player.run = on,
             Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
             Command::Wind(on) => player.winding = on,
+            Command::Hold(on) => player.holding = on,
             Command::Lamp => self.toggle_lamp(),
             Command::Use => self.use_nearby(),
             Command::Restart => {}
@@ -685,6 +689,7 @@ impl Sim for Mine {
             self.burn_lamp();
             self.burn_fuel();
             self.run_hoist();
+            self.turn_the_crank();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

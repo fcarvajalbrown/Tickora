@@ -9,6 +9,7 @@ use crate::component::{Lamp, Outcome, Player};
 use crate::grid::Grid;
 use crate::look::Eye;
 use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
+use crate::objects;
 use crate::shared;
 use crate::sim::Mine;
 
@@ -25,6 +26,9 @@ const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [45.0, 15.0, -7.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
+const CAN_SET_DOWN: [f64; 3] = [0.0, 2.0, -45.0];
+const CRANK_CIRCLE: f64 = 6.0;
+const CRANK_LIFT: f64 = 8.0;
 const REACH_HIDDEN: [f64; 3] = [30.0, 19.0, -34.0];
 const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
 const FLAME_LOCAL: [f64; 3] = [25.0, 0.0, -1.5];
@@ -69,6 +73,19 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         / f64::from(REACH_TICKS))
     .sin();
     let reach = if player.reach == 0 { 0.0 } else { reach };
+    let crank = crank_turn(mine).map(|turn| {
+        [
+            0.0,
+            -CRANK_CIRCLE * reach * turn.sin(),
+            reach * (CRANK_LIFT + CRANK_CIRCLE * turn.cos()),
+        ]
+    });
+    let circle = crank.unwrap_or_default();
+    let can_reach = if crank.is_some() {
+        CAN_SET_DOWN
+    } else {
+        CAN_REACH
+    };
     let fallen = fallen(player, tick);
     let time = tick as f64;
     let swing = gait * (0.9 + 1.4 * hurry);
@@ -88,9 +105,12 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let left = body(-1.0);
     let right = body(1.0);
     let carrying =
-        (player.cans > 0).then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + CAN_REACH[i] * reach));
-    let reaching = (player.cans == 0 && player.reach > 0).then(|| {
-        [0, 1, 2].map(|i| REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i])
+        (player.cans > 0).then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_reach[i] * reach));
+    let free = player.cans == 0 || crank.is_some();
+    let reaching = (free && player.reach > 0).then(|| {
+        [0, 1, 2].map(|i| {
+            REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i] + circle[i]
+        })
     });
     Pose {
         lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
@@ -98,6 +118,12 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         reaching,
         shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
     }
+}
+
+fn crank_turn(mine: &Mine) -> Option<f64> {
+    let crank = mine.crank();
+    let used = crank.turned > 0 && mine.by_the_lift();
+    used.then(|| objects::crank_roll(*crank).to_radians())
 }
 
 pub fn beam_origin(mine: &Mine, tick: u64, eye: Eye) -> [f64; 3] {
@@ -448,6 +474,39 @@ mod tests {
         all
     }
 
+    fn cranking(ticks: u32) -> Runner<Mine> {
+        let west = Command::Look {
+            yaw: -9_000,
+            pitch: 0,
+        };
+        played_on(
+            SHAFT,
+            &[
+                (40, vec![west, walk(1)]),
+                (1, vec![walk(0), Command::Use]),
+                (115, vec![walk(-1)]),
+                (1_200, vec![walk(0)]),
+                (ticks, vec![Command::Use, Command::Hold(true)]),
+            ],
+        )
+    }
+
+    #[test]
+    fn the_right_hand_goes_round_with_the_crank_and_the_can_is_set_down() {
+        let turn = crate::power::CRANK_TUNING.turn_ticks;
+        let poses: Vec<Pose> = [turn, turn + turn / 2]
+            .map(|ticks| {
+                let runner = cranking(ticks);
+                assert!(runner.sim().crank().turning);
+                pose(runner.sim(), runner.tick(), false)
+            })
+            .to_vec();
+        let [top, bottom] = [0, 1].map(|i| poses[i].reaching.expect("the hand is on the crank"));
+        assert!(top[2] > bottom[2] + CRANK_CIRCLE);
+        let can = poses[0].carrying.expect("the player still has the can");
+        assert!(can[2] < CAN_REST[2] - 30.0);
+    }
+
     fn rig_of(scene: &Scene3) -> Vec<&MeshInstance> {
         let assets = assets();
         let meshes = [
@@ -482,8 +541,12 @@ mod tests {
     fn the_arms_stay_inside_the_body_and_are_never_cut_open_by_the_near_plane() {
         let half_width = (40.0_f64).to_radians().tan();
         let half_height = half_width * 9.0 / 16.0;
-        for script in scripts() {
-            let runner = played(&script);
+        let turned = [1, 8, 20, 44, 68, 92, 116].map(|ticks| (vec![], cranking(ticks)));
+        let all = scripts()
+            .into_iter()
+            .map(|script| (script.clone(), played(&script)))
+            .chain(turned);
+        for (script, runner) in all {
             let mine = runner.sim();
             let mut eye = look::eye(mine);
             for pitch in [-80.0, -30.0, 0.0, 45.0, 80.0] {

@@ -209,6 +209,20 @@ fn events() -> Vec<(View, Staging)> {
         (up("lift_landed", lift, 0.0, "torch"), |mine| {
             mine.with_cage_after(720)
         }),
+        (
+            View {
+                pitch: -22.0,
+                ..view("crank", (2.1, 23.1), 35.0, "torch", None)
+            },
+            |mine| mine,
+        ),
+        (
+            View {
+                pitch: -8.0,
+                ..view("crank_side", (3.25, 22.9), 35.0, "torch", None)
+            },
+            |mine| mine.with_cage_after(500),
+        ),
     ]
 }
 
@@ -399,6 +413,24 @@ fn poses() -> Vec<Pose> {
             vec![(20, vec![Command::Lamp]), (15, vec![Command::Use])],
         ),
     ];
+    let by_lift = (2, 23);
+    for (name, ticks) in [
+        ("hands_crank0", 24),
+        ("hands_crank1", 48),
+        ("hands_crank2", 72),
+        ("hands_crank3", 96),
+        ("hands_crank_start", 6),
+    ] {
+        let turn = vec![Command::Lamp, Command::Use, Command::Hold(true)];
+        all.push(pose(
+            name,
+            by_lift,
+            3_800,
+            -2_200,
+            false,
+            vec![(1_200, vec![]), (ticks, turn)],
+        ));
+    }
     for (name, ticks) in [
         ("hands_walk0", 38),
         ("hands_walk1", 47),

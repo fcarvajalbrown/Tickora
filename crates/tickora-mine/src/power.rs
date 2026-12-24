@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use tickora_core::ecs::Entity;
 use tickora_core::noise::Location;
-use tickora_play::{Charge, DoorTuning, HoistTuning, Prompt, Spot, interact, light};
+use tickora_play::{Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light};
 
 use crate::component::{Generator, Hoist};
 use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
@@ -24,6 +24,11 @@ pub const HOIST_TUNING: HoistTuning = HoistTuning {
     strokes: &[(0, ()), (72, ()), (96, ()), (120, ())],
     travel_ticks: 720,
 };
+pub const CRANK_TUNING: CrankTuning = CrankTuning {
+    turn_ticks: 96,
+    clank_ticks: 48,
+    pull_ticks: 3,
+};
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;
 pub const LAMP_DIM_TICKS: u32 = 600;
 pub const LAMP_WIND_PER_TICK: u32 = 10;
@@ -42,7 +47,7 @@ pub enum Action {
     RingBell,
     CageComing,
     Board,
-    NoPower,
+    Crank,
 }
 
 impl Action {
@@ -62,7 +67,7 @@ impl Action {
             Action::RingBell => Prompt::offer("E  RING FOR THE CAGE"),
             Action::CageComing => Prompt::notice("THE CAGE IS COMING"),
             Action::Board => Prompt::notice("STEP INTO THE CAGE"),
-            Action::NoPower => Prompt::notice("THE LIFT HAS NO POWER"),
+            Action::Crank => Prompt::offer("HOLD E  NO POWER, CRANK IT BY HAND"),
         }
     }
 }
@@ -95,7 +100,7 @@ pub fn action(
         Near::Door => Action::NoLamp,
         Near::Can(entity) => Action::PickUp(entity),
         Near::Lift if hoist.has_arrived(&HOIST_TUNING) => Action::Board,
-        Near::Lift if !generator.running => Action::NoPower,
+        Near::Lift if !generator.running => Action::Crank,
         Near::Lift if hoist.called => Action::CageComing,
         Near::Lift => Action::RingBell,
         Near::Generator if carried > 0 && tank(generator).has_room_for(CAN_FUEL) => Action::Pour,

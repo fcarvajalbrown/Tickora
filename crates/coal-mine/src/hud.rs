@@ -277,6 +277,7 @@ mod tests {
                 "E  START GENERATOR",
                 "E  STOP GENERATOR",
                 "NO FUEL",
+                "HOLD E  NO POWER, CRANK IT BY HAND",
             ] {
                 let mut hud = Hud::default();
                 for _ in 0..PROMPT_FADE {

@@ -47,6 +47,7 @@ pub const BELL: &str = "bell";
 pub const SHIFT_BELL: &str = "shift_bell";
 pub const ENTRANCE_CRACK: &str = "entrance_crack";
 pub const CAGE_LANDS: &str = "cage_lands";
+pub const CRANK: &str = "crank";
 pub const WIND_LOOP: &str = "wind_loop";
 pub const STOVE_LOOP: &str = "stove_loop";
 pub const DRAUGHT_LOOP: &str = "draught_loop";
@@ -63,7 +64,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 30] = [
+pub const ONE_SHOTS: [&str; 31] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -94,6 +95,7 @@ pub const ONE_SHOTS: [&str; 30] = [
     CAGE_LANDS,
     SHIFT_BELL,
     ENTRANCE_CRACK,
+    CRANK,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -211,6 +213,7 @@ const STOVE_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
 const DRAUGHT_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/draught_loop.wav"
 )];
+const CRANK_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/crank.wav")];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
@@ -238,6 +241,7 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         ROOF_FALL => ROOF_FALL_WAVS,
         BELL | SHIFT_BELL => BELL_WAVS,
         CAGE_LANDS => CAGE_LANDS_WAVS,
+        CRANK => CRANK_WAVS,
         WIND_LOOP => WIND_LOOP_WAVS,
         STOVE_LOOP => STOVE_LOOP_WAVS,
         DRAUGHT_LOOP => DRAUGHT_LOOP_WAVS,
@@ -291,7 +295,7 @@ fn attenuation(name: &str) -> Attenuation {
         ROOF_FALL => (1_000, 9_000),
         SHIFT_BELL | ENTRANCE_CRACK => (2_500, 12_000),
         BELL => (400, 5_000),
-        CAGE_LANDS => (300, 3_000),
+        CAGE_LANDS | CRANK => (300, 3_000),
         STOVE_LOOP => (150, 1_100),
         DRAUGHT_LOOP => (150, 1_000),
         DRY_CLICK => (300, 1_000),
@@ -342,6 +346,10 @@ fn variation(name: &str) -> Variation {
         BREATH => Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(96), percent(104)),
+        },
+        CRANK => Variation {
+            gain: (percent(85), percent(100)),
+            pitch: (percent(94), percent(106)),
         },
         SPUTTER => Variation {
             gain: (percent(80), percent(100)),

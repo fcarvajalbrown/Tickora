@@ -1,7 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::{Collapse, Hoist, Mode, Timeline};
+pub use tickora_play::{Collapse, Crank, Hoist, Mode, Timeline};
 
 use crate::grid::Tile;
 
@@ -43,11 +43,16 @@ pub struct Player {
     pub ended: u64,
     pub winding: bool,
     pub descended: bool,
+    pub holding: bool,
 }
 
 impl Player {
     pub fn sprinting(&self) -> bool {
         self.run && !self.winding
+    }
+
+    pub fn standing(&self) -> bool {
+        self.forward == 0 && self.right == 0
     }
 }
 
@@ -101,6 +106,7 @@ impl Component for Player {
         hasher.write_u64(self.ended);
         hasher.write_bool(self.winding);
         hasher.write_bool(self.descended);
+        hasher.write_bool(self.holding);
     }
 
     fn fields(&self) -> Fields {
@@ -119,6 +125,7 @@ impl Component for Player {
             ("ended", FieldValue::Int(self.ended as i64)),
             ("winding", FieldValue::Bool(self.winding)),
             ("descended", FieldValue::Bool(self.descended)),
+            ("holding", FieldValue::Bool(self.holding)),
         ]
     }
 }

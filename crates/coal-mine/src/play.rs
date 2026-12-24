@@ -25,7 +25,7 @@ const BACKDROP_SWAY: f64 = 7.0;
 const BACKDROP_SECONDS: f64 = 48.0;
 const HANDS_REACH_CM: f64 = 70.0;
 const HELP: &str = "
-Keys: WASD move, Shift run, mouse look, F lamp, hold R to wind the lamp, E use.
+Keys: WASD move, Shift run, mouse look, F lamp, hold R to wind the lamp, E use, hold E to turn a crank.
 Menus: arrows or W and S, Enter, Esc, or the mouse.
 In the settings, Q and E or Tab change tabs.
 Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
