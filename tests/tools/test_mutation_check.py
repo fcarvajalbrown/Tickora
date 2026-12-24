@@ -33,6 +33,23 @@ class MutationTest(unittest.TestCase):
             self.assertNotIn("coal-mine", manifest)
             self.assertTrue((target / "src" / "lib.rs").exists())
 
+    def test_a_saved_verdict_ends_with_the_code_or_the_data_it_was_made_with(self):
+        change = {"name": "sign", "file": "src/lib.rs", "old": "+", "new": "-"}
+        with tempfile.TemporaryDirectory() as folder:
+            crate = Path(folder)
+            files = [crate / name for name in ("src/lib.rs", "src/table.txt", "tests/box3d.rs", "tests/common/cases.txt")]
+            for file in files:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text("before", encoding="utf-8")
+            seen = {mutation_check.content_hash(crate, change)}
+            self.assertEqual(seen, {mutation_check.content_hash(crate, change)})
+            for file in files:
+                file.write_text("after", encoding="utf-8")
+                seen.add(mutation_check.content_hash(crate, change))
+            self.assertEqual(len(seen), len(files) + 1)
+            (crate / "tests" / "mutations.json").write_text("[]", encoding="utf-8")
+            self.assertIn(mutation_check.content_hash(crate, change), seen)
+
 
 if __name__ == "__main__":
     unittest.main()

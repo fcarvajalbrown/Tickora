@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_FOLDERS = ("src", "tests")
+SOURCE_ENDINGS = (".rs", ".txt")
 
 
 class MutationError(Exception):
@@ -52,7 +53,7 @@ def copy_package(crate, copy):
 def content_hash(crate, change):
     digest = hashlib.sha256(json.dumps(change, sort_keys=True).encode())
     for folder in SOURCE_FOLDERS:
-        for path in sorted((crate / folder).rglob("*.rs")):
+        for path in sorted(path for path in (crate / folder).rglob("*") if path.suffix in SOURCE_ENDINGS):
             digest.update(path.relative_to(crate).as_posix().encode() + b"\0" + path.read_bytes())
     return digest.hexdigest()
 
