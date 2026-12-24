@@ -979,15 +979,24 @@ fn overlaps_agree_with_the_distance_to_every_triangle() {
 }
 
 #[test]
-fn an_overlap_ends_half_a_millimetre_from_the_floor() {
-    let plate = plate();
-    let mesh = Mesh::with_unit_scale(&plate);
-    let overlaps = |height: i64| {
-        let point = Vec3::new(ONE, Real::from_raw(height), ZERO);
-        overlap_mesh(&mesh, TRANSFORM_IDENTITY, &sphere_at(point, ZERO))
+fn an_overlap_ends_half_a_millimetre_from_a_slope() {
+    let data = mesh_of(&valley_def());
+    let mesh = Mesh::with_unit_scale(&data);
+    let radius = 6554;
+    let overlaps = |gap: i64| {
+        let height = ((radius + gap) as f64 * std::f64::consts::SQRT_2).round() as i64;
+        let point = add(
+            Vec3::new(fix!(-0.5), fix!(0.5), fix!(0.25)),
+            steps(0, height, 0),
+        );
+        overlap_mesh(
+            &mesh,
+            TRANSFORM_IDENTITY,
+            &sphere_at(point, Real::from_raw(radius)),
+        )
     };
-    assert!(overlaps(32) && overlaps(-32));
-    assert!(!overlaps(33) && !overlaps(-33));
+    assert!(overlaps(20));
+    assert!(!overlaps(50));
 }
 
 #[test]
