@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: steps 1 to 18, the solver, are built. No game uses it yet. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built, and so are step 22, `tickora-physics`, and step 23, collision from levels, which has not been run on Linux. No game uses them yet, so in a game the player still walks through placed things until steps 24 and 25. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 
@@ -80,6 +80,7 @@ Two crates and not one, because the port must stay comparable with its source wh
 - `Real` is the solver's number: 64 bits, 16 of them a fraction. One step is 0.0015 cm. `Inverse` has 40 fraction bits and is its own type, so the compiler finds every place where one becomes the other.
 - **Going out is exact:** a metre value times 100 always fits `Fx`, up to 21,000 km. Going in rounds to the nearest step, so a value read from the solver and written back does not change.
 - Tickora's X, Y and Z go in unchanged and gravity points along -Z, 981 cm per second squared. The formulas do not care which axis is up. Height fields and cylinders are built along Y in the source, so our wrapper turns them.
+- The solver makes no hull, or one without inertia, for things of a few centimetres. `tickora-physics` builds them enlarged by a power of two, shrinks the result and sets the mass itself. Angles use its own sine and cosine, exact at right angles, because the solver's is off by about 0.001. No code of HPL2 was ported in steps 22 and 23.
 - Limits checked when something is spawned: mass 0.05 to 1,000 kg, hollow props with walls of at least 3 cm. Speed is capped at 50 m/s and turning at an eighth of a turn a tick, as Box3D does.
 
 ### Rules for the port
@@ -126,10 +127,14 @@ Always checked besides: the same hashes on Windows and Linux, in debug and relea
 
 ## The level
 
-- **Source.** A level's `collision.json` names visual meshes, simpler hidden meshes, and boxes, ramps and stairs typed as numbers. Each part has a material and a collision profile. Names from Blender with Unreal's prefixes `UBX_`, `USP_`, `UCP_` and `UCX_` become shapes. `mesh.rs` drops those names today, so step 23 adds them.
-- **Builder.** It writes one `.tkc` file: whole-number vertices, triangles, materials, marked edges and the search tree. Rounding happens once, there. The game reads no floats for collision, so both systems load the same bytes. The file is committed and a test rebuilds it.
+- **Source.** The level file itself; there is no `collision.json`. Each `mesh` object has three settings. `collision` is `auto`, `triangles`, `convex`, `box` or `none`; `auto` takes the shapes in the model named with Unreal's prefixes `UBX_`, `USP_`, `UCP_` and `UCX_`, or else its triangles. `collision_profile` is `block_all`, `characters_only` or `see_through`. `physical_material` is `default`, `wood`, `stone`, `metal` or `flesh`. Shapes named with a prefix are not drawn.
+- **Not in it yet:** tile maps and prefabs, which give a warning, and ramps, stairs and hidden boxes typed as numbers, for which the level has no kind of object.
+- **Builder.** It writes one `.tkc` file: whole-number vertices, triangles, materials, marked edges and the search tree. Rounding happens once, there. The game reads no floats for collision, so both systems load the same bytes. Files are not committed until a game reads them; a test pins the hash of the starter's empty room.
 - **Edges are always marked** (`identify_edges`), or sliding boxes trip on seams.
-- **Checks that fail the build:** triangles with no area, open edges in a floor, walls thinner than 5 cm, spheres or capsules scaled unevenly, gaps narrower than the player that look passable. The message names the part.
+- **Faults, which stop the file from being written:** a missing or broken model, a part with no triangle that has an area, a flat or slanted shape, a sphere or capsule scaled unevenly, a corner more than 100 km away. Every fault is listed with its part.
+- **Warnings, which fail only with `--strict`:** some triangles with no area, places thinner than 5 cm, too many triangles, tile maps and prefabs. The walls of the starter give the thin warning, so a hard failure would refuse it.
+- **Not checked:** open edges in a floor, and gaps narrower than the player.
+- **Precision.** Corners lie within 0.005 cm of where the renderer draws them. A trace against a triangle can be up to 0.16 cm off, measured on 1,440 triangle hits per distance; it is largest on small triangles, and the solver's 16 fraction bits are the likely cause.
 - Triangles stop things from one side only. The builder owns the winding, because Tickora's axes are left-handed; a test drops a ball on a floor from above and from below.
 
 ## The player and creatures

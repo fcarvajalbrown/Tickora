@@ -119,7 +119,7 @@ A kind is a table: name, settings, and for each setting its type, unit, limits, 
 | Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Done, step 13 |
 | `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
 | `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
-| `collision.json` from the physics design | A `collision` setting on `mesh` objects and shape objects; `tools/collision_build` reads the level | With physics step 23 |
+| `collision.json` from the physics design | `collision`, `collision_profile` and `physical_material` on `mesh` objects; `tools/collision_build` reads the level. Shape objects are not made yet | Done for meshes, physics step 23 |
 | The coal mine | Stays as it is until Felipe moves it to physics | His decision |
 
 **The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the editor draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.

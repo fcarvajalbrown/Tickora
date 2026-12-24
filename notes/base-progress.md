@@ -21,3 +21,24 @@ Open:
 - Every file in the folders is loaded, used by a level or not.
 
 Next step: time `AssetSet::load_what_works` on the trial's `assets` folder with nothing else running; if pictures are the cost, load only what the levels name or decode on several threads.
+
+## Item 2: placed things become solid, physics steps 22 and 23
+
+What it does: `docs/design/physics.md`. Choices for Felipe: `notes/overnight-decisions.md`, "Placed things become solid".
+
+```
+bash tools/build/gnu-env.sh cargo test --release -j 3 -p tickora-physics -p tickora-collision -p tickora-project
+bash tools/build/gnu-env.sh cargo run --release -p tickora-collision -- templates/starter --check
+```
+
+The second says "missing or old" and fails, because the starter's files are not committed.
+
+Open:
+
+- The player and the creature in games still walk through placed things. Only the physics crate stops: a body as wide as the player, swept at the audit's cube, stops at 415 cm.
+- Nothing of this item has run on Linux. The hash of the starter's empty room is pinned, so its test there tells whether the bytes match.
+- The cellar's walls are a tile map, which the builder leaves out with a warning.
+- Every wall of the starter gives the warning for places thinner than 5 cm. Nobody has checked whether those places matter.
+- A trace against a triangle can be up to 0.16 cm off.
+
+Next step: physics step 24, `crates/tickora-physics/src/character/mod.rs` and `character/ground.rs`, starting with the tests listed in its row.
