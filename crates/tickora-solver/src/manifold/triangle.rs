@@ -140,7 +140,8 @@ fn query_triangle_and_capsule_edges(
             continue;
         }
 
-        let axis = if a * b <= fix!(0.0) {
+        let same_sign = (a > fix!(0.0) && b > fix!(0.0)) || (a < fix!(0.0) && b < fix!(0.0));
+        let axis = if !same_sign {
             let t = b / (b - a);
             lerp(side_normal, plane.normal, t)
         } else {
@@ -273,8 +274,8 @@ fn build_triangle_and_capsule_edge_contact(
     }
 
     let point = lerp(
-        result.point1,
-        mul_sub(result.point2, capsule.radius, normal),
+        mul_sub(result.point1, capsule.radius, normal),
+        result.point2,
         fix!(0.5),
     );
 
@@ -337,7 +338,7 @@ pub fn collide_triangle_and_sphere(
 
     let distance = squared_distance.sqrt();
 
-    let normal = if distance * distance > Real::ZERO {
+    let normal = if distance > Real::ZERO {
         mul_sv(fix!(1.0) / distance, sub(center, closest.point))
     } else {
         normalize(cross(sub(v2, v1), sub(v3, v1)))
@@ -451,10 +452,12 @@ pub fn collide_triangle_and_capsule(
             }
         }
 
-        let point = lerp(
-            distance_output.point_a,
-            mul_sub(distance_output.point_b, radius, delta),
+        let point = mul_sv(
             fix!(0.5),
+            add(
+                sub(distance_output.point_a, mul_sv(radius, delta)),
+                distance_output.point_b,
+            ),
         );
 
         manifold.normal = delta;

@@ -1,3 +1,4 @@
+use super::closest_first::{TentativeTriangle, sort_closest_first};
 use super::mesh_cache::refresh_cache;
 use super::mesh_cull::{
     Cluster, FoundEdges, FoundVertices, claim_triangle_features, reduce_cluster,
@@ -28,11 +29,6 @@ use crate::world::World;
 
 const CLUSTER_THRESHOLD: Real = fix!(0.996);
 const NORMAL_MATCH_TOLERANCE: Real = fix!(0.995);
-
-struct TentativeTriangle {
-    squared_distance: Real,
-    index: i32,
-}
 
 fn mesh_contact_mut(geometry: &mut ContactGeometry) -> &mut MeshContact {
     match geometry {
@@ -299,7 +295,7 @@ pub fn compute_mesh_manifolds(
     debug_assert!(tentative_triangles.len() <= triangle_count);
 
     if type_b == ShapeType::Sphere {
-        tentative_triangles.sort_unstable_by_key(|a| a.squared_distance);
+        sort_closest_first(&mut tentative_triangles);
 
         for t in &tentative_triangles {
             let m = &manifold_buffer[tentative_manifolds[t.index as usize] as usize];

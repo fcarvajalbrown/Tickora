@@ -182,6 +182,7 @@ impl Default for ContactSpec {
     }
 }
 
+mod closest_first;
 mod collide;
 mod lifecycle;
 mod mesh_cache;

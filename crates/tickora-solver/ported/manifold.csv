@@ -46,6 +46,7 @@ manifold/triangle_hull::get_triangle_support,b3GetTriangleSupport,,unchecked
 manifold/triangle_hull::query_hull_face,b3QueryHullFace,,unchecked
 manifold/triangle_hull::query_triangle_and_hull_edges,b3QueryTriangleAndHullEdges,,unchecked
 manifold/triangle_hull::query_triangle_face,b3QueryTriangleFace,,unchecked
+manifold/triangle_hull::triangle_edge_axis,,,rewritten
 manifold/types::LocalManifold::default,,,retyped
 manifold/types::Manifold::default,,,retyped
 manifold/types::make_feature_id,b3MakeFeatureId,tests/manifold.rs,same

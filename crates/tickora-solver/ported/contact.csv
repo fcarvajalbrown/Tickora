@@ -1,4 +1,9 @@
 function,c_function,test,status
+contact/closest_first::is_closer,,,rewritten
+contact/closest_first::sort_closest_first,,,rewritten
+contact/closest_first::sort_short_part,,,rewritten
+contact/closest_first::sort_three,,,rewritten
+contact/closest_first::split,,,rewritten
 contact/collide::add_non_touching_contact,b3AddNonTouchingContact,,same
 contact/collide::collide,b3Collide,,rewritten
 contact/collide::collide_task,b3CollideTask,,rewritten

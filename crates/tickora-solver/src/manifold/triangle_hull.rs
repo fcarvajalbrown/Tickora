@@ -1,3 +1,4 @@
+use super::separating_axis::{arc_crossing_axis, have_opposite_signs};
 use super::triangle::get_triangle_feature;
 use super::triangle_face::{
     collide_hull_face, collide_triangle_and_hull_edges, collide_triangle_face,
@@ -13,8 +14,8 @@ use crate::hull::{
     HullData, find_hull_support_vertex, get_hull_edges, get_hull_planes, get_hull_points,
 };
 use crate::math_functions::{
-    Plane, TRANSFORM_IDENTITY, VEC3_ZERO, Vec3, abs_float, dot, length_squared, lerp,
-    make_plane_from_points, max_float, neg, normalize, plane_separation, sub,
+    Plane, TRANSFORM_IDENTITY, VEC3_ZERO, Vec3, abs_float, dot, dot_raw, make_plane_from_points,
+    max_float, neg, plane_separation, sub,
 };
 use crate::real::Real;
 pub(crate) struct TriangleData {
@@ -97,6 +98,22 @@ fn query_hull_face(triangle: &TriangleData, hull: &HullData) -> SeparatingAxis {
     }
 }
 
+fn triangle_edge_axis(
+    hull_normal1: Vec3,
+    hull_normal2: Vec3,
+    triangle_edge: Vec3,
+    triangle_normal: Vec3,
+    hull_edge: Vec3,
+) -> Option<Vec3> {
+    let cab = dot_raw(hull_normal1, triangle_edge);
+    let dab = dot_raw(hull_normal2, triangle_edge);
+    let bcd = dot_raw(triangle_normal, hull_edge);
+    if !have_opposite_signs(cab, dab) || bcd == 0 || (cab ^ bcd) < 0 {
+        return None;
+    }
+    arc_crossing_axis(hull_normal1, hull_normal2, cab, dab, triangle_edge)
+}
+
 fn query_triangle_and_hull_edges(triangle: &TriangleData, hull: &HullData) -> SeparatingAxis {
     let mut result = SeparatingAxis {
         normal: VEC3_ZERO,
@@ -115,7 +132,6 @@ fn query_triangle_and_hull_edges(triangle: &TriangleData, hull: &HullData) -> Se
     let hull_points = get_hull_points(hull);
     let hull_planes = get_hull_planes(hull);
     let edge_count = hull.edge_count;
-    let squared_tolerance = fix!(0.005) * fix!(0.005);
 
     let mut i = 0;
     while i < edge_count {
@@ -132,21 +148,11 @@ fn query_triangle_and_hull_edges(triangle: &TriangleData, hull: &HullData) -> Se
         for j in 0..3 {
             let tri_edge = triangle_edges[j];
 
-            let cab = dot(hull_normal1, tri_edge);
-            let dab = dot(hull_normal2, tri_edge);
-            let bcd = dot(tri_normal, hull_edge);
-            if cab * dab >= fix!(0.0) || cab * bcd <= fix!(0.0) {
+            let Some(axis) =
+                triangle_edge_axis(hull_normal1, hull_normal2, tri_edge, tri_normal, hull_edge)
+            else {
                 continue;
-            }
-
-            if max_float(cab * cab, dab * dab) < squared_tolerance * length_squared(tri_edge) {
-                continue;
-            }
-
-            let t = cab / (cab - dab);
-            let mut axis = lerp(hull_normal1, hull_normal2, t);
-            debug_assert!(length_squared(axis) > Real::ZERO);
-            axis = normalize(axis);
+            };
             let separation = dot(axis, sub(triangle_points[j], hull_point));
 
             if separation > result.separation {
@@ -335,46 +341,40 @@ pub fn collide_triangle_and_hull(
             let hull_normal1 = hull_planes[edge2.face as usize].normal;
             let hull_normal2 = hull_planes[twin2.face as usize].normal;
 
-            let cab = dot(hull_normal1, tri_edge);
-            let dab = dot(hull_normal2, tri_edge);
-            let bcd = dot(triangle_plane.normal, hull_edge);
+            if let Some(axis) = triangle_edge_axis(
+                hull_normal1,
+                hull_normal2,
+                tri_edge,
+                triangle_plane.normal,
+                hull_edge,
+            ) {
+                let separation = dot(axis, sub(tri_point, hull_point));
+                if separation > speculative {
+                    return;
+                }
 
-            if cab * dab < fix!(0.0) && cab * bcd > fix!(0.0) {
-                let squared_tolerance = fix!(0.005) * fix!(0.005);
+                if abs_float(cache.separation - separation) < linear_slop {
+                    let edge_query = SeparatingAxis {
+                        normal: neg(axis),
+                        separation,
+                        index_a,
+                        index_b,
+                        type_: SeparatingFeature::EdgePairAxis,
+                    };
 
-                if max_float(cab * cab, dab * dab) >= squared_tolerance * length_squared(tri_edge) {
-                    let t = cab / (cab - dab);
-                    let mut axis = lerp(hull_normal1, hull_normal2, t);
-                    debug_assert!(length_squared(axis) > Real::ZERO);
-                    axis = normalize(axis);
-                    let separation = dot(axis, sub(tri_point, hull_point));
-                    if separation > speculative {
+                    let mut local_cache = *cache;
+                    collide_triangle_and_hull_edges(
+                        manifold,
+                        capacity,
+                        tri_point,
+                        tri_edge,
+                        hull_b,
+                        edge_query,
+                        &mut local_cache,
+                    );
+
+                    if manifold.point_count > 0 {
                         return;
-                    }
-
-                    if abs_float(cache.separation - separation) < linear_slop {
-                        let edge_query = SeparatingAxis {
-                            normal: neg(axis),
-                            separation,
-                            index_a,
-                            index_b,
-                            type_: SeparatingFeature::EdgePairAxis,
-                        };
-
-                        let mut local_cache = *cache;
-                        collide_triangle_and_hull_edges(
-                            manifold,
-                            capacity,
-                            tri_point,
-                            tri_edge,
-                            hull_b,
-                            edge_query,
-                            &mut local_cache,
-                        );
-
-                        if manifold.point_count > 0 {
-                            return;
-                        }
                     }
                 }
             }
