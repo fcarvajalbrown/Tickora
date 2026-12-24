@@ -11,7 +11,7 @@ use tickora_mine::{
     SETTLE_WARNING_TICKS, Start, Tile, monster, power, sounds,
 };
 use tickora_mine_mcp::bots::{
-    self, Bot, LIMIT, Nerve, careful, careless, fingerprint, ground, mode, named, tools_of,
+    self, Bot, LIMIT, Nerve, Persona, careful, careless, fingerprint, ground, mode, tools_of,
 };
 use tickora_mine_mcp::to_json;
 use tickora_playtest::{Campaign, Job, campaign, report};
@@ -661,7 +661,7 @@ fn wanted(args: &[String]) -> Result<Wanted, String> {
             _ => return Err(PLAYTEST_USAGE.to_string()),
         }
     }
-    if let Some(bot) = wanted.bots.iter().find(|bot| named(bot).is_none()) {
+    if let Some(bot) = wanted.bots.iter().find(|bot| Persona::named(bot).is_none()) {
         return Err(format!("{bot} is not a bot"));
     }
     for variant in &wanted.variants {
@@ -692,6 +692,21 @@ fn playtest(args: &[String]) -> Result<(), String> {
     let path = wanted.folder.join("report.md");
     fs::write(&path, &text).map_err(|error| format!("{}: {error}", path.display()))?;
     println!("{text}");
+    Ok(())
+}
+
+fn watch(args: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: mine_bot watch <bot> <seed>";
+    let [bot, seed] = args else {
+        return Err(USAGE.to_string());
+    };
+    Persona::named(bot).ok_or_else(|| format!("{bot} is not a bot"))?;
+    let (lines, record) = bots::diary(&Job {
+        variant: "all".to_string(),
+        bot: bot.clone(),
+        seed: seed.parse().map_err(|_| USAGE)?,
+    });
+    println!("{}\n{}", lines.join("\n"), record.to_line());
     Ok(())
 }
 
@@ -735,12 +750,13 @@ fn main() {
             }
         }
         Some("playtest") => finish(playtest(&args[1..])),
+        Some("watch") => finish(watch(&args[1..])),
         Some("compare") => finish(compare(&args[1..])),
         Some("listen") => listen(Path::new(
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out ...] | playtest <folder> [options] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out ...] | playtest <folder> [options] | watch <bot> <seed> | compare <before> <after> | listen [folder]"
         ),
     }
 }

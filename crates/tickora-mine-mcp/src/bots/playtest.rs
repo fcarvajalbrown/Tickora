@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use tickora_mine::{Mode, Outcome};
 use tickora_playtest::{Job, Record};
 
-use super::{Bot, LIMIT, Tool, mode, named};
+use super::{Bot, LIMIT, Persona, ROSTER, Tool, mode};
 
 const ALL_TOOLS: &str = "all";
 const WITHOUT: &str = "no-";
@@ -24,19 +24,33 @@ pub fn tools_of(variant: &str) -> Result<BTreeSet<Tool>, String> {
         .collect()
 }
 
-pub fn play(job: &Job) -> Record {
-    let policy = named(&job.bot).expect("the bot is on the roster");
+fn sent_in(job: &Job) -> (Persona, Bot) {
+    let persona = Persona::named(&job.bot).expect("the bot is on the roster");
     let forbidden = tools_of(&job.variant).expect("the variant was checked");
-    record(job, policy(job.seed, &forbidden))
+    let bot = persona.sent_in(job.seed, forbidden);
+    (persona, bot)
+}
+
+pub fn play(job: &Job) -> Record {
+    let (persona, mut bot) = sent_in(job);
+    persona.play(&mut bot);
+    record(job, bot)
+}
+
+pub fn diary(job: &Job) -> (Vec<String>, Record) {
+    let (persona, mut bot) = sent_in(job);
+    bot.diary = Some(Vec::new());
+    persona.play(&mut bot);
+    (bot.diary.take().unwrap_or_default(), record(job, bot))
 }
 
 pub fn fingerprint() -> String {
     let mut all = 0xcbf2_9ce4_8422_2325_u64;
-    for (bot, _) in super::ROSTER {
+    for persona in ROSTER {
         for seed in SAMPLE_SEEDS {
             let run = play(&Job {
                 variant: ALL_TOOLS.to_string(),
-                bot: bot.to_string(),
+                bot: persona.name.to_string(),
                 seed,
             });
             all = (all ^ run.hash).wrapping_mul(0x0000_0100_0000_01b3);
@@ -58,6 +72,9 @@ fn record(job: &Job, mut bot: Bot) -> Record {
     let closest = bot.closest_cm.min(1e6).round() as i64;
     let cause = cause(&bot, outcome);
     bot.tally.add("stranded without fuel", i64::from(stranded));
+    let last = bot.tile();
+    bot.tally.add("last row", i64::from(last.row));
+    bot.tally.add("last column", i64::from(last.column));
     bot.tally.add("fuel left in ticks", left);
     bot.tally.add("closest approach in cm", closest);
     Record {

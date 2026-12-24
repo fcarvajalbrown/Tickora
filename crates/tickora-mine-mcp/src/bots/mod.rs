@@ -13,13 +13,14 @@ use tickora_core::sim::Runner;
 use tickora_mine::grid::{GENERATOR, LIFT};
 use tickora_mine::{Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Start, Tile};
 
-pub use playtest::{fingerprint, play, tools_of};
-pub use roster::{ROSTER, careful, careless, human, hurried, named, straight};
+pub use playtest::{diary, fingerprint, play, tools_of};
+pub use roster::{Persona, ROSTER, careful, careless};
 use senses::Senses;
 pub use senses::{REACTION_TICKS, Threat};
 use tally::Tally;
 
 pub const LIMIT: u64 = 36_000;
+const DIARY_EVERY_TICKS: u64 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tool {
@@ -59,6 +60,7 @@ pub struct Bot {
     by_the_chalk: bool,
     senses: Option<Senses>,
     tally: Tally,
+    diary: Option<Vec<String>>,
 }
 
 impl Bot {
@@ -83,6 +85,7 @@ impl Bot {
             by_the_chalk: false,
             senses: None,
             tally: Tally::default(),
+            diary: None,
         }
     }
 
@@ -124,7 +127,36 @@ impl Bot {
             if let Some(senses) = &mut self.senses {
                 senses.perceive(tick, mine);
             }
+            if self.diary.is_some() && self.tick().is_multiple_of(DIARY_EVERY_TICKS) {
+                self.write_diary();
+            }
         }
+    }
+
+    fn write_diary(&mut self) {
+        let show = |tile: Tile| format!("{},{}", tile.row, tile.column);
+        let mine = self.mine();
+        let at = mine.location(mine.monster());
+        let believed = self.threat().map_or("nothing".to_string(), |threat| {
+            format!("{} at {}", threat.mode.name(), show(threat.tile))
+        });
+        let line = format!(
+            "{:>5} s  player {:<6} {}{}{} cans {} fuel {:<5} monster {:<6} {:<12} believed {believed}",
+            self.tick() / DIARY_EVERY_TICKS,
+            show(self.tile()),
+            if self.run { "running " } else { "" },
+            if mine.lamp_shining() { "lamp " } else { "" },
+            if mine.lamps_powered() {
+                "power"
+            } else {
+                "dark"
+            },
+            self.player().cans,
+            self.generator().fuel,
+            show(self.grid().tile_at(at.x, at.y)),
+            mode(self).name(),
+        );
+        self.diary.get_or_insert_default().push(line);
     }
 
     pub fn tile(&self) -> Tile {

@@ -44,6 +44,7 @@ pub(super) struct Senses {
     known: BTreeSet<Tile>,
     pending: VecDeque<Percept>,
     last: Option<Percept>,
+    alarm: Mode,
     alarmed_until: u64,
     engine_found: bool,
     cage_landed: bool,
@@ -58,6 +59,7 @@ impl Senses {
             known: BTreeSet::new(),
             pending: VecDeque::new(),
             last: None,
+            alarm: Mode::Patrol,
             alarmed_until: 0,
             engine_found: false,
             cage_landed: false,
@@ -91,7 +93,7 @@ impl Senses {
         let recent = now < last.at + MEMORY_TICKS;
         (alarmed || recent).then_some(Threat {
             tile: last.tile,
-            mode: if alarmed { Mode::Hunt } else { last.mode },
+            mode: if alarmed { self.alarm } else { last.mode },
         })
     }
 
@@ -107,13 +109,24 @@ impl Senses {
                 return;
             }
             self.pending.pop_front();
-            self.alarmed_until = match percept.mode {
-                Mode::Hunt => tick + ALARM_TICKS,
-                Mode::Search => 0,
-                _ => self.alarmed_until,
-            };
+            self.take_alarm(tick, percept.mode);
             self.last = Some(percept);
         }
+    }
+
+    fn take_alarm(&mut self, tick: u64, sign: Mode) {
+        let alarmed = tick < self.alarmed_until;
+        let hunted = alarmed && self.alarm == Mode::Hunt;
+        match sign {
+            Mode::Hunt => self.alarm = Mode::Hunt,
+            Mode::Investigate if !hunted => self.alarm = Mode::Investigate,
+            Mode::Investigate | Mode::Patrol if alarmed => {}
+            _ => {
+                self.alarmed_until = 0;
+                return;
+            }
+        }
+        self.alarmed_until = tick + ALARM_TICKS;
     }
 
     fn follow_the_fuel(&mut self, mine: &Mine) {

@@ -1,3 +1,4 @@
+use tickora_core::rng::Rng;
 use tickora_mine::Tile;
 use tickora_mine::power::{self, Action};
 
@@ -7,6 +8,8 @@ const BELL_TICKS: u32 = 121;
 const WALK_TICKS_PER_TILE: u32 = 75;
 const RUN_TICKS_PER_TILE: u32 = 40;
 const WATCH_TICKS: u64 = 60;
+const WHIM_TILES: u32 = 8;
+const WHIM_STREAM: u64 = 0x7768_696d_0000_0000;
 
 impl Bot {
     pub(super) fn cage_is_here(&self) -> bool {
@@ -85,6 +88,14 @@ impl Bot {
         }
     }
 
+    pub(super) fn leads_on(&self, tile: Tile) -> bool {
+        self.senses.is_some()
+            && tile
+                .neighbours()
+                .into_iter()
+                .any(|next| !self.grid().blocks_walking(next) && !self.knows(next))
+    }
+
     fn frontier(&self) -> Option<Tile> {
         self.senses.as_ref()?;
         let grid = self.grid();
@@ -96,20 +107,21 @@ impl Bot {
             .is_some_and(|senses| senses.engine_found());
         let goal = (heard && self.player().cans > 0).then(|| engine(grid));
         grid.tiles()
-            .filter(|tile| {
-                tile.neighbours()
-                    .into_iter()
-                    .any(|next| !grid.blocks_walking(next) && !self.knows(next))
-            })
+            .filter(|tile| self.leads_on(*tile))
             .filter_map(|tile| {
                 let steps = grid.distance_in(&from_here, tile)?;
                 let beyond = goal.map_or(0, |goal| {
                     2 * (goal.row.abs_diff(tile.row) + goal.column.abs_diff(tile.column))
                 });
-                Some((steps + beyond, tile))
+                Some((steps + beyond + self.whim(tile), tile))
             })
             .min()
             .map(|(_, tile)| tile)
+    }
+
+    fn whim(&self, tile: Tile) -> u32 {
+        let place = (i64::from(tile.row) * 1_000 + i64::from(tile.column)) as u64;
+        Rng::new(self.seed, WHIM_STREAM + place).below(WHIM_TILES)
     }
 
     fn explore(&mut self) {

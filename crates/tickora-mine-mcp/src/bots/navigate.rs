@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use tickora_mine::{FuelCan, Lamp, Mode, Monster, Tile, monster, power};
 
 use super::{Bot, Command, Nerve, Threat, Tool, engine, ground, landing, mode};
@@ -7,6 +9,9 @@ const CALM_TILES: u32 = 11;
 const LEAVE_TILES: u32 = 10;
 const HEED_TILES: u32 = 18;
 const STARTLE_TILES: u32 = 5;
+const MOVE_ON_TILES: u32 = 4;
+const AT_ITS_HEELS_TILES: u32 = 4;
+const ROOM_TILES: usize = 14;
 const RUN_TICKS_PER_TILE: u32 = 40;
 const HUNT_TICKS_PER_TILE: u32 = 50;
 
@@ -28,6 +33,18 @@ impl Gaps<'_> {
             None => tile.row.abs_diff(threat.row) + tile.column.abs_diff(threat.column),
         }
     }
+}
+
+#[derive(Clone, Copy)]
+struct Flight {
+    to: Tile,
+    steps: u32,
+    first: Option<Tile>,
+    from: Tile,
+}
+
+fn arrives_first(gap: u32, steps: u32) -> bool {
+    u64::from(gap) * u64::from(HUNT_TICKS_PER_TILE) > u64::from((steps + 1) * RUN_TICKS_PER_TILE)
 }
 
 impl Bot {
@@ -192,9 +209,14 @@ impl Bot {
         if self.run {
             self.set_run(false);
         }
-        let next = [8, 6, 4, 3, 2]
-            .into_iter()
-            .find_map(|clearance| self.safe_step(here, to, clearance, &exposed));
+        let clearances: &[u32] = if self.senses.is_some() {
+            &[8, 6, 5]
+        } else {
+            &[8, 6, 4, 3, 2]
+        };
+        let next = clearances
+            .iter()
+            .find_map(|&clearance| self.safe_step(here, to, clearance, &exposed));
         match (next, self.retreat(&exposed)) {
             (Some(next), _) => self.step_to(next),
             (None, Some(away)) if self.gap(here) <= ALARM_TILES => self.step_to(away),
@@ -204,56 +226,75 @@ impl Bot {
 
     pub(super) fn flee(&mut self) {
         let exposed = self.exposed();
-        let grid = self.grid().clone();
         let here = self.tile();
-        let known: Vec<Tile> = grid
-            .tiles()
-            .filter(|tile| !grid.blocks_walking(*tile) && self.knows(*tile))
-            .collect();
-        let gaps = self.gaps();
-        let near_misses: Vec<(Tile, u32)> =
-            known.iter().map(|tile| (*tile, gaps.to(*tile))).collect();
-        let monster_gap = |tile: Tile| {
-            near_misses
-                .binary_search_by_key(&tile, |(tile, _)| *tile)
-                .map_or(0, |index| near_misses[index].1)
-        };
-        let open = |next: Tile| next == here || monster_gap(next) > 2;
-        let ahead = |tile: Tile| {
-            let steps = grid.walking_distances_through(tile, open);
-            grid.distance_in(&steps, here)
-                .filter(|steps| monster_gap(tile) > *steps + 3)
-        };
-        let from_lift = grid.walking_distances(landing(self));
-        let shelter = known
-            .iter()
-            .copied()
-            .filter(|tile| !grid.is_dead_end(*tile))
-            .filter_map(|tile| ahead(tile).map(|steps| (tile, steps)))
-            .max_by_key(|(tile, steps)| {
-                let away = grid
-                    .distance_in(&from_lift, *tile)
-                    .unwrap_or(0)
-                    .min(HEED_TILES);
-                let score = i64::from(monster_gap(*tile).min(HEED_TILES)) + i64::from(away) * 2
-                    - i64::from(*steps) / 2;
-                (!exposed.contains(tile), score)
-            })
-            .map(|(tile, _)| tile);
-        let next = match shelter {
-            Some(tile) => grid.next_step_through(here, tile, open),
-            None => self.retreat(&exposed),
-        };
+        let next = self.shelter(&exposed).or_else(|| self.retreat(&exposed));
         match next {
-            Some(next) if next != here => {
-                let urgent = self.hunted() || self.gap(here) <= ALARM_TILES;
+            Some(next) => {
+                let close = if self.run {
+                    ALARM_TILES
+                } else {
+                    AT_ITS_HEELS_TILES
+                };
+                let urgent = self.gap(here) <= close || self.hunted() && exposed.contains(&here);
                 if self.run != urgent {
                     self.set_run(urgent);
                 }
                 self.step_to(next);
             }
-            _ => self.stand_by(),
+            None => self.stand_by(),
         }
+    }
+
+    fn shelter(&self, exposed: &[Tile]) -> Option<Tile> {
+        let grid = self.grid();
+        let gaps = self.gaps();
+        let sought = self
+            .threat()
+            .is_some_and(|threat| matches!(threat.mode, Mode::Hunt | Mode::Investigate));
+        let from_lift = grid.walking_distances(landing(self));
+        self.reached_before_it(&gaps)
+            .into_iter()
+            .filter(|flight| !self.is_trap(flight.to, flight.from))
+            .max_by_key(|flight| {
+                let away = grid
+                    .distance_in(&from_lift, flight.to)
+                    .unwrap_or(0)
+                    .min(HEED_TILES);
+                let score = i64::from(gaps.to(flight.to).min(HEED_TILES)) + i64::from(away) * 2
+                    - i64::from(flight.steps) / 2;
+                let moved_on = !sought || flight.steps >= MOVE_ON_TILES;
+                (moved_on, !exposed.contains(&flight.to), score, flight.to)
+            })
+            .and_then(|flight| flight.first)
+    }
+
+    fn reached_before_it(&self, gaps: &Gaps) -> Vec<Flight> {
+        let grid = self.grid();
+        let here = self.tile();
+        let mut seen = BTreeSet::from([here]);
+        let mut flights = vec![Flight {
+            to: here,
+            steps: 0,
+            first: None,
+            from: here,
+        }];
+        let mut next = 0;
+        while let Some(flight) = flights.get(next).copied() {
+            next += 1;
+            for tile in flight.to.neighbours() {
+                let steps = flight.steps + 1;
+                let open = !grid.blocks_walking(tile) && self.knows(tile);
+                if open && arrives_first(gaps.to(tile), steps) && seen.insert(tile) {
+                    flights.push(Flight {
+                        to: tile,
+                        steps,
+                        first: flight.first.or(Some(tile)),
+                        from: flight.to,
+                    });
+                }
+            }
+        }
+        flights
     }
 
     fn safe_step(&self, from: Tile, to: Tile, clearance: u32, seen: &[Tile]) -> Option<Tile> {
@@ -364,15 +405,43 @@ impl Bot {
         Some(way)
     }
 
+    fn ends_in_a_trap(&self, way: &[Tile]) -> bool {
+        match way {
+            [.., from, to] => self.is_trap(*to, *from),
+            [to] => self.is_trap(*to, self.tile()),
+            [] => false,
+        }
+    }
+
+    fn is_trap(&self, tile: Tile, from: Tile) -> bool {
+        let grid = self.grid();
+        let lift = landing(self);
+        let mut seen = BTreeSet::from([from, tile]);
+        let mut ahead = vec![tile];
+        while let Some(tile) = ahead.pop() {
+            if seen.len() > ROOM_TILES || self.leads_on(tile) && tile != lift {
+                return false;
+            }
+            let on = tile.neighbours().into_iter().filter(|next| {
+                !grid.blocks_walking(*next) && self.knows(*next) && *next != super::cage(self)
+            });
+            for next in on {
+                if seen.insert(next) {
+                    ahead.push(next);
+                }
+            }
+        }
+        true
+    }
+
     fn outruns_it(&self, way: &[Tile]) -> bool {
         let gaps = self.gaps();
         (1..).zip(way).all(|(steps, tile)| {
-            let reach = match gaps.to(*tile) {
+            let gap = match gaps.to(*tile) {
                 u32::MAX => gaps.to(landing(self)),
                 gap => gap,
             };
-            u64::from(reach) * u64::from(HUNT_TICKS_PER_TILE)
-                > u64::from((steps + 1) * RUN_TICKS_PER_TILE)
+            arrives_first(gap, steps)
         })
     }
 
@@ -387,7 +456,7 @@ impl Bot {
     fn step_ahead_of_it(&mut self, to: Tile) -> bool {
         let next = self
             .known_way(to)
-            .filter(|way| self.outruns_it(way))
+            .filter(|way| self.outruns_it(way) && !self.ends_in_a_trap(way))
             .and_then(|way| way.first().copied());
         let Some(next) = next else {
             return false;
