@@ -6,6 +6,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- A starter game and the command that makes a new one (`docs/making-a-game.md`): `cargo run -p tickora-new -- <name>` writes a standalone first-person horror game with its own window, MCP server, scenarios, tests, art and sound, using the engine by path or from git. `templates/starter` is built and tested with the engine, and CI creates, builds and plays a new game.
+- `tickora_mcp::GameHost`: a game describes its commands once (`Words`) and how it starts, draws and sounds (`Playable`), and gets the tool server's schema, JSON, saved inputs and scenarios. `Scene3::new(camera)` starts a scene, and `AssetSet::with_normal_maps()` shares normal maps by material name.
+- `tools/audio_bake/bake.py --root` bakes the sounds of a game outside the repository, and `tools/interior_kit` copies a `materials.json` into the manifest.
 - `tickora-app` (`docs/design/app-crate.md`): window, fixed-step loop, mouse, sound device, saved sessions and replay, settings files, canvas, font, menu state, headless measuring and the common command line, for any game that implements its `Game` trait. `examples/one_room` is a whole game on it.
 - MCP tools `tickora_save_log`, `tickora_load_session` and `tickora_export_scenario`, and `--host <name>` to serve any registered host live.
 - Canary logo in `assets/brand/`: SVG, `.ico`, favicon and PNG sizes, exported by `tools/icon/render_icon.py`. The Windows `tickora-mcp.exe` carries the icon.

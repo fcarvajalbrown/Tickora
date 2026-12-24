@@ -63,7 +63,15 @@ I work in Unreal and Godot. When an agent works on those engines it goes through
 
 A game is a Rust crate. The state of its simulation lives in an ECS, and a small binary of its own gives it the MCP server and the scenario runner ([docs/scenarios.md](docs/scenarios.md), "Hosts and binaries").
 
-What is missing: a starter template, an asset loader, doors and triggers, skinned meshes, and movement on anything but a flat grid. The window, loop, sound device, sessions and settings files are engine code now (`tickora-app`), and so are grid movement and the monster's senses (`tickora-play`). Tickora is not on crates.io.
+What is missing: trigger volumes, skinned meshes, and movement on anything but a flat grid. The window, loop, sound device, sessions and settings files are engine code now (`tickora-app`), and so are grid movement and the monster's senses (`tickora-play`). Tickora is not on crates.io.
+
+## Make your own game
+
+```
+cargo run -p tickora-new -- drowned-chapel
+```
+
+This writes a small first-person horror game beside the engine: a few dark rooms, a lamp that runs down, a creature that comes to noise, a door and a way out. It has its own window, tool server, scenarios and tests. Change `assets/layout.txt` and `src/tuning.rs` first. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
 
 ## Play the coal mine
 
@@ -149,6 +157,7 @@ Meshes, textures and sounds are built by Python scripts from JSON specs, so an a
 | [tickora-audio](crates/tickora-audio/README.md) | Sound bank, mixer and the text description of sound |
 | [tickora-render](crates/tickora-render/README.md) | 3D scenes, headless screenshots, golden comparison |
 | [tickora-app](crates/tickora-app/README.md) | Window, loop, sound device, saved sessions, settings files, text and menus for any game |
+| `tickora-new` | The command that writes a new game from `templates/starter` |
 | `tickora-play` | Grid movement, a stalking monster, light and sound through walls, prompts |
 | `tickora-mcp` | MCP server and scenario runner for any registered game |
 | `tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: its rules and look, its server, its screens |

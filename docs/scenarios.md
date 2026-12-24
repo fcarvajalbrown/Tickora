@@ -104,6 +104,8 @@ The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp
 
 A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. Besides stepping, hashing and rendering it returns its input log as bytes and reads one back as inputs (`input_log`, `read_log`; `tickora_mcp::host::batches` does the reading for any `InputCodec` command). `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
 
+A new game does not write that trait by hand: `tickora_mcp::GameHost` implements it for a simulation with the `Playable` and `Words` traits, as `templates/starter` does (`docs/making-a-game.md`).
+
 A game gets the MCP server and the scenario CLI with a binary of its own:
 
 ```rust
