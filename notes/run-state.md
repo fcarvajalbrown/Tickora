@@ -4,11 +4,15 @@ Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4. All of Felipe's
 
 Felipe is asleep. He answered 28 of at most 32 questions; the answers are in `docs/research/engine-1.0-answers.md` (last four sections). He approved publishing the brand branch to `main` tonight once its text matches. Four questions remain for something that comes up.
 
-Next step: `work/trees/merge` (`overnight/merge`): the first full test run found three failures (chalk marks gone because the lift shaft became solid, asset limit, goldens). The first two are fixed and being tested by task `bfkzfc66i`. Then commit, turn contact shadows on in the mine at strength 3 with a menu switch, re-record the mine goldens on Windows and Linux and look at each, measure frame time, run the full checks, fast-forward `overnight/playable-mine`, then `tools/build/main-when-green.sh`.
+Next step: `work/trees/merge` at 8fb7c40: all code tests pass, contact shadows are on with a menu switch. Being recorded: mine goldens on Windows (task `b0awrqr7i`) and Linux (`bz81hm088`, copies them into the worktree). Look at each, commit, measure frame time with `effect_cost`, run the full checks, merge `overnight/brand` in (README line 148 must stop saying ambient occlusion is not built), fast-forward `overnight/playable-mine`, then `tools/build/main-when-green.sh`.
 
 Then: switch the project to Rust 1.96 (`1.96-x86_64-pc-windows-gnu` is installed beside the old one; change `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh` and `rust-version` in `Cargo.toml` when the running workflows have finished, never under them); editor steps 6 and on; the four mine tools (hand crank, pickaxe, props, things to throw) after `docs/research/bot-playtests.md` is ready, the last three removed if bots show them unusable; both pitch demos as ready-built games in one ignored folder inside the project with their one-page pitch.
 
-Agents started tonight: bot playtest research (main checkout, `docs/research/bot-playtests.md`), ROADMAP and PRD rewrite (main checkout), brand text and the research on the backlash against AI (`work/trees/brand`). Audit each before using it.
+Finished and audited tonight: bot playtest research, ROADMAP and PRD, brand text and research on the backlash against AI. `overnight/brand` (b2acc76) goes to `main` by task `bqmrsu77s` when CI is green; then set the GitHub description and topics from `docs/brand/README.md`.
+
+Running: workflow `wmzj1p5yr` (wf_cb9386b9-f2e), bots, louder generator, hand crank, pickaxe, props, throwing, keep-or-remove test, in `work/trees/mine-tools`.
+
+For Felipe in the morning: should the README say that agents help build Tickora (text in the brand branch's `notes/overnight-decisions.md`); the four questions in `docs/research/bot-playtests.md`.
 
 Felipe's order before leaving: "develop both game ideas the procedural chiflon vs the surreal impossible lighthouse i described and make a demo for both A SIMPLE ENOUGH ONE SO I CAN DECIDE YES THIS ONE. USE FREE TEXTURES SOUNDS WHATEVER YOU WANT GO CRAZY TO CONVINCE ME LIKE YOU ARE A DEVELOPER PITCHING TO A PUBLSIHER". So: two playable demos, `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`, each with a one-page pitch, started once the idea research is back and the mine merge is done.
 
