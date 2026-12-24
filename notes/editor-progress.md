@@ -7,6 +7,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | Step | State |
 | --- | --- |
 | 1 | Built on Windows: `crates/tickora-project`. Not run on Linux yet |
+| 2 | Built on Windows, in the same crate. Not run on Linux yet |
 
 ## Step 1: what is there
 
@@ -15,7 +16,22 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - `AssetPath` moved from `tickora-assets` to `tickora-core`, so a level can check paths without the renderer. `tickora_assets::AssetPath` still works.
 - `cargo run --release -p tickora-project --example time_level` times 10,000 objects.
 
+## Step 2: what is there
+
+- `Project` holds the levels by file and gives them out to read only. `run`, `undo` and `redo` are the only ways to change one. `Command` is a file and an `Edit`; `Step` has a name, an `Author` and its changes, each with the command that takes it back.
+- What we took from HPL2's `EdActionHandler.cpp`: check, run, a done and an undone list, a limit on their length, an action made of several. What differs: commands are data; in a group each command is checked after the ones before it have run, and a refusal takes those back.
+- `Edit::World` and `Field::Setting` with `None` go back to the default. With an unknown setting, `None` removes it. A setting that is needed cannot be cleared.
+- A step that changes nothing is not kept and does not drop what was undone.
+- Two level files whose names differ only in capitals are refused, because Windows would make them one file.
+- `tests/commands.rs` has the 10,000 random commands, compared with the stored state after every undo and redo.
+
 ## Open
+
+- **For step 5:** `Project` does not know which files are saved, and `DeleteFile` works for anyone. The question to the person belongs to the tool. So does the agent undoing only its own last step: check `by()` on the last of `done()`.
+- **For step 16 and 18:** commands cannot be written as text yet, and no command changes the unknown parts beside an object's settings. Creating an object of a kind that is not known is refused, which an outside change may need.
+- **Prefab files** have no commands yet, only levels do.
+- **The target folder:** never build another copy of the repository with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor`. Cargo then takes the other copy's library for ours. `cargo clean -p <crate>` repairs it.
+- **Rust:** the installed one is now 1.100.1, no longer 1.93.1. Step 6 needs 1.96.
 
 - **Linux:** `tools/build/linux-check.sh overnight/editor test -p tickora-project` was not run, because a game was running on the PC.
 - **Defaults:** the defaults of lights and world are typed in `kind.rs` from `tickora-render`. Step 4 should test that they still match.
@@ -25,4 +41,4 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 ## Next step
 
-Step 2: commands and undo in `crates/tickora-project`, ported from HPL2's `EdActionHandler.cpp`. Commands go through `Level::insert`, `Level::remove`, `Object::set` and `Level::set_world`, which check before they change anything. Before it, if no game is running, do the Linux check above.
+Step 4, `tickora-level`: a level to `Scene3`, and the object under a pixel (`docs/design/editor.md`, table of steps). Step 3 in `tickora-render` does not depend on it and may go first. Before either, if no game is running, do the Linux check above; it covers steps 1 and 2.

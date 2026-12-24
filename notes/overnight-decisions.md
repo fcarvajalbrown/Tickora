@@ -333,3 +333,4 @@ The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none
 | Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
 | First level file used by | the starter, a new test room | the starter | Step 13 |
 | Look | chosen from pictures | asked at step 10 | |
+| Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
