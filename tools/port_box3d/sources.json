@@ -1,0 +1,16 @@
+{
+  "box3d-rust-0.4.1": {
+    "origin": "https://crates.io/crates/box3d-rust/0.4.1",
+    "commit": "0e32cc4afb793f6ab0d5af88e5e0e3328519bc32",
+    "archive_sha256": "2467a4b8c6e0da3e99b69060ecd56458db4c095ecc949100391e87fee89f150f",
+    "files": 290,
+    "sha256": "15c30b6c10af110e0604c5ec0d0b05f985f39520300f17d3f319978e72ce379a"
+  },
+  "fixed3d": {
+    "origin": "https://github.com/mas-bandwidth/fixed3d",
+    "commit": "044edcb8d7ad8f36c4628b2a1edfa37094b79759",
+    "fixed_commit": "ae8f2fb41921fa08d86d86ff6a7f6051243d3ed3",
+    "files": 606,
+    "sha256": "722f5841cb34aa7e5e0c8999c21024e54b34db0e2d27379f1cdb1f98ae0cf9ff"
+  }
+}
