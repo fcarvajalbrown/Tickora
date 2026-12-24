@@ -3,6 +3,7 @@ name = "tickora-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license = "GPL-3.0-only OR LicenseRef-Tickora-Small-Studio"
 rust-version.workspace = true
 
 [lints]

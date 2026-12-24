@@ -8,7 +8,7 @@ use tickora_mine::{Belt, Command, Grid, Mine, Outcome, Start, Tile, creature, lo
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
@@ -104,6 +104,12 @@ fn parse(args: &[String]) -> Result<View, String> {
             _ => None,
         },
     })
+}
+
+fn parse_size(text: &str) -> Result<(u32, u32), String> {
+    text.split_once('x')
+        .and_then(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
+        .ok_or_else(|| USAGE.to_string())
 }
 
 fn layout_with_monster(monster: Option<Tile>) -> Result<String, String> {
@@ -645,6 +651,17 @@ fn main() -> Result<(), String> {
     if bare {
         args.remove(0);
     }
+    let view_mode = if args.first().is_some_and(|arg| arg == "--wire") {
+        args.remove(0);
+        ViewMode::Wireframe
+    } else {
+        ViewMode::Lit
+    };
+    let mut asked = None;
+    if args.first().is_some_and(|arg| arg == "--size") {
+        asked = Some(parse_size(args.get(1).ok_or(USAGE)?)?);
+        args.drain(..2);
+    }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
@@ -692,6 +709,7 @@ fn main() -> Result<(), String> {
             .collect::<Result<Vec<_>, String>>()?;
         ((960, 540), scenes)
     };
+    let size = asked.unwrap_or(size);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     for (name, mut scene) in scenes {
@@ -701,7 +719,7 @@ fn main() -> Result<(), String> {
         let (image, _) = renderer.render3(
             &scene,
             &scene.camera,
-            ViewMode::Lit,
+            view_mode,
             &Display::default(),
             size.0,
             size.1,

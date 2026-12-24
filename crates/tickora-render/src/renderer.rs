@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::time::Instant;
 
 use wgpu::util::DeviceExt;
@@ -17,8 +17,11 @@ use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
+mod blocks;
 mod cost;
+mod device;
 mod geometry;
+mod ground;
 mod pages;
 mod post;
 mod scratch;
@@ -31,6 +34,8 @@ use uniforms::{Uniform, Uniforms};
 mod window;
 
 pub use cost::FrameCost;
+pub use device::GraphicsDevice;
+pub use ground::Ground;
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
@@ -79,12 +84,12 @@ struct Spot {
     forward_cos_half: vec4<f32>,
     falloff_cone_layer_near: vec4<f32>,
     specular: vec4<f32>,
-    shadow_layer_side_transition_far: vec4<f32>,
+    shadow_layer_side_texel_far: vec4<f32>,
 }
 
 struct Frame {
     view_projection: mat4x4<f32>,
-    camera_normal_offset: vec4<f32>,
+    camera_offset_texels: vec4<f32>,
     ambient: vec4<f32>,
     counts: vec4<u32>,
     lights: array<Light, 16>,
@@ -108,6 +113,7 @@ struct Indirect {
 @group(0) @binding(1) var gobos: texture_2d_array<f32>;
 @group(0) @binding(2) var shadow_maps: texture_depth_2d_array;
 @group(0) @binding(3) var<uniform> indirect: Indirect;
+@group(0) @binding(4) var shadow_sampler: sampler_comparison;
 @group(1) @binding(0) var albedo: texture_2d<f32>;
 @group(1) @binding(1) var albedo_sampler: sampler;
 @group(1) @binding(2) var normal_map: texture_2d<f32>;
@@ -166,26 +172,46 @@ fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
 }
 
-fn shadow_occlusion(layer: i32, side: i32, texel: vec2<i32>, depth: f32, transition: f32) -> f32 {
-    let at = clamp(texel, vec2<i32>(0), vec2<i32>(side - 1));
-    let stored = textureLoad(shadow_maps, at, layer, 0);
-    return clamp(1.0 + (stored - depth) * transition, 0.0, 1.0);
+fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {
+    let part = clamp(texels / reach, vec3<f32>(-1.0), vec3<f32>(1.0));
+    if reach < 1.0 {
+        return 0.5 + 0.5 * part;
+    }
+    return 0.5 + part - 0.5 * part * abs(part);
 }
 
-fn kernel_weight(kernel: i32, index: i32, fraction: f32) -> f32 {
-    if index == 0 {
-        return 1.0 - fraction;
-    }
-    if index == kernel - 1 {
-        return fraction;
-    }
-    return 1.0;
+fn pair_weights(from_receiver: f32, reach: f32) -> vec2<f32> {
+    let below = filter_below(from_receiver + vec3<f32>(0.0, 1.0, 2.0), reach);
+    return below.yz - below.xy;
 }
 
-fn spot_shadow(spot: Spot, world: vec3<f32>, normal: vec3<f32>, direction: vec3<f32>) -> f32 {
-    let shadow = spot.shadow_layer_side_transition_far;
-    let offset = frame.camera_normal_offset.w;
-    let receiver = world + normal * ((1.0 - dot(normal, direction)) * offset);
+fn shadow_filter(shadow: vec4<f32>, uv: vec2<f32>, depth: f32, kernel: i32) -> f32 {
+    let layer = i32(shadow.x);
+    let texel = uv * shadow.y;
+    let reach = 0.5 * f32(kernel - 1);
+    let first = floor(texel - reach);
+    let last_pair = shadow.y - 2.0;
+    let texel_uv = 1.0 / f32(textureDimensions(shadow_maps).x);
+    var lit = 0.0;
+    for (var row = first.y; row < first.y + f32(kernel); row = row + 2.0) {
+        let down = pair_weights(row - texel.y, reach);
+        for (var column = first.x; column < first.x + f32(kernel); column = column + 2.0) {
+            let across = pair_weights(column - texel.x, reach);
+            let between = clamp(vec2<f32>(column, row), vec2<f32>(0.0), vec2<f32>(last_pair)) + 1.0;
+            let taps = textureGatherCompare(shadow_maps, shadow_sampler, between * texel_uv, layer, depth);
+            lit = lit + down.x * dot(across, taps.wz) + down.y * dot(across, taps.xy);
+        }
+    }
+    return lit;
+}
+
+fn spot_shadow(spot: Spot, world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let shadow = spot.shadow_layer_side_texel_far;
+    let forward = spot.forward_cos_half.xyz;
+    let texel_cm = shadow.z * max(dot(world - spot.position_radius.xyz, forward), 0.0);
+    let facing = dot(normal, forward);
+    let sideways = sqrt(max(1.0 - facing * facing, 0.0));
+    let receiver = world + normal * (frame.camera_offset_texels.w * texel_cm * sideways);
     let clip = spot.view_projection * vec4<f32>(receiver, 1.0);
     if clip.w <= 0.0 {
         return 1.0;
@@ -197,29 +223,9 @@ fn spot_shadow(spot: Spot, world: vec3<f32>, normal: vec3<f32>, direction: vec3<
     let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
     let near = spot.falloff_cone_layer_near.w;
     let far = shadow.w;
-    let distance = dot(receiver - spot.position_radius.xyz, spot.forward_cos_half.xyz);
+    let distance = dot(receiver - spot.position_radius.xyz, forward);
     let depth = far / (far - near) * (1.0 - near / distance);
-    let layer = i32(shadow.x);
-    let side = i32(shadow.y);
-    let texel = uv * shadow.y - 0.5;
-    let base = floor(texel);
-    let fraction = texel - base;
-    let kernel = i32(frame.counts.z);
-    let first = vec2<i32>(base) - vec2<i32>(kernel / 2 - 1);
-    var sum = 0.0;
-    for (var j = 0; j < kernel; j = j + 1) {
-        let row_weight = kernel_weight(kernel, j, fraction.y);
-        for (var i = 0; i < kernel; i = i + 1) {
-            let weight = row_weight * kernel_weight(kernel, i, fraction.x);
-            sum = sum + weight * shadow_occlusion(layer, side, first + vec2<i32>(i, j), depth, shadow.z);
-        }
-    }
-    if kernel == 2 {
-        return sum;
-    }
-    let spread = f32(kernel - 1);
-    let amount = sum / (spread * spread);
-    return amount * amount * (3.0 - 2.0 * amount);
+    return shadow_filter(shadow, uv, depth, i32(frame.counts.z));
 }
 
 fn blinn_phong(normal: vec3<f32>, direction: vec3<f32>, to_camera: vec3<f32>, power: f32) -> f32 {
@@ -248,7 +254,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
     let shine = input.specular_power.rgb;
     let shiny = any(shine > vec3<f32>(0.0));
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
-    let to_camera = normalize(frame.camera_normal_offset.xyz - input.world);
+    let to_camera = normalize(frame.camera_offset_texels.xyz - input.world);
     OPENNESS
     var light = start OPEN_START;
     var specular = vec3<f32>(0.0);
@@ -278,8 +284,8 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
         } else {
             shape = spot_gobo(spot, input.world);
         }
-        if spot.shadow_layer_side_transition_far.x >= 0.0 {
-            shape = shape * spot_shadow(spot, input.world, geometric, direction);
+        if spot.shadow_layer_side_texel_far.x >= 0.0 {
+            shape = shape * spot_shadow(spot, input.world, geometric);
         }
         OPEN_SPOT
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * lambert * falloff * shape;
@@ -513,6 +519,7 @@ struct Frame3<'a> {
     height: u32,
     output: &'a wgpu::TextureView,
     tone: &'a TonePipeline,
+    ground: Option<&'a Ground>,
     cost: &'a mut FrameCost,
 }
 
@@ -533,6 +540,7 @@ struct MeshPipelines {
     occluded: OccludedPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
+    shadow_sampler: wgpu::Sampler,
     texture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     white: Image,
@@ -613,14 +621,15 @@ impl ShadowPipelines {
 
 struct Draw {
     pieces: Vec<geometry::Piece>,
-    material: std::ops::Range<u64>,
+    material: blocks::Place,
     textures: wgpu::BindGroup,
     bumped: bool,
 }
 
 struct ShadowDraw {
     view: wgpu::TextureView,
-    casters: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
+    casters: Vec<(wgpu::Buffer, u32)>,
+    pipeline: Option<wgpu::RenderPipeline>,
     side: u32,
 }
 
@@ -678,6 +687,7 @@ impl AdapterInfo {
 }
 
 pub struct Renderer {
+    graphics: GraphicsDevice,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
@@ -685,69 +695,41 @@ pub struct Renderer {
     tone: TonePipeline,
     air: air::AirPipeline,
     bloom: post::BloomPipelines,
+    ground: ground::GroundPipeline,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
-    info: AdapterInfo,
-    one_frame_at_a_time: Mutex<()>,
-    software: bool,
-}
-
-static ONE_SOFTWARE_DEVICE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-struct FrameGuard<'a> {
-    _own: MutexGuard<'a, ()>,
-    _process: Option<MutexGuard<'static, ()>>,
-}
-
-fn unpoisoned(lock: &Mutex<()>) -> MutexGuard<'_, ()> {
-    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl Renderer {
     pub fn new(choice: AdapterChoice) -> Result<Self, String> {
-        let instance = new_instance();
-        let adapter = choose_adapter(&instance, choice, None)?;
-        Renderer::with_adapter(&adapter)
+        Ok(Renderer::on_device(&GraphicsDevice::new(choice)?))
     }
 
-    fn with_adapter(adapter: &wgpu::Adapter) -> Result<Self, String> {
-        let raw = adapter.get_info();
-        let info = AdapterInfo {
-            name: raw.name.clone(),
-            backend: raw.backend.to_str().to_string(),
-            device_type: device_type(raw.device_type).to_string(),
-        };
-        let software = raw.device_type == wgpu::DeviceType::Cpu;
-        let _loading = software.then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME));
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("tickora"),
-            required_limits: wgpu::Limits::downlevel_defaults(),
-            ..Default::default()
-        }))
-        .map_err(|e| format!("adapter {} refused a device: {e}", info.name))?;
-        let pipeline = pipeline(&device, FORMAT, None);
+    pub fn on_device(graphics: &GraphicsDevice) -> Self {
+        let _loading = graphics.lock_frame();
+        let device = graphics.device().clone();
         let mesh = mesh_pipelines(&device);
-        let tone = tone_pipeline(&device, FORMAT);
-        let air = air::pipeline(&device, &mesh.frame_layout);
-        let bloom = post::bloom_pipelines(&device);
-        Ok(Renderer {
-            device,
-            queue,
-            pipeline,
+        Renderer {
+            graphics: graphics.clone(),
+            queue: graphics.queue().clone(),
+            pipeline: pipeline(&device, FORMAT, None),
+            tone: tone_pipeline(&device, FORMAT),
+            air: air::pipeline(&device, &mesh.frame_layout),
+            bloom: post::bloom_pipelines(&device),
+            ground: Default::default(),
             mesh,
-            tone,
-            air,
-            bloom,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
-            info,
-            one_frame_at_a_time: Mutex::new(()),
-            software,
-        })
+            device,
+        }
+    }
+
+    pub fn graphics(&self) -> &GraphicsDevice {
+        &self.graphics
     }
 
     pub fn info(&self) -> &AdapterInfo {
-        &self.info
+        self.graphics.info()
     }
 
     pub fn render(
@@ -758,7 +740,7 @@ impl Renderer {
         height: u32,
     ) -> Result<(Image, Layout), String> {
         check_size(width, height)?;
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let layout = scene.layout(camera, width, height);
         let vertices = vertex_bytes(&layout.rects, width, height);
         let vertex_buffer = (!vertices.is_empty()).then(|| {
@@ -790,7 +772,7 @@ impl Renderer {
     ) -> Result<(Image, usize), String> {
         check_size(width, height)?;
         check_exposure(scene, display)?;
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let frame = self.target(
             "tickora frame",
             FORMAT,
@@ -815,6 +797,7 @@ impl Renderer {
                 height,
                 output: &frame_view,
                 tone: &self.tone,
+                ground: None,
                 cost: &mut FrameCost::default(),
             },
             &mut |albedo, normal| {
@@ -841,6 +824,7 @@ impl Renderer {
             height,
             output,
             tone,
+            ground,
             cost,
         } = frame;
         let recording = Instant::now();
@@ -898,7 +882,7 @@ impl Renderer {
             &groups,
             view_mode == ViewMode::Wireframe,
             cost,
-        );
+        )?;
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
         for (group, pieces) in groups.iter().zip(pieces) {
             if pieces.is_empty() {
@@ -942,24 +926,22 @@ impl Renderer {
             .zip(&shadow_maps.layers)
             .enumerate()
             .map(|(layer, (spot, view))| {
-                let casters = geometry
-                    .casters(
-                        &self.device,
-                        &self.queue,
-                        layer,
-                        &spot.shadow_projection(),
-                        cost,
-                    )
-                    .map(|(buffer, count)| {
-                        let pipeline =
-                            self.mesh
-                                .shadow
-                                .get(&self.device, spot.shadow_raster_bias(), cost);
-                        (buffer, count, pipeline)
-                    });
+                let casters = geometry.casters(
+                    &self.device,
+                    &self.queue,
+                    layer,
+                    &spot.shadow_projection(),
+                    cost,
+                );
+                let pipeline = (!casters.is_empty()).then(|| {
+                    self.mesh
+                        .shadow
+                        .get(&self.device, spot.shadow_raster_bias(), cost)
+                });
                 ShadowDraw {
                     view: view.clone(),
                     casters,
+                    pipeline,
                     side: spot.shadow_resolution.side(),
                 }
             })
@@ -994,6 +976,10 @@ impl Renderer {
                     binding: 3,
                     resource: indirect_buffer.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(&self.mesh.shadow_sampler),
+                },
             ],
         });
         let curve = if view_mode == ViewMode::Lit { 1.0 } else { 0.0 };
@@ -1025,9 +1011,10 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = match aired_view {
-            Some(_) => wgpu::StoreOp::Store,
-            None => wgpu::StoreOp::Discard,
+        let depth_store = if aired_view.is_some() || ground.is_some() {
+            wgpu::StoreOp::Store
+        } else {
+            wgpu::StoreOp::Discard
         };
         let depth_view = self
             .scratch
@@ -1035,6 +1022,7 @@ impl Renderer {
         for ShadowDraw {
             view,
             casters,
+            pipeline,
             side,
         } in &shadow_draws
         {
@@ -1054,8 +1042,10 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_viewport(0.0, 0.0, *side as f32, *side as f32, 0.0, 1.0);
-            if let Some((buffer, count, pipeline)) = casters {
+            if let Some(pipeline) = pipeline {
                 pass.set_pipeline(pipeline);
+            }
+            for (buffer, count) in casters {
                 pass.set_vertex_buffer(0, buffer.slice(..));
                 pass.draw(0..*count, 0..1);
             }
@@ -1090,12 +1080,10 @@ impl Renderer {
                 });
                 pass.set_pipeline(&passes.surfaces);
                 pass.set_bind_group(0, &frame_group, &[]);
-                if let Some(moving) = &moving {
-                    for piece in draws.iter().flat_map(|draw| &draw.pieces) {
-                        let buffer = piece.page.map_or(moving, |page| geometry.page(page));
-                        pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
-                        pass.draw(0..piece.count, 0..1);
-                    }
+                for piece in draws.iter().flat_map(|draw| &draw.pieces) {
+                    let buffer = geometry.buffer(piece.home, &moving);
+                    pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
+                    pass.draw(0..piece.count, 0..1);
                 }
             }
             let view = kept_uniforms.buffer(
@@ -1151,23 +1139,22 @@ impl Renderer {
             if let Some(group) = &open_group {
                 pass.set_bind_group(2, group, &[]);
             }
-            if let Some(moving) = &moving {
-                for draw in &draws {
-                    pass.set_pipeline(if draw.bumped {
-                        &lighting.bumped
-                    } else {
-                        pipeline
-                    });
-                    pass.set_bind_group(1, &draw.textures, &[]);
-                    pass.set_vertex_buffer(1, moving.slice(draw.material.clone()));
-                    for piece in &draw.pieces {
-                        let buffer = piece.page.map_or(moving, |page| geometry.page(page));
-                        pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
-                        if draw.bumped {
-                            pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
-                        }
-                        pass.draw(0..piece.count, 0..1);
+            for draw in &draws {
+                pass.set_pipeline(if draw.bumped {
+                    &lighting.bumped
+                } else {
+                    pipeline
+                });
+                pass.set_bind_group(1, &draw.textures, &[]);
+                let material = &draw.material;
+                pass.set_vertex_buffer(1, moving[material.block].slice(material.range.clone()));
+                for piece in &draw.pieces {
+                    let buffer = geometry.buffer(piece.home, &moving);
+                    pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
+                    if draw.bumped {
+                        pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
                     }
+                    pass.draw(0..piece.count, 0..1);
                 }
             }
         }
@@ -1241,6 +1228,22 @@ impl Renderer {
                 &[&tone_group],
             );
         }
+        if let Some(ground) = ground {
+            self.ground.record(
+                &self.device,
+                &self.queue,
+                kept_uniforms,
+                cost,
+                encoder,
+                ground::GroundFrame {
+                    ground,
+                    camera,
+                    size: (width, height),
+                    output,
+                    depth: &depth_view,
+                },
+            );
+        }
         cost.allocations += self.scratch.allocations() - allocations_before;
         cost.record_ms = cost::milliseconds(recording)
             - cost.geometry_ms
@@ -1248,15 +1251,6 @@ impl Renderer {
             - cost.textures_ms
             - cost.pipelines_ms;
         Ok(())
-    }
-
-    fn lock_frame(&self) -> FrameGuard<'_> {
-        FrameGuard {
-            _process: self
-                .software
-                .then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME)),
-            _own: unpoisoned(&self.one_frame_at_a_time),
-        }
     }
 
     fn gobo_view(
@@ -1843,7 +1837,18 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
                 count: None,
             },
             uniform_entry(3, AMBIENT_BYTES_SIZE as u64),
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
         ],
+    });
+    let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("tickora shadow compare"),
+        compare: Some(wgpu::CompareFunction::LessEqual),
+        ..Default::default()
     });
     let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora albedo"),
@@ -1916,6 +1921,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         lines: unlit(LINES),
         bumped_texture_layout,
         frame_layout,
+        shadow_sampler,
         texture_layout,
         sampler,
         white: Image {

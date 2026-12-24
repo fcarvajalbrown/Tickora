@@ -245,7 +245,7 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **The map test lets the creature start behind the door.** It asks only that the creature can reach the start once the door is open, so a sealed-off creature is still reported. Every other rule test plays on a small map of its own, not on the player's. Reverse: move the check above `set_cell` in `tests/rules.rs`.
 - **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
 - **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
-- **No licence is stated for the template or for games made from it.** That is open.
+- **The template is under MIT No Attribution.** Reverse: `templates/LICENSE-starter.txt`.
 
 ## Decided by Felipe, replacing entries above
 
@@ -263,6 +263,7 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **Start from `box3d-rust` 0.4.1 and take the maths, contact solver and wide-number routines from `fixed3d`.** The options were `box3d-rust` alone, `fixed3d` from C, or this mix. Why: `docs/research/physics-solver.md`, last section. Reverse: port `fixed3d` from C, step by step.
 - **The solver works in metres inside and the game stays in centimetres.** Why: `fixed3d`'s stored results use metres, and hard hits in centimetres pass its overflow guard. Cost: positions round to 0.0015 cm. Reverse: the two conversion functions at the solver's edge.
 - **The player and creatures use Box3D's geometric mover, a capsule outside the solver, plus our own weight, push limit, slope and lift rules.** Why: it is closest to HPL2 and a loose crate cannot throw the player. Reverse: port the dynamic mover sample instead.
+- **The limits of speed and spin are compared in 128 bits, unlike the C, whose squares wrap.** Options: this, or stay equal to the C and let a body at millions of metres a second pass the limit. Why: the limit fails exactly when it is needed. Cost: about 1 in 80 random joint worlds, those that fly apart, no longer equals the frozen C; each equals a C with the same change. Reverse: `dot(v, v) > limit * limit` in the two tests of `integrate_positions`.
 
 ## Dressing and lettering
 
@@ -310,11 +311,11 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **Drips and draughts now sound where the puddles and the sacking are.** The two packages had chosen different tiles, so the sound came from bare floor. The drawn places won, because they were placed against the walls. Reverse: `WET_TILES` and `DRAUGHTS` in `grid.rs`.
 - **The chalk finds its way to the shut lift shaft again.** The events made the shaft solid, which removed every chalk mark. Reverse: not needed.
 - **The limit for the mine's files is 16 MiB, was 12.** Together the two packages need 12.13 MiB, and four new tools will bring sounds. Reverse: `COMMITTED_LIMIT` in `tests/tools/test_mine_assets.py`, and lower the rate of more sounds.
-- **Contact shadows are on in the mine at strength 3, with their own switch in the graphics page.** Felipe chose this. The mine's ambient light is nearly black, so they also dim the lamps that cast no shadow (`affected_by_ssao`): the tunnel fill, the vault, the surface and the glow of the lantern. The presets below Epic leave them off. Reverse: `CONTACT_SHADOWS` in `look/mod.rs`.
+- **Contact shadows are on in the mine at strength 3, with their own switch in the graphics page.** Felipe chose this. The mine's ambient light is nearly black, so they also dim the lamps that cast no shadow (`affected_by_ssao`): the tunnel fill, the vault and the surface. The glow of the lantern is left out, because its frame shaded its own flame and the halo went out. In the mine they add 1.12 ms on the RTX 3060 at 1920x1080, of 5.77 ms for the whole frame, medians with other builds running. Their shaders took 4.9 s to build once, on that busy PC; the game does it while loading. The presets below Epic leave them off. Reverse: `CONTACT_SHADOWS` in `look/mod.rs`.
 
 ## Packaging
 
-- **The licence is open, so an archive claims none for the engine, its demos or their art.** The command prints that, and leaves only our own "© Felipe Carvajal Brown. All rights reserved." line out of the packed `CREDITS.md`, saying so. Every other line stays, whoever it names. Reverse: `without_own_claim` and `OPEN_LICENCE` in `tools/package/package.py`.
+- **An archive names the engine, where its code is, and holds its licences.** Replaces the first version, which claimed no licence. Reverse: `readme` and `package` in `tools/package/package.py`.
 - **The credits screen of the mine no longer ends with "© Felipe Carvajal Brown",** for the same reason. "A game by Felipe Carvajal Brown" stays. Reverse: add the row back to `CREDITS` in `crates/coal-mine/src/screens.rs`.
 - **A release build, also one from `cargo run --release`, now saves in the player's data folder; a debug build stays in `work/`.** Sessions for `tickora_load_session` need `--data work`. Reverse: `folder` in `crates/tickora-app/src/data.rs`.
 - **The folder is `Tickora/<game>` in the local, not the roaming, application data on Windows.** Sessions add up and need not follow the player to another computer. Reverse: `user_folder` in the same file.
@@ -409,3 +410,101 @@ Numbers: `docs/research/mine-tools-test.md`. Written before the test, the sectio
 - **`breach`, `load` and `toss` stay in `tickora-play`,** with their tests, for other games. No game here uses `breach` or `toss` now. Reverse: delete the modules.
 - **The human-like bot played 4,604 seeds, not 10,000,** because the machine was busy.
 - **Commit `442ae77` mixes two changes:** the faster grid search and the first part of the try-both bots. It was already pushed, so it stays.
+
+## Brand kit and README
+
+- **The wordmark is Barlow Condensed ExtraBold** (SIL Open Font License 1.1), compared with Archivo Black, League Spartan, Saira Stencil One, Rubik, Alfa Slab One, Lilita One and Special Elite. It is the closest to the painted sign in the mine and stays readable at 92 px. Reverse: change the font in `assets/brand/src/` and run `tools/brand/brand_kit.py build`.
+- **The line under the name is "A Rust engine for first-person horror, for people and coding agents",** chosen by Felipe. "The canary goes in first." is on the video thumbnail.
+- **The README and fact sheet say that agents help build Tickora.** Approved by Felipe. Reverse: the paragraph under "People and agents" and one line of the fact sheet.
+- **The itch.io cover and banner carry the game's title, not the engine's,** because the page would be the coal mine's.
+- **`fonttools` 4.69.1 (MIT) is a new tool dependency.** It turns the logo's letters into outlines, so the SVG files need no font. The engine does not use it.
+- **GitHub's description, topics and social preview are proposals** in `docs/brand/README.md`. Nothing was changed on GitHub.
+
+## Licence
+
+- **Felipe chose GPL-3.0, a free licence for closed games of small studios, and a paid one for larger companies.** He wants big companies to pay and to be able to sell his patents. MPL-2.0 and MIT OR Apache-2.0 were left because they give those rights to every company for free. Versions already published under a licence keep it.
+- **The income limit is 200,000 US dollars a year,** the number he was shown. Reverse: `LICENSE-SMALL-STUDIO.md` and `LICENSING.md`.
+- **Chosen for him in the small studio licence, for his review:** income counts every connected company and the publisher; games already released stay covered after a studio grows; 90 days to arrange a paid licence; the engine cannot be offered as an engine; the credit line is required.
+- **GPL version 3 only,** so a later version applies only if he says so. Reverse: `LICENSING.md` and the crates' `license` line.
+- **The coal mine, the name and the logo are all rights reserved,** because he plans to sell a game grown from the mine. Reverse: `LICENSING.md`.
+- **The undo list and the ray and triangle test of the editor are our own code now.** The first versions followed Frictional's GPL code, which cannot go under the small studio or paid licence.
+- **The spot shadow filter in `crates/tickora-render/src/light.rs` is our own code now,** written from published methods with bias numbers from our own measurement (`docs/design/phase-8-shadows-specular.md`). The goldens with spot shadows still have to be recorded again. Reverse: revert the commit `feat(render): filter spot shadows with our own percentage-closer filter and measured bias`.
+
+## Editor, for Felipe to confirm
+
+The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first three choices. Step 6 is built on egui, the recommended one, while that choice is open.
+
+| Choice | Options | Taken for now | How to undo |
+| --- | --- | --- | --- |
+| Window toolkit | egui, Slint, our own | egui, used since step 6 | Only the crate `tickora-editor` depends on it |
+| Newer Rust (1.96) | only for the editor, for everything | for everything, decided by Felipe | `rust-version` in `Cargo.toml` and `templates/starter/Cargo.toml`, `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh` |
+| Play | inside the editor and a separate window, always separate | both | Step 14 |
+| Level files | one per level, one per type of object (as HPL3), one per object | one per level | Rewrite the reader and writer while the format is version 0 |
+| Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
+| First levels | the starter, an empty room, both | both, decided by Felipe | Step 13 |
+| Look | chosen from pictures | asked at step 10 | |
+| New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
+| A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
+| Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
+| Panel layout | one for each person on the PC, one inside each project | one for each person, in the user's data folder: it is about the screen, not the game | `layout_path` in `crates/tickora-editor/src/lib.rs` |
+| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
+| Flying in the 3D view | Unreal's right mouse button with W, A, S, D, E and Q, or HPL's editor keys | Unreal's. First speed 3 m/s, 0.2 degrees for each count of the mouse | The numbers at the top of `crates/tickora-editor/src/flight.rs`, the keys in `steer` in `src/view.rs` |
+| Where the 3D view starts | at the player's start, from outside with everything seen, where it was last time | at the player's start, or from outside when there is none. Remembering the last place can come later | `first_camera` in `crates/tickora-editor/src/view.rs` |
+| Buttons of later steps | shown in grey, left out | Play and Stop are grey and say "Not built yet" | `toolbar` in `crates/tickora-editor/src/app.rs` |
+| Order of the rotation numbers in Details | roll, pitch, yaw as Unreal shows them; pitch, yaw, roll as in the file | roll, pitch, yaw, with the red, green and blue of their axes | `TURNS` in `crates/tickora-editor/src/details.rs` |
+| A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
+| Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
+| Closing with unsaved changes | ask, save without asking, close without asking | ask: save and leave, leave without saving, or stay | `leave` in `crates/tickora-editor/src/app.rs` |
+| Move, turn and size handles | transform-gizmo, our own | our own, because transform-gizmo brings a second copy of egui's drawing library and does not step on the grid | `Handle` in `crates/tickora-editor/src/handles.rs` |
+| Selecting several objects | one at a time, several as in Unreal | several, with Ctrl and Shift. Details changes only the last one chosen | `Selection` in `crates/tickora-editor/src/selection.rs` |
+| Snapping | on or off at the start, and which steps | on, with 10 cm, 10 degrees and 0.25 of a scale | `Default for Tools` in `crates/tickora-editor/src/tools.rs` |
+| Where a copy lands | on the first one, or beside it | one step beside it in X and Y, so it is seen. Dragging with Alt puts it where the mouse goes | `copy` in `crates/tickora-editor/src/deeds.rs` |
+| Ground grid in the 3D view | shown, hidden until asked | shown, with the button Grid. It is drawn only in the editor, and a floor at height 0 covers it | `grid` in `crates/tickora-editor/src/tools.rs`, the colours in `GRID` in `src/look.rs` |
+| Dark levels in the 3D view | start lit as the game, start unlit | start lit; the button Lit and Unreal's keys Alt+3 and Alt+4 change it | `unlit` in `crates/tickora-editor/src/tools.rs` |
+| Sizing in steps | the change goes in steps, or the result ends on a step | the change goes in steps, so a pull never goes the wrong way. A mesh smaller than one step can only grow until the step is made smaller or switched off | `Snap::resize` in `crates/tickora-editor/src/tools.rs` |
+| Narrow windows | the toolbar takes a second row and numbers go below each other, or a larger smallest window | the second row, and 640x360 stays the smallest | `tray_rows` in `crates/tickora-editor/src/app.rs`, `row` in `src/details.rs` |
+| Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
+| Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
+| Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
+
+## Physics after steps 7 to 17
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Too many functions rewritten: 84 of the 199 in steps 7 and 8, over the third at which the plan says to stop and ask after step 18 | build step 18 and judge by comparing with the C, stop and port everything from the C | step 18 is built, straight from the C. The review ran the C beside the port and found the same results everywhere it compared except in contacts, which are step 18 | Nothing to undo before step 19. The plan's question goes to Felipe with step 18's numbers |
+| Small props: a cube of 4 cm or less gets no hull and one of 10 cm no inertia, as in the C | keep the solver equal to the C and work out small props in `tickora-physics`, more exact sums inside the solver | keep it equal to the C | Step 22 is not built; change the sums in `hull/` |
+| Comparing with the C | a kept tool, a comparison thrown away after each review | a kept tool, `tools/compare_box3d`, outside CI | Delete the folder |
+
+## Mesh topology
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How flat faces and hidden backs are cut into triangles | poly2tri, CDT, earcut, Triangle, our own | our own, `tools/meshkit/fill.py`. The first two follow Delaunay's rule, which has no answer for points on a circle and no limit on triangles at one point, earcut ignores shape, and Triangle is not free for commercial use. It adds no dependency and gives the same bytes again | Return `meshkit.py` to its own ear cutter and delete `fill.py` |
+| Hidden backs of walls, roofs, floors and alcoves | one point behind the middle, a flat back behind the whole outline, a smaller flat back | a smaller flat back of 2 to 6 points, because a full one adds more than 10% triangles | `sheet` in `tools/meshkit/gallery.py` and `Back` in `crates/tickora-mine/src/look/gallery.rs`, together |
+| Depth of the alcoves' hidden back | 2.6 m, 1.2 m | 1.2 m, 20 cm behind the alcove, so its sides are not long and thin. The game never draws it | `ALCOVE_BEHIND` in `tools/meshkit/dressing.py` and `BEHIND_AN_ALCOVE` in `crates/tickora-mine/src/look/dressing.rs` |
+| Limits of the mesh gate | none, or what the clean meshes reach | 12 triangles at one point, 4 needles and 7.5% needles, with `facade` and the starter's `creature_body` as named exceptions | `tools/mesh_gate/limits.json` |
+| Triangle budget of the facade | 260, 280 | 280: it has 272, up 10%, and lost 10 of its 16 needles. The surface scene stays under its limit | `specs/mine/surface/kit/pieces.json` |
+
+## Felipe's answers after playing with the editor
+
+- **Physics goes on with our port.** The check after step 18 is answered.
+- **HPL2 code may be copied or ported where it helps,** as CLAUDE.md says, and its binaries read with pyghidra when needed. Name every ported part in the design document, because those parts stay out of the paid and small studio versions.
+- **Which demo becomes the game: later.** First two auditors, in the role of a publisher, play both.
+- **The editor window, first time in his hands:** no new terminal can be opened, the middle mouse button neither pans nor turns the view, a right click in the view does nothing, and a click on the version shows nothing.
+- **The editor's look is number 2, ash,** because the yellow of canary can be confused with the selection box.
+- **Decision records 0005 to 0012 are accepted:** the editor in 1.0.0, one file for each level, our own physics solver, Rust 1.96, Blueprints as text, separate levels, metal and roughness, behaviour trees. They hold only what he had already decided.
+- **Five strangers test the game too, and a first-time player survives 4 to 7 chapters of 10.**
+
+## Felipe's answers after the engine audit
+
+- **The judge's order is followed,** with physics directly in place of boxes (ADR 0013).
+- **Every choice is asked, technical ones too.** Agents build the recommended option meanwhile, and he is asked when he is back.
+- **Saving: at places, plus autosave** (ADR 0014).
+- **First download: the mine, soon, as a game.** The page says that the editor is not ready.
+
+## Felipe's answers on the mine as a download
+
+- **Lantern: both lights.** A shutter, worked by the player, opens to a round glow or closes to a beam. Needs a control and new balance runs.
+- **Menus in English and Spanish,** picked by the player. Signs stay in Spanish.
+- **No saves in the demo.** The state can still be written for tools and tests.
+- **The creature gets a new idea.** Agents make three different ones and he picks from pictures.

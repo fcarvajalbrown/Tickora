@@ -3,6 +3,8 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
+use tickora_project::folder::PROJECT_FILE;
+use tickora_project::project::LEVEL_ENDING;
 
 use crate::host::Host;
 use crate::paths;
@@ -181,8 +183,25 @@ fn replay(host: &mut dyn Host, batches: &[Batch], to: u64) -> Result<(), String>
     Ok(())
 }
 
+fn is_project_file(target: &Path) -> bool {
+    let real = target
+        .canonicalize()
+        .unwrap_or_else(|_| target.to_path_buf());
+    let name = real
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    name == PROJECT_FILE || name.ends_with(LEVEL_ENDING)
+}
+
 pub fn export_scenario(session: &Session, path: &str, name: Option<&str>) -> Result<Value, String> {
     let target = paths::file(path)?;
+    if is_project_file(&target) {
+        return Err(format!(
+            "path {path:?} is a project or level file, which a scenario should not replace"
+        ));
+    }
     let host = session.host();
     let tick = host.tick();
     if tick > MAX_RUN_TICKS {

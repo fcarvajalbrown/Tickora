@@ -9,6 +9,22 @@ pub fn file(path: &str) -> Result<PathBuf, String> {
     file_under(Path::new("."), path)
 }
 
+pub fn folder(path: &str) -> Result<PathBuf, String> {
+    folder_under(Path::new("."), path)
+}
+
+fn folder_under(root: &Path, path: &str) -> Result<PathBuf, String> {
+    if path == "." {
+        return Ok(PathBuf::from(path));
+    }
+    let relative = plain(path)?;
+    let resolved = resolve(root, &relative, path)?;
+    if resolved.exists() && !resolved.is_dir() {
+        return Err(format!("path {path:?} is not a folder"));
+    }
+    Ok(relative)
+}
+
 pub fn golden_folder(scenario_dir: &Path, golden: &str) -> Result<(), String> {
     let root = Path::new(".");
     let relative = plain(golden)?;
@@ -174,6 +190,19 @@ mod tests {
         let scratch = Scratch::new("folder");
         let error = file_under(&scratch.root(), "deep").unwrap_err();
         assert!(error.contains("not a regular file"), "{error}");
+    }
+
+    #[test]
+    fn a_folder_argument_stays_inside_and_is_no_file() {
+        let scratch = Scratch::new("project");
+        let root = scratch.root();
+        link_folder(&scratch.0.join("outside"), &root.join("away"));
+        for good in [".", "deep", "./deep", "deep/new"] {
+            assert_eq!(folder_under(&root, good), Ok(PathBuf::from(good)), "{good}");
+        }
+        for bad in ["", "..", "../outside", "away", "away/new", "kept.json", "/"] {
+            assert!(folder_under(&root, bad).is_err(), "{bad:?}");
+        }
     }
 
     #[test]

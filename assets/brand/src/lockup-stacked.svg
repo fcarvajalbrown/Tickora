@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 464" role="img">
+  <title>Tickora</title>
+  <g transform="translate(112 0) scale(1.125)">{mark}</g>
+  <text x="256" y="458" text-anchor="middle" font-family="Barlow Condensed ExtraBold" font-size="178" fill="{ink}">Tickora</text>
+</svg>

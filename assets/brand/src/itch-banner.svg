@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img">
+  <title>El Chiflón del Diablo, made with Tickora</title>
+  <defs><linearGradient id="shade" x1="0" x2="1"><stop offset=".23" stop-color="#1C1B1A"/><stop offset=".6" stop-color="#1C1B1A" stop-opacity="0"/></linearGradient></defs>
+  <rect width="960" height="300" fill="#1C1B1A"/>
+  <image href="../press/screens/gallery.jpg" x="215" y="-130" width="960" height="540" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="960" height="300" fill="url(#shade)"/>
+  <text x="48" y="130" font-family="Special Elite" font-size="72" fill="#F5F1E6">El Chiflón</text>
+  <text x="48" y="202" font-family="Special Elite" font-size="72" fill="#F5F1E6">del Diablo</text>
+  <g transform="translate(48 230) scale(.15)">{mark}</g>
+  <text x="98" y="258" font-family="Barlow Condensed Medium" font-size="26" fill="#F5F1E6">Made with Tickora</text>
+</svg>

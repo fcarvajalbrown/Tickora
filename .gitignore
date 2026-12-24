@@ -2,6 +2,7 @@ research-private/
 .claude/settings.local.json
 
 /target
+/play
 /.venv
 /work
 __pycache__/

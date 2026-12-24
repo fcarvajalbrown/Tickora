@@ -1,0 +1,9 @@
+function,c_function,test,status
+id_pool::IdPool::alloc_id,b3AllocId,,unchecked
+id_pool::IdPool::destroy,b3DestroyIdPool,,unchecked
+id_pool::IdPool::free_id,b3FreeId,,unchecked
+id_pool::IdPool::id_bytes,b3GetIdBytes,,unchecked
+id_pool::IdPool::id_capacity,b3GetIdCapacity,,unchecked
+id_pool::IdPool::id_count,b3GetIdCount,,unchecked
+id_pool::IdPool::new,b3CreateIdPool,,unchecked
+id_pool::IdPool::validate_free_id,b3ValidateFreeId,,unchecked

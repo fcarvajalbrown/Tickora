@@ -1,0 +1,178 @@
+# Editor progress
+
+Shared by everyone who builds `docs/design/editor.md`. Current state only; the history is in git.
+
+## Steps
+
+| Step | State |
+| --- | --- |
+| 1 | Done: `crates/tickora-project`, Windows and Linux |
+| 2 | Done, in the same crate, Windows and Linux |
+| 3 | Done, in `crates/tickora-render`, Windows and Linux |
+| 4 | Done on the graphics card and on Linux: `crates/tickora-level`. On WARP its drawing tests fail, see "Open" |
+| 5 | Done on the graphics card and on Linux: `crates/tickora-mcp`, with `ProjectFolder` in `crates/tickora-project` |
+| 6 | Done on Windows: Rust 1.96 for the whole project, and `crates/tickora-editor` with five empty panels. Not run on Linux, and no real window opened yet |
+| 7 | Done on Windows and the graphics card: the 3D view, the fly camera, drawn only after a change. Not run on Linux or WARP, and never in a real window |
+| 8 | Done on Windows and the graphics card: Outliner and Details from the kinds, undo, redo, save, and a question before unsaved changes are lost. Not run on Linux or WARP, and never in a real window |
+| 9 | Done on Windows and the graphics card: select in the view, handles, snapping, copy, delete, drop to the floor. Not run on Linux or WARP, and never in a real window |
+
+## Step 1: what is there
+
+- `Kinds` (tables of settings), `Level` and `Object`, `Level::read`, `Level::write`, `Level::warnings`. `Json` is the text tree behind both.
+- The 10,000 levels are in `tests/round_trip.rs`, which also pins one hash of all their bytes. The same test passing on Linux is the proof that both systems write the same bytes.
+- `AssetPath` moved from `tickora-assets` to `tickora-core`, so a level can check paths without the renderer. `tickora_assets::AssetPath` still works.
+- `cargo run --release -p tickora-project --example time_level` times 10,000 objects.
+
+## Step 2: what is there
+
+- `Project` holds the levels by file and gives them out to read only. `run`, `undo` and `redo` are the only ways to change one. `Command` is a file and an `Edit`; `Step` has a name, an `Author` and its changes, each with the command that takes it back.
+- The history is one timeline with a place in it, written again without HPL2's code. Commands are data; in a group each command is checked after the ones before it have run, and a refusal takes those back.
+- `Edit::World` and `Field::Setting` with `None` go back to the default. With an unknown setting, `None` removes it. A setting that is needed cannot be cleared.
+- A step that changes nothing is not kept and does not drop what was undone.
+- Two level files whose names differ only in capitals are refused, because Windows would make them one file.
+- `tests/commands.rs` has the 10,000 random commands, compared with the stored state after every undo and redo.
+
+## Step 3: what is there
+
+- `GraphicsDevice` is the card opened once, with `instance`, `adapter`, `device` and `queue` for eframe's `WgpuSetup::Existing`. `Renderer::on_device` makes a renderer on it; `Renderer::new` still opens its own.
+- The device allows textures as large as the card does. `MAX_SIZE` for one picture stays 2048.
+- `OffscreenSurface::view` is the picture for another shader. `submit3` is `draw3` without the wait.
+- **On a software adapter `submit3` waits.** With two renderers in flight on one device, WARP drew the first picture with the frame uniforms of the second, every time. The graphics card did not. Keeping the bind group alive did not help, so I take it for a fault of WARP, not proven. Only waiting cured it.
+- Renderers on one device share a lock, one frame at a time. egui's own drawing does not take that lock.
+- `tests/shared_device.rs` holds the done check. All 42 golden pictures were recorded before and after, on the card and on WARP: same bytes.
+
+- Frame time of the mine at 1920x1080 on an RTX 3060, eight runs of 20 s each in turns, f1824b7 against b1c99a4: the middle of the medians is 1.83 ms before and 1.86 ms after, the wait for the card 0.882 ms in both. Single runs differ far more (1.61 to 2.33 ms), because other builds ran at the same time. No difference can be seen; one under a tenth of a millisecond would not show.
+
+## Step 4: what is there
+
+- `LevelView::new(Source, Lens)` gives the `Scene3`, the marks and the warnings. `under(pixel)` gives all objects there, the nearest first; `object_at` gives the first. `Source::hidden` is the set of ids not drawn.
+- `AssetSet::mesh_in` finds a mesh by its file. `exposure`, `white_point`, `fog_falloff`, `falloff_pow` and `spot_falloff_pow` can no longer be 0, which the renderer refuses. That changed the pinned hash in `round_trip.rs`.
+- The renderer takes 16 point lights, 16 spots and 4 shadows. The nearest that can reach the picture are used, and a warning says how many are not.
+- Drawn: `mesh`, `point_light`, `spot_light` and the world. `area`, `start`, `tiles` and `prefab` draw nothing yet; they have a mark, a square that can be clicked. Step 9 draws the editor's icons in them.
+- `tests/sample.rs` holds the done check. "Only its area" means: with shadows off, a hidden mesh changes only pixels where it was, and a lamp only pixels within its reach. With shadows on, also the pixels in the mesh's shadow.
+- `cargo run --release -p tickora-level --example time_view`: 10,000 objects take 10.0 ms to turn into a scene and 0.7 ms for one click, on a busy PC.
+
+## Step 5: what is there
+
+- `tickora_project::ProjectFolder` reads and saves `tickora.json` and `levels/`. It saves only levels that differ from what was read, writes each through a second file, refuses to overwrite a file another program changed, and never deletes one.
+- `desk.rs` in `tickora-mcp` is the open project; `editing.rs` is the eleven tools. They build commands and nothing else. Every game's tool server gets them, because they sit in `Session` beside the simulation, which they never touch.
+- Undo and redo refuse a step a person made. No tool changes an existing `tickora.json` or deletes a file; `create` only works where there is none.
+- `tickora_level_picture` gives `marks`, the pixel of each object that draws nothing itself, because the agent's picture has no icons. The assets are read again when a file in `assets/` changed.
+- After the review of step 5: `tickora_level_picture` and `tickora_screenshot` write only `.png`, `tickora_listen` only `.wav` and a `.png` sheet, and `tickora_export_scenario` refuses `tickora.json` and `*.level.json`. A `.png`, `.wav` or `.json` in `assets/` can still be replaced by a call that names it.
+- A number that JSON tools cannot hold, such as `1e999` in an unknown setting, is given as its text. The file keeps it as it was.
+- `Lens::from_outside` in `tickora-level` stands where every mesh, area and place is in the picture, for any rotation, field of view and shape. The reach of a lamp does not count.
+- `tiles`, `prefab` and unknown kinds give one warning each when a level is drawn. No tool checks yet that the file of a prefab exists.
+- A save that fails halfway names the files it had written. One that wrote nothing starts with "nothing is saved".
+- `tests/editing.rs` holds the done check. The random bad-message test now opens a project and fails if one of the eleven tools never worked.
+
+## Step 6: what is there
+
+- `tools/build/gnu-env.sh` uses `1.96-x86_64-pc-windows-gnu` (1.96.1, with clippy and rustfmt), and `rust-version` is 1.96 in the workspace and the starter. CI stays on the stable toolchain.
+- Clippy with `-D warnings` and rustfmt are clean on 1.96.1 and on the installed stable. `unknown_lints` is allowed in the workspace because `chunks_exact_to_as_chunks` exists only in the newer clippy; a misspelled lint name is therefore no longer reported.
+- The workspace tests in release on 1.96.1, on Windows and the graphics card: 980 passed, none failed, 1 ignored.
+- `crates/tickora-editor` with egui, eframe and egui_kittest 0.38.1 and egui_dock 0.23.0, all pinned with `=`. They were the newest on crates.io, and egui-wgpu still needs wgpu 30. The lock file keeps wgpu 30.0.1; `arrayvec`, `log` and `smallvec` moved up by a patch version.
+- `EditorApp::show` draws everything into a `Ui`: menus, toolbar, status bar and the dock. `run` puts it in a window on our own `GraphicsDevice`; `picture::picture` draws the same thing with no window. `tickora-editor --picture FILE --size WxH` writes it, and `docs/design/editor-window.png` is that at 1920x1080.
+- **The layout has its own file** (`layout.rs`), not egui_dock's. egui_dock 0.23 never stores where a floating panel is, and a layout it has not drawn yet cannot be read back. `dock.rs` turns one into the other. It takes the place of a floating panel from egui's memory, under the id egui_dock makes, `window SurfaceIndex(1)`. If an update changes that id, the two `a_panel_pulled_out` tests fail.
+- The layout is written half a second after the last change, and on leaving. An unreadable file is not used and the status bar says why. Unknown panels in it are left out.
+- egui_kittest is used without its `wgpu` feature, because that would switch on wgpu's OpenGL backend for every crate built with it.
+- `tests/window.rs` holds the done check. Ten faults put in on purpose, such as a floating place that is not applied or no saving on exit, each failed at least one test.
+- All workspace tests in release on Windows and the graphics card: 996 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean.
+- Not run: a real window (`run` is only compiled, its options and graphics device are tested), Linux, WARP, debug tests outside `tickora-editor`, a second screen or another scaling. The maximized state and window size come from egui's window data, which the tests without a window do not have.
+- Before the editor crate, also not run on 1.96: Linux (the Rust in WSL is 1.100.1), debug tests, WARP, and the ignored `a_new_game_builds_plays_and_takes_a_picture` in `tickora-new`.
+
+## Step 7: what is there
+
+- `tickora-editor FOLDER` opens a project. `--picture` works with it, and `--from X,Y,Z,PITCH,YAW` says where the 3D view of that picture stands. There is no menu entry to open a project yet.
+- `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a project to try: the sample level of step 4 with the starter's meshes. `docs/design/editor-view.png` is that project, from `-420,330,230,-16,-39`.
+- `src/open.rs` is the open project. Its `run`, `undo` and `redo` are the only ways to change it and count a revision; the view compares that number, the camera and its size, and draws only when one differs. Whoever adds a way to change a level goes through it.
+- `src/canvas.rs` is the renderer and its picture as an egui texture; `src/view.rs` is the panel and the mouse; `src/flight.rs` is the camera alone, without egui.
+- Hold the right mouse button: the mouse turns, W, A, S and D fly, E and Q go straight up and down, the wheel changes the speed, which the status bar shows. Without the button the wheel moves forward and back. The first speed is 3 m/s. Losing the window or the panel gives the mouse back.
+- The view starts at the level's `start`, 170 cm above it, and without one from outside, with everything in the picture. The place is not kept between two openings.
+- `Renderer::resize_offscreen` is new: a panel that changes size gets a new picture, but no texture is uploaded again and no pipeline built again.
+- A panel over 2048 pixels wide is drawn smaller and stretched.
+- `ProjectAssets`, `start_camera` and `ProjectFolder::first_level` moved out of `tickora-mcp`, so the agent's tools and the editor share them. The editor reads the assets once, when it opens the project; watching them is step 18.
+- What a level cannot draw is counted in the status bar, with the list on hovering.
+- `Screenless` in `src/picture.rs` runs the whole editor with no window: `frame(events)`, then `picture()`. `tests/view.rs` uses it and holds the done check.
+- **At a scale that is not whole, such as 1.5, egui_dock can draw its seam over the last column of the view.** It rounds the seam apart from the panels. The test allows that one column, only when all of it has the seam's colour.
+- `cargo run --release -p tickora-editor --example time_panels -- work/cellar`, RTX 3060, 1920x1080, other builds running, middle of 300 frames, three runs: 0.14 to 0.19 ms on the processor when nothing moves, 0.53 to 0.65 ms when flying. Until the card is done, 1.3 to 1.8 ms and 1.2 to 1.4 ms: too close together to tell the 3D view's share. The cellar is a small level.
+- The workspace tests in release on Windows and the graphics card: 1,013 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean. Eight faults put in on purpose, such as a view that is always drawn or a change that is not noticed, each failed at least one test.
+- Not run: a real window, so holding and hiding the real mouse is untried; Linux; WARP; debug tests; a GTX 1080. The frame time of the mine was not measured again, because the code that draws a frame did not change.
+
+## Step 8: what is there
+
+- `docs/design/editor-details.png` is the cellar with the cold lamp selected: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select point_light-cld4 --picture FILE`. `--select world` selects the level itself.
+- `src/fields.rs` turns the selected `Target` into sections and entries from the kinds, reads what is typed and builds the edit. It does not know egui. `src/details.rs` draws one control for each type of setting; `src/outliner.rs` makes the list (`rows`) and draws only the lines in sight.
+- **When a change becomes a step:** text and numbers on Enter, Tab or a click elsewhere, a dragged number when the button is released, a colour when its picker closes. Until then `OpenProject::preview` shows it in the 3D view only. `Details::finish` makes a step of what is still open; saving, undo from a button and leaving call it first.
+- `OpenProject::source` is the level with the preview, `level` is the stored one. `revision` counts steps and `previews` counts previews; the view looks at both.
+- Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z go to the text while a text field has the keyboard. A decimal comma and the unit are accepted in numbers. A refused value changes nothing and the status bar says why.
+- Settings and kinds that are not known are shown in orange, cannot be changed, and are saved as they were.
+- Added beyond the step's line in the design, because a level can now be changed: Save (Ctrl+S) and the question when closing with unsaved changes.
+- `monochrome_emoji_fonts` of egui is on, because the colour picker uses a sign that the plain fonts lack. In egui_kittest a missing sign stops the test; in the editor it would be a box.
+- `tests/details.rs` holds the done check. Eleven faults put in on purpose, such as a change that is not previewed or a picker that makes a step each time, each failed at least one test, two of them after the tests were made stricter.
+- `cargo run --release -p tickora-editor --example time_outliner`: for 10,000 objects the list takes 15 ms to make and a search 6.5 ms, on a busy PC. It is made again only after a step, a search or a folder that opens or closes.
+- The workspace tests in release on Windows and the graphics card: 1,036 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean.
+- Not run: a real window, so the real mouse, the clipboard and the question on closing are untried there; Linux; WARP; debug tests; a GTX 1080. The frame time was not measured again.
+
+## Step 9: what is there
+
+- `docs/design/editor-handles.png` is the cellar with the head selected: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select mesh-head --tool move --picture FILE`. `--tool` is `move`, `turn` or `size`.
+- A click selects what is drawn there, a click on nothing clears it. Ctrl adds or takes away, Shift adds; in the Outliner Shift takes everything between. `Selection` in `src/selection.rs` keeps the order, and the last one is the main one: the handles stand on it and Details shows it.
+- W, E and R choose move, turn and size. The button World or Object says whose axes the handles follow; size always follows the object. G hides the icons.
+- `src/handles.rs` has the geometry of the handles, without input: `grip_at`, `motion` and `edits`. `src/view.rs` holds the drag. While it lasts, `OpenProject::preview` shows it; on release it is one step. Escape, a closed view and a change by someone else drop it. `src/sight.rs` turns places into points on the panel and back.
+- **transform-gizmo is not used.** It brings egui 0.36's drawing library beside our 0.38, steps from where the object stands and not on the grid, and has no size for one side in centimetres. Our own is about 600 lines with its tests.
+- Snapping is on: 10 cm, 10 degrees, 0.25 of a scale. A move along the world's axes ends on the grid; along the object's axes it goes in steps. Turning goes in steps from where the object was.
+- A mesh has one `scale`, so its size handle is one piece. An area has three sides; pulling one makes it longer at both ends, because its place is its middle. Objects with neither have no size handle and the status bar says so.
+- Dragging with Alt moves a copy. Ctrl+D makes a copy one step aside in X and Y. Delete deletes. End drops: `Source::fall` in `tickora-level` looks down from five places of the object's box and takes the highest surface; an object sunk into the floor comes up. Several are dropped from the lowest up, so a stack stays one. Only meshes hold something.
+- Added beyond the step's line: icons for objects that draw nothing, because a light could not be found to click, and an orange box around what is selected. An icon behind a mesh is not drawn. Only the nearest 100 icons and 200 boxes are drawn.
+- `Project::preview` takes several edits, `Object::copied` gives an object under another id, and `tickora_level::corners` gives the box of a mesh or an area. An area now turns with its rotation, also for `Lens::from_outside`.
+- `tests/select.rs` holds the done check. Of thirteen faults put in on purpose, twelve failed a test at once; the thirteenth, a drag that outlives a closed view, failed after its test was made stricter.
+- `time_panels` on the cellar, RTX 3060, 1920x1080, other builds running, two runs: 0.20 and 0.40 ms on the processor when nothing moves, 0.58 and 1.18 ms when flying. The quieter run is close to step 7's 0.14 to 0.19 and 0.53 to 0.65; too uneven to tell what the icons cost.
+- The workspace tests in release on Windows and the graphics card: 1,063 passed, none failed, 1 ignored. One test and the greyed World button came after it; `tickora-editor` and `tickora-level` were run again and pass. Clippy with `-D warnings` and rustfmt are clean.
+- Not run: a real window; Linux; WARP; debug tests; a GTX 1080. The renderer did not change.
+
+## After the review of step 9
+
+All ten findings were right and are fixed, each with a test. Thirteen faults put in on purpose, the old behaviour among them, each failed its test.
+
+- **Large levels:** meshes that move go into blocks of 64 MB (`blocks.rs` in the renderer), so no buffer passes the card's limit. Above 1,024 MB of them `submit3` returns an error and the view shows it; Ctrl+Z works there. A drag that makes the level impossible to draw is dropped. Meshes that stand still are kept on the card up to 512 MB, 64 before.
+- **Selecting:** a click takes a mesh, or a mark that has its icon in the picture. With icons off, or past the nearest 100, the mark is passed over.
+- **Sizing in steps** changes the size by whole steps from what it was. A mesh of 0.1 cannot be made smaller with a step of 0.25; choose a smaller step or switch steps off.
+- **Status bar:** a refused value and a failed save come before everything but flying and dragging. A layout problem is shown when there is nothing else, and is one of the warnings otherwise.
+- **A drag ends** when the place, size or scale of the view changes. Escape drops a dragged number and a picked colour in Details.
+- **Drop to Floor:** `Source::dropped` in `tickora-level` works out the floors once. 2,000 crates that overlap, with the new picture: 2.4 to 2.7 s, against 13.4 s for the old way in the same test. 1,000 mixed objects over 30 by 30 m: 0.13 to 0.17 s without the picture. It is still work in one frame, with no message.
+- **Icons:** `LevelView::nearest_unhidden_marks` works out the bounds once and stops at the first mesh in front. 100 marks among 400 meshes: 1.9 ms, 13.1 ms before.
+- **Lit and Unlit** (Alt+4, Alt+3) and **Grid** are in the toolbar; `--unlit` for pictures, `docs/design/editor-unlit.png`. The grid is `ground.rs` in the renderer, hidden by meshes, its pipeline made only when it is first drawn. Axes stand in the corner of the view, and an empty level says that it is empty.
+- **Small windows:** the toolbar takes as many rows as it needs. In Details the numbers go under their name, or below each other, when they do not fit.
+- `cargo run --release -p tickora-editor --example cellar -- FOLDER 1000 99` writes a cellar with 1,000 more crates and 99 more lights.
+- `time_panels`, RTX 3060, 1920x1080, other builds running, until the card is done, middle of 300 frames of flying: the cellar 1.8 to 1.9 ms; 1,000 crates and 99 lights 8.1 to 8.7 ms, and 6.5 in one run with 512 MB kept; 4,000 crates and 100 lights 103 ms with 64 MB kept, 15 to 18 ms with 512 MB. The first 30 frames of a new large level, and dragging many meshes, still send them each frame and are slow.
+- Frame time of the mine at 1920x1080, six runs of 12 s each in turns, old renderer against new: middle of the medians 2.79 and 2.99 ms, best run 2.68 and 2.66, wait for the card 1.55 and 1.57. The runs differ by up to 0.8 ms among themselves because other builds ran, so a cost of 0.2 ms on the processor is not ruled out. Repeat it on a quiet PC.
+- The workspace tests in release on Windows and the graphics card: 1,082 passed, 1 ignored, and one failed, an example in the renderer's README with the old `submit3`; it was corrected and passes. `escape_drops_a_picked_colour` was in that run. Clippy with `-D warnings` on the three changed crates and rustfmt are clean.
+- Not run: a real window; Linux; WARP; debug tests; a GTX 1080; a card with too little free memory, which still stops the program.
+
+## Open
+
+- **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
+- **A second level** cannot be made by a tool yet, nor can a level be renamed as a file. Step 5's list does not name them; `Edit::CreateFile` and `MoveFile` exist.
+
+- **WARP is not usable on this PC at the moment.** Nearly every 3D test fails there with "frame readback failed" or an invalid buffer, in `tickora-render` and in `tickora-level`. The code of f1824b7 fails the same way (`render3`), and step 3 reported `tickora-render` passing there, bar one test, about an hour earlier, so the editor's code is not the cause. No run of `tickora-level` on WARP has passed yet. The number of failures changes from run to run. The processor was 70 to 80% busy; whether that is the cause is not known. Run `TICKORA_ADAPTER=software cargo test -p tickora-level -p tickora-render` again on a quiet PC.
+- **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
+- **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
+- **For step 10:** the colours and sizes are in `src/look.rs`, to be moved to a text file. The seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
+- **Unreal's other mouse moves** (left drag, middle drag, orbiting an object, F to go to it) are not made.
+- **For a large level:** each picture while flying makes the whole scene again, 10 ms for 10,000 objects (step 4's measurement).
+- **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
+
+- **For step 16 and 18:** commands cannot be written as text yet, and no command changes the unknown parts beside an object's settings. Creating an object of a kind that is not known is refused, which an outside change may need.
+- **Prefab files** have no commands yet, only levels do.
+- **The target folder:** never build another copy of the repository with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor`. Cargo then takes the other copy's library for ours. `cargo clean -p <crate>` repairs it.
+
+- **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
+- **Details changes one object** when several are selected, the last one chosen, and says so. Unreal changes them together.
+- **Snapping, axes, icons, grid and unlit** go back to their defaults when the editor starts; they are not in the layout file.
+- **The Outliner has no eye to hide an object,** though `Source::hidden` in `tickora-level` can. Dragging an object into a folder is not possible; the folder is typed in Details.
+
+## Next step
+
+Step 10 of the table in `docs/design/editor.md`. Read its row and the paragraph "Layout and look", then move the colours and sizes of `crates/tickora-editor/src/look.rs`, with the numbers at the top of `src/handles.rs`, into one text file. Start with a failing test in `crates/tickora-editor/tests/look.rs`: a changed colour in that file changes the picture, and a file that cannot be read is told in the status bar and not used. Its done check also asks for text contrast of at least 4.5 to 1 in a test, and pictures at 1920x1080 and 3840x2160. The icons in `src/overlay.rs` belong to that step too. Decision 7, the look, is Felipe's: make two or three versions of the same picture for him.
+
+When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.

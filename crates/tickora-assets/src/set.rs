@@ -21,6 +21,9 @@ const TEXTURE_TABLE: &str = "textures/materials.json";
 const SOUND_TABLE: &str = "audio/manifest.json";
 const LAYOUT: &str = "layout.csv";
 
+type MeshesByName = BTreeMap<String, Arc<Mesh>>;
+type NamesByFile = BTreeMap<AssetPath, String>;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Texture {
     pub image: Arc<Image>,
@@ -31,6 +34,7 @@ pub struct Texture {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AssetSet {
     pub meshes: BTreeMap<String, Arc<Mesh>>,
+    pub mesh_files: BTreeMap<AssetPath, String>,
     pub pieces: BTreeMap<String, Vec<String>>,
     pub textures: BTreeMap<String, Texture>,
     pub normal_maps: BTreeMap<String, Arc<Image>>,
@@ -80,6 +84,17 @@ impl AssetSet {
 
     pub fn mesh(&self, name: &str) -> Result<&Arc<Mesh>, AssetError> {
         named(&self.meshes, "mesh", name)
+    }
+
+    pub fn mesh_in(&self, file: &AssetPath) -> Result<&Arc<Mesh>, AssetError> {
+        let name = self.mesh_files.get(file).ok_or_else(|| {
+            AssetError::new(
+                file,
+                Problem::Missing,
+                format!("is not a mesh that {MANIFEST} lists"),
+            )
+        })?;
+        self.mesh(name)
     }
 
     pub fn texture(&self, name: &str) -> Result<&Texture, AssetError> {
@@ -192,7 +207,7 @@ impl Loader<'_> {
             });
         }
         let normal_maps = self.normal_maps()?;
-        let meshes = self.meshes(&root.need("meshes")?)?;
+        let (meshes, mesh_files) = self.meshes(&root.need("meshes")?)?;
         let pieces = pieces(&root.need("pieces")?, &meshes)?;
         Ok(AssetSet {
             layout: self.layout(&pieces)?,
@@ -204,6 +219,7 @@ impl Loader<'_> {
             },
             sounds: self.sound_table()?,
             meshes,
+            mesh_files,
             pieces,
             normal_maps,
         })
@@ -232,8 +248,9 @@ impl Loader<'_> {
         }
     }
 
-    fn meshes(&mut self, table: &Node) -> Result<BTreeMap<String, Arc<Mesh>>, AssetError> {
+    fn meshes(&mut self, table: &Node) -> Result<(MeshesByName, NamesByFile), AssetError> {
         let mut meshes = BTreeMap::new();
+        let mut names = BTreeMap::new();
         for (name, entry) in table.fields()? {
             let files = entry.need("files")?;
             let [node] = &files.items()?[..] else {
@@ -248,8 +265,9 @@ impl Loader<'_> {
                 }
             }
             meshes.insert(name.to_string(), Arc::new(mesh));
+            names.entry(file).or_insert_with(|| name.to_string());
         }
-        Ok(meshes)
+        Ok((meshes, names))
     }
 
     fn image(&self, file: &AssetPath) -> Result<Arc<Image>, AssetError> {

@@ -1,8 +1,8 @@
-# PRD: Agent-native game engine (working title, name not chosen yet)
+# PRD: Tickora
 
 ## 1. Summary
 
-A new game engine written in Rust, built so coding agents can create and verify games without an editor. It has a deterministic ECS simulation core, a built-in MCP server, scenario files with assertions, and headless screenshots. Claude Code is the first-class agent. The project is open source under MIT OR Apache-2.0. It has two goals of equal weight: making horror games fast, the way Corpofobia was made, with visuals like Amnesia: The Bunker, built with an agent; and GitHub stars and discoverability.
+Tickora is a Rust engine for first-person horror, for people and coding agents. An agent builds and checks a game through its tools. By 1.0.0 a person can also build one by hand in the editor, and both can work on the same project at once. It has a deterministic ECS simulation core, a built-in MCP server, scenario files with assertions, and headless screenshots. Blueprints-style visual scripting comes with the editor. Claude Code is the first-class agent. The engine is open source under GPL-3.0, with a free licence for closed games of small studios and a paid one for larger companies (`LICENSING.md`). It has two goals of equal weight: making horror games fast, the way Corpofobia was made, with visuals like Amnesia: The Bunker, built with an agent; and GitHub stars and discoverability.
 
 ## 2. Problem
 
@@ -24,11 +24,17 @@ Why now: agent bridges are drawing stars, coding agents are Felipe's main workfl
 
 ## 3. Users
 
-Primary users are solo and indie developers who build with coding agents, plus hobbyists and modders. Claude Code is the first-class agent.
+Tickora is for people and coding agents alike:
 
-Later user, after v1: teammates who don't use AI, working through a node editor whose graphs agents can edit too (`docs/research/scripting-language.md`).
+- Solo and indie developers, hobbyists and modders who build with coding agents. Claude Code is the first-class agent.
+- People who build by hand in the editor, without an agent and, from 0.21.0, without Rust.
+- Players who make mods and custom stories with the same editor.
 
-Main journey: the user describes a game, the agent builds it, the engine proves it works through scenario tests, and a human plays it.
+Main journeys:
+
+- With an agent: the user describes a game, the agent builds it, the engine proves it works through scenario tests, and a human plays it.
+- By hand: the user opens the editor, starts from the horror starter or an empty room, places objects, presses Play and packages the game.
+- Together: the agent's changes appear live in the open editor, in one undo list. The agent can undo only its own last step.
 
 ## 4. Goals and Non-goals
 
@@ -38,23 +44,33 @@ Goals, equally important:
 
 Secondary signals: public games built on the engine, and contributors and forks.
 
-Non-goal for v1: a visual editor or GUI.
+Goals for 1.0.0:
+- A visual editor, laid out like Unreal's, as comfortable by hand as with an agent.
+- Whole games made with Blueprints-style graphs, without Rust. A graph is a text file an agent can edit too.
+- The full basics of Unreal Engine 4, listed in `docs/research/engine-1.0-answers.md`.
+
+1.0.0 is reached when every feature on that list passes its tests and a game made with Tickora is worth at least 5 USD on Steam. A small game counts. About a million bot playtests and Felipe's own playtest support that judgement (`docs/research/bot-playtests.md`).
+
+Non-goals:
+- Third person, 2D or top-down games. Tickora is first person only, for good.
+- Hardware ray tracing, mesh shaders, DLSS or anything else a GTX 1080 lacks, as a requirement.
+- Before 2.0.0: multiplayer, cloth, full destruction, a script language and a material graph.
+- VR in 1.0.0; it may come in a later version.
 
 ## 5. Scope and Features
 
-All four MVP features were chosen as Must.
+The four MVP features, all built:
 
-Must:
 - Deterministic simulation core with fixed tick, seeded RNG and input-log replay.
 - Built-in MCP server.
 - Scenario files with assertions.
 - Screenshot capture.
 
-Should and Could: not yet prioritized.
+The scope of 1.0.0 is `docs/research/engine-1.0-answers.md`, in the order of `ROADMAP.md`: ready-made objects before Blueprints, and saving early.
 
-Demo hook: an agent builds a small game and proves it, with no editor.
+Demo hook: an agent builds a small game and proves it, and a person can open the same game and change it by hand.
 
-Genre focus: games in the style of Frictional Games (Amnesia, SOMA): systemic horror without combat, where light, noise and scarce resources drive the tension. Frictional games are first-person 3D, so Tickora targets first-person 3D games and the demo is 3D, never a 2D or top-down substitute. The phase 5 demo is a first-person survival game in that style, set in a fictional abandoned coal mine inspired by Chile's closed southern mines.
+Genre focus: games in the style of Frictional Games (Amnesia, SOMA): systemic horror where light, noise and scarce resources drive the tension. The first game has one weak weapon, as in Amnesia: The Bunker. Frictional games are first-person 3D, so Tickora targets first-person 3D games and the demo is 3D, never a 2D or top-down substitute. The demo is a first-person survival game in that style, set in a fictional abandoned coal mine inspired by Chile's closed southern mines. It exists to show what the engine really does today.
 
 ## 6. Technical Architecture
 
@@ -64,19 +80,25 @@ Decisions:
 - Dependencies: own core, reuse small libraries (math, image, windowing). Felipe approves each dependency before it is added.
 - Screenshots: wgpu offscreen. Pixel output may vary across GPUs.
 - Agent connection: MCP over stdio.
-- Game logic: written as Rust crates.
-- License: MIT OR Apache-2.0.
-- Platforms for v1: Windows and Linux.
+- Game logic: Rust crates today; Blueprints-style graphs from 0.20.0.
+- Rust 1.96 for the whole project; the switch is step 9.4 of `ROADMAP.md`.
+- Levels: one text file for each level.
+- Play: inside the editor or in its own window.
+- License: the engine under GPL-3.0, free for closed games of small studios and paid for larger companies; the starter game under MIT No Attribution; the coal mine and the brand all rights reserved (`LICENSING.md`).
+- Platforms for 1.0.0: games and editor on Windows and Linux, games also on Steam Deck.
+- Minimum graphics card: NVIDIA GTX 1080. The goal is at least 30 frames a second at 1920x1080 on it. A person with a real card measures it before 0.17.0 ends.
 
-Components: simulation core (ECS, tick, RNG, replay), MCP server, scenario runner, offscreen renderer.
+Components: simulation core (ECS, tick, RNG, replay), MCP server, scenario runner, renderer for a window or offscreen, audio, and a window and menu layer for games. Being built: physics and the editor.
 
-Data flow: the agent calls MCP tools over stdio. The engine steps the simulation, evaluates scenarios, and returns state, diffs and frames.
+Data flow: the agent calls MCP tools over stdio. The engine steps the simulation, evaluates scenarios, and returns state, diffs and frames. In the editor, person and agent change a level through the same commands.
 
-External services: none. Everything is free and open source.
+External services: none are needed to build or play a game. Everything is free and open source.
 
 ## 7. UX
 
-Not applicable as a GUI, since a visual editor is a non-goal. The surfaces are the command line and MCP tools. Command and tool names are not decided.
+- **Editor:** Unreal's layout with our own modern design: 3D view, outliner, details, content browser, and a terminal panel where any agent runs. Design in `docs/design/editor.md` on the branch `overnight/editor`.
+- **Command line and MCP tools:** everything a person can do in the editor, an agent can do too. Deleting files and changing project settings ask the person first.
+- **Games:** title, menus, saves, settings, key remapping and captions come with the engine by 1.0.0.
 
 ## 8. Business case
 
@@ -84,9 +106,10 @@ None. Open source only. Success is measured by stars, public games built on the 
 
 ## 9. Risks and Mitigations
 
-- Unproven demand for a new engine. No evidence was found that from-scratch engines gather stars quickly. The bet rests on the agent-native angle. Mitigation: ship the demo early and measure.
+- Unproven demand for a new engine. No evidence was found that from-scratch engines gather stars quickly. The bet rests on the agent-native angle. Mitigation: the first public download is 0.10.0, with the mine, and then measure.
 - MCP spec and client changes. Mitigation: keep the MCP layer thin and isolated.
-- Scope creep into a full engine. Mitigation: hold the MVP to the four Must features.
+- The 1.0.0 list is close to a full engine. Mitigation: thin slices, each version useful alone, and new finds wait for a later version.
+- The speed on a GTX 1080 is only estimated so far. Mitigation: every drawing step reports its frame time, and a costly effect is cut or made a setting.
 - Solo maintainer burnout. Mitigation: keep the repo small and well tested so contributors can join.
 - Closed engine study. Policy, decided by Felipe: study open sources, public documentation and the binaries of games he owns and names. Findings are kept as notes, and a function that serves Tickora may be ported to Rust from its decompiled logic. No assets, identifiers or strings are copied, and copy protection is never bypassed. `CLAUDE.md` holds the working rules.
 - GPL code. id Tech 3 and the HPL engines are GPL. Learn from the architecture. Copying code would make this engine GPL.
@@ -95,7 +118,7 @@ None. Open source only. Success is measured by stars, public games built on the 
 
 ## 10. Testing and Acceptance Criteria
 
-The MVP is done when:
+1.0.0 is done when the check in section 4 passes. The MVP is done when:
 - The same seed and inputs produce identical state, with replay hashes matching on Windows and Linux.
 - A headless screenshot works on Windows and Linux.
 - One command registers the MCP server in Claude Code.
@@ -105,30 +128,25 @@ Test strategy:
 - Golden screenshots with tolerance.
 - Fuzzed input logs.
 - CI on Windows and Linux.
+- Bot playtests of whole games.
+- From 0.16.0, a sample room for each feature that is also its test.
 
 ## 11. Phases and Milestones
 
-Order follows dependencies, confirmed by Felipe; each phase is one `0.MINOR.0` release. Live status is in `ROADMAP.md`.
+Thin slices, approved by Felipe: each version ends in something visible, with what others depend on first. Live status is in `ROADMAP.md`, finished versions are in `docs/ROADMAP-HISTORY.md`.
 
-1. Repository and simulation core with replay (0.1.0).
-2. MCP server over stdio (0.2.0).
-3. Scenario files and assertions (0.3.0).
-4. Screenshot capture with wgpu offscreen (0.4.0).
-5. Asset pipeline: mesh and texture generators and CC0 sourcing (0.5.0).
-6. Grey-box 3D renderer (0.6.0).
-7. Audio (0.7.0).
-8. Bunker-level visuals: shadows, specular, normal maps, mipmaps and filtered sampling (0.8.0).
-9. Coal-mine demo game with proof scenarios (0.9.0).
-10. Public release, after legal review (0.10.0).
+- 0.1.0 to 0.7.0, finished: simulation core, MCP server, scenarios, screenshots, asset pipeline, 3D renderer, audio.
+- 0.8.0 to 0.10.0: the mine in its best light, played from start to end, then the first public download, after legal review.
+- 0.11.0 to 0.16.0: the editor, physics, saves and settings.
+- 0.17.0 to 0.21.0: materials, ready-made objects, a game that remembers, Blueprints.
+- 0.22.0 to 0.31.0: creatures, sound, accessibility, water and vehicles, building by hand, file import, cutscenes, lasting projects, the editor download.
+- 0.32.0 and 1.0.0: the finished game and the full engine.
 
 ## 12. Open Questions
 
-- Project name.
+- Which game proves 1.0.0: El Chiflón del Diablo or the lighthouse.
 - Star target, and the timeframe for it.
-- Priorities beyond the MVP (Should and Could).
-- Whether advanced 3D rendering, console and mobile ports, and an asset marketplace are non-goals.
+- Whether console and mobile ports and an asset marketplace are non-goals.
 - Whether "an agent builds and proves a game from one prompt in CI" is an acceptance criterion. It is the demo hook but was not chosen as acceptance.
 - How the lawyer should handle clean-room separation for a solo developer, and when to engage one.
-- Command and MCP tool names.
 - The list of reused libraries and their license compatibility.
-- Where the repository is hosted.

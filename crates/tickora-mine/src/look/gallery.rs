@@ -19,9 +19,18 @@ pub(super) const FRAME_SPACING_CM: f64 = 100.0;
 const NEAR_CM: f64 = 800.0;
 const HALF_TILE_CM: f64 = 150.0;
 const WALL_TEXTURE_STEP: f32 = 0.37;
-const BEHIND_A_WALL_CM: [f32; 3] = [-50.0, 0.0, 125.0];
-const ABOVE_A_ROOF_CM: [f32; 3] = [0.0, 0.0, 40.0];
-const UNDER_A_FLOOR_CM: [f32; 3] = [0.0, 0.0, -20.0];
+const BEHIND_A_WALL: Back = Back {
+    axis: 0,
+    level_cm: -50.0,
+};
+const ABOVE_A_ROOF: Back = Back {
+    axis: 2,
+    level_cm: 40.0,
+};
+const UNDER_A_FLOOR: Back = Back {
+    axis: 2,
+    level_cm: -20.0,
+};
 const STAIR_SLOPE: f32 = 5.0 / 9.0;
 
 const HAULAGE: [(i32, i32); 40] = [
@@ -209,14 +218,23 @@ impl Normals {
     }
 }
 
-pub(super) fn faced(mesh: &Mesh, behind: [f32; 3]) -> Arc<Mesh> {
+#[derive(Clone, Copy)]
+pub(super) struct Back {
+    pub(super) axis: usize,
+    pub(super) level_cm: f32,
+}
+
+impl Back {
+    fn holds(self, corner: [f32; 3]) -> bool {
+        (corner[self.axis] - self.level_cm).abs() < 0.1
+    }
+}
+
+pub(super) fn faced(mesh: &Mesh, back: Back) -> Arc<Mesh> {
     let mut mesh = mesh.clone();
     for primitive in &mut mesh.primitives {
         let positions = &primitive.positions;
-        let hidden = |corner: &u32| {
-            let at = positions[*corner as usize];
-            (0..3).all(|i| (at[i] - behind[i]).abs() < 0.1)
-        };
+        let hidden = |corner: &u32| back.holds(positions[*corner as usize]);
         primitive.indices = primitive
             .indices
             .chunks_exact(3)
@@ -231,10 +249,10 @@ pub(super) fn faced(mesh: &Mesh, behind: [f32; 3]) -> Arc<Mesh> {
 impl Detail {
     fn without_backs(self) -> Detail {
         Detail {
-            walls: self.walls.map(|mesh| faced(&mesh, BEHIND_A_WALL_CM)),
-            roofs: self.roofs.map(|mesh| faced(&mesh, ABOVE_A_ROOF_CM)),
-            sagging_roof: faced(&self.sagging_roof, ABOVE_A_ROOF_CM),
-            floors: self.floors.map(|mesh| faced(&mesh, UNDER_A_FLOOR_CM)),
+            walls: self.walls.map(|mesh| faced(&mesh, BEHIND_A_WALL)),
+            roofs: self.roofs.map(|mesh| faced(&mesh, ABOVE_A_ROOF)),
+            sagging_roof: faced(&self.sagging_roof, ABOVE_A_ROOF),
+            floors: self.floors.map(|mesh| faced(&mesh, UNDER_A_FLOOR)),
             ..self
         }
     }
@@ -695,15 +713,14 @@ mod tests {
             let backs = detail
                 .walls
                 .iter()
-                .map(|mesh| (mesh, BEHIND_A_WALL_CM))
-                .chain(detail.roofs.iter().map(|mesh| (mesh, ABOVE_A_ROOF_CM)))
-                .chain(detail.floors.iter().map(|mesh| (mesh, UNDER_A_FLOOR_CM)));
-            for (mesh, behind) in backs {
-                assert!(points(mesh).any(|p| (0..3).all(|i| (p[i] - behind[i]).abs() < 0.1)));
+                .map(|mesh| (mesh, BEHIND_A_WALL))
+                .chain(detail.roofs.iter().map(|mesh| (mesh, ABOVE_A_ROOF)))
+                .chain(detail.floors.iter().map(|mesh| (mesh, UNDER_A_FLOOR)));
+            for (mesh, back) in backs {
+                assert!(points(mesh).any(|p| back.holds(p)));
                 for part in &mesh.primitives {
                     for &corner in &part.indices {
-                        let p = part.positions[corner as usize];
-                        assert!((0..3).any(|i| (p[i] - behind[i]).abs() >= 0.1));
+                        assert!(!back.holds(part.positions[corner as usize]));
                     }
                 }
             }

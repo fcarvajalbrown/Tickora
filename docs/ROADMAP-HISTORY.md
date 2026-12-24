@@ -1,6 +1,32 @@
 # Tickora roadmap history
 
-Finished phases, moved from `ROADMAP.md`, newest first.
+Finished work, moved from `ROADMAP.md`, newest first. Up to 0.7.0 a version was called a phase.
+
+## Finished parts of 0.9.0: the mine to play
+
+Status: **Built, version not finished.** The tests and the picture and proof scenarios pass in CI on Windows and Linux (run 51526735126). How it feels to play is Felipe's to judge. What is left is in `ROADMAP.md`. Design in `docs/design/phase-9-playable-mine.md`.
+
+1. The mine lives in the crates `tickora-mine` (rules and look) and `coal-mine` (window and menus); the arena stays the default host.
+2. Game design, layout and tile grid turned into meshes by the generators.
+3. The miner: walk, run, hand lamp; running and the lamp make noise.
+4. The monster: goes to noise, hunts on sight in light.
+5. A generator that burns limited fuel keeps the tunnels lit; the lift needs it running and takes 25 s to come.
+6. Ten scenarios for the mine, two of them with pictures recorded on Windows and Linux.
+7. The way in: lamp room, yard, stair and vault, with a scenario that starts on the surface and wins (`scenarios/mine-surface-win.json`). The way in closing behind the player is on `overnight/merge` and not finished.
+8. A window with menus, settings, sound and saved sessions, built and tested without opening it. The open window is still to be checked by hand.
+
+## Finished parts of 0.8.0: the mine in its best light
+
+Status: **Built, version not finished.** Tests pass in CI on Windows and Linux (run 51526735126, except where another run is named). What is left is in `ROADMAP.md`.
+
+1. Study of the look of Amnesia: The Bunker (`docs/research/bunker-look.md`).
+2. Linear space and HDR: 16-bit float light buffer, Hable's filmic curve, manual exposure, one gamma encode at the end (`docs/design/phase-8-linear-hdr.md`, CI run 40891832875).
+3. Spot lights with gobo textures: HPL3 frustum spots and distance falloff, gobos driven by ticks (`docs/design/phase-8-spot-lights.md`, CI run 40918042503, goldens from 40917327743).
+4. Shadows from spot lights, and specular highlights, with HPL3's shadow filter (`docs/design/phase-8-shadows-specular.md`, CI run 41160246291, goldens from 41158610447).
+5. Normal maps, mipmaps, filtered and anisotropic sampling, used by the mine (`docs/design/phase-8-normal-maps-filtering.md`).
+6. Distance and height fog, beam haze, bloom, film grain seeded per tick, vignette and saturation, used by the mine (`docs/design/phase-8-air.md`).
+7. Exposure areas and fog areas, engine part only (`docs/design/phase-8-exposure-fog-volumes.md`).
+8. Sky and ground light and irradiance probes with their baker, engine part only (`docs/design/phase-8-ambient-probes.md`).
 
 ## Phase 7: audio, 0.7.0
 

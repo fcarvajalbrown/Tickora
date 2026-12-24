@@ -1,0 +1,232 @@
+{
+  "format": "tickora-level 0",
+  "name": "Corner of a cellar",
+  "world": {
+    "ambient": [0.02, 0.022, 0.026],
+    "exposure": 1.5,
+    "fog_color": [0.0035, 0.004, 0.0045],
+    "fog_density": 0.5,
+    "fog_end": 2200,
+    "saturation": 0.85,
+    "vignette": 0.45
+  },
+  "objects": [
+    {
+      "id": "area-ara5",
+      "kind": "area",
+      "name": "By the ladder",
+      "at": [100, 150, 60],
+      "set": {
+        "size": [200, 100, 100]
+      }
+    },
+    {
+      "id": "mesh-blb2",
+      "kind": "mesh",
+      "name": "Bulb",
+      "folder": "Lights",
+      "at": [60, 60, 0],
+      "set": {
+        "mesh": "meshes/bulb.glb"
+      }
+    },
+    {
+      "id": "mesh-brls",
+      "kind": "mesh",
+      "name": "Barrels",
+      "folder": "Props",
+      "at": [-105, -105, 0],
+      "set": {
+        "mesh": "meshes/barrels.glb"
+      }
+    },
+    {
+      "id": "mesh-crts",
+      "kind": "mesh",
+      "name": "Crates",
+      "folder": "Props",
+      "at": [100, -100, 0],
+      "turn": [0, 20, 0],
+      "set": {
+        "mesh": "meshes/crates.glb",
+        "scale": 0.8
+      }
+    },
+    {
+      "id": "mesh-flr1",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [-100, -100, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-flr2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [-100, 100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-flr3",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [100, -100, 0],
+      "turn": [0, 270, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-flr4",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Room",
+      "at": [100, 100, 0],
+      "turn": [0, 360, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-flsk",
+      "kind": "mesh",
+      "name": "Flask",
+      "folder": "Props",
+      "at": [-60, 60, 0],
+      "turn": [0, 35.5, 0],
+      "set": {
+        "mesh": "meshes/flask.glb"
+      }
+    },
+    {
+      "id": "mesh-head",
+      "kind": "mesh",
+      "name": "Head",
+      "folder": "Props",
+      "at": [-60, -20, 125],
+      "turn": [-20, 150, 15],
+      "set": {
+        "mesh": "meshes/creature_head.glb",
+        "scale": 1.25
+      }
+    },
+    {
+      "id": "mesh-lddr",
+      "kind": "mesh",
+      "name": "Ladder",
+      "folder": "Props",
+      "at": [160, 100, 0],
+      "set": {
+        "mesh": "meshes/ladder.glb"
+      }
+    },
+    {
+      "id": "mesh-wal1",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Room",
+      "at": [200, -100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-wal2",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Room",
+      "at": [200, 100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_b.glb"
+      }
+    },
+    {
+      "id": "mesh-wal3",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Room",
+      "at": [-100, -200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_c.glb"
+      }
+    },
+    {
+      "id": "mesh-wal4",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Room",
+      "at": [100, -200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "point_light-cld4",
+      "kind": "point_light",
+      "name": "Cold light",
+      "folder": "Lights",
+      "at": [-150, 150, 60],
+      "set": {
+        "attenuation_radius": 260,
+        "color": [0.5, 0.68, 1],
+        "intensity": 2
+      }
+    },
+    {
+      "id": "prefab-prf7",
+      "kind": "prefab",
+      "at": [150, 150, 160],
+      "set": {
+        "file": "wall_lamp.prefab.json"
+      }
+    },
+    {
+      "id": "spot_light-blb3",
+      "kind": "spot_light",
+      "name": "Lamp under the bulb",
+      "folder": "Lights",
+      "at": [60, 60, 190],
+      "turn": [-90, 0, 0],
+      "set": {
+        "attenuation_radius": 640,
+        "cast_shadows": true,
+        "color": [1, 0.72, 0.4],
+        "falloff_pow": 1.6,
+        "fov": 138,
+        "intensity": 4.6,
+        "shadow_resolution": "medium"
+      }
+    },
+    {
+      "id": "start-str6",
+      "kind": "start",
+      "at": [-150, 30, 0],
+      "turn": [0, -30, 0]
+    },
+    {
+      "id": "tiles-tls8",
+      "kind": "tiles",
+      "at": [-190, -60, 0],
+      "set": {
+        "rows": [
+          "###",
+          "#.#",
+          "###"
+        ]
+      }
+    }
+  ]
+}

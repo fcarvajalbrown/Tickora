@@ -1,0 +1,73 @@
+# tickora-project
+
+A Tickora project as data: the kinds of object a level can hold, the level itself, the file it lives in, and the list of changes with undo. It knows no window, graphics or tool server. The plan is in `docs/design/editor.md`.
+
+## A level file
+
+The same level always gives the same bytes. Objects are sorted by id, settings by name, and a value equal to its default is left out. Places are centimetres and turns are degrees, both kept as whole hundredths, so they reach the simulation without a float.
+
+```rust
+use tickora_core::rng::Rng;
+use tickora_project::{Hundredths, Kinds, Level, Object, Value};
+
+let kinds = Kinds::engine();
+let mut level = Level::new("Cellar");
+let id = level.fresh_id("point_light", &mut Rng::from_seed(7));
+let mut lamp = Object::new(id, "point_light", [420, 150, 198].map(Hundredths::whole));
+lamp.name = "Lamp by the stairs".to_string();
+lamp.set(&kinds, "intensity", Value::Real(4.6)).unwrap();
+level.insert(&kinds, lamp).unwrap();
+
+let text = level.write();
+assert_eq!(Level::read(&kinds, text.as_bytes()), Ok(level));
+```
+
+A file that cannot be read fails with the id of the object at fault. A setting or kind this version does not know is kept, listed by `Level::warnings` and written back as it was.
+
+## Changes and undo
+
+A `Project` holds the levels by file. It hands them out to read only, so every change is a command and lands in one list. A group of commands is one step: if one of them is refused, none happens.
+
+```rust
+use tickora_core::path::AssetPath;
+use tickora_project::{Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Project};
+
+let file = AssetPath::new("levels/cellar.level.json").unwrap();
+let mut project = Project::new(Kinds::engine(), [(file.clone(), Level::new("Cellar"))]).unwrap();
+let before = project.level(&file).unwrap().write();
+
+let id = ObjectId::new("start-k3f9").unwrap();
+let start = Object::new(id.clone(), "start", [Hundredths::ZERO; 3]);
+let place = Command::new(&file, Edit::Create(start));
+project.run(Author::Agent, "Place the start", vec![place.clone()]).unwrap();
+assert!(project.run(Author::Agent, "Place it again", vec![place]).is_err());
+
+assert_eq!(project.undo().unwrap().name(), "Place the start");
+assert_eq!(project.level(&file).unwrap().write(), before);
+project.redo();
+assert!(project.level(&file).unwrap().object(&id).is_some());
+```
+
+Each `Step` has its name, who made it, and for every change the command and the command that takes it back. A step that changes nothing is not kept. The newest 1,000 steps are kept; `Project::keep_steps` sets another number.
+
+## A project folder
+
+`ProjectFolder::open` reads `tickora.json` and every `levels/**/*.level.json` of a folder; `create` starts one where there is no `tickora.json` yet and writes nothing. `save` writes only the levels that differ from what was read, each through a second file that is then renamed, so a crash leaves the old one whole.
+
+- It saves nothing when another program changed one of those files in the meantime.
+- It never deletes a file: a level that was deleted or moved makes it refuse.
+- Links that leave the folder are not followed. `warnings` lists the ones it skipped.
+
+## Kinds
+
+`Kinds::engine()` holds `mesh`, `point_light`, `spot_light`, `area`, `start`, `tiles`, `prefab` and the settings of the world. A game adds its own:
+
+```rust
+use tickora_project::{Kind, Kinds, Type, Unit, Value};
+
+let mut kinds = Kinds::engine();
+let creature = Kind::new("creature", "It hunts by sound")
+    .has("hearing", Type::Real { min: 0.0, max: 10.0 }, Unit::None, Value::Real(1.0), "How well it hears")
+    .unwrap();
+kinds.add(creature).unwrap();
+```

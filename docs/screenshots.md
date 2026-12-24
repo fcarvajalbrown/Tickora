@@ -51,7 +51,7 @@ A second room for shadows and specular (`docs/design/phase-8-shadows-specular.md
   - `unlit` (default for `top`) shows base colour times texture.
 - Perspective frames follow HPL3's linear pipeline (`docs/design/phase-8-linear-hdr.md`). Texture colour is decoded with `pow(c, 2.2)`, lighting goes into a 16-bit float buffer, and one pass at the end writes the 8-bit frame. In `lit` that pass multiplies by the scene's exposure and applies Hable's curve divided by its value at the scene's white point; `unlit` and `wireframe` skip both, so they show authored colour. Last comes the encode, `pow(c, 1 / gamma)`.
 - `gamma` (perspective only, default 2.2) is the display gamma of that encode, a player's monitor setting rather than level data. Goldens are recorded at 2.2. The top view is never decoded or encoded.
-- `shadow_quality` (perspective only, `"low"`, `"medium"` default or `"high"`) is HPL3's graphics setting for shadow edges: HPL3's filters, a bilinear 2x2 at `low`, a 3x3-texel tent at `medium` and a 5x5-texel tent at `high` (both smoothstepped), each texel a soft depth ramp rather than an on/off compare. Each casting spot has its own map of 256, 512 or 1024 texels a side; at most 4 spots cast per frame.
+- `shadow_quality` (perspective only, `"low"`, `"medium"` default or `"high"`) sets how soft shadow edges are, with percentage-closer filtering: a bilinear 2x2 at `low`, a tent 3 texels wide at `medium` and a tent 5 texels wide at `high`. Each casting spot has its own map of 256, 512 or 1024 texels a side; at most 4 spots cast per frame.
   - `wireframe` draws edges: triangle edges in `perspective`, a one-pixel outline in `top`.
   - `lit` on `top` is an error.
 - In the top view an entity is a 4-unit square, red at hp 0 and green at hp 100.
@@ -62,7 +62,7 @@ In the top view shapes snap to whole pixels and there is no anti-aliasing, so th
 
 ## MCP tool
 
-`tickora_screenshot` renders the live simulation of the active host (`--host`). It takes the camera and drawing arguments above, all optional, plus `path` to also write the PNG, relative to the server's working directory.
+`tickora_screenshot` renders the live simulation of the active host (`--host`). It takes the camera and drawing arguments above, all optional, plus `path`, ending in `.png`, to also write the PNG, relative to the server's working directory.
 
 The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 

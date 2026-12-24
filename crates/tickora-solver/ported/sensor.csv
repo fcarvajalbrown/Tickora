@@ -1,0 +1,10 @@
+function,c_function,test,status
+sensor::Sensor::new,,,same
+sensor::SensorHit::default,,,same
+sensor::Visitor::default,,,same
+sensor::destroy_sensor,b3DestroySensor,,same
+sensor::overlap_sensor,b3OverlapSensor,,rewritten
+sensor::overlap_sensors,b3OverlapSensors,,same
+sensor::publish_sensor_events,,,same
+sensor::sensor_accepts_visitor,,,same
+sensor::sensor_task,b3SensorTask,,same

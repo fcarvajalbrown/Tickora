@@ -3,9 +3,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::{
-    AdapterChoice, FORMAT, Frame3, FrameCost, Renderer, TonePipeline, VERTEX_SIZE, check_exposure,
-    check_size, choose_adapter, cost, new_instance, pipeline, stream::Stream, tone_pipeline,
-    vertex_bytes,
+    AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, TonePipeline,
+    VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance, pipeline,
+    stream::Stream, tone_pipeline, vertex_bytes,
 };
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
@@ -82,6 +82,7 @@ struct Painter {
 
 pub struct OffscreenSurface {
     texture: wgpu::Texture,
+    view: wgpu::TextureView,
     width: u32,
     height: u32,
     painter: Painter,
@@ -93,6 +94,7 @@ struct View<'a> {
     view_mode: ViewMode,
     display: &'a Display,
     overlay: &'a [PixelRect],
+    ground: Option<&'a Ground>,
 }
 
 impl WindowSurface {
@@ -112,6 +114,10 @@ impl WindowSurface {
 impl OffscreenSurface {
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+
+    pub fn view(&self) -> &wgpu::TextureView {
+        &self.view
     }
 
     pub fn cached_textures(&self) -> usize {
@@ -139,7 +145,10 @@ impl Renderer {
             Box::new(move || target.clone().into());
         let surface = create_surface(&instance, target())?;
         let adapter = choose_adapter(&instance, choice, Some(&surface))?;
-        let renderer = Renderer::with_adapter(&adapter)?;
+        let renderer = Renderer::on_device(&GraphicsDevice::on_adapter(
+            instance.clone(),
+            adapter.clone(),
+        )?);
         let size = surface_size(width, height);
         let (first_width, first_height) = size.unwrap_or((MIN_SIZE, MIN_SIZE));
         let capabilities = surface.get_capabilities(&adapter);
@@ -247,7 +256,7 @@ impl Renderer {
         let Some(Acquired { texture, stale }) = window.acquired.take() else {
             return Ok(Presented::Skipped);
         };
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let view = texture
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -261,6 +270,7 @@ impl Renderer {
                 view_mode,
                 display,
                 overlay,
+                ground: None,
             },
         )?;
         let start = Instant::now();
@@ -275,19 +285,42 @@ impl Renderer {
 
     pub fn offscreen(&self, width: u32, height: u32) -> Result<OffscreenSurface, String> {
         check_size(width, height)?;
-        let texture = self.target(
-            "tickora offscreen window",
-            FORMAT,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            width,
-            height,
-        );
+        let (texture, view) = self.offscreen_target(width, height);
         Ok(OffscreenSurface {
             texture,
+            view,
             width,
             height,
             painter: self.painter(FORMAT),
         })
+    }
+
+    pub fn resize_offscreen(
+        &self,
+        surface: &mut OffscreenSurface,
+        width: u32,
+        height: u32,
+    ) -> Result<(), String> {
+        check_size(width, height)?;
+        if surface.size() != (width, height) {
+            (surface.texture, surface.view) = self.offscreen_target(width, height);
+            (surface.width, surface.height) = (width, height);
+        }
+        Ok(())
+    }
+
+    fn offscreen_target(&self, width: u32, height: u32) -> (wgpu::Texture, wgpu::TextureView) {
+        let texture = self.target(
+            "tickora offscreen window",
+            FORMAT,
+            wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::TEXTURE_BINDING,
+            width,
+            height,
+        );
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        (texture, view)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -300,23 +333,50 @@ impl Renderer {
         display: &Display,
         overlay: &[PixelRect],
     ) -> Result<(), String> {
-        check_exposure(scene, display)?;
-        let _frame = self.lock_frame();
-        let view = target
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        self.paint(
-            &mut target.painter,
-            &view,
-            (target.width, target.height),
+        let _frame = self.graphics.lock_frame();
+        self.paint_offscreen(
+            target,
             View {
                 scene,
                 camera,
                 view_mode,
                 display,
                 overlay,
+                ground: None,
             },
         )?;
+        self.wait_for(target)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn submit3(
+        &self,
+        target: &mut OffscreenSurface,
+        scene: &Scene3,
+        camera: &PerspectiveCamera,
+        view_mode: ViewMode,
+        display: &Display,
+        ground: Option<&Ground>,
+    ) -> Result<(), String> {
+        let _frame = self.graphics.lock_frame();
+        self.paint_offscreen(
+            target,
+            View {
+                scene,
+                camera,
+                view_mode,
+                display,
+                overlay: &[],
+                ground,
+            },
+        )?;
+        if self.graphics.software() {
+            return self.wait_for(target);
+        }
+        Ok(())
+    }
+
+    fn wait_for(&self, target: &mut OffscreenSurface) -> Result<(), String> {
         let start = Instant::now();
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
@@ -325,8 +385,14 @@ impl Renderer {
         Ok(())
     }
 
+    fn paint_offscreen(&self, target: &mut OffscreenSurface, view: View<'_>) -> Result<(), String> {
+        check_exposure(view.scene, view.display)?;
+        let size = target.size();
+        self.paint(&mut target.painter, &target.view, size, view)
+    }
+
     pub fn read_offscreen(&self, target: &OffscreenSurface) -> Result<Image, String> {
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -389,6 +455,7 @@ impl Renderer {
                 height,
                 output,
                 tone,
+                ground: view.ground,
                 cost,
             },
             &mut |albedo, normal| {
@@ -499,7 +566,7 @@ impl Renderer {
         display: &Display,
     ) -> Result<(), String> {
         check_exposure(scene, display)?;
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let hidden = self.target(
             "tickora preload",
             painter.format,
@@ -517,6 +584,7 @@ impl Renderer {
                 view_mode: ViewMode::Lit,
                 display,
                 overlay: &[],
+                ground: None,
             },
         )?;
         for cached in painter.textures.values_mut() {

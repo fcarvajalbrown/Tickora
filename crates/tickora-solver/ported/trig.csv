@@ -1,0 +1,16 @@
+function,c_function,test,status
+trig::atan2,fixAtan2,tests/maths.rs,rewritten
+trig::compute_cos_sin,fixComputeCosSin,tests/maths.rs,rewritten
+trig::cos,fixCos,tests/maths.rs,rewritten
+trig::exp2,fixExp2,tests/maths.rs,rewritten
+trig::log2,fixLog2,tests/maths.rs,rewritten
+trig::normalize_component30,fixNormalizeComponent30,,rewritten
+trig::pow,fixPow,tests/maths.rs,rewritten
+trig::q32_div,fixQ32Div,,rewritten
+trig::q32_mul,fixQ32Mul,,rewritten
+trig::q32_sqrt,fixQ32Sqrt,,rewritten
+trig::q32_to_real,fixQ32ToFix,,rewritten
+trig::sin,fixSin,tests/maths.rs,rewritten
+trig::smooth_critically_damped,fixSmoothCriticallyDamped,tests/maths.rs,rewritten
+trig::smooth_critically_damped_up_down,fixSmoothCriticallyDampedUpDown,tests/maths.rs,rewritten
+trig::unwind_angle,fixUnwindAngle,tests/maths.rs,rewritten

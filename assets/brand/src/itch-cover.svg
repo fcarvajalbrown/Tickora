@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 630 500" role="img">
+  <title>El Chiflón del Diablo, made with Tickora</title>
+  <defs><linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#1C1B1A" stop-opacity="0"/><stop offset=".8" stop-color="#1C1B1A"/></linearGradient></defs>
+  <image href="../press/screens/mine-mouth.jpg" x="-165" y="-70" width="960" height="540" preserveAspectRatio="xMidYMid slice"/>
+  <rect width="630" height="500" fill="url(#shade)"/>
+  <text x="36" y="392" font-family="Special Elite" font-size="62" fill="#F5F1E6">El Chiflón</text>
+  <text x="36" y="454" font-family="Special Elite" font-size="62" fill="#F5F1E6">del Diablo</text>
+  <g transform="translate(538 404) scale(.22)">{mark}</g>
+</svg>

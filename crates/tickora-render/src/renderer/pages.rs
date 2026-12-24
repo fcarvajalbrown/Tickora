@@ -3,7 +3,7 @@ use std::ops::Range;
 use super::cost::{self, FrameCost};
 
 const PAGE_BYTES: u64 = 16 << 20;
-const BUDGET_BYTES: u64 = 64 << 20;
+const BUDGET_BYTES: u64 = 512 << 20;
 
 struct Space {
     free: Vec<Range<u64>>,

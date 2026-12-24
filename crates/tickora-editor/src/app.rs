@@ -1,0 +1,731 @@
+use egui::accesskit::Role;
+use egui::{
+    Align, Button, Color32, Context, Frame, Id, Key, KeyboardShortcut, Layout as Flow, MenuBar,
+    Modal, Modifiers, Panel as Bar, Rect, RichText, Ui, UiBuilder, ViewportCommand, pos2, vec2,
+};
+use egui_dock::{DockArea, DockState};
+use tickora_project::{Author, Command, ObjectId};
+
+use crate::canvas::Graphics;
+use crate::deeds::{self, Deed};
+use crate::details::Details;
+use crate::dock::{self, Panels};
+use crate::fields::Target;
+use crate::layout::{Layout, LayoutFile, WindowPlace};
+use crate::look;
+use crate::open::OpenProject;
+use crate::outliner::Outliner;
+use crate::panel::{NOT_BUILT, Panel};
+use crate::selection::Selection;
+use crate::tools::{Group, Tool, Tools};
+use crate::view::View;
+
+const QUIET_BEFORE_SAVING: f64 = 0.5;
+const SHIFT_COMMAND: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+const SAVE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
+const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
+const REDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
+const COPY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::D);
+const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
+const DROP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::End);
+const COPIED_ASIDE_CM: f64 = 10.0;
+const LIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num4);
+const UNLIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num3);
+const REDO_TOO: KeyboardShortcut = KeyboardShortcut::new(SHIFT_COMMAND, Key::Z);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Act {
+    Save,
+    Undo,
+    Redo,
+    Copy,
+    Delete,
+    Drop,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tray {
+    File,
+    History,
+    Tools(Group),
+    Play,
+}
+
+const TRAYS: [Tray; 7] = [
+    Tray::File,
+    Tray::History,
+    Tray::Tools(Group::Handles),
+    Tray::Tools(Group::Axes),
+    Tray::Tools(Group::Steps),
+    Tray::Tools(Group::Shown),
+    Tray::Play,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leaving {
+    No,
+    Asking,
+    Yes,
+}
+
+enum Said {
+    Done(String),
+    Failed(String),
+}
+
+pub struct EditorApp {
+    context: Context,
+    dock: DockState<Panel>,
+    window: WindowPlace,
+    file: LayoutFile,
+    seen: Layout,
+    changed_at: f64,
+    view: View,
+    outliner: Outliner,
+    details: Details,
+    selection: Selection,
+    tools: Tools,
+    project: Option<OpenProject>,
+    said: Option<Said>,
+    leaving: Leaving,
+    tray_widths: [f32; TRAYS.len()],
+}
+
+impl EditorApp {
+    pub fn new(context: &Context, file: LayoutFile) -> EditorApp {
+        look::apply(context);
+        let layout = file.kept().clone();
+        EditorApp {
+            context: context.clone(),
+            dock: dock::from_layout(&layout),
+            window: layout.window,
+            seen: layout,
+            file,
+            changed_at: 0.0,
+            view: View::default(),
+            outliner: Outliner::default(),
+            details: Details::default(),
+            selection: Selection::default(),
+            tools: Tools::default(),
+            project: None,
+            said: None,
+            leaving: Leaving::No,
+            tray_widths: [0.0; TRAYS.len()],
+        }
+    }
+
+    pub fn with_graphics(mut self, graphics: Graphics) -> EditorApp {
+        self.view = View::with_graphics(graphics);
+        self
+    }
+
+    pub fn with_project(mut self, project: Option<OpenProject>) -> EditorApp {
+        self.project = project;
+        self.view.forget_level();
+        self.outliner.forget_level();
+        self.details = Details::default();
+        self.selection = Selection::default();
+        self
+    }
+
+    pub fn selected(&self) -> Option<&Target> {
+        self.selection.main()
+    }
+
+    pub fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    pub fn tools(&self) -> &Tools {
+        &self.tools
+    }
+
+    pub fn tools_mut(&mut self) -> &mut Tools {
+        &mut self.tools
+    }
+
+    pub fn select(&mut self, target: Option<Target>) {
+        self.selection = Selection::only(target);
+    }
+
+    pub fn select_all(&mut self, ids: &[ObjectId]) {
+        self.selection = Selection::of(ids.iter().cloned());
+    }
+
+    pub fn view(&self) -> &View {
+        &self.view
+    }
+
+    pub fn view_mut(&mut self) -> &mut View {
+        &mut self.view
+    }
+
+    pub fn project(&self) -> Option<&OpenProject> {
+        self.project.as_ref()
+    }
+
+    pub fn project_mut(&mut self) -> Option<&mut OpenProject> {
+        self.project.as_mut()
+    }
+
+    pub fn layout(&self) -> Layout {
+        dock::to_layout(&self.context, &self.dock, self.window)
+    }
+
+    pub fn is_open(&self, panel: Panel) -> bool {
+        self.dock.find_tab(&panel).is_some()
+    }
+
+    pub fn open(&mut self, panel: Panel) {
+        if !self.is_open(panel) {
+            self.dock = dock::from_layout(&self.layout().with(panel));
+        }
+    }
+
+    pub fn close(&mut self, panel: Panel) {
+        if let Some(place) = self.dock.find_tab(&panel) {
+            self.dock.remove_tab(place);
+        }
+    }
+
+    pub fn reset_layout(&mut self) {
+        self.dock = dock::from_layout(&Layout::default());
+    }
+
+    pub fn show(&mut self, ui: &mut Ui) {
+        let typed = self.shortcut(ui.ctx());
+        let chosen = self.menus(ui);
+        let pressed = self.toolbar(ui);
+        if let Some(act) = typed.or(chosen).or(pressed) {
+            self.act(act);
+        }
+        self.status(ui);
+        let style = look::dock(ui.style());
+        self.view.begin();
+        DockArea::new(&mut self.dock)
+            .style(style)
+            .show_leaf_close_all_buttons(false)
+            .show_leaf_collapse_buttons(false)
+            .show_inside(
+                ui,
+                &mut Panels {
+                    view: &mut self.view,
+                    outliner: &mut self.outliner,
+                    details: &mut self.details,
+                    selection: &mut self.selection,
+                    tools: &self.tools,
+                    project: self.project.as_ref(),
+                },
+            );
+        self.view.end(ui.ctx(), &mut self.selection);
+        self.settle(ui.ctx());
+        self.leave(ui.ctx());
+        self.watch_window(ui.ctx());
+        self.keep_layout(ui.ctx());
+    }
+
+    fn settle(&mut self, context: &Context) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        let before = (project.revision(), project.previews());
+        self.details.end(context, project);
+        if project.revision() != before.0 {
+            self.said = None;
+        }
+        if let Some(deed) = self.view.take_deed() {
+            self.said = run(project, deed).err().map(Said::Failed);
+        }
+        let shown = match self.view.dragged() {
+            Some(edits) => Some(edits).filter(|edits| !edits.is_empty()),
+            None => self.details.preview(),
+        };
+        match shown {
+            Some(edits) => {
+                if let Err(reason) = project.preview(edits) {
+                    self.details.refuse(reason.to_string());
+                }
+            }
+            None => project.stop_preview(),
+        }
+        if (project.revision(), project.previews()) != before {
+            context.request_repaint();
+        }
+    }
+
+    fn choose_tool(&mut self, context: &Context) {
+        context.input_mut(|input| {
+            for tool in Tool::ALL {
+                if input.consume_key(Modifiers::NONE, tool.key()) {
+                    self.tools.tool = tool;
+                }
+            }
+            if input.consume_key(Modifiers::NONE, Key::G) {
+                self.tools.icons = !self.tools.icons;
+            }
+            if input.consume_shortcut(&LIT) {
+                self.tools.unlit = false;
+            }
+            if input.consume_shortcut(&UNLIT) {
+                self.tools.unlit = true;
+            }
+        });
+    }
+
+    fn shortcut(&mut self, context: &Context) -> Option<Act> {
+        let busy = self.view.flying_speed().is_some() || self.view.is_dragging();
+        if self.leaving == Leaving::Asking || busy {
+            return None;
+        }
+        let writing = context.text_edit_focused();
+        if !writing && self.project.is_some() {
+            self.choose_tool(context);
+        }
+        context.input_mut(|input| {
+            if input.consume_shortcut(&SAVE) {
+                Some(Act::Save)
+            } else if writing {
+                None
+            } else if input.consume_shortcut(&REDO_TOO) || input.consume_shortcut(&REDO) {
+                Some(Act::Redo)
+            } else if input.consume_shortcut(&UNDO) {
+                Some(Act::Undo)
+            } else if input.consume_shortcut(&COPY) {
+                Some(Act::Copy)
+            } else if input.consume_shortcut(&DELETE) {
+                Some(Act::Delete)
+            } else if input.consume_shortcut(&DROP) {
+                Some(Act::Drop)
+            } else {
+                None
+            }
+        })
+    }
+
+    fn act(&mut self, act: Act) -> bool {
+        let Some(project) = &mut self.project else {
+            return false;
+        };
+        self.details.forget_refusal();
+        if !self.details.finish(project) {
+            return false;
+        }
+        let said = match act {
+            Act::Save => match project.save() {
+                Ok(files) => files.first().map(|first| match files.len() {
+                    1 => Said::Done(format!("Saved {first}")),
+                    count => Said::Done(format!("Saved {count} files")),
+                }),
+                Err(reason) => Some(Said::Failed(reason)),
+            },
+            Act::Undo => project
+                .undo()
+                .map(|step| Said::Done(format!("Undone: {}", step.name()))),
+            Act::Redo => project
+                .redo()
+                .map(|step| Said::Done(format!("Done again: {}", step.name()))),
+            Act::Copy | Act::Delete | Act::Drop => {
+                let Some(level) = project.level() else {
+                    return false;
+                };
+                let objects = deeds::chosen(&self.selection, level);
+                if objects.is_empty() {
+                    return false;
+                }
+                let mut selection = self.selection.clone();
+                let deed = match act {
+                    Act::Copy => {
+                        let place = self.tools.place;
+                        let aside = if place.on {
+                            place.step
+                        } else {
+                            COPIED_ASIDE_CM
+                        };
+                        let (deed, copies) = deeds::copy(&objects, level, aside);
+                        selection = copies;
+                        Ok(deed)
+                    }
+                    Act::Delete => Ok(deeds::delete(&objects)),
+                    _ => deeds::drop_to_floor(&objects, project),
+                };
+                match deed.and_then(|deed| run(project, deed)) {
+                    Ok(done) => {
+                        self.selection = selection;
+                        done.map(Said::Done)
+                    }
+                    Err(reason) => Some(Said::Failed(reason)),
+                }
+            }
+        };
+        self.said = said;
+        !matches!(self.said, Some(Said::Failed(_)))
+    }
+
+    fn can(&self, act: Act) -> Result<String, &'static str> {
+        let project = self.project.as_ref().ok_or("No project is open")?;
+        let changing = self.details.is_changing();
+        match act {
+            Act::Save if changing || project.has_unsaved_changes() => Ok("Save".to_string()),
+            Act::Save => Err("Everything is saved"),
+            Act::Undo if changing => Ok("Undo".to_string()),
+            Act::Undo => match project.project().done().next_back() {
+                Some(step) => Ok(format!("Undo: {}", step.name())),
+                None => Err("There is nothing to undo"),
+            },
+            Act::Redo => match project.project().undone().next() {
+                Some(step) => Ok(format!("Redo: {}", step.name())),
+                None => Err("There is nothing to redo"),
+            },
+            Act::Copy | Act::Delete | Act::Drop => {
+                let level = project.level().ok_or("No level is open")?;
+                match self.selection.objects(level).next() {
+                    Some(_) => Ok(name(act).to_string()),
+                    None => Err("Nothing is selected"),
+                }
+            }
+        }
+    }
+
+    fn button(&self, ui: &mut Ui, act: Act, in_menu: bool) -> bool {
+        let keys = match act {
+            Act::Save => SAVE,
+            Act::Undo => UNDO,
+            Act::Redo => REDO,
+            Act::Copy => COPY,
+            Act::Delete => DELETE,
+            Act::Drop => DROP,
+        };
+        let keys = ui.ctx().format_shortcut(&keys);
+        let can = self.can(act);
+        let mut button = Button::new(name(act));
+        if in_menu {
+            button = button.shortcut_text(keys.clone());
+        }
+        let response = ui.add_enabled(can.is_ok(), button);
+        match can {
+            Ok(about) => response.on_hover_text(format!("{about} ({keys})")),
+            Err(reason) => response.on_disabled_hover_text(reason),
+        }
+        .clicked()
+    }
+
+    fn menus(&mut self, ui: &mut Ui) -> Option<Act> {
+        let mut chosen = None;
+        Bar::top("menus")
+            .exact_size(look::MENU_HEIGHT)
+            .show_separator_line(false)
+            .frame(look::bar(look::RECESS))
+            .show(ui, |ui| {
+                MenuBar::new().ui(ui, |ui| {
+                    ui.menu_button("File", |ui| {
+                        if self.button(ui, Act::Save, true) {
+                            chosen = Some(Act::Save);
+                        }
+                        ui.separator();
+                        if ui.button("Exit").clicked() {
+                            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+                        }
+                    });
+                    ui.menu_button("Edit", |ui| {
+                        for act in [Act::Undo, Act::Redo] {
+                            if self.button(ui, act, true) {
+                                chosen = Some(act);
+                            }
+                        }
+                        ui.separator();
+                        for act in [Act::Copy, Act::Delete, Act::Drop] {
+                            if self.button(ui, act, true) {
+                                chosen = Some(act);
+                            }
+                        }
+                    });
+                    ui.menu_button("Window", |ui| self.window_menu(ui));
+                    ui.menu_button("Help", |ui| {
+                        ui.label(concat!("Tickora ", env!("CARGO_PKG_VERSION")));
+                    });
+                });
+            });
+        chosen
+    }
+
+    fn leave(&mut self, context: &Context) {
+        let wants_to = context.input(|input| input.viewport().close_requested());
+        if wants_to && self.leaving != Leaving::Yes {
+            let unsaved = match &mut self.project {
+                Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
+                None => false,
+            };
+            if !unsaved {
+                return;
+            }
+            context.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.leaving = Leaving::Asking;
+        }
+        if self.leaving != Leaving::Asking {
+            return;
+        }
+        let mut next = Leaving::Asking;
+        let asked = Modal::new(Id::unique("leaving")).show(context, |ui| {
+            ui.set_width(look::QUESTION_WIDTH);
+            ui.strong("Save the changes before leaving?");
+            ui.label("Without saving, they are lost.");
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button("Save and Leave").clicked() {
+                    let saved = self.act(Act::Save);
+                    next = if saved { Leaving::Yes } else { Leaving::No };
+                }
+                if ui.button("Leave Without Saving").clicked() {
+                    next = Leaving::Yes;
+                }
+                if ui.button("Stay").clicked() {
+                    next = Leaving::No;
+                }
+            });
+        });
+        if asked.should_close() && next == Leaving::Asking {
+            next = Leaving::No;
+        }
+        self.leaving = next;
+        if next == Leaving::Yes {
+            context.send_viewport_cmd(ViewportCommand::Close);
+        }
+    }
+
+    fn tray_rows(&self, room: f32) -> Vec<Vec<usize>> {
+        let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+        let mut left = room;
+        for (tray, width) in self.tray_widths.iter().enumerate() {
+            if *width > left && rows.last().is_some_and(|row| !row.is_empty()) {
+                rows.push(Vec::new());
+                left = room;
+            }
+            left -= width + look::BETWEEN_TRAYS;
+            rows.last_mut().expect("there is a row").push(tray);
+        }
+        rows
+    }
+
+    fn tray(&mut self, ui: &mut Ui, tray: Tray) -> Option<Act> {
+        let acts: &[Act] = match tray {
+            Tray::File => &[Act::Save],
+            Tray::History => &[Act::Undo, Act::Redo],
+            Tray::Tools(group) => {
+                self.tools.show(ui, group);
+                &[]
+            }
+            Tray::Play => {
+                for name in ["Play", "Stop"] {
+                    ui.add_enabled(false, Button::new(name))
+                        .on_disabled_hover_text(NOT_BUILT);
+                }
+                &[]
+            }
+        };
+        let mut pressed = None;
+        for act in acts {
+            if self.button(ui, *act, false) {
+                pressed = Some(*act);
+            }
+        }
+        pressed
+    }
+
+    fn toolbar(&mut self, ui: &mut Ui) -> Option<Act> {
+        let mut pressed = None;
+        let bar = look::bar(look::PANEL);
+        let rows = self.tray_rows(ui.available_width() - bar.inner_margin.sum().x);
+        let widths = self.tray_widths;
+        Bar::top("toolbar")
+            .exact_size(look::TOOLBAR_HEIGHT * rows.len() as f32)
+            .show_separator_line(false)
+            .frame(bar)
+            .show(ui, |ui| {
+                let place = ui.max_rect();
+                ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+                    node.set_role(Role::Toolbar);
+                    node.set_label("Toolbar");
+                    node.set_bounds(egui::accesskit::Rect {
+                        x0: place.left().into(),
+                        y0: place.top().into(),
+                        x1: place.right().into(),
+                        y1: place.bottom().into(),
+                    });
+                });
+                for (at, row) in rows.iter().enumerate() {
+                    let top = place.top() + look::TOOLBAR_HEIGHT * at as f32;
+                    let mut left = place.left();
+                    for (nth, tray) in row.iter().enumerate() {
+                        if nth > 0 {
+                            let middle = left - look::BETWEEN_TRAYS / 2.0;
+                            let line = ui.visuals().widgets.noninteractive.bg_stroke;
+                            let ends = (top + 8.0)..=(top + look::TOOLBAR_HEIGHT - 8.0);
+                            ui.painter().vline(middle, ends, line);
+                        }
+                        let room = Rect::from_min_size(
+                            pos2(left, top),
+                            vec2(f32::INFINITY, look::TOOLBAR_HEIGHT),
+                        );
+                        let flow = Flow::left_to_right(Align::Center);
+                        let builder = UiBuilder::new().id_salt(tray).max_rect(room).layout(flow);
+                        let mut inside = ui.new_child(builder);
+                        pressed = self.tray(&mut inside, TRAYS[*tray]).or(pressed);
+                        let width = inside.min_rect().width().ceil();
+                        self.tray_widths[*tray] = width;
+                        left += width + look::BETWEEN_TRAYS;
+                    }
+                }
+            });
+        if self.tray_widths != widths {
+            ui.ctx().request_discard("the toolbar has new widths");
+            ui.ctx().request_repaint();
+        }
+        Bar::top("seam")
+            .exact_size(1.0)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(look::GAP))
+            .show(ui, |_| {});
+        pressed
+    }
+
+    fn window_menu(&mut self, ui: &mut Ui) {
+        for panel in Panel::ALL {
+            let mut open = self.is_open(panel);
+            if ui.checkbox(&mut open, panel.name()).clicked() {
+                if open {
+                    self.open(panel);
+                } else {
+                    self.close(panel);
+                }
+                ui.close();
+            }
+        }
+        ui.separator();
+        if ui.button("Reset Layout").clicked() {
+            self.reset_layout();
+        }
+    }
+
+    fn status(&self, ui: &mut Ui) {
+        Bar::bottom("status")
+            .exact_size(look::STATUS_HEIGHT)
+            .show_separator_line(false)
+            .frame(look::bar(look::RECESS))
+            .show(ui, |ui| {
+                ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
+                    let warn = ui.visuals().warn_fg_color;
+                    let mut warnings = self.warnings();
+                    match (self.message(warn), self.file.problem()) {
+                        (Some(message), problem) => {
+                            warnings.extend(problem.map(str::to_string));
+                            ui.label(message);
+                        }
+                        (None, Some(problem)) => {
+                            ui.colored_label(warn, problem);
+                        }
+                        (None, None) if warnings.is_empty() => {
+                            ui.weak("Ready");
+                        }
+                        (None, None) => {}
+                    }
+                    if !warnings.is_empty() {
+                        let count = match warnings.len() {
+                            1 => "1 warning".to_string(),
+                            count => format!("{count} warnings"),
+                        };
+                        ui.colored_label(warn, count)
+                            .on_hover_text(warnings.join("\n"));
+                    }
+                });
+            });
+    }
+
+    fn message(&self, warn: Color32) -> Option<RichText> {
+        if let Some(speed) = self.view.flying_speed() {
+            let speed = format!("Camera speed {:.1} m/s", speed / 100.0);
+            return Some(RichText::new(speed).weak());
+        }
+        let says = self.view.says().map(RichText::new);
+        if says.is_some() && self.view.is_dragging() {
+            return says;
+        }
+        if let Some(reason) = self.details.refused() {
+            return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
+        }
+        match &self.said {
+            Some(Said::Failed(reason)) => Some(RichText::new(reason).color(warn)),
+            Some(Said::Done(what)) => says.or(Some(RichText::new(what).weak())),
+            None => says,
+        }
+    }
+
+    fn warnings(&self) -> Vec<String> {
+        let project = self.project.iter().flat_map(OpenProject::warnings);
+        let level = self.view.warnings().iter().map(ToString::to_string);
+        project.chain(level).collect()
+    }
+
+    fn watch_window(&mut self, context: &Context) {
+        context.input(|input| {
+            let window = input.viewport();
+            if window.minimized == Some(true) || window.fullscreen == Some(true) {
+                return;
+            }
+            if let Some(maximized) = window.maximized {
+                self.window.maximized = maximized;
+                if let (false, Some(inside)) = (maximized, window.inner_rect) {
+                    self.window.size = inside.size().round().into();
+                }
+            }
+        });
+    }
+
+    fn keep_layout(&mut self, context: &Context) {
+        let (now, held) = context.input(|input| (input.time, input.pointer.any_down()));
+        let layout = self.layout();
+        if layout != self.seen {
+            self.seen = layout;
+            self.changed_at = now;
+        }
+        if self.seen == *self.file.kept() {
+            return;
+        }
+        let quiet = now - self.changed_at;
+        if held || quiet < QUIET_BEFORE_SAVING {
+            context.request_repaint_after_secs((QUIET_BEFORE_SAVING - quiet).max(0.1) as f32);
+        } else {
+            self.file.keep(&self.seen);
+        }
+    }
+}
+
+fn name(act: Act) -> &'static str {
+    match act {
+        Act::Save => "Save",
+        Act::Undo => "Undo",
+        Act::Redo => "Redo",
+        Act::Copy => "Copy",
+        Act::Delete => "Delete",
+        Act::Drop => "Drop to Floor",
+    }
+}
+
+fn run(project: &mut OpenProject, deed: Deed) -> Result<Option<String>, String> {
+    let file = project.file().clone();
+    let commands = deed.edits.into_iter();
+    let commands = commands.map(|edit| Command::new(&file, edit)).collect();
+    project
+        .run(Author::Person, &deed.name, commands)
+        .map(|step| step.map(|step| step.name().to_string()))
+        .map_err(|refusal| refusal.error.to_string())
+}
+
+impl eframe::App for EditorApp {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.show(ui);
+    }
+
+    fn on_exit(&mut self) {
+        self.file.keep(&self.seen);
+    }
+}

@@ -217,7 +217,7 @@ impl Gait {
     }
 
     fn walk(&mut self) {
-        for paw in 0..4 {
+        for (paw, lift) in PAW_LIFT.into_iter().enumerate() {
             let phase = self.current.phase(paw);
             let front = DUTY * CYCLE_CM / 2.0;
             if phase < DUTY {
@@ -235,20 +235,20 @@ impl Gait {
                 self.current.paws[paw] = [
                     mix(from[0], land[0], along),
                     mix(from[1], land[1], along),
-                    PAW_LIFT[paw] * (PI * along).sin(),
+                    lift * (PI * along).sin(),
                 ];
             }
         }
     }
 
     fn settle(&mut self) {
-        for paw in 0..4 {
+        for (paw, lift) in PAW_LIFT.into_iter().enumerate() {
             let home = self.current.home(paw);
             let at = &mut self.current.paws[paw];
             let off = (home[0] - at[0]).hypot(home[1] - at[1]);
             at[0] = mix(at[0], home[0], SETTLE);
             at[1] = mix(at[1], home[1], SETTLE);
-            at[2] = (off * 0.2).min(PAW_LIFT[paw] * 0.6);
+            at[2] = (off * 0.2).min(lift * 0.6);
             self.planted[paw] = [at[0], at[1], 0.0];
             self.swinging[paw] = false;
         }

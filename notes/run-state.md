@@ -1,36 +1,48 @@
 # Run state (read after any compaction)
 
-Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4. All of Felipe's answers are in `docs/research/engine-1.0-answers.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
+Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game worth 5 USD. Felipe's answers are in `docs/research/engine-1.0-answers.md`, the choices made for him in `notes/overnight-decisions.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
 
-Felipe is away playing. He gave full liberty: launch agents and workflows without asking, merge and push to main when checks are green, take the recommended option and log it in `notes/overnight-decisions.md`. The README and brand branch wait for his eyes before main. ADRs, tags, releases, licence, project name and moving the mine to physics wait for him too.
+Felipe is asleep and wants the work to go on ("Wrong stop, I meant"). He allows pushing and merging without asking.
 
-Next step: read the reviews of workflow `wwqflg9li` (finished; dressing and events), audit, fix what is open, merge both, re-record mine goldens on Windows and Linux.
+Next step: task `bj22comsr` moves `main` to e08131b (editor steps 1 to 5) when CI is green. Then wait for a workflow below, audit it, merge it. The worktrees `dressing`, `events`, `package`, `ssao` and `brand` are merged; look through their ignored `work/` and `target/` before removing them.
 
-Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided. `docs/research/five-dollar-game.md` is still to be written: Steam's review service redirects to the home page, so playtimes are not measured; `tools/steam_compare` is unfinished for that reason.
+Disk: C: had 6 GB free, now 20 GB after deleting compiled output of finished work. Check `df -h /c` before starting builds; delete only compiled output.
 
-## Then, in order
-
-1. Brand: branch `overnight/brand` (43e3dd9), files and README looked at, images not yet. Look at each image, open them for Felipe with paint.net after asking, then ask his choices: typeface (Barlow Condensed recommended), brand line "The canary goes in first", itch.io images with the game's title, `fonttools`, GitHub description and topics. Fix: the README image text says "built with coding agents"; Felipe wants people and agents alike. Then merge.
-2. When Felipe says he is ready: a separate set of questions on the ROADMAP order. Micro steps, three SemVer numbers, versions 1.0.0, 1.5.0, 2.0.0, 3.0.0. Read the `new-project-docs` skill first. The PRD line against an editor must change.
-3. Show Felipe the choices agents made alone (`notes/overnight-decisions.md`, last sections) through the UI.
+Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above (`LICENSING.md`). Chosen by Felipe.
 
 ## Running
 
-| What | Where | When it ends |
+| Workflow | Where | When it ends |
 | --- | --- | --- |
-| Agent: physics steps 1 to 3 (numbers done) | `work/trees/solver`, `overnight/solver` | Audit diff, rerun tests, merge, then steps 4 to 6 one by one, then 7 to 17 in parallel |
-| Agents: game ideas | `docs/research/chiflon-game-idea.md`, `docs/research/lighthouse-game-idea.md` | Audit, then Felipe decides the open questions |
-| FINISHED, not merged: workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
-| Workflow `wpc71r89z` (wf_2ccd8479-05a) | `work/trees/ssao`, `work/trees/package` | Same |
-| Task `bletcnanh`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
+| `wj993nbb8` (wf_cb9386b9-f2e): mine bots, generator noise, crank, pickaxe, props, throwing, keep-or-remove test | `work/trees/mine-tools` | Audit, look at pictures, merge, goldens on both systems |
+| FINISHED, audited, figures of the lighthouse repaired: both pitch demos, ready in `C:/Projects/Tickora/play/` with a `PITCH.html` each | branches `overnight/pitch-mine`, `overnight/pitch-lighthouse` | Felipe plays both, then ask through the UI which one becomes the game. Neither has been played by hand, heard, or measured on a quiet computer |
+| Physics steps 1 to 18: audited and merged into `overnight/merge` (59d3ea5). Felipe: go on with our port | `work/trees/solver` | Steps 19 to 21, then 22 on; Linux check |
+| Agent: mouse in the 3D view, right-click menus, About, every dead control (Felipe's list) | `work/trees/editor-view` | Audit, merge into `overnight/editor` once steps 10 to 15 end |
+| Agent: terminal panel, step 17 | `work/trees/editor-terminal` | The same |
+| Two agents in the role of a publisher play both demos by hand | `work/audits/greenlight.md`, `work/audits/craft.md` | Read both, fix the demos, then Felipe picks |
+| Workflow `tickora-editor-steps-10-15`: look, content browser, games without a window, two first levels, Play; review, fix. Steps 1 to 9 and Rust 1.96 are audited and merged into `overnight/merge` (93b0ba6), not on `main` yet | `work/trees/editor`, `work/trees/editor-app` | Audit, look at the pictures, merge, then steps 16 to 18 |
+| Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
+| Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
+| Three creatures: done, pictures looked at, not merged, 5 poses each, 16 to 97 thin triangles a pose, frame time not measured | `work/trees/creatures`, `notes/open-questions.md` 1.0 | Felipe picks; then put it into the mine after the mine tools, with sounds and frame time |
+| Open choices for Felipe: 36 questions and 75 details to accept together. `overnight/mine-tools` and `overnight/pitch-mine` are still to be added | `notes/open-questions.md` | Ask when he is back, four at a time, in that order; tick off here |
+| Not started: lantern shutter and Spanish menus | the mine, after `overnight/mine-tools` is merged | |
+| Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
+| Publisher audits of both demos: done. Sales says grow The Relief, craft says grow the mine | `docs/research/publisher-audit-sales.md`, `docs/research/publisher-audit-craft.md` | Two agents repair the demos in `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`; then audit, repackage into `play/` with assets, ask Felipe which one |
+| Editor view (mouse, menus, About, projects, Ash): done and audited at 820041e, no real window tried | `work/trees/editor-view` | The terminal agent joins it into `overnight/editor-terminal`; then join step 15 from `overnight/editor`, merge, and ask Felipe to try the window |
+| Objects that do something: design done and read, 17 steps | `docs/design/objects.md`, questions 7.0 to 7.7 in `notes/open-questions.md` | Build steps 1 to 3 when item 1 (own files) of `overnight/base` and the joined editor are merged |
+| Mine demo: first repair done at 4eeb288 (runs outside the repository, first meeting is fair, darkness costs, careful bot 63%). A second agent does smeared walls, a red triangle test, levels that look alike, getting lost, and play by hand | `work/trees/pitch-mine` | Audit pictures and package, then `play/`. Its open choices still go into `notes/open-questions.md` |
+| Mesh fans and needles: merged, but CI is red at 32f4d13: the generator builds other bytes on Linux, and `games.rs:179` fails on `gallery_floor_a`. `main` is still e08131b. The agent is fixing both on `overnight/topology` | `notes/topology-progress.md` | Merge the fix, publish again; then the demos, after the publisher audits |
+| Build folders: one for each worktree. A shared `CARGO_TARGET_DIR` compiles against another worktree's crates. `verify` is for `work/trees/base` now; merge uses `target/merge` | | Repeat checks that ran in a shared folder before trusting them |
 
-Felipe removed the approval prompt for agents and workflows.
+## Then
 
-## Queued, decided by Felipe
+1. When every branch has the Rust 1.96 change merged, delete old compiled output: the disk is 97% full.
+2. Editor steps 10 to 18.
+3. ROADMAP steps 8.2 to 8.4 and 10.x; measure frame times on a quiet computer.
+4. Session end: ROADMAP, CHANGELOG, session notes, script index, `tasklist`.
 
-- After `dressing` and `events` merge: the monster hears the generator, with a new balance run and new mine goldens.
-- After `package` merges: pack files as in UE4, encryption as an option, and a `tickora-new` option that copies the engine into the game's folder. No dependence on GitHub.
+## For Felipe in the morning
 
-## Waiting for Felipe
-
-- Playing the mine and the starter, project name, tags, building `fixed3d`'s C once if a physics result cannot be traced.
+- Which demo becomes the game.
+- The Small Studio Licence, and the price of the paid one.
+- Review the README, upload the social preview picture on GitHub by hand, find someone with a GTX 1080, tags and releases.

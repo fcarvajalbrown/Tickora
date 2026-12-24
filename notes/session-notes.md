@@ -62,7 +62,7 @@ Open:
 - Render fixtures: `specs/render_fixtures/` (meshkit pieces through `interior_kit`, a checker through `tools/checker_maps` and `psx_bake`) build `assets/gen/render_fixtures/`; the checker bakes byte-identical because the bake size equals the source size.
 - MCP: one simulation per process, while 2026-07-28 says cross-request state should be addressed by an explicit identifier; fine for one agent. No `outputSchema` on tools, including `tickora_run_scenario`. No input-log export or replay tool.
 - ECS not done: derive macro (needs a dependency decision), systems or schedules, `query3` and above, the trig tables ADR 0001 calls for.
-- License: Felipe says proprietary for now, to discuss later; PRD.md still says MIT OR Apache-2.0, unchanged; no license files, no `license` field, `publish = false`.
+- License: GPL-3.0, free for closed games of small studios, paid for larger companies (`LICENSING.md`).
 - FNV-1a is not collision resistant; fine for replay checks, not for security use.
 - Bunker: which game state toggles variable update inside the fixed loop; confirm by xref that the scene update is the fixed-update handler.
 - REA in MCP server mode, untested.

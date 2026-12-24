@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tickora_assets::AssetSet;
+use tickora_assets::{AssetPath, AssetSet, Problem};
 use tickora_audio::{Pick, Source};
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
@@ -24,6 +24,7 @@ const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
 const DRAPED: &str = "dress_sacking";
 const UV_ROUNDING: f32 = 1e-4;
+const BACK_ROUNDING_CM: f32 = 0.1;
 
 fn folder(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -45,6 +46,20 @@ fn the_lighting_folder_gives_the_scene_the_lighting_host_embeds() {
     }
     assert_eq!(scene.gobos.len(), 2);
     assert_eq!(set.gobo("flicker").unwrap().len(), 4);
+}
+
+#[test]
+fn a_mesh_is_also_found_by_its_file() {
+    let set = loaded("render_fixtures");
+    let cube = AssetPath::new("meshes/cube.glb").unwrap();
+    assert!(Arc::ptr_eq(
+        set.mesh_in(&cube).unwrap(),
+        set.mesh("cube").unwrap()
+    ));
+    let lost = set.mesh_in(&AssetPath::new("meshes/lost.glb").unwrap());
+    let error = lost.unwrap_err();
+    assert_eq!(error.problem, Problem::Missing);
+    assert_eq!(error.file, "meshes/lost.glb");
 }
 
 #[test]
@@ -182,18 +197,31 @@ fn redressed(name: &str) -> bool {
 
 fn only_lost_its_back(own: &Primitive, embedded: &Primitive) -> bool {
     let kept: BTreeSet<&[u32]> = embedded.indices.chunks_exact(3).collect();
-    let lost: Vec<&[u32]> = own
-        .indices
-        .chunks_exact(3)
-        .filter(|corners| !kept.contains(corners))
-        .collect();
-    let place = |corner: u32| own.positions[corner as usize];
-    let shared = |at: [f32; 3]| {
-        lost.iter()
-            .all(|corners| corners.iter().any(|&corner| place(corner) == at))
+    let faces = || own.indices.chunks_exact(3);
+    let lost = faces().filter(|corners| !kept.contains(corners)).count();
+    let place = |corner: u32, axis: usize| own.positions[corner as usize][axis];
+    let lost_those_on = |axis: usize, level: f32| {
+        faces().all(|corners| {
+            let touches = corners
+                .iter()
+                .any(|&corner| (place(corner, axis) - level).abs() < BACK_ROUNDING_CM);
+            touches != kept.contains(corners)
+        })
     };
-    let whole = lost.len() + kept.len() == own.indices.len() / 3;
-    whole && (lost.is_empty() || lost[0].iter().any(|&corner| shared(place(corner))))
+    let outermost = |axis: usize| {
+        let along = || own.positions.iter().map(move |at| at[axis]);
+        [
+            along().fold(f32::INFINITY, f32::min),
+            along().fold(f32::NEG_INFINITY, f32::max),
+        ]
+    };
+    let whole = lost + kept.len() == own.indices.len() / 3;
+    let a_back = |axis| {
+        outermost(axis)
+            .into_iter()
+            .any(|level| lost_those_on(axis, level))
+    };
+    whole && (lost == 0 || (0..3).any(a_back))
 }
 
 fn normal_image(primitive: &Primitive) -> Option<&Image> {

@@ -74,7 +74,7 @@ class Smoke:
         return done
 
     def files(self):
-        for name in ("README.txt", "CREDITS.md", "licences/crates.txt", "licences/rust/COPYRIGHT-library.html", "licences/fonts/special-elite.txt"):
+        for name in ("README.txt", "CREDITS.md", "licences/crates.txt", "licences/tickora/LICENSE", "licences/tickora/LICENSE-SMALL-STUDIO.md", "licences/rust/COPYRIGHT-library.html", "licences/fonts/special-elite.txt"):
             check((self.game / name).is_file(), f"{name} is missing")
         if WINDOWS:
             check(subsystem(self.programs[0]) == WINDOWS_PROGRAM, "the game would open a console window")
