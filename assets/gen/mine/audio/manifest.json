@@ -8,13 +8,13 @@
   },
   "start": 0.0,
   "end": null,
-  "trim_db": -5,
+  "trim_db": -1,
   "seconds": 2.4,
   "lufs_before": -11.63,
-  "gain_db": -11.37,
-  "lufs_after": -23.0,
-  "peak_dbfs": -12.63,
-  "sha256": "19091a305035c9dc8ab69d74947c5ee437219e59a0eb721758b7550b160757f1"
+  "gain_db": -7.37,
+  "lufs_after": -19.0,
+  "peak_dbfs": -8.63,
+  "sha256": "1b35baa054ed42383dc316c2d4e346bd8991b7975615b862029f28cd8986eeae"
  },
  "breath_1": {
   "file": "breath_1.wav",
@@ -802,13 +802,13 @@
   },
   "start": 0.0,
   "end": null,
-  "trim_db": -12,
+  "trim_db": -13,
   "seconds": 6.0,
   "lufs_before": -24.32,
-  "gain_db": -5.68,
-  "lufs_after": -30.0,
-  "peak_dbfs": -10.16,
-  "sha256": "e018d6ab2e9bd77297a89554b5235bbbce7bba744a98e2513426b31bbab0e2d8"
+  "gain_db": -6.68,
+  "lufs_after": -31.0,
+  "peak_dbfs": -11.16,
+  "sha256": "edceb2c13df8869303a2261e09718caf0ded0cbdf9ec5d7c8322cdc5d9154d61"
  },
  "wind_loop": {
   "file": "wind_loop.wav",
@@ -819,12 +819,12 @@
   },
   "start": 0.0,
   "end": null,
-  "trim_db": -13,
+  "trim_db": -17,
   "seconds": 12.0,
   "lufs_before": -12.75,
-  "gain_db": -18.25,
-  "lufs_after": -31.0,
-  "peak_dbfs": -19.22,
-  "sha256": "a543aa25b84a3e5f7e406fc938ceff66128a7432e3a97f02fea32ef53098ce2e"
+  "gain_db": -22.25,
+  "lufs_after": -35.0,
+  "peak_dbfs": -23.22,
+  "sha256": "84a1d55232324220108b7433daabccb4eb603127365e6e7f22ebb79419689bda"
  }
 }

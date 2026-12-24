@@ -44,6 +44,8 @@ pub const ROOF_GROAN: &str = "roof_groan";
 pub const ROOF_CRACK: &str = "roof_crack";
 pub const ROOF_FALL: &str = "roof_fall";
 pub const BELL: &str = "bell";
+pub const SHIFT_BELL: &str = "shift_bell";
+pub const ENTRANCE_CRACK: &str = "entrance_crack";
 pub const CAGE_LANDS: &str = "cage_lands";
 pub const WIND_LOOP: &str = "wind_loop";
 pub const STOVE_LOOP: &str = "stove_loop";
@@ -61,7 +63,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 28] = [
+pub const ONE_SHOTS: [&str; 30] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -90,6 +92,8 @@ pub const ONE_SHOTS: [&str; 28] = [
     ROOF_FALL,
     BELL,
     CAGE_LANDS,
+    SHIFT_BELL,
+    ENTRANCE_CRACK,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -230,9 +234,9 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         MONSTER_HUNT_LOOP => MONSTER_HUNT_LOOP_WAVS,
         FUEL_TONE => FUEL_TONE_WAVS,
         CREAK | ROOF_GROAN => CREAK_WAVS,
-        ROOF_CRACK => ROOF_CRACK_WAVS,
+        ROOF_CRACK | ENTRANCE_CRACK => ROOF_CRACK_WAVS,
         ROOF_FALL => ROOF_FALL_WAVS,
-        BELL => BELL_WAVS,
+        BELL | SHIFT_BELL => BELL_WAVS,
         CAGE_LANDS => CAGE_LANDS_WAVS,
         WIND_LOOP => WIND_LOOP_WAVS,
         STOVE_LOOP => STOVE_LOOP_WAVS,
@@ -284,7 +288,8 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_EXHALE => (200, 1_800),
         SPUTTER => (300, 3_000),
         ROOF_CRACK => (300, 2_500),
-        ROOF_FALL => (500, 6_000),
+        ROOF_FALL => (1_000, 9_000),
+        SHIFT_BELL | ENTRANCE_CRACK => (2_500, 12_000),
         BELL => (400, 5_000),
         CAGE_LANDS => (300, 3_000),
         STOVE_LOOP => (150, 1_100),
@@ -307,7 +312,7 @@ fn variation(name: &str) -> Variation {
             pitch: (percent(170), percent(170)),
         },
         ROOF_GROAN => Variation {
-            gain: (percent(100), percent(100)),
+            gain: (percent(300), percent(300)),
             pitch: (percent(65), percent(80)),
         },
         ROOF_CRACK => Variation {

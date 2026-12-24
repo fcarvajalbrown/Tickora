@@ -415,7 +415,7 @@ impl Bot {
     fn ride(&mut self) {
         let to = landing(self);
         self.go(to);
-        while self.playing() && self.mine().lamps_powered() {
+        while self.playing() && (self.mine().lamps_powered() || self.mine().cage_is_here()) {
             if self.careful && self.coming() {
                 self.hide();
                 return;
@@ -439,6 +439,10 @@ impl Bot {
 
     fn escape(&mut self) {
         while self.playing() {
+            if self.mine().cage_is_here() {
+                self.ride();
+                continue;
+            }
             let (done, needed) = self.mine().cage_fraction();
             let ringing = if self.mine().hoist().called {
                 0
@@ -863,13 +867,13 @@ fn write_shut_out() {
         "mine-shut-out.json",
         "mine: a player who never leaves the lamp room is called twice, warned, and shut out",
         vec![
-            heard(first, first + 121, sounds::BELL, 4),
-            heard(second, second + 1, sounds::ROOF_CRACK, 1),
-            heard(second, second + 301, sounds::BELL, 4),
+            heard(first, first + 121, sounds::SHIFT_BELL, 4),
+            heard(second, second + 1, sounds::ENTRANCE_CRACK, 1),
+            heard(second, second + 301, sounds::SHIFT_BELL, 4),
             heard(
                 u64::from(GIVE_WAY_TICKS),
                 u64::from(GIVE_WAY_TICKS) + 1,
-                sounds::ROOF_CRACK,
+                sounds::ENTRANCE_CRACK,
                 1,
             ),
             field(end - 1, 0, "player.outcome", json!("playing")),

@@ -85,7 +85,7 @@ impl Mine {
     pub(super) fn ride_the_lift(&mut self) {
         let at: Location = self.location(self.player);
         let aboard = self.grid.tile_at(at.x, at.y) == self.lift_tile();
-        if aboard && self.cage_is_here() && self.lamps_powered() {
+        if aboard && self.cage_is_here() {
             self.edit::<Player>(self.player).outcome = Outcome::Escaped;
             self.play(sounds::ESCAPED, at);
         }

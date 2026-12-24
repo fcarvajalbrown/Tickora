@@ -352,7 +352,7 @@
     "synth": "specs/mine/synth.json",
     "id": "bell"
    },
-   "trim_db": -5,
+   "trim_db": -1,
    "sample_rate": 24000
   },
   "cage_lands": {
@@ -368,7 +368,7 @@
     "synth": "specs/mine/synth.json",
     "id": "wind_loop"
    },
-   "trim_db": -13,
+   "trim_db": -17,
    "sample_rate": 12000,
    "fade_in_s": 0.0,
    "fade_out_s": 0.0
@@ -378,7 +378,7 @@
     "synth": "specs/mine/synth.json",
     "id": "stove_loop"
    },
-   "trim_db": -12,
+   "trim_db": -13,
    "sample_rate": 16000,
    "fade_in_s": 0.0,
    "fade_out_s": 0.0

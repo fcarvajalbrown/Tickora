@@ -289,7 +289,7 @@ fn a_player_who_never_goes_down_is_called_warned_and_shut_out() {
         assert_ne!(game.mine().prompt(), Some(text));
         game.wait(1);
         assert_eq!(game.mine().prompt(), Some(text));
-        assert_eq!(game.heard(sounds::BELL), at == FIRST_BELL_TICKS);
+        assert_eq!(game.heard(sounds::SHIFT_BELL), at == FIRST_BELL_TICKS);
     }
     assert_eq!(game.loop_gain(sounds::STOVE_LOOP), Fx::ZERO);
     assert_eq!(game.mine().outcome(), Outcome::Playing);
@@ -306,7 +306,7 @@ fn an_underground_start_never_hears_the_shift_bell() {
     let mut game = Game::of(Mine::starting(5, Start::Underground), 5);
     for _ in 0..u64::from(FIRST_BELL_TICKS) + 200 {
         game.wait(1);
-        assert!(!game.heard(sounds::BELL));
+        assert!(!game.heard(sounds::SHIFT_BELL));
     }
     assert_eq!(game.mine().waited(), 0);
 }

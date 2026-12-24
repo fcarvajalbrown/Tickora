@@ -501,7 +501,7 @@ fn the_bell_rings_one_then_three_and_the_cage_travels_only_with_power() {
 }
 
 #[test]
-fn a_cage_that_loses_power_waits_where_it_is_and_an_arrived_one_stays() {
+fn a_cage_that_loses_power_waits_where_it_is_and_an_arrived_one_still_takes_the_player_out() {
     let mut game = Game::beside_the_lift();
     game.press(&[Command::Use]);
     game.wait(u64::from(START_FUEL) + 200);
@@ -509,10 +509,10 @@ fn a_cage_that_loses_power_waits_where_it_is_and_an_arrived_one_stays() {
     let (stopped, needed) = game.mine().cage_fraction();
     assert_eq!((stopped, needed), (needed, HOIST_TUNING.travel_ticks));
     assert!(game.mine().cage_is_here());
-    assert_eq!(game.mine().prompt(), Some("THE LIFT HAS NO POWER"));
+    assert_eq!(game.mine().prompt(), Some("STEP INTO THE CAGE"));
     game.press(&[BACK]);
     game.wait(60);
-    assert_eq!(game.mine().outcome(), Outcome::Playing);
+    assert_eq!(game.mine().outcome(), Outcome::Escaped);
 
     let mut late = Game::beside_the_lift();
     late.wait(u64::from(START_FUEL) - 400 - late.runner.tick());

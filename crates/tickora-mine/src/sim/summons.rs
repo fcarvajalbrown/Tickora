@@ -49,11 +49,22 @@ impl Mine {
         let cue = self.edit::<Timeline>(self.summons).step(&SUMMONS);
         let at = self.location(self.summons);
         match cue {
-            Some(Summons::Bell) => self.play(sounds::BELL, at),
-            Some(Summons::Settle) => self.play(sounds::ROOF_CRACK, at),
-            Some(Summons::GiveWay) => self.crack_entrance(LAST_WARNING_TICKS),
+            Some(Summons::Bell) => self.play(sounds::SHIFT_BELL, at),
+            Some(Summons::Settle) => {
+                self.play(sounds::ENTRANCE_CRACK, at);
+                self.creak_around_the_player();
+            }
+            Some(Summons::GiveWay) => {
+                self.crack_entrance(LAST_WARNING_TICKS);
+                self.creak_around_the_player();
+            }
             None => {}
         }
+    }
+
+    fn creak_around_the_player(&mut self) {
+        let at = self.location(self.player);
+        self.play(sounds::ROOF_GROAN, at);
     }
 
     pub(super) fn called_down(&self) -> Option<&'static str> {

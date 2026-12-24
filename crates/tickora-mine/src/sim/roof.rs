@@ -94,7 +94,13 @@ impl Mine {
         if self.edit::<Collapse>(roof).crack(warning_ticks) {
             let mut at = self.location(roof);
             at.z += Fx::from_int(200);
-            self.play(sounds::ROOF_CRACK, at);
+            let is_entrance = Some(self.get::<Collapse>(roof).tile) == self.grid.arch();
+            let sound = if is_entrance {
+                sounds::ENTRANCE_CRACK
+            } else {
+                sounds::ROOF_CRACK
+            };
+            self.play(sound, at);
         }
     }
 

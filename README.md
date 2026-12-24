@@ -102,7 +102,7 @@ Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, M
 - The generator starts with 20 seconds of fuel. There are cans in the side tunnels, each worth a minute.
 - While the generator runs, the monster patrols the unlit dead ends and ignores quiet noises. A loud noise still draws it into the light. In the dark it moves faster and drifts towards you.
 - Lit tunnels also show you to the monster. In the dark it only sees you up close.
-- The lift needs power. Ring its bell, one stroke and then three, and the cage comes down in 12 seconds; without power it stops where it is. The monster can hear the bell. Step into the cage while there is power and you are out.
+- The lift needs power. Ring its bell, one stroke and then three, and the cage comes down in 12 seconds; without power it stops where it is. The monster can hear the bell. Once it has landed it needs no power: step in and you are out.
 - The way in falls shut behind you. Wait too long on the surface and it falls without you, after two bells and a warning.
 - Three stretches of roof are cracked. They hold a walk. Run under one and it cracks, and a second and a half later it comes down and closes the tunnel.
 - The lamp runs down after 40 seconds of light. Winding it brings it back.

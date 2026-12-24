@@ -81,6 +81,8 @@ fn the_mine_folder_gives_every_sound_the_mine_embeds() {
             sounds::WINCH_LOOP => sounds::GENERATOR_LOOP,
             sounds::WIND_RATCHET => sounds::LAMP_CLICK,
             sounds::ROOF_GROAN => sounds::CREAK,
+            sounds::SHIFT_BELL => sounds::BELL,
+            sounds::ENTRANCE_CRACK => sounds::ROOF_CRACK,
             own => own,
         };
         let embedded = &bank.get(bank.id(name).unwrap()).unwrap().source;
