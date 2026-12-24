@@ -382,8 +382,17 @@ How to use the bots is in `docs/playtests.md`.
 - **One prop at a time, in the right hand; no running with it.** Pressing run, digging or cranking drops it with a noise, so it never blocks the crank. The other choice was to refuse to run, which would trap a hunted player. Reverse: `drop_the_prop_to_run` and `free_the_hands` in `sim/props.rs`.
 - **Setting a prop stops a roof that is already coming down.** Reverse: `Stage::Cracking` in `Collapse::prop`.
 - **A knocked-out prop is lost, and the roof falls 1 s later.** The weak roofs warn for 1.5 s. Reverse: `KNOCK_WARNING_TICKS`.
-- **Setting, dropping and knocking out all make a noise of 1.25,** and the fall itself 3 as before. Reverse: `PROP_LOUDNESS`.
+- **Setting, dropping and knocking out all make a noise of 1.19,** and the fall itself 3 as before. It was 1.25 at first, the same as the crank, and the report names a noise by its loudness. Reverse: `PROP_LOUDNESS`.
 - **Two more weak roofs, already propped,** at row 5, column 20 and row 6, column 16, and two loose props. Reverse: the letters `P` and `T` in `specs/mine/layout.txt`.
 - **Props are drawn in lighter wood than the old timbers,** so they can be told apart. Reverse: `FRESH_WOOD` in `objects.rs`.
 - **Bots knock a prop out only when hunted,** when it makes the monster's way at least 6 tiles longer and their own way to the lift at most 4. Only the careful and human-like kinds carry props, and only 2 tiles; the running bots would drop them at once.
 - **No bot wins more with them** (`docs/playtests.md`). They stay in for the keep-or-remove test.
+
+## Coal lumps
+
+- **A new input, `Throw`, on G.** Tag 8 of the input log, `throw` in the scenarios. The left mouse button was the other choice; the app sends no mouse button to the game yet. Reverse: `Key::Throw` in `crates/coal-mine/src/input.rs`.
+- **Three lumps at most, from piles that never run out.** They sit in the pockets, beside lamp, can and pickaxe; only a prop in the hand stops a throw. Reverse: `LUMP_LIMIT` in `sim/coal.rs`.
+- **Landing makes a noise of 1.44, heard 34 m away.** Throwing makes none, and a wall only a sound. Reverse: `LUMP_LOUDNESS`.
+- **A lump lies for 10 s and goes.** It cannot be picked up again. Reverse: `rest_ticks`.
+- **The monster no longer turns on a player next to it because of a noise made elsewhere.** Before, any noise it answered sent it to the player when they were a tile apart, so a lump thrown past it would have failed. Reverse: `knows` in `crates/tickora-play/src/stalker.rs`.
+- **Bots throw when it hunts or comes to look,** 4 to 12 tiles away, without a clear view of them, away from the lift, at most every 4 s. My numbers, in `bots/bait.rs`.
