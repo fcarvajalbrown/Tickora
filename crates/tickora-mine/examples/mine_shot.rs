@@ -13,6 +13,7 @@ ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional
 lit is the generator running, lamp is the player's lamp with the generator off, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
+--idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
 --turn renders eight frames of the monster walking round a right angle. \
 --way renders the way from the lamp room down to the vault. \
 --events renders the weak roofs, the falls, the closed way in and the lift with its cage away, coming and landed. \
@@ -278,6 +279,96 @@ fn creature_views() -> Vec<(View, Act)> {
         views.push((view(&name, near, 0.0, "lamp", Some((9, 7))), act));
     }
     views
+}
+
+#[cfg(not(feature = "creature-ideas"))]
+fn idea_views(_: &[String]) -> Result<Vec<(String, Scene3)>, String> {
+    Err("build with --features creature-ideas for --idea".to_string())
+}
+
+#[cfg(feature = "creature-ideas")]
+fn idea_views(args: &[String]) -> Result<Vec<(String, Scene3)>, String> {
+    use creature::ideas::{Idea, Pose, show};
+    let name = args.first().ok_or(USAGE)?;
+    let idea = Idea::named(name);
+    if idea.is_none() && name != "now" {
+        return Err(format!("no creature is called {name}"));
+    }
+    let list = [
+        ("even_side", 10.45, 90.0, Pose::Stand),
+        ("even_front", 10.45, 12.0, Pose::Stand),
+        ("even_walk", 10.45, 78.0, Pose::Walk),
+        ("even_search", 10.45, 35.0, Pose::Search),
+        ("even_attack", 10.45, 60.0, Pose::Attack),
+        ("even_shy", 10.45, 60.0, Pose::Shy),
+        ("lamp_far", 12.2, 0.0, Pose::Stand),
+        ("lamp_middle", 10.6, 0.0, Pose::Walk),
+        ("lamp_search", 10.45, 20.0, Pose::Search),
+        ("lamp_caught", 9.37, 0.0, Pose::Attack),
+    ];
+    let mut scenes = Vec::new();
+    for (label, row, turned, pose) in list {
+        if args.len() > 1 && !args[1..].iter().any(|wanted| wanted == label) {
+            continue;
+        }
+        let view = view(label, (row, 7.0), 0.0, "lamp", Some((9, 7)));
+        let mut scene = scene(&view)?;
+        let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
+        let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
+        let mut body = creature::Body::of(&mine, 0, scene.camera.location);
+        body.heading += turned;
+        body.stand();
+        body.time = 38.0;
+        body.listen = f64::from(u8::from(pose == Pose::Search));
+        body.lunge = f64::from(u8::from(pose == Pose::Attack));
+        body.flare = f64::from(u8::from(label == "lamp_caught"));
+        if pose == Pose::Walk {
+            body.hunt = 1.0;
+            body.stride(55.0);
+        }
+        creature::leave(&mut scene);
+        if label.starts_with("even") {
+            even_light(&mut scene, body.at);
+        }
+        match idea {
+            Some(idea) => show(&mut scene, &body, idea, pose),
+            None => creature::appear(&mut scene, &body),
+        }
+        scenes.push((format!("{name}_{label}"), scene));
+    }
+    Ok(scenes)
+}
+
+#[cfg(feature = "creature-ideas")]
+fn even_light(scene: &mut Scene3, at: [f64; 2]) {
+    use tickora_render::PointLight;
+    let eye = scene.camera.location;
+    let [x, y, _] = eye;
+    scene.instances.retain(|instance| {
+        (instance.location[0] - x).hypot(instance.location[1] - y) > 90.0
+    });
+    scene.camera.location[2] = 125.0;
+    scene.camera.rotation.pitch = -3.0;
+    scene.camera.fov = 52.0;
+    scene.spots.clear();
+    scene.lights.clear();
+    scene.ambient = [0.10, 0.10, 0.11];
+    for (away, aside, up, intensity) in [
+        (0.35, 110.0, 190.0, 5.0),
+        (0.35, -110.0, 120.0, 3.0),
+        (1.5, 60.0, 190.0, 3.0),
+    ] {
+        scene.lights.push(PointLight {
+            location: [eye[0] + (at[0] - eye[0]) * away, at[1] + aside, up],
+            color: [1.0, 0.97, 0.92],
+            intensity,
+            attenuation_radius: 900.0,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+            affected_by_ssao: false,
+        });
+    }
 }
 
 fn walking(body: &mut creature::Body, step: u8) {
@@ -630,6 +721,8 @@ fn main() -> Result<(), String> {
             .map(|(view, act)| Ok((view.name.clone(), acted(&view, act)?)))
             .collect::<Result<Vec<_>, String>>()?;
         ((960, 540), scenes)
+    } else if args.first().is_some_and(|arg| arg == "--idea") {
+        ((960, 540), idea_views(&args[1..])?)
     } else if hands {
         let wanted = &args[1..];
         let scenes = poses()

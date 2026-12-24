@@ -10,6 +10,9 @@ use crate::component::{Mode, Monster, Outcome, Player};
 use crate::shared;
 use crate::sim::Mine;
 
+#[cfg(feature = "creature-ideas")]
+pub mod ideas;
+
 pub const CYCLE_CM: f64 = 150.0;
 pub const DUTY: f64 = 0.65;
 const PAW_PHASE: [f64; 4] = [0.0, 0.5, 0.75, 0.25];
@@ -324,6 +327,24 @@ fn flare(scene: &mut Scene3, face: Joint, strength: f64) {
     });
 }
 
+fn rim(scene: &mut Scene3, at: [f64; 2], shine: f64, distance: f64) {
+    let strength = shine * smooth((distance - RIM_FROM_CM) / 350.0);
+    if strength > 0.0 && scene.lights.len() < MAX_LIGHTS {
+        let eye = scene.camera.location;
+        let away = unit([at[0] - eye[0], at[1] - eye[1], 0.0]);
+        scene.lights.push(PointLight {
+            location: [at[0] + away[0] * 170.0, at[1] + away[1] * 170.0, 185.0],
+            color: RIM_COLOUR,
+            intensity: RIM_INTENSITY * strength as f32,
+            attenuation_radius: RIM_RADIUS_CM,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+            affected_by_ssao: false,
+        });
+    }
+}
+
 fn flag(on: bool) -> f64 {
     if on { 1.0 } else { 0.0 }
 }
@@ -498,6 +519,11 @@ fn beam_on(scene: &Scene3, at: Vector) -> (f64, f64) {
 }
 
 pub fn appear(scene: &mut Scene3, body: &Body) {
+    #[cfg(feature = "creature-ideas")]
+    if let Some(idea) = ideas::chosen() {
+        ideas::appear(scene, body, idea);
+        return;
+    }
     let (shine, distance) = beam_on(scene, [body.at[0], body.at[1], 135.0]);
     let assets = assets();
     scene.textures.extend(
@@ -629,42 +655,38 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
         instance.color = Some([r, g, b, 1.0]);
         scene.instances.push(instance);
     }
-    let strength = shine * smooth((distance - RIM_FROM_CM) / 350.0);
-    if strength > 0.0 && scene.lights.len() < MAX_LIGHTS {
-        let eye = scene.camera.location;
-        let away = unit([body.at[0] - eye[0], body.at[1] - eye[1], 0.0]);
-        scene.lights.push(PointLight {
-            location: [
-                body.at[0] + away[0] * 170.0,
-                body.at[1] + away[1] * 170.0,
-                185.0,
-            ],
-            color: RIM_COLOUR,
-            intensity: RIM_INTENSITY * strength as f32,
-            attenuation_radius: RIM_RADIUS_CM,
-            falloff_pow: 1.0,
-            specular_color: None,
-            cast_specular: true,
-            affected_by_ssao: false,
-        });
-    }
+    rim(scene, body.at, shine, distance);
     if body.flare > 0.0 {
         flare(scene, face, body.flare);
     }
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
+    if leave(scene) {
+        appear(scene, body);
+    }
+}
+
+pub fn leave(scene: &mut Scene3) -> bool {
     let assets = assets();
     let before = scene.instances.len();
     scene
         .instances
-        .retain(|instance| !assets.owns(&instance.mesh));
+        .retain(|instance| !assets.owns(&instance.mesh) && !is_an_idea(&instance.mesh));
     scene
         .lights
         .retain(|light| light.color != RIM_COLOUR && light.color != FLARE_COLOUR);
-    if scene.instances.len() < before {
-        appear(scene, body);
-    }
+    scene.instances.len() < before
+}
+
+#[cfg(feature = "creature-ideas")]
+fn is_an_idea(mesh: &Arc<Mesh>) -> bool {
+    ideas::owns(mesh)
+}
+
+#[cfg(not(feature = "creature-ideas"))]
+fn is_an_idea(_: &Arc<Mesh>) -> bool {
+    false
 }
 
 pub(crate) fn stock(scene: &mut Scene3) {

@@ -53,3 +53,23 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 5. Cuero: <https://en.wikipedia.org/wiki/Cuero_(legendary_creature)>, read as a search summary
 6. Chilevision, legends retold, read as a search summary: <https://www.chilevision.cl/noticias/tendencias/de-la-rubia-de-kennedy-a-el-caleuche-cinco-historias-de-terror-chilenas-para-recordar-en-halloween/>
 7. Oreste Plath, Folclor del carbon, contents as shown by the search: <https://uchile.cl/cultura/oplath/antologia/notasfolkcarbon.html>
+
+## How they are made
+
+`tools/creatures/build.sh NAME` runs Blender without a window. Each creature is one Python file: a skeleton, a sculpture built from distance fields (the hide is a folded sheet), its colours and its poses. The script then lowers the sculpture to even triangles (`remesh.py`), bakes colour and relief at 1024, binds it to the skeleton and writes one GLB for each pose to `assets/gen/creatures`. The Blender file with the rig goes to `work/creatures/NAME/NAME.blend`, which is not in git and comes back by running the script.
+
+- The skin texture and relief start from Poly Haven's `leather_white`, CC0, <https://polyhaven.com/a/leather_white>. Colour, wear and all other relief are generated.
+- `check.py` reads the GLBs and fails on an open edge, a crowded edge, a flipped triangle or more than 6,000 triangles.
+- `sheet.py` lays out the contact sheet.
+
+## How to see them
+
+- Pictures: `mine_shot --idea NAME [VIEW...]`, built with `--features creature-ideas`. `NAME` is `stooper`, `hide`, `mare`, or `now` for the present one.
+- In the game: build `coal-mine` with `--features creature-ideas` and set `TICKORA_CREATURE` to a name. Not played by anybody yet.
+
+## What each still needs
+
+- **All:** animation. The engine has no skeletons, so they swap still poses. Sounds are the present creature's.
+- **Stooper:** the family of tall pale figures is well known in horror; the hands on the roof and the missing eyes have to carry it.
+- **Hide:** seen from the side it is thin, and while it crawls it can read as a bat.
+- **Mare:** it is low, so far away it shows least of the three, and in side view it nearly fills the width of a gallery.

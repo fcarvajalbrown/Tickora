@@ -7,6 +7,7 @@ rust-version.workspace = true
 
 [features]
 alsa = ["tickora-app/alsa"]
+creature-ideas = ["tickora-mine/creature-ideas"]
 
 [dependencies]
 tickora-app = { version = "0.7.0", path = "../tickora-app" }

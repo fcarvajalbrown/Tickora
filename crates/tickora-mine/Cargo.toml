@@ -5,6 +5,9 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
+[features]
+creature-ideas = []
+
 [dependencies]
 tickora-assets = { version = "0.7.0", path = "../tickora-assets" }
 tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
