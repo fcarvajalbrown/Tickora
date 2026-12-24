@@ -92,7 +92,7 @@ impl Bot {
         if trial.asked == trial.answers.len() {
             trial.options = options;
             if let Some(dice) = trial.dice {
-                self.runner.roll_other_dice(dice);
+                self.runner.reseed_and_give_up_replay(dice);
             }
         }
         answer

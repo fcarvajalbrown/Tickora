@@ -54,7 +54,7 @@ impl<S: Sim> Runner<S> {
         self.snapshot_hasher().finish()
     }
 
-    pub fn roll_other_dice(&mut self, seed: u64) {
+    pub fn reseed_and_give_up_replay(&mut self, seed: u64) {
         self.rng = Rng::from_seed(seed);
     }
 
