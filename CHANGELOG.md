@@ -44,6 +44,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- Spot light shadows use a new percentage-closer filter and bias, derived and measured for Tickora (`docs/design/phase-8-shadows-specular.md`). The three qualities stay; shadow edges change by a few pixels. The `shadow_bias` example repeats the bias measurement and `lighting_shots` draws the shadow views.
 - `tickora_screenshot` writes only to a path that ends in `.png`, and `tickora_listen` only to a `.wav` and a `.png` sheet. `tickora_export_scenario` refuses `tickora.json` and level files. Before, any of them could replace a file of the project.
 - The mine's lift is called with its bell and comes down as a cage the player steps into, instead of a winch held for 25 s. State hashes changed again.
 - A release build keeps settings and sessions in the player's data folder instead of `work/` in the working directory. Files already in `work/` are still found.

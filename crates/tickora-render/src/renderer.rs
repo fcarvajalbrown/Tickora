@@ -81,12 +81,12 @@ struct Spot {
     forward_cos_half: vec4<f32>,
     falloff_cone_layer_near: vec4<f32>,
     specular: vec4<f32>,
-    shadow_layer_side_transition_far: vec4<f32>,
+    shadow_layer_side_texel_far: vec4<f32>,
 }
 
 struct Frame {
     view_projection: mat4x4<f32>,
-    camera_normal_offset: vec4<f32>,
+    camera_offset_texels: vec4<f32>,
     ambient: vec4<f32>,
     counts: vec4<u32>,
     lights: array<Light, 16>,
@@ -110,6 +110,7 @@ struct Indirect {
 @group(0) @binding(1) var gobos: texture_2d_array<f32>;
 @group(0) @binding(2) var shadow_maps: texture_depth_2d_array;
 @group(0) @binding(3) var<uniform> indirect: Indirect;
+@group(0) @binding(4) var shadow_sampler: sampler_comparison;
 @group(1) @binding(0) var albedo: texture_2d<f32>;
 @group(1) @binding(1) var albedo_sampler: sampler;
 @group(1) @binding(2) var normal_map: texture_2d<f32>;
@@ -168,26 +169,46 @@ fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
 }
 
-fn shadow_occlusion(layer: i32, side: i32, texel: vec2<i32>, depth: f32, transition: f32) -> f32 {
-    let at = clamp(texel, vec2<i32>(0), vec2<i32>(side - 1));
-    let stored = textureLoad(shadow_maps, at, layer, 0);
-    return clamp(1.0 + (stored - depth) * transition, 0.0, 1.0);
+fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {
+    let part = clamp(texels / reach, vec3<f32>(-1.0), vec3<f32>(1.0));
+    if reach < 1.0 {
+        return 0.5 + 0.5 * part;
+    }
+    return 0.5 + part - 0.5 * part * abs(part);
 }
 
-fn kernel_weight(kernel: i32, index: i32, fraction: f32) -> f32 {
-    if index == 0 {
-        return 1.0 - fraction;
-    }
-    if index == kernel - 1 {
-        return fraction;
-    }
-    return 1.0;
+fn pair_weights(from_receiver: f32, reach: f32) -> vec2<f32> {
+    let below = filter_below(from_receiver + vec3<f32>(0.0, 1.0, 2.0), reach);
+    return below.yz - below.xy;
 }
 
-fn spot_shadow(spot: Spot, world: vec3<f32>, normal: vec3<f32>, direction: vec3<f32>) -> f32 {
-    let shadow = spot.shadow_layer_side_transition_far;
-    let offset = frame.camera_normal_offset.w;
-    let receiver = world + normal * ((1.0 - dot(normal, direction)) * offset);
+fn shadow_filter(shadow: vec4<f32>, uv: vec2<f32>, depth: f32, kernel: i32) -> f32 {
+    let layer = i32(shadow.x);
+    let texel = uv * shadow.y;
+    let reach = 0.5 * f32(kernel - 1);
+    let first = floor(texel - reach);
+    let last_pair = shadow.y - 2.0;
+    let texel_uv = 1.0 / f32(textureDimensions(shadow_maps).x);
+    var lit = 0.0;
+    for (var row = first.y; row < first.y + f32(kernel); row = row + 2.0) {
+        let down = pair_weights(row - texel.y, reach);
+        for (var column = first.x; column < first.x + f32(kernel); column = column + 2.0) {
+            let across = pair_weights(column - texel.x, reach);
+            let between = clamp(vec2<f32>(column, row), vec2<f32>(0.0), vec2<f32>(last_pair)) + 1.0;
+            let taps = textureGatherCompare(shadow_maps, shadow_sampler, between * texel_uv, layer, depth);
+            lit = lit + down.x * dot(across, taps.wz) + down.y * dot(across, taps.xy);
+        }
+    }
+    return lit;
+}
+
+fn spot_shadow(spot: Spot, world: vec3<f32>, normal: vec3<f32>) -> f32 {
+    let shadow = spot.shadow_layer_side_texel_far;
+    let forward = spot.forward_cos_half.xyz;
+    let texel_cm = shadow.z * max(dot(world - spot.position_radius.xyz, forward), 0.0);
+    let facing = dot(normal, forward);
+    let sideways = sqrt(max(1.0 - facing * facing, 0.0));
+    let receiver = world + normal * (frame.camera_offset_texels.w * texel_cm * sideways);
     let clip = spot.view_projection * vec4<f32>(receiver, 1.0);
     if clip.w <= 0.0 {
         return 1.0;
@@ -199,29 +220,9 @@ fn spot_shadow(spot: Spot, world: vec3<f32>, normal: vec3<f32>, direction: vec3<
     let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
     let near = spot.falloff_cone_layer_near.w;
     let far = shadow.w;
-    let distance = dot(receiver - spot.position_radius.xyz, spot.forward_cos_half.xyz);
+    let distance = dot(receiver - spot.position_radius.xyz, forward);
     let depth = far / (far - near) * (1.0 - near / distance);
-    let layer = i32(shadow.x);
-    let side = i32(shadow.y);
-    let texel = uv * shadow.y - 0.5;
-    let base = floor(texel);
-    let fraction = texel - base;
-    let kernel = i32(frame.counts.z);
-    let first = vec2<i32>(base) - vec2<i32>(kernel / 2 - 1);
-    var sum = 0.0;
-    for (var j = 0; j < kernel; j = j + 1) {
-        let row_weight = kernel_weight(kernel, j, fraction.y);
-        for (var i = 0; i < kernel; i = i + 1) {
-            let weight = row_weight * kernel_weight(kernel, i, fraction.x);
-            sum = sum + weight * shadow_occlusion(layer, side, first + vec2<i32>(i, j), depth, shadow.z);
-        }
-    }
-    if kernel == 2 {
-        return sum;
-    }
-    let spread = f32(kernel - 1);
-    let amount = sum / (spread * spread);
-    return amount * amount * (3.0 - 2.0 * amount);
+    return shadow_filter(shadow, uv, depth, i32(frame.counts.z));
 }
 
 fn blinn_phong(normal: vec3<f32>, direction: vec3<f32>, to_camera: vec3<f32>, power: f32) -> f32 {
@@ -250,7 +251,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
     let shine = input.specular_power.rgb;
     let shiny = any(shine > vec3<f32>(0.0));
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
-    let to_camera = normalize(frame.camera_normal_offset.xyz - input.world);
+    let to_camera = normalize(frame.camera_offset_texels.xyz - input.world);
     OPENNESS
     var light = start OPEN_START;
     var specular = vec3<f32>(0.0);
@@ -280,8 +281,8 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
         } else {
             shape = spot_gobo(spot, input.world);
         }
-        if spot.shadow_layer_side_transition_far.x >= 0.0 {
-            shape = shape * spot_shadow(spot, input.world, geometric, direction);
+        if spot.shadow_layer_side_texel_far.x >= 0.0 {
+            shape = shape * spot_shadow(spot, input.world, geometric);
         }
         OPEN_SPOT
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * lambert * falloff * shape;
@@ -535,6 +536,7 @@ struct MeshPipelines {
     occluded: OccludedPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
+    shadow_sampler: wgpu::Sampler,
     texture_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     white: Image,
@@ -966,6 +968,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: indirect_buffer.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::Sampler(&self.mesh.shadow_sampler),
                 },
             ],
         });
@@ -1807,7 +1813,18 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
                 count: None,
             },
             uniform_entry(3, AMBIENT_BYTES_SIZE as u64),
+            wgpu::BindGroupLayoutEntry {
+                binding: 4,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                count: None,
+            },
         ],
+    });
+    let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("tickora shadow compare"),
+        compare: Some(wgpu::CompareFunction::LessEqual),
+        ..Default::default()
     });
     let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora albedo"),
@@ -1880,6 +1897,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         lines: unlit(LINES),
         bumped_texture_layout,
         frame_layout,
+        shadow_sampler,
         texture_layout,
         sampler,
         white: Image {

@@ -129,18 +129,79 @@ Yes, once, as in 8.3. The new f32 maths (the depth compare, the jitter offsets, 
 - Python: the new piece and placements are byte-stable, and `tests/tools` checks the committed meshes.
 - Goldens: both scenarios on both CI buckets, with the byte-identical check in goldens step 4.
 
-## Change at step 5: HPL3's shadow filter
+## The shadow filter, written from published methods
 
-Felipe approved this after the shadow acne at step 5. It replaces the jitter disk, the blur and the 3 cm offset above with HPL3's spot path from its shipped `deferred_light_frag.hpsl` and `helper_shadow_filter.hpsl`, read for behaviour (notes in `research-private/bunker/NOTES.md`). Where this section and the text above disagree, this section holds.
+This replaces every filter and bias described above. The formulas and numbers below were derived and measured for Tickora.
 
-- Map depth: each casting spot renders through a standard `[0, 1]` projection with near the spot's near plane and far its radius, cleared to 1, compare Less. A stored value is the same window depth HPL3 stores, `(f / (f - n)) * (1 - n / d)`, so HPL3's constants apply unchanged. The map stays `Depth32Float`, since wgpu has no 32-bit unorm depth.
-- Raster bias: HPL3's `glPolygonOffset(1.0 * slope mul, 0.5 * bias mul)`, rounded half away from zero, so `DepthBiasState { constant: +round(0.5 * shadow_bias_mul), slope_scale: +1.0 * shadow_slope_bias_mul }`, positive now that depth grows away from the light. One pipeline per distinct bias, as before.
-- Receiver: `p' = p + n * (1 - dot(l, n)) * 0.5` cm (HPL3's 0.005 m), projected through the spot's shadow projection and divided by `|w|`.
-- Per texel: `occlusion = clamp(1 + (stored - z) * k, 0, 1)`, with `k = sqrt(radius_m - near_m) * ((side / 14.4 + 80 / 9) / near_m)`, near and radius in metres and `side` the map's side in texels.
-- Filters, all from 2x2 gathers around `floor(uv * side - 0.5) + 0.5` with `f = fract(uv * side - 0.5)`: Low `PCF2x2`, one gather mixed bilinearly by `f`; Medium `PCF4x4`, 4 gathers at offsets of plus or minus 1 texel weighted into a 3x3-texel tent, sum / 9, then `a * a * (3 - 2a)`; High `PCF6x6`, 9 gathers at offsets -2, 0, 2, sum / 25, then the same smoothstep.
-- Tickora reads the texels with `textureLoad`, clamped to the spot's own map side, instead of `textureGather`: the same texels and weights inside the map, the same reads at the edge as a clamp-to-edge sampler, and no dependence on how an adapter rounds gather coordinates. The receiver's offset reaches the shader through the frame header's fourth float (`SHADOW_NORMAL_OFFSET_CM`), and each spot's shadow vector is (layer, side, k, radius).
-- Removed: the jitter maps and their binding, `SHADOW_BLUR`, the tap count in the frame header, `jitter_map` in the reference.
-- Test bar: unchanged, Felipe's nudge rule (every pixel within one unit unless a 0.001 cm nudge of its receiver changes the reference by more than one unit, such pixels at most 5% of the checked penumbra).
+### Filter
+
+Percentage-closer filtering compares each depth texel with the receiver first and filters the answers, not the depths (Reeves, Salesin and Cook). A texel is lit when `receiver depth <= stored depth`. Those answers form a picture that is flat inside each texel, so filtering it with a kernel `K` centred on the receiver gives texel `i`, covering `i` to `i + 1`, the area of `K` over that texel:
+
+`weight(i) = F(i + 1 - x) - F(i - x)`, where `x` is the receiver in texels and `F(t)` is the area of `K` left of `t`.
+
+| Quality | Kernel | `F(t)`, with `u = t / reach` clamped to -1..1 | Reach | Texels | Gathers |
+| --- | --- | --- | --- | --- | --- |
+| low | box 1 texel wide | `1/2 + u/2` | 0.5 | 2x2 | 1 |
+| medium | tent 3 texels wide | `1/2 + u - u abs(u) / 2` | 1.5 | 4x4 | 4 |
+| high | tent 5 texels wide | `1/2 + u - u abs(u) / 2` | 2.5 | 6x6 | 9 |
+
+- The tent is `K(t) = (1 - abs(t) / reach) / reach`; integrating it from `-reach` to `t` gives `F`. The box gives `1 - f` and `f`, plain bilinear filtering.
+- The first texel is `floor(x - reach)`. A kernel `2 reach` wide starting anywhere in it ends inside texel `2 reach + 1`, so the texel count is fixed and the weights sum to 1. Two axes multiply.
+- The shader reads texels in 2x2 groups with `textureGatherCompare` and one comparison sampler. The gather point is the corner shared by the four texels, so rounding on a card cannot pick other texels, and the weights are computed in the shader, not in the 8-bit fractions of a hardware bilinear compare. This is within the downlevel default limits.
+- At the edge of a map a 2x2 group moves inwards until it fits. Light in the air uses the low kernel.
+
+### Bias
+
+A kernel compares one receiver depth with texels up to `r = reach + 1/2` away, where a leaning surface is nearer to the lamp. Take the lit plane `n . p = c`, a ray `F + a R + b U` with `F`, `R` and `U` the spot's axes, and `d` the depth along `F`: `d = c / (n . ray)`. A step `e` in `n . ray` changes the depth from `c / A` to `c / (A + e)`. Moving the receiver by `o` along `n` gives `(c - o) / A`, and that is never deeper than `c / (A + e)` when `o >= d e`. One texel is `d * texel_slope` wide, with `texel_slope = 2 tan(fov / 2) max(aspect, 1) / side`, so `e` grows with the part of `n` across the spot's axis:
+
+`offset = scale * kernel / 2 * d * texel_slope * sqrt(1 - (n . F)^2)`
+
+The angle is to the spot's axis, not to the ray: a floor straight under a wide lamp needs no offset however far from the centre it is. A slope-scaled raster bias covers surfaces whose shading normal is not the normal of their triangle, and a constant covers rounding.
+
+### Measurement
+
+`cargo run --release -p tickora-render --example shadow_bias` repeats it. The CPU reference sweeps scale and slope over 144 lit planes (256 and 512 maps, cones of 60 and 165 degrees, 1, 4 and 12 m, tilts of 0 to 85 degrees), a 12-sided post with smooth normals, and slabs lying on a floor. Acne is the largest share of light wrongly lost. The gap is where a slab's shadow reaches half strength; a slab is lost when it never does.
+
+| Quality | Scale | Slope | Plane acne | Post acne | 5 cm slabs lost, of 8 |
+| --- | --- | --- | --- | --- | --- |
+| low | 0.00 | 0.00 | 0.9506 | 0.9753 | 0 |
+| low | 0.50 | 1.50 | 0.0000 | 0.0649 | 0 |
+| low | 0.75 | 1.00 | 0.0000 | 0.0248 | 0 |
+| low | 0.75 | 1.50 | 0.0000 | 0.0036 | 0 |
+| low | 0.75 | 2.00 | 0.0000 | 0.0000 | 1 |
+| low | 1.00 | 1.50 | 0.0000 | 0.0000 | 0 |
+| medium | 0.00 | 0.00 | 0.7247 | 0.7664 | 0 |
+| medium | 0.50 | 1.50 | 0.0033 | 0.0846 | 0 |
+| medium | 0.75 | 1.00 | 0.0016 | 0.0778 | 0 |
+| medium | 0.75 | 1.50 | 0.0000 | 0.0163 | 1 |
+| medium | 0.75 | 2.00 | 0.0000 | 0.0059 | 1 |
+| medium | 1.00 | 1.50 | 0.0000 | 0.0163 | 1 |
+| high | 0.00 | 0.00 | 0.6351 | 0.6672 | 0 |
+| high | 0.50 | 1.50 | 0.0147 | 0.1290 | 1 |
+| high | 0.75 | 1.00 | 0.0039 | 0.1814 | 1 |
+| high | 0.75 | 1.50 | 0.0010 | 0.1135 | 1 |
+| high | 0.75 | 2.00 | 0.0002 | 0.0315 | 2 |
+| high | 1.00 | 1.50 | 0.0000 | 0.1134 | 2 |
+
+- Chosen: scale 0.75, slope 1.5. It is the smallest scale in the sweep that keeps plane acne under one step of an 8-bit channel (0.0039) at all three qualities, and slope 1.5 rather than 1.0 cuts the post's acne. Slope 2.0 loses more thin slabs.
+- Slabs of 15 and 40 cm start their shadow within 0.02 cm of the slab at every setting. The 5 cm slab that is lost is lit at 30 degrees with texels of 2.7 cm. The post still loses up to 0.11 of its light at high, on facets whose shading normal is 15 degrees off.
+- Constant: 2 depth steps. On an RTX 3060, with the slope bias on, 0 steps left dark pixels on one of 12 lit floors and 1 step left none; 2 keeps a margin. At 15 m that is 0.03 cm.
+
+### Frame time
+
+`effect_cost` over four mine views at 1920x1080 on an RTX 3060, old and new builds in turn, eight times each, while other builds used the processor. Runs spread up to six times apart, so only the fastest median of each side is compared: no effects 3.12 ms before and 3.20 after, haze 3.44 and 3.39, all effects 5.22 and 5.23. No difference shows above the noise. A GTX 1080 was not measured.
+
+### Tests
+
+`light` checks each weight against a numeric area of its kernel. `tests/shadows.rs` checks the shader against the CPU reference within one unit at all three qualities. `lighting_shots` in `tickora-mcp` draws the lighting scenario's shadow views.
+
+### Sources
+
+- Reeves, Salesin and Cook, "Rendering Antialiased Shadows with Depth Maps", 1987: https://graphics.pixar.com/library/ShadowMaps (percentage-closer filtering)
+- Castaño, "Shadow Mapping Summary", 2013: https://www.ludicon.com/castano/blog/?p=901 (larger kernels from few reads; normal offset with the sine and slope bias with the tangent)
+- Pettineo, "A Sampling of Shadow Techniques": https://therealmjp.github.io/posts/shadow-maps/ (gathers for large kernels, normal offset)
+- Microsoft, "Common Techniques to Improve Shadow Depth Maps": https://learn.microsoft.com/en-us/windows/win32/dxtecharts/common-techniques-to-improve-shadow-depth-maps (acne, slope-scaled bias, shadows coming loose)
+- DigitalRune, shadow acne: https://digitalrune.github.io/DigitalRune-Documentation/html/3f4d959e-9c98-4a97-8d85-7a73c26145d7.htm (bias in texels, more for wider filters)
 
 ## Change at step 7: materials in a vertex buffer
 

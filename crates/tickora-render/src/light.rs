@@ -8,9 +8,9 @@ pub const DEFAULT_SPOT_NEAR_PLANE: f64 = 10.0;
 pub const DEFAULT_SPOT_FALLOFF_POW: f64 = 1.0;
 pub const MIN_SPOT_FOV: f64 = 1.0;
 pub const MAX_SPOT_FOV: f64 = 179.0;
-pub const SHADOW_NORMAL_OFFSET_CM: f64 = 0.5;
-pub const SHADOW_DEPTH_BIAS: f64 = 0.5;
-pub const SHADOW_SLOPE_BIAS: f64 = 1.0;
+pub const SHADOW_OFFSET_SCALE: f64 = 0.75;
+pub const SHADOW_DEPTH_BIAS: f64 = 2.0;
+pub const SHADOW_SLOPE_BIAS: f64 = 1.5;
 pub const DEPTH_MANTISSA_BITS: i32 = 23;
 pub const CM_PER_M: f64 = 100.0;
 
@@ -55,6 +55,14 @@ impl ShadowQuality {
             Self::Medium => 4,
             Self::High => 6,
         }
+    }
+
+    pub fn reach(self) -> f64 {
+        (self.kernel() - 1) as f64 / 2.0
+    }
+
+    pub fn offset_texels(self) -> f64 {
+        SHADOW_OFFSET_SCALE * self.kernel() as f64 / 2.0
     }
 
     pub fn name(self) -> &'static str {
@@ -144,10 +152,8 @@ pub fn shadow_depth(distance: f64, near_plane: f64, far_plane: f64) -> f64 {
     far_plane / (far_plane - near_plane) * (1.0 - near_plane / distance)
 }
 
-pub fn shadow_transition(side: u32, near_plane_cm: f64, far_plane_cm: f64) -> f64 {
-    let near = near_plane_cm / CM_PER_M;
-    let far = far_plane_cm / CM_PER_M;
-    (far - near).sqrt() * ((f64::from(side) / 14.4 + 80.0 / 9.0) / near)
+pub fn shadow_texel_slope(fov: f64, aspect: f64, side: u32) -> f64 {
+    2.0 * (fov.to_radians() / 2.0).tan() * aspect.max(1.0) / f64::from(side)
 }
 
 pub fn gobo_uv(view_projection: &Mat4, point: Vec3) -> Option<[f64; 2]> {
@@ -203,15 +209,6 @@ pub fn blinn_phong(normal: Vec3, to_light: Vec3, to_camera: Vec3, power: f64) ->
     dot(normal, half).clamp(0.0, 1.0).powf(power)
 }
 
-pub fn shadow_receiver(point: Vec3, normal: Vec3, to_light: Vec3, offset_cm: f64) -> Vec3 {
-    let along = (1.0 - dot(normal, to_light)) * offset_cm;
-    [
-        point[0] + normal[0] * along,
-        point[1] + normal[1] * along,
-        point[2] + normal[2] * along,
-    ]
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShadowMap {
     pub side: usize,
@@ -225,7 +222,15 @@ pub struct ShadowSpot {
     pub forward: Vec3,
     pub near_plane: f64,
     pub far_plane: f64,
-    pub transition: f64,
+    pub texel_slope: f64,
+}
+
+pub fn shadow_receiver(spot: &ShadowSpot, point: Vec3, normal: Vec3, offset_texels: f64) -> Vec3 {
+    let from_spot = [0, 1, 2].map(|k| point[k] - spot.location[k]);
+    let texel_cm = spot.texel_slope * dot(from_spot, spot.forward).max(0.0);
+    let facing = dot(normal, spot.forward);
+    let along = offset_texels * texel_cm * (1.0 - facing * facing).max(0.0).sqrt();
+    [0, 1, 2].map(|k| point[k] + normal[k] * along)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -254,18 +259,16 @@ impl RasterBias {
     }
 }
 
-pub fn shadow_occlusion(stored: f64, depth: f64, transition: f64) -> f64 {
-    (1.0 + (stored - depth) * transition).clamp(0.0, 1.0)
+pub fn shadow_filter_below(quality: ShadowQuality, texels: f64) -> f64 {
+    let part = (texels / quality.reach()).clamp(-1.0, 1.0);
+    match quality {
+        ShadowQuality::Low => 0.5 + 0.5 * part,
+        ShadowQuality::Medium | ShadowQuality::High => 0.5 + part - 0.5 * part * part.abs(),
+    }
 }
 
-pub fn shadow_kernel_weight(kernel: usize, index: usize, fraction: f64) -> f64 {
-    if index == 0 {
-        1.0 - fraction
-    } else if index == kernel - 1 {
-        fraction
-    } else {
-        1.0
-    }
+pub fn shadow_texel_weight(quality: ShadowQuality, from_receiver: f64) -> f64 {
+    shadow_filter_below(quality, from_receiver + 1.0) - shadow_filter_below(quality, from_receiver)
 }
 
 pub fn shadow_factor(
@@ -286,35 +289,35 @@ pub fn shadow_factor(
         spot.forward,
     );
     let depth = shadow_depth(distance, spot.near_plane, spot.far_plane);
-    let side = map.side as f64;
-    let texel = [uv[0] * side - 0.5, uv[1] * side - 0.5];
-    let base = texel.map(f64::floor);
-    let fraction = [texel[0] - base[0], texel[1] - base[1]];
-    let kernel = quality.kernel();
-    let first = kernel as i64 / 2 - 1;
-    let last = map.side as i64 - 1;
-    let mut sum = 0.0;
-    for j in 0..kernel {
-        let row = (base[1] as i64 - first + j as i64).clamp(0, last) as usize;
-        let row_weight = shadow_kernel_weight(kernel, j, fraction[1]);
-        for i in 0..kernel {
-            let column = (base[0] as i64 - first + i as i64).clamp(0, last) as usize;
-            let weight = row_weight * shadow_kernel_weight(kernel, i, fraction[0]);
-            let stored = map.stored[row * map.side + column];
-            sum += weight * shadow_occlusion(stored, depth, spot.transition);
-        }
-    }
-    if kernel == 2 {
-        return sum;
-    }
-    let spread = (kernel - 1) as f64;
-    let amount = sum / (spread * spread);
-    amount * amount * (3.0 - 2.0 * amount)
+    let texel = uv.map(|part| part * map.side as f64);
+    let first = texel.map(|at| (at - quality.reach()).floor());
+    let last_pair = map.side as i64 - 2;
+    let taps = |axis: usize| {
+        (0..quality.kernel()).map(move |index| {
+            let pair = (first[axis] as i64 + index as i64 / 2 * 2).clamp(0, last_pair);
+            let from_receiver = first[axis] + index as f64 - texel[axis];
+            (
+                pair as usize + index % 2,
+                shadow_texel_weight(quality, from_receiver),
+            )
+        })
+    };
+    taps(1)
+        .flat_map(|(row, down)| taps(0).map(move |(column, across)| (row, column, down * across)))
+        .filter(|(row, column, _)| depth <= map.stored[row * map.side + column])
+        .map(|(_, _, weight)| weight)
+        .sum()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const QUALITIES: [ShadowQuality; 3] = [
+        ShadowQuality::Low,
+        ShadowQuality::Medium,
+        ShadowQuality::High,
+    ];
 
     fn close(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9
@@ -542,17 +545,26 @@ mod tests {
     }
 
     #[test]
-    fn the_receiver_moves_along_the_normal_by_how_grazing_the_light_is() {
+    fn the_receiver_moves_by_the_texel_under_it_and_by_how_far_it_leans_from_the_spots_axis() {
+        let spot = floor_spot(2000.0, 256);
         let up = [0.0, 0.0, 1.0];
-        let point = [10.0, 20.0, 0.0];
+        let lean = |degrees: f64| {
+            let r = degrees.to_radians();
+            [r.sin(), 0.0, r.cos()]
+        };
         assert_eq!(
-            shadow_receiver(point, up, up, SHADOW_NORMAL_OFFSET_CM),
-            point
+            shadow_receiver(&spot, [300.0, 20.0, 0.0], up, 2.0),
+            [300.0, 20.0, 0.0]
         );
-        let grazing = shadow_receiver(point, up, [1.0, 0.0, 0.0], SHADOW_NORMAL_OFFSET_CM);
-        assert_eq!(grazing, [10.0, 20.0, 0.5]);
-        let half = shadow_receiver(point, up, normalize([1.0, 0.0, 1.0]), 0.5);
-        assert!(close(half[2], 0.5 * (1.0 - 0.5_f64.sqrt())));
+        let texel = 2.0 * 400.0 / 256.0;
+        let moved = |normal: Vec3, texels: f64| {
+            let to = shadow_receiver(&spot, [0.0; 3], normal, texels);
+            dot(to, normal)
+        };
+        assert!(close(moved(lean(90.0), 1.0), texel));
+        assert!(close(moved(lean(30.0), 3.0), 1.5 * texel));
+        let nearer = shadow_receiver(&spot, [0.0, 0.0, 200.0], lean(90.0), 1.0);
+        assert!(close(nearer[0], texel / 2.0));
     }
 
     fn floor_spot(far_plane: f64, side: u32) -> ShadowSpot {
@@ -564,7 +576,7 @@ mod tests {
             forward: rotation.axes()[0],
             near_plane: 10.0,
             far_plane,
-            transition: shadow_transition(side, 10.0, far_plane),
+            texel_slope: shadow_texel_slope(90.0, 1.0, side),
         }
     }
 
@@ -577,12 +589,6 @@ mod tests {
         }
         ShadowMap { side, stored: map }
     }
-
-    const QUALITIES: [ShadowQuality; 3] = [
-        ShadowQuality::Low,
-        ShadowQuality::Medium,
-        ShadowQuality::High,
-    ];
 
     #[test]
     fn shadow_depth_runs_from_zero_at_the_near_plane_to_one_at_the_far_plane() {
@@ -616,38 +622,63 @@ mod tests {
     }
 
     #[test]
-    fn the_transition_scale_is_hpl3s_in_metres() {
-        assert!(close(
-            shadow_transition(1024, 10.0, 2000.0),
-            19.9_f64.sqrt() * 800.0
-        ));
-        assert!(close(
-            shadow_transition(256, 50.0, 600.0),
-            5.5_f64.sqrt() * ((256.0 / 14.4 + 80.0 / 9.0) / 0.5)
-        ));
+    fn a_texel_covers_its_share_of_the_cone_at_one_centimetre() {
+        assert!(close(shadow_texel_slope(90.0, 1.0, 256), 2.0 / 256.0));
+        assert!(close(shadow_texel_slope(90.0, 1.5, 512), 3.0 / 512.0));
+        assert!(close(shadow_texel_slope(90.0, 0.5, 512), 2.0 / 512.0));
     }
 
     #[test]
-    fn each_kernel_is_a_tent_whose_weights_sum_to_its_span() {
-        for kernel in [2, 4, 6] {
-            for fraction in [0.0, 0.25, 0.7, 0.999] {
-                let sum: f64 = (0..kernel)
-                    .map(|i| shadow_kernel_weight(kernel, i, fraction))
-                    .sum();
-                assert!(close(sum, (kernel - 1) as f64), "{kernel} {fraction}");
+    fn the_weights_of_the_texels_under_the_filter_sum_to_one() {
+        for quality in QUALITIES {
+            for at in [0.0, 0.25, 0.5, 0.7, 0.999] {
+                let first = (at - quality.reach()).floor() - at;
+                let weights: Vec<f64> = (0..quality.kernel())
+                    .map(|index| shadow_texel_weight(quality, first + index as f64))
+                    .collect();
+                assert!(weights.iter().all(|weight| *weight >= 0.0));
+                assert!(close(weights.iter().sum(), 1.0), "{quality:?} {at}");
             }
         }
-        assert_eq!(shadow_kernel_weight(4, 0, 0.25), 0.75);
-        assert_eq!(shadow_kernel_weight(4, 2, 0.25), 1.0);
-        assert_eq!(shadow_kernel_weight(4, 3, 0.25), 0.25);
     }
 
     #[test]
-    fn the_occlusion_ramp_darkens_over_one_transition_behind_the_stored_depth() {
-        assert_eq!(shadow_occlusion(0.5, 0.5, 100.0), 1.0);
-        assert_eq!(shadow_occlusion(0.6, 0.5, 100.0), 1.0);
-        assert!(close(shadow_occlusion(0.495, 0.5, 100.0), 0.5));
-        assert_eq!(shadow_occlusion(0.49, 0.5, 100.0), 0.0);
+    fn each_weight_is_the_area_of_the_filter_over_its_texel() {
+        for quality in QUALITIES {
+            let reach = quality.reach();
+            let height = |x: f64| match quality {
+                ShadowQuality::Low => f64::from(u8::from(x.abs() <= reach)),
+                _ => (1.0 - x.abs() / reach).max(0.0) / reach,
+            };
+            for left in [-3.2, -2.5, -1.5, -0.9, -0.5, 0.0, 0.4, 1.7] {
+                let steps = 100_000;
+                let area: f64 = (0..steps)
+                    .map(|step| height(left + (f64::from(step) + 0.5) / f64::from(steps)))
+                    .sum::<f64>()
+                    / f64::from(steps);
+                let weight = shadow_texel_weight(quality, left);
+                assert!(
+                    (weight - area).abs() < 1e-4,
+                    "{quality:?} {left} {weight} {area}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_texel_at_the_receivers_own_depth_is_lit() {
+        let spot = floor_spot(2000.0, 64);
+        let depth = shadow_depth(400.0, 10.0, 2000.0);
+        for (stored, lit) in [(depth, 1.0), (depth - 1e-9, 0.0)] {
+            let map = ShadowMap {
+                side: 64,
+                stored: vec![stored; 64 * 64],
+            };
+            for quality in QUALITIES {
+                let factor = shadow_factor(&map, &spot, quality, [0.0; 3]);
+                assert!(close(factor, lit), "{quality:?} {factor}");
+            }
+        }
     }
 
     #[test]
@@ -663,11 +694,11 @@ mod tests {
         };
         for quality in QUALITIES {
             for point in [[0.0, 0.0, 0.0], [150.0, -90.0, 0.0]] {
-                assert_eq!(shadow_factor(&open, &spot, quality, point), 1.0);
+                assert!(close(shadow_factor(&open, &spot, quality, point), 1.0));
                 assert_eq!(shadow_factor(&full, &spot, quality, point), 0.0);
             }
             for outside in [[0.0, 0.0, 300.0], [0.0, 0.0, 900.0], [900.0, 0.0, 0.0]] {
-                assert_eq!(shadow_factor(&full, &spot, quality, outside), 1.0);
+                assert!(close(shadow_factor(&full, &spot, quality, outside), 1.0));
             }
         }
     }
@@ -695,7 +726,7 @@ mod tests {
         let right = Rotator::new(-90.0, 0.0, 0.0).axes()[1];
         let across = |cm: f64| right.map(|v| v * cm);
         for quality in [ShadowQuality::Medium, ShadowQuality::High] {
-            let reach = quality.kernel() as f64 / 2.0;
+            let reach = quality.reach() + 0.5;
             let mut previous = 1.0;
             for step in -40_i32..=40 {
                 let x = f64::from(step) * texel * reach / 40.0;
@@ -706,37 +737,44 @@ mod tests {
                 previous = value;
             }
             assert_eq!(previous, 0.0);
-            assert_eq!(
-                shadow_factor(&map, &spot, quality, across(-texel * reach)),
-                1.0
-            );
+            let before = shadow_factor(&map, &spot, quality, across(-texel * reach));
+            assert!(close(before, 1.0));
         }
     }
 
     #[test]
-    fn the_raster_bias_is_hpl3s_half_unit_and_unit_slope_rounded_half_away() {
-        let default = RasterBias::new(1.0, 1.0);
-        assert_eq!([default.constant, default.slope_scale as i32], [1, 1]);
+    fn the_raster_bias_scales_the_measured_defaults_and_rounds_half_away() {
         assert_eq!(
-            RasterBias::new(2.0, 0.5),
+            RasterBias::new(1.0, 1.0),
             RasterBias {
-                constant: 1,
-                slope_scale: 0.5
+                constant: SHADOW_DEPTH_BIAS as i32,
+                slope_scale: SHADOW_SLOPE_BIAS as f32
             }
         );
-        assert_eq!(RasterBias::new(3.0, 0.0).constant, 2);
-        assert_eq!(RasterBias::new(0.0, 0.0).constant, 0);
-        assert_eq!(RasterBias::new(0.0, 0.0).slope_scale, 0.0);
+        let eighth = RasterBias::new(0.125, 2.0);
+        assert_eq!(eighth.constant, (SHADOW_DEPTH_BIAS / 8.0).round() as i32);
+        assert_eq!(eighth.slope_scale, 2.0 * SHADOW_SLOPE_BIAS as f32);
+        assert_eq!(
+            RasterBias::new(0.0, 0.0),
+            RasterBias {
+                constant: 0,
+                slope_scale: 0.0
+            }
+        );
     }
 
     #[test]
-    fn the_raster_bias_moves_one_float_step_and_the_slope_and_stays_in_range() {
-        let bias = RasterBias::new(1.0, 1.0);
+    fn the_raster_bias_moves_by_float_steps_and_the_slope_and_stays_in_range() {
+        let bias = RasterBias {
+            constant: 3,
+            slope_scale: 2.0,
+        };
         let depth = shadow_depth(400.0, 10.0, 2000.0);
-        assert_eq!(bias.apply(depth, depth, 0.0), depth + 2f64.powi(-24));
+        let steps = 3.0 * 2f64.powi(-24);
+        assert_eq!(bias.apply(depth, depth, 0.0), depth + steps);
         assert!(close(
             bias.apply(depth, depth, 1.0e-4),
-            depth + 2f64.powi(-24) + 1.0e-4
+            depth + steps + 2.0e-4
         ));
         assert_eq!(bias.apply(0.9999999, 0.9999999, 1.0), 1.0);
         assert_eq!(RasterBias::new(0.0, 0.0).apply(depth, depth, 0.5), depth);
