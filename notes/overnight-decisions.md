@@ -375,3 +375,11 @@ The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none
 | New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
 | A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
 | Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
+
+## Physics after steps 7 to 17
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Too many functions rewritten: 84 of the 199 in steps 7 and 8, over the third at which the plan says to stop and ask after step 18 | build step 18 and judge by comparing with the C, stop and port everything from the C | step 18 is built, straight from the C. The review ran the C beside the port and found the same results everywhere it compared except in contacts, which are step 18 | Nothing to undo before step 19. The plan's question goes to Felipe with step 18's numbers |
+| Small props: a cube of 4 cm or less gets no hull and one of 10 cm no inertia, as in the C | keep the solver equal to the C and work out small props in `tickora-physics`, more exact sums inside the solver | keep it equal to the C | Step 22 is not built; change the sums in `hull/` |
+| Comparing with the C | a kept tool, a comparison thrown away after each review | a kept tool, `tools/compare_box3d`, outside CI | Delete the folder |
