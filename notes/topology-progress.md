@@ -33,6 +33,13 @@ A trial merge conflicts in `Cargo.lock`, `Cargo.toml`, `crates/tickora-render/sr
 1. Its own meshes are in `crates/pitch-lighthouse/assets/meshes`. Only `keeper_arm` comes from meshkit, and it passes the pole limit with 11.
 2. The rest are Poly Haven models made smaller by `tools/cc0_models/fetch_polyhaven_models.py`, which leaves poles: `stove` 64, `hurricane` 46, `churn` 42, `jug` 31, `rocker` 27, `clock` 24, `bust` 20, `radio` 17, `bed` 15, `lifebuoy` 14, and 13 in `brimmed_hat`, `compass` and `oil_can`. `bucket` has 69 needles. The fix belongs in the step that makes them smaller, not in meshkit.
 
+## Checked
+
+- 47 tests of `tickora-mine` pass. The most triangles in a printed `mine_shot` view is 20,618, and the crate's limit test of 25,000 passes.
+- 48 pictures of the mine before and after: no difference the eye finds. The largest are shading on the monster's neck, the edges of a puddle and the stove's embers.
+- Goldens on Windows: `walk-0` to `walk-4` and `monster` pass as they are, so none has to be recorded. `walk-2`, `walk-3` and `monster` differ in 15, 12 and 1 pixels.
+- Two Python tests fail and none of their files changed here: `test_audio_listen` stopped in `cargo run` outside the 1.96 toolchain, and `test_linux_check` expects another path.
+
 ## Next step
 
-Build `mine_shot` and the tests of `tickora-mine` with the new meshes, compare its pictures with those of the old meshes and list the goldens that change. Record none.
+Check the goldens on Linux, and run the starter game's scenarios with its new meshes. Then merge.
