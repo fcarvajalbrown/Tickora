@@ -4,7 +4,7 @@ Read from the code and docs, then checked by a second reader. Status here is the
 
 ## Chosen by Felipe
 
-**3D collision and physics is the next large piece.** Asked which big missing piece to design first for a real engine, Felipe chose it: "Free-form rooms, stairs and ledges, then objects you can grab, drag and throw". The design is `docs/design/physics.md`; it waits for Felipe's approval and nothing of it is built. It moves collision from "can follow 1.0" below to before 1.0. Animated creatures (skinned meshes) keep their place there.
+**3D collision and physics is the next large piece.** Asked which big missing piece to design first for a real engine, Felipe chose it: "Free-form rooms, stairs and ledges, then objects you can grab, drag and throw". The design is `docs/design/physics.md`; Felipe approved building it once the web research he asked for is in, and nothing of it is built yet. It moves collision from "can follow 1.0" below to before 1.0. Animated creatures (skinned meshes) keep their place there.
 
 - **1.0 is more than physics:** every item that makes the engine as usable as Unreal Engine 4 has to be reviewed with Felipe, visual scripting like Blueprints included. The lists below predate this and are not the final scope.
 

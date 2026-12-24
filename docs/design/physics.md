@@ -1,10 +1,10 @@
 # 3D collision and physics
 
-**Not approved yet. Nothing here is built.** Felipe chose this as the next large piece for 1.0: free-form rooms, stairs and ledges first, then objects you can grab, drag and throw. An ADR follows only after Felipe approves the direction.
+**Approved to build once the research below is in and this document follows it. Nothing here is built yet.** Felipe chose this as the next large piece for 1.0: free-form rooms, stairs and ledges first, then objects you can grab, drag and throw. An ADR follows only after Felipe approves the direction.
 
 ## Felipe's answers so far
 
-- **Solver:** our own fixed-point one, on condition that a wide web search on it (64 searches) comes first. He decides again after seeing the result.
+- **Solver:** our own fixed-point one, on condition that a wide web search on it (64 searches) comes first. Felipe then left the decision to what the research shows, with building to follow. If it points to a floating-point engine, work stops for him, because that needs a new ADR.
 - **Shapes:** every collision shape Unreal Engine supports, not only boxes, after a second wide search (128 searches). The shapes part of this document is out of date until it is rewritten from that.
 - **Where first:** the small `rooms` game, then a review with Felipe, and only then the mine.
 - **How much belongs to 1.0:** open. It is part of a larger discussion on making Tickora as usable as Unreal Engine 4, Blueprints included.
