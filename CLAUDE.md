@@ -41,6 +41,7 @@ Read `PRD.md` first.
 ## Minimum hardware: GTX 1080
 
 - Hard rule (Felipe): the engine and its games run on an NVIDIA GTX 1080, so no one is left behind. Never require a GPU feature or limit that card lacks: no hardware ray tracing, mesh shaders, DLSS or other RTX-only features, not even behind a default. Anything beyond it is optional, off by default, and the game must look and play right without it.
+- Speed goal (Felipe): the coal mine reaches at least 30 frames a second at 1920x1080 on a GTX 1080.
 - Every renderer change reports its frame time cost, and a cost that threatens the GTX 1080 is cut or made a setting.
 
 ## Review images in paint.net

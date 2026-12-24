@@ -86,3 +86,86 @@ These are other people's machines, and scenes with thousands of bodies. A horror
 15. https://jrouwe.github.io/JoltPhysics/struct_physics_settings.html
 16. https://www.pybullet.org/Bullet/phpBB3/viewtopic.php?p=5118 and https://www.havok.com/blog/how-havoks-constraint-solver-works-pgs-baumgarte/
 17. https://github.com/mas-bandwidth/fixed
+
+## Starting point for the port
+
+**Recommendation: start from the Rust code of `box3d-rust` 0.4.1, not its newest version, and change it to match `fixed3d`.** Take the maths, the contact solver and every wide-number routine from `fixed3d`. `fixed3d` decides whenever the two differ.
+
+Why: the structure is already solved in Rust, and structure is most of the code. The number work is a small part, but it is where the bugs are, and `fixed3d` has already found them.
+
+Counts are lines without comments and blanks, for the parts we need: no recording, threads, SIMD files, wheels, debug drawing or demos. The C still includes SIMD paths inside a few files.
+
+| | A. newest `box3d-rust`, new number type | B. `fixed3d` to Rust from nothing | C. `box3d-rust` 0.4.1 corrected against `fixed3d` |
+| --- | --- | --- | --- |
+| Rust to start from | 43,400 | 0; the C is 41,600 | 38,200 |
+| Same algorithms as `fixed3d` | Least: newer mesh contacts, hull test and joints | Yes | Closer |
+| Can be checked against `fixed3d` | Not for mesh contacts | Yes | Yes, once the differences below are replaced |
+| Main danger | Retyped code compiles and is wrong | Ownership and world structure done again by hand | A missed difference |
+| Dependency, `unsafe` | `rayon`; 3 files | none | none; 1 file, 13 lines |
+
+- **It is not padding.** 65,000 lines without tests, recording and SIMD become 43,400 without comments and blanks, against 41,600 in C.
+- **They match in names.** About 78% of the C code sits in functions with a Rust function of the same name. Much of the rest became methods or was split. The contact solver matches worst, 44%.
+- **Real number work outside the contact solver:** 57 functions with wide arithmetic, about 10% of the C, and 30 more that only cross the inverse scale.
+- **Floats in 0.4.1:** about 1,000 `f32`, 1,700 decimal literals (1,100 are `0.0`), 230 divisions, 30 square roots, 70 uses of the largest or infinite float, 57 of the smallest.
+
+**A small test of our own** put one Rust chain through both ways.
+
+- Segment distance, with only types and literals changed on top of the `fixed3d` style maths, gave the same bits as a hand port in 200,000 of 200,000 cases. On plain retyped maths, 171,483.
+- The sphere ray, retyped the same way, called 78 of 200,000 short rays wrongly, and was up to 2 mm off on 3 m rays. The `fixed3d` method called none wrongly and was at most 0.02 mm off.
+- A 16-bit inverse loses 0.8% of the speed change for a 1,000 kg body. The 40-bit one loses nothing visible.
+
+So simple functions can be retyped, and the list below cannot.
+
+### Where `fixed3d` changed the method
+
+1. Inverse mass and inertia have 40 fraction bits. In Rust this is its own type, so the compiler finds every crossing.
+2. Dot products, lengths and normals are summed in 128 bits and rounded once.
+3. Matrix inverses and joint solves use 128 or 256 bits. Rust has no 256-bit integer, so we write a small one.
+4. Sine, cosine and arctangent are whole-number versions.
+5. Sphere and capsule rays solve the unscaled equation in 128 bits.
+6. Closest-distance search drops doubled points, restarts after a failed first step, and measures progress in 128 bits. Time of impact accepts a stalled search.
+7. Hull against hull keeps an older exact edge test. `box3d-rust` has Box3D's newer one, so this file is ported from the C.
+8. Sign tests compare signs, never a product, because small products become zero.
+9. Friction and joint limits compare squares in 128 bits above a gate.
+10. "Unlimited" values are guarded before any sum or product, empty tree boxes included.
+11. Very small bodies get a least inertia; very heavy ones never get inverse mass zero.
+
+### Build order
+
+Each step passes its own C tests, ported, before the next one starts.
+
+| Step | Lines in 0.4.1 | What changes |
+| --- | --- | --- |
+| 1. Number types and maths | 2,200 | Ported from `fixed3d`: items 1 to 4 |
+| 2. Containers and ids | 700 | Almost nothing |
+| 3. Distance, sphere, capsule | 2,300 | Items 5 and 6 |
+| 4. Hulls | 3,200 | Exact support search, bulk mass; remove the `unsafe` lists |
+| 5. Convex contacts | 2,300 | Items 7 and 8 |
+| 6. Tree and pairs | 2,300 | Item 10 |
+| 7. World, bodies, shapes, islands, sleep | 11,400 | Mostly types; item 11 and the push and spin step |
+| 8. Contact solver | 2,000 | Rewritten from the plain C path: items 1 and 9 |
+| 9. Level mesh and its contacts | 4,400 | Item 8, mesh edges, sort order |
+| 10. Joints | 5,000 | Item 3 and the limits of item 9; mover and pogo joints come from `fixed3d` if wanted |
+| 11. Compounds, then height field | 800, 1,600 | Grid divisions and rounding down |
+
+Steps 1 to 8 give falling and stacking boxes. Step 9 gives the level.
+
+### Limits and traps
+
+- **Range.** Values reach 140 trillion, but a squared limit wraps at about 11.9 million, and the guard starts at 4.2 million. Stopping 1,000 kg from 80 m/s is 80,000 in metres and 8 million in centimetres.
+- **Units, for Felipe.** Recommended: metres inside the solver, because the checks and stored hashes of `fixed3d` use them. The price is that centimetres from `Fx` are rounded both ways, to steps of 0.0015 cm. The other choice is centimetres inside: finer, but closer to the guard and no longer comparable.
+- **Overflow.** Rust stops on overflow in debug and wraps in release. Tests run with the check on; places that wrap on purpose say so in code.
+- **Order.** The hash maps in 0.4.1 are only looked up, never walked, so they are safe. Mesh contacts against spheres sort by distance with an unstable sort, and equal distances are more common in fixed point. Use the sort from the C code there.
+- **Global settings.** Length unit and stall limit are global in both. Make them constants.
+- **Comments.** Both sources are full of them and ours has none, so the reasons above must live in tests and in this page.
+
+### Risks
+
+- The two sources follow different Box3D revisions. Freeze `fixed3d` at `044edcb` and list each difference before a module starts.
+- 0.4.1 lacks later Box3D fixes, `a2e4816` among them. `fixed3d` has that one. The work against bumps at mesh seams is only in the newest `box3d-rust`; take it after the port passes.
+- Nothing from either project was built or run here. A step-by-step check needs the C code built once to write out its results. Without that we have only its stored end hashes, which say that something is wrong but not where.
+- Keep all copyright notices: Erin Catto, Lars Brubaker, Glenn Fiedler and Rowan Claude, and Mas Bandwidth.
+
+### What would overturn this
+
+Steps 1 to 5 are the trial. Change to B if more than about a third of the functions in steps 3 to 5 have to be rewritten instead of retyped, or if differences from the C code cannot be traced to a named function. Change to A only if we give up checking against `fixed3d`.

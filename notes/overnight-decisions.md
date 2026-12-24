@@ -253,3 +253,12 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **The monster walks back through light after a noise draws it out.** Confirmed as built.
 - **Games find the engine on this PC, and nothing depends on GitHub.** The folder path stays the default. `--git` stays as an option nobody has to use. Next: an option that copies the engine into the new game's folder, so a project stands on its own.
 - **A closed engine's function may be ported from its decompiled logic.** `PRD.md` now matches `CLAUDE.md`.
+- **The player jumps and climbs at marked spots; leaning comes later.** Confirmed.
+- **The starter's creature stays unafraid of light.** Confirmed.
+- **The speed goal on a GTX 1080 is 30 frames a second at 1920x1080,** not the 60 assumed until now.
+- **README:** humanizer pass, the logo, Felipe's name, and text that matches what the engine does today. A full brand proposal (favicon, GitHub, promotion, press) comes with it, built on the canary logo Felipe already picked.
+
+## Physics port
+
+- **Start from `box3d-rust` 0.4.1 and take the maths, contact solver and wide-number routines from `fixed3d`.** The options were `box3d-rust` alone, `fixed3d` from C, or this mix. Why: `docs/research/physics-solver.md`, last section. Reverse: port `fixed3d` from C, step by step.
+- **The solver works in metres inside and the game stays in centimetres.** Why: `fixed3d`'s stored results use metres, and hard hits in centimetres pass its overflow guard. Cost: positions round to 0.0015 cm. Reverse: the two conversion functions at the solver's edge.
