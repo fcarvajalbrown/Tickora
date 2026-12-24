@@ -97,22 +97,80 @@ Exposure areas live in `tickora_core::area`; copy the state's exposure and white
 
 `bake` traces the bounced light on the processor and `ProbeField` reads and writes it as a file. The same scene gives the same bytes on Windows and Linux. A file can hold several named sets of light for the same boxes, each with its own level, so a game can fade the light of its lamps.
 
+Bake the static part of a scene once, keep the file, and give each frame the probes it needs:
+
 ```rust
-use tickora_render::{Irradiance, ProbeBox, ProbeField, ProbeSet};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::Arc;
+
+use tickora_render::{
+    Bake, Mesh, MeshInstance, PerspectiveCamera, ProbeBox, ProbeField, ProbeSet, Rotator, Scene3,
+    SpotLight, bake,
+};
 
 fn main() -> Result<(), String> {
-    let cellar = ProbeBox::new([0.0, 0.0, 140.0], [328.0, 278.0, 168.0], 28.0);
+    let cube = Arc::new(Mesh::load(Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/gen/render_fixtures/meshes/cube.glb"
+    )))?);
+    let mut scene = Scene3 {
+        background: [0, 0, 0, 255],
+        ambient: [0.0; 3],
+        exposure: 1.0,
+        white_point: 11.2,
+        instances: vec![MeshInstance::new(cube, [0.0, 0.0, 0.0])],
+        lights: Vec::new(),
+        spots: vec![SpotLight::new([0.0, 0.0, 300.0], Rotator::new(-90.0, 0.0, 0.0))],
+        textures: BTreeMap::new(),
+        gobos: BTreeMap::new(),
+        materials: BTreeMap::new(),
+        sampling: Default::default(),
+        fog: Default::default(),
+        fog_areas: Vec::new(),
+        indirect: Default::default(),
+        post: Default::default(),
+        tick: 0,
+        camera: PerspectiveCamera::new([-200.0, 0.0, 150.0], Rotator::default(), 90.0)?,
+    };
+
+    let boxes = vec![ProbeBox::new([0.0, 0.0, 150.0], [178.0, 178.0, 178.0], 28.0)];
+    let settings = Bake::default();
+    let hash = bake::input_hash(&scene, &boxes, settings)?;
     let lamps = ProbeSet {
         name: "lamps".to_string(),
-        lights: vec![Irradiance::flat([0.5, 0.25, 0.125])],
+        lights: bake::bake(&scene, &boxes, settings)?,
     };
-    let file = ProbeField::new(0, vec![cellar], vec![lamps])?.write();
+    let file = ProbeField::new(hash, boxes, vec![lamps])?.write();
 
     let field = ProbeField::read(&file)?;
-    let half = field.probe(0, &[("lamps", 0.5)])?;
-    assert_eq!(half.light.light([0.0, 0.0, 1.0]), [0.25, 0.125, 0.0625]);
+    assert_eq!(field.input_hash(), hash);
+    scene.indirect.probes = (0..field.len())
+        .map(|index| field.probe(index, &[("lamps", 0.5)]))
+        .collect::<Result<_, _>>()?;
+
+    let up = [0.0, 0.0, 1.0];
+    let down = [0.0, 0.0, -1.0];
+    let above = [0.0, 0.0, 150.0];
+    assert!(scene.indirect.light_at(above, down)[0] > scene.indirect.light_at(above, up)[0]);
     Ok(())
 }
 ```
+
+`0.5` is the level of the set: the lamps at half power. Compare `field.input_hash()` with a new `bake::input_hash` in a test, so that a changed level without a new bake fails.
+
+What goes into the bake:
+
+- Only what stands still. Leave out doors, movable props, the player and creatures; the probes light them anyway.
+- No lamp mesh around a point light. It would block its own light. A spot ignores what is nearer than its near plane.
+- No spot with a gobo: `bake` returns an error for it.
+- No probe inside something: `bake` returns an error that names it. Move the point with `ProbeBox::probe_offset`.
+
+How to lay out the boxes:
+
+- End each box inside the wall. One that reaches the room behind it leaks light.
+- Lay boxes side by side with a small overlap, and make the bevel as wide as the overlap or narrower. Every box over a pixel costs time.
+- Make the bevel at most twice as wide as the part of the box inside the wall. A wider one lets the hemisphere show through in corners.
+- `MAX_PROBES` is a limit per frame, not per file. In a larger level, send the boxes near the camera.
 
 `cargo run --release -p tickora-render --example bounced_light` bakes a lit room beside a dark one and draws both without and with probes. `--cost 1500` times the shading and `--bake-time 15` the bake.
