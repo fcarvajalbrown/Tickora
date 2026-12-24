@@ -333,7 +333,9 @@ pub fn about(entry: &Entry) -> String {
         (_, Some((min, max))) if entry.slot != Slot::Location && entry.slot != Slot::Rotation => {
             lines.push(format!("From {min} to {max}{unit}"));
         }
-        (Type::Asset { ending }, _) => lines.push(format!("A file that ends with {ending}")),
+        (Type::Asset { endings }, _) => {
+            lines.push(format!("A file that ends with {}", endings.join(" or ")));
+        }
         _ => {}
     }
     if let (Slot::Setting(_), Some(default)) = (&entry.slot, &entry.default) {
@@ -419,7 +421,7 @@ mod tests {
                 let mut object = Object::new(id.clone(), kind.name(), [Hundredths::ZERO; 3]);
                 for needed in kind.settings().filter(|setting| setting.default.is_none()) {
                     let value = match &needed.takes {
-                        Type::Asset { ending } => Value::Text(format!("a{ending}")),
+                        Type::Asset { endings } => Value::Text(format!("a{}", endings[0])),
                         Type::Lines => Value::Lines(vec!["#.#".to_string(), String::new()]),
                         other => panic!("{other:?}"),
                     };

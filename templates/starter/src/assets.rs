@@ -1,14 +1,17 @@
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use tickora_assets::AssetSet;
+use tickora_assets::{AssetSet, Folder};
 
-const LIST: &str = "manifest.json";
+const INSIDE: [&str; 2] = ["manifest.json", "meshes"];
 
 pub static ASSETS: LazyLock<AssetSet> = LazyLock::new(|| {
-    AssetSet::from_folder(folder())
-        .unwrap_or_else(|error| panic!("{error}"))
-        .with_normal_maps()
+    let folder = Folder::open(folder()).unwrap_or_else(|error| panic!("{error}"));
+    let set = AssetSet::load_what_works(&folder).with_normal_maps();
+    for warning in set.warnings() {
+        eprintln!("{warning}");
+    }
+    set
 });
 
 pub fn folder() -> PathBuf {
@@ -33,5 +36,5 @@ pub fn find() -> Option<PathBuf> {
         .chain(run_by_cargo)
         .chain(around_the_program)
         .map(|folder| folder.join("assets"))
-        .find(|assets| assets.join(LIST).is_file())
+        .find(|assets| INSIDE.iter().any(|inside| assets.join(inside).exists()))
 }

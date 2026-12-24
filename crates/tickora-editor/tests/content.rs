@@ -310,12 +310,13 @@ fn a_drag_that_ends_elsewhere_or_is_given_up_changes_nothing() {
 }
 
 #[test]
-fn what_cannot_be_placed_says_why() {
+fn a_texture_cannot_be_placed_but_a_model_copied_into_the_folder_can() {
     let mut desk = Desk::at("content-refused", "assets/textures");
     let before = desk.objects();
     let middle = desk.view().center();
     desk.drop_at("rock", middle);
     assert!(desk.has("A texture cannot be placed in a level, only a mesh"));
+    assert_eq!((desk.objects(), desk.steps()), (before.clone(), 0));
     std::fs::copy(
         desk.folder.file("assets/meshes/crates.glb"),
         desk.folder.file("assets/meshes/a_loose.glb"),
@@ -324,9 +325,7 @@ fn what_cannot_be_placed_says_why() {
     desk.editor = open(desk.folder.path());
     desk.go_to("assets/meshes");
     desk.drop_at("a_loose", middle);
-    let why = "assets/meshes/a_loose.glb is not in assets/manifest.json, so it cannot be placed";
-    assert!(desk.has(why));
-    assert_eq!((desk.objects(), desk.steps()), (before, 0));
+    assert_eq!((desk.objects().len(), desk.steps()), (before.len() + 1, 1));
 }
 
 #[test]

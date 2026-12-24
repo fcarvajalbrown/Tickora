@@ -76,11 +76,11 @@ impl Sort {
     }
 
     fn of_asset(file: &AssetPath) -> Option<Sort> {
-        let (_, ending) = file.file_name().rsplit_once('.')?;
-        match ending {
-            "glb" => Some(Sort::Mesh),
-            "png" => Some(Sort::Texture),
-            "wav" => Some(Sort::Sound),
+        let ending = file.ending()?;
+        match ending.as_str() {
+            "glb" | "gltf" => Some(Sort::Mesh),
+            "png" | "jpg" | "jpeg" => Some(Sort::Texture),
+            "wav" | "ogg" | "oga" | "mp3" | "flac" => Some(Sort::Sound),
             _ => None,
         }
     }

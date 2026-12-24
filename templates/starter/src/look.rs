@@ -340,8 +340,7 @@ fn put(scene: &mut Scene3, assets: &AssetSet, mesh: &str, at: [f64; 3], yaw: f64
 }
 
 fn add(scene: &mut Scene3, assets: &AssetSet, mesh: &str, at: [f64; 3], rotation: Rotator) {
-    let mesh = assets.mesh(mesh).unwrap_or_else(|error| panic!("{error}"));
-    let mut instance = MeshInstance::new(mesh.clone(), at);
+    let mut instance = MeshInstance::new(assets.mesh_or_placeholder(mesh), at);
     instance.rotation = rotation;
     scene.instances.push(instance);
 }

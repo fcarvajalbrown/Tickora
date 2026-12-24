@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use tickora_assets::{AssetPath, AssetSet};
+use tickora_assets::{AssetPath, AssetSet, placeholder};
 use tickora_project::{Kinds, Level, Object, ObjectId, Warning};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
 use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
@@ -29,6 +29,7 @@ pub struct LevelView {
 
 pub(crate) enum Part {
     Mesh(MeshInstance),
+    StandIn(MeshInstance, String),
     Point(PointLight),
     Spot(SpotLight),
     Nothing,
@@ -36,16 +37,24 @@ pub(crate) enum Part {
 
 fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String> {
     let file = table.text("mesh").ok_or("has no mesh to draw")?;
-    let mesh = assets
-        .mesh_in(&AssetPath::new(file)?)
-        .map_err(|error| error.to_string())?;
-    if mesh.triangle_count() == 0 {
-        return Err(format!("{file} has no triangles"));
-    }
-    let mut instance = MeshInstance::new(mesh.clone(), objects::place(object));
-    instance.rotation = objects::turn(object);
-    instance.scale = table.fixed("scale").ok_or("has no scale")?;
-    Ok(Part::Mesh(instance))
+    let mesh = match assets.mesh_in(&AssetPath::new(file)?) {
+        Ok(mesh) if mesh.triangle_count() == 0 => {
+            return Err(format!("{file} has no triangles"));
+        }
+        Ok(mesh) => Ok(mesh.clone()),
+        Err(error) => Err(format!("is drawn as a placeholder: {error}")),
+    };
+    let scale = table.fixed("scale").ok_or("has no scale")?;
+    let placed = |mesh| {
+        let mut instance = MeshInstance::new(mesh, objects::place(object));
+        instance.rotation = objects::turn(object);
+        instance.scale = scale;
+        instance
+    };
+    Ok(match mesh {
+        Ok(mesh) => Part::Mesh(placed(mesh)),
+        Err(reason) => Part::StandIn(placed(placeholder()), reason),
+    })
 }
 
 pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {

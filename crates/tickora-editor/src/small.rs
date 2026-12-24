@@ -287,6 +287,9 @@ impl SmallPictures {
                     let name = &part.material;
                     state.write_len_prefixed(name.as_bytes());
                     if let Some(texture) = assets.textures.get(name) {
+                        if name.contains('/') {
+                            state.write_u64(texture.image.pixel_hash());
+                        }
                         textures.insert(name.clone(), texture.image.clone());
                     }
                     if let Some(material) = assets.materials.get(name) {
@@ -488,7 +491,7 @@ impl Bench {
         let assets =
             Folder::open(self.root.join(ASSET_FOLDER)).map_err(|error| error.to_string())?;
         let bytes = assets.read(file).map_err(|error| error.to_string())?;
-        shrunk(&Image::from_png(&bytes)?, SIDE)
+        shrunk(&Image::read(&bytes)?, SIDE)
     }
 
     fn mesh(

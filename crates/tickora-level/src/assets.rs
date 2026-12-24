@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use tickora_assets::AssetSet;
+use tickora_assets::{AssetSet, Folder};
 use tickora_project::folder::ASSET_FOLDER;
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -43,9 +43,8 @@ fn read_inside(root: &Path, folder: &Path) -> Result<AssetSet, String> {
             "{ASSET_FOLDER} is a link that leaves the project folder"
         ));
     }
-    AssetSet::from_folder(folder)
-        .map(AssetSet::with_normal_maps)
-        .map_err(|error| error.to_string())
+    let source = Folder::open(folder).map_err(|error| error.to_string())?;
+    Ok(AssetSet::load_what_works(&source).with_normal_maps())
 }
 
 impl ProjectAssets {
@@ -83,5 +82,10 @@ impl ProjectAssets {
 
     pub fn problem(&self) -> Option<&str> {
         self.problem.as_deref()
+    }
+
+    pub fn warnings(&self) -> impl Iterator<Item = String> {
+        let problem = self.problem.iter().cloned();
+        problem.chain(self.set.warnings())
     }
 }

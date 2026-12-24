@@ -30,7 +30,7 @@ pub enum Type {
     Text,
     Lines,
     Choice(Vec<String>),
-    Asset { ending: String },
+    Asset { endings: Vec<String> },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -127,9 +127,9 @@ impl Type {
         Type::Choice(names.iter().map(|name| name.to_string()).collect())
     }
 
-    pub fn asset(ending: &str) -> Type {
+    pub fn asset(endings: &[&str]) -> Type {
         Type::Asset {
-            ending: ending.to_string(),
+            endings: endings.iter().map(|ending| ending.to_string()).collect(),
         }
     }
 
@@ -213,10 +213,12 @@ impl Type {
                     ));
                 }
             }
-            (Type::Asset { ending }, Value::Text(text)) => {
+            (Type::Asset { endings }, Value::Text(text)) => {
                 AssetPath::new(text)?;
-                if !text.ends_with(ending.as_str()) {
-                    return Err(format!("should end with {ending}, found {text:?}"));
+                let lower = text.to_ascii_lowercase();
+                if !endings.iter().any(|ending| lower.ends_with(ending)) {
+                    let endings = endings.join(" or ");
+                    return Err(format!("should end with {endings}, found {text:?}"));
                 }
             }
             _ => return Err(format!("should be {}", self.wants())),
@@ -647,7 +649,7 @@ fn engine_kinds() -> Result<Kinds, String> {
         Kind::new("mesh", "A 3D model")
             .needs(
                 "mesh",
-                Type::asset(".glb"),
+                Type::asset(&[".glb", ".gltf"]),
                 Unit::None,
                 "The model, as a path inside the assets folder",
             )?
@@ -687,7 +689,7 @@ fn engine_kinds() -> Result<Kinds, String> {
         )?,
         Kind::new("prefab", "A ready-made group of objects").needs(
             "file",
-            Type::asset(".prefab.json"),
+            Type::asset(&[".prefab.json"]),
             Unit::None,
             "The group, as a path inside the prefabs folder",
         )?,

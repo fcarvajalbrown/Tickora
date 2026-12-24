@@ -1,4 +1,5 @@
 use serde_json::{Map, Value, json};
+use tickora_assets::AssetSet;
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
@@ -172,6 +173,10 @@ pub trait Playable: Sim<Input: InputCodec + Words> + 'static {
 
     fn mixer() -> Mixer;
 
+    fn assets() -> Option<&'static AssetSet> {
+        None
+    }
+
     fn sound(mixer: &mut Mixer, sim: &Self) -> Block;
 }
 
@@ -220,6 +225,16 @@ impl<P: Playable> Host for GameHost<P> {
         let block = P::sound(&mut self.mixer, self.runner.sim());
         self.capture.push(block.summary);
         Ok(())
+    }
+
+    fn asset_faults(&self) -> Vec<String> {
+        let faults = P::assets().into_iter().flat_map(|assets| &assets.faults);
+        faults.map(ToString::to_string).collect()
+    }
+
+    fn asset_notes(&self) -> Vec<String> {
+        let notes = P::assets().into_iter().flat_map(|assets| &assets.dropped);
+        notes.map(ToString::to_string).collect()
     }
 
     fn seed(&self) -> u64 {

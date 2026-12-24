@@ -120,8 +120,8 @@ impl OpenProject {
         })
     }
 
-    pub fn asset_problem(&self) -> Option<&str> {
-        self.assets.problem()
+    pub fn asset_warnings(&self) -> impl Iterator<Item = String> {
+        self.assets.warnings()
     }
 }
 

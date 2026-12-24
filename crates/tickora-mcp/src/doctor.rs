@@ -15,6 +15,7 @@ const FRAME_WIDTH: u32 = 160;
 const FRAME_HEIGHT: u32 = 90;
 const TEST_SEED: u64 = 1;
 const PACKAGE: &str = "package.json";
+const NOT_PACKAGED: &str = "not a packaged game";
 const PARTS: [&str; 3] = ["assets", "frame", "sound"];
 
 pub fn run(registry: &Registry, as_json: bool) -> ExitCode {
@@ -51,11 +52,8 @@ fn examine_as(registry: &Registry, program: &Path, list: Option<&str>) -> Value 
         "command": program.display().to_string().replace('\\', "/"),
         "args": host_to_play.map_or(Vec::new(), |name| vec!["--host", name]),
     });
-    let package = outcome(
-        list.map_or(Ok(json!({ "about": "not a packaged game" })), |list| {
-            package(&list?)
-        }),
-    );
+    let package =
+        outcome(list.map_or(Ok(json!({ "about": NOT_PACKAGED })), |list| package(&list?)));
     let adapter = outcome(adapter());
     let hosts: Vec<Value> = registry
         .descriptions()
@@ -136,12 +134,17 @@ fn host(registry: &Registry, name: &str, about: &str) -> Value {
         host.step(&[])?;
         Ok(host)
     });
+    let starts = started.is_ok();
+    let mut notes = Vec::new();
     let (assets, frame, sound) = match started {
-        Ok(host) => (
-            caught(|| assets(host.as_ref())),
-            caught(|| frame(host.as_ref())),
-            caught(|| sound(host.as_ref())),
-        ),
+        Ok(host) => {
+            notes = host.asset_notes();
+            (
+                caught(|| assets(host.as_ref())),
+                caught(|| frame(host.as_ref())),
+                caught(|| sound(host.as_ref())),
+            )
+        }
         Err(error) => {
             let skipped = || Err("not tried, because the game did not start".to_string());
             (Err(error), skipped(), skipped())
@@ -150,6 +153,8 @@ fn host(registry: &Registry, name: &str, about: &str) -> Value {
     json!({
         "name": name,
         "about": about,
+        "starts": starts,
+        "notes": notes,
         "assets": outcome(assets),
         "frame": outcome(frame),
         "sound": outcome(sound),
@@ -157,6 +162,10 @@ fn host(registry: &Registry, name: &str, about: &str) -> Value {
 }
 
 fn assets(host: &dyn Host) -> Result<Value, String> {
+    let faults = host.asset_faults();
+    if !faults.is_empty() {
+        return Err(faults.join("; "));
+    }
     let scene = host.scene3();
     let meshes: BTreeSet<&str> = scene
         .instances
@@ -264,6 +273,9 @@ fn describe(report: &Value) -> String {
             detail(sound, &["samples", "sample_rate", "hash"]),
         );
     }
+    for note in hosts(report).iter().flat_map(|host| texts(&host["notes"])) {
+        text += &format!("note     {note}\n");
+    }
     if report["register"].is_object() {
         text += &format!("register {}\n", report["register"]);
     }
@@ -274,9 +286,22 @@ fn describe(report: &Value) -> String {
     text
 }
 
+fn hosts(report: &Value) -> &[Value] {
+    report["hosts"].as_array().map_or(&[], Vec::as_slice)
+}
+
+fn texts(list: &Value) -> impl Iterator<Item = &str> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+}
+
 fn advice(report: &Value) -> Vec<&'static str> {
     let failed = |part: &Value| part["passed"] == false;
-    let hosts = report["hosts"].as_array().map_or(&[][..], Vec::as_slice);
+    let hosts = hosts(report);
+    let packaged = report["package"]["about"] != NOT_PACKAGED;
+    let stopped = hosts.iter().any(|host| host["starts"] == false);
     let any = |part: &str| hosts.iter().any(|host| failed(&host[part]));
     let adapter = failed(&report["adapter"]);
     [
@@ -291,9 +316,18 @@ fn advice(report: &Value) -> Vec<&'static str> {
              draws without a card, slowly.",
         ),
         (
-            any("assets"),
-            "Files of the game are missing or damaged. Unpack the whole archive again, or restore \
-             the assets folder.",
+            any("assets") && packaged,
+            "Files of the game are missing or damaged. Unpack the whole archive again.",
+        ),
+        (
+            stopped && !packaged,
+            "The game does not start. The assets line says why; repair or bring back what it names.",
+        ),
+        (
+            any("assets") && !stopped && !packaged,
+            "The assets line names each file that cannot be used and why. Save it again in a kind \
+             the engine reads (GLB or glTF, PNG or JPEG, WAV, OGG, MP3 or FLAC), or remove it. \
+             Until then a chequered cube, a chequered picture or silence takes its place.",
         ),
         (
             any("frame") && !adapter && !any("assets"),
@@ -366,8 +400,48 @@ mod tests {
         assert_eq!(host["assets"]["error"], "the folder \"assets\" is missing");
         assert_eq!(host["frame"]["passed"], false);
         let text = describe(&report);
-        assert!(text.contains("to do    Files of the game are missing"));
+        assert!(text.contains("to do    The game does not start"), "{text}");
+        assert!(!text.contains("Unpack"), "{text}");
         assert!(!text.contains("calculated wrongly"), "{text}");
+    }
+
+    fn with_a_bad_file(package: &str) -> String {
+        describe(&json!({
+            "passed": false,
+            "package": outcome(Ok(json!({ "about": package }))),
+            "adapter": outcome(Ok(json!({}))),
+            "hosts": [{
+                "name": "room",
+                "about": "a room",
+                "starts": true,
+                "notes": ["meshes/lamp.glb: has a skeleton, which is not used"],
+                "assets": outcome(Err("meshes/chair.glb: is not a GLB".to_string())),
+                "frame": outcome(Ok(json!({}))),
+                "sound": outcome(Ok(json!({}))),
+            }],
+        }))
+    }
+
+    #[test]
+    fn a_file_of_your_own_that_cannot_be_used_is_named_with_advice_that_fits() {
+        let own = with_a_bad_file(NOT_PACKAGED);
+        for line in [
+            "assets FAILED: meshes/chair.glb: is not a GLB",
+            "note     meshes/lamp.glb: has a skeleton",
+            "to do    The assets line names each file",
+        ] {
+            assert!(own.contains(line), "{line}: {own}");
+        }
+        assert!(
+            !own.contains("Unpack") && !own.contains("does not start"),
+            "{own}"
+        );
+        let packaged = with_a_bad_file("well 1.2.3, revision abc");
+        assert!(
+            packaged.contains("Unpack the whole archive again"),
+            "{packaged}"
+        );
+        assert!(!packaged.contains("The assets line names"), "{packaged}");
     }
 
     #[test]

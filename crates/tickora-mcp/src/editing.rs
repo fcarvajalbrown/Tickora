@@ -365,7 +365,7 @@ fn setting_json(setting: &Setting) -> Value {
     }
     match &setting.takes {
         Type::Choice(names) => told["choices"] = json!(names),
-        Type::Asset { ending } => told["ending"] = json!(ending),
+        Type::Asset { endings } => told["endings"] = json!(endings),
         _ => {}
     }
     told
@@ -590,11 +590,7 @@ fn picture(desk: &mut Desk, args: &Args) -> Answer {
         .iter()
         .map(|mark| json!({ "id": mark.id.as_str(), "kind": mark.kind, "pixel": mark.centre }))
         .collect();
-    let mut warnings: Vec<String> = open
-        .asset_problem()
-        .map(str::to_string)
-        .into_iter()
-        .collect();
+    let mut warnings: Vec<String> = open.asset_warnings().collect();
     warnings.extend(view.warnings().iter().map(Warning::to_string));
     let mut structured = capture.describe(&shot);
     structured["level"] = json!(file.as_str());

@@ -65,7 +65,7 @@ impl Placing {
             .filter(|inside| source.assets.mesh_in(inside).is_ok())
             .ok_or_else(|| {
                 format!(
-                    "{} is not in assets/manifest.json, so it cannot be placed",
+                    "{} is not in assets/meshes, so it cannot be placed",
                     file.path
                 )
             })?;

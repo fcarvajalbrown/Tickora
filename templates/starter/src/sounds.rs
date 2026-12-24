@@ -39,9 +39,7 @@ pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {
 });
 
 fn add(bank: &mut SoundBank, name: &str, reach: i32, envelope: Envelope) -> Result<(), String> {
-    let source = ASSETS
-        .sound_source(name, Pick::NoRepeats(1))
-        .map_err(|error| error.to_string())?;
+    let source = ASSETS.sound_or_silence(name, Pick::NoRepeats(1));
     let steps = name.contains("step");
     let variation = Variation {
         gain: if steps {

@@ -54,6 +54,14 @@ pub trait Host {
 
     fn scene3(&self) -> Scene3;
 
+    fn asset_faults(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn asset_notes(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     fn audio(&self) -> &Capture;
 
     fn input_log(&self) -> Vec<u8>;

@@ -127,7 +127,7 @@ fn every_value_a_level_may_hold_can_be_drawn() {
 }
 
 #[test]
-fn what_cannot_be_drawn_is_named_and_can_still_be_clicked() {
+fn what_cannot_be_drawn_is_named_and_a_lost_model_leaves_a_placeholder_to_click() {
     let text = r#"{
         "format": "tickora-level 0",
         "objects": [
@@ -145,10 +145,16 @@ fn what_cannot_be_drawn_is_named_and_can_still_be_clicked() {
     );
     assert!(warnings[1].starts_with("mesh-lost: "), "{warnings:?}");
     assert!(warnings[1].contains("meshes/lost.glb"), "{warnings:?}");
-    assert_eq!(view.marks().len(), 2);
-    for mark in view.marks() {
-        assert_eq!(view.object_at(mark.centre).as_ref(), Some(&mark.id));
-    }
+    assert!(warnings[1].contains("placeholder"), "{warnings:?}");
+    let [ghost] = view.marks() else {
+        panic!("{:?}", view.marks());
+    };
+    assert_eq!(view.object_at(ghost.centre).as_ref(), Some(&ghost.id));
+    let [lost] = &view.scene().instances[..] else {
+        panic!("the lost mesh is not drawn");
+    };
+    assert_eq!(lost.mesh, tickora_assets::placeholder());
+    assert_eq!(lost.location, [300.0, 150.0, 0.0]);
     draw(view.scene()).unwrap();
 }
 

@@ -489,9 +489,9 @@ fn kinds() -> Value {
             "max": number(),
             "unit": { "type": "string", "enum": ["centimetres", "degrees"] },
             "choices": list(text()),
-            "ending": text(),
+            "endings": list(text()),
         }),
-        &["default", "min", "max", "unit", "choices", "ending"],
+        &["default", "min", "max", "unit", "choices", "endings"],
     );
     let kind = object(
         json!({ "name": text(), "help": text(), "settings": list(setting) }),

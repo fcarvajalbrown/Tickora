@@ -112,9 +112,8 @@ impl OpenProject {
     }
 
     pub fn warnings(&self) -> impl Iterator<Item = String> {
-        let assets = self.assets.problem().map(str::to_string);
         let folder = self.folder.warnings().iter().map(ToString::to_string);
-        assets.into_iter().chain(folder)
+        self.assets.warnings().chain(folder)
     }
 
     pub fn run(

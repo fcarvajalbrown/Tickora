@@ -37,6 +37,11 @@ impl Source<'_> {
                     parts.meshes.push((id.clone(), instance));
                     continue;
                 }
+                Part::StandIn(instance, reason) => {
+                    parts.warnings.push(about(Some(id), reason));
+                    parts.meshes.push((id.clone(), instance));
+                    continue;
+                }
                 Part::Point(light) => parts.points.push((id.clone(), light)),
                 Part::Spot(mut light) => {
                     if light.cast_shadows && light.near_plane >= light.attenuation_radius {

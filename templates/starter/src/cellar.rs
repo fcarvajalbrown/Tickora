@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener};
 use tickora_audio::{Block, Mixer, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
@@ -17,6 +18,7 @@ use tickora_play::{
 };
 use tickora_render::Scene3;
 
+use crate::assets::ASSETS;
 use crate::command::Command;
 use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Plan};
@@ -411,6 +413,10 @@ impl Playable for Cellar {
 
     fn mixer() -> Mixer {
         sounds::mixer()
+    }
+
+    fn assets() -> Option<&'static AssetSet> {
+        Some(&ASSETS)
     }
 
     fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {

@@ -81,9 +81,10 @@ pub fn value(rng: &mut Rng, takes: &Type) -> Value {
             )
         }
         Type::Choice(names) => Value::Text(names[rng.below(names.len() as u32) as usize].clone()),
-        Type::Asset { ending } => Value::Text(format!(
-            "{}{ending}",
-            pick(rng, &["meshes/wall_a", "señal", "a b"])
+        Type::Asset { endings } => Value::Text(format!(
+            "{}{}",
+            pick(rng, &["meshes/wall_a", "señal", "a b"]),
+            endings[rng.below(endings.len() as u32) as usize]
         )),
     }
 }
