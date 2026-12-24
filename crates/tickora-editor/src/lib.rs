@@ -1,0 +1,94 @@
+#![doc = include_str!("../README.md")]
+
+pub mod app;
+mod dock;
+pub mod layout;
+pub mod look;
+pub mod panel;
+pub mod picture;
+
+use std::path::PathBuf;
+
+use eframe::NativeOptions;
+use egui::{IconData, ViewportBuilder};
+use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
+use tickora_render::{AdapterChoice, GraphicsDevice, Image};
+
+use crate::app::EditorApp;
+use crate::layout::{LayoutFile, WindowPlace};
+
+pub const TITLE: &str = "Tickora Editor";
+const APP_ID: &str = "tickora-editor";
+const LAYOUT_FILE: &str = "editor-layout.json";
+const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
+const ICON: &[u8] = include_bytes!("../../../assets/brand/icon-192.png");
+
+pub fn layout_path() -> PathBuf {
+    tickora_app::data::folder("editor").join(LAYOUT_FILE)
+}
+
+pub fn run(layout: LayoutFile) -> Result<(), String> {
+    let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
+    let options = window_options(&graphics, layout.window())?;
+    eframe::run_native(
+        TITLE,
+        options,
+        Box::new(|creation| Ok(Box::new(EditorApp::new(&creation.egui_ctx, layout)))),
+    )
+    .map_err(|error| format!("the editor window failed: {error}"))
+}
+
+fn window_options(graphics: &GraphicsDevice, place: WindowPlace) -> Result<NativeOptions, String> {
+    let icon = Image::from_png(ICON)?;
+    let mut options = NativeOptions {
+        viewport: ViewportBuilder::default()
+            .with_title(TITLE)
+            .with_app_id(APP_ID)
+            .with_icon(IconData {
+                rgba: icon.pixels,
+                width: icon.width,
+                height: icon.height,
+            })
+            .with_min_inner_size(SMALLEST_WINDOW)
+            .with_inner_size(place.size)
+            .with_maximized(place.maximized),
+        centered: true,
+        ..NativeOptions::default()
+    };
+    options.wgpu_options.wgpu_setup = WgpuSetup::Existing(WgpuSetupExisting {
+        instance: graphics.instance().clone(),
+        adapter: graphics.adapter().clone(),
+        device: graphics.device().clone(),
+        queue: graphics.queue().clone(),
+    });
+    Ok(options)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_gets_our_device_and_the_size_it_had() {
+        let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let place = WindowPlace {
+            size: [1234.0, 777.0],
+            maximized: false,
+        };
+        let options = window_options(&graphics, place).unwrap();
+        let window = &options.viewport;
+        assert_eq!(window.inner_size, Some(place.size.into()));
+        assert_eq!(window.maximized, Some(false));
+        assert_eq!(window.title.as_deref(), Some(TITLE));
+        assert_eq!(window.icon.as_ref().map(|icon| icon.width), Some(192));
+        let state = pollster::block_on(egui_wgpu::RenderState::create(
+            &options.wgpu_options,
+            graphics.instance(),
+            None,
+            egui_wgpu::RendererOptions::default(),
+        ))
+        .unwrap();
+        assert_eq!(&state.device, graphics.device());
+        assert_eq!(&state.queue, graphics.queue());
+    }
+}
