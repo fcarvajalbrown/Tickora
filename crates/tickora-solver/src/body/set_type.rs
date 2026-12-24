@@ -233,6 +233,7 @@ pub fn body_disable(world: &mut World, body_id: BodyId) {
     remove_body_from_island(world, body_index);
     transfer_body(world, DISABLED_SET, set_index, body_index);
 
+    world.validate_connectivity();
     world.validate_solver_sets();
 
     world.locked = false;

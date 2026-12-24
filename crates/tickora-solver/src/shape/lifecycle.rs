@@ -368,6 +368,10 @@ pub fn get_shape(world: &World, shape_id: ShapeId) -> i32 {
 }
 
 pub fn shape_is_valid(world: &World, id: ShapeId) -> bool {
+    if id.world0 != world.world_id {
+        return false;
+    }
+
     if id.index1 < 1 || (world.shapes.len() as i32) < id.index1 {
         return false;
     }

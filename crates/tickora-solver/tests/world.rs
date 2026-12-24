@@ -16,13 +16,13 @@ use tickora_solver::constants::{self, MAX_RESTITUTION_ITERATIONS};
 use tickora_solver::fix;
 use tickora_solver::hull::{self, make_box_hull};
 use tickora_solver::id::{BodyId, ShapeId};
-use tickora_solver::joint::create_filter_joint;
+use tickora_solver::joint::{self, create_filter_joint};
 use tickora_solver::math_functions::{
     Aabb, POS_ZERO, Pos, VEC3_AXIS_Y, VEC3_ONE, VEC3_ZERO, Vec3, length,
 };
 use tickora_solver::real::Real;
 use tickora_solver::shape::{
-    create_hull_shape, create_mesh_shape, create_sphere_shape, destroy_shape,
+    self, create_hull_shape, create_mesh_shape, create_sphere_shape, destroy_shape,
     shape_enable_sensor_events, shape_get_sensor_capacity, shape_get_sensor_data,
 };
 use tickora_solver::types::{
@@ -119,6 +119,33 @@ fn a_destroyed_body_is_not_valid() {
         assert!(!body::body_is_valid(&world, body));
     }
     assert!(!body::body_is_valid(&world, bodies[0]));
+}
+
+#[test]
+fn ids_of_another_world_are_not_valid() {
+    let mut world = World::new(&WorldDef::default());
+    let first = add_body(&mut world, BodyType::Dynamic, POS_ZERO);
+    let second = add_body(&mut world, BodyType::Dynamic, v(5.0, 0.0, 0.0));
+    let shape = create_sphere_shape(
+        &mut world,
+        first,
+        &ShapeDef::default(),
+        &ball(VEC3_ZERO, 0.5),
+    );
+    let mut def = FilterJointDef::default();
+    def.base.body_id_a = first;
+    def.base.body_id_b = second;
+    let joint = create_filter_joint(&mut world, &def);
+    let answers = |world: &World| {
+        [
+            body::body_is_valid(world, first),
+            shape::shape_is_valid(world, shape),
+            joint::joint_is_valid(world, joint),
+        ]
+    };
+    assert_eq!(answers(&world), [true; 3]);
+    world.world_id += 1;
+    assert_eq!(answers(&world), [false; 3]);
 }
 
 #[test]

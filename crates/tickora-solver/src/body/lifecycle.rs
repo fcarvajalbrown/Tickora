@@ -28,6 +28,10 @@ pub fn make_body_id(world: &World, body_index: i32) -> BodyId {
 }
 
 pub fn body_is_valid(world: &World, id: BodyId) -> bool {
+    if id.world0 != world.world_id {
+        return false;
+    }
+
     if id.index1 < 1 || (world.bodies.len() as i32) < id.index1 {
         return false;
     }

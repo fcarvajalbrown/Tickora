@@ -17,6 +17,10 @@ pub fn get_joint_full_id(world: &World, joint_id: JointId) -> i32 {
 }
 
 pub fn joint_is_valid(world: &World, id: JointId) -> bool {
+    if id.world0 != world.world_id {
+        return false;
+    }
+
     let joint_index = id.index1 - 1;
     if joint_index < 0 || world.joints.len() as i32 <= joint_index {
         return false;
