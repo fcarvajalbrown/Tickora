@@ -96,6 +96,8 @@ pub(super) struct HullBuilder {
     pub face_count: i32,
     pub face_free_head: i32,
 
+    pub failed: bool,
+
     pub horizon: Vec<i32>,
     pub horizon_count: i32,
 
@@ -165,6 +167,7 @@ impl HullBuilder {
             face_capacity: s.face_capacity,
             face_count: 0,
             face_free_head: NULL_INDEX,
+            failed: false,
             horizon: vec![0; s.horizon_capacity as usize],
             horizon_count: 0,
             cone: vec![0; s.cone_capacity as usize],
@@ -258,7 +261,10 @@ impl HullBuilder {
             self.edge_free_head = self.edges[e as usize].next;
             e
         } else {
-            debug_assert!(self.edge_count < self.edge_capacity);
+            if self.edge_count >= self.edge_capacity {
+                self.failed = true;
+                return self.edge_capacity - 1;
+            }
             let e = self.edge_count;
             self.edge_count += 1;
             if self.edges.len() as i32 <= e {
@@ -292,7 +298,10 @@ impl HullBuilder {
             self.face_free_head = self.faces[f as usize].link.next;
             f
         } else {
-            debug_assert!(self.face_count < self.face_capacity);
+            if self.face_count >= self.face_capacity {
+                self.failed = true;
+                return self.face_capacity - 1;
+            }
             let f = self.face_count;
             self.face_count += 1;
             if self.faces.len() as i32 <= f {
