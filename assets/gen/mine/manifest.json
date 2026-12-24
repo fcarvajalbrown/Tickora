@@ -1,5 +1,626 @@
 {
  "meshes": {
+  "dress_alcove_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_alcove_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "culm",
+    "ochre",
+    "pale",
+    "rock",
+    "slate"
+   ],
+   "name": "dress_alcove_a",
+   "piece": "dress_alcove_a",
+   "triangles": 160
+  },
+  "dress_alcove_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_alcove_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "culm",
+    "ochre",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "dress_alcove_b",
+   "piece": "dress_alcove_b",
+   "triangles": 160
+  },
+  "dress_barricade": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_barricade.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "culm",
+    "plank",
+    "timber"
+   ],
+   "name": "dress_barricade",
+   "piece": "dress_barricade",
+   "triangles": 140
+  },
+  "dress_brace_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_brace_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam"
+   ],
+   "name": "dress_brace_a",
+   "piece": "dress_brace_a",
+   "triangles": 20
+  },
+  "dress_brace_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_brace_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam"
+   ],
+   "name": "dress_brace_b",
+   "piece": "dress_brace_b",
+   "triangles": 20
+  },
+  "dress_brace_c": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_brace_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam"
+   ],
+   "name": "dress_brace_c",
+   "piece": "dress_brace_c",
+   "triangles": 20
+  },
+  "dress_cable_inside": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cable_inside.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cable"
+   ],
+   "name": "dress_cable_inside",
+   "piece": "dress_cable_inside",
+   "triangles": 24
+  },
+  "dress_cable_lamp": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cable_lamp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cable"
+   ],
+   "name": "dress_cable_lamp",
+   "piece": "dress_cable_lamp",
+   "triangles": 32
+  },
+  "dress_cable_outside": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cable_outside.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cable"
+   ],
+   "name": "dress_cable_outside",
+   "piece": "dress_cable_outside",
+   "triangles": 56
+  },
+  "dress_cable_over": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cable_over.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cable"
+   ],
+   "name": "dress_cable_over",
+   "piece": "dress_cable_over",
+   "triangles": 40
+  },
+  "dress_cable_source": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cable_source.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cable"
+   ],
+   "name": "dress_cable_source",
+   "piece": "dress_cable_source",
+   "triangles": 32
+  },
+  "dress_cable_wall": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cable_wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "cable"
+   ],
+   "name": "dress_cable_wall",
+   "piece": "dress_cable_wall",
+   "triangles": 56
+  },
+  "dress_cart_wreck": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_cart_wreck.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "grey_boards",
+    "iron",
+    "rust",
+    "slate",
+    "timber"
+   ],
+   "name": "dress_cart_wreck",
+   "piece": "dress_cart_wreck",
+   "triangles": 528
+  },
+  "dress_chalk_0": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_0.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_0",
+   "piece": "dress_chalk_0",
+   "triangles": 38
+  },
+  "dress_chalk_1": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_1.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_1",
+   "piece": "dress_chalk_1",
+   "triangles": 14
+  },
+  "dress_chalk_2": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_2.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_2",
+   "piece": "dress_chalk_2",
+   "triangles": 26
+  },
+  "dress_chalk_3": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_3.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_3",
+   "piece": "dress_chalk_3",
+   "triangles": 26
+  },
+  "dress_chalk_4": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_4.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_4",
+   "piece": "dress_chalk_4",
+   "triangles": 22
+  },
+  "dress_chalk_5": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_5.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_5",
+   "piece": "dress_chalk_5",
+   "triangles": 32
+  },
+  "dress_chalk_6": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_6.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_6",
+   "piece": "dress_chalk_6",
+   "triangles": 32
+  },
+  "dress_chalk_7": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_7.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_7",
+   "piece": "dress_chalk_7",
+   "triangles": 14
+  },
+  "dress_chalk_8": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_8.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_8",
+   "piece": "dress_chalk_8",
+   "triangles": 38
+  },
+  "dress_chalk_9": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_9.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_9",
+   "piece": "dress_chalk_9",
+   "triangles": 32
+  },
+  "dress_chalk_ahead": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_ahead.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_ahead",
+   "piece": "dress_chalk_ahead",
+   "triangles": 22
+  },
+  "dress_chalk_left": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_left.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_left",
+   "piece": "dress_chalk_left",
+   "triangles": 22
+  },
+  "dress_chalk_right": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_chalk_right.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "chalk"
+   ],
+   "name": "dress_chalk_right",
+   "piece": "dress_chalk_right",
+   "triangles": 22
+  },
+  "dress_coal_face": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_coal_face.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal"
+   ],
+   "name": "dress_coal_face",
+   "piece": "dress_coal_face",
+   "triangles": 98
+  },
+  "dress_logs": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_logs.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "cutwood",
+    "timber"
+   ],
+   "name": "dress_logs",
+   "piece": "dress_logs",
+   "triangles": 140
+  },
+  "dress_pipe": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_pipe.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "dress_pipe",
+   "piece": "dress_pipe",
+   "triangles": 44
+  },
+  "dress_pipe_end": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_pipe_end.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "dress_pipe_end",
+   "piece": "dress_pipe_end",
+   "triangles": 84
+  },
+  "dress_pipe_from": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_pipe_from.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "dress_pipe_from",
+   "piece": "dress_pipe_from",
+   "triangles": 44
+  },
+  "dress_pipe_into": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_pipe_into.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "dress_pipe_into",
+   "piece": "dress_pipe_into",
+   "triangles": 44
+  },
+  "dress_pipe_stub": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_pipe_stub.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "dress_pipe_stub",
+   "piece": "dress_pipe_stub",
+   "triangles": 44
+  },
+  "dress_planks_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_planks_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "plank"
+   ],
+   "name": "dress_planks_a",
+   "piece": "dress_planks_a",
+   "triangles": 60
+  },
+  "dress_planks_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_planks_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "plank"
+   ],
+   "name": "dress_planks_b",
+   "piece": "dress_planks_b",
+   "triangles": 40
+  },
+  "dress_planks_c": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_planks_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "plank"
+   ],
+   "name": "dress_planks_c",
+   "piece": "dress_planks_c",
+   "triangles": 60
+  },
+  "dress_plaque": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_plaque.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "plaque"
+   ],
+   "name": "dress_plaque",
+   "piece": "dress_plaque",
+   "triangles": 12
+  },
+  "dress_puddle_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_puddle_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "water",
+    "wet"
+   ],
+   "name": "dress_puddle_a",
+   "piece": "dress_puddle_a",
+   "triangles": 44
+  },
+  "dress_puddle_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_puddle_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "water",
+    "wet"
+   ],
+   "name": "dress_puddle_b",
+   "piece": "dress_puddle_b",
+   "triangles": 66
+  },
+  "dress_rubble_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_rubble_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock",
+    "slate"
+   ],
+   "name": "dress_rubble_a",
+   "piece": "dress_rubble_a",
+   "triangles": 72
+  },
+  "dress_rubble_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_rubble_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "dress_rubble_b",
+   "piece": "dress_rubble_b",
+   "triangles": 60
+  },
+  "dress_rubble_c": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_rubble_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock",
+    "slate"
+   ],
+   "name": "dress_rubble_c",
+   "piece": "dress_rubble_c",
+   "triangles": 48
+  },
+  "dress_sacking_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_sacking_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "sacking",
+    "timber"
+   ],
+   "name": "dress_sacking_a",
+   "piece": "dress_sacking_a",
+   "triangles": 292
+  },
+  "dress_sacking_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_sacking_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "sacking",
+    "timber"
+   ],
+   "name": "dress_sacking_b",
+   "piece": "dress_sacking_b",
+   "triangles": 200
+  },
+  "dress_shovel": {
+   "collision": "none",
+   "files": [
+    "meshes/dress_shovel.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rust",
+    "timber"
+   ],
+   "name": "dress_shovel",
+   "piece": "dress_shovel",
+   "triangles": 52
+  },
   "fuel_can": {
    "collision": "none",
    "files": [
@@ -934,6 +1555,141 @@
   }
  },
  "pieces": {
+  "dress_alcove_a": [
+   "dress_alcove_a"
+  ],
+  "dress_alcove_b": [
+   "dress_alcove_b"
+  ],
+  "dress_barricade": [
+   "dress_barricade"
+  ],
+  "dress_brace_a": [
+   "dress_brace_a"
+  ],
+  "dress_brace_b": [
+   "dress_brace_b"
+  ],
+  "dress_brace_c": [
+   "dress_brace_c"
+  ],
+  "dress_cable_inside": [
+   "dress_cable_inside"
+  ],
+  "dress_cable_lamp": [
+   "dress_cable_lamp"
+  ],
+  "dress_cable_outside": [
+   "dress_cable_outside"
+  ],
+  "dress_cable_over": [
+   "dress_cable_over"
+  ],
+  "dress_cable_source": [
+   "dress_cable_source"
+  ],
+  "dress_cable_wall": [
+   "dress_cable_wall"
+  ],
+  "dress_cart_wreck": [
+   "dress_cart_wreck"
+  ],
+  "dress_chalk_0": [
+   "dress_chalk_0"
+  ],
+  "dress_chalk_1": [
+   "dress_chalk_1"
+  ],
+  "dress_chalk_2": [
+   "dress_chalk_2"
+  ],
+  "dress_chalk_3": [
+   "dress_chalk_3"
+  ],
+  "dress_chalk_4": [
+   "dress_chalk_4"
+  ],
+  "dress_chalk_5": [
+   "dress_chalk_5"
+  ],
+  "dress_chalk_6": [
+   "dress_chalk_6"
+  ],
+  "dress_chalk_7": [
+   "dress_chalk_7"
+  ],
+  "dress_chalk_8": [
+   "dress_chalk_8"
+  ],
+  "dress_chalk_9": [
+   "dress_chalk_9"
+  ],
+  "dress_chalk_ahead": [
+   "dress_chalk_ahead"
+  ],
+  "dress_chalk_left": [
+   "dress_chalk_left"
+  ],
+  "dress_chalk_right": [
+   "dress_chalk_right"
+  ],
+  "dress_coal_face": [
+   "dress_coal_face"
+  ],
+  "dress_logs": [
+   "dress_logs"
+  ],
+  "dress_pipe": [
+   "dress_pipe"
+  ],
+  "dress_pipe_end": [
+   "dress_pipe_end"
+  ],
+  "dress_pipe_from": [
+   "dress_pipe_from"
+  ],
+  "dress_pipe_into": [
+   "dress_pipe_into"
+  ],
+  "dress_pipe_stub": [
+   "dress_pipe_stub"
+  ],
+  "dress_planks_a": [
+   "dress_planks_a"
+  ],
+  "dress_planks_b": [
+   "dress_planks_b"
+  ],
+  "dress_planks_c": [
+   "dress_planks_c"
+  ],
+  "dress_plaque": [
+   "dress_plaque"
+  ],
+  "dress_puddle_a": [
+   "dress_puddle_a"
+  ],
+  "dress_puddle_b": [
+   "dress_puddle_b"
+  ],
+  "dress_rubble_a": [
+   "dress_rubble_a"
+  ],
+  "dress_rubble_b": [
+   "dress_rubble_b"
+  ],
+  "dress_rubble_c": [
+   "dress_rubble_c"
+  ],
+  "dress_sacking_a": [
+   "dress_sacking_a"
+  ],
+  "dress_sacking_b": [
+   "dress_sacking_b"
+  ],
+  "dress_shovel": [
+   "dress_shovel"
+  ],
   "fuel_can": [
    "fuel_can"
   ],

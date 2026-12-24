@@ -4,6 +4,7 @@ import random
 import numpy as np
 
 import creature
+import dressing
 import gallery
 import hands
 import meshkit as mk
@@ -155,6 +156,10 @@ def make_gallery(p):
     return gallery.build(p)
 
 
+def make_dressing(p):
+    return dressing.build(p)
+
+
 def make_hand(p):
     return hands.build(p)
 
@@ -168,6 +173,7 @@ BUILDERS = {
     "creature": make_creature,
     "hand": make_hand,
     "gallery": make_gallery,
+    "dressing": make_dressing,
     "object": make_object,
     "box": make_box,
     "cyl": make_cyl,

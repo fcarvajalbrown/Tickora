@@ -56,6 +56,15 @@ PALETTE = {
     "lamp": (255, 255, 255),
     "flame": (255, 255, 255),
     "void": (0, 0, 0),
+    "chalk": (188, 186, 176),
+    "sacking": (205, 176, 132),
+    "wet": (140, 138, 138),
+    "water": (78, 80, 86),
+    "plaque": (255, 255, 255),
+    "cutwood": (255, 255, 255),
+    "plank": (168, 162, 152),
+    "cable": (46, 43, 41),
+    "grey_boards": (255, 255, 255),
 }
 UV_TILE_METRES = 2.0
 EQUAL_NORMAL_AXES = 1e-6
