@@ -37,7 +37,7 @@ Start with these two files. Neither needs you to understand the rest.
 
 **`src/tuning.rs`** has the numbers: walking speed, how long the lamp burns, how far each noise carries, how fast the creature is and how far it sees.
 
-`cargo test --release` then says whether the map can still be won. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, so a new map or a new speed usually needs new ones.
+`cargo test --release` then says whether the map can still be won: the door must stand between `S` and `E`, and with it open both `E` and `M` must have a way to `S`. The creature may start behind the door. `scenarios/win.json` and `scenarios/lose.json` are two recorded games step by step, so a new map or a new speed usually needs new ones.
 
 ## Where things are
 

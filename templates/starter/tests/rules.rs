@@ -1,4 +1,3 @@
-use starter_game::assets::folder;
 use starter_game::cellar::{Action, Cellar};
 use starter_game::command::Command;
 use starter_game::layout::{CREATURE, DOOR, EXIT, OPEN_DOOR, START, layout, parse};
@@ -10,6 +9,14 @@ use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_mcp::Playable;
 use tickora_play::Mover;
+
+const SMALL_MAP: &str = "
+#########
+#S......#
+#########
+#M..#.DE#
+#########
+";
 
 struct Play {
     runner: Runner<Cellar>,
@@ -44,8 +51,8 @@ impl Play {
     }
 }
 
-fn text() -> String {
-    std::fs::read_to_string(folder().join("layout.txt")).unwrap()
+fn small_cellar() -> Cellar {
+    Cellar::new(parse(SMALL_MAP.trim()).unwrap(), audio_rng(1))
 }
 
 #[test]
@@ -53,16 +60,25 @@ fn the_layout_can_be_won_and_the_door_is_in_the_way() {
     let mut grid = layout();
     let tile = |mark: &str| grid.marked(mark)[0];
     let (start, creature, door, exit) = (tile(START), tile(CREATURE), tile(DOOR), tile(EXIT));
-    assert_eq!(grid.next_step(start, exit), None);
-    assert!(grid.next_step(creature, start).is_some());
+    assert!(
+        grid.next_step(start, exit).is_none(),
+        "assets/layout.txt: S can reach E without going through the door D"
+    );
     grid.set_cell(door, OPEN_DOOR).unwrap();
-    assert!(grid.next_step(start, exit).is_some());
+    assert!(
+        grid.next_step(start, exit).is_some(),
+        "assets/layout.txt: S cannot reach E even with the door D open"
+    );
+    assert!(
+        grid.next_step(creature, start).is_some(),
+        "assets/layout.txt: M cannot reach S even with the door D open"
+    );
 }
 
 #[test]
 fn a_layout_with_a_mistake_is_refused() {
-    let text = text();
-    assert!(parse(&text).is_ok());
+    let text = SMALL_MAP.trim();
+    assert!(parse(text).is_ok());
     for (from, to) in [("S", "."), ("E", "."), ("D", "."), ("M", "?")] {
         assert!(parse(&text.replacen(from, to, 1)).is_err(), "{from}");
     }
@@ -70,9 +86,7 @@ fn a_layout_with_a_mistake_is_refused() {
 
 #[test]
 fn the_lamp_runs_down_and_goes_out() {
-    let locked_away = text().replace('M', ".").replace("#..x.#", "#M.x.#");
-    let cellar = Cellar::new(parse(&locked_away).unwrap(), audio_rng(1));
-    let mut play = Play::on(cellar);
+    let mut play = Play::on(small_cellar());
     assert!(play.cellar().lamp_shines());
     play.say(Command::Lamp);
     assert!(!play.cellar().player::<Lamp>().on);
@@ -104,8 +118,7 @@ fn starting_again_puts_everything_back() {
 
 #[test]
 fn nothing_is_in_reach_at_the_start() {
-    let play = Play::new();
-    assert_eq!(play.cellar().action(), None);
+    assert_eq!(small_cellar().action(), None);
     let say = |action: Action| action.prompt();
     assert!(say(Action::OpenDoor).usable && !say(Action::DoorBlocked).usable);
 }

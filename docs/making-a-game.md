@@ -37,7 +37,7 @@ cargo test --release
 
 Open `assets/layout.txt`. Each character is a 2 m square, and `README.md` lists what they mean. Turn some `#` into `.` and run the game again. Nothing has to be compiled.
 
-If the map has a mistake, the game stops and says which: a missing start, a second door, an unknown character. `cargo test --release` also checks that there is a way out and that the door is in it.
+If the map has a mistake, the game stops and says which: a missing start, a second door, an unknown character. `cargo test --release` also checks that there is a way out, that the door is in it, and that the creature can reach the start once the door is open. The creature may start behind the door.
 
 A new map can break the two recorded games in `scenarios/`, because they are steps through the old one. Step 5 shows how to record new ones.
 

@@ -183,4 +183,21 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
     }
     assert_eq!(drawn.len(), pictures);
     assert!(drawn.iter().all(|bytes| *bytes > 20_000), "{drawn:?}");
+    let layout = game.join("assets/layout.txt");
+    let shipped = fs::read_to_string(&layout).unwrap();
+    let hall = "#....#x.x#..M..#";
+    let behind_the_door = [(hall, "#....#x.x#.....#"), ("#..x.#", "#M.x.#")];
+    for edits in [
+        &[("#..x.#", "#x...#")][..],
+        &[("#..x.##", "#..x..#")],
+        &behind_the_door,
+    ] {
+        let edited = edits.iter().fold(shipped.clone(), |map, (from, to)| {
+            assert_eq!(map.matches(from).count(), 1, "{from}");
+            map.replacen(from, to, 1)
+        });
+        fs::write(&layout, edited).unwrap();
+        let rules = ["test", "--release", "--offline", "-j", "4", "--test"];
+        cargo(&[&rules[..], &["rules", "--test", "window"]].concat());
+    }
 }
