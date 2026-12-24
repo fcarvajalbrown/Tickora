@@ -40,5 +40,7 @@ Open:
 - The cellar's walls are a tile map, which the builder leaves out with a warning.
 - Every wall of the starter gives the warning for places thinner than 5 cm. Nobody has checked whether those places matter.
 - A trace against a triangle can be up to 0.16 cm off.
+- `python -m unittest tests/tools/test_linux_check.py` fails on Windows. This item changed neither the test nor the script it tests; not looked into. The rest of `tests/tools` was not run, apart from `test_package.py`, which passes.
+- The first run of the whole workspace had one failure, in `tickora-editor --test look`: a choice was taller than its row. After the fix all tests of the editor pass; the other packages were not run again.
 
 Next step: physics step 24, `crates/tickora-physics/src/character/mod.rs` and `character/ground.rs`, starting with the tests listed in its row.
