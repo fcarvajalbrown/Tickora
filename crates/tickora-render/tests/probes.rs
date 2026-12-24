@@ -4,7 +4,8 @@ use std::sync::{Arc, OnceLock};
 use tickora_render::ambient::MAX_PROBES;
 use tickora_render::{
     AdapterChoice, Display, Hemisphere, Image, Indirect, Irradiance, Mesh, MeshInstance, NormalMap,
-    PerspectiveCamera, Primitive, Probe, ProbeBox, Renderer, Rotator, Scene3, ViewMode, tone,
+    PerspectiveCamera, Primitive, Probe, ProbeBox, ProbeField, ProbeSet, Renderer, Rotator, Scene3,
+    ViewMode, tone,
 };
 
 const WIDTH: u32 = 160;
@@ -194,6 +195,40 @@ fn as_many_probes_as_fit_agree_with_the_reference() {
         ..Indirect::default()
     };
     assert_like_the_reference(&scene(floor([0.0, 0.0, 1.0], None), indirect), UP);
+}
+
+#[test]
+fn a_set_fades_in_with_its_level() {
+    let bounds = ProbeBox::new([0.0, 0.0, 125.0], [900.0, 900.0, 275.0], 150.0);
+    let field = ProbeField::new(
+        0,
+        vec![bounds],
+        vec![
+            ProbeSet {
+                name: "lamps".to_string(),
+                lights: vec![mixed(0.2)],
+            },
+            ProbeSet {
+                name: "fires".to_string(),
+                lights: vec![Irradiance::flat([0.4, 0.1, 0.0])],
+            },
+        ],
+    )
+    .unwrap();
+    let field = ProbeField::read(&field.write()).unwrap();
+    let mut before = 0;
+    for level in [0.0, 0.5, 1.0] {
+        let levels = [("lamps", level), ("fires", 1.0 - level)];
+        let indirect = Indirect {
+            probes: vec![field.probe(0, &levels).unwrap()],
+            ..Indirect::default()
+        };
+        let scene = scene(floor([0.0, 0.0, 1.0], None), indirect);
+        assert_like_the_reference(&scene, UP);
+        let green = render(&scene).pixel(WIDTH / 2, HEIGHT / 2)[1];
+        assert!(green > before, "{level} {green} {before}");
+        before = green;
+    }
 }
 
 #[test]

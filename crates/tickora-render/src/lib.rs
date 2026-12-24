@@ -8,6 +8,7 @@ pub mod image;
 pub mod light;
 pub mod math;
 pub mod mesh;
+pub mod probes;
 pub mod renderer;
 pub mod scene;
 pub mod scene3;
@@ -21,6 +22,7 @@ pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
 pub use mesh::{Mesh, NormalMap, Primitive};
+pub use probes::{ProbeField, ProbeSet};
 pub use renderer::{
     AdapterChoice, AdapterInfo, FrameCost, OffscreenSurface, Presented, Renderer, WindowSurface,
     surface_size,
