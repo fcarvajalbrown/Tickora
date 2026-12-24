@@ -780,10 +780,10 @@
     "new": "if false && clock_wise {"
   },
   {
-    "name": "step 14: materials stay behind when sorted",
+    "name": "step 14: materials stay behind when the tree is built",
     "file": "src/mesh/bvh.rs",
-    "old": "temp_material_indices.push(mesh.material_indices[index]);",
-    "new": "temp_material_indices.push(mesh.material_indices[temp_material_indices.len()]);"
+    "old": "material_indices[index] = mats[ti as usize];",
+    "new": "material_indices[index] = mats[index];"
   },
   {
     "name": "step 14: a scale of three small parts is clockwise",

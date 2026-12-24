@@ -910,6 +910,27 @@ fn a_cast_ball_stops_on_a_scaled_floor() {
     }
 }
 
+#[test]
+fn a_cast_ball_catches_the_rim_of_a_shrunk_floor() {
+    let plate = plate();
+    for part in [fix!(0.25), fix!(-0.25)] {
+        let mesh = Mesh::new(&plate, Vec3::new(part, fix!(0.25), part));
+        let hits = |x: Real| {
+            let input = ShapeCastInput {
+                proxy: sphere_at(Vec3::new(x, ONE, ZERO), fix!(0.25)),
+                translation: metres(0, -2, 0),
+                max_fraction: ONE,
+                can_encroach: false,
+            };
+            shape_cast_mesh(&mesh, &input).hit
+        };
+        for side in [ONE, -ONE] {
+            assert!(hits(side * fix!(0.6)));
+            assert!(!hits(side * fix!(0.8)));
+        }
+    }
+}
+
 fn is_near_a_triangle(mesh: &Mesh<'_>, transform: Transform, proxy: &ShapeProxy) -> Real {
     let points: Vec<Vec3> = proxy.points[..proxy.count as usize]
         .iter()
@@ -955,6 +976,18 @@ fn overlaps_agree_with_the_distance_to_every_triangle() {
         }
     }
     assert!(counts.iter().all(|&count| count > 200), "{counts:?}");
+}
+
+#[test]
+fn an_overlap_ends_half_a_millimetre_from_the_floor() {
+    let plate = plate();
+    let mesh = Mesh::with_unit_scale(&plate);
+    let overlaps = |height: i64| {
+        let point = Vec3::new(ONE, Real::from_raw(height), ZERO);
+        overlap_mesh(&mesh, TRANSFORM_IDENTITY, &sphere_at(point, ZERO))
+    };
+    assert!(overlaps(32) && overlaps(-32));
+    assert!(!overlaps(33) && !overlaps(-33));
 }
 
 #[test]
