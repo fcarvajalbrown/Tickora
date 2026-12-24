@@ -111,6 +111,7 @@ fn scene(plates: &[Plate], spots: Vec<SpotLight>, camera: PerspectiveCamera) -> 
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera,
@@ -495,6 +496,7 @@ fn lamp() -> PointLight {
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     }
 }
 

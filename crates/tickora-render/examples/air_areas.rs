@@ -110,6 +110,7 @@ fn glow(at: [f64; 3], color: [f32; 3], intensity: f32, attenuation_radius: f64) 
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     }
 }
 
@@ -159,6 +160,7 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: stand.camera()?,

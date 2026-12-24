@@ -740,6 +740,7 @@ mod tests {
             fog: Default::default(),
             fog_areas: Vec::new(),
             indirect: Default::default(),
+            ssao: Default::default(),
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
@@ -755,6 +756,7 @@ mod tests {
             falloff_pow: 1.5,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         }
     }
 

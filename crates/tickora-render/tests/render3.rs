@@ -57,6 +57,7 @@ fn near_and_far(near_first: bool) -> Scene3 {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: eye(),
@@ -160,6 +161,7 @@ fn plus_y_is_screen_right_and_plus_z_is_screen_up() {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: eye(),
@@ -194,6 +196,7 @@ fn psx_bake_texture_shows_its_texels_unlit() {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: eye(),
@@ -223,6 +226,7 @@ fn lit_cube(lights: Vec<PointLight>) -> Scene3 {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: eye(),
@@ -238,6 +242,7 @@ fn lamp(x: f64) -> PointLight {
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     }
 }
 
@@ -423,6 +428,7 @@ fn wall(spots: Vec<SpotLight>, lights: Vec<PointLight>) -> Scene3 {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: eye(),
@@ -603,6 +609,7 @@ fn point_light_follows_the_hpl3_falloff() {
             falloff_pow: power,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         };
         let image = render_lit(&wall(Vec::new(), vec![lamp]));
         for ndc_x in [0.0, 0.4] {

@@ -8,6 +8,7 @@ pub(super) enum Uniform {
     Indirect,
     Tone,
     Air,
+    Ssao,
     Grade,
     Bloom(usize),
 }

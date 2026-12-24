@@ -105,6 +105,7 @@ fn scene() -> Result<Scene3, String> {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         indirect: Indirect::default(),
+        ssao: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: view([60.0, -200.0, 160.0], 38.0)?,

@@ -171,11 +171,9 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         materials: assets.materials.clone(),
         sampling: SAMPLING,
         fog: surface::fog(FOG, daylight),
-        fog_areas: Vec::new(),
-        indirect: Default::default(),
         post: POST,
         tick,
-        camera: eye.camera(),
+        ..Scene3::new(eye.camera())
     };
     let monster = mine.location(mine.monster());
     let lair = mine.grid().tile_at(monster.x, monster.y);
@@ -243,6 +241,7 @@ impl Frame<'_> {
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         });
     }
 

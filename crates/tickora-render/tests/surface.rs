@@ -57,6 +57,7 @@ fn wall(sampling: Sampling, texture: Arc<Image>) -> Scene3 {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),

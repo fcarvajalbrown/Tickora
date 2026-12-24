@@ -364,6 +364,7 @@ impl Frame<'_> {
                     falloff_pow: 1.0,
                     specular_color: None,
                     cast_specular: true,
+                    affected_by_ssao: false,
                 });
             }
         }

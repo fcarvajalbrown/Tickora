@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::{DEPTH_FORMAT, LIGHT_FORMAT};
+use super::{DEPTH_FORMAT, LIGHT_FORMAT, OPEN_FORMAT, OPEN_HALF_FORMAT};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Slot {
@@ -10,6 +10,9 @@ pub(super) enum Slot {
     Depth,
     Aired,
     Haze,
+    Normals,
+    OpenHalf(usize),
+    Open,
     Bloom(usize),
     BloomAcross(usize),
 }
@@ -48,6 +51,8 @@ impl Scratch {
         }
         let format = match slot {
             Slot::Depth => DEPTH_FORMAT,
+            Slot::OpenHalf(_) => OPEN_HALF_FORMAT,
+            Slot::Open => OPEN_FORMAT,
             _ => LIGHT_FORMAT,
         };
         let view = self

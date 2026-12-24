@@ -320,6 +320,7 @@ fn flare(scene: &mut Scene3, face: Joint, strength: f64) {
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     });
 }
 
@@ -644,6 +645,7 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         });
     }
     if body.flare > 0.0 {
