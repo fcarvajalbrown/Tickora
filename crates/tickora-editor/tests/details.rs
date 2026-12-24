@@ -192,9 +192,13 @@ fn a_new_strength_for_a_lamp_is_one_step_and_undo_brings_the_old_one_back() {
 fn undo_belongs_to_the_text_while_it_is_being_written() {
     let mut desk = Desk::with_lamp("writing");
     desk.enter(Role::SpinButton, "Intensity", "5");
-    desk.write(Role::SpinButton, "Attenuation Radius", "300");
+    desk.click(Role::SpinButton, "Attenuation Radius");
     desk.press(Modifiers::COMMAND, Key::Z);
     assert_eq!(desk.steps().len(), 1);
+    desk.write(Role::TextInput, "Attenuation Radius", "300");
+    desk.press(Modifiers::COMMAND, Key::Z);
+    assert_eq!(desk.steps().len(), 1);
+    assert_eq!(desk.project().project().undone().len(), 0);
     assert_eq!(desk.intensity(), Value::Real(5.0));
     desk.press(Modifiers::NONE, Key::Escape);
     assert_eq!(desk.steps().len(), 1);
@@ -350,6 +354,7 @@ fn a_picked_colour_is_one_step_when_the_picker_closes() {
         desk.pointer(at, Some(false));
         desk.window.run_steps(2);
     }
+    desk.write(Role::SpinButton, "R", "200");
     assert!(desk.steps().is_empty(), "a step while the picker is open");
     let shown = desk.project().source().unwrap().level.write();
     assert_ne!(shown, desk.text(), "the 3D view does not follow the picker");
