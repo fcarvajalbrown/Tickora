@@ -458,7 +458,7 @@
   {
     "name": "joint kinds: rolling mass is never set",
     "file": "src/contact_solver/prepare.rs",
-    "old": "matrix_of_inverse(scaled_add_mm(i_a, i_b))",
+    "old": "matrix_of_inverse(inv_inertia)",
     "new": "MAT3_ZERO"
   },
   {
