@@ -361,11 +361,11 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 
 ## Editor, for Felipe to confirm
 
-The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none of them depends on the first three choices.
+The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first three choices. Step 6 is built on egui, the recommended one, while that choice is open.
 
 | Choice | Options | Taken for now | How to undo |
 | --- | --- | --- | --- |
-| Window toolkit | egui, Slint, our own | egui, not used before step 6 | Only the crate `tickora-editor` depends on it |
+| Window toolkit | egui, Slint, our own | egui, used since step 6 | Only the crate `tickora-editor` depends on it |
 | Newer Rust (1.96) | only for the editor, for everything | for everything, decided by Felipe | `rust-version` in `Cargo.toml` and `templates/starter/Cargo.toml`, `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh` |
 | Play | inside the editor and a separate window, always separate | both | Step 14 |
 | Level files | one per level, one per type of object (as HPL3), one per object | one per level | Rewrite the reader and writer while the format is version 0 |
@@ -375,3 +375,6 @@ The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none
 | New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
 | A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
 | Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
+| Panel layout | one for each person on the PC, one inside each project | one for each person, in the user's data folder: it is about the screen, not the game | `layout_path` in `crates/tickora-editor/src/lib.rs` |
+| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
+| Buttons of later steps | shown in grey, left out | Save, Undo, Redo, Play and Stop are grey and say "Not built yet" | `TOOLS` in `crates/tickora-editor/src/app.rs` |

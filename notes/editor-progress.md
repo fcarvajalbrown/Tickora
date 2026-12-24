@@ -11,7 +11,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 3 | Done, in `crates/tickora-render`, Windows and Linux |
 | 4 | Done on the graphics card and on Linux: `crates/tickora-level`. On WARP its drawing tests fail, see "Open" |
 | 5 | Done on the graphics card and on Linux: `crates/tickora-mcp`, with `ProjectFolder` in `crates/tickora-project` |
-| 6 | Half done: the whole project is on Rust 1.96. The editor crate is not started |
+| 6 | Done on Windows: Rust 1.96 for the whole project, and `crates/tickora-editor` with five empty panels. Not run on Linux, and no real window opened yet |
 
 ## Step 1: what is there
 
@@ -67,7 +67,15 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - `tools/build/gnu-env.sh` uses `1.96-x86_64-pc-windows-gnu` (1.96.1, with clippy and rustfmt), and `rust-version` is 1.96 in the workspace and the starter. CI stays on the stable toolchain.
 - Clippy with `-D warnings` and rustfmt are clean on 1.96.1 and on the installed stable. `unknown_lints` is allowed in the workspace because `chunks_exact_to_as_chunks` exists only in the newer clippy; a misspelled lint name is therefore no longer reported.
 - The workspace tests in release on 1.96.1, on Windows and the graphics card: 980 passed, none failed, 1 ignored.
-- Not run on 1.96: Linux (the Rust in WSL is 1.100.1), debug tests, WARP, and the ignored `a_new_game_builds_plays_and_takes_a_picture` in `tickora-new`.
+- `crates/tickora-editor` with egui, eframe and egui_kittest 0.38.1 and egui_dock 0.23.0, all pinned with `=`. They were the newest on crates.io, and egui-wgpu still needs wgpu 30. The lock file keeps wgpu 30.0.1; `arrayvec`, `log` and `smallvec` moved up by a patch version.
+- `EditorApp::show` draws everything into a `Ui`: menus, toolbar, status bar and the dock. `run` puts it in a window on our own `GraphicsDevice`; `picture::picture` draws the same thing with no window. `tickora-editor --picture FILE --size WxH` writes it, and `docs/design/editor-window.png` is that at 1920x1080.
+- **The layout has its own file** (`layout.rs`), not egui_dock's. egui_dock 0.23 never stores where a floating panel is, and a layout it has not drawn yet cannot be read back. `dock.rs` turns one into the other. It takes the place of a floating panel from egui's memory, under the id egui_dock makes, `window SurfaceIndex(1)`. If an update changes that id, the two `a_panel_pulled_out` tests fail.
+- The layout is written half a second after the last change, and on leaving. An unreadable file is not used and the status bar says why. Unknown panels in it are left out.
+- egui_kittest is used without its `wgpu` feature, because that would switch on wgpu's OpenGL backend for every crate built with it.
+- `tests/window.rs` holds the done check. Ten faults put in on purpose, such as a floating place that is not applied or no saving on exit, each failed at least one test.
+- All workspace tests in release on Windows and the graphics card: 996 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean.
+- Not run: a real window (`run` is only compiled, its options and graphics device are tested), Linux, WARP, debug tests outside `tickora-editor`, a second screen or another scaling. The maximized state and window size come from egui's window data, which the tests without a window do not have.
+- Before the editor crate, also not run on 1.96: Linux (the Rust in WSL is 1.100.1), debug tests, WARP, and the ignored `a_new_game_builds_plays_and_takes_a_picture` in `tickora-new`.
 
 ## Open
 
@@ -77,6 +85,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - **WARP is not usable on this PC at the moment.** Nearly every 3D test fails there with "frame readback failed" or an invalid buffer, in `tickora-render` and in `tickora-level`. The code of f1824b7 fails the same way (`render3`), and step 3 reported `tickora-render` passing there, bar one test, about an hour earlier, so the editor's code is not the cause. No run of `tickora-level` on WARP has passed yet. The number of failures changes from run to run. The processor was 70 to 80% busy; whether that is the cause is not known. Run `TICKORA_ADAPTER=software cargo test -p tickora-level -p tickora-render` again on a quiet PC.
 - **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
 - **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
+- **For step 10:** the colours and sizes are in `src/look.rs`, to be moved to a text file. The seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
 - **For step 7:** a panel that changes size needs a new `OffscreenSurface`, which uploads its textures and builds its pipelines again. Nothing in `submit3` slows a caller that is faster than the card; egui's present has to.
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
 
@@ -88,4 +97,4 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 ## Next step
 
-Step 6, the second half: a new crate `crates/tickora-editor` with egui and eframe 0.38.1 and egui_dock 0.23 (library table in `docs/design/editor.md`), empty panels and a saved layout. Start with the done check as a failing test: egui_kittest 0.38.1 finds every panel by name, and closing and opening gives the same layout. Decision 1 in the design is still open and goes on with egui.
+Step 7: the 3D view in its panel. Start with the done check as two failing tests in `crates/tickora-editor/tests/view.rs`: the pixels of the 3D view inside the editor's picture equal the renderer's own, and 100 idle frames draw the scene once. Then give `Panels` in `src/dock.rs` the view for `Panel::Viewport`: a `Renderer::on_device` on the same `GraphicsDevice`, drawn with `submit3` into an `OffscreenSurface`, and its `view` registered with `egui_wgpu::Renderer::register_native_texture`. In a window that renderer is `creation.wgpu_render_state`; in `picture.rs` it is the local one, so `EditorApp` needs a way to get either. Read "Open" on changing size first. When Felipe allows a window, open the editor once and check that it appears, closes and comes back in the same place.
