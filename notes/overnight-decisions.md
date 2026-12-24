@@ -344,11 +344,7 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 
 - **The wordmark is Barlow Condensed ExtraBold** (SIL Open Font License 1.1), compared with Archivo Black, League Spartan, Saira Stencil One, Rubik, Alfa Slab One, Lilita One and Special Elite. It is the closest to the painted sign in the mine and stays readable at 92 px. Reverse: change the font in `assets/brand/src/` and run `tools/brand/brand_kit.py build`.
 - **The line under the name is "A Rust engine for first-person horror, for people and coding agents",** chosen by Felipe. "The canary goes in first." is on the video thumbnail.
-- **The README and fact sheet do not say whether agents help build Tickora.** Felipe approved this README. The proposed statement is under "Brand, for Felipe to decide".
+- **The README and fact sheet say that agents help build Tickora.** Approved by Felipe. Reverse: the paragraph under "People and agents" and one line of the fact sheet.
 - **The itch.io cover and banner carry the game's title, not the engine's,** because the page would be the coal mine's.
 - **`fonttools` 4.69.1 (MIT) is a new tool dependency.** It turns the logo's letters into outlines, so the SVG files need no font. The engine does not use it.
 - **GitHub's description, topics and social preview are proposals** in `docs/brand/README.md`. Nothing was changed on GitHub.
-
-## Brand, for Felipe to decide
-
-- **Should the README say that agents help build Tickora?** The research in `docs/research/ai-backlash.md` recommends saying it, because being found out does more harm than saying it first. It speaks in your name and your rule is no AI credit in documents, so it was left out and nothing denies it. The proposed text: "Coding agents also help build Tickora: its code, the scripts that make its assets, and its documents, this one included. I decide what gets built. No AI model runs inside the engine or the demo, and the creature in the mine follows fixed rules." It goes in the README under "People and agents", and in the fact sheet.

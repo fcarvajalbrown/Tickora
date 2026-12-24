@@ -95,13 +95,14 @@ Plain and exact, a little dry. Say what the engine does and link the proof.
 | --- | --- |
 | The agent reads the monster's state and exports the run as a test. | Unleash the power of agents. |
 | You make the game, play it and judge it. | The agent makes your game. |
+| Coding agents help build Tickora. | Handmade. No AI art. AI-powered. |
 | No GTX 1080 has been tested yet. | Runs on any hardware. |
 | A tunnel, a lamp and something that hears you. | A terrifying, immersive experience. |
 
 - The name is Tickora, with one capital. The game is El Chiflón del Diablo, with its accent.
 - The studio is Brøwn Marcó Studios and the credit is "Made by Felipe Carvajal Brown, Brøwn Marcó Studios".
 - Say "agent" or "coding agent" and leave product names out.
-- Name the person first and what they do, then the agent as a tool beside them. Never claim anything untrue about how Tickora is made. The reasons and sources are in [docs/research/ai-backlash.md](../research/ai-backlash.md).
+- Name the person first and what they do, then the agent as a tool beside them. Never hide that agents help build Tickora. The reasons and sources are in [docs/research/ai-backlash.md](../research/ai-backlash.md).
 - Name Frictional's games only to say where an idea came from.
 
 Lines ready to use:
