@@ -59,6 +59,8 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo test --workspace --release
+      - name: Create a new game, build it, play it and take its picture
+        run: cargo test --release -p tickora-new -- --ignored
       - name: Render scenario screenshots
         if: always()
         shell: bash
