@@ -9,7 +9,7 @@ use crate::power::Action;
 use crate::sounds;
 
 pub const KNOCK_WARNING_TICKS: u32 = 60;
-pub const PROP_LOUDNESS: Fx = Fx::from_raw(5 << 30);
+pub const PROP_LOUDNESS: Fx = Fx::from_raw(19 << 28);
 const PROP_LIMIT: u32 = 1;
 
 impl Mine {

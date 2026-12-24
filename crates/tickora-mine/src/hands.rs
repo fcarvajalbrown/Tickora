@@ -12,7 +12,7 @@ use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
 use crate::objects::{self, FRESH_WOOD};
 use crate::power::BREACH_TUNING;
 use crate::shared;
-use crate::sim::Mine;
+use crate::sim::{Mine, RELEASE_TICKS, THROW_TICKS};
 
 pub const SCALE: f64 = 0.34;
 pub const LAMP_EASE_TICKS: u32 = 18;
@@ -45,6 +45,11 @@ const PROP_REACH: [f64; 3] = [2.0, -4.0, 8.0];
 const PROP_GIRTH: f64 = 0.3;
 const PROP_LENGTH: f64 = 0.42;
 const PROP_BESIDE_THE_PALM: [f64; 2] = [0.0, 0.0];
+const THROW_BACK: [f64; 3] = [49.5, 16.0, 0.0];
+const THROW_FORWARD: [f64; 3] = [52.0, 5.0, -4.0];
+const THROW_FORWARD_PART: f64 = 0.35;
+const LUMP_SCALE: f64 = 0.62;
+const LUMP_IN_FIST: [f64; 3] = [0.0, 0.0, 2.5];
 const REACH_HIDDEN: [f64; 3] = [30.0, 19.0, -34.0];
 const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
 const FLAME_LOCAL: [f64; 3] = [25.0, 0.0, -1.5];
@@ -70,6 +75,7 @@ pub struct Pose {
     pub lamp: [f64; 3],
     pub carrying: Option<[f64; 3]>,
     pub reaching: Option<[f64; 3]>,
+    pub throwing: Option<([f64; 3], bool)>,
     pub propping: Option<[f64; 3]>,
     pub swinging: Option<([f64; 3], f64)>,
     pub shown: bool,
@@ -124,12 +130,16 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
     let left = body(-1.0);
     let right = body(1.0);
-    let carrying = (player.cans > 0 && !mine.has_prop())
+    let throwing = throw_swing(mine);
+    let carrying = (player.cans > 0 && throwing.is_none() && !mine.has_prop())
         .then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_reach[i] * reach));
     let propping = mine
         .has_prop()
         .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
-    let free = pick.is_none() && propping.is_none() && (player.cans == 0 || crank.is_some());
+    let free = throwing.is_none()
+        && pick.is_none()
+        && propping.is_none()
+        && (player.cans == 0 || crank.is_some());
     let reaching = (free && player.reach > 0).then(|| {
         [0, 1, 2].map(|i| {
             REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i] + circle[i]
@@ -139,6 +149,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
         carrying,
         propping,
+        throwing: throwing.map(|(at, held)| ([0, 1, 2].map(|i| at[i] + right[i]), held)),
         reaching,
         swinging: pick.map(|(at, pitch)| ([0, 1, 2].map(|i| at[i] + right[i]), pitch)),
         shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
@@ -176,6 +187,31 @@ fn pick_swing(mine: &Mine, reach: f64) -> Option<([f64; 3], f64)> {
         swung,
         smooth(reach),
     ))
+}
+
+fn throw_swing(mine: &Mine) -> Option<([f64; 3], bool)> {
+    let left = mine.belt().throwing;
+    if left == 0 {
+        return None;
+    }
+    let mixed = |from: [f64; 3], to: [f64; 3], part: f64| {
+        let part = smooth(part);
+        [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
+    };
+    let held = left > RELEASE_TICKS;
+    let at = if held {
+        let part = f64::from(THROW_TICKS - left) / f64::from(THROW_TICKS - RELEASE_TICKS);
+        mixed(PICK_HIDDEN, THROW_BACK, part * 1.4)
+    } else {
+        let part = f64::from(RELEASE_TICKS - left) / f64::from(RELEASE_TICKS);
+        if part < THROW_FORWARD_PART {
+            mixed(THROW_BACK, THROW_FORWARD, part / THROW_FORWARD_PART)
+        } else {
+            let rest = (part - THROW_FORWARD_PART) / (1.0 - THROW_FORWARD_PART);
+            mixed(THROW_FORWARD, REACH_HIDDEN, rest)
+        }
+    };
+    Some((at, held))
 }
 
 fn crank_turn(mine: &Mine) -> Option<f64> {
@@ -231,6 +267,18 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
                 ..held_at(&assets.prop, offset, 0.0)
             },
         ]);
+    }
+    if let Some((offset, held)) = pose.throwing {
+        let arm = if held {
+            &assets.pick_arm
+        } else {
+            &assets.reach_arm
+        };
+        scene.instances.push(held_at(arm, offset, 0.0));
+        if held {
+            let fist = [0, 1, 2].map(|i| offset[i] + LUMP_IN_FIST[i]);
+            scene.instances.push(held_at(&assets.lump, fist, 0.0));
+        }
     }
     let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
         let mut instance = held_at(mesh, offset, 0.0);
@@ -298,6 +346,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
         &assets.pick_arm,
         &assets.pick,
         &assets.prop,
+        &assets.lump,
     ];
     scene
         .instances
@@ -345,6 +394,7 @@ struct Assets {
     pick_arm: Arc<Mesh>,
     pick: Arc<Mesh>,
     prop: Arc<Mesh>,
+    lump: Arc<Mesh>,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
 }
@@ -454,6 +504,10 @@ fn held_by_the_haft(p: [f64; 3]) -> [f64; 3] {
     p.map(|v| v * PICK_SCALE)
 }
 
+fn in_the_fist(p: [f64; 3]) -> [f64; 3] {
+    p.map(|v| v * LUMP_SCALE)
+}
+
 fn hugged(p: [f64; 3]) -> [f64; 3] {
     [
         p[0] * PROP_GIRTH + PROP_BESIDE_THE_PALM[0],
@@ -492,6 +546,7 @@ fn assets() -> &'static Assets {
         pick_arm: rig!("hand_can", behind_the_haft),
         pick: rig!("pickaxe", held_by_the_haft),
         prop: rig!("prop", hugged),
+        lump: rig!("coal_lump", in_the_fist),
         textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
         materials: BTreeMap::from([
             material("flesh", 0.03, 0.4),
@@ -594,6 +649,7 @@ mod tests {
         )
     }
 
+    const COAL: &str = "########\n#Su...L#\n#####G##\n########\n#M######\n########\n";
     const QUARRY: &str = "########\n#SpW.L##\n##G#####\n#M######\n########\n";
 
     fn digging(ticks: u32) -> Runner<Mine> {
@@ -605,6 +661,29 @@ mod tests {
                 (ticks, vec![Command::Use, Command::Hold(true)]),
             ],
         )
+    }
+
+    fn throwing(ticks: u32) -> Runner<Mine> {
+        played_on(
+            COAL,
+            &[
+                (75, vec![turn(), Command::Lamp, walk(1)]),
+                (40, vec![walk(0), Command::Use]),
+                (ticks, vec![Command::Throw]),
+            ],
+        )
+    }
+
+    #[test]
+    fn the_lump_is_in_the_hand_until_it_is_thrown() {
+        let held_after = |ticks: u32| {
+            let runner = throwing(ticks);
+            let pose = pose(runner.sim(), runner.tick(), true);
+            pose.throwing.map(|(_, held)| held)
+        };
+        assert_eq!(held_after(5), Some(true));
+        assert_eq!(held_after(THROW_TICKS - RELEASE_TICKS + 1), Some(false));
+        assert_eq!(held_after(THROW_TICKS + 1), None);
     }
 
     #[test]
@@ -678,7 +757,8 @@ mod tests {
             .into_iter()
             .map(|script| (script.clone(), played(&script)))
             .chain(turned)
-            .chain((1..60).step_by(4).map(|ticks| (vec![], digging(ticks))));
+            .chain((1..60).step_by(4).map(|ticks| (vec![], digging(ticks))))
+            .chain((1..32).step_by(3).map(|ticks| (vec![], throwing(ticks))));
         for (script, runner) in all {
             let mine = runner.sim();
             let mut eye = look::eye(mine);

@@ -238,6 +238,9 @@ fn events() -> Vec<(View, Staging)> {
         (facing("prop_loose", (13.0, 3.6), 90.0, "torch"), |mine| {
             mine
         }),
+        (facing("coal_pile", (17.0, 5.2), 105.0, "torch"), |mine| {
+            mine
+        }),
         (facing("pickaxe", (20.0, 3.9), 100.0, "torch"), |mine| mine),
     ]
 }
@@ -476,6 +479,26 @@ fn poses() -> Vec<Pose> {
         all.push(Pose {
             belt: laden,
             ..pose(name, (11, 12), 9_000, -400, false, script)
+        });
+    }
+    let mut stocked = Belt::default();
+    stocked.lumps.take(3, 3);
+    for (name, ticks) in [
+        ("hands_throw0", 6),
+        ("hands_throw1", 11),
+        ("hands_throw2", 18),
+        ("hands_throw3", 26),
+    ] {
+        all.push(Pose {
+            belt: stocked,
+            ..pose(
+                name,
+                (11, 12),
+                9_000,
+                -400,
+                false,
+                vec![(20, vec![Command::Lamp]), (ticks, vec![Command::Throw])],
+            )
         });
     }
     for (name, ticks) in [

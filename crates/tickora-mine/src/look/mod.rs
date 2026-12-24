@@ -164,6 +164,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.lift(&seen);
     frame.cans(&seen);
     frame.tools(&seen);
+    frame.coal(&seen);
     let sight = frame.sight;
     let daylight = surface::daylight(eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));

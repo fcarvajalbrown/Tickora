@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Lumps of coal to throw in the mine, on G: the monster goes to where one lands. `tickora_play::toss` throws things for any game, and the scenarios and tool server take a `throw` input.
+- A stalker beside the player no longer turns on them for a noise that came from somewhere else.
 - Timber props in the mine: carry one to a cracked roof to hold it, or knock one out to drop the roof behind you. `tickora_play::collapse` has a propped stage for any game.
 - A pickaxe in the mine that breaks marked weak walls, loudly, for a shortcut and a store of fuel. `tickora_play::breach` breaks grid tiles by blows and `tickora_play::load` counts what is carried, for any game, and `Mine::supplied` builds the mine with or without it.
 - A hand crank on the mine's lift: holding E brings the cage down with no fuel and no power, slowly and loudly enough to call the monster, and what was done is kept when the player lets go. `tickora_play::crank` and `Hoist::haul` do it for any game, and the mine's scenarios and tool server take a `hold` input.

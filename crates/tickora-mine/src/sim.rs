@@ -9,11 +9,11 @@ use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
-use tickora_play::{Charge, Collapse, Crank, Door, Hoist, Stalker, Stride, Timeline};
+use tickora_play::{Charge, Collapse, Crank, Door, Hoist, Stalker, Stride, Timeline, Toss};
 
 use crate::command::Command;
 use crate::component::{
-    Belt, Breach, FuelCan, Generator, Lamp, Monster, Outcome, Pickaxe, Player, Prop,
+    Belt, Breach, CoalPile, FuelCan, Generator, Lamp, Monster, Outcome, Pickaxe, Player, Prop,
 };
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
@@ -23,12 +23,14 @@ use crate::power::{
 };
 use crate::{monster, movement, sounds};
 
+mod coal;
 mod lift;
 mod props;
 mod roof;
 mod soundscape;
 mod summons;
 mod tools;
+pub use coal::{LUMP_LIMIT, LUMP_LOUDNESS, RELEASE_TICKS, THROW_TICKS};
 pub use lift::{BELL_LOUDNESS, CRANK_LOUDNESS};
 pub use props::{KNOCK_WARNING_TICKS, PROP_LOUDNESS};
 pub use roof::{
@@ -115,6 +117,8 @@ impl Mine {
         world.register::<Belt>();
         world.register::<Pickaxe>();
         world.register::<Prop>();
+        world.register::<CoalPile>();
+        world.register::<Toss>();
         world.register::<Breach>();
         noise::register(&mut world);
         audio::register(&mut world);
@@ -486,6 +490,7 @@ impl Mine {
             Some(Action::RingBell) => self.ring_for_the_cage(),
             Some(Action::TakePickaxe(pickaxe)) => self.take_the_pickaxe(pickaxe),
             Some(Action::TakeProp(prop)) => self.take_the_prop(prop),
+            Some(Action::TakeCoal) => self.fill_the_pockets(),
             Some(Action::SetProp(roof)) => self.set_the_prop(roof),
             Some(Action::KnockOut(roof)) => self.knock_the_prop_out(roof),
             Some(Action::Dig(_)) => {}
@@ -640,6 +645,7 @@ impl Mine {
                 self.free_the_hands();
             }
             Command::Lamp => self.toggle_lamp(),
+            Command::Throw => self.wind_up(),
             Command::Use => self.use_nearby(),
             Command::Restart => {}
         }
@@ -719,6 +725,8 @@ impl Sim for Mine {
             self.run_hoist();
             self.turn_the_crank();
             self.swing_the_pickaxe();
+            self.throw_the_coal();
+            self.fly_the_coal();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

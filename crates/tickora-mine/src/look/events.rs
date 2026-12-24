@@ -38,6 +38,8 @@ pub(super) struct Events {
     slab: Arc<Mesh>,
     weak_roof: Arc<Mesh>,
     weak_wall: [Arc<Mesh>; 2],
+    pub(super) coal_lump: Arc<Mesh>,
+    pub(super) coal_pile: Arc<Mesh>,
 }
 
 macro_rules! mesh_file {
@@ -67,13 +69,21 @@ impl Events {
                 mesh_file!(normals, "weak_wall_open"),
                 mesh_file!(normals, "weak_wall"),
             ],
+            coal_lump: mesh_file!(normals, "coal_lump"),
+            coal_pile: mesh_file!(normals, "coal_pile"),
         }
     }
 
     pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         self.rubble
             .iter()
-            .chain([&self.rubble_vault, &self.slab, &self.weak_roof])
+            .chain([
+                &self.rubble_vault,
+                &self.slab,
+                &self.weak_roof,
+                &self.coal_lump,
+                &self.coal_pile,
+            ])
             .chain(&self.weak_wall)
     }
 

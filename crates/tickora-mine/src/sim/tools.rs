@@ -3,8 +3,8 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
 use super::{Mine, place, put};
-use crate::component::{Belt, Breach, FuelCan, Pickaxe, Prop};
-use crate::grid::{Grid, LOOSE_PROP, PICKAXE, STORE, Tile, WEAK_WALL};
+use crate::component::{Belt, Breach, CoalPile, FuelCan, Pickaxe, Prop};
+use crate::grid::{COAL_PILE, Grid, LOOSE_PROP, PICKAXE, STORE, Tile, WEAK_WALL};
 use crate::power::{self, Action, BREACH_TUNING, CAN_FUEL, Item};
 use crate::sounds;
 
@@ -29,6 +29,10 @@ pub(super) fn lay_out(world: &mut World, grid: &Grid) -> Vec<Entity> {
     for tile in grid.marked(LOOSE_PROP) {
         let prop = place(world, grid.centre(tile));
         put(world, prop, Prop);
+    }
+    for tile in grid.marked(COAL_PILE) {
+        let pile = place(world, grid.centre(tile));
+        put(world, pile, CoalPile);
     }
     grid.marked(WEAK_WALL)
         .into_iter()
@@ -87,6 +91,7 @@ impl Mine {
         let cans = self.world.query2::<FuelCan, Location>();
         let pickaxes = self.world.query2::<Pickaxe, Location>();
         let props = self.world.query2::<Prop, Location>();
+        let piles = self.world.query2::<CoalPile, Location>();
         cans.into_iter()
             .map(|(entity, _, at)| (entity, Item::Can, *at))
             .chain(
@@ -99,6 +104,12 @@ impl Mine {
                     .into_iter()
                     .filter(|_| self.belt().prop.is_empty())
                     .map(|(entity, _, at)| (entity, Item::Prop, *at)),
+            )
+            .chain(
+                piles
+                    .into_iter()
+                    .filter(|_| self.belt().lumps.has_room(super::LUMP_LIMIT))
+                    .map(|(entity, _, at)| (entity, Item::Coal, *at)),
             )
             .collect()
     }

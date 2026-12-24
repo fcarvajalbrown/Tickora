@@ -8,8 +8,8 @@ use tickora_mine::component::{Collapse, Pickaxe, Prop};
 use tickora_mine::grid::{PICKAXE, WEAK_WALL};
 use tickora_mine::power::BREACH_TUNING;
 use tickora_mine::{
-    Command, FuelCan, Grid, Mine, Mode, Monster, Outcome, PROP_LOUDNESS, RUN_LOUDNESS,
-    STRIKE_LOUDNESS, Start, Tile, Tools, WALL_LOUDNESS, WEAK_WARNING_TICKS, sounds,
+    Command, FuelCan, Grid, LUMP_LIMIT, LUMP_LOUDNESS, Mine, Mode, Monster, Outcome, PROP_LOUDNESS,
+    RUN_LOUDNESS, STRIKE_LOUDNESS, Start, Tile, Tools, WALL_LOUDNESS, WEAK_WARNING_TICKS, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -299,4 +299,62 @@ fn working_with_both_hands_puts_the_prop_down() {
     assert!(!game.mine().has_prop());
     game.wait(400);
     assert!(game.mine().walls().all(|wall| wall.broken));
+}
+
+const COAL: &str =
+    "##############\n#Su.......LG.#\n#########.####\n#########...M#\n##############\n";
+
+#[test]
+fn a_thrown_lump_is_heard_where_it_lands_and_not_where_the_player_stands() {
+    let mut game = Game::on(COAL);
+    game.press(&[Command::Throw]);
+    assert_eq!(game.mine().belt().throwing, 0);
+    game.press(&[EAST, AHEAD]);
+    game.wait(74);
+    game.press(&[STOP]);
+    assert_eq!(game.mine().prompt(), Some("E  TAKE COAL TO THROW WITH G"));
+    game.press(&[Command::Use]);
+    assert_eq!(game.mine().lumps(), LUMP_LIMIT);
+    let stood = game.row_and_column();
+    game.press(&[Command::Throw]);
+    let mut landed = None;
+    for _ in 0..200 {
+        game.wait(1);
+        if game.heard(sounds::COAL_LANDS) {
+            landed = Some(game.mine().thrown()[0].1);
+            break;
+        }
+    }
+    let landed = landed.expect("the lump lands");
+    assert_eq!(game.loudest(), Some(LUMP_LOUDNESS));
+    assert_eq!(game.mine().lumps(), LUMP_LIMIT - 1);
+    assert_eq!(game.row_and_column(), stood);
+    let tile = game.mine().grid().tile_at(landed.x, landed.y);
+    assert!(tile.column >= stood.1 + 3, "{tile:?}");
+    let monster: &Monster = game.mine().get(game.mine().monster());
+    assert_eq!(monster.mode, Mode::Investigate);
+    assert_eq!(monster.target, tile);
+    game.wait(620);
+    assert!(game.mine().thrown().is_empty());
+}
+
+#[test]
+fn a_throw_waits_for_the_last_one_and_for_free_hands() {
+    let mut game =
+        Game::on("##########\n#SuT...LG#\n#######.##\n##########\n#M########\n##########\n");
+    game.press(&[EAST, AHEAD]);
+    game.wait(74);
+    game.press(&[STOP, Command::Use]);
+    game.press(&[Command::Throw, Command::Throw]);
+    game.wait(10);
+    game.press(&[Command::Throw]);
+    game.wait(40);
+    assert_eq!(game.mine().lumps(), LUMP_LIMIT - 1);
+    game.press(&[AHEAD]);
+    game.wait(74);
+    game.press(&[STOP, Command::Use]);
+    assert!(game.mine().has_prop());
+    game.press(&[Command::Throw]);
+    game.wait(40);
+    assert_eq!(game.mine().lumps(), LUMP_LIMIT - 1);
 }
