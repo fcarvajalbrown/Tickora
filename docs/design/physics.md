@@ -84,9 +84,12 @@ Two crates and not one, because the port must stay comparable with its source wh
 
 ### Rules for the port
 
-- **Frozen sources.** Step 1 copies both into the ignored `work/reference/`, because today they are only in a temporary folder.
-- **Import first, then correct.** A script removes comments and changes types, so the whole crate compiles early. After that each module is compared with the C and corrected on its own, by different agents on different files. The danger is that retyped code compiles and is wrong. So every module starts as `unchecked` in `crates/tickora-solver/ported/<module>.csv`, one row for each function: the C function it was compared with, its test, and `same`, `retyped` or `rewritten`.
+- **Frozen sources.** Step 1 copies both into the ignored `work/reference/`, because today they are only in a temporary folder. That is the one in the main checkout, so every worktree reads the same copy. `tools/port_box3d/sources.json` holds the hashes, and `port_box3d.py verify` checks them.
+- **Import first, then correct.** A script removes comments and changes types, so the whole crate compiles early. After that each module is compared with the C and corrected on its own, by different agents on different files. The danger is that retyped code compiles and is wrong. So every module starts as `unchecked` in `crates/tickora-solver/ported/<module>.csv`, one row for each function: the C function it was compared with, its test, and `same` (nothing changed), `retyped` (only what the script changes) or `rewritten`. Helpers with no C function leave that column empty, and a function no test calls by name leaves the test empty. Running the script again keeps the rows.
 - **Read first:** "Where `fixed3d` changed the method" in `physics-solver.md`, and "Hard-won fixed-point rules" in `fixed3d`'s `CLAUDE.md`. Every such place gets a test, since the code carries no comments.
+- **Floats.** A constant is written `fix!(0.42)` and rounded by the compiler as the C macro does. That one compile-time function is the only code in the crate that touches a float.
+- **Two calls for `b3InvertAcrossScales`.** The C uses one function in both directions. Here `inverse_of_matrix` gives an `InverseMatrix3` and `matrix_of_inverse` takes one, because the types differ. Sums and products that stay at the inverse scale are the `scaled_` functions.
+- **C functions left out of the maths** because nothing in `fixed3d` calls them: `b3ClampLength`, `b3QuatFromExponentialMap`, `b3NormalizePlane`, `b3TransformInertia`, `b3CeilingInt`, `b3CeilingPow2`, `b3MinElement`, `b3Det2` and five `b3Vec2` helpers. `lerp_float` and `Vec3`'s operators exist only in `box3d-rust`.
 - **Use the narrow build.** `fixed3d` stores two sets of results. Ours are the ones outside `BOX3D_LUDICROUS_MODE`.
 - Left out: recording, threads, SIMD, debug drawing, vehicle wheels, the mover and pogo joints.
 - Tests run optimised with the overflow check on. Places that wrap on purpose say so with `wrapping_`.
@@ -258,8 +261,8 @@ Each step is one agent of about 80 turns, in its own worktree, and ends with its
 | --- | --- | --- | --- |
 | 1 | alone | Freeze sources in `work/reference/`; `tools/port_box3d/` strips comments and changes types; empty crate, `LICENCES.md`, workspace entry and test profile | `tests/tools/test_port_box3d.py` passes; no comment left in its output; hashes of both sources recorded |
 | 2 | alone | Numbers: `real.rs`, `wide.rs` (256 bits), `trig.rs`, from the `fixed` library | `tests/numbers.rs`: limits, rounding, division by zero, roots and sines against `f64` within the C tolerances |
-| 3 | alone | `math_functions/`, `inverse.rs` | `tests/maths.rs`: all of `test_math.c` except the support search |
-| 4 | alone | Import the lower half: `constants`, ids, containers, `geometry/`, `distance/`, `hull/`, `manifold/`, `dynamic_tree/`, `mesh/`, `height_field/`. The hull builder's pointer lists become indices | Compiles with no `f32`, no `unsafe`, no comment; every module listed `unchecked` |
+| 3 | alone | `math_functions/`, `inverse.rs`, and `constants.rs`, which the bounds checks need. `TriangleFeature` lives in `math_functions/types.rs`, not in `manifold/` | `tests/maths.rs`: all of `test_math.c` except the support search |
+| 4 | alone | Import the lower half: ids, containers, `geometry/`, `distance/`, `hull/`, `manifold/`, `dynamic_tree/`, `mesh/`, `height_field/`. The hull builder's pointer lists become indices | Compiles with no `f32`, no `unsafe`, no comment; every module listed `unchecked` |
 | 5 | alone | Import the upper half without joint kinds: `body/`, `shape/`, `types/`, `world/`, `broad_phase/`, `contact/`, `solver/`, `solver_set/`, `island.rs`, `constraint_graph.rs`, `contact_solver/`, `sensor.rs`, `joint/` frame | A box dropped on a box comes to rest and sleeps |
 | 6 | alone | Import the joint kinds; put `Inverse` in every place that needs it: `body/mass.rs`, `solver/`, `contact_solver/`, `joint/` | A 1,000 kg body and a 0.1 kg body gain the right speed from a push; a hinge holds |
 | 7 | A, after 6 | `distance/`, `geometry/`: rays in 128 bits, restart, stalled sweeps | `tests/distance.rs`, `tests/geometry.rs`; the stored results of step 7 in the table above |
@@ -320,7 +323,7 @@ The level set shape comes only when a game needs hollow debris. No fixed-point v
 | Retyped code compiles and is wrong | `ported/` lists every function; stored results; first check after step 18 |
 | A scene hash is wrong and cannot be traced | Scenes in small steps; then ask to run the C once |
 | Imports in steps 5 and 6 are too large for one agent | Hand over at a module border with the crate compiling; joint kinds one by one |
-| 128-bit division is slow on Windows | Step 2 measures it before anything depends on it |
+| 128-bit division is slow on Windows | Measured in step 2 on the Ryzen: 9 ns with the compiler's own division, 2 to 6 ns with `div_i128`, which takes a 64-bit path when both numbers fit. A plain `Real` quotient takes 3 ns, a 256-bit one 38 ns. `cargo run --release -p tickora-solver --example number_cost` repeats it |
 | The float code follows a newer Box3D than `fixed3d` in places | List the differences before each module starts; the C decides |
 | The hanging capsule feels like floating, or the eye bobs on stairs | Spring numbers are tuning; Felipe walks step 25 early |
 | Boxes jolt at mesh seams | Marked edges, step 19; the newest `box3d-rust` has more work on it, to take later |
