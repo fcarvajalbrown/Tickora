@@ -410,6 +410,8 @@ impl Details {
     ) {
         let mut next = now;
         let response = inside(ui, place, target, entry, |ui| {
+            ui.spacing_mut().button_padding.y = 0.0;
+            ui.spacing_mut().interact_size.y = place.height();
             ComboBox::from_id_salt("choice")
                 .width(place.width())
                 .selected_text(title(now))
