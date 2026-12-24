@@ -319,3 +319,17 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **The starter finds `assets` from the running program, no longer from a path fixed at build time,** which would put a folder name of the builder into the program. A build with a target folder outside the game has to be started by cargo. Reverse: `folder` in `templates/starter/src/assets.rs`.
 - **All licence texts of a crate go in, also where it offers a choice.** `dasp_sample`, `profiling` and `spirv` ship none; they allow Apache 2.0, so that text is used. Reverse: `licence_texts` in `package.py`.
 - **The workflow builds Linux on Ubuntu 22.04,** for its older glibc. It has not run on GitHub. Reverse: `matrix.os` in `package.yml`.
+
+## Editor, for Felipe to confirm
+
+The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none of them depends on the first three choices.
+
+| Choice | Options | Taken for now | How to undo |
+| --- | --- | --- | --- |
+| Window toolkit | egui, Slint, our own | egui, not used before step 6 | Only the crate `tickora-editor` depends on it |
+| Newer Rust (1.96) | only for the editor, for everything | only for the editor, not installed yet | Nothing to undo |
+| Play | inside the editor and a separate window, always separate | both | Step 14 |
+| Level files | one per level, one per object | one per level | Rewrite the reader and writer while the format is version 0 |
+| Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
+| First level file used by | the starter, a new test room | the starter | Step 13 |
+| Look | chosen from pictures | asked at step 10 | |
