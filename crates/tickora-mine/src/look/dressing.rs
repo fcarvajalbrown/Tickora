@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
-use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
+use super::gallery::{Back, FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{
     CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
@@ -31,7 +31,10 @@ const WRECK_SHIFT_CM: [f64; 2] = [-43.0, -4.0];
 const NEAR_THE_VAULT_ROW: i32 = 18;
 const WRECK_YAW: f64 = 225.0;
 
-const BEHIND_AN_ALCOVE_CM: [f32; 3] = [-260.0, 0.0, 0.0];
+const BEHIND_AN_ALCOVE: Back = Back {
+    axis: 0,
+    level_cm: -120.0,
+};
 
 const NORTH: usize = 0;
 const EAST: usize = 1;
@@ -156,7 +159,7 @@ impl Kit {
             .collect();
         for name in ALCOVES {
             let closed = &meshes[name];
-            meshes.insert(name, faced(closed, BEHIND_AN_ALCOVE_CM));
+            meshes.insert(name, faced(closed, BEHIND_AN_ALCOVE));
         }
         let plaques = std::array::from_fn(|row| lettered(&meshes["plaque"], row));
         Kit { meshes, plaques }

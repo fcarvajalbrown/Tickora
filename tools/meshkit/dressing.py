@@ -3,6 +3,7 @@ import random
 
 import numpy as np
 
+import fill
 import gallery
 import meshkit as mk
 import objects
@@ -17,7 +18,7 @@ CABLE_RADIUS = 0.015
 ALCOVE_HALF = 1.1
 ALCOVE_DEPTH = 1.0
 ALCOVE_BACK_HALF = 0.9
-ALCOVE_APEX = (-2.6, 0.0, 0.0)
+ALCOVE_BEHIND = [(-1.2, y, z) for y, z in ((-1.05, 0.02), (0.0, 0.02), (1.05, 0.02), (1.05, 1.7), (0.0, 1.7), (-1.05, 1.7))]
 STROKE = 0.013
 CHALK_HIGH = 0.13
 CHALK_WIDE = 0.075
@@ -126,7 +127,7 @@ def coal_face(kit, part):
                 z += rng.uniform(-0.1, 0.1) if j else 0.0
             line.append((round(depth, 3), round(y, 3), round(z, 3)))
         grid.append(line)
-    sheet = gallery.sheet(mk.Mesh(), grid, lambda i, j: "coal", (-0.4, 0.0, 0.6))
+    sheet = gallery.sheet(mk.Mesh(), grid, lambda i, j: "coal", 0, -0.4)
     kit.mesh.include(gallery.mirrored(sheet))
 
 
@@ -192,15 +193,16 @@ def alcove(kit, part):
     for line, flip in ((cavity[0], False), (cavity[-1], True)):
         outline = [(p[0], p[2]) for p in line]
         order = list(range(len(line)))
-        if mk.signed_area(outline) < 0:
+        if fill.signed_area(outline) < 0:
             order.reverse()
-        for face in mk.triangulate([outline[k] for k in order]):
+        for face in fill.fill([outline[k] for k in order]):
             corners = tuple(line[order[k]] for k in face)
             faces.append(("coal", corners if flip else corners[::-1]))
     edges = {(face[k], face[(k + 1) % 3]): material for material, face in faces for k in range(3)}
-    for (a, b), material in sorted(edges.items()):
-        if (b, a) not in edges:
-            faces.append((material, (b, a, ALCOVE_APEX)))
+    rim = fill.open_rim([face for _, face in faces])
+    for face in fill.back(rim, ALCOVE_BEHIND):
+        beside = [edges[edge] for edge in ((face[1], face[0]), (face[2], face[1]), (face[0], face[2])) if edge in edges]
+        faces.append((beside[0] if beside else "rock", face))
     mesh = mk.Mesh()
     for material in sorted({material for material, _ in faces}):
         mesh.add(material, np.array([face for name, face in faces if name == material], dtype=float))
@@ -297,10 +299,7 @@ def puddle(kit, part):
             reach = rng.uniform(0.72, 1.0)
             u, v = long * reach * math.cos(angle), wide * reach * math.sin(angle)
             rim.append((x + u * math.cos(turn) - v * math.sin(turn), y + u * math.sin(turn) + v * math.cos(turn), top - 0.004))
-        centre, under = (x, y, top), (x, y, -0.05)
-        triangles = []
-        for a, b in zip(rim, rim[1:] + rim[:1]):
-            triangles += [(centre, a, b), (under, b, a)]
+        triangles = fill.cap(rim, [(x, y, top)]) + fill.back(rim[::-1], fill.behind(rim, 2, -0.05, 2))
         kit.mesh.add(material, np.array(triangles))
 
 

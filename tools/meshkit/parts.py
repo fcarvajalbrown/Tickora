@@ -7,6 +7,7 @@ import creature
 import dressing
 
 import events
+import fill
 import gallery
 import hands
 import meshkit as mk
@@ -137,16 +138,17 @@ def make_relief(p):
     height = p["size"][1]
     back = float(p.get("back", 0.5))
     if p["plane"] == "wall":
-        placed = [(depth, u, v) for u, v, depth in points] + [(-back, 0.0, height / 2)]
+        placed = [(depth, u, v) for u, v, depth in points]
+        axis, level = 0, -back
         faces = front
     else:
         ceiling = float(p["z"])
-        placed = [(u, v - height / 2, ceiling - depth) for u, v, depth in points] + [(0.0, 0.0, ceiling + back)]
+        placed = [(u, v - height / 2, ceiling - depth) for u, v, depth in points]
+        axis, level = 2, ceiling + back
         faces = [(a, c, b) for a, b, c in front]
-    edges = {(face[k], face[(k + 1) % 3]) for face in faces for k in range(3)}
-    apex = len(placed) - 1
-    skirt = [(b, a, apex) for a, b in sorted(edges) if (b, a) not in edges]
-    triangles = np.array([[placed[index] for index in face] for face in faces + skirt], dtype=float)
+    rim = [placed[index] for index in fill.open_rim(faces)]
+    hidden = fill.back(rim, fill.behind(rim, axis, level))
+    triangles = np.array([[placed[index] for index in face] for face in faces] + [list(face) for face in hidden], dtype=float)
     return mk.Mesh().add(p["m"], triangles)
 
 
