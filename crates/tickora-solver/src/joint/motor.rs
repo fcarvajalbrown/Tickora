@@ -9,9 +9,9 @@ use crate::inverse::{
     solve3_across_scales,
 };
 use crate::math_functions::{
-    QUAT_IDENTITY, VEC3_ZERO, Vec3, add, cross, delta_quat_to_rotation, dot_quat, inv_mul_quat,
-    max_float, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize, rotate_vector, sub,
-    sub_pos,
+    MAT3_ZERO, QUAT_IDENTITY, VEC3_ZERO, Vec3, add, cross, delta_quat_to_rotation, dot_quat,
+    inv_mul_quat, max_float, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize,
+    rotate_vector, sub, sub_pos,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -207,7 +207,6 @@ pub fn prepare_motor_joint(world: &World, base: &mut JointSim, context: &StepCon
         sub(local_frame_b.p, body_sim_b.local_center),
     );
     let delta_center = sub_pos(body_sim_b.center, body_sim_a.center);
-    let angular_mass = matrix_of_inverse(inv_inertia_sum);
 
     let joint = base.motor_mut();
     joint.index_a = index_a;
@@ -220,7 +219,12 @@ pub fn prepare_motor_joint(world: &World, base: &mut JointSim, context: &StepCon
 
     joint.linear_spring = make_soft(joint.linear_hertz, joint.linear_damping_ratio, context.h);
     joint.angular_spring = make_soft(joint.angular_hertz, joint.angular_damping_ratio, context.h);
-    joint.angular_mass = angular_mass;
+    let spring_turns = joint.max_spring_torque > fix!(0.0) && joint.angular_hertz > fix!(0.0);
+    joint.angular_mass = if spring_turns || joint.max_velocity_torque > fix!(0.0) {
+        matrix_of_inverse(inv_inertia_sum)
+    } else {
+        MAT3_ZERO
+    };
 
     if !context.enable_warm_starting {
         joint.linear_velocity_impulse = VEC3_ZERO;
@@ -301,16 +305,16 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
     let mut v_b = state_b.linear_velocity;
     let mut w_b = state_b.angular_velocity;
 
-    let quat_a = mul_quat(state_a.delta_rotation, joint.frame_a.q);
-    let mut quat_b = mul_quat(state_b.delta_rotation, joint.frame_b.q);
-
-    if dot_quat(quat_a, quat_b) < fix!(0.0) {
-        quat_b = negate_quat(quat_b);
-    }
-
-    let rel_q = inv_mul_quat(quat_a, quat_b);
-
     if joint.max_spring_torque > fix!(0.0) && joint.angular_hertz > fix!(0.0) {
+        let quat_a = mul_quat(state_a.delta_rotation, joint.frame_a.q);
+        let mut quat_b = mul_quat(state_b.delta_rotation, joint.frame_b.q);
+
+        if dot_quat(quat_a, quat_b) < fix!(0.0) {
+            quat_b = negate_quat(quat_b);
+        }
+
+        let rel_q = inv_mul_quat(quat_a, quat_b);
+
         let target_quat = QUAT_IDENTITY;
         let delta_rotation = delta_quat_to_rotation(rel_q, target_quat);
         let c = neg(rotate_vector(quat_a, delta_rotation));
@@ -356,10 +360,15 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
         w_b = add(w_b, inv_mul_mv(i_b, impulse));
     }
 
-    let r_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
-    let r_b = rotate_vector(state_b.delta_rotation, joint.frame_b.p);
+    let mut r_a = VEC3_ZERO;
+    let mut r_b = VEC3_ZERO;
+    let spring_pulls = joint.max_spring_force > fix!(0.0) && joint.linear_hertz > fix!(0.0);
+    if spring_pulls || joint.max_velocity_force > fix!(0.0) {
+        r_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
+        r_b = rotate_vector(state_b.delta_rotation, joint.frame_b.p);
+    }
 
-    if joint.max_spring_force > fix!(0.0) && joint.linear_hertz > fix!(0.0) {
+    if spring_pulls {
         let dc_a = state_a.delta_position;
         let dc_b = state_b.delta_position;
         let c = add(add(sub(dc_b, dc_a), sub(r_b, r_a)), joint.delta_center);

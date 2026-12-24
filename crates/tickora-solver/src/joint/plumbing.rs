@@ -181,11 +181,6 @@ pub fn destroy_joint_internal(world: &mut World, joint_id: i32, wake_bodies: boo
 }
 
 pub fn destroy_joint(world: &mut World, joint_id: JointId, wake_attached: bool) {
-    debug_assert!(!world.locked);
-    if world.locked {
-        return;
-    }
-
     let id = get_joint_full_id(world, joint_id);
     destroy_joint_internal(world, id, wake_attached);
 }

@@ -9,8 +9,8 @@ use crate::inverse::{
     solve2_across_scales,
 };
 use crate::math_functions::{
-    VEC3_AXIS_X, VEC3_AXIS_Y, Vec2, Vec3, add, blend2, cross, dot, dot_quat, inv_mul_quat, length2,
-    mul_quat, mul_sv, negate_quat, rotate_vector, sub, sub2,
+    VEC3_AXIS_X, VEC3_AXIS_Y, Vec2, Vec3, add, blend2, cross, dot, dot_quat, inv_mul_quat,
+    is_valid_float, length2, mul_quat, mul_sv, negate_quat, rotate_vector, sub, sub2,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -18,7 +18,7 @@ use crate::solver_set::AWAKE_SET;
 use crate::world::World;
 
 pub fn parallel_joint_set_spring_hertz(world: &mut World, joint_id: JointId, hertz: Real) {
-    debug_assert!(hertz >= fix!(0.0));
+    debug_assert!(is_valid_float(hertz) && hertz >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Parallel)
         .parallel_mut()
         .hertz = hertz;
@@ -35,7 +35,7 @@ pub fn parallel_joint_set_spring_damping_ratio(
     joint_id: JointId,
     damping_ratio: Real,
 ) {
-    debug_assert!(damping_ratio >= fix!(0.0));
+    debug_assert!(is_valid_float(damping_ratio) && damping_ratio >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Parallel)
         .parallel_mut()
         .damping_ratio = damping_ratio;
@@ -48,7 +48,7 @@ pub fn parallel_joint_get_spring_damping_ratio(world: &World, joint_id: JointId)
 }
 
 pub fn parallel_joint_set_max_torque(world: &mut World, joint_id: JointId, max_force: Real) {
-    debug_assert!(max_force >= fix!(0.0));
+    debug_assert!(is_valid_float(max_force) && max_force >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Parallel)
         .parallel_mut()
         .max_torque = max_force;
