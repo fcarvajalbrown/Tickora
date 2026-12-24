@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: steps 1 to 6 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp` and `crates/tickora-editor`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
+Status: steps 1 to 8 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp` and `crates/tickora-editor`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
@@ -132,7 +132,7 @@ Every change is a command. Nothing else may touch a project.
 - **Each step stores the old and the new value, who did it (person, agent, or a change from outside) and its name.** Undo writes the old value back.
 - **A command is checked before it runs.** A wrong one changes nothing and says why.
 - **One list.** Ctrl+Z takes back the last step, whoever made it. A new step after an undo drops what was undone.
-- **A drag is one step.** The view follows the mouse, and the command is made when the button is released.
+- **A drag is one step.** The view follows the mouse, and the command is made when the button is released. `Project::preview` gives the level as a command would leave it, without running it; Details uses it for dragged numbers and picked colours, and the handles of step 9 can too.
 
 The history is one line of steps with a place in it: undo moves the place back, redo moves it on, and a new step drops what lay ahead. It is written for Tickora and shares no code with Frictional's editor, so it can go under all of Tickora's licences. Unreal groups changes too: [a transaction opens and closes around a change](https://dev.epicgames.com/documentation/unreal-engine/API/Editor/UnrealEd/FScopedTransaction). Ours differs in one way: steps are data, not code, so they can be saved, sent by the agent, listed in a panel and compared.
 

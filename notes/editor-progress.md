@@ -13,6 +13,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 5 | Done on the graphics card and on Linux: `crates/tickora-mcp`, with `ProjectFolder` in `crates/tickora-project` |
 | 6 | Done on Windows: Rust 1.96 for the whole project, and `crates/tickora-editor` with five empty panels. Not run on Linux, and no real window opened yet |
 | 7 | Done on Windows and the graphics card: the 3D view, the fly camera, drawn only after a change. Not run on Linux or WARP, and never in a real window |
+| 8 | Done on Windows and the graphics card: Outliner and Details from the kinds, undo, redo, save, and a question before unsaved changes are lost. Not run on Linux or WARP, and never in a real window |
 
 ## Step 1: what is there
 
@@ -96,6 +97,21 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - The workspace tests in release on Windows and the graphics card: 1,013 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean. Eight faults put in on purpose, such as a view that is always drawn or a change that is not noticed, each failed at least one test.
 - Not run: a real window, so holding and hiding the real mouse is untried; Linux; WARP; debug tests; a GTX 1080. The frame time of the mine was not measured again, because the code that draws a frame did not change.
 
+## Step 8: what is there
+
+- `docs/design/editor-details.png` is the cellar with the cold lamp selected: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select point_light-cld4 --picture FILE`. `--select world` selects the level itself.
+- `src/fields.rs` turns the selected `Target` into sections and entries from the kinds, reads what is typed and builds the edit. It does not know egui. `src/details.rs` draws one control for each type of setting; `src/outliner.rs` makes the list (`rows`) and draws only the lines in sight.
+- **When a change becomes a step:** text and numbers on Enter, Tab or a click elsewhere, a dragged number when the button is released, a colour when its picker closes. Until then `OpenProject::preview` shows it in the 3D view only. `Details::finish` makes a step of what is still open; saving, undo from a button and leaving call it first.
+- `OpenProject::source` is the level with the preview, `level` is the stored one. `revision` counts steps and `previews` counts previews; the view looks at both.
+- Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z go to the text while a text field has the keyboard. A decimal comma and the unit are accepted in numbers. A refused value changes nothing and the status bar says why.
+- Settings and kinds that are not known are shown in orange, cannot be changed, and are saved as they were.
+- Added beyond the step's line in the design, because a level can now be changed: Save (Ctrl+S) and the question when closing with unsaved changes.
+- `monochrome_emoji_fonts` of egui is on, because the colour picker uses a sign that the plain fonts lack. In egui_kittest a missing sign stops the test; in the editor it would be a box.
+- `tests/details.rs` holds the done check. Eleven faults put in on purpose, such as a change that is not previewed or a picker that makes a step each time, each failed at least one test, two of them after the tests were made stricter.
+- `cargo run --release -p tickora-editor --example time_outliner`: for 10,000 objects the list takes 15 ms to make and a search 6.5 ms, on a busy PC. It is made again only after a step, a search or a folder that opens or closes.
+- The workspace tests in release on Windows and the graphics card: 1,036 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean.
+- Not run: a real window, so the real mouse, the clipboard and the question on closing are untried there; Linux; WARP; debug tests; a GTX 1080. The frame time was not measured again.
+
 ## Open
 
 - **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -115,9 +131,11 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - **The target folder:** never build another copy of the repository with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor`. Cargo then takes the other copy's library for ours. `cargo clean -p <crate>` repairs it.
 
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
+- **One object at a time** can be selected. Unreal selects several with Ctrl and Shift and changes them together; `selected` in `src/app.rs` would become a set. Decide this at the start of step 9, because handles, copy and delete depend on it.
+- **The Outliner has no eye to hide an object,** though `Source::hidden` in `tickora-level` can. It also does not scroll to an object selected elsewhere, and dragging an object into a folder is not possible; the folder is typed in Details.
 
 ## Next step
 
-Step 8: Outliner and Details, built from kinds. Start with the done check as a failing test in `crates/tickora-editor/tests/details.rs`, on `Screenless` or egui_kittest: choose the lamp `point_light-cld4` of the cellar in the Outliner, type a new `intensity` in Details, and find one step in `project().done()`, the new value in the text of the level, and the old one back after Ctrl+Z. Then add the selected object to `EditorApp`, give `Panels` in `src/dock.rs` a `&mut OpenProject` for both panels, and send every change through `OpenProject::run` with `Author::Person`. Ctrl+Z must not reach the level while a text field has the keyboard.
+Step 9: select in the view, handles, snapping, copy, delete, drop to floor. Start with a failing test in `crates/tickora-editor/tests/select.rs`, on `Screenless`: a left click in the 3D view on the pixel where the cellar's `mesh-flsk` is drawn makes `EditorApp::selected` that object, and a click on nothing clears it. For that, keep the `LevelView` that `Canvas::draw` returns in `View` and ask its `object_at`. Then make the Outliner scroll to the selected line, add Delete and Ctrl+D as steps through `OpenProject::run`, and build the handles, with `OpenProject::preview` while dragging and one step on release. Try the core of transform-gizmo first, as the library table in `docs/design/editor.md` says.
 
-When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, and that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen, and puts the pointer back.
+When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, and that closing with a change asks first.
