@@ -125,7 +125,8 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     let assets = assets();
     let lamp_on = lamp_on && mine.has_lamp();
     let mut seen = tiles_in_sight(mine.grid(), eye);
-    seen.retain(|tile| !surface::hidden(mine.grid(), eye, *tile));
+    let door = surface::shed_door(mine.grid());
+    seen.retain(|tile| !surface::hidden(mine.grid(), door, eye, *tile));
     let mut frame = Frame {
         assets,
         mine,
@@ -754,7 +755,7 @@ mod tests {
                 let triangles = count(&scene.instances);
                 most = most.max(triangles);
                 let mut seen = tiles_in_sight(grid, view);
-                seen.retain(|seen| !surface::hidden(grid, view, *seen));
+                seen.retain(|seen| !surface::hidden(grid, surface::shed_door(grid), view, *seen));
                 let casting = casting_lamps(&lamps_by_distance(grid, &seen, view), generator);
                 let monster_can_show = seen.iter().any(|&lair| {
                     !grid.on_surface(lair) && monster_shows(grid, view, &casting, lair)

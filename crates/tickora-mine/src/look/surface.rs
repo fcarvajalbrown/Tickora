@@ -229,11 +229,15 @@ impl Surface {
     }
 }
 
-pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
+pub(super) fn shed_door(grid: &Grid) -> Option<Tile> {
+    grid.marked(DOOR).first().copied()
+}
+
+pub(super) fn hidden(grid: &Grid, door: Option<Tile>, eye: Eye, tile: Tile) -> bool {
     if grid.way_down().is_none() {
         return false;
     }
-    if past_the_shed_door(grid, eye, tile) {
+    if door.is_some_and(|door| past_the_shed_door(grid, door, eye, tile)) {
         return true;
     }
     let size = f64::from(grid.tile_cm());
@@ -264,15 +268,15 @@ pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
     false
 }
 
-fn past_the_shed_door(grid: &Grid, eye: Eye, tile: Tile) -> bool {
+fn past_the_shed_door(grid: &Grid, door: Tile, eye: Eye, tile: Tile) -> bool {
+    if tile.column <= door.column || !grid.on_surface(tile) {
+        return false;
+    }
     let size = f64::from(grid.tile_cm());
-    grid.on_surface(tile)
-        && grid.marked(DOOR).iter().any(|door| {
-            let at = grid.centre(*door);
-            let along = (eye.location[0] - at.x.to_f64()).abs() / size;
-            let across = (at.y.to_f64() - eye.location[1]) / size;
-            tile.column > door.column && across > 0.0 && along > across + DOOR_MARGIN_TILES
-        })
+    let at = grid.centre(door);
+    let along = (eye.location[0] - at.x.to_f64()).abs() / size;
+    let across = (at.y.to_f64() - eye.location[1]) / size;
+    across > 0.0 && along > across + DOOR_MARGIN_TILES
 }
 
 pub(super) fn daylight(eye: Eye) -> f32 {
@@ -391,12 +395,17 @@ mod tests {
         let grid = Grid::mine();
         let room = Tile::new(29, 5);
         let from = |row, column| eye_at(&grid, (row, column), 150.0, 0.0);
-        assert!(hidden(&grid, from(24.0, 2.62), room));
-        assert!(hidden(&grid, from(26.9, 3.0), room));
-        assert!(!hidden(&grid, from(28.0, 3.0), room));
-        assert!(!hidden(&grid, from(30.0, 3.0), room));
-        assert!(!hidden(&grid, from(30.0, 5.0), room));
-        assert!(!hidden(&grid, from(24.0, 2.62), Tile::new(29, 3)));
+        assert!(hidden(&grid, shed_door(&grid), from(24.0, 2.62), room));
+        assert!(hidden(&grid, shed_door(&grid), from(26.9, 3.0), room));
+        assert!(!hidden(&grid, shed_door(&grid), from(28.0, 3.0), room));
+        assert!(!hidden(&grid, shed_door(&grid), from(30.0, 3.0), room));
+        assert!(!hidden(&grid, shed_door(&grid), from(30.0, 5.0), room));
+        assert!(!hidden(
+            &grid,
+            shed_door(&grid),
+            from(24.0, 2.62),
+            Tile::new(29, 3)
+        ));
     }
 
     #[test]
@@ -406,14 +415,25 @@ mod tests {
         let gallery = Tile::new(20, 3);
         let stair = Tile::new(24, 3);
         let looking_back = |row: f64| eye_at(&grid, (row, 3.0), 180.0, 0.0);
-        assert!(!hidden(&grid, looking_back(25.0), shed));
-        assert!(!hidden(&grid, looking_back(22.6), shed));
+        assert!(!hidden(&grid, shed_door(&grid), looking_back(25.0), shed));
+        assert!(!hidden(&grid, shed_door(&grid), looking_back(22.6), shed));
         let looking_down = |row: f64| eye_at(&grid, (row, 3.0), 0.0, 0.0);
-        assert!(hidden(&grid, looking_down(30.0), gallery));
-        assert!(!hidden(&grid, looking_down(24.0), gallery));
+        assert!(hidden(&grid, shed_door(&grid), looking_down(30.0), gallery));
+        assert!(!hidden(
+            &grid,
+            shed_door(&grid),
+            looking_down(24.0),
+            gallery
+        ));
         for row in [21.5, 21.0, 20.0, 19.3, 17.0] {
-            assert!(hidden(&grid, looking_back(row), shed), "{row}");
-            assert!(!hidden(&grid, looking_back(row), stair), "{row}");
+            assert!(
+                hidden(&grid, shed_door(&grid), looking_back(row), shed),
+                "{row}"
+            );
+            assert!(
+                !hidden(&grid, shed_door(&grid), looking_back(row), stair),
+                "{row}"
+            );
         }
     }
 }
