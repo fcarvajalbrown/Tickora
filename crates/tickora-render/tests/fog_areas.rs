@@ -51,6 +51,7 @@ fn scene(shade: f32, fog_areas: Vec<FogArea>) -> Scene3 {
         sampling: Default::default(),
         fog: Fog::default(),
         fog_areas,
+        indirect: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: PerspectiveCamera::new(EYE, Rotator::default(), 90.0).unwrap(),

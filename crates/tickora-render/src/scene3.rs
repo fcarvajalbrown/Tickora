@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::image::Image;
@@ -56,6 +57,32 @@ fn check_specular_color(kind: &str, specular_color: Option<[f32; 3]>) -> Result<
 impl PointLight {
     pub fn specular(&self) -> [f32; 3] {
         specular_of(self.color, self.specular_color, self.cast_specular)
+    }
+
+    fn check(&self) -> Result<(), String> {
+        let numbers = self
+            .location
+            .iter()
+            .copied()
+            .chain(self.color.map(f64::from))
+            .chain([
+                f64::from(self.intensity),
+                self.attenuation_radius,
+                f64::from(self.falloff_pow),
+            ]);
+        if numbers.into_iter().any(|v| !v.is_finite()) {
+            return Err("point light values must be finite".to_string());
+        }
+        if self.attenuation_radius <= 0.0 || self.intensity < 0.0 {
+            return Err(
+                "point light attenuation_radius must be above 0 and intensity at least 0"
+                    .to_string(),
+            );
+        }
+        if self.falloff_pow <= 0.0 {
+            return Err("point light falloff_pow must be above 0".to_string());
+        }
+        check_specular_color("point light", self.specular_color)
     }
 
     pub fn falloff(&self, distance: f64) -> f64 {
@@ -287,7 +314,11 @@ impl MeshInstance {
     }
 
     pub fn model(&self) -> Mat4 {
-        let [forward, right, up] = self.rotation.axes();
+        self.model_with(|degrees| degrees.to_radians().sin_cos())
+    }
+
+    pub(crate) fn model_with(&self, sin_cos: impl Fn(f64) -> (f64, f64)) -> Mat4 {
+        let [forward, right, up] = self.rotation.axes_with(sin_cos);
         let s = self.scale;
         Mat4::from_rows([
             [forward[0] * s, right[0] * s, up[0] * s, self.location[0]],
@@ -332,6 +363,7 @@ pub struct Scene3 {
     pub sampling: Sampling,
     pub fog: Fog,
     pub fog_areas: Vec<FogArea>,
+    pub indirect: Indirect,
     pub post: Post,
     pub tick: u64,
     pub camera: PerspectiveCamera,
@@ -491,6 +523,16 @@ impl Scene3 {
         })
     }
 
+    pub(crate) fn check_lights(&self) -> Result<(), String> {
+        for light in &self.lights {
+            light.check()?;
+        }
+        for spot in &self.spots {
+            spot.check()?;
+        }
+        Ok(())
+    }
+
     pub fn light_bytes(
         &self,
         camera: &PerspectiveCamera,
@@ -508,38 +550,13 @@ impl Scene3 {
                 self.spots.len()
             ));
         }
-        for light in &self.lights {
-            let numbers = light
-                .location
-                .iter()
-                .copied()
-                .chain(light.color.map(f64::from))
-                .chain([
-                    f64::from(light.intensity),
-                    light.attenuation_radius,
-                    f64::from(light.falloff_pow),
-                ]);
-            if numbers.into_iter().any(|v| !v.is_finite()) {
-                return Err("point light values must be finite".to_string());
-            }
-            if light.attenuation_radius <= 0.0 || light.intensity < 0.0 {
-                return Err(
-                    "point light attenuation_radius must be above 0 and intensity at least 0"
-                        .to_string(),
-                );
-            }
-            if light.falloff_pow <= 0.0 {
-                return Err("point light falloff_pow must be above 0".to_string());
-            }
-            check_specular_color("point light", light.specular_color)?;
-        }
+        self.check_lights()?;
         for (name, material) in &self.materials {
             material.check(name)?;
         }
         self.gobo_layers()?;
         let mut layers = Vec::with_capacity(self.spots.len());
         for spot in &self.spots {
-            spot.check()?;
             layers.push(match &spot.gobo {
                 Some(gobo) => self.gobo_layer(gobo)? as f32,
                 None => -1.0,
@@ -816,6 +833,7 @@ mod tests {
             sampling: Sampling::default(),
             fog: Default::default(),
             fog_areas: Vec::new(),
+            indirect: Default::default(),
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),

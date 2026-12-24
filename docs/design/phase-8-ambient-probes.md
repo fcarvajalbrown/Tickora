@@ -1,6 +1,6 @@
 # Phase 8 design, item 10: sky and ground ambient, irradiance probes
 
-Status: proposed. Felipe has not approved these choices.
+Status: steps 1 to 4 are built in `tickora-render`, for review; the mine does not use them. Felipe has not approved these choices. Where the code and the plan disagree, "As built" is right.
 
 Today every surface gets one flat `Scene3::ambient`. This adds an ambient colour that depends on which way a surface faces, and probes that hold bounced light and follow the generator.
 
@@ -37,7 +37,9 @@ Per axis, `clamp((half - abs(p - centre)) / bevel, 0, 1)`; the weight `w` is the
 - `probes = sum(w * light) / sum(w)`
 - `coverage = clamp(4 * sum(w), 0, 1)`
 
-In the mine each open tile gets one probe at its centre, 125 cm up. Boxes have a half size of 225 by 225 by 275 cm and a bevel of 150. Neighbours then blend linearly, coverage is 1 everywhere inside a tunnel, and a box reaches only 75 cm into rock that is at least 300 cm thick. The layout has no open tiles that touch only at a corner, so light does not leak there; a test keeps that true.
+In the mine each open tile gets one probe at its centre, 125 cm up. Boxes have a half size of 187.5 by 187.5 by 275 cm and a bevel of 75. Neighbours then blend linearly over 75 cm, coverage is 1 everywhere inside a tunnel, and a box reaches only 37.5 cm into rock that is at least 300 cm thick. Where the rock surface lies deeper than that behind the tile's edge, the box must grow to reach it.
+
+The first plan was a half size of 225 and a bevel of 150, which overlaps 150 cm. That costs 0.48 ms of the 0.5 ms budget against 0.40 (see "GPU cost"). Drawn in the example rooms with one box a tile, the narrower overlap showed no seam and leaked less light through their 30 cm wall. The layout has no open tiles that touch only at a corner, so light does not leak there; a test keeps that true.
 
 ## Baking
 
@@ -144,6 +146,36 @@ The probed path loops over the probes, skips boxes that miss the point, evaluate
 - Mine: input hash is current; four probes baked again match the file within 0.1% of its largest value; at most 96 probes at every tile; no corner-only tiles; `level` ramps and reverses.
 - Goldens: arena and lighting frames recorded before and after with `tools/shot_baseline` are byte-identical.
 
+## As built
+
+Where the code differs from the plan above:
+
+- **`Scene3` gained one field, `indirect: Indirect`,** instead of `hemisphere` and `probes`. It holds both, plus `enabled`. With `enabled` false the frame is byte-identical to one without probes, so a graphics menu needs to change only that. A later addition will not touch every scene literal again. The switch is not in `Display`, because `coal-mine` builds that struct in full.
+- **`light_at` is a method of `Indirect`** and returns 0 when it is off. It leaves out `Scene3::ambient`.
+- **A box has a `probe_offset`,** after HPL3's `ProbeOffset`: the light is captured at the centre plus the offset, so a box can fill a room whose middle is a pillar. The name is on HPL3's wiki with the value `0 0 0` and no explanation; what it does there is inferred. It is used by the baker and kept in the file, and the shader never sees it.
+- **The file has 10 numbers a box, not 7,** because of the offset: 166 probes in one set take 24,568 bytes plus a header of 24 bytes and the set names. The format lives in `probes.rs`, apart from `ambient.rs`. A file can hold more than 96 probes; the limit is per frame.
+- **The file is the same on Windows and Linux,** byte for byte, not only on one machine. The plan expected `cos` and `pow` to differ. `portable.rs` computes sine, cosine and powers with only the operations IEEE 754 fixes exactly, and agrees with the standard library within 1e-13. A test compares the hash of a whole file with a fixed value, so CI on both systems checks it.
+- **`Bake` also has `threads`.** It does not change the result.
+- **`bake::input_hash` is in the engine** and covers everything the bake reads: placed triangles, surface colours, lamps, ambient, boxes, rays, passes and `BAKER_VERSION`. The mine only has to compare it with the file's.
+- **The baker takes any number of lamps,** not the renderer's 16 and 4.
+- **Every lamp is blocked by walls in the bake,** also one that casts no shadow in the renderer. A spot ignores what is nearer than its near plane, as its shadow map does. A point light has no near plane, so its lamp mesh must be left out of the baked scene.
+- **A surface seen from behind gives no light.** Front and back come from the vertex normals, which are what the renderer lights by, not from the winding.
+- **Every pass uses the same rule:** light a hit with `ambient`, the lamps and `Indirect::light_at` over the previous pass's probes, which start black. A hit no probe reaches therefore gets the hemisphere from the first pass on, as the renderer draws it.
+- **The speed pass fits.** The block goes through the kept uniform buffers and is written only when it changes. Fog areas and haze share the frame group and need no change.
+- **A lookup finds the probes near a pixel.** The plan's loop tested every box at every pixel. With 96 boxes that cost nearly 8 ms on the RTX 3060 (7.7 ms, measured before the benchmark was corrected), most of it for boxes the pixel was not in. Now the space the boxes cover is cut into 48 slabs along each axis, and each slab holds a mask of 96 bits: which boxes reach it. A pixel combines its three masks and visits only what is left. The picture did not change by a byte. The masks take 2,304 bytes and their origin and scale 32, so the block is 16,192 of 16,384 bytes. This replaces the grid texture the plan kept in reserve.
+- **The probed pipelines are made at start,** two more than before, so switching probes on causes no hitch.
+- **The cost and the pictures come from `bounced_light` in `tickora-render`,** not `effect_cost`. Step 7 must add the mine's variants and reset `indirect` in its `only` function.
+
+`cargo run --release -p tickora-render --example bounced_light` bakes a lamp-lit room beside a dark one, writes the `.tkp` file and draws both rooms without and with probes.
+
+Limits:
+
+- Every box that covers a pixel costs about 0.24 ms at 1920 by 1080 when it covers the whole screen. Lay boxes side by side with a small overlap; do not stack them.
+- Lay boxes so that they end inside the wall. A box that reaches past a wall leaks light through it.
+- Keep the bevel at most twice the part inside the wall, with full weight at the floor and the ceiling. The weight is then at least a half at a wall and a quarter in a corner, and `COVERAGE_GAIN` of 4 makes that full coverage. A larger bevel lets the hemisphere in at corners. The mine's boxes are at this limit: 37.5 cm inside the wall and a bevel of 75.
+- Light changes smoothly between probes, so a small shadow under a crate gets the light of the whole box. SSAO is meant to darken it.
+- HPL3's own rules for overlap, `Weight`, `Bevel` and baking are still unknown. Four more searches and a second reading of its probe page found only example values.
+
 ## Build steps
 
 Each ends in a commit and a push.
@@ -159,15 +191,36 @@ Each ends in a commit and a push.
 
 ## GPU cost
 
-Nothing is measured yet. The budget is 0.5 ms at 1920 by 1080. The work is at most 96 box tests per shaded pixel, with usually one to four full evaluations; overdraw multiplies it.
+Measured with `bounced_light --cost 1000` at 1920 by 1080 on an RTX 3060 (dx12), headless, median of four runs, longest frame of all. "Added" is the median of the four differences from the same run's frame without probes.
 
-Add `hemisphere` and `probes` variants to `effect_cost`, clear both fields in its `only` function so `none` stays a baseline, run it at 1920 by 1080 and report the difference from `none`. It times whole frames, so use many rounds; GPU timestamps are an optional feature. This machine has an RTX 3060; a GTX 1080 figure needs that card. If the budget fails, switch to the grid lookup below before cutting quality.
+| Variant | Median ms | p99 ms | Longest ms | Added |
+| --- | --- | --- | --- | --- |
+| No probes | 0.83 | 1.11 | 1.7 | |
+| Hemisphere alone | 0.98 | 1.30 | 1.9 | +0.15 |
+| 12 baked probes | 1.10 | 1.43 | 2.3 | +0.27 |
+| 96 probes over 16 rooms | 1.19 | 1.55 | 2.6 | +0.36 |
+| 96 mine tiles, 150 cm overlap (the first plan) | 1.32 | 1.71 | 2.7 | +0.48 |
+| 96 mine tiles, 75 cm overlap (the plan now) | 1.24 | 1.58 | 2.8 | +0.40 |
+| 96 mine tiles, 56 cm overlap, bevel 28 | 1.21 | 1.58 | 2.5 | +0.38 |
+| 96 probes on every pixel | 24.11 | 25.03 | 26.4 | +23.3 |
+
+The medians move by about 0.05 ms from run to run, but each "Added" stays within 0.01 ms, except in the last row, where it moves by 0.2. The last row is a layout no level should have.
+
+The budget is 0.5 ms. The tile rows are the example rooms, 500 cm wide, with a box on every 300 cm tile, so up to four boxes meet in view; a tunnel one tile wide has at most two in most places. The mine itself is not measured, and a GTX 1080 figure needs that card.
+
+An earlier version of this table gave about a third of these costs. That benchmark drew its variants in a fixed order, so the frame without probes nearly always followed the 24 ms one and came out slower than it is. The order is now shuffled every round and the 24 ms variant is timed on its own.
+
+A scene without probes did not get slower. Four alternating pairs of the build before this work and after it: `air_areas` without fog 0.99 and 0.99 ms, p99 1.59 and 1.59 ms, longest 10.9 and 33.3 ms, one stray frame; the mine in `effect_cost` 3.06 and 3.12 ms without effects and 3.79 and 3.85 ms with all, single runs from 2.98 to 3.50 ms.
+
+Bake time for 1,024 rays and 3 passes, median of 15 on a 12-thread processor in use by other builds: 12 probes, 216 triangles and one lamp take 5 ms, or 14 ms on one thread; 168 probes, 3,024 triangles and 14 lamps take 99 ms, or 492 ms on one thread. The mine has about as many probes and more triangles and lamps.
+
+For the mine, add `hemisphere` and `probes` variants to `effect_cost` and reset `indirect` in its `only` function, so `none` stays a baseline. It times whole frames, so use many rounds; GPU timestamps are an optional feature.
 
 ## Decisions
 
 | Decision | Alternative | Why |
 | --- | --- | --- |
-| HPL3's boxes | a 3D grid in a texture: constant cost, no probe limit | HPL3 first, fits any room shape, needs no new texture |
+| HPL3's boxes, found through slab masks | a 3D grid in a texture: constant cost, no probe limit | HPL3 first, fits any room shape, needs no new texture |
 | CPU baker | cube faces from the headless renderer: exact gobos and textures | pixels differ per adapter; the renderer stops at 16 spots and 4 shadows, and the mine has 22 lamps |
 | Nine coefficients | four: 64 bytes per probe | a lamp overhead needs the sharper shape; the budget fits |
 | Bounced light only | bake lamps fully | keeps shadows, flicker and highlights live |

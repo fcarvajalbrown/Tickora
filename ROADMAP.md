@@ -30,7 +30,7 @@ Status: **In Progress**. Builds on phase 6; visuals like Amnesia: The Bunker (PR
 7. In Progress. Distance and height fog, with fog volumes. Both are built in the renderer, for review; the mine has distance fog and no fog areas yet.
 8. Not Started. SSAO; its design settles how screenshots stay deterministic.
 9. Not Started. Bloom and film grain seeded per tick.
-10. Not Started. Sky and ground ambient, then irradiance probes.
+10. In Progress. Sky and ground ambient, then irradiance probes. The engine part is built, for review (design `docs/design/phase-8-ambient-probes.md`, steps 1 to 4); the mine's bake waits for its new map.
 
 ## Phase 9: coal-mine demo, 0.9.0
 

@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Instant;
 
 use tickora_core::area::{AreaBox, Exposure, ExposureArea, ExposureState};
@@ -8,9 +7,13 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_render::atmosphere::MAX_FOG_AREAS;
 use tickora_render::{
-    AdapterChoice, Display, Fog, FogArea, Image, Mesh, MeshInstance, PerspectiveCamera, PointLight,
-    Post, Primitive, Renderer, Rotator, Sampling, Scene3, SpotLight, ViewMode,
+    AdapterChoice, Display, Fog, FogArea, MeshInstance, PerspectiveCamera, PointLight, Post,
+    Renderer, Rotator, Sampling, Scene3, ViewMode,
 };
+
+mod common;
+
+use common::{block, lamp, textures};
 
 const USAGE: &str = "air_areas [--out DIR | --cost ROUNDS [WIDTH HEIGHT]]\n\
 Draws a lit hall and a dark boiler room headless, with the room's fog area and exposure area \
@@ -59,53 +62,6 @@ fn damp_air() -> FogArea {
     }
 }
 
-fn block(material: &str, low: [i32; 3], high: [i32; 3]) -> MeshInstance {
-    let mut primitive = Primitive {
-        material: material.to_string(),
-        base_color: [1.0; 4],
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        indices: Vec::new(),
-        normal_map: None,
-    };
-    for axis in 0..3 {
-        let (across, up) = ((axis + 1) % 3, (axis + 2) % 3);
-        for (face, side) in [(low, -1.0), (high, 1.0)] {
-            let first = primitive.positions.len() as u32;
-            for (a, b) in [(low, low), (high, low), (high, high), (low, high)] {
-                let mut corner = [0.0; 3];
-                corner[axis] = face[axis] as f32;
-                corner[across] = a[across] as f32;
-                corner[up] = b[up] as f32;
-                let mut normal = [0.0; 3];
-                normal[axis] = side;
-                let (u, v) = match axis {
-                    0 => (corner[1], corner[2]),
-                    1 => (corner[0], corner[2]),
-                    _ => (corner[0], corner[1]),
-                };
-                primitive.positions.push(corner);
-                primitive.normals.push(normal);
-                primitive.uvs.push([u / 200.0, -v / 200.0]);
-            }
-            let order = if side > 0.0 {
-                [0, 1, 2, 0, 2, 3]
-            } else {
-                [0, 2, 1, 0, 3, 2]
-            };
-            primitive
-                .indices
-                .extend(order.map(|index: u32| first + index));
-        }
-    }
-    let mesh = Mesh {
-        name: material.to_string(),
-        primitives: vec![primitive],
-    };
-    MeshInstance::new(Arc::new(mesh), [0.0; 3])
-}
-
 fn building() -> Vec<MeshInstance> {
     let mut blocks = Vec::new();
     for (low, high) in [HALL, ROOM] {
@@ -143,29 +99,6 @@ fn building() -> Vec<MeshInstance> {
         block("timber", [600, 150, 0], [690, 240, 90]),
     ]);
     blocks
-}
-
-fn textures() -> Result<BTreeMap<String, Arc<Image>>, String> {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/gen/mine/textures");
-    TEXTURES
-        .iter()
-        .map(|name| {
-            let path = folder.join(format!("{name}.png"));
-            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            Ok((name.to_string(), Arc::new(Image::from_png(&bytes)?)))
-        })
-        .collect()
-}
-
-fn lamp(at: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> SpotLight {
-    SpotLight {
-        color,
-        intensity,
-        attenuation_radius: radius,
-        fov: 140.0,
-        cast_shadows: true,
-        ..SpotLight::new(at, Rotator::new(-90.0, 0.0, 0.0))
-    }
 }
 
 fn glow(at: [f64; 3], color: [f32; 3], intensity: f32, attenuation_radius: f64) -> PointLight {
@@ -219,12 +152,13 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
             lamp([450.0, 0.0, 270.0], [1.0, 0.72, 0.42], 24.0, 900.0),
             lamp([1_250.0, -40.0, 290.0], [0.7, 0.85, 1.0], 3.0, 900.0),
         ],
-        textures: textures()?,
+        textures: textures(&TEXTURES)?,
         gobos: BTreeMap::new(),
         materials: BTreeMap::new(),
         sampling: Sampling::Trilinear { anisotropy: 4 },
         fog: Fog::default(),
         fog_areas: Vec::new(),
+        indirect: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: stand.camera()?,
