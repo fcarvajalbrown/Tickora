@@ -1951,6 +1951,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-project"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tickora-core",
+]
+
+[[package]]
 name = "tickora-render"
 version = "0.7.0"
 dependencies = [
