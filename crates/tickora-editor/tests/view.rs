@@ -389,7 +389,11 @@ fn what_is_not_drawn_is_a_warning_and_a_level_without_a_start_is_seen_whole() {
     let file = folder.file(cellar::LEVEL);
     let text = std::fs::read_to_string(&file).unwrap();
     let text = text.replace("\"kind\": \"start\"", "\"kind\": \"beacon\"");
-    std::fs::write(&file, text.replace("meshes/head.glb", "meshes/gone.glb")).unwrap();
+    std::fs::write(
+        &file,
+        text.replace("meshes/creature_head.glb", "meshes/gone.glb"),
+    )
+    .unwrap();
     let project = OpenProject::open(folder.path()).unwrap();
     let layout = LayoutFile::none();
     let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), SIZE).unwrap();
@@ -398,7 +402,7 @@ fn what_is_not_drawn_is_a_warning_and_a_level_without_a_start_is_seen_whole() {
     desk.idle(4);
     let view = desk.editor.app().view();
     let warnings: Vec<String> = view.warnings().iter().map(ToString::to_string).collect();
-    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert_eq!(warnings.len(), 4, "{warnings:?}");
     let size = view.place().unwrap().size();
     let lens = Lens::new(view.camera().unwrap(), size.x as u32, size.y as u32);
     let level = desk.editor.app().project().unwrap().level().unwrap();
