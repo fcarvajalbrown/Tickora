@@ -17,6 +17,7 @@
 - The mine, old build against new: `--help` the same; two sessions saved by the old build match in the new one; the 50 pictures of `coal-mine --example screens` are byte for byte the same; the test sessions have the same hashes. A test plays the mine through `Running` and gets the sidecar of the direct run.
 - Frame time of the mine with `--headless` at 1920x1080, three runs of 8 s each in turns, other builds running: medians 4.33, 3.08, 3.75 ms before and 3.35, 3.22, 3.89 ms after. No difference can be seen.
 - Thirteen faults put in on purpose each failed at least one test.
+- Every scenario of the mine, the lighting room and the arena passes, `mine-look`, `mine-look-monster` and `lighting` with their stored pictures among them. The workspace tests do not run these files.
 - The workspace tests in release on Windows and the graphics card: 1,098 passed, none failed, 1 ignored. Clippy over the workspace with `-D warnings` and rustfmt are clean.
 
 ## Not run
