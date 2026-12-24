@@ -79,6 +79,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
 - **A test that already failed before the editor:** `the_mine_folder_gives_every_mesh_the_mine_draws` in `tickora-assets` says "dress_chalk_0 never appears". It fails the same way on f63e7c9, so it came with the mine merges. It is not fixed here.
+- **Three workspace tests fail, all before the fixes of step 5's review too:** the one above, `chalk_arrows_turn_the_way_the_lift_lies` in `tickora-mine` and `every_mine_scenario_has_its_expected_outcome` in `tickora-mine-mcp` (the five walk pictures). They fail the same way on 9434fea, with the same number of differing pixels.
 
 ## Next step
 
