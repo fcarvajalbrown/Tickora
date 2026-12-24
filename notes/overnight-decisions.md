@@ -405,6 +405,16 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Small props: a cube of 4 cm or less gets no hull and one of 10 cm no inertia, as in the C | keep the solver equal to the C and work out small props in `tickora-physics`, more exact sums inside the solver | keep it equal to the C | Step 22 is not built; change the sums in `hull/` |
 | Comparing with the C | a kept tool, a comparison thrown away after each review | a kept tool, `tools/compare_box3d`, outside CI | Delete the folder |
 
+## Mesh topology
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How flat faces and hidden backs are cut into triangles | poly2tri, CDT, earcut, Triangle, our own | our own, `tools/meshkit/fill.py`. The first two follow Delaunay's rule, which has no answer for points on a circle and no limit on triangles at one point, earcut ignores shape, and Triangle is not free for commercial use. It adds no dependency and gives the same bytes again | Return `meshkit.py` to its own ear cutter and delete `fill.py` |
+| Hidden backs of walls, roofs, floors and alcoves | one point behind the middle, a flat back behind the whole outline, a smaller flat back | a smaller flat back of 2 to 6 points, because a full one adds more than 10% triangles | `sheet` in `tools/meshkit/gallery.py` and `Back` in `crates/tickora-mine/src/look/gallery.rs`, together |
+| Depth of the alcoves' hidden back | 2.6 m, 1.2 m | 1.2 m, 20 cm behind the alcove, so its sides are not long and thin. The game never draws it | `ALCOVE_BEHIND` in `tools/meshkit/dressing.py` and `BEHIND_AN_ALCOVE` in `crates/tickora-mine/src/look/dressing.rs` |
+| Limits of the mesh gate | none, or what the clean meshes reach | 12 triangles at one point, 4 needles and 7.5% needles, with `facade` and the starter's `creature_body` as named exceptions | `tools/mesh_gate/limits.json` |
+| Triangle budget of the facade | 260, 280 | 280: it has 272, up 10%, and lost 10 of its 16 needles. The surface scene stays under its limit | `specs/mine/surface/kit/pieces.json` |
+
 ## Felipe's answers after playing with the editor
 
 - **Physics goes on with our port.** The check after step 18 is answered.
