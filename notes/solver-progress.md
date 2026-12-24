@@ -75,7 +75,7 @@ Both findings were real and are fixed.
 Left for later steps:
 
 - **Step 7:** `shape_distance` still lacks the flush of doubled points, the restart after a failed first step and the progress in 128 bits. In the 5 mm case it gives 358 steps, the C 349, the right value is 357. Its two `debug_assert!(backup.count != 0)` can still stop a debug build until the restart is in; the 900 piles never reached them.
-- **Steps 8 and 13: a capsule can stay stuck inside the floor.** Seen in 2 of about 370 capsule piles, before and after these fixes. Fast capsules falling on others push them in, and one comes to rest with its centre 0.5 m below the top of a 2 m thick floor. To see it: 30 capsules (centres at 0.25 m on each side, radius 0.2), body `i` at x = 5898 * (i % 3), y = 0.6 m + 97646 * i, z = 5898 * (i % 2) in raw steps, turned 0.4 * (i % 5) about x, or about z when i / 2 is odd; 600 ticks; body 23. The C leaves none stuck in the same scene, but its pile falls differently, so that proves nothing yet.
+- **Steps 8 and 13: a capsule can stay stuck inside the floor.** Seen in 2 of about 390 capsule piles, before and after these fixes. Fast capsules falling on others push them in, and one comes to rest with its centre 0.5 m below the top of a 2 m thick floor. To see it: 30 capsules (centres at 0.25 m on each side, radius 0.2), body `i` at x = 5898 * (i % 3), y = 0.6 m + 97646 * i, z = 5898 * (i % 2) in raw steps, turned 0.4 * (i % 5) about x, or about z when i / 2 is odd; 600 ticks; body 23. The C leaves none stuck in the same scene, but its pile falls differently, so that proves nothing yet.
 - **Step 13:** friction and rolling caps in `contact_solver/solve.rs` still square in 64 bits. The C guards them with `B3_IMPULSE_CAP_GATE`.
 
 ## Checked on Windows
