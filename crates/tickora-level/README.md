@@ -44,4 +44,4 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 - An object without a mesh has a `Mark`: a square around its place, 3% of the picture wide and at least 12 pixels, whatever its distance. A mesh in front of it hides it. The editor's icons belong in these squares.
 - Pixels are counted from the upper left corner, so the middle of the first one is `[0.5, 0.5]`.
 
-This follows the object picker and icons of HPL2's editor, whose ray and triangle test is ported here.
+A triangle is met where the ray crosses its plane, when that point is on the inner side of all three sides.

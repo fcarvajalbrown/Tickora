@@ -60,24 +60,20 @@ impl Ray {
         entry <= exit + EDGE_SLACK * exit.abs()
     }
 
-    pub fn meets_triangle(&self, [a, b, c]: [Vec3; 3]) -> Option<f64> {
-        let (first, second) = (minus(b, a), minus(c, a));
-        let across = cross(self.step, second);
-        let facing = dot(first, across);
-        if facing == 0.0 {
+    pub fn meets_triangle(&self, corners: [Vec3; 3]) -> Option<f64> {
+        let sides = [0, 1, 2].map(|i| minus(corners[(i + 1) % 3], corners[i]));
+        let normal = cross(sides[0], sides[1]);
+        let approach = dot(normal, self.step);
+        if approach == 0.0 {
             return None;
         }
-        let from_corner = minus(self.from, a);
-        let u = dot(from_corner, across) / facing;
-        if !(-EDGE_SLACK..=1.0 + EDGE_SLACK).contains(&u) {
-            return None;
-        }
-        let turned = cross(from_corner, first);
-        let v = dot(self.step, turned) / facing;
-        if v < -EDGE_SLACK || u + v > 1.0 + EDGE_SLACK {
-            return None;
-        }
-        Some(dot(second, turned) / facing)
+        let times = dot(normal, minus(corners[0], self.from)) / approach;
+        let met = self.at(times);
+        let slack = EDGE_SLACK * dot(normal, normal);
+        let inside = [0, 1, 2]
+            .iter()
+            .all(|&i| dot(normal, cross(sides[i], minus(met, corners[i]))) >= -slack);
+        inside.then_some(times)
     }
 
     pub fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {
@@ -125,6 +121,36 @@ mod tests {
             step: [0.0, 1.0, 0.0],
         };
         assert_eq!(beside.meets_triangle(CORNERS), None);
+    }
+
+    #[test]
+    fn a_tilted_triangle_is_met_inside_and_not_past_any_side() {
+        let corners: [Vec3; 3] = [[3.0, -4.0, 1.0], [9.0, 5.0, -2.0], [-1.0, 6.0, 8.0]];
+        let towards = |shares: Vec3| {
+            let target =
+                [0, 1, 2].map(|axis| (0..3).map(|i| shares[i] * corners[i][axis]).sum::<f64>());
+            let from = [40.0, -30.0, 50.0];
+            Ray {
+                from,
+                step: minus(target, from),
+            }
+        };
+        for one in -4..=14 {
+            for two in -4..=14 {
+                let shares = [
+                    f64::from(one) / 10.0 + 0.003,
+                    f64::from(two) / 10.0 + 0.003,
+                    f64::from(10 - one - two) / 10.0 - 0.006,
+                ];
+                let met = towards(shares).meets_triangle(corners);
+                assert_eq!(
+                    met.is_some(),
+                    shares.iter().all(|&share| share > 0.0),
+                    "{shares:?}"
+                );
+                assert!(met.is_none_or(|times| (times - 1.0).abs() < 1e-9));
+            }
+        }
     }
 
     #[test]

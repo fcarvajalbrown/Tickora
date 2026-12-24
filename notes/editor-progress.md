@@ -22,7 +22,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 ## Step 2: what is there
 
 - `Project` holds the levels by file and gives them out to read only. `run`, `undo` and `redo` are the only ways to change one. `Command` is a file and an `Edit`; `Step` has a name, an `Author` and its changes, each with the command that takes it back.
-- What we took from HPL2's `EdActionHandler.cpp`: check, run, a done and an undone list, a limit on their length, an action made of several. What differs: commands are data; in a group each command is checked after the ones before it have run, and a refusal takes those back.
+- The history is one timeline with a place in it, written again without HPL2's code. Commands are data; in a group each command is checked after the ones before it have run, and a refusal takes those back.
 - `Edit::World` and `Field::Setting` with `None` go back to the default. With an unknown setting, `None` removes it. A setting that is needed cannot be cleared.
 - A step that changes nothing is not kept and does not drop what was undone.
 - Two level files whose names differ only in capitals are refused, because Windows would make them one file.

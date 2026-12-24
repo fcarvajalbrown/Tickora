@@ -36,8 +36,8 @@ pub struct Step {
 pub struct Project {
     kinds: Kinds,
     levels: BTreeMap<AssetPath, Level>,
-    done: VecDeque<Step>,
-    undone: Vec<Step>,
+    timeline: VecDeque<Step>,
+    now: usize,
     steps_kept: usize,
 }
 
@@ -90,8 +90,8 @@ impl Project {
         let mut project = Project {
             kinds,
             levels: BTreeMap::new(),
-            done: VecDeque::new(),
-            undone: Vec::new(),
+            timeline: VecDeque::new(),
+            now: 0,
             steps_kept: STEPS_KEPT,
         };
         for (position, (file, level)) in levels.into_iter().enumerate() {
@@ -118,11 +118,11 @@ impl Project {
     }
 
     pub fn done(&self) -> impl DoubleEndedIterator<Item = &Step> + ExactSizeIterator {
-        self.done.iter()
+        self.timeline.range(..self.now)
     }
 
     pub fn undone(&self) -> impl DoubleEndedIterator<Item = &Step> + ExactSizeIterator {
-        self.undone.iter().rev()
+        self.timeline.range(self.now..)
     }
 
     pub fn keep_steps(&mut self, most: usize) {
@@ -142,7 +142,13 @@ impl Project {
             match self.change(command) {
                 Ok(change) => changes.push(change),
                 Err(error) => {
-                    self.take_back(&changes);
+                    self.replay(
+                        changes
+                            .into_iter()
+                            .rev()
+                            .map(|change| change.undone)
+                            .collect(),
+                    );
                     return Err(Refusal {
                         position,
                         file,
@@ -155,40 +161,53 @@ impl Project {
         if changes.is_empty() {
             return Ok(None);
         }
-        self.done.push_back(Step {
+        self.timeline.truncate(self.now);
+        self.timeline.push_back(Step {
             name: name.to_string(),
             by,
             changes,
         });
-        self.undone.clear();
+        self.now += 1;
         self.drop_oldest();
-        Ok(self.done.back())
+        Ok(self.now.checked_sub(1).map(|last| &self.timeline[last]))
     }
 
     pub fn undo(&mut self) -> Option<&Step> {
-        let step = self.done.pop_back()?;
-        self.take_back(&step.changes);
-        self.undone.push(step);
-        self.undone.last()
+        let last = self.now.checked_sub(1)?;
+        let back = self.timeline[last]
+            .changes
+            .iter()
+            .rev()
+            .map(|change| change.undone.clone())
+            .collect();
+        self.replay(back);
+        self.now = last;
+        self.timeline.get(last)
     }
 
     pub fn redo(&mut self) -> Option<&Step> {
-        let step = self.undone.pop()?;
-        for change in &step.changes {
-            self.swap(change.done.clone()).expect(HISTORY_FITS);
-        }
-        self.done.push_back(step);
-        self.done.back()
+        let next = self.now;
+        let again = self
+            .timeline
+            .get(next)?
+            .changes
+            .iter()
+            .map(|change| change.done.clone())
+            .collect();
+        self.replay(again);
+        self.now += 1;
+        self.timeline.get(next)
     }
 
     fn drop_oldest(&mut self) {
-        let extra = self.done.len().saturating_sub(self.steps_kept);
-        self.done.drain(..extra);
+        let extra = self.now.saturating_sub(self.steps_kept);
+        self.timeline.drain(..extra);
+        self.now -= extra;
     }
 
-    fn take_back(&mut self, changes: &[Change]) {
-        for change in changes.iter().rev() {
-            self.swap(change.undone.clone()).expect(HISTORY_FITS);
+    fn replay(&mut self, commands: Vec<Command>) {
+        for command in commands {
+            self.swap(command).expect(HISTORY_FITS);
         }
     }
 
