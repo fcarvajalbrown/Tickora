@@ -344,9 +344,9 @@ fn even_light(scene: &mut Scene3, at: [f64; 2]) {
     use tickora_render::PointLight;
     let eye = scene.camera.location;
     let [x, y, _] = eye;
-    scene.instances.retain(|instance| {
-        (instance.location[0] - x).hypot(instance.location[1] - y) > 90.0
-    });
+    scene
+        .instances
+        .retain(|instance| (instance.location[0] - x).hypot(instance.location[1] - y) > 90.0);
     scene.camera.location[2] = 125.0;
     scene.camera.rotation.pitch = -3.0;
     scene.camera.fov = 52.0;
