@@ -473,6 +473,47 @@ fn a_double_click_opens_a_level_and_asks_about_unsaved_changes() {
 }
 
 #[test]
+fn every_level_keeps_its_own_camera() {
+    let mut desk = Desk::new("content-camera");
+    let files = [cellar::LEVEL, SECOND].map(|file| AssetPath::new(file).unwrap());
+    let camera = |desk: &Desk| desk.editor.app().view().camera().unwrap();
+    let show = |desk: &mut Desk, file: &AssetPath| {
+        desk.editor.app_mut().show_level(file);
+        desk.idle(2);
+        assert_eq!(desk.project().file(), file);
+    };
+    let first = camera(&desk);
+    show(&mut desk, &files[1]);
+    let start = tickora_level::start_camera(desk.project().level().unwrap()).unwrap();
+    assert_eq!(camera(&desk), start);
+    assert_ne!(first, start);
+    let turn = Rotator::new(-30.0, 12.0, 0.0);
+    let second = PerspectiveCamera::new([50.0, 60.0, 270.0], turn, DEFAULT_FOV).unwrap();
+    desk.editor.app_mut().view_mut().stand_at(second);
+    desk.idle(1);
+    show(&mut desk, &files[0]);
+    assert_eq!(camera(&desk), first);
+    desk.go_to("assets/meshes");
+    let middle = desk.view().center();
+    desk.drop_at("crates", middle);
+    assert_eq!(desk.steps(), 1);
+    for key in [Key::Z, Key::Y] {
+        show(&mut desk, &files[1]);
+        assert_eq!(camera(&desk), second);
+        desk.editor.frame(vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }]);
+        desk.idle(2);
+        assert_eq!(desk.project().file(), &files[0]);
+        assert_eq!(camera(&desk), first);
+    }
+}
+
+#[test]
 fn both_levels_of_the_starter_game_open_from_the_browser() {
     let folder = Folder::new("content-starter");
     let starter = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/starter");

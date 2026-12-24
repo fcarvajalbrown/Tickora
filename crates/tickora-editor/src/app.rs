@@ -197,12 +197,19 @@ impl EditorApp {
         self.project = project;
         self.see_what_can_be_played();
         self.browser.forget_project();
+        self.view.forget_project();
         self.forget_level();
         self
     }
 
+    fn change_level_from(&mut self, before: AssetPath) {
+        if let Some(project) = &self.project {
+            self.view.change_level(before, project.file());
+        }
+        self.forget_level();
+    }
+
     fn forget_level(&mut self) {
-        self.view.forget_level();
         self.outliner.forget_level();
         self.details = Details::default();
         self.selection = Selection::default();
@@ -587,7 +594,7 @@ impl EditorApp {
         let is_another = *project.file() != before;
         self.said = said;
         if is_another {
-            self.forget_level();
+            self.change_level_from(before);
         }
         !matches!(self.said, Some(Said::Failed(_)))
     }
@@ -774,11 +781,12 @@ impl EditorApp {
         let Some(project) = &mut self.project else {
             return;
         };
+        let before = project.file().clone();
         self.said = Some(match project.show_level(file) {
             Ok(()) => Said::Done(format!("Opened {file}")),
             Err(reason) => Said::Failed(reason),
         });
-        self.forget_level();
+        self.change_level_from(before);
     }
 
     fn tray_rows(&self, room: f32, between: f32) -> Vec<Vec<usize>> {
