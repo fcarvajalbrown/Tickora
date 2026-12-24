@@ -4,14 +4,15 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Noise;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
+use tickora_mine::grid::{LIFT, MONSTER, TILE_CM};
 use tickora_mine::power::{
-    CAN_FUEL, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK,
-    LIFT_REFUSED_TICKS, MAX_FUEL, START_FUEL, WINCH_TICKS,
+    CAN_FUEL, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, HOIST_TUNING, LAMP_CHARGE_TICKS,
+    LAMP_WIND_PER_TICK, MAX_FUEL, START_FUEL,
 };
 use tickora_mine::{
-    CLICK_LOUDNESS, Command, Flicker, Generator, Grid, Lamp, Mine, Mode, Monster, Outcome,
-    PICKUP_LOUDNESS, POUR_LOUDNESS, Player, RUN_LOUDNESS, Start, Tile, WINCH_LOUDNESS,
-    WIND_LOUDNESS, Winch, monster, movement, power, sounds,
+    BELL_LOUDNESS, CLICK_LOUDNESS, Command, Flicker, Generator, Grid, Lamp, Mine, Mode, Monster,
+    Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, Start, Tile,
+    WIND_LOUDNESS, monster, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -230,7 +231,7 @@ fn the_monster_reaches_every_walkable_tile_it_targets_without_entering_rock() {
         .tiles()
         .filter(|tile| !grid.blocks_walking(*tile))
         .collect();
-    let [monster, lift] = (*b"ML").map(|cell| grid.find(cell)[0]);
+    let [monster, lift] = [MONSTER, LIFT].map(|mark| grid.marked(mark)[0]);
     let starts = [monster, lift, Grid::mine().start_tile(Start::Underground)];
     for start in starts {
         for target in &walkable {
@@ -433,8 +434,12 @@ impl Game {
         game
     }
 
-    fn winch(&self) -> Winch {
-        *self.mine().get(self.mine().lift())
+    fn beside_the_lift() -> Game {
+        let mut game = Game::on(ENGINE_BESIDE_LIFT);
+        game.press(&[WEST, BACK]);
+        game.wait(74);
+        game.press(&[STOP]);
+        game
     }
 
     fn loudest(&self) -> Option<Fx> {
@@ -458,55 +463,76 @@ fn an_unpowered_lift_does_nothing_but_click_and_say_why() {
     assert_eq!(game.mine().prompt(), Some("THE LIFT HAS NO POWER"));
     game.press(&[Command::Use]);
     assert_eq!(game.heard(), [sounds::DRY_CLICK]);
-    assert!(game.mine().lift_refused());
-    assert!(!game.mine().winching());
-    assert_eq!(game.winch().progress, 0);
+    assert!(!game.mine().hoist().called);
     assert_eq!(game.mine().outcome(), Outcome::Playing);
-    game.wait(u64::from(LIFT_REFUSED_TICKS));
-    assert!(!game.mine().lift_refused());
 }
 
 #[test]
-fn the_winch_is_loud_keeps_its_progress_and_only_runs_with_the_player_beside_it() {
+fn the_bell_rings_one_then_three_and_the_cage_travels_only_with_power() {
     let mut game = Game::fuelled_by_the_lift();
-    assert_eq!(game.mine().prompt(), Some("E  START THE WINCH"));
+    assert_eq!(game.mine().prompt(), Some("E  RING FOR THE CAGE"));
     game.press(&[Command::Use]);
-    assert_eq!(game.mine().prompt(), Some("STAY BY THE LIFT"));
-    assert_eq!(game.loudest(), Some(WINCH_LOUDNESS));
-    assert!(WINCH_LOUDNESS > RUN_LOUDNESS);
-    game.wait(99);
-    assert_eq!(game.mine().winch_fraction(), (100, WINCH_TICKS));
-    game.press(&[AHEAD]);
-    game.wait(120);
-    assert!(!game.mine().winching());
-    let kept = game.winch().progress;
-    assert!((100..WINCH_TICKS).contains(&kept));
-    game.press(&[BACK]);
-    game.wait(120);
-    game.press(&[STOP]);
-    assert_eq!(game.winch().progress, kept);
-    game.press(&[Command::Use]);
-    game.wait(u64::from(WINCH_TICKS - kept) - 2);
+    assert_eq!(game.mine().prompt(), Some("THE CAGE IS COMING"));
+    assert_eq!(game.loudest(), Some(BELL_LOUDNESS));
+    assert!(BELL_LOUDNESS > RUN_LOUDNESS && BELL_LOUDNESS < ROOF_LOUDNESS);
+    let mut strokes = vec![0];
+    for tick in 1..=120 {
+        game.wait(1);
+        if game.heard().contains(&sounds::BELL) {
+            strokes.push(tick);
+        }
+    }
+    assert_eq!(strokes, [0, 72, 96, 120]);
+    game.wait(100);
+    let (travelled, needed) = game.mine().cage_fraction();
+    assert_eq!((travelled, needed), (100, HOIST_TUNING.travel_ticks));
+    assert_eq!(game.noises(), 0);
+    game.press(&[WEST, WEST, AHEAD]);
+    game.wait(60);
     assert_eq!(game.mine().outcome(), Outcome::Playing);
-    game.wait(1);
+    let at = game.mine().location(game.mine().player());
+    assert!(movement::free(game.mine().grid(), at.x, at.y));
+    game.wait(u64::from(needed) - 161 - 1);
+    assert!(game.mine().cage_is_coming());
+    game.wait(3);
+    assert!(game.mine().cage_is_here());
+    game.wait(60);
     assert_eq!(game.mine().outcome(), Outcome::Escaped);
 }
 
 #[test]
-fn a_run_that_never_pours_a_can_cannot_win_even_at_the_winch_from_the_first_tick() {
-    let mut game = Game::on("######\n#SLG##\n##.###\n#M####\n######\n");
-    game.press(&[EAST, AHEAD]);
-    game.wait(40);
-    game.press(&[STOP]);
-    for _ in 0..200 {
-        game.press(&[Command::Use]);
-        game.wait(20);
-    }
+fn a_cage_that_loses_power_waits_where_it_is_and_an_arrived_one_stays() {
+    let mut game = Game::beside_the_lift();
+    game.press(&[Command::Use]);
+    game.wait(u64::from(START_FUEL) + 200);
     assert!(!game.mine().lamps_powered());
+    let (stopped, needed) = game.mine().cage_fraction();
+    assert_eq!((stopped, needed), (needed, HOIST_TUNING.travel_ticks));
+    assert!(game.mine().cage_is_here());
+    assert_eq!(game.mine().prompt(), Some("THE LIFT HAS NO POWER"));
+    game.press(&[BACK]);
+    game.wait(60);
     assert_eq!(game.mine().outcome(), Outcome::Playing);
-    assert!(game.winch().progress > 0);
-    assert!(game.winch().progress < START_FUEL);
-    assert_eq!(game.player().cans, 0);
+
+    let mut late = Game::beside_the_lift();
+    late.wait(u64::from(START_FUEL) - 400 - late.runner.tick());
+    late.press(&[Command::Use]);
+    late.wait(600);
+    let (stopped, _) = late.mine().cage_fraction();
+    assert!((250..300).contains(&stopped), "{stopped}");
+    late.wait(300);
+    assert_eq!(late.mine().cage_fraction().0, stopped);
+}
+
+#[test]
+fn no_run_can_reach_the_cage_on_the_fuel_the_generator_starts_with() {
+    let grid = Grid::mine();
+    let ground = grid.hunting_ground();
+    let from = grid.start_tile(Start::Underground);
+    let steps = ground.path(from, grid.marked(LIFT)[0]).unwrap().len() as u32 - 2;
+    let run = steps * TILE_CM as u32 * 100 / 750 * 7 / 10;
+    let strokes = HOIST_TUNING.strokes.last().unwrap().0;
+    assert!(run + strokes + HOIST_TUNING.travel_ticks > START_FUEL + 300);
 }
 
 #[test]

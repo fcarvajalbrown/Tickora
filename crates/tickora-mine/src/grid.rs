@@ -1,5 +1,8 @@
 use std::ops::{Deref, DerefMut};
 
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
+
 pub use tickora_play::Tile;
 use tickora_play::{Cell, Legend, grid};
 
@@ -16,14 +19,25 @@ pub const HAND_LAMPS: &str = "hand_lamps";
 pub const DOOR: &str = "door";
 pub const WAY_DOWN: &str = "way_down";
 pub const VAULT: &str = "vault";
+pub const ARCH: &str = "arch";
 pub const WEAK_ROOF: &str = "weak_roof";
 pub const CART_WRECK: &str = "cart_wreck";
+pub const RUBBLE: &str = "rubble";
 
 pub const SURFACE_CM: i32 = 500;
 pub const OPEN_DOOR: u8 = b'd';
+pub const LANDED_CAGE: u8 = b'C';
+pub const FALLEN_ROOF: u8 = b'*';
+pub const FALLEN_ARCH: u8 = b'%';
 
+pub const WET_TILES: [(i32, i32); 5] = [(11, 10), (12, 10), (15, 10), (13, 17), (2, 23)];
+pub const DRAUGHTS: [(i32, i32); 3] = [(17, 6), (8, 5), (3, 17)];
+
+const STOVE_FROM_START_CM: i32 = 120;
 const ROCK: u8 = b'#';
-const CELLS: [Cell; 23] = [
+const LIFT_SHAFT: u8 = b'L';
+const SHAFT_FOOT: u8 = b'l';
+const CELLS: [Cell; 27] = [
     Cell::wall(ROCK),
     Cell::open(b'.'),
     Cell::open(b'o').marked(&[CEILING_LAMP]),
@@ -31,7 +45,9 @@ const CELLS: [Cell; 23] = [
         .marked(&[START])
         .exactly_one()
         .level_with_neighbour(),
-    Cell::open(b'L').marked(&[LIFT]).exactly_one(),
+    Cell::solid(LIFT_SHAFT).marked(&[LIFT]).exactly_one(),
+    Cell::open(SHAFT_FOOT).marked(&[LIFT]),
+    Cell::open(LANDED_CAGE).marked(&[LIFT]),
     Cell::solid(b'G').marked(&[GENERATOR]).exactly_one(),
     Cell::open(b'F').marked(&[FUEL_CAN]),
     Cell::open(b'M').marked(&[MONSTER]).exactly_one(),
@@ -45,10 +61,14 @@ const CELLS: [Cell; 23] = [
     Cell::open(b'c').at_height(SURFACE_CM),
     Cell::solid(b'r').level_with_neighbour(),
     Cell::open(b'v').sloping(),
-    Cell::open(b'A').marked(&[VAULT]).sloping(),
+    Cell::open(b'A').marked(&[VAULT, ARCH]).sloping(),
+    Cell::wall(FALLEN_ARCH)
+        .marked(&[VAULT, ARCH, RUBBLE])
+        .sloping(),
     Cell::open(b'b').marked(&[VAULT]),
     Cell::open(b't').marked(&[VAULT, WAY_DOWN]),
     Cell::open(b'w').marked(&[WEAK_ROOF]),
+    Cell::wall(FALLEN_ROOF).marked(&[RUBBLE]),
     Cell::solid(b'k').marked(&[CART_WRECK]),
 ];
 
@@ -79,6 +99,7 @@ impl Start {
 pub struct Grid {
     cells: grid::Grid,
     way_down: Option<Tile>,
+    arch: Option<Tile>,
 }
 
 impl Grid {
@@ -94,7 +115,12 @@ impl Grid {
             Some(tile) => cells.with_origin_row(tile.row),
             None => cells,
         };
-        Ok(Grid { cells, way_down })
+        let arch = cells.marked(ARCH).first().copied();
+        Ok(Grid {
+            cells,
+            way_down,
+            arch,
+        })
     }
 
     pub fn way_down(&self) -> Option<Tile> {
@@ -103,6 +129,25 @@ impl Grid {
 
     pub fn on_surface(&self, tile: Tile) -> bool {
         self.way_down.is_some_and(|way| tile.row >= way.row)
+    }
+
+    pub fn arch(&self) -> Option<Tile> {
+        self.arch
+    }
+
+    pub fn is_sealed(&self) -> bool {
+        self.arch.is_some_and(|arch| self.cell(arch) == FALLEN_ARCH)
+    }
+
+    pub fn out_of_reach(&self, tile: Tile) -> bool {
+        let inside = |arch: Tile| self.is_sealed() && tile.row < arch.row;
+        self.on_surface(tile) && !self.arch.is_some_and(inside)
+    }
+
+    pub fn stove(&self) -> Option<Location> {
+        let mut at = self.centre(self.marked(START)[0]);
+        at.x += Fx::from_int(STOVE_FROM_START_CM);
+        (self.usual_start() == Start::Surface).then_some(at)
     }
 
     pub fn usual_start(&self) -> Start {
@@ -123,13 +168,28 @@ impl Grid {
     }
 
     pub fn hunting_ground(&self) -> Grid {
-        let cells = self
+        let shaft = |tile| self.cell(tile) == LIFT_SHAFT;
+        self.ground_with(self.tiles().find(|tile| shaft(*tile)))
+    }
+
+    pub fn hunting_ground_with_the_shaft_shut(&self) -> Grid {
+        self.ground_with(None)
+    }
+
+    fn ground_with(&self, open_shaft: Option<Tile>) -> Grid {
+        let mut cells = self
             .cells
-            .closed_off(ROCK, |tile| self.on_surface(tile))
+            .closed_off(ROCK, |tile| self.out_of_reach(tile))
             .expect("rock is in the legend");
+        if let Some(shaft) = open_shaft {
+            cells
+                .set_cell(shaft, SHAFT_FOOT)
+                .expect("the shaft foot is in the legend");
+        }
         Grid {
             cells,
             way_down: self.way_down,
+            arch: self.arch,
         }
     }
 
@@ -155,7 +215,6 @@ impl DerefMut for Grid {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tickora_core::fx::Fx;
 
     #[test]
     fn a_tile_centre_maps_back_to_its_tile() {
@@ -226,10 +285,16 @@ mod tests {
     fn only_an_open_door_joins_the_start_to_the_lift() {
         let mut grid = Grid::mine();
         let (start, lift) = (grid.start_tile(Start::Surface), grid.marked(LIFT)[0]);
-        assert_eq!(grid.path(start, lift), None);
+        let landing = lift
+            .neighbours()
+            .into_iter()
+            .find(|next| !grid.blocks_walking(*next))
+            .unwrap();
+        assert_eq!(grid.path(start, landing), None);
+        assert!(grid.blocks_walking(lift));
         let door = grid.marked(DOOR)[0];
         grid.set_cell(door, OPEN_DOOR).unwrap();
-        let way = grid.path(start, lift).unwrap();
+        let way = grid.path(start, landing).unwrap();
         assert!(way.contains(&grid.way_down().unwrap()));
         assert_eq!(
             grid.floor_height(Fx::from_int(-2_550), Fx::from_int(1_350)),

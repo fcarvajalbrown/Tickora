@@ -57,7 +57,9 @@ fn the_arena_folders_give_what_the_arena_embeds() {
     for name in [demo::SPAWN_SOUND, demo::HIT_SOUND] {
         let bank = demo::sound_bank();
         let source = &bank.get(bank.id(name).unwrap()).unwrap().source;
-        assert_eq!(sounds.recordings(name).unwrap(), takes(source), "{name}");
+        let recorded = sounds.recordings(name).unwrap();
+        let samples: Vec<Arc<[i32]>> = recorded.into_iter().map(|take| take.samples).collect();
+        assert_eq!(samples, takes(source), "{name}");
     }
 }
 
@@ -77,6 +79,7 @@ fn the_mine_folder_gives_every_sound_the_mine_embeds() {
         let recording = match name {
             sounds::WINCH_LOOP => sounds::GENERATOR_LOOP,
             sounds::WIND_RATCHET => sounds::LAMP_CLICK,
+            sounds::ROOF_GROAN => sounds::CREAK,
             own => own,
         };
         let embedded = &bank.get(bank.id(name).unwrap()).unwrap().source;

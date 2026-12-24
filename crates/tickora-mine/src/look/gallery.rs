@@ -7,7 +7,7 @@ use super::{
     Frame, MAX_LIT_LAMPS, assets, centre, hash, load_texture, material, quarter, straight,
     tunnel_yaw,
 };
-use crate::grid::{Grid, Tile};
+use crate::grid::{Grid, LIFT, RUBBLE, Tile, WEAK_ROOF};
 use crate::shared;
 
 pub const ROOF_CM: f64 = 220.0;
@@ -184,7 +184,7 @@ impl Normals {
         }
     }
 
-    fn mesh(&self, name: &str, bytes: &[u8]) -> Arc<Mesh> {
+    pub(super) fn mesh(&self, name: &str, bytes: &[u8]) -> Arc<Mesh> {
         self.slid(name, bytes, 0.0)
     }
 
@@ -373,7 +373,7 @@ pub(super) fn materials() -> [(String, Material); 11] {
 }
 
 pub fn roof_cm(grid: &Grid, tile: Tile) -> f64 {
-    if grid.cell(tile) == b'L' {
+    if grid.has_mark(tile, LIFT) {
         HIGH_ROOF_CM
     } else {
         ROOF_CM
@@ -384,7 +384,7 @@ fn pick<T>(choices: &[T], value: u64) -> &T {
     &choices[(value % choices.len() as u64) as usize]
 }
 
-fn offset(from: [f64; 2], yaw: f64, along: f64, across: f64) -> [f64; 2] {
+pub(super) fn offset(from: [f64; 2], yaw: f64, along: f64, across: f64) -> [f64; 2] {
     let (sin, cos) = yaw.to_radians().sin_cos();
     [
         from[0] + along * cos - across * sin,
@@ -466,7 +466,7 @@ impl Frame<'_> {
             }
             let order = (tile.row + 3 * tile.column) as u64 + 2 * side as u64;
             self.place(pick(&detail.walls, order), [edge[0], edge[1], 0.0], inward);
-            if self.grid().cell(tile) != b'L' {
+            if !self.grid().has_mark(tile, LIFT) {
                 let bank = pick(&detail.banks, hash(tile, 1 + side as u64));
                 self.place(bank, [edge[0], edge[1], 0.0], inward);
             }
@@ -480,8 +480,9 @@ impl Frame<'_> {
         let Some(yaw) = along.filter(|_| straight) else {
             return;
         };
+        let broken = self.grid().has_mark(tile, WEAK_ROOF) || self.grid().has_mark(tile, RUBBLE);
         for step in [-1i32, 0, 1] {
-            if lamp && step == 0 {
+            if (lamp || broken) && step == 0 {
                 continue;
             }
             let chance = hash(tile, 20 + (step + 1) as u64);
@@ -593,7 +594,8 @@ mod tests {
         assert_eq!(grid.cell(tiles[tiles.len() - 1]), b'L');
         for pair in tiles.windows(2) {
             assert!(pair[0].neighbours().contains(&pair[1]), "{pair:?}");
-            assert!(!grid.blocks_walking(pair[1]), "{pair:?}");
+            let open = !grid.blocks_walking(pair[1]) || grid.has_mark(pair[1], LIFT);
+            assert!(open, "{pair:?}");
         }
         let distinct: BTreeSet<Tile> = tiles.iter().copied().collect();
         assert_eq!(distinct.len(), tiles.len());

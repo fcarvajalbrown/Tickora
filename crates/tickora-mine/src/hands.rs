@@ -553,7 +553,7 @@ mod tests {
                 (40, vec![walk(-1)]),
                 (1, vec![walk(0), Command::Use]),
                 (75, vec![walk(-1)]),
-                (1_600, vec![walk(0), Command::Use]),
+                (1_600, vec![Command::Use]),
             ],
         );
         assert_eq!(escaped.sim().outcome(), Outcome::Escaped);

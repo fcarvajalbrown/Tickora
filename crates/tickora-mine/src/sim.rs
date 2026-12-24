@@ -9,24 +9,33 @@ use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
-use tickora_play::{Charge, Door, Stalker, Stride};
+use tickora_play::{Charge, Collapse, Door, Hoist, Stalker, Stride, Timeline};
 
 use crate::command::Command;
-use crate::component::{FuelCan, Generator, Lamp, Monster, Outcome, Player, Winch};
+use crate::component::{FuelCan, Generator, Lamp, Monster, Outcome, Player};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{
-    self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK,
-    LIFT_REFUSED_TICKS, MAX_FUEL, START_FUEL, WINCH_TICKS,
+    self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, MAX_FUEL,
+    START_FUEL,
 };
 use crate::{monster, movement, sounds};
 
+mod lift;
+mod roof;
 mod soundscape;
+mod summons;
+pub use lift::BELL_LOUDNESS;
+pub use roof::{
+    ENTRANCE_WARNING_TICKS, LAST_WARNING_TICKS, ROOF_LOUDNESS, SETTLE_TICKS, WEAK_ROOF_NOTICE_CM,
+    WEAK_WARNING_TICKS,
+};
 use soundscape::Soundscape;
 pub use soundscape::{
     AMBIENT_FAR_CM, AMBIENT_MAX_TICKS, AMBIENT_MIN_TICKS, AMBIENT_NEAR_CM, GROWL_COOLDOWN_TICKS,
     SPUTTER_FUEL_TICKS,
 };
+pub use summons::{FIRST_BELL_TICKS, GIVE_WAY_TICKS, SETTLE_WARNING_TICKS, SUMMONS, Summons};
 
 pub const WALK_LOUDNESS: Fx = Fx::from_raw(644_245_094);
 pub const RUN_LOUDNESS: Fx = Fx::ONE;
@@ -37,8 +46,6 @@ pub const PICKUP_LOUDNESS: Fx = Fx::from_raw(858_993_459);
 pub const POUR_LOUDNESS: Fx = Fx::from_raw(2_147_483_648);
 pub const WIND_LOUDNESS: Fx = Fx::from_raw(3_435_973_837);
 pub const WIND_NOISE_TICKS: u32 = 20;
-pub const WINCH_LOUDNESS: Fx = Fx::from_raw(5_368_709_120);
-pub const WINCH_NOISE_TICKS: u32 = 30;
 pub const SURFACE_START_YAW: i32 = 27_000;
 const EAR_HEIGHT_CM: i32 = 170;
 
@@ -52,6 +59,8 @@ pub struct Mine {
     generator: Entity,
     lift: Entity,
     door: Option<Entity>,
+    roofs: Vec<Entity>,
+    summons: Entity,
     lamplight: BTreeSet<Tile>,
     audio_rng: Rng,
     takes: TakeHistory,
@@ -85,8 +94,10 @@ impl Mine {
         world.register::<Monster>();
         world.register::<Generator>();
         world.register::<FuelCan>();
-        world.register::<Winch>();
+        world.register::<Hoist>();
         world.register::<Door>();
+        world.register::<Collapse>();
+        world.register::<Timeline>();
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -131,7 +142,7 @@ impl Mine {
             },
         );
         let lift = place(&mut world, grid.centre(at(LIFT)));
-        put(&mut world, lift, Winch::default());
+        put(&mut world, lift, Hoist::default());
         for tile in grid.marked(FUEL_CAN) {
             let can = place(&mut world, grid.centre(tile));
             put(&mut world, can, FuelCan { ticks: CAN_FUEL });
@@ -149,6 +160,10 @@ impl Mine {
             put(&mut world, entity, door);
             entity
         });
+        let roofs = roof::stand_roofs(&mut world, &grid);
+        let gate = grid.centre(grid.arch().unwrap_or(grid.marked(LIFT)[0]));
+        let summons = place(&mut world, grounded(&grid, gate));
+        put(&mut world, summons, Timeline::default());
         let lamplight = power::lit_tiles(&grid);
         let mut mine = Mine {
             lamplight,
@@ -161,14 +176,15 @@ impl Mine {
             generator,
             lift,
             door,
+            roofs,
+            summons,
             audio_rng,
             takes: TakeHistory::new(),
             scape,
         };
         mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
-        let ambience = mine.world.spawn();
-        mine.start_loop(ambience, sounds::MINE_LOOP);
+        mine.lay_beds();
         mine.fuel_tone();
         mine.follow_with_listener();
         mine
@@ -220,7 +236,7 @@ impl Mine {
 
     pub fn on_surface(&self) -> bool {
         let at = self.location(self.player);
-        self.grid.on_surface(self.grid.tile_at(at.x, at.y))
+        self.grid.out_of_reach(self.grid.tile_at(at.x, at.y))
     }
 
     pub fn outcome(&self) -> Outcome {
@@ -238,7 +254,11 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
-        self.action().map(Action::prompt)
+        self.danger()
+            .or_else(|| self.action().map(Action::prompt))
+            .or_else(|| self.bad_roof())
+            .or_else(|| self.called_down())
+            .filter(|_| self.outcome() == Outcome::Playing)
     }
 
     pub fn lamps_powered(&self) -> bool {
@@ -260,18 +280,6 @@ impl Mine {
     pub fn lamp_shining(&self) -> bool {
         let lamp: &Lamp = self.get(self.player);
         lamp.on && lamp.charge > 0
-    }
-
-    pub fn winch_fraction(&self) -> (u32, u32) {
-        (self.get::<Winch>(self.lift).progress, WINCH_TICKS)
-    }
-
-    pub fn winching(&self) -> bool {
-        self.get::<Winch>(self.lift).running
-    }
-
-    pub fn lift_refused(&self) -> bool {
-        self.get::<Winch>(self.lift).refused > 0
     }
 
     pub fn player_lit(&self) -> bool {
@@ -296,7 +304,7 @@ impl Mine {
             self.has_lamp(),
             player.cans,
             *self.get(self.generator),
-            self.winching(),
+            *self.hoist(),
             &cans,
         )
     }
@@ -333,6 +341,22 @@ impl Mine {
         self.world
             .remove::<SoundEmitter>(entity)
             .expect("audio::register was called on this world");
+    }
+
+    fn is_looping(&self, entity: Entity) -> bool {
+        self.world.get::<SoundEmitter>(entity).is_some()
+    }
+
+    fn lift_tile(&self) -> Tile {
+        self.grid.marked(LIFT)[0]
+    }
+
+    fn refresh_hunting_ground(&mut self) {
+        self.hunting_ground = if self.hoist().called {
+            self.grid.hunting_ground_with_the_shaft_shut()
+        } else {
+            self.grid.hunting_ground()
+        };
     }
 
     fn make_noise(&mut self, at: Location, loudness: Fx) {
@@ -402,26 +426,6 @@ impl Mine {
         }
     }
 
-    fn run_winch(&mut self) {
-        let powered = self.lamps_powered();
-        let near = power::by_lift(&self.grid, self.location(self.player));
-        let winch: &mut Winch = self.edit(self.lift);
-        winch.refused = winch.refused.saturating_sub(1);
-        if !winch.running {
-            return;
-        }
-        if !powered || !near {
-            winch.running = false;
-            self.stop_loop(self.lift);
-            return;
-        }
-        winch.progress += 1;
-        if winch.progress % WINCH_NOISE_TICKS == 1 {
-            let at = self.location(self.lift);
-            self.make_noise(at, WINCH_LOUDNESS);
-        }
-    }
-
     fn use_nearby(&mut self) {
         let generator = self.location(self.generator);
         let here = self.location(self.player);
@@ -459,14 +463,10 @@ impl Mine {
             Some(Action::NoFuel) => self.dry_click(generator),
             Some(Action::NoPower) => {
                 let lift = self.location(self.lift);
-                self.edit::<Winch>(self.lift).refused = LIFT_REFUSED_TICKS;
                 self.dry_click(lift);
             }
-            Some(Action::StartWinch) => {
-                self.edit::<Winch>(self.lift).running = true;
-                self.start_loop(self.lift, sounds::WINCH_LOOP);
-            }
-            Some(Action::NoLamp | Action::Winching) | None => {}
+            Some(Action::RingBell) => self.ring_for_the_cage(),
+            Some(Action::NoLamp | Action::CageComing | Action::Board) | None => {}
         }
     }
 
@@ -480,7 +480,7 @@ impl Mine {
             .expect("the legend has an open door");
         *self.edit(entity) = door;
         if opened {
-            self.hunting_ground = self.grid.hunting_ground();
+            self.refresh_hunting_ground();
             self.play(sounds::CREAK, self.location(entity));
         }
     }
@@ -620,6 +620,7 @@ impl Mine {
         if footfall {
             self.play(sound, to);
             self.make_noise(to, loudness);
+            self.groan_overhead();
         }
     }
 
@@ -628,14 +629,6 @@ impl Mine {
         location.z += Fx::from_int(EAR_HEIGHT_CM);
         let yaw = Fx::from_ratio(i64::from(self.get::<Player>(self.player).yaw), 100);
         *self.edit::<Listener>(self.player) = Listener { location, yaw };
-    }
-
-    fn ride_the_lift(&mut self) {
-        if self.get::<Winch>(self.lift).progress >= WINCH_TICKS {
-            let at = self.location(self.player);
-            self.edit::<Player>(self.player).outcome = Outcome::Escaped;
-            self.play(sounds::ESCAPED, at);
-        }
     }
 }
 
@@ -670,11 +663,15 @@ impl Sim for Mine {
         }
         if self.outcome() == Outcome::Playing {
             self.walk();
+            self.work_roofs();
+        }
+        if self.outcome() == Outcome::Playing {
+            self.call_down();
             self.swing_door();
             self.wind_lamp();
             self.burn_lamp();
             self.burn_fuel();
-            self.run_winch();
+            self.run_hoist();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

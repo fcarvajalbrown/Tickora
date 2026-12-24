@@ -1,0 +1,215 @@
+use tickora_core::ecs::{Entity, World};
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
+use tickora_play::collapse::Stage;
+use tickora_play::mover::{approach, clear_of};
+use tickora_play::{Collapse, CollapseTuning, Spot};
+
+use super::{Mine, grounded, place, put};
+use crate::component::{Outcome, Player};
+use crate::grid::{FALLEN_ARCH, FALLEN_ROOF, Grid, Tile, WEAK_ROOF};
+use crate::{movement, power, sounds};
+
+pub const ROOF_LOUDNESS: Fx = Fx::from_int(3);
+pub const WEAK_WARNING_TICKS: u32 = 90;
+pub const ENTRANCE_WARNING_TICKS: u32 = 30;
+pub const LAST_WARNING_TICKS: u32 = 240;
+pub const SETTLE_TICKS: u32 = 600;
+pub const WEAK_ROOF_NOTICE_CM: i32 = 120;
+const ANSWER_TICKS: u32 = 150;
+const ANSWER_FROM_CM: i32 = 2_000;
+const WEAK: CollapseTuning = CollapseTuning {
+    fallen_cell: FALLEN_ROOF,
+    settle_ticks: SETTLE_TICKS,
+};
+const ENTRANCE: CollapseTuning = CollapseTuning {
+    fallen_cell: FALLEN_ARCH,
+    settle_ticks: SETTLE_TICKS,
+};
+
+pub(super) fn stand_roofs(world: &mut World, grid: &Grid) -> Vec<Entity> {
+    grid.marked(WEAK_ROOF)
+        .into_iter()
+        .chain(grid.arch())
+        .map(|tile| {
+            let roof = place(world, grounded(grid, grid.centre(tile)));
+            put(world, roof, Collapse::standing(tile));
+            roof
+        })
+        .collect()
+}
+
+impl Mine {
+    pub fn roofs(&self) -> impl Iterator<Item = &Collapse> + '_ {
+        self.roofs.iter().map(|roof| self.get::<Collapse>(*roof))
+    }
+
+    pub fn with_fallen_roof(mut self, tile: Tile, ticks_ago: u32) -> Self {
+        let fallen = if self.grid.arch() == Some(tile) {
+            FALLEN_ARCH
+        } else {
+            FALLEN_ROOF
+        };
+        for roof in self.roofs.clone() {
+            if self.get::<Collapse>(roof).tile == tile {
+                let state = Collapse {
+                    tile,
+                    stage: Stage::Fallen,
+                    ticks: ticks_ago.min(SETTLE_TICKS),
+                };
+                *self.edit(roof) = state;
+                self.grid
+                    .set_cell(tile, fallen)
+                    .expect("the legend has both kinds of rubble");
+            }
+        }
+        self.refresh_hunting_ground();
+        self.lamplight = power::lit_tiles(&self.grid);
+        self
+    }
+
+    pub fn entrance(&self) -> Option<&Collapse> {
+        self.roofs()
+            .find(|roof| Some(roof.tile) == self.grid.arch())
+    }
+
+    pub(super) fn player_tile(&self) -> Tile {
+        let at = self.location(self.player);
+        self.grid.tile_at(at.x, at.y)
+    }
+
+    pub(super) fn crack_entrance(&mut self, warning_ticks: u32) {
+        let arch = self.grid.arch();
+        let roof = self
+            .roofs
+            .iter()
+            .copied()
+            .find(|roof| Some(self.get::<Collapse>(*roof).tile) == arch);
+        if let Some(roof) = roof {
+            self.crack(roof, warning_ticks);
+        }
+    }
+
+    fn crack(&mut self, roof: Entity, warning_ticks: u32) {
+        if self.edit::<Collapse>(roof).crack(warning_ticks) {
+            let mut at = self.location(roof);
+            at.z += Fx::from_int(200);
+            self.play(sounds::ROOF_CRACK, at);
+        }
+    }
+
+    pub(super) fn groan_overhead(&mut self) {
+        let here = self.player_tile();
+        if self.grid.has_mark(here, WEAK_ROOF) {
+            let mut at = self.location(self.player);
+            at.z += Fx::from_int(200);
+            self.play(sounds::ROOF_GROAN, at);
+        }
+    }
+
+    pub(super) fn work_roofs(&mut self) {
+        let here = self.player_tile();
+        let player: Player = *self.get(self.player);
+        let running = player.sprinting() && (player.forward != 0 || player.right != 0);
+        if self.grid.way_down() == Some(here) {
+            self.crack_entrance(ENTRANCE_WARNING_TICKS);
+        }
+        for roof in self.roofs.clone() {
+            let state: Collapse = *self.get(roof);
+            let is_entrance = Some(state.tile) == self.grid.arch();
+            if running && !is_entrance && state.tile == here {
+                self.crack(roof, WEAK_WARNING_TICKS);
+            }
+            let tuning = if is_entrance { ENTRANCE } else { WEAK };
+            let mut state: Collapse = *self.get(roof);
+            let fell = state
+                .step(&tuning, &mut self.grid)
+                .expect("the legend has both kinds of rubble");
+            *self.edit(roof) = state;
+            if fell {
+                self.bury(state.tile, self.location(roof), is_entrance);
+            } else if is_entrance && state.is_fallen() && state.ticks == ANSWER_TICKS {
+                self.answer_from_below();
+            }
+        }
+    }
+
+    fn bury(&mut self, tile: Tile, at: Location, is_entrance: bool) {
+        self.refresh_hunting_ground();
+        self.lamplight = power::lit_tiles(&self.grid);
+        self.play(sounds::ROOF_FALL, at);
+        self.move_monster_off(tile);
+        let here = self.player_tile();
+        if here == tile {
+            self.edit::<Player>(self.player).outcome = Outcome::Crushed;
+            return;
+        }
+        let stood = self.location(self.player);
+        let clear = clear_of(&self.grid, movement::HALF_WIDTH_CM, stood, tile);
+        *self.edit::<Location>(self.player) = grounded(&self.grid, clear);
+        if !is_entrance {
+            self.make_noise(self.near_side_of(tile), ROOF_LOUDNESS);
+        } else if here.row > tile.row {
+            self.edit::<Player>(self.player).outcome = Outcome::ShutOut;
+        }
+    }
+
+    pub(super) fn near_side_of(&self, tile: Tile) -> Location {
+        let hunter = self.location(self.monster);
+        let ground = &self.hunting_ground;
+        let distances = ground.walking_distances(ground.tile_at(hunter.x, hunter.y));
+        tile.neighbours()
+            .into_iter()
+            .filter_map(|next| {
+                ground
+                    .distance_in(&distances, next)
+                    .map(|steps| (steps, next))
+            })
+            .min()
+            .map_or(self.grid.centre(tile), |(_, next)| self.grid.centre(next))
+    }
+
+    pub(super) fn move_monster_off(&mut self, tile: Tile) {
+        let at = self.location(self.monster);
+        if self.grid.tile_at(at.x, at.y) != tile {
+            return;
+        }
+        let quarry = self.location(self.player);
+        let side = tile
+            .neighbours()
+            .into_iter()
+            .filter(|next| !self.hunting_ground.blocks_walking(*next))
+            .map(|next| self.grid.centre(next))
+            .max_by_key(|side| movement::distance(*side, quarry));
+        if let Some(side) = side {
+            *self.edit::<Location>(self.monster) = side;
+        }
+    }
+
+    fn answer_from_below(&mut self) {
+        let from = self.location(self.player);
+        let toward = self.location(self.monster);
+        let at = approach(from, toward, Fx::from_int(ANSWER_FROM_CM));
+        self.distant_growl(at);
+    }
+
+    pub(super) fn danger(&self) -> Option<&'static str> {
+        let near = |roof: &Collapse| {
+            Spot::tile((), &self.grid, roof.tile, WEAK_ROOF_NOTICE_CM)
+                .in_reach(self.location(self.player))
+        };
+        self.roofs()
+            .any(|roof| roof.is_cracking() && near(roof))
+            .then_some("THE ROOF IS COMING DOWN")
+    }
+
+    pub(super) fn bad_roof(&self) -> Option<&'static str> {
+        self.roofs()
+            .filter(|roof| self.grid.has_mark(roof.tile, WEAK_ROOF))
+            .any(|roof| {
+                Spot::tile((), &self.grid, roof.tile, WEAK_ROOF_NOTICE_CM)
+                    .in_reach(self.location(self.player))
+            })
+            .then_some("CRACKED ROOF, DO NOT RUN")
+    }
+}

@@ -15,7 +15,7 @@ pub mod sim;
 pub mod sounds;
 
 pub use command::Command;
-pub use component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player, Winch};
+pub use component::{FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
 pub use grid::{Grid, Start, TILE_CM, Tile};
 pub use look::Eye;
 pub use power::Flicker;
@@ -25,6 +25,10 @@ pub use sim::{
     SPUTTER_FUEL_TICKS, SURFACE_START_YAW,
 };
 pub use sim::{
-    CLICK_LOUDNESS, LAMP_LOUDNESS, PICKUP_LOUDNESS, POUR_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS,
-    WINCH_LOUDNESS, WIND_LOUDNESS,
+    BELL_LOUDNESS, CLICK_LOUDNESS, LAMP_LOUDNESS, PICKUP_LOUDNESS, POUR_LOUDNESS, ROOF_LOUDNESS,
+    RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS,
+};
+pub use sim::{
+    ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, LAST_WARNING_TICKS, SETTLE_TICKS,
+    SETTLE_WARNING_TICKS, SUMMONS, Summons, WEAK_ROOF_NOTICE_CM, WEAK_WARNING_TICKS,
 };

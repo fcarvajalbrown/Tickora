@@ -72,7 +72,7 @@ fn rock_stops_the_player_and_lets_them_slide_along_it() {
 }
 
 #[test]
-fn reaching_the_lift_wins_and_restart_begins_again() {
+fn stepping_into_the_landed_cage_wins_and_restart_begins_again() {
     let grid = tickora_mine::Grid::parse(SHAFT).unwrap();
     assert_eq!(grid.find(b'L'), [Tile::new(1, 3)]);
     let back = Command::Move {
@@ -97,15 +97,14 @@ fn reaching_the_lift_wins_and_restart_begins_again() {
         (81, stop),
         (81, Command::Use),
         (82, back),
-        (157, stop),
         (157, Command::Use),
-        (1_800, Command::Restart),
+        (1_100, Command::Restart),
     ] {
         log.push(tick, command);
     }
     let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
     let mut runner = Runner::new(mine, 1);
-    runner.run(&log, 1_600);
+    runner.run(&log, 900);
     assert_eq!(runner.sim().outcome(), Outcome::Playing);
     runner.run(&log, 200);
     assert_eq!(runner.sim().outcome(), Outcome::Escaped);
