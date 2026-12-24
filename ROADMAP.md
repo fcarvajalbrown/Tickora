@@ -7,13 +7,18 @@ Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHA
 ## Open items for Felipe
 
 - Which game proves 1.0.0: El Chiflón or the lighthouse. Needed before 0.19.0; both pitch demos are being built.
-- Whether five strangers still try the finished game, after the bots and Felipe (`docs/research/bot-playtests.md`, question 1).
 - Play the mine in its window (step 9.3).
 - Find a person with a GTX 1080 to measure the speed, before 0.17.0 ends.
-- Decision records for the editor, the level files and rooms that leave the tile grid. None is written.
+- The order after the engine audit: it asks for working objects, saves and animated characters earlier than planned (`docs/research/engine-verdict.md`, work list).
 - Review the choices agents made alone: `notes/overnight-decisions.md`.
 - Tags and releases.
 - The price of the paid licence (`LICENSING.md`).
+
+## Where the engine stands
+
+- An audit counted 77 features on the 1.0 page: 1 built, 24 partly built, 52 missing (`docs/research/engine-verdict.md`).
+- Work list items 1, 2, 3, 6 and 7 of that audit are being built early on `overnight/base`.
+- Open fault: the test `many_renderers` crashed in 3 of 80 runs with memory corruption, cause not found (`notes/editor-progress.md`).
 
 ## Rules
 

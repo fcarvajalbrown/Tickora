@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: ready to build. Nothing here is built yet. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built. No game uses it yet. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 
