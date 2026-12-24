@@ -52,3 +52,21 @@
 ## How decisions are made
 
 - In auto mode the agent takes the recommended option. Every such decision then goes to Felipe afterwards.
+- Vehicles in 1.0.0 are simple: carts, trolleys and a basic four-wheeled car with suspension and steering.
+
+## Visuals
+
+- 1.0.0: particles, decals, glass, cut-out and glowing materials, baked light with bounces, very basic mirrors and reflections. Polished mirrors and reflections in 2.0.0.
+- Materials are PBR (metal and roughness). In 1.0.0 they are made with textures and sliders; in 2.0.0 with a basic material graph, like Unreal's but easier to handle.
+
+## Sound
+
+- 1.0.0: echo zones, music that reacts, mixer with sliders, 3D sound for headphones.
+- Sounds are put together in a settings panel in 1.0.0, and in sound graphs in 2.0.0 or later.
+
+## Text and accessibility
+
+- 1.0.0: translations, subtitles and captions, any font, European letters, Chinese, Japanese, Korean and Arabic.
+- 1.0.0: remap any key, text size, colour-blind modes, less camera shake and head movement. An easier creature mode is not an engine feature for now.
+
+The ROADMAP order gets its own set of questions, when Felipe says he is ready.
