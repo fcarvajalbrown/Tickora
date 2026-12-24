@@ -5,12 +5,13 @@ use egui_dock::{
 };
 
 use crate::details::Details;
-use crate::fields::Target;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
-use crate::view::View;
+use crate::selection::Selection;
+use crate::tools::Tools;
+use crate::view::{Desk, View};
 
 const UNPLACED: Rect = Rect {
     min: Pos2::new(200.0, 200.0),
@@ -21,7 +22,8 @@ pub struct Panels<'a> {
     pub view: &'a mut View,
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
-    pub selected: &'a mut Option<Target>,
+    pub selection: &'a mut Selection,
+    pub tools: &'a Tools,
     pub project: Option<&'a OpenProject>,
 }
 
@@ -38,13 +40,17 @@ impl TabViewer for Panels<'_> {
 
     fn ui(&mut self, ui: &mut Ui, panel: &mut Panel) {
         match (panel, self.project) {
-            (Panel::Viewport, Some(project)) => self.view.show(ui, project),
-            (Panel::Outliner, Some(project)) => self.outliner.show(ui, project, self.selected),
+            (Panel::Viewport, Some(project)) => self.view.show(
+                ui,
+                &mut Desk {
+                    project,
+                    selection: self.selection,
+                    tools: self.tools,
+                },
+            ),
+            (Panel::Outliner, Some(project)) => self.outliner.show(ui, project, self.selection),
             (Panel::Details, Some(project)) => {
-                let shown = self
-                    .selected
-                    .as_ref()
-                    .is_some_and(|target| self.details.show(ui, project, target));
+                let shown = self.details.show(ui, project, self.selection);
                 if !shown {
                     words(ui, Panel::Details.empty_text());
                 }

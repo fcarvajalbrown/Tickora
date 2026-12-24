@@ -5,6 +5,7 @@ use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::picture;
+use tickora_editor::tools::Tool;
 use tickora_project::ObjectId;
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
@@ -17,6 +18,7 @@ tickora-editor [PROJECT] opens the editor, with the project in the folder PROJEC
   --from X,Y,Z,PITCH,YAW
                    where the 3D view of that picture stands, in centimetres and degrees
   --select ID      the object that is selected in that picture, or world
+  --tool NAME      the handles in that picture: move, turn or size
   --size WxH       size of that picture, 1920x1080 when left out
   --version        print the version
   --help           print this text
@@ -30,6 +32,7 @@ struct Options {
     picture: Option<PathBuf>,
     from: Option<PerspectiveCamera>,
     select: Option<Target>,
+    tool: Option<Tool>,
     size: Option<(u32, u32)>,
 }
 
@@ -71,6 +74,7 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--picture" => options.picture = Some(value()?.into()),
             "--from" => options.from = Some(read_camera(&value()?)?),
             "--select" => options.select = Some(read_target(&value()?)?),
+            "--tool" => options.tool = Some(read_tool(&value()?)?),
             "--size" => options.size = Some(read_size(&value()?)?),
             _ if word.starts_with('-') || options.project.is_some() => {
                 return Err(format!("{word:?} is not an option"));
@@ -78,9 +82,12 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             _ => options.project = Some(word.into()),
         }
     }
-    let of_a_picture = options.size.is_some() || options.from.is_some() || options.select.is_some();
+    let of_a_picture = options.size.is_some()
+        || options.from.is_some()
+        || options.select.is_some()
+        || options.tool.is_some();
     if of_a_picture && options.picture.is_none() {
-        return Err("--size, --from and --select go with --picture".to_string());
+        return Err("--size, --from, --select and --tool go with --picture".to_string());
     }
     Ok(options)
 }
@@ -98,6 +105,13 @@ fn read_target(text: &str) -> Result<Target, String> {
         "world" => Ok(Target::World),
         id => ObjectId::new(id).map(Target::Object),
     }
+}
+
+fn read_tool(text: &str) -> Result<Tool, String> {
+    Tool::ALL
+        .into_iter()
+        .find(|tool| tool.name().eq_ignore_ascii_case(text))
+        .ok_or(format!("{text:?} is not move, turn or size"))
 }
 
 fn check_target(target: &Target, project: Option<&OpenProject>) -> Result<(), String> {
@@ -142,6 +156,7 @@ fn start(options: Options) -> Result<(), String> {
         project,
         options.from,
         options.select,
+        options.tool.unwrap_or(Tool::Move),
         (width, height),
     )?;
     std::fs::write(&file, image.to_png()?)

@@ -16,7 +16,16 @@ pub const HOVERED: Color32 = Color32::from_rgb(74, 74, 74);
 pub const FIRST_AXIS: Color32 = Color32::from_rgb(196, 58, 48);
 pub const SECOND_AXIS: Color32 = Color32::from_rgb(92, 150, 46);
 pub const THIRD_AXIS: Color32 = Color32::from_rgb(48, 106, 200);
+pub const FIRST_HANDLE: Color32 = Color32::from_rgb(222, 66, 54);
+pub const SECOND_HANDLE: Color32 = Color32::from_rgb(112, 184, 56);
+pub const THIRD_HANDLE: Color32 = Color32::from_rgb(64, 132, 240);
+pub const HELD_HANDLE: Color32 = Color32::from_rgb(250, 206, 56);
+pub const HANDLE_EDGE: Color32 = Color32::from_black_alpha(150);
+pub const CHOSEN: Color32 = Color32::from_rgb(240, 140, 30);
+pub const ICON: Color32 = Color32::from_rgb(214, 214, 214);
 
+pub const HANDLE_LINE: f32 = 2.5;
+pub const STEP_WIDTH: f32 = 58.0;
 pub const MENU_HEIGHT: f32 = 26.0;
 pub const TOOLBAR_HEIGHT: f32 = 40.0;
 pub const STATUS_HEIGHT: f32 = 24.0;

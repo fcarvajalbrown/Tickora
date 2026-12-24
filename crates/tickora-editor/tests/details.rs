@@ -516,3 +516,35 @@ fn the_3d_view_follows_a_drag_in_details() {
     assert_eq!(editor.app().view().pictures(), pictures + 2);
     assert_eq!(editor.picture().unwrap(), before);
 }
+
+#[test]
+fn an_object_chosen_elsewhere_is_brought_into_sight_in_the_outliner() {
+    let mut desk = Desk::new("scroll");
+    desk.choose("Room");
+    let label = "tiles-tls8";
+    let list = desk.find(Role::TreeItem, "Corner of a cellar").rect();
+    for (id, name) in [("tiles-tls8", label), ("mesh-wal3", "Wall")] {
+        let chosen = Target::Object(ObjectId::new(id).unwrap());
+        desk.window.state_mut().select(Some(chosen));
+        desk.window.run_steps(4);
+        let rows = desk.window.get_all_by_role_and_label(Role::TreeItem, name);
+        let mut shown = rows.filter(|row| row.accesskit_node().is_selected() == Some(true));
+        let row = shown.next().unwrap().rect();
+        assert!(row.top() >= list.top() && row.bottom() < 488.0, "{row:?}");
+    }
+}
+
+#[test]
+fn keys_that_change_objects_belong_to_the_text_while_it_is_written() {
+    let mut desk = Desk::with_lamp("keys");
+    let before = desk.text();
+    desk.write(Role::TextInput, "Search the Outliner", "lamp");
+    for key in [Key::Delete, Key::End, Key::E] {
+        desk.press(Modifiers::NONE, key);
+    }
+    assert_eq!(desk.text(), before);
+    assert_eq!(
+        desk.window.state().tools().tool,
+        tickora_editor::tools::Tool::Move
+    );
+}

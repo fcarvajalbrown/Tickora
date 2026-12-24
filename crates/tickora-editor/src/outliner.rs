@@ -9,6 +9,7 @@ use tickora_project::{Kinds, Level, Object, ObjectId};
 use crate::fields::{Target, folder_parts, shown_name, title};
 use crate::look;
 use crate::open::OpenProject;
+use crate::selection::Selection;
 
 const TYPE_SHARE: f32 = 0.36;
 const ARROW_SPACE: f32 = 16.0;
@@ -45,6 +46,7 @@ pub struct Outliner {
     closed: BTreeSet<String>,
     rows: Vec<Row>,
     made_for: Option<(u64, String)>,
+    shown: Option<Target>,
 }
 
 impl<'a> Branch<'a> {
@@ -118,12 +120,7 @@ impl Outliner {
         *self = Outliner::default();
     }
 
-    pub(crate) fn show(
-        &mut self,
-        ui: &mut Ui,
-        project: &OpenProject,
-        selected: &mut Option<Target>,
-    ) {
+    pub(crate) fn show(&mut self, ui: &mut Ui, project: &OpenProject, selection: &mut Selection) {
         let Some(level) = project.level() else {
             return;
         };
@@ -134,6 +131,14 @@ impl Outliner {
                 .desired_width(f32::INFINITY),
         );
         call(ui.ctx(), &search, "Search the Outliner");
+        let main = selection.main().cloned();
+        let look_for = main.clone().filter(|_| main != self.shown);
+        self.shown = main;
+        if let Some(Target::Object(id)) = &look_for
+            && let Some(object) = level.object(id)
+        {
+            self.open_folders(&object.folder);
+        }
         let wanted = (project.revision(), self.search.clone());
         if self.made_for.as_ref() != Some(&wanted) {
             self.rows = rows(level, project.project().kinds(), &self.search, &self.closed);
@@ -141,10 +146,11 @@ impl Outliner {
         }
         header(ui);
         let all = level.objects().len();
-        let chosen = match selected {
-            Some(Target::Object(id)) => level.object(id).is_some(),
-            _ => false,
-        };
+        let chosen = selection.objects(level).count();
+        let look_for = look_for.and_then(|target| {
+            let mut rows = self.rows.iter();
+            rows.position(|row| row.target().as_ref() == Some(&target))
+        });
         let footer = ui.text_style_height(&TextStyle::Body) + ui.spacing().item_spacing.y;
         ui.spacing_mut().item_spacing.y = 0.0;
         let mut toggled = None;
@@ -152,14 +158,23 @@ impl Outliner {
             .auto_shrink(false)
             .max_height((ui.available_height() - footer).max(0.0))
             .show_rows(ui, look::ROW_HEIGHT, self.rows.len(), |ui, seen| {
+                if let Some(row) = look_for {
+                    let below = (row as f32 - seen.start as f32) * look::ROW_HEIGHT;
+                    let top = ui.max_rect().left_top() + vec2(0.0, below);
+                    let size = vec2(1.0, look::ROW_HEIGHT);
+                    ui.scroll_to_rect(Rect::from_min_size(top, size), None);
+                }
                 for row in &self.rows[seen] {
                     let target = row.target();
-                    let is_selected = target.is_some() && target == *selected;
+                    let is_selected = target
+                        .as_ref()
+                        .is_some_and(|target| selection.contains(target));
                     let response = show_row(ui, row, is_selected);
                     if response.clicked() {
                         match (row, target) {
                             (Row::Folder { path, .. }, _) => toggled = Some(path.clone()),
-                            (_, target) => *selected = target,
+                            (_, Some(target)) => self.pick(ui, target, selection),
+                            (_, None) => {}
                         }
                     }
                 }
@@ -181,13 +196,48 @@ impl Outliner {
         } else {
             format!("{found} of {all} objects")
         };
-        let count = if chosen {
-            format!("{count} (1 selected)")
+        let count = if chosen > 0 {
+            format!("{count} ({chosen} selected)")
         } else {
             count
         };
         ui.add_space(4.0);
         ui.weak(count);
+    }
+
+    fn open_folders(&mut self, folder: &str) {
+        let mut path = String::new();
+        for part in folder_parts(folder) {
+            if !path.is_empty() {
+                path.push('/');
+            }
+            path.push_str(part);
+            if self.closed.remove(&path) {
+                self.made_for = None;
+            }
+        }
+    }
+
+    fn pick(&self, ui: &Ui, target: Target, selection: &mut Selection) {
+        let modifiers = ui.input(|input| input.modifiers);
+        let place = |wanted: Option<&Target>| {
+            let mut rows = self.rows.iter();
+            rows.position(|row| wanted.is_some() && row.target().as_ref() == wanted)
+        };
+        let ends = (place(selection.main()), place(Some(&target)));
+        match ends {
+            _ if modifiers.command => selection.toggle(target),
+            (Some(from), Some(to)) if modifiers.shift => {
+                let between = &self.rows[from.min(to)..=from.max(to)];
+                for target in between.iter().filter_map(Row::target) {
+                    if target != Target::World {
+                        selection.add(target);
+                    }
+                }
+                selection.add(target);
+            }
+            _ => *selection = Selection::only(Some(target)),
+        }
     }
 }
 

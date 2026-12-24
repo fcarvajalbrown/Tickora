@@ -11,6 +11,7 @@ use crate::canvas::Graphics;
 use crate::fields::Target;
 use crate::layout::LayoutFile;
 use crate::open::OpenProject;
+use crate::tools::Tool;
 
 const FRAMES: u32 = 8;
 pub const FRAME_SECONDS: f64 = 0.1;
@@ -32,10 +33,12 @@ pub fn picture(
     project: Option<OpenProject>,
     camera: Option<PerspectiveCamera>,
     selected: Option<Target>,
+    tool: Tool,
     size: (u32, u32),
 ) -> Result<Image, String> {
     let mut screenless = Screenless::new(graphics, layout, project, size)?;
     screenless.app_mut().select(selected);
+    screenless.app_mut().tools_mut().tool = tool;
     if let Some(camera) = camera {
         screenless.app_mut().view_mut().stand_at(camera);
     }

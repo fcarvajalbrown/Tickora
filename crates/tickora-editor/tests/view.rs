@@ -42,6 +42,7 @@ impl Desk {
         let project = OpenProject::open(CELLAR.path()).unwrap();
         let layout = LayoutFile::none();
         let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), size).unwrap();
+        editor.app_mut().tools_mut().icons = false;
         let last = editor.frame(Vec::new());
         let mut desk = Desk { editor, last };
         desk.idle(4);
@@ -397,6 +398,7 @@ fn what_is_not_drawn_is_a_warning_and_a_level_without_a_start_is_seen_whole() {
     let project = OpenProject::open(folder.path()).unwrap();
     let layout = LayoutFile::none();
     let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), SIZE).unwrap();
+    editor.app_mut().tools_mut().icons = false;
     let last = editor.frame(Vec::new());
     let mut desk = Desk { editor, last };
     desk.idle(4);

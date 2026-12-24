@@ -9,7 +9,7 @@ use egui::{
     Layout as Flow, Margin, Popup, Rect, Response, Role, ScrollArea, Sense, StrokeKind, TextEdit,
     TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
-use tickora_project::{Author, Command, Type, Unit, Value};
+use tickora_project::{Author, Command, Edit, Type, Unit, Value};
 
 use crate::fields::{
     Entry, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
@@ -17,6 +17,7 @@ use crate::fields::{
 };
 use crate::look;
 use crate::open::OpenProject;
+use crate::selection::Selection;
 
 const LABEL_SHARE: f32 = 0.36;
 const SMALLEST_LABEL: f32 = 70.0;
@@ -174,21 +175,25 @@ impl Details {
             self.grant(project);
             context.request_repaint();
         }
-        match &mut self.held {
-            None => project.stop_preview(),
-            Some(held) => {
-                held.keep = false;
-                let value = Some(held.entry.value.clone());
-                let shown = edit(&held.target, &held.entry.slot, value).and_then(|edit| {
-                    project
-                        .preview(vec![edit])
-                        .map_err(|error| error.to_string())
-                });
-                if let Err(reason) = shown {
-                    self.refused = Some(reason);
-                }
+        if let Some(held) = &mut self.held {
+            held.keep = false;
+        }
+    }
+
+    pub(crate) fn preview(&mut self) -> Option<Vec<Edit>> {
+        let held = self.held.as_ref()?;
+        let value = Some(held.entry.value.clone());
+        match edit(&held.target, &held.entry.slot, value) {
+            Ok(edit) => Some(vec![edit]),
+            Err(reason) => {
+                self.refused = Some(reason);
+                None
             }
         }
+    }
+
+    pub(crate) fn refuse(&mut self, reason: String) {
+        self.refused = Some(reason);
     }
 
     fn stop_typing(&mut self, typing: Typing) {
@@ -217,8 +222,14 @@ impl Details {
         all
     }
 
-    pub(crate) fn show(&mut self, ui: &mut Ui, project: &OpenProject, target: &Target) -> bool {
-        let Some(level) = project.level() else {
+    pub(crate) fn show(
+        &mut self,
+        ui: &mut Ui,
+        project: &OpenProject,
+        selection: &Selection,
+    ) -> bool {
+        let level = project.source().map(|source| source.level);
+        let (Some(level), Some(target)) = (level, selection.main()) else {
             return false;
         };
         let Some(sections) = sections(level, project.project().kinds(), target) else {
@@ -237,6 +248,10 @@ impl Details {
             ui.strong(what);
             ui.weak(id);
         });
+        let chosen = selection.objects(level).count();
+        if chosen > 1 {
+            ui.weak(format!("{chosen} selected; a change here is for this one"));
+        }
         ScrollArea::vertical()
             .auto_shrink(false)
             .id_salt(target)

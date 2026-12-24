@@ -2,16 +2,22 @@
 
 pub mod app;
 pub mod canvas;
+mod deeds;
 pub mod details;
 mod dock;
 pub mod fields;
 pub mod flight;
+pub mod handles;
 pub mod layout;
 pub mod look;
 pub mod open;
 pub mod outliner;
+mod overlay;
 pub mod panel;
 pub mod picture;
+pub mod selection;
+pub mod sight;
+pub mod tools;
 pub mod view;
 
 use std::path::PathBuf;

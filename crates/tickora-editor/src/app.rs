@@ -4,8 +4,10 @@ use egui::{
     Modifiers, Panel as Bar, Ui, ViewportCommand,
 };
 use egui_dock::{DockArea, DockState};
+use tickora_project::{Author, Command};
 
 use crate::canvas::Graphics;
+use crate::deeds::{self, Deed};
 use crate::details::Details;
 use crate::dock::{self, Panels};
 use crate::fields::Target;
@@ -14,6 +16,8 @@ use crate::look;
 use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
+use crate::selection::Selection;
+use crate::tools::{Tool, Tools};
 use crate::view::View;
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
@@ -21,6 +25,10 @@ const SHIFT_COMMAND: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
 const SAVE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
 const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
 const REDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
+const COPY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::D);
+const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
+const DROP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::End);
+const COPIED_ASIDE_CM: f64 = 10.0;
 const REDO_TOO: KeyboardShortcut = KeyboardShortcut::new(SHIFT_COMMAND, Key::Z);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +36,9 @@ enum Act {
     Save,
     Undo,
     Redo,
+    Copy,
+    Delete,
+    Drop,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,7 +63,8 @@ pub struct EditorApp {
     view: View,
     outliner: Outliner,
     details: Details,
-    selected: Option<Target>,
+    selection: Selection,
+    tools: Tools,
     project: Option<OpenProject>,
     said: Option<Said>,
     leaving: Leaving,
@@ -72,7 +84,8 @@ impl EditorApp {
             view: View::default(),
             outliner: Outliner::default(),
             details: Details::default(),
-            selected: None,
+            selection: Selection::default(),
+            tools: Tools::default(),
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -89,16 +102,28 @@ impl EditorApp {
         self.view.forget_level();
         self.outliner.forget_level();
         self.details = Details::default();
-        self.selected = None;
+        self.selection = Selection::default();
         self
     }
 
     pub fn selected(&self) -> Option<&Target> {
-        self.selected.as_ref()
+        self.selection.main()
+    }
+
+    pub fn selection(&self) -> &Selection {
+        &self.selection
+    }
+
+    pub fn tools(&self) -> &Tools {
+        &self.tools
+    }
+
+    pub fn tools_mut(&mut self) -> &mut Tools {
+        &mut self.tools
     }
 
     pub fn select(&mut self, target: Option<Target>) {
-        self.selected = target;
+        self.selection = Selection::only(target);
     }
 
     pub fn view(&self) -> &View {
@@ -161,28 +186,69 @@ impl EditorApp {
                     view: &mut self.view,
                     outliner: &mut self.outliner,
                     details: &mut self.details,
-                    selected: &mut self.selected,
+                    selection: &mut self.selection,
+                    tools: &self.tools,
                     project: self.project.as_ref(),
                 },
             );
-        self.view.end(ui.ctx());
-        if let Some(project) = &mut self.project {
-            let before = project.revision();
-            self.details.end(ui.ctx(), project);
-            if project.revision() != before {
-                self.said = None;
-            }
-        }
+        self.view.end(ui.ctx(), &mut self.selection);
+        self.settle(ui.ctx());
         self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
     }
 
-    fn shortcut(&self, context: &Context) -> Option<Act> {
-        if self.leaving == Leaving::Asking || self.view.flying_speed().is_some() {
+    fn settle(&mut self, context: &Context) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        let before = (project.revision(), project.previews());
+        self.details.end(context, project);
+        if project.revision() != before.0 {
+            self.said = None;
+        }
+        if let Some(deed) = self.view.take_deed() {
+            self.said = run(project, deed).err().map(Said::Failed);
+        }
+        let shown = match self.view.dragged() {
+            Some(edits) => Some(edits).filter(|edits| !edits.is_empty()),
+            None => self.details.preview(),
+        };
+        match shown {
+            Some(edits) => {
+                if let Err(reason) = project.preview(edits) {
+                    self.details.refuse(reason.to_string());
+                }
+            }
+            None => project.stop_preview(),
+        }
+        if (project.revision(), project.previews()) != before {
+            context.request_repaint();
+        }
+    }
+
+    fn choose_tool(&mut self, context: &Context) {
+        context.input_mut(|input| {
+            for tool in Tool::ALL {
+                if input.consume_key(Modifiers::NONE, tool.key()) {
+                    self.tools.tool = tool;
+                }
+            }
+            if input.consume_key(Modifiers::NONE, Key::G) {
+                self.tools.icons = !self.tools.icons;
+            }
+        });
+    }
+
+    fn shortcut(&mut self, context: &Context) -> Option<Act> {
+        let busy = self.view.flying_speed().is_some() || self.view.is_dragging();
+        if self.leaving == Leaving::Asking || busy {
             return None;
         }
         let writing = context.text_edit_focused();
+        if !writing && self.project.is_some() {
+            self.choose_tool(context);
+        }
         context.input_mut(|input| {
             if input.consume_shortcut(&SAVE) {
                 Some(Act::Save)
@@ -192,6 +258,12 @@ impl EditorApp {
                 Some(Act::Redo)
             } else if input.consume_shortcut(&UNDO) {
                 Some(Act::Undo)
+            } else if input.consume_shortcut(&COPY) {
+                Some(Act::Copy)
+            } else if input.consume_shortcut(&DELETE) {
+                Some(Act::Delete)
+            } else if input.consume_shortcut(&DROP) {
+                Some(Act::Drop)
             } else {
                 None
             }
@@ -220,6 +292,38 @@ impl EditorApp {
             Act::Redo => project
                 .redo()
                 .map(|step| Said::Done(format!("Done again: {}", step.name()))),
+            Act::Copy | Act::Delete | Act::Drop => {
+                let Some(level) = project.level() else {
+                    return false;
+                };
+                let objects = deeds::chosen(&self.selection, level);
+                if objects.is_empty() {
+                    return false;
+                }
+                let mut selection = self.selection.clone();
+                let deed = match act {
+                    Act::Copy => {
+                        let place = self.tools.place;
+                        let aside = if place.on {
+                            place.step
+                        } else {
+                            COPIED_ASIDE_CM
+                        };
+                        let (deed, copies) = deeds::copy(&objects, level, aside);
+                        selection = copies;
+                        Ok(deed)
+                    }
+                    Act::Delete => Ok(deeds::delete(&objects)),
+                    _ => deeds::drop_to_floor(&objects, project),
+                };
+                match deed.and_then(|deed| run(project, deed)) {
+                    Ok(done) => {
+                        self.selection = selection;
+                        done.map(Said::Done)
+                    }
+                    Err(reason) => Some(Said::Failed(reason)),
+                }
+            }
         };
         self.said = said;
         !matches!(self.said, Some(Said::Failed(_)))
@@ -240,18 +344,28 @@ impl EditorApp {
                 Some(step) => Ok(format!("Redo: {}", step.name())),
                 None => Err("There is nothing to redo"),
             },
+            Act::Copy | Act::Delete | Act::Drop => {
+                let level = project.level().ok_or("No level is open")?;
+                match self.selection.objects(level).next() {
+                    Some(_) => Ok(name(act).to_string()),
+                    None => Err("Nothing is selected"),
+                }
+            }
         }
     }
 
     fn button(&self, ui: &mut Ui, act: Act, in_menu: bool) -> bool {
-        let (name, keys) = match act {
-            Act::Save => ("Save", SAVE),
-            Act::Undo => ("Undo", UNDO),
-            Act::Redo => ("Redo", REDO),
+        let keys = match act {
+            Act::Save => SAVE,
+            Act::Undo => UNDO,
+            Act::Redo => REDO,
+            Act::Copy => COPY,
+            Act::Delete => DELETE,
+            Act::Drop => DROP,
         };
         let keys = ui.ctx().format_shortcut(&keys);
         let can = self.can(act);
-        let mut button = Button::new(name);
+        let mut button = Button::new(name(act));
         if in_menu {
             button = button.shortcut_text(keys.clone());
         }
@@ -282,6 +396,12 @@ impl EditorApp {
                     });
                     ui.menu_button("Edit", |ui| {
                         for act in [Act::Undo, Act::Redo] {
+                            if self.button(ui, act, true) {
+                                chosen = Some(act);
+                            }
+                        }
+                        ui.separator();
+                        for act in [Act::Copy, Act::Delete, Act::Drop] {
                             if self.button(ui, act, true) {
                                 chosen = Some(act);
                             }
@@ -340,7 +460,7 @@ impl EditorApp {
         }
     }
 
-    fn toolbar(&self, ui: &mut Ui) -> Option<Act> {
+    fn toolbar(&mut self, ui: &mut Ui) -> Option<Act> {
         let mut pressed = None;
         Bar::top("toolbar")
             .exact_size(look::TOOLBAR_HEIGHT)
@@ -372,6 +492,8 @@ impl EditorApp {
                             }
                         }
                     }
+                    ui.separator();
+                    self.tools.show(ui);
                     ui.separator();
                     for name in ["Play", "Stop"] {
                         ui.add_enabled(false, Button::new(name))
@@ -418,6 +540,8 @@ impl EditorApp {
                         ui.colored_label(warn, problem);
                     } else if let Some(speed) = self.view.flying_speed() {
                         ui.weak(format!("Camera speed {:.1} m/s", speed / 100.0));
+                    } else if let Some(says) = self.view.says() {
+                        ui.label(says);
                     } else if let Some(reason) = self.details.refused() {
                         ui.colored_label(warn, format!("Not changed: {reason}"));
                     } else if let Some(Said::Failed(reason)) = &self.said {
@@ -477,6 +601,27 @@ impl EditorApp {
             self.file.keep(&self.seen);
         }
     }
+}
+
+fn name(act: Act) -> &'static str {
+    match act {
+        Act::Save => "Save",
+        Act::Undo => "Undo",
+        Act::Redo => "Redo",
+        Act::Copy => "Copy",
+        Act::Delete => "Delete",
+        Act::Drop => "Drop to Floor",
+    }
+}
+
+fn run(project: &mut OpenProject, deed: Deed) -> Result<Option<String>, String> {
+    let file = project.file().clone();
+    let commands = deed.edits.into_iter();
+    let commands = commands.map(|edit| Command::new(&file, edit)).collect();
+    project
+        .run(Author::Person, &deed.name, commands)
+        .map(|step| step.map(|step| step.name().to_string()))
+        .map_err(|refusal| refusal.error.to_string())
 }
 
 impl eframe::App for EditorApp {

@@ -3,14 +3,21 @@ use egui::{
     Color32, Context, CursorIcon, Id, Key, Mesh, PointerButton, Pos2, Rect, Response, Role, Sense,
     Shape, Ui, ViewportCommand, WidgetInfo, pos2,
 };
-use tickora_level::{Lens, start_camera};
-use tickora_project::Warning;
+use tickora_level::{Lens, LevelView, start_camera};
+use tickora_project::{Edit, Object, ObjectId, Warning};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{PerspectiveCamera, Rotator};
 
 use crate::canvas::{Canvas, Graphics};
+use crate::deeds::{self, Deed};
+use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
+use crate::handles::{Grip, Handle, Motion, can_be_sized};
 use crate::open::OpenProject;
+use crate::overlay::{self, Icon};
+use crate::selection::Selection;
+use crate::sight::Sight;
+use crate::tools::{Tool, Tools};
 
 pub const NAME: &str = "3D view";
 const FROM_A_CORNER: Rotator = Rotator {
@@ -32,6 +39,24 @@ struct Looked {
     pixels: (u32, u32),
 }
 
+struct Drag {
+    handle: Handle,
+    grip: Grip,
+    from: Pos2,
+    objects: Vec<Object>,
+    copying: bool,
+    motion: Motion,
+    edits: Vec<Edit>,
+    revision: u64,
+    before: Selection,
+}
+
+pub(crate) struct Desk<'a> {
+    pub project: &'a OpenProject,
+    pub selection: &'a mut Selection,
+    pub tools: &'a Tools,
+}
+
 #[derive(Default)]
 pub struct View {
     graphics: Option<Graphics>,
@@ -40,9 +65,44 @@ pub struct View {
     flying_from: Option<Pos2>,
     looked: Option<Looked>,
     problem: Option<String>,
-    warnings: Vec<Warning>,
+    level: Option<LevelView>,
+    icons: Vec<Icon>,
+    drag: Option<Drag>,
+    deed: Option<Deed>,
+    says: Option<String>,
     pictures: u64,
     place: Option<Rect>,
+}
+
+impl Drag {
+    fn pull(&mut self, sight: &Sight, to: Pos2, desk: &Desk) {
+        let kinds = desk.project.project().kinds();
+        let motion = self
+            .handle
+            .motion(sight, self.grip, self.from, to, desk.tools);
+        let Some(motion) = motion.filter(|motion| *motion != self.motion) else {
+            return;
+        };
+        self.motion = motion;
+        self.edits = self.handle.edits(motion, &self.objects, desk.tools, kinds);
+        if self.copying {
+            let made = self.objects.iter().cloned().map(Edit::Create);
+            self.edits = made.chain(std::mem::take(&mut self.edits)).collect();
+        }
+    }
+
+    fn deed(self) -> Deed {
+        let does = match (self.copying, self.motion) {
+            (true, _) => "Copy",
+            (false, Motion::Spin { .. }) => "Turn",
+            (false, Motion::Grow(_) | Motion::Stretch { .. }) => "Size",
+            (false, Motion::Still | Motion::Slide(_)) => "Move",
+        };
+        Deed {
+            name: deeds::named(does, &self.objects),
+            edits: self.edits,
+        }
+    }
 }
 
 impl View {
@@ -74,27 +134,58 @@ impl View {
     }
 
     pub fn warnings(&self) -> &[Warning] {
-        &self.warnings
+        self.level.as_ref().map_or(&[], LevelView::warnings)
+    }
+
+    pub fn sight(&self) -> Option<Sight> {
+        let lens = *self.level.as_ref()?.lens();
+        self.place.map(|place| Sight { lens, place })
+    }
+
+    pub fn icons(&self) -> impl Iterator<Item = &ObjectId> {
+        self.icons.iter().map(|icon| &icon.id)
+    }
+
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
+    pub fn says(&self) -> Option<&str> {
+        self.says.as_deref()
+    }
+
+    pub(crate) fn dragged(&self) -> Option<Vec<Edit>> {
+        self.drag.as_ref().map(|drag| drag.edits.clone())
+    }
+
+    pub(crate) fn take_deed(&mut self) -> Option<Deed> {
+        self.deed.take()
     }
 
     pub(crate) fn forget_level(&mut self) {
         self.fly = None;
         self.looked = None;
         self.problem = None;
-        self.warnings.clear();
+        self.level = None;
+        self.icons.clear();
+        self.drag = None;
+        self.deed = None;
     }
 
     pub(crate) fn begin(&mut self) {
         self.place = None;
+        self.says = None;
     }
 
-    pub(crate) fn end(&mut self, context: &Context) {
+    pub(crate) fn end(&mut self, context: &Context, selection: &mut Selection) {
         if self.place.is_none() {
             self.land(context);
+            self.let_go(selection);
         }
     }
 
-    pub(crate) fn show(&mut self, ui: &mut Ui, project: &OpenProject) {
+    pub(crate) fn show(&mut self, ui: &mut Ui, desk: &mut Desk) {
+        let project = desk.project;
         let scale = ui.pixels_per_point();
         let place = whole_pixels(ui.max_rect().intersect(ui.clip_rect()), scale);
         let pixels = (place.size() * scale).round();
@@ -119,6 +210,7 @@ impl View {
                 let mut picture = Mesh::with_texture(canvas.texture());
                 picture.add_rect_with_uv(place, WHOLE_PICTURE, Color32::WHITE);
                 ui.painter().add(Shape::mesh(picture));
+                self.handle(ui, &response, desk);
             }
             (None, None) => {}
         }
@@ -138,6 +230,8 @@ impl View {
             return;
         }
         self.looked = Some(wanted);
+        self.level = None;
+        self.icons.clear();
         self.problem = self.draw(project, wanted).err();
     }
 
@@ -149,7 +243,9 @@ impl View {
         }
         if let Some(canvas) = &mut self.canvas {
             canvas.resize(wanted.pixels)?;
-            self.warnings = canvas.draw(source, wanted.camera)?.warnings().to_vec();
+            let level = canvas.draw(source, wanted.camera)?;
+            self.icons = overlay::icons(&level);
+            self.level = Some(level);
             self.pictures += 1;
         }
         Ok(())
@@ -167,6 +263,7 @@ impl View {
         if self.flying_from.is_some() && !held {
             self.land(context);
         } else if self.flying_from.is_none()
+            && self.drag.is_none()
             && held
             && pressed
             && response.is_pointer_button_down_on()
@@ -179,7 +276,7 @@ impl View {
         };
         let wheel = context.input(|input| f64::from(input.smooth_scroll_delta().y));
         if self.flying_from.is_none() {
-            if wheel != 0.0 && response.contains_pointer() {
+            if wheel != 0.0 && self.drag.is_none() && response.contains_pointer() {
                 fly.roll_wheel(wheel);
             }
             return;
@@ -201,6 +298,146 @@ impl View {
         if push != Push::default() {
             fly.fly(push, f64::from(seconds));
             context.request_repaint();
+        }
+    }
+
+    fn handle(&mut self, ui: &Ui, response: &Response, desk: &mut Desk) {
+        let project = desk.project;
+        let (Some(sight), Some(source)) = (self.sight(), project.source()) else {
+            return;
+        };
+        let kinds = project.project().kinds();
+        self.keep_dragging(ui, &sight, desk);
+        let mut hot = self.drag.as_ref().map(|drag| drag.grip);
+        if self.drag.is_none() && self.flying_from.is_none() {
+            hot = self.press(ui, response, &sight, desk);
+        }
+        let objects: Vec<&Object> = desk.selection.objects(source.level).collect();
+        let handle = match &self.drag {
+            Some(drag) => Some(drag.handle.moved(drag.motion)),
+            None => Handle::of(&objects, desk.tools, kinds),
+        };
+        let painter = ui.painter().with_clip_rect(sight.place);
+        if desk.tools.icons {
+            overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
+        }
+        overlay::draw_boxes(&painter, &sight, source, objects.iter().copied());
+        if let Some(handle) = &handle {
+            handle.draw(&sight, &painter, hot, self.drag.is_some());
+        }
+        self.says = match (&self.drag, objects.last()) {
+            (Some(drag), main) => Some(drag.handle.says(drag.motion, main.copied(), kinds)),
+            (None, Some(main))
+                if desk.tools.tool == Tool::Size
+                    && !objects.iter().any(|object| can_be_sized(object, kinds)) =>
+            {
+                Some(format!("{} has no size to change", shown_name(main)))
+            }
+            _ => None,
+        }
+        .filter(|says| !says.is_empty());
+    }
+
+    fn keep_dragging(&mut self, ui: &Ui, sight: &Sight, desk: &mut Desk) {
+        let Some(drag) = &mut self.drag else {
+            return;
+        };
+        let (down, at, escaped) = ui.input(|input| {
+            (
+                input.pointer.primary_down() && input.focused,
+                input.pointer.latest_pos(),
+                input.key_pressed(Key::Escape),
+            )
+        });
+        if escaped || drag.revision != desk.project.revision() {
+            self.let_go(desk.selection);
+            return;
+        }
+        if let Some(at) = at {
+            drag.pull(sight, at, desk);
+        }
+        if !down && let Some(drag) = self.drag.take() {
+            if drag.motion == Motion::Still {
+                *desk.selection = drag.before;
+            } else {
+                self.deed = Some(drag.deed());
+            }
+        }
+    }
+
+    fn press(
+        &mut self,
+        ui: &Ui,
+        response: &Response,
+        sight: &Sight,
+        desk: &mut Desk,
+    ) -> Option<Grip> {
+        let project = desk.project;
+        let level = project.level()?;
+        let kinds = project.project().kinds();
+        let objects = deeds::chosen(desk.selection, level);
+        let borrowed: Vec<&Object> = objects.iter().collect();
+        let handle = Handle::of(&borrowed, desk.tools, kinds);
+        let grip_at = |at: Pos2| {
+            let handle = handle.as_ref()?;
+            Some((*handle, handle.grip_at(sight, at)?))
+        };
+        let (pressed, origin, modifiers) = ui.input(|input| {
+            (
+                input.pointer.primary_pressed(),
+                input.pointer.press_origin(),
+                input.modifiers,
+            )
+        });
+        if pressed && response.is_pointer_button_down_on() {
+            response.request_focus();
+        }
+        if response.drag_started_by(PointerButton::Primary)
+            && let Some(from) = origin
+            && let Some((handle, grip)) = grip_at(from)
+        {
+            let before = desk.selection.clone();
+            let copying = modifiers.alt;
+            let objects = if copying {
+                deeds::copies(&objects, level)
+            } else {
+                objects
+            };
+            if copying {
+                *desk.selection = Selection::of(objects.iter().map(|copy| copy.id().clone()));
+            }
+            self.drag = Some(Drag {
+                handle,
+                grip,
+                from,
+                objects,
+                copying,
+                motion: Motion::Still,
+                edits: Vec::new(),
+                revision: desk.project.revision(),
+                before,
+            });
+            self.keep_dragging(ui, sight, desk);
+            return Some(grip);
+        }
+        let at = response.interact_pointer_pos().or(response.hover_pos())?;
+        let hot = grip_at(at).map(|(_, grip)| grip);
+        if hot.is_none() && response.clicked_by(PointerButton::Primary) {
+            let found = self.level.as_ref()?.object_at(sight.pixel(at));
+            let target = found.map(Target::Object);
+            match target {
+                Some(target) if modifiers.command => desk.selection.toggle(target),
+                Some(target) if modifiers.shift => desk.selection.add(target),
+                None if modifiers.command || modifiers.shift => {}
+                target => *desk.selection = Selection::only(target),
+            }
+        }
+        hot
+    }
+
+    fn let_go(&mut self, selection: &mut Selection) {
+        if let Some(drag) = self.drag.take() {
+            *selection = drag.before;
         }
     }
 
