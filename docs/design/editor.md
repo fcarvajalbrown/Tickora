@@ -283,7 +283,7 @@ Listed only; none is written or changed here.
 
 ## What I could not check
 
-- The editor has been drawn without a window only; no real window has been opened yet. So holding the mouse while flying is not tried either.
+- The editor has been drawn without a window only; no real window has been opened yet. So holding the mouse while flying or playing, and sound during Play, are not tried either.
 - How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
 - The inside of an HPL3 map file from Rebirth or The Bunker. What is written under "How HPL3 stores a map" comes from SOMA's editor, a public tool that writes its files, and forum posts.
 - UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.

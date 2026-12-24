@@ -6,6 +6,7 @@ use starter_game::layout::{CREATURE, DOOR, EXIT, OPEN_DOOR, START, parse};
 use starter_game::level::{Plan, open};
 use starter_game::parts::{Door, Lamp, Outcome};
 use starter_game::tuning::{LAMP_STARTS_WITH_SECONDS, TICKS_PER_SECOND};
+use tickora_app::Place;
 use tickora_audio::component::audio_rng;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::noise::Location;
@@ -72,7 +73,7 @@ fn small_cellar() -> Cellar {
 
 #[test]
 fn the_layout_can_be_won_and_the_door_is_in_the_way() {
-    let mut grid = open(Some("cellar")).unwrap().grid;
+    let mut grid = open(Place::named("cellar")).unwrap().grid;
     let tile = |mark: &str| grid.marked(mark)[0];
     let (start, creature, door, exit) = (tile(START), tile(CREATURE), tile(DOOR), tile(EXIT));
     assert!(

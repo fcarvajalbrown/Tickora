@@ -19,6 +19,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 11 | Works on Windows and the graphics card, and its done check passes. Not finished: three faults are caught by no test and eight were not tried, see "Next step". Not run on Linux or WARP, and never in a real window |
 | 12 | Done on Windows and the graphics card: a game runs without a window of its own, levels are named starts. Not run on Linux or WARP; the changed game window was never opened |
 | 13 | Done on Windows and the graphics card: the starter reads its cellar from a level file, and an empty room is its second level. Not run on Linux or WARP, and never in a real window |
+| 14 | STATE14 |
 
 ## Step 1: what is there
 
@@ -219,6 +220,20 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - After that run one test was added to `crates/tickora-editor/tests/content.rs`. That file was run again, 9 of 9, and rustfmt is clean; clippy and the workspace were not run again.
 - All 13 mine scenarios, `lighting` and `arena` pass, `mine-look`, `mine-look-monster` and `lighting` with their stored pictures among them; the two `arena-wrong-*.fail` files fail as they should. The starter's `win.json` and `lose.json` end with `10822267129859232627` and `4760525334845555186`, as before.
 
+## Step 14: what is there
+
+- `src/game.rs`: `LinkedGame::new::<G>(home)` is a game linked into its editor, `Guest` is `Running<G>` without its type, and `guarded` runs a call and turns a panic into its words and its line of code.
+- `src/play.rs`: one Play. `step` runs at the start of every frame of the editor: it hands over the events, removes from egui what the game took, and calls `Running::frame` with the time since the last frame. `show` draws the game into a `Canvas` of its own, so the level's picture and camera stay.
+- `src/keys.rs` turns egui's keys into winit's. egui keeps left and right Shift apart. egui turns Ctrl+C, Ctrl+X and Ctrl+V into copy, cut and paste, so a game in the editor does not see C, X or V while Ctrl is held.
+- `src/command.rs` is the command line, before in `main.rs`. `tickora_editor::run::<G>(home)` starts the editor of a game, and opens that game when no folder is named.
+- **The level is handed over as a folder.** `ProjectFolder::write_copy` writes `tickora.json` and all levels as they are now to `work/editor/play/<number>`; `Options::project` and `--project FOLDER` tell a game with `HAS_PROJECT` to read there. `Game::starts`, `sim_at` and `level` now get a `Place` or the folder. The recording `session.tkil` lies beside the levels, so it can be replayed after the level has changed. Models still come from the game's own `assets/`.
+- The starter has the feature `editor` with `src/bin/starter-game-editor.rs` and `tests/editor.rs`, and `cargo editor` in `.cargo/config.toml`. `tickora-new` copies and renames them. The workspace run does not build them, so CI has a step for it.
+- `Renderer::submit_with_overlay` is `submit3` with the game's text on top. `Canvas` now frees its texture in egui when it is dropped.
+- Sound is opened only by `with_sound`, which only the real window calls. `Screenless` never does; a test counts how often the game is asked for its sound.
+- `Screenless::set_frame_seconds`: with the usual 0.1 s each frame reaches the limit of 5 ticks, and a clock running twice as fast went unnoticed.
+FAULTS
+- Not tested: that the texture is freed, the seed from the clock in the button (only that it plays), a physical key that differs from its letter.
+
 ## Open
 
 - **Kinds of a game:** the tools know only the engine's kinds. The starter needs no others. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -242,7 +257,9 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - **Snapping, axes, icons, grid and unlit** go back to their defaults when the editor starts; they are not in the layout file.
 - **The Outliner has no eye to hide an object,** though `Source::hidden` in `tickora-level` can. Dragging an object into a folder is not possible; the folder is typed in Details.
 
-- **For steps 14 and 15:** a start is only a name, and the game finds its level itself. Play must begin from the level as it is now, saved or not, so the editor needs a way to hand over the text. Two ways: write the level to a folder under `work/editor/` and tell the game that folder through `Options`, or give `sim_at` and `level` the text. The first also serves the separate window of step 15.
+- **After step 14:** changes to the level while playing show at the next Play. The design wants looks at once and rules by replaying to the same tick; no step has that yet.
+- **A game that never returns from a tick** freezes the editor; step 15's window is the way round.
+- **For step 15:** give the second process `--project` with the folder of `Play::begin`, `--start` and `--seed`.
 - `Game::new` cannot fail, so `sim_at` runs once before it to give an error in words. A named level is therefore built twice.
 - The tool server's games (`tickora_mcp::Playable`) start from a seed only. A scenario on a named level needs the same there.
 - A game that puts a new `Stage` in place, as the mine's `begin_at` does, loses the level's mark; the mine has none.
