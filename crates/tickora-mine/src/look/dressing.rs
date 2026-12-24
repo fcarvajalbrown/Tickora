@@ -23,6 +23,7 @@ const CHALK_STEP_CM: f64 = 10.5;
 const CHALK_ARROW_CM: f64 = 15.0;
 const ROW_GALLERIES_FROM: i32 = 20;
 const WRECK_SHIFT_CM: [f64; 2] = [-43.0, -4.0];
+const NEAR_THE_VAULT_ROW: i32 = 18;
 const WRECK_YAW: f64 = 225.0;
 
 const NORTH: usize = 0;
@@ -342,7 +343,7 @@ impl Plan<'_> {
                 }
                 let chance = salted(tile, side, 1);
                 let mut cover = match chance % 30 {
-                    0..5 if timbered => Cover::Alcove,
+                    0..5 if timbered && tile.row < NEAR_THE_VAULT_ROW => Cover::Alcove,
                     5..12 if timbered => Cover::Planks,
                     12..17 => Cover::Rubble,
                     17..19 if timbered => Cover::Stub,

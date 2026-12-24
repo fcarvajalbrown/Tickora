@@ -5,10 +5,11 @@ use tickora_render::{Fog, Image, Mesh, MeshInstance, PointLight, Rotator};
 
 use super::gallery::{Normals, VAULT_CROWN_CM};
 use super::{Eye, Frame, tile_under};
-use crate::grid::{Grid, Tile};
+use crate::grid::{DOOR, Grid, Tile};
 use crate::power::DOOR_TUNING;
 
 pub(super) const SKY: [u8; 4] = [27, 32, 42, 255];
+const DOOR_MARGIN_TILES: f64 = 1.5;
 const DUSK: [f32; 3] = [0.052, 0.062, 0.080];
 const DUSK_FOG: Fog = Fog {
     start: 900.0,
@@ -232,6 +233,9 @@ pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
     if grid.way_down().is_none() {
         return false;
     }
+    if past_the_shed_door(grid, eye, tile) {
+        return true;
+    }
     let size = f64::from(grid.tile_cm());
     let near = f64::from(grid.origin_row() - tile.row) * size;
     let far = near + size;
@@ -258,6 +262,17 @@ pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
         return over_the_landing >= under_the_arch.min(under_the_vault);
     }
     false
+}
+
+fn past_the_shed_door(grid: &Grid, eye: Eye, tile: Tile) -> bool {
+    let size = f64::from(grid.tile_cm());
+    grid.on_surface(tile)
+        && grid.marked(DOOR).iter().any(|door| {
+            let at = grid.centre(*door);
+            let along = (eye.location[0] - at.x.to_f64()).abs() / size;
+            let across = (at.y.to_f64() - eye.location[1]) / size;
+            tile.column > door.column && across > 0.0 && along > across + DOOR_MARGIN_TILES
+        })
 }
 
 pub(super) fn daylight(eye: Eye) -> f32 {
@@ -370,6 +385,19 @@ impl Frame<'_> {
 mod tests {
     use super::*;
     use crate::look::eye_at;
+
+    #[test]
+    fn the_lamp_room_is_drawn_only_from_where_its_door_can_show_it() {
+        let grid = Grid::mine();
+        let room = Tile::new(29, 5);
+        let from = |row, column| eye_at(&grid, (row, column), 150.0, 0.0);
+        assert!(hidden(&grid, from(24.0, 2.62), room));
+        assert!(hidden(&grid, from(26.9, 3.0), room));
+        assert!(!hidden(&grid, from(28.0, 3.0), room));
+        assert!(!hidden(&grid, from(30.0, 3.0), room));
+        assert!(!hidden(&grid, from(30.0, 5.0), room));
+        assert!(!hidden(&grid, from(24.0, 2.62), Tile::new(29, 3)));
+    }
 
     #[test]
     fn the_shed_and_the_gallery_are_drawn_from_the_stair_and_not_from_each_other() {
