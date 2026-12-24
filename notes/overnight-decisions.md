@@ -357,7 +357,7 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **GPL version 3 only,** so a later version applies only if he says so. Reverse: `LICENSING.md` and the crates' `license` line.
 - **The coal mine, the name and the logo are all rights reserved,** because he plans to sell a game grown from the mine. Reverse: `LICENSING.md`.
 - **The undo list and the ray and triangle test of the editor are our own code now.** The first versions followed Frictional's GPL code, which cannot go under the small studio or paid licence.
-- **The spot shadow filter in `crates/tickora-render/src/light.rs` still has to be written again** from published methods, because it follows the shader files shipped with The Bunker. Check the pictures after.
+- **The spot shadow filter in `crates/tickora-render/src/light.rs` is our own code now,** written from published methods with bias numbers from our own measurement (`docs/design/phase-8-shadows-specular.md`). The goldens with spot shadows still have to be recorded again. Reverse: revert the commit `feat(render): filter spot shadows with our own percentage-closer filter and measured bias`.
 
 ## Editor, for Felipe to confirm
 
