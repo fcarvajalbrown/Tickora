@@ -40,7 +40,7 @@ fn command(program: &Path, handover: &Handover, seed: u64, shown: Shown) -> Comm
         .arg("--start")
         .arg(&handover.start)
         .arg("--seed")
-        .arg((seed + 1).to_string())
+        .arg(seed.to_string())
         .arg("--record")
         .arg(handover.folder.join(SESSION))
         .arg("--until-input-ends");
