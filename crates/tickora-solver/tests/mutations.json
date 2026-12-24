@@ -814,5 +814,107 @@
     "file": "src/contact_solver/prepare.rs",
     "old": "body_a.index == NULL_INDEX || body_b.index == NULL_INDEX",
     "new": "body_a.index == NULL_INDEX && body_b.index == NULL_INDEX"
+  },
+  {
+    "name": "step 17 a missed cast names triangle -1",
+    "file": "src/height_field/cast.rs",
+    "old": "        triangle_index: 0,\n",
+    "new": "        triangle_index: -1,\n"
+  },
+  {
+    "name": "step 17 the walk compares its own fraction",
+    "file": "src/height_field/cast.rs",
+    "old": "grid_fraction_offset + next_fraction_z * grid_fraction_scale",
+    "new": "next_fraction_z"
+  },
+  {
+    "name": "step 17 cells are culled at the leading corner",
+    "file": "src/height_field/cast.rs",
+    "old": "    let center_start = clamped_start;\n    let center_end = add(clamped_start, clamped_delta);\n",
+    "new": "    let lead = Vec3 { x: shape_extents.x, y: fix!(0.0), z: shape_extents.z };\n    let center_start = add(clamped_start, lead);\n    let center_end = add(center_start, clamped_delta);\n"
+  },
+  {
+    "name": "step 17 a cast ignores the winding",
+    "file": "src/height_field/cast.rs",
+    "old": "                if clockwise {",
+    "new": "                if clockwise && false {"
+  },
+  {
+    "name": "step 17 a cast drops the choice to encroach",
+    "file": "src/height_field/cast.rs",
+    "old": "can_encroach: input.can_encroach",
+    "new": "can_encroach: false"
+  },
+  {
+    "name": "step 17 a cast hits the back of the second triangle",
+    "file": "src/height_field/cast.rs",
+    "old": "signed_volume(point21, point22, point12, shape_start);\n\n                        if signed_volume >= fix!(0.0) {",
+    "new": "signed_volume(point21, point22, point12, shape_start);\n\n                        if signed_volume >= fix!(0.0) || true {"
+  },
+  {
+    "name": "step 17 a wide shape keeps to one row",
+    "file": "src/height_field/cast.rs",
+    "old": "            if shape_extents.z == fix!(0.0) {",
+    "new": "            if shape_extents.z >= fix!(0.0) {"
+  },
+  {
+    "name": "step 17 heights are rounded to sixteen bits",
+    "file": "src/height_field/create.rs",
+    "old": ".trunc_to_int() as u16",
+    "new": ".round_to_int() as u16"
+  },
+  {
+    "name": "step 17 the box takes the heights as given",
+    "file": "src/height_field/create.rs",
+    "old": "upper_height_bound = max_float(upper_height_bound, clamped_height)",
+    "new": "upper_height_bound = max_float(upper_height_bound, data.heights[i])"
+  },
+  {
+    "name": "step 17 a mover stops at its back",
+    "file": "src/height_field/query.rs",
+    "old": "signed_volume(point22, point12, point21, center);\n\n                if signed_volume >= fix!(0.0) {",
+    "new": "signed_volume(point22, point12, point21, center);\n\n                if signed_volume <= fix!(0.0) {"
+  },
+  {
+    "name": "step 17 a query of a clockwise field goes on when told to stop",
+    "file": "src/height_field/query.rs",
+    "old": "                    if !fcn(point22, point21, point12, triangle_index + 1) {\n                        return;\n                    }\n",
+    "new": "                    fcn(point22, point21, point12, triangle_index + 1);\n"
+  },
+  {
+    "name": "step 17 turned triangles keep their marks",
+    "file": "src/height_field/triangle.rs",
+    "old": "        flags |= edge1_bits << 2;\n        flags |= edge3_bits >> 2;\n",
+    "new": "        flags |= edge1_bits;\n        flags |= edge3_bits;\n"
+  },
+  {
+    "name": "step 17 a wave has its frequencies the other way",
+    "file": "src/height_field/factory.rs",
+    "old": "fix!(2.0) * PI * row_frequency",
+    "new": "fix!(2.0) * PI * column_frequency"
+  },
+  {
+    "name": "step 17 a file of no cells is read",
+    "file": "src/height_field/factory.rs",
+    "old": "    if count_x < 2 || count_z < 2 {",
+    "new": "    if count_x == 0 || count_z == 0 {"
+  },
+  {
+    "name": "step 17 the left cell is judged by the wrong corner",
+    "file": "src/height_field/create.rs",
+    "old": "let separation = plane_separation(plane1, vs[2]);",
+    "new": "let separation = plane_separation(plane1, vs[0]);"
+  },
+  {
+    "name": "step 17 the lower cell is judged by the wrong corner",
+    "file": "src/height_field/create.rs",
+    "old": "let separation = plane_separation(plane2, vs[1]);",
+    "new": "let separation = plane_separation(plane2, vs[2]);"
+  },
+  {
+    "name": "step 17 marks look at holes",
+    "file": "src/height_field/create.rs",
+    "old": "hf.material_indices[right_cell_index] != HEIGHT_FIELD_HOLE",
+    "new": "hf.material_indices[right_cell_index] != 0xFE"
   }
 ]
