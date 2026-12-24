@@ -7,9 +7,10 @@ use crate::events::BodyMoveEvent;
 use crate::id::BodyId;
 use crate::inverse::{Inverse, inv_mul_mv, inv_mul_sv, world_inverse_inertia};
 use crate::math_functions::{
-    Matrix3, QUAT_IDENTITY, VEC3_ZERO, Vec3, aabb_contains, aabb_inflate, abs, add, dot,
-    integrate_rotation, inv_rotate_vector, is_valid_vec3, length, max_float, modified_cross,
-    mul_add, mul_quat, mul_sv, neg, normalize_quat, offset_pos, rotate_vector, solve3, sub,
+    Matrix3, QUAT_IDENTITY, VEC3_ZERO, Vec3, aabb_contains, aabb_inflate, abs, add,
+    integrate_rotation, inv_rotate_vector, is_faster_than, is_valid_vec3, length, max_float,
+    modified_cross, mul_add, mul_quat, mul_sv, neg, normalize_quat, offset_pos, rotate_vector,
+    solve3, sub,
 };
 use crate::solver_set::AWAKE_SET;
 use crate::types::BodyType;
@@ -111,8 +112,6 @@ pub(super) fn integrate_positions(world: &mut World, context: &StepContext) {
     let h = context.h;
     let max_linear_speed = context.max_linear_velocity;
     let max_angular_speed = MAX_ROTATION * context.inv_dt;
-    let max_linear_speed_squared = max_linear_speed * max_linear_speed;
-    let max_angular_speed_squared = max_angular_speed * max_angular_speed;
 
     let states = &mut world.solver_sets[AWAKE_SET as usize].body_states;
 
@@ -139,13 +138,13 @@ pub(super) fn integrate_positions(world: &mut World, context: &StepContext) {
             w.z = fix!(0.0);
         }
 
-        if dot(v, v) > max_linear_speed_squared {
+        if is_faster_than(v, max_linear_speed) {
             let ratio = max_linear_speed / length(v);
             v = mul_sv(ratio, v);
             state.flags |= body_flags::IS_SPEED_CAPPED;
         }
 
-        if dot(w, w) > max_angular_speed_squared
+        if is_faster_than(w, max_angular_speed)
             && (state.flags & body_flags::ALLOW_FAST_ROTATION) == 0
         {
             let ratio = max_angular_speed / length(w);

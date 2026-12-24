@@ -97,7 +97,7 @@ Two crates and not one, because the port must stay comparable with its source wh
 
 ## How each step is proved
 
-The port is held against two things. `tools/compare_box3d` runs the frozen C and the solver on the same seeded inputs and names the first value that differs. It covers distance, casts, time of impact, hulls, contacts, level meshes, height fields and whole worlds, needs the C sources and a compiler, and is not part of CI. `tests/box3d.rs` keeps some of its cases with the results of the C, so CI holds those. Besides, `fixed3d` keeps expected results in its own tests:
+The port is held against two things. `tools/compare_box3d` runs the frozen C and the solver on the same seeded inputs and names the first value that differs. It covers distance, casts, time of impact, hulls, contacts, level meshes, height fields and whole worlds, needs the C sources and a compiler, and is not part of CI. A world that differs is run again on a C whose speed limit cannot wrap, our one deliberate change to results; if it is then equal, it is counted apart. `tests/box3d.rs` keeps some of its cases with the results of the C, so CI holds those. Besides, `fixed3d` keeps expected results in its own tests:
 
 | Stored result | Where | Needs steps | What it proves |
 | --- | --- | --- | --- |

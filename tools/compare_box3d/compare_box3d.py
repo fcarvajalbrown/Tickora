@@ -38,6 +38,14 @@ QUICK = {
 FULL_TIMES = 10
 BATCH = 3000
 WORLD_BATCH = 25
+LIMIT_FILE = "solver.c"
+LIMIT_CHANGES = tuple(
+    (
+        f"b3Dot( {speed}, {speed} ) > {limit}Squared",
+        f"(unsigned __int128)( ( b3DotRaw( {speed}, {speed} ) + 32768 ) >> 16 ) > (unsigned __int128)( ( (__int128){limit} * {limit} + 32768 ) >> 16 )",
+    )
+    for speed, limit in (("v", "maxLinearSpeed"), ("w", "maxAngularSpeed"))
+)
 STORED_SEED = 1
 STORED = {
     "distance": range(12),
@@ -240,14 +248,23 @@ def run_checked(command, what, **settings):
     return done.stdout
 
 
-def build_reference(sources, compiler, build, jobs, asserts):
+def widen_limit(text):
+    for old, new in LIMIT_CHANGES:
+        if text.count(old) != 1:
+            raise Missing(f"{LIMIT_FILE} of the C holds {old!r} {text.count(old)} times, not once")
+        text = text.replace(old, new)
+    return text
+
+
+def build_reference(sources, compiler, build, jobs, asserts, wide_limit=False):
     environment = {**os.environ, "PATH": f"{Path(compiler).parent}{os.pathsep}{os.environ.get('PATH', '')}"}
     version = run_checked([compiler, "--version"], "asking the C compiler for its version", env=environment).splitlines()[0]
     program = TOOL / "reference.c"
     flags = FLAGS if asserts else (*FLAGS, RELEASE_FLAG)
     fixed = sources / "extern" / "fixed"
     recipe = json.dumps([version, flags, port_box3d.tree_hash(sources / "src"), port_box3d.tree_hash(sources / "include"), port_box3d.tree_hash(fixed)])
-    digest = hashlib.sha256(recipe.encode() + program.read_bytes()).hexdigest()[:16]
+    changes = json.dumps(LIMIT_CHANGES) if wide_limit else ""
+    digest = hashlib.sha256(recipe.encode() + program.read_bytes() + changes.encode()).hexdigest()[:16]
     folder = build / f"c-{digest}"
     result = folder / f"reference{'.exe' if os.name == 'nt' else ''}"
     if result.is_file():
@@ -258,6 +275,10 @@ def build_reference(sources, compiler, build, jobs, asserts):
     units = [(path, []) for path in sorted((sources / "src").glob("*.c"))]
     units += [(path, plumbing) for path in sorted((fixed / "src").glob("*.c"))]
     units.append((program, []))
+    if wide_limit:
+        changed = folder / LIMIT_FILE
+        changed.write_text(widen_limit((sources / "src" / LIMIT_FILE).read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+        units = [(changed if path == sources / "src" / LIMIT_FILE else path, extra) for path, extra in units]
 
     def compile_one(unit):
         path, extra = unit
@@ -354,12 +375,18 @@ class Report:
         self.suite = suite
         self.done = 0
         self.different = []
+        self.limited = []
         self.stopped = []
         self.refused = []
         self.sunk = {"C": [0, 0], "Rust": [0, 0]}
 
 
-def compare_suite(programs, suite, indices, options, folder):
+def equal_with_wide_limit(programs, wide_limit, case, folder, timeout):
+    (left, left_end), (right, right_end) = run_both((wide_limit, programs[1]), [case], folder, timeout)
+    return not left_end and not right_end and left == right
+
+
+def compare_suite(programs, suite, indices, options, folder, wide_limit=None):
     report = Report(suite)
     size = WORLD_BATCH if suite in cases.WORLDS else BATCH
     waiting = list(indices)
@@ -373,7 +400,11 @@ def compare_suite(programs, suite, indices, options, folder):
             if suite == "capsule-piles":
                 for side, values in (("C", one), ("Rust", two)):
                     report.sunk[side] = [total + more for total, more in zip(report.sunk[side], low_capsules(case, values))]
-            if one != two:
+            if one == two:
+                continue
+            if wide_limit and suite in cases.WORLDS and equal_with_wide_limit(programs, wide_limit, case, folder, options.timeout):
+                report.limited.append(index)
+            else:
                 if len(report.different) < options.show:
                     print(f"  {suite} case {index}: {describe(names_of(suite, case, one), one, two)}")
                     if suite in cases.WORLDS:
@@ -395,6 +426,8 @@ def compare_suite(programs, suite, indices, options, folder):
 
 def summary(report):
     line = f"{report.suite}: {report.done} compared, {len(report.different)} differ"
+    if report.limited:
+        line += f", {len(report.limited)} equal only when the speed limit of the C cannot wrap"
     if report.refused:
         line += f", {len(report.refused)} stopped the C where Rust gives no hull"
     if report.stopped:
@@ -468,6 +501,7 @@ def compare(options):
     build = (options.build or checkout / "target" / "compare_box3d").resolve()
     reference, version = build_reference(sources, compiler, build, options.jobs, options.asserts)
     print(f"C: {sources}, {version}")
+    wide_limit, _ = build_reference(sources, compiler, build, options.jobs, options.asserts, wide_limit=True)
     port = build_port(checkout, options.jobs, options.debug)
     print(f"Rust: {port}", flush=True)
     programs = ([str(reference)], [str(port)])
@@ -484,7 +518,7 @@ def compare(options):
         for suite, count in counts.items():
             start = time.monotonic()
             indices = range(count) if options.case is None else [options.case]
-            reports.append(compare_suite(programs, suite, indices, options, folder))
+            reports.append(compare_suite(programs, suite, indices, options, folder, [str(wide_limit)]))
             print(f"{summary(reports[-1])} ({time.monotonic() - start:.0f} s)", flush=True)
     finally:
         shutil.rmtree(folder, ignore_errors=True)

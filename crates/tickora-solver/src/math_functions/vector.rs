@@ -55,6 +55,11 @@ pub fn dot(a: Vec3, b: Vec3) -> Real {
     real_from_dot_raw(dot_raw(a, b))
 }
 
+pub fn is_faster_than(v: Vec3, limit: Real) -> bool {
+    let limit = limit.raw() as i128;
+    round_product(dot_raw(v, v)) as u128 > round_product(limit * limit) as u128
+}
+
 pub fn length(v: Vec3) -> Real {
     real_from_length(isqrt_u128(dot_raw(v, v) as u128))
 }

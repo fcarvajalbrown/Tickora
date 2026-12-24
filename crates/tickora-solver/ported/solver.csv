@@ -4,7 +4,7 @@ solver/continuous::make_relative_sweep,b3MakeRelativeSweep,,same
 solver/continuous::query_tree_shape_ids,,,same
 solver/continuous::solve_continuous,b3SolveContinuous,,rewritten
 solver/integrate::finalize_bodies,b3FinalizeBodiesTask,,rewritten
-solver/integrate::integrate_positions,b3IntegratePositionsTask,,retyped
+solver/integrate::integrate_positions,b3IntegratePositionsTask,,rewritten
 solver/integrate::integrate_velocities,b3IntegrateVelocitiesTask,,rewritten
 solver/mod::make_soft,b3MakeSoft,tests/body.rs,retyped
 solver/solve::maybe_flag_joint_reaction,,,retyped

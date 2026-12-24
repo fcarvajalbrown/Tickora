@@ -170,6 +170,7 @@ math_functions/vector::dot,b3Dot,tests/maths.rs,rewritten
 math_functions/vector::dot_raw,fixDotRaw,,rewritten
 math_functions/vector::get_length_and_normalize,b3GetLengthAndNormalize,tests/maths.rs,rewritten
 math_functions/vector::in_unit_component_range,fixInUnitComponentRange,,rewritten
+math_functions/vector::is_faster_than,,tests/maths.rs,rewritten
 math_functions/vector::is_normalized,b3IsNormalized,tests/maths.rs,rewritten
 math_functions/vector::length,b3Length,tests/maths.rs,rewritten
 math_functions/vector::length_squared,b3LengthSquared,tests/maths.rs,rewritten

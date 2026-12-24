@@ -145,6 +145,28 @@ class RunTest(unittest.TestCase):
         self.assertEqual((report.refused, report.stopped), ([2], []))
         self.assertIn("1 stopped the C where Rust gives no hull", compare_box3d.summary(report))
 
+    def test_a_world_is_kept_apart_when_only_the_speed_limit_differs(self):
+        kinds = {kind: [sys.executable, "-I", str(self.script), kind] for kind in ("same", "differs", "stops")}
+        options = Namespace(seed=1, timeout=30, show=3)
+        programs = [kinds["differs"], kinds["same"]]
+        report, said = quiet(compare_box3d.compare_suite, programs, "world-mixed", range(5), options, self.folder, kinds["same"])
+        self.assertEqual((report.done, report.limited, report.different, said), (5, [2], [], ""))
+        self.assertIn("0 differ, 1 equal only when the speed limit of the C cannot wrap", compare_box3d.summary(report))
+        report, _ = quiet(compare_box3d.compare_suite, programs, "cast", range(5), options, self.folder, kinds["same"])
+        self.assertEqual((report.limited, report.different), ([], [2]))
+        for kind in ("differs", "stops"):
+            self.assertFalse(compare_box3d.equal_with_wide_limit(programs, kinds[kind], [1, 2], self.folder, 30))
+
+    def test_both_speed_limits_are_changed_or_none(self):
+        text = "if ( b3Dot( v, v ) > maxLinearSpeedSquared )\nif ( b3Dot( w, w ) > maxAngularSpeedSquared && fast )"
+        changed = compare_box3d.widen_limit(text)
+        self.assertNotIn("b3Dot(", changed)
+        self.assertEqual(changed.count("b3DotRaw("), 2)
+        self.assertIn("&& fast )", changed)
+        for other in (text.splitlines()[0], text + text):
+            with self.assertRaisesRegex(compare_box3d.Missing, "not once"):
+                compare_box3d.widen_limit(other)
+
 
 class MissingTest(unittest.TestCase):
     def test_missing_sources_are_said(self):

@@ -28,6 +28,8 @@ For a world, the tool runs both sides again and prints the state after the last 
 
 The C crashes or never ends on a few hulls that nearly touch themselves. Where Rust gives no hull for the same points, the tool counts that case apart and does not call it a difference.
 
+The speed limit of the C can wrap for bodies above about 11.9 million m/s; the solver's cannot. When a world differs, the tool runs it again on a second build of the C in which only the two tests of that limit in `solver.c` are changed. A world that is then equal is counted as `equal only when the speed limit of the C cannot wrap`, and is not called a difference.
+
 ## Stored cases
 
 `--store` writes a few cases with the results of the C to `crates/tickora-solver/tests/box3d_cases.txt` and `box3d_results.txt`. The test `tests/box3d.rs` compares the solver with them, without a compiler. Run `--store` again after a change to `cases.py` or `reference.c`.

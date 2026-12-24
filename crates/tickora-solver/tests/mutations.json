@@ -2422,5 +2422,17 @@
     "file": "src/body/set_type.rs",
     "old": "if set_index >= FIRST_SLEEPING_SET {",
     "new": "if set_index < 0 {"
+  },
+  {
+    "name": "step 18 fixes: the square of a speed leaves the range",
+    "file": "src/solver/integrate.rs",
+    "old": "is_faster_than(v, max_linear_speed)",
+    "new": "crate::math_functions::dot(v, v) > max_linear_speed * max_linear_speed"
+  },
+  {
+    "name": "step 18 fixes: the square of a spin leaves the range",
+    "file": "src/solver/integrate.rs",
+    "old": "is_faster_than(w, max_angular_speed)",
+    "new": "crate::math_functions::dot(w, w) > max_angular_speed * max_angular_speed"
   }
 ]

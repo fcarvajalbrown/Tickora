@@ -1417,3 +1417,30 @@ fn matrix_helpers() {
     assert_eq!(mul_mm(a, b).cx, whole(5, 3, -3));
     assert_eq!(invert_t(a), transpose(invert_matrix(a)));
 }
+
+#[test]
+fn a_speed_is_held_against_a_limit_even_when_its_square_leaves_the_range() {
+    let limit = fix!(400.0);
+    assert!(!is_faster_than(raw_vec3(limit.raw(), 0, 0), limit));
+    assert!(is_faster_than(raw_vec3(limit.raw() + 1, 0, 0), limit));
+
+    let mut state = 77;
+    for _ in 0..100_000 {
+        let mut part = || (xorshift(&mut state) as i64) >> 37;
+        let v = raw_vec3(part(), part(), part());
+        let limit = raw(part().abs());
+        assert_eq!(is_faster_than(v, limit), dot(v, v) > limit * limit);
+    }
+
+    let most = i64::MAX;
+    for v in [
+        raw_vec3(14_000_000 << 16, 0, 0),
+        raw_vec3(17_000_000 << 16, 0, 0),
+        raw_vec3(-most, 0, 0),
+        raw_vec3(most, -most, most),
+    ] {
+        assert!(is_faster_than(v, limit));
+    }
+    assert!(!is_faster_than(raw_vec3(-most, 0, 0), raw(most)));
+    assert!(is_faster_than(raw_vec3(most, 1 << 32, 0), raw(most)));
+}

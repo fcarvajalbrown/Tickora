@@ -1080,6 +1080,31 @@ fn speed_and_turning_are_capped() {
 }
 
 #[test]
+fn speeds_whose_square_leaves_the_range_are_capped() {
+    let mut world = still_world();
+    let far_too_fast = along_x(fix!(14000000.0));
+    let moving = fast_def(POS_ZERO, far_too_fast);
+    let turning = BodyDef {
+        angular_velocity: far_too_fast,
+        ..fast_def(POS_ZERO, VEC3_ZERO)
+    };
+    let quarter = make_diagonal_matrix(fix!(0.25), fix!(0.25), fix!(0.25));
+    let [moving, turning] = [moving, turning].map(|def| {
+        let id = create_body(&mut world, &def);
+        body_set_mass_data(&mut world, id, mass_data(fix!(1.0), VEC3_ZERO, quarter));
+        id
+    });
+    step(&mut world, 1);
+    let speed = body_get_linear_velocity(&world, moving).x;
+    assert!(speed > fix!(200.0) && speed <= fix!(400.0), "{speed:?}");
+    let spin = body_get_angular_velocity(&world, turning).x;
+    assert!(spin.abs() < fix!(48.0), "{spin:?}");
+    for id in [moving, turning] {
+        assert!(organised(&world, id).flags & body_flags::IS_SPEED_CAPPED != 0);
+    }
+}
+
+#[test]
 fn locked_axes_do_not_move_or_turn() {
     let mut world = world_with_gravity();
     let id = add_body(&mut world, BodyType::Dynamic, POS_ZERO);
