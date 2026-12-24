@@ -1,0 +1,2 @@
+[alias]
+editor = ["run", "--release", "--features", "editor", "--bin", "starter-game-editor", "--"]

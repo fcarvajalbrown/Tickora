@@ -1,12 +1,29 @@
 # tickora-editor
 
-The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one, the Content Browser shows its files and the Terminal runs shells. `docs/design/editor.md` says what goes into them and in which order.
+The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows one level of a project, at first the one named in `tickora.json`, the Outliner lists its objects and Details changes the selected one, the Content Browser shows its files and the Terminal runs shells. `docs/design/editor.md` says what goes into them and in which order.
 
-- `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out.
+- `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out. Then it shows the last projects, and buttons to make or open one.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
 - `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` draws the level without lights and `--folder assets/meshes` opens that folder in the Content Browser.
 
-Hold the right mouse button in the 3D view to fly: the mouse turns, W, A, S and D move, E and Q go up and down, the wheel changes the speed. Without the button the wheel moves forward and back. The view is drawn again only when the level, the camera or its size changed.
+The mouse in the 3D view works as in Unreal:
+
+| Mouse | Does |
+| --- | --- |
+| Right drag | Looks around. While it is held W, A, S and D fly, E and Q go up and down, the wheel changes the speed |
+| Left drag on empty ground | Goes forward and back, turns left and right |
+| Middle drag, or left and right together | Pans |
+| Alt + left drag | Orbits round the selection, or the point looked at |
+| Alt + right drag | Goes nearer or farther |
+| Alt + middle drag | Slides sideways, up and down |
+| Wheel | Goes forward and back, faster when everything is far |
+| F | Shows the selection, or the whole level when nothing is selected |
+
+*Edit > Mouse > Blender* gives the middle button to orbiting, with Shift to panning and with Ctrl to zooming. *Help > Keys and Mouse*, or F1, lists every key and every move of the mouse, from the tables the editor itself uses (`src/acts.rs`, `src/moves.rs`, `src/flight.rs`).
+
+A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes. Copied objects are text on the clipboard, so they can go to another project, or into a message.
+
+The view is drawn again only when the level, the camera or its size changed.
 
 The Outliner shows the objects in their folders; Search looks in names, kinds and ids. Its first line is the level itself, with fog, ambient light and exposure. Details is made from the kinds, so a setting that a kind adds appears by itself. Click a number to write a new one, or drag it sideways, slower with Shift. Enter, Tab or a click elsewhere makes the change, Escape drops it. The arrow at the end of a line puts the default back.
 
@@ -24,13 +41,37 @@ While the terminal has the keyboard, every key goes to it, Ctrl+S and Tab too; a
 
 The small pictures are made by a thread of their own, only for files in sight, and kept in `work/editor/pictures` in the project, which git ignores. One is made again when its mesh, texture or material changes. The folder can be deleted at any time.
 
+## Play
+
+A game is linked into its own editor, so the editor runs the game's Rust rules. `tickora-editor` alone holds no game and cannot play. A game made with `tickora-new` has a third program for it; `cargo editor` in its folder starts it. Its `main` is one line:
+
+```rust,ignore
+tickora_editor::run::<MyGame>(&folder_of_the_project)
+```
+
+The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
+
+Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was.
+
+Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
+
+```text
+cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/play/NUMBER/session.tkil
+```
+
+A game that panics is stopped, and the status bar shows its words and the line of code. A game that never returns from a tick freezes the editor.
+
+`--picture FILE --play TICKS` plays that many ticks, 60 a second, before it draws the picture. There is no sound without a window.
+
+## The view
+
 The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 
 Ctrl+S saves, Ctrl+Z takes back the last step, Ctrl+Y or Ctrl+Shift+Z does it again. While a text is being written, Ctrl+Z belongs to that text. Closing the window with unsaved changes asks first.
 
-The places of the panels and the size of the window are kept in `editor-layout.json`, in `%LOCALAPPDATA%\Tickora\editor` on Windows and `~/.local/share/tickora/editor` on Linux. A debug build uses the folder `work` instead. `--layout FILE` uses another file. A file that cannot be read is not used, and the status bar says why. *Window > Reset Layout* puts every panel back.
+The places of the panels and the size of the window are kept in `editor-layout.json`, in `%LOCALAPPDATA%\Tickora\editor` on Windows and `~/.local/share/tickora/editor` on Linux. A debug build uses the folder `work` instead. `editor-settings.json` beside it keeps the mouse, the look and the last projects. `--layout FILE` uses another file for the panels. A file that cannot be read is not used, and the status bar says why. *Window > Reset Layout* puts every panel back.
 
-`--theme canary`, `ash` or `iron` chooses the colours and sizes; Canary is used when nothing is said. A theme of your own is a JSON file, given as `--theme FILE` or kept as `editor-theme.json` beside the layout file. It starts from the theme named in `based_on`, or from Canary, and names only what it changes:
+*Edit > Preferences* changes the look; `--theme canary`, `ash` or `iron` does it for one run; Ash is used when nothing is said. A theme of your own is a JSON file, given as `--theme FILE` or kept as `editor-theme.json` beside the layout file. It starts from the theme named in `based_on`, or from Ash, and names only what it changes:
 
 ```json
 {

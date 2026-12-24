@@ -3,12 +3,11 @@ use std::path::Path;
 
 use tickora_core::path::AssetPath;
 use tickora_level::{ProjectAssets, Source};
+use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
     Step,
 };
-
-static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 pub struct OpenProject {
     folder: ProjectFolder,
@@ -19,6 +18,7 @@ pub struct OpenProject {
     preview: Option<Level>,
     previews: u64,
     unsaved_files: Vec<AssetPath>,
+    hidden: BTreeSet<ObjectId>,
 }
 
 impl OpenProject {
@@ -41,6 +41,7 @@ impl OpenProject {
             preview: None,
             previews: 0,
             unsaved_files,
+            hidden: BTreeSet::new(),
         })
     }
 
@@ -72,6 +73,21 @@ impl OpenProject {
         &self.assets
     }
 
+    pub fn files_to_add(&self, ending: &str) -> Vec<AssetPath> {
+        let root = self.folder.root().join(ASSET_FOLDER);
+        let inside = |path: &Path| {
+            let path = path.strip_prefix(&root).ok()?;
+            let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
+            AssetPath::new(&parts?.join("/")).ok()
+        };
+        let files = self.assets.files().iter();
+        let files = files.filter_map(|file| inside(&file.path));
+        files
+            .filter(|file| file.as_str().ends_with(ending))
+            .filter(|file| ending != ".glb" || self.assets.set().mesh_in(file).is_ok())
+            .collect()
+    }
+
     pub fn is_unsaved(&self, file: &AssetPath) -> bool {
         self.unsaved_files.contains(file)
     }
@@ -83,6 +99,7 @@ impl OpenProject {
         if *file != self.file {
             self.stop_preview();
             self.file = file.clone();
+            self.hidden.clear();
             self.revision += 1;
         }
         Ok(())
@@ -93,9 +110,35 @@ impl OpenProject {
         if files.contains(&self.file) && there(&self.file) {
             return;
         }
-        if let Some(file) = files.into_iter().find(there) {
+        let next = files.into_iter().find(there);
+        let any = || self.folder.first_level(&self.project).cloned();
+        if let Some(file) = next.or_else(any) {
             self.file = file;
+            self.hidden.clear();
         }
+    }
+
+    pub fn is_hidden(&self, id: &ObjectId) -> bool {
+        self.hidden.contains(id)
+    }
+
+    pub fn hides_something(&self) -> bool {
+        !self.hidden.is_empty()
+    }
+
+    pub fn hide(&mut self, ids: impl IntoIterator<Item = ObjectId>) {
+        self.hidden.extend(ids);
+        self.previews += 1;
+    }
+
+    pub fn show(&mut self, ids: &[ObjectId]) {
+        self.hidden.retain(|id| !ids.contains(id));
+        self.previews += 1;
+    }
+
+    pub fn show_everything(&mut self) {
+        self.hidden.clear();
+        self.previews += 1;
     }
 
     pub fn level(&self) -> Option<&Level> {
@@ -107,7 +150,7 @@ impl OpenProject {
             level: self.preview.as_ref().or_else(|| self.level())?,
             kinds: self.project.kinds(),
             assets: self.assets.set(),
-            hidden: &NOTHING_HIDDEN,
+            hidden: &self.hidden,
         })
     }
 
@@ -176,6 +219,12 @@ impl OpenProject {
 
     pub fn save(&mut self) -> Result<Vec<AssetPath>, String> {
         let saved = self.folder.save(&self.project);
+        self.unsaved_files = self.folder.unsaved(&self.project);
+        saved
+    }
+
+    pub fn save_level(&mut self, file: &AssetPath) -> Result<(), String> {
+        let saved = self.folder.save_level(&self.project, file);
         self.unsaved_files = self.folder.unsaved(&self.project);
         saved
     }

@@ -28,7 +28,7 @@ const LARGEST_SIZE: f32 = 400.0;
 const LEAST_FADED: f32 = 0.2;
 const MOST_ROUND: f32 = 20.0;
 
-pub const DEFAULT: &str = "canary";
+pub const DEFAULT: &str = "ash";
 pub const BUILT_IN: [(&str, &str); 3] = [
     ("canary", include_str!("../themes/canary.json")),
     ("ash", include_str!("../themes/ash.json")),

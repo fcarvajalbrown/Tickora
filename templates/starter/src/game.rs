@@ -1,7 +1,9 @@
+use std::path::Path;
+
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Sound, Stage, font};
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage, font};
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
 
@@ -57,6 +59,7 @@ impl Game for Window {
 
     const NAME: &'static str = "starter-game";
     const TITLE: &'static str = "Starter Game";
+    const HAS_PROJECT: bool = true;
     const HELP: &'static str =
         "\nKeys: WASD walk, Shift run, F lamp, E use, R start again, Esc pause.";
 
@@ -64,21 +67,21 @@ impl Game for Window {
         Cellar::start(seed)
     }
 
-    fn starts() -> Vec<String> {
-        level::names()
+    fn starts(project: Option<&Path>) -> Vec<String> {
+        level::names(project)
     }
 
-    fn level(start: Option<&str>) -> Option<Vec<u8>> {
-        level::bytes(start).ok().map(|(_, bytes)| bytes)
+    fn level(place: Place) -> Option<Vec<u8>> {
+        level::bytes(place).ok().map(|(_, bytes)| bytes)
     }
 
-    fn sim_at(seed: u64, start: Option<&str>) -> Result<Cellar, String> {
-        Cellar::at(seed, start)
+    fn sim_at(seed: u64, place: Place) -> Result<Cellar, String> {
+        Cellar::at(seed, place)
     }
 
     fn new(seed: u64, options: &Options) -> Self {
         let start = options.start.as_deref();
-        let cellar = Cellar::at(seed, start).unwrap_or_else(|error| panic!("{error}"));
+        let cellar = Cellar::at(seed, options.place()).unwrap_or_else(|error| panic!("{error}"));
         let mut stage = Stage::new(cellar, seed);
         if let Some(start) = start {
             stage = stage.started_at(start);

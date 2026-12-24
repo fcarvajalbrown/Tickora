@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, OnceLock};
 
+use tickora_app::Place;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_level::{Parts, Source};
@@ -148,7 +149,7 @@ fn yaw(object: &Object) -> i32 {
     object.turn[1].count().rem_euclid(36_000) as i32
 }
 
-fn project() -> PathBuf {
+pub fn home() -> PathBuf {
     assets::find()
         .and_then(|assets| assets.parent().map(Path::to_path_buf))
         .unwrap_or_default()
@@ -172,13 +173,17 @@ fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
     }
 }
 
-fn read(inside: &str) -> Result<Vec<u8>, String> {
-    let path = project().join(inside);
+fn folder(project: Option<&Path>) -> PathBuf {
+    project.map_or_else(home, Path::to_path_buf)
+}
+
+fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {
+    let path = folder(project).join(inside);
     std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-pub fn names() -> Vec<String> {
-    let entries = std::fs::read_dir(project().join(LEVEL_FOLDER));
+pub fn names(project: Option<&Path>) -> Vec<String> {
+    let entries = std::fs::read_dir(folder(project).join(LEVEL_FOLDER));
     let mut names: Vec<String> = entries
         .into_iter()
         .flatten()
@@ -190,21 +195,21 @@ pub fn names() -> Vec<String> {
     names
 }
 
-pub fn bytes(name: Option<&str>) -> Result<(String, Vec<u8>), String> {
-    let names = names();
-    let name = match name {
+pub fn bytes(place: Place) -> Result<(String, Vec<u8>), String> {
+    let names = names(place.project);
+    let name = match place.start {
         Some(name) => names.iter().find(|known| *known == name).cloned(),
-        None => first(&read(PROJECT_FILE)?, &names)?,
+        None => first(&read(place.project, PROJECT_FILE)?, &names)?,
     };
     let file = file(&name.ok_or_else(|| {
         let known = names.join(", ");
         format!("there is no such level in {LEVEL_FOLDER}; there is {known}")
     })?);
-    read(&file).map(|bytes| (file, bytes))
+    read(place.project, &file).map(|bytes| (file, bytes))
 }
 
-pub fn open(name: Option<&str>) -> Result<Plan, String> {
-    let (file, bytes) = bytes(name)?;
+pub fn open(place: Place) -> Result<Plan, String> {
+    let (file, bytes) = bytes(place)?;
     Plan::read(&bytes).map_err(|error| format!("{file}: {error}"))
 }
 

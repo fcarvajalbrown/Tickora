@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use egui::{
-    Context, Event, Frame, Id, Key, KeyboardShortcut, Margin, Modal, Modifiers, Panel as Bar,
-    ScrollArea, Ui,
+    Context, Event, Frame, Id, Key, KeyboardShortcut, Margin, Modifiers, Panel as Bar, ScrollArea,
+    Ui,
 };
 
 use crate::icons;
@@ -25,6 +25,7 @@ use crate::terminal::drawing::Type;
 use crate::terminal::session::Size;
 use crate::terminal::shells::{Shell, Shells};
 use crate::terminal::tab::{Picked, Resizes, Tab};
+use crate::windows::modal;
 
 pub const NEW: KeyboardShortcut =
     KeyboardShortcut::new(Modifiers::CTRL.plus(Modifiers::SHIFT), Key::Backtick);
@@ -110,6 +111,10 @@ impl Terminals {
 
     pub fn is_busy(&self) -> bool {
         self.tabs.iter().any(Tab::is_busy)
+    }
+
+    pub fn is_asking(&self) -> bool {
+        self.closing.is_some()
     }
 
     pub fn ask_for_new(&mut self, shell: Option<Shell>) {
@@ -216,7 +221,7 @@ impl Terminals {
             "What still runs in it will be stopped."
         };
         let mut answer = None;
-        let asked = Modal::new(Id::unique("closing a terminal")).show(context, |ui| {
+        let asked = modal(context, "closing a terminal").show(context, |ui| {
             ui.set_width(look::of(ui.ctx()).sizes.question);
             ui.strong(asks);
             ui.label(about);

@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use crate::game::Place;
+
 pub const DEFAULT_WINDOW: (u32, u32) = (1280, 720);
 
 const SEED_HELP: &str = "  --seed N                 seed of the run (default: from the clock)
@@ -7,6 +9,9 @@ const SEED_HELP: &str = "  --seed N                 seed of the run (default: fr
 const START_HELP: &str = "  --start NAME             where to begin: ";
 const MENU_HELP: &str =
     "  --skip-menu              start playing at once; --seed and --measure do too
+";
+const PROJECT_HELP: &str =
+    "  --project FOLDER         read tickora.json and the levels from this folder
 ";
 const REST_HELP: &str =
     "  --sensitivity F          mouse sensitivity multiplier (default: the saved setting, or 1)
@@ -18,20 +23,28 @@ const REST_HELP: &str =
   --data FOLDER            keep settings, sessions and the log in this folder
   --help                   this text";
 
-pub fn help(name: &str, has_menu: bool, starts: &[String], notes: &str) -> String {
-    let menu = if has_menu { MENU_HELP } else { "" };
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Offers {
+    pub menu: bool,
+    pub project: bool,
+}
+
+pub fn help(name: &str, offers: Offers, starts: &[String], notes: &str) -> String {
+    let menu = if offers.menu { MENU_HELP } else { "" };
+    let project = if offers.project { PROJECT_HELP } else { "" };
     let start = if starts.is_empty() {
         String::new()
     } else {
         format!("{START_HELP}{}\n", starts.join(", "))
     };
-    format!("{name} [options]\n{SEED_HELP}{start}{menu}{REST_HELP}{notes}")
+    format!("{name} [options]\n{SEED_HELP}{start}{project}{menu}{REST_HELP}{notes}")
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Options {
     pub seed: Option<u64>,
     pub start: Option<String>,
+    pub project: Option<PathBuf>,
     pub sensitivity: Option<f64>,
     pub size: Option<(u32, u32)>,
     pub skip_menu: bool,
@@ -45,7 +58,7 @@ pub struct Options {
 
 pub fn parse(
     arguments: impl IntoIterator<Item = String>,
-    has_menu: bool,
+    offers: Offers,
 ) -> Result<Options, String> {
     let mut options = Options::default();
     let mut arguments = arguments.into_iter();
@@ -64,10 +77,11 @@ pub fn parse(
                 );
             }
             "--start" => options.start = Some(value()?),
+            "--project" if offers.project => options.project = Some(PathBuf::from(value()?)),
             "--sensitivity" => options.sensitivity = Some(positive(&name, &value()?)?),
             "--measure" => options.measure = Some(positive(&name, &value()?)?),
             "--windowed-size" => options.size = Some(size(&value()?)?),
-            "--skip-menu" if has_menu => options.skip_menu = true,
+            "--skip-menu" if offers.menu => options.skip_menu = true,
             "--replay" => options.replay = Some(PathBuf::from(value()?)),
             "--data" => options.data = Some(PathBuf::from(value()?)),
             "--mute" => options.mute = true,
@@ -83,6 +97,13 @@ pub fn parse(
 }
 
 impl Options {
+    pub fn place(&self) -> Place<'_> {
+        Place {
+            project: self.project.as_deref(),
+            start: self.start.as_deref(),
+        }
+    }
+
     pub fn opens_menu(&self) -> bool {
         !self.skip_menu && self.seed.is_none() && self.start.is_none() && self.measure.is_none()
     }
@@ -110,8 +131,13 @@ fn size(text: &str) -> Result<(u32, u32), String> {
 mod tests {
     use super::*;
 
+    const ALL: Offers = Offers {
+        menu: true,
+        project: true,
+    };
+
     fn run(line: &str) -> Result<Options, String> {
-        parse(line.split_whitespace().map(str::to_string), true)
+        parse(line.split_whitespace().map(str::to_string), ALL)
     }
 
     #[test]
@@ -122,7 +148,7 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --start cellar --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --data b --skip-menu --help",
+            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --data b --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
@@ -130,6 +156,7 @@ mod tests {
             Options {
                 seed: Some(4),
                 start: Some("cellar".to_string()),
+                project: Some(PathBuf::from("house")),
                 sensitivity: Some(1.5),
                 size: Some((800, 600)),
                 skip_menu: true,
@@ -159,17 +186,31 @@ mod tests {
     }
 
     #[test]
-    fn a_game_without_a_menu_has_no_option_to_skip_it() {
-        assert!(parse(["--skip-menu".to_string()], false).is_err());
-        assert!(help("game", true, &[], "").contains("--skip-menu"));
-        assert!(!help("game", false, &[], "").contains("--skip-menu"));
+    fn a_game_offers_only_the_options_it_can_follow() {
+        for (line, offers) in [
+            (
+                "--skip-menu",
+                Offers {
+                    project: false,
+                    ..ALL
+                },
+            ),
+            ("--project x", Offers { menu: false, ..ALL }),
+        ] {
+            let words = || line.split_whitespace().map(str::to_string);
+            let option = line.split_whitespace().next().unwrap();
+            assert!(parse(words(), offers).is_ok());
+            assert!(parse(words(), Offers::default()).is_err());
+            assert!(help("game", offers, &[], "").contains(option));
+            assert!(!help("game", Offers::default(), &[], "").contains(option));
+        }
     }
 
     #[test]
     fn the_help_lists_the_starts_of_a_game_that_has_some() {
         let starts = ["attic", "cellar"].map(str::to_string);
-        assert!(help("game", true, &starts, "").contains("begin: attic, cellar\n"));
-        assert!(!help("game", true, &[], "").contains("--start"));
+        assert!(help("game", ALL, &starts, "").contains("begin: attic, cellar\n"));
+        assert!(!help("game", ALL, &[], "").contains("--start"));
     }
 
     #[test]
@@ -179,6 +220,7 @@ mod tests {
             "extra",
             "--seed",
             "--start",
+            "--project",
             "--seed -1",
             "--measure 0",
             "--headless",

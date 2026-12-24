@@ -38,7 +38,17 @@ impl Lens {
         source: Source,
         rotation: Rotator,
         fov: f64,
+        size: [u32; 2],
+    ) -> Result<Lens, String> {
+        Lens::framing(source, rotation, fov, size, LEAST_DISTANCE_CM)
+    }
+
+    pub fn framing(
+        source: Source,
+        rotation: Rotator,
+        fov: f64,
         [width, height]: [u32; 2],
+        closest: f64,
     ) -> Result<Lens, String> {
         let camera = PerspectiveCamera::new([0.0; 3], rotation, fov)?;
         let mut lens = Lens::new(camera, width, height);
@@ -55,7 +65,7 @@ impl Lens {
                     .max(NEAR_PLANE);
                 depth * ROOM_AT_THE_EDGES - dot(from_middle, forward)
             })
-            .fold(LEAST_DISTANCE_CM, f64::max);
+            .fold(closest, f64::max);
         lens.camera.location = along(middle, forward, -away);
         Ok(lens)
     }

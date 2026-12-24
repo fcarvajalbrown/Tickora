@@ -13,9 +13,9 @@ const SMALLEST_SHARE: f32 = 0.05;
 const SMALLEST_FLOATING: f32 = 100.0;
 const LARGEST_SIDE: f32 = 16384.0;
 const SMALLEST_WINDOW_SIDE: f32 = 200.0;
-const RIGHT_COLUMN_FROM: f32 = 0.82;
-const TERMINAL_FROM: f32 = 0.58;
-const LOWER_ROW_FROM: f32 = 0.75;
+const RIGHT_COLUMN_FROM: f32 = 0.8;
+const TERMINAL_FROM: f32 = 0.57;
+const LOWER_ROW_FROM: f32 = 0.77;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -321,9 +321,13 @@ impl Layout {
 
 impl LayoutFile {
     pub fn none() -> LayoutFile {
+        LayoutFile::of(Layout::default())
+    }
+
+    pub fn of(layout: Layout) -> LayoutFile {
         LayoutFile {
             path: None,
-            kept: Layout::default(),
+            kept: layout,
             problem: None,
         }
     }
@@ -380,7 +384,7 @@ impl LayoutFile {
     }
 }
 
-fn replace(path: &Path, text: &str) -> std::io::Result<()> {
+pub(crate) fn replace(path: &Path, text: &str) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }

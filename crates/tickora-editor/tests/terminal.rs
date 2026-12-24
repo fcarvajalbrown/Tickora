@@ -640,6 +640,11 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
     }
     resized.resize(last);
     let fresh = open(last);
+    let a_key_so_vim_reads_its_new_size = b"\x1b";
+    std::thread::sleep(Duration::from_millis(500));
+    for session in [&resized, &fresh] {
+        session.write(a_key_so_vim_reads_its_new_size.to_vec());
+    }
     let start = Instant::now();
     while seen(&resized) != seen(&fresh) && start.elapsed() < PATIENCE {
         std::thread::sleep(A_LOOK);
@@ -797,4 +802,120 @@ fn leaving_asks_while_a_program_runs_in_the_terminal() {
     assert!(editor.state().terminals().is_busy());
     editor.state_mut().on_exit();
     assert!(editor.state().terminals().tabs().is_empty());
+}
+
+const EDITOR_KEYS: [(Key, Modifiers); 9] = [
+    (Key::F, Modifiers::NONE),
+    (Key::H, Modifiers::NONE),
+    (Key::E, Modifiers::NONE),
+    (Key::End, Modifiers::NONE),
+    (Key::Delete, Modifiers::NONE),
+    (Key::D, CTRL),
+    (Key::A, CTRL),
+    (Key::Z, CTRL),
+    (Key::Escape, Modifiers::NONE),
+];
+
+fn state_of_the_editor(editor: &Editor) -> String {
+    let app = editor.state();
+    let project = app.project().unwrap();
+    format!(
+        "{:?} {:?} {:?} {} {}",
+        app.selected(),
+        app.tools().tool,
+        app.view().camera(),
+        project.revision(),
+        project.hides_something()
+    )
+}
+
+#[test]
+fn keys_of_the_terminal_and_of_the_editor_do_not_mix() {
+    let (_folder, mut editor) = ready("terminal-mix");
+    let first = {
+        let project = editor.state().project().unwrap();
+        project
+            .level()
+            .unwrap()
+            .objects()
+            .next()
+            .unwrap()
+            .id()
+            .clone()
+    };
+    editor.state_mut().select_all(&[first]);
+    editor.run_steps(4);
+    let before = state_of_the_editor(&editor);
+    for (which, modifiers) in EDITOR_KEYS {
+        give(&mut editor, key(which, modifiers));
+        assert_eq!(state_of_the_editor(&editor), before, "{which:?}");
+        assert!(has_keyboard(&editor), "{which:?}");
+    }
+    give(&mut editor, [Event::Copy, Event::Cut]);
+    assert_eq!(state_of_the_editor(&editor), before);
+
+    std::thread::sleep(Duration::from_millis(500));
+    editor.run_steps(4);
+    let shown = screen(&editor).text();
+    let view = editor
+        .get_by_role_and_label(Role::Tab, Panel::Viewport.name())
+        .rect();
+    let in_view = view.left_bottom() + vec2(200.0, 200.0);
+    give(&mut editor, [Event::PointerMoved(in_view)]);
+    give(
+        &mut editor,
+        [button(in_view, PointerButton::Secondary, true)],
+    );
+    give(&mut editor, key(Key::W, Modifiers::NONE));
+    give(&mut editor, [Event::Text("w".to_string())]);
+    give(
+        &mut editor,
+        [button(in_view, PointerButton::Secondary, false)],
+    );
+    assert!(!has_keyboard(&editor));
+    give(&mut editor, [Event::Text("coal".to_string())]);
+    std::thread::sleep(Duration::from_millis(500));
+    editor.run_steps(4);
+    assert_eq!(screen(&editor).text(), shown);
+}
+
+#[test]
+fn a_right_click_in_the_terminal_opens_its_own_menu() {
+    let (_folder, mut editor) = ready("terminal-menu");
+    let middle = grid(&editor).center();
+    give(
+        &mut editor,
+        [button(middle, PointerButton::Secondary, true)],
+    );
+    give(
+        &mut editor,
+        [button(middle, PointerButton::Secondary, false)],
+    );
+    editor.run_steps(4);
+    editor.get_by_label_contains("Paste");
+    editor.get_by_label("Clear");
+    assert!(editor.query_by_label_contains("Duplicate").is_none());
+}
+
+#[test]
+fn a_closed_panel_comes_back_with_its_shell_and_an_empty_one_offers_a_start() {
+    let (_folder, mut editor) = ready("terminal-back");
+    for _ in 0..2 {
+        editor.get_by_label("Window").click();
+        editor.run_steps(4);
+        editor
+            .get_by_role_and_label(Role::CheckBox, Panel::Terminal.name())
+            .click();
+        editor.run_steps(4);
+    }
+    assert!(editor.state().is_open(Panel::Terminal));
+    assert_eq!(editor.state().terminals().tabs()[0].number(), 1);
+    assert_eq!(editor.state().terminals().tabs().len(), 1);
+    editor.state_mut().terminals_mut().close(1);
+    editor.run_steps(4);
+    editor.get_by_label(Panel::Terminal.empty_text());
+    editor.get_by_label("Open a Terminal").click();
+    editor.run_steps(4);
+    assert_eq!(editor.state().terminals().tabs().len(), 1);
+    assert!(has_keyboard(&editor));
 }

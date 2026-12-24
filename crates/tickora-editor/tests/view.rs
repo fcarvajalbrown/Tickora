@@ -1,6 +1,8 @@
 #[path = "../examples/shared/cellar.rs"]
 mod cellar;
 mod common;
+#[path = "shared/roomy.rs"]
+mod roomy;
 
 use std::sync::LazyLock;
 use std::time::Duration;
@@ -39,8 +41,11 @@ struct Desk {
 
 impl Desk {
     fn sized(size: (u32, u32)) -> Desk {
+        Desk::laid_out(roomy::layout(), size)
+    }
+
+    fn laid_out(layout: LayoutFile, size: (u32, u32)) -> Desk {
         let project = OpenProject::open(CELLAR.path()).unwrap();
-        let layout = LayoutFile::none();
         let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), size).unwrap();
         editor.app_mut().tools_mut().icons = false;
         editor.app_mut().tools_mut().grid = false;
@@ -269,11 +274,15 @@ fn the_right_button_and_a_key_fly_and_letting_go_stops() {
     assert_eq!(desk.eye(), start, "it flew without the right button");
     desk.key(Key::W, false);
 
-    let commands = desk.press(middle);
-    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::Locked)));
+    assert!(
+        desk.press(middle).is_empty(),
+        "a press alone took the pointer"
+    );
     desk.idle(5);
     assert_eq!((desk.eye(), desk.pictures()), (start, 1));
     desk.key(Key::W, true);
+    let grabbed = ViewportCommand::CursorGrab(CursorGrab::Locked);
+    assert!(desk.last.commands.contains(&grabbed));
     let first = desk.eye();
     let pictures = desk.pictures();
     desk.idle(10);
@@ -329,6 +338,7 @@ fn losing_the_window_or_the_panel_gives_the_mouse_back() {
     let mut desk = Desk::new();
     let middle = desk.middle();
     desk.press(middle);
+    desk.does(Event::MouseMoved(vec2(20.0, 0.0)));
     assert!(desk.does(Event::WindowFocused(false)).contains(&free));
     let start = desk.eye();
     desk.key(Key::W, true);
@@ -338,6 +348,7 @@ fn losing_the_window_or_the_panel_gives_the_mouse_back() {
     desk.button(middle, false);
 
     desk.press(middle);
+    desk.does(Event::MouseMoved(vec2(20.0, 0.0)));
     assert!(desk.editor.app().view().flying_speed().is_some());
     desk.editor.app_mut().close(Panel::Viewport);
     desk.last = desk.editor.frame(Vec::new());
@@ -371,7 +382,7 @@ fn the_wheel_moves_forward_and_changes_the_speed_while_flying() {
 
 #[test]
 fn a_hidden_view_draws_nothing_and_comes_back_as_it_was() {
-    let mut desk = Desk::new();
+    let mut desk = Desk::laid_out(LayoutFile::none(), (1920, 1080));
     let before = desk.seen(1.0);
     desk.editor.app_mut().close(Panel::Viewport);
     desk.delete("spot_light-blb3");
@@ -397,7 +408,7 @@ fn what_is_not_drawn_is_a_warning_and_a_level_without_a_start_is_seen_whole() {
     )
     .unwrap();
     let project = OpenProject::open(folder.path()).unwrap();
-    let layout = LayoutFile::none();
+    let layout = roomy::layout();
     let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), SIZE).unwrap();
     editor.app_mut().tools_mut().icons = false;
     editor.app_mut().tools_mut().grid = false;

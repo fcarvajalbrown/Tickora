@@ -264,9 +264,11 @@ impl Tab {
         inside.max -= vec2(BAR, PADDING / 2.0);
         let snap = |place: f32| (place / kind.pixel).round() * kind.pixel;
         let corner = Pos2::new(snap(inside.left()), snap(inside.top()));
-        let pressed = response.contains_pointer() && ui.input(|input| input.pointer.any_pressed());
-        if std::mem::take(&mut self.wants_keyboard) || pressed {
+        let is_pressed = ui.input(|input| input.pointer.any_pressed());
+        if std::mem::take(&mut self.wants_keyboard) || is_pressed && response.contains_pointer() {
             response.request_focus();
+        } else if is_pressed {
+            response.surrender_focus();
         }
         let has_keyboard = ui.memory(|memory| memory.has_focus(id));
         self.tell_of_keyboard(has_keyboard && ui.input(|input| input.focused));

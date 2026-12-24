@@ -1,13 +1,13 @@
 use tickora_core::hash::StateHasher;
 
-use crate::game::Game;
+use crate::game::{Game, Place};
 use crate::options::Options;
 
-pub(crate) fn check<G: Game>(start: Option<&str>) -> Result<(), String> {
-    let Some(name) = start else {
+pub(crate) fn check<G: Game>(place: Place) -> Result<(), String> {
+    let Some(name) = place.start else {
         return Ok(());
     };
-    let starts = G::starts();
+    let starts = G::starts(place.project);
     if starts.is_empty() {
         return Err(format!("{} has no starts to choose from", G::NAME));
     }
@@ -26,23 +26,24 @@ pub(crate) fn check<G: Game>(start: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn fingerprint<G: Game>(start: Option<&str>) -> Option<u64> {
+pub(crate) fn fingerprint<G: Game>(place: Place) -> Option<u64> {
     let mut hasher = StateHasher::new();
-    hasher.write_bytes(&G::level(start)?);
+    hasher.write_bytes(&G::level(place)?);
     Some(hasher.finish())
 }
 
 pub(crate) fn open<G: Game>(seed: u64, options: &Options) -> Result<G, String> {
-    let start = options.start.as_deref();
-    check::<G>(start)?;
-    if start.is_some() {
-        G::sim_at(seed, start)?;
+    let place = options.place();
+    let start = place.start;
+    check::<G>(place)?;
+    if place != Place::default() {
+        G::sim_at(seed, place)?;
     }
     let mut game = G::new(seed, options);
     if start.is_some() && game.stage().start() != start {
         return Err(format!("{} did not start at {:?}", G::NAME, options.start));
     }
-    game.stage_mut().built_from(fingerprint::<G>(start));
+    game.stage_mut().built_from(fingerprint::<G>(place));
     Ok(game)
 }
 

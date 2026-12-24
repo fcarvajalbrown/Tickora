@@ -1,54 +1,48 @@
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
+
 use egui::accesskit::Role;
 use egui::{
-    Align, Button, Color32, Context, Frame, Id, Key, KeyboardShortcut, Layout as Flow, MenuBar,
-    Modal, Modifiers, Panel as Bar, Rect, RichText, Ui, UiBuilder, ViewportCommand, pos2, vec2,
+    Align, Color32, Context, Frame, Layout as Flow, MenuBar, Panel as Bar, Rect, RichText, Ui,
+    UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
+use tickora_app::pacing::TICK_RATE;
 use tickora_core::path::AssetPath;
+use tickora_level::Surface;
 use tickora_project::{Author, Command, ObjectId};
 
+use crate::acts::{self, Act, Typed};
 use crate::browser::Browser;
 use crate::canvas::Graphics;
-use crate::deeds::{self, Deed};
+use crate::deeds::Deed;
 use crate::details::Details;
 use crate::dock::{self, Panels};
+use crate::facts::Facts;
 use crate::fields::Target;
+use crate::game::LinkedGame;
 use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look::{self, ThemeFile};
+use crate::making::Making;
+use crate::menus::OpenMenu;
+use crate::naming::Naming;
 use crate::open::OpenProject;
+use crate::orders::{FolderFor, Order};
 use crate::outliner::Outliner;
-use crate::panel::{NOT_BUILT, Panel};
+use crate::outliner::Wish;
+use crate::panel::Panel;
+use crate::play::{self, End, Play, seed_from_the_clock};
 use crate::selection::Selection;
+use crate::settings::SettingsFile;
 use crate::small::SmallPictures;
 use crate::terminal::shells::Shells;
 use crate::terminal::{Pressed, Terminals};
-use crate::tools::{Group, Tool, Tools};
+use crate::tools::{Group, Tools};
 use crate::view::View;
+use crate::windows::{Window, modal};
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
-const SHIFT_COMMAND: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
-const SAVE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
-const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
-const REDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
-const COPY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::D);
-const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
-const DROP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::End);
-const COPIED_ASIDE_CM: f64 = 10.0;
-const LIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num4);
-const UNLIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num3);
-const REDO_TOO: KeyboardShortcut = KeyboardShortcut::new(SHIFT_COMMAND, Key::Z);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Act {
-    Save,
-    Undo,
-    Redo,
-    Copy,
-    Delete,
-    Drop,
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tray {
     File,
@@ -74,7 +68,7 @@ enum Leaving {
     Yes,
 }
 
-enum Said {
+pub(crate) enum Said {
     Done(String),
     Failed(String),
 }
@@ -87,17 +81,34 @@ pub struct EditorApp {
     theme_problem: Option<String>,
     seen: Layout,
     changed_at: f64,
-    view: View,
-    outliner: Outliner,
-    details: Details,
-    browser: Browser,
-    selection: Selection,
-    tools: Tools,
-    terminals: Terminals,
-    project: Option<OpenProject>,
-    said: Option<Said>,
+    pub(crate) view: View,
+    pub(crate) outliner: Outliner,
+    pub(crate) details: Details,
+    pub(crate) browser: Browser,
+    pub(crate) selection: Selection,
+    pub(crate) tools: Tools,
+    pub(crate) terminals: Terminals,
+    pub(crate) project: Option<OpenProject>,
+    pub(crate) said: Option<Said>,
     leaving: Leaving,
     opening: Option<AssetPath>,
+    switching: Option<PathBuf>,
+    title: String,
+    pub(crate) settings: SettingsFile,
+    pub(crate) facts: Facts,
+    pub(crate) menu: Option<OpenMenu>,
+    pub(crate) place: Option<Surface>,
+    pub(crate) paste_at: Option<(Surface, u64)>,
+    pub(crate) folder_for: Option<FolderFor>,
+    pub(crate) naming: Option<Naming>,
+    pub(crate) making: Option<Making>,
+    pub(crate) dialog: Option<Window>,
+    answers: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
+    graphics: Option<Graphics>,
+    game: Option<LinkedGame>,
+    pub(crate) cannot_play: Option<String>,
+    with_sound: bool,
+    pub(crate) play: Option<Play>,
     tray_widths: [f32; TRAYS.len()],
 }
 
@@ -124,15 +135,54 @@ impl EditorApp {
             said: None,
             leaving: Leaving::No,
             opening: None,
+            switching: None,
+            title: String::new(),
+            settings: SettingsFile::default(),
+            facts: Facts::default(),
+            menu: None,
+            place: None,
+            paste_at: None,
+            folder_for: None,
+            naming: None,
+            making: None,
+            dialog: None,
+            answers: None,
+            graphics: None,
+            game: None,
+            cannot_play: None,
+            with_sound: false,
+            play: None,
             tray_widths: [0.0; TRAYS.len()],
         }
     }
 
     pub fn with_graphics(mut self, graphics: Graphics) -> EditorApp {
+        self.facts = Facts::new(Some(&graphics.device));
         let pictures = SmallPictures::with_graphics(graphics.device.clone());
         self.browser = Browser::with_pictures(pictures);
+        self.graphics = Some(graphics.clone());
         self.view = View::with_graphics(graphics);
         self
+    }
+
+    pub fn with_game(mut self, game: Option<LinkedGame>) -> EditorApp {
+        self.game = game;
+        self.see_what_can_be_played();
+        self
+    }
+
+    pub fn with_sound(mut self) -> EditorApp {
+        self.with_sound = true;
+        self
+    }
+
+    fn see_what_can_be_played(&mut self) {
+        let can = match (&self.game, &self.project) {
+            (_, None) => Err("No project is open".to_string()),
+            (None, _) => Err("Only the editor of a game can play it".to_string()),
+            (Some(game), Some(project)) => game.plays(project.folder().root()),
+        };
+        self.cannot_play = can.err();
     }
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> EditorApp {
@@ -141,10 +191,18 @@ impl EditorApp {
         self
     }
 
+    pub fn with_settings(mut self, settings: SettingsFile) -> EditorApp {
+        self.tools.mouse = settings.get().mouse;
+        let look = settings.get().look.as_deref().map(ThemeFile::named);
+        self.settings = settings;
+        match look {
+            Some(Ok(theme)) => self.with_theme(&theme),
+            _ => self,
+        }
+    }
+
     pub fn with_project(mut self, project: Option<OpenProject>) -> EditorApp {
-        self.project = project;
-        self.browser.forget_project();
-        self.forget_level();
+        self.take_project(project);
         self
     }
 
@@ -171,11 +229,120 @@ impl EditorApp {
         &mut self.terminals
     }
 
-    fn forget_level(&mut self) {
+    fn take_project(&mut self, project: Option<OpenProject>) {
+        if let Some(project) = &project {
+            self.settings.remember(project.folder().root());
+        }
+        self.stop(End::Stopped);
+        self.project = project;
+        self.see_what_can_be_played();
+        self.browser.forget_project();
+        self.forget_level();
+    }
+
+    pub(crate) fn remember(&mut self, project: &Path) {
+        self.settings.remember(project);
+    }
+
+    pub fn settings(&self) -> &SettingsFile {
+        &self.settings
+    }
+
+    pub(crate) fn wish_project(&mut self, root: PathBuf) {
+        self.switching = Some(root);
+    }
+
+    pub(crate) fn wish_level(&mut self, file: AssetPath) {
+        let is_another = |project: &OpenProject| *project.file() != file;
+        if self.project.as_ref().is_some_and(is_another) {
+            self.opening = Some(file);
+        }
+    }
+
+    pub fn wants_folder(&self) -> Option<FolderFor> {
+        self.folder_for
+    }
+
+    pub fn take_folder(&mut self, folder: Option<PathBuf>) {
+        let wanted = self.folder_for.take();
+        if let (Some(wanted), Some(folder)) = (wanted, folder) {
+            match wanted {
+                FolderFor::NewProject => self.put_project_in(folder),
+                FolderFor::OpenProject => self.wish_project(folder),
+            }
+        }
+    }
+
+    pub(crate) fn bring_forward(&mut self, panel: Panel) {
+        if let Some(place) = self.dock.find_tab(&panel) {
+            let _ = self.dock.set_active_tab(place);
+        }
+    }
+
+    pub(crate) fn forget_level(&mut self) {
         self.view.forget_level();
         self.outliner.forget_level();
         self.details = Details::default();
         self.selection = Selection::default();
+    }
+
+    pub fn play(&self) -> Option<&Play> {
+        self.play.as_ref()
+    }
+
+    pub fn play_from(&mut self, seed: u64) -> Result<(), String> {
+        if let Some(reason) = &self.cannot_play {
+            return Err(reason.clone());
+        }
+        let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
+            return Err("No project is open".to_string());
+        };
+        if self.play.is_some() {
+            return Err("The game is running".to_string());
+        }
+        if !self.details.finish(project) {
+            return Err("A setting is not finished".to_string());
+        }
+        let graphics = self.graphics.clone();
+        self.play = Some(Play::begin(game, project, graphics, seed, self.with_sound)?);
+        Ok(())
+    }
+
+    pub(crate) fn start_the_game(&mut self) -> bool {
+        let refused = self.play_from(seed_from_the_clock()).err();
+        self.said = refused.map(Said::Failed);
+        self.said.is_none()
+    }
+
+    pub(crate) fn stop(&mut self, end: End) {
+        let Some(play) = self.play.take() else {
+            return;
+        };
+        let play = play.stop(&self.context);
+        let seconds = play.ticks() as f64 / TICK_RATE as f64;
+        let folder = play.folder().file_name().unwrap_or_default();
+        let kept = format!("{}/{}", play::KEPT_IN, folder.to_string_lossy());
+        self.said = Some(match end {
+            End::Stopped => Said::Done(format!("Played for {seconds:.1} s, kept in {kept}")),
+            End::Broken(reason) => Said::Failed(format!(
+                "The game broke after {seconds:.1} s: {reason}. It is kept in {kept}"
+            )),
+        });
+    }
+
+    fn run_game(&mut self, context: &Context) {
+        let asks = self.is_asking() || self.menu.is_some();
+        let Some(play) = &mut self.play else {
+            return;
+        };
+        if asks {
+            play.detach(context);
+        }
+        play.step(context);
+        if let Some(end) = play.take_end() {
+            self.stop(end);
+        }
+        context.request_repaint();
     }
 
     pub fn browser(&self) -> &Browser {
@@ -251,42 +418,71 @@ impl EditorApp {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
+        self.run_game(ui.ctx());
         self.terminal_keys(ui.ctx());
-        let typed = self.shortcut(ui.ctx());
+        let typed = self.typed(ui.ctx());
         let chosen = self.menus(ui);
         let pressed = self.toolbar(ui);
-        if let Some(act) = typed.or(chosen).or(pressed) {
-            self.act(act);
+        if let Some(typed) = typed {
+            match typed {
+                Typed::Act(act) => self.follow(ui.ctx(), Order::Act(act)),
+                Typed::Paste(text) => {
+                    if self.finish_details() {
+                        self.paste(ui.ctx(), &text);
+                    }
+                }
+            }
+        }
+        for order in [chosen, pressed].into_iter().flatten() {
+            self.follow(ui.ctx(), order);
         }
         self.status(ui);
         let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
         self.browser.begin();
         self.terminals.begin();
+        if let Some(play) = &mut self.play {
+            play.begin_frame();
+        }
+        let mut panels = Panels {
+            view: &mut self.view,
+            outliner: &mut self.outliner,
+            details: &mut self.details,
+            browser: &mut self.browser,
+            selection: &mut self.selection,
+            tools: &self.tools,
+            terminals: &mut self.terminals,
+            project: self.project.as_ref(),
+            recent: self.settings.recent(),
+            order: None,
+            play: self.play.as_mut(),
+        };
         DockArea::new(&mut self.dock)
             .style(style)
             .show_leaf_close_all_buttons(false)
             .show_leaf_collapse_buttons(false)
-            .show_inside(
-                ui,
-                &mut Panels {
-                    view: &mut self.view,
-                    outliner: &mut self.outliner,
-                    details: &mut self.details,
-                    browser: &mut self.browser,
-                    selection: &mut self.selection,
-                    tools: &self.tools,
-                    terminals: &mut self.terminals,
-                    project: self.project.as_ref(),
-                },
-            );
+            .show_inside(ui, &mut panels);
+        let greeted = panels.order.take();
+        if let Some(play) = &mut self.play {
+            play.end_frame(ui.ctx());
+        }
         self.view.end(ui.ctx(), &mut self.selection);
         self.terminals.end(ui.ctx());
         if !self.view.is_placing() {
             self.browser.show_carried(ui.ctx());
         }
         self.settle(ui.ctx());
+        self.answer_panels(ui.ctx());
+        let from_menu = self.show_menu(ui.ctx());
+        let from_window = self.show_window(ui.ctx());
+        for order in [greeted, from_menu, from_window].into_iter().flatten() {
+            self.follow(ui.ctx(), order);
+        }
+        self.ask_for_a_name(ui.ctx());
+        self.ask_for_a_project(ui.ctx());
+        self.change_project(ui.ctx());
         self.change_level(ui.ctx());
+        self.keep_title(ui.ctx());
         self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
@@ -324,35 +520,43 @@ impl EditorApp {
         }
     }
 
-    fn choose_tool(&mut self, context: &Context) {
-        context.input_mut(|input| {
-            for tool in Tool::ALL {
-                if input.consume_key(Modifiers::NONE, tool.key()) {
-                    self.tools.tool = tool;
-                }
+    fn answer_panels(&mut self, context: &Context) {
+        if let Some(asked) = self.view.take_question() {
+            self.open_menu(OpenMenu {
+                at: asked.at,
+                surface: Some(asked.surface),
+                on: asked.on,
+                fresh: true,
+            });
+            context.request_repaint();
+        }
+        match self.outliner.take_wish() {
+            Some(Wish::GoTo) => self.follow(context, Order::Act(Act::GoTo)),
+            Some(Wish::Eye { ids, hide }) => {
+                self.turn_eye(ids, hide);
+                context.request_repaint();
             }
-            if input.consume_key(Modifiers::NONE, Key::G) {
-                self.tools.icons = !self.tools.icons;
+            Some(Wish::Menu(at, on)) => {
+                self.open_menu(OpenMenu {
+                    at,
+                    surface: None,
+                    on,
+                    fresh: true,
+                });
+                context.request_repaint();
             }
-            if input.consume_shortcut(&LIT) {
-                self.tools.unlit = false;
-            }
-            if input.consume_shortcut(&UNLIT) {
-                self.tools.unlit = true;
-            }
-        });
+            None => {}
+        }
     }
 
     fn show_terminals(&mut self) {
         self.open(Panel::Terminal);
-        if let Some(place) = self.dock.find_tab(&Panel::Terminal) {
-            let _ = self.dock.set_active_tab(place);
-        }
+        self.bring_forward(Panel::Terminal);
         self.terminals.ask_for_keyboard();
     }
 
     fn terminal_keys(&mut self, context: &Context) {
-        if self.leaving == Leaving::Asking || self.opening.is_some() {
+        if self.is_asking() {
             return;
         }
         match self.terminals.pressed(context) {
@@ -368,156 +572,114 @@ impl EditorApp {
         }
     }
 
-    fn shortcut(&mut self, context: &Context) -> Option<Act> {
+    fn is_asking(&self) -> bool {
+        self.leaving == Leaving::Asking
+            || self.opening.is_some()
+            || self.switching.is_some()
+            || self.naming.is_some()
+            || self.making.is_some()
+            || self.dialog.is_some()
+            || self.answers.is_some()
+            || self.terminals.is_asking()
+    }
+
+    fn typed(&mut self, context: &Context) -> Option<Typed> {
         if self.terminals.has_keyboard(context) {
             return None;
         }
-        let busy = self.view.flying_speed().is_some() || self.view.is_dragging();
-        if self.leaving == Leaving::Asking || self.opening.is_some() || busy {
+        if self.is_asking() || self.view.is_steering() || self.view.is_dragging() {
             return None;
         }
         let writing = context.text_edit_focused();
         let in_browser = self.browser.has_keyboard();
-        if !writing && !in_browser && self.project.is_some() {
-            self.choose_tool(context);
-        }
-        context.input_mut(|input| {
-            if input.consume_shortcut(&SAVE) {
-                Some(Act::Save)
-            } else if writing {
-                None
-            } else if input.consume_shortcut(&REDO_TOO) || input.consume_shortcut(&REDO) {
-                Some(Act::Redo)
-            } else if input.consume_shortcut(&UNDO) {
-                Some(Act::Undo)
-            } else if in_browser {
-                None
-            } else if input.consume_shortcut(&COPY) {
-                Some(Act::Copy)
-            } else if input.consume_shortcut(&DELETE) {
-                Some(Act::Delete)
-            } else if input.consume_shortcut(&DROP) {
-                Some(Act::Drop)
-            } else {
-                None
-            }
+        let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
+        acts::typed(context, |act| {
+            (act != Act::Stop || self.play.is_some())
+                && (!writing || act.works_while_writing())
+                && (!in_browser || act.works_in_the_browser())
+                && (act != Act::SelectNothing || escape_is_free)
         })
     }
 
-    fn act(&mut self, act: Act) -> bool {
-        let Some(project) = &mut self.project else {
-            return false;
-        };
-        self.details.forget_refusal();
-        if !self.details.finish(project) {
-            return false;
-        }
-        let before = project.file().clone();
-        let said = match act {
-            Act::Save => match project.save() {
-                Ok(files) => files.first().map(|first| match files.len() {
-                    1 => Said::Done(format!("Saved {first}")),
-                    count => Said::Done(format!("Saved {count} files")),
-                }),
-                Err(reason) => Some(Said::Failed(reason)),
-            },
-            Act::Undo => project
-                .undo()
-                .map(|step| Said::Done(format!("Undone: {}", step.name()))),
-            Act::Redo => project
-                .redo()
-                .map(|step| Said::Done(format!("Done again: {}", step.name()))),
-            Act::Copy | Act::Delete | Act::Drop => {
-                let Some(level) = project.level() else {
-                    return false;
+    fn keep_title(&mut self, context: &Context) {
+        let title = match &self.project {
+            Some(project) => {
+                let star = if project.has_unsaved_changes() {
+                    "*"
+                } else {
+                    ""
                 };
-                let objects = deeds::chosen(&self.selection, level);
-                if objects.is_empty() {
-                    return false;
-                }
-                let mut selection = self.selection.clone();
-                let deed = match act {
-                    Act::Copy => {
-                        let place = self.tools.place;
-                        let aside = if place.on {
-                            place.step
-                        } else {
-                            COPIED_ASIDE_CM
-                        };
-                        let (deed, copies) = deeds::copy(&objects, level, aside);
-                        selection = copies;
-                        Ok(deed)
-                    }
-                    Act::Delete => Ok(deeds::delete(&objects)),
-                    _ => deeds::drop_to_floor(&objects, project),
-                };
-                match deed.and_then(|deed| run(project, deed)) {
-                    Ok(done) => {
-                        self.selection = selection;
-                        done.map(Said::Done)
-                    }
-                    Err(reason) => Some(Said::Failed(reason)),
-                }
+                let name = &project.folder().about().name;
+                format!("{star}{} - {name} - {}", project.file(), crate::TITLE)
             }
+            None => crate::TITLE.to_string(),
         };
-        let is_another = *project.file() != before;
-        self.said = said;
-        if is_another {
-            self.forget_level();
-        }
-        !matches!(self.said, Some(Said::Failed(_)))
-    }
-
-    fn can(&self, act: Act) -> Result<String, &'static str> {
-        let project = self.project.as_ref().ok_or("No project is open")?;
-        let changing = self.details.is_changing();
-        match act {
-            Act::Save if changing || project.has_unsaved_changes() => Ok("Save".to_string()),
-            Act::Save => Err("Everything is saved"),
-            Act::Undo if changing => Ok("Undo".to_string()),
-            Act::Undo => match project.project().done().next_back() {
-                Some(step) => Ok(format!("Undo: {}", step.name())),
-                None => Err("There is nothing to undo"),
-            },
-            Act::Redo => match project.project().undone().next() {
-                Some(step) => Ok(format!("Redo: {}", step.name())),
-                None => Err("There is nothing to redo"),
-            },
-            Act::Copy | Act::Delete | Act::Drop => {
-                let level = project.level().ok_or("No level is open")?;
-                match self.selection.objects(level).next() {
-                    Some(_) => Ok(name(act).to_string()),
-                    None => Err("Nothing is selected"),
-                }
-            }
+        if title != self.title {
+            context.send_viewport_cmd(ViewportCommand::Title(title.clone()));
+            self.title = title;
         }
     }
 
-    fn button(&self, ui: &mut Ui, act: Act, in_menu: bool) -> bool {
-        let keys = match act {
-            Act::Save => SAVE,
-            Act::Undo => UNDO,
-            Act::Redo => REDO,
-            Act::Copy => COPY,
-            Act::Delete => DELETE,
-            Act::Drop => DROP,
+    fn change_project(&mut self, context: &Context) {
+        let Some(root) = self.switching.clone() else {
+            return;
         };
-        let keys = ui.ctx().format_shortcut(&keys);
+        if self.leaving != Leaving::No {
+            self.switching = None;
+            return;
+        }
+        let unsaved = match &mut self.project {
+            Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
+            None => false,
+        };
+        let answer = if unsaved {
+            let name = root.file_name().unwrap_or(root.as_os_str());
+            question(
+                context,
+                &format!(
+                    "Save the changes before opening {}?",
+                    name.to_string_lossy()
+                ),
+                "Without saving, they are lost.",
+                ["Save and Open", "Open Without Saving", "Stay"],
+            )
+        } else {
+            Some(Answer::GoOn)
+        };
+        let go_on = match answer {
+            None => return,
+            Some(Answer::Save) => self.save(),
+            Some(Answer::GoOn) => true,
+            Some(Answer::Stay) => false,
+        };
+        self.switching = None;
+        if !go_on {
+            return;
+        }
+        self.said = Some(match OpenProject::open(&root) {
+            Ok(project) => {
+                let said = format!("Opened {}", root.display());
+                self.take_project(Some(project));
+                Said::Done(said)
+            }
+            Err(reason) => Said::Failed(reason),
+        });
+        context.request_repaint();
+    }
+
+    fn button(&self, ui: &mut Ui, act: Act, icon: &str) -> bool {
+        let known = act.known();
         let can = self.can(act);
-        let button = match icon(act).filter(|_| !in_menu) {
-            Some(icon) => icons::button(ui, icon),
-            None => Button::new(name(act)).shortcut_text(keys.clone()),
-        };
-        let response = ui.add_enabled(can.is_ok(), button);
-        icons::name(ui, &response, name(act));
+        let response = ui.add_enabled(can.is_ok(), icons::button(ui, icon));
+        icons::name(ui, &response, known.name);
         match can {
-            Ok(about) => response.on_hover_text(format!("{about} ({keys})")),
+            Ok(about) => response.on_hover_text(format!("{about} ({})", known.keys_text(ui.ctx()))),
             Err(reason) => response.on_disabled_hover_text(reason),
         }
         .clicked()
     }
 
-    fn menus(&mut self, ui: &mut Ui) -> Option<Act> {
+    fn menus(&mut self, ui: &mut Ui) -> Option<Order> {
         let mut chosen = None;
         let look = look::of(ui.ctx());
         Bar::top("menus")
@@ -526,36 +688,22 @@ impl EditorApp {
             .frame(look.bar(look.colors.bar))
             .show(ui, |ui| {
                 MenuBar::new().ui(ui, |ui| {
-                    ui.menu_button("File", |ui| {
-                        if self.button(ui, Act::Save, true) {
-                            chosen = Some(Act::Save);
-                        }
-                        ui.separator();
-                        if ui.button("Exit").clicked() {
-                            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
-                        }
-                    });
-                    ui.menu_button("Edit", |ui| {
-                        for act in [Act::Undo, Act::Redo] {
-                            if self.button(ui, act, true) {
-                                chosen = Some(act);
-                            }
-                        }
-                        ui.separator();
-                        for act in [Act::Copy, Act::Delete, Act::Drop] {
-                            if self.button(ui, act, true) {
-                                chosen = Some(act);
-                            }
-                        }
-                    });
+                    ui.menu_button("File", |ui| chosen = self.file_menu(ui).or(chosen.take()));
+                    ui.menu_button("Edit", |ui| chosen = self.edit_menu(ui).or(chosen.take()));
+                    ui.menu_button("View", |ui| chosen = self.view_menu(ui).or(chosen.take()));
+                    ui.menu_button("Add", |ui| chosen = self.add_menu(ui).or(chosen.take()));
                     ui.menu_button("Window", |ui| self.window_menu(ui));
                     ui.menu_button("Terminal", |ui| {
                         if self.terminals.menu(ui) {
                             self.show_terminals();
                         }
                     });
-                    ui.menu_button("Help", |ui| {
-                        ui.label(concat!("Tickora ", env!("CARGO_PKG_VERSION")));
+                    ui.menu_button("Help", |ui| chosen = self.help_menu(ui).or(chosen.take()));
+                    ui.with_layout(Flow::right_to_left(Align::Center), |ui| {
+                        let version = ui.button(concat!("Tickora ", env!("CARGO_PKG_VERSION")));
+                        if version.on_hover_text(Act::About.known().about).clicked() {
+                            chosen = Some(Order::Act(Act::About));
+                        }
                     });
                 });
             });
@@ -596,7 +744,7 @@ impl EditorApp {
         };
         let next = match answer {
             None => Leaving::Asking,
-            Some(Answer::Save) if self.act(Act::Save) => Leaving::Yes,
+            Some(Answer::Save) if self.save() => Leaving::Yes,
             Some(Answer::GoOn) => Leaving::Yes,
             Some(Answer::Save | Answer::Stay) => Leaving::No,
         };
@@ -635,7 +783,7 @@ impl EditorApp {
         };
         let go_on = match answer {
             None => return,
-            Some(Answer::Save) => self.act(Act::Save),
+            Some(Answer::Save) => self.save(),
             Some(Answer::GoOn) => true,
             Some(Answer::Stay) => false,
         };
@@ -671,33 +819,26 @@ impl EditorApp {
         rows
     }
 
-    fn tray(&mut self, ui: &mut Ui, tray: Tray) -> Option<Act> {
-        let acts: &[Act] = match tray {
-            Tray::File => &[Act::Save],
-            Tray::History => &[Act::Undo, Act::Redo],
+    fn tray(&mut self, ui: &mut Ui, tray: Tray) -> Option<Order> {
+        let acts: &[(Act, &str)] = match tray {
+            Tray::File => &[(Act::Save, icons::SAVE)],
+            Tray::History => &[(Act::Undo, icons::UNDO), (Act::Redo, icons::REDO)],
+            Tray::Play => &[(Act::Play, icons::PLAY), (Act::Stop, icons::STOP)],
             Tray::Tools(group) => {
                 self.tools.show(ui, group);
                 &[]
             }
-            Tray::Play => {
-                for (icon, name) in [(icons::PLAY, "Play"), (icons::STOP, "Stop")] {
-                    let button = ui.add_enabled(false, icons::button(ui, icon));
-                    icons::name(ui, &button, name);
-                    button.on_disabled_hover_text(format!("{name}: {NOT_BUILT}"));
-                }
-                &[]
-            }
         };
         let mut pressed = None;
-        for act in acts {
-            if self.button(ui, *act, false) {
-                pressed = Some(*act);
+        for (act, icon) in acts {
+            if self.button(ui, *act, icon) {
+                pressed = Some(Order::Act(*act));
             }
         }
         pressed
     }
 
-    fn toolbar(&mut self, ui: &mut Ui) -> Option<Act> {
+    fn toolbar(&mut self, ui: &mut Ui) -> Option<Order> {
         let mut pressed = None;
         let look = look::of(ui.ctx());
         let (height, between) = (look.sizes.toolbar, look.sizes.between_trays);
@@ -735,7 +876,7 @@ impl EditorApp {
                         let flow = Flow::left_to_right(Align::Center);
                         let builder = UiBuilder::new().id_salt(tray).max_rect(room).layout(flow);
                         let mut inside = ui.new_child(builder);
-                        pressed = self.tray(&mut inside, TRAYS[*tray]).or(pressed);
+                        pressed = self.tray(&mut inside, TRAYS[*tray]).or(pressed.take());
                         let width = inside.min_rect().width().ceil();
                         self.tray_widths[*tray] = width;
                         left += width + between;
@@ -757,7 +898,12 @@ impl EditorApp {
     fn window_menu(&mut self, ui: &mut Ui) {
         for panel in Panel::ALL {
             let mut open = self.is_open(panel);
-            if ui.checkbox(&mut open, panel.name()).clicked() {
+            let about = "Show or close this panel";
+            if ui
+                .checkbox(&mut open, panel.name())
+                .on_hover_text(about)
+                .clicked()
+            {
                 if open {
                     self.open(panel);
                 } else {
@@ -767,7 +913,8 @@ impl EditorApp {
             }
         }
         ui.separator();
-        if ui.button("Reset Layout").clicked() {
+        let about = "Put every panel back in its first place";
+        if ui.button("Reset Layout").on_hover_text(about).clicked() {
             self.reset_layout();
         }
     }
@@ -782,9 +929,13 @@ impl EditorApp {
                 ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
                     let warn = ui.visuals().warn_fg_color;
                     let mut warnings = self.warnings();
-                    let mut problems = [self.theme_problem.as_deref(), self.file.problem()]
-                        .into_iter()
-                        .flatten();
+                    let mut problems = [
+                        self.theme_problem.as_deref(),
+                        self.file.problem(),
+                        self.settings.problem(),
+                    ]
+                    .into_iter()
+                    .flatten();
                     if let Some(message) = self.message(warn) {
                         ui.label(message);
                     } else if let Some(problem) = problems.next() {
@@ -821,6 +972,7 @@ impl EditorApp {
         }
         match &self.said {
             Some(Said::Failed(reason)) => Some(RichText::new(reason).color(warn)),
+            _ if let Some(play) = &self.play => Some(RichText::new(playing(play)).weak()),
             Some(Said::Done(what)) => says.or(Some(RichText::new(what).weak())),
             None => says,
         }
@@ -866,6 +1018,54 @@ impl EditorApp {
     }
 }
 
+impl EditorApp {
+    fn choose_folder(&mut self, context: &Context, frame: &eframe::Frame) {
+        if let Some((_, answers)) = &self.answers {
+            match answers.try_recv() {
+                Err(TryRecvError::Empty) => {
+                    self.folder_for = None;
+                    return;
+                }
+                answer => {
+                    let wanted = self.answers.take().map(|(wanted, _)| wanted);
+                    self.folder_for = wanted;
+                    self.take_folder(answer.ok().flatten());
+                    context.request_repaint();
+                }
+            }
+            return;
+        }
+        let Some(wanted) = self.folder_for.take() else {
+            return;
+        };
+        let title = match wanted {
+            FolderFor::NewProject => "Choose where the new project goes",
+            FolderFor::OpenProject => "Choose the folder of a project",
+        };
+        let mut dialog = rfd::AsyncFileDialog::new()
+            .set_title(title)
+            .set_can_create_directories(true)
+            .set_parent(frame);
+        let near = self
+            .settings
+            .recent()
+            .first()
+            .and_then(|root| root.parent());
+        if let Some(near) = near {
+            dialog = dialog.set_directory(near);
+        }
+        let choosing = dialog.pick_folder();
+        let (tell, answers) = std::sync::mpsc::channel();
+        let context = context.clone();
+        std::thread::spawn(move || {
+            let folder = pollster::block_on(choosing);
+            let _ = tell.send(folder.map(|folder| folder.path().to_path_buf()));
+            context.request_repaint();
+        });
+        self.answers = Some((wanted, answers));
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Answer {
     Save,
@@ -875,7 +1075,7 @@ enum Answer {
 
 fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> Option<Answer> {
     let mut answer = None;
-    let asked = Modal::new(Id::unique("question")).show(context, |ui| {
+    let asked = modal(context, "question").show(context, |ui| {
         ui.set_width(look::of(ui.ctx()).sizes.question);
         ui.strong(asks);
         ui.label(about);
@@ -893,27 +1093,16 @@ fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> O
     answer.or(asked.should_close().then_some(Answer::Stay))
 }
 
-fn name(act: Act) -> &'static str {
-    match act {
-        Act::Save => "Save",
-        Act::Undo => "Undo",
-        Act::Redo => "Redo",
-        Act::Copy => "Copy",
-        Act::Delete => "Delete",
-        Act::Drop => "Drop to Floor",
-    }
+fn playing(play: &Play) -> String {
+    let keys = if play.has_the_keyboard() {
+        "Shift+F1 gives the mouse back, Shift+Esc stops"
+    } else {
+        "Click it to play. Changes to the level show at the next Play"
+    };
+    format!("Playing {}. {keys}", play.file())
 }
 
-fn icon(act: Act) -> Option<&'static str> {
-    match act {
-        Act::Save => Some(icons::SAVE),
-        Act::Undo => Some(icons::UNDO),
-        Act::Redo => Some(icons::REDO),
-        Act::Copy | Act::Delete | Act::Drop => None,
-    }
-}
-
-fn run(project: &mut OpenProject, deed: Deed) -> Result<Option<String>, String> {
+pub(crate) fn run(project: &mut OpenProject, deed: Deed) -> Result<Option<String>, String> {
     let file = project.file().clone();
     let commands = deed.edits.into_iter();
     let commands = commands.map(|edit| Command::new(&file, edit)).collect();
@@ -924,8 +1113,9 @@ fn run(project: &mut OpenProject, deed: Deed) -> Result<Option<String>, String> 
 }
 
 impl eframe::App for EditorApp {
-    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         self.show(ui);
+        self.choose_folder(ui.ctx(), frame);
     }
 
     fn on_exit(&mut self) {

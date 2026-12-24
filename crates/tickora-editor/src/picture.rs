@@ -3,8 +3,8 @@ use std::sync::Arc;
 use egui::epaint::ClippedShape;
 use egui::mutex::RwLock;
 use egui::{
-    Color32, Context, Event, FontId, Pos2, RawInput, Rect, Shape, Vec2, ViewportEvent, ViewportId,
-    ViewportOutput,
+    Color32, Context, Event, FontId, OutputCommand, Pos2, RawInput, Rect, Shape, Vec2,
+    ViewportEvent, ViewportId, ViewportOutput,
 };
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
@@ -12,12 +12,15 @@ use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::fields::Target;
+use crate::game::LinkedGame;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
+use crate::settings::SettingsFile;
 use crate::tools::Tools;
 
 const FRAMES: u32 = 8;
+const PICTURE_SEED: u64 = 1;
 pub const FRAME_SECONDS: f64 = 0.1;
 const BYTES_A_PIXEL: u32 = 4;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -27,16 +30,21 @@ pub struct Screenless {
     app: EditorApp,
     graphics: Graphics,
     size: (u32, u32),
-    frames: u32,
+    time: f64,
+    frame_seconds: f64,
     closing: bool,
     shapes: Vec<ClippedShape>,
     waits: bool,
+    copied: Option<String>,
+    visited: Option<String>,
 }
 
 pub struct Wanted {
     pub layout: LayoutFile,
     pub theme: ThemeFile,
     pub project: Option<OpenProject>,
+    pub game: Option<LinkedGame>,
+    pub play: Option<u64>,
     pub camera: Option<PerspectiveCamera>,
     pub selected: Option<Target>,
     pub folder: Option<String>,
@@ -55,7 +63,8 @@ pub struct ShownText {
 
 pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, String> {
     let mut screenless = Screenless::new(graphics, wanted.layout, wanted.project, wanted.size)?
-        .with_theme(&wanted.theme);
+        .with_theme(&wanted.theme)
+        .with_game(wanted.game);
     screenless.set_scale(wanted.scale);
     screenless.app_mut().select(wanted.selected);
     *screenless.app_mut().tools_mut() = wanted.tools;
@@ -67,6 +76,9 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
     }
     for _ in 0..FRAMES {
         screenless.frame(Vec::new());
+    }
+    if let Some(ticks) = wanted.play {
+        screenless.play(ticks)?;
     }
     screenless.picture()
 }
@@ -112,11 +124,23 @@ impl Screenless {
             app,
             graphics,
             size,
-            frames: 0,
+            time: 0.0,
+            frame_seconds: FRAME_SECONDS,
             closing: false,
             shapes: Vec::new(),
             waits: true,
+            copied: None,
+            visited: None,
         })
+    }
+
+    pub fn with_settings(mut self, settings: SettingsFile) -> Screenless {
+        self.app = self.app.with_settings(settings);
+        let folder = self.app.project().map(|project| project.folder().root());
+        if let Some(folder) = folder.map(std::path::Path::to_path_buf) {
+            self.app.remember(&folder);
+        }
+        self
     }
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> Screenless {
@@ -128,6 +152,23 @@ impl Screenless {
         let fonts = egui_system_font_provider::SystemFontProvider::new();
         self.context.add_font_provider(Arc::new(fonts));
         self
+    }
+
+    pub fn with_game(mut self, game: Option<LinkedGame>) -> Screenless {
+        self.app = self.app.with_game(game);
+        self
+    }
+
+    fn play(&mut self, ticks: u64) -> Result<(), String> {
+        self.app.play_from(PICTURE_SEED)?;
+        for _ in 0..ticks + u64::from(FRAMES) {
+            self.frame(Vec::new());
+            let play = self.app.play().ok_or("the game stopped by itself")?;
+            if play.ticks() >= ticks {
+                return Ok(());
+            }
+        }
+        Err(format!("the game did not reach tick {ticks}"))
     }
 
     pub fn app(&self) -> &EditorApp {
@@ -150,8 +191,20 @@ impl Screenless {
         self.context.set_pixels_per_point(pixels_per_point);
     }
 
+    pub fn set_frame_seconds(&mut self, seconds: f64) {
+        self.frame_seconds = seconds;
+    }
+
     pub fn do_not_wait_for_small_pictures(&mut self) {
         self.waits = false;
+    }
+
+    pub fn copied(&self) -> Option<&str> {
+        self.copied.as_deref()
+    }
+
+    pub fn visited(&self) -> Option<&str> {
+        self.visited.as_deref()
     }
 
     pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
@@ -166,7 +219,7 @@ impl Screenless {
                 Vec2::new(width as f32, height as f32) / scale,
             )),
             max_texture_side: Some(largest_side(&self.graphics.device) as usize),
-            time: Some(f64::from(self.frames) * FRAME_SECONDS),
+            time: Some(self.time),
             focused: !events.contains(&Event::WindowFocused(false)),
             events,
             ..RawInput::default()
@@ -175,7 +228,7 @@ impl Screenless {
             let window = input.viewports.entry(ViewportId::ROOT).or_default();
             window.events.push(ViewportEvent::Close);
         }
-        self.frames += 1;
+        self.time += self.frame_seconds;
         let app = &mut self.app;
         let mut output = self.context.run_ui(input, |ui| app.show(ui));
         let panels = &self.graphics.panels;
@@ -187,6 +240,13 @@ impl Screenless {
         }
         for id in output.textures_delta.free.drain() {
             renderer.free_texture(&id);
+        }
+        for command in &output.platform_output.commands {
+            match command {
+                OutputCommand::CopyText(text) => self.copied = Some(text.clone()),
+                OutputCommand::OpenUrl(address) => self.visited = Some(address.url.clone()),
+                _ => {}
+            }
         }
         self.shapes = output.shapes;
         output

@@ -1,6 +1,8 @@
 #[path = "../examples/shared/cellar.rs"]
 mod cellar;
 mod common;
+#[path = "shared/roomy.rs"]
+mod roomy;
 
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -9,7 +11,6 @@ use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tickora_editor::fields::Target;
 use tickora_editor::handles::{Grip, Handle};
-use tickora_editor::layout::LayoutFile;
 use tickora_editor::look::Look;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
@@ -54,7 +55,7 @@ impl Desk {
 
     fn sized(size: (u32, u32)) -> Desk {
         let project = OpenProject::open(CELLAR.path()).unwrap();
-        let layout = LayoutFile::none();
+        let layout = roomy::layout();
         let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), size).unwrap();
         let turn = Rotator::new(-16.0, -39.0, 0.0);
         let camera = PerspectiveCamera::new([-420.0, 330.0, 230.0], turn, DEFAULT_FOV).unwrap();
