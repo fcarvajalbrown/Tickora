@@ -246,3 +246,10 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
 - **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
 - **No licence is stated for the template or for games made from it.** That is open.
+
+## Decided by Felipe, replacing entries above
+
+- **The monster hears the generator.** To build in the mine, with a new balance run. Replaces "The generator makes no noise the monster hears" and "The generator is still silent to the monster".
+- **The monster walks back through light after a noise draws it out.** Confirmed as built.
+- **Games find the engine on this PC, and nothing depends on GitHub.** The folder path stays the default. `--git` stays as an option nobody has to use. Next: an option that copies the engine into the new game's folder, so a project stands on its own.
+- **A closed engine's function may be ported from its decompiled logic.** `PRD.md` now matches `CLAUDE.md`.

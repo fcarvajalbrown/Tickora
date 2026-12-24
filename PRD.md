@@ -88,7 +88,7 @@ None. Open source only. Success is measured by stars, public games built on the 
 - MCP spec and client changes. Mitigation: keep the MCP layer thin and isolated.
 - Scope creep into a full engine. Mitigation: hold the MVP to the four Must features.
 - Solo maintainer burnout. Mitigation: keep the repo small and well tested so contributors can join.
-- Closed engine study. Policy: study open sources and public documentation, and also allow REA on closed engines for behavior notes only, with clean-room separation, conditional on a lawyer's review. A solo developer working with an AI agent will find clean-room separation hard, so the lawyer should address how to handle it.
+- Closed engine study. Policy, decided by Felipe: study open sources, public documentation and the binaries of games he owns and names. Findings are kept as notes, and a function that serves Tickora may be ported to Rust from its decompiled logic. No assets, identifiers or strings are copied, and copy protection is never bypassed. `CLAUDE.md` holds the working rules.
 - GPL code. id Tech 3 and the HPL engines are GPL. Learn from the architecture. Copying code would make this engine GPL.
 - Assets. Ship only original or permissively licensed assets. Take-Two sent a DMCA notice against the re3 and reVC projects and later sued their developers, which shows the exposure.
 - Legal advice. This document flags legal risk and does not give legal advice. Consult a qualified lawyer before any public release.
