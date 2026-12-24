@@ -229,6 +229,7 @@ impl Bot {
     }
 
     pub(super) fn flee(&mut self) {
+        self.drop_the_roof_behind();
         let exposed = self.exposed();
         let here = self.tile();
         let next = self.shelter(&exposed).or_else(|| self.retreat(&exposed));
@@ -468,6 +469,7 @@ impl Bot {
         let Some(next) = next else {
             return false;
         };
+        self.drop_the_roof_behind();
         if !self.run {
             self.set_run(true);
         }

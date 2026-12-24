@@ -9,7 +9,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `--bots` | Any of `straight`, `careless`, `careful`, `human`, `hurried`, `dawdler` | `careful,human,hurried` |
-| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-pickaxe`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-pickaxe` plays a mine that has no pickaxe, weak walls or store at all. Several, with commas, play the same seeds in each version and are compared | `all` |
+| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-pickaxe`, `no-props`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-pickaxe` plays a mine that has no pickaxe, weak walls or store at all, and `without-props` one with no loose props or propped roofs. Several, with commas, play the same seeds in each version and are compared | `all` |
 | `--seeds` | A number, or a range such as `100..300` | `2000` |
 | `--threads` | 1 to 6 | 6 |
 
@@ -42,10 +42,25 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `hurried` | As `human` | Runs whenever it believes the monster is not near, hides late, winds the lamp only when it is dark |
 | `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
 | `digger` | Everything | The expert with the pickaxe. Fetches it, breaks every weak wall, then plays as `careful` |
+| `timberman` | Everything | The expert with the props. Carries them to the cracked roofs and props each, then plays as `careful` |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
+
+## Results with the timber props
+
+300 seeds a bot (1000 to 1299), pickaxe allowed in both columns:
+
+| Bot | With | Forbidden | Difference, 95% interval | Roofs propped a run | Props knocked out a run |
+| --- | --- | --- | --- | --- | --- |
+| `careful` | 89.3% | 91.7% | -2.3 (-4.0 to -0.6) | 0.00 | 0.29 |
+| `human` | 34.0% | 36.0% | -2.0 (-7.0 to 3.0) | 0.22 | 0.25 |
+| `timberman` | 87.0% | 91.7% | -4.7 (-9.6 to 0.3) | 1.89 | 0.23 |
+
+- **The props do not help any bot win either.**
+- These runs came before one more rule: a bot no longer drops a roof that makes its own way to the lift more than 4 tiles longer. Its effect was not measured by itself.
+- With 200 other seeds and longer walks to fetch a prop (4 tiles, now 2), `human` won 32.0% with props and 40.0% without.
 
 ## Results with the pickaxe
 

@@ -4,6 +4,7 @@ mod plan;
 mod playtest;
 mod roster;
 mod senses;
+mod shore;
 mod tally;
 
 use std::collections::BTreeSet;
@@ -33,15 +34,17 @@ pub enum Tool {
     Crank,
     Cans,
     Pickaxe,
+    Props,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 5] = [
+    pub const ALL: [Tool; 6] = [
         Tool::Wind,
         Tool::Run,
         Tool::Crank,
         Tool::Cans,
         Tool::Pickaxe,
+        Tool::Props,
     ];
 
     pub fn name(self) -> &'static str {
@@ -51,6 +54,7 @@ impl Tool {
             Tool::Crank => "crank",
             Tool::Cans => "cans",
             Tool::Pickaxe => "pickaxe",
+            Tool::Props => "props",
         }
     }
 }
@@ -90,6 +94,7 @@ pub struct Bot {
     yaw: i32,
     run: bool,
     by_the_chalk: bool,
+    prop_trips: u32,
     senses: Option<Senses>,
     tally: Tally,
     diary: Option<Vec<String>>,
@@ -120,6 +125,7 @@ impl Bot {
             yaw,
             run: false,
             by_the_chalk: false,
+            prop_trips: 0,
             senses: None,
             tally: Tally::default(),
             diary: None,

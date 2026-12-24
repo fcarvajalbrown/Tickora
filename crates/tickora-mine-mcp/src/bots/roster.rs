@@ -50,7 +50,14 @@ const DIGGER: Persona = Persona {
     play: dig_and_escape,
     ..CAREFUL
 };
-pub const ROSTER: [Persona; 7] = [STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER, DIGGER];
+const TIMBERMAN: Persona = Persona {
+    name: "timberman",
+    play: prop_and_escape,
+    ..CAREFUL
+};
+pub const ROSTER: [Persona; 8] = [
+    STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER, DIGGER, TIMBERMAN,
+];
 
 impl Persona {
     pub fn named(name: &str) -> Option<Persona> {
@@ -99,6 +106,11 @@ fn waste_and_escape(bot: &mut Bot) {
 
 fn dig_and_escape(bot: &mut Bot) {
     bot.break_every_wall();
+    bot.escape();
+}
+
+fn prop_and_escape(bot: &mut Bot) {
+    bot.prop_every_roof();
     bot.escape();
 }
 

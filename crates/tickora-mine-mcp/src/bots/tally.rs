@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use tickora_core::noise::Noise;
 use tickora_mine::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
-    Grid, LAMP_LOUDNESS, Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS, Player,
-    ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS, WALL_LOUDNESS,
+    Grid, LAMP_LOUDNESS, Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS, PROP_LOUDNESS,
+    Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS, WALL_LOUDNESS,
     WIND_LOUDNESS, monster,
 };
 
@@ -29,6 +29,8 @@ pub(super) struct Tally {
     cans: u32,
     armed: bool,
     broken: usize,
+    laden: bool,
+    propped: Option<usize>,
     last_progress: u64,
 }
 
@@ -122,6 +124,25 @@ impl Tally {
             progress = true;
         }
         self.broken = broken;
+        let laden = mine.has_prop();
+        let propped = mine.roofs().filter(|roof| roof.is_propped()).count();
+        let before = self.propped.unwrap_or(propped);
+        if laden && !self.laden {
+            self.add("props taken", 1);
+        }
+        if propped > before {
+            self.add("roofs propped", 1);
+            progress = true;
+        }
+        if propped < before {
+            self.add("props knocked out", 1);
+            progress = true;
+        }
+        if self.laden && !laden && propped == before {
+            self.add("props dropped", 1);
+        }
+        self.laden = laden;
+        self.propped = Some(propped);
         if player.winding && !self.winding {
             self.add("lamp wound", 1);
         }
@@ -160,6 +181,7 @@ fn name_of(noise: &Noise) -> &'static str {
         (ROOF_LOUDNESS, "a roof fall"),
         (STRIKE_LOUDNESS, "the pickaxe"),
         (WALL_LOUDNESS, "a wall breaking"),
+        (PROP_LOUDNESS, "a prop"),
     ]
     .into_iter()
     .find(|(loudness, _)| *loudness == noise.loudness)

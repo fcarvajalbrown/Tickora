@@ -7,8 +7,8 @@ use tickora_core::sim::Runner;
 use tickora_mine::component::{Breach, Collapse};
 use tickora_mine::grid::{BROKEN_WALL, DOOR, HAND_LAMPS, PICKAXE, WEAK_WALL};
 use tickora_mine::{
-    Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, LAST_WARNING_TICKS, Mine, Mode, Monster, Outcome,
-    SETTLE_WARNING_TICKS, Start, Tile, monster, power, sounds,
+    Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
+    Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, monster, power, sounds,
 };
 use tickora_mine_mcp::bots::{
     self, Bot, LIMIT, Nerve, Persona, careful, careless, fingerprint, ground, kit_of, mode,
@@ -235,6 +235,8 @@ fn write_lose() {
     );
 }
 
+const PROP_LIES_AT: Tile = Tile { row: 13, column: 5 };
+const CRACKED: Tile = Tile { row: 12, column: 2 };
 const WEAK: Tile = Tile { row: 12, column: 2 };
 
 fn roof_over(bot: &Bot, tile: Tile) -> u32 {
@@ -620,6 +622,82 @@ fn write_pickaxe() {
     );
 }
 
+fn write_prop() {
+    let (bot, roof, set, under) = (0..2_000)
+        .find_map(shored_up)
+        .expect("some seed lets the player prop a roof and run under it");
+    let end = bot.tick();
+    bot.write(
+        "mine-prop.json",
+        "mine: the player carries a prop to a cracked roof, props it, and runs under it",
+        vec![
+            field(set - 1, 0, "belt.prop", json!(1)),
+            field(set - 1, roof, "collapse.stage", json!("standing")),
+            heard(set - 1, set, sounds::PROP_SET, 1),
+            field(set, 0, "belt.prop", json!(0)),
+            field(under, 0, "player.run", json!(true)),
+            heard(set, end, sounds::ROOF_CRACK, 0),
+            field(end, roof, "collapse.stage", json!("propped")),
+            field(end, 0, "player.outcome", json!("playing")),
+        ],
+    );
+    let (bot, roof, knocked) = (0..2_000)
+        .find_map(shut_behind)
+        .expect("some hunted player drops a roof behind them and wins");
+    let end = bot.tick();
+    let fell = knocked + u64::from(KNOCK_WARNING_TICKS);
+    bot.write(
+        "mine-prop-drop.json",
+        "mine: a hunted player knocks a prop out, the roof falls between them and the monster, and they win",
+        vec![
+            field(knocked, 1, "monster.mode", json!("hunt")),
+            field(knocked, roof, "collapse.stage", json!("propped")),
+            heard(knocked, knocked + 1, sounds::PROP_KNOCK, 1),
+            field(knocked + 1, roof, "collapse.stage", json!("cracking")),
+            heard(knocked, fell + 2, sounds::ROOF_FALL, 1),
+            field(fell + 2, roof, "collapse.stage", json!("fallen")),
+            field(end, 0, "player.outcome", json!("escaped")),
+        ],
+    );
+}
+
+fn shored_up(seed: u64) -> Option<(Bot, u32, u64, u64)> {
+    let mut bot = Bot::new(seed);
+    bot.follow(PROP_LIES_AT);
+    bot.use_it();
+    if !bot.playing() || !bot.mine().has_prop() {
+        return None;
+    }
+    bot.follow(Tile::new(CRACKED.row + 1, CRACKED.column));
+    bot.halt();
+    bot.use_it();
+    let set = bot.tick();
+    let roof = roof_over(&bot, CRACKED);
+    if !bot.playing() || bot.mine().has_prop() {
+        return None;
+    }
+    bot.set_run(true);
+    bot.step_to(CRACKED);
+    let under = bot.tick();
+    bot.step_to(Tile::new(CRACKED.row - 1, CRACKED.column));
+    bot.halt();
+    bot.wait(180);
+    bot.playing().then_some((bot, roof, set, under))
+}
+
+fn shut_behind(seed: u64) -> Option<(Bot, u32, u64)> {
+    let bot = bots::careful(seed);
+    let knocked = bot.first(sounds::PROP_KNOCK)?;
+    let fallen = bot
+        .mine()
+        .roofs()
+        .find(|roof| roof.is_fallen() && Some(roof.tile) != bot.grid().arch())?;
+    let once = bot.starts(0, bot.tick(), sounds::ROOF_FALL) == 1;
+    let won = bot.mine().outcome() == Outcome::Escaped && bot.tick() < 14_000;
+    let roof = roof_over(&bot, fallen.tile);
+    (once && won).then_some((bot, roof, knocked))
+}
+
 fn store_wall(mine: &Mine) -> Tile {
     let grid = mine.grid();
     grid.marked(WEAK_WALL)
@@ -862,7 +940,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 10] = [
+            let writers: [(&str, fn()); 11] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -873,6 +951,7 @@ fn main() {
                 ("shut-out", write_shut_out),
                 ("crank", write_crank),
                 ("pickaxe", write_pickaxe),
+                ("prop", write_prop),
             ];
             for (name, write) in writers {
                 if args.len() == 1 || args[1..].iter().any(|wanted| wanted == name) {
@@ -887,7 +966,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|pickaxe ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|pickaxe|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }

@@ -82,9 +82,9 @@
   "run_to": 5841,
   "expect": [
     {"at":1351,"entity":{"generation":0,"index":0},"field":"belt.pickaxe","value":{"eq":1}},
-    {"at":1351,"entity":{"generation":0,"index":19},"field":"breach.blows","value":{"eq":0}},
-    {"at":1569,"entity":{"generation":0,"index":19},"field":"breach.broken","value":{"eq":false}},
-    {"at":1570,"entity":{"generation":0,"index":19},"field":"breach.broken","value":{"eq":true}},
+    {"at":1351,"entity":{"generation":0,"index":23},"field":"breach.blows","value":{"eq":0}},
+    {"at":1569,"entity":{"generation":0,"index":23},"field":"breach.broken","value":{"eq":false}},
+    {"at":1570,"entity":{"generation":0,"index":23},"field":"breach.broken","value":{"eq":true}},
     {"at":1570,"audio":[1351,1570],"sound":"pick_strike","starts":{"eq":4}},
     {"at":1570,"audio":[1351,1570],"sound":"wall_breaks","starts":{"eq":1}},
     {"at":1570,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"investigate"}},

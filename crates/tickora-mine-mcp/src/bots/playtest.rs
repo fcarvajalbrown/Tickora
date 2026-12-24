@@ -27,6 +27,7 @@ pub fn kit_of(variant: &str) -> Result<Kit, String> {
         match absent {
             None => {}
             Some(Tool::Pickaxe) => kit.placed.pickaxe = false,
+            Some(Tool::Props) => kit.placed.props = false,
             Some(tool) => {
                 return Err(format!(
                     "{} is always in the mine; forbid it instead",
