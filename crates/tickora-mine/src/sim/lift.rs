@@ -73,8 +73,7 @@ impl Mine {
     }
 
     pub(super) fn turn_the_crank(&mut self) {
-        let player: Player = *self.get(self.player);
-        let turning = player.holding && !player.winding && player.standing() && self.at_the_crank();
+        let turning = self.works_with_both_hands() && self.at_the_crank();
         let report = self.edit::<Crank>(self.lift).step(&CRANK_TUNING, turning);
         if report.clank {
             self.play(sounds::CRANK, self.location(self.lift));
@@ -93,6 +92,11 @@ impl Mine {
         if hauled.arrived {
             self.land_the_cage();
         }
+    }
+
+    pub(super) fn works_with_both_hands(&self) -> bool {
+        let player: &Player = self.get(self.player);
+        player.holding && !player.winding && player.standing()
     }
 
     fn land_the_cage(&mut self) {

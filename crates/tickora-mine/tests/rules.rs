@@ -4,7 +4,7 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Noise;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
-use tickora_mine::grid::{LIFT, MONSTER, TILE_CM};
+use tickora_mine::grid::{LIFT, MONSTER, STORE, TILE_CM};
 use tickora_mine::power::{
     CAN_FUEL, CRANK_TUNING, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, HOIST_TUNING,
     LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, MAX_FUEL, START_FUEL,
@@ -229,7 +229,7 @@ fn the_monster_reaches_every_walkable_tile_it_targets_without_entering_rock() {
     let grid = Grid::mine().hunting_ground();
     let walkable: Vec<Tile> = grid
         .tiles()
-        .filter(|tile| !grid.blocks_walking(*tile))
+        .filter(|tile| !grid.blocks_walking(*tile) && !grid.has_mark(*tile, STORE))
         .collect();
     let [monster, lift] = [MONSTER, LIFT].map(|mark| grid.marked(mark)[0]);
     let starts = [monster, lift, Grid::mine().start_tile(Start::Underground)];

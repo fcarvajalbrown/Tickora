@@ -2,6 +2,7 @@ mod dressing;
 mod events;
 mod gallery;
 mod surface;
+mod tools;
 
 pub use gallery::{Vault, roof_cm, vault};
 
@@ -17,7 +18,7 @@ use tickora_render::{
 use crate::component::{FuelCan, Generator, Lamp, Player};
 use crate::creature;
 use crate::gobo;
-use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT};
+use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT, WEAK_WALL};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
@@ -162,6 +163,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
+    frame.tools(&seen);
     let sight = frame.sight;
     let daylight = surface::daylight(eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
@@ -231,6 +233,7 @@ pub fn stock(scene: &mut Scene3) {
         &objects.lift_gate,
         &objects.crank,
         &objects.crank_handle,
+        &objects.pickaxe,
     ]);
     scene
         .instances
@@ -601,7 +604,8 @@ fn centre(grid: &Grid, tile: Tile) -> [f64; 2] {
 }
 
 fn open_sides(grid: &Grid, tile: Tile) -> [bool; 4] {
-    tile.neighbours().map(|next| !grid.is_rock(next))
+    tile.neighbours()
+        .map(|next| !grid.is_rock(next) && !grid.has_mark(next, WEAK_WALL))
 }
 
 fn tunnel_yaw(grid: &Grid, tile: Tile) -> Option<f64> {
@@ -616,10 +620,11 @@ fn tunnel_yaw(grid: &Grid, tile: Tile) -> Option<f64> {
 }
 
 fn straight(grid: &Grid, tile: Tile) -> bool {
-    matches!(
+    let along = matches!(
         open_sides(grid, tile),
         [true, false, true, false] | [false, true, false, true]
-    )
+    );
+    along && !grid.beside_a_weak_wall(tile)
 }
 
 fn opening_yaw(grid: &Grid, tile: Tile) -> f64 {

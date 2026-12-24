@@ -29,6 +29,7 @@ pub struct Objects {
     pub lift_gate: Arc<Mesh>,
     pub crank: Arc<Mesh>,
     pub crank_handle: Arc<Mesh>,
+    pub pickaxe: Arc<Mesh>,
 }
 
 macro_rules! object {
@@ -64,6 +65,7 @@ pub fn load() -> Objects {
         lift_gate: object!("lift_gate"),
         crank: object!("lift_crank"),
         crank_handle: object!("lift_crank_handle"),
+        pickaxe: object!("pickaxe"),
     }
 }
 

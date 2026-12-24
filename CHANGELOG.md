@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- A pickaxe in the mine that breaks marked weak walls, loudly, for a shortcut and a store of fuel. `tickora_play::breach` breaks grid tiles by blows and `tickora_play::load` counts what is carried, for any game, and `Mine::supplied` builds the mine with or without it.
 - A hand crank on the mine's lift: holding E brings the cage down with no fuel and no power, slowly and loudly enough to call the monster, and what was done is kept when the player lets go. `tickora_play::crank` and `Hoist::haul` do it for any game, and the mine's scenarios and tool server take a `hold` input.
 - Bots play the mine over many seeds and report wins, causes of death, dead ends, noise and tool use, with confidence intervals and a seed-by-seed comparison (`docs/playtests.md`). The runner is `crates/tickora-playtest` and works for any game. New bots: one that knows only what it has seen or heard, a hurried one, and one that wastes its fuel.
 - The mine's monster hears the generator. Starting it calls the monster, and while it runs the monster lurks in the dark near it. `Senses::drone` and `StalkerTuning::drone_picks` in `tickora-play` do this for any game.

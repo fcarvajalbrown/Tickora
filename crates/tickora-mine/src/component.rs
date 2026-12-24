@@ -1,7 +1,9 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::{Collapse, Crank, Hoist, Mode, Timeline};
+pub use tickora_play::{Breach, Collapse, Crank, Hoist, Mode, Timeline};
+
+use tickora_play::Load;
 
 use crate::grid::Tile;
 
@@ -86,6 +88,36 @@ pub struct Generator {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FuelCan {
     pub ticks: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Pickaxe;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Belt {
+    pub pickaxe: Load,
+}
+
+impl Component for Pickaxe {
+    const NAME: &'static str = "pickaxe";
+
+    fn hash_into(&self, _: &mut StateHasher) {}
+
+    fn fields(&self) -> Fields {
+        Vec::new()
+    }
+}
+
+impl Component for Belt {
+    const NAME: &'static str = "belt";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_u32(self.pickaxe.count);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![("pickaxe", FieldValue::Int(i64::from(self.pickaxe.count)))]
+    }
 }
 
 impl Component for Player {

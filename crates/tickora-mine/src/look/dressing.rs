@@ -6,7 +6,8 @@ use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{
-    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
+    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, STORE, Start, Tile, WEAK_ROOF,
+    WET_TILES,
 };
 use crate::hands::smooth_normals;
 use crate::shared;
@@ -48,7 +49,7 @@ const DRAIN: [(i32, i32, usize, &str); 4] = [
     (13, 8, NORTH, "pipe_end"),
 ];
 const SACKING: [(i32, i32, usize); 4] = [(14, 7, WEST), (5, 16, EAST), (9, 2, EAST), (2, 13, WEST)];
-const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 12, SOUTH), (17, 9, NORTH)];
+const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 13, SOUTH), (17, 9, NORTH)];
 const SIGNS: [(i32, i32, usize, Notice); 4] = [
     (10, 10, NORTH, Notice::Winches),
     (11, 10, WEST, Notice::Winches),
@@ -317,7 +318,8 @@ impl Plan<'_> {
     }
 
     fn walled(&self, tile: Tile, side: usize) -> bool {
-        self.grid.is_rock(tile.neighbours()[side])
+        let next = tile.neighbours()[side];
+        self.grid.is_rock(next) && !self.grid.is_weak_wall(next)
     }
 
     fn dressed_tiles(&self) -> Vec<Tile> {
@@ -328,6 +330,7 @@ impl Plan<'_> {
                     && !grid.on_surface(tile)
                     && !grid.has_mark(tile, WEAK_ROOF)
                     && !grid.has_mark(tile, LIFT)
+                    && !grid.has_mark(tile, STORE)
             })
             .collect()
     }

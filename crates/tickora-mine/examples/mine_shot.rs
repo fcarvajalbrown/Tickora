@@ -4,7 +4,7 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Command, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::{Belt, Command, Grid, Mine, Outcome, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -164,10 +164,11 @@ fn events() -> Vec<(View, Staging)> {
         pitch: 5.0,
         ..view(name, at, yaw, light, None)
     };
-    let down = |name: &str, at: (f64, f64), light: &str| View {
+    let facing = |name: &str, at: (f64, f64), yaw: f64, light: &str| View {
         pitch: -14.0,
-        ..view(name, at, 0.0, light, None)
+        ..view(name, at, yaw, light, None)
     };
+    let down = |name: &str, at: (f64, f64), light: &str| facing(name, at, 0.0, light);
     vec![
         (up("weak_standing", gallery, 0.0, "torch"), |mine| mine),
         (up("weak_standing_side", side, 90.0, "lit"), |mine| mine),
@@ -216,6 +217,22 @@ fn events() -> Vec<(View, Staging)> {
             },
             |mine| mine,
         ),
+        (
+            facing("wall_whole", (10.75, 12.0), 180.0, "torch"),
+            |mine| mine,
+        ),
+        (facing("wall_open", (10.75, 12.0), 180.0, "torch"), |mine| {
+            mine.with_broken_wall(Tile::new(12, 12))
+        }),
+        (
+            facing("shortcut_whole", (12.6, 10.0), 180.0, "lit"),
+            |mine| mine,
+        ),
+        (
+            facing("shortcut_open", (12.6, 10.0), 180.0, "lit"),
+            |mine| mine.with_broken_wall(Tile::new(14, 10)),
+        ),
+        (facing("pickaxe", (20.0, 3.9), 100.0, "torch"), |mine| mine),
     ]
 }
 
@@ -332,6 +349,7 @@ struct Pose {
     pitch: i32,
     power: bool,
     steps: Vec<(u32, Vec<Command>)>,
+    belt: Belt,
 }
 
 fn poses() -> Vec<Pose> {
@@ -347,6 +365,7 @@ fn poses() -> Vec<Pose> {
         pitch,
         power,
         steps,
+        belt: Belt::default(),
     };
     let start = (20, 3);
     let by_can = (15, 10);
@@ -424,6 +443,21 @@ fn poses() -> Vec<Pose> {
             vec![(1_200, vec![]), (ticks, turn)],
         ));
     }
+    let mut armed = Belt::default();
+    armed.pickaxe.take(1, 1);
+    for (name, ticks) in [
+        ("hands_pick0", 48),
+        ("hands_pick1", 62),
+        ("hands_pick2", 70),
+        ("hands_pick3", 74),
+        ("hands_pick4", 84),
+    ] {
+        let swing = vec![Command::Lamp, Command::Use, Command::Hold(true)];
+        all.push(Pose {
+            belt: armed,
+            ..pose(name, (11, 12), 18_000, -400, false, vec![(ticks, swing)])
+        });
+    }
     for (name, ticks) in [
         ("hands_walk0", 38),
         ("hands_walk1", 47),
@@ -462,7 +496,7 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
         .into_iter()
         .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
         .collect();
-    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1));
+    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1)).with_belt(pose.belt);
     let mut runner = Runner::new(mine, 1);
     let mut log = InputLog::new();
     log.push(

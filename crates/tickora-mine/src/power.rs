@@ -2,10 +2,14 @@ use std::collections::BTreeSet;
 
 use tickora_core::ecs::Entity;
 use tickora_core::noise::Location;
-use tickora_play::{Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light};
+use tickora_play::{
+    BreachTuning, Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light,
+};
 
-use crate::component::{Generator, Hoist};
-use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
+use crate::component::{Belt, Generator, Hoist};
+use crate::grid::{
+    BROKEN_WALL, CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile, WEAK_WALL,
+};
 
 pub const START_FUEL: u32 = 1_200;
 pub const MAX_FUEL: u32 = 10_800;
@@ -29,6 +33,13 @@ pub const CRANK_TUNING: CrankTuning = CrankTuning {
     clank_ticks: 48,
     pull_ticks: 3,
 };
+pub const WALL_REACH_CM: i32 = 160;
+pub const BREACH_TUNING: BreachTuning = BreachTuning {
+    swing_ticks: 48,
+    strike_at: 26,
+    blows: 5,
+    broken_cell: BROKEN_WALL,
+};
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;
 pub const LAMP_DIM_TICKS: u32 = 600;
 pub const LAMP_WIND_PER_TICK: u32 = 10;
@@ -48,6 +59,9 @@ pub enum Action {
     CageComing,
     Board,
     Crank,
+    TakePickaxe(Entity),
+    Dig(Tile),
+    LooseWall { store: bool },
 }
 
 impl Action {
@@ -67,25 +81,54 @@ impl Action {
             Action::RingBell => Prompt::offer("E  RING FOR THE CAGE"),
             Action::CageComing => Prompt::notice("THE CAGE IS COMING"),
             Action::Board => Prompt::notice("STEP INTO THE CAGE"),
+            Action::TakePickaxe(_) => Prompt::offer("E  TAKE THE PICKAXE"),
+            Action::Dig(_) => Prompt::offer("HOLD E  BREAK THE WALL, IT IS LOUD"),
+            Action::LooseWall { store: true } => {
+                Prompt::notice("FUEL BEHIND THIS WALL, IT NEEDS A PICKAXE")
+            }
+            Action::LooseWall { store: false } => Prompt::notice("LOOSE WALL, IT NEEDS A PICKAXE"),
             Action::Crank => Prompt::offer("HOLD E  NO POWER, CRANK IT BY HAND"),
         }
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    Can,
+    Pickaxe,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Carrier {
+    pub at: Location,
+    pub has_lamp: bool,
+    pub cans: u32,
+    pub belt: Belt,
+}
+
 pub fn action(
     grid: &Grid,
-    at: Location,
-    has_lamp: bool,
-    carried: u32,
+    player: Carrier,
     generator: Generator,
     hoist: Hoist,
-    cans: &[(Entity, Location)],
+    items: &[(Entity, Item, Location)],
 ) -> Option<Action> {
-    let mut cans = cans.to_vec();
-    cans.sort_by_key(|(entity, _)| entity.index());
-    let spots = cans
+    let Carrier {
+        at,
+        has_lamp,
+        cans: carried,
+        belt,
+    } = player;
+    let mut items = items.to_vec();
+    items.sort_by_key(|(entity, _, _)| entity.index());
+    let walls = grid
+        .marked(WEAK_WALL)
         .into_iter()
-        .map(|(entity, can)| Spot::item(Near::Can(entity), can, CAN_REACH_CM))
+        .filter(|wall| grid.is_weak_wall(*wall));
+    let spots = items
+        .into_iter()
+        .map(|(entity, item, there)| Spot::item(Near::Item(entity, item), there, CAN_REACH_CM))
+        .chain(walls.map(|wall| Spot::tile(Near::Wall(wall), grid, wall, WALL_REACH_CM).ranked(1)))
         .chain(machine(
             grid,
             GENERATOR,
@@ -98,7 +141,12 @@ pub fn action(
     Some(match interact::choose(at, spots)? {
         Near::HandLamps => Action::TakeLamp,
         Near::Door => Action::NoLamp,
-        Near::Can(entity) => Action::PickUp(entity),
+        Near::Item(entity, Item::Can) => Action::PickUp(entity),
+        Near::Item(entity, Item::Pickaxe) => Action::TakePickaxe(entity),
+        Near::Wall(wall) if !belt.pickaxe.is_empty() => Action::Dig(wall),
+        Near::Wall(wall) => Action::LooseWall {
+            store: grid.store_behind(wall).is_some(),
+        },
         Near::Lift if hoist.has_arrived(&HOIST_TUNING) => Action::Board,
         Near::Lift if !generator.running => Action::Crank,
         Near::Lift if hoist.called => Action::CageComing,
@@ -118,7 +166,8 @@ pub fn by_lift(grid: &Grid, at: Location) -> bool {
 enum Near {
     HandLamps,
     Door,
-    Can(Entity),
+    Item(Entity, Item),
+    Wall(Tile),
     Generator,
     Lift,
 }
