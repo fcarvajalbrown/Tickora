@@ -277,16 +277,16 @@ impl Reference {
                 spot.attenuation_radius,
                 f64::from(spot.falloff_pow),
             );
-            let receiver =
-                light::shadow_receiver(point, normal, direction, light::SHADOW_NORMAL_OFFSET_CM);
             let lookup = ShadowSpot {
                 view_projection: spot.view_projection(),
                 location: spot.location,
                 forward,
                 near_plane: spot.near_plane,
                 far_plane: spot.attenuation_radius,
-                transition: spot.shadow_transition(),
+                texel_slope: spot.shadow_texel_slope(),
             };
+            let receiver =
+                light::shadow_receiver(&lookup, point, normal, self.quality.offset_texels());
             let factor = |at: Vec3| light::shadow_factor(map, &lookup, self.quality, at);
             let lambert = dot(normal, direction).max(0.0);
             let reach = f64::from(spot.intensity) * lambert * falloff * cone;

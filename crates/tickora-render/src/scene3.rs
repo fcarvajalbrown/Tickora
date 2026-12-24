@@ -182,12 +182,8 @@ impl SpotLight {
         )
     }
 
-    pub fn shadow_transition(&self) -> f64 {
-        light::shadow_transition(
-            self.shadow_resolution.side(),
-            self.near_plane,
-            self.attenuation_radius,
-        )
+    pub fn shadow_texel_slope(&self) -> f64 {
+        light::shadow_texel_slope(self.fov, self.aspect, self.shadow_resolution.side())
     }
 
     pub fn view_projection(&self) -> Mat4 {
@@ -593,10 +589,7 @@ impl Scene3 {
         self.shadow_layers()?;
         let mut bytes = Vec::with_capacity(LIGHT_BYTES_SIZE);
         let eye = camera.location.map(|v| v as f32);
-        for value in eye
-            .into_iter()
-            .chain([light::SHADOW_NORMAL_OFFSET_CM as f32])
-        {
+        for value in eye.into_iter().chain([quality.offset_texels() as f32]) {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
         for value in self.ambient.into_iter().chain([0.0]) {
@@ -679,7 +672,7 @@ impl Scene3 {
                         f32::from(u8::from(spot.affected_by_ssao)),
                         shadow,
                         spot.shadow_resolution.side() as f32,
-                        spot.shadow_transition() as f32,
+                        spot.shadow_texel_slope() as f32,
                         spot.attenuation_radius as f32,
                     ]);
                 }
@@ -1033,7 +1026,10 @@ mod tests {
             .light_bytes(&scene.camera, ShadowQuality::High)
             .unwrap();
         assert_eq!(bytes.len(), LIGHT_BYTES_SIZE);
-        assert_eq!(floats(&bytes[..16]), [10.0, 20.0, 30.0, 0.5]);
+        assert_eq!(
+            floats(&bytes[..16]),
+            [10.0, 20.0, 30.0, ShadowQuality::High.offset_texels() as f32]
+        );
         assert_eq!(floats(&bytes[16..32]), [0.25, 0.5, 1.0, 0.0]);
         assert_eq!(&bytes[32..36], &1u32.to_le_bytes());
         assert_eq!(&bytes[36..40], &1u32.to_le_bytes());
@@ -1059,7 +1055,7 @@ mod tests {
         assert_eq!(values[16..20], [0.25, 0.5, 0.75, 0.0]);
         assert_eq!(
             values[20..],
-            [0.0, 256.0, lamp.shadow_transition() as f32, 800.0]
+            [0.0, 256.0, lamp.shadow_texel_slope() as f32, 800.0]
         );
         assert!(bytes[spots + SPOT_LIGHT_SIZE..].iter().all(|&b| b == 0));
     }
@@ -1079,13 +1075,7 @@ mod tests {
             (false, true, [1.0; 3])
         );
         assert_eq!(cone.shadow_resolution, ShadowResolution::High);
-        assert_eq!(
-            cone.shadow_raster_bias(),
-            RasterBias {
-                constant: 1,
-                slope_scale: 1.0
-            }
-        );
+        assert_eq!(cone.shadow_raster_bias(), RasterBias::new(1.0, 1.0));
         cone.cast_specular = false;
         assert_eq!(cone.specular(), [0.0; 3]);
     }

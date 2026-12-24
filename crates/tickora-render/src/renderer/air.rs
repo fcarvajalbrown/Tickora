@@ -62,7 +62,7 @@ fn fog_amount(direction: vec3<f32>, distance: f32) -> f32 {
 }
 
 fn haze_shadow(spot: Spot, point: vec3<f32>) -> f32 {
-    let shadow = spot.shadow_layer_side_transition_far;
+    let shadow = spot.shadow_layer_side_texel_far;
     let clip = spot.view_projection * vec4<f32>(point, 1.0);
     if clip.w <= 0.0 {
         return 1.0;
@@ -78,7 +78,7 @@ fn haze_shadow(spot: Spot, point: vec3<f32>) -> f32 {
         return 1.0;
     }
     let depth = shadow.w / (shadow.w - near) * (1.0 - near / distance);
-    return shadow_occlusion(i32(shadow.x), i32(shadow.y), vec2<i32>(uv * shadow.y), depth, shadow.z);
+    return shadow_filter(shadow, uv, depth, 2);
 }
 
 fn cone_span(spot: Spot, origin: vec3<f32>, direction: vec3<f32>, span: vec2<f32>) -> vec2<f32> {
@@ -162,7 +162,7 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
         if all(shape <= vec3<f32>(0.0)) {
             continue;
         }
-        if spot.shadow_layer_side_transition_far.x >= 0.0 {
+        if spot.shadow_layer_side_texel_far.x >= 0.0 {
             shape = shape * haze_shadow(spot, point);
         }
         let falloff = distance_falloff(distance, radius, spot.falloff_cone_layer_near.x);
