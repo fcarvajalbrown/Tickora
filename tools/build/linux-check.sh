@@ -3,6 +3,7 @@ set -uo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 distro="${TICKORA_WSL:-kali-linux}"
 if [ -z "${WSL_DISTRO_NAME:-}" ]; then
+  repo="$(cd "$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")" && pwd)"
   windows_script="$(cygpath -m "$repo/tools/build/linux-check.sh")"
   drive="$(printf %s "${windows_script:0:1}" | tr A-Z a-z)"
   MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "/mnt/$drive${windows_script:2}" "$@"
