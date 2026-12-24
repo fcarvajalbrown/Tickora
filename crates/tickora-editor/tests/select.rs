@@ -627,7 +627,8 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
         desk.steps().last().unwrap(),
         "Drop 2000 objects to the floor"
     );
-    assert!(took < Duration::from_secs(6), "it took {took:?}");
+    let limit = if cfg!(debug_assertions) { 60 } else { 6 };
+    assert!(took < Duration::from_secs(limit), "it took {took:?}");
 }
 
 #[test]

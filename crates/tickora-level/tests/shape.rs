@@ -179,7 +179,8 @@ fn a_thousand_objects_are_dropped_without_a_long_wait() {
     let dropped = source(&heap).dropped(&ids[1..]);
     let took = start.elapsed();
     println!("{} objects dropped in {took:?}", dropped.len());
-    assert!(took < Duration::from_secs(2), "it took {took:?}");
+    let limit = if cfg!(debug_assertions) { 20 } else { 2 };
+    assert!(took < Duration::from_secs(limit), "it took {took:?}");
 }
 
 #[test]
