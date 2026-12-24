@@ -6,15 +6,19 @@ use tickora_audio::component::PlaySound;
 use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mine::grid::{DOOR, HAND_LAMPS};
+use tickora_mine::component::Collapse;
+use tickora_mine::grid::{DOOR, HAND_LAMPS, LIFT};
 use tickora_mine::power::Action;
 use tickora_mine::{
-    Command, FuelCan, Generator, Grid, Lamp, Mine, Mode, Monster, Outcome, Player, Start, Tile,
-    monster, power, sounds,
+    Command, FIRST_BELL_TICKS, FuelCan, GIVE_WAY_TICKS, Generator, Grid, LAST_WARNING_TICKS, Lamp,
+    Mine, Mode, Monster, Outcome, Player, SETTLE_WARNING_TICKS, Start, Tile, monster, power,
+    sounds,
 };
 use tickora_mine_mcp::to_json;
 
 const LIMIT: u64 = 36_000;
+const CAGE_TICKS: u32 = power::HOIST_TUNING.travel_ticks;
+const BELL_TICKS: u32 = 121;
 const ALARM_TILES: u32 = 7;
 const CALM_TILES: u32 = 11;
 const LEAVE_TILES: u32 = 10;
@@ -274,7 +278,7 @@ impl Bot {
             grid.distance_in(&steps, here)
                 .filter(|steps| monster_gap(tile) > *steps + 3)
         };
-        let from_lift = grid.walking_distances(lift(self));
+        let from_lift = grid.walking_distances(landing(self));
         let shelter = grid
             .tiles()
             .filter(|tile| !grid.blocks_walking(*tile) && !grid.is_dead_end(*tile))
@@ -398,7 +402,7 @@ impl Bot {
     }
 
     fn hide(&mut self) {
-        let lift = lift(self);
+        let lift = landing(self);
         while self.playing() && (self.coming() || self.gap(lift) <= LEAVE_TILES) {
             self.flee(&self.exposed());
         }
@@ -409,17 +413,21 @@ impl Bot {
     }
 
     fn ride(&mut self) {
-        let to = lift(self);
+        let to = landing(self);
         self.go(to);
         while self.playing() && self.mine().lamps_powered() {
             if self.careful && self.coming() {
                 self.hide();
                 return;
             }
-            if !self.mine().winching() {
-                if self.tile() != to {
-                    return;
-                }
+            if self.tile() != to {
+                return;
+            }
+            if self.mine().cage_is_here() {
+                self.step_to(cage(self));
+                continue;
+            }
+            if !self.mine().hoist().called {
                 self.use_it();
             }
             if !self.careful {
@@ -431,13 +439,18 @@ impl Bot {
 
     fn escape(&mut self) {
         while self.playing() {
-            let (done, needed) = self.mine().winch_fraction();
+            let (done, needed) = self.mine().cage_fraction();
+            let ringing = if self.mine().hoist().called {
+                0
+            } else {
+                BELL_TICKS
+            };
             let walk = self
                 .grid()
-                .path(self.tile(), lift(self))
+                .path(self.tile(), landing(self))
                 .map_or(0, |path| path.len() as u32);
             let pace = if self.careful { 75 } else { 40 };
-            let wanted = needed - done + walk * pace;
+            let wanted = needed - done + ringing + (walk + 1) * pace;
             let held = self.generator().fuel + self.player().cans * power::CAN_FUEL;
             if held < wanted && self.nearest_can().is_some() {
                 let short = (wanted - held).div_ceil(power::CAN_FUEL);
@@ -519,16 +532,26 @@ fn ground(mine: &Mine) -> &Grid {
     }
 }
 
-fn lift(bot: &Bot) -> Tile {
-    bot.grid().find(b'L')[0]
+fn cage(bot: &Bot) -> Tile {
+    bot.mine().grid().marked(LIFT)[0]
+}
+
+fn landing(bot: &Bot) -> Tile {
+    let grid = bot.mine().grid();
+    cage(bot)
+        .neighbours()
+        .into_iter()
+        .find(|tile| !grid.blocks_walking(*tile))
+        .expect("the lift has a landing")
 }
 
 fn straight(seed: u64) -> Bot {
     let mut bot = Bot::new(seed);
     bot.set_run(true);
-    bot.follow(lift(&bot));
+    bot.follow(landing(&bot));
     bot.use_it();
-    bot.wait(u64::from(power::WINCH_TICKS) * 2);
+    bot.wait(u64::from(power::HOIST_TUNING.travel_ticks) * 2);
+    bot.step_to(cage(&bot));
     bot
 }
 
@@ -554,6 +577,7 @@ fn balance(seeds: u64) {
     ] {
         let mut escaped = 0_u32;
         let mut caught = 0_u32;
+        let mut crushed = 0_u32;
         let mut hunted = 0;
         let mut ticks = 0;
         let mut close = 0_u32;
@@ -569,13 +593,14 @@ fn balance(seeds: u64) {
                     ticks += bot.tick();
                 }
                 Outcome::Caught => caught += 1,
-                Outcome::Playing => {}
+                Outcome::Crushed => crushed += 1,
+                Outcome::Playing | Outcome::ShutOut => {}
             }
         }
         let mean = ticks.checked_div(u64::from(escaped)).unwrap_or(0) / 60;
         println!(
-            "{name}: {escaped} escaped, {caught} caught, {} neither, {hunted} hunted, {close} within 15 m, {heard} heard, of {seeds}; mean escape {mean} s",
-            seeds - u64::from(escaped) - u64::from(caught)
+            "{name}: {escaped} escaped, {caught} caught, {crushed} crushed, {} neither, {hunted} hunted, {close} within 15 m, {heard} heard, of {seeds}; mean escape {mean} s",
+            seeds - u64::from(escaped) - u64::from(caught) - u64::from(crushed)
         );
     }
 }
@@ -610,15 +635,18 @@ fn write_win() {
         })
         .expect("some seed is winnable");
     let end = bot.tick();
+    let bell = bot.first(sounds::BELL).expect("the player rang");
     println!("win: closest the monster came {:.0} cm", bot.closest_cm);
     bot.write(
         "mine-win.json",
-        "mine: the player fuels the generator, runs the winch out of the monster's way and rides the lift",
+        "mine: the player fuels the generator, rings for the cage, waits for it and steps in",
         vec![
             field(0, 0, "player.outcome", json!("playing")),
-            field(end - 1, 3, "winch.progress", json!(power::WINCH_TICKS - 1)),
+            field(bell, 3, "hoist.called", json!(false)),
+            field(bell + 1, 3, "hoist.called", json!(true)),
+            heard(bell, bell + 121, sounds::BELL, 4),
             field(end - 1, 0, "player.outcome", json!("playing")),
-            field(end, 3, "winch.progress", json!(power::WINCH_TICKS)),
+            field(end, 3, "hoist.travelled", json!(CAGE_TICKS)),
             field(end, 0, "player.outcome", json!("escaped")),
             heard(end - 60, end, sounds::ESCAPED, 1),
             heard(end - 60, end, sounds::CAUGHT, 0),
@@ -687,9 +715,11 @@ fn write_surface_win() {
         .door_entity()
         .expect("the mine has a door")
         .index();
+    let arch = bot.mine().grid().arch().expect("the mine has an arch");
+    let roofs = roof_over(&bot, arch);
     bot.write(
         "mine-surface-win.json",
-        "mine: from the lamp room the player takes a lamp, walks down the stair and rides the lift out",
+        "mine: from the lamp room the player takes a lamp, walks down the stair, the way in falls behind them and they ride the lift out",
         vec![
             field(0, 0, "lamp.held", json!(false)),
             field(0, door, "door.open", json!(false)),
@@ -707,7 +737,8 @@ fn write_surface_win() {
             ),
             field(at_the_vault, 0, "player.descended", json!(true)),
             field(end - 1, 0, "player.outcome", json!("playing")),
-            field(end, 3, "winch.progress", json!(power::WINCH_TICKS)),
+            field(end, 3, "hoist.travelled", json!(CAGE_TICKS)),
+            field(at_the_vault + 60, roofs, "collapse.stage", json!("fallen")),
             field(end, 0, "player.outcome", json!("escaped")),
         ],
     );
@@ -743,6 +774,106 @@ fn write_lose() {
             field(end + 1, 0, "player.outcome", json!("playing")),
             field(end + 1, 0, "player.forward", json!(0)),
             field(end + 1, 0, "player.run", json!(false)),
+        ],
+    );
+}
+
+const WEAK: Tile = Tile { row: 12, column: 2 };
+
+fn roof_over(bot: &Bot, tile: Tile) -> u32 {
+    let roofs = bot.mine().world().query::<Collapse>();
+    let (entity, _) = roofs
+        .into_iter()
+        .find(|(_, roof)| roof.tile == tile)
+        .expect("a roof can fall there");
+    entity.index()
+}
+
+fn under_the_roof(seed: u64, run: bool, stop: bool) -> (Bot, u64) {
+    let mut bot = Bot::new(seed);
+    let near = Tile::new(WEAK.row + 1, WEAK.column);
+    bot.follow(near);
+    if run {
+        bot.set_run(true);
+    }
+    let reached = bot.tick();
+    bot.step_to(WEAK);
+    if stop {
+        bot.halt();
+        bot.wait(120);
+    } else {
+        bot.follow(Tile::new(10, 2));
+        bot.wait(60);
+    }
+    (bot, reached)
+}
+
+fn write_roof() {
+    let quiet = |bot: &Bot| bot.starts(0, LIMIT, sounds::MONSTER_ALERT) == 0;
+    let (seed, roof) = (0..400)
+        .find_map(|seed| {
+            let (dead, _) = under_the_roof(seed, true, true);
+            let (alive, _) = under_the_roof(seed, false, false);
+            let calm = dead.mine().outcome() == Outcome::Crushed
+                && alive.playing()
+                && quiet(&dead)
+                && quiet(&alive);
+            calm.then(|| (seed, roof_over(&dead, WEAK)))
+        })
+        .expect("some seed leaves the player alone with the roof");
+    let (dead, reached) = under_the_roof(seed, true, true);
+    let end = dead.tick();
+    let crack = dead.first(sounds::ROOF_CRACK).expect("the roof cracked");
+    dead.write(
+        "mine-weak-roof.json",
+        "mine: the player runs under a cracked roof and stops, it cracks, and it falls on them",
+        vec![
+            field(reached, roof, "collapse.stage", json!("standing")),
+            field(crack + 1, roof, "collapse.stage", json!("cracking")),
+            heard(crack, crack + 1, sounds::ROOF_CRACK, 1),
+            field(end - 1, 0, "player.outcome", json!("playing")),
+            field(end, 0, "player.outcome", json!("crushed")),
+            field(end, roof, "collapse.stage", json!("fallen")),
+            heard(end - 1, end, sounds::ROOF_FALL, 1),
+        ],
+    );
+    let (alive, reached) = under_the_roof(seed, false, false);
+    let end = alive.tick();
+    let groans = alive.starts(reached, end, sounds::ROOF_GROAN);
+    assert!(groans > 0, "the roof groans over a walker");
+    alive.write(
+        "mine-weak-roof-walk.json",
+        "mine: the same roof and seed at a walk, and it only groans",
+        vec![
+            field(end, roof, "collapse.stage", json!("standing")),
+            field(end, 0, "player.outcome", json!("playing")),
+            heard(reached, end, sounds::ROOF_GROAN, groans),
+            heard(reached, end, sounds::ROOF_CRACK, 0),
+        ],
+    );
+}
+
+fn write_shut_out() {
+    let mut bot = Bot::starting(1, Start::Surface);
+    bot.wait(u64::from(GIVE_WAY_TICKS + LAST_WARNING_TICKS) + 10);
+    assert_eq!(bot.mine().outcome(), Outcome::ShutOut);
+    let end = bot.tick();
+    let (first, second) = (u64::from(FIRST_BELL_TICKS), u64::from(SETTLE_WARNING_TICKS));
+    bot.write(
+        "mine-shut-out.json",
+        "mine: a player who never leaves the lamp room is called twice, warned, and shut out",
+        vec![
+            heard(first, first + 121, sounds::BELL, 4),
+            heard(second, second + 1, sounds::ROOF_CRACK, 1),
+            heard(second, second + 301, sounds::BELL, 4),
+            heard(
+                u64::from(GIVE_WAY_TICKS),
+                u64::from(GIVE_WAY_TICKS) + 1,
+                sounds::ROOF_CRACK,
+                1,
+            ),
+            field(end - 1, 0, "player.outcome", json!("playing")),
+            field(end, 0, "player.outcome", json!("shut_out")),
         ],
     );
 }
@@ -1039,12 +1170,21 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            write_win();
-            write_surface_win();
-            write_lose();
-            write_noise();
-            write_light();
-            write_fuel();
+            let writers: [(&str, fn()); 8] = [
+                ("win", write_win),
+                ("surface", write_surface_win),
+                ("lose", write_lose),
+                ("noise", write_noise),
+                ("light", write_light),
+                ("fuel", write_fuel),
+                ("roof", write_roof),
+                ("shut-out", write_shut_out),
+            ];
+            for (name, write) in writers {
+                if args.len() == 1 || args[1..].iter().any(|wanted| wanted == name) {
+                    write();
+                }
+            }
         }
         Some("balance") => balance(
             args.get(1)
@@ -1054,6 +1194,8 @@ fn main() {
         Some("listen") => listen(Path::new(
             args.get(1).map_or("target/listen", String::as_str),
         )),
-        _ => eprintln!("usage: mine_bot scenarios | balance [seeds] | listen [folder]"),
+        _ => eprintln!(
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out ...] | balance [seeds] | listen [folder]"
+        ),
     }
 }

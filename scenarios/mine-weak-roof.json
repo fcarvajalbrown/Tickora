@@ -1,0 +1,28 @@
+{
+  "name": "mine: the player runs under a cracked roof and stops, it cracks, and it falls on them",
+  "host": "mine",
+  "seed": 0,
+  "start": "underground",
+  "inputs": [
+    {"at":0,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":150,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":225,"inputs":[{"pitch":0,"type":"look","yaw":27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":300,"inputs":[{"pitch":0,"type":"look","yaw":-27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":375,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":450,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":525,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":600,"inputs":[{"forward":0,"right":0,"type":"move"},{"on":true,"type":"run"},{"forward":1,"right":0,"type":"move"}]},
+    {"at":640,"inputs":[{"forward":0,"right":0,"type":"move"}]}
+  ],
+  "run_to": 709,
+  "expect": [
+    {"at":600,"entity":{"generation":0,"index":13},"field":"collapse.stage","value":{"eq":"standing"}},
+    {"at":620,"entity":{"generation":0,"index":13},"field":"collapse.stage","value":{"eq":"cracking"}},
+    {"at":620,"audio":[619,620],"sound":"roof_crack","starts":{"eq":1}},
+    {"at":708,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":709,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"crushed"}},
+    {"at":709,"entity":{"generation":0,"index":13},"field":"collapse.stage","value":{"eq":"fallen"}},
+    {"at":709,"audio":[708,709],"sound":"roof_fall","starts":{"eq":1}}
+  ]
+}

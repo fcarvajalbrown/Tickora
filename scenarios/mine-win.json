@@ -1,5 +1,5 @@
 {
-  "name": "mine: the player fuels the generator, runs the winch out of the monster's way and rides the lift",
+  "name": "mine: the player fuels the generator, rings for the cage, waits for it and steps in",
   "host": "mine",
   "seed": 11,
   "start": "underground",
@@ -70,17 +70,19 @@
     {"at":4420,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":4495,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":4570,"inputs":[{"pitch":0,"type":"look","yaw":-9000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":4645,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":4720,"inputs":[{"forward":0,"right":0,"type":"move"},{"type":"use"}]}
+    {"at":4645,"inputs":[{"forward":0,"right":0,"type":"move"},{"type":"use"}]},
+    {"at":5486,"inputs":[{"forward":1,"right":0,"type":"move"}]}
   ],
-  "run_to": 6220,
+  "run_to": 5524,
   "expect": [
     {"at":0,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
-    {"at":6219,"entity":{"generation":0,"index":3},"field":"winch.progress","value":{"eq":1499}},
-    {"at":6219,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
-    {"at":6220,"entity":{"generation":0,"index":3},"field":"winch.progress","value":{"eq":1500}},
-    {"at":6220,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"escaped"}},
-    {"at":6220,"audio":[6160,6220],"sound":"escaped","starts":{"eq":1}},
-    {"at":6220,"audio":[6160,6220],"sound":"caught","starts":{"eq":0}}
+    {"at":4645,"entity":{"generation":0,"index":3},"field":"hoist.called","value":{"eq":false}},
+    {"at":4646,"entity":{"generation":0,"index":3},"field":"hoist.called","value":{"eq":true}},
+    {"at":4766,"audio":[4645,4766],"sound":"bell","starts":{"eq":4}},
+    {"at":5523,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":5524,"entity":{"generation":0,"index":3},"field":"hoist.travelled","value":{"eq":720}},
+    {"at":5524,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"escaped"}},
+    {"at":5524,"audio":[5464,5524],"sound":"escaped","starts":{"eq":1}},
+    {"at":5524,"audio":[5464,5524],"sound":"caught","starts":{"eq":0}}
   ]
 }

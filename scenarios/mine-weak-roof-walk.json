@@ -1,0 +1,27 @@
+{
+  "name": "mine: the same roof and seed at a walk, and it only groans",
+  "host": "mine",
+  "seed": 0,
+  "start": "underground",
+  "inputs": [
+    {"at":0,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":150,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":225,"inputs":[{"pitch":0,"type":"look","yaw":27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":300,"inputs":[{"pitch":0,"type":"look","yaw":-27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":375,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":450,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":525,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":600,"inputs":[{"forward":0,"right":0,"type":"move"},{"forward":1,"right":0,"type":"move"}]},
+    {"at":675,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":750,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":825,"inputs":[{"forward":0,"right":0,"type":"move"}]}
+  ],
+  "run_to": 885,
+  "expect": [
+    {"at":885,"entity":{"generation":0,"index":13},"field":"collapse.stage","value":{"eq":"standing"}},
+    {"at":885,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":885,"audio":[600,885],"sound":"roof_groan","starts":{"eq":2}},
+    {"at":885,"audio":[600,885],"sound":"roof_crack","starts":{"eq":0}}
+  ]
+}
