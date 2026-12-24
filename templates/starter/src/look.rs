@@ -44,7 +44,8 @@ const SKY_LIGHT: f32 = 8.0;
 const SKY_CM: f64 = 620.0;
 const SKY_HEIGHT_CM: f64 = 347.0;
 
-const WALLS: [&str; 5] = ["wall_a", "wall_c", "wall_a", "wall_b", "wall_a"];
+const PLAIN_WALL: &str = "wall_a";
+const WALLS: [&str; 5] = [PLAIN_WALL, "wall_c", PLAIN_WALL, "wall_b", PLAIN_WALL];
 const DOOR_LEAF_CM: f64 = 86.0;
 const DOOR_OPENS_TO: f64 = 96.0;
 
@@ -153,7 +154,11 @@ fn build_rooms(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
             let [wall_x, wall_y] = flat(&grid.centre(neighbour));
             let (dx, dy) = ((x - wall_x) / 2.0 / half, (y - wall_y) / 2.0 / half);
             let yaw = dy.atan2(dx).to_degrees();
-            let wall = WALLS[(scatter + side * 3) % WALLS.len()];
+            let wall = if grid.has_mark(tile, DOOR) {
+                PLAIN_WALL
+            } else {
+                WALLS[(scatter + side * 3) % WALLS.len()]
+            };
             let foot = [x - dx * half, y - dy * half, 0.0];
             put(scene, assets, wall, foot, yaw);
         }
