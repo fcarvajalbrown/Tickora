@@ -84,7 +84,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 ## Step 7: what is there
 
-- `tickora-editor FOLDER` opens a project. `--picture` works with it, and `--from X,Y,Z,PITCH,YAW` says where the 3D view of that picture stands. There is no menu entry to open a project yet.
+- `tickora-editor FOLDER` opens a project. `--picture` works with it, and `--from X,Y,Z,PITCH,YAW` says where the 3D view of that picture stands.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a project to try: the sample level of step 4 with the starter's meshes. `docs/design/editor-view.png` is that project, from `-420,330,230,-16,-39`.
 - `src/open.rs` is the open project. Its `run`, `undo` and `redo` are the only ways to change it and count a revision; the view compares that number, the camera and its size, and draws only when one differs. Whoever adds a way to change a level goes through it.
 - `src/canvas.rs` is the renderer and its picture as an egui texture; `src/view.rs` is the panel and the mouse; `src/flight.rs` is the camera alone, without egui.
@@ -153,7 +153,7 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 
 ## Step 10: what is there
 
-- `themes/canary.json`, `ash.json` and `iron.json` hold every colour and size; they are built into the program. `src/look.rs` reads them and `look::of(context)` gives the one in use. Canary is the default, see `notes/overnight-decisions.md`.
+- `themes/canary.json`, `ash.json` and `iron.json` hold every colour and size; they are built into the program. `src/look.rs` reads them and `look::of(context)` gives the one in use. Ash is the default, see `notes/overnight-decisions.md`.
 - `--theme NAME or FILE`; without it `editor-theme.json` in the data folder is used when it is there. A file names only what it changes and can start from another theme with `based_on`. A file with a mistake is not used and the status bar says why. It is read once, at the start; there is no menu for it.
 - `docs/design/editor-looks.png` is the same screen in the three, `docs/design/editor-look-canary-4k.png` is 3840x2160 with `--scale 2`: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select mesh-head --theme ash --picture FILE`, then `tools/contact_sheet`. The older `editor-*.png` still show the look before this step.
 - At 3840x2160 the 3D view is wider than 2048 pixels, so it is drawn smaller and stretched, as step 7 says. Text and icons are sharp.
@@ -188,7 +188,6 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
 - **From step 10:** the seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that Inter and egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
 - **Text over the 3D view** (the letters of the axes, "This level is empty") is not in the contrast test, because the level behind it can have any colour.
-- **Unreal's other mouse moves** (left drag, middle drag, orbiting an object, F to go to it) are not made.
 - **For a large level:** each picture while flying makes the whole scene again, 10 ms for 10,000 objects (step 4's measurement).
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
 
@@ -199,7 +198,7 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
 - **Details changes one object** when several are selected, the last one chosen, and says so. Unreal changes them together.
 - **Snapping, axes, icons, grid and unlit** go back to their defaults when the editor starts; they are not in the layout file.
-- **The Outliner has no eye to hide an object,** though `Source::hidden` in `tickora-level` can. Dragging an object into a folder is not possible; the folder is typed in Details.
+- Dragging an object into a folder is not possible; the folder is typed in Details.
 
 ## Next step
 

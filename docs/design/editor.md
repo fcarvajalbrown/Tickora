@@ -203,6 +203,19 @@ Versions and minimum Rust are from crates.io.
 
 I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. Step 6 compiled egui, eframe, egui_dock and egui_kittest with Rust 1.96, on wgpu 30.0.1. The versions above were still the newest on crates.io then, and egui-wgpu still needed wgpu 30.
 
+## Mouse, menus and keys
+
+Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.com/documentation/en-us/unreal-engine/viewport-controls-in-unreal-engine). Every act of the editor stands once in `ACTS` (`src/acts.rs`) with its name, its key and what it needs. The menus, the right click, the toolbar, the tooltips and the window *Keys and Mouse* are all made from that table, so none of them can say something the code does not do. The moves of the mouse stand in `MOVES` (`src/moves.rs`) in the same way.
+
+- **A right click is a menu until it drags.** The pointer may tremble by 4 points. Past that, or when a flying key or the wheel is used, it is a look around and no menu comes.
+- **The pointer is held** from the first movement of a drag and put back where it was, so a drag never ends at the edge of the screen.
+- **Speeds follow the distance** to the surface under the mouse, or to the selection.
+- **The clipboard holds a level file** with the copied objects in it. The same reader checks it, so a broken paste changes nothing.
+- **New Project** uses `tickora-new` and offers the horror game and the empty room.
+- **Folders are chosen** in the system's own window, through [rfd](https://github.com/PolyMeilex/rfd).
+
+Nothing of this part is ported from HPL2.
+
 ## Steps
 
 Each is one sitting. "Alone" means nothing else may change that crate at the same time. No check opens a window.
@@ -248,7 +261,7 @@ After 18, each its own design: prefabs, Git panel, areas and event rules, Bluepr
 
 ## Decisions for Felipe
 
-The first option is the recommended one. Work goes on with it until he decides. Decisions 2 and 6 are made.
+The first option is the recommended one. Work goes on with it until he decides. Decisions 2, 6 and 7 are made.
 
 1. **Toolkit.** *When: before step 6.*
    - **egui (recommended):** fits our graphics version today and has the most parts ready, so the editor arrives sooner.
@@ -265,10 +278,7 @@ The first option is the recommended one. Work goes on with it until he decides. 
    - **Only its own last step (recommended):** it cannot take back your work by mistake. You can undo everything.
    - Anything in the list: simpler, and risky while you both work.
 6. **First levels. Decided by Felipe: both, as in Unreal.** The horror starter is small, tested, and shows a whole game. The empty room is for beginning from nothing. New Project offers the two.
-7. **The look.** *Now: the pictures are ready.* The same screen three times, from left to right: [editor-looks.png](editor-looks.png). At twice the pixels: [editor-look-canary-4k.png](editor-look-canary-4k.png).
-   - **Canary (recommended, and the default for now):** Tickora's coal and canary. The darkest panels, which helps when judging dark rooms, and a picture of it is recognised as Tickora. Yellow marks only the tool in use, what is switched on and what is selected.
-   - Ash: neutral grey and blue, the nearest to UE5, and for that reason easy to take for it.
-   - Iron: lighter blue-grey, square corners, tighter lines, so the lists show more. Its panels are lighter, which makes a dark room beside them look darker still.
+7. **The look. Decided by Felipe: Ash, for now.** Neutral grey and blue. The yellow of Canary is easily taken for the box round what is selected. Canary and Iron stay as theme files. The same screen in the three: [editor-looks.png](editor-looks.png). In Ash the selection box, the warnings, the accent, the held handle and the three axes are tested to be far apart in colour.
 
 ## Decision records this would need
 

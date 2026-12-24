@@ -379,7 +379,7 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
 | Flying in the 3D view | Unreal's right mouse button with W, A, S, D, E and Q, or HPL's editor keys | Unreal's. First speed 3 m/s, 0.2 degrees for each count of the mouse | The numbers at the top of `crates/tickora-editor/src/flight.rs`, the keys in `steer` in `src/view.rs` |
 | Where the 3D view starts | at the player's start, from outside with everything seen, where it was last time | at the player's start, or from outside when there is none. Remembering the last place can come later | `first_camera` in `crates/tickora-editor/src/view.rs` |
-| Buttons of later steps | shown in grey, left out | Play and Stop are grey and say "Not built yet" | `toolbar` in `crates/tickora-editor/src/app.rs` |
+| Buttons of later steps | shown in grey, left out | left out: Play and Stop come back with step 14 | `TRAYS` in `crates/tickora-editor/src/app.rs` |
 | Order of the rotation numbers in Details | roll, pitch, yaw as Unreal shows them; pitch, yaw, roll as in the file | roll, pitch, yaw, with the red, green and blue of their axes | `TURNS` in `crates/tickora-editor/src/details.rs` |
 | A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
 | Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
@@ -394,9 +394,9 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Narrow windows | the toolbar takes a second row and numbers go below each other, or a larger smallest window | the second row, and 640x360 stays the smallest | `tray_rows` in `crates/tickora-editor/src/app.rs`, `row` in `src/details.rs` |
 | Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
 | Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
-| The look of the editor | Canary (Tickora's coal and yellow), Ash (grey and blue, nearest to UE5), Iron (lighter blue-grey, square and tight). Picture: `docs/design/editor-looks.png` | Canary: the darkest panels for judging dark rooms, and a picture of it is recognised as Tickora | `DEFAULT` in `crates/tickora-editor/src/look.rs`; to try one, `--theme ash` |
+| The look of the editor | Canary, Ash, Iron. Picture: `docs/design/editor-looks.png` | Ash, decided by Felipe for now: the yellow of Canary gets confused with the selection box. In Ash the warning, the selection box, the held handle and the Z axis got new colours, because two pairs were too alike | `DEFAULT` in `crates/tickora-editor/src/look.rs`, the colours in `themes/ash.json` |
 | Where the colours and sizes live | JSON like the other project files, TOML, RON as Rerun | JSON, no new library. A person's own file names only what it changes | `Look::read` in `crates/tickora-editor/src/look.rs` |
-| Choosing a look inside the editor | a menu, only the file and `--theme` | only the file and `--theme`, until one look is picked | `theme_path` in `crates/tickora-editor/src/lib.rs` |
+| Choosing a look inside the editor | a menu, only the file and `--theme` | in *Edit > Preferences*, kept between openings | `preferences` in `crates/tickora-editor/src/windows.rs` |
 | Icons | Phosphor, Lucide, Material, our own drawings | Phosphor, a font of thin lines for our egui version | `crates/tickora-editor/src/icons.rs` |
 | Words in the toolbar | icons with words, icons alone with the name on hovering as in UE5 | icons alone, but Lit and the steps keep their words | `button` in `crates/tickora-editor/src/icons.rs` |
 | Typeface of the editor | egui's own Ubuntu Light, Inter | Inter Medium, easier to read when small; 417 KB in the program | `TEXT_FONT_BYTES` in `crates/tickora-editor/src/look.rs` |
@@ -420,6 +420,16 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Walking in a level without letters, before there is physics | on floor meshes, inside areas, everywhere | on `meshes/floor.glb` at height 0, one tile each. Walls and crates placed on a floor do not stop the player until physics does | `floors` in `templates/starter/src/level.rs` |
 | Letters and a `start` object in one level | an error, one of them wins | an error in words | `Plan::new` in `templates/starter/src/level.rs` |
 | Light in the empty room | a lamp with a bulb as in the cellar, a plain light | a plain light without fog, so all walls are seen while building | the `point_light` in `empty_room.level.json` |
+| Mouse in the 3D view | Unreal's moves, Blender's, both | both, with Unreal's at the start | `Default for MouseStyle` in `crates/tickora-editor/src/moves.rs` |
+| Direction of panning | the camera goes with the mouse, the level goes with the mouse | the camera in the Unreal style, the level in the Blender style. Unreal's own default was read from forum posts, not from its documentation | `camera_goes_with_the_mouse` in `crates/tickora-editor/src/moves.rs` |
+| Going to an object (F) | turn towards it, keep the direction; glide or jump | keep the direction and jump | `frame` in `crates/tickora-editor/src/view.rs` |
+| Hiding | kept in the level as a step, only in the editor until it closes | only in the editor, not a step | `hide` in `crates/tickora-editor/src/open.rs` |
+| Rename | in the Outliner's line, in Details | in Details, whose name field is there already | `Act::Rename` in `crates/tickora-editor/src/orders.rs` |
+| Clipboard | only inside the editor, text | text, in the format of a level file | `crates/tickora-editor/src/clip.rs` |
+| Save Level As | the old file gets the changes too, only the new one | only the new one. The old level keeps its unsaved changes in the editor | `name_level` in `crates/tickora-editor/src/orders.rs` |
+| New Project | a bare folder, the starter from `tickora-new` | the starter, with the horror game or the empty room as its first level, as decided in step 13 | `crates/tickora-editor/src/making.rs` |
+| Choosing a folder | rfd, our own window | rfd: the system's own window | `choose_folder` in `crates/tickora-editor/src/app.rs` |
+| List of libraries in the About window | made while building, kept in a file and checked by a test | kept in a file; the test says how to renew it | `crates/tickora-editor/src/libraries.txt` and `tests/libraries.rs` |
 
 ## Physics after steps 7 to 17
 
