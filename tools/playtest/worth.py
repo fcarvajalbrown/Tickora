@@ -91,6 +91,33 @@ def futures(runs):
     return rows
 
 
+def chases(runs):
+    rows = ["| Bot | Tool | Hunts a run, allowed and forbidden | Seconds hunted a run | Difference in seconds | Dead ends | Out of time | Crushed |"]
+    rows.append("| --- " * 8 + "|")
+    for bot in sorted({bot for bot, _ in runs}):
+        allowed = runs.get((bot, BASE), {})
+        for tool in TOOLS:
+            forbidden = runs.get((bot, f"no-{tool}"), {})
+            seeds = sorted(allowed.keys() & forbidden.keys())
+            if len(seeds) < 2:
+                continue
+            pair = ([allowed[s] for s in seeds], [forbidden[s] for s in seeds])
+            hunted = [[run["counts"].get("hunted ticks", 0) / 60 for run in group] for group in pair]
+            gaps = [first - second for first, second in zip(*hunted)]
+            mean = sum(gaps) / len(gaps)
+            spread = math.sqrt(sum((gap - mean) ** 2 for gap in gaps) / (len(gaps) - 1))
+            reach = Z95 * spread / math.sqrt(len(gaps))
+            cells = [
+                " and ".join(f"{sum(r['counts'].get('hunts', 0) for r in g) / len(g):.2f}" for g in pair),
+                " and ".join(f"{sum(group) / len(group):.1f}" for group in hunted),
+                f"{mean:+.1f} ({mean - reach:+.1f} to {mean + reach:+.1f})",
+            ]
+            for end in ("dead end", "out of time", "crushed"):
+                cells.append(" and ".join(str(sum(r["result"] == end for r in g)) for g in pair))
+            rows.append(f"| {bot} | {tool} | " + " | ".join(cells) + " |")
+    return rows
+
+
 def counts(runs, skip=("ticks", "cm", "noises", "futures")):
     names = sorted({name for group in runs.values() for run in group.values() for name in run["counts"]})
     names = [name for name in names if not any(word in name for word in skip)]
@@ -115,7 +142,7 @@ def main():
     parser.add_argument("--counts", action="store_true", help="also print what happened in the runs")
     options = parser.parse_args()
     runs = read(options.folders)
-    rows = worth(runs) + [""] + futures(runs)
+    rows = worth(runs) + [""] + futures(runs) + [""] + chases(runs)
     if options.counts:
         rows += [""] + counts(runs)
     print("\n".join(rows))

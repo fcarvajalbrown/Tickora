@@ -50,6 +50,13 @@ class WorthTest(unittest.TestCase):
         runs = read([run("try-props", "all", seed, True, **played) for seed in range(3)])
         self.assertIn("| 3 | 75.0% of 12 | 25.0% of 12 | +50.0 (+50.0 to +50.0) |", worth.futures(runs)[2])
 
+    def test_seconds_hunted_are_compared_seed_by_seed(self):
+        runs = read(
+            [run("human", "all", seed, True, hunts=1, **{"hunted ticks": 60 * seed}) for seed in range(4)]
+            + [run("human", "no-lumps", seed, True, hunts=2, **{"hunted ticks": 60 * seed + 120}) for seed in range(4)]
+        )
+        self.assertIn("| 1.00 and 2.00 | 1.5 and 3.5 | -2.0 (-2.0 to -2.0) | 0 and 0 |", worth.chases(runs)[2])
+
 
 if __name__ == "__main__":
     unittest.main()
