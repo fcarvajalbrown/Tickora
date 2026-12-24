@@ -3,10 +3,14 @@ set -uo pipefail
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 distro="${TICKORA_WSL:-kali-linux}"
 if [ -z "${WSL_DISTRO_NAME:-}" ]; then
+  asked="${1:?usage: linux-check.sh <revision> <cargo arguments>...}"
+  shift
+  revision="$(git -C "$repo" rev-parse --verify "$asked^{commit}")" || exit 1
+  echo "linux-check: $asked is $revision in $repo"
   repo="$(cd "$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")" && pwd)"
   windows_script="$(cygpath -m "$repo/tools/build/linux-check.sh")"
   drive="$(printf %s "${windows_script:0:1}" | tr A-Z a-z)"
-  MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "/mnt/$drive${windows_script:2}" "$@"
+  MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "/mnt/$drive${windows_script:2}" "$revision" "$@"
 fi
 revision="${1:?usage: linux-check.sh <revision> <cargo arguments>...}"
 shift
