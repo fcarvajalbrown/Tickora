@@ -171,3 +171,18 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **The replay reads the start position from a fresh simulation** instead of the one it is about to run. The printed lines are the same.
 - **Not tried in a window:** no window may open here, so the moved window code is checked by reading and by its unchanged structure, not by running it. The headless paths, sessions and pictures were run.
 - **Frame time is unchanged within noise.** 13 alternating pairs of 10 s headless runs at 1920x1080 on the RTX 3060, other builds running for most of them: median of the run medians 3.51 ms before and 3.40 ms after, p99 8.7 and 5.7 ms, longest frame 47.5 and 39.1 ms. The gap follows how busy the machine was, not the code.
+
+## Physics design
+
+Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each point is a proposal, reversed by changing the named section before it is built.
+
+- **Our own fixed-point solver is recommended, not decided.** Reverse: pick a crate in "Own solver or an existing one"; a float crate needs a new ADR for part of 0001. Step 8 measures speed and stability before anything depends on it.
+- **Player and creatures are an upright eight-sided column,** not HPL2's cylinder: within 3 cm of it and exact in whole numbers. Reverse: "The walker".
+- **Moving things are boxes or up to 8 joined boxes.** Reverse: "The level", shapes.
+- **Doors, drawers, levers and wheels have one number each,** instead of a free body on a joint as in HPL2. Reverse: "Doors, drawers, levers, wheels".
+- **Climbing uses marked spots, as in HPL3; there is a jump, as in the Bunker; no lean yet.** Reverse: "The walker", rules 7 and 8.
+- **Path nodes, as HPL3, not a navigation mesh.** Reverse: "Creatures and paths".
+- **A thrown object's noise counts as the player's until it rests,** because the stalker answers only the player's noises. Reverse: "Noise from impacts".
+- **First seen in a small game called `rooms`; the mine changes last.** Reverse: swap steps 5 and 15.
+- **Step limit 30 cm, noise values and cost limits are mine:** HPL3's were not found. Reverse: they are tuning numbers.
+- **A prototype was measured,** in the ignored `work/scratch/physics`, beside the published `box3d-rust` crate for comparison. Neither is in the repository or its dependencies.
