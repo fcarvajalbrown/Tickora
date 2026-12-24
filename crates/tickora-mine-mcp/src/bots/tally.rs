@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use tickora_core::fx::Fx;
 use tickora_core::noise::Noise;
 use tickora_mine::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
@@ -219,24 +220,26 @@ impl Tally {
     }
 }
 
+const NAMED_NOISES: [(Fx, &str); 12] = [
+    (WALK_LOUDNESS, "a walking step"),
+    (RUN_LOUDNESS, "a running step"),
+    (LAMP_LOUDNESS, "the lit lamp"),
+    (CLICK_LOUDNESS, "the lamp switch"),
+    (PICKUP_LOUDNESS, "a can picked up"),
+    (POUR_LOUDNESS, "fuel poured"),
+    (WIND_LOUDNESS, "winding the lamp"),
+    (BELL_LOUDNESS, "the lift bell"),
+    (CRANK_LOUDNESS, "the crank"),
+    (GENERATOR_START_LOUDNESS, "the generator starting"),
+    (ROOF_LOUDNESS, "a roof fall"),
+    (PROP_LOUDNESS, "a prop"),
+];
+
 fn name_of(noise: &Noise) -> &'static str {
-    [
-        (WALK_LOUDNESS, "a walking step"),
-        (RUN_LOUDNESS, "a running step"),
-        (LAMP_LOUDNESS, "the lit lamp"),
-        (CLICK_LOUDNESS, "the lamp switch"),
-        (PICKUP_LOUDNESS, "a can picked up"),
-        (POUR_LOUDNESS, "fuel poured"),
-        (WIND_LOUDNESS, "winding the lamp"),
-        (BELL_LOUDNESS, "the lift bell"),
-        (CRANK_LOUDNESS, "the crank"),
-        (GENERATOR_START_LOUDNESS, "the generator starting"),
-        (ROOF_LOUDNESS, "a roof fall"),
-        (PROP_LOUDNESS, "a prop"),
-    ]
-    .into_iter()
-    .find(|(loudness, _)| *loudness == noise.loudness)
-    .map_or("another noise", |(_, name)| name)
+    NAMED_NOISES
+        .into_iter()
+        .find(|(loudness, _)| *loudness == noise.loudness)
+        .map_or("another noise", |(_, name)| name)
 }
 
 fn came_for(lure: &str) -> Option<&'static str> {
@@ -281,4 +284,20 @@ fn out_of_fuel(mine: &Mine, may_fetch: bool) -> bool {
         let at = mine.location(can);
         grid.distance_in(&reach, grid.tile_at(at.x, at.y)).is_some()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tickora_core::noise::Location;
+
+    #[test]
+    fn every_noise_the_report_names_has_a_loudness_of_its_own() {
+        let apart: BTreeSet<Fx> = NAMED_NOISES.iter().map(|(loudness, _)| *loudness).collect();
+        assert_eq!(apart.len(), NAMED_NOISES.len());
+        for (loudness, name) in NAMED_NOISES {
+            let noise = Noise::new(Location::default(), loudness);
+            assert_eq!(name_of(&noise), name);
+        }
+    }
 }
