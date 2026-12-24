@@ -50,7 +50,7 @@ use tickora_solver::joint::{
     revolute_joint_set_target_angle,
 };
 use tickora_solver::math_functions::{
-    PI, POS_ZERO, QUAT_IDENTITY, Quat, Transform, VEC3_AXIS_Z, VEC3_ZERO, Vec3,
+    PI, POS_ZERO, QUAT_IDENTITY, Quat, Transform, VEC3_AXIS_X, VEC3_AXIS_Z, VEC3_ZERO, Vec3,
     make_quat_from_axis_angle,
 };
 use tickora_solver::real::Real;
@@ -525,6 +525,10 @@ fn destroying_a_joint_keeps_the_others() {
         assert_eq!(next.index1, joints[removed].index1);
         assert!(joint_is_valid(&pair.world, next));
         assert!(!joint_is_valid(&pair.world, joints[removed]));
+        destroy_joint(&mut pair.world, wanted[1], false);
+        for body in [pair.post, pair.body] {
+            assert_eq!(joints_of(&pair.world, body), [next, wanted[0]]);
+        }
         step(&mut pair.world, 2);
     }
 }
@@ -842,6 +846,53 @@ fn turning_a_part_of_a_joint_off_forgets_its_push() {
     assert!(before > Real::ZERO);
     prismatic_joint_enable_limit(&mut pair.world, slider, false);
     assert!(carried(&pair) < before / fix!(100.0));
+}
+
+#[test]
+fn a_joint_brings_a_misplaced_body_back() {
+    let turn = make_quat_from_axis_angle(VEC3_AXIS_X, fix!(0.4));
+    let place = at(fix!(0.2), fix!(4.1), fix!(0.1));
+    for kind in [JointType::Prismatic, JointType::Revolute] {
+        let mut pair = cube_over_the_ground();
+        let base = joined_at_the_cube(&pair);
+        let joint = add_kind(&mut pair.world, kind, base);
+        put_at(&mut pair.world, pair.body, place, turn);
+        assert!(joint_get_angular_separation(&pair.world, joint) > fix!(0.3));
+        step(&mut pair.world, 120);
+        let turned_apart = joint_get_angular_separation(&pair.world, joint);
+        assert_near(turned_apart, Real::ZERO, fix!(0.01));
+        let apart = joint_get_linear_separation(&pair.world, joint);
+        assert_near(apart, Real::ZERO, fix!(0.005));
+    }
+}
+
+#[test]
+fn a_slider_never_passes_its_limits() {
+    for weight in [HEAVY, LIGHT] {
+        for direction in [fix!(1.0), fix!(-1.0)] {
+            let (mut pair, slider) = on_a_slider(weight, QUAT_IDENTITY, |def| {
+                def.enable_limit = true;
+                def.lower_translation = -fix!(0.6);
+                def.upper_translation = fix!(0.6);
+            });
+            let speed = Vec3::new(fix!(2.0) * direction, Real::ZERO, Real::ZERO);
+            give_speed(&mut pair.world, pair.body, speed);
+            let mut farthest = Real::ZERO;
+            for _ in 0..60 {
+                step(&mut pair.world, 1);
+                let moved = prismatic_joint_get_translation(&pair.world, slider);
+                farthest = farthest.max(moved * direction);
+            }
+            assert_near(farthest, fix!(0.6), fix!(0.005));
+        }
+    }
+}
+
+#[test]
+fn a_joint_is_no_stiffer_than_the_step_allows() {
+    let swing = |hertz: Real| hinge_places(HEAVY, |def| def.base.constraint_hertz = hertz);
+    assert_eq!(swing(fix!(500.0)), swing(fix!(100.0)));
+    assert_ne!(swing(fix!(500.0)), swing(fix!(10.0)));
 }
 
 #[test]

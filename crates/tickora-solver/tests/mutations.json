@@ -556,5 +556,119 @@
     "file": "src/joint/motor.rs",
     "old": "impulse_over_cap3(joint.linear_velocity_impulse, max_impulse)",
     "new": "crate::math_functions::length_squared(joint.linear_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "step 15: a hinge pushes its upper limit the wrong way",
+    "file": "src/joint/revolute.rs",
+    "old": "let cdot = dot(sub(w_a, w_b), axis);",
+    "new": "let cdot = dot(sub(w_b, w_a), axis);"
+  },
+  {
+    "name": "step 15: a hinge motor forgets its cap",
+    "file": "src/joint/revolute.rs",
+    "old": "let max_impulse = joint.max_motor_torque * context.h;",
+    "new": "let max_impulse = joint.max_motor_torque;"
+  },
+  {
+    "name": "step 15: a hinge spring ignores its target",
+    "file": "src/joint/revolute.rs",
+    "old": "let c = angle - target_angle;",
+    "new": "let c = angle;"
+  },
+  {
+    "name": "step 15: a hinge holds its angle at the ordinary scale",
+    "file": "src/joint/revolute.rs",
+    "old": "        joint.axial_mass = if k > Inverse::ZERO {\n            inv_reciprocal(k)",
+    "new": "        joint.axial_mass = if k > Inverse::ZERO {\n            fix!(1.0) / Real::from_raw(k.raw())"
+  },
+  {
+    "name": "step 15: hinge limits keep the order they were given",
+    "file": "src/joint/revolute.rs",
+    "old": "let lower_angle = min_float(lower_limit_radians, upper_limit_radians);",
+    "new": "let lower_angle = lower_limit_radians;"
+  },
+  {
+    "name": "step 15: a stopped hinge motor keeps its push",
+    "file": "src/joint/revolute.rs",
+    "old": "        joint.motor_impulse = fix!(0.0);\n    }\n    joint.enable_motor",
+    "new": "    }\n    joint.enable_motor"
+  },
+  {
+    "name": "step 15: a hinge reports its axis torque once",
+    "file": "src/joint/revolute.rs",
+    "old": "    let impulse = mul_add(\n        angular_impulse,\n        joint.spring_impulse + joint.motor_impulse + joint.lower_impulse - joint.upper_impulse,\n        axis,\n    );",
+    "new": "    let _ = axis;\n    let impulse = angular_impulse;"
+  },
+  {
+    "name": "step 15: a slider motor forgets its cap",
+    "file": "src/joint/prismatic.rs",
+    "old": "let max_impulse = joint.max_motor_force * context.h;",
+    "new": "let max_impulse = joint.max_motor_force;"
+  },
+  {
+    "name": "step 15: a slider limit acts from anywhere",
+    "file": "src/joint/prismatic.rs",
+    "old": "let speculative_distance = fix!(0.25) * (joint.upper_translation - joint.lower_translation);",
+    "new": "let speculative_distance = -fix!(0.25) * (joint.upper_translation - joint.lower_translation);"
+  },
+  {
+    "name": "step 15: a slider pushes its upper limit the wrong way",
+    "file": "src/joint/prismatic.rs",
+    "old": "let cdot = -dot(v_rel, joint_axis);",
+    "new": "let cdot = dot(v_rel, joint_axis);"
+  },
+  {
+    "name": "step 15: a slider holds its turn the wrong way",
+    "file": "src/joint/prismatic.rs",
+    "old": "let c = neg(rotate_vector(quat_a, delta_rotation));",
+    "new": "let c = rotate_vector(quat_a, delta_rotation);"
+  },
+  {
+    "name": "step 15: a slider ignores that its post turns",
+    "file": "src/joint/prismatic.rs",
+    "old": "dot(d, cross(w_a, axis_a)) + dot(axis_a, v_rel)",
+    "new": "dot(axis_a, v_rel)"
+  },
+  {
+    "name": "step 15: a slider of bodies that cannot turn has a motor",
+    "file": "src/joint/prismatic.rs",
+    "old": "if joint.enable_motor && !fixed_rotation {",
+    "new": "if joint.enable_motor {"
+  },
+  {
+    "name": "step 15: a slider is as far apart as its larger error",
+    "file": "src/joint/api.rs",
+    "old": "            (perpendicular_separation * perpendicular_separation\n                + limit_separation * limit_separation)\n                .sqrt()",
+    "new": "            max_float(perpendicular_separation, limit_separation)"
+  },
+  {
+    "name": "step 15: a new joint keeps the contacts",
+    "file": "src/joint/lifecycle.rs",
+    "old": "    if !def.collide_connected {\n        destroy",
+    "new": "    if def.collide_connected {\n        destroy"
+  },
+  {
+    "name": "step 15: sleeping bodies are not joined in one sleep",
+    "file": "src/joint/lifecycle.rs",
+    "old": "if set_a != set_b && set_a >= FIRST_SLEEPING_SET",
+    "new": "if set_a == set_b && set_a >= FIRST_SLEEPING_SET"
+  },
+  {
+    "name": "step 15: a removed joint stays in the list of its second body",
+    "file": "src/joint/plumbing.rs",
+    "old": "next_joint.edges[(edge_b.next_key & 1) as usize].prev_key = edge_b.prev_key;",
+    "new": "next_joint.edges[(edge_b.next_key & 1) as usize].prev_key = edge_b.next_key;"
+  },
+  {
+    "name": "step 15: a hinge motor is no load",
+    "file": "src/joint/solve.rs",
+    "old": "                z: joint.motor_impulse + joint.lower_impulse - joint.upper_impulse,",
+    "new": "                z: joint.lower_impulse - joint.upper_impulse,"
+  },
+  {
+    "name": "step 15: a joint is as stiff as it was asked to be",
+    "file": "src/joint/solve.rs",
+    "old": "min_float(base.constraint_hertz, fix!(0.25) * context.inv_h)",
+    "new": "min_float(base.constraint_hertz, fix!(4.0) * context.inv_h)"
   }
 ]
