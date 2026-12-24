@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use tickora_mine::power;
 
 use super::senses::Senses;
-use super::{Bot, Nerve, Tool, cage, landing};
+use super::{Bot, LIMIT, Nerve, Tool, cage, landing};
 
 #[derive(Clone, Copy)]
 pub struct Persona {
@@ -89,6 +89,7 @@ fn run_and_escape(bot: &mut Bot) {
 }
 
 fn waste_and_escape(bot: &mut Bot) {
+    bot.patience = 2 * LIMIT;
     bot.waste_the_fuel();
     bot.escape();
 }

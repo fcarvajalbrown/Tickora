@@ -544,6 +544,55 @@ fn write_fuel() {
     );
 }
 
+fn write_crank() {
+    let (bot, first, second) = (0..2_000)
+        .find_map(cranked_out)
+        .expect("some seed lets the player crank the cage down in two goes");
+    let end = bot.tick();
+    let kept = first.1 - first.0;
+    let pulls = json!(kept / u64::from(power::CRANK_TUNING.pull_ticks));
+    bot.write(
+        "mine-crank.json",
+        "mine: with no fuel and no power the player cranks the cage down by hand, lets go, comes back and rides out",
+        vec![
+            field(first.0, 2, "generator.fuel", json!(0)),
+            field(first.0, 2, "generator.running", json!(false)),
+            field(first.0, 3, "crank.turning", json!(false)),
+            field(first.0 + 1, 3, "crank.turning", json!(true)),
+            field(first.1, 3, "crank.turned", json!(kept)),
+            field(first.1, 3, "hoist.travelled", pulls.clone()),
+            field(second, 3, "crank.turning", json!(false)),
+            field(second, 3, "hoist.travelled", pulls),
+            heard(first.0, first.0 + 96, sounds::CRANK, 2),
+            field(first.0 + 30, 1, "monster.mode", json!("investigate")),
+            field(end, 3, "hoist.called", json!(false)),
+            field(end, 3, "hoist.travelled", json!(CAGE_TICKS)),
+            field(end, 2, "generator.fuel", json!(0)),
+            field(end, 0, "player.outcome", json!("escaped")),
+        ],
+    );
+}
+
+fn cranked_out(seed: u64) -> Option<(Bot, (u64, u64), u64)> {
+    let mut bot = Bot::new(seed);
+    bot.forbidden.insert(bots::Tool::Cans);
+    bot.follow(bots::landing(&bot));
+    bot.wait(u64::from(power::START_FUEL).saturating_sub(bot.tick()) + 30);
+    let from = bot.tick();
+    bot.press(Command::Hold(true));
+    bot.wait(400);
+    let to = bot.tick();
+    let drawn = bot.playing() && mode(&bot) == Mode::Investigate;
+    bot.press(Command::Hold(false));
+    bot.wait(60);
+    let back = bot.tick();
+    if !drawn || !bot.playing() {
+        return None;
+    }
+    bot.escape();
+    (bot.mine().outcome() == Outcome::Escaped).then_some((bot, (from, to), back))
+}
+
 fn render(bot: &Bot, to: u64) -> (Vec<[i32; 2]>, u32) {
     let mut runner = Runner::new(Mine::starting(bot.seed, bot.start), bot.seed);
     let mut mixer = sounds::mixer();
@@ -696,13 +745,16 @@ fn playtest(args: &[String]) -> Result<(), String> {
 }
 
 fn watch(args: &[String]) -> Result<(), String> {
-    const USAGE: &str = "usage: mine_bot watch <bot> <seed>";
-    let [bot, seed] = args else {
-        return Err(USAGE.to_string());
+    const USAGE: &str = "usage: mine_bot watch <bot> <seed> [tools]";
+    let (bot, seed, tools) = match args {
+        [bot, seed] => (bot, seed, "all"),
+        [bot, seed, tools] => (bot, seed, tools.as_str()),
+        _ => return Err(USAGE.to_string()),
     };
+    tools_of(tools)?;
     Persona::named(bot).ok_or_else(|| format!("{bot} is not a bot"))?;
     let (lines, record) = bots::diary(&Job {
-        variant: "all".to_string(),
+        variant: tools.to_string(),
         bot: bot.clone(),
         seed: seed.parse().map_err(|_| USAGE)?,
     });
@@ -733,7 +785,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 8] = [
+            let writers: [(&str, fn()); 9] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -742,6 +794,7 @@ fn main() {
                 ("fuel", write_fuel),
                 ("roof", write_roof),
                 ("shut-out", write_shut_out),
+                ("crank", write_crank),
             ];
             for (name, write) in writers {
                 if args.len() == 1 || args[1..].iter().any(|wanted| wanted == name) {
@@ -756,7 +809,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out ...] | playtest <folder> [options] | watch <bot> <seed> | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }

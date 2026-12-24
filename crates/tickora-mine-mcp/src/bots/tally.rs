@@ -1,13 +1,15 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::noise::Noise;
 use tickora_mine::{
-    BELL_LOUDNESS, CLICK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator, LAMP_LOUDNESS,
-    Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS,
-    WALK_LOUDNESS, WIND_LOUDNESS, monster,
+    BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
+    LAMP_LOUDNESS, Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS,
+    RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
-use super::ground;
+use tickora_mine::grid::LIFT;
+
+use super::{Tool, ground};
 
 const CHECK_EVERY_TICKS: u64 = 60;
 
@@ -16,10 +18,12 @@ pub(super) struct Tally {
     pub counts: BTreeMap<&'static str, i64>,
     pub lure: Option<&'static str>,
     pub hunt_from: Option<&'static str>,
-    pub stranded_at: Option<u64>,
+    pub dry_at: Option<u64>,
+    pub stranded: bool,
     before: Mode,
     winding: bool,
     called: bool,
+    landed: bool,
     powered: bool,
     cans: u32,
     last_progress: u64,
@@ -30,11 +34,16 @@ impl Tally {
         *self.counts.entry(name).or_default() += by;
     }
 
-    pub fn note(&mut self, tick: u64, mine: &Mine) {
+    pub fn note(&mut self, tick: u64, mine: &Mine, forbidden: &BTreeSet<Tool>) {
         self.follow_the_noise(mine);
         self.follow_the_player(tick, mine);
-        if tick.is_multiple_of(CHECK_EVERY_TICKS) && self.stranded_at.is_none() && stranded(mine) {
-            self.stranded_at = Some(tick);
+        if tick.is_multiple_of(CHECK_EVERY_TICKS) {
+            let dry = out_of_fuel(mine, !forbidden.contains(&Tool::Cans));
+            let may_crank = !forbidden.contains(&Tool::Crank);
+            if dry && self.dry_at.is_none() {
+                self.dry_at = Some(tick);
+            }
+            self.stranded = dry && !(may_crank && lift_in_reach(mine));
         }
     }
 
@@ -86,6 +95,14 @@ impl Tally {
             self.add("lift called", 1);
             progress = true;
         }
+        let crank = mine.crank();
+        self.add("ticks at the crank", i64::from(crank.turning));
+        let landed = mine.cage_is_here();
+        if landed && !self.landed && crank.turning {
+            self.add("lift cranked all the way", 1);
+        }
+        self.landed = landed;
+        progress |= crank.turning;
         if player.winding && !self.winding {
             self.add("lamp wound", 1);
         }
@@ -119,6 +136,7 @@ fn name_of(noise: &Noise) -> &'static str {
         (POUR_LOUDNESS, "fuel poured"),
         (WIND_LOUDNESS, "winding the lamp"),
         (BELL_LOUDNESS, "the lift bell"),
+        (CRANK_LOUDNESS, "the crank"),
         (GENERATOR_START_LOUDNESS, "the generator starting"),
         (ROOF_LOUDNESS, "a roof fall"),
     ]
@@ -127,11 +145,25 @@ fn name_of(noise: &Noise) -> &'static str {
     .map_or("another noise", |(_, name)| name)
 }
 
-pub fn stranded(mine: &Mine) -> bool {
+fn lift_in_reach(mine: &Mine) -> bool {
+    let grid = ground(mine);
+    let at = mine.location(mine.player());
+    let reach = grid.walking_distances(grid.tile_at(at.x, at.y));
+    let shaft = mine.grid().marked(LIFT)[0];
+    shaft
+        .neighbours()
+        .into_iter()
+        .any(|landing| grid.distance_in(&reach, landing).is_some())
+}
+
+fn out_of_fuel(mine: &Mine, may_fetch: bool) -> bool {
     let generator: &Generator = mine.get(mine.generator());
     let player: &Player = mine.get(mine.player());
     if mine.cage_is_here() || generator.fuel > 0 || player.cans > 0 {
         return false;
+    }
+    if !may_fetch {
+        return true;
     }
     let grid = ground(mine);
     let at = mine.location(mine.player());

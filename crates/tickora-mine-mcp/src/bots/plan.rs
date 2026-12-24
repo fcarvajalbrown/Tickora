@@ -2,12 +2,13 @@ use tickora_core::rng::Rng;
 use tickora_mine::Tile;
 use tickora_mine::power::{self, Action};
 
-use super::{Bot, Nerve, cage, engine, landing};
+use super::{Bot, Command, Nerve, Tool, cage, engine, landing};
 
 const BELL_TICKS: u32 = 121;
 const WALK_TICKS_PER_TILE: u32 = 75;
 const RUN_TICKS_PER_TILE: u32 = 40;
 const WATCH_TICKS: u64 = 60;
+const CRANK_LOOK_TICKS: u64 = 10;
 const WHIM_TILES: u32 = 8;
 const WHIM_STREAM: u64 = 0x7768_696d_0000_0000;
 
@@ -153,6 +154,32 @@ impl Bot {
         self.by_the_chalk = false;
     }
 
+    fn may_crank(&self) -> bool {
+        !self.forbidden.contains(&Tool::Crank)
+    }
+
+    fn crank(&mut self) {
+        if self.tile() != landing(self) {
+            self.linger();
+            return;
+        }
+        self.halt();
+        if self.nerve == Nerve::Careful {
+            self.lamp(false);
+        }
+        self.press(Command::Hold(true));
+        while self.playing()
+            && self.mine().at_the_crank()
+            && (self.nerve == Nerve::Careless || !self.too_near_to_crank())
+        {
+            self.wait(CRANK_LOOK_TICKS);
+        }
+        self.press(Command::Hold(false));
+        if self.playing() && !self.cage_is_here() {
+            self.hide();
+        }
+    }
+
     fn fuel_wanted(&self) -> u32 {
         let (done, needed) = self.mine().cage_fraction();
         let ringing = if self.mine().hoist().called {
@@ -230,14 +257,18 @@ impl Bot {
                 self.fetch(cans + short.min(2));
                 return;
             }
-            if self.frontier().is_some() {
+            if self.frontier().is_some() && !self.forbidden.contains(&Tool::Cans) {
                 self.explore();
                 return;
             }
         }
         let powered = self.mine().lamps_powered();
         if !powered && self.generator().fuel == 0 && cans == 0 {
-            self.linger();
+            if self.may_crank() {
+                self.crank();
+            } else {
+                self.linger();
+            }
         } else if cans > 0 && tank <= power::MAX_FUEL - power::CAN_FUEL || !powered {
             self.feed();
         } else {

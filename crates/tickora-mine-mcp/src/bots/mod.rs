@@ -20,21 +20,26 @@ pub use senses::{REACTION_TICKS, Threat};
 use tally::Tally;
 
 pub const LIMIT: u64 = 36_000;
+const DRY_LIMIT: u64 = 3 * LIMIT;
 const DIARY_EVERY_TICKS: u64 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tool {
     Wind,
     Run,
+    Crank,
+    Cans,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 2] = [Tool::Wind, Tool::Run];
+    pub const ALL: [Tool; 4] = [Tool::Wind, Tool::Run, Tool::Crank, Tool::Cans];
 
     pub fn name(self) -> &'static str {
         match self {
             Tool::Wind => "wind",
             Tool::Run => "run",
+            Tool::Crank => "crank",
+            Tool::Cans => "cans",
         }
     }
 }
@@ -54,6 +59,7 @@ pub struct Bot {
     pub heard: Vec<(u64, u32)>,
     pub closest_cm: f64,
     pub nerve: Nerve,
+    pub patience: u64,
     pub forbidden: BTreeSet<Tool>,
     yaw: i32,
     run: bool,
@@ -79,6 +85,7 @@ impl Bot {
             heard: Vec::new(),
             closest_cm: f64::MAX,
             nerve: Nerve::Careful,
+            patience: LIMIT,
             forbidden: BTreeSet::new(),
             yaw,
             run: false,
@@ -102,7 +109,13 @@ impl Bot {
     }
 
     pub fn playing(&self) -> bool {
-        self.mine().outcome() == Outcome::Playing && self.tick() < LIMIT
+        self.mine().outcome() == Outcome::Playing && self.tick() < self.deadline()
+    }
+
+    pub fn deadline(&self) -> u64 {
+        self.tally
+            .dry_at
+            .map_or(self.patience, |dry| dry + DRY_LIMIT)
     }
 
     pub fn press(&mut self, command: Command) {
@@ -123,7 +136,7 @@ impl Bot {
             let (a, b) = (mine.location(mine.player()), mine.location(mine.monster()));
             let apart = (a.x - b.x).to_f64().hypot((a.y - b.y).to_f64());
             self.closest_cm = self.closest_cm.min(apart);
-            self.tally.note(tick, mine);
+            self.tally.note(tick, mine, &self.forbidden);
             if let Some(senses) = &mut self.senses {
                 senses.perceive(tick, mine);
             }

@@ -33,14 +33,30 @@ fn the_same_seeds_give_the_same_report_on_one_thread_and_on_three() {
 }
 
 #[test]
-fn a_player_who_burns_every_can_first_is_reported_as_a_dead_end() {
+fn a_player_who_burns_every_can_and_may_not_crank_is_reported_as_a_dead_end() {
     let dead_end = (0..40)
-        .map(|seed| play(&jobs(&["dawdler"], seed..seed + 1)[0]))
+        .map(|seed| {
+            let mut job = jobs(&["dawdler"], seed..seed + 1).remove(0);
+            job.variant = "no-crank".to_string();
+            play(&job)
+        })
         .find(|run| run.result == "dead end")
         .expect("some seed strands the dawdler without fuel");
-    assert_eq!(dead_end.count("stranded without fuel"), 1);
+    assert_eq!(dead_end.count("ran out of all fuel"), 1);
     assert_eq!(dead_end.count("fuel left in ticks"), 0);
+    assert_eq!(dead_end.count("ticks at the crank"), 0);
     assert!(!dead_end.won);
+}
+
+#[test]
+fn a_player_who_burns_every_can_can_still_crank_the_cage_down_and_win() {
+    let win = (0..40)
+        .map(|seed| play(&jobs(&["dawdler"], seed..seed + 1)[0]))
+        .inspect(|run| assert_ne!(run.result, "dead end"))
+        .find(|run| run.won)
+        .expect("some seed lets the dawdler out by the crank");
+    assert_eq!(win.count("ran out of all fuel"), 1);
+    assert_eq!(win.count("lift cranked all the way"), 1);
 }
 
 #[test]

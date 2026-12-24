@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use tickora_mine::{Mode, Outcome};
 use tickora_playtest::{Job, Record};
 
-use super::{Bot, LIMIT, Persona, ROSTER, Tool, mode};
+use super::{Bot, Persona, ROSTER, Tool, mode};
 
 const ALL_TOOLS: &str = "all";
 const WITHOUT: &str = "no-";
@@ -61,17 +61,18 @@ pub fn fingerprint() -> String {
 
 fn record(job: &Job, mut bot: Bot) -> Record {
     let outcome = bot.mine().outcome();
-    let stranded = bot.tally.stranded_at.is_some();
+    let stranded = bot.tally.stranded;
     let result = match outcome {
         Outcome::Playing if stranded => "dead end",
-        Outcome::Playing if bot.tick() >= LIMIT => "out of time",
+        Outcome::Playing if bot.tick() >= bot.deadline() => "out of time",
         Outcome::Playing => "stopped",
         other => other.name(),
     };
     let left = i64::from(bot.generator().fuel);
     let closest = bot.closest_cm.min(1e6).round() as i64;
     let cause = cause(&bot, outcome);
-    bot.tally.add("stranded without fuel", i64::from(stranded));
+    let dry = bot.tally.dry_at.is_some();
+    bot.tally.add("ran out of all fuel", i64::from(dry));
     let last = bot.tile();
     bot.tally.add("fuel left in ticks", left);
     bot.tally.add("closest approach in cm", closest);

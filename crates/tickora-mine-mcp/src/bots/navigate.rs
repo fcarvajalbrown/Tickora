@@ -98,6 +98,10 @@ impl Bot {
         self.hunted() || looking && gap <= HEED_TILES || gap <= leave
     }
 
+    pub(super) fn too_near_to_crank(&self) -> bool {
+        self.hunted() || self.gap(self.tile()) <= LEAVE_TILES
+    }
+
     fn exposed(&self) -> Vec<Tile> {
         let Some(threat) = self.threat() else {
             return Vec::new();
@@ -130,7 +134,7 @@ impl Bot {
             .collect()
     }
 
-    fn lamp(&mut self, on: bool) {
+    pub(super) fn lamp(&mut self, on: bool) {
         if self.mine().get::<Lamp>(self.mine().player()).on != on {
             self.press(Command::Lamp);
             self.wait(1);
@@ -336,6 +340,9 @@ impl Bot {
     }
 
     pub fn nearest_can(&self) -> Option<Tile> {
+        if self.forbidden.contains(&Tool::Cans) {
+            return None;
+        }
         let mine = self.mine();
         let grid = ground(mine);
         mine.world()
