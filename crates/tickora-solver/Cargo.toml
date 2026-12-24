@@ -10,6 +10,7 @@ license-file = "LICENCES.md"
 unsafe_code = "forbid"
 
 [lints.clippy]
+approx_constant = "allow"
 chunks_exact_to_as_chunks = "allow"
 collapsible_if = "allow"
 excessive_precision = "allow"

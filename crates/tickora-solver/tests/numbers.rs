@@ -31,8 +31,7 @@ fn random_u256(state: &mut u64) -> U256 {
     U256 {
         high: half(),
         low: half(),
-    }
-    .shr(bits)
+    } >> bits
 }
 
 #[test]
@@ -66,7 +65,7 @@ fn a_product_out_of_range_stops_unless_it_wraps_on_purpose() {
     let large = fix!(1.2e7);
     assert!(std::panic::catch_unwind(|| large * large).is_err());
     assert!(std::panic::catch_unwind(|| Real::MAX + Real::EPSILON).is_err());
-    let exact = large.raw() as i128 * large.raw() as i128 >> 16;
+    let exact = (large.raw() as i128 * large.raw() as i128) >> 16;
     assert_eq!(large.wrapping_mul(large).raw(), exact as i64);
 }
 
@@ -204,11 +203,11 @@ fn numbers_of_256_bits_divide_back() {
 fn multiply_low(a: U256, b: U256) -> U256 {
     let part = |value: u128, factor: u128| {
         U256::mul_u128_by_u64(value, factor as u64)
-            .wrapping_add(U256::mul_u128_by_u64(value, (factor >> 64) as u64).shl(64))
+            .wrapping_add(U256::mul_u128_by_u64(value, (factor >> 64) as u64) << 64)
     };
     part(a.low, b.low)
-        .wrapping_add(part(a.low, b.high).shl(128))
-        .wrapping_add(part(a.high, b.low).shl(128))
+        .wrapping_add(part(a.low, b.high) << 128)
+        .wrapping_add(part(a.high, b.low) << 128)
 }
 
 #[test]

@@ -1,3 +1,5 @@
+use std::ops::{Shl, Shr};
+
 const SQRT_CHORD: [u32; 193] = [
     1073741824, 1082097917, 1090389976, 1098619451, 1106787738, 1114896182, 1122946078, 1130938678,
     1138875187, 1146756770, 1154584552, 1162359620, 1170083025, 1177755783, 1185378877, 1192953260,
@@ -137,36 +139,6 @@ impl U256 {
         }
     }
 
-    pub fn shl(self, shift: u32) -> U256 {
-        match shift {
-            0 => self,
-            1..=127 => U256 {
-                high: (self.high << shift) | (self.low >> (128 - shift)),
-                low: self.low << shift,
-            },
-            128..=255 => U256 {
-                high: self.low << (shift - 128),
-                low: 0,
-            },
-            _ => U256::ZERO,
-        }
-    }
-
-    pub fn shr(self, shift: u32) -> U256 {
-        match shift {
-            0 => self,
-            1..=127 => U256 {
-                high: self.high >> shift,
-                low: (self.low >> shift) | (self.high << (128 - shift)),
-            },
-            128..=255 => U256 {
-                high: 0,
-                low: self.high >> (shift - 128),
-            },
-            _ => U256::ZERO,
-        }
-    }
-
     pub fn mul_u128_by_u64(a: u128, b: u64) -> U256 {
         let low = (a as u64) as u128 * b as u128;
         let high = (a >> 64) * b as u128;
@@ -190,7 +162,7 @@ impl U256 {
         let (left, right) = (a.unsigned_abs(), b.unsigned_abs());
         let low = U256::mul_u128_by_u64(left, right as u64);
         let high = U256::mul_u128_by_u64(left, (right >> 64) as u64);
-        let product = low.wrapping_add(high.shl(64));
+        let product = low.wrapping_add(high << 64);
         if (a < 0) != (b < 0) {
             product.wrapping_neg()
         } else {
@@ -237,6 +209,42 @@ impl U256 {
     }
 }
 
+impl Shl<u32> for U256 {
+    type Output = U256;
+    fn shl(self, shift: u32) -> U256 {
+        match shift {
+            0 => self,
+            1..=127 => U256 {
+                high: (self.high << shift) | (self.low >> (128 - shift)),
+                low: self.low << shift,
+            },
+            128..=255 => U256 {
+                high: self.low << (shift - 128),
+                low: 0,
+            },
+            _ => U256::ZERO,
+        }
+    }
+}
+
+impl Shr<u32> for U256 {
+    type Output = U256;
+    fn shr(self, shift: u32) -> U256 {
+        match shift {
+            0 => self,
+            1..=127 => U256 {
+                high: self.high >> shift,
+                low: (self.low >> shift) | (self.high << (128 - shift)),
+            },
+            128..=255 => U256 {
+                high: 0,
+                low: self.high >> (shift - 128),
+            },
+            _ => U256::ZERO,
+        }
+    }
+}
+
 fn join(high: u64, low: u64) -> u128 {
     (high as u128) << 64 | low as u128
 }
@@ -267,9 +275,9 @@ fn div_rem_long(
     divisor_length: usize,
 ) -> (U256, U256) {
     let shift = divisor[divisor_length - 1].leading_zeros();
-    let scaled_divisor = U256::from_limbs(*divisor).shl(shift).limbs();
+    let scaled_divisor = (U256::from_limbs(*divisor) << shift).limbs();
     let mut rest = [0; 5];
-    rest[..4].copy_from_slice(&U256::from_limbs(*dividend).shl(shift).limbs());
+    rest[..4].copy_from_slice(&(U256::from_limbs(*dividend) << shift).limbs());
     rest[dividend_length] = (join(0, dividend[dividend_length - 1]) << shift >> 64) as u64;
 
     let mut quotient = [0; 4];
@@ -285,7 +293,7 @@ fn div_rem_long(
         quotient[position] = digit;
     }
 
-    let remainder = U256::from_limbs([rest[0], rest[1], rest[2], rest[3]]).shr(shift);
+    let remainder = U256::from_limbs([rest[0], rest[1], rest[2], rest[3]]) >> shift;
     (U256::from_limbs(quotient), remainder)
 }
 
@@ -343,10 +351,7 @@ pub fn div_shifted(numerator: i128, shift: u32, denominator: i128) -> i64 {
 
 pub fn div_shifted_256(numerator: U256, shift: u32, denominator: U256) -> i64 {
     let negative = numerator.is_negative() != denominator.is_negative();
-    let (quotient, _) = numerator
-        .signed_abs()
-        .shl(shift)
-        .div_rem(denominator.signed_abs());
+    let (quotient, _) = (numerator.signed_abs() << shift).div_rem(denominator.signed_abs());
     let magnitude = if quotient.high != 0 || quotient.low > i64::MAX as u128 {
         i64::MAX
     } else {

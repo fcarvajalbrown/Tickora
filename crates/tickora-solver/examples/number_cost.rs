@@ -84,6 +84,6 @@ fn main() {
     }
     let inputs = pairs(120, 120);
     measure("256 bits by 128 bits", &inputs, |&(a, b)| {
-        U256::from_i128(a).shl(56).div_rem(U256::from_i128(b)).0.low as i64
+        (U256::from_i128(a) << 56).div_rem(U256::from_i128(b)).0.low as i64
     });
 }
