@@ -189,7 +189,7 @@ Both findings were real and are fixed.
 
 ## Checked on Windows
 
-After the comparison with the C: all tests of `tickora-solver` in debug and release (677 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). `test_port_box3d.py`, `test_compare_box3d.py` and `test_mutation_check.py` pass. All 33 wrong changes named `step 18` are caught, five of them new and caught only by `tests/box3d.rs`.
+After the comparison with the C: all tests of `tickora-solver` in debug (679 pass) and release (677 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). `test_port_box3d.py`, `test_compare_box3d.py` and `test_mutation_check.py` pass. All 33 wrong changes named `step 18` are caught, five of them new and caught only by `tests/box3d.rs`.
 
 Not run after step 18: the wrong changes of other steps, the full workspace tests, Linux, frame time.
 
