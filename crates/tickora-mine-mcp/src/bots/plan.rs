@@ -252,15 +252,14 @@ impl Bot {
     }
 
     fn note_the_chances(&mut self) {
-        let chances: [(&'static str, fn(&Bot) -> bool); 3] = [
-            ("could dig", Bot::can_dig),
-            ("could prop a roof", Bot::can_shore),
-            ("could take coal", Bot::knows_a_pile),
-        ];
-        for (name, has) in chances {
-            if !self.tally.has(name) && has(self) {
-                self.tally.mark(name);
-            }
+        self.note_a_chance("could dig", Bot::can_dig);
+        self.note_a_chance("could prop a roof", Bot::can_shore);
+        self.note_a_chance("could take coal", Bot::knows_a_pile);
+    }
+
+    fn note_a_chance(&mut self, name: &'static str, has: fn(&Bot) -> bool) {
+        if !self.tally.has(name) && has(self) {
+            self.tally.mark(name);
         }
     }
 
