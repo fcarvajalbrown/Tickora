@@ -2118,10 +2118,10 @@
     "new": ""
   },
   {
-    "name": "join of steps 7 to 17: anchors far out are not clamped",
+    "name": "join of steps 7 to 17: anchors far out do not stop a debug build",
     "file": "src/contact_solver/convex.rs",
-    "old": "        clamp_float(x, -limit, limit)\n",
-    "new": "        x\n"
+    "old": "        debug_assert!(-limit <= x && x <= limit);\n",
+    "new": ""
   },
   {
     "name": "join of steps 7 to 17: a body of another world is valid",

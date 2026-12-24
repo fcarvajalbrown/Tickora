@@ -24,7 +24,9 @@ use tickora_solver::core::NULL_INDEX;
 use tickora_solver::fix;
 use tickora_solver::hull::make_box_hull;
 use tickora_solver::id::BodyId;
-use tickora_solver::inverse::{Inverse, inverse_mass, inverse_of_matrix, world_inverse_inertia};
+use tickora_solver::inverse::{
+    Inverse, InverseMatrix3, inverse_mass, inverse_of_matrix, world_inverse_inertia,
+};
 use tickora_solver::manifold::Manifold;
 use tickora_solver::math_functions::{
     Quat, VEC3_ONE, VEC3_ZERO, Vec2, Vec3, dot, inv_rotate_vector, length, make_diagonal_matrix,
@@ -1206,6 +1208,9 @@ fn anchors_beyond_32_km_stop_debug_builds_and_are_clamped_in_release() {
     let manifold = &mut scene.contacts[0].manifolds[0];
     manifold.normal = v(1.0, 0.0, 0.0);
     manifold.points[0].anchor_a = v(40000.0, 0.0, 0.0);
+    for sim in &mut scene.sims {
+        sim.inv_inertia_world = InverseMatrix3::ZERO;
+    }
     let prepared = catch_unwind(AssertUnwindSafe(|| {
         let mut constraints = Vec::new();
         prepare_contacts(
