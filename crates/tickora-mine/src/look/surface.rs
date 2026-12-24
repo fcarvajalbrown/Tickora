@@ -226,10 +226,6 @@ impl Surface {
     pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         self.set.meshes.values()
     }
-
-    pub(super) fn wrecked_cart(&self) -> &Arc<Mesh> {
-        &self.set.meshes["cart_low"]
-    }
 }
 
 pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {

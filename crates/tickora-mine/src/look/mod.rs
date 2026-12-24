@@ -1,3 +1,4 @@
+mod dressing;
 mod gallery;
 mod surface;
 
@@ -15,7 +16,7 @@ use tickora_render::{
 use crate::component::{FuelCan, Generator, Lamp, Player};
 use crate::creature;
 use crate::gobo;
-use crate::grid::{CART_WRECK, Grid, SURFACE_CM, TILE_CM, Tile, VAULT};
+use crate::grid::{Grid, SURFACE_CM, TILE_CM, Tile, VAULT};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
@@ -61,9 +62,6 @@ const BELOW_FLOOR_CM: f64 = -30.0;
 const GALLERY_TOP_CM: f64 = 280.0;
 const YARD_TOP_CM: f64 = 1_060.0;
 const YARD_FOOT_CM: f64 = 440.0;
-
-const WRECK_AT: [f64; 3] = [30.0, 0.0, 42.0];
-const WRECK_TURN: [f64; 3] = [0.0, 62.0, 80.0];
 
 const LAMP_DROP_CM: f64 = 27.0;
 const LAMP_RADIUS_CM: f64 = 520.0;
@@ -146,10 +144,10 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         }
         if in_view || shades(mine.grid(), &casting, tile) {
             frame.tunnel(tile);
+            frame.dressing(tile, in_view);
         }
     }
     frame.surface(&shown);
-    frame.wrecked_carts(&shown);
     frame.torch(tick, lamp_on);
     frame.ceiling_lamps(&lamps, generator, tick);
     frame.vault(&seen, &lamps, generator, tick);
@@ -194,7 +192,11 @@ pub fn stock(scene: &mut Scene3) {
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
     let objects = &assets.objects;
-    let mine = assets.gallery.meshes().chain(assets.surface.meshes());
+    let mine = assets
+        .gallery
+        .meshes()
+        .chain(assets.surface.meshes())
+        .chain(assets.dressing.meshes());
     let meshes = mine.chain([
         &objects.generator,
         &objects.wheel,
@@ -340,23 +342,6 @@ impl Frame<'_> {
         let vault = gallery::vault(mouth, &run, 0.0, power, lit);
         self.instances.extend(vault.instances);
         self.lights.extend(vault.lights);
-    }
-
-    fn wrecked_carts(&mut self, shown: &[Tile]) {
-        let assets = self.assets;
-        for &tile in shown {
-            if !self.grid().has_mark(tile, CART_WRECK) {
-                continue;
-            }
-            let [x, y] = centre(self.grid(), tile);
-            let mut cart = MeshInstance::new(
-                assets.surface.wrecked_cart().clone(),
-                [x + WRECK_AT[0], y + WRECK_AT[1], WRECK_AT[2]],
-            );
-            let [pitch, yaw, roll] = WRECK_TURN;
-            cart.rotation = Rotator::new(pitch, yaw, roll);
-            self.instances.push(cart);
-        }
     }
 
     fn generator(&mut self, seen: &[Tile], generator: Generator) {
@@ -629,6 +614,7 @@ fn clear(grid: &Grid, from: [f64; 2], to: [f64; 2]) -> bool {
 
 struct Assets {
     gallery: gallery::Gallery,
+    dressing: dressing::Dressing,
     surface: surface::Surface,
     objects: Objects,
     textures: BTreeMap<String, Arc<Image>>,
@@ -698,8 +684,10 @@ fn assets() -> &'static Assets {
 
 fn load_assets() -> Assets {
     let normals = gallery::Normals::load();
+    let gallery = gallery::load(&normals);
     let mut assets = Assets {
-        gallery: gallery::load(&normals),
+        dressing: dressing::load(&normals, &gallery),
+        gallery,
         surface: surface::load(&normals),
         objects: objects::load(),
         textures: BTreeMap::from([texture!("paint"), texture!("rust")]),
@@ -708,6 +696,8 @@ fn load_assets() -> Assets {
     };
     assets.textures.extend(gallery::textures());
     assets.materials.extend(gallery::materials());
+    assets.textures.extend(dressing::textures());
+    assets.materials.extend(dressing::materials());
     assets.textures.extend(assets.surface.textures());
     assets.materials.extend(assets.surface.materials());
     assets.textures.extend(objects::textures());
