@@ -198,7 +198,7 @@ Versions and minimum Rust are from crates.io.
 | Tests of panels | [egui_kittest](https://docs.rs/egui_kittest) 0.38.1, [egui_mcp](https://github.com/rerun-io/kittest_inspector/tree/main/crates/egui_mcp) | **Use egui_kittest.** It clicks and takes pictures with no window. egui_mcp can later let an agent drive the panels themselves |
 | Level file | `serde_json`, already in the workspace | **Use for reading, own writer.** Its writer puts every number of a list on its own line |
 
-I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. I did not compile them: this PC has Rust 1.93.1.
+I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. I did not compile them when this was written; step 6 does, with Rust 1.96.
 
 ## Steps
 
@@ -211,14 +211,14 @@ Each is one sitting. "Alone" means nothing else may change that crate at the sam
 | 3 | `tickora-render`: device given or shared, larger window limit, readable offscreen picture, draw without waiting | none | with 1, 2; alone in its crate | All golden pictures unchanged; two renderers on one device draw the same bytes as one; a second shader reads the picture and gives the same bytes; the mine's frame time is unchanged |
 | 4 | `tickora-level`: level to `Scene3`, object under a pixel | 1 | with 2, 3 | A sample level with the starter's meshes draws twice with the same bytes; hiding an object changes only its area; a click in the middle of each object finds its id |
 | 5 | Agent tools with no window: open, list, describe a kind, place, set, delete, undo, redo, save, picture of the level | 2, 4 | alone in `tickora-mcp` | The built program, over stdio in an empty folder: place a lamp, take a picture, undo, save, and the file is byte for byte as before; the existing random bad-message test covers the new tools |
-| 6 | Newer Rust, then `tickora-editor`: egui, empty panels, layout saved | decisions 1, 2 | alone | The rest of the workspace still builds with 1.88; egui_kittest finds every panel by name; closing and opening gives the same layout |
+| 6 | Rust 1.96 for the whole project, then `tickora-editor`: egui, empty panels, layout saved | decision 1 | alone | Clippy and the tests of the whole workspace pass with 1.96; egui_kittest finds every panel by name; closing and opening gives the same layout |
 | 7 | The 3D view in its panel, fly camera, redraw only on change | 3, 4, 6 | with 8 | Pixels of the 3D view in the editor's picture equal the renderer's own; 100 idle frames draw the scene once |
 | 8 | Outliner and Details, built from kinds | 2, 6 | with 7 | A test types a new strength for a lamp: one step in the list, right value in the file, Ctrl+Z brings it back |
 | 9 | Select in the view, handles, snapping, copy, delete, drop to floor | 7, 8 | with 10, 11 | A test drags a handle by a known amount: the object is where it should be, in one step |
 | 10 | Theme file and icons | 6 | with 7 to 9 | Pictures at 1920x1080 and 3840x2160 for Felipe; text contrast at least 4.5 to 1, checked by a test |
 | 11 | Content browser: files, small pictures, drag into the view | 7 | with 9, 10 | A test drags a mesh into the view: a new object, one step |
 | 12 | `tickora-app`: a game that runs without owning a window; levels as named starts | 1 | with 6 to 11 | The mine's hashes, screens and frame time unchanged; `one_room` runs through the new path with the same hash |
-| 13 | The starter reads a level | 5, 12 | with 9 to 11 | Its win and lose scenarios pass unchanged with the converted level; its pictures are byte for byte the same |
+| 13 | Both first levels: the starter, a small horror game, reads its level from a file, and an empty room | 5, 12 | with 9 to 11 | The starter's win and lose scenarios pass unchanged with the converted level, and its pictures are byte for byte the same; the empty room opens without warnings, draws the same bytes twice, and a player can walk in it |
 | 14 | Play inside the view, stop, record; panics caught | 7, 12, 13 | with 15 | Same keys in the editor's Play and with no window give the same replay hash; after Stop the project's bytes are unchanged; a game made to panic leaves the editor alive |
 | 15 | Play in a separate window | 12 | with 14 | Tested with `--headless`: the second process gets the unsaved level and returns the same hash |
 | 16 | The live link: port, secret word, agent steps in the same list, questions to the person | 5, 8 | with 14, 17 | Two processes: the agent places a lamp, the panel lists it, Ctrl+Z removes it; a wrong word is refused; deleting a file waits for an answer |
@@ -245,15 +245,13 @@ After 18, each its own design: prefabs, Git panel, areas and event rules, Bluepr
 
 ## Decisions for Felipe
 
-The first option is the recommended one. Work goes on with it until he decides.
+The first option is the recommended one. Work goes on with it until he decides. Decisions 2 and 6 are made.
 
 1. **Toolkit.** *When: before step 6.*
    - **egui (recommended):** fits our graphics version today and has the most parts ready, so the editor arrives sooner.
    - Slint: smoother design tools, but its link to our graphics is marked unstable, and docking and node graphs would be ours to write.
    - Our own, on Tickora's renderer: exactly our look, and years of text boxes, menus and scrolling first.
-2. **Newer Rust.** egui needs 1.95 and the handles 1.96. This PC has 1.93.1 and Tickora promises 1.88. *Before step 6.*
-   - **Only the editor asks for 1.96 (recommended):** games and tools still build with 1.88. This PC runs `rustup update` once.
-   - Everything moves to 1.96: one number to remember, but people with an older Rust cannot build even the small examples.
+2. **Newer Rust. Decided by Felipe: Rust 1.96 for the whole project.** egui needs 1.95 and the handles 1.96. There is one number to remember, and people with an older Rust have to update.
 3. **Where a game with Rust runs when you press Play.** *Before step 14.*
    - **Inside the editor, with the separate window as the second button (recommended):** real panels over the running game, one graphics device, and the debug views need no extra link.
    - Always in its own process, as Godot: safest against crashes, but placing its window inside ours is fragile on Linux, and each debug view must be sent across.
@@ -263,9 +261,7 @@ The first option is the recommended one. Work goes on with it until he decides.
 5. **May the agent undo your steps?** *Before step 16.*
    - **Only its own last step (recommended):** it cannot take back your work by mistake. You can undo everything.
    - Anything in the list: simpler, and risky while you both work.
-6. **First game to move to levels.** *Before step 13.*
-   - **The starter (recommended):** small, tested, and every new game begins from it.
-   - A new test room: nothing can break, but it proves less.
+6. **First levels. Decided by Felipe: both, as in Unreal.** The horror starter is small, tested, and shows a whole game. The empty room is for beginning from nothing. New Project offers the two.
 7. **The look.** *At step 10, from pictures.* Two or three versions of the same screen, dark and near UE5, to pick from.
 
 ## Decision records this would need
@@ -276,13 +272,12 @@ Listed only; none is written or changed here.
 - **Project and level files:** JSON, ids, whole hundredths. It builds on 0001 and does not change it.
 - **One command list, and the local link** between the agent's program and an open editor. The PRD speaks only of stdio.
 - **A game is linked into its editor;** Play makes a fresh simulation.
-- **Two minimum Rust versions,** if decision 2 goes that way.
 - **0003 needs a follow-up** when objects stop following the tile grid. Physics needs the same one.
 - 0002 stays: top, front and side views in the editor are for building, never a game's view. 0004 stays.
 
 ## What I could not check
 
-- Nothing was compiled or run with egui, for the Rust version above. That the picture reaches a panel with the same colours is read from source, not seen.
+- Nothing was compiled or run with egui before step 6. That the picture reaches a panel with the same colours is read from source, not seen.
 - How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
 - The inside of an HPL3 map file from Rebirth or The Bunker. What is written under "How HPL3 stores a map" comes from SOMA's editor, a public tool that writes its files, and forum posts.
 - UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.

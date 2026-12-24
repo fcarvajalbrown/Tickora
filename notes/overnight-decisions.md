@@ -366,11 +366,11 @@ The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none
 | Choice | Options | Taken for now | How to undo |
 | --- | --- | --- | --- |
 | Window toolkit | egui, Slint, our own | egui, not used before step 6 | Only the crate `tickora-editor` depends on it |
-| Newer Rust (1.96) | only for the editor, for everything | only for the editor, not installed yet | Nothing to undo |
+| Newer Rust (1.96) | only for the editor, for everything | for everything, decided by Felipe | `rust-version` in `Cargo.toml` and `templates/starter/Cargo.toml`, `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh` |
 | Play | inside the editor and a separate window, always separate | both | Step 14 |
 | Level files | one per level, one per type of object (as HPL3), one per object | one per level | Rewrite the reader and writer while the format is version 0 |
 | Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
-| First level file used by | the starter, a new test room | the starter | Step 13 |
+| First levels | the starter, an empty room, both | both, decided by Felipe | Step 13 |
 | Look | chosen from pictures | asked at step 10 | |
 | New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
 | A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
