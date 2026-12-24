@@ -30,6 +30,14 @@ def glyph(letter, w, s=STROKE):
         "C": ([cut_box(0, 0, w, 1, CHAMFER, CHAMFER)], [cut_box(s, across, w - s, 1 - across, 0.05, 0.05), box(w - s - 0.01, 0.36, w + 0.02, 0.64)]),
         "B": ([cut_box(0, 0, w, 0.54, 0, 0.12), cut_box(0, 0.46, w * 0.95, 1, 0, 0.12)], [box(s, across * 0.9, w - s, 0.5 - across * 0.4), box(s, 0.5 + across * 0.4, w * 0.95 - s, 1 - across * 0.9)]),
         "A": ([[(0, 0), (w * 0.30, 1), (w * 0.70, 1), (w, 0), (w - s, 0), (w * 0.5 + 0.055, 0.72), (w * 0.5 - 0.055, 0.72), (s, 0)], [(w * 0.18, 0.18), (w * 0.82, 0.18), (w * 0.74, 0.18 + across), (w * 0.26, 0.18 + across)]], []),
+        "S": ([box(0, 1 - across, w, 1), box(0, 0.5 - across / 2, w, 0.5 + across / 2), box(0, 0, w, across), box(0, 0.5, s, 1), box(w - s, 0, w, 0.5)], []),
+        "T": ([box(0, 1 - across, w, 1), box(w / 2 - s / 2, 0, w / 2 + s / 2, 1)], []),
+        "R": ([box(0, 0, s, 1), cut_box(0, 0.42, w, 1, 0, 0.12), [(w * 0.4, 0.46), (w * 0.4 + s, 0.46), (w, 0), (w - s, 0)]], [box(s, 0.42 + across, w - s, 1 - across)]),
+        "P": ([box(0, 0, s, 1), cut_box(0, 0.42, w, 1, 0, 0.12)], [box(s, 0.42 + across, w - s, 1 - across)]),
+        "G": ([cut_box(0, 0, w, 1, CHAMFER, CHAMFER)], [cut_box(s, across, w - s, 1 - across, 0.05, 0.05), box(w - s - 0.01, 0.54, w + 0.02, 0.72), box(s, 0.5, w - s, 0.54)]),
+        "U": ([box(0, 0.2, s, 1), box(w - s, 0.2, w, 1), cut_box(0, 0, w, 0.5, CHAMFER, CHAMFER)], [box(s, across, w - s, 1.01)]),
+        "M": ([box(0, 0, s, 1), box(w - s, 0, w, 1), [(0, 1), (s, 1), (w / 2 + s / 2, 0.25), (w / 2 - s / 2, 0.25)], [(w, 1), (w - s, 1), (w / 2 - s / 2, 0.25), (w / 2 + s / 2, 0.25)]], []),
+        "W": ([[(0, 1), (s, 1), (w * 0.25 + s / 2, 0), (w * 0.25 - s / 2, 0)], [(w / 2 - s / 2, 1), (w / 2 + s / 2, 1), (w * 0.25 + s / 2, 0), (w * 0.25 - s / 2, 0)], [(w / 2 - s / 2, 1), (w / 2 + s / 2, 1), (w * 0.75 + s / 2, 0), (w * 0.75 - s / 2, 0)], [(w, 1), (w - s, 1), (w * 0.75 - s / 2, 0), (w * 0.75 + s / 2, 0)]], []),
     }
     return bar[letter]
 
