@@ -1,16 +1,269 @@
 # The Tickora editor: first steps
 
-Progress: research running. 13 searches and one crates.io check done. Found so far:
+Status: design only. Nothing here is built. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub, research closed.
 
-- `egui` 0.38.1, `egui-wgpu` 0.38.1 and `egui-winit` 0.38.1 use wgpu 30 and winit 0.30, the versions Tickora uses. They need Rust 1.95; Tickora's minimum is 1.88.
-- `iced` 0.14.0 is on wgpu 27. `slint` 1.19.1 can use wgpu 30, behind a feature marked unstable. The published `gpui` snapshots are on wgpu 29.
-- wgpu 31 is out. `egui-wgpu` still asks for 30, so Tickora should stay on 30 until it moves.
-- `egui_term` is tied to egui 0.31 and says it is not tested on Windows. The terminal needs its own drawing on `alacritty_terminal`.
+Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
-Progress: 27 searches done. New since the last note:
+## The short answer
 
-- Frictional's own editors, with their undo list, selection, grid and move tools, are in its public repository under `HPL2/tools/NewEditors`.
-- egui 0.38 can take an existing wgpu device, and its textures use the same colour encoding as Tickora's pictures.
-- `alacritty_terminal` 0.26 has both the terminal and the Windows and Linux pseudo-terminal inside.
-- `gix` still lacks checkout, reset, stash and merge, so the Git panel needs `git2`.
-- A project's Rust code must be linked with the editor, as Fyrox does, or run in another process, as Godot does.
+- **Toolkit: egui, with eframe for the windows.** It is the only one of the four compared that uses our wgpu 30 and winit 0.30 today without a feature marked unstable, and docking, node graphs and tests without a window already exist for it.
+- **The data comes before the window.** Steps 1 to 5 build the level file, the command list, the picture of a level and the agent's tools. They need no new library and no window, and an agent can furnish a level when they are done.
+- **One command list for everybody.** The mouse, the agent and undo all go through it.
+- **The editor is a library each game links**, as `tickora_app::run` is today. Projects without Rust use a ready-made editor program.
+
+## What the first usable editor does
+
+It is finished at step 18. A person can:
+
+1. Open a project and see its level in 3D, with the list of objects on the right, the settings of the selected object under it, and the project's files below.
+2. Fly around, click an object, move, turn and size it, copy it, delete it, and drag a mesh in from the files.
+3. Press Play and walk the game in that same view, or in a separate window, then stop and find the level as it was.
+4. Type `claude` in the terminal panel, ask for a change, and see it appear.
+5. Undo any of it, whoever did it, and save.
+
+Not in it: Blueprints, modelling, terrain, timeline, material and particle panels, Git panel. They come later as more panels on the same command list.
+
+**Layout and look.** UE4's places: toolbar on top, 3D view in the middle, Outliner and Details on the right, content browser and terminal below. UE4's keys: W, E and R for move, turn and size, End to drop to the floor, Ctrl+D to copy, Alt+P to play ([Epic's list](https://www.unrealengine.com/en-US/tech-blog/designer-s-guide-to-unreal-engine-keyboard-shortcuts), [snapping](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-snapping-in-unreal-engine)). The style is flat and dark, one accent colour, thin line icons, no gradients. Every colour, size and space lives in one text file, as Rerun does in its [design tokens](https://docs.rs/crate/re_ui/latest/source/src/design_tokens.rs).
+
+## Crates and who owns what
+
+| Crate | Owns | Must not know |
+| --- | --- | --- |
+| `tickora-project` (new) | Project and level files, kinds, commands, undo, comparing two versions of a file, backups | Windows, graphics, egui, MCP |
+| `tickora-level` (new) | Turning a level into a `Scene3`, finding the object under a pixel, outlines and icons | egui, undo |
+| `tickora-editor` (new) | Windows, panels, input, the terminal, the link to the agent, Play | What any one game does |
+| `tickora-mcp` (grows) | The agent's editing tools; they build commands and nothing else | egui |
+| `tickora-app` (grows) | A game that runs without owning a window, for Play inside the editor | The editor |
+| `tickora-render` (grows) | A renderer on a device it is given, and a picture another library can show | egui |
+
+Only `tickora-editor` depends on egui. If egui turns out wrong, that crate is what we lose.
+
+**How a game gets its editor.** A third small program beside `main.rs` and the `-mcp` one: `tickora_editor::run::<MyGame>()`. The editor then knows the game's own kinds and can run its Rust rules. This is how [Fyrox](https://fyrox-book.github.io/beginning/scripting.html) works: the editor crate is part of each project and links the game. The download holds the same editor linked with the engine's built-in game, for projects without Rust.
+
+## The project on disk
+
+```
+tickora.json                 name, format version, first level, settings
+levels/cellar.level.json     one level
+prefabs/wall_lamp.prefab.json
+graphs/                      Blueprints, later
+assets/                      as today, with manifest.json
+src/                         only if the game has Rust
+work/editor/                 this PC only, ignored by git: panel layout, backups, agent link
+```
+
+### A level
+
+```json
+{
+  "format": "tickora-level 0",
+  "name": "Cellar",
+  "world": {
+    "ambient": [0.0022, 0.0026, 0.0032],
+    "fog_end": 2200
+  },
+  "objects": [
+    {
+      "id": "lamp-k3f9",
+      "kind": "point_light",
+      "name": "Lamp by the stairs",
+      "folder": "Lights",
+      "at": [420, 150.5, 198],
+      "set": {
+        "attenuation_radius": 640,
+        "color": [1, 0.72, 0.4],
+        "intensity": 4.6
+      }
+    }
+  ]
+}
+```
+
+Rules that keep changes small and easy to read in Git:
+
+- **One writer, one way to write.** The same level always gives the same bytes. Settings are in a fixed order, short lists stay on one line, and a value equal to its default is left out.
+- **Objects are sorted by `id`,** and an id never changes. Moving a lamp changes one line. Two people adding things rarely touch the same lines. Godot added [lasting ids to its scene files](https://docs.godotengine.org/en/stable/tutorials/migrating/upgrading_to_godot_4.6.html) in 4.6, so that nodes survive being moved or renamed.
+- **An id is the kind plus four random characters,** so a person can read it. Names are free text and may repeat.
+- **Positions are centimetres and angles are degrees, both with at most two decimals,** kept in memory as whole hundredths. `Fx::from_ratio(n, 100)` turns them into simulation numbers, so no float reaches hashed state (ADR 0001). Finer input is rounded when it enters, not when it is saved. Colours and light strengths stay ordinary numbers, because only the renderer reads them.
+- **Unknown settings are kept, shown as a warning and written back.** A newer level opened by an older editor loses nothing.
+- **Version 0 means the format may still change.** It becomes 1 when the first real game uses it. From then on, the editor converts old files after a backup.
+
+### Kinds
+
+A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `tiles` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
+
+### How it maps onto the Rust games we have
+
+| Today | In a level | When |
+| --- | --- | --- |
+| The starter's `layout.txt` | One `tiles` object holding the same rows of text. `Grid` parses them with the game's own legend | Step 13 |
+| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Step 13 |
+| `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
+| `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
+| `collision.json` from the physics design | A `collision` setting on `mesh` objects and shape objects; `tools/collision_build` reads the level | With physics step 23 |
+| The coal mine | Stays as it is until Felipe moves it to physics | His decision |
+
+A game keeps its rules in Rust and reads where things are from the level. A saved session stores a short fingerprint of its level, so an old recording warns instead of quietly ending differently.
+
+## One command list for mouse, agent and undo
+
+Every change is a command. Nothing else may touch a project.
+
+- **Few commands:** create, delete, set a value, rename or move to a folder, and the same for whole files. A group of them is one step with a name, such as "Move 3 lamps".
+- **Each step stores the old and the new value, who did it (person, agent, or a change from outside) and its name.** Undo writes the old value back.
+- **A command is checked before it runs.** A wrong one changes nothing and says why.
+- **One list.** Ctrl+Z takes back the last step, whoever made it. A new step after an undo drops what was undone.
+- **A drag is one step.** The view follows the mouse, and the command is made when the button is released.
+
+This is the shape of Frictional's own editor: [`cEdActionHandler`](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/tools/NewEditors/Common/EdActionHandler.cpp) checks an action, runs it, keeps a done and an undone list, and has an action made of several. We port it. Unreal has the same idea: [a transaction opens and closes around a change](https://dev.epicgames.com/documentation/unreal-engine/API/Editor/UnrealEd/FScopedTransaction). Ours differs in one way: steps are data, not code, so they can be saved, sent by the agent, listed in a panel and compared.
+
+**The three ways in:**
+
+1. **Panels and mouse** build commands directly.
+2. **The agent's tools** build the same commands. When the editor is open, it listens on `127.0.0.1` with a random port and a secret word, both written to `work/editor/link.json`. The `-mcp` program the agent starts finds that file and passes its calls on. When no editor is open, it opens the project by itself, with no window. The agent sees the same tools either way, and stays on stdio. Plain local web servers are open to [attacks from web pages](https://cheatsheetseries.owasp.org/cheatsheets/MCP%5FSecurity%5FCheat%5FSheet.html); a secret word and no HTTP avoid that.
+3. **Files changed by another program.** The editor watches the project. When a file changes, it compares old and new by id and adds the differences as one step, marked "from outside", which can be undone. If the same setting also has an unsaved change, the editor asks which one to keep.
+
+**What asks the person:** deleting a file and changing `tickora.json`. The editor shows a question, and the tool's answer is yes, no, or "still waiting" with a number to ask again. With no editor open, both are refused. Deleting an object inside a level is an ordinary step that can be undone, so it does not ask.
+
+This covers the editor's tools only. An agent in the terminal can also run any program on the PC, and the editor cannot stop that. Its own rules and the automatic backups are the guard there.
+
+## Game view and Play
+
+### One graphics device for both
+
+Tickora's `Renderer` makes its own private device today. The editor needs one device for panels and 3D view, or every picture would have to pass through main memory.
+
+- **Who makes it:** `tickora-render`, so the adapter choice stays in one place. eframe takes it through [`WgpuSetup::Existing`](https://docs.rs/egui-wgpu/latest/egui_wgpu/struct.WgpuSetupExisting.html).
+- **How a picture reaches a panel:** the renderer draws into an `OffscreenSurface`, as it does now for tests, and egui shows that texture through [`register_native_texture`](https://docs.rs/egui-wgpu/latest/egui_wgpu/struct.Renderer.html).
+- **Colours should match with no conversion.** Our pictures are `Rgba8Unorm`, already gamma encoded. [egui's shader](https://github.com/emilk/egui/blob/0.38.1/crates/egui-wgpu/src/egui.wgsl) expects exactly that. Step 7 proves it.
+
+Four things in `tickora-render` must change, all found by reading the code:
+
+| Today | Needed |
+| --- | --- |
+| The device asks for `downlevel_defaults`, which stops at 2048 pixels | The size limit the card really has; an editor window is often 2560 or 3840 wide |
+| `OffscreenSurface` cannot be read by another shader | One more texture use, and access to its view |
+| `draw3` waits until the card has finished | A way to draw without waiting |
+| A picture is at most 2048 pixels a side (`MAX_SIZE`) | Can stay at first: the 3D view is drawn smaller and stretched, as the game window does now |
+
+wgpu 31 is out, but [egui-wgpu 0.38.1](https://crates.io/crates/egui-wgpu/0.38.1) needs 30. **Tickora stays on wgpu 30 until egui moves.**
+
+### Play and the simulation
+
+- **Play makes a new simulation from the level as it is now,** saved or not. The simulation never sees the project, and the project never sees the simulation. Stop throws the simulation away. Unreal also [plays a copy](https://forums.unrealengine.com/t/pie-editor-how-to-change-a-variable-value-without-resetting-the-actor/265477).
+- **The same loop runs it.** `Stage`, `Pacer` and `advance` from `tickora-app` do the ticks. The panel only supplies time, keys and mouse. So a game played in the editor has the same replay hash as the same keys played with no window. That is the test of step 14.
+- **Every Play is recorded** as a `.tkil` session, so the agent can replay what the person just did.
+- **A change while playing.** Looks (lights, materials, meshes without collision) show at once. A change to rules or places starts a new simulation and replays the keys to the same tick. That is exact, and slower the longer you play; it uses saved states once the engine has them.
+- **A Rust change** builds a new editor program under another file name, because Windows locks a running one. The editor saves its undo list, panel layout and session, starts the new program, and that one replays to the same tick.
+- **Separate window:** the same program started again with `--play`, the level and the seed. It is a process of its own, so a crash there does not touch the editor. Godot runs [every game this way](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html) for that reason.
+- **A panic inside the editor's Play** is caught, shows its message and stops Play. Unsaved work is backed up before each Play.
+- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back. Esc still belongs to the game, since our games pause with it.
+- **When nothing moves, nothing is drawn.** The view is redrawn only after a change, so the editor leaves the card free.
+
+## What we reuse
+
+Versions and minimum Rust are from crates.io.
+
+| Need | Looked at | Decision and reason |
+| --- | --- | --- |
+| A whole editor | [HPL2's editors](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/tree/master/HPL2/tools/NewEditors) (C++), [Fyrox](https://github.com/FyroxEngine/Fyrox), [Godot](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html), [Bevy's prototype](https://github.com/bevyengine/bevy_editor_prototypes), [Jackdaw](https://docs.rs/crate/jackdaw/latest) | **Adapt HPL2's logic**, write the panels ourselves. Each of the others edits its own engine's scenes. HPL2's code for undo, selection, grid and edit modes is small and close to our games |
+| Window toolkit | [egui](https://github.com/emilk/egui) 0.38.1 (wgpu 30, Rust 1.95), [Slint](https://docs.slint.dev/latest/docs/rust/slint/wgpu_29/) 1.19.1 (wgpu 30, marked unstable), [iced](https://crates.io/crates/iced_wgpu) 0.14.0 (wgpu 27), [gpui](https://docs.rs/gpui-pre-wgpu/0.3.0/) (wgpu 29 in the snapshot found), [dear-imgui-rs](https://crates.io/crates/dear-imgui-wgpu) 0.24 (wgpu 30, C++, Rust 1.97) | **Use egui with eframe.** Same wgpu, all Rust, and the most ready parts for editors. eframe brings windows, clipboard, typing in other scripts and lost-screen handling. Its loop can be [wrapped](https://docs.rs/eframe/latest/eframe/fn.create_native.html), so a game gets raw keys |
+| Docking | [egui_dock](https://github.com/anhosh/egui_dock) 0.23, [egui_tiles](https://github.com/rerun-io/egui_crates) 0.19, [egui_dockspace](https://docs.rs/egui_dockspace/latest/egui_dockspace/) 0.11 | **Use egui_dock.** Tabs, splits, floating panels, saved layout. egui_tiles is well kept but has no floating panels that I found. egui_dockspace can pull a panel out to a second screen, but went from 0.4 to 0.11 in ten days; look again later |
+| Move, turn and size handles | [transform-gizmo](https://github.com/urholaukkarinen/transform-gizmo) 0.11 (Rust 1.96), HPL2's `EdEditModeSelectTool*` | **Use transform-gizmo's core,** which has snapping and does not need egui itself. It is two egui versions behind and brings a second copy of egui's drawing library. If that gets in the way, port HPL2's tools |
+| Node graphs | [egui-snarl](https://github.com/zakarumych/egui-snarl) 0.14 (egui 0.38) | **Use later, for drawing only.** Our file stays the graph. Not needed for the first editor |
+| Terminal | [alacritty_terminal](https://crates.io/crates/alacritty_terminal) 0.26, [egui_term](https://github.com/kemokempo/egui_term) (egui 0.35, not tested on Windows by its author), [vt100](https://crates.io/crates/vt100), [portable-pty](https://crates.io/crates/portable-pty) 0.9 | **Use alacritty_terminal, adapt egui_term's drawing and keys.** The first holds both the screen and the [Windows and Linux shell connection](https://github.com/alacritty/alacritty/blob/master/alacritty_terminal/src/tty/windows/conpty.rs), so portable-pty is not needed |
+| Watching files | [notify](https://github.com/notify-rs/notify) 9.0.1 with its [debouncer](https://docs.rs/notify-debouncer-full) 0.8 | **Use both.** Editors save in different ways, and the debouncer joins those events |
+| Undo | HPL2's action list, [undo](https://crates.io/crates/undo) 0.52, [json-patch](https://docs.rs/json-patch/) 4.2 | **Port HPL2's.** The `undo` crate stores code-like edits. json-patch names list items by position, which breaks when objects are sorted, and I found no way back in it. Ours is a few hundred lines on ids |
+| Git | [git2](https://crates.io/crates/git2) 0.22, [gix](https://github.com/GitoxideLabs/gitoxide/blob/main/crate-status.md) 0.91, the `git` program | **Use git2, without its network parts.** gix lists checkout, reset, stash and merge as not done. The `git` program may not be on a player's PC |
+| Backups | Unreal's [autosave and recovery](https://dev.epicgames.com/documentation/en-us/unreal-engine/recovery-hub-in-unreal-engine) | **Write our own.** Project files are small text, so a dated copy of the changed ones is enough |
+| Tests of panels | [egui_kittest](https://docs.rs/egui_kittest) 0.38.1, [egui_mcp](https://github.com/rerun-io/kittest_inspector/tree/main/crates/egui_mcp) | **Use egui_kittest.** It clicks and takes pictures with no window. egui_mcp can later let an agent drive the panels themselves |
+| Level file | `serde_json`, already in the workspace | **Use for reading, own writer.** Its writer puts every number of a list on its own line |
+
+I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. I did not compile them: this PC has Rust 1.93.1.
+
+## Steps
+
+Each is one sitting. "Alone" means nothing else may change that crate at the same time. No check opens a window.
+
+| # | Step | Needs | Parallel | Done when |
+| --- | --- | --- | --- | --- |
+| 1 | `tickora-project`: kinds, level, reader and writer | none | with 3 | 10,000 random levels from a seed are written, read and written again with the same bytes; a file with shuffled lines comes out the same; each kind of bad file fails with the object's id; Windows and Linux write the same bytes |
+| 2 | Commands and undo in it, ported from HPL2 | 1 | with 3, 4 | 10,000 random commands, all undone, give the first bytes, and all redone, the last; a refused command changes nothing |
+| 3 | `tickora-render`: device given or shared, larger window limit, readable offscreen picture, draw without waiting | none | with 1, 2; alone in its crate | All golden pictures unchanged; two renderers on one device draw the same bytes as one; a second shader reads the picture and gives the same bytes; the mine's frame time is unchanged |
+| 4 | `tickora-level`: level to `Scene3`, object under a pixel | 1 | with 2, 3 | A sample level with the starter's meshes draws twice with the same bytes; hiding an object changes only its area; a click in the middle of each object finds its id |
+| 5 | Agent tools with no window: open, list, describe a kind, place, set, delete, undo, redo, save, picture of the level | 2, 4 | alone in `tickora-mcp` | The built program, over stdio in an empty folder: place a lamp, take a picture, undo, save, and the file is byte for byte as before; the existing random bad-message test covers the new tools |
+| 6 | Newer Rust, then `tickora-editor`: egui, empty panels, layout saved | decisions 1, 2 | alone | The rest of the workspace still builds with 1.88; egui_kittest finds every panel by name; closing and opening gives the same layout |
+| 7 | The 3D view in its panel, fly camera, redraw only on change | 3, 4, 6 | with 8 | Pixels of the 3D view in the editor's picture equal the renderer's own; 100 idle frames draw the scene once |
+| 8 | Outliner and Details, built from kinds | 2, 6 | with 7 | A test types a new strength for a lamp: one step in the list, right value in the file, Ctrl+Z brings it back |
+| 9 | Select in the view, handles, snapping, copy, delete, drop to floor | 7, 8 | with 10, 11 | A test drags a handle by a known amount: the object is where it should be, in one step |
+| 10 | Theme file and icons | 6 | with 7 to 9 | Pictures at 1920x1080 and 3840x2160 for Felipe; text contrast at least 4.5 to 1, checked by a test |
+| 11 | Content browser: files, small pictures, drag into the view | 7 | with 9, 10 | A test drags a mesh into the view: a new object, one step |
+| 12 | `tickora-app`: a game that runs without owning a window; levels as named starts | 1 | with 6 to 11 | The mine's hashes, screens and frame time unchanged; `one_room` runs through the new path with the same hash |
+| 13 | The starter reads a level | 5, 12 | with 9 to 11 | Its win and lose scenarios pass unchanged with the converted level; its pictures are byte for byte the same |
+| 14 | Play inside the view, stop, record; panics caught | 7, 12, 13 | with 15 | Same keys in the editor's Play and with no window give the same replay hash; after Stop the project's bytes are unchanged; a game made to panic leaves the editor alive |
+| 15 | Play in a separate window | 12 | with 14 | Tested with `--headless`: the second process gets the unsaved level and returns the same hash |
+| 16 | The live link: port, secret word, agent steps in the same list, questions to the person | 5, 8 | with 14, 17 | Two processes: the agent places a lamp, the panel lists it, Ctrl+Z removes it; a wrong word is refused; deleting a file waits for an answer |
+| 17 | Terminal panel | 6 | with 14, 16 | A shell prints a line and it is on the grid; a recorded run of a full-screen program, resized ten times, leaves the same screen as a fresh one; no process is left after closing |
+| 18 | Watching files, one step per outside change, backups | 2, 6 | with 14 to 17 | A file edited by another program becomes one step; a save by the editor makes none; the same setting changed on both sides asks; a killed editor offers its last backup |
+
+After 18, each its own design: prefabs, Git panel, areas and event rules, Blueprints, creature and collision views, frame time panel, sound and mixer panels, timeline, modelling, terrain, importers, project conversion.
+
+**Steps 1 to 5 can start now.** They add no library. Nothing depends on the format yet, so throwing it away costs only these crates.
+
+## Risks
+
+| Risk | What we do |
+| --- | --- |
+| egui changes often, and its add-ons follow at their own pace | Exact versions; one upgrade at a time; everything egui in one crate |
+| egui may look plain, or like a tool and not a product | Step 10 comes early and Felipe judges pictures. Rerun shows how far a theme file goes |
+| Arabic is only partly laid out by egui, according to [one small project's notes](https://docs.rs/crate/smtp-test-tool/0.1.5/source/src/fonts.rs); I found nothing official | The editor's own text is English at first. Text in games is a separate system. Test before promising an Arabic editor |
+| Claude Code drew [double frames in Zed's terminal](https://github.com/zed-industries/zed/issues/52184), which also uses `alacritty_terminal`. The report was closed without a named cause | The recorded run in step 17, with resizing, is there for this. Then Felipe tries it by hand |
+| Holding the mouse on Linux: a Wayland desktop [may refuse](https://docs.rs/winit/0.30.13/winit/window/enum.CursorGrabMode.html) | The game window has the same problem today. Try locked, then confined; the separate window is the way round |
+| A game stuck in an endless loop freezes the editor | Play in the separate window; backup before each Play |
+| A very large level: comparing and writing it all on each save | Step 1 also times 10,000 objects. If a save takes over 100 ms, split the file by folder |
+| Editor and physics both change what a level is | Physics steps 23 and later read this file. Whoever arrives second adapts |
+| Editor and game share a GTX 1080 | The view is drawn once per change. Step 7 measures panels and game together. No such card has been tried yet |
+
+## Decisions for Felipe
+
+The first option is the recommended one. Work goes on with it until he decides.
+
+1. **Toolkit.** *When: before step 6.*
+   - **egui (recommended):** fits our graphics version today and has the most parts ready, so the editor arrives sooner.
+   - Slint: smoother design tools, but its link to our graphics is marked unstable, and docking and node graphs would be ours to write.
+   - Our own, on Tickora's renderer: exactly our look, and years of text boxes, menus and scrolling first.
+2. **Newer Rust.** egui needs 1.95 and the handles 1.96. This PC has 1.93.1 and Tickora promises 1.88. *Before step 6.*
+   - **Only the editor asks for 1.96 (recommended):** games and tools still build with 1.88. This PC runs `rustup update` once.
+   - Everything moves to 1.96: one number to remember, but people with an older Rust cannot build even the small examples.
+3. **Where a game with Rust runs when you press Play.** *Before step 14.*
+   - **Inside the editor, with the separate window as the second button (recommended):** real panels over the running game, one graphics device, and the debug views need no extra link.
+   - Always in its own process, as Godot: safest against crashes, but placing its window inside ours is fragile on Linux, and each debug view must be sent across.
+4. **One file for each level, or one for each object.** *Before the format becomes version 1.*
+   - **One for each level (recommended):** an agent reads a room in one go and a change shows as a few lines.
+   - One for each object, as UE5: two people never touch the same file, but a room becomes hundreds of files. Unreal users complain that [changes get hard to read](https://forums.unrealengine.com/t/feature-request-one-file-per-actor-include-actor-name-in-external-actor-file-names/243514).
+5. **May the agent undo your steps?** *Before step 16.*
+   - **Only its own last step (recommended):** it cannot take back your work by mistake. You can undo everything.
+   - Anything in the list: simpler, and risky while you both work.
+6. **First game to move to levels.** *Before step 13.*
+   - **The starter (recommended):** small, tested, and every new game begins from it.
+   - A new test room: nothing can break, but it proves less.
+7. **The look.** *At step 10, from pictures.* Two or three versions of the same screen, dark and near UE5, to pick from.
+
+## Decision records this would need
+
+Listed only; none is written or changed here.
+
+- **A visual editor is part of 1.0, built on egui.** The PRD names an editor as a non-goal, so its sections 4 and 7 change too.
+- **Project and level files:** JSON, ids, whole hundredths. It builds on 0001 and does not change it.
+- **One command list, and the local link** between the agent's program and an open editor. The PRD speaks only of stdio.
+- **A game is linked into its editor;** Play makes a fresh simulation.
+- **Two minimum Rust versions,** if decision 2 goes that way.
+- **0003 needs a follow-up** when objects stop following the tile grid. Physics needs the same one.
+- 0002 stays: top, front and side views in the editor are for building, never a game's view. 0004 stays.
+
+## What I could not check
+
+- Nothing was compiled or run with egui, for the Rust version above. That the picture reaches a panel with the same colours is read from source, not seen.
+- How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
+- How HPL3's editor stores its maps. Its [wiki](https://wiki.frictionalgames.com/page/Hpl3:Tools:maineditors:level_editor:main) shows windows and menus, not the file.
+- UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.
