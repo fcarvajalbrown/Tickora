@@ -446,3 +446,29 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 - **Every choice is asked, technical ones too.** Agents build the recommended option meanwhile, and he is asked when he is back.
 - **Saving: at places, plus autosave** (ADR 0014).
 - **First download: the mine, soon, as a game.** The page says that the editor is not ready.
+
+## Your own models and sounds, for Felipe to confirm
+
+All open. `docs/design/own-files.md` describes the result.
+
+| Question | Options | Taken | To undo |
+| --- | --- | --- | --- |
+| Library that reads sound files | symphonia (one library, MPL-2.0) / one small library per format | symphonia | swap the inside of `tickora-audio/src/import.rs` |
+| Changing the sample rate | own whole-number code / the rubato library, whose samples may differ between processors | own code | replace `tickora-audio/src/resample.rs` |
+| When sounds are converted | each time the game starts / once, into a saved copy | each start; nothing extra on disk, but long music makes the start slower | add a cache in `tickora-assets` |
+| Stereo sound placed in the world | mixed to one channel / keeps its two sides | one channel | change `Source` handling in `mixer.rs` |
+| Numbered takes in stereo, and sounds with more than two channels | takes mixed to one channel and the front pair kept / full support | the simple form | extend `Source` in `bank.rs` |
+| Longest sound | 30 minutes / no limit | 30 minutes, to protect memory | one constant in `import.rs` |
+| Picture inside a model against one of the same name in `assets/textures` | the model's own wins / the folder wins | the model's own | one lookup in `tickora-assets/src/set.rs` |
+| Very large pictures | halved to 2048, refused over 8192 / kept as they are | halved | `MAX_SIZE` and `MAX_SOURCE_SIZE` in `tickora-render/src/image.rs` |
+| Models with a skeleton | shown still in the saved pose, with a note / refused | shown still | return an error in `tickora-render/src/import.rs` |
+| Holes, glass, glow, metal and roughness, vertex colours | left out with a note / refused until supported | left out with a note | as above |
+| Compressed models (Draco, meshopt) | refused with advice / add a decoder | refused | add a decoder before `check.rs` |
+| What stands in for a bad file | magenta and dark cube, 1 m, lit like the rest / a cube that glows / nothing | the lit cube; it cannot be seen in total darkness | `tickora-assets/src/placeholder.rs` |
+| Bad sound | silence with a warning / a beep | silence | `silence()` in `set.rs` |
+| A level names a model that is gone | the same cube / left empty, as before | the cube | `Part::StandIn` in `tickora-level/src/view.rs` |
+| Who tolerates bad files | projects and new games do, packs and the mine stop / everyone does | the first; a damaged download is not passed over | call `load_what_works` in the mine |
+| Names of found files | the file's name, or its path when two share it / always the path | the short name | naming in `set.rs` |
+| A listed `cellar.wav` is gone but `cellar.ogg` is there | use it with a note / call it missing | use it | remove the search in `set.rs` |
+| Doctor when a file of yours is bad | fails and names it / passes with a warning | fails | `assets()` in `tickora-mcp/src/doctor.rs` |
+| Kinds of file in the editing tools' description | a list, `endings` / the old single `ending` | the list; a client that read `ending` must change | `tickora-mcp/src/schemas.rs` |

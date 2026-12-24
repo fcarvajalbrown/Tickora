@@ -69,7 +69,7 @@ Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
 
 To add a thing the player can use, follow the oil flask through the code: a character in `src/layout.rs`, a component in `src/parts.rs`, spawned in `Cellar::new`, offered in `Cellar::action`, done in `Cellar::use_nearby`, drawn in `look::scene`.
 
-To add a sound, put a 48 kHz mono 16-bit WAV in `assets/audio/`, name it in `assets/audio/manifest.json` as `{"file": "name.wav"}`, and add a row in `src/sounds.rs`. Files `name_1`, `name_2` are takes of one sound.
+To add a sound, put a WAV, OGG, MP3 or FLAC in `assets/audio/` and add a row in `src/sounds.rs`. To add a model, put a GLB or glTF in `assets/meshes/` and place it in a level. No list needs editing. The doctor names files that cannot be used. Files `name_1`, `name_2` are takes of one sound.
 
 ## Before you call it done
 

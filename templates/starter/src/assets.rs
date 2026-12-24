@@ -17,7 +17,7 @@ pub static ASSETS: LazyLock<AssetSet> = LazyLock::new(|| {
 pub fn folder() -> PathBuf {
     find().unwrap_or_else(|| {
         panic!(
-            "The folder \"assets\" is missing. It belongs beside {}. Unpack the whole game again.",
+            "The folder \"assets\" is missing. It belongs beside {}. Bring it back, or unpack the game again.",
             program().display()
         )
     })

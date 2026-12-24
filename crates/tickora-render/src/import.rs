@@ -120,7 +120,7 @@ pub fn checker() -> Image {
     const DARK: [u8; 4] = [16, 0, 16, 255];
     let pixels = (0..SIDE * SIDE).flat_map(|at| {
         let square = (at % SIDE) / 4 + (at / SIDE) / 4;
-        if square % 2 == 0 { LOUD } else { DARK }
+        if square.is_multiple_of(2) { LOUD } else { DARK }
     });
     Image {
         width: SIDE,

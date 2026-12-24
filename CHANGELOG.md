@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Your own models, pictures and sounds load (`docs/design/own-files.md`). GLB and glTF bring their own PNG or JPEG pictures; WAV, OGG, MP3 and FLAC are read at any usual rate and depth, and stereo music plays in stereo. Files in the asset folders are found without a list. A broken file is named and a placeholder stands in for it, and what the engine cannot show, such as a skeleton, is left out with a note.
+- `AssetSet::load_what_works`, with `faults` and `dropped`, and `Playable::assets`, through which `doctor` names bad files and gives advice that fits.
 - The starter game reads its levels from files (`docs/design/editor.md`, step 13): `levels/cellar.level.json` holds the map, lamps and fog, and `levels/empty_room.level.json` is an empty room to build in, started with `--start empty_room`. `tickora.json` makes the game a project the editor and the tools can open. `assets/layout.txt` is gone.
 - `Source::parts` and `Source::empty_scene` in `tickora-level`: the meshes, lights and world of a level for a game that draws its own scene.
 - `Grid::with_origin_column` and `light::reaches` in `tickora-play`: a map can start left of zero, and a lamp can stand anywhere.

@@ -205,7 +205,7 @@ python -I tools/credits/build_credits.py --spec specs/mine/credits.json --out wo
 
 ## Load them in a game
 
-There is no asset loader yet. A game embeds each file with `include_bytes!` and reads it: `Mesh::from_glb` for a GLB, `Image::from_png` for a texture and `wav::read_mono16` for a sound. Textures go into `Scene3::textures` under the material name the piece used. `crates/tickora-mine/src/look.rs` and `sounds.rs` show the whole of it.
+`tickora-assets` loads a whole folder; its README shows how. Your own files need none of the tools above: put GLB or glTF models in `assets/meshes`, PNG or JPEG pictures in `assets/textures`, and WAV, OGG, MP3 or FLAC sounds in `assets/audio`. [design/own-files.md](design/own-files.md) lists what is read and what is left out.
 
 Then look at the result in the engine. `docs/scenarios.md` covers golden screenshots and audio checks, and `docs/screenshots.md` the camera.
 

@@ -74,7 +74,7 @@ A server registered from the copy in `work/mcp` leaves `target/` free, and build
 
 `doctor` checks that the binary can do its work on this machine. It reports the version, the protocol versions, the graphics adapter and every registered host, and for each host it loads the assets of the first scene and renders one test frame and one block of sound. It opens no window and plays nothing.
 
-A frame fails if it cannot be rendered or is one flat colour. A sound block fails if it has the wrong length or if replaying it gives different samples. A silent block is not a failure.
+A frame fails if it cannot be rendered or is one flat colour. A sound block fails if it has the wrong length or if replaying it gives different samples. A silent block is not a failure. A model, picture or sound of yours that cannot be used is named and fails; parts of a file the engine does not show, such as a skeleton, are only notes.
 
 For a part that failed, a `to do` line says in plain words what usually helps. `register` is the entry for a client's JSON file, with the path of this binary.
 

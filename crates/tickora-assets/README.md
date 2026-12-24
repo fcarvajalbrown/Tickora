@@ -18,14 +18,17 @@ assert!(from_folder.mesh("room").is_ok());
 
 | File | Written by | Read as |
 | --- | --- | --- |
-| `manifest.json` | `tools/interior_kit` | `meshes` and `pieces`, both needed; `materials`, optional |
-| `textures/materials.json` | `tools/cc0_textures/psx_bake.py` | `textures`: one `<name>.png` beside it per entry |
+| `meshes/*.glb`, `*.gltf` | you, or `tools/interior_kit` | `meshes`, by file name |
+| `textures/*.png`, `*.jpg` | you, or `tools/cc0_textures/psx_bake.py` | `textures`, by file name |
+| `audio/*.wav`, `*.ogg`, `*.mp3`, `*.flac` | you, or `tools/audio_bake` | `sounds`, by file name |
+| `manifest.json` | `tools/interior_kit` | `pieces` and `materials`, extra values for the meshes |
+| `textures/materials.json` | `tools/cc0_textures/psx_bake.py` | extra values for the textures |
 | `normals/*.png` | `tools/cc0_textures/psx_bake.py` | `normal_maps`, by file name |
 | `gobos/*.png` | `tools/checker_maps` | `gobos`, by file name; `flicker_0.png`, `flicker_1.png` are the frames of `flicker` |
-| `audio/manifest.json` | `tools/audio_bake` | `sounds`: 48 kHz, mono, 16-bit WAV |
+| `audio/manifest.json` | `tools/audio_bake` | extra values for the sounds |
 | `layout.csv` | `tools/interior_kit` | `layout`: rows, with `anchor_` rows apart |
 
-Everything except `manifest.json` may be absent. A folder with textures or audio files but no table for them is an error. A folder whose `manifest.json` is itself a sound table, such as `assets/gen/audio`, gives only sounds.
+Everything may be absent, and files are found in subfolders without a list. `docs/design/own-files.md` says which formats are read and what is left out. A folder whose `manifest.json` is itself a sound table, such as `assets/gen/audio`, gives only sounds.
 
 `recordings("hit")` returns the sound `hit`, or the numbered takes `hit_01`, `hit_02` in order.
 
@@ -40,6 +43,8 @@ Everything except `manifest.json` may be absent. A folder with textures or audio
 ```
 
 ## Errors
+
+`AssetSet::load_what_works` puts a placeholder where a file is broken and lists it in `faults`; parts of a file that are not supported are in `dropped`. The loaders above are strict instead: the first broken file is an error.
 
 Nothing in a folder or pack makes the loader panic. An `AssetError` has the file, a `Problem` (`Missing`, `BadPath`, `Unreadable`, `Malformed`) and a reason. Paths are relative, use `/`, match the case on disk and cannot leave the folder, by `..` or by a link. The `sha256` values in the sound table are not checked.
 

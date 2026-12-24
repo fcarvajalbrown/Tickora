@@ -82,7 +82,7 @@ The agent can play a game, save it with `tickora_export_scenario` and add what m
 
 ## 6. Change the art and sound
 
-The game loads what is in `assets/`. You can drop in your own files: GLB meshes, PNG textures and 48 kHz mono 16-bit WAVs, listed in `assets/manifest.json`, `assets/textures/materials.json` and `assets/audio/manifest.json`.
+The game loads what is in `assets/`. Drop in your own files and they are found: GLB or glTF models in `assets/meshes`, PNG or JPEG pictures in `assets/textures`, and WAV, OGG, MP3 or FLAC sounds in `assets/audio`. A file that cannot be used is named when the game starts, and a chequered cube, a chequered picture or silence takes its place.
 
 The files that come with the game are generated from the lists in `art/` by the engine's Python tools. Set them up once, as [assets.md](assets.md) describes, and run these from the engine's folder. Meshes come from `art/meshes/pieces.json`:
 
