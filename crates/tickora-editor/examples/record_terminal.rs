@@ -74,7 +74,11 @@ fn main() {
     let shells = local();
     let is_bash = |shell: &&Shell| ["Git Bash", "bash"].contains(&shell.name.as_str());
     let found = shells.iter().find(is_bash).expect("bash is needed");
-    let mut shell = Shell::new("bare bash", &found.program, &["--norc", "--noprofile", "-i"]);
+    let mut shell = Shell::new(
+        "bare bash",
+        &found.program,
+        &["--norc", "--noprofile", "-i"],
+    );
     shell.variables = vec![("PS1".to_string(), "$ ".to_string())];
     record(
         &shell,

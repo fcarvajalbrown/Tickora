@@ -50,6 +50,7 @@ pub struct Terminals {
     wanted: Option<Option<Shell>>,
     closing: Option<u64>,
     renaming: Option<(u64, String)>,
+    in_sight: Option<(u64, usize)>,
     text_size: Option<f32>,
     size: Size,
 }
@@ -68,6 +69,7 @@ impl Default for Terminals {
             wanted: None,
             closing: None,
             renaming: None,
+            in_sight: None,
             text_size: None,
             size: Size::new(80, 24),
         }
@@ -334,6 +336,9 @@ impl Terminals {
     fn strip(&mut self, ui: &mut Ui) {
         let look = look::of(ui.ctx());
         let mut picked = None;
+        let in_sight = self.current().map(|tab| (tab.number(), self.tabs.len()));
+        let moves = self.in_sight != in_sight;
+        self.in_sight = in_sight;
         let bar = Frame::new()
             .fill(look.colors.bar)
             .inner_margin(Margin::ZERO);
@@ -358,8 +363,13 @@ impl Terminals {
                                 ui.horizontal_centered(|ui| {
                                     for (at, tab) in self.tabs.iter_mut().enumerate() {
                                         let is_current = at == self.current;
+                                        let left = ui.cursor().left();
                                         let what =
                                             tab.show_name(ui, is_current, &mut self.renaming);
+                                        if is_current && moves {
+                                            let place = ui.min_rect().with_min_x(left);
+                                            ui.scroll_to_rect(place, None);
+                                        }
                                         if what != Picked::Nothing {
                                             picked = Some((at, tab.number(), what));
                                         }

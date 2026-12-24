@@ -43,11 +43,9 @@ impl Panel {
 
     pub(crate) fn neighbour(self) -> Option<Panel> {
         match self {
-            Panel::Viewport => None,
+            Panel::Viewport | Panel::ContentBrowser | Panel::Terminal => None,
             Panel::Outliner => Some(Panel::Details),
             Panel::Details => Some(Panel::Outliner),
-            Panel::ContentBrowser => Some(Panel::Terminal),
-            Panel::Terminal => Some(Panel::ContentBrowser),
         }
     }
 }

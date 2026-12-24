@@ -59,6 +59,7 @@ pub struct Tab {
     is_stale: bool,
     composed: String,
     had_keyboard: bool,
+    wants_keyboard: bool,
     resized_at: f64,
     hand: Hand,
 }
@@ -83,6 +84,7 @@ impl Tab {
             is_stale: true,
             composed: String::new(),
             had_keyboard: false,
+            wants_keyboard: false,
             resized_at: f64::NEG_INFINITY,
             hand: Hand::default(),
         }
@@ -215,6 +217,7 @@ impl Tab {
             ui.colored_label(warning, reason);
             if ui.button("Try Again").clicked() {
                 self.start_again(ui.ctx());
+                self.wants_keyboard = true;
             }
         });
     }
@@ -234,7 +237,7 @@ impl Tab {
                 .clicked()
             {
                 self.start_again(ui.ctx());
-                ui.memory_mut(|memory| memory.request_focus(self.id()));
+                self.wants_keyboard = true;
             }
         });
     }
@@ -261,7 +264,8 @@ impl Tab {
         inside.max -= vec2(BAR, PADDING / 2.0);
         let snap = |place: f32| (place / kind.pixel).round() * kind.pixel;
         let corner = Pos2::new(snap(inside.left()), snap(inside.top()));
-        if response.contains_pointer() && ui.input(|input| input.pointer.any_pressed()) {
+        let pressed = response.contains_pointer() && ui.input(|input| input.pointer.any_pressed());
+        if std::mem::take(&mut self.wants_keyboard) || pressed {
             response.request_focus();
         }
         let has_keyboard = ui.memory(|memory| memory.has_focus(id));

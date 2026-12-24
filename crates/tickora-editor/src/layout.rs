@@ -13,8 +13,9 @@ const SMALLEST_SHARE: f32 = 0.05;
 const SMALLEST_FLOATING: f32 = 100.0;
 const LARGEST_SIDE: f32 = 16384.0;
 const SMALLEST_WINDOW_SIDE: f32 = 200.0;
-const RIGHT_COLUMN_FROM: f32 = 0.8;
-const LOWER_ROW_FROM: f32 = 0.7;
+const RIGHT_COLUMN_FROM: f32 = 0.82;
+const TERMINAL_FROM: f32 = 0.58;
+const LOWER_ROW_FROM: f32 = 0.75;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -158,19 +159,48 @@ impl Area {
     }
 }
 
+impl Area {
+    fn contains(&self, panel: Panel) -> bool {
+        match self {
+            Area::Split { first, second, .. } => first.contains(panel) || second.contains(panel),
+            Area::Tabs { panels, .. } => panels.contains(&panel),
+        }
+    }
+
+    fn add_after_the_view(&mut self, split: Split, share: f32, panel: Panel) -> bool {
+        if !self.contains(Panel::Viewport) {
+            return false;
+        }
+        if let Area::Split {
+            split: here,
+            first,
+            second,
+            ..
+        } = self
+            && (split == Split::Stacked || *here == Split::SideBySide)
+        {
+            return first.add_after_the_view(split, share, panel)
+                || second.add_after_the_view(split, share, panel);
+        }
+        let before = std::mem::replace(self, Area::tabs(&[]));
+        *self = Area::split(split, share, before, Area::tabs(&[panel]));
+        true
+    }
+}
+
 impl Default for Layout {
     fn default() -> Self {
-        let lower = Area::split(
-            Split::SideBySide,
-            0.55,
-            Area::tabs(&[Panel::ContentBrowser]),
-            Area::tabs(&[Panel::Terminal]),
-        );
-        let left = Area::split(
+        let view = Area::split(
             Split::Stacked,
             LOWER_ROW_FROM,
             Area::tabs(&[Panel::Viewport]),
-            lower,
+            Area::tabs(&[Panel::ContentBrowser]),
+        );
+        let left = Area::split(
+            Split::SideBySide,
+            TERMINAL_FROM,
+            view,
+            Area::tabs(&[Panel::Terminal]),
         );
         let right = Area::split(
             Split::Stacked,
@@ -219,6 +249,16 @@ impl Layout {
     }
 
     pub fn with(mut self, panel: Panel) -> Layout {
+        let after_the_view = match panel {
+            Panel::Terminal => Some((Split::SideBySide, TERMINAL_FROM)),
+            Panel::ContentBrowser => Some((Split::Stacked, LOWER_ROW_FROM)),
+            _ => None,
+        };
+        if let (Some((split, share)), Some(docked)) = (after_the_view, &mut self.docked)
+            && docked.add_after_the_view(split, share, panel)
+        {
+            return self;
+        }
         let added = panel.neighbour().is_some_and(|neighbour| {
             self.docked
                 .iter_mut()
@@ -233,7 +273,10 @@ impl Layout {
                 (Some(rest), Panel::Outliner | Panel::Details) => {
                     Area::split(Split::SideBySide, RIGHT_COLUMN_FROM, rest, new)
                 }
-                (Some(rest), Panel::ContentBrowser | Panel::Terminal) => {
+                (Some(rest), Panel::Terminal) => {
+                    Area::split(Split::SideBySide, TERMINAL_FROM, rest, new)
+                }
+                (Some(rest), Panel::ContentBrowser) => {
                     Area::split(Split::Stacked, LOWER_ROW_FROM, rest, new)
                 }
             });

@@ -55,7 +55,9 @@ fn no_process_is_left_after_closing() {
     let start = Instant::now();
     while !sessions.iter().all(Session::runs_a_program) {
         let is_late = start.elapsed() > PATIENCE;
-        let late = sessions.iter().filter(|one| is_late && !one.runs_a_program());
+        let late = sessions
+            .iter()
+            .filter(|one| is_late && !one.runs_a_program());
         let late: Vec<String> = late.map(told).collect();
         assert!(late.is_empty(), "ping did not start: {}", late.join("\n"));
         std::thread::sleep(Duration::from_millis(50));

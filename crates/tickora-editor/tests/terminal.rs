@@ -101,9 +101,13 @@ fn editor(shell: Shell, folder: &Path) -> Editor {
 }
 
 fn editor_with(terminals: Terminals, folder: &Path) -> Editor {
+    editor_of(vec2(1600.0, 900.0), terminals, folder)
+}
+
+fn editor_of(size: egui::Vec2, terminals: Terminals, folder: &Path) -> Editor {
     let project = tickora_editor::open::OpenProject::open(folder).unwrap();
     let mut editor = Harness::builder()
-        .with_size(vec2(1600.0, 900.0))
+        .with_size(size)
         .with_accessibility_check(false)
         .with_step_dt(1.0 / 60.0)
         .build_eframe(|creation| {
@@ -217,6 +221,32 @@ fn the_panel_opens_a_shell_in_the_folder_of_the_project() {
 }
 
 #[test]
+fn it_stands_beside_the_view_at_full_height_with_80_columns() {
+    let folder = project("terminal-place");
+    let terminals = Terminals::with_shells(Shells::of(vec![plain_shell()]));
+    let mut editor = editor_of(vec2(1920.0, 1080.0), terminals, folder.path());
+    shows(&mut editor, "a screen of its own size", |screen| {
+        screen.columns >= 80
+    });
+    let tab = |panel: Panel| {
+        let tabs = editor.get_all_by_role_and_label(Role::Tab, panel.name());
+        tabs.map(|tab| tab.rect())
+            .min_by(|one, other| one.top().total_cmp(&other.top()))
+            .unwrap()
+    };
+    let [view, outliner, _, files, terminal] = Panel::ALL.map(tab);
+    let grid = grid(&editor);
+    assert_eq!(terminal.top(), view.top());
+    assert!(grid.left() > view.right() && grid.right() <= outliner.left());
+    assert!(grid.bottom() > 1040.0, "{grid:?}");
+    let shown = vec2(grid.left() - view.left(), files.top() - view.bottom());
+    let own = vec2(grid.width(), grid.bottom() - terminal.bottom());
+    let side = vec2(1920.0 - outliner.left(), 1080.0 - outliner.bottom());
+    assert!(shown.x * shown.y > own.x * own.y, "{shown:?} {own:?}");
+    assert!(shown.x * shown.y > side.x * side.y, "{shown:?} {side:?}");
+}
+
+#[test]
 fn terminals_are_opened_named_chosen_and_closed() {
     let (_folder, mut editor) = ready("terminal-tabs");
     let numbers = |editor: &Editor| -> Vec<u64> {
@@ -239,7 +269,7 @@ fn terminals_are_opened_named_chosen_and_closed() {
     editor
         .get_by(|node| {
             node.label()
-                .is_some_and(|label| label.starts_with("New Terminal "))
+                .is_some_and(|label| label.starts_with("New Terminal Ctrl"))
         })
         .click();
     editor.run_steps(4);
@@ -256,22 +286,30 @@ fn terminals_are_opened_named_chosen_and_closed() {
         editor.step();
         !editor.state().terminals().is_busy()
     });
-    let close = |editor: &mut Editor, nth: usize| {
-        let mut all: Vec<Pos2> = editor
+    let crosses = |editor: &Editor| -> Vec<Rect> {
+        let strip = editor.get_by_label("New Terminal").rect().y_range();
+        let mut all: Vec<Rect> = editor
             .query_all(egui_kittest::kittest::by().predicate(|node| {
                 node.label()
                     .is_some_and(|label| label.starts_with("Close ") && !label.contains("Terminal"))
             }))
-            .map(|node| node.rect().center())
+            .map(|node| node.rect())
+            .filter(|cross| strip.contains(cross.center().y))
             .collect();
-        all.sort_by(|one, other| one.x.total_cmp(&other.x));
-        click(editor, all[nth]);
+        all.sort_by(|one, other| one.left().total_cmp(&other.left()));
+        all
     };
-    close(&mut editor, 5);
+    editor.run_steps(40);
+    let last = crosses(&editor)[5];
+    let buttons = editor.get_by_label("New Terminal").rect();
+    assert!(last.right() <= buttons.left(), "{last:?} {buttons:?}");
+    click(&mut editor, last.center());
+    editor.run_steps(40);
     assert_eq!(numbers(&editor), [1, 2, 3, 4, 5]);
     assert_eq!(current(&editor), Some(5));
-    close(&mut editor, 0);
-    assert_eq!(numbers(&editor), [2, 3, 4, 5]);
+    let fourth = crosses(&editor)[3];
+    click(&mut editor, fourth.center());
+    assert_eq!(numbers(&editor), [1, 2, 3, 5]);
     assert_eq!(current(&editor), Some(5));
 }
 
@@ -368,10 +406,8 @@ fn text_is_typed_selected_copied_and_pasted() {
     });
 }
 
-fn copied_by(editor: &mut Editor, events: [Event; 2]) -> Option<String> {
-    for event in events {
-        editor.event(event);
-    }
+fn copied_by(editor: &mut Editor, [press, _]: [Event; 2]) -> Option<String> {
+    editor.event(press);
     editor.step();
     let commands = &editor.output().platform_output.commands;
     commands.iter().find_map(|command| match command {
@@ -461,7 +497,11 @@ fn ctrl_c_stops_a_program() {
     until("the program", || session.runs_a_program());
     std::thread::sleep(Duration::from_millis(300));
     session.write(vec![0x03]);
-    until("the end of the program", || !session.runs_a_program());
+    until(
+        "the end of the program; a parent that ignores Ctrl+C passes that on, \
+         see tools/build/with_ctrl_c.py",
+        || !session.runs_a_program(),
+    );
     session.write(b"echo still_here\r".to_vec());
     until("the shell", || has_line(&seen(&session), "still_here"));
 }
@@ -501,7 +541,7 @@ fn a_shell_that_cannot_start_is_told() {
     if cfg!(windows) {
         editor.get_by(|node| {
             let words = node.value().or(node.label()).unwrap_or_default();
-            words.starts_with("Nothing cannot be started")
+            node.role() == Role::Label && words.starts_with("Nothing cannot be started")
         });
     }
 }
