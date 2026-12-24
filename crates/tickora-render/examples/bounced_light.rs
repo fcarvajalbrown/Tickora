@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use tickora_render::ambient::MAX_PROBES;
 use tickora_render::{
-    AdapterChoice, Bake, Display, Fog, Hemisphere, Image, Indirect, MeshInstance,
+    AdapterChoice, Bake, Display, Fog, Hemisphere, Image, Indirect, MeshInstance, OffscreenSurface,
     PerspectiveCamera, Post, Probe, ProbeBox, ProbeField, ProbeSet, Renderer, Rotator, Sampling,
     Scene3, ViewMode, bake,
 };
@@ -16,8 +16,9 @@ use common::{block, lamp, textures};
 const USAGE: &str = "bounced_light [--out DIR | --cost ROUNDS [WIDTH HEIGHT] | --bake-time ROUNDS]\n\
 Bakes the bounced light of a lamp in one room next to a dark one, writes the probe file, and draws \
 both rooms headless without probes (left) and with them (right). \
---cost prints the frame time without probes, with the hemisphere alone, with the baked probes and \
-with as many as a frame can hold. \
+--cost prints the frame time without probes, with the hemisphere alone, with the baked probes, with \
+as many as a frame can hold, and with one box a 3 m tile at three overlaps, in a shuffled order. \
+The stacked worst case is timed on its own afterwards, for a tenth of the rounds. \
 --bake-time times the bake of the two rooms and of 14 copies of them.";
 
 const LIT_ROOM: ([i32; 3], [i32; 3]) = ([0, -250, 0], [600, 250, 280]);
@@ -26,6 +27,8 @@ const TEXTURES: [&str; 3] = ["brick", "gravel", "timber"];
 const COPIES: u32 = 14;
 const SET: &str = "lamp";
 const OVERHANG: f32 = 28.0;
+const TILE: f32 = 300.0;
+const TILE_COLUMNS: usize = 12;
 const RED: [f32; 4] = [1.0, 0.12, 0.08, 1.0];
 
 fn painted(color: [f32; 4], mut part: MeshInstance) -> MeshInstance {
@@ -229,8 +232,73 @@ fn save(out: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn tiles(baked: &[Probe], overhang: f32, bevel: f32) -> Vec<Probe> {
+    let side = TILE / 2.0 + overhang;
+    (0..MAX_PROBES)
+        .map(|index| {
+            let column = (index % TILE_COLUMNS) as f32;
+            let row = (index / TILE_COLUMNS) as f32;
+            let centre = [TILE * (column + 0.5), TILE * (row - 1.5), 125.0];
+            Probe {
+                bounds: ProbeBox::new(centre, [side, side, 275.0], bevel),
+                ..baked[index % baked.len()]
+            }
+        })
+        .collect()
+}
+
+fn shuffle(order: &mut [usize], state: &mut u32) {
+    for last in (1..order.len()).rev() {
+        *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let pick = (*state >> 16) as usize % (last + 1);
+        order.swap(last, pick);
+    }
+}
+
+fn time_variants(
+    renderer: &Renderer,
+    target: &mut OffscreenSurface,
+    rounds: usize,
+    variants: &[(&str, Scene3)],
+) -> Result<(), String> {
+    let mut times = vec![Vec::with_capacity(rounds); variants.len()];
+    let mut order: Vec<usize> = (0..variants.len()).collect();
+    let mut state = 1;
+    let warm_up = 40;
+    for round in 0..rounds + warm_up {
+        shuffle(&mut order, &mut state);
+        for &variant in &order {
+            let scene = &variants[variant].1;
+            let start = Instant::now();
+            renderer.draw3(
+                target,
+                scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                &[],
+            )?;
+            if round >= warm_up {
+                times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
+            }
+        }
+    }
+    for ((name, _), samples) in variants.iter().zip(&mut times) {
+        samples.sort_by(f64::total_cmp);
+        let at = |share: f64| samples[((samples.len() - 1) as f64 * share) as usize];
+        println!(
+            "{name:<26} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}",
+            at(0.5),
+            at(0.99),
+            at(1.0)
+        );
+    }
+    Ok(())
+}
+
 fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
-    let scene = scene()?;
+    let mut scene = scene()?;
+    scene.camera = views()?[0].1;
     let baked = probes(&baked(&scene)?)?;
     let hemisphere = Hemisphere {
         sky: [0.05; 3],
@@ -247,68 +315,40 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
             probe
         })
         .collect();
-    let variants = [
-        ("no probes", Hemisphere::default(), vec![]),
-        ("hemisphere", hemisphere, vec![]),
-        ("12 baked", Hemisphere::default(), baked),
-        ("96 over 16 rooms", Hemisphere::default(), level),
-        (
-            "96 on every pixel",
+    let wide = tiles(&baked, 75.0, 150.0);
+    let middle = tiles(&baked, 37.5, 75.0);
+    let narrow = tiles(&baked, OVERHANG, OVERHANG);
+    let with = |hemisphere: Hemisphere, probes: Vec<Probe>| Scene3 {
+        indirect: Indirect {
+            enabled: true,
             hemisphere,
-            vec![everywhere; MAX_PROBES],
-        ),
+            probes,
+        },
+        ..scene.clone()
+    };
+    let black = Hemisphere::default();
+    let sane = [
+        ("no probes", with(black, vec![])),
+        ("hemisphere", with(hemisphere, vec![])),
+        ("12 baked", with(black, baked)),
+        ("96 over 16 rooms", with(black, level)),
+        ("96 tiles, 150 cm overlap", with(black, wide)),
+        ("96 tiles, 75 cm overlap", with(black, middle)),
+        ("96 tiles, 56 cm overlap", with(black, narrow)),
     ];
-    let camera = views()?[0].1;
-    let scenes: Vec<Scene3> = variants
-        .iter()
-        .map(|(_, hemisphere, probes)| Scene3 {
-            indirect: Indirect {
-                enabled: true,
-                hemisphere: *hemisphere,
-                probes: probes.clone(),
-            },
-            camera,
-            ..scene.clone()
-        })
-        .collect();
+    let stacked = [(
+        "96 on every pixel",
+        with(hemisphere, vec![everywhere; MAX_PROBES]),
+    )];
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(width, height)?;
-    let mut times = vec![Vec::with_capacity(rounds); scenes.len()];
-    let warm_up = 40;
-    for round in 0..rounds + warm_up {
-        for step in 0..scenes.len() {
-            let variant = (round + step) % scenes.len();
-            let scene = &scenes[variant];
-            let start = Instant::now();
-            renderer.draw3(
-                &mut target,
-                scene,
-                &scene.camera,
-                ViewMode::Lit,
-                &Display::default(),
-                &[],
-            )?;
-            if round >= warm_up {
-                times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
-            }
-        }
-    }
     let info = renderer.info();
     println!(
         "adapter: {} ({}), {width}x{height}, {rounds} rounds",
         info.name, info.backend
     );
-    for ((name, ..), samples) in variants.iter().zip(&mut times) {
-        samples.sort_by(f64::total_cmp);
-        let at = |share: f64| samples[((samples.len() - 1) as f64 * share) as usize];
-        println!(
-            "{name:<18} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}",
-            at(0.5),
-            at(0.99),
-            at(1.0)
-        );
-    }
-    Ok(())
+    time_variants(&renderer, &mut target, rounds, &sane)?;
+    time_variants(&renderer, &mut target, rounds.div_ceil(10), &stacked)
 }
 
 fn main() -> Result<(), String> {
