@@ -394,6 +394,13 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Narrow windows | the toolbar takes a second row and numbers go below each other, or a larger smallest window | the second row, and 640x360 stays the smallest | `tray_rows` in `crates/tickora-editor/src/app.rs`, `row` in `src/details.rs` |
 | Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
 | Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
+| The look of the editor | Canary (Tickora's coal and yellow), Ash (grey and blue, nearest to UE5), Iron (lighter blue-grey, square and tight). Picture: `docs/design/editor-looks.png` | Canary: the darkest panels for judging dark rooms, and a picture of it is recognised as Tickora | `DEFAULT` in `crates/tickora-editor/src/look.rs`; to try one, `--theme ash` |
+| Where the colours and sizes live | JSON like the other project files, TOML, RON as Rerun | JSON, no new library. A person's own file names only what it changes | `Look::read` in `crates/tickora-editor/src/look.rs` |
+| Choosing a look inside the editor | a menu, only the file and `--theme` | only the file and `--theme`, until one look is picked | `theme_path` in `crates/tickora-editor/src/lib.rs` |
+| Icons | Phosphor, Lucide, Material, our own drawings | Phosphor, a font of thin lines for our egui version | `crates/tickora-editor/src/icons.rs` |
+| Words in the toolbar | icons with words, icons alone with the name on hovering as in UE5 | icons alone, but Lit and the steps keep their words | `button` in `crates/tickora-editor/src/icons.rs` |
+| Typeface of the editor | egui's own Ubuntu Light, Inter | Inter Medium, easier to read when small; 417 KB in the program | `TEXT_FONT_BYTES` in `crates/tickora-editor/src/look.rs` |
+| Contrast of buttons that cannot be pressed | 4.5 to 1 as all other text, no limit as the web's rules allow | 4.5 to 1 as well, so they are only a little paler | `faded` in the files of `crates/tickora-editor/themes/` |
 | Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
 
 ## Physics after steps 7 to 17

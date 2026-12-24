@@ -18,4 +18,19 @@ Ctrl+S saves, Ctrl+Z takes back the last step, Ctrl+Y or Ctrl+Shift+Z does it ag
 
 The places of the panels and the size of the window are kept in `editor-layout.json`, in `%LOCALAPPDATA%\Tickora\editor` on Windows and `~/.local/share/tickora/editor` on Linux. A debug build uses the folder `work` instead. `--layout FILE` uses another file. A file that cannot be read is not used, and the status bar says why. *Window > Reset Layout* puts every panel back.
 
-Only this crate knows egui. Colours, sizes and spaces are all in `src/look.rs`.
+`--theme canary`, `ash` or `iron` chooses the colours and sizes; Canary is used when nothing is said. A theme of your own is a JSON file, given as `--theme FILE` or kept as `editor-theme.json` beside the layout file. It starts from the theme named in `based_on`, or from Canary, and names only what it changes:
+
+```json
+{
+  "format": "tickora-theme 0",
+  "based_on": "ash",
+  "colors": { "accent": "#C98500" },
+  "sizes": { "row": 26 }
+}
+```
+
+A colour is `#RRGGBB`, or `#RRGGBBAA` to let what is behind it through. The names are those in `themes/*.json`. The file is read when the editor starts. One that cannot be read, or has an unknown name in it, is not used, and the status bar says why. The three themes are tested to give every text outside the 3D view a contrast of at least 4.5 to 1; a theme of your own is not checked for it.
+
+`--scale 2` with `--picture` draws as on a display with twice the pixels.
+
+Only this crate knows egui. `src/look.rs` reads the theme, `src/icons.rs` names the icons, which come from the Phosphor font. The text is set in Inter.
