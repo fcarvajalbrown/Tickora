@@ -15,7 +15,7 @@ use tickora_render::{
 use crate::component::{FuelCan, Generator, Lamp, Player};
 use crate::creature;
 use crate::gobo;
-use crate::grid::{CART_WRECK, Grid, TILE_CM, Tile, VAULT};
+use crate::grid::{CART_WRECK, Grid, SURFACE_CM, TILE_CM, Tile, VAULT};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
@@ -53,10 +53,14 @@ const POST: Post = Post {
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
 const BEHIND_MARGIN_CM: f64 = 260.0;
-const SIDE_MARGIN_CM: f64 = 340.0;
-const WEDGE_SLOPE: f64 = 1.2;
-const STEEP_PITCH: f64 = 35.0;
-const STEEP_REACH_CM: f64 = 600.0;
+const NARROWEST_ASPECT: f64 = 1.25;
+const FRAME_OVERHANG_CM: f64 = 30.0;
+const YARD_OVERHANG_CM: f64 = 250.0;
+const MONSTER_OVERHANG_CM: f64 = 260.0;
+const BELOW_FLOOR_CM: f64 = -30.0;
+const GALLERY_TOP_CM: f64 = 280.0;
+const YARD_TOP_CM: f64 = 1_060.0;
+const YARD_FOOT_CM: f64 = 440.0;
 
 const WRECK_AT: [f64; 3] = [30.0, 0.0, 42.0];
 const WRECK_TURN: [f64; 3] = [0.0, 62.0, 80.0];
@@ -403,15 +407,59 @@ impl Frame<'_> {
 }
 
 fn in_view(grid: &Grid, eye: Eye, tile: Tile) -> bool {
-    let [x, y] = centre(grid, tile);
-    let (dx, dy) = (x - eye.location[0], y - eye.location[1]);
-    if eye.pitch.abs() > STEEP_PITCH && dx.hypot(dy) < STEEP_REACH_CM {
-        return true;
+    let overhang = if above_the_galleries(grid, tile) {
+        YARD_OVERHANG_CM
+    } else {
+        FRAME_OVERHANG_CM
+    };
+    in_view_with(grid, eye, tile, overhang)
+}
+
+fn above_the_galleries(grid: &Grid, tile: Tile) -> bool {
+    let at = grid.centre(tile);
+    grid.on_surface(tile) && grid.floor_height(at.x, at.y) > Fx::ZERO
+}
+
+fn height_span(grid: &Grid, tile: Tile) -> (f64, f64) {
+    if !above_the_galleries(grid, tile) {
+        return (BELOW_FLOOR_CM, GALLERY_TOP_CM);
     }
-    let (sin, cos) = eye.yaw.to_radians().sin_cos();
-    let forward = dx * cos + dy * sin;
-    let side = dy * cos - dx * sin;
-    forward > -BEHIND_MARGIN_CM && side.abs() < forward.max(0.0) * WEDGE_SLOPE + SIDE_MARGIN_CM
+    let at = grid.centre(tile);
+    let level = grid.floor_height(at.x, at.y) == Fx::from_int(SURFACE_CM);
+    let foot = if level { YARD_FOOT_CM } else { BELOW_FLOOR_CM };
+    (foot, YARD_TOP_CM)
+}
+
+fn in_view_with(grid: &Grid, eye: Eye, tile: Tile, overhang: f64) -> bool {
+    let [x, y] = centre(grid, tile);
+    let (foot, top) = height_span(grid, tile);
+    let half = [
+        TILE / 2.0 + overhang,
+        TILE / 2.0 + overhang,
+        (top - foot) / 2.0,
+    ];
+    let middle = [x, y, (top + foot) / 2.0];
+    let away = [0, 1, 2].map(|i| middle[i] - eye.location[i]);
+    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let across = (FOV / 2.0).to_radians().tan();
+    let upright = across / NARROWEST_ASPECT;
+    let leaning = |side: [f64; 3], slope: f64, sign: f64| {
+        [0, 1, 2].map(|i| forward[i] * slope + side[i] * sign)
+    };
+    [
+        forward,
+        leaning(right, across, 1.0),
+        leaning(right, across, -1.0),
+        leaning(up, upright, 1.0),
+        leaning(up, upright, -1.0),
+    ]
+    .into_iter()
+    .all(|inward| {
+        let farthest: f64 = (0..3)
+            .map(|i| inward[i] * away[i] + inward[i].abs() * half[i])
+            .sum();
+        farthest >= 0.0
+    })
 }
 
 fn monster_shows(grid: &Grid, eye: Eye, casting: &[Tile], lair: Tile) -> bool {
@@ -421,7 +469,7 @@ fn monster_shows(grid: &Grid, eye: Eye, casting: &[Tile], lair: Tile) -> bool {
         let forward = (x - eye.location[0]) * cos + (y - eye.location[1]) * sin;
         forward > -LAMP_RADIUS_CM - BEHIND_MARGIN_CM
     };
-    in_view(grid, eye, lair)
+    in_view_with(grid, eye, lair, MONSTER_OVERHANG_CM)
         || casting
             .iter()
             .any(|lamp| lights_the_view(lamp) && shades(grid, &[*lamp], lair))
@@ -702,7 +750,9 @@ mod tests {
                 .sum()
         };
         for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
-            for (heading, pitch) in (0..8).flat_map(|h| [-40.0, 0.0, 40.0].map(|p| (h, p))) {
+            for (heading, pitch) in
+                (0..8).flat_map(|h| [-80.0, -40.0, 0.0, 40.0, 80.0].map(|p| (h, p)))
+            {
                 let view = Eye {
                     pitch,
                     ..upright(grid, tile, f64::from(heading) * 45.0)
