@@ -105,6 +105,8 @@ def build(spec_dir, out):
             piece_meshes[piece].append(name)
     rows = write_layout(pieces, placements, out / "layout.csv") if placements is not None else []
     manifest = {"meshes": meshes, "pieces": piece_meshes}
+    if (spec_dir / "materials.json").exists():
+        manifest["materials"] = load(spec_dir, "materials")
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     return meshes, rows
 
@@ -125,7 +127,7 @@ def write_layout(pieces, placements, path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build an interior from meshkit pieces and a placement list: GLBs, layout.csv (meshkit's Unreal convention) and manifest.json.")
-    parser.add_argument("--spec", type=Path, required=True, help="folder with pieces.json and, for a layout.csv, placements.json")
+    parser.add_argument("--spec", type=Path, required=True, help="folder with pieces.json and, for a layout.csv, placements.json; a materials.json there goes into the manifest")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
     meshes, rows = build(args.spec, args.out)

@@ -172,7 +172,7 @@ spawn: 0.400 s, -9.98 -> -18.00 LUFS (-8.02 dB), peak -9.02 dBFS
 
 Without either, the tool looks in `C:\Projects\Keel`. When Keel is not where it looks, it stops with `ModuleNotFoundError: No module named 'meters'`. Only `meters.py` is used, and what it needs is already in `tools/requirements.txt`.
 
-`--spec` picks the bake spec (`specs/audio/bake.json` by default) and `--only` names the sounds to bake. Every sound is set to the spec's `reference_lufs` plus its own `trim_db`; a sound that would clip is an error. Building the engine and running its tests does not need Keel, because the baked WAVs are committed.
+`--spec` picks the bake spec (`specs/audio/bake.json` by default), `--root` the folder the paths inside it start from (this repository by default; a game of your own passes its own folder) and `--only` names the sounds to bake. Every sound is set to the spec's `reference_lufs` plus its own `trim_db`; a sound that would clip is an error. Building the engine and running its tests does not need Keel, because the baked WAVs are committed.
 
 ### Hear it in text
 
