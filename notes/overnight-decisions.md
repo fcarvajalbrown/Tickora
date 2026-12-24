@@ -185,4 +185,7 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **The creature is not afraid of light,** unlike the mine's. Light only shows you to it. Reverse: pass `shunned_light` in `Cellar::hunt`.
 - **The lamp starts with 40 of 60 seconds and one flask fills it.** The door is two leaves so an open one stays inside its square. Reverse: `src/tuning.rs`, and `hang_door` in `src/look.rs`.
 - **Art: six Poly Haven surfaces and ten BigSoundBank recordings, all CC0,** none used through the mine's files. Meshes are built from `art/meshes/pieces.json`. Records are in `art/`, credits in `assets/CREDITS.md`.
+- **The map test lets the creature start behind the door.** It asks only that the creature can reach the start once the door is open, so a sealed-off creature is still reported. Every other rule test plays on a small map of its own, not on the player's. Reverse: move the check above `set_cell` in `tests/rules.rs`.
+- **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
+- **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
 - **No licence is stated for the template or for games made from it.** That is open.
