@@ -58,6 +58,7 @@ pub struct Tab {
     screen: Screen,
     is_stale: bool,
     composed: String,
+    had_keyboard: bool,
     resized_at: f64,
     hand: Hand,
 }
@@ -81,6 +82,7 @@ impl Tab {
             screen: Screen::default(),
             is_stale: true,
             composed: String::new(),
+            had_keyboard: false,
             resized_at: f64::NEG_INFINITY,
             hand: Hand::default(),
         }
@@ -263,6 +265,7 @@ impl Tab {
             response.request_focus();
         }
         let has_keyboard = ui.memory(|memory| memory.has_focus(id));
+        self.tell_of_keyboard(has_keyboard && ui.input(|input| input.focused));
         let mut resizes = None;
         if has_keyboard {
             let filter = EventFilter {
@@ -325,6 +328,17 @@ impl Tab {
             self.show_composed(ui, &drawing, place);
         }
         resizes
+    }
+
+    fn tell_of_keyboard(&mut self, has_keyboard: bool) {
+        if !self.screen.mode.contains(TermMode::FOCUS_IN_OUT) || self.had_keyboard == has_keyboard {
+            return;
+        }
+        self.had_keyboard = has_keyboard;
+        if let Ok(session) = &self.session {
+            let told: &[u8] = if has_keyboard { b"\x1b[I" } else { b"\x1b[O" };
+            session.write(told);
+        }
     }
 
     fn show_composed(&self, ui: &Ui, drawing: &Drawing<'_>, place: Rect) {

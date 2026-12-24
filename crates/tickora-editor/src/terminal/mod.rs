@@ -1,4 +1,6 @@
 mod boxes;
+#[cfg(windows)]
+mod console;
 mod drawing;
 mod family;
 pub mod keys;

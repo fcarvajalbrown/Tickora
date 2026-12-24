@@ -170,6 +170,8 @@ impl Session {
         recording: bool,
         wake: impl Fn() + Send + Sync + 'static,
     ) -> Result<Session, String> {
+        #[cfg(windows)]
+        crate::terminal::console::put_beside_the_program();
         let shared = Arc::new(Shared {
             heard: Mutex::default(),
             news: AtomicBool::new(true),
