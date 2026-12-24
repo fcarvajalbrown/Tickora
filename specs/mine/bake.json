@@ -400,6 +400,30 @@
    },
    "trim_db": -2,
    "sample_rate": 24000
+  },
+  "pick_strike_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "pick_strike_1"
+   },
+   "trim_db": -2,
+   "sample_rate": 24000
+  },
+  "pick_strike_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "pick_strike_2"
+   },
+   "trim_db": -2,
+   "sample_rate": 24000
+  },
+  "wall_breaks": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "wall_breaks"
+   },
+   "trim_db": -2,
+   "sample_rate": 24000
   }
  }
 }

@@ -4,6 +4,7 @@ import random
 import numpy as np
 
 import meshkit as mk
+import objects
 from gallery import STAIR_FALL, VAULT_LEFT, VAULT_RIGHT, lump, sheet
 
 ROOF = 2.2
@@ -93,7 +94,47 @@ def weak_roof(p):
     return mesh
 
 
-KINDS = {"rubble": rubble, "slab": slab, "weak_roof": weak_roof}
+def boulder(mesh, material, rng, at, half):
+    turn = rng.uniform(-0.25, 0.25)
+    corners = [(math.cos(a), math.sin(a), rng.uniform(0.86, 1.12)) for a in (turn + math.pi * (2 * k + 1) / 7 for k in range(7))]
+    squared = [(c * r / max(abs(c), abs(s)) ** 0.6, s * r / max(abs(c), abs(s)) ** 0.6) for c, s, r in corners]
+    lean = rng.uniform(-0.05, 0.05)
+    ring = lambda x, grow: [(at[0] + x + lean * v, at[1] + half[1] * grow * u, at[2] + half[2] * grow * v) for u, v in squared]
+    return objects.loft(mesh, material, [ring(-half[0], 1.0), ring(half[0] * 0.55, 1.0), ring(half[0], 0.62)])
+
+
+def weak_wall(p):
+    rng = random.Random(int(p["seed"]))
+    mesh = mk.Mesh()
+    for side in (-1, 1):
+        tilted_box(mesh, "timber", (0.17, 0.18, 1.98), (0.07, side * 1.37, 0.97), side * 4, 0, side * 1.5)
+    tilted_box(mesh, "timber", (0.2, 2.94, 0.18), (0.08, 0.0, 2.04), 1, 0, 1.2)
+    if p.get("open"):
+        for side in (-1, 1):
+            for index, z in enumerate((0.12, 0.36, 0.55)):
+                size = 0.17 - 0.03 * index
+                boulder(mesh, "rock" if index % 2 else "slate", rng, (0.02 + 0.05 * index, side * (1.16 + 0.06 * index), z), (0.17, size, 0.14))
+        for _ in range(9):
+            lump(mesh, rng.choice(("rock", "slate", "coal")), rng, (rng.uniform(-0.3, 0.5), rng.uniform(-1.1, 1.1), 0.03), rng.uniform(0.06, 0.13))
+        return mesh
+    mesh.box("coal", (0.05, 3.06, 2.62), (-0.06, 0.0, 1.27))
+    z = 0.0
+    for row in range(6):
+        tall = (0.4, 0.36, 0.34, 0.31, 0.29, 0.27)[row]
+        count = 5 if row % 2 else 4
+        wide = 2.5 / count
+        for index in range(count):
+            y = -1.25 + wide * (index + 0.5) + rng.uniform(-0.03, 0.03)
+            bulge = 0.17 + 0.05 * math.sin(row * 1.1) + rng.uniform(-0.05, 0.05)
+            boulder(mesh, "coal" if rng.random() < 0.12 else "slate" if rng.random() < 0.4 else "rock", rng, (0.02, y, z + tall / 2), (bulge, wide * rng.uniform(0.52, 0.62), tall * rng.uniform(0.54, 0.64)))
+        z += tall * 0.97
+    tilted_box(mesh, "timber", (0.05, 2.3, 0.16), (0.3, 0.05, 1.18), 0, 0, 13)
+    for _ in range(7):
+        lump(mesh, rng.choice(("rock", "slate")), rng, (rng.uniform(0.25, 0.5), rng.uniform(-1.1, 1.1), 0.04), rng.uniform(0.08, 0.15))
+    return mesh
+
+
+KINDS = {"weak_wall": weak_wall, "rubble": rubble, "slab": slab, "weak_roof": weak_roof}
 
 
 def build(part):

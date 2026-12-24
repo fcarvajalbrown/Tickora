@@ -1873,6 +1873,224 @@
      "gain_db": -3
     }
    ]
+  },
+  "pick_strike_1": {
+   "seconds": 0.8,
+   "seed": 51,
+   "mix_filter": {
+    "highpass": 60
+   },
+   "room": {
+    "decay_s": 0.8,
+    "wet_db": -12,
+    "seed": 51
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      1480,
+      1457.8
+     ],
+     "harmonics": [
+      [
+       1.71,
+       0.6
+      ],
+      [
+       2.83,
+       0.4
+      ],
+      [
+       4.4,
+       0.25
+      ]
+     ],
+     "decay": 0.09,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      180,
+      92
+     ],
+     "decay": 0.08,
+     "gain_db": -2
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 900,
+     "lowpass": 7000,
+     "decay": 0.018,
+     "gain_db": -4
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 200,
+     "lowpass": 2400,
+     "poles": 2,
+     "attack": 0.01,
+     "hold": 0.05,
+     "release": 0.3,
+     "at": 0.05,
+     "gain_db": -12
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 1200,
+     "lowpass": 4500,
+     "decay": 0.014,
+     "at": 0.16,
+     "gain_db": -18,
+     "repeat": {
+      "count": 4,
+      "every_s": 0.07
+     }
+    }
+   ]
+  },
+  "pick_strike_2": {
+   "seconds": 0.8,
+   "seed": 52,
+   "mix_filter": {
+    "highpass": 60
+   },
+   "room": {
+    "decay_s": 0.8,
+    "wet_db": -12,
+    "seed": 52
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      1310,
+      1290.35
+     ],
+     "harmonics": [
+      [
+       1.71,
+       0.6
+      ],
+      [
+       2.83,
+       0.4
+      ],
+      [
+       4.4,
+       0.25
+      ]
+     ],
+     "decay": 0.09,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      180,
+      92
+     ],
+     "decay": 0.08,
+     "gain_db": -2
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 900,
+     "lowpass": 7000,
+     "decay": 0.018,
+     "gain_db": -4
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 200,
+     "lowpass": 2400,
+     "poles": 2,
+     "attack": 0.01,
+     "hold": 0.05,
+     "release": 0.3,
+     "at": 0.05,
+     "gain_db": -12
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 1200,
+     "lowpass": 4500,
+     "decay": 0.014,
+     "at": 0.16,
+     "gain_db": -18,
+     "repeat": {
+      "count": 4,
+      "every_s": 0.07
+     }
+    }
+   ]
+  },
+  "wall_breaks": {
+   "seconds": 1.9,
+   "seed": 53,
+   "mix_filter": {
+    "highpass": 45
+   },
+   "room": {
+    "decay_s": 1.1,
+    "wet_db": -11,
+    "seed": 53
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      120,
+      55
+     ],
+     "decay": 0.2,
+     "gain_db": -1
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 60,
+     "lowpass": 1600,
+     "poles": 2,
+     "attack": 0.02,
+     "hold": 0.35,
+     "release": 0.9,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 700,
+     "lowpass": 5000,
+     "decay": 0.03,
+     "gain_db": -7,
+     "repeat": {
+      "count": 7,
+      "every_s": 0.13
+     }
+    },
+    {
+     "type": "tone",
+     "freq": [
+      210,
+      120
+     ],
+     "decay": 0.06,
+     "at": 0.12,
+     "gain_db": -7,
+     "repeat": {
+      "count": 5,
+      "every_s": 0.21
+     }
+    }
+   ]
   }
  }
 }

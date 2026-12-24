@@ -385,6 +385,19 @@ def crank_handle(part):
     return mesh
 
 
+def pickaxe(part):
+    mesh = mk.Mesh()
+    top = 0.46
+    loft(mesh, "timber", [circle((0.0, 0.0, z), (0, 0, 1), r, 7) for z, r in ((-0.34, 0.019), (-0.3, 0.017), (0.1, 0.015), (0.34, 0.017), (0.54, 0.022))])
+    mesh.box("iron", (0.075, 0.052, 0.075), (0.0, 0.0, top))
+    for side in (-1, 1):
+        rings = []
+        for along, drop, tall, wide in ((0.03, 0.0, 0.026, 0.021), (0.11, 0.004, 0.022, 0.018), (0.19, 0.022, 0.016, 0.014), (0.27, 0.056, 0.004, 0.004 if side > 0 else 0.024)):
+            rings.append([(side * along, y * wide, top - drop + z * tall) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        loft(mesh, "steel", rings)
+    return mesh
+
+
 BUILDERS = {
     "lantern": lantern,
     "flame": flame,
@@ -398,6 +411,7 @@ BUILDERS = {
     "gate": gate,
     "crank": crank,
     "crank_handle": crank_handle,
+    "pickaxe": pickaxe,
 }
 
 

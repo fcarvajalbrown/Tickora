@@ -17,5 +17,6 @@
  "lift_crank": {"uv_tile": 0.8, "parts": [
   {"t": "object", "name": "crank"},
   {"t": "object", "name": "crank_handle", "group": "handle"}
- ]}
+ ]},
+ "pickaxe": {"uv_tile": 0.45, "parts": [{"t": "object", "name": "pickaxe"}]}
 }

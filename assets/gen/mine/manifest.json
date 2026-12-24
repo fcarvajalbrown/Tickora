@@ -1542,6 +1542,21 @@
    "piece": "monster_torso",
    "triangles": 902
   },
+  "pickaxe": {
+   "collision": "none",
+   "files": [
+    "meshes/pickaxe.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "steel",
+    "timber"
+   ],
+   "name": "pickaxe",
+   "piece": "pickaxe",
+   "triangles": 134
+  },
   "rubble_a": {
    "collision": "none",
    "files": [
@@ -1687,6 +1702,38 @@
    "name": "weak_roof",
    "piece": "weak_roof",
    "triangles": 212
+  },
+  "weak_wall": {
+   "collision": "none",
+   "files": [
+    "meshes/weak_wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "weak_wall",
+   "piece": "weak_wall",
+   "triangles": 1114
+  },
+  "weak_wall_open": {
+   "collision": "none",
+   "files": [
+    "meshes/weak_wall_open.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "weak_wall_open",
+   "piece": "weak_wall_open",
+   "triangles": 300
   }
  },
  "pieces": {
@@ -1969,6 +2016,9 @@
   "monster_torso": [
    "monster_torso"
   ],
+  "pickaxe": [
+   "pickaxe"
+  ],
   "rubble_a": [
    "rubble_a"
   ],
@@ -1998,6 +2048,12 @@
   ],
   "weak_roof": [
    "weak_roof"
+  ],
+  "weak_wall": [
+   "weak_wall"
+  ],
+  "weak_wall_open": [
+   "weak_wall_open"
   ]
  }
 }
