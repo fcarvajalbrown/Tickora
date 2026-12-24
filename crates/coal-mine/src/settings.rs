@@ -27,6 +27,7 @@ pub enum Field {
     Quality,
     Shadows,
     ShadowFilter,
+    ContactShadows,
     NormalMaps,
     Specular,
     Filtering,
@@ -50,10 +51,11 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 23] = [
+    pub const ALL: [Field; 24] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
+        Field::ContactShadows,
         Field::NormalMaps,
         Field::Specular,
         Field::Filtering,
@@ -81,6 +83,7 @@ impl Field {
             Field::Quality => "Quality",
             Field::Shadows => "Shadows",
             Field::ShadowFilter => "Shadow edges",
+            Field::ContactShadows => "Contact shadows",
             Field::NormalMaps => "Normal maps",
             Field::Specular => "Specular",
             Field::Filtering => "Texture filtering",
@@ -109,6 +112,7 @@ impl Field {
             Field::Quality => "Sets every graphics switch at once.",
             Field::Shadows => "Shadow maps from the lantern and the nearest lamp.",
             Field::ShadowFilter => "How many shadow samples soften the edges.",
+            Field::ContactShadows => "Darker corners and edges where things touch.",
             Field::NormalMaps => "Relief on rock, timber, gravel and metal.",
             Field::Specular => "Shine where light glances off a surface.",
             Field::Filtering => "How surfaces are sampled at a slant and far off.",
@@ -239,6 +243,9 @@ impl Settings {
                 self.graphics.shadow_filter =
                     turned(&SHADOW_FILTERS, self.graphics.shadow_filter, direction);
             }
+            Field::ContactShadows => {
+                self.graphics.contact_shadows = !self.graphics.contact_shadows;
+            }
             Field::NormalMaps => self.graphics.normal_maps = !self.graphics.normal_maps,
             Field::Specular => self.graphics.specular = !self.graphics.specular,
             Field::Filtering => {
@@ -279,6 +286,7 @@ impl Settings {
             Field::ShadowFilter => {
                 graphics::shadow_filter_name(self.graphics.shadow_filter).to_string()
             }
+            Field::ContactShadows => switch(self.graphics.contact_shadows),
             Field::NormalMaps => switch(self.graphics.normal_maps),
             Field::Specular => switch(self.graphics.specular),
             Field::Filtering => graphics::filtering_name(self.graphics.filtering),
@@ -326,12 +334,13 @@ impl Stored for Settings {
         let graphics = self.graphics;
         let _ = write!(
             text,
-            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\nnormal_maps={}\nspecular={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
+            "vsync={}\nframe_limit={}\nstats={}\nshadows={}\nshadow_filter={}\ncontact_shadows={}\nnormal_maps={}\nspecular={}\ntexture_filtering={}\nfog={}\nlight_haze={}\nbloom={}\ngrain={}\nvignette={}\ncolour_grade={}\nbeam_pattern={}\n",
             self.vsync,
             self.frame_limit,
             self.stats,
             graphics.shadows,
             graphics.shadow_filter.name(),
+            graphics.contact_shadows,
             graphics.normal_maps,
             graphics.specular,
             graphics.filtering,
@@ -362,6 +371,7 @@ impl Stored for Settings {
             "shadow_filter" => ShadowQuality::parse(value)
                 .map(|filter| self.graphics.shadow_filter = filter)
                 .is_some(),
+            "contact_shadows" => flag(value, &mut self.graphics.contact_shadows),
             "normal_maps" => flag(value, &mut self.graphics.normal_maps),
             "specular" => flag(value, &mut self.graphics.specular),
             "texture_filtering" => listed(value, &FILTERING, &mut self.graphics.filtering),

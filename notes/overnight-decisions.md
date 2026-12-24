@@ -310,6 +310,7 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **Drips and draughts now sound where the puddles and the sacking are.** The two packages had chosen different tiles, so the sound came from bare floor. The drawn places won, because they were placed against the walls. Reverse: `WET_TILES` and `DRAUGHTS` in `grid.rs`.
 - **The chalk finds its way to the shut lift shaft again.** The events made the shaft solid, which removed every chalk mark. Reverse: not needed.
 - **The limit for the mine's files is 16 MiB, was 12.** Together the two packages need 12.13 MiB, and four new tools will bring sounds. Reverse: `COMMITTED_LIMIT` in `tests/tools/test_mine_assets.py`, and lower the rate of more sounds.
+- **Contact shadows are on in the mine at strength 3, with their own switch in the graphics page.** Felipe chose this. The mine's ambient light is nearly black, so they also dim the lamps that cast no shadow (`affected_by_ssao`): the tunnel fill, the vault, the surface and the glow of the lantern. The presets below Epic leave them off. Reverse: `CONTACT_SHADOWS` in `look/mod.rs`.
 
 ## Packaging
 

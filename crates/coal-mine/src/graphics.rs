@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use tickora_render::{Bloom, Fog, Mesh, Sampling, Scene3, ShadowQuality};
+use tickora_render::{Bloom, Fog, Mesh, Sampling, Scene3, ShadowQuality, Ssao};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Preset {
@@ -29,12 +29,14 @@ impl Preset {
             Preset::Epic => epic,
             Preset::High => Graphics {
                 filtering: 4,
+                contact_shadows: false,
                 bloom: false,
                 ..epic
             },
             Preset::Medium => Graphics {
                 shadow_filter: ShadowQuality::Low,
                 filtering: 2,
+                contact_shadows: false,
                 haze: false,
                 bloom: false,
                 ..epic
@@ -45,6 +47,7 @@ impl Preset {
                 normal_maps: false,
                 specular: false,
                 filtering: 1,
+                contact_shadows: false,
                 haze: false,
                 bloom: false,
                 grain: false,
@@ -76,6 +79,7 @@ pub fn shadow_filter_name(filter: ShadowQuality) -> &'static str {
 pub struct Graphics {
     pub shadows: bool,
     pub shadow_filter: ShadowQuality,
+    pub contact_shadows: bool,
     pub normal_maps: bool,
     pub specular: bool,
     pub filtering: u16,
@@ -93,6 +97,7 @@ impl Default for Graphics {
         Graphics {
             shadows: true,
             shadow_filter: ShadowQuality::Medium,
+            contact_shadows: true,
             normal_maps: true,
             specular: true,
             filtering: 8,
@@ -142,6 +147,9 @@ impl Graphics {
         if !self.fog {
             scene.fog = Fog::default();
             scene.fog_areas.clear();
+        }
+        if !self.contact_shadows {
+            scene.ssao = Ssao::default();
         }
         if !self.bloom {
             scene.post.bloom = Bloom::default();

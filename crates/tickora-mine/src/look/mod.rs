@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 use tickora_core::fx::Fx;
 use tickora_render::{
     Bloom, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight,
+    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, Ssao,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};
@@ -40,6 +40,10 @@ const FOG: Fog = Fog {
     height_base: 40.0,
     height_falloff: 0.25,
     color: [0.0021, 0.0020, 0.0024],
+};
+pub const CONTACT_SHADOWS: Ssao = Ssao {
+    strength: 3.0,
+    radius: 150.0,
 };
 const POST: Post = Post {
     bloom: Bloom {
@@ -180,6 +184,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         fog: surface::fog(FOG, daylight),
         fog_areas: events::dust(mine, &seen),
         post: POST,
+        ssao: CONTACT_SHADOWS,
         tick,
         ..Scene3::new(eye.camera())
     };
@@ -269,7 +274,7 @@ impl Frame<'_> {
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
-            affected_by_ssao: false,
+            affected_by_ssao: true,
         });
     }
 

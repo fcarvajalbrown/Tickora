@@ -5,9 +5,10 @@ use tickora_mine::{Eye, Mine, Start, Tile, look};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
 const SIZE: (u32, u32) = (640, 360);
-const SWITCHES: [Field; 12] = [
+const SWITCHES: [Field; 13] = [
     Field::Shadows,
     Field::ShadowFilter,
+    Field::ContactShadows,
     Field::NormalMaps,
     Field::Specular,
     Field::Filtering,
@@ -121,7 +122,10 @@ fn epic_leaves_the_scene_as_built_and_every_switch_changes_the_picture() {
         if field == Field::Filtering {
             settings.graphics.filtering = Preset::Low.graphics().filtering;
         }
-        let level = if matches!(field, Field::Grain | Field::Vignette) {
+        let level = if matches!(
+            field,
+            Field::Grain | Field::Vignette | Field::ContactShadows
+        ) {
             SEEN_WHERE_SUBTLE
         } else {
             SEEN

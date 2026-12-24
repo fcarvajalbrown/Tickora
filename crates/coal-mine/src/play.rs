@@ -564,6 +564,7 @@ impl tickora_app::Game for Play {
 
     fn preload(&self, scene: &mut Scene3) {
         look::stock(scene);
+        scene.ssao = look::CONTACT_SHADOWS;
     }
 
     fn replay_lines(start: &Mine, end: &Mine) -> Vec<String> {
@@ -836,7 +837,7 @@ mod tests {
         assert_eq!(play.selected(), Some(Item::Settings));
         assert_eq!(play.click(), Action::Stay);
         assert_eq!(open_tab(&mut play), Tab::Graphics);
-        point_at(&mut play, 6, None);
+        point_at(&mut play, 7, None);
         play.click();
         assert!(!play.settings().graphics.fog);
         assert_eq!(play.settings().value_text(Field::Quality), "Custom");

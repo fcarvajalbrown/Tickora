@@ -34,10 +34,11 @@ enum Effects {
     Grain,
     Vignette,
     Saturation,
+    ContactShadows,
     All,
 }
 
-const VARIANTS: [(&str, Effects); 8] = [
+const VARIANTS: [(&str, Effects); 9] = [
     ("none", Effects::None),
     ("fog", Effects::Fog),
     ("haze", Effects::Haze),
@@ -45,6 +46,7 @@ const VARIANTS: [(&str, Effects); 8] = [
     ("grain", Effects::Grain),
     ("vignette", Effects::Vignette),
     ("saturation", Effects::Saturation),
+    ("contact shadows", Effects::ContactShadows),
     ("all", Effects::All),
 ];
 
@@ -55,6 +57,7 @@ fn only(full: &Scene3, effects: Effects) -> Scene3 {
     }
     scene.fog = Fog::default();
     scene.post = Post::default();
+    scene.ssao = Default::default();
     if !matches!(effects, Effects::Haze) {
         for spot in &mut scene.spots {
             spot.haze = 0.0;
@@ -65,6 +68,7 @@ fn only(full: &Scene3, effects: Effects) -> Scene3 {
         Effects::Bloom => scene.post.bloom = full.post.bloom,
         Effects::Grain => scene.post.grain = full.post.grain,
         Effects::Vignette => scene.post.vignette = full.post.vignette,
+        Effects::ContactShadows => scene.ssao = full.ssao,
         Effects::Saturation => scene.post.saturation = full.post.saturation,
         Effects::None | Effects::Haze | Effects::All => {}
     }

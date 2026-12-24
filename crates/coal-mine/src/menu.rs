@@ -118,10 +118,11 @@ const PAUSE: [Item; 6] = [
     Item::MainMenu,
     Item::Quit,
 ];
-const GRAPHICS: [Item; 14] = [
+const GRAPHICS: [Item; 15] = [
     Item::Set(Field::Quality),
     Item::Set(Field::Shadows),
     Item::Set(Field::ShadowFilter),
+    Item::Set(Field::ContactShadows),
     Item::Set(Field::NormalMaps),
     Item::Set(Field::Specular),
     Item::Set(Field::Filtering),
