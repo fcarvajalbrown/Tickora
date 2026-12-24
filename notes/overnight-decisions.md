@@ -384,3 +384,8 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
 | Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
 | Closing with unsaved changes | ask, save without asking, close without asking | ask: save and leave, leave without saving, or stay | `leave` in `crates/tickora-editor/src/app.rs` |
+| Move, turn and size handles | transform-gizmo, our own | our own, because transform-gizmo brings a second copy of egui's drawing library and does not step on the grid | `Handle` in `crates/tickora-editor/src/handles.rs` |
+| Selecting several objects | one at a time, several as in Unreal | several, with Ctrl and Shift. Details changes only the last one chosen | `Selection` in `crates/tickora-editor/src/selection.rs` |
+| Snapping | on or off at the start, and which steps | on, with 10 cm, 10 degrees and 0.25 of a scale | `Default for Tools` in `crates/tickora-editor/src/tools.rs` |
+| Where a copy lands | on the first one, or beside it | one step beside it in X and Y, so it is seen. Dragging with Alt puts it where the mouse goes | `copy` in `crates/tickora-editor/src/deeds.rs` |
+| Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
