@@ -291,6 +291,7 @@ impl Game for OneRoom {
                 falloff_pow: 1.0,
                 specular_color: None,
                 cast_specular: true,
+                affected_by_ssao: false,
             }],
             spots: Vec::new(),
             textures: BTreeMap::new(),
@@ -298,11 +299,9 @@ impl Game for OneRoom {
             materials: BTreeMap::new(),
             sampling: Default::default(),
             fog: Default::default(),
-            fog_areas: Vec::new(),
-            indirect: Default::default(),
             post: Default::default(),
             tick: self.stage.ticks(),
-            camera: PerspectiveCamera::new(eye, facing, 80.0).expect("the eye is finite"),
+            ..Scene3::new(PerspectiveCamera::new(eye, facing, 80.0).expect("the eye is finite"))
         };
         let mut canvas = Canvas::new(width, height);
         if !self.running() {

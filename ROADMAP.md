@@ -28,7 +28,7 @@ Status: **In Progress**. Builds on phase 6; visuals like Amnesia: The Bunker (PR
 5. Done, for review. Normal maps, mipmaps, filtered and anisotropic sampling (design `docs/design/phase-8-normal-maps-filtering.md`), on in the coal mine only; no CI run yet.
 6. In Progress. Exposure areas: per-area exposure in sim volumes that fade from one value to another over ticks, as in HPL3; fog reuses the volumes. The engine part is built, for review (design `docs/design/phase-8-exposure-fog-volumes.md`, steps 1 to 4); the mine does not use it yet.
 7. In Progress. Distance and height fog, with fog volumes. Both are built in the renderer, for review; the mine has distance fog and no fog areas yet.
-8. Not Started. SSAO; its design settles how screenshots stay deterministic.
+8. In Progress. SSAO. The engine part is built, for review (design `docs/design/phase-8-ssao.md`, steps 1 to 6); a golden corner shot and the mine are open.
 9. Not Started. Bloom and film grain seeded per tick.
 10. In Progress. Sky and ground ambient, then irradiance probes. The engine part is built, for review (design `docs/design/phase-8-ambient-probes.md`, steps 1 to 4); the mine's bake waits for its new map.
 

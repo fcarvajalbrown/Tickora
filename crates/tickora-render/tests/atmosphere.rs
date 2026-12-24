@@ -53,6 +53,7 @@ fn scene(instances: Vec<MeshInstance>) -> Scene3 {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: camera(0.0),
@@ -102,6 +103,7 @@ fn furnished() -> Scene3 {
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     });
     scene
 }

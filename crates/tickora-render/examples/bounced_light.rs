@@ -4,14 +4,14 @@ use std::time::Instant;
 
 use tickora_render::ambient::MAX_PROBES;
 use tickora_render::{
-    AdapterChoice, Bake, Display, Fog, Hemisphere, Image, Indirect, MeshInstance, OffscreenSurface,
+    AdapterChoice, Bake, Display, Fog, Hemisphere, Image, Indirect, MeshInstance,
     PerspectiveCamera, Post, Probe, ProbeBox, ProbeField, ProbeSet, Renderer, Rotator, Sampling,
     Scene3, ViewMode, bake,
 };
 
 mod common;
 
-use common::{block, lamp, textures};
+use common::{block, lamp, textures, time_variants};
 
 const USAGE: &str = "bounced_light [--out DIR | --cost ROUNDS [WIDTH HEIGHT] | --bake-time ROUNDS]\n\
 Bakes the bounced light of a lamp in one room next to a dark one, writes the probe file, and draws \
@@ -105,6 +105,7 @@ fn scene() -> Result<Scene3, String> {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         indirect: Indirect::default(),
+        ssao: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: view([60.0, -200.0, 160.0], 38.0)?,
@@ -245,55 +246,6 @@ fn tiles(baked: &[Probe], overhang: f32, bevel: f32) -> Vec<Probe> {
             }
         })
         .collect()
-}
-
-fn shuffle(order: &mut [usize], state: &mut u32) {
-    for last in (1..order.len()).rev() {
-        *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        let pick = (*state >> 16) as usize % (last + 1);
-        order.swap(last, pick);
-    }
-}
-
-fn time_variants(
-    renderer: &Renderer,
-    target: &mut OffscreenSurface,
-    rounds: usize,
-    variants: &[(&str, Scene3)],
-) -> Result<(), String> {
-    let mut times = vec![Vec::with_capacity(rounds); variants.len()];
-    let mut order: Vec<usize> = (0..variants.len()).collect();
-    let mut state = 1;
-    let warm_up = 40;
-    for round in 0..rounds + warm_up {
-        shuffle(&mut order, &mut state);
-        for &variant in &order {
-            let scene = &variants[variant].1;
-            let start = Instant::now();
-            renderer.draw3(
-                target,
-                scene,
-                &scene.camera,
-                ViewMode::Lit,
-                &Display::default(),
-                &[],
-            )?;
-            if round >= warm_up {
-                times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
-            }
-        }
-    }
-    for ((name, _), samples) in variants.iter().zip(&mut times) {
-        samples.sort_by(f64::total_cmp);
-        let at = |share: f64| samples[((samples.len() - 1) as f64 * share) as usize];
-        println!(
-            "{name:<26} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}",
-            at(0.5),
-            at(0.99),
-            at(1.0)
-        );
-    }
-    Ok(())
 }
 
 fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {

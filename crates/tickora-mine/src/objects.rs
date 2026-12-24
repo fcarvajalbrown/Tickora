@@ -146,6 +146,7 @@ impl Objects {
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         };
         let body = placed(&self.generator, [at[0], at[1], 0.0], yaw, 0.0);
         ([body, wheel, needle, lamp], panel)

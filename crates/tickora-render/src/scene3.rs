@@ -8,6 +8,7 @@ use crate::image::Image;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
+use crate::occlusion::Ssao;
 use crate::scene::Color;
 use crate::texture::Sampling;
 
@@ -35,6 +36,7 @@ pub struct PointLight {
     pub falloff_pow: f32,
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
+    pub affected_by_ssao: bool,
 }
 
 fn specular_of(color: [f32; 3], specular_color: Option<[f32; 3]>, cast_specular: bool) -> [f32; 3] {
@@ -132,6 +134,7 @@ pub struct SpotLight {
     pub shadow_slope_bias_mul: f32,
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
+    pub affected_by_ssao: bool,
     pub haze: f32,
 }
 
@@ -155,6 +158,7 @@ impl SpotLight {
             shadow_slope_bias_mul: 1.0,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
             haze: 0.0,
         }
     }
@@ -364,6 +368,7 @@ pub struct Scene3 {
     pub fog: Fog,
     pub fog_areas: Vec<FogArea>,
     pub indirect: Indirect,
+    pub ssao: Ssao,
     pub post: Post,
     pub tick: u64,
     pub camera: PerspectiveCamera,
@@ -457,6 +462,7 @@ impl Scene3 {
             fog: Fog::default(),
             fog_areas: Vec::new(),
             indirect: Indirect::default(),
+            ssao: Default::default(),
             post: Post::default(),
             tick: 0,
             camera,
@@ -624,7 +630,7 @@ impl Scene3 {
                         light.color[2],
                         light.intensity,
                         light.falloff_pow,
-                        0.0,
+                        f32::from(u8::from(light.affected_by_ssao)),
                         0.0,
                         0.0,
                         specular[0],
@@ -670,7 +676,7 @@ impl Scene3 {
                         specular[0],
                         specular[1],
                         specular[2],
-                        0.0,
+                        f32::from(u8::from(spot.affected_by_ssao)),
                         shadow,
                         spot.shadow_resolution.side() as f32,
                         spot.shadow_transition() as f32,
@@ -856,6 +862,7 @@ mod tests {
             fog: Default::default(),
             fog_areas: Vec::new(),
             indirect: Default::default(),
+            ssao: Default::default(),
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),
@@ -959,6 +966,7 @@ mod tests {
             falloff_pow: 1.0,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         }
     }
 
@@ -1006,6 +1014,7 @@ mod tests {
             falloff_pow: 2.0,
             specular_color: None,
             cast_specular: true,
+            affected_by_ssao: false,
         });
         let mut lamp = SpotLight::new([5.0, 6.0, 7.0], Rotator::new(-90.0, 0.0, 0.0));
         lamp.color = [0.0, 1.0, 0.5];

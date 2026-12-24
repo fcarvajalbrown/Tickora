@@ -1,6 +1,6 @@
 # Phase 8 design, item 8: SSAO, spatial pass only
 
-Status: proposed. Felipe has not approved these choices.
+Status: the engine part is built in `tickora-render`, for review; the mine does not use it. Felipe has not approved these choices. Where the code and the plan disagree, "As built" is right.
 
 SSAO (screen-space ambient occlusion) darkens corners and contact points that indirect light would not reach. This item builds Frictional's version without its temporal pass. That pass blends in the previous frame, so a screenshot would depend on earlier frames.
 
@@ -103,6 +103,25 @@ The plain arithmetic is unchanged, so its pixels should be too. The goldens deci
 
 The ambient probe design adds group 0 binding 3 and probed entry points; group 2 avoids the binding. SSAO multiplies the starting light that design passes to `lit`, probes included. Build the probe shader first: both endings then compile the probed entry points too, giving 8 lit pipelines (plain or bumped, probed or not, occluded or not).
 
+## As built
+
+Where the code differs from the plan above:
+
+- **Strength goes from 0 to 4, not to 1.** Strength 1 is still HPL3's formula. Its listing has no strength or contrast term, and alone it takes only about a tenth of the light away in a corner. HPL3 also bakes fine occlusion into its textures; Tickora does not. The result stops at black.
+- **The blur weights are 1, 2, 2, 2, 1.** The pattern repeats every four pixels, and these weights give each of the four the same share, so on one surface the blur removes it completely. With 1, 4, 6, 4, 1 a rest of it would stay fixed to the screen. HPL3's weights are not known.
+- **One blur round, not two.** Two cost 0.12 ms more and look smoother by about one 8-bit level at strength 3. `BLUR_ROUNDS` in `occlusion.rs` brings the second back. The sample count was not cut.
+- **Blur and upsample also compare normals,** by the fourth power of the cosine. At a crease two surfaces have the same depth, and with the distance test alone the line between wall and ceiling turned into dashes that depend on the pixel grid.
+- **One more pass, `HalfDepth`,** copies every second depth to a half-size `R32Float`. The samples then read a small texture.
+- **The half-size result is `Rg32Uint`:** view depth in one half, 12 bits of openness and 10 + 10 bits of octahedral normal in the other. A blur tap is one load. This, the half-size depth and the pattern moved into the uniform took the whole effect from about 1.1 to 0.85 ms, before the blur round was cut.
+- **The prepass uses the lit pass's depth texture,** which the lit pass then clears, so no second one is kept. The added textures take about 31 MB at 1920 by 1080.
+- **The shaders are built the first time a scene needs them,** not at start: ten pipelines, six for the effect and four lit ones, for plain and bumped surfaces with and without indirect light. With eight of them, before both lit pairs were built together, this took 1.6 to 1.9 s on the test machine with other builds running; ten have not been timed. At start they made every program about 2.4 s slower, also those without SSAO. A game that offers the switch in a menu should preload one scene with it on; otherwise the first time freezes for that long. One is enough: it does not matter whether that scene has indirect light.
+- **The mesh shader is one text with four marks,** which `mesh_shader` fills or leaves empty. The first version kept `if OCCLUDED` blocks that never ran. Its pictures were the same, but the mine without SSAO took about 0.2 ms longer.
+- **A spot light's shape is dimmed, after its shadow, and not its distance falloff.** The result is the same, but with the falloff dimmed Windows' software renderer, which CI uses, lost its device on every normal-mapped surface. The graphics card showed nothing. Run `tests/ssao.rs` with `TICKORA_ADAPTER=software` after any change to the mesh shader.
+- **`shading` in `occlusion.rs` runs the whole reference** for a frame.
+- **Step 7, a corner shot in a new scenario, is not done,** because its goldens come from CI. **Step 3's variant in `effect_cost` and step 8 wait for the mine.** Until then `soft_corners` measures the cost.
+
+`cargo run --release -p tickora-render --example soft_corners` draws a furnished room at six distances without SSAO, at strength 1 and at 3, in clay and with textures. `--drift` moves the camera 5 mm a frame over the clay and prints how far a pixel leaves its smooth course between three frames.
+
 ## Tests
 
 Pixel tests compare the renderer with the f64 reference on exact planes, within two 8-bit units.
@@ -132,14 +151,28 @@ Each ends in a commit and push.
 
 ## Cost
 
-Estimates, not measurements:
+Measured with `soft_corners --cost 1000` at 1920 by 1080 on an RTX 3060 (dx12), headless, order shuffled every round, medians of four runs, longest frame of all. "Added" is the median of the four differences from the same run's frame without SSAO.
+
+| View | Without, median ms | With, median ms | Added | p99 ms, without / with | Longest ms, without / with |
+| --- | --- | --- | --- | --- | --- |
+| Whole room | 1.03 | 1.74 | +0.70 | 1.54 / 2.52 | 13.0 / 12.6 |
+| Crates at 1 m | 1.40 | 2.11 | +0.72 | 1.98 / 2.66 | 10.9 / 12.1 |
+| Crate at 30 cm | 1.25 | 1.96 | +0.71 | 1.88 / 2.91 | 10.8 / 13.1 |
+
+The radius does not matter: 40, 150 and 1,000 cm stay within 0.07 ms of each other. Other builds were running, so the longest frames are noise. In the first version the prepass took about 0.18 ms, the occlusion 0.45, each blur round 0.2 and the upsample 0.1.
+
+No GTX 1080 has run it. It has about 70% of the RTX 3060's arithmetic (8.9 against 12.7 TFLOPS), 89% of its memory bandwidth (320 against 360 GB/s) and more texture units (277 against 199 GT/s). Scaled by the worst of these, 0.72 ms becomes 1.03 ms; by bandwidth, which the passes lean on most, 0.81 ms. So it should meet the budget, but at worst it sits on the edge. If the card shows more, use 8 samples.
+
+A scene without SSAO did not get slower: twelve pairs of `effect_cost 80`, the build before this work and after it, order swapped every pair, gave medians of 2.86 and 2.89 ms, and the median difference within a pair was -0.01 ms. Single pairs differ by up to 0.3 ms either way.
+
+The estimates before building were:
 
 - Prepass: every triangle is transformed and rasterised twice. The mine draws under 25,000 per frame. Expect 0.1 to 0.2 ms on a GTX 1080. The CPU only repeats the draw calls.
 - Occlusion, blur and upsample: about 51 million texel loads at 1080p. Expect 0.3 to 0.6 ms.
 
 The budget is 1 ms in total at 1080p on a GTX 1080.
 
-Run `cargo run --release -p tickora-mine --example effect_cost`; it reports the frame time added over `none`. GPU timestamps are an optional feature, so they are not used. This machine has an RTX 3060; a GTX 1080 figure needs that card. If the budget fails, drop to 8 samples as a quality setting first, then one blur round.
+For the mine, add a variant to `cargo run --release -p tickora-mine --example effect_cost`; it reports the frame time added over `none`. GPU timestamps are an optional feature, so they are not used. This machine has an RTX 3060; a GTX 1080 figure needs that card. If the budget fails, drop to 8 samples as a quality setting first, then one blur round.
 
 ## Decisions
 
@@ -154,7 +187,9 @@ Run `cargo run --release -p tickora-mine --example effect_cost`; it reports the 
 
 ## Limits
 
-- The dither pattern is fixed to the screen, so leftover grain can shimmer as the camera moves. HPL3's temporal pass hides this. Stills cannot show it.
+- The dither pattern is fixed to the screen, so leftover grain can shimmer as the camera moves. HPL3's temporal pass hides this. In `soft_corners --drift` 99.9% of the pixels leave their smooth course by at most 1 level of 255 at strength 1 and 2 at strength 3. Single pixels at the edge of a near object jump further: 8 levels at strength 1 and 51 at strength 3, 30 cm from a crate. Nobody has seen it in a window yet.
+- What is off the screen does not darken anything, so a shadow in a corner fades where the corner leaves the picture.
+- On textured walls strength 1 is hard to see; clay shows it.
 - The mine's ambient is 0.003, so with no light flagged the effect is close to invisible. `docs/research/bunker-comparison.md` saw no clear payoff there; Felipe judges it in step 8.
 
 ## Sources

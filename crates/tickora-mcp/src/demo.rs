@@ -254,6 +254,7 @@ impl Arena {
                 falloff_pow: LIGHT_FALLOFF_POW,
                 specular_color: None,
                 cast_specular: true,
+                affected_by_ssao: false,
             })
             .collect();
         let textures = assets
@@ -275,11 +276,9 @@ impl Arena {
             materials: BTreeMap::new(),
             sampling: Default::default(),
             fog: Default::default(),
-            fog_areas: Vec::new(),
-            indirect: Default::default(),
             post: Default::default(),
             tick: 0,
-            camera: default_camera(),
+            ..Scene3::new(default_camera())
         }
     }
 }

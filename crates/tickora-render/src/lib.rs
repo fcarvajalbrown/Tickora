@@ -9,6 +9,7 @@ pub mod image;
 pub mod light;
 pub mod math;
 pub mod mesh;
+pub mod occlusion;
 mod portable;
 pub mod probes;
 pub mod renderer;
@@ -25,6 +26,7 @@ pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
 pub use mesh::{Mesh, NormalMap, Primitive};
+pub use occlusion::Ssao;
 pub use probes::{ProbeField, ProbeSet};
 pub use renderer::{
     AdapterChoice, AdapterInfo, FrameCost, OffscreenSurface, Presented, Renderer, WindowSurface,

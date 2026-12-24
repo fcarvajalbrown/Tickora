@@ -244,11 +244,9 @@ pub fn scene3(tick: u64) -> Scene3 {
         materials: materials(),
         sampling: Default::default(),
         fog: Default::default(),
-        fog_areas: Vec::new(),
-        indirect: Default::default(),
         post: Default::default(),
         tick,
-        camera: default_camera(),
+        ..Scene3::new(default_camera())
     }
 }
 
@@ -346,6 +344,7 @@ pub fn point_lights() -> Vec<PointLight> {
         falloff_pow,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     })
     .collect()
 }

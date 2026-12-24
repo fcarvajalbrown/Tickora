@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use tickora_core::area::{AreaBox, Exposure, ExposureArea, ExposureState};
 use tickora_core::fx::Fx;
@@ -13,12 +12,13 @@ use tickora_render::{
 
 mod common;
 
-use common::{block, lamp, textures};
+use common::{block, lamp, textures, time_variants};
 
 const USAGE: &str = "air_areas [--out DIR | --cost ROUNDS [WIDTH HEIGHT]]\n\
 Draws a lit hall and a dark boiler room headless, with the room's fog area and exposure area \
 switched on and off, and the exposure fade after walking through the door. \
---cost prints the frame time without areas, with one and with as many as a scene can hold.";
+--cost prints the frame time without areas, with one and with as many as a scene can hold, \
+in an order that is shuffled every round.";
 
 const EYE_HEIGHT: i32 = 165;
 const FADE_TICKS: u32 = 90;
@@ -110,6 +110,7 @@ fn glow(at: [f64; 3], color: [f32; 3], intensity: f32, attenuation_radius: f64) 
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,
+        affected_by_ssao: false,
     }
 }
 
@@ -159,6 +160,7 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         fog: Fog::default(),
         fog_areas: Vec::new(),
         indirect: Default::default(),
+        ssao: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: stand.camera()?,
@@ -267,52 +269,22 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
         ("fog and 8 in a row", fog, in_a_row),
     ];
     let room = scene(&IN_THE_ROOM)?;
-    let scenes: Vec<Scene3> = variants
-        .iter()
-        .map(|(_, fog, fog_areas)| Scene3 {
-            fog: *fog,
-            fog_areas: fog_areas.clone(),
+    let scenes = variants.map(|(name, fog, fog_areas)| {
+        let scene = Scene3 {
+            fog,
+            fog_areas,
             ..room.clone()
-        })
-        .collect();
+        };
+        (name, scene)
+    });
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(width, height)?;
-    let mut times = vec![Vec::with_capacity(rounds); scenes.len()];
-    let warm_up = 40;
-    for round in 0..rounds + warm_up {
-        for step in 0..scenes.len() {
-            let variant = (round + step) % scenes.len();
-            let scene = &scenes[variant];
-            let start = Instant::now();
-            renderer.draw3(
-                &mut target,
-                scene,
-                &scene.camera,
-                ViewMode::Lit,
-                &Display::default(),
-                &[],
-            )?;
-            if round >= warm_up {
-                times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
-            }
-        }
-    }
     let info = renderer.info();
     println!(
         "adapter: {} ({}), {width}x{height}, {rounds} rounds",
         info.name, info.backend
     );
-    for ((name, ..), samples) in variants.iter().zip(&mut times) {
-        samples.sort_by(f64::total_cmp);
-        let at = |share: f64| samples[((samples.len() - 1) as f64 * share) as usize];
-        println!(
-            "{name:<18} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}",
-            at(0.5),
-            at(0.99),
-            at(1.0)
-        );
-    }
-    Ok(())
+    time_variants(&renderer, &mut target, rounds, &scenes)
 }
 
 fn main() -> Result<(), String> {

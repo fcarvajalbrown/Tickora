@@ -147,6 +147,7 @@ impl Game for LookAround {
                 falloff_pow: 1.0,
                 specular_color: None,
                 cast_specular: true,
+                affected_by_ssao: false,
             }],
             spots: Vec::new(),
             textures: BTreeMap::new(),
@@ -154,11 +155,9 @@ impl Game for LookAround {
             materials: BTreeMap::new(),
             sampling: Default::default(),
             fog: Default::default(),
-            fog_areas: Vec::new(),
-            indirect: Default::default(),
             post: Default::default(),
             tick: self.stage.ticks(),
-            camera,
+            ..Scene3::new(camera)
         };
         Picture::new(scene, Vec::new())
     }

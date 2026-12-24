@@ -61,6 +61,7 @@ fn scene(floor: MeshInstance, indirect: Indirect) -> Scene3 {
         fog: Default::default(),
         fog_areas: Vec::new(),
         indirect,
+        ssao: Default::default(),
         post: Default::default(),
         tick: 0,
         camera: PerspectiveCamera::new(EYE, Rotator::new(-40.0, 0.0, 0.0), 90.0).unwrap(),
