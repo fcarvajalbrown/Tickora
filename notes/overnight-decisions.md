@@ -333,4 +333,6 @@ The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none
 | Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
 | First level file used by | the starter, a new test room | the starter | Step 13 |
 | Look | chosen from pictures | asked at step 10 | |
+| New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
+| A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
 | Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
