@@ -455,8 +455,8 @@ fn a_hit_shortens_a_cast_and_zero_ends_it() {
 #[test]
 fn a_box_cast_counts_the_size_of_the_box() {
     let tree = row_of_four();
-    let hits_of = |half: Real| {
-        let center = Vec3::new(fix!(-5.0), fix!(1.5), fix!(0.0));
+    let hits_of = |height: Real, half: Real| {
+        let center = Vec3::new(fix!(-5.0), height, fix!(0.0));
         let half = Vec3::new(half, half, half);
         let cast = BoxCastInput {
             box_: Aabb {
@@ -474,8 +474,10 @@ fn a_box_cast_counts_the_size_of_the_box() {
         hits.sort_unstable();
         hits
     };
-    assert!(hits_of(fix!(0.5)).is_empty());
-    assert_eq!(hits_of(fix!(1.25)), [0, 1]);
+    for height in [fix!(1.5), fix!(-1.5)] {
+        assert!(hits_of(height, fix!(0.5)).is_empty());
+        assert_eq!(hits_of(height, fix!(1.25)), [0, 1]);
+    }
 }
 
 fn square_distance_to_box(point: Vec3, bounds: Aabb) -> Real {
@@ -515,6 +517,27 @@ fn the_closest_query_finds_the_least_distance() {
     let mut distance = Real::MAX;
     let stats = tree.query_closest(VEC3_ZERO, 0, false, |_, _, _| fix!(0.0), &mut distance);
     assert_eq!((distance, stats.leaf_visits), (Real::MAX, 0));
+}
+
+#[test]
+fn the_closest_query_starts_at_the_nearest_box() {
+    let tree = row_of_four();
+    for index in 0..4 {
+        let point = Vec3::new(Real::from_int(10 * index), fix!(0.0), fix!(0.0));
+        let mut called = Vec::new();
+        let mut distance = Real::MAX;
+        tree.query_closest(
+            point,
+            DEFAULT_MASK_BITS,
+            false,
+            |_, id, _| {
+                called.push(i64::from(id));
+                fix!(0.0)
+            },
+            &mut distance,
+        );
+        assert_eq!(called, [index]);
+    }
 }
 
 #[test]
@@ -612,6 +635,25 @@ fn a_rebuild_visits_only_what_moved() {
     assert!(tree.has_tree_moved());
     assert_eq!(tree.rebuild(false), 7);
     assert_eq!(found(&tree, cube(fix!(-1.0), fix!(5.0)), 1, false), [0, 1]);
+}
+
+#[test]
+fn a_tree_knows_when_a_child_comes_before_its_parent() {
+    let mut random = Linear(777);
+    let mut tree = DynamicTree::new(16);
+    let mut ordered = 0;
+    for index in 0..PROXY_COUNT as u64 {
+        let bounds = random.bounds(fix!(6.0), fix!(1.0));
+        tree.create_proxy(bounds, DEFAULT_CATEGORY_BITS, index);
+        let nodes = tree.node_views();
+        let is_ordered = (0i32..)
+            .zip(&nodes)
+            .all(|(place, node)| node.is_leaf || place < node.left_child);
+        assert!(is_ordered || !tree.dfs_ordered());
+        ordered += i32::from(is_ordered);
+        tree.rebuild(true);
+    }
+    assert!((10..PROXY_COUNT as i32 - 10).contains(&ordered));
 }
 
 #[test]
@@ -1008,7 +1050,6 @@ const SWARM_ORIGIN: Pos = Pos {
     z: fix!(1330.0),
 };
 const SWARM_EXTENT: Real = fix!(12.0);
-const SWARM_SEEDS: [u32; 3] = [12345, 0xC0FFEE, 777];
 
 struct Swarm {
     world: World,
@@ -1271,17 +1312,16 @@ fn a_swarm_without_sleep_has_exactly_the_pairs_that_overlap() {
     run_swarm(12345, false, 120);
 }
 
-#[cfg(not(debug_assertions))]
-#[test]
-fn a_long_swarm_without_sleep_has_exactly_the_pairs_that_overlap() {
-    for seed in SWARM_SEEDS {
-        run_swarm(seed, false, 400);
-    }
-}
-
 #[test]
 fn a_swarm_with_sleep_misses_no_pair() {
-    for seed in SWARM_SEEDS {
+    run_swarm(12345, true, 120);
+}
+
+#[cfg(not(debug_assertions))]
+#[test]
+fn long_swarms_have_the_right_pairs() {
+    for seed in [12345, 0xC0FFEE, 777] {
+        run_swarm(seed, false, 400);
         run_swarm(seed, true, 400);
     }
 }
