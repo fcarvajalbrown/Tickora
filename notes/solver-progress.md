@@ -63,13 +63,28 @@ Seen while testing, not fixed:
 - **A light body on a long arm sags.** A 10 cm, 0.1 kg cube welded one metre away hangs 10 cm low. The tests use an arm as long as the box.
 - **Limits, motors and springs of a slider do nothing when both bodies have locked rotation.** The C does this too (`prismatic_joint.c`, `fixedRotation`). Step 31 must not lock the rotation of a drawer.
 
+## Review of steps 4 to 6
+
+Both findings were real and are fixed.
+
+- `5335b9e`: the time of impact search ends as in the C. The three `debug_assert!(false)` are gone, and it stops when the time bracket is one step wide (`rootStalled`). Debug runs of tilted boxes, balls and capsules stopped there. Release results do not change by it; a stalled search costs far fewer rounds (168 instead of 10,800 in the test).
+- `5335b9e`, found on the way: `shape_distance` called two shapes overlapping when the square of a short search direction rounded to zero, for example a point 5 mm from the edge of a box, and then stopped a debug build. The C never takes that branch, so it is removed.
+- `e24ea6e`: `joint/cap.rs` compares a push with its cap in 128 bits (`b3ImpulseOverCap2`, `b3ImpulseOverCap3`), used in the parallel joint and at the four places of the motor joint. The 200 random parallel joints were compared with the C in release again: 4 differ, 69 did before. With the other six kinds it is 19 of 1,400. The reviewer traced such cases to the least inertia of step 10; the 19 were not looked at one by one.
+- Tests: `tests/distance.rs` (2), `tests/piles.rs` (4), 5 more in `tests/joints.rs`; 9 wrong changes named `steps 4 to 6 fixes`, all caught. A one-off run of 900 piles of 30 bodies in debug had no panic.
+
+Left for later steps:
+
+- **Step 7:** `shape_distance` still lacks the flush of doubled points, the restart after a failed first step and the progress in 128 bits. In the 5 mm case it gives 358 steps, the C 349, the right value is 357. Its two `debug_assert!(backup.count != 0)` can still stop a debug build until the restart is in; the 900 piles never reached them.
+- **Steps 8 and 13: a capsule can stay stuck inside the floor.** Seen in 2 of about 370 capsule piles, before and after these fixes. Fast capsules falling on others push them in, and one comes to rest with its centre 0.5 m below the top of a 2 m thick floor. To see it: 30 capsules (centres at 0.25 m on each side, radius 0.2), body `i` at x = 5898 * (i % 3), y = 0.6 m + 97646 * i, z = 5898 * (i % 2) in raw steps, turned 0.4 * (i % 5) about x, or about z when i / 2 is odd; 600 ticks; body 23. The C leaves none stuck in the same scene, but its pile falls differently, so that proves nothing yet.
+- **Step 13:** friction and rolling caps in `contact_solver/solve.rs` still square in 64 bits. The C guards them with `B3_IMPULSE_CAP_GATE`.
+
 ## Checked on Windows
 
-Debug and release tests, formatting and lints of `tickora-solver`, and the Python tests of the three tools above. For step 4: the same crate checks and `test_port_box3d.py`; of the wrong changes, only the 15 named `lower half`, all caught. The full workspace tests were not run for the review fixes. For step 5: the same crate checks in debug and release, `test_port_box3d.py`, and the 9 wrong changes named `upper half`, all caught. For step 6: the same crate checks in debug and release with the same bits, `test_port_box3d.py`, and the 15 wrong changes named `joint kinds`, all caught. The full workspace tests and the 69 older wrong changes were not run.
+Debug and release tests, formatting and lints of `tickora-solver`, and the Python tests of the three tools above. For step 4: the same crate checks and `test_port_box3d.py`; of the wrong changes, only the 15 named `lower half`, all caught. The full workspace tests were not run for the review fixes. For step 5: the same crate checks in debug and release, `test_port_box3d.py`, and the 9 wrong changes named `upper half`, all caught. For step 6: the same crate checks in debug and release with the same bits, `test_port_box3d.py`, and the 15 wrong changes named `joint kinds`, all caught. The full workspace tests and the 69 older wrong changes were not run. For the fixes to steps 4 to 6: the same crate checks in debug and release, `port_box3d.py check`, `test_port_box3d.py`, and the 9 wrong changes named `steps 4 to 6 fixes`; the older wrong changes and the full workspace tests were not run.
 
 ## Checked on Linux
 
-`tools/build/linux-check.sh` ran in WSL at `5ff05f37a40b9d4ebead8253cac74059602d6411`, after step 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. This covers the code of steps 1 to 6 as it stands. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
+`tools/build/linux-check.sh` ran in WSL at `2850d54dae9cb07717696b725bbbbe35b79b4bf9`, after the fixes to steps 4 to 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. This covers the code of steps 1 to 6 as it stands. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
 
 ## Commands
 
@@ -81,4 +96,4 @@ Debug and release tests, formatting and lints of `tickora-solver`, and the Pytho
 
 Steps 7 to 17 of `docs/design/physics.md` can now run in parallel (group A). Each owns the files in its row.
 
-First action of each: take its module's rows in `ported/`, lay every function beside the C, correct it and set its status. Step 10 begins with the least inertia in `body/mass.rs` (`update_inverse_inertia`), step 15 with `joint/revolute.rs`, and both should read "Step 6" above. Any step that changes the arithmetic renews the numbers in `every_build_gives_the_same_bits` (`tests/upper_half.rs`) and `every_build_swings_a_hinge_to_the_same_bits` (`tests/joints.rs`). When agents work in parallel, those two tests are renewed by whoever merges.
+First action of each: take its module's rows in `ported/`, lay every function beside the C, correct it and set its status. Step 10 begins with the least inertia in `body/mass.rs` (`update_inverse_inertia`), step 15 with `joint/revolute.rs`, and both should read "Step 6" above. Step 7 starts with `shape_distance`, in the order of "Review of steps 4 to 6". Any step that changes the arithmetic renews the numbers in `every_build_gives_the_same_bits` (`tests/upper_half.rs`) and `every_build_swings_a_hinge_to_the_same_bits` (`tests/joints.rs`). When agents work in parallel, those two tests are renewed by whoever merges.
