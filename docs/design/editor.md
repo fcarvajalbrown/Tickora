@@ -154,7 +154,7 @@ Tickora's `Renderer` makes its own private device today. The editor needs one de
 
 - **Who makes it:** `tickora-render`, so the adapter choice stays in one place. eframe takes it through [`WgpuSetup::Existing`](https://docs.rs/egui-wgpu/latest/egui_wgpu/struct.WgpuSetupExisting.html).
 - **How a picture reaches a panel:** the renderer draws into an `OffscreenSurface`, as it does now for tests, and egui shows that texture through [`register_native_texture`](https://docs.rs/egui-wgpu/latest/egui_wgpu/struct.Renderer.html).
-- **Colours should match with no conversion.** Our pictures are `Rgba8Unorm`, already gamma encoded. [egui's shader](https://github.com/emilk/egui/blob/0.38.1/crates/egui-wgpu/src/egui.wgsl) expects exactly that. Step 7 proves it.
+- **Colours should match with no conversion.** Our pictures are `Rgba8Unorm`, already gamma encoded. [egui's shader](https://github.com/emilk/egui/blob/0.38.1/crates/egui-wgpu/src/egui.wgsl) expects exactly that. Step 7 proved it: the pixels in the panel are the renderer's own.
 
 Four things in `tickora-render` must change, all found by reading the code:
 
@@ -241,7 +241,7 @@ After 18, each its own design: prefabs, Git panel, areas and event rules, Bluepr
 | A game stuck in an endless loop freezes the editor | Play in the separate window; backup before each Play |
 | A very large level: comparing and writing it all on each save | Step 1 also times 10,000 objects. Measured with a game running on the PC: 71 to 81 ms to make the text, 133 to 150 ms to read it, 2.6 MB. If a save takes over 100 ms, split the file by kind, as HPL3 does |
 | Editor and physics both change what a level is | Physics steps 23 and later read this file. Whoever arrives second adapts |
-| Editor and game share a GTX 1080 | The view is drawn once per change. Step 7 measures panels and game together. No such card has been tried yet |
+| Editor and game share a GTX 1080 | The view is drawn once per change. Measured in step 7 on an RTX 3060 with a small level: panels and 3D view together are done in under 2 ms at 1920x1080. No GTX 1080 has been tried yet |
 
 ## Decisions for Felipe
 
@@ -277,7 +277,7 @@ Listed only; none is written or changed here.
 
 ## What I could not check
 
-- The editor has been drawn without a window only; no real window has been opened yet. That the 3D picture reaches a panel with the same colours is read from source, not seen.
+- The editor has been drawn without a window only; no real window has been opened yet. So holding the mouse while flying is not tried either.
 - How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
 - The inside of an HPL3 map file from Rebirth or The Bunker. What is written under "How HPL3 stores a map" comes from SOMA's editor, a public tool that writes its files, and forum posts.
 - UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.

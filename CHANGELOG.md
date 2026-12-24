@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `tickora-editor` (`docs/design/editor.md`, steps 6 and 7): the editor's window with five panels that can be moved and are kept, and a 3D view that shows the first level of a project and flies as in Unreal, with the right mouse button. The view is drawn again only after a change. Nothing can be edited in it yet. `--picture` writes a picture of the editor and opens no window.
+- `Renderer::resize_offscreen` gives a picture a new size without uploading its textures again.
 - `tickora-project` (`docs/design/editor.md`, step 1): level files as JSON text and the kinds of object they hold. The same level always gives the same bytes, a bad file fails with the id of the object, and unknown settings are kept. No game reads them yet.
 - `tickora-project`, step 2: every change to a level or a level file is a command in one list with undo and redo, ported from the action list of HPL2's editor. A group of commands is one step, and a refused one changes nothing.
 - `tickora_project::ProjectFolder`: reads a project folder, which is `tickora.json` and `levels/`, and saves the levels that changed. It refuses to overwrite a file another program changed and never deletes one.

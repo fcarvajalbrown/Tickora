@@ -12,6 +12,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 4 | Done on the graphics card and on Linux: `crates/tickora-level`. On WARP its drawing tests fail, see "Open" |
 | 5 | Done on the graphics card and on Linux: `crates/tickora-mcp`, with `ProjectFolder` in `crates/tickora-project` |
 | 6 | Done on Windows: Rust 1.96 for the whole project, and `crates/tickora-editor` with five empty panels. Not run on Linux, and no real window opened yet |
+| 7 | Done on Windows and the graphics card: the 3D view, the fly camera, drawn only after a change. Not run on Linux or WARP, and never in a real window |
 
 ## Step 1: what is there
 
@@ -77,6 +78,24 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - Not run: a real window (`run` is only compiled, its options and graphics device are tested), Linux, WARP, debug tests outside `tickora-editor`, a second screen or another scaling. The maximized state and window size come from egui's window data, which the tests without a window do not have.
 - Before the editor crate, also not run on 1.96: Linux (the Rust in WSL is 1.100.1), debug tests, WARP, and the ignored `a_new_game_builds_plays_and_takes_a_picture` in `tickora-new`.
 
+## Step 7: what is there
+
+- `tickora-editor FOLDER` opens a project. `--picture` works with it, and `--from X,Y,Z,PITCH,YAW` says where the 3D view of that picture stands. There is no menu entry to open a project yet.
+- `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a project to try: the sample level of step 4 with the starter's meshes. `docs/design/editor-view.png` is that project, from `-420,330,230,-16,-39`.
+- `src/open.rs` is the open project. Its `run`, `undo` and `redo` are the only ways to change it and count a revision; the view compares that number, the camera and its size, and draws only when one differs. Whoever adds a way to change a level goes through it.
+- `src/canvas.rs` is the renderer and its picture as an egui texture; `src/view.rs` is the panel and the mouse; `src/flight.rs` is the camera alone, without egui.
+- Hold the right mouse button: the mouse turns, W, A, S and D fly, E and Q go straight up and down, the wheel changes the speed, which the status bar shows. Without the button the wheel moves forward and back. The first speed is 3 m/s. Losing the window or the panel gives the mouse back.
+- The view starts at the level's `start`, 170 cm above it, and without one from outside, with everything in the picture. The place is not kept between two openings.
+- `Renderer::resize_offscreen` is new: a panel that changes size gets a new picture, but no texture is uploaded again and no pipeline built again.
+- A panel over 2048 pixels wide is drawn smaller and stretched.
+- `ProjectAssets`, `start_camera` and `ProjectFolder::first_level` moved out of `tickora-mcp`, so the agent's tools and the editor share them. The editor reads the assets once, when it opens the project; watching them is step 18.
+- What a level cannot draw is counted in the status bar, with the list on hovering.
+- `Screenless` in `src/picture.rs` runs the whole editor with no window: `frame(events)`, then `picture()`. `tests/view.rs` uses it and holds the done check.
+- **At a scale that is not whole, such as 1.5, egui_dock can draw its seam over the last column of the view.** It rounds the seam apart from the panels. The test allows that one column, only when all of it has the seam's colour.
+- `cargo run --release -p tickora-editor --example time_panels -- work/cellar`, RTX 3060, 1920x1080, other builds running, middle of 300 frames, three runs: 0.14 to 0.19 ms on the processor when nothing moves, 0.53 to 0.65 ms when flying. Until the card is done, 1.3 to 1.8 ms and 1.2 to 1.4 ms: too close together to tell the 3D view's share. The cellar is a small level.
+- The workspace tests in release on Windows and the graphics card: 1,013 passed, none failed, 1 ignored. Clippy with `-D warnings` and rustfmt are clean. Eight faults put in on purpose, such as a view that is always drawn or a change that is not noticed, each failed at least one test.
+- Not run: a real window, so holding and hiding the real mouse is untried; Linux; WARP; debug tests; a GTX 1080. The frame time of the mine was not measured again, because the code that draws a frame did not change.
+
 ## Open
 
 - **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -86,7 +105,9 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
 - **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
 - **For step 10:** the colours and sizes are in `src/look.rs`, to be moved to a text file. The seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
-- **For step 7:** a panel that changes size needs a new `OffscreenSurface`, which uploads its textures and builds its pipelines again. Nothing in `submit3` slows a caller that is faster than the card; egui's present has to.
+- **Dark levels are hard to see in the view.** It shows a level as the game does. Unreal has an unlit mode for this; `ViewMode::Unlit` exists in the renderer, but the editor has no switch yet.
+- **For step 9:** `View` throws the `LevelView` of the last picture away; clicking needs it kept. Unreal's other mouse moves (left drag, middle drag, orbiting an object, F to go to it) are not made.
+- **For a large level:** each picture while flying makes the whole scene again, 10 ms for 10,000 objects (step 4's measurement).
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
 
 - **For step 16 and 18:** commands cannot be written as text yet, and no command changes the unknown parts beside an object's settings. Creating an object of a kind that is not known is refused, which an outside change may need.
@@ -97,4 +118,6 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 ## Next step
 
-Step 7: the 3D view in its panel. Start with the done check as two failing tests in `crates/tickora-editor/tests/view.rs`: the pixels of the 3D view inside the editor's picture equal the renderer's own, and 100 idle frames draw the scene once. Then give `Panels` in `src/dock.rs` the view for `Panel::Viewport`: a `Renderer::on_device` on the same `GraphicsDevice`, drawn with `submit3` into an `OffscreenSurface`, and its `view` registered with `egui_wgpu::Renderer::register_native_texture`. In a window that renderer is `creation.wgpu_render_state`; in `picture.rs` it is the local one, so `EditorApp` needs a way to get either. Read "Open" on changing size first. When Felipe allows a window, open the editor once and check that it appears, closes and comes back in the same place.
+Step 8: Outliner and Details, built from kinds. Start with the done check as a failing test in `crates/tickora-editor/tests/details.rs`, on `Screenless` or egui_kittest: choose the lamp `point_light-cld4` of the cellar in the Outliner, type a new `intensity` in Details, and find one step in `project().done()`, the new value in the text of the level, and the old one back after Ctrl+Z. Then add the selected object to `EditorApp`, give `Panels` in `src/dock.rs` a `&mut OpenProject` for both panels, and send every change through `OpenProject::run` with `Author::Person`. Ctrl+Z must not reach the level while a text field has the keyboard.
+
+When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, and that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen, and puts the pointer back.
