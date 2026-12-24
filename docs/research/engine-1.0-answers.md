@@ -77,3 +77,10 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 - Everything except Rust updates while the game runs. A Rust change rebuilds and returns to the same moment.
 - Any controller, plus Steam Input.
 - A crash leaves a report folder with log, PC details and session. Nothing is sent.
+
+## Shipping (1.0.0)
+
+- Finished games: an `.exe` plus pack files, encrypted against asset stealing. Details being decided.
+- Games and editor run on Windows and Linux, and games on Steam Deck.
+- People download a zip, unpack it and open the editor. Blueprint-only games need no Rust.
+- Goal: free code signing from [SignPath Foundation](https://signpath.org/apply). Its [published conditions](https://signpath.org/terms), as listed there: OSI-approved licence without commercial dual licensing for all components; no proprietary component; no malware; actively maintained; already released in the form to be signed; functionality described on the download page; only our own source built and signed; no tools that find or use security holes; no data sent without a privacy policy and a way to turn it off; uninstall instructions; multi-factor login for every member; author, reviewer and approver roles; a "Code signing policy" on the home page with their credit line; name and version set in every program; builds automated and traceable to the source; a person approves each release. They also want some known reputation.
