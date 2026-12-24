@@ -1360,3 +1360,13 @@ fn a_static_rebuild_keeps_the_marks_of_pending_pairs() {
     assert_eq!(contacts_after_a_static_rebuild(false), 1);
     assert_eq!(contacts_after_a_static_rebuild(true), 1);
 }
+
+#[test]
+fn a_box_as_near_to_both_halves_goes_into_the_second() {
+    let mut tree = row_of_four();
+    tree.create_proxy(unit_box_at(fix!(15.0)), 1, 4);
+    let nodes = tree.node_views();
+    let first_half = nodes[0].left_child as usize;
+    assert_eq!(nodes[first_half].aabb.upper_bound.x, fix!(10.5));
+    assert_eq!(nodes[first_half + 1].aabb.lower_bound.x, fix!(14.5));
+}

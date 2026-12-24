@@ -2140,5 +2140,77 @@
     "file": "src/joint/plumbing.rs",
     "old": "    if id.world0 != world.world_id {\n        return false;\n    }\n\n",
     "new": ""
+  },
+  {
+    "name": "steps 7 to 17 fixes: a body put to sleep marks the event at its old place",
+    "file": "src/solver_set/sleep.rs",
+    "old": "                    && move_event.body_id == own_id\n",
+    "new": ""
+  },
+  {
+    "name": "steps 7 to 17 fixes: a body put to sleep expects its event to be there",
+    "file": "src/solver_set/sleep.rs",
+    "old": "if let Some(move_event) = world.body_move_events.get_mut(body_move_index as usize)\n",
+    "new": "if let Some(move_event) = Some(&mut world.body_move_events[body_move_index as usize])\n"
+  },
+  {
+    "name": "steps 7 to 17 fixes: a body put to sleep marks no event",
+    "file": "src/solver_set/sleep.rs",
+    "old": "move_event.fell_asleep = true;",
+    "new": "move_event.fell_asleep = false;"
+  },
+  {
+    "name": "steps 7 to 17 fixes: the way a body went counts a quarter for sleep",
+    "file": "src/solver/integrate.rs",
+    "old": "let position_sleep_factor = fix!(0.5);",
+    "new": "let position_sleep_factor = fix!(0.25);"
+  },
+  {
+    "name": "steps 7 to 17 fixes: the way a body turned counts half for sleep",
+    "file": "src/solver/integrate.rs",
+    "old": "length(state.delta_position) + fix!(2.0) * length(rotation_arc)",
+    "new": "length(state.delta_position) + length(rotation_arc)"
+  },
+  {
+    "name": "steps 7 to 17 fixes: a slider is braked from the middle of its range",
+    "file": "src/joint/prismatic.rs",
+    "old": "fix!(0.25) * (joint.upper_translation - joint.lower_translation)",
+    "new": "fix!(0.5) * (joint.upper_translation - joint.lower_translation)"
+  },
+  {
+    "name": "steps 7 to 17 fixes: the earlier of two equally tired islands is split",
+    "file": "src/solver/integrate.rs",
+    "old": "island_id > task_context.split_island_id",
+    "new": "island_id < task_context.split_island_id"
+  },
+  {
+    "name": "steps 7 to 17 fixes: a box as near to both halves goes into the first",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "if lower_cost1 < lower_cost2 && !leaf1",
+    "new": "if lower_cost1 <= lower_cost2 && !leaf1"
+  },
+  {
+    "name": "steps 7 to 17 fixes: parallel edges stop a debug build",
+    "file": "src/distance/toi.rs",
+    "old": "            if axis == VEC3_ZERO {\n                return (fix!(0.0), 0, 0);\n            }\n",
+    "new": "            debug_assert!(axis != VEC3_ZERO);\n"
+  },
+  {
+    "name": "steps 7 to 17 fixes: parallel edges end the search",
+    "file": "src/distance/toi.rs",
+    "old": "return (fix!(0.0), 0, 0);",
+    "new": "return (Real::MAX, 0, 0);"
+  },
+  {
+    "name": "steps 7 to 17 fixes: a time past the end stops a debug build in lerp",
+    "file": "src/math_functions/vector.rs",
+    "old": "pub fn lerp(a: Vec3, b: Vec3, alpha: Real) -> Vec3 {\n",
+    "new": "pub fn lerp(a: Vec3, b: Vec3, alpha: Real) -> Vec3 {\n    debug_assert!((fix!(0.0)..=fix!(1.0)).contains(&alpha));\n"
+  },
+  {
+    "name": "steps 7 to 17 fixes: a time past the end stops a debug build in nlerp",
+    "file": "src/math_functions/quat.rs",
+    "old": "pub fn nlerp(mut q1: Quat, q2: Quat, alpha: Real) -> Quat {\n",
+    "new": "pub fn nlerp(mut q1: Quat, q2: Quat, alpha: Real) -> Quat {\n    debug_assert!((fix!(0.0)..=fix!(1.0)).contains(&alpha));\n"
   }
 ]

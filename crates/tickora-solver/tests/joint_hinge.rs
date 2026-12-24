@@ -889,6 +889,23 @@ fn a_slider_never_passes_its_limits() {
 }
 
 #[test]
+fn a_slider_is_braked_only_in_the_last_quarter_before_a_limit() {
+    let tick = fix!(0.015625);
+    for (direction, start) in [(fix!(-1.0), fix!(0.375)), (fix!(1.0), fix!(0.625))] {
+        let (mut pair, slider) = on_a_slider(HEAVY, QUAT_IDENTITY, |def| {
+            def.enable_limit = true;
+            def.lower_translation = -start;
+            def.upper_translation = Real::ONE - start;
+        });
+        let speed = Vec3::new(fix!(32.0) * direction, Real::ZERO, Real::ZERO);
+        give_speed(&mut pair.world, pair.body, speed);
+        pair.world.step(tick, 1);
+        let moved = prismatic_joint_get_translation(&pair.world, slider);
+        assert_near(moved * direction, fix!(0.5), fix!(0.001));
+    }
+}
+
+#[test]
 fn a_joint_is_no_stiffer_than_the_step_allows() {
     let swing = |hertz: Real| hinge_places(HEAVY, |def| def.base.constraint_hertz = hertz);
     assert_eq!(swing(fix!(500.0)), swing(fix!(100.0)));
