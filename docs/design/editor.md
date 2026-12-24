@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: design only. Nothing here is built. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub, research closed.
+Status: design only. Nothing here is built. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
@@ -87,6 +87,24 @@ Rules that keep changes small and easy to read in Git:
 - **Positions are centimetres and angles are degrees, both with at most two decimals,** kept in memory as whole hundredths. `Fx::from_ratio(n, 100)` turns them into simulation numbers, so no float reaches hashed state (ADR 0001). Finer input is rounded when it enters, not when it is saved. Colours and light strengths stay ordinary numbers, because only the renderer reads them.
 - **Unknown settings are kept, shown as a warning and written back.** A newer level opened by an older editor loses nothing.
 - **Version 0 means the format may still change.** It becomes 1 when the first real game uses it. From then on, the editor converts old files after a backup.
+
+### How HPL3 stores a map
+
+Found after nine more searches, and by reading the source of tools that write these files.
+
+- **It is XML text.** [A Blender add-on](https://github.com/cadehaley/BlenderHPL3export/blob/master/__init__.py) reads and writes it with an ordinary XML library, and a modder tells another to [change a map in a text editor](https://forum.frictionalgames.com/thread-56176-post-365556.html).
+- **One map is several files, split by type of object:** `sample_map.hpm`, `sample_map.hpm_Entity`, `sample_map.hpm_Light`, `sample_map.hpm_StaticObject` and more, [kept in one folder](https://wiki.frictionalgames.com/page/HPL3/SOMA/Getting_Started/Edit_Your_First_Map). Terrain adds [pictures](https://forum.frictionalgames.com/thread-56176-post-365556.html) such as `.hpm_Terrain_diffusecolorblend.png`. HPL2 kept [everything in one file](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/tools/NewEditors/Common/EdScnWorld.cpp), in one section for each type.
+- **Inside a file are named sections.** Each has its own numbered list of asset paths and its own objects. The add-on keeps its objects in a section called `Blender@HPL3EXPORT`, and the main file of one SOMA map has a list called `RegisteredUsers`. The log of that map, in the same forum thread, loads its asset lists many times over. That looks like one section for each person at each PC; I found no text from Frictional that says so.
+- **An object is one element with named settings:** `ID`, `Name`, `CreStamp` and `ModStamp` (times made and changed), `WorldPos`, `Rotation`, `Scale`, `FileIndex` (a number in the asset list) and the settings of its type.
+- **Ids are numbers.** When an id is taken, HPL2 [gives the object a new number while loading](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/tools/NewEditors/Common/EdWorld.cpp). HPL3 does so too [when it opens an HPL2 map](https://forum.frictionalgames.com/thread-31080-post-328768.html).
+
+| HPL3 | Tickora | Why |
+| --- | --- | --- |
+| Text, objects with named settings, place and rotation on every object | The same | It is simple and it works |
+| Split by type of object | One file for each level for now | One file is simpler, and an agent reads a room in one go. If saving gets slow, we split as HPL3 does |
+| Objects point to a numbered list of assets | Each object holds the path itself | Adding one asset would change numbers all over the file |
+| Times on each object | None | Git has them, and the same level would no longer give the same bytes |
+| Ids are numbers, and a taken one is replaced | Ids with random characters, and a clash is an error | Two people adding objects do not meet |
 
 ### Kinds
 
@@ -220,7 +238,7 @@ After 18, each its own design: prefabs, Git panel, areas and event rules, Bluepr
 | Claude Code drew [double frames in Zed's terminal](https://github.com/zed-industries/zed/issues/52184), which also uses `alacritty_terminal`. The report was closed without a named cause | The recorded run in step 17, with resizing, is there for this. Then Felipe tries it by hand |
 | Holding the mouse on Linux: a Wayland desktop [may refuse](https://docs.rs/winit/0.30.13/winit/window/enum.CursorGrabMode.html) | The game window has the same problem today. Try locked, then confined; the separate window is the way round |
 | A game stuck in an endless loop freezes the editor | Play in the separate window; backup before each Play |
-| A very large level: comparing and writing it all on each save | Step 1 also times 10,000 objects. If a save takes over 100 ms, split the file by folder |
+| A very large level: comparing and writing it all on each save | Step 1 also times 10,000 objects. If a save takes over 100 ms, split the file by kind, as HPL3 does |
 | Editor and physics both change what a level is | Physics steps 23 and later read this file. Whoever arrives second adapts |
 | Editor and game share a GTX 1080 | The view is drawn once per change. Step 7 measures panels and game together. No such card has been tried yet |
 
@@ -265,5 +283,5 @@ Listed only; none is written or changed here.
 
 - Nothing was compiled or run with egui, for the Rust version above. That the picture reaches a panel with the same colours is read from source, not seen.
 - How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
-- How HPL3's editor stores its maps. Its [wiki](https://wiki.frictionalgames.com/page/Hpl3:Tools:maineditors:level_editor:main) shows windows and menus, not the file.
+- The inside of an HPL3 map file from Rebirth or The Bunker. What is written under "How HPL3 stores a map" comes from SOMA's editor, a public tool that writes its files, and forum posts.
 - UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.
