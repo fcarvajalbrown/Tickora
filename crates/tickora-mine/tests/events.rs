@@ -10,7 +10,7 @@ use tickora_mine::grid::{
 use tickora_mine::{
     Command, ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, Grid, LAST_WARNING_TICKS,
     Mine, Mode, Monster, Outcome, ROOF_LOUDNESS, SETTLE_WARNING_TICKS, Start, Tile,
-    WEAK_WARNING_TICKS, movement, power, sounds,
+    WEAK_WARNING_TICKS, look, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -299,6 +299,54 @@ fn a_player_who_never_goes_down_is_called_warned_and_shut_out() {
         game.mine().get::<Monster>(game.mine().monster()).mode,
         Mode::Patrol
     );
+}
+
+fn view_is_still(game: &mut Game) -> bool {
+    (0..120).all(|_| {
+        game.wait(1);
+        let eye = look::eye(game.mine());
+        let camera = look::scene3(game.mine(), game.runner.tick(), eye).camera;
+        camera.rotation.pitch == eye.pitch && camera.rotation.yaw == eye.yaw
+    })
+}
+
+#[test]
+fn a_fall_that_ends_the_run_still_settles_and_the_view_comes_to_rest() {
+    let mut crushed = Game::on(WEAK_HALL);
+    crushed.press(&[EAST, AHEAD, Command::Run(true)]);
+    assert!(crushed.until(600, |game| game.heard(sounds::ROOF_CRACK)));
+    crushed.press(&[STOP]);
+    assert!(crushed.until(200, |game| game.mine().outcome() == Outcome::Crushed));
+    let mut shut_out = Game::of(Mine::new(5), 5);
+    shut_out.wait(u64::from(GIVE_WAY_TICKS + LAST_WARNING_TICKS) + 1);
+    assert_eq!(shut_out.mine().outcome(), Outcome::ShutOut);
+    for mut game in [crushed, shut_out] {
+        let ended = game.mine().outcome();
+        game.wait(60);
+        assert!(
+            game.mine()
+                .roofs()
+                .any(|roof| roof.is_fallen() && roof.ticks >= 60)
+        );
+        assert!(view_is_still(&mut game));
+        assert_eq!(game.mine().outcome(), ended);
+    }
+}
+
+#[test]
+fn a_roof_left_cracking_when_the_run_ends_does_not_shake_the_view() {
+    let caught_under_a_crack = (0..300).find_map(|wait| {
+        let mut game = Game::on(FALLING_GALLERY);
+        game.press(&[Command::Lamp]);
+        game.wait(wait);
+        game.press(&[EAST, AHEAD, Command::Run(true)]);
+        let ended = game.until(600, |game| game.mine().outcome() != Outcome::Playing);
+        let caught = game.mine().outcome() == Outcome::Caught;
+        let cracking = game.mine().roofs().any(|roof| roof.is_cracking());
+        (ended && caught && cracking).then_some(game)
+    });
+    let mut game = caught_under_a_crack.expect("some wait has the monster catch a runner there");
+    assert!(view_is_still(&mut game));
 }
 
 #[test]

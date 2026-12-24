@@ -16,6 +16,7 @@ Without a view it renders the standard set. \
 --turn renders eight frames of the monster walking round a right angle. \
 --way renders the way from the lamp room down to the vault. \
 --events renders the weak roofs, the falls, the closed way in and the lift with its cage away, coming and landed. \
+--crush renders what the player sees after a weak roof falls on them. \
 --catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
 --hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
 
@@ -163,6 +164,10 @@ fn events() -> Vec<(View, Staging)> {
         pitch: 5.0,
         ..view(name, at, yaw, light, None)
     };
+    let down = |name: &str, at: (f64, f64), light: &str| View {
+        pitch: -14.0,
+        ..view(name, at, 0.0, light, None)
+    };
     vec![
         (up("weak_standing", gallery, 0.0, "torch"), |mine| mine),
         (up("weak_standing_side", side, 90.0, "lit"), |mine| mine),
@@ -191,7 +196,10 @@ fn events() -> Vec<(View, Staging)> {
         (up("way_in_closed", stair, 180.0, "lamp"), |mine| {
             mine.with_fallen_roof(ARCH, 600)
         }),
-        (up("way_in_from_above", (24.8, 3.0), 0.0, "torch"), |mine| {
+        (down("way_in_from_landing", (26.6, 3.0), "torch"), |mine| {
+            mine.with_fallen_roof(ARCH, 600)
+        }),
+        (down("way_in_from_above", (25.2, 3.0), "torch"), |mine| {
             mine.with_fallen_roof(ARCH, 600)
         }),
         (up("lift_away", lift, 0.0, "torch"), |mine| mine),
@@ -462,6 +470,56 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
     ))
 }
 
+const CRUSH_TICKS: [u64; 6] = [0, 8, 16, 30, 60, 600];
+const CRUSH_PATIENCE: u64 = 600;
+
+fn crushes() -> Result<Vec<(String, Scene3)>, String> {
+    let start = Tile::new(14, 2);
+    let mut rows: Vec<Vec<u8>> = LAYOUT.lines().map(|line| line.bytes().collect()).collect();
+    for cell in rows.iter_mut().flatten() {
+        if *cell == b'S' {
+            *cell = b'.';
+        }
+    }
+    rows[start.row as usize][start.column as usize] = b'S';
+    let layout: String = rows
+        .into_iter()
+        .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
+        .collect();
+    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1));
+    let mut runner = Runner::new(mine, 1);
+    let mut log = InputLog::new();
+    let ahead = |forward| Command::Move { forward, right: 0 };
+    for command in [Command::Lamp, Command::Run(true), ahead(1)] {
+        log.push(0, command);
+    }
+    let mut stopped = false;
+    while runner.sim().outcome() == Outcome::Playing {
+        if runner.tick() > CRUSH_PATIENCE {
+            return Err("no roof fell on the player".to_string());
+        }
+        if !stopped && runner.sim().roofs().any(|roof| roof.is_cracking()) {
+            log.push(runner.tick(), ahead(0));
+            stopped = true;
+        }
+        runner.step(&log);
+    }
+    if runner.sim().outcome() != Outcome::Crushed {
+        return Err("the run ended before the roof fell".to_string());
+    }
+    let ended = runner.tick();
+    let mut scenes = Vec::new();
+    for after in CRUSH_TICKS {
+        while runner.tick() < ended + after {
+            runner.step(&log);
+        }
+        let mine = runner.sim();
+        let scene = look::scene3(mine, runner.tick(), look::eye(mine));
+        scenes.push((format!("crushed_{after:03}"), scene));
+    }
+    Ok(scenes)
+}
+
 const CATCH_TICKS: [u64; 4] = [5, 15, 25, 45];
 const CATCH_PATIENCE: u64 = 3_600;
 
@@ -537,6 +595,8 @@ fn main() -> Result<(), String> {
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
         ((640, 360), catches()?)
+    } else if args.first().is_some_and(|arg| arg == "--crush") {
+        ((960, 540), crushes()?)
     } else if args.first().is_some_and(|arg| arg == "--turn") {
         ((640, 360), turning()?)
     } else if args.first().is_some_and(|arg| arg == "--events") {

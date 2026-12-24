@@ -4,7 +4,7 @@ use tickora_play::collapse::Stage;
 use tickora_render::{FogArea, Mesh, MeshInstance, Rotator};
 
 use super::{Eye, Frame, TILE, centre, gallery, hash, in_view, objects, opening_yaw, tunnel_yaw};
-use crate::component::Collapse;
+use crate::component::{Collapse, Outcome};
 use crate::grid::{Grid, Tile, WEAK_ROOF};
 use crate::power::HOIST_TUNING;
 use crate::sim::Mine;
@@ -93,12 +93,14 @@ pub(super) fn cage_height(mine: &Mine) -> Option<f64> {
 }
 
 pub(super) fn shaken(mine: &Mine, tick: u64, mut eye: Eye) -> Eye {
+    let playing = mine.outcome() == Outcome::Playing;
     let force: f64 = mine
         .roofs()
         .map(|roof| {
             let strength = match roof.stage {
                 Stage::Standing => 0.0,
-                Stage::Cracking => CRACK_SHAKE,
+                Stage::Cracking if playing => CRACK_SHAKE,
+                Stage::Cracking => 0.0,
                 Stage::Fallen => (1.0 - f64::from(roof.ticks) / SHAKE_TICKS).max(0.0),
             };
             let [x, y] = centre(mine.grid(), roof.tile);

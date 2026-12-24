@@ -664,6 +664,8 @@ impl Sim for Mine {
         if self.outcome() == Outcome::Playing {
             self.walk();
             self.work_roofs();
+        } else {
+            self.settle_roofs();
         }
         if self.outcome() == Outcome::Playing {
             self.call_down();

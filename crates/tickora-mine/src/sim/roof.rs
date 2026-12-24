@@ -126,18 +126,32 @@ impl Mine {
             if running && !is_entrance && state.tile == here {
                 self.crack(roof, WEAK_WARNING_TICKS);
             }
-            let tuning = if is_entrance { ENTRANCE } else { WEAK };
-            let mut state: Collapse = *self.get(roof);
-            let fell = state
-                .step(&tuning, &mut self.grid)
-                .expect("the legend has both kinds of rubble");
-            *self.edit(roof) = state;
+            let (state, fell) = self.step_roof(roof);
             if fell {
                 self.bury(state.tile, self.location(roof), is_entrance);
             } else if is_entrance && state.is_fallen() && state.ticks == ANSWER_TICKS {
                 self.answer_from_below();
             }
         }
+    }
+
+    pub(super) fn settle_roofs(&mut self) {
+        for roof in self.roofs.clone() {
+            if self.get::<Collapse>(roof).is_fallen() {
+                self.step_roof(roof);
+            }
+        }
+    }
+
+    fn step_roof(&mut self, roof: Entity) -> (Collapse, bool) {
+        let mut state: Collapse = *self.get(roof);
+        let is_entrance = Some(state.tile) == self.grid.arch();
+        let tuning = if is_entrance { ENTRANCE } else { WEAK };
+        let fell = state
+            .step(&tuning, &mut self.grid)
+            .expect("the legend has both kinds of rubble");
+        *self.edit(roof) = state;
+        (state, fell)
     }
 
     fn bury(&mut self, tile: Tile, at: Location, is_entrance: bool) {
