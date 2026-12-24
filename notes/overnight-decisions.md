@@ -262,3 +262,11 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 
 - **Start from `box3d-rust` 0.4.1 and take the maths, contact solver and wide-number routines from `fixed3d`.** The options were `box3d-rust` alone, `fixed3d` from C, or this mix. Why: `docs/research/physics-solver.md`, last section. Reverse: port `fixed3d` from C, step by step.
 - **The solver works in metres inside and the game stays in centimetres.** Why: `fixed3d`'s stored results use metres, and hard hits in centimetres pass its overflow guard. Cost: positions round to 0.0015 cm. Reverse: the two conversion functions at the solver's edge.
+
+## Brand kit and README
+
+- **The wordmark is Barlow Condensed ExtraBold** (SIL Open Font License 1.1), compared with Archivo Black, League Spartan, Saira Stencil One, Rubik, Alfa Slab One, Lilita One and Special Elite. It is the closest to the painted sign in the mine and stays readable at 92 px. Reverse: change the font in `assets/brand/src/` and run `tools/brand/brand_kit.py build`.
+- **The brand line is "The canary goes in first".** It is only in `docs/brand/README.md`; the README and the images use a plain description.
+- **The itch.io cover and banner carry the game's title, not the engine's,** because the page would be the coal mine's.
+- **`fonttools` 4.69.1 (MIT) is a new tool dependency.** It turns the logo's letters into outlines, so the SVG files need no font. The engine does not use it.
+- **GitHub's description, topics and social preview are proposals** in `docs/brand/README.md`. Nothing was changed on GitHub.
