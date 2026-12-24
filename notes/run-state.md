@@ -4,7 +4,7 @@ Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game wort
 
 Felipe is asleep and wants the work to go on ("Wrong stop, I meant"). He allows pushing and merging without asking.
 
-Next step: wait for a workflow below, audit it, merge it. The README, mine and licence are on `main` (6cc4ad9), and the GitHub description and topics are set. The worktrees `dressing`, `events`, `package`, `ssao` and `brand` are merged; look through their ignored `work/` and `target/` before removing them.
+Next step: task `bj22comsr` moves `main` to e08131b (editor steps 1 to 5) when CI is green. Then wait for a workflow below, audit it, merge it. The worktrees `dressing`, `events`, `package`, `ssao` and `brand` are merged; look through their ignored `work/` and `target/` before removing them.
 
 Disk: C: had 6 GB free, now 20 GB after deleting compiled output of finished work. Check `df -h /c` before starting builds; delete only compiled output.
 
@@ -18,13 +18,13 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | FINISHED, audited: mine pitch. Page `docs/pitch/mine.md` on its branch, pictures looked at, good. Open: a clean frame time (command at the end of its `notes/pitch-mine.md`), nobody has played it by hand or listened | `work/trees/pitch-mine` | With the lighthouse: two ready games in one ignored folder in the project, one page each |
 | `wchrjs45q` (wf_fc5ec08e-e38): lighthouse pitch | `work/trees/pitch-lighthouse` | Same |
 | Workflow `tickora-solver-steps-7-17`: physics steps 7 to 17 in four lanes, then merge, review, fix. Steps 1 to 6 are audited and good | `work/trees/solver`, `solver-a` to `solver-d` | Audit, then step 18 and the check of the port after it; merge the solver into `overnight/merge` |
-| Editor steps 1 to 5: audited, undo and triangle test written again as our own code, merged into `overnight/merge`; full tests in `work/scratch/editor-rust.log` and `editor-py.log` | `work/trees/merge` | Commit the merge, Linux check, then publish; then step 6 |
+| Workflow `wmigew4q4` (wf_2d2fb738-045): Rust 1.96 for the project, then editor steps 6 to 9, review, fix. Steps 1 to 5 are merged (e08131b) | `work/trees/editor` | Audit, look at the pictures, merge |
+| Agent: our own spot shadow filter from published methods | `work/trees/shadows` | Audit, look at the sheets, merge, then record goldens once together with the mine tools |
 
 ## Then
 
-0. Write the spot shadow filter in `crates/tickora-render/src/light.rs` again from published methods, because it follows The Bunker's shader files; compare the pictures.
-1. Rust 1.96 for the whole project, once no workflow runs: `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh`, `rust-version` in `Cargo.toml`.
-2. Correct `docs/design/editor.md` (step 6 on Rust 1.88, step 13 needs both first levels, the HPL2 port); editor steps 6 onward.
+1. When every branch has the Rust 1.96 change merged, delete old compiled output: the disk is 97% full.
+2. Editor steps 10 to 18.
 3. ROADMAP steps 8.2 to 8.4 and 10.x; measure frame times on a quiet computer.
 4. Session end: ROADMAP, CHANGELOG, session notes, script index, `tasklist`.
 
