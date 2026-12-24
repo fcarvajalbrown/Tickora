@@ -192,6 +192,13 @@ impl LevelView {
         &self.marks
     }
 
+    pub fn nearest_unhidden_marks(&self, most: usize) -> Vec<&Mark> {
+        let mut marks: Vec<&Mark> = self.marks.iter().collect();
+        marks.sort_by(|one, other| one.depth.total_cmp(&other.depth));
+        marks.truncate(most);
+        pick::unhidden(&self.lens, &self.scene.instances, marks)
+    }
+
     pub fn warnings(&self) -> &[Warning] {
         &self.warnings
     }

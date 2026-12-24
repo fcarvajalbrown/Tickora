@@ -6,6 +6,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `tickora-editor` (`docs/design/editor.md`, steps 6 and 7): the editor's window with five panels that can be moved and are kept, and a 3D view that shows the first level of a project and flies as in Unreal, with the right mouse button. The view is drawn again only after a change. Nothing can be edited in it yet. `--picture` writes a picture of the editor and opens no window.
+- `Renderer::submit3` takes an optional `Ground`, a grid with axes that meshes hide, in place of its overlay. A scene with more meshes than one buffer of the card holds is drawn from several, and one that needs too much returns an error, where both stopped the program before.
+- `Renderer::resize_offscreen` gives a picture a new size without uploading its textures again.
 - `tickora-project` (`docs/design/editor.md`, step 1): level files as JSON text and the kinds of object they hold. The same level always gives the same bytes, a bad file fails with the id of the object, and unknown settings are kept. No game reads them yet.
 - `tickora-project`, step 2: every change to a level or a level file is a command in one list with undo and redo, ported from the action list of HPL2's editor. A group of commands is one step, and a refused one changes nothing.
 - `tickora_project::ProjectFolder`: reads a project folder, which is `tickora.json` and `levels/`, and saves the levels that changed. It refuses to overwrite a file another program changed and never deletes one.
@@ -45,6 +48,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 ### Changed
 
 - Spot light shadows use a new percentage-closer filter and bias, derived and measured for Tickora (`docs/design/phase-8-shadows-specular.md`). The three qualities stay; shadow edges change by a few pixels. The `shadow_bias` example repeats the bias measurement and `lighting_shots` draws the shadow views.
+- Building Tickora needs Rust 1.96 or newer; 1.88 was enough before. The editor's libraries ask for it, and there is one version for the whole project.
 - `tickora_screenshot` writes only to a path that ends in `.png`, and `tickora_listen` only to a `.wav` and a `.png` sheet. `tickora_export_scenario` refuses `tickora.json` and level files. Before, any of them could replace a file of the project.
 - The mine's lift is called with its bell and comes down as a cage the player steps into, instead of a winch held for 25 s. State hashes changed again.
 - A release build keeps settings and sessions in the player's data folder instead of `work/` in the working directory. Files already in `work/` are still found.

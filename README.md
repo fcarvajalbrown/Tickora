@@ -8,7 +8,7 @@
 <p align="center">
   <img src="https://github.com/fcarvajalbrown/Tickora/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build status of the main branch">
   <img src="https://img.shields.io/badge/status-in%20development-C98500" alt="Status: in development">
-  <img src="https://img.shields.io/badge/rust-1.88%2B-1C1B1A" alt="Rust 1.88 or newer">
+  <img src="https://img.shields.io/badge/rust-1.96%2B-1C1B1A" alt="Rust 1.96 or newer">
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-1C1B1A" alt="Platforms: Windows and Linux">
 </p>
 
@@ -27,7 +27,7 @@ These are frames from the coal mine demo, rendered by the engine without opening
 
 ## Quick start
 
-You need [Rust](https://rustup.rs) 1.88 or newer. On Windows that includes the Visual Studio C++ Build Tools. The first build compiles the renderer and takes some minutes.
+You need [Rust](https://rustup.rs) 1.96 or newer. On Windows that includes the Visual Studio C++ Build Tools. The first build compiles the renderer and takes some minutes.
 
 ```
 git clone https://github.com/fcarvajalbrown/Tickora
@@ -160,6 +160,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 | `crates/tickora-core`, `-audio`, `-render`, `-assets` | Simulation, sound, drawing, and loading a game's files |
 | `crates/tickora-app`, `-play` | Window and menus; grid movement, creature senses, doors and prompts |
 | `crates/tickora-project`, `-level` | Level files with undo, and a level as a 3D scene, for the coming editor |
+| `crates/tickora-editor` | The editor's window; its panels are still empty |
 | `crates/tickora-mcp`, `-new` | Tool server and scenario runner; the new-game command |
 | `crates/tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: rules and look, tool server, screens |
 | `templates/starter` | The game that `tickora-new` copies |

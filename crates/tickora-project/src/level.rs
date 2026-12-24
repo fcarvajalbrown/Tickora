@@ -35,6 +35,10 @@ impl Object {
         }
     }
 
+    pub fn copied(&self, id: ObjectId) -> Object {
+        Object { id, ..self.clone() }
+    }
+
     pub fn id(&self) -> &ObjectId {
         &self.id
     }

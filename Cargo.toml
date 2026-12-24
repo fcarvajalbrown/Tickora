@@ -1,14 +1,15 @@
 [workspace]
 resolver = "3"
-members = ["crates/coal-mine", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-core", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-play", "crates/tickora-project", "crates/tickora-render", "templates/starter", "tools/console_relay", "tools/tolerance_table"]
+members = ["crates/coal-mine", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-play", "crates/tickora-project", "crates/tickora-render", "templates/starter", "tools/console_relay", "tools/tolerance_table"]
 
 [workspace.package]
 version = "0.7.0"
 edition = "2024"
 publish = false
-rust-version = "1.88"
+rust-version = "1.96"
 
 [workspace.lints.rust]
+unknown_lints = "allow"
 unsafe_code = "forbid"
 
 [workspace.lints.clippy]

@@ -1,0 +1,177 @@
+use egui::{Context, Id, Margin, Pos2, Rect, Ui, Vec2, WidgetText};
+use egui_dock::{
+    DockState, LeafNode, Node, NodeIndex, Surface, SurfaceIndex, TabIndex, TabStyle, TabViewer,
+    Tree,
+};
+
+use crate::details::Details;
+use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
+use crate::open::OpenProject;
+use crate::outliner::Outliner;
+use crate::panel::{NOT_BUILT, Panel};
+use crate::selection::Selection;
+use crate::tools::Tools;
+use crate::view::{Desk, View};
+
+const UNPLACED: Rect = Rect {
+    min: Pos2::new(200.0, 200.0),
+    max: Pos2::new(700.0, 600.0),
+};
+
+pub struct Panels<'a> {
+    pub view: &'a mut View,
+    pub outliner: &'a mut Outliner,
+    pub details: &'a mut Details,
+    pub selection: &'a mut Selection,
+    pub tools: &'a Tools,
+    pub project: Option<&'a OpenProject>,
+}
+
+impl TabViewer for Panels<'_> {
+    type Tab = Panel;
+
+    fn id(&mut self, panel: &mut Panel) -> Id {
+        Id::unique(panel.name())
+    }
+
+    fn title(&mut self, panel: &mut Panel) -> WidgetText {
+        panel.name().into()
+    }
+
+    fn ui(&mut self, ui: &mut Ui, panel: &mut Panel) {
+        match (panel, self.project) {
+            (Panel::Viewport, Some(project)) => self.view.show(
+                ui,
+                &mut Desk {
+                    project,
+                    selection: self.selection,
+                    tools: self.tools,
+                },
+            ),
+            (Panel::Outliner, Some(project)) => self.outliner.show(ui, project, self.selection),
+            (Panel::Details, Some(project)) => {
+                let shown = self.details.show(ui, project, self.selection);
+                if !shown {
+                    words(ui, Panel::Details.empty_text());
+                }
+            }
+            (Panel::ContentBrowser, Some(_)) => words(ui, NOT_BUILT),
+            (panel, _) => words(ui, panel.empty_text()),
+        }
+    }
+
+    fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
+        (*panel == Panel::Viewport).then(|| {
+            let mut style = style.clone();
+            style.tab_body.inner_margin = Margin::ZERO;
+            style
+        })
+    }
+
+    fn scroll_bars(&self, _panel: &Panel) -> [bool; 2] {
+        [false, false]
+    }
+}
+
+fn words(ui: &mut Ui, text: &str) {
+    ui.centered_and_justified(|ui| ui.weak(text));
+}
+
+pub fn from_layout(layout: &Layout) -> DockState<Panel> {
+    let mut dock = DockState::new(Vec::new());
+    if let Some(area) = &layout.docked {
+        *dock.main_surface_mut() = tree(area);
+    }
+    for window in &layout.floating {
+        let surface = dock.add_window(Vec::new());
+        dock[surface] = tree(&window.area);
+        if let Some(state) = dock.get_window_state_mut(surface) {
+            state.set_position(Pos2::from(window.at));
+            state.set_size(Vec2::from(window.size));
+        }
+    }
+    dock
+}
+
+fn floating_place(context: &Context, surface: SurfaceIndex) -> Option<Rect> {
+    let id = Id::unique(format!("window {surface:?}"));
+    context.memory(|memory| memory.area_rect(id))
+}
+
+pub fn to_layout(context: &Context, dock: &DockState<Panel>, window: WindowPlace) -> Layout {
+    let mut docked = None;
+    let mut floating = Vec::new();
+    for (index, surface) in dock.iter_surfaces_indexed() {
+        match surface {
+            Surface::Empty => {}
+            Surface::Main(tree) => docked = area(tree, NodeIndex::root()),
+            Surface::Window(tree, _) => {
+                if let Some(area) = area(tree, NodeIndex::root()) {
+                    let place = floating_place(context, index).unwrap_or(UNPLACED);
+                    floating.push(Floating {
+                        at: place.min.round().into(),
+                        size: place.size().round().into(),
+                        area,
+                    });
+                }
+            }
+        }
+    }
+    Layout::new(window, docked, floating)
+}
+
+fn tree(area: &Area) -> Tree<Panel> {
+    let mut tree = Tree::new(area.first_panel().into_iter().collect());
+    fill(&mut tree, NodeIndex::root(), area);
+    tree
+}
+
+fn fill(tree: &mut Tree<Panel>, node: NodeIndex, area: &Area) {
+    match area {
+        Area::Tabs { panels, shown } => {
+            let mut leaf = LeafNode::new(panels.clone());
+            let active = panels.iter().position(|panel| Some(*panel) == *shown);
+            leaf.active = TabIndex(active.unwrap_or(0));
+            tree[node] = Node::Leaf(leaf);
+        }
+        Area::Split {
+            split,
+            share,
+            first,
+            second,
+        } => {
+            let Some(panel) = second.first_panel() else {
+                return fill(tree, node, first);
+            };
+            let direction = match split {
+                Split::SideBySide => egui_dock::Split::Right,
+                Split::Stacked => egui_dock::Split::Below,
+            };
+            let [one, other] = tree.split(node, direction, *share, Node::leaf(panel));
+            fill(tree, one, first);
+            fill(tree, other, second);
+        }
+    }
+}
+
+fn area(tree: &Tree<Panel>, node: NodeIndex) -> Option<Area> {
+    if node.0 >= tree.len() {
+        return None;
+    }
+    let (split, inner) = match &tree[node] {
+        Node::Empty => return None,
+        Node::Leaf(leaf) => {
+            let first = leaf.tabs.first()?;
+            return Some(Area::Tabs {
+                panels: leaf.tabs.clone(),
+                shown: Some(*leaf.tabs.get(leaf.active.0).unwrap_or(first)),
+            });
+        }
+        Node::Horizontal(inner) => (Split::SideBySide, inner),
+        Node::Vertical(inner) => (Split::Stacked, inner),
+    };
+    match (area(tree, node.left()), area(tree, node.right())) {
+        (Some(first), Some(second)) => Some(Area::split(split, inner.fraction, first, second)),
+        (one, other) => one.or(other),
+    }
+}

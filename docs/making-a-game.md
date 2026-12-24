@@ -1,6 +1,6 @@
 # Making a game
 
-This page takes you from a copy of the engine to a small horror game of your own. You need [Rust](https://rustup.rs) 1.88 or newer. On Windows that includes the Visual Studio C++ Build Tools. Changing the art and sound also needs Python; nothing else here does.
+This page takes you from a copy of the engine to a small horror game of your own. You need [Rust](https://rustup.rs) 1.96 or newer. On Windows that includes the Visual Studio C++ Build Tools. Changing the art and sound also needs Python; nothing else here does.
 
 ## 1. Create it
 

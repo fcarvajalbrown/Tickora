@@ -17,9 +17,11 @@ use crate::tone::{self, Display};
 use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
+mod blocks;
 mod cost;
 mod device;
 mod geometry;
+mod ground;
 mod pages;
 mod post;
 mod scratch;
@@ -33,6 +35,7 @@ mod window;
 
 pub use cost::FrameCost;
 pub use device::GraphicsDevice;
+pub use ground::Ground;
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
@@ -516,6 +519,7 @@ struct Frame3<'a> {
     height: u32,
     output: &'a wgpu::TextureView,
     tone: &'a TonePipeline,
+    ground: Option<&'a Ground>,
     cost: &'a mut FrameCost,
 }
 
@@ -617,14 +621,15 @@ impl ShadowPipelines {
 
 struct Draw {
     pieces: Vec<geometry::Piece>,
-    material: std::ops::Range<u64>,
+    material: blocks::Place,
     textures: wgpu::BindGroup,
     bumped: bool,
 }
 
 struct ShadowDraw {
     view: wgpu::TextureView,
-    casters: Option<(wgpu::Buffer, u32, wgpu::RenderPipeline)>,
+    casters: Vec<(wgpu::Buffer, u32)>,
+    pipeline: Option<wgpu::RenderPipeline>,
     side: u32,
 }
 
@@ -690,6 +695,7 @@ pub struct Renderer {
     tone: TonePipeline,
     air: air::AirPipeline,
     bloom: post::BloomPipelines,
+    ground: ground::GroundPipeline,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -710,6 +716,7 @@ impl Renderer {
             tone: tone_pipeline(&device, FORMAT),
             air: air::pipeline(&device, &mesh.frame_layout),
             bloom: post::bloom_pipelines(&device),
+            ground: Default::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -790,6 +797,7 @@ impl Renderer {
                 height,
                 output: &frame_view,
                 tone: &self.tone,
+                ground: None,
                 cost: &mut FrameCost::default(),
             },
             &mut |albedo, normal| {
@@ -816,6 +824,7 @@ impl Renderer {
             height,
             output,
             tone,
+            ground,
             cost,
         } = frame;
         let recording = Instant::now();
@@ -873,7 +882,7 @@ impl Renderer {
             &groups,
             view_mode == ViewMode::Wireframe,
             cost,
-        );
+        )?;
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
         for (group, pieces) in groups.iter().zip(pieces) {
             if pieces.is_empty() {
@@ -917,24 +926,22 @@ impl Renderer {
             .zip(&shadow_maps.layers)
             .enumerate()
             .map(|(layer, (spot, view))| {
-                let casters = geometry
-                    .casters(
-                        &self.device,
-                        &self.queue,
-                        layer,
-                        &spot.shadow_projection(),
-                        cost,
-                    )
-                    .map(|(buffer, count)| {
-                        let pipeline =
-                            self.mesh
-                                .shadow
-                                .get(&self.device, spot.shadow_raster_bias(), cost);
-                        (buffer, count, pipeline)
-                    });
+                let casters = geometry.casters(
+                    &self.device,
+                    &self.queue,
+                    layer,
+                    &spot.shadow_projection(),
+                    cost,
+                );
+                let pipeline = (!casters.is_empty()).then(|| {
+                    self.mesh
+                        .shadow
+                        .get(&self.device, spot.shadow_raster_bias(), cost)
+                });
                 ShadowDraw {
                     view: view.clone(),
                     casters,
+                    pipeline,
                     side: spot.shadow_resolution.side(),
                 }
             })
@@ -1004,9 +1011,10 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = match aired_view {
-            Some(_) => wgpu::StoreOp::Store,
-            None => wgpu::StoreOp::Discard,
+        let depth_store = if aired_view.is_some() || ground.is_some() {
+            wgpu::StoreOp::Store
+        } else {
+            wgpu::StoreOp::Discard
         };
         let depth_view = self
             .scratch
@@ -1014,6 +1022,7 @@ impl Renderer {
         for ShadowDraw {
             view,
             casters,
+            pipeline,
             side,
         } in &shadow_draws
         {
@@ -1033,8 +1042,10 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_viewport(0.0, 0.0, *side as f32, *side as f32, 0.0, 1.0);
-            if let Some((buffer, count, pipeline)) = casters {
+            if let Some(pipeline) = pipeline {
                 pass.set_pipeline(pipeline);
+            }
+            for (buffer, count) in casters {
                 pass.set_vertex_buffer(0, buffer.slice(..));
                 pass.draw(0..*count, 0..1);
             }
@@ -1069,12 +1080,10 @@ impl Renderer {
                 });
                 pass.set_pipeline(&passes.surfaces);
                 pass.set_bind_group(0, &frame_group, &[]);
-                if let Some(moving) = &moving {
-                    for piece in draws.iter().flat_map(|draw| &draw.pieces) {
-                        let buffer = piece.page.map_or(moving, |page| geometry.page(page));
-                        pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
-                        pass.draw(0..piece.count, 0..1);
-                    }
+                for piece in draws.iter().flat_map(|draw| &draw.pieces) {
+                    let buffer = geometry.buffer(piece.home, &moving);
+                    pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
+                    pass.draw(0..piece.count, 0..1);
                 }
             }
             let view = kept_uniforms.buffer(
@@ -1130,23 +1139,22 @@ impl Renderer {
             if let Some(group) = &open_group {
                 pass.set_bind_group(2, group, &[]);
             }
-            if let Some(moving) = &moving {
-                for draw in &draws {
-                    pass.set_pipeline(if draw.bumped {
-                        &lighting.bumped
-                    } else {
-                        pipeline
-                    });
-                    pass.set_bind_group(1, &draw.textures, &[]);
-                    pass.set_vertex_buffer(1, moving.slice(draw.material.clone()));
-                    for piece in &draw.pieces {
-                        let buffer = piece.page.map_or(moving, |page| geometry.page(page));
-                        pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
-                        if draw.bumped {
-                            pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
-                        }
-                        pass.draw(0..piece.count, 0..1);
+            for draw in &draws {
+                pass.set_pipeline(if draw.bumped {
+                    &lighting.bumped
+                } else {
+                    pipeline
+                });
+                pass.set_bind_group(1, &draw.textures, &[]);
+                let material = &draw.material;
+                pass.set_vertex_buffer(1, moving[material.block].slice(material.range.clone()));
+                for piece in &draw.pieces {
+                    let buffer = geometry.buffer(piece.home, &moving);
+                    pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
+                    if draw.bumped {
+                        pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
                     }
+                    pass.draw(0..piece.count, 0..1);
                 }
             }
         }
@@ -1218,6 +1226,22 @@ impl Renderer {
                 output,
                 &tone.pipeline,
                 &[&tone_group],
+            );
+        }
+        if let Some(ground) = ground {
+            self.ground.record(
+                &self.device,
+                &self.queue,
+                kept_uniforms,
+                cost,
+                encoder,
+                ground::GroundFrame {
+                    ground,
+                    camera,
+                    size: (width, height),
+                    output,
+                    depth: &depth_view,
+                },
             );
         }
         cost.allocations += self.scratch.allocations() - allocations_before;

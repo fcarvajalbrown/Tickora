@@ -110,7 +110,7 @@ fn submit(renderer: &Renderer, target: &mut OffscreenSurface, scene: &Scene3) {
             &scene.camera,
             ViewMode::Lit,
             &Display::default(),
-            &[],
+            None,
         )
         .unwrap();
 }

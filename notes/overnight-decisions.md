@@ -361,20 +361,40 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 
 ## Editor, for Felipe to confirm
 
-The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none of them depends on the first three choices.
+The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first three choices. Step 6 is built on egui, the recommended one, while that choice is open.
 
 | Choice | Options | Taken for now | How to undo |
 | --- | --- | --- | --- |
-| Window toolkit | egui, Slint, our own | egui, not used before step 6 | Only the crate `tickora-editor` depends on it |
-| Newer Rust (1.96) | only for the editor, for everything | only for the editor, not installed yet | Nothing to undo |
+| Window toolkit | egui, Slint, our own | egui, used since step 6 | Only the crate `tickora-editor` depends on it |
+| Newer Rust (1.96) | only for the editor, for everything | for everything, decided by Felipe | `rust-version` in `Cargo.toml` and `templates/starter/Cargo.toml`, `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh` |
 | Play | inside the editor and a separate window, always separate | both | Step 14 |
 | Level files | one per level, one per type of object (as HPL3), one per object | one per level | Rewrite the reader and writer while the format is version 0 |
 | Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
-| First level file used by | the starter, a new test room | the starter | Step 13 |
+| First levels | the starter, an empty room, both | both, decided by Felipe | Step 13 |
 | Look | chosen from pictures | asked at step 10 | |
 | New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
 | A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
 | Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
+| Panel layout | one for each person on the PC, one inside each project | one for each person, in the user's data folder: it is about the screen, not the game | `layout_path` in `crates/tickora-editor/src/lib.rs` |
+| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
+| Flying in the 3D view | Unreal's right mouse button with W, A, S, D, E and Q, or HPL's editor keys | Unreal's. First speed 3 m/s, 0.2 degrees for each count of the mouse | The numbers at the top of `crates/tickora-editor/src/flight.rs`, the keys in `steer` in `src/view.rs` |
+| Where the 3D view starts | at the player's start, from outside with everything seen, where it was last time | at the player's start, or from outside when there is none. Remembering the last place can come later | `first_camera` in `crates/tickora-editor/src/view.rs` |
+| Buttons of later steps | shown in grey, left out | Play and Stop are grey and say "Not built yet" | `toolbar` in `crates/tickora-editor/src/app.rs` |
+| Order of the rotation numbers in Details | roll, pitch, yaw as Unreal shows them; pitch, yaw, roll as in the file | roll, pitch, yaw, with the red, green and blue of their axes | `TURNS` in `crates/tickora-editor/src/details.rs` |
+| A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
+| Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
+| Closing with unsaved changes | ask, save without asking, close without asking | ask: save and leave, leave without saving, or stay | `leave` in `crates/tickora-editor/src/app.rs` |
+| Move, turn and size handles | transform-gizmo, our own | our own, because transform-gizmo brings a second copy of egui's drawing library and does not step on the grid | `Handle` in `crates/tickora-editor/src/handles.rs` |
+| Selecting several objects | one at a time, several as in Unreal | several, with Ctrl and Shift. Details changes only the last one chosen | `Selection` in `crates/tickora-editor/src/selection.rs` |
+| Snapping | on or off at the start, and which steps | on, with 10 cm, 10 degrees and 0.25 of a scale | `Default for Tools` in `crates/tickora-editor/src/tools.rs` |
+| Where a copy lands | on the first one, or beside it | one step beside it in X and Y, so it is seen. Dragging with Alt puts it where the mouse goes | `copy` in `crates/tickora-editor/src/deeds.rs` |
+| Ground grid in the 3D view | shown, hidden until asked | shown, with the button Grid. It is drawn only in the editor, and a floor at height 0 covers it | `grid` in `crates/tickora-editor/src/tools.rs`, the colours in `GRID` in `src/look.rs` |
+| Dark levels in the 3D view | start lit as the game, start unlit | start lit; the button Lit and Unreal's keys Alt+3 and Alt+4 change it | `unlit` in `crates/tickora-editor/src/tools.rs` |
+| Sizing in steps | the change goes in steps, or the result ends on a step | the change goes in steps, so a pull never goes the wrong way. A mesh smaller than one step can only grow until the step is made smaller or switched off | `Snap::resize` in `crates/tickora-editor/src/tools.rs` |
+| Narrow windows | the toolbar takes a second row and numbers go below each other, or a larger smallest window | the second row, and 640x360 stays the smallest | `tray_rows` in `crates/tickora-editor/src/app.rs`, `row` in `src/details.rs` |
+| Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
+| Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
+| Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
 
 ## Physics after steps 7 to 17
 

@@ -172,6 +172,21 @@ impl Project {
         Ok(self.now.checked_sub(1).map(|last| &self.timeline[last]))
     }
 
+    pub fn preview(&self, file: &AssetPath, edits: Vec<Edit>) -> Result<Level, LevelError> {
+        let level = self.need(file)?.clone();
+        let mut aside = Project {
+            kinds: self.kinds.clone(),
+            levels: BTreeMap::from([(file.clone(), level)]),
+            timeline: VecDeque::new(),
+            now: 0,
+            steps_kept: 0,
+        };
+        for edit in edits {
+            aside.change(Command::new(file, edit))?;
+        }
+        aside.levels.remove(file).ok_or_else(no_file)
+    }
+
     pub fn undo(&mut self) -> Option<&Step> {
         let last = self.now.checked_sub(1)?;
         let back = self.timeline[last]

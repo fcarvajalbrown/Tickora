@@ -77,7 +77,9 @@ Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image s
 
 A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a renderer on it, and its `instance`, `adapter`, `device` and `queue` can be given to another library that uses wgpu 30. It asks for the downlevel default limits, with textures as large as the card allows, so a window can be wider than `MAX_SIZE`; one picture cannot.
 
-`OffscreenSurface::view` lets another shader on the same device read the picture. `Renderer::submit3` draws like `draw3` but does not wait for the card. Work submitted to the same queue afterwards sees the finished picture. Nothing in `submit3` holds back a caller that draws faster than the card, so something else has to, such as presenting a window. On a software adapter it does wait: with two renderers in flight, WARP drew the first with the uniforms of the second.
+`OffscreenSurface::view` lets another shader on the same device read the picture. `Renderer::submit3` draws like `draw3` but does not wait for the card. Work submitted to the same queue afterwards sees the finished picture. Nothing in `submit3` holds back a caller that draws faster than the card, so something else has to, such as presenting a window. Its last argument is an optional `Ground`, a grid with axes at height 0 that meshes hide, for tools. On a software adapter it does wait: with two renderers in flight, WARP drew the first with the uniforms of the second.
+
+A scene can hold more meshes than fit in one buffer of the card. Those that stand still for 30 frames stay on the card, up to 512 MB; the others are sent each frame, up to 1,024 MB. Beyond that the call returns an error and draws nothing.
 
 ```rust
 use tickora_render::{
@@ -101,7 +103,7 @@ fn main() -> Result<(), String> {
         &scene.camera,
         ViewMode::Lit,
         &Display::default(),
-        &[],
+        None,
     )?;
     assert_eq!(picture.view().texture().width(), 320);
     Ok(())

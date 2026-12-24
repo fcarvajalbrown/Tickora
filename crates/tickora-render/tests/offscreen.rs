@@ -115,3 +115,44 @@ fn the_window_recording_matches_render3_caches_textures_and_blends_the_overlay()
     }
     assert_eq!(covered.pixel(20, 20), plain.pixel(20, 20));
 }
+
+#[test]
+fn a_resized_picture_matches_a_new_one_and_uploads_nothing_again() {
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let display = Display::default();
+    let scene = scene(solid([200, 40, 40, 255]));
+    let overlay = [PixelRect {
+        x0: 4,
+        y0: 4,
+        x1: 12,
+        y1: 9,
+        color: [255, 255, 255, 255],
+    }];
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    for (width, height) in [(SIDE, SIDE), (96, 40), (33, 70), (33, 70)] {
+        renderer
+            .resize_offscreen(&mut target, width, height)
+            .unwrap();
+        assert_eq!(target.size(), (width, height));
+        let mut fresh = renderer.offscreen(width, height).unwrap();
+        for surface in [&mut target, &mut fresh] {
+            renderer
+                .draw3(
+                    surface,
+                    &scene,
+                    &scene.camera,
+                    ViewMode::Lit,
+                    &display,
+                    &overlay,
+                )
+                .unwrap();
+        }
+        let resized = renderer.read_offscreen(&target).unwrap();
+        assert_eq!(resized, renderer.read_offscreen(&fresh).unwrap());
+        let first = (width, height) == (SIDE, SIDE);
+        assert_eq!(target.cost().textures_uploaded, u32::from(first));
+        assert_eq!(fresh.cost().textures_uploaded, 1);
+    }
+    assert!(renderer.resize_offscreen(&mut target, 0, 40).is_err());
+    assert_eq!(target.size(), (33, 70));
+}

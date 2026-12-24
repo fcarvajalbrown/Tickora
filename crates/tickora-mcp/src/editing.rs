@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{Lens, LevelView, Source, start_camera};
 use tickora_project::{
     Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Object, ObjectId, Setting, Step,
     Type, Unit, Warning,
@@ -20,7 +20,6 @@ use crate::{paths, saved};
 pub type Answer = Result<(Value, Option<Value>), String>;
 
 const WORLD: &str = "world";
-const EYE_HEIGHT_CM: f64 = 170.0;
 const PICTURE_KEYS: [&str; 10] = [
     "level",
     "location",
@@ -558,13 +557,8 @@ fn save(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 }
 
 fn viewpoint(source: Source, shot: &Shot) -> Result<PerspectiveCamera, String> {
-    let numbers = |place: [Hundredths; 3]| place.map(Hundredths::to_f64);
-    let mut objects = source.level.objects();
-    if let Some(start) = objects.find(|object| object.kind() == "start") {
-        let [x, y, z] = numbers(start.at);
-        let [pitch, yaw, roll] = numbers(start.turn);
-        let turn = Rotator::new(pitch, yaw, roll);
-        return PerspectiveCamera::new([x, y, z + EYE_HEIGHT_CM], turn, DEFAULT_FOV);
+    if let Some(camera) = start_camera(source.level) {
+        return Ok(camera);
     }
     let corner = PerspectiveCamera::new([0.0; 3], Rotator::new(-45.0, 45.0, 0.0), DEFAULT_FOV)?;
     let asked = shot.view.perspective(&corner)?;
