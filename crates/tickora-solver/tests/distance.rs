@@ -1,6 +1,6 @@
 mod common;
 
-use common::{random_raw, to_f64};
+use common::{Hash, random_raw, to_f64};
 use tickora_solver::distance::{
     CastOutput, DistanceInput, DistanceOutput, ShapeCastPairInput, ShapeProxy, Simplex,
     SimplexCache, Sweep, ToiInput, ToiOutput, ToiState, compute_proxy_aabb, get_point_support,
@@ -19,32 +19,6 @@ use tickora_solver::real::Real;
 const MOST_ROOT_ITERATIONS: i32 = 50;
 const SLOP: Real = fix!(0.005);
 const EIGHT_STEPS: Real = Real::from_raw(8);
-const FNV_OFFSET: u64 = 0xcbf29ce484222325;
-const FNV_PRIME: u64 = 0x100000001b3;
-
-struct Hash(u64);
-
-impl Hash {
-    fn new() -> Hash {
-        Hash(FNV_OFFSET)
-    }
-
-    fn bytes(&mut self, bytes: &[u8]) {
-        for &byte in bytes {
-            self.0 = (self.0 ^ byte as u64).wrapping_mul(FNV_PRIME);
-        }
-    }
-
-    fn whole(&mut self, value: i64) {
-        self.bytes(&value.to_le_bytes());
-    }
-
-    fn vector(&mut self, value: Vec3) {
-        for part in [value.x, value.y, value.z] {
-            self.whole(part.raw());
-        }
-    }
-}
 
 type Point = [f64; 3];
 

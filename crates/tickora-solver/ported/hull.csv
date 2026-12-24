@@ -117,7 +117,7 @@ hull/types::HullData::default,,,rewritten
 hull/types::HullData::to_bytes,,,same
 hull/types::HullData::to_bytes_with_hash,,,rewritten
 hull/types::convert_bytes_to_hull,,tests/lower_half.rs,rewritten
-hull/types::get_hull_edges,b3GetHullEdges,,same
+hull/types::get_hull_edges,b3GetHullEdges,tests/manifold.rs,same
 hull/types::get_hull_faces,b3GetHullFaces,,same
 hull/types::get_hull_planes,b3GetHullPlanes,tests/hull.rs,same
 hull/types::get_hull_points,b3GetHullPoints,tests/shape.rs,same

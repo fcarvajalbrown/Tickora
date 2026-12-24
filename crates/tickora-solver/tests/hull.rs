@@ -1,6 +1,6 @@
 mod common;
 
-use common::{SEED, from_f64, random_raw, to_f64};
+use common::{SEED, from_f64, random_raw, to_f64, turn};
 use std::sync::Arc;
 use tickora_solver::constants::MAX_HULL_VERTICES;
 use tickora_solver::distance::{CastOutput, make_proxy};
@@ -17,7 +17,7 @@ use tickora_solver::hull::{
     simplify_hull_2d,
 };
 use tickora_solver::math_functions::{
-    Matrix3, PI, QUAT_IDENTITY, Quat, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_X, VEC3_AXIS_Y,
+    Matrix3, PI, QUAT_IDENTITY, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_X, VEC3_AXIS_Y,
     VEC3_AXIS_Z, VEC3_ZERO, Vec2, Vec3, aabb_contains, aabb_union, add,
     compute_quat_between_unit_vectors, cross, dot, make_aabb, mul_sv, neg, normalize,
     plane_separation, rotate_vector, sub, sub_mm, transform_point,
@@ -64,11 +64,6 @@ fn box_corners(half: Vec3) -> Vec<Vec3> {
 
 fn cube_corners() -> Vec<Vec3> {
     box_corners(metres(1, 1, 1))
-}
-
-fn turn(axis: Vec3, radians: f64) -> Quat {
-    let half = 0.5 * radians;
-    Quat::new(mul_sv(from_f64(half.sin()), axis), from_f64(half.cos()))
 }
 
 #[track_caller]

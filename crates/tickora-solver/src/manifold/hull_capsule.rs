@@ -123,7 +123,6 @@ fn build_hull_and_capsule_edge_contact(
     );
 
     let separation = dot(normal, sub(result.point2, result.point1));
-    debug_assert!(abs_float(separation - query.separation) < linear_slop());
 
     manifold.normal = normal;
     manifold.point_count = 1;

@@ -470,7 +470,6 @@ fn lowest_gap_of_a_slow_ball(target_is_capsule: bool) -> Real {
 }
 
 #[test]
-#[ignore = "needs the early points of round shapes from step 18"]
 fn a_slow_ball_does_not_sink_in_through_a_kept_empty_contact() {
     assert!(lowest_gap_of_a_slow_ball(false) > -constants::linear_slop());
     assert!(lowest_gap_of_a_slow_ball(true) > -constants::linear_slop());

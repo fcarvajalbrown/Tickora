@@ -1,16 +1,13 @@
-use super::types::{
-    LocalManifold, LocalManifoldPoint, MAX_CLIP_POINTS, SeparatingAxis, SeparatingFeature,
-};
+use super::separating_axis::{arc_crossing_axis, edge_pair_sides, have_opposite_signs};
+use super::types::{LocalManifold, LocalManifoldPoint, SeparatingAxis, SeparatingFeature};
 use crate::constants::{MAX_MANIFOLD_POINTS, speculative_distance};
 use crate::core::NULL_INDEX;
 use crate::distance::get_point_support;
 use crate::geometry::Capsule;
-use crate::hull::{
-    HullData, Point2D, get_hull_edges, get_hull_planes, get_hull_points, hull_2d, simplify_hull_2d,
-};
+use crate::hull::{HullData, get_hull_planes};
 use crate::math_functions::{
-    Transform, VEC3_ZERO, Vec2, abs_float, arbitrary_perp, cross, dot, length_squared, lerp,
-    max_float, min_int, mul_sub, neg, normalize, perp, plane_separation, sub, transform_point,
+    Transform, VEC3_ZERO, abs_float, arbitrary_perp, cross, dot, dot_raw, length_squared,
+    max_float, mul_sub, neg, plane_separation, sub, transform_point,
 };
 use crate::real::Real;
 
@@ -64,45 +61,23 @@ pub(crate) fn query_edge_direction_hull_and_capsule(
     let q_a = transform_point(capsule_transform, capsule.center2);
     let e_a = sub(q_a, p_a);
 
-    let edges = get_hull_edges(hull);
-    let points = get_hull_points(hull);
-    let planes = get_hull_planes(hull);
-    let squared_tolerance = fix!(0.005) * fix!(0.005);
-
-    let mut index = 0;
-    while index < hull.edge_count {
-        let edge = &edges[index as usize];
-        let twin = &edges[(index + 1) as usize];
-        debug_assert!(edge.twin as i32 == index + 1 && twin.twin as i32 == index);
-
-        let q_b = points[twin.origin as usize];
-        let u_b = planes[edge.face as usize].normal;
-        let v_b = planes[twin.face as usize].normal;
-
-        let cba = dot(u_b, e_a);
-        let dba = dot(v_b, e_a);
-
-        if cba * dba < fix!(0.0) {
-            if max_float(cba * cba, dba * dba) < squared_tolerance * length_squared(e_a) {
-                index += 2;
-                continue;
-            }
-
-            let t = cba / (cba - dba);
-            let mut axis = lerp(u_b, v_b, t);
-            debug_assert!(length_squared(axis) > Real::ZERO);
-            axis = normalize(axis);
-            let separation = dot(axis, sub(q_a, q_b));
-
-            if separation > max_separation {
-                max_normal = axis;
-                max_separation = separation;
-                max_index_a = 0;
-                max_index_b = index;
-            }
+    for (pair, side) in edge_pair_sides(hull).enumerate() {
+        let cba = dot_raw(side.normal1, e_a);
+        let dba = dot_raw(side.normal2, e_a);
+        if !have_opposite_signs(cba, dba) {
+            continue;
         }
 
-        index += 2;
+        let Some(axis) = arc_crossing_axis(side.normal1, side.normal2, cba, dba, e_a) else {
+            continue;
+        };
+        let separation = dot(axis, sub(q_a, side.head));
+        if separation > max_separation {
+            max_normal = axis;
+            max_separation = separation;
+            max_index_a = 0;
+            max_index_b = 2 * pair as i32;
+        }
     }
 
     SeparatingAxis {
@@ -114,75 +89,9 @@ pub(crate) fn query_edge_direction_hull_and_capsule(
     }
 }
 
-const _: () = assert!(MAX_MANIFOLD_POINTS >= 4, "must be 4 or more");
+const _: () = assert!(MAX_MANIFOLD_POINTS == 4);
 
 pub(crate) fn reduce_manifold_points(
-    manifold: &mut LocalManifold,
-    capacity: i32,
-    points: &mut [LocalManifoldPoint],
-    count: i32,
-) {
-    if MAX_MANIFOLD_POINTS == 4 {
-        reduce_manifold_points_4(manifold, capacity, points, count);
-    } else {
-        reduce_manifold_points_hull(manifold, capacity, points, count);
-    }
-}
-
-fn reduce_manifold_points_hull(
-    manifold: &mut LocalManifold,
-    capacity: i32,
-    points: &mut [LocalManifoldPoint],
-    count: i32,
-) {
-    if capacity < 4 {
-        return;
-    }
-
-    debug_assert!(count as usize <= MAX_CLIP_POINTS);
-
-    let target = min_int(capacity, MAX_MANIFOLD_POINTS as i32);
-
-    if count <= target {
-        for i in 0..count {
-            manifold.points[i as usize] = points[i as usize];
-        }
-
-        manifold.point_count = count;
-        return;
-    }
-
-    let normal = manifold.normal;
-    let u = perp(normal);
-    let v = cross(normal, u);
-    let origin = points[0].point;
-
-    let mut pts = [Point2D::default(); MAX_CLIP_POINTS];
-    for i in 0..count {
-        let d = sub(points[i as usize].point, origin);
-        pts[i as usize].p = Vec2 {
-            x: dot(d, u),
-            y: dot(d, v),
-        };
-        pts[i as usize].separation = points[i as usize].separation;
-        pts[i as usize].original_index = i;
-    }
-
-    let mut hull = [Point2D::default(); 2 * MAX_CLIP_POINTS];
-    let hull_count = hull_2d(&mut pts, count, &mut hull);
-    let final_count = simplify_hull_2d(&mut hull, hull_count, target);
-    debug_assert!(0 < final_count && final_count <= target);
-
-    for i in 0..final_count {
-        let index = hull[i as usize].original_index;
-        debug_assert!(0 <= index && index < count);
-        manifold.points[i as usize] = points[index as usize];
-    }
-
-    manifold.point_count = final_count;
-}
-
-fn reduce_manifold_points_4(
     manifold: &mut LocalManifold,
     capacity: i32,
     points: &mut [LocalManifoldPoint],
@@ -239,7 +148,7 @@ fn reduce_manifold_points_4(
 
     for index in 0..count {
         let p = points[index as usize].point;
-        let d = crate::math_functions::sub(p, a);
+        let d = sub(p, a);
         let v = mul_sub(d, dot(d, normal), normal);
         let distance_squared = length_squared(v);
         let separation = max_float(fix!(0.0), -points[index as usize].separation);
@@ -265,10 +174,10 @@ fn reduce_manifold_points_4(
     best_score = tol_sqr;
     best_index = NULL_INDEX;
     let mut best_signed_area = fix!(0.0);
-    let ba = crate::math_functions::sub(b, a);
+    let ba = sub(b, a);
     for index in 0..count {
         let p = points[index as usize].point;
-        let signed_area = dot(normal, cross(ba, crate::math_functions::sub(p, a)));
+        let signed_area = dot(normal, cross(ba, sub(p, a)));
         let score = abs_float(signed_area);
         if bias * score >= best_score {
             best_score = score;
@@ -297,23 +206,9 @@ fn reduce_manifold_points_4(
     };
     for index in 0..count {
         let p = points[index as usize].point;
-        let u1 = sign * dot(normal, cross(crate::math_functions::sub(p, a), ba));
-        let u2 = sign
-            * dot(
-                normal,
-                cross(
-                    crate::math_functions::sub(p, b),
-                    crate::math_functions::sub(c, b),
-                ),
-            );
-        let u3 = sign
-            * dot(
-                normal,
-                cross(
-                    crate::math_functions::sub(p, c),
-                    crate::math_functions::sub(a, c),
-                ),
-            );
+        let u1 = sign * dot(normal, cross(sub(p, a), ba));
+        let u2 = sign * dot(normal, cross(sub(p, b), sub(c, b)));
+        let u3 = sign * dot(normal, cross(sub(p, c), sub(a, c)));
         let score = max_float(u1, max_float(u2, u3));
 
         if bias * score > best_score {

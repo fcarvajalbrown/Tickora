@@ -2,6 +2,7 @@
 
 pub mod scene;
 
+use tickora_solver::math_functions::{Quat, Vec3, mul_sv};
 use tickora_solver::real::Real;
 
 pub const SEED: u64 = 0x9E3779B97F4A7C15;
@@ -91,5 +92,37 @@ impl Worst {
             self.distance,
             self.input
         );
+    }
+}
+
+pub fn turn(axis: Vec3, radians: f64) -> Quat {
+    let half = 0.5 * radians;
+    Quat::new(mul_sv(from_f64(half.sin()), axis), from_f64(half.cos()))
+}
+
+const FNV_OFFSET: u64 = 0xcbf29ce484222325;
+const FNV_PRIME: u64 = 0x100000001b3;
+
+pub struct Hash(pub u64);
+
+impl Hash {
+    pub fn new() -> Hash {
+        Hash(FNV_OFFSET)
+    }
+
+    pub fn bytes(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.0 = (self.0 ^ byte as u64).wrapping_mul(FNV_PRIME);
+        }
+    }
+
+    pub fn whole(&mut self, value: i64) {
+        self.bytes(&value.to_le_bytes());
+    }
+
+    pub fn vector(&mut self, value: Vec3) {
+        for part in [value.x, value.y, value.z] {
+            self.whole(part.raw());
+        }
     }
 }

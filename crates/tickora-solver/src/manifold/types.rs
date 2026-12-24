@@ -109,14 +109,6 @@ pub(crate) struct SeparatingAxis {
     pub type_: SeparatingFeature,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub(crate) struct AxisQuery {
-    pub face_a: SeparatingAxis,
-    pub face_b: SeparatingAxis,
-    pub edge: SeparatingAxis,
-    pub separated_feature: SeparatingFeature,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u8)]
 pub enum SeparatingFeature {

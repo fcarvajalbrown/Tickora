@@ -156,7 +156,9 @@ pub(crate) fn clip_segment(segment: &mut [ClipVertex; 2], plane: Plane) -> i32 {
         vertex_count += 1;
     }
 
-    if distance1 * distance2 < fix!(0.0) {
+    if (distance1 < fix!(0.0) && distance2 > fix!(0.0))
+        || (distance1 > fix!(0.0) && distance2 < fix!(0.0))
+    {
         let t = distance1 / (distance1 - distance2);
         segment[vertex_count as usize].position = add(
             mul_sv(fix!(1.0) - t, vertex1.position),

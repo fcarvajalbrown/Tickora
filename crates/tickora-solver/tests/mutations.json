@@ -344,14 +344,14 @@
   {
     "name": "lower half: face support takes the nearest point",
     "file": "src/manifold/separating_axis.rs",
-    "old": "let value = bias - dot(normal, point);",
-    "new": "let value = bias + dot(normal, point);"
+    "old": "find_hull_support_vertex(hull_b, neg(plane.normal))",
+    "new": "find_hull_support_vertex(hull_b, plane.normal)"
   },
   {
     "name": "lower half: edge axis is taken from the wrong end",
     "file": "src/manifold/separating_axis.rs",
-    "old": "let t = -cba / (dba - cba);",
-    "new": "let t = cba / (dba - cba);"
+    "old": "lerp(normal1, normal2, t)",
+    "new": "lerp(normal2, normal1, t)"
   },
   {
     "name": "lower half: hull support vertex is the nearest",
@@ -2212,5 +2212,173 @@
     "file": "src/math_functions/quat.rs",
     "old": "pub fn nlerp(mut q1: Quat, q2: Quat, alpha: Real) -> Quat {\n",
     "new": "pub fn nlerp(mut q1: Quat, q2: Quat, alpha: Real) -> Quat {\n    debug_assert!((fix!(0.0)..=fix!(1.0)).contains(&alpha));\n"
+  },
+  {
+    "name": "step 18: balls give no point before they touch",
+    "file": "src/manifold/spheres.rs",
+    "old": "let total_radius = sphere_a.radius + sphere_b.radius;\n    let max_distance = total_radius + speculative_distance();",
+    "new": "let total_radius = sphere_a.radius + sphere_b.radius;\n    let max_distance = total_radius;"
+  },
+  {
+    "name": "step 18: a capsule and a ball give no point before they touch",
+    "file": "src/manifold/spheres.rs",
+    "old": "let total_radius = sphere_b.radius + capsule_a.radius;\n    let max_distance = total_radius + speculative_distance();",
+    "new": "let total_radius = sphere_b.radius + capsule_a.radius;\n    let max_distance = total_radius;"
+  },
+  {
+    "name": "step 18: the reach of round shapes is compared after rounding",
+    "file": "src/manifold/spheres.rs",
+    "old": "    let distance = distance.raw() as i128;\n    dot_raw(offset, offset) > distance * distance",
+    "new": "    dot(offset, offset) > distance * distance"
+  },
+  {
+    "name": "step 18: round shapes a step apart count as at one place",
+    "file": "src/manifold/spheres.rs",
+    "old": "    let mut normal = Vec3 {\n        x: fix!(0.0),\n        y: fix!(1.0),\n        z: fix!(0.0),\n    };\n    let distance = length(offset);\n    if distance > Real::ZERO {\n        normal = mul_sv(fix!(1.0) / distance, offset);\n    }\n\n    let point = mul_sv(\n        fix!(0.5),\n        mul_sub(",
+    "new": "    let mut normal = Vec3 {\n        x: fix!(0.0),\n        y: fix!(1.0),\n        z: fix!(0.0),\n    };\n    let distance = length(offset);\n    if distance * distance > Real::ZERO {\n        normal = mul_sv(fix!(1.0) / distance, offset);\n    }\n\n    let point = mul_sv(\n        fix!(0.5),\n        mul_sub("
+  },
+  {
+    "name": "step 18: a ball beside a face keeps the normal of the closest points",
+    "file": "src/manifold/spheres.rs",
+    "old": "        if is_on_face {",
+    "new": "        if false && is_on_face {"
+  },
+  {
+    "name": "step 18: a ball near a face must be over it to the last step",
+    "file": "src/manifold/spheres.rs",
+    "old": "<= fix!(2.0) * Real::EPSILON",
+    "new": "<= Real::ZERO"
+  },
+  {
+    "name": "step 18: a ball at the edge of a face takes the face",
+    "file": "src/manifold/spheres.rs",
+    "old": "        if is_on_face {",
+    "new": "        if is_on_face || true {"
+  },
+  {
+    "name": "step 18: a crossing by a few steps is lost",
+    "file": "src/manifold/clip.rs",
+    "old": "(distance1 < fix!(0.0) && distance2 > fix!(0.0))\n        || (distance1 > fix!(0.0) && distance2 < fix!(0.0))",
+    "new": "distance1 * distance2 < fix!(0.0)"
+  },
+  {
+    "name": "step 18: arcs cross after rounding",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "    a != 0 && b != 0 && (a ^ b) < 0",
+    "new": "    real_from_dot_raw(a) * real_from_dot_raw(b) < fix!(0.0)"
+  },
+  {
+    "name": "step 18: edges of the far side count",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "|| (cba ^ bdc) < 0",
+    "new": "|| (cba ^ bdc) >= 0"
+  },
+  {
+    "name": "step 18: almost parallel edges give an axis",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "        < squared_tolerance * length_squared(edge)",
+    "new": "        < fix!(0.0) * length_squared(edge)"
+  },
+  {
+    "name": "step 18: the parallel limit does not grow with the edge",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "        < squared_tolerance * length_squared(edge)",
+    "new": "        < squared_tolerance"
+  },
+  {
+    "name": "step 18: the crossing is found from rounded products",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "Real::from_raw(div_shifted(dot1, FRACTION_BITS, dot1 - dot2))",
+    "new": "rounded1 / (rounded1 - rounded2)"
+  },
+  {
+    "name": "step 18: the edge normal points from B to A",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "best.normal = neg(axis);",
+    "new": "best.normal = axis;"
+  },
+  {
+    "name": "step 18: the last of equal edge pairs wins",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "if separation > best.separation {",
+    "new": "if separation >= best.separation {"
+  },
+  {
+    "name": "step 18: the last of equal faces wins",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "if separation > max_face_separation {",
+    "new": "if separation >= max_face_separation {"
+  },
+  {
+    "name": "step 18: the faces of B are searched from the wrong side",
+    "file": "src/manifold/separating_axis.rs",
+    "old": "query_face_directions(hull_b, hull_a, invert_transform(transform_b_to_a))",
+    "new": "query_face_directions(hull_b, hull_a, transform_b_to_a)"
+  },
+  {
+    "name": "step 18: equal faces make A the reference",
+    "file": "src/manifold/hulls.rs",
+    "old": "if face_query_a.separation > face_query_b.separation {",
+    "new": "if face_query_a.separation >= face_query_b.separation {"
+  },
+  {
+    "name": "step 18: any better edge replaces the face",
+    "file": "src/manifold/hulls.rs",
+    "old": "edge_query.separation > clip_separation + slop",
+    "new": "edge_query.separation > clip_separation"
+  },
+  {
+    "name": "step 18: an edge replaces only an empty face contact",
+    "file": "src/manifold/hulls.rs",
+    "old": "manifold.point_count == 0 || edge_query.separation > clip_separation + slop",
+    "new": "manifold.point_count == 0"
+  },
+  {
+    "name": "step 18: an empty face contact ends the search",
+    "file": "src/manifold/hulls.rs",
+    "old": "manifold.point_count == 0 || edge_query.separation > clip_separation + slop",
+    "new": "manifold.point_count > 0 && edge_query.separation > clip_separation + slop"
+  },
+  {
+    "name": "step 18: a kept edge pair is used after any move",
+    "file": "src/manifold/hulls.rs",
+    "old": "                if touching && abs_float(cache.separation - local_cache.separation) < slop {\n                    return;",
+    "new": "                if touching {\n                    return;"
+  },
+  {
+    "name": "step 18: a kept edge pair is marked as a hit",
+    "file": "src/manifold/hulls.rs",
+    "old": "                if separation > speculative {\n                    return;",
+    "new": "                if separation > speculative {\n                    cache.hit = 1;\n                    return;"
+  },
+  {
+    "name": "step 18: a gap forgets its axis",
+    "file": "src/manifold/hulls.rs",
+    "old": "        *cache = cache_of(&edge_query);\n",
+    "new": ""
+  },
+  {
+    "name": "step 18: a capsule crosses edges after rounding",
+    "file": "src/manifold/sat.rs",
+    "old": "        let cba = dot_raw(side.normal1, e_a);\n        let dba = dot_raw(side.normal2, e_a);",
+    "new": "        let cba = (dot(side.normal1, e_a).raw() as i128) << 16;\n        let dba = (dot(side.normal2, e_a).raw() as i128) << 16;"
+  },
+  {
+    "name": "step 18: a capsule takes the edge at any gain",
+    "file": "src/manifold/hull_capsule.rs",
+    "old": "edge_separation > face_separation + linear_slop",
+    "new": "edge_separation > face_separation"
+  },
+  {
+    "name": "step 18: a capsule takes the edge only without a face",
+    "file": "src/manifold/hull_capsule.rs",
+    "old": "manifold.point_count == 0 || edge_separation > face_separation + linear_slop",
+    "new": "manifold.point_count == 0"
+  },
+  {
+    "name": "step 18: parallel capsules give one point",
+    "file": "src/manifold/capsules.rs",
+    "old": "if length_squared(axis) < alpha_tol_sqr {",
+    "new": "if length_squared(axis) < fix!(0.0) {"
   }
 ]
