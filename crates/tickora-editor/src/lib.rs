@@ -8,6 +8,7 @@ mod dock;
 pub mod fields;
 pub mod flight;
 pub mod handles;
+mod icons;
 pub mod layout;
 pub mod look;
 pub mod open;
@@ -30,11 +31,13 @@ use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::layout::{LayoutFile, WindowPlace};
+use crate::look::ThemeFile;
 use crate::open::OpenProject;
 
 pub const TITLE: &str = "Tickora Editor";
 const APP_ID: &str = "tickora-editor";
 const LAYOUT_FILE: &str = "editor-layout.json";
+const THEME_FILE: &str = "editor-theme.json";
 pub const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
 const ICON: &[u8] = include_bytes!("../../../assets/brand/icon-192.png");
 
@@ -42,13 +45,21 @@ pub fn layout_path() -> PathBuf {
     tickora_app::data::folder("editor").join(LAYOUT_FILE)
 }
 
-pub fn run(layout: LayoutFile, project: Option<OpenProject>) -> Result<(), String> {
+pub fn theme_path() -> PathBuf {
+    tickora_app::data::folder("editor").join(THEME_FILE)
+}
+
+pub fn run(
+    layout: LayoutFile,
+    theme: ThemeFile,
+    project: Option<OpenProject>,
+) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let options = window_options(&graphics, layout.window())?;
     eframe::run_native(
         TITLE,
         options,
-        Box::new(|creation| {
+        Box::new(move |creation| {
             let panels = creation
                 .wgpu_render_state
                 .clone()
@@ -58,6 +69,7 @@ pub fn run(layout: LayoutFile, project: Option<OpenProject>) -> Result<(), Strin
                     device: graphics,
                     panels,
                 })
+                .with_theme(&theme)
                 .with_project(project);
             Ok(Box::new(app))
         }),

@@ -5,7 +5,7 @@ mod common;
 use std::process::{Command, Output};
 
 use common::Folder;
-use tickora_editor::look;
+use tickora_editor::look::Look;
 use tickora_render::Image;
 
 fn editor(words: &[&str], folder: &Folder) -> Output {
@@ -32,8 +32,8 @@ fn the_program_draws_the_same_picture_twice_and_opens_no_window() {
     assert!(one == std::fs::read(folder.file("two.png")).unwrap());
     let image = Image::from_png(&one).unwrap();
     assert_eq!((image.width, image.height), (1920, 1080));
-    assert_eq!(pixel(&image, 700, 200), look::PANEL);
-    assert_eq!(pixel(&image, 1700, 10), look::RECESS);
+    assert_eq!(pixel(&image, 700, 200), Look::default().colors.panel);
+    assert_eq!(pixel(&image, 1700, 10), Look::default().colors.bar);
     let white = |x: std::ops::Range<u32>, y: std::ops::Range<u32>| {
         x.flat_map(|x| y.clone().map(move |y| (x, y)))
             .filter(|(x, y)| image.pixel(*x, *y)[0] > 150)
@@ -71,6 +71,10 @@ fn wrong_words_are_refused_before_a_window_could_open() {
         &["--from", "0,0,0,0,0"],
         &["--picture", "a.png", "--from", "0,0,0,0"],
         &["--size", "10x10"],
+        &["--scale", "2"],
+        &["--picture", "a.png", "--scale", "0"],
+        &["--picture", "a.png", "--scale", "NaN"],
+        &["--picture", "a.png", "--theme", "rust"],
         &["--picture", "a.png", "--size", "10"],
         &["cellar", "--select", "world"],
         &["--picture", "a.png", "--select", "Not An Id"],
@@ -105,10 +109,11 @@ fn the_program_draws_a_project_and_refuses_a_folder_without_one() {
     let done = editor(&chosen.split(' ').collect::<Vec<_>>(), &folder);
     assert!(done.status.success(), "{done:?}");
     let chosen = Image::from_png(&std::fs::read(folder.file("d.png")).unwrap()).unwrap();
+    let chosen_row = Look::default().colors.chosen_row;
     let marked = |image: &Image| {
         (770..960)
             .flat_map(|x| (90..260).map(move |y| (x, y)))
-            .filter(|(x, y)| pixel(image, *x, *y) == look::ACCENT)
+            .filter(|(x, y)| pixel(image, *x, *y) == chosen_row)
             .count()
     };
     assert!(marked(&chosen) > 1000 && marked(&image) == 0);

@@ -246,18 +246,30 @@ fn every_tool_can_be_reached_in_the_smallest_window() {
             .get_by_role_and_label(Role::Toolbar, "Toolbar")
             .rect();
         let names = [
-            "Save", "Undo", "Redo", "Move", "Turn", "Size", "World", "Lit", "Grid", "Icons",
-            "Play", "Stop",
+            "Save",
+            "Undo",
+            "Redo",
+            "Move",
+            "Turn",
+            "Size",
+            "World",
+            "Lit",
+            "Grid",
+            "Icons",
+            "Play",
+            "Stop",
+            "Move in steps",
+            "Turn in steps",
+            "Size in steps",
         ];
         let mut places: Vec<Rect> = names
             .iter()
             .map(|name| harness.get_by_role_and_label(Role::Button, name).rect())
             .collect();
-        for role in [Role::ComboBox, Role::CheckBox] {
-            let boxes: Vec<Rect> = harness.get_all_by_role(role).map(|it| it.rect()).collect();
-            assert_eq!(boxes.len(), 3);
-            places.extend(boxes);
-        }
+        let boxes = harness.get_all_by_role(Role::ComboBox);
+        let boxes: Vec<Rect> = boxes.map(|it| it.rect()).collect();
+        assert_eq!(boxes.len(), 3);
+        places.extend(boxes);
         let inside = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, height)).intersect(toolbar);
         for (at, place) in places.iter().enumerate() {
             assert!(inside.contains_rect(*place), "{width}: {at} at {place:?}");
@@ -268,6 +280,6 @@ fn every_tool_can_be_reached_in_the_smallest_window() {
                     .all(|other| !other.shrink(1.0).intersects(*place))
             );
         }
-        assert_eq!(toolbar.height() > 41.0, width < 1000.0);
+        assert_eq!(toolbar.height() > 41.0, width < 700.0);
     }
 }

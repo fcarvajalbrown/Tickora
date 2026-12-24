@@ -1,6 +1,6 @@
-use egui::{Button, ComboBox, Key, Ui};
+use egui::{Button, ComboBox, Key, Response, Ui};
 
-use crate::look;
+use crate::{icons, look};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tool {
@@ -92,6 +92,14 @@ impl Tool {
         }
     }
 
+    pub(crate) fn icon(self) -> &'static str {
+        match self {
+            Tool::Move => icons::MOVE,
+            Tool::Turn => icons::TURN,
+            Tool::Size => icons::SIZE,
+        }
+    }
+
     pub fn key(self) -> Key {
         match self {
             Tool::Move => Key::W,
@@ -107,40 +115,64 @@ impl Tools {
             Group::Handles => self.handles(ui),
             Group::Axes => self.axes(ui),
             Group::Steps => {
-                steps(ui, "Move in steps", " cm", &PLACE_STEPS, &mut self.place);
-                steps(ui, "Turn in steps", "\u{b0}", &ANGLE_STEPS, &mut self.angle);
-                steps(ui, "Size in steps", "\u{d7}", &SCALE_STEPS, &mut self.scale);
+                steps(
+                    ui,
+                    (icons::PLACE_STEPS, "Move in steps"),
+                    " cm",
+                    &PLACE_STEPS,
+                    &mut self.place,
+                );
+                steps(
+                    ui,
+                    (icons::ANGLE_STEPS, "Turn in steps"),
+                    "\u{b0}",
+                    &ANGLE_STEPS,
+                    &mut self.angle,
+                );
+                steps(
+                    ui,
+                    (icons::SCALE_STEPS, "Size in steps"),
+                    "\u{d7}",
+                    &SCALE_STEPS,
+                    &mut self.scale,
+                );
             }
             Group::Shown => self.shown(ui),
         }
     }
 
     fn shown(&mut self, ui: &mut Ui) {
-        let (now, about) = if self.unlit {
+        let (icon, now, about) = if self.unlit {
             (
+                icons::UNLIT,
                 "Unlit",
                 "Drawn without lights. Show it as the game does (Alt+4)",
             )
         } else {
             (
+                icons::LIT,
                 "Lit",
                 "Drawn as the game does. Show it without lights (Alt+3)",
             )
         };
-        if ui.button(now).on_hover_text(about).clicked() {
+        let button = ui.button((icons::text(icon, look::of(ui.ctx()).sizes.icon), now));
+        icons::name(ui, &button, now);
+        if button.on_hover_text(about).clicked() {
             self.unlit = !self.unlit;
         }
-        ui.toggle_value(&mut self.grid, "Grid")
+        toggle(ui, &mut self.grid, icons::GRID, "Grid")
             .on_hover_text("Show the ground at height 0 with a line for each metre");
-        ui.toggle_value(&mut self.icons, "Icons")
+        toggle(ui, &mut self.icons, icons::MARKS, "Icons")
             .on_hover_text("Show lights, areas and other objects without a model (G)");
     }
 
     fn handles(&mut self, ui: &mut Ui) {
         for tool in Tool::ALL {
-            let button = Button::selectable(self.tool == tool, tool.name());
+            let button = icons::button(ui, tool.icon()).selected(self.tool == tool);
+            let button = ui.add(button.frame_when_inactive(self.tool == tool));
+            icons::name(ui, &button, tool.name());
             let about = format!("{} ({})", tool.name(), tool.key().name());
-            if ui.add(button).on_hover_text(about).clicked() {
+            if button.on_hover_text(about).clicked() {
                 self.tool = tool;
             }
         }
@@ -152,19 +184,22 @@ impl Tools {
         } else {
             self.axes
         };
-        let (now, other, about) = match axes {
+        let (icon, now, other, about) = match axes {
             Axes::World => (
+                icons::WORLD,
                 "World",
                 Axes::Object,
                 "The handles follow the axes of the world",
             ),
             Axes::Object => (
+                icons::OBJECT,
                 "Object",
                 Axes::World,
                 "The handles follow the axes of the object",
             ),
         };
-        let button = ui.add_enabled(self.tool != Tool::Size, Button::new(now));
+        let button = ui.add_enabled(self.tool != Tool::Size, icons::button(ui, icon));
+        icons::name(ui, &button, now);
         let button = button.on_disabled_hover_text("The size always follows the object");
         if button.on_hover_text(about).clicked() {
             self.axes = other;
@@ -172,8 +207,24 @@ impl Tools {
     }
 }
 
-fn steps(ui: &mut Ui, name: &str, unit: &str, choices: &[f64], snap: &mut Snap) {
-    ui.checkbox(&mut snap.on, "").on_hover_text(name);
+fn toggle(ui: &mut Ui, on: &mut bool, icon: &str, name: &str) -> Response {
+    let look = look::of(ui.ctx());
+    let mut sign = icons::text(icon, look.sizes.icon);
+    if *on {
+        sign = sign.color(look.colors.switched_on);
+    }
+    let button = ui.add(Button::new(sign).frame_when_inactive(*on));
+    ui.ctx()
+        .accesskit_node_builder(button.id, |node| node.set_toggled((*on).into()));
+    icons::name(ui, &button, name);
+    if button.clicked() {
+        *on = !*on;
+    }
+    button
+}
+
+fn steps(ui: &mut Ui, (icon, name): (&str, &str), unit: &str, choices: &[f64], snap: &mut Snap) {
+    toggle(ui, &mut snap.on, icon, name).on_hover_text(name);
     let text = |step: f64| {
         if unit == "\u{d7}" {
             format!("{unit}{step}")
@@ -182,7 +233,7 @@ fn steps(ui: &mut Ui, name: &str, unit: &str, choices: &[f64], snap: &mut Snap) 
         }
     };
     let list = ComboBox::from_id_salt(name)
-        .width(look::STEP_WIDTH)
+        .width(look::of(ui.ctx()).sizes.step_width)
         .selected_text(text(snap.step));
     let shown = list.show_ui(ui, |ui| {
         for step in choices {

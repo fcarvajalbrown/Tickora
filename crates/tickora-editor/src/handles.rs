@@ -1,4 +1,4 @@
-use egui::{Color32, Painter, Pos2, Shape, Stroke, Vec2, vec2};
+use egui::{Painter, Pos2, Shape, Stroke, Vec2, vec2};
 use tickora_level::Ray;
 use tickora_level::ray::{along, dot, minus};
 use tickora_project::{Edit, Field, Hundredths, Kinds, Object, Value};
@@ -6,26 +6,21 @@ use tickora_render::Rotator;
 use tickora_render::math::Vec3;
 
 use crate::fields::dragged;
-use crate::look;
+use crate::look::{self, HandleSizes};
 use crate::sight::Sight;
 use crate::tools::{Axes, Tool, Tools};
 
-const LENGTH: f32 = 90.0;
 const PLANE_FROM: f64 = 0.22;
 const PLANE_TO: f64 = 0.42;
-const REACH: f32 = 7.0;
 const OVER_A_PLANE: f32 = 4.0;
 const SHORTEST: f32 = 14.0;
 const FLATTEST: f64 = 0.12;
 const RING_STEPS: usize = 64;
 const BEHIND: f64 = -0.25;
-const MIDDLE: f32 = 7.0;
-const TIP: f32 = 13.0;
 const FARTHEST_CM: f64 = 1e6;
 const SMALLEST_FACTOR: f64 = 0.001;
 const RING_PLANES: [[usize; 2]; 3] = [[2, 1], [0, 2], [0, 1]];
 const WORLD: [Vec3; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-const COLORS: [Color32; 3] = [look::FIRST_HANDLE, look::SECOND_HANDLE, look::THIRD_HANDLE];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grip {
@@ -51,6 +46,7 @@ pub struct Handle {
     pub tool: Tool,
     of_world: bool,
     sides: bool,
+    sizes: HandleSizes,
 }
 
 struct Part {
@@ -125,7 +121,12 @@ fn inside(at: Pos2, corners: &[Pos2]) -> bool {
 }
 
 impl Handle {
-    pub fn of(objects: &[&Object], tools: &Tools, kinds: &Kinds) -> Option<Handle> {
+    pub fn of(
+        objects: &[&Object],
+        tools: &Tools,
+        kinds: &Kinds,
+        sizes: HandleSizes,
+    ) -> Option<Handle> {
         let main = objects.last()?;
         let mut handle = Handle {
             origin: place(main),
@@ -133,6 +134,7 @@ impl Handle {
             tool: tools.tool,
             of_world: tools.axes == Axes::World && tools.tool != Tool::Size,
             sides: false,
+            sizes,
         };
         if !handle.of_world {
             handle.axes = axes(main);
@@ -165,7 +167,7 @@ impl Handle {
     }
 
     fn ring(&self, sight: &Sight, ring: usize, whole: bool) -> Vec<(f64, Option<Pos2>)> {
-        let Some(radius) = sight.centimetres(self.origin, LENGTH) else {
+        let Some(radius) = sight.centimetres(self.origin, self.sizes.length) else {
             return Vec::new();
         };
         let to_eye = minus(sight.lens.camera.location, self.origin);
@@ -182,7 +184,7 @@ impl Handle {
     }
 
     fn arm(&self, sight: &Sight, axis: usize) -> Option<[Pos2; 2]> {
-        let length = sight.centimetres(self.origin, LENGTH)?;
+        let length = sight.centimetres(self.origin, self.sizes.length)?;
         let end = along(self.origin, self.axes[axis], length);
         let arm = [sight.point(self.origin)?, sight.point(end)?];
         (arm[0].distance(arm[1]) >= SHORTEST).then_some(arm)
@@ -199,8 +201,8 @@ impl Handle {
                     parts.extend(self.plane(sight, axis));
                     parts.extend(self.arm(sight, axis).map(|[from, to]| {
                         let way = (to - from).normalized();
-                        let side = way.rot90() * TIP * 0.4;
-                        let neck = to - way * TIP;
+                        let side = way.rot90() * self.sizes.tip * 0.4;
+                        let neck = to - way * self.sizes.tip;
                         Part {
                             grip: Grip::Axis(axis),
                             line: vec![from, neck],
@@ -225,7 +227,7 @@ impl Handle {
                         Grip::Whole
                     },
                     line: vec![from, to],
-                    fill: square(to, MIDDLE * 0.7),
+                    fill: square(to, self.sizes.middle * 0.7),
                 })),
             }
         }
@@ -233,7 +235,7 @@ impl Handle {
             parts.push(Part {
                 grip: Grip::Whole,
                 line: Vec::new(),
-                fill: square(middle, MIDDLE),
+                fill: square(middle, self.sizes.middle),
             });
         }
         parts
@@ -245,7 +247,7 @@ impl Handle {
         if facing.abs() < FLATTEST {
             return None;
         }
-        let length = sight.centimetres(self.origin, LENGTH)?;
+        let length = sight.centimetres(self.origin, self.sizes.length)?;
         let [one, other] = [(axis + 1) % 3, (axis + 2) % 3].map(|axis| self.axes[axis]);
         let corners = [
             (PLANE_FROM, PLANE_FROM),
@@ -278,13 +280,16 @@ impl Handle {
                 let flat = matches!(part.grip, Grip::Plane(_));
                 off = off.min(if flat { OVER_A_PLANE } else { 0.0 });
             }
-            (off <= REACH).then_some((off, part.grip))
+            (off <= self.sizes.reach).then_some((off, part.grip))
         });
         near.min_by(|one, other| one.0.total_cmp(&other.0))
             .map(|(_, grip)| grip)
     }
 
     pub fn draw(&self, sight: &Sight, painter: &Painter, hot: Option<Grip>, held: bool) {
+        let look = look::of(painter.ctx());
+        let colors = look.handle_colors();
+        let edge_color = look.colors.handle_edge;
         let held = hot.filter(|_| held);
         for part in self.parts(sight, held) {
             let lit = hot == Some(part.grip);
@@ -292,24 +297,21 @@ impl Handle {
                 continue;
             }
             let color = match part.grip {
-                _ if lit => look::HELD_HANDLE,
-                Grip::Axis(axis) | Grip::Plane(axis) | Grip::Ring(axis) => COLORS[axis],
-                Grip::Whole => look::TEXT,
+                _ if lit => look.colors.held_handle,
+                Grip::Axis(axis) | Grip::Plane(axis) | Grip::Ring(axis) => colors[axis],
+                Grip::Whole => look.colors.text,
             };
             let flat = matches!(part.grip, Grip::Plane(_));
             if part.line.len() > 1 {
-                let under = Stroke::new(look::HANDLE_LINE + 2.0, look::HANDLE_EDGE);
+                let under = Stroke::new(self.sizes.line + 2.0, edge_color);
                 painter.add(Shape::line(part.line.clone(), under));
-                painter.add(Shape::line(
-                    part.line,
-                    Stroke::new(look::HANDLE_LINE, color),
-                ));
+                painter.add(Shape::line(part.line, Stroke::new(self.sizes.line, color)));
             }
             if part.fill.len() > 2 {
                 let (fill, edge) = if flat {
                     (color.gamma_multiply(0.35), color)
                 } else {
-                    (color, look::HANDLE_EDGE)
+                    (color, edge_color)
                 };
                 painter.add(Shape::convex_polygon(
                     part.fill,
@@ -346,7 +348,7 @@ impl Handle {
             }
             (Tool::Turn, Grip::Ring(ring)) => {
                 let way = self.tangent(sight, ring, from)?;
-                let degrees = f64::from((to - from).dot(way) / LENGTH).to_degrees();
+                let degrees = f64::from((to - from).dot(way) / self.sizes.length).to_degrees();
                 let degrees = tools.angle.round(degrees);
                 Some(Motion::Spin { ring, degrees })
             }
@@ -356,12 +358,12 @@ impl Handle {
             }
             (Tool::Size, Grip::Whole) => {
                 let out = from - sight.point(self.origin)?;
-                let way = if out.length() > MIDDLE * 2.0 {
+                let way = if out.length() > self.sizes.middle * 2.0 {
                     out.normalized()
                 } else {
                     vec2(1.0, -1.0).normalized()
                 };
-                let factor = 1.0 + f64::from((to - from).dot(way) / LENGTH);
+                let factor = 1.0 + f64::from((to - from).dot(way) / self.sizes.length);
                 Some(Motion::Grow(factor.max(SMALLEST_FACTOR)))
             }
             _ => None,
@@ -386,7 +388,7 @@ impl Handle {
     }
 
     fn tangent(&self, sight: &Sight, ring: usize, near: Pos2) -> Option<Vec2> {
-        let radius = sight.centimetres(self.origin, LENGTH)?;
+        let radius = sight.centimetres(self.origin, self.sizes.length)?;
         let points = self.ring(sight, ring, false);
         let seen = points
             .iter()
@@ -398,7 +400,7 @@ impl Handle {
         let way = |angle: f64| {
             let [before, after] =
                 [-0.01, 0.01].map(|step| sight.point(self.ring_point(ring, angle + step, radius)));
-            Some((after? - before?) / (0.02 * LENGTH))
+            Some((after? - before?) / (0.02 * self.sizes.length))
         };
         let here = way(angle)?;
         if f64::from(here.length()) > FLATTEST {

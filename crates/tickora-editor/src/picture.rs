@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use egui::epaint::ClippedShape;
 use egui::mutex::RwLock;
-use egui::{Context, Event, Pos2, RawInput, Rect, Shape, Vec2, ViewportId, ViewportOutput};
+use egui::{
+    Color32, Context, Event, FontId, Pos2, RawInput, Rect, Shape, Vec2, ViewportEvent, ViewportId,
+    ViewportOutput,
+};
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
@@ -10,6 +13,7 @@ use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::fields::Target;
 use crate::layout::LayoutFile;
+use crate::look::ThemeFile;
 use crate::open::OpenProject;
 use crate::tools::Tools;
 
@@ -24,22 +28,36 @@ pub struct Screenless {
     graphics: Graphics,
     size: (u32, u32),
     frames: u32,
+    closing: bool,
     shapes: Vec<ClippedShape>,
 }
 
-pub fn picture(
-    graphics: &GraphicsDevice,
-    layout: LayoutFile,
-    project: Option<OpenProject>,
-    camera: Option<PerspectiveCamera>,
-    selected: Option<Target>,
-    tools: Tools,
-    size: (u32, u32),
-) -> Result<Image, String> {
-    let mut screenless = Screenless::new(graphics, layout, project, size)?;
-    screenless.app_mut().select(selected);
-    *screenless.app_mut().tools_mut() = tools;
-    if let Some(camera) = camera {
+pub struct Wanted {
+    pub layout: LayoutFile,
+    pub theme: ThemeFile,
+    pub project: Option<OpenProject>,
+    pub camera: Option<PerspectiveCamera>,
+    pub selected: Option<Target>,
+    pub tools: Tools,
+    pub size: (u32, u32),
+    pub scale: f32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ShownText {
+    pub text: String,
+    pub place: Rect,
+    pub color: Color32,
+    pub font: FontId,
+}
+
+pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, String> {
+    let mut screenless = Screenless::new(graphics, wanted.layout, wanted.project, wanted.size)?
+        .with_theme(&wanted.theme);
+    screenless.set_scale(wanted.scale);
+    screenless.app_mut().select(wanted.selected);
+    *screenless.app_mut().tools_mut() = wanted.tools;
+    if let Some(camera) = wanted.camera {
         screenless.app_mut().view_mut().stand_at(camera);
     }
     for _ in 0..FRAMES {
@@ -90,8 +108,14 @@ impl Screenless {
             graphics,
             size,
             frames: 0,
+            closing: false,
             shapes: Vec::new(),
         })
+    }
+
+    pub fn with_theme(mut self, theme: &ThemeFile) -> Screenless {
+        self.app = self.app.with_theme(theme);
+        self
     }
 
     pub fn app(&self) -> &EditorApp {
@@ -106,6 +130,10 @@ impl Screenless {
         self.size = size;
     }
 
+    pub fn ask_to_close(&mut self) {
+        self.closing = true;
+    }
+
     pub fn set_scale(&self, pixels_per_point: f32) {
         self.context.set_pixels_per_point(pixels_per_point);
     }
@@ -113,7 +141,7 @@ impl Screenless {
     pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
         let (width, height) = self.size;
         let scale = self.context.pixels_per_point();
-        let input = RawInput {
+        let mut input = RawInput {
             screen_rect: Some(Rect::from_min_size(
                 Pos2::ZERO,
                 Vec2::new(width as f32, height as f32) / scale,
@@ -124,6 +152,10 @@ impl Screenless {
             events,
             ..RawInput::default()
         };
+        if std::mem::take(&mut self.closing) {
+            let window = input.viewports.entry(ViewportId::ROOT).or_default();
+            window.events.push(ViewportEvent::Close);
+        }
         self.frames += 1;
         let app = &mut self.app;
         let mut output = self.context.run_ui(input, |ui| app.show(ui));
@@ -146,6 +178,40 @@ impl Screenless {
 
     pub fn picture(&self) -> Result<Image, String> {
         read_back(&self.graphics.device, &self.paint())
+    }
+
+    pub fn texts(&self) -> Vec<ShownText> {
+        fn read(shape: &Shape, inside: Rect, texts: &mut Vec<ShownText>) {
+            match shape {
+                Shape::Rect(cover) if cover.fill != Color32::TRANSPARENT => {
+                    let cover = cover.rect.intersect(inside);
+                    texts.retain(|text| !cover.contains(text.place.center()));
+                }
+                Shape::Vec(shapes) => shapes.iter().for_each(|shape| read(shape, inside, texts)),
+                Shape::Text(text) => {
+                    for section in &text.galley.job.sections {
+                        let own = match section.format.color {
+                            Color32::PLACEHOLDER => text.fallback_color,
+                            color => color,
+                        };
+                        let color = text.override_text_color.unwrap_or(own);
+                        texts.push(ShownText {
+                            text: text.galley.text().to_string(),
+                            place: text.visual_bounding_rect().intersect(inside),
+                            color: color.gamma_multiply(text.opacity_factor),
+                            font: section.format.font_id.clone(),
+                        });
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut texts = Vec::new();
+        for clipped in &self.shapes {
+            read(&clipped.shape, clipped.clip_rect, &mut texts);
+        }
+        texts.retain(|text| text.place.is_positive() && !text.text.trim().is_empty());
+        texts
     }
 
     pub fn cut_texts(&self) -> Vec<String> {

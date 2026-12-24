@@ -7,12 +7,12 @@ use egui::{
 use tickora_project::{Kinds, Level, Object, ObjectId};
 
 use crate::fields::{Target, folder_parts, shown_name, title};
+use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
 
 const TYPE_SHARE: f32 = 0.36;
-const ARROW_SPACE: f32 = 16.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
@@ -30,6 +30,7 @@ pub enum Row {
         name: String,
         id: ObjectId,
         kind: String,
+        icon: &'static str,
         known: bool,
     },
 }
@@ -82,6 +83,7 @@ impl<'a> Branch<'a> {
             name: shown_name(object).to_string(),
             id: object.id().clone(),
             kind: title(object.kind()),
+            icon: icons::of_kind(object.kind()),
             known: kinds.get(object.kind()).is_some(),
         }));
     }
@@ -124,9 +126,13 @@ impl Outliner {
         let Some(level) = project.level() else {
             return;
         };
+        let look = look::of(ui.ctx());
         let search = ui.add(
             TextEdit::singleline(&mut self.search)
                 .hint_text("Search")
+                .prefix(
+                    icons::text(icons::SEARCH, look.sizes.small_icon).color(look.colors.quiet_text),
+                )
                 .margin(Margin::symmetric(6, 3))
                 .desired_width(f32::INFINITY),
         );
@@ -145,6 +151,7 @@ impl Outliner {
             self.made_for = Some(wanted);
         }
         header(ui);
+        let row_height = look.sizes.row;
         let all = level.objects().len();
         let chosen = selection.objects(level).count();
         let look_for = look_for.and_then(|target| {
@@ -157,11 +164,11 @@ impl Outliner {
         ScrollArea::vertical()
             .auto_shrink(false)
             .max_height((ui.available_height() - footer).max(0.0))
-            .show_rows(ui, look::ROW_HEIGHT, self.rows.len(), |ui, seen| {
+            .show_rows(ui, row_height, self.rows.len(), |ui, seen| {
                 if let Some(row) = look_for {
-                    let below = (row as f32 - seen.start as f32) * look::ROW_HEIGHT;
+                    let below = (row as f32 - seen.start as f32) * row_height;
                     let top = ui.max_rect().left_top() + vec2(0.0, below);
-                    let size = vec2(1.0, look::ROW_HEIGHT);
+                    let size = vec2(1.0, row_height);
                     ui.scroll_to_rect(Rect::from_min_size(top, size), None);
                 }
                 for row in &self.rows[seen] {
@@ -252,13 +259,19 @@ impl Row {
 }
 
 fn header(ui: &mut Ui) {
-    let size = vec2(ui.available_width(), look::ROW_HEIGHT);
+    let look = look::of(ui.ctx());
+    let size = vec2(ui.available_width(), look.sizes.row);
     let (place, _) = ui.allocate_exact_size(size, Sense::hover());
     ui.painter()
-        .rect_filled(place, egui::CornerRadius::ZERO, look::RAISED);
+        .rect_filled(place, egui::CornerRadius::ZERO, look.colors.heading);
     let (name, kind) = columns(place);
-    write(ui, name.shrink2(vec2(6.0, 0.0)), "Name", look::TEXT);
-    write(ui, kind, "Type", look::TEXT);
+    write(
+        ui,
+        name.shrink2(vec2(look.sizes.between_wide, 0.0)),
+        "Name",
+        look.colors.text,
+    );
+    write(ui, kind, "Type", look.colors.text);
 }
 
 fn columns(place: Rect) -> (Rect, Rect) {
@@ -277,49 +290,75 @@ fn write(ui: &Ui, place: Rect, text: &str, color: egui::Color32) {
 }
 
 fn show_row(ui: &mut Ui, row: &Row, selected: bool) -> Response {
-    let size = vec2(ui.available_width(), look::ROW_HEIGHT);
+    let look = look::of(ui.ctx());
+    let (colors, sizes) = (&look.colors, &look.sizes);
+    let size = vec2(ui.available_width(), sizes.row);
     let (_, place) = ui.allocate_space(size);
     let response = ui.interact(
         place,
         egui::Id::unique(("outliner", row_key(row))),
         Sense::click(),
     );
-    let (depth, name, kind, open) = match row {
-        Row::World { name } => (0, name, "World", None),
+    let (depth, name, kind, open, icon) = match row {
+        Row::World { name } => (0, name, "World", None, icons::WORLD),
         Row::Folder {
             depth, name, open, ..
-        } => (*depth, name, "Folder", Some(*open)),
+        } => {
+            let icon = if *open {
+                icons::OPEN_FOLDER
+            } else {
+                icons::FOLDER
+            };
+            (*depth, name, "Folder", Some(*open), icon)
+        }
         Row::Object {
-            depth, name, kind, ..
-        } => (*depth, name, kind.as_str(), None),
+            depth,
+            name,
+            kind,
+            icon,
+            ..
+        } => (*depth, name, kind.as_str(), None, *icon),
     };
     let square = egui::CornerRadius::ZERO;
     if selected {
-        ui.painter().rect_filled(place, square, look::ACCENT);
+        ui.painter().rect_filled(place, square, colors.chosen_row);
     } else if response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(place, square, look::RAISED);
+        ui.painter().rect_filled(place, square, colors.raised);
     }
     let (left, right) = columns(place);
-    let indent = left.left() + 6.0 + depth as f32 * look::INDENT;
+    let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(left));
+    let indent = left.left() + sizes.between_wide + depth as f32 * sizes.indent;
     if let Some(open) = open {
-        look::arrow(ui, egui::pos2(indent + 4.0, place.center().y), open);
+        let arrow = if open { icons::OPEN } else { icons::CLOSED };
+        icons::draw(
+            &painter,
+            egui::pos2(indent + sizes.indent / 2.0, place.center().y),
+            sizes.small_icon - 2.0,
+            arrow,
+            colors.text,
+        );
     }
     let bright = if selected {
-        look::BRIGHT_TEXT
+        colors.on_chosen_row
     } else {
-        look::TEXT
+        colors.text
     };
     let unknown = matches!(row, Row::Object { known: false, .. });
     let quiet = match (selected, unknown) {
-        (true, _) => look::BRIGHT_TEXT,
+        (true, _) => colors.on_chosen_row,
         (false, true) => ui.visuals().warn_fg_color,
-        (false, false) => look::QUIET_TEXT,
+        (false, false) if response.hovered() || response.has_focus() => colors.text,
+        (false, false) => colors.quiet_text,
     };
-    let start = if open.is_some() {
-        indent + ARROW_SPACE
-    } else {
-        indent
-    };
+    let start = indent + sizes.indent + sizes.between_high;
+    icons::draw(
+        &painter,
+        egui::pos2(start + sizes.small_icon / 2.0, place.center().y),
+        sizes.small_icon,
+        icon,
+        quiet,
+    );
+    let start = start + sizes.small_icon + sizes.between_wide;
     write(ui, left.with_min_x(start), name, bright);
     write(ui, right, kind, quiet);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));

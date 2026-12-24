@@ -10,6 +10,7 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tickora_editor::fields::Target;
 use tickora_editor::handles::{Grip, Handle};
 use tickora_editor::layout::LayoutFile;
+use tickora_editor::look::Look;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
 use tickora_editor::picture::Screenless;
@@ -207,7 +208,7 @@ impl Desk {
         let object = self.object(id);
         let app = self.editor.app();
         let kinds = self.project().project().kinds();
-        Handle::of(&[&object], app.tools(), kinds).unwrap()
+        Handle::of(&[&object], app.tools(), kinds, Look::default().handles).unwrap()
     }
 
     fn along(&self, id: &str, axis: usize, distance: f64) -> Pos2 {

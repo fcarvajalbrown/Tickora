@@ -13,7 +13,7 @@ use egui::{
 };
 use tickora_core::path::AssetPath;
 use tickora_editor::layout::{Layout, LayoutFile};
-use tickora_editor::look;
+use tickora_editor::look::Look;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
 use tickora_editor::picture::Screenless;
@@ -161,7 +161,7 @@ impl Desk {
         let seen = self.seen(scale);
         let expected = self.expected((seen.width, seen.height));
         let last = seen.width - 1;
-        let gap = look::GAP.to_array();
+        let gap = Look::default().colors.gap.to_array();
         let seam = scale.fract() > 0.0 && (0..seen.height).all(|y| seen.pixel(last, y) == gap);
         let differ = (0..seen.height)
             .flat_map(|y| (0..seen.width - u32::from(seam)).map(move |x| (x, y)))

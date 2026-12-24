@@ -11,8 +11,9 @@ use crate::deeds::{self, Deed};
 use crate::details::Details;
 use crate::dock::{self, Panels};
 use crate::fields::Target;
+use crate::icons;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
-use crate::look;
+use crate::look::{self, ThemeFile};
 use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
@@ -78,6 +79,7 @@ pub struct EditorApp {
     dock: DockState<Panel>,
     window: WindowPlace,
     file: LayoutFile,
+    theme_problem: Option<String>,
     seen: Layout,
     changed_at: f64,
     view: View,
@@ -93,7 +95,7 @@ pub struct EditorApp {
 
 impl EditorApp {
     pub fn new(context: &Context, file: LayoutFile) -> EditorApp {
-        look::apply(context);
+        ThemeFile::default().look().clone().apply(context);
         let layout = file.kept().clone();
         EditorApp {
             context: context.clone(),
@@ -101,6 +103,7 @@ impl EditorApp {
             window: layout.window,
             seen: layout,
             file,
+            theme_problem: None,
             changed_at: 0.0,
             view: View::default(),
             outliner: Outliner::default(),
@@ -116,6 +119,12 @@ impl EditorApp {
 
     pub fn with_graphics(mut self, graphics: Graphics) -> EditorApp {
         self.view = View::with_graphics(graphics);
+        self
+    }
+
+    pub fn with_theme(mut self, theme: &ThemeFile) -> EditorApp {
+        theme.look().clone().apply(&self.context);
+        self.theme_problem = theme.problem().map(str::to_string);
         self
     }
 
@@ -200,7 +209,7 @@ impl EditorApp {
             self.act(act);
         }
         self.status(ui);
-        let style = look::dock(ui.style());
+        let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
         DockArea::new(&mut self.dock)
             .style(style)
@@ -397,11 +406,12 @@ impl EditorApp {
         };
         let keys = ui.ctx().format_shortcut(&keys);
         let can = self.can(act);
-        let mut button = Button::new(name(act));
-        if in_menu {
-            button = button.shortcut_text(keys.clone());
-        }
+        let button = match icon(act).filter(|_| !in_menu) {
+            Some(icon) => icons::button(ui, icon),
+            None => Button::new(name(act)).shortcut_text(keys.clone()),
+        };
         let response = ui.add_enabled(can.is_ok(), button);
+        icons::name(ui, &response, name(act));
         match can {
             Ok(about) => response.on_hover_text(format!("{about} ({keys})")),
             Err(reason) => response.on_disabled_hover_text(reason),
@@ -411,10 +421,11 @@ impl EditorApp {
 
     fn menus(&mut self, ui: &mut Ui) -> Option<Act> {
         let mut chosen = None;
+        let look = look::of(ui.ctx());
         Bar::top("menus")
-            .exact_size(look::MENU_HEIGHT)
+            .exact_size(look.sizes.menu)
             .show_separator_line(false)
-            .frame(look::bar(look::RECESS))
+            .frame(look.bar(look.colors.bar))
             .show(ui, |ui| {
                 MenuBar::new().ui(ui, |ui| {
                     ui.menu_button("File", |ui| {
@@ -466,7 +477,7 @@ impl EditorApp {
         }
         let mut next = Leaving::Asking;
         let asked = Modal::new(Id::unique("leaving")).show(context, |ui| {
-            ui.set_width(look::QUESTION_WIDTH);
+            ui.set_width(look::of(ui.ctx()).sizes.question);
             ui.strong("Save the changes before leaving?");
             ui.label("Without saving, they are lost.");
             ui.add_space(8.0);
@@ -492,7 +503,7 @@ impl EditorApp {
         }
     }
 
-    fn tray_rows(&self, room: f32) -> Vec<Vec<usize>> {
+    fn tray_rows(&self, room: f32, between: f32) -> Vec<Vec<usize>> {
         let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
         let mut left = room;
         for (tray, width) in self.tray_widths.iter().enumerate() {
@@ -500,7 +511,7 @@ impl EditorApp {
                 rows.push(Vec::new());
                 left = room;
             }
-            left -= width + look::BETWEEN_TRAYS;
+            left -= width + between;
             rows.last_mut().expect("there is a row").push(tray);
         }
         rows
@@ -515,9 +526,10 @@ impl EditorApp {
                 &[]
             }
             Tray::Play => {
-                for name in ["Play", "Stop"] {
-                    ui.add_enabled(false, Button::new(name))
-                        .on_disabled_hover_text(NOT_BUILT);
+                for (icon, name) in [(icons::PLAY, "Play"), (icons::STOP, "Stop")] {
+                    let button = ui.add_enabled(false, icons::button(ui, icon));
+                    icons::name(ui, &button, name);
+                    button.on_disabled_hover_text(format!("{name}: {NOT_BUILT}"));
                 }
                 &[]
             }
@@ -533,11 +545,13 @@ impl EditorApp {
 
     fn toolbar(&mut self, ui: &mut Ui) -> Option<Act> {
         let mut pressed = None;
-        let bar = look::bar(look::PANEL);
-        let rows = self.tray_rows(ui.available_width() - bar.inner_margin.sum().x);
+        let look = look::of(ui.ctx());
+        let (height, between) = (look.sizes.toolbar, look.sizes.between_trays);
+        let bar = look.bar(look.colors.panel);
+        let rows = self.tray_rows(ui.available_width() - bar.inner_margin.sum().x, between);
         let widths = self.tray_widths;
         Bar::top("toolbar")
-            .exact_size(look::TOOLBAR_HEIGHT * rows.len() as f32)
+            .exact_size(height * rows.len() as f32)
             .show_separator_line(false)
             .frame(bar)
             .show(ui, |ui| {
@@ -553,26 +567,24 @@ impl EditorApp {
                     });
                 });
                 for (at, row) in rows.iter().enumerate() {
-                    let top = place.top() + look::TOOLBAR_HEIGHT * at as f32;
+                    let top = place.top() + height * at as f32;
                     let mut left = place.left();
                     for (nth, tray) in row.iter().enumerate() {
                         if nth > 0 {
-                            let middle = left - look::BETWEEN_TRAYS / 2.0;
+                            let middle = left - between / 2.0;
                             let line = ui.visuals().widgets.noninteractive.bg_stroke;
-                            let ends = (top + 8.0)..=(top + look::TOOLBAR_HEIGHT - 8.0);
+                            let ends = (top + 8.0)..=(top + height - 8.0);
                             ui.painter().vline(middle, ends, line);
                         }
-                        let room = Rect::from_min_size(
-                            pos2(left, top),
-                            vec2(f32::INFINITY, look::TOOLBAR_HEIGHT),
-                        );
+                        let room =
+                            Rect::from_min_size(pos2(left, top), vec2(f32::INFINITY, height));
                         let flow = Flow::left_to_right(Align::Center);
                         let builder = UiBuilder::new().id_salt(tray).max_rect(room).layout(flow);
                         let mut inside = ui.new_child(builder);
                         pressed = self.tray(&mut inside, TRAYS[*tray]).or(pressed);
                         let width = inside.min_rect().width().ceil();
                         self.tray_widths[*tray] = width;
-                        left += width + look::BETWEEN_TRAYS;
+                        left += width + between;
                     }
                 }
             });
@@ -583,7 +595,7 @@ impl EditorApp {
         Bar::top("seam")
             .exact_size(1.0)
             .show_separator_line(false)
-            .frame(Frame::new().fill(look::GAP))
+            .frame(Frame::new().fill(look.colors.gap))
             .show(ui, |_| {});
         pressed
     }
@@ -607,34 +619,35 @@ impl EditorApp {
     }
 
     fn status(&self, ui: &mut Ui) {
+        let look = look::of(ui.ctx());
         Bar::bottom("status")
-            .exact_size(look::STATUS_HEIGHT)
+            .exact_size(look.sizes.status)
             .show_separator_line(false)
-            .frame(look::bar(look::RECESS))
+            .frame(look.bar(look.colors.bar))
             .show(ui, |ui| {
                 ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
                     let warn = ui.visuals().warn_fg_color;
                     let mut warnings = self.warnings();
-                    match (self.message(warn), self.file.problem()) {
-                        (Some(message), problem) => {
-                            warnings.extend(problem.map(str::to_string));
-                            ui.label(message);
-                        }
-                        (None, Some(problem)) => {
-                            ui.colored_label(warn, problem);
-                        }
-                        (None, None) if warnings.is_empty() => {
-                            ui.weak("Ready");
-                        }
-                        (None, None) => {}
+                    let mut problems = [self.theme_problem.as_deref(), self.file.problem()]
+                        .into_iter()
+                        .flatten();
+                    if let Some(message) = self.message(warn) {
+                        ui.label(message);
+                    } else if let Some(problem) = problems.next() {
+                        ui.colored_label(warn, problem);
+                    } else if warnings.is_empty() {
+                        ui.weak("Ready");
                     }
+                    warnings.extend(problems.map(str::to_string));
                     if !warnings.is_empty() {
                         let count = match warnings.len() {
                             1 => "1 warning".to_string(),
                             count => format!("{count} warnings"),
                         };
-                        ui.colored_label(warn, count)
-                            .on_hover_text(warnings.join("\n"));
+                        let sign = icons::text(icons::WARNING, look.sizes.small_icon);
+                        ui.label(sign.color(warn));
+                        let shown = ui.colored_label(warn, count);
+                        shown.on_hover_text(warnings.join("\n"));
                     }
                 });
             });
@@ -707,6 +720,15 @@ fn name(act: Act) -> &'static str {
         Act::Copy => "Copy",
         Act::Delete => "Delete",
         Act::Drop => "Drop to Floor",
+    }
+}
+
+fn icon(act: Act) -> Option<&'static str> {
+    match act {
+        Act::Save => Some(icons::SAVE),
+        Act::Undo => Some(icons::UNDO),
+        Act::Redo => Some(icons::REDO),
+        Act::Copy | Act::Delete | Act::Drop => None,
     }
 }
 

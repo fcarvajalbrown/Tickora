@@ -6,7 +6,7 @@ use egui::{
 use tickora_level::{Lens, LevelView, start_camera};
 use tickora_project::{Edit, Object, ObjectId, Warning};
 use tickora_render::camera::DEFAULT_FOV;
-use tickora_render::{PerspectiveCamera, Rotator, ViewMode};
+use tickora_render::{Ground, PerspectiveCamera, Rotator, ViewMode};
 
 use crate::canvas::{Canvas, Graphics};
 use crate::deeds::{self, Deed};
@@ -208,7 +208,8 @@ impl View {
             self.fly = first_camera(project, pixels).map(FlyCamera::new);
         }
         self.steer(ui, &response);
-        self.look(project, desk.tools, pixels);
+        let ground = desk.tools.grid.then(|| look::of(ui.ctx()).ground());
+        self.look(project, desk.tools, pixels, ground);
         match (&self.problem, &self.canvas) {
             (Some(problem), _) => {
                 let text = format!("The level cannot be drawn: {problem}");
@@ -225,7 +226,13 @@ impl View {
         }
     }
 
-    fn look(&mut self, project: &OpenProject, tools: &Tools, pixels: (u32, u32)) {
+    fn look(
+        &mut self,
+        project: &OpenProject,
+        tools: &Tools,
+        pixels: (u32, u32),
+        ground: Option<Ground>,
+    ) {
         let Some(camera) = self.camera() else {
             return;
         };
@@ -243,10 +250,15 @@ impl View {
         self.looked = Some(wanted);
         self.level = None;
         self.icons.clear();
-        self.problem = self.draw(project, wanted).err();
+        self.problem = self.draw(project, wanted, ground).err();
     }
 
-    fn draw(&mut self, project: &OpenProject, wanted: Looked) -> Result<(), String> {
+    fn draw(
+        &mut self,
+        project: &OpenProject,
+        wanted: Looked,
+        ground: Option<Ground>,
+    ) -> Result<(), String> {
         let source = project.source().ok_or("it is no longer in the project")?;
         if self.canvas.is_none() {
             let graphics = self.graphics.as_ref().ok_or("there is no graphics card")?;
@@ -259,8 +271,7 @@ impl View {
             } else {
                 ViewMode::Lit
             };
-            let ground = wanted.grid.then_some(&look::GRID);
-            let level = canvas.draw(source, wanted.camera, view_mode, ground)?;
+            let level = canvas.draw(source, wanted.camera, view_mode, ground.as_ref())?;
             self.icons = overlay::icons(&level);
             self.level = Some(level);
             self.pictures += 1;
@@ -323,6 +334,7 @@ impl View {
         let (Some(sight), Some(source)) = (self.sight(), project.source()) else {
             return;
         };
+        let look = look::of(ui.ctx());
         let kinds = project.project().kinds();
         self.keep_dragging(ui, &sight, desk);
         let mut hot = self.drag.as_ref().map(|drag| drag.grip);
@@ -332,7 +344,7 @@ impl View {
         let objects: Vec<&Object> = desk.selection.objects(source.level).collect();
         let handle = match &self.drag {
             Some(drag) => Some(drag.handle.moved(drag.motion)),
-            None => Handle::of(&objects, desk.tools, kinds),
+            None => Handle::of(&objects, desk.tools, kinds, look.handles),
         };
         let painter = ui.painter().with_clip_rect(sight.place);
         if desk.tools.grid {
@@ -342,7 +354,13 @@ impl View {
             let text = "This level is empty";
             let font = TextStyle::Body.resolve(ui.style());
             let at = sight.place.center();
-            painter.text(at, Align2::CENTER_CENTER, text, font, look::QUIET_TEXT);
+            painter.text(
+                at,
+                Align2::CENTER_CENTER,
+                text,
+                font,
+                look.colors.quiet_text,
+            );
         }
         if desk.tools.icons {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
@@ -403,7 +421,7 @@ impl View {
         let kinds = project.project().kinds();
         let objects = deeds::chosen(desk.selection, level);
         let borrowed: Vec<&Object> = objects.iter().collect();
-        let handle = Handle::of(&borrowed, desk.tools, kinds);
+        let handle = Handle::of(&borrowed, desk.tools, kinds, look::of(ui.ctx()).handles);
         let grip_at = |at: Pos2| {
             let handle = handle.as_ref()?;
             Some((*handle, handle.grip_at(sight, at)?))

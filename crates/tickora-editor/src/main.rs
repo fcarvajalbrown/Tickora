@@ -3,8 +3,9 @@ use std::process::ExitCode;
 
 use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
+use tickora_editor::look::ThemeFile;
 use tickora_editor::open::OpenProject;
-use tickora_editor::picture::picture;
+use tickora_editor::picture::{Wanted, picture};
 use tickora_editor::tools::{Tool, Tools};
 use tickora_project::ObjectId;
 use tickora_render::camera::DEFAULT_FOV;
@@ -14,6 +15,7 @@ const HELP: &str = "\
 tickora-editor [PROJECT] opens the editor, with the project in the folder PROJECT.
 
   --layout FILE    read and keep the layout of the panels in FILE
+  --theme NAME     the colours and sizes: canary, ash, iron or a .json file
   --picture FILE   write a PNG of the editor to FILE and open no window
   --from X,Y,Z,PITCH,YAW
                    where the 3D view of that picture stands, in centimetres and degrees
@@ -21,21 +23,26 @@ tickora-editor [PROJECT] opens the editor, with the project in the folder PROJEC
   --tool NAME      the handles in that picture: move, turn or size
   --unlit          draw the level in that picture without lights
   --size WxH       size of that picture, 1920x1080 when left out
+  --scale N        points of that picture are N pixels wide, as on a display with that
+                   scale, 1 when left out
   --version        print the version
   --help           print this text
 ";
 const PICTURE_SIZE: (u32, u32) = (1920, 1080);
+const SCALES: std::ops::RangeInclusive<f32> = 0.5..=4.0;
 
 #[derive(Default)]
 struct Options {
     project: Option<PathBuf>,
     layout: Option<PathBuf>,
+    theme: Option<ThemeFile>,
     picture: Option<PathBuf>,
     from: Option<PerspectiveCamera>,
     select: Option<Target>,
     tool: Option<Tool>,
     unlit: bool,
     size: Option<(u32, u32)>,
+    scale: Option<f32>,
 }
 
 fn main() -> ExitCode {
@@ -73,11 +80,13 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         let mut value = || words.next().ok_or(format!("{word} needs a value"));
         match word.as_str() {
             "--layout" => options.layout = Some(value()?.into()),
+            "--theme" => options.theme = Some(ThemeFile::named(&value()?)?),
             "--picture" => options.picture = Some(value()?.into()),
             "--from" => options.from = Some(read_camera(&value()?)?),
             "--select" => options.select = Some(read_target(&value()?)?),
             "--tool" => options.tool = Some(read_tool(&value()?)?),
             "--unlit" => options.unlit = true,
+            "--scale" => options.scale = Some(read_scale(&value()?)?),
             "--size" => options.size = Some(read_size(&value()?)?),
             _ if word.starts_with('-') || options.project.is_some() => {
                 return Err(format!("{word:?} is not an option"));
@@ -86,12 +95,14 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         }
     }
     let of_a_picture = options.size.is_some()
+        || options.scale.is_some()
         || options.from.is_some()
         || options.select.is_some()
         || options.tool.is_some()
         || options.unlit;
     if of_a_picture && options.picture.is_none() {
-        return Err("--size, --from, --select, --tool and --unlit go with --picture".to_string());
+        let words = "--size, --scale, --from, --select, --tool and --unlit";
+        return Err(format!("{words} go with --picture"));
     }
     Ok(options)
 }
@@ -136,6 +147,17 @@ fn read_size(text: &str) -> Result<(u32, u32), String> {
         .ok_or(format!("{text:?} is not a size such as 1920x1080"))
 }
 
+fn read_scale(text: &str) -> Result<f32, String> {
+    text.parse()
+        .ok()
+        .filter(|scale| SCALES.contains(scale))
+        .ok_or(format!(
+            "{text:?} is not a scale from {} to {}",
+            SCALES.start(),
+            SCALES.end()
+        ))
+}
+
 fn start(options: Options) -> Result<(), String> {
     let project = options
         .project
@@ -143,7 +165,10 @@ fn start(options: Options) -> Result<(), String> {
         .transpose()?;
     let Some(file) = options.picture else {
         let path = options.layout.unwrap_or_else(tickora_editor::layout_path);
-        return tickora_editor::run(LayoutFile::open(&path), project);
+        let theme = options
+            .theme
+            .unwrap_or_else(|| ThemeFile::open_if_there(&tickora_editor::theme_path()));
+        return tickora_editor::run(LayoutFile::open(&path), theme, project);
     };
     let layout = match options.layout {
         Some(path) => LayoutFile::open(&path).read_only(),
@@ -152,7 +177,6 @@ fn start(options: Options) -> Result<(), String> {
     if let Some(target) = &options.select {
         check_target(target, project.as_ref())?;
     }
-    let (width, height) = options.size.unwrap_or(PICTURE_SIZE);
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let tools = Tools {
         tool: options.tool.unwrap_or(Tool::Move),
@@ -161,12 +185,16 @@ fn start(options: Options) -> Result<(), String> {
     };
     let image = picture(
         &graphics,
-        layout,
-        project,
-        options.from,
-        options.select,
-        tools,
-        (width, height),
+        Wanted {
+            layout,
+            theme: options.theme.unwrap_or_default(),
+            project,
+            camera: options.from,
+            selected: options.select,
+            tools,
+            size: options.size.unwrap_or(PICTURE_SIZE),
+            scale: options.scale.unwrap_or(1.0),
+        },
     )?;
     std::fs::write(&file, image.to_png()?)
         .map_err(|error| format!("{} cannot be written: {error}", file.display()))
