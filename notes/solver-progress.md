@@ -84,7 +84,44 @@ Rows of `ported/` for steps 7, 8 and 18, without the 16 rows of the triangle fil
 
 **44 % say `rewritten`, over the limit of a third.** `docs/design/physics.md` says to stop here and ask Felipe about porting `fixed3d` from the C instead.
 
-To read the number: `rewritten` means that the text differs from the Rust source it was imported from, not that it differs from the C. The convex contact rows were rewritten to follow the C. 35 of the 103 are storage and not arithmetic (see "Steps 7 to 17 joined"), and 50 have no C function of their own. The seven stored results of the C compared in these three steps all match. No C was run.
+To read the number: `rewritten` means that the text differs from the Rust source it was imported from, not that it differs from the C. The convex contact rows were rewritten to follow the C. 35 of the 103 are storage and not arithmetic (see "Steps 7 to 17 joined"), and 50 have no C function of their own. The seven stored results of the C compared in these three steps all match. The C was run after this count; see "Compared with the C".
+
+## Compared with the C
+
+`tools/compare_box3d` runs the frozen C and the solver on the same seeded inputs and compares raw whole numbers. The C was built with gcc 16.2.0 on Windows, `-O2`, its SIMD code as it is by default; the solver in release.
+
+| Suite | Cases a seed | Seeds | Differ |
+| --- | --- | --- | --- |
+| Distance, shape cast | 60,000 each | 1, 2 | 0 |
+| Time of impact | 30,000 | 1, 2 | 0 |
+| Hulls | 30,000 | 1, 2 | 0; 12 stop the C, see below |
+| Convex contacts | 120,000 | 1, 2 | 0 |
+| Triangle contacts | 60,000 | 1, 2, 3 | 0, after the corrections below |
+| Making level meshes and height fields | 3,000 | 1, 2, 3 | 0 |
+| Worlds of boxes, balls, capsules, mixed | 400 each | 1, 2, 3 | 0 |
+| Worlds with joints, seven kinds and the filter | 2,000 | 1, 2, 3 | 0 |
+| Worlds on meshes, on height fields | 400 each | 1, 2, 3 | 0, after the corrections below |
+
+Worlds are compared at every tick by a hash of all positions, rotations, speeds, spins and sleep, and by the values at the end.
+
+**Differences found and corrected.** Before, 1,114 of 60,000 triangle cases differed, 19 of 50 worlds on meshes and 42 of 50 on height fields. All were in code taken from Rust that step 19 had still to compare:
+
+- `build_triangle_and_capsule_edge_contact` and `collide_triangle_and_capsule` took the radius off the wrong point before halving.
+- `query_triangle_and_hull_edges` and the kept edge pair of `collide_triangle_and_hull` compared rounded products. They now use exact signs and `arc_crossing_axis`, as the C does.
+- `compute_mesh_manifolds` sorted the triangles under a ball with another sort, so equally near triangles came in another order. `contact/closest_first.rs` is the sort of the C.
+- Two sign tests, in `query_triangle_and_capsule_edges` and `collide_triangle_and_sphere`, were corrected by reading. No case notices them: with the old text the 60,000 triangle cases of seed 1 are equal too.
+
+**Different on purpose.** 12 of 60,000 hull cases stop the C: ten never end and two crash. The solver gives no hull for them. The functions are named under the deliberate differences in `docs/research/physics-solver.md`.
+
+**Capsule piles.** 800 piles of 30 capsules, 600 ticks, seeds 1 and 7, in both programs: every tick is equal, and no capsule on the floor ends with its centre below 0.15 m. 2,184 and 2,078 of 24,000 end below the floor beside it and are counted as rolled off; one that fell through and then left the area would be counted there too. The scene is `capsule-piles`.
+
+**Limits.**
+
+- Windows and gcc only. Nothing here ran on Linux.
+- Not covered: rays, overlap queries, the mover, sensors, events, compounds, conveyor and per-triangle materials, changes to a body during a run, and worlds far from zero.
+- With `--debug`, seed 1, quick counts: hull cases 811, 961, 1021, 2564 and 2601 stop the solver at a check of `create_cylinder` or `create_cone`. Three of them were run with the C's asserts and stop at the same check there. `world-joints` case 72 stops only the solver, in `integrate_positions` with "dot product out of range": a joint world that flies apart. In release both give the same numbers.
+
+`tests/box3d.rs` keeps 112 cases with the results of the C and needs no compiler.
 
 ## Review of steps 1 to 3
 
@@ -143,12 +180,12 @@ Both findings were real and are fixed.
 
 ## Open
 
-- **Step 20: capsules sink into the floor or fall through it.** Step 13 counted 28 in 800 piles of 30 capsules. Its scene was not kept. A new scene of the same size shows none, with the contact code from before step 18 or after it, so the fault is neither found nor shown to be gone.
+- **Step 20: capsules sink into the floor or fall through it.** Step 13 counted 28 in 800 piles of 30 capsules. Its scene was not kept. New scenes of the same size show none, in the solver or in the C, and both agree at every tick. The fault was never reproduced.
 - **The upper box of the done check drifts** 636 steps (9.7 mm), 315 before the new contact solver. Step 18 did not change it. The test allows 655.
 - **Step 22: hulls of small props.** A cube of 4 cm or less gets no hull, a 10 cm cube no inertia; the C has the same arithmetic. See `step-8.md`.
 - **No step owns** `core`, `id`, `id_pool`, `rapidhash`, `name_cache` and `blocks`: 46 rows `unchecked`. The other `unchecked` rows are the triangle files of `manifold` (16, step 19) and the mesh files of `contact` (19, step 19).
 - **No test reaches** the restart of `shape_distance` after a failed first step.
-- **Never compared with a run of the C:** everything but the results named above.
+- **Never compared with a run of the C:** what "Compared with the C" lists as not covered.
 
 ## Checked on Windows
 
@@ -164,8 +201,9 @@ Not run after step 18: the other wrong changes, `test_port_box3d.py`, the full w
 
 - Tests: `CARGO_TARGET_DIR=C:/Projects/Tickora/target/solver bash tools/build/gnu-env.sh cargo test -j 2 -p tickora-solver --offline`
 - Tables: `python -I tools/port_box3d/port_box3d.py check`
+- Comparison with the C, about ten seconds once built, `--full` for ten times the cases: `CARGO_TARGET_DIR=C:/Projects/Tickora/target/solver C:/Projects/Tickora/.venv/Scripts/python.exe -I tools/compare_box3d/compare_box3d.py`
 - Wrong changes, resumes when run again, `--only <text>` for some of them: `bash tools/build/gnu-env.sh C:/Projects/Tickora/.venv/Scripts/python.exe -I tools/mutation_check/mutation_check.py crates/tickora-solver --copy C:/Projects/Tickora/target/mutation_check`
 
 ## Next step
 
-Stop: the first check of the port is over its limit. Felipe decides whether to go on with this port or to port `fixed3d` from the C instead. If this port goes on, the next step is 19: the triangle files of `manifold` and the mesh files of `contact`, first action `collide_triangle_and_sphere` in `manifold/triangle.rs` beside `triangle_manifold.c`, with the triangle tests of `test_manifold.c`.
+Stop: the first check of the port is over its limit. Felipe decides whether to go on with this port or to port `fixed3d` from the C instead. If this port goes on, the next step is 19: the triangle files of `manifold` and the mesh files of `contact`, first action `collide_triangle_and_sphere` in `manifold/triangle.rs` beside `triangle_manifold.c`, with the triangle tests of `test_manifold.c`. The results of those files already equal the C in the cases of `tools/compare_box3d`; their rows stay `unchecked` until step 19 has read them all.

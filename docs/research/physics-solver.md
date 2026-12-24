@@ -134,6 +134,7 @@ Where Tickora differs from `fixed3d` on purpose:
 
 - **Move event of a body put to sleep.** The C keeps the place of the event after the list was emptied or filled again, and then writes to old memory or marks another body. `try_sleep_island` marks the event only when it is there and carries the id of the body.
 - **Debug checks in time of impact.** The C stops a debug build when two edges end parallel, and when a rounded time falls just outside 0 to 1. Both happen with ordinary turning boxes. Here parallel edges give a separation of zero, which is what the release build works out, and `lerp` and `nlerp` take any time. Release results do not change.
+- **Hulls that meet themselves.** On a few point clouds, about 1 in 5,000 of those in `tools/compare_box3d`, the C never ends or crashes while it merges faces. `b3HullBuilder_MergeFaces` repeats a merge that fails in `b3HullBuilder_ConnectFaces` for ever; the crashes are in `b3NewellPlane` and `b3HullBuilder_ConnectEdges`. Here such a cloud gives no hull.
 
 ### Build order
 

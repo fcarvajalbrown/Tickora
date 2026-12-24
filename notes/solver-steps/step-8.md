@@ -19,7 +19,7 @@ Files: `src/hull/`, `ported/hull.csv`, `tests/hull.rs`, and the wrong changes na
 ## Different on purpose
 
 - **A broken hull gives none instead of a crash.** Where the C only asserts that the edges fit together (`b3NewellPlane`, `b3HullBuilder_ConnectEdges`, `b3HullBuilder_ConnectFaces`, fewer than 3 horizon edges), the build fails here, in debug and release alike. Before this, 1,264 of 300,000 random thin clouds stopped the program. No hull of the C is lost by it as far as measured: with the asserts on (debug) and off (release) the same 71,371 clouds gave a hull.
-- **Merging stops once the build has failed.** By reading, the C would repeat the same failed merge for ever; without the stop, the tests here run into the two minute limit.
+- **Merging stops once the build has failed.** The C repeats the same failed merge for ever in `b3HullBuilder_MergeFaces`, seen with `tools/compare_box3d`; without the stop, the tests here run into the two minute limit.
 - The checks of volume, area and radius that the C makes only with validation on are not asserted; the function already returns failure for them.
 - `b3HullBuilder_IsConsistent` and `b3CheckConsistency`, debug checks in the C, are not ported. `is_valid_hull` checks the finished hull.
 - The hull database is a list with shared pointers where the C has a hash map with counts. Removing works only while nothing but shapes holds the pointer.

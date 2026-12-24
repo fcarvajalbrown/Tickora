@@ -97,7 +97,7 @@ Two crates and not one, because the port must stay comparable with its source wh
 
 ## How each step is proved
 
-Nothing in C is run. `fixed3d` keeps its expected results in its tests, so the port is held against those:
+The port is held against two things. `tools/compare_box3d` runs the frozen C and the solver on the same seeded inputs and names the first value that differs. It covers distance, casts, time of impact, hulls, contacts, level meshes, height fields and whole worlds, needs the C sources and a compiler, and is not part of CI. `tests/box3d.rs` keeps some of its cases with the results of the C, so CI holds those. Besides, `fixed3d` keeps expected results in its own tests:
 
 | Stored result | Where | Needs steps | What it proves |
 | --- | --- | --- | --- |
@@ -117,10 +117,10 @@ All but the joint chains are built 120 million km from zero, which `Fx` cannot h
 **Where this is not enough:**
 
 - A scene stores only its last state and the tick it fell asleep. A wrong hash says something is wrong, not where. The scenes are therefore tried in the order of the table, so each one adds few new parts.
-- No stored result covers rays, hull edge against hull edge, capsule or triangle contacts one by one, drawers (prismatic) or the holding joint. They have only tests with tolerances, or are reached through a scene.
+- No stored result of `fixed3d` covers rays, hull edge against hull edge, capsule or triangle contacts one by one, drawers (prismatic) or the holding joint. `tools/compare_box3d` covers all of these but rays, which have only tests with tolerances.
 - The files in `fixed3d`'s `tools/reference/scenes` hold tolerances but no results, so they do not help without running an engine.
 - Our own parts have no reference at all: the player's rules, doors, noise, paths. They get tests of behaviour.
-- **If a scene hash stays wrong for one whole step while all function tests pass,** the next tool is to build the C once and write out every tick. That is a question for Felipe, not for the builder.
+- **If a scene hash stays wrong for one whole step while all function tests pass,** build that scene in `tools/compare_box3d`, which gives the first tick and the first value that differ.
 
 Always checked besides: the same hashes on Windows and Linux, in debug and release; the mine's `replay_fingerprint` unchanged until the last step.
 

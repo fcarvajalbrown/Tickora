@@ -1,6 +1,6 @@
 # Step 18: contacts between convex shapes
 
-Modules: `manifold/` except `triangle`, `triangle_face` and `triangle_hull`, which belong to step 19. Every function was read beside its C counterpart in `convex_manifold.c`. No C was run.
+Modules: `manifold/` except `triangle`, `triangle_face` and `triangle_hull`, which belong to step 19. Every function was read beside its C counterpart in `convex_manifold.c`. The C was run later; see "Compared with the C" in `notes/solver-progress.md`.
 
 ## What differed from the C
 
