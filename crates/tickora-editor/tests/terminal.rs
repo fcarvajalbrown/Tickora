@@ -12,6 +12,7 @@ use alacritty_terminal::event::VoidListener;
 use alacritty_terminal::term::{Config, TermMode};
 use alacritty_terminal::vte::ansi::Processor;
 use common::Folder;
+use eframe::App;
 use egui::accesskit::Role;
 use egui::{Event, Key, Modifiers, MouseWheelUnit, PointerButton, Pos2, Rect, TouchPhase, vec2};
 use egui_kittest::Harness;
@@ -622,19 +623,6 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
         });
         session
     };
-    let settled = |session: &Session| {
-        let mut before = seen(session);
-        let mut since = Instant::now();
-        until("quiet", || {
-            let now = seen(session);
-            if now != before {
-                before = now;
-                since = Instant::now();
-            }
-            since.elapsed() > Duration::from_millis(800)
-        });
-        before
-    };
     let resized = open(Size::new(80, 24));
     for (columns, lines) in [
         (120, 40),
@@ -652,7 +640,11 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
     }
     resized.resize(last);
     let fresh = open(last);
-    let (resized, fresh) = (settled(&resized), settled(&fresh));
+    let start = Instant::now();
+    while seen(&resized) != seen(&fresh) && start.elapsed() < PATIENCE {
+        std::thread::sleep(A_LOOK);
+    }
+    let (resized, fresh) = (seen(&resized), seen(&fresh));
     assert_eq!(resized.text(), fresh.text());
     assert_eq!(resized.cells, fresh.cells);
     assert_eq!(resized.cursor, fresh.cursor);
@@ -722,4 +714,87 @@ fn the_colours_of_every_theme_can_be_read_in_the_terminal() {
             assert!(has >= LEAST_CONTRAST, "{name}: {has:.2}");
         }
     }
+}
+
+#[test]
+fn an_idle_terminal_asks_for_no_picture_and_a_word_from_it_does() {
+    let (_folder, mut editor) = ready("terminal-idle");
+    std::thread::sleep(Duration::from_millis(1500));
+    editor.run_steps(60);
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(!editor.ctx.has_requested_repaint());
+    let session = editor.state().terminals().current().unwrap().session();
+    session.unwrap().write(b"echo awake\r".to_vec());
+    until("a wish for a picture", || {
+        editor.ctx.has_requested_repaint()
+    });
+}
+
+#[test]
+fn a_million_lines_do_not_freeze_the_window() {
+    const LONGEST_FRAME: Duration = Duration::from_millis(250);
+    let Some(shell) = shell("Git Bash").or_else(|| shell("bash")) else {
+        return;
+    };
+    let folder = project("terminal-million");
+    let mut editor = editor(shell, folder.path());
+    shows(&mut editor, "a prompt", |screen| {
+        screen.text().contains('$')
+    });
+    let session = editor.state().terminals().current().unwrap().session();
+    session
+        .unwrap()
+        .write(b"seq 1 1000000 > all.txt; cat all.txt\r".to_vec());
+    let start = Instant::now();
+    let mut frames = Vec::new();
+    while !has_line(screen(&editor), "1000000") {
+        assert!(
+            start.elapsed() < PATIENCE,
+            "the lines never ended after {} frames, the last {:?}, only\n{}",
+            frames.len(),
+            frames.last(),
+            screen(&editor).text()
+        );
+        let before = Instant::now();
+        editor.step();
+        frames.push(before.elapsed());
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    frames.sort();
+    let longest = frames[frames.len() - 1];
+    println!(
+        "{:?} for all, {} frames, middle {:?}, longest {longest:?}",
+        start.elapsed(),
+        frames.len(),
+        frames[frames.len() / 2]
+    );
+    assert!(longest < LONGEST_FRAME, "a frame took {longest:?}");
+}
+
+#[test]
+fn leaving_asks_while_a_program_runs_in_the_terminal() {
+    let (_folder, mut editor) = ready("terminal-leave");
+    let wish = |editor: &mut Editor| {
+        let root = editor.input_mut().viewports.entry(egui::ViewportId::ROOT);
+        root.or_default().events.push(egui::ViewportEvent::Close);
+        editor.step();
+        let root = editor.input_mut().viewports.entry(egui::ViewportId::ROOT);
+        root.or_default().events.clear();
+        editor.run_steps(4);
+    };
+    let long = if cfg!(windows) {
+        "ping -n 500 127.0.0.1"
+    } else {
+        "sleep 500"
+    };
+    enter(&mut editor, long);
+    until("the program", || editor.state().terminals().is_busy());
+    wish(&mut editor);
+    editor.get_by_label("Leave the editor?");
+    editor.get_by_label("Stay").click();
+    editor.run_steps(4);
+    assert!(editor.query_by_label("Leave the editor?").is_none());
+    assert!(editor.state().terminals().is_busy());
+    editor.state_mut().on_exit();
+    assert!(editor.state().terminals().tabs().is_empty());
 }
