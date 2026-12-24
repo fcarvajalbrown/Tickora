@@ -37,7 +37,9 @@ Per axis, `clamp((half - abs(p - centre)) / bevel, 0, 1)`; the weight `w` is the
 - `probes = sum(w * light) / sum(w)`
 - `coverage = clamp(4 * sum(w), 0, 1)`
 
-In the mine each open tile gets one probe at its centre, 125 cm up. Boxes have a half size of 225 by 225 by 275 cm and a bevel of 150. Neighbours then blend linearly, coverage is 1 everywhere inside a tunnel, and a box reaches only 75 cm into rock that is at least 300 cm thick. The layout has no open tiles that touch only at a corner, so light does not leak there; a test keeps that true.
+In the mine each open tile gets one probe at its centre, 125 cm up. Boxes have a half size of 187.5 by 187.5 by 275 cm and a bevel of 75. Neighbours then blend linearly over 75 cm, coverage is 1 everywhere inside a tunnel, and a box reaches only 37.5 cm into rock that is at least 300 cm thick. Where the rock surface lies deeper than that behind the tile's edge, the box must grow to reach it.
+
+The first plan was a half size of 225 and a bevel of 150, which overlaps 150 cm. That costs 0.48 ms of the 0.5 ms budget against 0.40 (see "GPU cost"). Drawn in the example rooms with one box a tile, the narrower overlap showed no seam and leaked less light through their 30 cm wall. The layout has no open tiles that touch only at a corner, so light does not leak there; a test keeps that true.
 
 ## Baking
 
@@ -160,7 +162,7 @@ Where the code differs from the plan above:
 - **A surface seen from behind gives no light.** Front and back come from the vertex normals, which are what the renderer lights by, not from the winding.
 - **Every pass uses the same rule:** light a hit with `ambient`, the lamps and `Indirect::light_at` over the previous pass's probes, which start black. A hit no probe reaches therefore gets the hemisphere from the first pass on, as the renderer draws it.
 - **The speed pass fits.** The block goes through the kept uniform buffers and is written only when it changes. Fog areas and haze share the frame group and need no change.
-- **A lookup finds the probes near a pixel.** The plan's loop tested every box at every pixel. With 96 boxes that cost 7.7 ms on the RTX 3060, most of it for boxes the pixel was not in. Now the space the boxes cover is cut into 48 slabs along each axis, and each slab holds a mask of 96 bits: which boxes reach it. A pixel combines its three masks and visits only what is left. The picture did not change by a byte. The masks take 2,304 bytes and their origin and scale 32, so the block is 16,192 of 16,384 bytes. This replaces the grid texture the plan kept in reserve.
+- **A lookup finds the probes near a pixel.** The plan's loop tested every box at every pixel. With 96 boxes that cost nearly 8 ms on the RTX 3060 (7.7 ms, measured before the benchmark was corrected), most of it for boxes the pixel was not in. Now the space the boxes cover is cut into 48 slabs along each axis, and each slab holds a mask of 96 bits: which boxes reach it. A pixel combines its three masks and visits only what is left. The picture did not change by a byte. The masks take 2,304 bytes and their origin and scale 32, so the block is 16,192 of 16,384 bytes. This replaces the grid texture the plan kept in reserve.
 - **The probed pipelines are made at start,** two more than before, so switching probes on causes no hitch.
 - **The cost and the pictures come from `bounced_light` in `tickora-render`,** not `effect_cost`. Step 7 must add the mine's variants and reset `indirect` in its `only` function.
 
@@ -168,8 +170,9 @@ Where the code differs from the plan above:
 
 Limits:
 
-- Every box that covers a pixel costs about 0.24 ms at 1920 by 1080 when it covers the whole screen. Lay boxes side by side; do not stack them.
-- Lay boxes so that they end inside the wall, with the bevel no larger than the part inside it. A box that reaches past a wall leaks light through it, and a larger bevel lets the hemisphere in at corners.
+- Every box that covers a pixel costs about 0.24 ms at 1920 by 1080 when it covers the whole screen. Lay boxes side by side with a small overlap; do not stack them.
+- Lay boxes so that they end inside the wall. A box that reaches past a wall leaks light through it.
+- Keep the bevel at most twice the part inside the wall, with full weight at the floor and the ceiling. The weight is then at least a half at a wall and a quarter in a corner, and `COVERAGE_GAIN` of 4 makes that full coverage. A larger bevel lets the hemisphere in at corners. The mine's boxes are at this limit: 37.5 cm inside the wall and a bevel of 75.
 - Light changes smoothly between probes, so a small shadow under a crate gets the light of the whole box. SSAO is meant to darken it.
 - HPL3's own rules for overlap, `Weight`, `Bevel` and baking are still unknown. Four more searches and a second reading of its probe page found only example values.
 
@@ -188,17 +191,24 @@ Each ends in a commit and a push.
 
 ## GPU cost
 
-Measured with `bounced_light --cost 1000` at 1920 by 1080 on an RTX 3060 (dx12), headless, median of four runs, longest frame of all. Other programs were running.
+Measured with `bounced_light --cost 1000` at 1920 by 1080 on an RTX 3060 (dx12), headless, median of four runs, longest frame of all. "Added" is the median of the four differences from the same run's frame without probes.
 
 | Variant | Median ms | p99 ms | Longest ms | Added |
 | --- | --- | --- | --- | --- |
-| No probes | 1.10 | 1.88 | 6.0 | |
-| Hemisphere alone | 1.05 | 1.64 | 4.2 | none seen |
-| 12 baked probes | 1.15 | 1.65 | 3.0 | +0.05 |
-| 96 probes over 16 rooms | 1.23 | 1.75 | 4.5 | +0.13 |
-| 96 probes on every pixel | 23.84 | 25.59 | 35.1 | +22.7 |
+| No probes | 0.83 | 1.11 | 1.7 | |
+| Hemisphere alone | 0.98 | 1.30 | 1.9 | +0.15 |
+| 12 baked probes | 1.10 | 1.43 | 2.3 | +0.27 |
+| 96 probes over 16 rooms | 1.19 | 1.55 | 2.6 | +0.36 |
+| 96 mine tiles, 150 cm overlap (the first plan) | 1.32 | 1.71 | 2.7 | +0.48 |
+| 96 mine tiles, 75 cm overlap (the plan now) | 1.24 | 1.58 | 2.8 | +0.40 |
+| 96 mine tiles, 56 cm overlap, bevel 28 | 1.21 | 1.58 | 2.5 | +0.38 |
+| 96 probes on every pixel | 24.11 | 25.03 | 26.4 | +23.3 |
 
-The medians move by about 0.15 ms from run to run, so the small differences are near the noise, but the order was the same in all four runs. The last row is a layout no level should have. The budget is 0.5 ms; a GTX 1080 figure needs that card.
+The medians move by about 0.05 ms from run to run, but each "Added" stays within 0.01 ms, except in the last row, where it moves by 0.2. The last row is a layout no level should have.
+
+The budget is 0.5 ms. The tile rows are the example rooms, 500 cm wide, with a box on every 300 cm tile, so up to four boxes meet in view; a tunnel one tile wide has at most two in most places. The mine itself is not measured, and a GTX 1080 figure needs that card.
+
+An earlier version of this table gave about a third of these costs. That benchmark drew its variants in a fixed order, so the frame without probes nearly always followed the 24 ms one and came out slower than it is. The order is now shuffled every round and the 24 ms variant is timed on its own.
 
 A scene without probes did not get slower. Four alternating pairs of the build before this work and after it: `air_areas` without fog 0.99 and 0.99 ms, p99 1.59 and 1.59 ms, longest 10.9 and 33.3 ms, one stray frame; the mine in `effect_cost` 3.06 and 3.12 ms without effects and 3.79 and 3.85 ms with all, single runs from 2.98 to 3.50 ms.
 
