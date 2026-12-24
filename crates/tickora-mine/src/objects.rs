@@ -18,6 +18,8 @@ const PANEL_LIGHT_AHEAD_CM: f64 = 80.0;
 const PANEL_LIGHT_HEIGHT_CM: f64 = 140.0;
 const PANEL_LIGHT_RADIUS_CM: f64 = 240.0;
 
+pub const FRESH_WOOD: [f32; 4] = [2.1, 1.75, 1.25, 1.0];
+
 pub struct Objects {
     pub generator: Arc<Mesh>,
     pub wheel: Arc<Mesh>,
@@ -30,6 +32,8 @@ pub struct Objects {
     pub crank: Arc<Mesh>,
     pub crank_handle: Arc<Mesh>,
     pub pickaxe: Arc<Mesh>,
+    pub prop: Arc<Mesh>,
+    pub prop_set: Arc<Mesh>,
 }
 
 macro_rules! object {
@@ -66,6 +70,8 @@ pub fn load() -> Objects {
         crank: object!("lift_crank"),
         crank_handle: object!("lift_crank_handle"),
         pickaxe: object!("pickaxe"),
+        prop: object!("prop"),
+        prop_set: object!("prop_set"),
     }
 }
 

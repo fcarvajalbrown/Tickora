@@ -6,6 +6,7 @@ use tickora_render::{FogArea, Mesh, MeshInstance, Rotator};
 use super::{Eye, Frame, TILE, centre, gallery, hash, in_view, objects, opening_yaw, tunnel_yaw};
 use crate::component::{Collapse, Outcome};
 use crate::grid::{Grid, Tile, WEAK_ROOF};
+use crate::objects::FRESH_WOOD;
 use crate::power::HOIST_TUNING;
 use crate::sim::Mine;
 
@@ -108,7 +109,7 @@ pub(super) fn shaken(mine: &Mine, tick: u64, mut eye: Eye) -> Eye {
         .roofs()
         .map(|roof| {
             let strength = match roof.stage {
-                Stage::Standing => 0.0,
+                Stage::Standing | Stage::Propped => 0.0,
                 Stage::Cracking if playing => CRACK_SHAKE,
                 Stage::Cracking => 0.0,
                 Stage::Fallen => (1.0 - f64::from(roof.ticks) / SHAKE_TICKS).max(0.0),
@@ -181,6 +182,13 @@ impl Frame<'_> {
                 let yaw = tunnel_yaw(self.grid(), roof.tile).unwrap_or(0.0);
                 let mesh = &self.assets.events.weak_roof;
                 self.place(mesh, [x, y, 0.0], yaw);
+                if roof.is_propped() {
+                    let mesh = self.assets.objects.prop_set.clone();
+                    let mut held = MeshInstance::new(mesh, [x, y, 0.0]);
+                    held.rotation = Rotator::new(0.0, yaw, 0.0);
+                    held.color = Some(FRESH_WOOD);
+                    self.instances.push(held);
+                }
             }
         }
     }

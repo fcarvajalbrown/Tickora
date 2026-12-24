@@ -234,6 +234,8 @@ pub fn stock(scene: &mut Scene3) {
         &objects.crank,
         &objects.crank_handle,
         &objects.pickaxe,
+        &objects.prop,
+        &objects.prop_set,
     ]);
     scene
         .instances

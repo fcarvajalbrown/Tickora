@@ -12,7 +12,9 @@ use tickora_core::sim::Sim;
 use tickora_play::{Charge, Collapse, Crank, Door, Hoist, Stalker, Stride, Timeline};
 
 use crate::command::Command;
-use crate::component::{Belt, Breach, FuelCan, Generator, Lamp, Monster, Outcome, Pickaxe, Player};
+use crate::component::{
+    Belt, Breach, FuelCan, Generator, Lamp, Monster, Outcome, Pickaxe, Player, Prop,
+};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{
@@ -22,11 +24,13 @@ use crate::power::{
 use crate::{monster, movement, sounds};
 
 mod lift;
+mod props;
 mod roof;
 mod soundscape;
 mod summons;
 mod tools;
 pub use lift::{BELL_LOUDNESS, CRANK_LOUDNESS};
+pub use props::{KNOCK_WARNING_TICKS, PROP_LOUDNESS};
 pub use roof::{
     ENTRANCE_WARNING_TICKS, LAST_WARNING_TICKS, ROOF_LOUDNESS, SETTLE_TICKS, WEAK_ROOF_NOTICE_CM,
     WEAK_WARNING_TICKS,
@@ -110,6 +114,7 @@ impl Mine {
         world.register::<Timeline>();
         world.register::<Belt>();
         world.register::<Pickaxe>();
+        world.register::<Prop>();
         world.register::<Breach>();
         noise::register(&mut world);
         audio::register(&mut world);
@@ -271,7 +276,8 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
-        self.danger()
+        self.saving_the_roof()
+            .or_else(|| self.danger())
             .or_else(|| self.action().map(Action::prompt))
             .or_else(|| self.bad_roof())
             .or_else(|| self.called_down())
@@ -321,6 +327,7 @@ impl Mine {
             *self.get(self.generator),
             *self.hoist(),
             &self.items(),
+            &self.weak_roofs(),
         )
     }
 
@@ -478,6 +485,9 @@ impl Mine {
             Some(Action::NoFuel) => self.dry_click(generator),
             Some(Action::RingBell) => self.ring_for_the_cage(),
             Some(Action::TakePickaxe(pickaxe)) => self.take_the_pickaxe(pickaxe),
+            Some(Action::TakeProp(prop)) => self.take_the_prop(prop),
+            Some(Action::SetProp(roof)) => self.set_the_prop(roof),
+            Some(Action::KnockOut(roof)) => self.knock_the_prop_out(roof),
             Some(Action::Dig(_)) => {}
             Some(Action::LooseWall { .. }) => self.play(sounds::DRY_CLICK, here),
             Some(Action::NoLamp | Action::CageComing | Action::Board | Action::Crank) | None => {}
@@ -625,7 +635,10 @@ impl Mine {
             Command::Run(on) => player.run = on,
             Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
             Command::Wind(on) => player.winding = on,
-            Command::Hold(on) => player.holding = on,
+            Command::Hold(on) => {
+                player.holding = on;
+                self.free_the_hands();
+            }
             Command::Lamp => self.toggle_lamp(),
             Command::Use => self.use_nearby(),
             Command::Restart => {}
@@ -633,6 +646,7 @@ impl Mine {
     }
 
     fn walk(&mut self) {
+        self.drop_the_prop_to_run();
         let from = self.location(self.player);
         let mut player: Player = *self.get(self.player);
         let Stride { to, footfall } = movement::walk(&mut player, &self.grid, from);

@@ -4,12 +4,12 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Noise;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
-use tickora_mine::component::Pickaxe;
+use tickora_mine::component::{Collapse, Pickaxe, Prop};
 use tickora_mine::grid::{PICKAXE, WEAK_WALL};
 use tickora_mine::power::BREACH_TUNING;
 use tickora_mine::{
-    Command, FuelCan, Grid, Mine, Mode, Monster, Outcome, RUN_LOUDNESS, STRIKE_LOUDNESS, Start,
-    Tile, Tools, WALL_LOUDNESS, sounds,
+    Command, FuelCan, Grid, Mine, Mode, Monster, Outcome, PROP_LOUDNESS, RUN_LOUDNESS,
+    STRIKE_LOUDNESS, Start, Tile, Tools, WALL_LOUDNESS, WEAK_WARNING_TICKS, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -28,6 +28,9 @@ const HOLD: Command = Command::Hold(true);
 const LET_GO: Command = Command::Hold(false);
 const STORE: &str = "#########\n#SpWs#LG#\n#####..##\n#M#######\n#########\n";
 const OVERHEARD: &str = "#########\n#SpWs#LG#\n#.###..##\n#......M#\n#########\n";
+
+const CRACKED: &str = "##########\n#STw...LG#\n#######.##\n#M######.#\n##########\n";
+const HELD: &str = "##########\n#SP....LG#\n#######.##\n#M######.#\n##########\n";
 
 struct Game {
     runner: Runner<Mine>,
@@ -181,10 +184,119 @@ fn a_mine_without_the_pickaxe_has_no_trace_of_it() {
     let mine = Mine::supplied(3, Start::Underground, Tools::NONE);
     assert!(mine.world().query::<Pickaxe>().is_empty());
     assert_eq!(mine.walls().count(), 0);
+    assert!(mine.world().query::<Prop>().is_empty());
+    assert!(!mine.roofs().any(Collapse::is_propped));
     let whole = Mine::supplied(3, Start::Underground, Tools::ALL);
     assert_eq!(whole.outcome(), Outcome::Playing);
     let cans = |mine: &Mine| mine.world().query::<FuelCan>().len();
     assert_eq!(cans(&whole), cans(&mine) + 2);
     let tile: Tile = whole.grid().marked(PICKAXE)[0];
     assert!(!mine.grid().has_mark(tile, PICKAXE));
+}
+
+impl Game {
+    fn laden() -> Game {
+        let mut game = Game::on(CRACKED);
+        game.press(&[EAST, AHEAD]);
+        game.wait(74);
+        game.press(&[STOP]);
+        assert_eq!(game.mine().prompt(), Some("E  TAKE THE PROP"));
+        game.press(&[Command::Use]);
+        assert!(game.mine().has_prop());
+        game
+    }
+
+    fn roof(&self) -> Collapse {
+        *self.mine().roofs().next().unwrap()
+    }
+}
+
+#[test]
+fn a_prop_holds_the_roof_and_the_player_may_run_under_it() {
+    let mut game = Game::laden();
+    assert_eq!(game.mine().prompt(), Some("E  PROP THE ROOF"));
+    game.press(&[Command::Use]);
+    assert!(game.roof().is_propped() && !game.mine().has_prop());
+    assert_eq!(game.loudest(), Some(PROP_LOUDNESS));
+    game.press(&[AHEAD, Command::Run(true)]);
+    game.wait(200);
+    assert!(game.roof().is_propped());
+    assert_eq!(game.mine().outcome(), Outcome::Playing);
+    assert!(game.row_and_column().1 > 4);
+}
+
+#[test]
+fn a_prop_stops_a_roof_that_is_already_coming_down() {
+    let mut game = Game::on(&CRACKED.replace("STw", "SwT"));
+    game.press(&[EAST, AHEAD]);
+    game.wait(150);
+    game.press(&[STOP, Command::Use]);
+    assert!(game.mine().has_prop());
+    game.press(&[
+        Command::Look {
+            yaw: 18_000,
+            pitch: 0,
+        },
+        AHEAD,
+    ]);
+    game.wait(44);
+    game.press(&[Command::Run(true)]);
+    assert!(!game.mine().has_prop());
+    assert!(game.roof().is_cracking());
+    assert_eq!(game.mine().world().query::<Prop>().len(), 1);
+    game.press(&[STOP, Command::Run(false)]);
+    assert_eq!(game.mine().prompt(), Some("THE ROOF IS COMING DOWN"));
+    game.press(&[Command::Use]);
+    assert_eq!(game.mine().prompt(), Some("E  PROP THE ROOF"));
+    game.press(&[Command::Use]);
+    assert!(game.roof().is_propped());
+    game.wait(u64::from(WEAK_WARNING_TICKS) * 2);
+    assert!(!game.roof().is_fallen());
+}
+
+#[test]
+fn knocking_the_prop_out_drops_the_roof_behind_the_player() {
+    let mut game = Game::on(HELD);
+    game.press(&[EAST, AHEAD]);
+    game.wait(110);
+    game.press(&[STOP]);
+    assert_eq!(
+        game.mine().prompt(),
+        Some("E  KNOCK THE PROP OUT, THE ROOF FALLS")
+    );
+    game.press(&[Command::Use, AHEAD]);
+    assert_eq!(game.loudest(), Some(PROP_LOUDNESS));
+    assert!(game.roof().is_cracking());
+    game.wait(100);
+    assert!(game.roof().is_fallen());
+    assert_eq!(game.mine().outcome(), Outcome::Playing);
+    assert!(
+        game.mine()
+            .hunting_ground()
+            .blocks_walking(game.roof().tile)
+    );
+}
+
+#[test]
+fn working_with_both_hands_puts_the_prop_down() {
+    let mut game =
+        Game::on("##########\n#pT.Ws#LG#\n#S####..##\n##########\n#M########\n##########\n");
+    game.press(&[AHEAD]);
+    game.wait(74);
+    game.press(&[STOP, Command::Use]);
+    game.press(&[EAST, AHEAD]);
+    game.wait(74);
+    game.press(&[STOP, Command::Use]);
+    assert!(game.mine().has_prop());
+    game.press(&[AHEAD]);
+    game.wait(74);
+    game.press(&[STOP]);
+    assert_eq!(
+        game.mine().prompt(),
+        Some("HOLD E  BREAK THE WALL, IT IS LOUD")
+    );
+    game.press(&[HOLD]);
+    assert!(!game.mine().has_prop());
+    game.wait(400);
+    assert!(game.mine().walls().all(|wall| wall.broken));
 }

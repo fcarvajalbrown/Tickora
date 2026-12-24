@@ -232,6 +232,12 @@ fn events() -> Vec<(View, Staging)> {
             facing("shortcut_open", (12.6, 10.0), 180.0, "lit"),
             |mine| mine.with_broken_wall(Tile::new(14, 10)),
         ),
+        (facing("roof_propped", (6.7, 20.0), 0.0, "torch"), |mine| {
+            mine
+        }),
+        (facing("prop_loose", (13.0, 3.6), 90.0, "torch"), |mine| {
+            mine
+        }),
         (facing("pickaxe", (20.0, 3.9), 100.0, "torch"), |mine| mine),
     ]
 }
@@ -456,6 +462,20 @@ fn poses() -> Vec<Pose> {
         all.push(Pose {
             belt: armed,
             ..pose(name, (11, 12), 18_000, -400, false, vec![(ticks, swing)])
+        });
+    }
+    let mut laden = Belt::default();
+    laden.prop.take(1, 1);
+    for (name, script) in [
+        ("hands_prop", vec![(20, vec![Command::Lamp])]),
+        (
+            "hands_prop_set",
+            vec![(20, vec![Command::Lamp]), (15, vec![Command::Use])],
+        ),
+    ] {
+        all.push(Pose {
+            belt: laden,
+            ..pose(name, (11, 12), 9_000, -400, false, script)
         });
     }
     for (name, ticks) in [

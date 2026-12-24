@@ -94,12 +94,26 @@ pub struct FuelCan {
 pub struct Pickaxe;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Prop;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Belt {
     pub pickaxe: Load,
+    pub prop: Load,
 }
 
 impl Component for Pickaxe {
     const NAME: &'static str = "pickaxe";
+
+    fn hash_into(&self, _: &mut StateHasher) {}
+
+    fn fields(&self) -> Fields {
+        Vec::new()
+    }
+}
+
+impl Component for Prop {
+    const NAME: &'static str = "prop";
 
     fn hash_into(&self, _: &mut StateHasher) {}
 
@@ -113,10 +127,14 @@ impl Component for Belt {
 
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_u32(self.pickaxe.count);
+        hasher.write_u32(self.prop.count);
     }
 
     fn fields(&self) -> Fields {
-        vec![("pickaxe", FieldValue::Int(i64::from(self.pickaxe.count)))]
+        vec![
+            ("pickaxe", FieldValue::Int(i64::from(self.pickaxe.count))),
+            ("prop", FieldValue::Int(i64::from(self.prop.count))),
+        ]
     }
 }
 

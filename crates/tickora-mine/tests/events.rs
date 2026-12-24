@@ -206,7 +206,7 @@ fn a_monster_under_a_falling_roof_steps_out_of_the_rubble() {
 fn everything_stays_in_reach_for_every_combination_of_falls() {
     let whole = Grid::mine();
     let weak = weak(&whole);
-    assert_eq!(weak.len(), 3);
+    assert_eq!(weak.len(), 5);
     for falls in 0..1 << (weak.len() + 1) {
         let mut grid = Grid::mine();
         for (index, tile) in weak.iter().enumerate() {

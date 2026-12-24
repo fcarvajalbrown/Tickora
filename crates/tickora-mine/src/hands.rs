@@ -9,7 +9,7 @@ use crate::component::{Lamp, Outcome, Player};
 use crate::grid::Grid;
 use crate::look::Eye;
 use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
-use crate::objects;
+use crate::objects::{self, FRESH_WOOD};
 use crate::power::BREACH_TUNING;
 use crate::shared;
 use crate::sim::Mine;
@@ -40,6 +40,11 @@ const PICK_STRUCK: [f64; 3] = [47.0, 9.0, -9.0];
 const PICK_READY_PITCH: f64 = -12.0;
 const PICK_RAISED_PITCH: f64 = 2.0;
 const PICK_STRUCK_PITCH: f64 = -66.0;
+const PROP_REST: [f64; 3] = [48.0, 15.0, -12.0];
+const PROP_REACH: [f64; 3] = [2.0, -4.0, 8.0];
+const PROP_GIRTH: f64 = 0.3;
+const PROP_LENGTH: f64 = 0.42;
+const PROP_BESIDE_THE_PALM: [f64; 2] = [0.0, 0.0];
 const REACH_HIDDEN: [f64; 3] = [30.0, 19.0, -34.0];
 const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
 const FLAME_LOCAL: [f64; 3] = [25.0, 0.0, -1.5];
@@ -65,6 +70,7 @@ pub struct Pose {
     pub lamp: [f64; 3],
     pub carrying: Option<[f64; 3]>,
     pub reaching: Option<[f64; 3]>,
+    pub propping: Option<[f64; 3]>,
     pub swinging: Option<([f64; 3], f64)>,
     pub shown: bool,
 }
@@ -118,9 +124,12 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
     let left = body(-1.0);
     let right = body(1.0);
-    let carrying =
-        (player.cans > 0).then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_reach[i] * reach));
-    let free = pick.is_none() && (player.cans == 0 || crank.is_some());
+    let carrying = (player.cans > 0 && !mine.has_prop())
+        .then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_reach[i] * reach));
+    let propping = mine
+        .has_prop()
+        .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
+    let free = pick.is_none() && propping.is_none() && (player.cans == 0 || crank.is_some());
     let reaching = (free && player.reach > 0).then(|| {
         [0, 1, 2].map(|i| {
             REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i] + circle[i]
@@ -129,6 +138,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     Pose {
         lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
         carrying,
+        propping,
         reaching,
         swinging: pick.map(|(at, pitch)| ([0, 1, 2].map(|i| at[i] + right[i]), pitch)),
         shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
@@ -213,6 +223,15 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
             held_at(&assets.pick, offset, pitch),
         ]);
     }
+    if let Some(offset) = pose.propping {
+        scene.instances.extend([
+            held_at(&assets.pick_arm, offset, 0.0),
+            MeshInstance {
+                color: Some(FRESH_WOOD),
+                ..held_at(&assets.prop, offset, 0.0)
+            },
+        ]);
+    }
     let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
         let mut instance = held_at(mesh, offset, 0.0);
         instance.color = color;
@@ -278,6 +297,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
         &assets.reach_arm,
         &assets.pick_arm,
         &assets.pick,
+        &assets.prop,
     ];
     scene
         .instances
@@ -324,6 +344,7 @@ struct Assets {
     reach_arm: Arc<Mesh>,
     pick_arm: Arc<Mesh>,
     pick: Arc<Mesh>,
+    prop: Arc<Mesh>,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
 }
@@ -433,6 +454,14 @@ fn held_by_the_haft(p: [f64; 3]) -> [f64; 3] {
     p.map(|v| v * PICK_SCALE)
 }
 
+fn hugged(p: [f64; 3]) -> [f64; 3] {
+    [
+        p[0] * PROP_GIRTH + PROP_BESIDE_THE_PALM[0],
+        p[1] * PROP_GIRTH + PROP_BESIDE_THE_PALM[1],
+        p[2] * PROP_LENGTH,
+    ]
+}
+
 fn open_palm(p: [f64; 3]) -> [f64; 3] {
     let [x, y, z] = pitched(rolled(p, REACH_ROLL), REACH_PITCH);
     let (sin, cos) = REACH_YAW.to_radians().sin_cos();
@@ -462,6 +491,7 @@ fn assets() -> &'static Assets {
         reach_arm: rig!("hand_reach", open_palm),
         pick_arm: rig!("hand_can", behind_the_haft),
         pick: rig!("pickaxe", held_by_the_haft),
+        prop: rig!("prop", hugged),
         textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
         materials: BTreeMap::from([
             material("flesh", 0.03, 0.4),

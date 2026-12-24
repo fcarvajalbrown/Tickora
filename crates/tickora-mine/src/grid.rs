@@ -26,6 +26,8 @@ pub const RUBBLE: &str = "rubble";
 pub const WEAK_WALL: &str = "weak_wall";
 pub const STORE: &str = "store";
 pub const PICKAXE: &str = "pickaxe";
+pub const PROPPED_ROOF: &str = "propped_roof";
+pub const LOOSE_PROP: &str = "loose_prop";
 
 pub const SURFACE_CM: i32 = 500;
 pub const OPEN_DOOR: u8 = b'd';
@@ -41,7 +43,7 @@ const STOVE_FROM_START_CM: i32 = 120;
 const ROCK: u8 = b'#';
 const LIFT_SHAFT: u8 = b'L';
 const SHAFT_FOOT: u8 = b'l';
-const CELLS: [Cell; 31] = [
+const CELLS: [Cell; 33] = [
     Cell::wall(ROCK),
     Cell::open(b'.'),
     Cell::open(b'o').marked(&[CEILING_LAMP]),
@@ -78,6 +80,8 @@ const CELLS: [Cell; 31] = [
     Cell::open(BROKEN_WALL).marked(&[WEAK_WALL]),
     Cell::open(b's').marked(&[STORE]),
     Cell::open(b'p').marked(&[PICKAXE]),
+    Cell::open(b'P').marked(&[WEAK_ROOF, PROPPED_ROOF]),
+    Cell::open(b'T').marked(&[LOOSE_PROP]),
 ];
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -106,16 +110,24 @@ impl Start {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tools {
     pub pickaxe: bool,
+    pub props: bool,
 }
 
 impl Tools {
-    pub const ALL: Tools = Tools { pickaxe: true };
-    pub const NONE: Tools = Tools { pickaxe: false };
+    pub const ALL: Tools = Tools {
+        pickaxe: true,
+        props: true,
+    };
+    pub const NONE: Tools = Tools {
+        pickaxe: false,
+        props: false,
+    };
 
     fn without_the_rest(self, cell: char) -> char {
         match cell {
             'W' | 's' if !self.pickaxe => '#',
             'p' if !self.pickaxe => '.',
+            'P' | 'T' if !self.props => '.',
             other => other,
         }
     }
@@ -356,7 +368,7 @@ mod tests {
     fn every_loss_of_the_weak_roofs_leaves_the_whole_mine_in_reach() {
         let whole = Grid::mine().hunting_ground();
         let weak = whole.marked(WEAK_ROOF);
-        assert_eq!(weak.len(), 3);
+        assert_eq!(weak.len(), 5);
         let monster = whole.marked(MONSTER)[0];
         for fallen in 0..1 << weak.len() {
             let grid = whole

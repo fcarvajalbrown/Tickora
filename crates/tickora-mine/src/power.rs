@@ -6,10 +6,11 @@ use tickora_play::{
     BreachTuning, Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light,
 };
 
-use crate::component::{Belt, Generator, Hoist};
+use crate::component::{Belt, Collapse, Generator, Hoist};
 use crate::grid::{
     BROKEN_WALL, CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile, WEAK_WALL,
 };
+use tickora_play::collapse::Stage;
 
 pub const START_FUEL: u32 = 1_200;
 pub const MAX_FUEL: u32 = 10_800;
@@ -33,6 +34,7 @@ pub const CRANK_TUNING: CrankTuning = CrankTuning {
     clank_ticks: 48,
     pull_ticks: 3,
 };
+pub const ROOF_REACH_CM: i32 = 170;
 pub const WALL_REACH_CM: i32 = 160;
 pub const BREACH_TUNING: BreachTuning = BreachTuning {
     swing_ticks: 48,
@@ -62,6 +64,9 @@ pub enum Action {
     TakePickaxe(Entity),
     Dig(Tile),
     LooseWall { store: bool },
+    TakeProp(Entity),
+    SetProp(Tile),
+    KnockOut(Tile),
 }
 
 impl Action {
@@ -83,6 +88,9 @@ impl Action {
             Action::Board => Prompt::notice("STEP INTO THE CAGE"),
             Action::TakePickaxe(_) => Prompt::offer("E  TAKE THE PICKAXE"),
             Action::Dig(_) => Prompt::offer("HOLD E  BREAK THE WALL, IT IS LOUD"),
+            Action::TakeProp(_) => Prompt::offer("E  TAKE THE PROP"),
+            Action::SetProp(_) => Prompt::offer("E  PROP THE ROOF"),
+            Action::KnockOut(_) => Prompt::offer("E  KNOCK THE PROP OUT, THE ROOF FALLS"),
             Action::LooseWall { store: true } => {
                 Prompt::notice("FUEL BEHIND THIS WALL, IT NEEDS A PICKAXE")
             }
@@ -96,6 +104,7 @@ impl Action {
 pub enum Item {
     Can,
     Pickaxe,
+    Prop,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -112,6 +121,7 @@ pub fn action(
     generator: Generator,
     hoist: Hoist,
     items: &[(Entity, Item, Location)],
+    roofs: &[Collapse],
 ) -> Option<Action> {
     let Carrier {
         at,
@@ -125,9 +135,22 @@ pub fn action(
         .marked(WEAK_WALL)
         .into_iter()
         .filter(|wall| grid.is_weak_wall(*wall));
+    let propping = roofs.iter().filter_map(|roof| match roof.stage {
+        Stage::Propped => Some((Near::Prop(roof.tile), roof.tile)),
+        Stage::Standing | Stage::Cracking if !belt.prop.is_empty() => {
+            Some((Near::BadRoof(roof.tile), roof.tile))
+        }
+        _ => None,
+    });
     let spots = items
         .into_iter()
-        .map(|(entity, item, there)| Spot::item(Near::Item(entity, item), there, CAN_REACH_CM))
+        .map(|(entity, item, there)| {
+            Spot::item(Near::Item(entity, item), there, CAN_REACH_CM).ranked(match item {
+                Item::Prop => 2,
+                _ => 0,
+            })
+        })
+        .chain(propping.map(|(near, tile)| Spot::tile(near, grid, tile, ROOF_REACH_CM).ranked(1)))
         .chain(walls.map(|wall| Spot::tile(Near::Wall(wall), grid, wall, WALL_REACH_CM).ranked(1)))
         .chain(machine(
             grid,
@@ -143,6 +166,9 @@ pub fn action(
         Near::Door => Action::NoLamp,
         Near::Item(entity, Item::Can) => Action::PickUp(entity),
         Near::Item(entity, Item::Pickaxe) => Action::TakePickaxe(entity),
+        Near::Item(entity, Item::Prop) => Action::TakeProp(entity),
+        Near::Prop(roof) => Action::KnockOut(roof),
+        Near::BadRoof(roof) => Action::SetProp(roof),
         Near::Wall(wall) if !belt.pickaxe.is_empty() => Action::Dig(wall),
         Near::Wall(wall) => Action::LooseWall {
             store: grid.store_behind(wall).is_some(),
@@ -168,6 +194,8 @@ enum Near {
     Door,
     Item(Entity, Item),
     Wall(Tile),
+    Prop(Tile),
+    BadRoof(Tile),
     Generator,
     Lift,
 }
