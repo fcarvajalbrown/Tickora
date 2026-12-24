@@ -27,6 +27,7 @@ const WHOLE_PICTURE: Rect = Rect {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Looked {
     revision: u64,
+    previews: u64,
     camera: PerspectiveCamera,
     pixels: (u32, u32),
 }
@@ -129,6 +130,7 @@ impl View {
         };
         let wanted = Looked {
             revision: project.revision(),
+            previews: project.previews(),
             camera,
             pixels,
         };

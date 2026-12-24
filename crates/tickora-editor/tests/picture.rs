@@ -72,6 +72,8 @@ fn wrong_words_are_refused_before_a_window_could_open() {
         &["--picture", "a.png", "--from", "0,0,0,0"],
         &["--size", "10x10"],
         &["--picture", "a.png", "--size", "10"],
+        &["cellar", "--select", "world"],
+        &["--picture", "a.png", "--select", "Not An Id"],
         &["--picture", "a.png", "--size", "10x-1"],
     ] {
         assert_eq!(editor(words, &folder).status.code(), Some(2), "{words:?}");
@@ -99,6 +101,24 @@ fn the_program_draws_a_project_and_refuses_a_folder_without_one() {
     assert!(done.status.success(), "{done:?}");
     let other = Image::from_png(&std::fs::read(folder.file("c.png")).unwrap()).unwrap();
     assert_ne!(other, image);
+    let chosen = "cellar --select point_light-cld4 --size 960x540 --picture d.png";
+    let done = editor(&chosen.split(' ').collect::<Vec<_>>(), &folder);
+    assert!(done.status.success(), "{done:?}");
+    let chosen = Image::from_png(&std::fs::read(folder.file("d.png")).unwrap()).unwrap();
+    let marked = |image: &Image| {
+        (770..960)
+            .flat_map(|x| (90..260).map(move |y| (x, y)))
+            .filter(|(x, y)| pixel(image, *x, *y) == look::ACCENT)
+            .count()
+    };
+    assert!(marked(&chosen) > 1000 && marked(&image) == 0);
+    for words in [
+        &["--picture", "e.png", "--select", "world"][..],
+        &["cellar", "--picture", "e.png", "--select", "mesh-none"],
+    ] {
+        assert_eq!(editor(words, &folder).status.code(), Some(1), "{words:?}");
+    }
+    assert!(!folder.file("e.png").exists());
     let done = editor(&["nowhere", "--picture", "b.png"], &folder);
     assert_eq!(done.status.code(), Some(1));
     let said = String::from_utf8_lossy(&done.stderr).into_owned();

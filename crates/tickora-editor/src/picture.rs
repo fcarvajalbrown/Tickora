@@ -8,6 +8,7 @@ use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
+use crate::fields::Target;
 use crate::layout::LayoutFile;
 use crate::open::OpenProject;
 
@@ -30,9 +31,11 @@ pub fn picture(
     layout: LayoutFile,
     project: Option<OpenProject>,
     camera: Option<PerspectiveCamera>,
+    selected: Option<Target>,
     size: (u32, u32),
 ) -> Result<Image, String> {
     let mut screenless = Screenless::new(graphics, layout, project, size)?;
+    screenless.app_mut().select(selected);
     if let Some(camera) = camera {
         screenless.app_mut().view_mut().stand_at(camera);
     }

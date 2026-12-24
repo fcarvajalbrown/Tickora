@@ -1,6 +1,6 @@
 use egui::{
     Color32, Context, CornerRadius, FontFamily, FontId, Margin, Shadow, Stroke, Style, TextStyle,
-    Theme, Vec2, Visuals,
+    Theme, Vec2, Visuals, vec2,
 };
 use egui_dock::TabInteractionStyle;
 
@@ -13,15 +13,22 @@ pub const RECESS: Color32 = Color32::from_rgb(21, 21, 21);
 pub const PANEL: Color32 = Color32::from_rgb(36, 36, 36);
 pub const RAISED: Color32 = Color32::from_rgb(56, 56, 56);
 pub const HOVERED: Color32 = Color32::from_rgb(74, 74, 74);
+pub const FIRST_AXIS: Color32 = Color32::from_rgb(196, 58, 48);
+pub const SECOND_AXIS: Color32 = Color32::from_rgb(92, 150, 46);
+pub const THIRD_AXIS: Color32 = Color32::from_rgb(48, 106, 200);
 
 pub const MENU_HEIGHT: f32 = 26.0;
 pub const TOOLBAR_HEIGHT: f32 = 40.0;
 pub const STATUS_HEIGHT: f32 = 24.0;
+pub const FIELD_HEIGHT: f32 = 22.0;
+pub const ROW_HEIGHT: f32 = 22.0;
+pub const QUESTION_WIDTH: f32 = 320.0;
+pub const INDENT: f32 = 14.0;
 const TAB_HEIGHT: f32 = 28.0;
 const TAB_WIDTH: f32 = 96.0;
 const SEAM: f32 = 3.0;
 const TEXT_SIZE: f32 = 13.0;
-const ROUND: CornerRadius = CornerRadius::same(3);
+pub const ROUND: CornerRadius = CornerRadius::same(3);
 const ROUND_ABOVE: CornerRadius = CornerRadius {
     nw: 3,
     ne: 3,
@@ -114,4 +121,32 @@ pub fn dock(style: &Style) -> egui_dock::Style {
     dock.tab.hovered = tab(RAISED, BRIGHT_TEXT);
     dock.overlay.selection_color = ACCENT.gamma_multiply(0.4);
     dock
+}
+
+pub fn arrow(ui: &egui::Ui, center: egui::Pos2, open: bool) {
+    let points = if open {
+        [vec2(-4.0, -2.0), vec2(4.0, -2.0), vec2(0.0, 3.0)]
+    } else {
+        [vec2(-2.0, -4.0), vec2(3.0, 0.0), vec2(-2.0, 4.0)]
+    };
+    let points = points.map(|point| center + point).to_vec();
+    ui.painter()
+        .add(egui::Shape::convex_polygon(points, TEXT, Stroke::NONE));
+}
+
+pub fn back_arrow(ui: &egui::Ui, center: egui::Pos2, color: Color32) {
+    let stroke = Stroke::new(1.5, color);
+    let curve = [
+        vec2(-4.0, -2.0),
+        vec2(1.5, -2.0),
+        vec2(4.0, 0.0),
+        vec2(4.0, 2.0),
+        vec2(1.5, 4.0),
+        vec2(-2.0, 4.0),
+    ];
+    let curve = curve.map(|point| center + point).to_vec();
+    ui.painter().add(egui::Shape::line(curve, stroke));
+    let head = [vec2(-1.5, -5.0), vec2(-4.5, -2.0), vec2(-1.5, 1.0)];
+    let head = head.map(|point| center + point).to_vec();
+    ui.painter().add(egui::Shape::line(head, stroke));
 }

@@ -1,17 +1,46 @@
 use egui::accesskit::Role;
-use egui::{Align, Button, Context, Frame, Layout as Flow, MenuBar, Panel as Bar, Ui};
+use egui::{
+    Align, Button, Context, Frame, Id, Key, KeyboardShortcut, Layout as Flow, MenuBar, Modal,
+    Modifiers, Panel as Bar, Ui, ViewportCommand,
+};
 use egui_dock::{DockArea, DockState};
 
 use crate::canvas::Graphics;
+use crate::details::Details;
 use crate::dock::{self, Panels};
+use crate::fields::Target;
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look;
 use crate::open::OpenProject;
+use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
 use crate::view::View;
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
-const TOOLS: [&[&str]; 3] = [&["Save"], &["Undo", "Redo"], &["Play", "Stop"]];
+const SHIFT_COMMAND: Modifiers = Modifiers::COMMAND.plus(Modifiers::SHIFT);
+const SAVE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
+const UNDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Z);
+const REDO: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Y);
+const REDO_TOO: KeyboardShortcut = KeyboardShortcut::new(SHIFT_COMMAND, Key::Z);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Act {
+    Save,
+    Undo,
+    Redo,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leaving {
+    No,
+    Asking,
+    Yes,
+}
+
+enum Said {
+    Done(String),
+    Failed(String),
+}
 
 pub struct EditorApp {
     context: Context,
@@ -21,7 +50,12 @@ pub struct EditorApp {
     seen: Layout,
     changed_at: f64,
     view: View,
+    outliner: Outliner,
+    details: Details,
+    selected: Option<Target>,
     project: Option<OpenProject>,
+    said: Option<Said>,
+    leaving: Leaving,
 }
 
 impl EditorApp {
@@ -36,7 +70,12 @@ impl EditorApp {
             file,
             changed_at: 0.0,
             view: View::default(),
+            outliner: Outliner::default(),
+            details: Details::default(),
+            selected: None,
             project: None,
+            said: None,
+            leaving: Leaving::No,
         }
     }
 
@@ -48,7 +87,18 @@ impl EditorApp {
     pub fn with_project(mut self, project: Option<OpenProject>) -> EditorApp {
         self.project = project;
         self.view.forget_level();
+        self.outliner.forget_level();
+        self.details = Details::default();
+        self.selected = None;
         self
+    }
+
+    pub fn selected(&self) -> Option<&Target> {
+        self.selected.as_ref()
+    }
+
+    pub fn select(&mut self, target: Option<Target>) {
+        self.selected = target;
     }
 
     pub fn view(&self) -> &View {
@@ -92,8 +142,12 @@ impl EditorApp {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
-        self.menus(ui);
-        toolbar(ui);
+        let typed = self.shortcut(ui.ctx());
+        let chosen = self.menus(ui);
+        let pressed = self.toolbar(ui);
+        if let Some(act) = typed.or(chosen).or(pressed) {
+            self.act(act);
+        }
         self.status(ui);
         let style = look::dock(ui.style());
         self.view.begin();
@@ -105,15 +159,112 @@ impl EditorApp {
                 ui,
                 &mut Panels {
                     view: &mut self.view,
+                    outliner: &mut self.outliner,
+                    details: &mut self.details,
+                    selected: &mut self.selected,
                     project: self.project.as_ref(),
                 },
             );
         self.view.end(ui.ctx());
+        if let Some(project) = &mut self.project {
+            let before = project.revision();
+            self.details.end(ui.ctx(), project);
+            if project.revision() != before {
+                self.said = None;
+            }
+        }
+        self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
     }
 
-    fn menus(&mut self, ui: &mut Ui) {
+    fn shortcut(&self, context: &Context) -> Option<Act> {
+        if self.leaving == Leaving::Asking || self.view.flying_speed().is_some() {
+            return None;
+        }
+        let writing = context.text_edit_focused();
+        context.input_mut(|input| {
+            if input.consume_shortcut(&SAVE) {
+                Some(Act::Save)
+            } else if writing {
+                None
+            } else if input.consume_shortcut(&REDO_TOO) || input.consume_shortcut(&REDO) {
+                Some(Act::Redo)
+            } else if input.consume_shortcut(&UNDO) {
+                Some(Act::Undo)
+            } else {
+                None
+            }
+        })
+    }
+
+    fn act(&mut self, act: Act) -> bool {
+        let Some(project) = &mut self.project else {
+            return false;
+        };
+        self.details.forget_refusal();
+        if !self.details.finish(project) {
+            return false;
+        }
+        let said = match act {
+            Act::Save => match project.save() {
+                Ok(files) => files.first().map(|first| match files.len() {
+                    1 => Said::Done(format!("Saved {first}")),
+                    count => Said::Done(format!("Saved {count} files")),
+                }),
+                Err(reason) => Some(Said::Failed(reason)),
+            },
+            Act::Undo => project
+                .undo()
+                .map(|step| Said::Done(format!("Undone: {}", step.name()))),
+            Act::Redo => project
+                .redo()
+                .map(|step| Said::Done(format!("Done again: {}", step.name()))),
+        };
+        self.said = said;
+        !matches!(self.said, Some(Said::Failed(_)))
+    }
+
+    fn can(&self, act: Act) -> Result<String, &'static str> {
+        let project = self.project.as_ref().ok_or("No project is open")?;
+        let changing = self.details.is_changing();
+        match act {
+            Act::Save if changing || project.has_unsaved_changes() => Ok("Save".to_string()),
+            Act::Save => Err("Everything is saved"),
+            Act::Undo if changing => Ok("Undo".to_string()),
+            Act::Undo => match project.project().done().next_back() {
+                Some(step) => Ok(format!("Undo: {}", step.name())),
+                None => Err("There is nothing to undo"),
+            },
+            Act::Redo => match project.project().undone().next() {
+                Some(step) => Ok(format!("Redo: {}", step.name())),
+                None => Err("There is nothing to redo"),
+            },
+        }
+    }
+
+    fn button(&self, ui: &mut Ui, act: Act, in_menu: bool) -> bool {
+        let (name, keys) = match act {
+            Act::Save => ("Save", SAVE),
+            Act::Undo => ("Undo", UNDO),
+            Act::Redo => ("Redo", REDO),
+        };
+        let keys = ui.ctx().format_shortcut(&keys);
+        let can = self.can(act);
+        let mut button = Button::new(name);
+        if in_menu {
+            button = button.shortcut_text(keys.clone());
+        }
+        let response = ui.add_enabled(can.is_ok(), button);
+        match can {
+            Ok(about) => response.on_hover_text(format!("{about} ({keys})")),
+            Err(reason) => response.on_disabled_hover_text(reason),
+        }
+        .clicked()
+    }
+
+    fn menus(&mut self, ui: &mut Ui) -> Option<Act> {
+        let mut chosen = None;
         Bar::top("menus")
             .exact_size(look::MENU_HEIGHT)
             .show_separator_line(false)
@@ -121,8 +272,19 @@ impl EditorApp {
             .show(ui, |ui| {
                 MenuBar::new().ui(ui, |ui| {
                     ui.menu_button("File", |ui| {
+                        if self.button(ui, Act::Save, true) {
+                            chosen = Some(Act::Save);
+                        }
+                        ui.separator();
                         if ui.button("Exit").clicked() {
-                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                            ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+                        }
+                    });
+                    ui.menu_button("Edit", |ui| {
+                        for act in [Act::Undo, Act::Redo] {
+                            if self.button(ui, act, true) {
+                                chosen = Some(act);
+                            }
                         }
                     });
                     ui.menu_button("Window", |ui| self.window_menu(ui));
@@ -131,6 +293,98 @@ impl EditorApp {
                     });
                 });
             });
+        chosen
+    }
+
+    fn leave(&mut self, context: &Context) {
+        let wants_to = context.input(|input| input.viewport().close_requested());
+        if wants_to && self.leaving != Leaving::Yes {
+            let unsaved = match &mut self.project {
+                Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
+                None => false,
+            };
+            if !unsaved {
+                return;
+            }
+            context.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.leaving = Leaving::Asking;
+        }
+        if self.leaving != Leaving::Asking {
+            return;
+        }
+        let mut next = Leaving::Asking;
+        let asked = Modal::new(Id::unique("leaving")).show(context, |ui| {
+            ui.set_width(look::QUESTION_WIDTH);
+            ui.strong("Save the changes before leaving?");
+            ui.label("Without saving, they are lost.");
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button("Save and Leave").clicked() {
+                    let saved = self.act(Act::Save);
+                    next = if saved { Leaving::Yes } else { Leaving::No };
+                }
+                if ui.button("Leave Without Saving").clicked() {
+                    next = Leaving::Yes;
+                }
+                if ui.button("Stay").clicked() {
+                    next = Leaving::No;
+                }
+            });
+        });
+        if asked.should_close() && next == Leaving::Asking {
+            next = Leaving::No;
+        }
+        self.leaving = next;
+        if next == Leaving::Yes {
+            context.send_viewport_cmd(ViewportCommand::Close);
+        }
+    }
+
+    fn toolbar(&self, ui: &mut Ui) -> Option<Act> {
+        let mut pressed = None;
+        Bar::top("toolbar")
+            .exact_size(look::TOOLBAR_HEIGHT)
+            .show_separator_line(false)
+            .frame(look::bar(look::PANEL))
+            .show(ui, |ui| {
+                ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
+                    node.set_role(Role::Toolbar);
+                    node.set_label("Toolbar");
+                    let place = ui.max_rect();
+                    node.set_bounds(egui::accesskit::Rect {
+                        x0: place.left().into(),
+                        y0: place.top().into(),
+                        x1: place.right().into(),
+                        y1: place.bottom().into(),
+                    });
+                });
+                ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
+                    for (place, group) in [&[Act::Save][..], &[Act::Undo, Act::Redo]]
+                        .into_iter()
+                        .enumerate()
+                    {
+                        if place > 0 {
+                            ui.separator();
+                        }
+                        for act in group {
+                            if self.button(ui, *act, false) {
+                                pressed = Some(*act);
+                            }
+                        }
+                    }
+                    ui.separator();
+                    for name in ["Play", "Stop"] {
+                        ui.add_enabled(false, Button::new(name))
+                            .on_disabled_hover_text(NOT_BUILT);
+                    }
+                });
+            });
+        Bar::top("seam")
+            .exact_size(1.0)
+            .show_separator_line(false)
+            .frame(Frame::new().fill(look::GAP))
+            .show(ui, |_| {});
+        pressed
     }
 
     fn window_menu(&mut self, ui: &mut Ui) {
@@ -164,9 +418,16 @@ impl EditorApp {
                         ui.colored_label(warn, problem);
                     } else if let Some(speed) = self.view.flying_speed() {
                         ui.weak(format!("Camera speed {:.1} m/s", speed / 100.0));
+                    } else if let Some(reason) = self.details.refused() {
+                        ui.colored_label(warn, format!("Not changed: {reason}"));
+                    } else if let Some(Said::Failed(reason)) = &self.said {
+                        ui.colored_label(warn, reason);
+                    } else if let Some(Said::Done(what)) = &self.said {
+                        ui.weak(what);
                     } else if warnings.is_empty() {
                         ui.weak("Ready");
-                    } else {
+                    }
+                    if !warnings.is_empty() {
                         let count = match warnings.len() {
                             1 => "1 warning".to_string(),
                             count => format!("{count} warnings"),
@@ -226,40 +487,4 @@ impl eframe::App for EditorApp {
     fn on_exit(&mut self) {
         self.file.keep(&self.seen);
     }
-}
-
-fn toolbar(ui: &mut Ui) {
-    Bar::top("toolbar")
-        .exact_size(look::TOOLBAR_HEIGHT)
-        .show_separator_line(false)
-        .frame(look::bar(look::PANEL))
-        .show(ui, |ui| {
-            ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
-                node.set_role(Role::Toolbar);
-                node.set_label("Toolbar");
-                let place = ui.max_rect();
-                node.set_bounds(egui::accesskit::Rect {
-                    x0: place.left().into(),
-                    y0: place.top().into(),
-                    x1: place.right().into(),
-                    y1: place.bottom().into(),
-                });
-            });
-            ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
-                for (place, group) in TOOLS.into_iter().enumerate() {
-                    if place > 0 {
-                        ui.separator();
-                    }
-                    for name in group {
-                        ui.add_enabled(false, Button::new(*name))
-                            .on_disabled_hover_text(NOT_BUILT);
-                    }
-                }
-            });
-        });
-    Bar::top("seam")
-        .exact_size(1.0)
-        .show_separator_line(false)
-        .frame(Frame::new().fill(look::GAP))
-        .show(ui, |_| {});
 }

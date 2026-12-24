@@ -4,8 +4,11 @@ use egui_dock::{
     Tree,
 };
 
+use crate::details::Details;
+use crate::fields::Target;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::open::OpenProject;
+use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
 use crate::view::View;
 
@@ -16,6 +19,9 @@ const UNPLACED: Rect = Rect {
 
 pub struct Panels<'a> {
     pub view: &'a mut View,
+    pub outliner: &'a mut Outliner,
+    pub details: &'a mut Details,
+    pub selected: &'a mut Option<Target>,
     pub project: Option<&'a OpenProject>,
 }
 
@@ -33,7 +39,17 @@ impl TabViewer for Panels<'_> {
     fn ui(&mut self, ui: &mut Ui, panel: &mut Panel) {
         match (panel, self.project) {
             (Panel::Viewport, Some(project)) => self.view.show(ui, project),
-            (Panel::Outliner | Panel::ContentBrowser, Some(_)) => words(ui, NOT_BUILT),
+            (Panel::Outliner, Some(project)) => self.outliner.show(ui, project, self.selected),
+            (Panel::Details, Some(project)) => {
+                let shown = self
+                    .selected
+                    .as_ref()
+                    .is_some_and(|target| self.details.show(ui, project, target));
+                if !shown {
+                    words(ui, Panel::Details.empty_text());
+                }
+            }
+            (Panel::ContentBrowser, Some(_)) => words(ui, NOT_BUILT),
             (panel, _) => words(ui, panel.empty_text()),
         }
     }

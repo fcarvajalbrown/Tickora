@@ -2,11 +2,14 @@
 
 pub mod app;
 pub mod canvas;
+pub mod details;
 mod dock;
+pub mod fields;
 pub mod flight;
 pub mod layout;
 pub mod look;
 pub mod open;
+pub mod outliner;
 pub mod panel;
 pub mod picture;
 pub mod view;
