@@ -49,14 +49,35 @@ impl Object {
 
     pub fn set(&mut self, kinds: &Kinds, name: &str, value: Value) -> Result<(), LevelError> {
         kinds
-            .get(&self.kind)
-            .ok_or_else(|| format!("the kind {:?} is not known here", self.kind))
+            .known(&self.kind)
             .and_then(|kind| self.settings.set(kind, name, value))
             .map_err(|reason| LevelError::about(&self.id, reason))
     }
 
     pub fn get<'a>(&'a self, kinds: &'a Kinds, name: &str) -> Option<&'a Value> {
         self.settings.get(kinds.get(&self.kind)?, name)
+    }
+
+    pub(crate) fn settle_setting(
+        &self,
+        kinds: &Kinds,
+        name: &str,
+        value: Option<Value>,
+    ) -> Result<Option<Value>, LevelError> {
+        kinds
+            .known(&self.kind)
+            .and_then(|kind| self.settings.settle(kind, name, value))
+            .map_err(|reason| LevelError::about(&self.id, reason))
+    }
+
+    pub(crate) fn settled(mut self, kinds: &Kinds) -> Result<Object, LevelError> {
+        if let Some(kind) = kinds.get(&self.kind) {
+            self.settings = self
+                .settings
+                .settled(kind)
+                .map_err(|reason| LevelError::about(&self.id, reason))?;
+        }
+        Ok(self)
     }
 
     pub(crate) fn check(&self, kinds: &Kinds) -> Result<(), LevelError> {
@@ -91,6 +112,19 @@ impl Level {
         self.world
             .set(kinds.world(), name, value)
             .map_err(LevelError::new)
+    }
+
+    pub(crate) fn settled(mut self, kinds: &Kinds) -> Result<Level, LevelError> {
+        self.world = self
+            .world
+            .settled(kinds.world())
+            .map_err(|reason| LevelError::about("the world", reason))?;
+        self.objects = self
+            .objects
+            .into_iter()
+            .map(|(id, object)| Ok((id, object.settled(kinds)?)))
+            .collect::<Result<_, LevelError>>()?;
+        Ok(self)
     }
 
     pub fn fresh_id(&self, kind: &str, rng: &mut Rng) -> ObjectId {

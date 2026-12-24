@@ -54,17 +54,50 @@ impl Settings {
     }
 
     pub(crate) fn set(&mut self, kind: &Kind, name: &str, value: Value) -> Result<(), String> {
+        let value = self.settle(kind, name, Some(value))?;
+        self.swap(name, value);
+        Ok(())
+    }
+
+    pub(crate) fn settle(
+        &self,
+        kind: &Kind,
+        name: &str,
+        value: Option<Value>,
+    ) -> Result<Option<Value>, String> {
+        let Some(value) = value else {
+            return match kind.setting(name) {
+                None if self.0.contains_key(name) => Ok(None),
+                None => known(kind, name).map(|_| None),
+                Some(setting) if setting.default.is_some() => Ok(None),
+                Some(_) => Err(format!("{name:?} has no default to go back to")),
+            };
+        };
         let setting = known(kind, name)?;
         let value = setting
             .takes
             .accept(value)
             .map_err(|reason| format!("{name:?} {reason}"))?;
-        if setting.default.as_ref() == Some(&value) {
-            self.0.remove(name);
-        } else {
-            self.0.insert(name.to_string(), value);
+        Ok(Some(value).filter(|value| setting.default.as_ref() != Some(value)))
+    }
+
+    pub(crate) fn settled(mut self, kind: &Kind) -> Result<Settings, String> {
+        for (name, value) in std::mem::take(&mut self.0) {
+            if kind.setting(&name).is_some() {
+                self.set(kind, &name, value)?;
+            } else {
+                self.0.insert(name, value);
+            }
         }
-        Ok(())
+        self.check_complete(kind)?;
+        Ok(self)
+    }
+
+    pub(crate) fn swap(&mut self, name: &str, value: Option<Value>) -> Option<Value> {
+        match value {
+            Some(value) => self.0.insert(name.to_string(), value),
+            None => self.0.remove(name),
+        }
     }
 
     pub fn get<'a>(&'a self, kind: &'a Kind, name: &str) -> Option<&'a Value> {

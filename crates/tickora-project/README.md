@@ -1,6 +1,6 @@
 # tickora-project
 
-A Tickora project as data: the kinds of object a level can hold, the level itself, and the file it lives in. It knows no window, graphics or tool server. The plan is in `docs/design/editor.md`.
+A Tickora project as data: the kinds of object a level can hold, the level itself, the file it lives in, and the list of changes with undo. It knows no window, graphics or tool server. The plan is in `docs/design/editor.md`.
 
 ## A level file
 
@@ -23,6 +23,32 @@ assert_eq!(Level::read(&kinds, text.as_bytes()), Ok(level));
 ```
 
 A file that cannot be read fails with the id of the object at fault. A setting or kind this version does not know is kept, listed by `Level::warnings` and written back as it was.
+
+## Changes and undo
+
+A `Project` holds the levels by file. It hands them out to read only, so every change is a command and lands in one list. A group of commands is one step: if one of them is refused, none happens.
+
+```rust
+use tickora_core::path::AssetPath;
+use tickora_project::{Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Project};
+
+let file = AssetPath::new("levels/cellar.level.json").unwrap();
+let mut project = Project::new(Kinds::engine(), [(file.clone(), Level::new("Cellar"))]).unwrap();
+let before = project.level(&file).unwrap().write();
+
+let id = ObjectId::new("start-k3f9").unwrap();
+let start = Object::new(id.clone(), "start", [Hundredths::ZERO; 3]);
+let place = Command::new(&file, Edit::Create(start));
+project.run(Author::Agent, "Place the start", vec![place.clone()]).unwrap();
+assert!(project.run(Author::Agent, "Place it again", vec![place]).is_err());
+
+assert_eq!(project.undo().unwrap().name(), "Place the start");
+assert_eq!(project.level(&file).unwrap().write(), before);
+project.redo();
+assert!(project.level(&file).unwrap().object(&id).is_some());
+```
+
+Each `Step` has its name, who made it, and for every change the command and the command that takes it back. A step that changes nothing is not kept. The newest 1,000 steps are kept; `Project::keep_steps` sets another number.
 
 ## Kinds
 

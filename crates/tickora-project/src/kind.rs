@@ -343,6 +343,11 @@ impl Kinds {
         self.kinds.get(name)
     }
 
+    pub(crate) fn known(&self, name: &str) -> Result<&Kind, String> {
+        self.get(name)
+            .ok_or_else(|| format!("the kind {name:?} is not known here"))
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = &Kind> {
         self.kinds.values()
     }

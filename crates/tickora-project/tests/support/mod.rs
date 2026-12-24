@@ -1,7 +1,7 @@
 use tickora_core::rng::Rng;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Type, Unit, Value};
 
-const NAMES: [&str; 8] = [
+pub const NAMES: [&str; 8] = [
     "",
     "Lamp by the stairs",
     "Lámpara de la señora Ñuñez",
@@ -11,7 +11,7 @@ const NAMES: [&str; 8] = [
     "<<<<<<< not a conflict",
     "\"id\": \"mesh-fake\"",
 ];
-const FOLDERS: [&str; 4] = ["", "Lights", "Lights/Upstairs", "Props"];
+pub const FOLDERS: [&str; 4] = ["", "Lights", "Lights/Upstairs", "Props"];
 const FAR_CM: i64 = 1_000_000_000;
 
 pub fn kinds() -> Kinds {
@@ -36,7 +36,7 @@ pub fn kinds() -> Kinds {
     kinds
 }
 
-fn pick<'a>(rng: &mut Rng, items: &[&'a str]) -> &'a str {
+pub fn pick<'a>(rng: &mut Rng, items: &[&'a str]) -> &'a str {
     items[rng.below(items.len() as u32) as usize]
 }
 
@@ -63,7 +63,7 @@ fn real(rng: &mut Rng, min: f64, max: f64) -> f64 {
     (min + part * (max - min)).clamp(min, max)
 }
 
-fn value(rng: &mut Rng, takes: &Type) -> Value {
+pub fn value(rng: &mut Rng, takes: &Type) -> Value {
     match takes {
         Type::Flag => Value::Flag(rng.chance(1, 2)),
         Type::Whole { min, max } => Value::Whole(between(rng, *min, *max)),
@@ -88,6 +88,26 @@ fn value(rng: &mut Rng, takes: &Type) -> Value {
     }
 }
 
+pub fn place(rng: &mut Rng) -> [Hundredths; 3] {
+    let far = Hundredths::new(FAR_CM).unwrap();
+    let near = Hundredths::new(-FAR_CM).unwrap();
+    [0; 3].map(|_| fixed(rng, near, far))
+}
+
+pub fn fill(kinds: &Kinds, kind: &Kind, rng: &mut Rng, object: &mut Object) {
+    object.name = pick(rng, &NAMES).to_string();
+    object.folder = pick(rng, &FOLDERS).to_string();
+    if rng.chance(1, 2) {
+        object.turn = place(rng);
+    }
+    for setting in kind.settings() {
+        if setting.default.is_none() || rng.chance(1, 2) {
+            let value = value(rng, &setting.takes);
+            object.set(kinds, &setting.name, value).unwrap();
+        }
+    }
+}
+
 pub fn random_level(kinds: &Kinds, rng: &mut Rng, most_objects: u32) -> Level {
     let mut level = Level::new(pick(rng, &NAMES));
     for setting in kinds.world().settings() {
@@ -99,21 +119,9 @@ pub fn random_level(kinds: &Kinds, rng: &mut Rng, most_objects: u32) -> Level {
     let all: Vec<&Kind> = kinds.iter().collect();
     for _ in 0..rng.below(most_objects + 1) {
         let kind = all[rng.below(all.len() as u32) as usize];
-        let far = Hundredths::new(FAR_CM).unwrap();
-        let near = Hundredths::new(-FAR_CM).unwrap();
-        let at = [0; 3].map(|_| fixed(rng, near, far));
+        let at = place(rng);
         let mut object = Object::new(level.fresh_id(kind.name(), rng), kind.name(), at);
-        object.name = pick(rng, &NAMES).to_string();
-        object.folder = pick(rng, &FOLDERS).to_string();
-        if rng.chance(1, 2) {
-            object.turn = [0; 3].map(|_| fixed(rng, near, far));
-        }
-        for setting in kind.settings() {
-            if setting.default.is_none() || rng.chance(1, 2) {
-                let value = value(rng, &setting.takes);
-                object.set(kinds, &setting.name, value).unwrap();
-            }
-        }
+        fill(kinds, kind, rng, &mut object);
         level.insert(kinds, object).unwrap();
     }
     level
