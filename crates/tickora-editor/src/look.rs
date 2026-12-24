@@ -16,6 +16,12 @@ const FORMAT: &str = "tickora-theme 0";
 const BASED_ON: &str = "based_on";
 const TEXT_FONT: &str = "Inter";
 const TEXT_FONT_BYTES: &[u8] = include_bytes!("../../../assets/fonts/inter/Inter-Medium.ttf");
+const TERMINAL_FONT_BYTES: &[u8] =
+    include_bytes!("../../../assets/fonts/jetbrains-mono/JetBrainsMonoNL-Regular.ttf");
+const TERMINAL_BOLD_FONT_BYTES: &[u8] =
+    include_bytes!("../../../assets/fonts/jetbrains-mono/JetBrainsMonoNL-Bold.ttf");
+pub const TERMINAL_FONT: &str = "Terminal";
+pub const TERMINAL_BOLD_FONT: &str = "Terminal Bold";
 const TEXT_SIZES: std::ops::RangeInclusive<f32> = 8.0..=40.0;
 const SMALLEST_SIZE: f32 = 1.0;
 const LARGEST_SIZE: f32 = 400.0;
@@ -41,13 +47,14 @@ pub struct Look {
     pub colors: Colors,
     pub sizes: Sizes,
     pub handles: HandleSizes,
+    pub terminal: TerminalColors,
 }
 
 macro_rules! colors {
-    ($($name:ident),* $(,)?) => {
+    ($kind:ident: $($name:ident),* $(,)?) => {
         #[derive(Clone, Debug, PartialEq, Deserialize)]
         #[serde(deny_unknown_fields)]
-        pub struct Colors {
+        pub struct $kind {
             $(#[serde(deserialize_with = "color")] pub $name: Color32,)*
         }
     };
@@ -70,7 +77,7 @@ macro_rules! sizes {
 }
 
 colors!(
-    accent,
+    Colors: accent,
     on_accent,
     switched_on,
     chosen_row,
@@ -101,6 +108,29 @@ colors!(
     grid_line,
     grid_first,
     grid_second,
+);
+
+colors!(
+    TerminalColors: background,
+    text,
+    cursor,
+    selected,
+    black,
+    red,
+    green,
+    yellow,
+    blue,
+    magenta,
+    cyan,
+    white,
+    bright_black,
+    bright_red,
+    bright_green,
+    bright_yellow,
+    bright_blue,
+    bright_magenta,
+    bright_cyan,
+    bright_white,
 );
 
 sizes!(
@@ -365,6 +395,17 @@ impl Look {
         fonts
             .families
             .insert(icons::family(), vec![icons::FONT.to_string()]);
+        let others = fonts.families.get(&FontFamily::Monospace).cloned();
+        for (name, bytes) in [
+            (TERMINAL_FONT, TERMINAL_FONT_BYTES),
+            (TERMINAL_BOLD_FONT, TERMINAL_BOLD_FONT_BYTES),
+        ] {
+            let data = FontData::from_static(bytes);
+            fonts.font_data.insert(name.to_string(), data.into());
+            let mut family = vec![name.to_string()];
+            family.extend(others.iter().flatten().cloned());
+            fonts.families.insert(FontFamily::Name(name.into()), family);
+        }
         context.set_fonts(fonts);
         context.set_theme(Theme::Dark);
         context.style_mut_of(Theme::Dark, |style| self.restyle(style));

@@ -21,6 +21,8 @@ use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
 use crate::selection::Selection;
 use crate::small::SmallPictures;
+use crate::terminal::shells::Shells;
+use crate::terminal::{Pressed, Terminals};
 use crate::tools::{Group, Tool, Tools};
 use crate::view::View;
 
@@ -91,6 +93,7 @@ pub struct EditorApp {
     browser: Browser,
     selection: Selection,
     tools: Tools,
+    terminals: Terminals,
     project: Option<OpenProject>,
     said: Option<Said>,
     leaving: Leaving,
@@ -116,6 +119,7 @@ impl EditorApp {
             browser: Browser::default(),
             selection: Selection::default(),
             tools: Tools::default(),
+            terminals: Terminals::default(),
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -142,6 +146,25 @@ impl EditorApp {
         self.browser.forget_project();
         self.forget_level();
         self
+    }
+
+    pub fn with_shells(self) -> EditorApp {
+        let context = self.context.clone();
+        let shells = Shells::look_for(move || context.request_repaint());
+        self.with_terminals(Terminals::with_shells(shells))
+    }
+
+    pub fn with_terminals(mut self, terminals: Terminals) -> EditorApp {
+        self.terminals = terminals;
+        self
+    }
+
+    pub fn terminals(&self) -> &Terminals {
+        &self.terminals
+    }
+
+    pub fn terminals_mut(&mut self) -> &mut Terminals {
+        &mut self.terminals
     }
 
     fn forget_level(&mut self) {
@@ -224,6 +247,7 @@ impl EditorApp {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
+        self.terminal_keys(ui.ctx());
         let typed = self.shortcut(ui.ctx());
         let chosen = self.menus(ui);
         let pressed = self.toolbar(ui);
@@ -234,6 +258,7 @@ impl EditorApp {
         let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
         self.browser.begin();
+        self.terminals.begin();
         DockArea::new(&mut self.dock)
             .style(style)
             .show_leaf_close_all_buttons(false)
@@ -247,10 +272,12 @@ impl EditorApp {
                     browser: &mut self.browser,
                     selection: &mut self.selection,
                     tools: &self.tools,
+                    terminals: &mut self.terminals,
                     project: self.project.as_ref(),
                 },
             );
         self.view.end(ui.ctx(), &mut self.selection);
+        self.terminals.end(ui.ctx());
         if !self.view.is_placing() {
             self.browser.show_carried(ui.ctx());
         }
@@ -312,7 +339,35 @@ impl EditorApp {
         });
     }
 
+    fn show_terminals(&mut self) {
+        self.open(Panel::Terminal);
+        if let Some(place) = self.dock.find_tab(&Panel::Terminal) {
+            let _ = self.dock.set_active_tab(place);
+        }
+        self.terminals.ask_for_keyboard();
+    }
+
+    fn terminal_keys(&mut self, context: &Context) {
+        if self.leaving == Leaving::Asking || self.opening.is_some() {
+            return;
+        }
+        match self.terminals.pressed(context) {
+            Some(Pressed::New) => {
+                self.terminals.ask_for_new(None);
+                self.show_terminals();
+            }
+            Some(Pressed::Show) if self.terminals.has_keyboard(context) => {
+                self.close(Panel::Terminal);
+            }
+            Some(Pressed::Show) => self.show_terminals(),
+            None => {}
+        }
+    }
+
     fn shortcut(&mut self, context: &Context) -> Option<Act> {
+        if self.terminals.has_keyboard(context) {
+            return None;
+        }
         let busy = self.view.flying_speed().is_some() || self.view.is_dragging();
         if self.leaving == Leaving::Asking || self.opening.is_some() || busy {
             return None;
@@ -490,6 +545,11 @@ impl EditorApp {
                         }
                     });
                     ui.menu_button("Window", |ui| self.window_menu(ui));
+                    ui.menu_button("Terminal", |ui| {
+                        if self.terminals.menu(ui) {
+                            self.show_terminals();
+                        }
+                    });
                     ui.menu_button("Help", |ui| {
                         ui.label(concat!("Tickora ", env!("CARGO_PKG_VERSION")));
                     });
@@ -500,12 +560,16 @@ impl EditorApp {
 
     fn leave(&mut self, context: &Context) {
         let wants_to = context.input(|input| input.viewport().close_requested());
+        let busy = (wants_to || self.leaving == Leaving::Asking) && self.terminals.is_busy();
+        let mut unsaved = self
+            .project
+            .as_ref()
+            .is_some_and(OpenProject::has_unsaved_changes);
         if wants_to && self.leaving != Leaving::Yes {
-            let unsaved = match &mut self.project {
-                Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
-                None => false,
-            };
-            if !unsaved {
+            if let Some(project) = &mut self.project {
+                unsaved = !self.details.finish(project) || project.has_unsaved_changes();
+            }
+            if !unsaved && !busy {
                 return;
             }
             context.send_viewport_cmd(ViewportCommand::CancelClose);
@@ -514,13 +578,18 @@ impl EditorApp {
         if self.leaving != Leaving::Asking {
             return;
         }
-        let save = "Save the changes before leaving?";
-        let answer = question(
-            context,
-            save,
-            "Without saving, they are lost.",
-            ["Save and Leave", "Leave Without Saving", "Stay"],
-        );
+        let stopped = "A program still runs in the terminal and will be stopped.";
+        let lost = "Without saving, they are lost.";
+        let answer = if unsaved {
+            let about = match busy {
+                true => format!("{lost} {stopped}"),
+                false => lost.to_string(),
+            };
+            let answers = ["Save and Leave", "Leave Without Saving", "Stay"];
+            question(context, "Save the changes before leaving?", &about, answers)
+        } else {
+            question(context, "Leave the editor?", stopped, ["", "Leave", "Stay"])
+        };
         let next = match answer {
             None => Leaving::Asking,
             Some(Answer::Save) if self.act(Act::Save) => Leaving::Yes,
@@ -809,7 +878,8 @@ fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> O
         ui.add_space(8.0);
         ui.horizontal_wrapped(|ui| {
             let kinds = [Answer::Save, Answer::GoOn, Answer::Stay];
-            for (words, kind) in answers.into_iter().zip(kinds) {
+            let answers = answers.into_iter().zip(kinds);
+            for (words, kind) in answers.filter(|(words, _)| !words.is_empty()) {
                 if ui.button(words).clicked() {
                     answer = Some(kind);
                 }
@@ -856,5 +926,6 @@ impl eframe::App for EditorApp {
 
     fn on_exit(&mut self) {
         self.file.keep(&self.seen);
+        self.terminals.end_all();
     }
 }

@@ -1,6 +1,6 @@
 # tickora-editor
 
-The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one, and the Content Browser shows its files. The Terminal is still empty. `docs/design/editor.md` says what goes into them and in which order.
+The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one, the Content Browser shows its files and the Terminal runs shells. `docs/design/editor.md` says what goes into them and in which order.
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
@@ -17,6 +17,10 @@ The Content Browser shows the folders `assets` and `levels`. A double click open
 Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. The whole drag is one step; Escape gives it up. A mesh must be listed in `assets/manifest.json`.
 
 A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed.
+
+The Terminal opens a shell in the project's folder the first time it is shown. The plus sign, *Terminal > New Terminal* and Ctrl+Shift+` open more, the arrow beside the plus sign has every shell the computer has: PowerShell 7, Windows PowerShell, the command prompt, Git Bash and the WSL systems, or `$SHELL` and `/etc/shells` on Linux. On a keyboard without that key, Ctrl+Shift and the key right of L do the same. A double click on a name changes it, the cross or a click with the middle button closes it, and the editor asks first while a program still runs. Ctrl+` shows the panel, and hides it again; its shells go on.
+
+While the terminal has the keyboard, every key goes to it, Ctrl+S and Tab too; a click elsewhere gives the keys back to the editor. Ctrl+Shift+C and Ctrl+Shift+V copy and paste. On Windows Ctrl+C also copies when something is selected, and Ctrl+V pastes. Double and triple clicks take a word and a line, Alt takes a rectangle, and Shift selects in a program that uses the mouse itself. The wheel, Shift+Page Up and Shift+Home go back over the last 10,000 lines. Ctrl with plus, minus and 0 changes the size of the text. Shift+Enter begins a new line in programs that know it, such as Claude Code.
 
 The small pictures are made by a thread of their own, only for files in sight, and kept in `work/editor/pictures` in the project, which git ignores. One is made again when its mesh, texture or material changes. The folder can be deleted at any time.
 
@@ -37,8 +41,8 @@ The places of the panels and the size of the window are kept in `editor-layout.j
 }
 ```
 
-A colour is `#RRGGBB`, or `#RRGGBBAA` to let what is behind it through. The names are those in `themes/*.json`. The file is read when the editor starts. One that cannot be read, or has an unknown name in it, is not used, and the status bar says why. The three themes are tested to give every text outside the 3D view a contrast of at least 4.5 to 1; a theme of your own is not checked for it.
+A colour is `#RRGGBB`, or `#RRGGBBAA` to let what is behind it through. The names are those in `themes/*.json`; the colours of the terminal are under `terminal`. The file is read when the editor starts. One that cannot be read, or has an unknown name in it, is not used, and the status bar says why. The three themes are tested to give every text outside the 3D view a contrast of at least 4.5 to 1; a theme of your own is not checked for it.
 
 `--scale 2` with `--picture` draws as on a display with twice the pixels.
 
-Only this crate knows egui. `src/look.rs` reads the theme, `src/icons.rs` names the icons, which come from the Phosphor font. The text is set in Inter.
+Only this crate knows egui. `src/look.rs` reads the theme, `src/icons.rs` names the icons, which come from the Phosphor font. The text is set in Inter, the terminal in JetBrains Mono. Letters that neither has, such as Chinese, come from the fonts of the system.

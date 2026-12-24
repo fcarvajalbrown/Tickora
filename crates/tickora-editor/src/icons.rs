@@ -31,6 +31,9 @@ pub const SEARCH: &str = sign::MAGNIFYING_GLASS;
 pub const WARNING: &str = sign::WARNING;
 pub const FOLDER: &str = sign::FOLDER;
 pub const OPEN_FOLDER: &str = sign::FOLDER_OPEN;
+pub const TERMINAL: &str = sign::TERMINAL;
+pub const ADD: &str = sign::PLUS;
+pub const CLOSE: &str = sign::X;
 
 pub fn of_kind(kind: &str) -> &'static str {
     match kind {

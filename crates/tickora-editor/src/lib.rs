@@ -22,6 +22,7 @@ mod placing;
 pub mod selection;
 pub mod sight;
 pub mod small;
+pub mod terminal;
 pub mod tools;
 pub mod view;
 
@@ -74,7 +75,8 @@ pub fn run(
                     panels,
                 })
                 .with_theme(&theme)
-                .with_project(project);
+                .with_project(project)
+                .with_shells();
             Ok(Box::new(app))
         }),
     )

@@ -421,6 +421,23 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Letters and a `start` object in one level | an error, one of them wins | an error in words | `Plan::new` in `templates/starter/src/level.rs` |
 | Light in the empty room | a lamp with a bulb as in the cellar, a plain light | a plain light without fog, so all walls are seen while building | the `point_light` in `empty_room.level.json` |
 
+## Terminal panel of the editor
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Library for the terminal | egui_term, alacritty_terminal with our own drawing, vt100 with portable-pty | alacritty_terminal 0.26, which has the screen and the Windows and Linux shells. egui_term is on egui 0.31 (its main branch on 0.35), has no tabs, no Alt keys for letters and no job for the children; its key table was the start of ours | `crates/tickora-editor/src/terminal/` |
+| Ending the children of a shell on Windows | a job object, killing the list of processes | a job object for each terminal, through `win32job`. Windows ends everything in it when the tab closes and also when the editor crashes. A program started from the terminal ends with it too, even one with its own window | `src/terminal/family.rs` |
+| Right click in the terminal | a menu, or copy and paste at once as VS Code does on Windows | a menu: nothing is pasted by accident | `use_mouse` and `menu` in `src/terminal/tab.rs` |
+| Ctrl+C with text selected | copies on Windows, always stops the program | copies on Windows and stops the program when nothing is selected, as VS Code and Windows Terminal do | `Event::Copy` in `src/terminal/keys.rs` |
+| Shift+Enter | the same as Enter, a new line | sends Ctrl+J, a new line in Claude Code and the same as Enter in bash | `Key::Enter` in `src/terminal/keys.rs` |
+| Blinking cursor | blinks, stands still | stands still, so an idle editor is not drawn again | `cursor` in `src/terminal/drawing.rs` |
+| Panel hidden or closed | its shells end, its shells go on | they go on, as in VS Code | `end` in `src/terminal/mod.rs` |
+| Name of a tab | the shell, the title that the program gives | the title when it says more than a path or the name of the shell, such as Claude Code's; a double click gives a name of your own | `name` in `src/terminal/tab.rs` |
+| Closing a WSL terminal | always ask, never ask | always ask, because Windows cannot see the programs inside | `shows_its_programs` in `src/terminal/shells.rs` |
+| Leaving the editor while a program runs in the terminal | ask, leave at once | ask | `leave` in `src/app.rs` |
+| Font of the terminal | JetBrains Mono, Cascadia Mono, egui's Hack | JetBrains Mono without ligatures, 420 KB for two weights. Lines and blocks are drawn by our code, so they always join | `TERMINAL_FONT` in `src/look.rs`, `src/terminal/boxes.rs` |
+| Letters that no built-in font has | boxes, the fonts of the system | the fonts of the system, through eframe's `system_fonts`, in the whole editor | `system_fonts` in `Cargo.toml` |
+
 ## Physics after steps 7 to 17
 
 | Question | Options | Taken | Undo |

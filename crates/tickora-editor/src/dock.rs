@@ -11,6 +11,7 @@ use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::Panel;
 use crate::selection::Selection;
+use crate::terminal::Terminals;
 use crate::tools::Tools;
 use crate::view::{Desk, View};
 
@@ -26,6 +27,7 @@ pub struct Panels<'a> {
     pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
+    pub terminals: &'a mut Terminals,
     pub project: Option<&'a OpenProject>,
 }
 
@@ -58,12 +60,16 @@ impl TabViewer for Panels<'_> {
                 }
             }
             (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
+            (Panel::Terminal, project) => {
+                let folder = project.map(|project| project.folder().root());
+                self.terminals.show(ui, folder);
+            }
             (panel, _) => words(ui, panel.empty_text()),
         }
     }
 
     fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
-        (*panel == Panel::Viewport).then(|| {
+        matches!(panel, Panel::Viewport | Panel::Terminal).then(|| {
             let mut style = style.clone();
             style.tab_body.inner_margin = Margin::ZERO;
             style
