@@ -1,0 +1,245 @@
+mod navigate;
+mod plan;
+mod playtest;
+mod roster;
+mod senses;
+mod tally;
+
+use std::collections::BTreeSet;
+
+use tickora_audio::component::PlaySound;
+use tickora_core::input::InputLog;
+use tickora_core::sim::Runner;
+use tickora_mine::grid::{GENERATOR, LIFT};
+use tickora_mine::{Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Start, Tile};
+
+pub use playtest::{fingerprint, play, tools_of};
+pub use roster::{ROSTER, careful, careless, human, hurried, named, straight};
+use senses::Senses;
+pub use senses::{REACTION_TICKS, Threat};
+use tally::Tally;
+
+pub const LIMIT: u64 = 36_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Tool {
+    Wind,
+    Run,
+}
+
+impl Tool {
+    pub const ALL: [Tool; 2] = [Tool::Wind, Tool::Run];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Tool::Wind => "wind",
+            Tool::Run => "run",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Nerve {
+    Careless,
+    Careful,
+    Hurried,
+}
+
+pub struct Bot {
+    pub runner: Runner<Mine>,
+    pub log: InputLog<Command>,
+    pub seed: u64,
+    pub start: Start,
+    pub heard: Vec<(u64, u32)>,
+    pub closest_cm: f64,
+    pub nerve: Nerve,
+    pub forbidden: BTreeSet<Tool>,
+    yaw: i32,
+    run: bool,
+    by_the_chalk: bool,
+    senses: Option<Senses>,
+    tally: Tally,
+}
+
+impl Bot {
+    pub fn new(seed: u64) -> Self {
+        Bot::starting(seed, Start::Underground)
+    }
+
+    pub fn starting(seed: u64, start: Start) -> Self {
+        let mine = Mine::starting(seed, start);
+        let yaw = mine.get::<Player>(mine.player()).yaw.rem_euclid(36_000);
+        Bot {
+            runner: Runner::new(mine, seed),
+            log: InputLog::new(),
+            seed,
+            start,
+            heard: Vec::new(),
+            closest_cm: f64::MAX,
+            nerve: Nerve::Careful,
+            forbidden: BTreeSet::new(),
+            yaw,
+            run: false,
+            by_the_chalk: false,
+            senses: None,
+            tally: Tally::default(),
+        }
+    }
+
+    pub fn mine(&self) -> &Mine {
+        self.runner.sim()
+    }
+
+    pub fn grid(&self) -> &Grid {
+        ground(self.mine())
+    }
+
+    pub fn tick(&self) -> u64 {
+        self.runner.tick()
+    }
+
+    pub fn playing(&self) -> bool {
+        self.mine().outcome() == Outcome::Playing && self.tick() < LIMIT
+    }
+
+    pub fn press(&mut self, command: Command) {
+        self.log.push(self.tick(), command);
+    }
+
+    pub fn wait(&mut self, ticks: u64) {
+        for _ in 0..ticks {
+            if !self.playing() {
+                return;
+            }
+            let tick = self.tick();
+            self.runner.step(&self.log);
+            let mine = self.runner.sim();
+            for (_, play) in mine.world().query::<PlaySound>() {
+                self.heard.push((tick, play.sound.0));
+            }
+            let (a, b) = (mine.location(mine.player()), mine.location(mine.monster()));
+            let apart = (a.x - b.x).to_f64().hypot((a.y - b.y).to_f64());
+            self.closest_cm = self.closest_cm.min(apart);
+            self.tally.note(tick, mine);
+            if let Some(senses) = &mut self.senses {
+                senses.perceive(tick, mine);
+            }
+        }
+    }
+
+    pub fn tile(&self) -> Tile {
+        let at = self.mine().location(self.mine().player());
+        self.grid().tile_at(at.x, at.y)
+    }
+
+    pub fn step_to(&mut self, next: Tile) {
+        let here = self.tile();
+        let yaw = match (next.row - here.row, next.column - here.column) {
+            (-1, 0) => 0,
+            (0, 1) => 9_000,
+            (1, 0) => 18_000,
+            _ => 27_000,
+        };
+        if yaw != self.yaw {
+            self.press(Command::Look {
+                yaw: yaw - self.yaw,
+                pitch: 0,
+            });
+            self.yaw = yaw;
+        }
+        self.press(Command::Move {
+            forward: 1,
+            right: 0,
+        });
+        self.wait(if self.run { 40 } else { 75 });
+    }
+
+    pub fn halt(&mut self) {
+        self.press(Command::Move {
+            forward: 0,
+            right: 0,
+        });
+    }
+
+    pub fn set_run(&mut self, on: bool) {
+        let on = on && !self.forbidden.contains(&Tool::Run);
+        self.run = on;
+        self.press(Command::Run(on));
+    }
+
+    pub fn follow(&mut self, to: Tile) {
+        let path = self
+            .grid()
+            .path(self.tile(), to)
+            .expect("the tile is reachable");
+        for next in path {
+            if !self.playing() {
+                return;
+            }
+            self.step_to(next);
+        }
+        self.halt();
+    }
+
+    pub fn player(&self) -> Player {
+        *self.mine().get(self.mine().player())
+    }
+
+    pub fn generator(&self) -> Generator {
+        *self.mine().get(self.mine().generator())
+    }
+
+    pub fn use_it(&mut self) {
+        self.press(Command::Use);
+        self.wait(1);
+    }
+
+    pub fn starts(&self, from: u64, to: u64, sound: &str) -> usize {
+        let id = tickora_mine::sounds::sound_bank()
+            .id(sound)
+            .expect("a mine sound");
+        self.heard
+            .iter()
+            .filter(|(tick, heard)| (from..to).contains(tick) && *heard == id.0)
+            .count()
+    }
+
+    pub fn first(&self, sound: &str) -> Option<u64> {
+        let id = tickora_mine::sounds::sound_bank()
+            .id(sound)
+            .expect("a mine sound");
+        self.heard
+            .iter()
+            .find(|(_, heard)| *heard == id.0)
+            .map(|(tick, _)| *tick)
+    }
+}
+
+pub fn ground(mine: &Mine) -> &Grid {
+    if mine.on_surface() {
+        mine.grid()
+    } else {
+        mine.hunting_ground()
+    }
+}
+
+pub fn mode(bot: &Bot) -> Mode {
+    bot.mine().get::<Monster>(bot.mine().monster()).mode
+}
+
+pub fn cage(bot: &Bot) -> Tile {
+    bot.mine().grid().marked(LIFT)[0]
+}
+
+pub fn landing(bot: &Bot) -> Tile {
+    let grid = bot.mine().grid();
+    cage(bot)
+        .neighbours()
+        .into_iter()
+        .find(|tile| !grid.blocks_walking(*tile))
+        .expect("the lift has a landing")
+}
+
+fn engine(grid: &Grid) -> Tile {
+    grid.marked(GENERATOR)[0]
+}

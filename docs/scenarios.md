@@ -101,7 +101,7 @@ Entities keep these indices, all with generation 0: 0 is the player (`player`, `
 
 The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
 
-The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mine-mcp --example mine_bot -- scenarios`, or name some of them after it, such as `win roof`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
+The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mine-mcp --example mine_bot -- scenarios`, or name some of them after it, such as `win roof`; `-- playtest <folder> --seeds 2000` plays bots over many seeds and reports how they fare (`docs/playtests.md`).
 
 ## Hosts and binaries
 

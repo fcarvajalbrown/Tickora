@@ -1,3 +1,5 @@
+pub mod bots;
+
 use serde_json::{Map, Value, json};
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
