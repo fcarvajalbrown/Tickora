@@ -158,8 +158,11 @@ fn a_part_that_cannot_be_built_is_named() {
         (ice, "ice"),
     ] {
         let parts = [floor_tile("floor", 0, 0, 200), bad];
-        let error = CollisionLevel::build(&parts).unwrap_err().to_string();
-        assert!(error.starts_with(&format!("{name}: ")), "{error}");
+        let built = CollisionLevel::build(&parts);
+        let said: Vec<String> = built.faults.iter().map(|one| one.to_string()).collect();
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(said[0].starts_with(&format!("{name}: ")), "{said:?}");
+        assert_eq!(built.level.part_names(), ["floor"]);
     }
 }
 
@@ -180,7 +183,7 @@ fn thin_walls_and_lost_triangles_are_told_by_name() {
         triangles.push([at(500, 0, 0), at(520, 0, 0), at(540, 0, 0)]);
     }
     let parts = [slab("card", 3), slab("brick", 12), ragged];
-    let (_, warnings) = CollisionLevel::build(&parts).unwrap();
+    let warnings = CollisionLevel::build(&parts).warnings;
     let said: Vec<String> = warnings.iter().map(|one| one.to_string()).collect();
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[0].starts_with("ragged: 1 triangles have no area"));

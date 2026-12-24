@@ -70,6 +70,13 @@ pub struct CollisionLevel {
     pub(crate) solids: Vec<LevelSolid>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct Built {
+    pub level: CollisionLevel,
+    pub faults: Vec<LevelWarning>,
+    pub warnings: Vec<LevelWarning>,
+}
+
 impl fmt::Display for LevelWarning {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.part, self.reason)
@@ -203,99 +210,120 @@ impl LevelMesh {
     }
 }
 
+fn has_area(triangle: &Triangle) -> bool {
+    let [a, b, c] = triangle.map(metres);
+    length(cross(b - a, c - a)) >= SMALLEST_DOUBLE_AREA
+}
+
 fn is_far(at: &Location) -> bool {
     let far = Fx::from_int(FURTHEST_CM);
     [at.x, at.y, at.z].iter().any(|part| part.abs() > far)
 }
 
 impl CollisionLevel {
-    pub fn build(parts: &[LevelPart]) -> Result<(CollisionLevel, Vec<LevelWarning>), PhysicsError> {
-        let mut level = CollisionLevel::default();
-        let mut warnings = Vec::new();
-        let mut warn = |part: &str, reason: String| {
-            warnings.push(LevelWarning {
-                part: part.to_string(),
-                reason,
-            });
-        };
+    pub fn build(parts: &[LevelPart]) -> Built {
+        let mut built = Built::default();
         let mut gathered: BTreeMap<CollisionProfile, Gathered> = BTreeMap::new();
-        for (index, part) in parts.iter().enumerate() {
-            let fault = |reason: &str| PhysicsError::part(&part.name, reason);
-            if let Some(reason) = part.material.fault() {
-                return Err(fault(reason));
-            }
-            let index = u32::try_from(index).map_err(|_| fault("is one part too many"))?;
-            let material = level.material(&part.material).ok_or_else(|| {
-                fault("needs one material too many; a level holds at most 256 different ones")
-            })?;
-            level.parts.push(part.name.clone());
-            match &part.form {
-                Form::Solid(shape, place) => {
-                    let whole = Placed::from(shape.clone());
-                    if let Some(reason) = whole.fault().or_else(|| place.fault()) {
-                        return Err(fault(reason));
-                    }
-                    if whole.geometry().is_none() {
-                        return Err(fault("has a shape without a volume"));
-                    }
-                    level.solids.push(LevelSolid {
-                        part: index,
-                        material,
-                        profile: part.profile,
-                        shape: shape.clone(),
-                        place: *place,
+        for part in parts {
+            let index = built.level.parts.len();
+            match built.level.add(part, &mut gathered) {
+                Ok(0) => {}
+                Ok(lost) => built.warnings.push(LevelWarning {
+                    part: part.name.clone(),
+                    reason: format!("{lost} triangles have no area and are left out"),
+                }),
+                Err(reason) => {
+                    built.level.parts.truncate(index);
+                    built.faults.push(LevelWarning {
+                        part: part.name.clone(),
+                        reason,
                     });
                 }
-                Form::Triangles(triangles) => {
-                    if triangles.iter().flatten().any(is_far) {
-                        return Err(fault("has a corner more than 100 km away"));
-                    }
-                    let mesh = gathered.entry(part.profile).or_default();
-                    let kept = triangles
-                        .iter()
-                        .filter(|triangle| mesh.add(triangle, index, material))
-                        .count();
-                    if kept == 0 {
-                        return Err(fault(
-                            "has no triangle with an area, so nothing can touch it",
-                        ));
-                    }
-                    if kept < triangles.len() {
-                        warn(
-                            &part.name,
-                            format!(
-                                "{} triangles have no area and are left out",
-                                triangles.len() - kept
-                            ),
-                        );
-                    }
+            }
+        }
+        let whole = |reason: String| LevelWarning {
+            part: "the level".to_string(),
+            reason,
+        };
+        let count: usize = gathered.values().map(|mesh| mesh.parts.len()).sum();
+        if count > MANY_TRIANGLES {
+            built.warnings.push(whole(format!(
+                "has {count} collision triangles; over {MANY_TRIANGLES} a game may slow down"
+            )));
+        }
+        for (profile, mesh) in gathered {
+            if mesh.parts.is_empty() {
+                continue;
+            }
+            let Some(mesh) = mesh.build(profile) else {
+                let reason = "its triangles make no mesh".to_string();
+                built.faults.push(whole(reason));
+                continue;
+            };
+            for (part, places) in mesh.thin_places() {
+                built.warnings.push(LevelWarning {
+                    part: built.level.parts[part as usize].clone(),
+                    reason: format!(
+                        "is thinner than {THIN_WALL_CM} cm in {places} places; fast things may pass through"
+                    ),
+                });
+            }
+            built.level.meshes.push(mesh);
+        }
+        built
+    }
+
+    fn add(
+        &mut self,
+        part: &LevelPart,
+        gathered: &mut BTreeMap<CollisionProfile, Gathered>,
+    ) -> Result<usize, String> {
+        if let Some(reason) = part.material.fault() {
+            return Err(reason.to_string());
+        }
+        let index = u32::try_from(self.parts.len()).map_err(|_| "is one part too many")?;
+        match &part.form {
+            Form::Solid(shape, place) => {
+                let whole = Placed::from(shape.clone());
+                if let Some(reason) = whole.fault().or_else(|| place.fault()) {
+                    return Err(reason.to_string());
+                }
+                if whole.geometry().is_none() {
+                    return Err("has a shape without a volume".to_string());
+                }
+            }
+            Form::Triangles(triangles) => {
+                if triangles.iter().flatten().any(is_far) {
+                    return Err("has a corner more than 100 km away".to_string());
+                }
+                if !triangles.iter().any(has_area) {
+                    return Err("has no triangle with an area, so nothing can touch it".to_string());
                 }
             }
         }
-        let count: usize = gathered.values().map(|mesh| mesh.parts.len()).sum();
-        if count > MANY_TRIANGLES {
-            warn(
-                "the level",
-                format!(
-                    "has {count} collision triangles; keep it under {MANY_TRIANGLES}, or games slow down"
-                ),
-            );
-        }
-        for (profile, mesh) in gathered {
-            let mesh = mesh
-                .build(profile)
-                .ok_or_else(|| PhysicsError::part("the level", "its triangles make no mesh"))?;
-            for (part, places) in mesh.thin_places() {
-                warn(
-                    &level.parts[part as usize],
-                    format!(
-                        "is thinner than {THIN_WALL_CM} cm in {places} places; fast things may pass through"
-                    ),
-                );
+        let material = self
+            .material(&part.material)
+            .ok_or("needs one material too many; a level holds at most 256 different ones")?;
+        self.parts.push(part.name.clone());
+        Ok(match &part.form {
+            Form::Solid(shape, place) => {
+                self.solids.push(LevelSolid {
+                    part: index,
+                    material,
+                    profile: part.profile,
+                    shape: shape.clone(),
+                    place: *place,
+                });
+                0
             }
-            level.meshes.push(mesh);
-        }
-        Ok((level, warnings))
+            Form::Triangles(triangles) => {
+                let mesh = gathered.entry(part.profile).or_default();
+                let lost = triangles
+                    .iter()
+                    .filter(|triangle| !mesh.add(triangle, index, material));
+                lost.count()
+            }
+        })
     }
 
     fn material(&mut self, material: &PhysicalMaterial) -> Option<u8> {

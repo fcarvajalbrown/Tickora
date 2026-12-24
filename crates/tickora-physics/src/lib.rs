@@ -13,7 +13,7 @@ pub mod world;
 
 pub use body::{Body, BodySetup, Mobility};
 pub use error::PhysicsError;
-pub use level::{CollisionLevel, Form, LevelPart};
+pub use level::{Built, CollisionLevel, Form, LevelPart};
 pub use material::{CollisionProfile, PhysicalMaterial};
 pub use query::{Channel, Hit, QueryParams, Struck};
 pub use shape::{Placed, Placement, Shape};

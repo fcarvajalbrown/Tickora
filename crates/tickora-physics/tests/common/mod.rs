@@ -59,7 +59,9 @@ pub fn floor_tile(name: &str, x: i32, y: i32, side: i32) -> LevelPart {
 }
 
 pub fn level(parts: &[LevelPart]) -> CollisionLevel {
-    CollisionLevel::build(parts).unwrap().0
+    let built = CollisionLevel::build(parts);
+    assert_eq!(built.faults, []);
+    built.level
 }
 
 pub fn on_floor() -> PhysicsWorld {
