@@ -39,6 +39,19 @@ fn cellar(name: &str) -> Folder {
     folder
 }
 
+fn copy_folder(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let there = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_folder(&entry.path(), &there);
+        } else {
+            std::fs::copy(entry.path(), there).unwrap();
+        }
+    }
+}
+
 fn open(folder: &Path) -> Screenless {
     let project = OpenProject::open(folder).unwrap();
     let mut editor = Screenless::new(&GRAPHICS, LayoutFile::none(), Some(project), SIZE).unwrap();
@@ -457,6 +470,39 @@ fn a_double_click_opens_a_level_and_asks_about_unsaved_changes() {
     assert!(!desk.project().has_unsaved_changes());
     let saved = std::fs::read_to_string(desk.folder.file(cellar::LEVEL)).unwrap();
     assert!(saved.contains("\"crates\""));
+}
+
+#[test]
+fn both_levels_of_the_starter_game_open_from_the_browser() {
+    let folder = Folder::new("content-starter");
+    let starter = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/starter");
+    copy_folder(&starter, folder.path());
+    let project = OpenProject::open(folder.path()).unwrap();
+    let editor = Screenless::new(&GRAPHICS, LayoutFile::none(), Some(project), SIZE).unwrap();
+    let mut desk = Desk { editor, folder };
+    desk.go_to("levels");
+    let opened = |desk: &mut Desk, name: &str| {
+        let tile = desk.find(name).center();
+        desk.double_click(tile);
+        assert_eq!(
+            desk.project().file().as_str(),
+            format!("levels/{name}.level.json")
+        );
+        let view = desk.editor.app().view();
+        (view.warnings().len(), view.camera().unwrap())
+    };
+    let (warnings, room) = opened(&mut desk, "empty_room");
+    assert_eq!(warnings, 0);
+    let level = desk.project().level().unwrap();
+    assert_eq!(room, tickora_level::start_camera(level).unwrap());
+    let shown = desk.editor.picture().unwrap();
+    let (warnings, cellar) = opened(&mut desk, "cellar");
+    assert_eq!(warnings, 1);
+    assert_ne!(cellar, room);
+    let again = opened(&mut desk, "empty_room");
+    assert_eq!(again, (0, room));
+    assert_eq!(desk.editor.picture().unwrap(), shown);
+    assert!(!desk.project().has_unsaved_changes());
 }
 
 #[test]

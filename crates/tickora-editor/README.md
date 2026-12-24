@@ -1,6 +1,6 @@
 # tickora-editor
 
-The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one, and the Content Browser shows its files. The Terminal is still empty. `docs/design/editor.md` says what goes into them and in which order.
+The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows one level of a project, at first the one named in `tickora.json`, the Outliner lists its objects and Details changes the selected one, and the Content Browser shows its files. The Terminal is still empty. `docs/design/editor.md` says what goes into them and in which order.
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
