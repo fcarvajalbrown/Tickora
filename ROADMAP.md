@@ -41,7 +41,7 @@ Status: **In Progress**. Done when steps 9.1 to 9.7 pass. Listed in working orde
 
 | Step | What | Status | Done when |
 | --- | --- | --- | --- |
-| 9.4 | Rust 1.96 for the whole project | Not Started; installed on this PC | `rust-version`, the build scripts and CI use 1.96; full tests on both systems |
+| 9.4 | Rust 1.96 for the whole project | In Progress: done and tested on Windows on `overnight/editor`; Linux still to run, and CI follows the stable toolchain | `rust-version`, the build scripts and CI use 1.96; full tests on both systems |
 | 9.5 | Bot playtest tool: many runs, one report of wins, losses and dead ends | In Progress: method in `docs/research/bot-playtests.md`; `mine_bot` plays the mine today | It stops and resumes; the same seeds give the same report; it finds the known dead end with no fuel |
 | 9.1 | The monster hears the generator, with new balance | Not Started | Bots win and lose within the written range; the proof scenarios pass |
 | 9.6 | Hand crank that calls the lift without fuel | Not Started | Bots with no fuel left can still win |

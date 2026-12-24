@@ -11,6 +11,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 3 | Done, in `crates/tickora-render`, Windows and Linux |
 | 4 | Done on the graphics card and on Linux: `crates/tickora-level`. On WARP its drawing tests fail, see "Open" |
 | 5 | Done on the graphics card and on Linux: `crates/tickora-mcp`, with `ProjectFolder` in `crates/tickora-project` |
+| 6 | Half done: the whole project is on Rust 1.96. The editor crate is not started |
 
 ## Step 1: what is there
 
@@ -61,6 +62,13 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - A save that fails halfway names the files it had written. One that wrote nothing starts with "nothing is saved".
 - `tests/editing.rs` holds the done check. The random bad-message test now opens a project and fails if one of the eleven tools never worked.
 
+## Step 6: what is there
+
+- `tools/build/gnu-env.sh` uses `1.96-x86_64-pc-windows-gnu` (1.96.1, with clippy and rustfmt), and `rust-version` is 1.96 in the workspace and the starter. CI stays on the stable toolchain.
+- Clippy with `-D warnings` and rustfmt are clean on 1.96.1 and on the installed stable. `unknown_lints` is allowed in the workspace because `chunks_exact_to_as_chunks` exists only in the newer clippy; a misspelled lint name is therefore no longer reported.
+- The workspace tests in release on 1.96.1, on Windows and the graphics card: 980 passed, none failed, 1 ignored.
+- Not run on 1.96: Linux (the Rust in WSL is 1.100.1), debug tests, WARP, and the ignored `a_new_game_builds_plays_and_takes_a_picture` in `tickora-new`.
+
 ## Open
 
 - **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -68,19 +76,16 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 - **WARP is not usable on this PC at the moment.** Nearly every 3D test fails there with "frame readback failed" or an invalid buffer, in `tickora-render` and in `tickora-level`. The code of f1824b7 fails the same way (`render3`), and step 3 reported `tickora-render` passing there, bar one test, about an hour earlier, so the editor's code is not the cause. No run of `tickora-level` on WARP has passed yet. The number of failures changes from run to run. The processor was 70 to 80% busy; whether that is the cause is not known. Run `TICKORA_ADAPTER=software cargo test -p tickora-level -p tickora-render` again on a quiet PC.
 - **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
-- **Mine goldens:** `mine/walk-0` to `walk-4` in `scenarios/goldens` do not match this branch, nor does `mine/monster` on WARP. The code before step 3 draws the same bytes, so step 3 is not the cause, and the hashes of 2848c9b show that step 5 is not either. `walk-0` differs in 704 pixels on this PC's card, although the note of the merge says it passes; `notes/overnight-decisions.md` lists the walks as to be recorded at the merge.
+- **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
 - **For step 7:** a panel that changes size needs a new `OffscreenSurface`, which uploads its textures and builds its pipelines again. Nothing in `submit3` slows a caller that is faster than the card; egui's present has to.
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
 
 - **For step 16 and 18:** commands cannot be written as text yet, and no command changes the unknown parts beside an object's settings. Creating an object of a kind that is not known is refused, which an outside change may need.
 - **Prefab files** have no commands yet, only levels do.
 - **The target folder:** never build another copy of the repository with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor`. Cargo then takes the other copy's library for ours. `cargo clean -p <crate>` repairs it.
-- **Rust:** the installed one is now 1.100.1, no longer 1.93.1. Step 6 needs 1.96.
 
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
-- **A test that already failed before the editor:** `the_mine_folder_gives_every_mesh_the_mine_draws` in `tickora-assets` says "dress_chalk_0 never appears". It fails the same way on f63e7c9, so it came with the mine merges. It is not fixed here.
-- **Three workspace tests fail, all before the fixes of step 5's review too:** the one above, `chalk_arrows_turn_the_way_the_lift_lies` in `tickora-mine` and `every_mine_scenario_has_its_expected_outcome` in `tickora-mine-mcp` (the five walk pictures). They fail the same way on 9434fea, with the same number of differing pixels.
 
 ## Next step
 
-Step 6: a new crate `tickora-editor` with egui, empty panels and a saved layout (`docs/design/editor.md`, table of steps). It asks for Rust 1.96 in its own `Cargo.toml` while the rest stays at 1.88; Rust 1.100.1 is installed. Open decisions 1 and 2 in the design go on with egui and with "only the editor". The first test to write is the done check: egui_kittest finds every panel by name.
+Step 6, the second half: a new crate `crates/tickora-editor` with egui and eframe 0.38.1 and egui_dock 0.23 (library table in `docs/design/editor.md`), empty panels and a saved layout. Start with the done check as a failing test: egui_kittest 0.38.1 finds every panel by name, and closing and opening gives the same layout. Decision 1 in the design is still open and goes on with egui.
