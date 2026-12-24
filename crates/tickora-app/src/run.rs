@@ -85,10 +85,7 @@ fn play_and_report<G: Game>(mut options: Options) -> u8 {
     let error = match played {
         Ok(Ok(())) => return DONE,
         Ok(Err(error)) => error,
-        Err(panic) => format!(
-            "The game stopped because of a mistake in it.\n{}",
-            said(&*panic)
-        ),
+        Err(panic) => format!("The game had to stop.\nDetails: {}", said(&*panic)),
     };
     report::failed(G::TITLE, &error, log.as_deref());
     FAILED
@@ -117,8 +114,7 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
     let seed = options.seed.unwrap_or(clock.as_nanos() as u64);
     let folder = options.data.clone().unwrap_or_default();
     let path = session::new_path(&folder.join(G::SESSIONS), clock.as_secs());
-    let event_loop =
-        EventLoop::new().map_err(|e| format!("cannot start the window system: {e}"))?;
+    let event_loop = EventLoop::new().map_err(report::no_desktop)?;
     let mut app = window::App::<G>::new(options, seed, path);
     let ran = event_loop.run_app(&mut app);
     let error = app.error.take();

@@ -164,7 +164,10 @@ impl<S> Audio<S> {
         match output::Output::open(sound, fresh) {
             Ok(output) => Audio(Some(output)),
             Err(error) => {
-                tell(format!("running without sound: {error}"));
+                tell(format!(
+                    "Playing without sound. Connect speakers or headphones and start the game again.\n\
+                     Details: {error}"
+                ));
                 Audio(None)
             }
         }

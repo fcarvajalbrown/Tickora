@@ -49,6 +49,13 @@ pub fn no_graphics(error: impl Display) -> String {
     )
 }
 
+pub fn no_desktop(error: impl Display) -> String {
+    format!(
+        "The game cannot open a window. Start it from a desktop, not from a remote or text-only \
+         session.\nDetails: {error}"
+    )
+}
+
 pub fn answer(title: &str, text: &str) {
     let _ = writeln!(io::stdout(), "{}", text.trim_end());
     if cfg!(windows) && unread(io::stdout()) {
