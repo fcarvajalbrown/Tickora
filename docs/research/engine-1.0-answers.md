@@ -106,3 +106,16 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 - Small outdoor areas: shape ground with a brush, paint it, scatter plants.
 - Simple shapes for building rooms, with holes cut in them.
 - A modelling mode with only automatic UVs, needed for SketchUp models, and moving a model's origin.
+
+## The rest
+
+- 1.0.0: a simple timeline window for cutscenes, with tracks for camera, objects, sound and events.
+- Single player. Co-op perhaps in 2.0.0.
+- 1.0.0: a plugins folder in each project.
+- 1.0.0: the editor converts old projects, keeps a backup and lists what changed.
+- 1.0.0: automatic backups and a built-in Git panel that works on the PC alone.
+- VR in a later version.
+
+## What makes it 1.0.0
+
+- Every feature on this page passes its tests, and the first real game is made with Tickora.
