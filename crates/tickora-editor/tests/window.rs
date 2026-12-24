@@ -9,6 +9,7 @@ use egui::accesskit::Role;
 use egui::{Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
+use tickora_editor::SMALLEST_WINDOW;
 use tickora_editor::app::EditorApp;
 use tickora_editor::layout::{Layout, LayoutFile};
 use tickora_editor::panel::Panel;
@@ -233,4 +234,40 @@ fn a_layout_that_cannot_be_saved_is_told() {
     harness.get_by_label_contains("is not saved");
     let left = std::fs::read_dir(folder.path()).unwrap().count();
     assert_eq!(left, 0, "a half written file was left");
+}
+
+#[test]
+fn every_tool_can_be_reached_in_the_smallest_window() {
+    for [width, height] in [SMALLEST_WINDOW, [900.0, 600.0], [1920.0, 1080.0]] {
+        let mut harness = window(LayoutFile::none());
+        harness.set_size(vec2(width, height));
+        harness.run_steps(4);
+        let toolbar = harness
+            .get_by_role_and_label(Role::Toolbar, "Toolbar")
+            .rect();
+        let names = [
+            "Save", "Undo", "Redo", "Move", "Turn", "Size", "World", "Lit", "Grid", "Icons",
+            "Play", "Stop",
+        ];
+        let mut places: Vec<Rect> = names
+            .iter()
+            .map(|name| harness.get_by_role_and_label(Role::Button, name).rect())
+            .collect();
+        for role in [Role::ComboBox, Role::CheckBox] {
+            let boxes: Vec<Rect> = harness.get_all_by_role(role).map(|it| it.rect()).collect();
+            assert_eq!(boxes.len(), 3);
+            places.extend(boxes);
+        }
+        let inside = Rect::from_min_size(pos2(0.0, 0.0), vec2(width, height)).intersect(toolbar);
+        for (at, place) in places.iter().enumerate() {
+            assert!(inside.contains_rect(*place), "{width}: {at} at {place:?}");
+            let others = places[..at].iter();
+            assert!(
+                others
+                    .clone()
+                    .all(|other| !other.shrink(1.0).intersects(*place))
+            );
+        }
+        assert_eq!(toolbar.height() > 41.0, width < 1000.0);
+    }
 }

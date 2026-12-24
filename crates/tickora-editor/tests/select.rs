@@ -3,6 +3,7 @@ mod cellar;
 mod common;
 
 use std::sync::LazyLock;
+use std::time::{Duration, Instant};
 
 use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
@@ -131,6 +132,37 @@ impl Desk {
             ]);
         }
         self.idle(2);
+    }
+
+    fn runs(&mut self, edits: Vec<Edit>) {
+        let project = self.editor.app_mut().project_mut().unwrap();
+        let file = project.file().clone();
+        let commands = edits.into_iter().map(|edit| Command::new(&file, edit));
+        project
+            .run(Author::Person, "Test", commands.collect())
+            .unwrap();
+        self.idle(2);
+    }
+
+    fn add(&mut self, objects: impl Iterator<Item = Object>) {
+        self.runs(objects.map(Edit::Create).collect());
+    }
+
+    fn add_crates(&mut self, count: usize, apart: f64) -> Vec<ObjectId> {
+        let first = self.object("mesh-crts");
+        let known = self.project().level().unwrap().objects().len();
+        let copies: Vec<Object> = (known..known + count)
+            .map(|at| {
+                let id = ObjectId::new(&format!("mesh-crate{at}")).unwrap();
+                let mut copy = first.copied(id);
+                let place = [(at % 50) as f64 * apart, (at / 50) as f64 * -apart];
+                copy.at = hundredths([place[0], place[1], 40.0 + (at % 7) as f64]);
+                copy
+            })
+            .collect();
+        let ids = copies.iter().map(|copy| copy.id().clone()).collect();
+        self.add(copies.into_iter());
+        ids
     }
 
     fn put(&mut self, id: &str, at: [f64; 3]) {
@@ -493,4 +525,185 @@ fn a_change_by_someone_else_ends_the_drag() {
     desk.idle(2);
     assert_eq!(desk.object(HEAD).at, hundredths([0.0, 0.0, 50.0]));
     assert_eq!(desk.steps(), ["Put"]);
+}
+
+#[test]
+fn a_click_passes_through_what_has_no_icon_to_what_is_drawn_behind_it() {
+    let mut desk = Desk::new();
+    let light = desk.sight().point([-150.0, 150.0, 60.0]).unwrap();
+    desk.editor.app_mut().tools_mut().icons = false;
+    for off in [vec2(0.0, 0.0), vec2(10.0, 0.0)] {
+        desk.click(light + off);
+        let Some(Target::Object(id)) = desk.selected() else {
+            panic!("the click met nothing");
+        };
+        assert_eq!(desk.object(id.as_str()).kind(), "mesh", "{id}");
+    }
+    desk.editor.app_mut().tools_mut().icons = true;
+    desk.click(light);
+    assert_eq!(desk.selected(), Some(target(LIGHT)));
+}
+
+#[test]
+fn a_mark_too_far_away_for_an_icon_is_not_selected() {
+    let mut desk = Desk::new();
+    desk.add((0..100).map(|at| {
+        let place = [-380.0, 300.0 + f64::from(at) / 100.0, 220.0];
+        Object::new(
+            ObjectId::new(&format!("point_light-near{at}")).unwrap(),
+            "point_light",
+            hundredths(place),
+        )
+    }));
+    let light = ObjectId::new(LIGHT).unwrap();
+    assert_eq!(desk.editor.app().view().icons().count(), 100);
+    assert!(!desk.editor.app().view().icons().any(|id| *id == light));
+    let at = desk.sight().point([-150.0, 150.0, 60.0]).unwrap();
+    desk.click(at);
+    assert!(desk.selected().is_some());
+    assert_ne!(desk.selected(), Some(target(LIGHT)));
+}
+
+#[test]
+fn sizing_in_steps_never_goes_against_the_pull() {
+    for (start, pull, wanted) in [
+        (1.25, 40.0, 1.75),
+        (1.25, -30.0, 0.75),
+        (0.1, -30.0, 0.1),
+        (0.1, 7.0, 0.1),
+        (0.1, 250.0, 0.35),
+        (0.5, -89.0, 0.25),
+        (0.25, -89.0, 0.25),
+    ] {
+        let mut desk = Desk::with(HEAD, Tool::Size);
+        desk.editor.app_mut().tools_mut().scale.on = true;
+        let scale = |size: f64| Value::Fixed(Hundredths::nearest(size).unwrap());
+        let head = ObjectId::new(HEAD).unwrap();
+        desk.runs(vec![Edit::Change(
+            head,
+            Field::Setting("scale".to_string(), Some(scale(start))),
+        )]);
+        let from = desk.sight().point(desk.handle(HEAD).origin).unwrap();
+        desk.drag(from, from + vec2(1.0, -1.0).normalized() * pull);
+        let kinds = desk.project().project().kinds();
+        let found = desk.object(HEAD).get(kinds, "scale").cloned();
+        assert_eq!(found, Some(scale(wanted)), "{start} pulled by {pull}");
+    }
+}
+
+#[test]
+fn a_view_that_changes_its_size_or_scale_drops_the_drag() {
+    let resized = |desk: &mut Desk| desk.editor.resize((900, 600));
+    let scaled = |desk: &mut Desk| desk.editor.set_scale(1.5);
+    for change in [resized as fn(&mut Desk), scaled] {
+        let mut desk = Desk::with(HEAD, Tool::Move);
+        let before = desk.text();
+        let (from, out) = desk.grab(HEAD, 2);
+        let to = desk.along(HEAD, 2, out + 20.0);
+        desk.pull(from, to);
+        assert_ne!(desk.shown(HEAD), desk.object(HEAD));
+        change(&mut desk);
+        desk.idle(3);
+        assert!(!desk.editor.app().view().is_dragging());
+        assert_eq!(desk.shown(HEAD), desk.object(HEAD));
+        desk.button(to, false);
+        desk.idle(2);
+        assert_eq!(desk.text(), before);
+        assert!(desk.steps().is_empty());
+    }
+}
+
+#[test]
+fn a_thousand_objects_are_dropped_without_a_long_wait() {
+    let mut desk = Desk::new();
+    let ids = desk.add_crates(2000, 60.0);
+    desk.editor.app_mut().select_all(&ids);
+    desk.idle(1);
+    let start = Instant::now();
+    desk.press(Modifiers::NONE, Key::End);
+    let took = start.elapsed();
+    println!("2000 crates were dropped and drawn in {took:?}");
+    assert_eq!(
+        desk.steps().last().unwrap(),
+        "Drop 2000 objects to the floor"
+    );
+    assert!(took < Duration::from_secs(6), "it took {took:?}");
+}
+
+#[test]
+fn a_level_too_large_for_one_buffer_is_drawn_and_one_too_large_for_the_card_is_told() {
+    let mut desk = Desk::new();
+    let small = desk.editor.picture().unwrap();
+    let ids = desk.add_crates(4500, 12.0);
+    assert_eq!(desk.editor.app().view().problem(), None);
+    assert_ne!(desk.editor.picture().unwrap(), small);
+    let more = desk.add_crates(16_000, 12.0);
+    let problem = desk.editor.app().view().problem().unwrap();
+    assert!(problem.contains("graphics card"), "{problem}");
+    desk.editor.picture().unwrap();
+    assert_eq!(ids.len() + more.len(), 20_500);
+    desk.press(Modifiers::COMMAND, Key::Z);
+    assert_eq!(desk.editor.app().view().problem(), None);
+    desk.editor.picture().unwrap();
+}
+
+#[test]
+fn a_dark_level_can_be_seen_without_lights_and_the_grid_can_go() {
+    let mut desk = Desk::new();
+    desk.editor.app_mut().tools_mut().icons = false;
+    desk.idle(2);
+    let light = |desk: &Desk| {
+        let place = desk.sight().place.shrink(4.0);
+        let picture = desk.editor.picture().unwrap();
+        let rows = place.top() as u32..place.bottom() as u32;
+        let pixels =
+            rows.flat_map(|y| (place.left() as u32..place.right() as u32).map(move |x| (x, y)));
+        let seen = pixels.map(|(x, y)| u64::from(picture.pixel(x, y)[..3].iter().any(|c| *c > 40)));
+        seen.sum::<u64>()
+    };
+    let lit = light(&desk);
+    desk.press(Modifiers::ALT, Key::Num3);
+    let unlit = light(&desk);
+    assert!(
+        unlit > lit * 2,
+        "{unlit} pixels are seen, and {lit} when lit"
+    );
+    desk.press(Modifiers::ALT, Key::Num4);
+    assert_eq!(light(&desk), lit);
+    let with = desk.editor.picture().unwrap();
+    desk.editor.app_mut().tools_mut().grid = false;
+    desk.idle(2);
+    assert_ne!(desk.editor.picture().unwrap(), with, "the grid stayed");
+}
+
+#[test]
+fn an_empty_level_shows_the_grid() {
+    let mut desk = Desk::new();
+    let level = desk.project().level().unwrap();
+    let all = level.objects().map(|it| Edit::Delete(it.id().clone()));
+    let all = all.collect();
+    desk.runs(all);
+    let with = desk.editor.picture().unwrap();
+    desk.editor.app_mut().tools_mut().grid = false;
+    desk.idle(2);
+    let without = desk.editor.picture().unwrap();
+    let place = desk.sight().place;
+    let changed = (place.top() as u32..place.bottom() as u32)
+        .flat_map(|y| (place.left() as u32..place.right() as u32).map(move |x| (x, y)))
+        .filter(|(x, y)| with.pixel(*x, *y) != without.pixel(*x, *y));
+    assert!(changed.count() > 5000);
+}
+
+#[test]
+fn no_name_or_number_in_details_is_cut_in_a_narrow_window() {
+    for width in [640, 900, 1280, 1920] {
+        let mut desk = Desk::sized((width, 2000));
+        desk.editor.app_mut().close(Panel::Outliner);
+        for selected in [target(LIGHT), target(HEAD), target(AREA), Target::World] {
+            desk.editor.app_mut().select(Some(selected.clone()));
+            desk.idle(3);
+            let cut = desk.editor.cut_texts();
+            assert!(cut.is_empty(), "{width}, {selected:?}: {cut:?}");
+        }
+    }
 }

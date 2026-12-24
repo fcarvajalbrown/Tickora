@@ -5,7 +5,7 @@ use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::picture;
-use tickora_editor::tools::Tool;
+use tickora_editor::tools::{Tool, Tools};
 use tickora_project::ObjectId;
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
@@ -19,6 +19,7 @@ tickora-editor [PROJECT] opens the editor, with the project in the folder PROJEC
                    where the 3D view of that picture stands, in centimetres and degrees
   --select ID      the object that is selected in that picture, or world
   --tool NAME      the handles in that picture: move, turn or size
+  --unlit          draw the level in that picture without lights
   --size WxH       size of that picture, 1920x1080 when left out
   --version        print the version
   --help           print this text
@@ -33,6 +34,7 @@ struct Options {
     from: Option<PerspectiveCamera>,
     select: Option<Target>,
     tool: Option<Tool>,
+    unlit: bool,
     size: Option<(u32, u32)>,
 }
 
@@ -75,6 +77,7 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--from" => options.from = Some(read_camera(&value()?)?),
             "--select" => options.select = Some(read_target(&value()?)?),
             "--tool" => options.tool = Some(read_tool(&value()?)?),
+            "--unlit" => options.unlit = true,
             "--size" => options.size = Some(read_size(&value()?)?),
             _ if word.starts_with('-') || options.project.is_some() => {
                 return Err(format!("{word:?} is not an option"));
@@ -85,9 +88,10 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
     let of_a_picture = options.size.is_some()
         || options.from.is_some()
         || options.select.is_some()
-        || options.tool.is_some();
+        || options.tool.is_some()
+        || options.unlit;
     if of_a_picture && options.picture.is_none() {
-        return Err("--size, --from, --select and --tool go with --picture".to_string());
+        return Err("--size, --from, --select, --tool and --unlit go with --picture".to_string());
     }
     Ok(options)
 }
@@ -150,13 +154,18 @@ fn start(options: Options) -> Result<(), String> {
     }
     let (width, height) = options.size.unwrap_or(PICTURE_SIZE);
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
+    let tools = Tools {
+        tool: options.tool.unwrap_or(Tool::Move),
+        unlit: options.unlit,
+        ..Tools::default()
+    };
     let image = picture(
         &graphics,
         layout,
         project,
         options.from,
         options.select,
-        options.tool.unwrap_or(Tool::Move),
+        tools,
         (width, height),
     )?;
     std::fs::write(&file, image.to_png()?)

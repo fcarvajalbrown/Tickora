@@ -1,18 +1,19 @@
 use egui::viewport::CursorGrab;
 use egui::{
-    Color32, Context, CursorIcon, Id, Key, Mesh, PointerButton, Pos2, Rect, Response, Role, Sense,
-    Shape, Ui, ViewportCommand, WidgetInfo, pos2,
+    Align2, Color32, Context, CursorIcon, Id, Key, Mesh, PointerButton, Pos2, Rect, Response, Role,
+    Sense, Shape, TextStyle, Ui, ViewportCommand, WidgetInfo, pos2,
 };
 use tickora_level::{Lens, LevelView, start_camera};
 use tickora_project::{Edit, Object, ObjectId, Warning};
 use tickora_render::camera::DEFAULT_FOV;
-use tickora_render::{PerspectiveCamera, Rotator};
+use tickora_render::{PerspectiveCamera, Rotator, ViewMode};
 
 use crate::canvas::{Canvas, Graphics};
 use crate::deeds::{self, Deed};
 use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
 use crate::handles::{Grip, Handle, Motion, can_be_sized};
+use crate::look;
 use crate::open::OpenProject;
 use crate::overlay::{self, Icon};
 use crate::selection::Selection;
@@ -37,9 +38,12 @@ struct Looked {
     previews: u64,
     camera: PerspectiveCamera,
     pixels: (u32, u32),
+    unlit: bool,
+    grid: bool,
 }
 
 struct Drag {
+    sight: Sight,
     handle: Handle,
     grip: Grip,
     from: Pos2,
@@ -133,6 +137,10 @@ impl View {
         self.place
     }
 
+    pub fn problem(&self) -> Option<&str> {
+        self.problem.as_deref()
+    }
+
     pub fn warnings(&self) -> &[Warning] {
         self.level.as_ref().map_or(&[], LevelView::warnings)
     }
@@ -200,11 +208,12 @@ impl View {
             self.fly = first_camera(project, pixels).map(FlyCamera::new);
         }
         self.steer(ui, &response);
-        self.look(project, pixels);
+        self.look(project, desk.tools, pixels);
         match (&self.problem, &self.canvas) {
             (Some(problem), _) => {
                 let text = format!("The level cannot be drawn: {problem}");
                 ui.centered_and_justified(|ui| ui.colored_label(ui.visuals().warn_fg_color, text));
+                self.let_go(desk.selection);
             }
             (None, Some(canvas)) => {
                 let mut picture = Mesh::with_texture(canvas.texture());
@@ -216,7 +225,7 @@ impl View {
         }
     }
 
-    fn look(&mut self, project: &OpenProject, pixels: (u32, u32)) {
+    fn look(&mut self, project: &OpenProject, tools: &Tools, pixels: (u32, u32)) {
         let Some(camera) = self.camera() else {
             return;
         };
@@ -225,6 +234,8 @@ impl View {
             previews: project.previews(),
             camera,
             pixels,
+            unlit: tools.unlit,
+            grid: tools.grid,
         };
         if self.looked == Some(wanted) {
             return;
@@ -243,7 +254,13 @@ impl View {
         }
         if let Some(canvas) = &mut self.canvas {
             canvas.resize(wanted.pixels)?;
-            let level = canvas.draw(source, wanted.camera)?;
+            let view_mode = if wanted.unlit {
+                ViewMode::Unlit
+            } else {
+                ViewMode::Lit
+            };
+            let ground = wanted.grid.then_some(&look::GRID);
+            let level = canvas.draw(source, wanted.camera, view_mode, ground)?;
             self.icons = overlay::icons(&level);
             self.level = Some(level);
             self.pictures += 1;
@@ -318,6 +335,15 @@ impl View {
             None => Handle::of(&objects, desk.tools, kinds),
         };
         let painter = ui.painter().with_clip_rect(sight.place);
+        if desk.tools.grid {
+            overlay::draw_axes(&painter, &sight);
+        }
+        if source.level.objects().next().is_none() {
+            let text = "This level is empty";
+            let font = TextStyle::Body.resolve(ui.style());
+            let at = sight.place.center();
+            painter.text(at, Align2::CENTER_CENTER, text, font, look::QUIET_TEXT);
+        }
         if desk.tools.icons {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
         }
@@ -349,7 +375,7 @@ impl View {
                 input.key_pressed(Key::Escape),
             )
         });
-        if escaped || drag.revision != desk.project.revision() {
+        if escaped || drag.sight != *sight || drag.revision != desk.project.revision() {
             self.let_go(desk.selection);
             return;
         }
@@ -407,6 +433,7 @@ impl View {
                 *desk.selection = Selection::of(objects.iter().map(|copy| copy.id().clone()));
             }
             self.drag = Some(Drag {
+                sight: *sight,
                 handle,
                 grip,
                 from,
@@ -423,8 +450,9 @@ impl View {
         let at = response.interact_pointer_pos().or(response.hover_pos())?;
         let hot = grip_at(at).map(|(_, grip)| grip);
         if hot.is_none() && response.clicked_by(PointerButton::Primary) {
-            let found = self.level.as_ref()?.object_at(sight.pixel(at));
-            let target = found.map(Target::Object);
+            let target = self
+                .shown_at(sight.pixel(at), desk.tools)
+                .map(Target::Object);
             match target {
                 Some(target) if modifiers.command => desk.selection.toggle(target),
                 Some(target) if modifiers.shift => desk.selection.add(target),
@@ -433,6 +461,16 @@ impl View {
             }
         }
         hot
+    }
+
+    fn shown_at(&self, pixel: [f64; 2], tools: &Tools) -> Option<ObjectId> {
+        let level = self.level.as_ref()?;
+        let hits = level.under(pixel).into_iter().map(|hit| hit.id);
+        hits.into_iter().find(|id| {
+            let mut marks = level.marks().iter();
+            let is_mark = marks.any(|mark| mark.id == *id);
+            !is_mark || tools.icons && self.icons.iter().any(|icon| icon.id == *id)
+        })
     }
 
     fn let_go(&mut self, selection: &mut Selection) {

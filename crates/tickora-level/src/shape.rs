@@ -97,14 +97,15 @@ struct Floor<'a> {
 }
 
 impl Floor<'_> {
-    fn below(&self, down: &Ray) -> Option<f64> {
+    fn may_be_below(&self, down: &Ray) -> bool {
         let within = |axis: usize| {
             let at = down.from[axis];
             at >= self.low[axis] - FLOOR_SLACK_CM && at <= self.high[axis] + FLOOR_SLACK_CM
         };
-        if !within(0) || !within(1) || self.low[2] > down.from[2] + FLOOR_SLACK_CM {
-            return None;
-        }
+        within(0) && within(1) && self.low[2] <= down.from[2] + FLOOR_SLACK_CM
+    }
+
+    fn below(&self, down: &Ray) -> Option<f64> {
         let inside = down.seen_from(&self.instance);
         let near = inside.meets_box(self.bounds, 0.0);
         near.then(|| inside.meets_mesh(&self.instance.mesh, 0.0))
@@ -130,11 +131,20 @@ fn fall_onto(floors: &[Floor], id: &ObjectId, (low, high): (Vec3, Vec3)) -> Opti
             ],
             step: [0.0, 0.0, -1.0],
         };
-        floors
+        let mut below: Vec<&Floor> = floors
             .iter()
-            .filter(|floor| floor.id != id)
-            .filter_map(|floor| floor.below(&down))
-            .min_by(f64::total_cmp)
+            .filter(|floor| floor.id != id && floor.may_be_below(&down))
+            .collect();
+        below.sort_by(|one, other| other.high[2].total_cmp(&one.high[2]));
+        below.into_iter().fold(None, |nearest: Option<f64>, floor| {
+            let too_low =
+                nearest.is_some_and(|fall| floor.high[2] + FLOOR_SLACK_CM < down.from[2] - fall);
+            let found = (!too_low).then(|| floor.below(&down)).flatten();
+            match (nearest, found) {
+                (Some(one), Some(other)) => Some(one.min(other)),
+                (one, other) => one.or(other),
+            }
+        })
     });
     let fall = met.min_by(f64::total_cmp)? - (middle[2] - low[2]);
     Some(if fall.abs() < LEAST_FALL_CM {

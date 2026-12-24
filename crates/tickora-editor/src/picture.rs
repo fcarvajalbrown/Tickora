@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use egui::epaint::ClippedShape;
 use egui::mutex::RwLock;
-use egui::{Context, Event, Pos2, RawInput, Rect, Vec2, ViewportId, ViewportOutput};
+use egui::{Context, Event, Pos2, RawInput, Rect, Shape, Vec2, ViewportId, ViewportOutput};
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
@@ -11,7 +11,7 @@ use crate::canvas::Graphics;
 use crate::fields::Target;
 use crate::layout::LayoutFile;
 use crate::open::OpenProject;
-use crate::tools::Tool;
+use crate::tools::Tools;
 
 const FRAMES: u32 = 8;
 pub const FRAME_SECONDS: f64 = 0.1;
@@ -33,12 +33,12 @@ pub fn picture(
     project: Option<OpenProject>,
     camera: Option<PerspectiveCamera>,
     selected: Option<Target>,
-    tool: Tool,
+    tools: Tools,
     size: (u32, u32),
 ) -> Result<Image, String> {
     let mut screenless = Screenless::new(graphics, layout, project, size)?;
     screenless.app_mut().select(selected);
-    screenless.app_mut().tools_mut().tool = tool;
+    *screenless.app_mut().tools_mut() = tools;
     if let Some(camera) = camera {
         screenless.app_mut().view_mut().stand_at(camera);
     }
@@ -146,6 +146,21 @@ impl Screenless {
 
     pub fn picture(&self) -> Result<Image, String> {
         read_back(&self.graphics.device, &self.paint())
+    }
+
+    pub fn cut_texts(&self) -> Vec<String> {
+        fn texts(shape: &Shape, cut: &mut Vec<String>) {
+            match shape {
+                Shape::Vec(shapes) => shapes.iter().for_each(|shape| texts(shape, cut)),
+                Shape::Text(text) if text.galley.elided => cut.push(text.galley.text().to_string()),
+                _ => {}
+            }
+        }
+        let mut cut = Vec::new();
+        for clipped in &self.shapes {
+            texts(&clipped.shape, &mut cut);
+        }
+        cut
     }
 
     pub fn finish(&self) -> Result<(), String> {

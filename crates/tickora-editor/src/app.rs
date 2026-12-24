@@ -1,10 +1,10 @@
 use egui::accesskit::Role;
 use egui::{
-    Align, Button, Context, Frame, Id, Key, KeyboardShortcut, Layout as Flow, MenuBar, Modal,
-    Modifiers, Panel as Bar, Ui, ViewportCommand,
+    Align, Button, Color32, Context, Frame, Id, Key, KeyboardShortcut, Layout as Flow, MenuBar,
+    Modal, Modifiers, Panel as Bar, Rect, RichText, Ui, UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
-use tickora_project::{Author, Command};
+use tickora_project::{Author, Command, ObjectId};
 
 use crate::canvas::Graphics;
 use crate::deeds::{self, Deed};
@@ -17,7 +17,7 @@ use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
 use crate::selection::Selection;
-use crate::tools::{Tool, Tools};
+use crate::tools::{Group, Tool, Tools};
 use crate::view::View;
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
@@ -29,6 +29,8 @@ const COPY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::D)
 const DELETE: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::Delete);
 const DROP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::End);
 const COPIED_ASIDE_CM: f64 = 10.0;
+const LIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num4);
+const UNLIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num3);
 const REDO_TOO: KeyboardShortcut = KeyboardShortcut::new(SHIFT_COMMAND, Key::Z);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +42,24 @@ enum Act {
     Delete,
     Drop,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tray {
+    File,
+    History,
+    Tools(Group),
+    Play,
+}
+
+const TRAYS: [Tray; 7] = [
+    Tray::File,
+    Tray::History,
+    Tray::Tools(Group::Handles),
+    Tray::Tools(Group::Axes),
+    Tray::Tools(Group::Steps),
+    Tray::Tools(Group::Shown),
+    Tray::Play,
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Leaving {
@@ -68,6 +88,7 @@ pub struct EditorApp {
     project: Option<OpenProject>,
     said: Option<Said>,
     leaving: Leaving,
+    tray_widths: [f32; TRAYS.len()],
 }
 
 impl EditorApp {
@@ -89,6 +110,7 @@ impl EditorApp {
             project: None,
             said: None,
             leaving: Leaving::No,
+            tray_widths: [0.0; TRAYS.len()],
         }
     }
 
@@ -124,6 +146,10 @@ impl EditorApp {
 
     pub fn select(&mut self, target: Option<Target>) {
         self.selection = Selection::only(target);
+    }
+
+    pub fn select_all(&mut self, ids: &[ObjectId]) {
+        self.selection = Selection::of(ids.iter().cloned());
     }
 
     pub fn view(&self) -> &View {
@@ -236,6 +262,12 @@ impl EditorApp {
             }
             if input.consume_key(Modifiers::NONE, Key::G) {
                 self.tools.icons = !self.tools.icons;
+            }
+            if input.consume_shortcut(&LIT) {
+                self.tools.unlit = false;
+            }
+            if input.consume_shortcut(&UNLIT) {
+                self.tools.unlit = true;
             }
         });
     }
@@ -460,17 +492,59 @@ impl EditorApp {
         }
     }
 
+    fn tray_rows(&self, room: f32) -> Vec<Vec<usize>> {
+        let mut rows: Vec<Vec<usize>> = vec![Vec::new()];
+        let mut left = room;
+        for (tray, width) in self.tray_widths.iter().enumerate() {
+            if *width > left && rows.last().is_some_and(|row| !row.is_empty()) {
+                rows.push(Vec::new());
+                left = room;
+            }
+            left -= width + look::BETWEEN_TRAYS;
+            rows.last_mut().expect("there is a row").push(tray);
+        }
+        rows
+    }
+
+    fn tray(&mut self, ui: &mut Ui, tray: Tray) -> Option<Act> {
+        let acts: &[Act] = match tray {
+            Tray::File => &[Act::Save],
+            Tray::History => &[Act::Undo, Act::Redo],
+            Tray::Tools(group) => {
+                self.tools.show(ui, group);
+                &[]
+            }
+            Tray::Play => {
+                for name in ["Play", "Stop"] {
+                    ui.add_enabled(false, Button::new(name))
+                        .on_disabled_hover_text(NOT_BUILT);
+                }
+                &[]
+            }
+        };
+        let mut pressed = None;
+        for act in acts {
+            if self.button(ui, *act, false) {
+                pressed = Some(*act);
+            }
+        }
+        pressed
+    }
+
     fn toolbar(&mut self, ui: &mut Ui) -> Option<Act> {
         let mut pressed = None;
+        let bar = look::bar(look::PANEL);
+        let rows = self.tray_rows(ui.available_width() - bar.inner_margin.sum().x);
+        let widths = self.tray_widths;
         Bar::top("toolbar")
-            .exact_size(look::TOOLBAR_HEIGHT)
+            .exact_size(look::TOOLBAR_HEIGHT * rows.len() as f32)
             .show_separator_line(false)
-            .frame(look::bar(look::PANEL))
+            .frame(bar)
             .show(ui, |ui| {
+                let place = ui.max_rect();
                 ui.ctx().accesskit_node_builder(ui.unique_id(), |node| {
                     node.set_role(Role::Toolbar);
                     node.set_label("Toolbar");
-                    let place = ui.max_rect();
                     node.set_bounds(egui::accesskit::Rect {
                         x0: place.left().into(),
                         y0: place.top().into(),
@@ -478,29 +552,34 @@ impl EditorApp {
                         y1: place.bottom().into(),
                     });
                 });
-                ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
-                    for (place, group) in [&[Act::Save][..], &[Act::Undo, Act::Redo]]
-                        .into_iter()
-                        .enumerate()
-                    {
-                        if place > 0 {
-                            ui.separator();
+                for (at, row) in rows.iter().enumerate() {
+                    let top = place.top() + look::TOOLBAR_HEIGHT * at as f32;
+                    let mut left = place.left();
+                    for (nth, tray) in row.iter().enumerate() {
+                        if nth > 0 {
+                            let middle = left - look::BETWEEN_TRAYS / 2.0;
+                            let line = ui.visuals().widgets.noninteractive.bg_stroke;
+                            let ends = (top + 8.0)..=(top + look::TOOLBAR_HEIGHT - 8.0);
+                            ui.painter().vline(middle, ends, line);
                         }
-                        for act in group {
-                            if self.button(ui, *act, false) {
-                                pressed = Some(*act);
-                            }
-                        }
+                        let room = Rect::from_min_size(
+                            pos2(left, top),
+                            vec2(f32::INFINITY, look::TOOLBAR_HEIGHT),
+                        );
+                        let flow = Flow::left_to_right(Align::Center);
+                        let builder = UiBuilder::new().id_salt(tray).max_rect(room).layout(flow);
+                        let mut inside = ui.new_child(builder);
+                        pressed = self.tray(&mut inside, TRAYS[*tray]).or(pressed);
+                        let width = inside.min_rect().width().ceil();
+                        self.tray_widths[*tray] = width;
+                        left += width + look::BETWEEN_TRAYS;
                     }
-                    ui.separator();
-                    self.tools.show(ui);
-                    ui.separator();
-                    for name in ["Play", "Stop"] {
-                        ui.add_enabled(false, Button::new(name))
-                            .on_disabled_hover_text(NOT_BUILT);
-                    }
-                });
+                }
             });
+        if self.tray_widths != widths {
+            ui.ctx().request_discard("the toolbar has new widths");
+            ui.ctx().request_repaint();
+        }
         Bar::top("seam")
             .exact_size(1.0)
             .show_separator_line(false)
@@ -535,21 +614,19 @@ impl EditorApp {
             .show(ui, |ui| {
                 ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
                     let warn = ui.visuals().warn_fg_color;
-                    let warnings = self.warnings();
-                    if let Some(problem) = self.file.problem() {
-                        ui.colored_label(warn, problem);
-                    } else if let Some(speed) = self.view.flying_speed() {
-                        ui.weak(format!("Camera speed {:.1} m/s", speed / 100.0));
-                    } else if let Some(says) = self.view.says() {
-                        ui.label(says);
-                    } else if let Some(reason) = self.details.refused() {
-                        ui.colored_label(warn, format!("Not changed: {reason}"));
-                    } else if let Some(Said::Failed(reason)) = &self.said {
-                        ui.colored_label(warn, reason);
-                    } else if let Some(Said::Done(what)) = &self.said {
-                        ui.weak(what);
-                    } else if warnings.is_empty() {
-                        ui.weak("Ready");
+                    let mut warnings = self.warnings();
+                    match (self.message(warn), self.file.problem()) {
+                        (Some(message), problem) => {
+                            warnings.extend(problem.map(str::to_string));
+                            ui.label(message);
+                        }
+                        (None, Some(problem)) => {
+                            ui.colored_label(warn, problem);
+                        }
+                        (None, None) if warnings.is_empty() => {
+                            ui.weak("Ready");
+                        }
+                        (None, None) => {}
                     }
                     if !warnings.is_empty() {
                         let count = match warnings.len() {
@@ -561,6 +638,25 @@ impl EditorApp {
                     }
                 });
             });
+    }
+
+    fn message(&self, warn: Color32) -> Option<RichText> {
+        if let Some(speed) = self.view.flying_speed() {
+            let speed = format!("Camera speed {:.1} m/s", speed / 100.0);
+            return Some(RichText::new(speed).weak());
+        }
+        let says = self.view.says().map(RichText::new);
+        if says.is_some() && self.view.is_dragging() {
+            return says;
+        }
+        if let Some(reason) = self.details.refused() {
+            return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
+        }
+        match &self.said {
+            Some(Said::Failed(reason)) => Some(RichText::new(reason).color(warn)),
+            Some(Said::Done(what)) => says.or(Some(RichText::new(what).weak())),
+            None => says,
+        }
     }
 
     fn warnings(&self) -> Vec<String> {

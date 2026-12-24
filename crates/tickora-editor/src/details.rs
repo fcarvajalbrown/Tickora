@@ -21,6 +21,7 @@ use crate::selection::Selection;
 
 const LABEL_SHARE: f32 = 0.36;
 const SMALLEST_LABEL: f32 = 70.0;
+const LABEL_INSET: f32 = 6.0;
 const RESET_WIDTH: f32 = 20.0;
 const SWATCH_WIDTH: f32 = 26.0;
 const MARK_WIDTH: f32 = 3.0;
@@ -160,6 +161,9 @@ impl Details {
     pub(crate) fn end(&mut self, context: &Context, project: &mut OpenProject) {
         let (down, escaped) =
             context.input(|input| (input.pointer.any_down(), input.key_pressed(Key::Escape)));
+        if escaped {
+            self.held = None;
+        }
         if let Some(typing) = self
             .typing
             .take_if(|typing| !context.memory(|memory| memory.has_focus(typing.id)))
@@ -292,11 +296,10 @@ impl Details {
             self.entry(ui, target, entry);
         }
         for (name, value) in &section.unknown {
-            let (label, value_place, _) = row(ui, look::FIELD_HEIGHT);
+            let row = row(ui, name, look::FIELD_HEIGHT, 1, 0.0);
             let warn = ui.visuals().warn_fg_color;
-            words(ui, label, name, look::TEXT);
-            words(ui, value_place, value, warn)
-                .on_hover_text("Not known here. It is kept as it is.");
+            words(ui, row.label, name, look::TEXT);
+            words(ui, row.value, value, warn).on_hover_text("Not known here. It is kept as it is.");
         }
         ui.add_space(BETWEEN);
     }
@@ -309,7 +312,16 @@ impl Details {
             }
             _ => look::FIELD_HEIGHT,
         };
-        let (label, place, end) = row(ui, height);
+        let (numbers, before) = match entry.takes {
+            Type::Color => (3, SWATCH_WIDTH + BETWEEN),
+            Type::Vector { .. } => (3, 0.0),
+            _ => (1, 0.0),
+        };
+        let Row {
+            label,
+            value: place,
+            end,
+        } = row(ui, &entry.label, height, numbers, before);
         words(ui, label, &entry.label, look::TEXT).on_hover_text(about(entry));
         let shown = match self
             .held
@@ -325,7 +337,8 @@ impl Details {
                 self.choice(ui, place, target, shown, names, now);
             }
             (Type::Color, _) => {
-                let swatch = place.with_max_x(place.left() + SWATCH_WIDTH);
+                let size = vec2(SWATCH_WIDTH, look::FIELD_HEIGHT);
+                let swatch = Rect::from_min_size(place.min, size);
                 self.swatch(ui, swatch, target, shown);
                 let rest = place.with_min_x(swatch.right() + BETWEEN);
                 self.parts(ui, rest, target, shown, COLORS);
@@ -466,10 +479,20 @@ impl Details {
         entry: &Entry,
         parts: [Part; 3],
     ) {
-        let width = (place.width() - 2.0 * BETWEEN) / 3.0;
+        let stacked = place.height() > look::FIELD_HEIGHT;
+        let width = if stacked {
+            place.width()
+        } else {
+            width_of_each(place.width(), parts.len())
+        };
+        let step = if stacked {
+            vec2(0.0, look::FIELD_HEIGHT + BETWEEN)
+        } else {
+            vec2(width + BETWEEN, 0.0)
+        };
         for (at, (part, name, color)) in parts.into_iter().enumerate() {
-            let left = place.left() + at as f32 * (width + BETWEEN);
-            let place = Rect::from_min_size(pos2(left, place.top()), vec2(width, place.height()));
+            let size = vec2(width, look::FIELD_HEIGHT);
+            let place = Rect::from_min_size(place.min + step * at as f32, size);
             let label = format!("{} {name}", entry.label);
             self.number(ui, place, target, entry, part, &label, Some(color));
         }
@@ -618,21 +641,58 @@ fn call(ui: &Ui, response: &Response, label: &str) {
         .accesskit_node_builder(response.id, |node| node.set_label(label));
 }
 
-fn row(ui: &mut Ui, height: f32) -> (Rect, Rect, Rect) {
-    let size = vec2(ui.available_width(), height);
+struct Row {
+    label: Rect,
+    value: Rect,
+    end: Rect,
+}
+
+fn width_of_each(room: f32, numbers: usize) -> f32 {
+    let numbers = numbers as f32;
+    (room - (numbers - 1.0) * BETWEEN) / numbers
+}
+
+fn row(ui: &mut Ui, name: &str, height: f32, numbers: usize, before: f32) -> Row {
+    let room = ui.available_width();
+    let label_width = (room * LABEL_SHARE).max(SMALLEST_LABEL);
+    let font = TextStyle::Body.resolve(ui.style());
+    let words = ui
+        .painter()
+        .layout_no_wrap(name.to_string(), font, look::TEXT);
+    let beside = words.size().x <= label_width - LABEL_INSET - BETWEEN;
+    let fits = |room: f32| width_of_each(room - before, numbers) >= look::LEAST_NUMBER_WIDTH;
+    let whole = room - LABEL_INSET - RESET_WIDTH;
+    let short = room - label_width - RESET_WIDTH;
+    let one_fits = short - before >= look::LEAST_NUMBER_WIDTH;
+    let above = !beside || (!fits(short) && (fits(whole) || !one_fits));
+    let stacked = !fits(if above { whole } else { short });
+    let mut value_height = height;
+    if stacked {
+        value_height += (numbers - 1) as f32 * (look::FIELD_HEIGHT + BETWEEN);
+    }
+    let above_height = if above { look::FIELD_HEIGHT } else { 0.0 };
+    let size = vec2(room, above_height + value_height);
     let (place, _) = ui.allocate_exact_size(size, Sense::hover());
-    let split = place.left() + (place.width() * LABEL_SHARE).max(SMALLEST_LABEL);
     let end = place.right() - RESET_WIDTH;
-    let label = Rect::from_min_max(
-        pos2(place.left() + 6.0, place.top()),
-        pos2(split - BETWEEN, place.top() + look::FIELD_HEIGHT),
-    );
-    let value = Rect::from_min_max(pos2(split, place.top()), pos2(end, place.bottom()));
-    let reset = Rect::from_min_size(
-        pos2(end, place.top()),
-        vec2(RESET_WIDTH, look::FIELD_HEIGHT),
-    );
-    (label, value, reset)
+    let left = place.left() + LABEL_INSET;
+    let (value_left, label_right) = if above {
+        (left, end)
+    } else {
+        let split = place.left() + label_width;
+        (split, split - BETWEEN)
+    };
+    let label_bottom = place.top() + look::FIELD_HEIGHT;
+    Row {
+        label: Rect::from_min_max(pos2(left, place.top()), pos2(label_right, label_bottom)),
+        value: Rect::from_min_max(
+            pos2(value_left, place.top() + above_height),
+            pos2(end, place.bottom()),
+        ),
+        end: Rect::from_min_size(
+            pos2(end, place.top()),
+            vec2(RESET_WIDTH, look::FIELD_HEIGHT),
+        ),
+    }
 }
 
 fn words(ui: &mut Ui, place: Rect, text: &str, color: Color32) -> Response {

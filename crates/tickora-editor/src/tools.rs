@@ -29,10 +29,21 @@ pub struct Tools {
     pub angle: Snap,
     pub scale: Snap,
     pub icons: bool,
+    pub unlit: bool,
+    pub grid: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Group {
+    Handles,
+    Axes,
+    Steps,
+    Shown,
 }
 
 const PLACE_STEPS: [f64; 7] = [1.0, 5.0, 10.0, 25.0, 50.0, 100.0, 200.0];
 const ANGLE_STEPS: [f64; 7] = [1.0, 5.0, 10.0, 15.0, 30.0, 45.0, 90.0];
+const NEARLY_A_STEP: f64 = 1e-6;
 const SCALE_STEPS: [f64; 5] = [0.05, 0.1, 0.25, 0.5, 1.0];
 
 impl Default for Tools {
@@ -45,6 +56,8 @@ impl Default for Tools {
             angle: snap(10.0),
             scale: snap(0.25),
             icons: true,
+            unlit: false,
+            grid: true,
         }
     }
 }
@@ -58,9 +71,13 @@ impl Snap {
         }
     }
 
-    pub fn at_least_one(self, value: f64) -> f64 {
-        let least = if self.on { self.step } else { 0.0 };
-        self.round(value).max(least)
+    pub fn resize(self, size: f64, wanted: f64) -> f64 {
+        if !self.on {
+            return wanted.max(0.0);
+        }
+        let steps_left = (size / self.step - NEARLY_A_STEP).ceil() - 1.0;
+        let steps = ((wanted - size) / self.step).round();
+        size + steps.max(-steps_left.max(0.0)) * self.step
     }
 }
 
@@ -85,7 +102,41 @@ impl Tool {
 }
 
 impl Tools {
-    pub(crate) fn show(&mut self, ui: &mut Ui) {
+    pub(crate) fn show(&mut self, ui: &mut Ui, group: Group) {
+        match group {
+            Group::Handles => self.handles(ui),
+            Group::Axes => self.axes(ui),
+            Group::Steps => {
+                steps(ui, "Move in steps", " cm", &PLACE_STEPS, &mut self.place);
+                steps(ui, "Turn in steps", "\u{b0}", &ANGLE_STEPS, &mut self.angle);
+                steps(ui, "Size in steps", "\u{d7}", &SCALE_STEPS, &mut self.scale);
+            }
+            Group::Shown => self.shown(ui),
+        }
+    }
+
+    fn shown(&mut self, ui: &mut Ui) {
+        let (now, about) = if self.unlit {
+            (
+                "Unlit",
+                "Drawn without lights. Show it as the game does (Alt+4)",
+            )
+        } else {
+            (
+                "Lit",
+                "Drawn as the game does. Show it without lights (Alt+3)",
+            )
+        };
+        if ui.button(now).on_hover_text(about).clicked() {
+            self.unlit = !self.unlit;
+        }
+        ui.toggle_value(&mut self.grid, "Grid")
+            .on_hover_text("Show the ground at height 0 with a line for each metre");
+        ui.toggle_value(&mut self.icons, "Icons")
+            .on_hover_text("Show lights, areas and other objects without a model (G)");
+    }
+
+    fn handles(&mut self, ui: &mut Ui) {
         for tool in Tool::ALL {
             let button = Button::selectable(self.tool == tool, tool.name());
             let about = format!("{} ({})", tool.name(), tool.key().name());
@@ -93,7 +144,9 @@ impl Tools {
                 self.tool = tool;
             }
         }
-        ui.separator();
+    }
+
+    fn axes(&mut self, ui: &mut Ui) {
         let axes = if self.tool == Tool::Size {
             Axes::Object
         } else {
@@ -116,13 +169,6 @@ impl Tools {
         if button.on_hover_text(about).clicked() {
             self.axes = other;
         }
-        ui.separator();
-        steps(ui, "Move in steps", " cm", &PLACE_STEPS, &mut self.place);
-        steps(ui, "Turn in steps", "\u{b0}", &ANGLE_STEPS, &mut self.angle);
-        steps(ui, "Size in steps", "\u{d7}", &SCALE_STEPS, &mut self.scale);
-        ui.separator();
-        ui.toggle_value(&mut self.icons, "Icons")
-            .on_hover_text("Show lights, areas and other objects without a model (G)");
     }
 }
 

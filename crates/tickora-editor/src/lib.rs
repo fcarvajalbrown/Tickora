@@ -35,7 +35,7 @@ use crate::open::OpenProject;
 pub const TITLE: &str = "Tickora Editor";
 const APP_ID: &str = "tickora-editor";
 const LAYOUT_FILE: &str = "editor-layout.json";
-const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
+pub const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
 const ICON: &[u8] = include_bytes!("../../../assets/brand/icon-192.png");
 
 pub fn layout_path() -> PathBuf {

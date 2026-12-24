@@ -2,7 +2,8 @@ use egui::TextureId;
 use egui_wgpu::{RenderState, wgpu};
 use tickora_level::{Lens, LevelView, Source};
 use tickora_render::{
-    Display, GraphicsDevice, OffscreenSurface, PerspectiveCamera, Renderer, ViewMode, surface_size,
+    Display, GraphicsDevice, Ground, OffscreenSurface, PerspectiveCamera, Renderer, ViewMode,
+    surface_size,
 };
 
 #[derive(Clone)]
@@ -75,16 +76,22 @@ impl Canvas {
         Ok(())
     }
 
-    pub fn draw(&mut self, source: Source, camera: PerspectiveCamera) -> Result<LevelView, String> {
+    pub fn draw(
+        &mut self,
+        source: Source,
+        camera: PerspectiveCamera,
+        view_mode: ViewMode,
+        ground: Option<&Ground>,
+    ) -> Result<LevelView, String> {
         let (width, height) = self.surface.size();
         let level = LevelView::new(source, Lens::new(camera, width, height));
         self.renderer.submit3(
             &mut self.surface,
             level.scene(),
             &camera,
-            ViewMode::Lit,
+            view_mode,
             &Display::default(),
-            &[],
+            ground,
         )?;
         Ok(level)
     }

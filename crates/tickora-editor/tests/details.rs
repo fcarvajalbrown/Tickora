@@ -31,12 +31,16 @@ impl Desk {
     }
 
     fn opened(folder: Folder) -> Desk {
+        Desk::with_layout(folder, LayoutFile::none())
+    }
+
+    fn with_layout(folder: Folder, layout: LayoutFile) -> Desk {
         let project = OpenProject::open(folder.path()).unwrap();
         let mut window = Harness::builder()
             .with_size(vec2(1920.0, 1080.0))
             .with_accessibility_check(false)
             .build_eframe(|creation| {
-                EditorApp::new(&creation.egui_ctx, LayoutFile::none()).with_project(Some(project))
+                EditorApp::new(&creation.egui_ctx, layout).with_project(Some(project))
             });
         window.run_steps(4);
         Desk { folder, window }
@@ -566,4 +570,44 @@ fn the_axes_cannot_be_changed_while_sizing_because_size_follows_the_object() {
             .accesskit_node()
             .is_disabled()
     );
+}
+
+#[test]
+fn escape_drops_a_dragged_number_and_a_picked_colour() {
+    let mut desk = Desk::with_lamp("escape-number");
+    let before = desk.text();
+    let at = desk.find(Role::SpinButton, "Location X").rect().center();
+    desk.pointer(at, None);
+    desk.pointer(at, Some(true));
+    desk.pointer(at + vec2(20.0, 0.0), None);
+    desk.pointer(at + vec2(40.0, 0.0), None);
+    let shown = |desk: &Desk| desk.project().source().unwrap().level.write();
+    assert_ne!(shown(&desk), before, "the drag is not shown");
+    desk.press(Modifiers::NONE, Key::Escape);
+    assert_eq!(shown(&desk), before);
+    desk.pointer(at + vec2(60.0, 0.0), None);
+    assert_eq!(shown(&desk), before);
+    desk.pointer(at + vec2(60.0, 0.0), Some(false));
+    desk.window.run_steps(4);
+    assert_eq!(desk.text(), before);
+    assert!(desk.steps().is_empty());
+}
+
+#[test]
+fn a_layout_problem_hides_neither_a_refused_value_nor_a_failed_save() {
+    let folder = Folder::new("two-problems");
+    cellar::write(folder.path()).unwrap();
+    let layout = folder.file("editor-layout.json");
+    std::fs::write(&layout, "no layout").unwrap();
+    let mut desk = Desk::with_layout(folder, LayoutFile::open(&layout));
+    desk.window.get_by_label_contains("was not used");
+    desk.choose("Cold light");
+    desk.enter(Role::SpinButton, "Intensity", "-1");
+    desk.window.get_by_label_contains("Not changed");
+    desk.enter(Role::SpinButton, "Intensity", "7");
+    let changed = desk.on_disk().replace("Cellar", "Attic") + "\n";
+    std::fs::write(desk.folder.file(cellar::LEVEL), changed).unwrap();
+    desk.press(Modifiers::COMMAND, Key::S);
+    desk.window.get_by_label_contains("another program changed");
+    desk.window.get_by_label_contains("1 warning");
 }

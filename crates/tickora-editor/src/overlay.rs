@@ -1,4 +1,4 @@
-use egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, vec2};
+use egui::{Align2, Color32, FontId, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, Vec2, vec2};
 use tickora_level::{LevelView, Source, corners};
 use tickora_project::{Object, ObjectId};
 
@@ -11,6 +11,10 @@ const MOST_ICONS: usize = 100;
 const MOST_BOXES: usize = 200;
 const ICON_SHARE: f32 = 0.6;
 const RAYS: usize = 8;
+const AXES_INSET: f32 = 44.0;
+const AXES_LENGTH: f32 = 24.0;
+const AXES_LETTER: f32 = 11.0;
+const AXES_LETTER_GAP: f32 = 8.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Icon {
@@ -105,6 +109,26 @@ fn draw_icon(painter: &Painter, kind: &str, centre: Pos2, radius: f32, color: Co
             at(0.0, 0.9),
             at(-0.9, 0.0),
         ]),
+    }
+}
+
+pub fn draw_axes(painter: &Painter, sight: &Sight) {
+    let middle = sight.place.left_bottom() + vec2(AXES_INSET, -AXES_INSET);
+    let [forward, right, up] = sight.lens.camera.rotation.axes();
+    let colors = [look::FIRST_HANDLE, look::SECOND_HANDLE, look::THIRD_HANDLE];
+    let mut axes: Vec<usize> = (0..3).collect();
+    axes.sort_by(|one, other| forward[*other].total_cmp(&forward[*one]));
+    for axis in axes {
+        let way = vec2(right[axis] as f32, -up[axis] as f32);
+        let end = middle + way * AXES_LENGTH;
+        painter.line_segment([middle, end], Stroke::new(look::HANDLE_LINE, colors[axis]));
+        painter.text(
+            middle + way * (AXES_LENGTH + AXES_LETTER_GAP),
+            Align2::CENTER_CENTER,
+            ["X", "Y", "Z"][axis],
+            FontId::proportional(AXES_LETTER),
+            colors[axis],
+        );
     }
 }
 

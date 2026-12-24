@@ -3,6 +3,7 @@ use egui::{
     Theme, Vec2, Visuals, vec2,
 };
 use egui_dock::TabInteractionStyle;
+use tickora_render::Ground;
 
 pub const ACCENT: Color32 = Color32::from_rgb(0, 112, 224);
 pub const TEXT: Color32 = Color32::from_rgb(200, 200, 200);
@@ -24,10 +25,20 @@ pub const HANDLE_EDGE: Color32 = Color32::from_black_alpha(150);
 pub const CHOSEN: Color32 = Color32::from_rgb(240, 140, 30);
 pub const ICON: Color32 = Color32::from_rgb(214, 214, 214);
 
+pub const GRID: Ground = Ground {
+    step_cm: 100.0,
+    steps_between_strong_lines: 10,
+    reach_cm: 6000.0,
+    line: [150, 150, 150, 110],
+    x_axis: [196, 58, 48, 220],
+    y_axis: [92, 150, 46, 220],
+};
+pub const LEAST_NUMBER_WIDTH: f32 = 62.0;
 pub const HANDLE_LINE: f32 = 2.5;
 pub const STEP_WIDTH: f32 = 58.0;
 pub const MENU_HEIGHT: f32 = 26.0;
 pub const TOOLBAR_HEIGHT: f32 = 40.0;
+pub const BETWEEN_TRAYS: f32 = 13.0;
 pub const STATUS_HEIGHT: f32 = 24.0;
 pub const FIELD_HEIGHT: f32 = 22.0;
 pub const ROW_HEIGHT: f32 = 22.0;

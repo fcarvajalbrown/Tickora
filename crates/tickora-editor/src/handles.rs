@@ -443,11 +443,11 @@ impl Handle {
             }
             Motion::Grow(factor) => resized(object, kinds, |_, size, fixed| {
                 let snap = if fixed { tools.scale } else { tools.place };
-                snap.at_least_one(size * factor)
+                snap.resize(size, size * factor)
             }),
             Motion::Stretch { axis, by } => resized(object, kinds, |part, size, _| {
                 if part == axis {
-                    tools.place.at_least_one(size + by)
+                    tools.place.resize(size, size + by)
                 } else {
                     size
                 }
