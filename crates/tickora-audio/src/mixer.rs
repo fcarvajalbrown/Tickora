@@ -13,6 +13,7 @@ use crate::format::{AudioFormat, MAX_SAMPLE};
 use crate::graph::{MixGraph, SubmixId};
 use crate::math::{QUARTER, cosine, isqrt, mul_fx, ratio_fx, sine, sine_table};
 use crate::occlusion::{Muffle, Occluder, approach, duck};
+use crate::wav::middle;
 
 pub const MAX_VOICES: usize = 64;
 pub const MAX_PITCH: Fx = Fx::from_int(16);
@@ -181,8 +182,8 @@ impl Voice {
         level
     }
 
-    fn next(&mut self, def: &SoundDef, rates: Rates) -> i32 {
-        match &def.source {
+    fn next(&mut self, def: &SoundDef, rates: Rates) -> [i32; 2] {
+        let value = match &def.source {
             Source::Sine { .. } => {
                 let value = (i64::from(sine(self.phase)) * i64::from(MAX_SAMPLE)) >> 30;
                 self.phase = self.phase.wrapping_add(rates.increment);
@@ -206,21 +207,26 @@ impl Voice {
                 }
                 value
             }
-            Source::Pcm { .. } | Source::Takes { .. } => {
-                let Some((samples, _)) = def.source.pcm(self.take) else {
-                    return 0;
+            Source::Pcm { .. } | Source::Stereo { .. } | Source::Takes { .. } => {
+                let Some([left, right]) = def.source.sides(self.take) else {
+                    return [0; 2];
                 };
                 let looping = matches!(self.origin, Origin::Emitter(_));
-                let span = (samples.len() as u64) << 32;
+                let span = (left.len() as u64) << 32;
                 if looping && self.position >= span {
                     self.position %= span;
                 }
                 let index = (self.position >> 32) as usize;
-                let value = pcm_at(samples, index, self.position & 0xFFFF_FFFF, looping);
+                let fraction = self.position & 0xFFFF_FFFF;
+                let value = pcm_at(left, index, fraction, looping);
                 self.position = self.position.saturating_add(rates.step);
+                if let Source::Stereo { .. } = def.source {
+                    return [value, pcm_at(right, index, fraction, looping)];
+                }
                 value
             }
-        }
+        };
+        [value; 2]
     }
 }
 
@@ -466,14 +472,19 @@ impl Mixer {
                     }
                 };
                 let level = voice.level(&def.envelope);
-                let mut value = mul_fx(i64::from(voice.next(def, rates)), level);
-                if muffler.is_some() {
-                    value = voice
-                        .muffle
-                        .apply(value, along(occlusion_from, occlusion_to));
+                let mut sides = voice.next(def, rates);
+                if positional && sides[0] != sides[1] {
+                    sides = [middle(sides); 2];
                 }
-                frame[0] += mul_fx(value, along(from[0], to[0]));
-                frame[1] += mul_fx(value, along(from[1], to[1]));
+                let mut sides = sides.map(|side| mul_fx(i64::from(side), level));
+                if muffler.is_some() {
+                    let value = voice
+                        .muffle
+                        .apply(sides[0], along(occlusion_from, occlusion_to));
+                    sides = [value; 2];
+                }
+                frame[0] += mul_fx(sides[0], along(from[0], to[0]));
+                frame[1] += mul_fx(sides[1], along(from[1], to[1]));
                 voice.played += 1;
             }
         }
@@ -809,6 +820,55 @@ mod tests {
         let left: Vec<i32> = block.frames.iter().take(9).map(|f| f[0]).collect();
         assert_eq!(left, [0, 500, 1000, 1500, 2000, 2500, 3000, 3000, 0]);
         assert_eq!(mixer.voices(), 0);
+    }
+
+    fn first_frames(attenuation: Attenuation) -> Vec<[i32; 2]> {
+        let mut sound = def(
+            Source::Stereo {
+                left: vec![1_000, 2_000, 3_000].into(),
+                right: vec![-3_000, 0, 5_000].into(),
+                rate: 48_000,
+            },
+            0,
+        );
+        sound.attenuation = attenuation;
+        let mut mixer = mixer(vec![sound], MixGraph::default());
+        let mut world = world();
+        let entity = world.spawn();
+        world
+            .insert(
+                entity,
+                PlaySound {
+                    location: Location::default(),
+                    sound: SoundId(0),
+                    gain: Fx::ONE,
+                    pitch: Fx::ONE,
+                    seed: 0,
+                    take: 0,
+                },
+            )
+            .unwrap();
+        let ear = world.spawn();
+        world.insert(ear, Listener::default()).unwrap();
+        mixer.render(&world).frames[..4].to_vec()
+    }
+
+    #[test]
+    fn stereo_music_plays_each_side_in_its_own_ear() {
+        assert_eq!(
+            first_frames(Attenuation::None),
+            [[1_000, -3_000], [2_000, 0], [3_000, 5_000], [0, 0]]
+        );
+    }
+
+    #[test]
+    fn a_stereo_sound_with_a_place_is_mixed_to_one_so_it_can_be_placed() {
+        let frames = first_frames(Attenuation::Linear {
+            inner_radius: Fx::from_int(100),
+            falloff_distance: Fx::from_int(100),
+        });
+        assert!(frames.iter().all(|[left, right]| left == right));
+        assert!(frames[0][0] < 0 && frames[1][0] > 0 && frames[2][0] > frames[1][0]);
     }
 
     #[test]

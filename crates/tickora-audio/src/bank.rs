@@ -3,7 +3,7 @@ use std::sync::Arc;
 use tickora_core::fx::Fx;
 use tickora_core::rng::Rng;
 
-use crate::format::MAX_SAMPLE;
+use crate::format::{FULL_SCALE, MAX_SAMPLE};
 use crate::graph::SubmixId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -34,6 +34,11 @@ pub enum Source {
         samples: Arc<[i32]>,
         rate: u32,
     },
+    Stereo {
+        left: Arc<[i32]>,
+        right: Arc<[i32]>,
+        rate: u32,
+    },
     Takes {
         takes: Arc<[Arc<[i32]>]>,
         rate: u32,
@@ -45,12 +50,29 @@ pub enum Source {
 impl Source {
     pub fn pcm(&self, take: u32) -> Option<(&[i32], u32)> {
         match self {
-            Source::Pcm { samples, rate } => Some((samples, *rate)),
+            Source::Pcm { samples, rate }
+            | Source::Stereo {
+                left: samples,
+                rate,
+                ..
+            } => Some((samples, *rate)),
             Source::Takes { takes, rate, .. } => takes
                 .get(take as usize)
                 .map(|samples| (&samples[..], *rate)),
             _ => None,
         }
+    }
+
+    fn right(&self) -> Option<&[i32]> {
+        match self {
+            Source::Stereo { right, .. } => Some(right),
+            _ => None,
+        }
+    }
+
+    pub fn sides(&self, take: u32) -> Option<[&[i32]; 2]> {
+        let (left, _) = self.pcm(take)?;
+        Some([left, self.right().unwrap_or(left)])
     }
 
     pub fn take_count(&self) -> u32 {
@@ -191,6 +213,15 @@ fn validate(name: &str, def: &SoundDef) -> Result<(), String> {
             Err(format!("sound {name:?}: frequency must not be negative"))
         }
         Source::Pcm { samples, rate } => validate_pcm(name, samples, *rate),
+        Source::Stereo { left, right, rate } => {
+            if left.len() != right.len() {
+                return Err(format!(
+                    "sound {name:?}: the left and right sides differ in length"
+                ));
+            }
+            validate_pcm(name, left, *rate)?;
+            validate_pcm(name, right, *rate)
+        }
         Source::Takes { takes, rate, .. } => {
             if takes.is_empty() {
                 return Err(format!("sound {name:?}: takes need at least one take"));
@@ -209,7 +240,10 @@ fn validate_pcm(name: &str, samples: &[i32], rate: u32) -> Result<(), String> {
             "sound {name:?}: PCM needs samples and a rate above 0"
         ));
     }
-    if samples.iter().any(|sample| sample.abs() > MAX_SAMPLE) {
+    if samples
+        .iter()
+        .any(|sample| !(-FULL_SCALE..=MAX_SAMPLE).contains(sample))
+    {
         return Err(format!("sound {name:?}: PCM samples exceed 24 bits"));
     }
     Ok(())

@@ -2,6 +2,7 @@ use std::io::{self, Write};
 use std::sync::Arc;
 
 use crate::format::{BITS_PER_SAMPLE, CHANNELS};
+use crate::resample::resample;
 
 pub const HEADER_BYTES: usize = 44;
 const BYTES_PER_FRAME: u64 = (CHANNELS as u64) * (BITS_PER_SAMPLE as u64 / 8);
@@ -61,7 +62,41 @@ pub const READ_SAMPLE_RATES: [u32; 4] = [12_000, 16_000, 24_000, READ_SAMPLE_RAT
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Recording {
     pub samples: Arc<[i32]>,
+    pub right: Option<Arc<[i32]>>,
     pub rate: u32,
+}
+
+impl Recording {
+    pub fn mono(&self) -> Arc<[i32]> {
+        match &self.right {
+            None => self.samples.clone(),
+            Some(right) => self
+                .samples
+                .iter()
+                .zip(right.iter())
+                .map(|(left, right)| middle([*left, *right]))
+                .collect(),
+        }
+    }
+
+    pub fn at_rate(&self, rate: u32) -> Recording {
+        let turned = |side: &Arc<[i32]>| {
+            if self.rate == rate {
+                side.clone()
+            } else {
+                resample(side, self.rate, rate).into()
+            }
+        };
+        Recording {
+            samples: turned(&self.samples),
+            right: self.right.as_ref().map(turned),
+            rate,
+        }
+    }
+}
+
+pub(crate) fn middle([left, right]: [i32; 2]) -> i32 {
+    ((i64::from(left) + i64::from(right)) / 2) as i32
 }
 
 pub fn read_mono16(bytes: &[u8]) -> Result<Vec<i32>, String> {
@@ -76,6 +111,7 @@ pub fn read_recording(bytes: &[u8]) -> Result<Recording, String> {
     let (samples, rate) = read_samples(bytes)?;
     Ok(Recording {
         samples: samples.into(),
+        right: None,
         rate,
     })
 }

@@ -4,10 +4,12 @@ pub mod capture;
 pub mod component;
 pub mod format;
 pub mod graph;
+pub mod import;
 pub mod listen;
 pub mod math;
 pub mod mixer;
 pub mod occlusion;
+pub mod resample;
 pub mod take;
 pub mod wav;
 

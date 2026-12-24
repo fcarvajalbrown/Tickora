@@ -9,6 +9,9 @@
 *.glb  binary
 *.wav  binary
 *.ogg  binary
+*.mp3  binary
+*.flac binary
+*.gltf text eol=lf
 *.ttf  binary
 *.zip  binary
 *.tkp  binary
