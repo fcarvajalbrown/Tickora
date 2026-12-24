@@ -7,7 +7,7 @@ use crate::inverse::{
     scaled_dot, scaled_mul_mv, scaled_point_mass, solve3_across_scales,
 };
 use crate::math_functions::{
-    MAT3_ZERO, PI, Quat, VEC3_AXIS_Z, VEC3_ZERO, Vec3, add, clamp_float, cross,
+    MAT3_ZERO, PI, QUAT_IDENTITY, Quat, VEC3_AXIS_Z, VEC3_ZERO, Vec3, add, clamp_float, cross,
     delta_quat_to_rotation, dot, dot_quat, get_swing_angle, get_twist_angle, inv_mul_quat,
     is_valid_float, is_valid_quat, is_valid_vec3, length, max_float, min_float, mul_add, mul_mv,
     mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize, rotate_vector, sub, sub_pos,
@@ -39,7 +39,9 @@ pub fn spherical_joint_get_cone_limit(world: &World, joint_id: JointId) -> Real 
 
 pub fn spherical_joint_set_cone_limit(world: &mut World, joint_id: JointId, angle_radians: Real) {
     debug_assert!(
-        is_valid_float(angle_radians) && (fix!(0.0)..=fix!(0.5) * PI).contains(&angle_radians)
+        is_valid_float(angle_radians)
+            && fix!(0.0) <= angle_radians
+            && angle_radians <= Real::from_raw(PI.raw() / 2)
     );
     get_joint_sim_check_type(world, joint_id, JointType::Spherical)
         .spherical_mut()
@@ -357,7 +359,8 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
         }
     }
 
-    let rotation_mass = if !base.fixed_rotation {
+    let needs_rotation_mass = base.spherical().enable_spring || base.spherical().enable_motor;
+    let rotation_mass = if !base.fixed_rotation && needs_rotation_mass {
         matrix_of_inverse(inv_inertia_sum)
     } else {
         MAT3_ZERO
@@ -486,10 +489,15 @@ pub fn solve_spherical_joint(
     let mut v_b = state_b.linear_velocity;
     let mut w_b = state_b.angular_velocity;
 
-    let quat_a = mul_quat(state_a.delta_rotation, joint.frame_a.q);
-    let quat_b = mul_quat(state_b.delta_rotation, joint.frame_b.q);
-
-    let rel_q = inv_mul_quat(quat_a, quat_b);
+    let mut quat_a = QUAT_IDENTITY;
+    let mut rel_q = QUAT_IDENTITY;
+    if !fixed_rotation
+        && (joint.enable_spring || joint.enable_twist_limit || joint.enable_cone_limit)
+    {
+        quat_a = mul_quat(state_a.delta_rotation, joint.frame_a.q);
+        let quat_b = mul_quat(state_b.delta_rotation, joint.frame_b.q);
+        rel_q = inv_mul_quat(quat_a, quat_b);
+    }
 
     if joint.enable_spring && !fixed_rotation {
         let delta_rotation = delta_quat_to_rotation(rel_q, joint.target_rotation);

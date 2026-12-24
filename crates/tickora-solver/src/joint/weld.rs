@@ -8,7 +8,8 @@ use crate::inverse::{
 };
 use crate::math_functions::{
     QUAT_IDENTITY, VEC3_ZERO, Vec3, add, cross, delta_quat_to_rotation, dot_quat, inv_mul_quat,
-    mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, rotate_vector, sub, sub_pos,
+    is_valid_float, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, rotate_vector, sub,
+    sub_pos,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -16,7 +17,7 @@ use crate::solver_set::AWAKE_SET;
 use crate::world::World;
 
 pub fn weld_joint_set_linear_hertz(world: &mut World, joint_id: JointId, hertz: Real) {
-    debug_assert!(hertz >= fix!(0.0));
+    debug_assert!(is_valid_float(hertz) && hertz >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Weld)
         .weld_mut()
         .linear_hertz = hertz;
@@ -33,7 +34,7 @@ pub fn weld_joint_set_linear_damping_ratio(
     joint_id: JointId,
     damping_ratio: Real,
 ) {
-    debug_assert!(damping_ratio >= fix!(0.0));
+    debug_assert!(is_valid_float(damping_ratio) && damping_ratio >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Weld)
         .weld_mut()
         .linear_damping_ratio = damping_ratio;
@@ -46,7 +47,7 @@ pub fn weld_joint_get_linear_damping_ratio(world: &World, joint_id: JointId) -> 
 }
 
 pub fn weld_joint_set_angular_hertz(world: &mut World, joint_id: JointId, hertz: Real) {
-    debug_assert!(hertz >= fix!(0.0));
+    debug_assert!(is_valid_float(hertz) && hertz >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Weld)
         .weld_mut()
         .angular_hertz = hertz;
@@ -63,7 +64,7 @@ pub fn weld_joint_set_angular_damping_ratio(
     joint_id: JointId,
     damping_ratio: Real,
 ) {
-    debug_assert!(damping_ratio >= fix!(0.0));
+    debug_assert!(is_valid_float(damping_ratio) && damping_ratio >= fix!(0.0));
     get_joint_sim_check_type(world, joint_id, JointType::Weld)
         .weld_mut()
         .angular_damping_ratio = damping_ratio;
@@ -254,20 +255,20 @@ pub fn solve_weld_joint(
     let mut v_b = state_b.linear_velocity;
     let mut w_b = state_b.angular_velocity;
 
-    let quat_a = mul_quat(state_a.delta_rotation, joint.frame_a.q);
-    let mut quat_b = mul_quat(state_b.delta_rotation, joint.frame_b.q);
-
-    if dot_quat(quat_a, quat_b) < fix!(0.0) {
-        quat_b = negate_quat(quat_b);
-    }
-
-    let rel_q = inv_mul_quat(quat_a, quat_b);
-
     if !fixed_rotation {
         let mut bias = VEC3_ZERO;
         let mut mass_scale = fix!(1.0);
         let mut impulse_scale = fix!(0.0);
         if use_bias || joint.angular_hertz > fix!(0.0) {
+            let quat_a = mul_quat(state_a.delta_rotation, joint.frame_a.q);
+            let mut quat_b = mul_quat(state_b.delta_rotation, joint.frame_b.q);
+
+            if dot_quat(quat_a, quat_b) < fix!(0.0) {
+                quat_b = negate_quat(quat_b);
+            }
+
+            let rel_q = inv_mul_quat(quat_a, quat_b);
+
             let target_quat = QUAT_IDENTITY;
             let delta_rotation = delta_quat_to_rotation(rel_q, target_quat);
             let c = neg(rotate_vector(quat_a, delta_rotation));

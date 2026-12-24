@@ -74,6 +74,11 @@ pub fn distance_joint_get_max_length(world: &World, joint_id: JointId) -> Real {
 pub fn distance_joint_get_current_length(world: &World, joint_id: JointId) -> Real {
     let base = get_joint_sim_check_type_ref(world, joint_id, JointType::Distance);
 
+    debug_assert!(!world.locked);
+    if world.locked {
+        return fix!(0.0);
+    }
+
     let transform_a = get_body_transform(world, base.body_id_a);
     let transform_b = get_body_transform(world, base.body_id_b);
 
