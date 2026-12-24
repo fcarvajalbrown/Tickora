@@ -374,7 +374,7 @@ mod tests {
     fn every_loss_of_the_weak_roofs_leaves_the_whole_mine_in_reach() {
         let whole = Grid::mine().hunting_ground();
         let weak = whole.marked(WEAK_ROOF);
-        assert_eq!(weak.len(), 5);
+        assert_eq!(weak.len(), 7);
         let monster = whole.marked(MONSTER)[0];
         for fallen in 0..1 << weak.len() {
             let grid = whole

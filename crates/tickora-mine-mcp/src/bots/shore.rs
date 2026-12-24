@@ -13,6 +13,14 @@ const PROP_TRIPS: u32 = 2;
 const PATIENCE_TICKS: u64 = 7_200;
 
 impl Bot {
+    pub(super) fn is_coming_down(&self, tile: Tile) -> bool {
+        let mine = self.mine();
+        tile != self.tile()
+            && mine
+                .roofs()
+                .any(|roof| roof.tile == tile && roof.is_cracking())
+    }
+
     fn may_prop(&self) -> bool {
         !self.forbidden.contains(&Tool::Props)
     }

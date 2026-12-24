@@ -62,9 +62,11 @@ impl Bot {
     }
 
     pub(super) fn knows(&self, tile: Tile) -> bool {
-        self.senses
-            .as_ref()
-            .is_none_or(|senses| self.by_the_chalk || senses.knows(tile))
+        !self.is_coming_down(tile)
+            && self
+                .senses
+                .as_ref()
+                .is_none_or(|senses| self.by_the_chalk || senses.knows(tile))
     }
 
     fn gaps(&self) -> Gaps<'_> {
@@ -248,7 +250,8 @@ impl Bot {
                 } else {
                     AT_ITS_HEELS_TILES
                 };
-                let urgent = self.gap(here) <= close || self.hunted() && exposed.contains(&here);
+                let urgent = !self.keeps_quiet()
+                    && (self.gap(here) <= close || self.hunted() && exposed.contains(&here));
                 if self.run != urgent {
                     self.set_run(urgent);
                 }
@@ -325,7 +328,8 @@ impl Bot {
         let gaps = self.gaps();
         here.neighbours()
             .into_iter()
-            .filter(|t| !grid.blocks_walking(*t) && gaps.to(*t) > gaps.to(here))
+            .filter(|t| !grid.blocks_walking(*t) && !self.is_coming_down(*t))
+            .filter(|t| gaps.to(*t) > gaps.to(here))
             .max_by_key(|t| (!exposed.contains(t), gaps.to(*t)))
     }
 
@@ -470,6 +474,9 @@ impl Bot {
     }
 
     fn step_ahead_of_it(&mut self, to: Tile) -> bool {
+        if self.keeps_quiet() {
+            return false;
+        }
         let next = self
             .known_way(to)
             .filter(|way| self.outruns_it(way) && !self.ends_in_a_trap(way))

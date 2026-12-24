@@ -8,8 +8,8 @@ use crate::grid::{COAL_PILE, Grid, LOOSE_PROP, PICKAXE, STORE, Tile, WEAK_WALL};
 use crate::power::{self, Action, BREACH_TUNING, CAN_FUEL, Item};
 use crate::sounds;
 
-pub const STRIKE_LOUDNESS: Fx = Fx::from_raw(11 << 29);
-pub const WALL_LOUDNESS: Fx = Fx::from_raw(7 << 30);
+pub const STRIKE_LOUDNESS: Fx = Fx::from_raw(5 << 29);
+pub const WALL_LOUDNESS: Fx = Fx::from_raw(9 << 29);
 const STORE_CANS_CM: [(i32, i32); 2] = [(-60, -55), (-70, 45)];
 
 pub(super) fn lay_out(world: &mut World, grid: &Grid) -> Vec<Entity> {

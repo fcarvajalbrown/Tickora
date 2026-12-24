@@ -39,7 +39,7 @@ pub const WALL_REACH_CM: i32 = 160;
 pub const BREACH_TUNING: BreachTuning = BreachTuning {
     swing_ticks: 48,
     strike_at: 26,
-    blows: 5,
+    blows: 3,
     broken_cell: BROKEN_WALL,
 };
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;

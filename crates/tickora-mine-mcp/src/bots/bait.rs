@@ -11,6 +11,7 @@ const LURE_EVERY_TICKS: u64 = 240;
 const THROW_TILES: i32 = 4;
 const NEAREST_TILES: u32 = 4;
 const FARTHEST_TILES: u32 = 12;
+const TOO_NEAR_TO_CREEP_TILES: u32 = 3;
 const DIRECTIONS: [(i32, i32, i32); 4] =
     [(-1, 0, 0), (0, 1, 9_000), (1, 0, 18_000), (0, -1, 27_000)];
 
@@ -88,6 +89,11 @@ impl Bot {
         self.press(Command::Throw);
         self.wait(u64::from(THROW_TICKS - RELEASE_TICKS) + 1);
         self.next_lure = self.tick() + LURE_EVERY_TICKS;
+        self.quiet_until = self.next_lure;
+    }
+
+    pub(super) fn keeps_quiet(&self) -> bool {
+        self.tick() < self.quiet_until && self.gap(self.tile()) > TOO_NEAR_TO_CREEP_TILES
     }
 
     fn best_throw(&self) -> Option<i32> {
