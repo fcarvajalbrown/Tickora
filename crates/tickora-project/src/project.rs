@@ -172,6 +172,13 @@ impl Project {
         Ok(self.now.checked_sub(1).map(|last| &self.timeline[last]))
     }
 
+    pub fn preview(&self, command: Command) -> Result<Level, LevelError> {
+        let Command { file, edit } = self.check(command)?;
+        let mut level = self.need(&file)?.clone();
+        level.swap(edit)?;
+        Ok(level)
+    }
+
     pub fn undo(&mut self) -> Option<&Step> {
         let last = self.now.checked_sub(1)?;
         let back = self.timeline[last]

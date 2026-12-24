@@ -411,6 +411,21 @@ fn a_step_that_changes_nothing_is_not_kept_and_leaves_redo_alone() {
 }
 
 #[test]
+fn a_preview_shows_a_change_without_making_it() {
+    let project = project();
+    let shown = project
+        .preview(Command::new(&cellar(), intensity(3.0)))
+        .unwrap();
+    let mut changed = project.clone();
+    run(&mut changed, vec![intensity(3.0)]).unwrap();
+    assert_eq!(Some(&shown), changed.level(&cellar()));
+    assert_ne!(Some(&shown), project.level(&cellar()));
+    assert_eq!(project.done().len(), 0);
+    let wrong = Command::new(&cellar(), intensity(-1.0));
+    assert!(project.preview(wrong).is_err());
+}
+
+#[test]
 fn only_the_newest_steps_are_kept() {
     let mut project = project();
     project.keep_steps(3);
