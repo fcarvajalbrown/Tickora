@@ -30,7 +30,8 @@ pub struct Screenless {
     app: EditorApp,
     graphics: Graphics,
     size: (u32, u32),
-    frames: u32,
+    time: f64,
+    frame_seconds: f64,
     closing: bool,
     shapes: Vec<ClippedShape>,
     waits: bool,
@@ -123,7 +124,8 @@ impl Screenless {
             app,
             graphics,
             size,
-            frames: 0,
+            time: 0.0,
+            frame_seconds: FRAME_SECONDS,
             closing: false,
             shapes: Vec::new(),
             waits: true,
@@ -183,6 +185,10 @@ impl Screenless {
         self.context.set_pixels_per_point(pixels_per_point);
     }
 
+    pub fn set_frame_seconds(&mut self, seconds: f64) {
+        self.frame_seconds = seconds;
+    }
+
     pub fn do_not_wait_for_small_pictures(&mut self) {
         self.waits = false;
     }
@@ -207,7 +213,7 @@ impl Screenless {
                 Vec2::new(width as f32, height as f32) / scale,
             )),
             max_texture_side: Some(largest_side(&self.graphics.device) as usize),
-            time: Some(f64::from(self.frames) * FRAME_SECONDS),
+            time: Some(self.time),
             focused: !events.contains(&Event::WindowFocused(false)),
             events,
             ..RawInput::default()
@@ -216,7 +222,7 @@ impl Screenless {
             let window = input.viewports.entry(ViewportId::ROOT).or_default();
             window.events.push(ViewportEvent::Close);
         }
-        self.frames += 1;
+        self.time += self.frame_seconds;
         let app = &mut self.app;
         let mut output = self.context.run_ui(input, |ui| app.show(ui));
         let panels = &self.graphics.panels;

@@ -11,13 +11,14 @@ use tickora_editor::egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
-use tickora_editor::picture::{FRAME_SECONDS, Screenless};
+use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_project::{Author, Edit, Kinds, Level};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 
 const SIZE: (u32, u32) = (960, 540);
 const SEED: u64 = 5;
+const FRAME: Duration = Duration::from_millis(25);
 
 fn key(key: Key, pressed: bool, modifiers: Modifiers) -> Event {
     Event::Key {
@@ -43,9 +44,11 @@ fn editor(level: &str) -> Screenless {
     let mut project = OpenProject::open(&home()).unwrap();
     let file = format!("levels/{level}.level.json");
     project.show_level(&AssetPath::new(&file).unwrap()).unwrap();
-    Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
+    let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
         .unwrap()
-        .with_game(Some(LinkedGame::new::<Window>(&home())))
+        .with_game(Some(LinkedGame::new::<Window>(&home())));
+    editor.set_frame_seconds(FRAME.as_secs_f64());
+    editor
 }
 
 fn change_the_name(editor: &mut Screenless) {
@@ -92,7 +95,6 @@ fn walk(editor: &mut Screenless) -> (PathBuf, Summary) {
 }
 
 fn walk_alone(project: PathBuf, level: &str) -> Summary {
-    let frame = Duration::from_secs_f64(FRAME_SECONDS);
     let options = Options {
         seed: Some(SEED),
         start: Some(level.to_string()),
@@ -110,7 +112,7 @@ fn walk_alone(project: PathBuf, level: &str) -> Summary {
     };
     let wait = |game: &mut Running<Window>, frames: u32| {
         for _ in 0..frames {
-            game.frame(frame);
+            game.frame(FRAME);
         }
     };
     game.focus(true);

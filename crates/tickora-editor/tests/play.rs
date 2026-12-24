@@ -22,14 +22,14 @@ use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
-use tickora_editor::picture::{FRAME_SECONDS, Screenless};
+use tickora_editor::picture::Screenless;
 use tickora_editor::play::{Play, SESSION};
 use tickora_project::{Author, Command, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::{ASKED_FOR_SOUND, Does, Walker};
 
 const SIZE: (u32, u32) = (960, 540);
-const FRAME: Duration = Duration::from_nanos((FRAME_SECONDS * 1e9) as u64);
+const FRAME: Duration = Duration::from_millis(25);
 
 static GRAPHICS: LazyLock<GraphicsDevice> =
     LazyLock::new(|| GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap());
@@ -62,6 +62,7 @@ impl Desk {
         let mut editor = Screenless::new(&GRAPHICS, LayoutFile::none(), Some(project), SIZE)
             .unwrap()
             .with_game(Some(game));
+        editor.set_frame_seconds(FRAME.as_secs_f64());
         let last = editor.frame(Vec::new());
         let mut desk = Desk {
             editor,
@@ -223,8 +224,8 @@ fn the_same_keys_give_the_same_hash_in_the_editor_and_with_no_window() {
     alone.key(input(KeyCode::KeyW, false));
     wait(&mut alone, 4);
     assert_eq!(in_the_editor, alone.game().stage().summary());
-    assert!(ticks > 40 && in_the_editor.level.is_some());
-    assert_eq!(alone.game().stage().sim().at, 12_300 + 30);
+    assert!(ticks == 18 && in_the_editor.level.is_some());
+    assert_eq!(alone.game().stage().sim().at, 12_300 + 9);
     assert_eq!(alone.game().stage().sim().facing, 31);
 
     assert_eq!(files(desk.folder.path()), before);
