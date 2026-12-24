@@ -556,5 +556,107 @@
     "file": "src/joint/motor.rs",
     "old": "impulse_over_cap3(joint.linear_velocity_impulse, max_impulse)",
     "new": "crate::math_functions::length_squared(joint.linear_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "step 7: doubled points are kept",
+    "file": "src/distance/gjk.rs",
+    "old": "if has_doubled_points(&simplex) {",
+    "new": "if has_doubled_points(&simplex) && simplex.count == 1 {"
+  },
+  {
+    "name": "step 7: progress is rounded",
+    "file": "src/distance/gjk.rs",
+    "old": "distance_sq_raw = dot_raw(closest_point, closest_point);",
+    "new": "distance_sq_raw = (dot_raw(closest_point, closest_point) + 32768) >> 16 << 16;"
+  },
+  {
+    "name": "step 7: edge weights use a rounded reciprocal",
+    "file": "src/distance/simplex.rs",
+    "old": "    vs[1].a = Real::from_raw((((v.raw() as u128) << FRACTION_BITS) / sum) as i64);",
+    "new": "    vs[1].a = Real::ONE / Real::from_raw(sum as i64) * v;"
+  },
+  {
+    "name": "step 7: edge weights do not add up to one",
+    "file": "src/distance/simplex.rs",
+    "old": "    vs[0].a = Real::ONE - vs[1].a;",
+    "new": "    vs[0].a = u / divisor;"
+  },
+  {
+    "name": "step 7: almost touching counts as overlap",
+    "file": "src/distance/cast.rs",
+    "old": "} else if input.can_encroach && distance_output.distance > fix!(0.0) {",
+    "new": "} else if input.can_encroach && distance_output.distance > fix!(1.0) {"
+  },
+  {
+    "name": "step 7: the whole gap may be used up",
+    "file": "src/distance/cast.rs",
+    "old": "let retained = fix!(0.5) * linear_slop;",
+    "new": "let retained = fix!(0.0) * linear_slop;"
+  },
+  {
+    "name": "step 7: a small approach closes the gap",
+    "file": "src/distance/cast.rs",
+    "old": "if approach <= max_float(needed, fix!(0.0)) {",
+    "new": "if approach < fix!(0.0) {"
+  },
+  {
+    "name": "step 7: closing the gap ignores the limit",
+    "file": "src/distance/cast.rs",
+    "old": "if fraction >= input.max_fraction {",
+    "new": "if fraction >= fix!(1.0) {"
+  },
+  {
+    "name": "step 7: a cast hits triangle zero",
+    "file": "src/distance/cast.rs",
+    "old": "triangle_index: NULL_INDEX,",
+    "new": "triangle_index: 0,"
+  },
+  {
+    "name": "step 7: a ball ray hits a triangle",
+    "file": "src/distance/types.rs",
+    "old": "            triangle_index: 0,",
+    "new": "            triangle_index: -1,"
+  },
+  {
+    "name": "step 7: a ball ray starts inside but goes on",
+    "file": "src/geometry/sphere.rs",
+    "old": "    if quadratic.constant < 0 {",
+    "new": "    if quadratic.constant < 0 && quadratic.square == 0 {"
+  },
+  {
+    "name": "step 7: a ball ray hits past its end",
+    "file": "src/geometry/sphere.rs",
+    "old": "    if fraction_q32 > (input.max_fraction.raw() as i128) << 16 {",
+    "new": "    if fraction_q32 > (input.max_fraction.raw() as i128) << 20 {"
+  },
+  {
+    "name": "step 7: the quadratic is not scaled down",
+    "file": "src/geometry/quadratic.rs",
+    "old": "while self.square >= LIMIT || -self.half_linear >= LIMIT || self.constant >= LIMIT {",
+    "new": "while self.square < 0 {"
+  },
+  {
+    "name": "step 7: far capsule rays start from afar",
+    "file": "src/geometry/capsule.rs",
+    "old": "    if length(sub(input.origin, mid)) > far_threshold {",
+    "new": "    if length(sub(input.origin, mid)) > Real::MAX {"
+  },
+  {
+    "name": "step 7: far capsule fractions are not mapped back",
+    "file": "src/geometry/capsule.rs",
+    "old": "                t0 + near_output.fraction * remaining,",
+    "new": "                near_output.fraction,"
+  },
+  {
+    "name": "step 7: the capsule axis uses a reciprocal",
+    "file": "src/geometry/capsule.rs",
+    "old": "    let axis = normalize(d);",
+    "new": "    let axis = mul_sv(fix!(1.0) / length, d);"
+  },
+  {
+    "name": "step 7: a short capsule keeps its frame",
+    "file": "src/geometry/capsule.rs",
+    "old": "    if cylinder_height > Real::ZERO {",
+    "new": "    if cylinder_height * cylinder_height > Real::ZERO {"
   }
 ]

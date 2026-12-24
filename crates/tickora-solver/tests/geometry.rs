@@ -247,6 +247,24 @@ fn a_ray_hits_the_side_of_a_capsule() {
 }
 
 #[test]
+fn a_ray_hits_the_far_end_of_a_long_capsule_squarely() {
+    let long = Capsule {
+        center1: VEC3_ZERO,
+        center2: metres(fix!(40.0), ZERO, ZERO),
+        radius: ONE,
+    };
+    let input = ray(
+        metres(fix!(39.0), fix!(3.0), ZERO),
+        metres(ZERO, -fix!(6.0), ZERO),
+    );
+    let point = metres(fix!(39.0), ONE, ZERO);
+    let up = metres(ZERO, ONE, ZERO);
+    let third = ONE / fix!(3.0);
+    let output = ray_cast_capsule(&long, &input);
+    assert_hit(output, input, point, up, third, EIGHT_STEPS);
+}
+
+#[test]
 fn a_ray_hits_the_round_ends_of_a_capsule() {
     let along = ray(
         metres(fix!(5.0), ZERO, ZERO),
@@ -409,6 +427,11 @@ fn a_ray_from_very_far_away_hits_the_right_place() {
                 let capsule = ray_cast_capsule(&LYING, &input);
                 assert!(capsule.hit);
                 assert!(error_of_hit(&input, [1.0, 0.0, 0.0], capsule.point) < limit);
+                for output in [ball, capsule] {
+                    let on_ray = mul_add(input.origin, output.fraction, input.translation);
+                    let rounding = length(input.translation) * Real::from_raw(2);
+                    assert_small(distance(output.point, on_ray), rounding + EIGHT_STEPS);
+                }
             }
         }
     }
@@ -513,7 +536,7 @@ fn a_capsule_weighs_between_a_hull_inside_it_and_a_box_around_it() {
 
 #[test]
 fn a_very_short_capsule_still_turns_its_inertia() {
-    let short = Real::from_raw(100);
+    let short = Real::from_raw(80);
     let along_x = Capsule {
         center1: metres(-short, ZERO, ZERO),
         center2: metres(short, ZERO, ZERO),
@@ -531,7 +554,7 @@ fn a_very_short_capsule_still_turns_its_inertia() {
     let tolerance = fix!(0.2);
     assert_small(lying.inertia.cx.x - standing.inertia.cy.y, tolerance);
     assert_small(lying.inertia.cy.y - standing.inertia.cx.x, tolerance);
-    assert!(lying.inertia.cy.y - lying.inertia.cx.x > fix!(2.0));
+    assert!(lying.inertia.cy.y - lying.inertia.cx.x > fix!(1.5));
 }
 
 #[test]
