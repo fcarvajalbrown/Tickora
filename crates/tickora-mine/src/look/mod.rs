@@ -824,6 +824,13 @@ mod tests {
         stays_cheap(&fallen);
     }
 
+    #[test]
+    fn a_mine_with_every_weak_wall_broken_is_as_cheap() {
+        let whole = Mine::starting(7, Start::Underground);
+        let tiles: Vec<Tile> = whole.walls().map(|wall| wall.tile).collect();
+        stays_cheap(&tiles.into_iter().fold(whole, Mine::with_broken_wall));
+    }
+
     fn stays_cheap(mine: &Mine) {
         let generator = Generator {
             running: true,

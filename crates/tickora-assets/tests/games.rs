@@ -11,7 +11,7 @@ use tickora_core::sim::Runner;
 use tickora_mcp::{demo, lighting};
 use tickora_mine::creature::{self, Body};
 use tickora_mine::power::HOIST_TUNING;
-use tickora_mine::{Command, Grid, Mine, Tile, look, objects, sounds};
+use tickora_mine::{Belt, Command, Grid, LUMP_LIMIT, Mine, Tile, look, objects, sounds};
 use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 4] = ["gravel", "timber", "water", "wet"];
@@ -19,7 +19,7 @@ const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const SLOPED_COPY: &str = "_mouth";
-const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
+const REDRESSED: [&str; 6] = ["dress_", "gallery_", "vault_", "rubble_", "weak_", "coal_"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
 const DRAPED: &str = "dress_sacking";
@@ -110,6 +110,25 @@ fn played(steps: &[(u32, Vec<Command>)]) -> Runner<Mine> {
     runner
 }
 
+fn a_lump_in_the_air() -> Scene3 {
+    let mut belt = Belt::default();
+    belt.lumps.take(1, LUMP_LIMIT);
+    let grid = Grid::parse(SHAFT).unwrap();
+    let mine = Mine::with_grid(grid, Rng::from_seed(1)).with_belt(belt);
+    let mut runner = Runner::new(mine, 1);
+    let mut log = InputLog::new();
+    let east = Command::Look {
+        yaw: 9_000,
+        pitch: 0,
+    };
+    log.push(0, east);
+    log.push(0, Command::Throw);
+    while runner.sim().thrown().is_empty() {
+        runner.step(&log);
+    }
+    look::scene3(runner.sim(), runner.tick(), look::eye(runner.sim()))
+}
+
 fn scenes_everywhere(mine: &Mine) -> Vec<Scene3> {
     let grid = mine.grid();
     let mut scenes = Vec::new();
@@ -147,6 +166,10 @@ fn mine_scenes() -> Vec<Scene3> {
         .fold(Mine::new(7), |mine, tile| mine.with_fallen_roof(tile, 5))
         .with_cage_after(HOIST_TUNING.travel_ticks);
     scenes.extend(scenes_everywhere(&fallen));
+    let walls: Vec<Tile> = Mine::new(7).walls().map(|wall| wall.tile).collect();
+    let dug = walls.into_iter().fold(Mine::new(7), Mine::with_broken_wall);
+    scenes.extend(scenes_everywhere(&dug));
+    scenes.push(a_lump_in_the_air());
     let mine = Mine::new(7);
     scenes.extend(scenes_everywhere(&mine));
     let body = Body::of(&mine, 0, [0.0, 0.0, 170.0]);
