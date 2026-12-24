@@ -246,3 +246,17 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
 - **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
 - **No licence is stated for the template or for games made from it.** That is open.
+
+## Packaging
+
+- **The licence is open, so an archive claims none for the game or the engine.** The command prints that, and drops the "All rights reserved" line from the packed copy of `CREDITS.md`. Reverse: `without_claims` and `OPEN_LICENCE` in `tools/package/package.py`.
+- **A release build, also one from `cargo run --release`, now saves in the player's data folder; a debug build stays in `work/`.** Sessions for `tickora_load_session` need `--data work`. Reverse: `folder` in `crates/tickora-app/src/data.rs`.
+- **The folder is `Tickora/<game>` in the local, not the roaming, application data on Windows.** Sessions add up and need not follow the player to another computer. Reverse: `user_folder` in the same file.
+- **Old files are read from `work/` and not moved.** The first change of a setting writes the new file. Reverse: `newer_or_older` in the same file.
+- **The package command turns the console window off, not the source,** by setting the subsystem in the finished `.exe`, as Microsoft's `editbin` does. `cargo run --release` keeps its terminal output. Reverse: `with_subsystem` in `package.py`, and `windows_subsystem` in each `main.rs`.
+- **A small `.com` beside the `.exe` serves the terminal** (`tools/console_relay`), as Visual Studio's `devenv.com` does. Attaching to the caller's console needs `unsafe`, which the workspace forbids, and the terminal would not wait for the game. If someone types `coal-mine.exe --help` in full, the text comes in a message box. Reverse: drop the relay from `built_programs`.
+- **The message box is shown by PowerShell on Windows and by zenity, kdialog or xmessage on Linux,** for the same reason. Nobody has seen it yet, because it is a window. Reverse: `show` in `crates/tickora-app/src/report.rs`.
+- **The program is linked to its C runtime when built with the Visual Studio tools,** so a player needs no redistributable. Reverse: `rust_flags` in `package.py`.
+- **The starter finds `assets` from the running program, no longer from a path fixed at build time,** which would put a folder name of the builder into the program. A build with a target folder outside the game has to be started by cargo. Reverse: `folder` in `templates/starter/src/assets.rs`.
+- **All licence texts of a crate go in, also where it offers a choice.** `dasp_sample`, `profiling` and `spirv` ship none; they allow Apache 2.0, so that text is used. Reverse: `licence_texts` in `package.py`.
+- **The workflow builds Linux on Ubuntu 22.04,** for its older glibc. It has not run on GitHub. Reverse: `matrix.os` in `package.yml`.

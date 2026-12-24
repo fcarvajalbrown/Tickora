@@ -106,11 +106,14 @@ python -I tools/credits/build_credits.py --root ../drowned-chapel --spec ../drow
 
 ## 7. Give it to someone
 
+From the engine's folder:
+
 ```
-cargo build --release
+python -I tools/package/package.py ../drowned-chapel
+python -I tools/package/smoke.py ../drowned-chapel/target/package/drowned-chapel-0.1.0-windows-x86_64.zip
 ```
 
-Put `target/release/drowned-chapel.exe` (`drowned-chapel` on Linux) and the `assets` folder side by side in one folder. The program looks for `assets` beside itself first.
+The first command writes one archive for the system you are on, with the game, its tool server, `assets`, a readme with the controls, the credits and the third-party notices. The second unpacks it elsewhere and runs it without a window. [packaging.md](packaging.md) says what else is in it and where the game keeps its files. The icon is `icon.ico`; put your own there.
 
 ## How it is put together
 

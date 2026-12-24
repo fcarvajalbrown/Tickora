@@ -6,6 +6,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `tools/package/package.py` packs a game into one archive for Windows or Linux (`docs/packaging.md`): the program, its tool server, a readme with the controls, credits and the notices of every crate, the Rust standard library and the font. Linux packages have sound. `tools/package/smoke.py` unpacks an archive elsewhere and runs it without a window, and the `package` workflow does both by hand on GitHub without making a release.
+- Packaged games open no console window on Windows and come with a `.com` for the terminal. The game programs and the mine's server carry the icon.
+- `log.txt` beside the sessions, a message box when a game without a terminal cannot start, and plain words when there is no graphics driver, desktop or sound device. `--data <folder>` chooses where a game keeps its files.
+- `tickora-mcp doctor` checks each host's assets and the package it is in, says what to do about a failure and prints the registration for an MCP client.
 - A starter game and the command that makes a new one (`docs/making-a-game.md`): `cargo run -p tickora-new -- <name>` writes a standalone first-person horror game with its own window, MCP server, scenarios, tests, art and sound, using the engine by path or from git. `templates/starter` is built and tested with the engine, and CI creates, builds and plays a new game.
 - `tickora_mcp::GameHost`: a game describes its commands once (`Words`) and how it starts, draws and sounds (`Playable`), and gets the tool server's schema, JSON, saved inputs and scenarios. `Scene3::new(camera)` starts a scene, and `AssetSet::with_normal_maps()` shares normal maps by material name.
 - `tools/audio_bake/bake.py --root` bakes the sounds of a game outside the repository, and `tools/interior_kit` copies a `materials.json` into the manifest.
@@ -28,6 +32,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- A release build keeps settings and sessions in the player's data folder instead of `work/` in the working directory. Files already in `work/` are still found.
 - A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.
 - `coal-mine` runs on `tickora-app` and keeps only its screens, HUD, keys, graphics presets and settings. Its sessions, settings file, options and pictures are the same.
 - Coal-mine rules tie light, noise and fuel together: the lift needs generator power and a 25 s loud winch, the generator starts with 20 s of fuel, a powered monster keeps to unlit dead ends and ignores quiet noise, an unpowered one drifts towards the player, the hand lamp runs down and is wound with R, and cans and the lamp switch make noise. State and replay hashes changed, so older sessions no longer replay to the same hashes. `wind` is a new input and the earlier inputs are encoded as before.
