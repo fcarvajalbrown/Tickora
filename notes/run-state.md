@@ -6,7 +6,7 @@ Felipe is away playing. He gave full liberty: launch agents and workflows withou
 
 Felipe's order before leaving: "develop both game ideas the procedural chiflon vs the surreal impossible lighthouse i described and make a demo for both A SIMPLE ENOUGH ONE SO I CAN DECIDE YES THIS ONE. USE FREE TEXTURES SOUNDS WHATEVER YOU WANT GO CRAZY TO CONVINCE ME LIKE YOU ARE A DEVELOPER PITCHING TO A PUBLSIHER". So: two playable demos, `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`, each with a one-page pitch, started once the idea research is back and the mine merge is done.
 
-Next step: `work/trees/merge` (`overnight/merge`) holds dressing, events and package. When Hitman is closed (a background task reports it): run all tests, re-record the four or five mine goldens on Windows and Linux, look at each, then fast-forward `overnight/playable-mine`, push, `tools/build/main-when-green.sh`. The README of the brand branch is not in it.
+Next step: `work/trees/merge` (`overnight/merge`) holds dressing, events and package, pushed at b3e1491. The merge of `overnight/ssao` (d3830a4) is resolved there but not committed: background task `brujlvt3t` waits for a gap between builds and runs clippy; if it is clean, commit and push the merge. When Hitman is closed (a background task reports it): run all tests, re-record the four or five mine goldens on Windows and Linux, look at each, then fast-forward `overnight/playable-mine`, push, `tools/build/main-when-green.sh`. The README of the brand branch is not in it.
 
 Running: workflow `wc6xqo4zq` (wf_cf188fb0-bda) builds the mine pitch in `work/trees/pitch-mine` (design, build, art, critic, fix, critic, fix). The same script runs for the lighthouse in `work/trees/pitch-lighthouse`. Both idea documents are written and audited. Workflow `wc89xwtm6` (wf_f8e224e9-481) builds editor steps 1 to 5 in `work/trees/editor` (`overnight/editor`, based on `overnight/merge`); its open choices are in that branch's `notes/overnight-decisions.md`. The draft order of work is `docs/research/roadmap-draft.md`, with 12 questions to ask Felipe when he is ready. `docs/research/five-dollar-game.md` and `chiflon-game-idea.md` are written; the second has 11 questions for Felipe.
 
@@ -28,7 +28,7 @@ Also decided: start the editor before the ROADMAP order is settled, and draft th
 | Workflow `w9a4h7a5v` (wf_fc5ec08e-e38): lighthouse demo | `work/trees/pitch-lighthouse` | Audit, look at the pictures, show Felipe |
 | Agents: game ideas | `docs/research/chiflon-game-idea.md`, `docs/research/lighthouse-game-idea.md` | Audit, then Felipe decides the open questions |
 | FINISHED, not merged: workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
-| Workflow `wpc71r89z` (wf_2ccd8479-05a) | `work/trees/ssao`, `work/trees/package` | Same |
+| FINISHED, audited: workflow `wpc71r89z`, contact shadows (SSAO) and package | `work/trees/ssao`, `work/trees/package` | Off by default, reviewed, its one finding fixed. Builder measured +0.72 ms at 1080p on the RTX 3060; nobody has repeated it, because the timing lock is held while Felipe plays. When Hitman closes: repeat it, time the first use with ten pipelines, and compare strengths 1 and 3 in the mine |
 | Task `bo9tf61mg`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
 
 Felipe removed the approval prompt for agents and workflows.
