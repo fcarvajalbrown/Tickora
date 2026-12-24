@@ -4,10 +4,11 @@ use super::lifecycle::{
 };
 use super::mutators::reset_proxy;
 use crate::geometry::{Capsule, Sphere};
+use crate::height_field::HeightFieldData;
 use crate::hull::{HullData, is_valid_hull};
 use crate::id::ShapeId;
 use crate::math_functions::{Vec3, is_valid_vec3, safe_scale};
-use crate::mesh::{MeshData, is_valid_mesh};
+use crate::mesh::{Mesh, MeshData, is_valid_mesh};
 use crate::world::World;
 use std::sync::Arc;
 
@@ -29,6 +30,28 @@ pub fn shape_get_capsule(world: &World, shape_id: ShapeId) -> Capsule {
         _ => {
             debug_assert!(false, "shape is not a capsule");
             Capsule::default()
+        }
+    }
+}
+
+pub fn shape_get_mesh(world: &World, shape_id: ShapeId) -> Option<Mesh<'_>> {
+    let index = get_shape(world, shape_id);
+    match &world.shapes[index as usize].geometry {
+        ShapeGeometry::Mesh { data, scale } => Some(Mesh::new(data, *scale)),
+        _ => {
+            debug_assert!(false, "shape is not a mesh");
+            None
+        }
+    }
+}
+
+pub fn shape_get_height_field(world: &World, shape_id: ShapeId) -> Option<&HeightFieldData> {
+    let index = get_shape(world, shape_id);
+    match &world.shapes[index as usize].geometry {
+        ShapeGeometry::HeightField(height_field) => Some(height_field),
+        _ => {
+            debug_assert!(false, "shape is not a height field");
+            None
         }
     }
 }
@@ -99,7 +122,7 @@ pub fn shape_set_mesh(world: &mut World, shape_id: ShapeId, mesh: &MeshData, sca
     {
         let shape = &mut world.shapes[index as usize];
         shape.geometry = ShapeGeometry::Mesh {
-            data: mesh.clone(),
+            data: Arc::new(mesh.clone()),
             scale: safe_scale(scale),
         };
         shape.aabb_margin = compute_shape_margin(shape);
@@ -129,7 +152,6 @@ pub fn shape_set_hull(world: &mut World, shape_id: ShapeId, hull: &HullData) {
 
     if let ShapeGeometry::Hull(existing) = &world.shapes[index as usize].geometry {
         if Arc::ptr_eq(existing, &data) {
-            drop(data);
             world.locked = false;
             return;
         }

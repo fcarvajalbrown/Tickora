@@ -359,24 +359,4 @@ impl World {
             in_use: true,
         }
     }
-
-    pub fn enable_continuous(&mut self, flag: bool) {
-        debug_assert!(!self.locked);
-        if self.locked {
-            return;
-        }
-        self.enable_continuous = flag;
-    }
-
-    pub fn is_continuous_enabled(&self) -> bool {
-        self.enable_continuous
-    }
-
-    pub fn get_sensor_events(&self) -> crate::events::SensorEvents<'_> {
-        let end_event_array_index = 1 - self.end_event_array_index;
-        crate::events::SensorEvents {
-            begin_events: &self.sensor_begin_events,
-            end_events: &self.sensor_end_events[end_event_array_index as usize],
-        }
-    }
 }

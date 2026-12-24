@@ -458,7 +458,7 @@
   {
     "name": "joint kinds: rolling mass is never set",
     "file": "src/contact_solver/prepare.rs",
-    "old": "matrix_of_inverse(scaled_add_mm(i_a, i_b))",
+    "old": "matrix_of_inverse(inv_inertia)",
     "new": "MAT3_ZERO"
   },
   {
@@ -1480,5 +1480,365 @@
     "file": "src/solver_set/transfer.rs",
     "old": "if count1 < count2 {",
     "new": "if count1 > count2 {"
+  },
+  {
+    "name": "step 11 a step of no time counts",
+    "file": "src/world/step.rs",
+    "old": "        if time_step > fix!(0.0) {\n            self.step_index = self.step_index.wrapping_add(1);\n",
+    "new": "        self.step_index = self.step_index.wrapping_add(1);\n        if time_step > fix!(0.0) {\n"
+  },
+  {
+    "name": "step 11 counters answer while locked",
+    "file": "src/world/api.rs",
+    "old": "pub fn world_get_counters(world: &World) -> Counters {\n    debug_assert!(!world.locked);\n",
+    "new": "pub fn world_get_counters(world: &World) -> Counters {\n"
+  },
+  {
+    "name": "step 11 an explosion on the center has no direction",
+    "file": "src/world/api.rs",
+    "old": "length_squared(direction) > Real::ZERO",
+    "new": "length_squared(direction) >= Real::ZERO"
+  },
+  {
+    "name": "step 11 an explosion does not fade",
+    "file": "src/world/api.rs",
+    "old": "if output.distance > radius && falloff > fix!(0.0)",
+    "new": "if output.distance > radius && falloff < fix!(0.0)"
+  },
+  {
+    "name": "step 11 an explosion does not spin",
+    "file": "src/world/api.rs",
+    "old": "inv_mul_mv(body_sim.inv_inertia_world, cross(r, impulse))",
+    "new": "inv_mul_mv(body_sim.inv_inertia_world, cross(r, r))"
+  },
+  {
+    "name": "step 11 a triangle past the end is accepted",
+    "file": "src/world/validate.rs",
+    "old": "(0..triangle_count).contains(&entry.triangle_index)",
+    "new": "(0..=triangle_count).contains(&entry.triangle_index)"
+  },
+  {
+    "name": "step 11 a joint may be in another island",
+    "file": "src/world/validate.rs",
+    "old": "debug_assert!(joint.island_id == body.island_id);",
+    "new": "debug_assert!(joint.island_id != NULL_INDEX);"
+  },
+  {
+    "name": "step 11 a ray does not get shorter for the next tree",
+    "file": "src/world/query.rs",
+    "old": "        input.max_fraction = fraction;\n    }\n\n    tree_stats\n}\n\npub fn world_cast_ray_closest",
+    "new": "    }\n\n    tree_stats\n}\n\npub fn world_cast_ray_closest"
+  },
+  {
+    "name": "step 11 the closest ray stops at the shape around its start",
+    "file": "src/world/query.rs",
+    "old": "                return -fix!(1.0);",
+    "new": "                return fraction;"
+  },
+  {
+    "name": "step 11 a mover cast stops at the shape around its start",
+    "file": "src/world/query.rs",
+    "old": "if output.fraction == fix!(0.0) {\n                    return fraction;",
+    "new": "if output.fraction == fix!(0.0) {\n                    fraction = fix!(0.0);\n                    return fraction;"
+  },
+  {
+    "name": "step 11 a sensor sees its own body",
+    "file": "src/sensor.rs",
+    "old": "if other_shape.body_id == sensor_shape.body_id {",
+    "new": "if other_shape.id == sensor_shape.id {"
+  },
+  {
+    "name": "step 11 a sensor sees meshes",
+    "file": "src/sensor.rs",
+    "old": "if !is_convex(other_shape.shape_type()) {",
+    "new": "if other_shape.shape_type() == crate::geometry::ShapeType::Height {"
+  },
+  {
+    "name": "step 11 the last sensor keeps its old place",
+    "file": "src/sensor.rs",
+    "old": ".sensor_index = sensor_index;",
+    "new": ".sensor_index = last;"
+  },
+  {
+    "name": "step 11 a sensor confuses a shape with the next one in its place",
+    "file": "src/sensor.rs",
+    "old": "s1.shape_id != s2.shape_id || s1.generation != s2.generation",
+    "new": "s1.shape_id != s2.shape_id"
+  },
+  {
+    "name": "step 11 a mover gets a material the shape lacks",
+    "file": "src/shape/query.rs",
+    "old": "            0,\n            shape.material_count() - 1,",
+    "new": "            0,\n            shape.material_count(),"
+  },
+  {
+    "name": "step 11 a static shape gets the wide box",
+    "file": "src/shape/dispatch.rs",
+    "old": "if proxy_type_ == BodyType::Static {",
+    "new": "if proxy_type_ == BodyType::Kinematic {"
+  },
+  {
+    "name": "step 11 a new filter keeps the old proxy",
+    "file": "src/shape/mutators.rs",
+    "old": "filter.category_bits == world.shapes[index as usize].filter.category_bits;",
+    "new": "filter.category_bits != world.shapes[index as usize].filter.category_bits;"
+  },
+  {
+    "name": "step 11 a mesh stops a body that comes from behind",
+    "file": "src/shape/toi.rs",
+    "old": "    if offset1 < fix!(0.0) {\n        return true;",
+    "new": "    if offset1 < -crate::constants::huge() {\n        return true;"
+  },
+  {
+    "name": "step 11 no second try with the center",
+    "file": "src/shape/toi.rs",
+    "old": "} else if output.fraction == fix!(0.0) {",
+    "new": "} else if output.fraction < fix!(0.0) {"
+  },
+  {
+    "name": "step 11 wind on a capsule pushes its axis",
+    "file": "src/shape/wind.rs",
+    "old": "mul_add(lever, radius, normal)",
+    "new": "lever"
+  },
+  {
+    "name": "step 11 wind has no highest speed on a hull",
+    "file": "src/shape/wind.rs",
+    "old": "                        let speed = min_float(speed, max_speed);\n",
+    "new": ""
+  },
+  {
+    "name": "step 11 a transformed hull ignores its scale",
+    "file": "src/shape/lifecycle.rs",
+    "old": "clone_and_transform_hull(hull, transform, scale)",
+    "new": "clone_and_transform_hull(hull, transform, safe_scale(crate::math_functions::VEC3_ONE))"
+  },
+  {
+    "name": "step 11 an old hull is never released",
+    "file": "src/shape/lifecycle.rs",
+    "old": "            world.hull_database.release(rc);\n",
+    "new": "            let _ = rc;\n"
+  },
+  {
+    "name": "step 13 friction cap squares in 64 bits",
+    "file": "src/contact_solver/clamp.rs",
+    "old": "    size * size\n",
+    "new": "    ((size * size) as i64).unsigned_abs() as u128\n"
+  },
+  {
+    "name": "step 13 rolling cap without its extra step",
+    "file": "src/contact_solver/clamp.rs",
+    "old": " + Real::EPSILON.raw() as u128",
+    "new": ""
+  },
+  {
+    "name": "step 13 friction length rounds once",
+    "file": "src/contact_solver/clamp.rs",
+    "old": "rounded(x) + rounded(y)",
+    "new": "rounded(x + y)"
+  },
+  {
+    "name": "step 13 convex friction scale without the extra step",
+    "file": "src/contact_solver/convex.rs",
+    "old": "friction_scale(new_impulse, max_impulse, Real::EPSILON)",
+    "new": "friction_scale(new_impulse, max_impulse, Real::ZERO)"
+  },
+  {
+    "name": "step 13 mesh friction scale with an extra step",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "friction_scale(new_impulse, max_impulse, Real::ZERO)",
+    "new": "friction_scale(new_impulse, max_impulse, Real::EPSILON)"
+  },
+  {
+    "name": "step 13 mesh rolling scale with an extra step",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "rolling_scale(new_impulse, max_impulse, Real::ZERO)",
+    "new": "rolling_scale(new_impulse, max_impulse, Real::EPSILON)"
+  },
+  {
+    "name": "step 13 the push counts toward the total",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "            if !use_bias {\n                cp.total_normal_impulse += new_impulse;\n            }\n",
+    "new": "            cp.total_normal_impulse += new_impulse;\n"
+  },
+  {
+    "name": "step 13 the convex push counts toward the total",
+    "file": "src/contact_solver/convex.rs",
+    "old": "        if !use_bias {\n            cp.total_normal_impulse += new_impulse;\n        }\n",
+    "new": "        cp.total_normal_impulse += new_impulse;\n"
+  },
+  {
+    "name": "step 13 restitution uses the inertia from before the step",
+    "file": "src/contact_solver/motion.rs",
+    "old": "mul_quat(turn, self.rotation)",
+    "new": "{\n            let _ = mul_quat(turn, self.rotation);\n            self.rotation\n        }"
+  },
+  {
+    "name": "step 13 overflow contacts take the convex path",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "\n        && contact.color_index != OVERFLOW_INDEX;",
+    "new": "\n        && contact.color_index != -OVERFLOW_INDEX;"
+  },
+  {
+    "name": "step 13 friction weight times the inverse distance",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "s / speculative_distance()",
+    "new": "s * (fix!(1.0) / speculative_distance())"
+  },
+  {
+    "name": "step 13 separations are kept after a move",
+    "file": "src/contact_solver/convex.rs",
+    "old": "!use_bias || !rows.separations_known",
+    "new": "!rows.separations_known"
+  },
+  {
+    "name": "step 13 the group does not share rolling",
+    "file": "src/contact_solver/convex.rs",
+    "old": "const CONTACTS_PER_GROUP: usize = 4;",
+    "new": "const CONTACTS_PER_GROUP: usize = 1;"
+  },
+  {
+    "name": "step 13 full inverse inertia in the convex path",
+    "file": "src/contact_solver/convex.rs",
+    "old": "body_b.inv_inertia = mirror_inverse(body_b.inv_inertia);",
+    "new": "let _ = mirror_inverse(body_b.inv_inertia);"
+  },
+  {
+    "name": "step 13 speed is stored without hit events",
+    "file": "src/contact_solver/store.rs",
+    "old": "mp.normal_velocity = if reports_hits {",
+    "new": "mp.normal_velocity = if true || reports_hits {"
+  },
+  {
+    "name": "step 13 a speculative point flags a hit",
+    "file": "src/contact_solver/store.rs",
+    "old": "mp.normal_velocity < neg_hit_threshold && mp.total_normal_impulse > fix!(0.0)",
+    "new": "mp.normal_velocity < neg_hit_threshold"
+  },
+  {
+    "name": "step 13 restitution adds more than the cap",
+    "file": "src/contact_solver/convex.rs",
+    "old": "            impulse = impulse.min(approach_impulse + allowance.max(fix!(0.0)));\n",
+    "new": "            let _ = allowance;\n"
+  },
+  {
+    "name": "step 13 mesh restitution adds more than the cap",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "                impulse = impulse.min(approach_impulse + allowance.max(fix!(0.0)));\n",
+    "new": "                let _ = allowance;\n"
+  },
+  {
+    "name": "step 13 convex friction mass rounds twice",
+    "file": "src/contact_solver/convex.rs",
+    "old": "        real_from_dot_raw(a.raw() as i128 * v.x.raw() as i128 + b.raw() as i128 * v.y.raw() as i128)\n",
+    "new": "        a * v.x + b * v.y\n"
+  },
+  {
+    "name": "step 13 convex static softness needs two still bodies",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "body_a.index == NULL_INDEX || body_b.index == NULL_INDEX",
+    "new": "body_a.index == NULL_INDEX && body_b.index == NULL_INDEX"
+  },
+  {
+    "name": "step 17 a missed cast names triangle -1",
+    "file": "src/height_field/cast.rs",
+    "old": "        triangle_index: 0,\n",
+    "new": "        triangle_index: -1,\n"
+  },
+  {
+    "name": "step 17 the walk compares its own fraction",
+    "file": "src/height_field/cast.rs",
+    "old": "grid_fraction_offset + next_fraction_z * grid_fraction_scale",
+    "new": "next_fraction_z"
+  },
+  {
+    "name": "step 17 cells are culled at the leading corner",
+    "file": "src/height_field/cast.rs",
+    "old": "    let center_start = clamped_start;\n    let center_end = add(clamped_start, clamped_delta);\n",
+    "new": "    let lead = Vec3 { x: shape_extents.x, y: fix!(0.0), z: shape_extents.z };\n    let center_start = add(clamped_start, lead);\n    let center_end = add(center_start, clamped_delta);\n"
+  },
+  {
+    "name": "step 17 a cast ignores the winding",
+    "file": "src/height_field/cast.rs",
+    "old": "                if clockwise {",
+    "new": "                if clockwise && false {"
+  },
+  {
+    "name": "step 17 a cast drops the choice to encroach",
+    "file": "src/height_field/cast.rs",
+    "old": "can_encroach: input.can_encroach",
+    "new": "can_encroach: false"
+  },
+  {
+    "name": "step 17 a cast hits the back of the second triangle",
+    "file": "src/height_field/cast.rs",
+    "old": "signed_volume(point21, point22, point12, shape_start);\n\n                        if signed_volume >= fix!(0.0) {",
+    "new": "signed_volume(point21, point22, point12, shape_start);\n\n                        if signed_volume >= fix!(0.0) || true {"
+  },
+  {
+    "name": "step 17 a wide shape keeps to one row",
+    "file": "src/height_field/cast.rs",
+    "old": "            if shape_extents.z == fix!(0.0) {",
+    "new": "            if shape_extents.z >= fix!(0.0) {"
+  },
+  {
+    "name": "step 17 heights are rounded to sixteen bits",
+    "file": "src/height_field/create.rs",
+    "old": ".trunc_to_int() as u16",
+    "new": ".round_to_int() as u16"
+  },
+  {
+    "name": "step 17 the box takes the heights as given",
+    "file": "src/height_field/create.rs",
+    "old": "upper_height_bound = max_float(upper_height_bound, clamped_height)",
+    "new": "upper_height_bound = max_float(upper_height_bound, data.heights[i])"
+  },
+  {
+    "name": "step 17 a mover stops at its back",
+    "file": "src/height_field/query.rs",
+    "old": "signed_volume(point22, point12, point21, center);\n\n                if signed_volume >= fix!(0.0) {",
+    "new": "signed_volume(point22, point12, point21, center);\n\n                if signed_volume <= fix!(0.0) {"
+  },
+  {
+    "name": "step 17 a query of a clockwise field goes on when told to stop",
+    "file": "src/height_field/query.rs",
+    "old": "                    if !fcn(point22, point21, point12, triangle_index + 1) {\n                        return;\n                    }\n",
+    "new": "                    fcn(point22, point21, point12, triangle_index + 1);\n"
+  },
+  {
+    "name": "step 17 turned triangles keep their marks",
+    "file": "src/height_field/triangle.rs",
+    "old": "        flags |= edge1_bits << 2;\n        flags |= edge3_bits >> 2;\n",
+    "new": "        flags |= edge1_bits;\n        flags |= edge3_bits;\n"
+  },
+  {
+    "name": "step 17 a wave has its frequencies the other way",
+    "file": "src/height_field/factory.rs",
+    "old": "fix!(2.0) * PI * row_frequency",
+    "new": "fix!(2.0) * PI * column_frequency"
+  },
+  {
+    "name": "step 17 a file of no cells is read",
+    "file": "src/height_field/factory.rs",
+    "old": "    if count_x < 2 || count_z < 2 {",
+    "new": "    if count_x == 0 || count_z == 0 {"
+  },
+  {
+    "name": "step 17 the left cell is judged by the wrong corner",
+    "file": "src/height_field/create.rs",
+    "old": "let separation = plane_separation(plane1, vs[2]);",
+    "new": "let separation = plane_separation(plane1, vs[0]);"
+  },
+  {
+    "name": "step 17 the lower cell is judged by the wrong corner",
+    "file": "src/height_field/create.rs",
+    "old": "let separation = plane_separation(plane2, vs[1]);",
+    "new": "let separation = plane_separation(plane2, vs[2]);"
+  },
+  {
+    "name": "step 17 marks look at holes",
+    "file": "src/height_field/create.rs",
+    "old": "hf.material_indices[right_cell_index] != HEIGHT_FIELD_HOLE",
+    "new": "hf.material_indices[right_cell_index] != 0xFE"
   }
 ]

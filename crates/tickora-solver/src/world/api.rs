@@ -118,6 +118,11 @@ pub fn world_is_warm_starting_enabled(world: &World) -> bool {
 }
 
 pub fn world_get_awake_body_count(world: &World) -> i32 {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return 0;
+    }
+
     world.solver_sets[AWAKE_SET as usize].body_sims.len() as i32
 }
 
@@ -257,10 +262,20 @@ pub fn world_get_maximum_linear_speed(world: &World) -> Real {
 }
 
 pub fn world_get_profile(world: &World) -> Profile {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return Profile::default();
+    }
+
     world.profile
 }
 
 pub fn world_get_counters(world: &World) -> Counters {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return Counters::default();
+    }
+
     let mut s = Counters {
         body_count: world.body_id_pool.id_count(),
         shape_count: world.shape_id_pool.id_count(),
@@ -305,6 +320,11 @@ pub fn world_get_counters(world: &World) -> Counters {
 }
 
 pub fn world_get_max_capacity(world: &World) -> Capacity {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return Capacity::default();
+    }
+
     world.max_capacity
 }
 
@@ -339,11 +359,21 @@ pub fn world_set_custom_filter_callback(
     fcn: Option<CustomFilterFcn>,
     context: u64,
 ) {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return;
+    }
+
     world.custom_filter_fcn = fcn;
     world.custom_filter_context = context;
 }
 
 pub fn world_set_pre_solve_callback(world: &mut World, fcn: Option<PreSolveFcn>, context: u64) {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return;
+    }
+
     world.pre_solve_fcn = fcn;
     world.pre_solve_context = context;
 }
@@ -452,13 +482,22 @@ fn explode_shape(
         return;
     }
 
+    wake_body(world, body_id);
+
+    let body = &world.bodies[body_id as usize];
+    if body.set_index != AWAKE_SET {
+        return;
+    }
+    let local_index = body.local_index as usize;
+
+    let shape = &world.shapes[shape_id as usize];
     let mut closest_point = output.point_a;
     if output.distance == fix!(0.0) {
         closest_point = get_shape_centroid(shape);
     }
 
     let mut direction = sub(closest_point, local_position);
-    if length_squared(direction) > fix!(100.0) * Real::EPSILON * Real::EPSILON {
+    if length_squared(direction) > Real::ZERO {
         direction = normalize(direction);
     } else {
         direction = Vec3 {
@@ -480,33 +519,19 @@ fn explode_shape(
 
     let magnitude = impulse_per_area * area * scale * shape.explosion_scale;
     let impulse = mul_sv(magnitude, rotate_vector(xf.q, direction));
-    let closest_for_torque = closest_point;
-    let direction_q = xf.q;
 
-    wake_body(world, body_id);
-
-    let body = &world.bodies[body_id as usize];
-    if body.set_index != AWAKE_SET {
-        return;
-    }
-
-    let local_index = body.local_index;
     let set = &mut world.solver_sets[AWAKE_SET as usize];
-    let (inv_mass, local_center, inv_inertia_world) = {
-        let body_sim = &set.body_sims[local_index as usize];
-        (
-            body_sim.inv_mass,
-            body_sim.local_center,
-            body_sim.inv_inertia_world,
-        )
-    };
-    let state = &mut set.body_states[local_index as usize];
-    state.linear_velocity = add(state.linear_velocity, inv_mul_sv(inv_mass, impulse));
+    let body_sim = &set.body_sims[local_index];
+    let state = &mut set.body_states[local_index];
+    state.linear_velocity = add(
+        state.linear_velocity,
+        inv_mul_sv(body_sim.inv_mass, impulse),
+    );
 
-    let r = rotate_vector(direction_q, sub(closest_for_torque, local_center));
+    let r = rotate_vector(xf.q, sub(closest_point, body_sim.local_center));
     state.angular_velocity = add(
         state.angular_velocity,
-        inv_mul_mv(inv_inertia_world, cross(r, impulse)),
+        inv_mul_mv(body_sim.inv_inertia_world, cross(r, impulse)),
     );
 }
 

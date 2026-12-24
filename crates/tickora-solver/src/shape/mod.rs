@@ -2,7 +2,7 @@ use crate::core::NULL_INDEX;
 use crate::geometry::{Capsule, ShapeType, Sphere, SurfaceMaterial};
 use crate::height_field::HeightFieldData;
 use crate::hull::HullData;
-use crate::math_functions::{Aabb, BOUNDS3_EMPTY, VEC3_ONE, VEC3_ZERO, Vec3};
+use crate::math_functions::{Aabb, BOUNDS3_EMPTY, VEC3_ZERO, Vec3};
 use crate::mesh::MeshData;
 use crate::real::Real;
 use crate::types::{Filter, QueryFilter};
@@ -23,8 +23,8 @@ pub enum ShapeGeometry {
     Capsule(Capsule),
     Sphere(Sphere),
     Hull(Arc<HullData>),
-    Mesh { data: MeshData, scale: Vec3 },
-    HeightField(HeightFieldData),
+    Mesh { data: Arc<MeshData>, scale: Vec3 },
+    HeightField(Arc<HeightFieldData>),
 }
 
 impl ShapeGeometry {
@@ -180,13 +180,6 @@ pub fn is_convex(shape_type: ShapeType) -> bool {
     shape_type == ShapeType::Sphere
         || shape_type == ShapeType::Capsule
         || shape_type == ShapeType::Hull
-}
-
-pub fn mesh_geometry(data: MeshData) -> ShapeGeometry {
-    ShapeGeometry::Mesh {
-        data,
-        scale: VEC3_ONE,
-    }
 }
 
 mod accessors;

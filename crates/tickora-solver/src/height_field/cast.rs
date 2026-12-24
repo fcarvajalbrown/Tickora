@@ -6,13 +6,13 @@ use crate::distance::{CastOutput, ShapeCastPairInput, make_proxy, shape_cast};
 use crate::geometry::{RayCastInput, ShapeCastInput};
 use crate::math_functions::{
     Aabb, TRANSFORM_IDENTITY, Transform, VEC3_ZERO, Vec3, aabb_center, aabb_extents, aabb_overlaps,
-    abs, add, cross, intersect_ray_triangle, make_aabb, max, min, mul_add, mul_sv, normalize,
-    signed_volume, sub,
+    aabb_transform, abs, add, cross, intersect_ray_triangle, make_aabb, max, min, mul_add, mul_sv,
+    normalize, signed_volume, sub,
 };
 use crate::real::Real;
 
 pub fn compute_height_field_aabb(shape: &HeightFieldData, transform: Transform) -> Aabb {
-    crate::math_functions::aabb_transform(transform, shape.aabb)
+    aabb_transform(transform, shape.aabb)
 }
 
 pub fn ray_cast_height_field(height_field: &HeightFieldData, input: &RayCastInput) -> CastOutput {
@@ -40,7 +40,10 @@ pub fn shape_cast_height_field(
     let shape_delta = mul_sv(input.max_fraction, shape_translation);
     let shape_end = add(shape_start, shape_delta);
 
-    let mut result = CastOutput::default();
+    let mut result = CastOutput {
+        triangle_index: 0,
+        ..CastOutput::default()
+    };
 
     let shape_extents = aabb_extents(shape_bounds);
     let margin = max_aabb_margin();
@@ -69,10 +72,8 @@ pub fn shape_cast_height_field(
 
     let mut clamped_start = mul_add(shape_start, min_fraction, shape_delta);
     let clamped_delta = mul_sv(max_fraction - min_fraction, shape_delta);
-    let mut clamped_end = add(clamped_start, clamped_delta);
-
     let center_start = clamped_start;
-    let center_end = clamped_end;
+    let center_end = add(clamped_start, clamped_delta);
 
     let sign_x;
     if shape_translation.x >= fix!(0.0) {
@@ -92,7 +93,7 @@ pub fn shape_cast_height_field(
         sign_z = -fix!(1.0);
     }
 
-    clamped_end = add(clamped_start, clamped_delta);
+    let clamped_end = add(clamped_start, clamped_delta);
 
     let column_start = (clamped_start.x / scale.x).floor_to_int();
     let column_end = (clamped_end.x / scale.x).floor_to_int();

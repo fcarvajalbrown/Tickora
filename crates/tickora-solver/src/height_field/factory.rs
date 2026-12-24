@@ -1,9 +1,9 @@
 use super::create::create_height_field;
 use super::types::{HEIGHT_FIELD_HOLE, HeightFieldData, HeightFieldDef};
-use crate::math_functions::{PI, Vec3, compute_cos_sin};
+use crate::math_functions::{PI, Vec3, sin};
 use crate::real::Real;
 use std::fs::File;
-use std::io::{BufRead, BufReader, Write};
+use std::io::Write;
 use std::path::Path;
 
 pub fn create_grid(
@@ -56,10 +56,10 @@ pub fn create_wave(
     let omega_x = fix!(2.0) * PI * column_frequency;
 
     for i in 0..row_count {
-        let row_height = compute_cos_sin(omega_z * (Real::from_int(i as i64))).sine;
+        let row_height = sin(omega_z * (Real::from_int(i as i64)));
         for j in 0..column_count {
             let k = (i * column_count + j) as usize;
-            let column_height = compute_cos_sin(omega_x * (Real::from_int(j as i64))).sine;
+            let column_height = sin(omega_x * (Real::from_int(j as i64)));
             heights[k] = row_height * column_height;
         }
     }
@@ -118,10 +118,10 @@ fn parse_decimal(text: &str) -> Option<Real> {
     if fraction.len() > DECIMALS || !fraction.bytes().all(|digit| digit.is_ascii_digit()) {
         return None;
     }
-    let whole: u32 = whole.parse().ok()?;
+    let whole: u64 = whole.parse().ok()?;
     let fraction: u32 = format!("{fraction:0<DECIMALS$}").parse().ok()?;
     let scaled = (whole as i128 * DECIMAL_SCALE + fraction as i128) * Real::ONE.raw() as i128;
-    let raw = ((scaled + DECIMAL_SCALE / 2) / DECIMAL_SCALE) as i64;
+    let raw = i64::try_from((scaled + DECIMAL_SCALE / 2) / DECIMAL_SCALE).ok()?;
     Some(Real::from_raw(if negative { -raw } else { raw }))
 }
 
@@ -153,48 +153,45 @@ pub fn dump_height_data(data: &HeightFieldDef, file_name: impl AsRef<Path>) {
 
     let material_count = ((data.count_x - 1) * (data.count_z - 1)) as usize;
     for i in 0..material_count {
-        let _ = writeln!(file, "{}", data.material_indices[i]);
+        let material_index = data.material_indices.get(i).copied().unwrap_or(0);
+        let _ = writeln!(file, "{material_index}");
     }
 }
 
+fn grid_size(count_x: i32, count_z: i32) -> Option<(usize, usize)> {
+    if count_x < 2 || count_z < 2 {
+        return None;
+    }
+    let height_count = count_x.checked_mul(count_z)?;
+    let cell_count = (count_x - 1) * (count_z - 1);
+    Some((height_count as usize, cell_count as usize))
+}
+
 pub fn load_height_field(file_name: impl AsRef<Path>) -> Option<HeightFieldData> {
-    let file = File::open(file_name).ok()?;
-    let mut lines = BufReader::new(file).lines().map_while(Result::ok);
+    let text = std::fs::read_to_string(file_name).ok()?;
+    let mut words = text.split_ascii_whitespace();
 
-    let dim_line = lines.next()?;
-    let mut dim_parts = dim_line.split_whitespace();
-    let count_x: i32 = dim_parts.next()?.parse().ok()?;
-    let count_z: i32 = dim_parts.next()?.parse().ok()?;
+    let count_x: i32 = words.next()?.parse().ok()?;
+    let count_z: i32 = words.next()?.parse().ok()?;
+    let (height_count, material_count) = grid_size(count_x, count_z)?;
 
-    let scale_line = lines.next()?;
-    let mut scale_parts = scale_line.split_whitespace();
     let scale = Vec3 {
-        x: parse_decimal(scale_parts.next()?)?,
-        y: parse_decimal(scale_parts.next()?)?,
-        z: parse_decimal(scale_parts.next()?)?,
+        x: parse_decimal(words.next()?)?,
+        y: parse_decimal(words.next()?)?,
+        z: parse_decimal(words.next()?)?,
     };
+    let global_minimum_height = parse_decimal(words.next()?)?;
+    let global_maximum_height = parse_decimal(words.next()?)?;
+    let clockwise: i32 = words.next()?.parse().ok()?;
 
-    let bounds_line = lines.next()?;
-    let mut bounds_parts = bounds_line.split_whitespace();
-    let global_minimum_height: Real = parse_decimal(bounds_parts.next()?)?;
-    let global_maximum_height: Real = parse_decimal(bounds_parts.next()?)?;
-
-    let clockwise_line = lines.next()?;
-    let clockwise: i32 = clockwise_line.trim().parse().ok()?;
-    let clockwise_winding = clockwise != 0;
-
-    let height_count = (count_x * count_z) as usize;
-    let mut heights = Vec::with_capacity(height_count);
+    let mut heights = Vec::new();
     for _ in 0..height_count {
-        let line = lines.next()?;
-        heights.push(parse_decimal(line.trim())?);
+        heights.push(parse_decimal(words.next()?)?);
     }
 
-    let material_count = ((count_x - 1) * (count_z - 1)) as usize;
-    let mut material_indices = Vec::with_capacity(material_count);
+    let mut material_indices = Vec::new();
     for _ in 0..material_count {
-        let line = lines.next()?;
-        let material_index: i32 = line.trim().parse().ok()?;
+        let material_index: i32 = words.next()?.parse().ok()?;
         material_indices.push(material_index as u8);
     }
 
@@ -206,7 +203,7 @@ pub fn load_height_field(file_name: impl AsRef<Path>) -> Option<HeightFieldData>
         count_z,
         global_minimum_height,
         global_maximum_height,
-        clockwise_winding,
+        clockwise_winding: clockwise != 0,
     };
 
     Some(create_height_field(&def))

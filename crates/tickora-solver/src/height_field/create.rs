@@ -86,8 +86,7 @@ pub fn create_height_field(data: &HeightFieldDef) -> HeightFieldData {
             hf.min_height + hf.height_scale * (Real::from_int(hf.compressed_heights[i] as i64));
     }
 
-    if data.material_indices.is_empty() {
-    } else {
+    if !data.material_indices.is_empty() {
         debug_assert!(data.material_indices.len() >= cell_count);
         hf.material_indices[..cell_count].copy_from_slice(&data.material_indices[..cell_count]);
     }
@@ -114,7 +113,6 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
     let scale = hf.scale;
     let column_count = hf.column_count;
     let row_count = hf.row_count;
-    let cell_count = ((column_count - 1) * (row_count - 1)) as usize;
 
     let mut triangle_index = 0i32;
     for row in 0..row_count - 1 {
@@ -214,12 +212,8 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
                 flags2 |= INVERSE_CONCAVE_EDGE2;
             }
 
-            let top_cell_index = ((row - 1) * (column_count - 1) + column) as isize;
-            if row > 0
-                && top_cell_index >= 0
-                && (top_cell_index as usize) < cell_count
-                && hf.material_indices[top_cell_index as usize] != HEIGHT_FIELD_HOLE
-            {
+            let top_cell_index = (row - 1) * (column_count - 1) + column;
+            if row > 0 && hf.material_indices[top_cell_index as usize] != HEIGHT_FIELD_HOLE {
                 let r = row - 1;
                 let c = column;
 
@@ -230,7 +224,6 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
 
                 debug_assert!(i21 == index11);
                 debug_assert!(i22 == index12);
-                let _ = i11;
 
                 let h12 = heights[i12];
                 let h21 = heights[i21];
@@ -282,7 +275,6 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
 
             let bottom_cell_index = ((row + 1) * (column_count - 1) + column) as usize;
             if row + 1 < row_count - 1
-                && bottom_cell_index < cell_count
                 && hf.material_indices[bottom_cell_index] != HEIGHT_FIELD_HOLE
             {
                 let r = row + 1;
@@ -343,12 +335,8 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
                 }
             }
 
-            let left_cell_index = (row * (column_count - 1) + column - 1) as isize;
-            if column > 0
-                && left_cell_index >= 0
-                && (left_cell_index as usize) < cell_count
-                && hf.material_indices[left_cell_index as usize] != HEIGHT_FIELD_HOLE
-            {
+            let left_cell_index = row * (column_count - 1) + column - 1;
+            if column > 0 && hf.material_indices[left_cell_index as usize] != HEIGHT_FIELD_HOLE {
                 let r = row;
                 let c = column - 1;
 
@@ -359,7 +347,6 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
 
                 debug_assert!(i12 == index11);
                 debug_assert!(i22 == index21);
-                let _ = i11;
 
                 let h12 = heights[i12];
                 let h21 = heights[i21];
@@ -411,7 +398,6 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
 
             let right_cell_index = (row * (column_count - 1) + column + 1) as usize;
             if column + 1 < column_count - 1
-                && right_cell_index < cell_count
                 && hf.material_indices[right_cell_index] != HEIGHT_FIELD_HOLE
             {
                 let r = row;
@@ -423,8 +409,6 @@ fn compute_convexity_flags(hf: &mut HeightFieldData, heights: &[Real]) {
 
                 debug_assert!(i11 == index12);
                 debug_assert!(i21 == index22);
-                let _ = i12;
-
                 let h11 = heights[i11];
                 let h12 = heights[i12];
                 let h21 = heights[i21];
