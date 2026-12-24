@@ -58,7 +58,7 @@ impl Idea {
         match self {
             Idea::Stooper => 26.0,
             Idea::Hide => 0.0,
-            Idea::Mare => 72.0,
+            Idea::Mare => 78.0,
         }
     }
 }

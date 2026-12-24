@@ -5,7 +5,7 @@ from sdf import Field, Noise, smoothstep, taper, to_path, unit, vertex_normals
 
 NAME = "stooper"
 STEP = 0.006
-TRIANGLES = 5150
+TRIANGLES = 5320
 MAP = 1024
 CAGE = 0.022
 SHADE = 0.95
@@ -117,7 +117,7 @@ for _s in SIDES:
             "path": [J[f"wrist_{_s}"] + (J[f"f1a_{_s}"] - J[f"wrist_{_s}"]) * 0.8, J[f"f1c_{_s}"]],
             "inner": 0.17,
             "outer": 0.30,
-            "scale": 2.3,
+            "scale": 3.3,
         }
     )
 for _s in SIDES:
@@ -247,7 +247,7 @@ def sculpt(step):
     vein = 1 - np.abs(Noise(9).layers(points, 0.09, 2)) * 9
     vein = np.clip(vein, 0, 1) * 0.0014 * limb_mask(points)
     lump = Noise(2).layers(points, 0.11, 2) * 0.004 * (1 - near_hands(points))
-    return points + normals * (fold * (1 - 0.6 * near_hands(points)) + vein + lump)[:, None], faces
+    return points + normals * (fold * (1 - 0.6 * near_hands(points)) * (1 - 0.9 * limb_mask(points)) + vein + lump)[:, None], faces
 
 
 def limb_mask(points):

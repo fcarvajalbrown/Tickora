@@ -87,6 +87,7 @@ def sheet(columns, fine):
     rim = np.ones((columns + 1, columns + 1), bool)
     rim[1:-1, 1:-1] = False
     for radius, _ in (above, below):
+        radius[~rim] = np.minimum(radius[~rim], 0.975)
         radius[rim] = 1
     rim = rim.ravel()
     index = np.arange(len(rim)).reshape(columns + 1, columns + 1)
@@ -102,7 +103,7 @@ def sheet(columns, fine):
 def shape(radius, turn, side, fine):
     far = reach(turn)
     x, y = radius * far * np.cos(turn), radius * far * np.sin(turn)
-    thick = 0.013 + 0.085 * (1 - smoothstep(0.0, 0.62, radius)) + 0.016 * (1 - radius)
+    thick = 0.018 + 0.085 * (1 - smoothstep(0.0, 0.62, radius)) + 0.016 * (1 - radius)
     thick = thick * np.sqrt(np.clip((1 - radius) * 18, 0, 1))
     z = side * thick * (1.0 if side > 0 else 0.75)
     z = z + (0.030 * np.sin(8 * turn + 0.4) + 0.018 * np.sin(15 * turn + 2)) * smoothstep(0.55, 1.0, radius)
@@ -175,7 +176,20 @@ def sculpt(step):
 
 
 def low():
-    return sheet(COLUMNS, False)
+    points, quads = sheet(COLUMNS, False)
+    half = len(quads) // 2
+    above, below = quads[:half], quads[half:]
+    on_rim = np.zeros(len(points), bool)
+    on_rim[np.intersect1d(above, below)] = True
+    faces = []
+    for top, bottom in zip(above, below):
+        first = 0 if np.linalg.norm(points[top[0]] - points[top[2]]) < np.linalg.norm(points[top[1]] - points[top[3]]) else 1
+        if on_rim[top].sum() == 3:
+            first = int(np.flatnonzero(~on_rim[top])[0]) % 2
+        for face, start in ((top, first), (bottom, first + 1)):
+            a, b, c, d = np.roll(face, -start)
+            faces += [(a, b, c), (a, c, d)]
+    return points, faces
 
 
 def polar(points):
@@ -317,7 +331,7 @@ def gape(pose, degrees):
 
 def poses():
     out = {}
-    p = SKELETON.pose((-0.10, 0, 1.12)).spin("core", (0, 1, 0), -86)
+    p = SKELETON.pose((-0.10, 0, 1.165)).spin("core", (0, 1, 0), -86)
     chain(p, "f", (0.02, 0, 1), (0.05, 0.05, 1), (0.95, 0.05, 0.05))
     chain(p, "fl", (0.05, 0.72, 0.72), (-0.02, 0.62, 0.82), (0.45, 0.45, 0.62))
     chain(p, "fr", (0.10, -0.80, 0.50), (0.30, -0.85, -0.10), (0.40, -0.35, -0.90))
