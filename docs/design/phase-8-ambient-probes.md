@@ -160,6 +160,7 @@ Where the code differs from the plan above:
 - **A surface seen from behind gives no light.** Front and back come from the vertex normals, which are what the renderer lights by, not from the winding.
 - **Every pass uses the same rule:** light a hit with `ambient`, the lamps and `Indirect::light_at` over the previous pass's probes, which start black. A hit no probe reaches therefore gets the hemisphere from the first pass on, as the renderer draws it.
 - **The speed pass fits.** The block goes through the kept uniform buffers and is written only when it changes. Fog areas and haze share the frame group and need no change.
+- **A lookup finds the probes near a pixel.** The plan's loop tested every box at every pixel. With 96 boxes that cost 7.7 ms on the RTX 3060, most of it for boxes the pixel was not in. Now the space the boxes cover is cut into 48 slabs along each axis, and each slab holds a mask of 96 bits: which boxes reach it. A pixel combines its three masks and visits only what is left. The picture did not change by a byte. The masks take 2,304 bytes and their origin and scale 32, so the block is 16,192 of 16,384 bytes. This replaces the grid texture the plan kept in reserve.
 - **The probed pipelines are made at start,** two more than before, so switching probes on causes no hitch.
 - **The cost and the pictures come from `bounced_light` in `tickora-render`,** not `effect_cost`. Step 7 must add the mine's variants and reset `indirect` in its `only` function.
 
@@ -167,6 +168,7 @@ Where the code differs from the plan above:
 
 Limits:
 
+- Every box that covers a pixel costs about 0.24 ms at 1920 by 1080 when it covers the whole screen. Lay boxes side by side; do not stack them.
 - Lay boxes so that they end inside the wall, with the bevel no larger than the part inside it. A box that reaches past a wall leaks light through it, and a larger bevel lets the hemisphere in at corners.
 - Light changes smoothly between probes, so a small shadow under a crate gets the light of the whole box. SSAO is meant to darken it.
 - HPL3's own rules for overlap, `Weight`, `Bevel` and baking are still unknown. Four more searches and a second reading of its probe page found only example values.
@@ -186,7 +188,21 @@ Each ends in a commit and a push.
 
 ## GPU cost
 
-Nothing is measured yet. The budget is 0.5 ms at 1920 by 1080. The work is at most 96 box tests per shaded pixel, with usually one to four full evaluations; overdraw multiplies it.
+Measured with `bounced_light --cost 1000` at 1920 by 1080 on an RTX 3060 (dx12), headless, median of four runs, longest frame of all. Other programs were running.
+
+| Variant | Median ms | p99 ms | Longest ms | Added |
+| --- | --- | --- | --- | --- |
+| No probes | 1.10 | 1.88 | 6.0 | |
+| Hemisphere alone | 1.05 | 1.64 | 4.2 | none seen |
+| 12 baked probes | 1.15 | 1.65 | 3.0 | +0.05 |
+| 96 probes over 16 rooms | 1.23 | 1.75 | 4.5 | +0.13 |
+| 96 probes on every pixel | 23.84 | 25.59 | 35.1 | +22.7 |
+
+The medians move by about 0.15 ms from run to run, so the small differences are near the noise, but the order was the same in all four runs. The last row is a layout no level should have. The budget is 0.5 ms; a GTX 1080 figure needs that card.
+
+A scene without probes did not get slower. Four alternating pairs of the build before this work and after it: `air_areas` without fog 0.99 and 0.99 ms, p99 1.59 and 1.59 ms, longest 10.9 and 33.3 ms, one stray frame; the mine in `effect_cost` 3.06 and 3.12 ms without effects and 3.79 and 3.85 ms with all, single runs from 2.98 to 3.50 ms.
+
+Bake time for 1,024 rays and 3 passes, median of 15 on a 12-thread processor in use by other builds: 12 probes, 216 triangles and one lamp take 5 ms, or 14 ms on one thread; 168 probes, 3,024 triangles and 14 lamps take 99 ms, or 492 ms on one thread. The mine has about as many probes and more triangles and lamps.
 
 Add `hemisphere` and `probes` variants to `effect_cost`, clear both fields in its `only` function so `none` stays a baseline, run it at 1920 by 1080 and report the difference from `none`. It times whole frames, so use many rounds; GPU timestamps are an optional feature. This machine has an RTX 3060; a GTX 1080 figure needs that card. If the budget fails, switch to the grid lookup below before cutting quality.
 
@@ -194,7 +210,7 @@ Add `hemisphere` and `probes` variants to `effect_cost`, clear both fields in it
 
 | Decision | Alternative | Why |
 | --- | --- | --- |
-| HPL3's boxes | a 3D grid in a texture: constant cost, no probe limit | HPL3 first, fits any room shape, needs no new texture |
+| HPL3's boxes, found through slab masks | a 3D grid in a texture: constant cost, no probe limit | HPL3 first, fits any room shape, needs no new texture |
 | CPU baker | cube faces from the headless renderer: exact gobos and textures | pixels differ per adapter; the renderer stops at 16 spots and 4 shadows, and the mine has 22 lamps |
 | Nine coefficients | four: 64 bytes per probe | a lamp overhead needs the sharper shape; the budget fits |
 | Bounced light only | bake lamps fully | keeps shadows, flicker and highlights live |

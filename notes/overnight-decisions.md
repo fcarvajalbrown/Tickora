@@ -183,3 +183,4 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **In the bake, walls block every lamp,** also lamps that cast no shadow in the renderer, so bounced light does not leak. Reverse: skip `tree.blocked` for such spots in `Source::strength`.
 - **`air_areas` and the new `bounced_light` example share their block, texture and lamp helpers** in `examples/common/mod.rs`.
 - **`tickora_screenshot` does not report probes yet,** because no scene it can draw has any. Add a count to `shot.rs` and `schemas.rs` with the mine's bake.
+- **A pixel finds its probes through bit masks of 48 slabs an axis,** because testing all 96 boxes cost 7.7 ms. It now adds 0.13 ms for 96 probes laid side by side. Boxes stacked on the same spot still cost about 0.24 ms each at full screen. Reverse: revert `perf(render): visit only the probes near a pixel`.
