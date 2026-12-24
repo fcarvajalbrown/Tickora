@@ -392,6 +392,14 @@
    "sample_rate": 16000,
    "fade_in_s": 0.0,
    "fade_out_s": 0.0
+  },
+  "crank": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "crank"
+   },
+   "trim_db": -2,
+   "sample_rate": 24000
   }
  }
 }

@@ -1340,6 +1340,34 @@
    "piece": "lift",
    "triangles": 984
   },
+  "lift_crank": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_crank.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "lift_crank",
+   "piece": "lift_crank",
+   "triangles": 162
+  },
+  "lift_crank_handle": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_crank_handle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "lift_crank_handle",
+   "piece": "lift_crank",
+   "triangles": 348
+  },
   "lift_gate": {
    "collision": "none",
    "files": [
@@ -1900,6 +1928,10 @@
   ],
   "lift": [
    "lift"
+  ],
+  "lift_crank": [
+   "lift_crank_handle",
+   "lift_crank"
   ],
   "lift_gate": [
    "lift_gate"

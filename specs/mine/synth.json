@@ -1774,6 +1774,105 @@
      ]
     }
    ]
+  },
+  "crank": {
+   "seconds": 0.85,
+   "seed": 41,
+   "mix_filter": {
+    "highpass": 60
+   },
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 41
+   },
+   "layers": [
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 120,
+     "lowpass": 900,
+     "poles": 2,
+     "attack": 0.08,
+     "hold": 0.45,
+     "release": 0.25,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      168,
+      151
+     ],
+     "harmonics": [
+      [
+       2.37,
+       0.5
+      ],
+      [
+       3.9,
+       0.3
+      ],
+      [
+       5.6,
+       0.18
+      ]
+     ],
+     "attack": 0.06,
+     "hold": 0.4,
+     "release": 0.25,
+     "gain_db": -17
+    },
+    {
+     "type": "tone",
+     "freq": [
+      613,
+      601
+     ],
+     "harmonics": [
+      [
+       1.52,
+       0.6
+      ],
+      [
+       2.61,
+       0.4
+      ],
+      [
+       4.13,
+       0.25
+      ]
+     ],
+     "decay": 0.055,
+     "gain_db": -7,
+     "repeat": {
+      "count": 4,
+      "every_s": 0.17
+     }
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 1400,
+     "lowpass": 6000,
+     "decay": 0.012,
+     "gain_db": -6,
+     "repeat": {
+      "count": 4,
+      "every_s": 0.17
+     }
+    },
+    {
+     "type": "tone",
+     "freq": [
+      210,
+      118
+     ],
+     "decay": 0.07,
+     "at": 0.0,
+     "gain_db": -3
+    }
+   ]
   }
  }
 }
