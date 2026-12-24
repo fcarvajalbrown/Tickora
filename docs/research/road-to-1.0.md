@@ -2,6 +2,10 @@
 
 Read from the code and docs, then checked by a second reader. Status here is the finding, not a schedule; what 1.0 requires is Felipe's decision. Sizes: S, M, L.
 
+## Chosen by Felipe
+
+**3D collision and physics is the next large piece.** Asked which big missing piece to design first for a real engine, Felipe chose it: "Free-form rooms, stairs and ledges, then objects you can grab, drag and throw". The design is `docs/design/physics.md`; it waits for Felipe's approval and nothing of it is built. It moves collision from "can follow 1.0" below to before 1.0. Animated creatures (skinned meshes) keep their place there.
+
 ## Needed for a credible 1.0 (proposed)
 
 Built since this list was written: named hosts in a registry, `--host` for the live server, a first-person default screenshot, `wind` in the schema, and saving, loading and exporting live sessions.
@@ -145,6 +149,8 @@ Work: Add tools to save the live log, load a session up to a tick, and turn a li
 ### Levels are limited to flat 3 m tiles and creatures to unrigged meshes (L)
 
 Evidence: Movement and sight work only on the tile grid (crates/tickora-mine/src/movement.rs, grid.rs:6-7), with one floor height. ROADMAP.md:63 leaves 3D collision unscheduled under ADR 0003. The mesh reader rejects skins and morph targets (CHANGELOG.md:60), so the monster is built from posed meshes. The world has no built-in doors, triggers or notes, which Frictional-style games rely on.
+
+Partly replaced: collision and slopes now come before 1.0, see "Chosen by Felipe" and `docs/design/physics.md`.
 
 Work: For 1.0, state the tile-grid limit plainly in the docs and add doors, triggers and readable notes to the gameplay crate. After 1.0, design fixed-point box collision and ramps, then skinned meshes; each needs a design and an ADR with Felipe.
 

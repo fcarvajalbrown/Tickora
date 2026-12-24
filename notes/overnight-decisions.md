@@ -193,3 +193,24 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **Commit dd8d9f5 from `overnight/playable-mine`** was cherry-picked here, because without one copy of each image the preload test uploads two textures again.
 - **`vault_shot` is gone;** `mine_shot --way` shows the vault in its place.
 - **`coal-mine` was edited only for the start:** the session file and its replay, `Game::starting`, `Play::begin_at`, and tests and examples that need the underground start.
+
+## Physics design
+
+Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each point is a proposal, reversed by changing the named section before it is built.
+
+- **Our own fixed-point solver is recommended, not decided.** Reverse: pick a crate in "Own solver or an existing one"; a float crate needs a new ADR for part of 0001. Step 8 measures speed and stability before anything depends on it.
+- **Player and creatures are an upright eight-sided column,** not HPL2's cylinder: within 3 cm of it and exact in whole numbers. Reverse: "The walker".
+- **Moving things are boxes or up to 8 joined boxes.** Reverse: "The level", shapes.
+- **Doors, drawers, levers and wheels have one number each,** instead of a free body on a joint as in HPL2. Reverse: "Doors, drawers, levers, wheels".
+- **Climbing uses marked spots, as in HPL3; there is a jump, as in the Bunker; no lean yet.** Reverse: "The walker", rules 7 and 8.
+- **Path nodes, as HPL3, not a navigation mesh.** Reverse: "Creatures and paths".
+- **A thrown object's noise counts as the player's until it rests,** because the stalker answers only the player's noises. Reverse: "Noise from impacts".
+- **First seen in a small game called `rooms`; the mine changes last.** Reverse: swap steps 5 and 15.
+- **Step limit 30 cm, noise values and cost limits are mine:** HPL3's were not found. Reverse: they are tuning numbers.
+- **Overlap limits were set from measurements:** 1 cm at rest, 1.5 cm under a load ten times heavier or in piles over 32, 3 cm while falling. The first draft asked for 1 cm everywhere, which the prototype missed in two scenes and `box3d-rust` in others. Reverse: the limits under the prototype tables and the step 7 check.
+- **Turned boxes are tested along directions scaled to length 1,** because unscaled ones need 130 bits. Reverse: "Numbers and limits", with shorter triangles instead.
+- **Turning is limited to 47 rad/s and corners to 1,500 cm/s,** the first from Box3D, the second mine. Reverse: the turning speed row.
+- **Things of 5 kg or more can be stood on, carry the walker and feel its weight,** as HPL2 roughly does; the 5 and 80 kg are mine. Reverse: "Standing on objects".
+- **Whoever starts a chain of knocks owns all its noise, and hearing gets a second version** that filters by who made it first. Reverse: "Noise from impacts".
+- **A blocked sound is muffled by a fixed share, as HPL2, until path nodes exist.** Reverse: "Looking, hearing, reaching".
+- **A prototype was measured,** in the ignored `work/scratch/physics`, beside the published `box3d-rust` crate for comparison. Neither is in the repository or its dependencies.
