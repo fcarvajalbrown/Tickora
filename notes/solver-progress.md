@@ -99,7 +99,7 @@ To read the number: `rewritten` means that the text differs from the Rust source
 | Triangle contacts | 60,000 | 1, 2, 3 | 0, after the corrections below |
 | Making level meshes and height fields | 3,000 | 1, 2, 3 | 0 |
 | Worlds of boxes, balls, capsules, mixed | 400 each | 1, 2, 3 | 0 |
-| Worlds with joints, seven kinds and the filter | 2,000 | 1, 2, 3 | 0 |
+| Worlds with joints, seven kinds and the filter | 2,000 | 1, 2, 3 | 0, before the speed limit was changed; see "Review of step 18" |
 | Worlds on meshes, on height fields | 400 each | 1, 2, 3 | 0, after the corrections below |
 
 Worlds are compared at every tick by a hash of all positions, rotations, speeds, spins and sleep, and by the values at the end.
@@ -119,9 +119,35 @@ Worlds are compared at every tick by a hash of all positions, rotations, speeds,
 
 - Windows and gcc only. Nothing here ran on Linux.
 - Not covered: rays, overlap queries, the mover, sensors, events, compounds, conveyor and per-triangle materials, changes to a body during a run, and worlds far from zero.
-- With `--debug`, seed 1, quick counts: hull cases 811, 961, 1021, 2564 and 2601 stop the solver at a check of `create_cylinder` or `create_cone`. Three of them were run with the C's asserts and stop at the same check there. `world-joints` case 72 stops only the solver, in `integrate_positions` with "dot product out of range": a joint world that flies apart. In release both give the same numbers.
+- With `--debug`, seed 1, quick counts: hull cases 811, 961, 1021, 2564 and 2601 stop the solver at a check of `create_cylinder` or `create_cone`. Three of them were run with the C's asserts and stop at the same check there. Joint worlds that fly apart stop debug builds too; "Review of step 18" has the counts.
 
-`tests/box3d.rs` keeps 112 cases with the results of the C and needs no compiler.
+`tests/box3d.rs` keeps 116 cases with the results of the C and needs no compiler.
+
+## Review of step 18
+
+All four findings were real and are fixed.
+
+- **Change of type with a sleeping body at a joint.** `body_set_type` checked the solver sets while an earlier joint had already moved, and stopped a debug build. The first loop now calls `wake_solver_set` itself, without that check; the sets are still checked at the end. Two loops, as proposed, would have changed the order in which joints enter the graph, so the order of the C is kept.
+- **Limits of speed and spin.** Above about 11.9 million m/s or radians a second the squares wrapped. The two tests of `integrate_positions` now compare in 128 bits (`is_faster_than`). This differs from the C on purpose; it is in `docs/research/physics-solver.md` and `notes/overnight-decisions.md`.
+- **Four faults in `manifold/` no test noticed.** `tests/box3d.rs` has a case for each: 2991, 5363 and 30369 of seed 1, and 4554 of seed 101, because none of the 120,000 cases of seed 1 notices the third fault. `STORED` and `box3d_results.txt` now name the seed. The results of the 112 older cases did not change.
+- **`mutation_check`** also hashes the `.txt` files under `src` and `tests`. All verdicts saved before are therefore run again.
+
+**Joint worlds, 2,000 of each seed:**
+
+| Seed | Debug stops, before | Debug stops, now | Release differs from the C | Of these, equal to a C whose limit cannot wrap |
+| --- | --- | --- | --- | --- |
+| 1 | 39 | 21 | 29 | 29 |
+| 2 | 34 | 21 | 22 | 22 |
+| 3 | 34 | 15 | 29 | 29 |
+| 102 | 29 | 14 | 20 | 20 |
+
+The 71 stops that are left are overflows elsewhere, in products, sums, dots and inverse products; they were not traced to their places. The other world suites, 400 each, are equal to the C for seeds 1 and 102.
+
+The limit keeps the formula of the C: the speed is multiplied by a ratio rounded to 1/65536. Far above the limit that is coarse. 14 million m/s becomes 214 m/s, not 400, and a spin of 14 million radians a second becomes zero.
+
+**Not changed:** `body_apply_linear_impulse` and `body_apply_linear_impulse_to_center` compare the square of the new speed in the old way, as the C does. An impulse that gives more than 11.9 million m/s still stops a debug build there.
+
+The eight wrong changes named `step 18 fixes` are caught.
 
 ## Review of steps 1 to 3
 
@@ -189,9 +215,9 @@ Both findings were real and are fixed.
 
 ## Checked on Windows
 
-After the comparison with the C: all tests of `tickora-solver` in debug (679 pass) and release (677 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). `test_port_box3d.py`, `test_compare_box3d.py` and `test_mutation_check.py` pass. All 33 wrong changes named `step 18` are caught, five of them new and caught only by `tests/box3d.rs`.
+After the review of step 18: all tests of `tickora-solver` in debug (682 pass) and release (680 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). `test_port_box3d.py`, `test_compare_box3d.py` and `test_mutation_check.py` pass. `compare_box3d` in quick mode: 0 differ, and one joint world, case 72, is equal only to the C whose limit cannot wrap. The eight wrong changes named `step 18 fixes` are caught.
 
-Not run after step 18: the wrong changes of other steps, the full workspace tests, Linux, frame time.
+Not run after these fixes: all other wrong changes, those of step 18 included, the full workspace tests, Linux, frame time.
 
 ## Checked on Linux
 
