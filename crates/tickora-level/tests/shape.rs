@@ -212,4 +212,20 @@ fn the_marks_that_no_mesh_hides_are_those_a_ray_reaches_first() {
     let found: Vec<&ObjectId> = found.iter().map(|mark| &mark.id).collect();
     assert_eq!(found, reached);
     assert!((10..90).contains(&found.len()), "{}", found.len());
+    let quickest = |work: &dyn Fn()| {
+        let times = (0..5).map(|_| {
+            let start = Instant::now();
+            work();
+            start.elapsed()
+        });
+        times.min().unwrap()
+    };
+    let all = quickest(&|| assert!(!view.nearest_unhidden_marks(100).is_empty()));
+    let one_by_one = quickest(&|| {
+        for mark in &marks[..100] {
+            assert!(!view.under(mark.centre).is_empty());
+        }
+    });
+    println!("100 marks: {all:?} together, {one_by_one:?} one by one");
+    assert!(all * 3 < one_by_one, "{all:?} and {one_by_one:?}");
 }
