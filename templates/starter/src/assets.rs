@@ -1,7 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use tickora_assets::AssetSet;
+
+const LIST: &str = "manifest.json";
 
 pub static ASSETS: LazyLock<AssetSet> = LazyLock::new(|| {
     AssetSet::from_folder(folder())
@@ -10,13 +12,19 @@ pub static ASSETS: LazyLock<AssetSet> = LazyLock::new(|| {
 });
 
 pub fn folder() -> PathBuf {
-    let program = std::env::current_exe().ok();
-    let beside_program = program.and_then(|file| Some(file.parent()?.to_path_buf()));
     let run_by_cargo = std::env::var_os("CARGO_MANIFEST_DIR").map(PathBuf::from);
-    [beside_program, run_by_cargo]
-        .into_iter()
-        .flatten()
+    let program = std::env::current_exe().unwrap_or_default();
+    let around_the_program = program.ancestors().skip(1).map(Path::to_path_buf);
+    let beside_the_program = around_the_program.clone().take(1);
+    beside_the_program
+        .chain(run_by_cargo)
+        .chain(around_the_program)
         .map(|folder| folder.join("assets"))
-        .find(|assets| assets.is_dir())
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets"))
+        .find(|assets| assets.join(LIST).is_file())
+        .unwrap_or_else(|| {
+            panic!(
+                "The folder \"assets\" is missing. It belongs beside {}. Unpack the whole game again.",
+                program.display()
+            )
+        })
 }
