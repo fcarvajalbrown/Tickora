@@ -19,7 +19,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 11 | Works on Windows and the graphics card, and its done check passes. Not finished: three faults are caught by no test and eight were not tried, see "Next step". Not run on Linux or WARP, and never in a real window |
 | 12 | Done on Windows and the graphics card: a game runs without a window of its own, levels are named starts. Not run on Linux or WARP; the changed game window was never opened |
 | 13 | Done on Windows and the graphics card: the starter reads its cellar from a level file, and an empty room is its second level. Not run on Linux or WARP, and never in a real window |
-| 14 | STATE14 |
+| 14 | Done on Windows and the graphics card: Play inside the view with its own recording, Stop, and a game that panics leaves the editor alive. Not run on Linux or WARP, and never in a real window, so the mouse and the sound during Play are untried |
 
 ## Step 1: what is there
 
@@ -231,7 +231,11 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - `Renderer::submit_with_overlay` is `submit3` with the game's text on top. `Canvas` now frees its texture in egui when it is dropped.
 - Sound is opened only by `with_sound`, which only the real window calls. `Screenless` never does; a test counts how often the game is asked for its sound.
 - `Screenless::set_frame_seconds`: with the usual 0.1 s each frame reaches the limit of 5 ticks, and a clock running twice as fast went unnoticed.
-FAULTS
+- `tests/play.rs` holds the done check with a small game of its own, `templates/starter/tests/editor.rs` the same with both levels of the starter, changed and not saved. `docs/design/editor-play.png`: `cargo editor --picture FILE --size 1920x1080 --play 90` in `templates/starter`; `--replay` of that recording says "match".
+- Thirteen faults put in on purpose, in five builds; each failed a test. A clock twice as fast was missed at first and is caught since the frames of the test are 25 ms.
+- The workspace tests in release on Windows and the graphics card: 1,152 passed, none failed, 2 ignored (`a_new_game_builds_plays_and_takes_a_picture`, run apart, 173 s, passes with the editor in it; and an example in the editor's README). Clippy with `-D warnings` over the workspace and over the starter with its editor, and rustfmt, are clean.
+- All 13 mine scenarios, `lighting` and `arena` pass, the stored pictures among them. The starter's `win.json` and `lose.json` end with the same hashes as before.
+- Not run: a real window, sound, Linux, WARP, debug tests, a GTX 1080, frame times with a game in the view, `package.py` on the starter, the new CI step.
 - Not tested: that the texture is freed, the seed from the clock in the button (only that it plays), a physical key that differs from its letter.
 
 ## Open
@@ -277,10 +281,12 @@ Finish the faults of step 11. The work stopped because C: fell to 5.9 GB free an
    - `towards_the_eye` to `1.0` in `pick.rs`. `edges.rs` sees every surface from its front. Add a surface seen from behind.
 2. Not tried yet, one at a time: no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`. `-reach` to `0.0` in `placing.rs` was caught by two tests.
 3. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo test --release -j 4 --workspace --no-fail-fast`. Then mark step 11 as done in the table.
-4. Step 14 of `docs/design/editor.md`: Play inside the view. Begin with a failing test in `crates/tickora-editor/tests/` that plays the starter through `tickora_app::Running` from a changed, unsaved level and compares its replay hash with the same keys played with no window. First add the way to hand over the level, see "For steps 14 and 15" under "Open".
+4. Step 15 of `docs/design/editor.md`: Play in a separate window. Begin with a failing test in `templates/starter/tests/editor.rs` that starts the built game as a second process, with no window, on the folder of a Play and compares its hash; see "For step 15" under "Open". `--headless` goes only with `--measure` today and prints no hash.
 
 Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
 
-When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.
+When Felipe allows a window, first Play: `cargo editor` in `templates/starter`, then Alt+P. Check that a click takes the mouse, that it turns without stopping at the edge of the screen, that Shift+F1 and Escape give it back, that there is sound and that it stops with the game.
+
+Then `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.
 
 Then the game window: `cargo run --release -p tickora-app --example one_room -- --start hall`, the mine, and `cargo run --release -p starter-game -- --start empty_room`. Check that a click holds the mouse, Esc and Alt+Tab give it back, a click goes on, and the sound pauses with the game.
