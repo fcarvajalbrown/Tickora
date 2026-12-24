@@ -233,6 +233,22 @@ fn cost(rounds: usize, (width, height): (u32, u32)) -> Result<(), String> {
             ..off.clone()
         };
         println!("{name}");
+        let first = with(150.0);
+        renderer.draw3(
+            &mut target,
+            &first,
+            &first.camera,
+            ViewMode::Lit,
+            &Display::default(),
+            &[],
+        )?;
+        let built = target.cost();
+        if built.pipelines_created > 0 {
+            println!(
+                "first frame with ssao: {} pipelines in {:.0} ms",
+                built.pipelines_created, built.pipelines_ms
+            );
+        }
         let variants = [
             ("no ssao", off.clone()),
             ("ssao, radius 150", with(150.0)),

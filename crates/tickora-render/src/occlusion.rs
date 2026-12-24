@@ -11,7 +11,7 @@ pub const MIN_RADIUS: f64 = 1.0;
 pub const MAX_RADIUS: f64 = 1000.0;
 pub const BLUR_LIMIT_CM: f64 = 2.0;
 pub const BLUR_WEIGHTS: [f64; 5] = [1.0, 2.0, 2.0, 2.0, 1.0];
-pub const BLUR_ROUNDS: usize = 2;
+pub const BLUR_ROUNDS: usize = 1;
 pub const UPSAMPLE_LIMIT_M: f64 = 0.1;
 pub const LEAST_TAP_WEIGHT: f64 = 0.00001;
 

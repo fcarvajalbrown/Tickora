@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex, MutexGuard, mpsc};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, mpsc};
 use std::time::Instant;
 
 use wgpu::util::DeviceExt;
@@ -38,7 +38,8 @@ pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const LIGHT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const OPEN_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
-const OPEN_HALF_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Float;
+const OPEN_HALF_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Uint;
+const HALF_DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const TONE_UNIFORM_SIZE: u64 = 16;
 const VERTEX_SIZE: u64 = 12;
@@ -248,22 +249,15 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
     let shiny = any(shine > vec3<f32>(0.0));
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
     let to_camera = normalize(frame.camera_normal_offset.xyz - input.world);
-    var light = start;
-    var open = 1.0;
-    if OCCLUDED {
-        open = openness(input.position);
-        light = light * open;
-    }
+    OPENNESS
+    var light = start OPEN_START;
     var specular = vec3<f32>(0.0);
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
         let source = frame.lights[index];
         let to_light = source.position_radius.xyz - input.world;
         let distance = length(to_light);
         let direction = to_light / max(distance, 0.0001);
-        var falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x);
-        if OCCLUDED {
-            falloff = falloff * mix(1.0, open, source.falloff.y);
-        }
+        let falloff = distance_falloff(distance, source.position_radius.w, source.falloff.x) OPEN_POINT;
         let lambert = max(dot(normal, direction), 0.0);
         light = light + source.color_intensity.rgb * source.color_intensity.w * lambert * falloff;
         if shiny {
@@ -276,10 +270,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
         let to_light = spot.position_radius.xyz - input.world;
         let distance = length(to_light);
         let direction = to_light / max(distance, 0.0001);
-        var falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
-        if OCCLUDED {
-            falloff = falloff * mix(1.0, open, spot.specular.w);
-        }
+        let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
         let lambert = max(dot(normal, direction), 0.0);
         var shape: vec3<f32>;
         if spot.falloff_cone_layer_near.z < 0.0 {
@@ -290,6 +281,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
         if spot.shadow_layer_side_transition_far.x >= 0.0 {
             shape = shape * spot_shadow(spot, input.world, geometric, direction);
         }
+        OPEN_SPOT
         light = light + spot.color_intensity.rgb * spot.color_intensity.w * lambert * falloff * shape;
         if shiny {
             let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
@@ -437,23 +429,31 @@ fn fs_lit_bumped_probed(input: Bumped) -> @location(0) vec4<f32> {
 }
 ";
 
-const OPEN_ENDING: &str = "
-const OCCLUDED: bool = false;
-
-fn openness(position: vec4<f32>) -> f32 {
-    return 1.0;
-}
-";
-
-const OCCLUDED_ENDING: &str = "
-const OCCLUDED: bool = true;
-
+const OPENNESS_BINDING: &str = "
 @group(2) @binding(0) var open_buffer: texture_2d<f32>;
-
-fn openness(position: vec4<f32>) -> f32 {
-    return textureLoad(open_buffer, vec2<i32>(position.xy), 0).x;
-}
 ";
+
+const WHERE_OCCLUSION_GOES: [(&str, &str); 4] = [
+    (
+        "OPENNESS",
+        "let open = textureLoad(open_buffer, vec2<i32>(input.position.xy), 0).x;",
+    ),
+    ("OPEN_START", "* open"),
+    ("OPEN_POINT", "* mix(1.0, open, source.falloff.y)"),
+    (
+        "OPEN_SPOT",
+        "shape = shape * mix(1.0, open, spot.specular.w);",
+    ),
+];
+
+fn mesh_shader(occluded: bool) -> String {
+    let binding = if occluded { OPENNESS_BINDING } else { "" };
+    WHERE_OCCLUSION_GOES
+        .into_iter()
+        .fold([MESH_SHADER, binding].concat(), |source, (mark, code)| {
+            source.replace(mark, if occluded { code } else { "" })
+        })
+}
 
 const SHADOW_SHADER: &str = "
 @vertex
@@ -527,15 +527,10 @@ struct LitPipelines {
     bumped: wgpu::RenderPipeline,
 }
 
-struct SurfacePipelines {
+struct MeshPipelines {
     lit: LitPipelines,
     probed: LitPipelines,
-}
-
-struct MeshPipelines {
-    open: SurfacePipelines,
-    occluded: SurfacePipelines,
-    openness_layout: wgpu::BindGroupLayout,
+    occluded: OccludedPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
     texture_layout: wgpu::BindGroupLayout,
@@ -544,6 +539,52 @@ struct MeshPipelines {
     triangles: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
     shadow: ShadowPipelines,
+}
+
+struct OccludedPipelines {
+    openness_layout: wgpu::BindGroupLayout,
+    module: OnceLock<wgpu::ShaderModule>,
+    lit: OnceLock<LitPipelines>,
+    probed: OnceLock<LitPipelines>,
+    passes: OnceLock<ssao::SsaoPipelines>,
+}
+
+impl MeshPipelines {
+    fn occluded(
+        &self,
+        device: &wgpu::Device,
+        probed: bool,
+        cost: &mut FrameCost,
+    ) -> (&LitPipelines, &ssao::SsaoPipelines) {
+        let start = Instant::now();
+        let mut created = 0;
+        let kept = &self.occluded;
+        let passes = kept.passes.get_or_init(|| {
+            created += ssao::PIPELINES;
+            ssao::pipelines(device, &self.frame_layout)
+        });
+        let module = kept.module.get_or_init(|| mesh_module(device, true));
+        let surfaces = if probed { &kept.probed } else { &kept.lit };
+        let surfaces = surfaces.get_or_init(|| {
+            created += 2;
+            let groups = [
+                &self.frame_layout,
+                &self.texture_layout,
+                &kept.openness_layout,
+            ];
+            let bumped = [
+                &self.frame_layout,
+                &self.bumped_texture_layout,
+                &kept.openness_layout,
+            ];
+            lit_pipelines(device, module, &groups, &bumped, probed)
+        });
+        if created > 0 {
+            cost.pipelines_created += created;
+            cost.pipelines_ms += cost::milliseconds(start);
+        }
+        (surfaces, passes)
+    }
 }
 
 struct ShadowPipelines {
@@ -646,7 +687,6 @@ pub struct Renderer {
     mesh: MeshPipelines,
     tone: TonePipeline,
     air: air::AirPipeline,
-    ssao: ssao::SsaoPipelines,
     bloom: post::BloomPipelines,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
@@ -692,7 +732,6 @@ impl Renderer {
         let mesh = mesh_pipelines(&device);
         let tone = tone_pipeline(&device, FORMAT);
         let air = air::pipeline(&device, &mesh.frame_layout);
-        let ssao = ssao::pipelines(&device, &mesh.frame_layout);
         let bloom = post::bloom_pipelines(&device);
         Ok(Renderer {
             device,
@@ -701,7 +740,6 @@ impl Renderer {
             mesh,
             tone,
             air,
-            ssao,
             bloom,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -823,16 +861,13 @@ impl Renderer {
         } = &mut *retained;
         let allocations_before = self.scratch.allocations();
         let lit = view_mode == ViewMode::Lit;
-        let occluded = lit && scene.ssao.active();
-        let surfaces = if occluded {
-            &self.mesh.occluded
-        } else {
-            &self.mesh.open
-        };
-        let lighting = if scene.indirect.active() {
-            &surfaces.probed
-        } else {
-            &surfaces.lit
+        let probed = scene.indirect.active();
+        let occlusion =
+            (lit && scene.ssao.active()).then(|| self.mesh.occluded(&self.device, probed, cost));
+        let lighting = match occlusion {
+            Some((surfaces, _)) => surfaces,
+            None if probed => &self.mesh.probed,
+            None => &self.mesh.lit,
         };
         let pipeline = match view_mode {
             ViewMode::Lit => &lighting.plain,
@@ -1028,7 +1063,7 @@ impl Renderer {
                 pass.draw(0..*count, 0..1);
             }
         }
-        let open_group = occluded.then(|| {
+        let open_group = occlusion.map(|(_, passes)| {
             let normals = self
                 .scratch
                 .view(&self.device, scratch::Slot::Normals, (width, height));
@@ -1056,7 +1091,7 @@ impl Renderer {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-                pass.set_pipeline(&self.ssao.surfaces);
+                pass.set_pipeline(&passes.surfaces);
                 pass.set_bind_group(0, &frame_group, &[]);
                 if let Some(moving) = &moving {
                     for piece in draws.iter().flat_map(|draw| &draw.pieces) {
@@ -1073,7 +1108,7 @@ impl Renderer {
                 &ssao::uniforms(scene, camera, width, height),
                 cost,
             );
-            let open = self.ssao.record(ssao::Recording {
+            let open = passes.record(ssao::Recording {
                 device: &self.device,
                 scratch: &self.scratch,
                 encoder,
@@ -1084,7 +1119,7 @@ impl Renderer {
             });
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("tickora openness"),
-                layout: &self.mesh.openness_layout,
+                layout: &self.mesh.occluded.openness_layout,
                 entries: &[wgpu::BindGroupEntry {
                     binding: 0,
                     resource: wgpu::BindingResource::TextureView(&open),
@@ -1666,15 +1701,117 @@ fn pipeline(
     })
 }
 
-fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
-    let module = |ending: &str| {
-        device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("tickora meshes"),
-            source: wgpu::ShaderSource::Wgsl([MESH_SHADER, ending].concat().into()),
-        })
+fn mesh_module(device: &wgpu::Device, occluded: bool) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some("tickora meshes"),
+        source: wgpu::ShaderSource::Wgsl(mesh_shader(occluded).into()),
+    })
+}
+
+fn lit_pipelines(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    plain: &[&wgpu::BindGroupLayout],
+    bumped: &[&wgpu::BindGroupLayout],
+    probed: bool,
+) -> LitPipelines {
+    let (plain_shader, bumped_shader) = if probed {
+        ("fs_lit_probed", "fs_lit_bumped_probed")
+    } else {
+        ("fs_lit", "fs_lit_bumped")
     };
-    let open_module = module(OPEN_ENDING);
-    let occluded_module = module(OCCLUDED_ENDING);
+    LitPipelines {
+        plain: mesh_pipeline(device, module, plain, TRIANGLES, "vs", plain_shader),
+        bumped: mesh_pipeline(
+            device,
+            module,
+            bumped,
+            TRIANGLES,
+            "vs_bumped",
+            bumped_shader,
+        ),
+    }
+}
+
+fn mesh_pipeline(
+    device: &wgpu::Device,
+    module: &wgpu::ShaderModule,
+    groups: &[&wgpu::BindGroupLayout],
+    topology: wgpu::PrimitiveTopology,
+    vertex: &str,
+    fragment: &str,
+) -> wgpu::RenderPipeline {
+    let groups: Vec<_> = groups.iter().map(|group| Some(*group)).collect();
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("tickora meshes"),
+        bind_group_layouts: &groups,
+        ..Default::default()
+    });
+    let attributes = wgpu::vertex_attr_array![
+        0 => Float32x3,
+        1 => Float32x3,
+        2 => Float32x2,
+        3 => Float32x4
+    ];
+    let material_attributes = wgpu::vertex_attr_array![4 => Float32x4];
+    let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x4];
+    let buffers = [
+        Some(wgpu::VertexBufferLayout {
+            array_stride: scene3::VERTEX_SIZE,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &attributes,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: scene3::MATERIAL_BYTES_SIZE as u64,
+            step_mode: wgpu::VertexStepMode::Instance,
+            attributes: &material_attributes,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: scene3::TANGENT_SIZE,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &tangent_attributes,
+        }),
+    ];
+    let used = if vertex == "vs_bumped" { 3 } else { 2 };
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("tickora meshes"),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some(vertex),
+            compilation_options: Default::default(),
+            buffers: &buffers[..used],
+        },
+        primitive: wgpu::PrimitiveState {
+            topology,
+            cull_mode: None,
+            ..Default::default()
+        },
+        depth_stencil: Some(wgpu::DepthStencilState {
+            format: DEPTH_FORMAT,
+            depth_write_enabled: Some(true),
+            depth_compare: Some(wgpu::CompareFunction::Greater),
+            stencil: wgpu::StencilState::default(),
+            bias: wgpu::DepthBiasState::default(),
+        }),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: Some(wgpu::FragmentState {
+            module,
+            entry_point: Some(fragment),
+            compilation_options: Default::default(),
+            targets: &[Some(wgpu::ColorTargetState {
+                format: LIGHT_FORMAT,
+                blend: None,
+                write_mask: wgpu::ColorWrites::ALL,
+            })],
+        }),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
+    let module = mesh_module(device, false);
     let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora frame uniforms"),
         entries: &[
@@ -1752,112 +1889,10 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             wgpu::TextureSampleType::Float { filterable: false },
         )],
     });
-    let pipeline_layout = |groups: &[&wgpu::BindGroupLayout]| {
-        let groups: Vec<_> = groups.iter().map(|group| Some(*group)).collect();
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("tickora meshes"),
-            bind_group_layouts: &groups,
-            ..Default::default()
-        })
-    };
-    let layout = pipeline_layout(&[&frame_layout, &texture_layout]);
-    let attributes = wgpu::vertex_attr_array![
-        0 => Float32x3,
-        1 => Float32x3,
-        2 => Float32x2,
-        3 => Float32x4
-    ];
-    let material_attributes = wgpu::vertex_attr_array![4 => Float32x4];
-    let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x4];
-    let buffers = [
-        Some(wgpu::VertexBufferLayout {
-            array_stride: scene3::VERTEX_SIZE,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &attributes,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: scene3::MATERIAL_BYTES_SIZE as u64,
-            step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &material_attributes,
-        }),
-        Some(wgpu::VertexBufferLayout {
-            array_stride: scene3::TANGENT_SIZE,
-            step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &tangent_attributes,
-        }),
-    ];
-    let build = |module: &wgpu::ShaderModule,
-                 layout: &wgpu::PipelineLayout,
-                 topology: wgpu::PrimitiveTopology,
-                 vertex: &str,
-                 buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-                 fragment: &str| {
-        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("tickora meshes"),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module,
-                entry_point: Some(vertex),
-                compilation_options: Default::default(),
-                buffers,
-            },
-            primitive: wgpu::PrimitiveState {
-                topology,
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: wgpu::StencilState::default(),
-                bias: wgpu::DepthBiasState::default(),
-            }),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module,
-                entry_point: Some(fragment),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: LIGHT_FORMAT,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        })
-    };
-    let surfaces = |module: &wgpu::ShaderModule, extra: &[&wgpu::BindGroupLayout]| {
-        let plain_layout = pipeline_layout(&[&[&frame_layout, &texture_layout], extra].concat());
-        let bumped_layout =
-            pipeline_layout(&[&[&frame_layout, &bumped_texture_layout], extra].concat());
-        let lit = |plain: &str, bumped: &str| LitPipelines {
-            plain: build(module, &plain_layout, TRIANGLES, "vs", &buffers[..2], plain),
-            bumped: build(
-                module,
-                &bumped_layout,
-                TRIANGLES,
-                "vs_bumped",
-                &buffers,
-                bumped,
-            ),
-        };
-        SurfacePipelines {
-            lit: lit("fs_lit", "fs_lit_bumped"),
-            probed: lit("fs_lit_probed", "fs_lit_bumped_probed"),
-        }
-    };
-    let unlit = |topology| {
-        build(
-            &open_module,
-            &layout,
-            topology,
-            "vs",
-            &buffers[..2],
-            "fs_unlit",
-        )
-    };
+    let plain = [&frame_layout, &texture_layout];
+    let bumped = [&frame_layout, &bumped_texture_layout];
+    let lit = |probed| lit_pipelines(device, &module, &plain, &bumped, probed);
+    let unlit = |topology| mesh_pipeline(device, &module, &plain, topology, "vs", "fs_unlit");
     let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora shadow maps"),
         source: wgpu::ShaderSource::Wgsl(SHADOW_SHADER.into()),
@@ -1874,11 +1909,17 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
     };
     MeshPipelines {
         shadow,
-        open: surfaces(&open_module, &[]),
-        occluded: surfaces(&occluded_module, &[&openness_layout]),
+        lit: lit(false),
+        probed: lit(true),
+        occluded: OccludedPipelines {
+            openness_layout,
+            module: OnceLock::new(),
+            lit: OnceLock::new(),
+            probed: OnceLock::new(),
+            passes: OnceLock::new(),
+        },
         triangles: unlit(TRIANGLES),
         lines: unlit(LINES),
-        openness_layout,
         bumped_texture_layout,
         frame_layout,
         texture_layout,

@@ -1,7 +1,5 @@
 use super::scratch::{Scratch, Slot};
-use super::{
-    LIGHT_FORMAT, MESH_SHADER, OPEN_ENDING, fullscreen_pass, fullscreen_pipeline, uniform_entry,
-};
+use super::{LIGHT_FORMAT, fullscreen_pass, fullscreen_pipeline, mesh_shader, uniform_entry};
 use crate::atmosphere::{HAZE_STEPS, MAX_FOG_AREAS, farthest_first};
 use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::light::CM_PER_M;
@@ -310,7 +308,7 @@ pub(super) fn needed(scene: &Scene3) -> bool {
 pub(super) fn pipeline(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> AirPipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora air"),
-        source: wgpu::ShaderSource::Wgsl([MESH_SHADER, OPEN_ENDING, AIR_SHADER].concat().into()),
+        source: wgpu::ShaderSource::Wgsl([mesh_shader(false).as_str(), AIR_SHADER].concat().into()),
     });
     let texture = |binding, sample_type| wgpu::BindGroupLayoutEntry {
         binding,
