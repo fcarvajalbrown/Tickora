@@ -24,6 +24,7 @@ pub mod joint;
 pub mod manifold;
 pub mod math_functions;
 pub mod mesh;
+pub mod mover;
 pub mod name_cache;
 pub mod rapidhash;
 pub mod sensor;

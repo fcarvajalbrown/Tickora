@@ -2458,5 +2458,29 @@
     "file": "src/manifold/hulls.rs",
     "old": "if min_separation >= speculative_distance() {",
     "new": "if min_separation > speculative_distance() {"
+  },
+  {
+    "name": "a push remembers the last tick",
+    "file": "src/mover.rs",
+    "old": "        plane.push = fix!(0.0);\n",
+    "new": ""
+  },
+  {
+    "name": "a mover touches the plane without the slop",
+    "file": "src/mover.rs",
+    "old": "plane_separation(plane.plane, delta) + linear_slop()",
+    "new": "plane_separation(plane.plane, delta)"
+  },
+  {
+    "name": "speed is cut by planes that did not push",
+    "file": "src/mover.rs",
+    "old": "plane.push == fix!(0.0) || !plane.clip_velocity",
+    "new": "!plane.clip_velocity"
+  },
+  {
+    "name": "speed away from a plane is cut too",
+    "file": "src/mover.rs",
+    "old": "min_float(fix!(0.0), dot(v, plane.plane.normal))",
+    "new": "dot(v, plane.plane.normal)"
   }
 ]
