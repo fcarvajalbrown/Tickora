@@ -72,4 +72,14 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 - **All:** animation. The engine has no skeletons, so they swap still poses. Sounds are the present creature's.
 - **Stooper:** the family of tall pale figures is well known in horror; the hands on the roof and the missing eyes have to carry it.
 - **Hide:** seen from the side it is thin, and while it crawls it can read as a bat.
-- **Mare:** it is low, so far away it shows least of the three, and in side view it nearly fills the width of a gallery.
+- **Mare:** it is low and carries its head down, so from the front at 5 to 10 m it is only a pale face; in side view it nearly fills the width of a gallery.
+
+## Counts
+
+| Creature | Triangles | Textures | Poses |
+| --- | --- | --- | --- |
+| Stooper | 5,960 | colour and relief, 1024 | 5 |
+| Hide | 5,716 | colour and relief, 1024 | 5 |
+| Mare | 5,918 | colour and relief, 1024 | 5 |
+
+`check.py` finds every pose closed, with no crowded edge and no flipped triangle. Thin triangles (quality below 0.2) remain: 28 to 30 on the stooper, 16 to 71 on the hide, 82 to 97 on the mare. The largest fan is 12 triangles.
