@@ -4,7 +4,9 @@ Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4. All of Felipe's
 
 Felipe is away playing. He gave full liberty: launch agents and workflows without asking, merge and push to main when checks are green, take the recommended option and log it in `notes/overnight-decisions.md`. The README and brand branch wait for his eyes before main. ADRs, tags, releases, licence, project name and moving the mine to physics wait for him too.
 
-Next step: read the reviews of workflow `wwqflg9li` (finished; dressing and events), audit, fix what is open, merge both, re-record mine goldens on Windows and Linux.
+Felipe's order before leaving: "develop both game ideas the procedural chiflon vs the surreal impossible lighthouse i described and make a demo for both A SIMPLE ENOUGH ONE SO I CAN DECIDE YES THIS ONE. USE FREE TEXTURES SOUNDS WHATEVER YOU WANT GO CRAZY TO CONVINCE ME LIKE YOU ARE A DEVELOPER PITCHING TO A PUBLSIHER". So: two playable demos, `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`, each with a one-page pitch, started once the idea research is back and the mine merge is done.
+
+Next step: the merge is in `work/trees/merge` (branch `overnight/merge`): dressing is in, events being resolved. Before: read the reviews of workflow `wwqflg9li` (finished; dressing and events), audit, fix what is open, merge both, re-record mine goldens on Windows and Linux.
 
 Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided. `docs/research/five-dollar-game.md` is still to be written: Steam's review service redirects to the home page, so playtimes are not measured; `tools/steam_compare` is unfinished for that reason.
 
