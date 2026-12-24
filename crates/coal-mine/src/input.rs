@@ -14,9 +14,10 @@ pub enum Key {
     Use,
     Restart,
     Wind,
+    Throw,
 }
 
-pub const KEYS: [(KeyCode, Key); 9] = [
+pub const KEYS: [(KeyCode, Key); 10] = [
     (KeyCode::KeyW, Key::Forward),
     (KeyCode::KeyS, Key::Back),
     (KeyCode::KeyA, Key::Left),
@@ -25,12 +26,16 @@ pub const KEYS: [(KeyCode, Key); 9] = [
     (KeyCode::ShiftRight, Key::RunRight),
     (KeyCode::KeyF, Key::Lamp),
     (KeyCode::KeyE, Key::Use),
+    (KeyCode::KeyG, Key::Throw),
     (KeyCode::KeyR, Key::Restart),
 ];
 
 impl Key {
     fn is_action(self) -> bool {
-        matches!(self, Key::Lamp | Key::Use | Key::Restart | Key::Wind)
+        matches!(
+            self,
+            Key::Lamp | Key::Use | Key::Restart | Key::Wind | Key::Throw
+        )
     }
 }
 
@@ -81,6 +86,7 @@ impl Controls {
         }
         match key {
             Key::Lamp => self.queue.push(Command::Lamp),
+            Key::Throw => self.queue.push(Command::Throw),
             Key::Use => {
                 self.queue.push(Command::Use);
                 self.sync();
