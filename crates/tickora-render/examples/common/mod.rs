@@ -1,8 +1,12 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
-use tickora_render::{Image, Mesh, MeshInstance, Primitive, Rotator, SpotLight};
+use tickora_render::{
+    Display, Image, Mesh, MeshInstance, OffscreenSurface, Primitive, Renderer, Rotator, Scene3,
+    SpotLight, ViewMode,
+};
 
 pub fn block(material: &str, low: [i32; 3], high: [i32; 3]) -> MeshInstance {
     let mut primitive = Primitive {
@@ -72,4 +76,55 @@ pub fn lamp(at: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> SpotL
         cast_shadows: true,
         ..SpotLight::new(at, Rotator::new(-90.0, 0.0, 0.0))
     }
+}
+
+fn shuffle(order: &mut [usize], state: &mut u32) {
+    for last in (1..order.len()).rev() {
+        *state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let pick = (*state >> 16) as usize % (last + 1);
+        order.swap(last, pick);
+    }
+}
+
+pub fn time_variants(
+    renderer: &Renderer,
+    target: &mut OffscreenSurface,
+    rounds: usize,
+    variants: &[(&str, Scene3)],
+) -> Result<(), String> {
+    let mut times = vec![Vec::with_capacity(rounds); variants.len()];
+    let mut order: Vec<usize> = (0..variants.len()).collect();
+    let mut state = 1;
+    let warm_up = 40;
+    for round in 0..rounds + warm_up {
+        shuffle(&mut order, &mut state);
+        for &variant in &order {
+            let scene = &variants[variant].1;
+            let start = Instant::now();
+            renderer.draw3(
+                target,
+                scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                &[],
+            )?;
+            if round >= warm_up {
+                times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
+            }
+        }
+    }
+    let mut first = None;
+    for ((name, _), samples) in variants.iter().zip(&mut times) {
+        samples.sort_by(f64::total_cmp);
+        let at = |share: f64| samples[((samples.len() - 1) as f64 * share) as usize];
+        let median = at(0.5);
+        println!(
+            "{name:<26} median_ms {median:7.3}  added {:+7.3}  p99_ms {:7.3}  max_ms {:7.3}",
+            median - *first.get_or_insert(median),
+            at(0.99),
+            at(1.0)
+        );
+    }
+    Ok(())
 }
