@@ -10,7 +10,7 @@ pub const GOAL: [&str; 2] = [
 ];
 pub const KEY_HINTS: [&str; 2] = [
     "WASD walk    Shift run    Mouse look    E use    Esc pause",
-    "F lamp    Hold R to wind it    G throw coal",
+    "F lamp    Hold R to wind it",
 ];
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
@@ -19,20 +19,11 @@ const CARD_FADE: u64 = 75;
 const PROMPT_FADE: u32 = 12;
 const CANS_FADE: u64 = 30;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-enum Counted {
-    #[default]
-    Cans,
-    Coal,
-}
-
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hud {
     prompt: Option<&'static str>,
     level: u32,
     cans: u32,
-    coal: u32,
-    counted: Counted,
     since_cans: Option<u64>,
     since_lamp: Option<u64>,
     working: Option<(u32, u32)>,
@@ -74,15 +65,6 @@ impl Hud {
         self.since_cans = self.since_cans.map(|age| age + 1);
         if cans != self.cans {
             self.cans = cans;
-            self.counted = Counted::Cans;
-            self.since_cans = Some(0);
-        }
-    }
-
-    pub fn coal(&mut self, lumps: u32) {
-        if lumps != self.coal {
-            self.coal = lumps;
-            self.counted = Counted::Coal;
             self.since_cans = Some(0);
         }
     }
@@ -122,10 +104,7 @@ impl Hud {
         }
         if let Some(age) = self.since_cans {
             let alpha = remaining(age, CANS_TICKS, CANS_FADE);
-            let text = match self.counted {
-                Counted::Cans => format!("Fuel cans  {}", self.cans),
-                Counted::Coal => format!("Coal to throw  {}", self.coal),
-            };
+            let text = format!("Fuel cans  {}", self.cans);
             let face = font::face(metrics.small);
             let x = width - metrics.margin - face.width(&text, 0) as i32;
             let y = height * 82 / 100;

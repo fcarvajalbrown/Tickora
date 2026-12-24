@@ -53,10 +53,6 @@ pub const PROP_TAKE: &str = "prop_take";
 pub const PROP_SET: &str = "prop_set";
 pub const PROP_KNOCK: &str = "prop_knock";
 pub const PROP_DROP: &str = "prop_drop";
-pub const COAL_TAKE: &str = "coal_take";
-pub const COAL_THROW: &str = "coal_throw";
-pub const COAL_KNOCK: &str = "coal_knock";
-pub const COAL_LANDS: &str = "coal_lands";
 pub const WALL_BREAKS: &str = "wall_breaks";
 pub const WIND_LOOP: &str = "wind_loop";
 pub const STOVE_LOOP: &str = "stove_loop";
@@ -74,7 +70,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 41] = [
+pub const ONE_SHOTS: [&str; 37] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -112,10 +108,6 @@ pub const ONE_SHOTS: [&str; 41] = [
     PROP_SET,
     PROP_KNOCK,
     PROP_DROP,
-    COAL_TAKE,
-    COAL_THROW,
-    COAL_KNOCK,
-    COAL_LANDS,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -250,18 +242,6 @@ const PROP_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
 const PROP_DROP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/prop_drop.wav"
 )];
-const COAL_TAKE_WAVS: &[&[u8]] = &[include_bytes!(
-    "../../../assets/gen/mine/audio/coal_take.wav"
-)];
-const COAL_THROW_WAVS: &[&[u8]] = &[include_bytes!(
-    "../../../assets/gen/mine/audio/coal_throw.wav"
-)];
-const COAL_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
-    "../../../assets/gen/mine/audio/coal_knock.wav"
-)];
-const COAL_LANDS_WAVS: &[&[u8]] = &[include_bytes!(
-    "../../../assets/gen/mine/audio/coal_lands.wav"
-)];
 const WALL_BREAKS_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/wall_breaks.wav"
 )];
@@ -298,10 +278,6 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         PROP_SET => PROP_SET_WAVS,
         PROP_KNOCK => PROP_KNOCK_WAVS,
         PROP_DROP => PROP_DROP_WAVS,
-        COAL_TAKE => COAL_TAKE_WAVS,
-        COAL_THROW => COAL_THROW_WAVS,
-        COAL_KNOCK => COAL_KNOCK_WAVS,
-        COAL_LANDS => COAL_LANDS_WAVS,
         WALL_BREAKS => WALL_BREAKS_WAVS,
         WIND_LOOP => WIND_LOOP_WAVS,
         STOVE_LOOP => STOVE_LOOP_WAVS,
@@ -398,7 +374,7 @@ fn variation(name: &str) -> Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(90), percent(108)),
         },
-        CAN_PICKUP | PROP_TAKE | COAL_TAKE | COAL_LANDS | COAL_KNOCK | LAMP_CLICK => Variation {
+        CAN_PICKUP | PROP_TAKE | LAMP_CLICK => Variation {
             gain: (percent(90), percent(100)),
             pitch: (percent(96), percent(104)),
         },

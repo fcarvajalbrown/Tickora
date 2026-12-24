@@ -25,7 +25,7 @@ const BACKDROP_SWAY: f64 = 7.0;
 const BACKDROP_SECONDS: f64 = 48.0;
 const HANDS_REACH_CM: f64 = 70.0;
 const HELP: &str = "
-Keys: WASD move, Shift run, mouse look, F lamp, hold R to wind the lamp, E use, hold E to turn a crank or dig, G throw a lump of coal.
+Keys: WASD move, Shift run, mouse look, F lamp, hold R to wind the lamp, E use, hold E to turn a crank.
 Menus: arrows or W and S, Enter, Esc, or the mouse.
 In the settings, Q and E or Tab change tabs.
 Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
@@ -472,7 +472,6 @@ impl tickora_app::Game for Play {
         }
         self.hud
             .tick(self.game.mine().prompt(), self.game.cans_carried());
-        self.hud.coal(self.game.mine().lumps());
         self.hud.lamp(self.game.mine().has_lamp());
         self.hud.work(working(self.game.mine()));
         if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {

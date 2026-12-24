@@ -134,24 +134,7 @@ def weak_wall(p):
     return mesh
 
 
-def coal_lump(p):
-    mesh = mk.Mesh()
-    boulder(mesh, "coal", random.Random(int(p["seed"])), (0.0, 0.0, 0.0), (0.055, 0.06, 0.05))
-    return mesh
-
-
-def coal_pile(p):
-    rng = random.Random(int(p["seed"]))
-    mesh = mk.Mesh()
-    for count, radius, height, size in ((9, 0.42, 0.05, 0.12), (6, 0.24, 0.16, 0.115), (2, 0.07, 0.27, 0.11)):
-        for index in range(count):
-            angle = math.tau * index / count + rng.uniform(-0.2, 0.2)
-            reach = radius * rng.uniform(0.8, 1.1)
-            lump(mesh, "coal", rng, (reach * math.cos(angle), reach * math.sin(angle), height), size * rng.uniform(0.85, 1.2))
-    return mesh
-
-
-KINDS = {"coal_lump": coal_lump, "coal_pile": coal_pile, "weak_wall": weak_wall, "rubble": rubble, "slab": slab, "weak_roof": weak_roof}
+KINDS = {"weak_wall": weak_wall, "rubble": rubble, "slab": slab, "weak_roof": weak_roof}
 
 
 def build(part):

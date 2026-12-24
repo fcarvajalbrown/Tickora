@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use tickora_core::noise::Noise;
 use tickora_mine::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
-    Grid, LAMP_LOUDNESS, LUMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS,
-    POUR_LOUDNESS, PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile,
-    WALK_LOUDNESS, WALL_LOUDNESS, WIND_LOUDNESS, monster,
+    Grid, LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS,
+    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS,
+    WALL_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
 use tickora_mine::grid::{BROKEN_WALL, LIFT, PICKAXE, WEAK_WALL};
@@ -23,12 +23,6 @@ pub(super) struct Moment {
     came_closer: &'static str,
 }
 
-pub(super) const THROW: Moment = Moment {
-    all: "moments to throw",
-    shaken_off: "moments to throw, not hunted 10 s later",
-    caught: "moments to throw, caught within 10 s",
-    came_closer: "moments to throw, it came 3 m closer",
-};
 pub(super) const KNOCK: Moment = Moment {
     all: "moments to knock a prop out",
     shaken_off: "moments to knock a prop out, not hunted 10 s later",
@@ -59,7 +53,6 @@ pub(super) struct Tally {
     armed: bool,
     broken: usize,
     laden: bool,
-    lumps: u32,
     propped: Option<usize>,
     last_progress: u64,
     watches: Vec<Watch>,
@@ -218,8 +211,6 @@ impl Tally {
         if self.laden && !laden && propped == before {
             self.add("props dropped", 1);
         }
-        self.add("coal thrown", i64::from(self.lumps > mine.lumps()));
-        self.lumps = mine.lumps();
         self.laden = laden;
         self.propped = Some(propped);
         if player.winding && !self.winding {
@@ -261,7 +252,6 @@ fn name_of(noise: &Noise) -> &'static str {
         (STRIKE_LOUDNESS, "the pickaxe"),
         (WALL_LOUDNESS, "a wall breaking"),
         (PROP_LOUDNESS, "a prop"),
-        (LUMP_LOUDNESS, "a thrown lump"),
     ]
     .into_iter()
     .find(|(loudness, _)| *loudness == noise.loudness)
@@ -272,7 +262,6 @@ fn came_for(lure: &str) -> Option<&'static str> {
     match lure {
         "the pickaxe" | "a wall breaking" => Some("came to look at the digging"),
         "a prop" | "a roof fall" => Some("came to look at a prop or a fall"),
-        "a thrown lump" => Some("came to look at a lump"),
         _ => None,
     }
 }
@@ -281,7 +270,6 @@ fn hunt_after(lure: &str) -> Option<&'static str> {
     match lure {
         "the pickaxe" | "a wall breaking" => Some("hunts that the digging began"),
         "a prop" | "a roof fall" => Some("hunts that a prop or a fall began"),
-        "a thrown lump" => Some("hunts that a lump began"),
         _ => None,
     }
 }

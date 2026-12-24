@@ -136,10 +136,6 @@ impl Bot {
             .collect()
     }
 
-    pub(super) fn in_its_view(&self) -> bool {
-        self.exposed().contains(&self.tile())
-    }
-
     pub(super) fn lamp(&mut self, on: bool) {
         if self.mine().get::<Lamp>(self.mine().player()).on != on {
             self.press(Command::Lamp);
@@ -231,7 +227,6 @@ impl Bot {
             (Some(next), _) => self.step_to(next),
             (None, Some(away)) if self.gap(here) <= ALARM_TILES => self.step_to(away),
             _ => {
-                self.throw_a_lure();
                 self.stand_by();
             }
         }
@@ -239,7 +234,6 @@ impl Bot {
 
     pub(super) fn flee(&mut self) {
         self.drop_the_roof_behind();
-        self.throw_a_lure();
         let exposed = self.exposed();
         let here = self.tile();
         let next = self.shelter(&exposed).or_else(|| self.retreat(&exposed));
@@ -250,8 +244,7 @@ impl Bot {
                 } else {
                     AT_ITS_HEELS_TILES
                 };
-                let urgent = !self.keeps_quiet()
-                    && (self.gap(here) <= close || self.hunted() && exposed.contains(&here));
+                let urgent = self.gap(here) <= close || self.hunted() && exposed.contains(&here);
                 if self.run != urgent {
                     self.set_run(urgent);
                 }
@@ -474,9 +467,6 @@ impl Bot {
     }
 
     fn step_ahead_of_it(&mut self, to: Tile) -> bool {
-        if self.keeps_quiet() {
-            return false;
-        }
         let next = self
             .known_way(to)
             .filter(|way| self.outruns_it(way) && !self.ends_in_a_trap(way))

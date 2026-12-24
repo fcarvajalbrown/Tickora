@@ -60,11 +60,6 @@ const TIMBERMAN: Persona = Persona {
     play: prop_and_escape,
     ..CAREFUL
 };
-const THROWER: Persona = Persona {
-    name: "thrower",
-    play: stock_up_and_escape,
-    ..CAREFUL
-};
 const fn trying(name: &'static str, tool: Tool) -> Persona {
     Persona {
         name,
@@ -72,7 +67,7 @@ const fn trying(name: &'static str, tool: Tool) -> Persona {
         ..HUMAN
     }
 }
-pub const ROSTER: [Persona; 12] = [
+pub const ROSTER: [Persona; 10] = [
     STRAIGHT,
     CARELESS,
     CAREFUL,
@@ -81,10 +76,8 @@ pub const ROSTER: [Persona; 12] = [
     DAWDLER,
     DIGGER,
     TIMBERMAN,
-    THROWER,
     trying("try-pickaxe", Tool::Pickaxe),
     trying("try-props", Tool::Props),
-    trying("try-lumps", Tool::Lumps),
 ];
 
 impl Persona {
@@ -139,11 +132,6 @@ fn dig_and_escape(bot: &mut Bot) {
 
 fn prop_and_escape(bot: &mut Bot) {
     bot.prop_every_roof();
-    bot.escape();
-}
-
-fn stock_up_and_escape(bot: &mut Bot) {
-    bot.stay_stocked_with_coal();
     bot.escape();
 }
 

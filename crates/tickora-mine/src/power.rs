@@ -65,7 +65,6 @@ pub enum Action {
     Dig(Tile),
     LooseWall { store: bool },
     TakeProp(Entity),
-    TakeCoal,
     SetProp(Tile),
     KnockOut(Tile),
 }
@@ -90,7 +89,6 @@ impl Action {
             Action::TakePickaxe(_) => Prompt::offer("E  TAKE THE PICKAXE"),
             Action::Dig(_) => Prompt::offer("HOLD E  BREAK THE WALL, IT IS LOUD"),
             Action::TakeProp(_) => Prompt::offer("E  TAKE THE PROP"),
-            Action::TakeCoal => Prompt::offer("E  TAKE COAL TO THROW WITH G"),
             Action::SetProp(_) => Prompt::offer("E  PROP THE ROOF"),
             Action::KnockOut(_) => Prompt::offer("E  KNOCK THE PROP OUT, THE ROOF FALLS"),
             Action::LooseWall { store: true } => {
@@ -107,7 +105,6 @@ pub enum Item {
     Can,
     Pickaxe,
     Prop,
-    Coal,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -149,7 +146,7 @@ pub fn action(
         .into_iter()
         .map(|(entity, item, there)| {
             Spot::item(Near::Item(entity, item), there, CAN_REACH_CM).ranked(match item {
-                Item::Prop | Item::Coal => 2,
+                Item::Prop => 2,
                 _ => 0,
             })
         })
@@ -170,7 +167,6 @@ pub fn action(
         Near::Item(entity, Item::Can) => Action::PickUp(entity),
         Near::Item(entity, Item::Pickaxe) => Action::TakePickaxe(entity),
         Near::Item(entity, Item::Prop) => Action::TakeProp(entity),
-        Near::Item(_, Item::Coal) => Action::TakeCoal,
         Near::Prop(roof) => Action::KnockOut(roof),
         Near::BadRoof(roof) => Action::SetProp(roof),
         Near::Wall(wall) if !belt.pickaxe.is_empty() => Action::Dig(wall),

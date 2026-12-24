@@ -20,13 +20,12 @@ const BAR_CELLS: i32 = 10;
 pub const DARK_MARK: f64 = 0.002;
 pub const LIGHT_MARK: f64 = 0.025;
 
-pub const CONTROLS: [(&str, &str); 8] = [
+pub const CONTROLS: [(&str, &str); 7] = [
     ("W A S D", "Walk"),
     ("Mouse", "Look"),
     ("Shift", "Run, which is loud"),
     ("F", "Lamp on or off"),
     ("E", "Take, pour, start, stop"),
-    ("G", "Throw coal as a lure"),
     ("Esc", "Pause"),
     ("R", "Hold to wind the lamp, loud"),
 ];

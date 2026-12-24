@@ -1,31 +1,5 @@
 {
  "meshes": {
-  "coal_lump": {
-   "collision": "none",
-   "files": [
-    "meshes/coal_lump.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "coal"
-   ],
-   "name": "coal_lump",
-   "piece": "coal_lump",
-   "triangles": 38
-  },
-  "coal_pile": {
-   "collision": "none",
-   "files": [
-    "meshes/coal_pile.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "coal"
-   ],
-   "name": "coal_pile",
-   "piece": "coal_pile",
-   "triangles": 68
-  },
   "dress_alcove_a": {
    "collision": "none",
    "files": [
@@ -1789,12 +1763,6 @@
   }
  },
  "pieces": {
-  "coal_lump": [
-   "coal_lump"
-  ],
-  "coal_pile": [
-   "coal_pile"
-  ],
   "dress_alcove_a": [
    "dress_alcove_a"
   ],

@@ -28,7 +28,6 @@ pub const STORE: &str = "store";
 pub const PICKAXE: &str = "pickaxe";
 pub const PROPPED_ROOF: &str = "propped_roof";
 pub const LOOSE_PROP: &str = "loose_prop";
-pub const COAL_PILE: &str = "coal_pile";
 
 pub const SURFACE_CM: i32 = 500;
 pub const OPEN_DOOR: u8 = b'd';
@@ -44,7 +43,7 @@ const STOVE_FROM_START_CM: i32 = 120;
 const ROCK: u8 = b'#';
 const LIFT_SHAFT: u8 = b'L';
 const SHAFT_FOOT: u8 = b'l';
-const CELLS: [Cell; 34] = [
+const CELLS: [Cell; 33] = [
     Cell::wall(ROCK),
     Cell::open(b'.'),
     Cell::open(b'o').marked(&[CEILING_LAMP]),
@@ -83,7 +82,6 @@ const CELLS: [Cell; 34] = [
     Cell::open(b'p').marked(&[PICKAXE]),
     Cell::open(b'P').marked(&[WEAK_ROOF, PROPPED_ROOF]),
     Cell::open(b'T').marked(&[LOOSE_PROP]),
-    Cell::open(b'u').marked(&[COAL_PILE]),
 ];
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -113,19 +111,16 @@ impl Start {
 pub struct Tools {
     pub pickaxe: bool,
     pub props: bool,
-    pub lumps: bool,
 }
 
 impl Tools {
     pub const ALL: Tools = Tools {
         pickaxe: true,
         props: true,
-        lumps: true,
     };
     pub const NONE: Tools = Tools {
         pickaxe: false,
         props: false,
-        lumps: false,
     };
 
     fn without_the_rest(self, cell: char) -> char {
@@ -133,7 +128,6 @@ impl Tools {
             'W' | 's' if !self.pickaxe => '#',
             'p' if !self.pickaxe => '.',
             'P' | 'T' if !self.props => '.',
-            'u' if !self.lumps => '.',
             other => other,
         }
     }

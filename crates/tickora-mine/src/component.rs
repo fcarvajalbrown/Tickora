@@ -97,28 +97,13 @@ pub struct Pickaxe;
 pub struct Prop;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct CoalPile;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Belt {
     pub pickaxe: Load,
     pub prop: Load,
-    pub lumps: Load,
-    pub throwing: u32,
 }
 
 impl Component for Pickaxe {
     const NAME: &'static str = "pickaxe";
-
-    fn hash_into(&self, _: &mut StateHasher) {}
-
-    fn fields(&self) -> Fields {
-        Vec::new()
-    }
-}
-
-impl Component for CoalPile {
-    const NAME: &'static str = "coal_pile";
 
     fn hash_into(&self, _: &mut StateHasher) {}
 
@@ -143,16 +128,12 @@ impl Component for Belt {
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_u32(self.pickaxe.count);
         hasher.write_u32(self.prop.count);
-        hasher.write_u32(self.lumps.count);
-        hasher.write_u32(self.throwing);
     }
 
     fn fields(&self) -> Fields {
         vec![
             ("pickaxe", FieldValue::Int(i64::from(self.pickaxe.count))),
             ("prop", FieldValue::Int(i64::from(self.prop.count))),
-            ("lumps", FieldValue::Int(i64::from(self.lumps.count))),
-            ("throwing", FieldValue::Int(i64::from(self.throwing))),
         ]
     }
 }

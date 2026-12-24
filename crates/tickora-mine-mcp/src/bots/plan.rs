@@ -254,7 +254,6 @@ impl Bot {
     fn note_the_chances(&mut self) {
         self.note_a_chance("could dig", Bot::can_dig);
         self.note_a_chance("could prop a roof", Bot::can_shore);
-        self.note_a_chance("could take coal", Bot::knows_a_pile);
     }
 
     fn note_a_chance(&mut self, name: &'static str, has: fn(&Bot) -> bool) {
@@ -272,8 +271,7 @@ impl Bot {
         if self.dig_on_trial() || self.shore_on_trial() {
             return;
         }
-        if self.take_coal_close_by() || self.pick_up_what_is_close() || self.prop_a_roof_close_by()
-        {
+        if self.pick_up_what_is_close() || self.prop_a_roof_close_by() {
             return;
         }
         let wanted = self.fuel_wanted();

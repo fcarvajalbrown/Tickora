@@ -12,7 +12,6 @@ pub enum Command {
     Restart,
     Wind(bool),
     Hold(bool),
-    Throw,
 }
 
 impl Command {
@@ -49,7 +48,6 @@ impl InputCodec for Command {
             Command::Restart => out.push(5),
             Command::Wind(on) => out.extend_from_slice(&[6, u8::from(on)]),
             Command::Hold(on) => out.extend_from_slice(&[7, u8::from(on)]),
-            Command::Throw => out.push(8),
         }
     }
 
@@ -69,7 +67,6 @@ impl InputCodec for Command {
             [5] => Command::Restart,
             [6, on @ (0 | 1)] => Command::Wind(on == 1),
             [7, on @ (0 | 1)] => Command::Hold(on == 1),
-            [8] => Command::Throw,
             _ => return None,
         };
         command.is_valid().then_some(command)
@@ -100,7 +97,6 @@ mod tests {
             Command::Wind(false),
             Command::Hold(true),
             Command::Hold(false),
-            Command::Throw,
         ] {
             let mut bytes = Vec::new();
             command.encode(&mut bytes);
@@ -119,7 +115,6 @@ mod tests {
             &[6],
             &[6, 2],
             &[7, 2],
-            &[8, 0],
         ] {
             assert_eq!(Command::decode(bytes), None);
         }
