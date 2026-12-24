@@ -19,7 +19,7 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Lighthouse pitch, The Relief: finished and audited; an agent is fixing its figures (loose arms, missing head, cut sleeves) and packing it again | `work/trees/pitch-lighthouse`, ready game in `target/pitch-lighthouse/play` | Look at the new pictures, then pack both games into `C:/Projects/Tickora/play/` (ignored by git), one page each, and ask Felipe to choose through the UI after he has played |
 | Workflow `tickora-solver-steps-7-17`: physics steps 7 to 17 in four lanes, then merge, review, fix. Steps 1 to 6 are audited and good | `work/trees/solver`, `solver-a` to `solver-d` | Audit, then step 18 and the check of the port after it; merge the solver into `overnight/merge` |
 | Workflow `wmigew4q4` (wf_2d2fb738-045): Rust 1.96 for the project, then editor steps 6 to 9, review, fix. Steps 1 to 5 are merged (e08131b) | `work/trees/editor` | Audit, look at the pictures, merge |
-| Agent: our own spot shadow filter from published methods | `work/trees/shadows` | Audit, look at the sheets, merge, then record goldens once together with the mine tools |
+| Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
 
 ## Then
 
