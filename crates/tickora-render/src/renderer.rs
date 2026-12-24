@@ -543,10 +543,13 @@ struct MeshPipelines {
 
 struct OccludedPipelines {
     openness_layout: wgpu::BindGroupLayout,
-    module: OnceLock<wgpu::ShaderModule>,
-    lit: OnceLock<LitPipelines>,
-    probed: OnceLock<LitPipelines>,
-    passes: OnceLock<ssao::SsaoPipelines>,
+    built: OnceLock<BuiltOccluded>,
+}
+
+struct BuiltOccluded {
+    lit: LitPipelines,
+    probed: LitPipelines,
+    passes: ssao::SsaoPipelines,
 }
 
 impl MeshPipelines {
@@ -556,34 +559,28 @@ impl MeshPipelines {
         probed: bool,
         cost: &mut FrameCost,
     ) -> (&LitPipelines, &ssao::SsaoPipelines) {
-        let start = Instant::now();
-        let mut created = 0;
-        let kept = &self.occluded;
-        let passes = kept.passes.get_or_init(|| {
-            created += ssao::PIPELINES;
-            ssao::pipelines(device, &self.frame_layout)
-        });
-        let module = kept.module.get_or_init(|| mesh_module(device, true));
-        let surfaces = if probed { &kept.probed } else { &kept.lit };
-        let surfaces = surfaces.get_or_init(|| {
-            created += 2;
-            let groups = [
-                &self.frame_layout,
-                &self.texture_layout,
-                &kept.openness_layout,
-            ];
+        let openness_layout = &self.occluded.openness_layout;
+        let built = self.occluded.built.get_or_init(|| {
+            let start = Instant::now();
+            let module = mesh_module(device, true);
+            let plain = [&self.frame_layout, &self.texture_layout, openness_layout];
             let bumped = [
                 &self.frame_layout,
                 &self.bumped_texture_layout,
-                &kept.openness_layout,
+                openness_layout,
             ];
-            lit_pipelines(device, module, &groups, &bumped, probed)
-        });
-        if created > 0 {
-            cost.pipelines_created += created;
+            let lit = |probed| lit_pipelines(device, &module, &plain, &bumped, probed);
+            let built = BuiltOccluded {
+                lit: lit(false),
+                probed: lit(true),
+                passes: ssao::pipelines(device, &self.frame_layout),
+            };
+            cost.pipelines_created += ssao::PIPELINES + 4;
             cost.pipelines_ms += cost::milliseconds(start);
-        }
-        (surfaces, passes)
+            built
+        });
+        let surfaces = if probed { &built.probed } else { &built.lit };
+        (surfaces, &built.passes)
     }
 }
 
@@ -1913,10 +1910,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
         probed: lit(true),
         occluded: OccludedPipelines {
             openness_layout,
-            module: OnceLock::new(),
-            lit: OnceLock::new(),
-            probed: OnceLock::new(),
-            passes: OnceLock::new(),
+            built: OnceLock::new(),
         },
         triangles: unlit(TRIANGLES),
         lines: unlit(LINES),

@@ -201,6 +201,6 @@ fn main() -> Result<(), String> {
 }
 ```
 
-The same scene always gives the same picture, because no earlier frame is used. The first frame that needs it builds its shaders, which takes a second or more. Call `preload_window` with a scene that has it on, or that wait comes in the middle of the game.
+The same scene always gives the same picture, because no earlier frame is used. The first frame that needs it builds its shaders, which takes a second or more. Call `preload_window` once with any scene that has it on, or that wait comes in the middle of the game. It builds the shaders for scenes with and without indirect light.
 
 `cargo run --release -p tickora-render --example soft_corners` draws a room without it, at strength 1 and at 3. `--cost 1000` times it: about 0.7 ms at 1920 by 1080 on an RTX 3060.

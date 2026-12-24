@@ -3,8 +3,8 @@ use std::sync::{Arc, OnceLock};
 use tickora_render::occlusion::{Lens, Surface, shading};
 use tickora_render::{
     AdapterChoice, Display, Fog, Hemisphere, Image, Material, Mesh, MeshInstance, NormalMap,
-    PerspectiveCamera, PointLight, Primitive, Renderer, Rotator, Scene3, SpotLight, Ssao, ViewMode,
-    tone,
+    OffscreenSurface, PerspectiveCamera, PointLight, Primitive, Renderer, Rotator, Scene3,
+    SpotLight, Ssao, ViewMode, tone,
 };
 
 const WIDTH: u32 = 200;
@@ -356,30 +356,48 @@ fn a_window_frame_is_the_screenshot() {
 }
 
 #[test]
-fn the_shaders_are_built_once_when_first_needed() {
-    let choice = AdapterChoice::from_env().unwrap();
-    let renderer = Renderer::new(choice).unwrap();
+fn one_preload_builds_every_shader_for_scenes_with_and_without_indirect_light() {
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
     let mut target = renderer.offscreen(64, 64).unwrap();
-    let mut scene = scene(&corner(), camera([0.0, 0.0, 170.0], -25.0, 12.0));
+    let plain = scene(&corner(), camera([0.0, 0.0, 170.0], -25.0, 12.0));
+    let mut probed = plain.clone();
+    probed.indirect.hemisphere.sky = [0.5; 3];
+    let display = Display::default();
+    let built = |target: &mut OffscreenSurface, scene: &Scene3| {
+        renderer
+            .draw3(target, scene, &scene.camera, ViewMode::Lit, &display, &[])
+            .unwrap();
+        target.cost().pipelines_created
+    };
+    assert_eq!(built(&mut target, &without(&plain)), 0);
+    assert_eq!(built(&mut target, &without(&probed)), 0);
+    renderer
+        .preload_offscreen(&mut target, &plain, &display)
+        .unwrap();
+    assert_eq!(built(&mut target, &plain), 0);
+    assert_eq!(built(&mut target, &probed), 0);
+}
+
+#[test]
+fn the_shaders_are_built_once_when_first_needed() {
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(64, 64).unwrap();
+    let scene = scene(&corner(), camera([0.0, 0.0, 170.0], -25.0, 12.0));
     let mut built = |scene: &Scene3| {
-        let display = Display::default();
         renderer
             .draw3(
                 &mut target,
                 scene,
                 &scene.camera,
                 ViewMode::Lit,
-                &display,
+                &Display::default(),
                 &[],
             )
             .unwrap();
         target.cost().pipelines_created
     };
     assert_eq!(built(&without(&scene)), 0);
-    assert!(built(&scene) > 0);
-    assert_eq!(built(&scene), 0);
-    scene.indirect.hemisphere.sky = [0.5; 3];
-    assert_eq!(built(&scene), 2);
+    assert_eq!(built(&scene), 10);
     assert_eq!(built(&scene), 0);
 }
 
