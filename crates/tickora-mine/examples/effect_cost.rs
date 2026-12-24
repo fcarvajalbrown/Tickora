@@ -6,7 +6,7 @@ use tickora_render::{AdapterChoice, Display, Fog, Post, Renderer, Scene3, ViewMo
 
 const USAGE: &str = "effect_cost [--surface] [ROUNDS [WIDTH HEIGHT]]\n\
 Draws views of the coal mine headless with each air and film effect alone, round robin, \
-and prints the median frame time of each. --surface draws the yard, the shed and the stair.";
+and prints the median, 99th percentile and longest frame time of each. --surface draws the yard, the shed and the stair.";
 
 const UNDERGROUND: [((f64, f64), f64); 4] = [
     ((20.0, 3.0), 90.0),
@@ -148,8 +148,10 @@ fn main() -> Result<(), String> {
     for ((name, _), samples) in VARIANTS.iter().zip(&mut times) {
         let value = median(samples);
         println!(
-            "{name:<11} median_ms {value:7.3}  added {:+.3}",
-            value - base
+            "{name:<11} median_ms {value:7.3}  added {:+.3}  p99_ms {:7.3}  max_ms {:7.3}",
+            value - base,
+            samples[(samples.len() - 1) * 99 / 100],
+            samples[samples.len() - 1]
         );
     }
     Ok(())
