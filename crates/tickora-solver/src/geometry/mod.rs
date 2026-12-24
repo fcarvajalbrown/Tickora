@@ -1,4 +1,5 @@
 mod capsule;
+mod quadratic;
 mod sphere;
 pub(crate) mod types;
 
