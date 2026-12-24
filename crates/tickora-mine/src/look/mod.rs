@@ -57,6 +57,7 @@ const NARROWEST_ASPECT: f64 = 1.25;
 const FRAME_OVERHANG_CM: f64 = 30.0;
 const YARD_OVERHANG_CM: f64 = 250.0;
 const MONSTER_OVERHANG_CM: f64 = 260.0;
+const ALCOVE_CM: f64 = 100.0;
 const BELOW_FLOOR_CM: f64 = -30.0;
 const GALLERY_TOP_CM: f64 = 280.0;
 const YARD_TOP_CM: f64 = 1_060.0;
@@ -491,20 +492,27 @@ fn in_view_with(grid: &Grid, sight: &Sight, tile: Tile, overhang: f64) -> bool {
 }
 
 fn monster_shows(grid: &Grid, sight: &Sight, shown: &[Tile], casting: &[Tile], lair: Tile) -> bool {
-    let reaches_a_shown_tile = || {
-        shown
-            .iter()
-            .any(|tile| gap_between(grid, lair, *tile) < MONSTER_OVERHANG_CM)
-    };
-    in_view_with(grid, sight, lair, MONSTER_OVERHANG_CM) && reaches_a_shown_tile()
+    shown
+        .iter()
+        .any(|tile| reaches_into_view(grid, sight, lair, *tile))
         || shades(grid, casting, lair)
 }
 
-fn gap_between(grid: &Grid, one: Tile, other: Tile) -> f64 {
-    let [x, y] = centre(grid, one);
-    let [other_x, other_y] = centre(grid, other);
-    let beyond = |along: f64| (along.abs() - TILE).max(0.0);
-    beyond(x - other_x).hypot(beyond(y - other_y))
+fn reaches_into_view(grid: &Grid, sight: &Sight, lair: Tile, tile: Tile) -> bool {
+    let (from, to) = (centre(grid, lair), centre(grid, tile));
+    let (foot, top) = height_span(grid, lair);
+    let mut middle = [0.0, 0.0, (top + foot) / 2.0];
+    let mut half = [0.0, 0.0, (top - foot) / 2.0];
+    for i in [0, 1] {
+        let low = (from[i] - MONSTER_OVERHANG_CM).max(to[i] - ALCOVE_CM) - TILE / 2.0;
+        let high = (from[i] + MONSTER_OVERHANG_CM).min(to[i] + ALCOVE_CM) + TILE / 2.0;
+        if low >= high {
+            return false;
+        }
+        middle[i] = (low + high) / 2.0;
+        half[i] = (high - low) / 2.0;
+    }
+    sight.meets(middle, half)
 }
 
 fn casting_into_view(grid: &Grid, mut casting: Vec<Tile>, shown: &[Tile]) -> Vec<Tile> {
