@@ -22,6 +22,10 @@ Everything in `crates/tickora-editor/src/terminal/`; what it does for a user is 
 
 Find in the terminal, links that open, a warning before pasting several lines, the kitty keyboard protocol. The Linux part has not been compiled or run.
 
+## Checks on the joined branch
+
+The tests of the whole workspace, clippy with `-D warnings` and fmt pass on Windows.
+
 ## Next step
 
-The tests of the whole workspace, clippy and fmt on the merge.
+Merge this branch into `overnight/editor`. Then compile and run the Linux part.
