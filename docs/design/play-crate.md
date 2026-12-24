@@ -8,7 +8,7 @@
 | --- | --- |
 | `grid` | `Legend` of `Cell`s chosen by the game (blocks walking, blocks sight, marks, exactly one per map, floor height), `Grid` with paths, line of sight and cells that change |
 | `door` | `Door`: a tile that opens by becoming another cell, with a swing counted in ticks for the view. Numbers in `DoorTuning` |
-| `collapse` | `Collapse`: a roof tile that stands, cracks for some ticks, then becomes another cell. Numbers in `CollapseTuning` |
+| `collapse` | `Collapse`: a roof tile that stands, cracks for some ticks, then becomes another cell. Numbers in `CollapseTuning`. A roof can be propped, which also stops a fall, and the prop knocked out again |
 | `hoist` | `Hoist`: a lift called by a signal of strokes, that travels only with power and stays once it has arrived. `Hoist::haul` moves it without a call or power. Numbers in `HoistTuning` |
 | `crank` | `Crank`: turned while held, with a clank every so many ticks and a pull on whatever it drives. It keeps its place when let go. Numbers in `CrankTuning` |
 | `breach` | `Breach`: a grid tile broken open by blows while the swing is held. Each swing has a strike moment, blows are kept when it stops, and the last one changes the tile. Numbers in `BreachTuning` |
