@@ -17,7 +17,7 @@ Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHA
 ## Where the engine stands
 
 - An audit counted 77 features on the 1.0 page: 1 built, 24 partly built, 52 missing (`docs/research/engine-verdict.md`).
-- Work list items 1, 2, 3, 6 and 7 of that audit are being built early on `overnight/base`.
+- Work list items 1, 2, 3, 6 and 7 of that audit are next, on `overnight/base`.
 - Open fault: the test `many_renderers` crashed in 3 of 80 runs with memory corruption, cause not found (`notes/editor-progress.md`).
 
 ## Rules
