@@ -14,7 +14,7 @@ geometry/sphere::compute_sphere_aabb,b3ComputeSphereAABB,tests/geometry.rs,same
 geometry/sphere::compute_sphere_mass,b3ComputeSphereMass,tests/geometry.rs,retyped
 geometry/sphere::compute_swept_sphere_aabb,b3ComputeSweptSphereAABB,tests/geometry.rs,same
 geometry/sphere::overlap_sphere,b3OverlapSphere,tests/geometry.rs,same
-geometry/sphere::ray_cast_hollow_sphere,b3RayCastHollowSphere,tests/geometry.rs,retyped
+geometry/sphere::ray_cast_hollow_sphere,b3RayCastHollowSphere,tests/geometry.rs,rewritten
 geometry/sphere::ray_cast_sphere,b3RayCastSphere,tests/geometry.rs,rewritten
 geometry/sphere::shape_cast_sphere,b3ShapeCastSphere,tests/geometry.rs,same
 geometry/types::CollisionPlane::default,,,retyped

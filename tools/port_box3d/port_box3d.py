@@ -357,9 +357,7 @@ def c_function_names(directory):
     return names
 
 
-def list_functions(text, c_names):
-    tokens = apply_configuration(tokenize(text))
-    rows = []
+def walk_functions(tokens):
     depth = 0
     owners = []
     comment = ""
@@ -386,13 +384,38 @@ def list_functions(text, c_names):
             if tokens[name_index][0] != "ident":
                 continue
             name = tokens[name_index][1]
-            named = re.findall(r"\bb3[A-Z]\w*", comment)
-            fallback = c_names.get(normalise_name(name), "")
-            matching = [item for item in named if c_names.get(normalise_name(item[2:]))]
             owner = owners[-1][1] + "::" if owners and owners[-1][1] else ""
-            rows.append([owner + name, fallback or (matching[0] if matching else ""), "", "unchecked"])
+            yield index, owner + name, comment
             comment = ""
+
+
+def list_functions(text, c_names):
+    rows = []
+    for _, name, comment in walk_functions(apply_configuration(tokenize(text))):
+        named = re.findall(r"\bb3[A-Z]\w*", comment)
+        fallback = c_names.get(normalise_name(name.rpartition("::")[2]), "")
+        matching = [item for item in named if c_names.get(normalise_name(item[2:]))]
+        rows.append([name, fallback or (matching[0] if matching else ""), "", "unchecked"])
     return rows
+
+
+def function_texts(text):
+    tokens = apply_configuration(tokenize(text))
+    texts = {}
+    for index, name, _ in walk_functions(tokens):
+        texts.setdefault(name, []).append(bare_text(tokens[index:item_end(tokens, index)]))
+    return texts
+
+
+def bare_text(tokens):
+    values = []
+    for token in tokens:
+        if is_comment_or_space(token):
+            continue
+        if token[1] in CLOSERS and values and values[-1] == ",":
+            values.pop()
+        values.append(token[1])
+    return tuple(values)
 
 
 def module_files(source, module):
@@ -437,10 +460,14 @@ def merge_table(path, rows):
     for row in rows:
         known.setdefault(row[0], row)
     path.parent.mkdir(parents=True, exist_ok=True)
+    write_table(path, [known[name] for name in sorted(known)])
+
+
+def write_table(path, rows):
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle, lineterminator="\n")
         writer.writerow(CSV_HEADER)
-        writer.writerows(known[name] for name in sorted(known))
+        writer.writerows(rows)
 
 
 def read_table(path):
@@ -471,7 +498,48 @@ def called_in(tests, function):
     }
 
 
-def check_tables(crate):
+def frozen_sources():
+    for folder in (ROOT, *ROOT.parents):
+        reference = folder / "work" / "reference"
+        if (reference / "box3d-rust-0.4.1" / "src").is_dir():
+            return reference
+    return None
+
+
+def texts_of_module(source, module):
+    paths = [source / f"{module}.rs", *sorted((source / module).rglob("*.rs"))]
+    return {path.relative_to(source).with_suffix("").as_posix(): path.read_text(encoding="utf-8") for path in paths if path.is_file()}
+
+
+def measured_statuses(crate_source, frozen_source, module):
+    frozen = {"same": {}, "retyped": {}}
+    for text in texts_of_module(frozen_source, module).values():
+        for status, version in (("same", text), ("retyped", convert_source(text)[0])):
+            for name, bodies in function_texts(version).items():
+                frozen[status].setdefault(name, set()).update(bodies)
+    statuses = {}
+    for file, text in texts_of_module(crate_source, module).items():
+        for name, bodies in function_texts(text).items():
+            fitting = [status for status in ("same", "retyped") if set(bodies) <= frozen[status].get(name, set())]
+            statuses[f"{file}::{name}"] = fitting[0] if fitting else "rewritten"
+    return statuses
+
+
+def correct_statuses(crate, frozen_source):
+    changed = 0
+    for table in sorted((crate / "ported").glob("*.csv")):
+        measured = measured_statuses(crate / "src", frozen_source, table.stem)
+        rows = read_table(table)
+        for row in rows:
+            status = measured.get(row[0], row[3])
+            if row[3] != "unchecked" and row[3] != status:
+                row[3] = status
+                changed += 1
+        write_table(table, rows)
+    return changed
+
+
+def check_tables(crate, frozen_source=None):
     source = crate / "src"
     expected = {}
     for path in sorted(source.rglob("*.rs")):
@@ -483,6 +551,7 @@ def check_tables(crate):
     for module, names in sorted(expected.items()):
         table = crate / "ported" / f"{module}.csv"
         rows = read_table(table) if table.exists() else []
+        measured = measured_statuses(source, frozen_source, module) if frozen_source else {}
         listed = [row[0] for row in rows]
         problems += [f"{name}: no row in {table.name}" for name in sorted(names - set(listed))]
         problems += [f"{name}: in {table.name} but not in the code" for name in sorted(set(listed) - names)]
@@ -491,6 +560,8 @@ def check_tables(crate):
             called = called_in(tests, function)
             if status not in STATUSES:
                 problems.append(f"{function}: status {status!r}")
+            elif status != "unchecked" and measured.get(function, status) != status:
+                problems.append(f"{function}: {status}, but its text is {measured[function]}")
             if test and test not in called:
                 problems.append(f"{function}: {test} does not call it")
             if not test and called and function.count("::") == 1:
@@ -555,8 +626,10 @@ def main(argv=None):
     command.add_argument("--out", type=Path, default=ROOT / "crates" / "tickora-solver" / "src")
     command.add_argument("--ported", type=Path, default=ROOT / "crates" / "tickora-solver" / "ported")
     command.add_argument("--force", action="store_true")
-    command = commands.add_parser("check", help="compare the ported tables with the functions and tests of the crate")
+    command = commands.add_parser("check", help="compare the ported tables with the functions, the tests and, where the frozen sources are found, the texts")
     command.add_argument("--crate", type=Path, default=ROOT / "crates" / "tickora-solver")
+    command.add_argument("--reference", type=Path, default=frozen_sources())
+    command.add_argument("--correct", action="store_true", help="first write the status that the texts give into every checked row")
     args = parser.parse_args(argv)
     try:
         if args.command == "hash":
@@ -566,7 +639,16 @@ def main(argv=None):
         elif args.command == "verify":
             return 1 if verify(args.reference) else 0
         elif args.command == "check":
-            problems = check_tables(args.crate)
+            frozen_source = args.reference / "box3d-rust-0.4.1" / "src" if args.reference else None
+            if frozen_source and not frozen_source.is_dir():
+                raise PortError(f"no {frozen_source}")
+            if args.correct and not frozen_source:
+                raise PortError("the frozen sources are not on this machine")
+            if args.correct:
+                print(f"{correct_statuses(args.crate, frozen_source)} statuses corrected")
+            problems = check_tables(args.crate, frozen_source)
+            if not frozen_source:
+                print("statuses not compared: the frozen sources are not on this machine")
             print("\n".join([*problems, f"{len(problems)} problems"]))
             return 1 if problems else 0
         else:

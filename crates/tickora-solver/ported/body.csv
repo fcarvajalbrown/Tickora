@@ -100,7 +100,7 @@ body/query::body_cast_shape,b3Body_CastShape,tests/body.rs,retyped
 body/query::body_get_closest_point,b3Body_GetClosestPoint,tests/body.rs,rewritten
 body/query::body_overlap_shape,b3Body_OverlapShape,tests/body.rs,same
 body/query::body_time_of_impact_mover,b3Body_TimeOfImpactMover,tests/body.rs,retyped
-body/set_type::body_disable,b3Body_Disable,tests/body.rs,retyped
+body/set_type::body_disable,b3Body_Disable,tests/body.rs,rewritten
 body/set_type::body_enable,b3Body_Enable,tests/body.rs,retyped
 body/set_type::body_set_type,b3Body_SetType,tests/body.rs,rewritten
 body/types::Body::default,,,rewritten

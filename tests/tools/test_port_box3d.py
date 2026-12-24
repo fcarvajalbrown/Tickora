@@ -98,11 +98,8 @@ class ConfigurationTest(unittest.TestCase):
 
 
 def frozen_source():
-    for folder in (ROOT, *ROOT.parents):
-        source = folder / "work" / "reference" / "box3d-rust-0.4.1" / "src"
-        if source.is_dir():
-            return source
-    return None
+    reference = port_box3d.frozen_sources()
+    return reference / "box3d-rust-0.4.1" / "src" if reference else None
 
 
 @unittest.skipUnless(frozen_source(), "the frozen sources are not on this machine")
@@ -186,8 +183,35 @@ class TableTest(unittest.TestCase):
         tests = "fn near() { distance::near(); other::far(); }\n"
         self.assertEqual(self.check(rows, tests), ["distance::near: called in tests/all.rs, but its test is empty"])
 
+    def crate_and_frozen_source(self, folder, rows):
+        texts = {
+            "frozen": "/// (b3Near)\npub fn near(\n    a: i32,\n) -> i32 {\n    a // kept\n}\nfn half(x: f32) -> f32 { 0.5 * x }\nfn far() -> i32 { 1 }\nfn open() {}\n",
+            "src": "pub fn near(a: i32) -> i32 { a }\nfn half(x: Real) -> Real {\n    fix!(0.5) * x\n}\nfn far() -> i32 { 2 }\nfn open() { far(); }\nfn new() {}\n",
+        }
+        for name, text in texts.items():
+            (folder / name).mkdir()
+            (folder / name / "distance.rs").write_text(text, encoding="utf-8")
+        (folder / "tests").mkdir()
+        port_box3d.merge_table(folder / "ported" / "distance.csv", [[f"distance::{name}", "", "", status] for name, status in rows.items()])
+        return folder, folder / "frozen"
+
+    def test_a_status_that_the_texts_contradict_is_named_and_corrected(self):
+        right = {"near": "same", "half": "retyped", "far": "rewritten", "open": "unchecked", "new": "rewritten"}
+        wrong = {"near": "retyped", "half": "rewritten", "far": "same", "open": "unchecked", "new": "same"}
+        with tempfile.TemporaryDirectory() as folder:
+            crate, frozen = self.crate_and_frozen_source(Path(folder), wrong)
+            self.assertEqual(port_box3d.check_tables(crate), [])
+            self.assertEqual(
+                sorted(port_box3d.check_tables(crate, frozen)),
+                sorted(f"distance::{name}: {wrong[name]}, but its text is {right[name]}" for name in ("near", "half", "far", "new")),
+            )
+            self.assertEqual(port_box3d.correct_statuses(crate, frozen), 4)
+            self.assertEqual(port_box3d.check_tables(crate, frozen), [])
+            rows = port_box3d.read_table(crate / "ported" / "distance.csv")
+            self.assertEqual({row[0].partition("::")[2]: row[3] for row in rows}, right)
+
     def test_the_tables_of_the_solver_are_complete(self):
-        self.assertEqual(port_box3d.check_tables(ROOT / "crates" / "tickora-solver"), [])
+        self.assertEqual(port_box3d.check_tables(ROOT / "crates" / "tickora-solver", frozen_source()), [])
 
     def test_the_solver_has_no_comments_floats_or_unsafe_code(self):
         source = ROOT / "crates" / "tickora-solver" / "src"

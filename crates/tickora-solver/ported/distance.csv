@@ -20,7 +20,7 @@ distance/simplex::solve_simplex4,b3SolveSimplex4,,retyped
 distance/simplex::write_cache,b3WriteCache,,same
 distance/toi::check_fast_edges,b3CheckFastEdges,,retyped
 distance/toi::evaluate_separation,b3EvaluateSeparation,,retyped
-distance/toi::find_min_separation,b3FindMinSeparation,,retyped
+distance/toi::find_min_separation,b3FindMinSeparation,,rewritten
 distance/toi::force_fixed_axis,b3ForceFixedAxis,,retyped
 distance/toi::make_separation_function,b3MakeSeparationFunction,,retyped
 distance/toi::time_of_impact,b3TimeOfImpact,tests/distance.rs,rewritten

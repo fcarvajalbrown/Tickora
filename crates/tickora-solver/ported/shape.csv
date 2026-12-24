@@ -62,7 +62,7 @@ shape/lifecycle::destroy_shape_internal,b3DestroyShapeInternal,,rewritten
 shape/lifecycle::get_shape,b3GetShape,tests/shape.rs,same
 shape/lifecycle::is_usable_hull,,,rewritten
 shape/lifecycle::shape_get_hull,b3Shape_GetHull,tests/shape.rs,same
-shape/lifecycle::shape_is_valid,b3Shape_IsValid,tests/shape.rs,same
+shape/lifecycle::shape_is_valid,b3Shape_IsValid,tests/shape.rs,rewritten
 shape/mod::Shape::default,,tests/shape.rs,rewritten
 shape/mod::Shape::get_material,,tests/shape.rs,same
 shape/mod::Shape::get_material_mut,,,same

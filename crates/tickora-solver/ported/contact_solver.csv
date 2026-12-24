@@ -22,7 +22,7 @@ contact_solver/convex::warm_start_convex,b3WarmStartContacts_Convex,,rewritten
 contact_solver/mesh::restitute_mesh,b3ApplyRestitution_Mesh,,rewritten
 contact_solver/mesh::solve_mesh,b3SolveContacts_Mesh,,rewritten
 contact_solver/mesh::warm_start_mesh,b3WarmStartContacts_Mesh,,rewritten
-contact_solver/mod::ManifoldConstraint::default,,,rewritten
+contact_solver/mod::ManifoldConstraint::default,,,retyped
 contact_solver/motion::SolverBody::current_inverse_inertia,b3RestitutionInverseInertia,,rewritten
 contact_solver/motion::SolverBody::new,,,rewritten
 contact_solver/motion::SolverBody::state,b3GatherBodies,,rewritten

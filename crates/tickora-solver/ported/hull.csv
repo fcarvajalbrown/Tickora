@@ -70,7 +70,7 @@ hull/builder_pool::list_push_back_with,b3QHList_PushBack,,rewritten
 hull/builder_pool::list_remove_with,b3QHList_Remove,,rewritten
 hull/create::clone_and_transform_hull,b3CloneAndTransformHull,tests/hull.rs,rewritten
 hull/create::clone_hull,b3CloneHull,tests/hull.rs,same
-hull/create::complex_hull_random_direction,b3ComplexHullRandomDirection,,retyped
+hull/create::complex_hull_random_direction,b3ComplexHullRandomDirection,,rewritten
 hull/create::complex_hull_random_fixed,b3ComplexHullRandomFixed,,rewritten
 hull/create::create_complex_hull,b3CreateComplexHull,tests/hull.rs,rewritten
 hull/create::create_complex_hull_seeded,b3CreateComplexHullSeeded,tests/hull.rs,rewritten
@@ -78,7 +78,7 @@ hull/create::create_cone,b3CreateCone,tests/hull.rs,retyped
 hull/create::create_cylinder,b3CreateCylinder,tests/hull.rs,retyped
 hull/create::create_hull,b3CreateHull,tests/hull.rs,rewritten
 hull/create::create_rock,b3CreateRock,tests/hull.rs,retyped
-hull/create::destroy_hull,b3DestroyHull,,retyped
+hull/create::destroy_hull,b3DestroyHull,,same
 hull/create::divide,,,rewritten
 hull/create::finalize_hash,,,same
 hull/create::is_reflected,,,rewritten
