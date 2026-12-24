@@ -10,6 +10,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 2 | Done, in the same crate, Windows and Linux |
 | 3 | Done, in `crates/tickora-render`, Windows and Linux |
 | 4 | Done on the graphics card and on Linux: `crates/tickora-level`. On WARP its drawing tests fail, see "Open" |
+| 5 | Done on the graphics card and on Linux: `crates/tickora-mcp`, with `ProjectFolder` in `crates/tickora-project` |
 
 ## Step 1: what is there
 
@@ -47,15 +48,25 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - `tests/sample.rs` holds the done check. "Only its area" means: with shadows off, a hidden mesh changes only pixels where it was, and a lamp only pixels within its reach. With shadows on, also the pixels in the mesh's shadow.
 - `cargo run --release -p tickora-level --example time_view`: 10,000 objects take 10.0 ms to turn into a scene and 0.7 ms for one click, on a busy PC.
 
+## Step 5: what is there
+
+- `tickora_project::ProjectFolder` reads and saves `tickora.json` and `levels/`. It saves only levels that differ from what was read, writes each through a second file, refuses to overwrite a file another program changed, and never deletes one.
+- `desk.rs` in `tickora-mcp` is the open project; `editing.rs` is the eleven tools. They build commands and nothing else. Every game's tool server gets them, because they sit in `Session` beside the simulation, which they never touch.
+- Undo and redo refuse a step a person made. No tool changes an existing `tickora.json` or deletes a file; `create` only works where there is none.
+- `tickora_level_picture` gives `marks`, the pixel of each object that draws nothing itself, because icons are not made yet. The assets are read again when a file in `assets/` changed.
+- `tests/editing.rs` holds the done check. The random bad-message test now opens a project and fails if one of the eleven tools never worked.
+
 ## Open
+
+- **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
+- **A second level** cannot be made by a tool yet, nor can a level be renamed as a file. Step 5's list does not name them; `Edit::CreateFile` and `MoveFile` exist.
 
 - **WARP is not usable on this PC at the moment.** Nearly every 3D test fails there with "frame readback failed" or an invalid buffer, in `tickora-render` and in `tickora-level`. The code of f1824b7 fails the same way (`render3`), and step 3 reported `tickora-render` passing there, bar one test, about an hour earlier, so the editor's code is not the cause. No run of `tickora-level` on WARP has passed yet. The number of failures changes from run to run. The processor was 70 to 80% busy; whether that is the cause is not known. Run `TICKORA_ADAPTER=software cargo test -p tickora-level -p tickora-render` again on a quiet PC.
 - **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
-- **Mine goldens:** `mine/walk-1` to `walk-4` in `scenarios/goldens` do not match this branch, nor does `mine/monster` on WARP. The code before step 3 draws the same bytes, so step 3 is not the cause; `notes/overnight-decisions.md` lists the walks as to be recorded at the merge.
+- **Mine goldens:** `mine/walk-0` to `walk-4` in `scenarios/goldens` do not match this branch, nor does `mine/monster` on WARP. The code before step 3 draws the same bytes, so step 3 is not the cause, and the hashes of 2848c9b show that step 5 is not either. `walk-0` differs in 704 pixels on this PC's card, although the note of the merge says it passes; `notes/overnight-decisions.md` lists the walks as to be recorded at the merge.
 - **For step 7:** a panel that changes size needs a new `OffscreenSurface`, which uploads its textures and builds its pipelines again. Nothing in `submit3` slows a caller that is faster than the card; egui's present has to.
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
 
-- **For step 5:** `Project` does not know which files are saved, and `DeleteFile` works for anyone. The question to the person belongs to the tool. So does the agent undoing only its own last step: check `by()` on the last of `done()`.
 - **For step 16 and 18:** commands cannot be written as text yet, and no command changes the unknown parts beside an object's settings. Creating an object of a kind that is not known is refused, which an outside change may need.
 - **Prefab files** have no commands yet, only levels do.
 - **The target folder:** never build another copy of the repository with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor`. Cargo then takes the other copy's library for ours. `cargo clean -p <crate>` repairs it.
@@ -63,8 +74,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
 - **A test that already failed before the editor:** `the_mine_folder_gives_every_mesh_the_mine_draws` in `tickora-assets` says "dress_chalk_0 never appears". It fails the same way on f63e7c9, so it came with the mine merges. It is not fixed here.
-- **`tickora.json` and saving to disk** are not in step 1. Step 5 needs both.
 
 ## Next step
 
-Step 5, the agent tools with no window, in `crates/tickora-mcp` (`docs/design/editor.md`, table of steps). It is alone in that crate. Start with reading and saving a project folder (`tickora.json`, `levels/`), which no crate does yet, then the tools on top of `Project` and `LevelView`. The first test to write is the done check: the built program over stdio in an empty folder places a lamp, takes a picture, undoes, saves, and the file is byte for byte as before.
+Step 6: a new crate `tickora-editor` with egui, empty panels and a saved layout (`docs/design/editor.md`, table of steps). It asks for Rust 1.96 in its own `Cargo.toml` while the rest stays at 1.88; Rust 1.100.1 is installed. Open decisions 1 and 2 in the design go on with egui and with "only the editor". The first test to write is the done check: egui_kittest finds every panel by name.
