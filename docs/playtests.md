@@ -9,7 +9,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `--bots` | Any of `straight`, `careless`, `careful`, `human`, `hurried`, `dawdler` | `careful,human,hurried` |
-| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-wind+no-run`. Several, with commas, play the same seeds in each version and are compared | `all` |
+| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. Several, with commas, play the same seeds in each version and are compared | `all` |
 | `--seeds` | A number, or a range such as `100..300` | `2000` |
 | `--threads` | 1 to 6 | 6 |
 
@@ -24,10 +24,12 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Result | Meaning |
 | --- | --- |
 | `escaped`, `caught`, `crushed`, `shut_out` | As in the game |
-| `dead end` | Ten minutes passed and the player had no way left to win: no fuel in the tank, none carried, no can in reach and no landed cage |
-| `out of time` | Ten minutes passed and winning was still possible |
+| `dead end` | The time was up and the player had no way left to win: no fuel in the tank, none carried, no can in reach, no landed cage, and no crank to use, because it was forbidden or the lift could not be reached |
+| `out of time` | The time was up and winning was still possible |
 
-The count `stranded without fuel` includes players who were caught after running out.
+The time is ten minutes, twenty for the `dawdler`. Once a player has run out of all fuel it is thirty minutes more, so that a run without fuel nearly always ends in a win or a death.
+
+The count `ran out of all fuel` includes players who were caught afterwards, `ticks at the crank` is how long the handle turned, and `lift cranked all the way` says the crank brought the cage.
 
 ## Bots
 
@@ -35,10 +37,10 @@ The count `stranded without fuel` includes players who were caught after running
 | --- | --- | --- |
 | `straight` | The map | Runs to the lift without fuel. It must never win |
 | `careless` | The map | Runs with the lamp lit |
-| `careful` | Everything, and where the monster is | Keeps its distance and stays out of view. When out of fuel it goes to the lift and stays alive |
+| `careful` | Everything, and where the monster is | Keeps its distance and stays out of view. When out of fuel it cranks the lift, leaves when the monster is within 10 tiles, and comes back |
 | `human` | Tiles it has seen, cans it has seen, the way to the lift from the chalk arrows, and the monster only when seen or heard, half a second late and forgotten after 8 s. A sound through rock is placed up to one tile wrong | As careful as it can be |
 | `hurried` | As `human` | Runs whenever it believes the monster is not near, hides late, winds the lamp only when it is dark |
-| `dawdler` | Everything | Burns every can before it goes to the lift. It is there to find dead ends |
+| `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 

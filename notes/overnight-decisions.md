@@ -354,3 +354,14 @@ How to use the bots is in `docs/playtests.md`.
 - **Hearing the generator does not make the mine harder.** With the new numbers, 2,000 seeds each, the human-like bot wins 39.9% with a generator the monster cannot hear and 43.0% with one it can (difference 3.0 points, 95% interval 0.0 to 6.1, p = 0.05). My guess is that the noise tells the player where the monster goes. If it should cost more, raise `GENERATOR_HUM_LOUDNESS` or let the monster search longer there.
 - **Running still loses almost always:** the hurried bot wins under 1%, before and after. Not changed. A running step is heard 24 m away.
 - **Every mine hash changed,** and the scenarios were written again by the bot. Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`.
+
+## Hand crank on the lift
+
+- **Holding E turns it, through a new input `Hold`.** The app sends it with every press of the use key, so a later tool can use it too. The other choice was R, the key that winds the lamp, which would have done two things at the same place. Reverse: revert `49d0b77`; tag 7 of the input log is then free again.
+- **What was cranked is kept when the player lets go.** Slipping back slowly was the other choice. Kept, because the noise already makes the player leave, a cage that slips could take a cautious player round for ever, and a hand winch has a ratchet. Reverse: call `haul` with less in `turn_the_crank`, in `crates/tickora-mine/src/sim/lift.rs`.
+- **It takes 36 s of cranking, where power takes 14 s with the bell.** At 48 s the human-like bot won 15% of 150 seeds without any fuel, at 36 s 23%. Reverse: `CRANK_TUNING.pull_ticks` in `power.rs`, 4 for 48 s.
+- **Each half turn makes a noise of 1.25, heard 30 m away:** louder than running, quieter than the bell. Reverse: `CRANK_LOUDNESS` in `sim/lift.rs`.
+- **It does nothing while the generator runs,** and no bell rings for it. A cage left halfway can be finished by the motor, which still needs the bell.
+- **The prompt says why:** "Hold E, no power, crank it by hand". It replaces "The lift has no power" and its dry click.
+- **The hand is not fixed to the handle.** It goes round in step with it in front of the player, wherever they look, because no prompt in the mine asks where the player looks.
+- **A run now lasts longer once the fuel is gone** (30 minutes more), and the `dawdler` gets 20 minutes to waste its fuel. Within 10 minutes it was still burning cans. Reverse: `DRY_LIMIT` and `patience` in `bots`.
