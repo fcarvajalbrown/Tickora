@@ -4,7 +4,9 @@ Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game wort
 
 Felipe is asleep and wants the work to go on ("Wrong stop, I meant"). He allows pushing and merging without asking.
 
-Next step: when CI is green on the licence commit, `main` moves by `tools/build/main-when-green.sh`; then set the GitHub description and topics from `docs/brand/README.md` with `gh repo edit`, and remove the clean worktrees `dressing`, `events`, `package`, `ssao`, `brand`.
+Next step: wait for a workflow below, audit it, merge it. The README, mine and licence are on `main` (6cc4ad9), and the GitHub description and topics are set. The worktrees `dressing`, `events`, `package`, `ssao` and `brand` are merged; look through their ignored `work/` and `target/` before removing them.
+
+Disk: C: had 6 GB free, now 20 GB after deleting compiled output of finished work. Check `df -h /c` before starting builds; delete only compiled output.
 
 Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above (`LICENSING.md`). Chosen by Felipe.
 
@@ -15,7 +17,7 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | `wj993nbb8` (wf_cb9386b9-f2e): mine bots, generator noise, crank, pickaxe, props, throwing, keep-or-remove test | `work/trees/mine-tools` | Audit, look at pictures, merge, goldens on both systems |
 | `wa1a1b0qu` (wf_cf188fb0-bda): mine pitch | `work/trees/pitch-mine` | Audit, then with the lighthouse: two ready games in one ignored folder in the project, one page each |
 | `wchrjs45q` (wf_fc5ec08e-e38): lighthouse pitch | `work/trees/pitch-lighthouse` | Same |
-| `wbleqg5ta` (wf_ca2825cc-643): physics steps 1 to 6 | `work/trees/solver` | Audit, then steps 7 to 17 in parallel |
+| Workflow `tickora-solver-steps-7-17`: physics steps 7 to 17 in four lanes, then merge, review, fix. Steps 1 to 6 are audited and good | `work/trees/solver`, `solver-a` to `solver-d` | Audit, then step 18 and the check of the port after it; merge the solver into `overnight/merge` |
 | `whg782r4h` (wf_f8e224e9-481): editor steps 1 to 5 | `work/trees/editor` | Audit; write the undo list and the ray and triangle test again without HPL2's code before merging |
 
 ## Then
