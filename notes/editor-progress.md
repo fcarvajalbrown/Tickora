@@ -54,6 +54,11 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - `desk.rs` in `tickora-mcp` is the open project; `editing.rs` is the eleven tools. They build commands and nothing else. Every game's tool server gets them, because they sit in `Session` beside the simulation, which they never touch.
 - Undo and redo refuse a step a person made. No tool changes an existing `tickora.json` or deletes a file; `create` only works where there is none.
 - `tickora_level_picture` gives `marks`, the pixel of each object that draws nothing itself, because icons are not made yet. The assets are read again when a file in `assets/` changed.
+- After the review of step 5: `tickora_level_picture` and `tickora_screenshot` write only `.png`, `tickora_listen` only `.wav` and a `.png` sheet, and `tickora_export_scenario` refuses `tickora.json` and `*.level.json`. A `.png`, `.wav` or `.json` in `assets/` can still be replaced by a call that names it.
+- A number that JSON tools cannot hold, such as `1e999` in an unknown setting, is given as its text. The file keeps it as it was.
+- `Lens::from_outside` in `tickora-level` stands where every mesh, area and place is in the picture, for any rotation, field of view and shape. The reach of a lamp does not count.
+- `tiles`, `prefab` and unknown kinds give one warning each when a level is drawn. No tool checks yet that the file of a prefab exists.
+- A save that fails halfway names the files it had written. One that wrote nothing starts with "nothing is saved".
 - `tests/editing.rs` holds the done check. The random bad-message test now opens a project and fails if one of the eleven tools never worked.
 
 ## Open
