@@ -23,5 +23,6 @@
  "vault_shell": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_shell"}]},
  "vault_floor": {"uv_tile": 1.7, "embed_normals": false, "uv_axes": [0, 1], "parts": [{"t": "gallery", "kind": "floor", "seed": 41, "left": -2.35}]},
  "vault_fittings": {"uv_tile": 0.6, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_fittings"}]},
- "vault_end": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_end"}]}
+ "vault_end": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_end"}]},
+ "vault_lintel": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_lintel"}]}
 }

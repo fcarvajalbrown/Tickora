@@ -80,6 +80,7 @@ fn way_down() -> Vec<View> {
         shot("way_15_vault_dark", (22.4, 3.0), 0.0, -4.0, "lamp"),
         shot("way_16_back_to_shed", (26.6, 3.0), 180.0, -2.0, "torch"),
         shot("way_17_cart_wreck", (3.0, 6.6), 90.0, -8.0, "lit"),
+        shot("way_18_under_the_front", (24.0, 3.0), 0.0, 0.0, "torch"),
     ]
 }
 

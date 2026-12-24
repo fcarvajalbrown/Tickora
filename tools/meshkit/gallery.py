@@ -16,7 +16,8 @@ VAULT_RIGHT = 1.45
 VAULT_SPRING = 1.3
 VAULT_CROWN = 2.35
 VAULT_SEGMENTS = 8
-GALLERY_ROOF = 2.2
+VAULT_END_CLEAR = 2.17
+STAIR_FALL = 5.0 / 9.0
 
 
 def sheet(mesh, grid, material_of, apex):
@@ -294,13 +295,6 @@ def step(p):
     return mk.Mesh().box("rock", (0.06, 3.0, 0.32), (0.0, 0.0, 0.15))
 
 
-def arch(y):
-    centre = (VAULT_LEFT + VAULT_RIGHT) / 2
-    half = (VAULT_RIGHT - VAULT_LEFT) / 2
-    lean = min(max((y - centre) / half, -1.0), 1.0)
-    return VAULT_SPRING + (VAULT_CROWN - VAULT_SPRING) * math.sqrt(1.0 - lean * lean)
-
-
 def vault_profile(grow=0.0):
     centre = (VAULT_LEFT + VAULT_RIGHT) / 2
     half = (VAULT_RIGHT - VAULT_LEFT) / 2 + grow
@@ -319,10 +313,21 @@ def vault_shell(p):
 
 def vault_end(p):
     near, far = -1.5, VAULT_RIGHT
-    steps = [near + (far - near) * k / 8 for k in range(9)]
-    opening = [(near, -0.05)] + [(y, min(arch(y), GALLERY_ROOF)) for y in steps] + [(far, -0.05)]
+    ring = vault_profile()[1:-1]
+    crossings = [y + (VAULT_END_CLEAR - z) / (above - z) * (beyond - y) for (y, z), (beyond, above) in zip(ring, ring[1:]) if (z - VAULT_END_CLEAR) * (above - VAULT_END_CLEAR) < 0]
+    corners = sorted([near, *crossings, *(y for y, z in ring if y > near and z < VAULT_END_CLEAR)])
+    heights = np.interp(corners, [y for y, _ in ring], [z for _, z in ring])
+    opening = [(near, -0.05)] + [(y, min(z, VAULT_END_CLEAR)) for y, z in zip(corners, heights)] + [(far, -0.05)]
     profile = [(-2.65, -0.05)] + opening + [(1.8, -0.05), (1.8, 2.7), (-2.65, 2.7)]
-    return mk.Mesh().extrude("brick", profile, 0.12, "x", (-0.06, 0.0, 0.0))
+    return mk.Mesh().extrude("brick", profile, 0.06, "x")
+
+
+def vault_lintel(p):
+    rise = 2 * HALF * STAIR_FALL
+    arc = [(y, z + rise) for y, z in vault_profile()[2:-2]]
+    top = VAULT_CROWN + rise + 0.6
+    profile = [*arc, (arc[-1][0], top), (arc[0][0], top)]
+    return mk.Mesh().extrude("brick", profile, 0.2, "x", (-HALF - 0.002, 0.0, 0.0))
 
 
 def vault_fittings(p):
@@ -350,6 +355,7 @@ KINDS = {
     "step": step,
     "vault_shell": vault_shell,
     "vault_end": vault_end,
+    "vault_lintel": vault_lintel,
     "vault_fittings": vault_fittings,
 }
 

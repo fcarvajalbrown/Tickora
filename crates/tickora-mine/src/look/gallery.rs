@@ -87,6 +87,7 @@ pub(super) struct Gallery {
     pub(super) vault_fittings: Arc<Mesh>,
     pub(super) vault_end: Arc<Mesh>,
     pub(super) vault_mouth: [Arc<Mesh>; 2],
+    pub(super) vault_lintel: Arc<Mesh>,
 }
 
 macro_rules! png {
@@ -232,6 +233,7 @@ impl Gallery {
             &self.vault_end,
             &self.vault_mouth[0],
             &self.vault_mouth[1],
+            &self.vault_lintel,
         ])
     }
 }
@@ -306,6 +308,7 @@ pub(super) fn load(normals: &Normals) -> Gallery {
         vault_floor: piece!("vault_floor"),
         vault_fittings: fittings,
         vault_end: piece!("vault_end"),
+        vault_lintel: piece!("vault_lintel"),
     }
 }
 
@@ -513,7 +516,7 @@ pub fn vault(mouth: [f64; 2], run: &[[f64; 2]], yaw: f64, power: f32, lamps_lit:
     let (Some(&first), Some(&last)) = (run.first(), run.last()) else {
         return vault;
     };
-    for mesh in &gallery.vault_mouth {
+    for mesh in gallery.vault_mouth.iter().chain([&gallery.vault_lintel]) {
         let at = [mouth[0], mouth[1], 0.0];
         vault.instances.push(instance(mesh, at, yaw));
     }
@@ -674,7 +677,7 @@ mod tests {
         assert_eq!(built(1.0, MAX_LIT_LAMPS - 1).lights.len(), 1);
         assert_eq!(built(1.0, MAX_LIT_LAMPS).lights.len(), 0);
         assert_eq!(built(0.0, 0).lights.len(), 0);
-        assert_eq!(built(1.0, 0).instances.len(), 2 + 3 * 4 + 1 + 4);
+        assert_eq!(built(1.0, 0).instances.len(), 3 + 3 * 4 + 1 + 4);
         let none = vault([-300.0, 0.0], &[], 0.0, 1.0, 0);
         assert!(none.instances.is_empty());
     }
@@ -700,6 +703,46 @@ mod tests {
             let floor = grid.floor_height(arch.x + along, arch.y).to_f64() as f32;
             assert!(p[2] - floor > 175.0 || p[2] < floor, "{p:?}");
         }
+    }
+
+    #[test]
+    fn brick_fills_the_gap_between_the_painted_front_and_the_vault() {
+        const FRONT_CROWN_CM: f32 = 436.7;
+        let gallery = &assets().gallery;
+        let front = |mesh: &Mesh| -> Vec<[f32; 3]> {
+            points(mesh)
+                .filter(|p| (p[0] + 150.0).abs() < 0.5 && (p[1] + 42.5).abs() < 50.0)
+                .collect()
+        };
+        let lowest = |mesh: &Mesh| front(mesh).iter().map(|p| p[2]).fold(f32::MAX, f32::min);
+        let shell = front(&gallery.vault_mouth[0]);
+        let shell_top = shell.iter().map(|p| p[2]).fold(f32::MIN, f32::max);
+        assert!(lowest(&gallery.vault_lintel) < shell_top);
+        let top = points(&gallery.vault_lintel)
+            .map(|p| p[2])
+            .fold(f32::MIN, f32::max);
+        assert!(top > FRONT_CROWN_CM + 20.0, "{top}");
+    }
+
+    #[test]
+    fn the_last_vault_ring_follows_the_vault_and_hangs_below_the_gallery_roof() {
+        let gallery = &assets().gallery;
+        let whole = |p: [f32; 3]| [p[1].round() as i32, p[2].round() as i32];
+        let ring: BTreeSet<[i32; 2]> = points(&gallery.vault_end).map(whole).collect();
+        let mut shared = 0;
+        for p in points(&gallery.vault_shell) {
+            let inner = p[1] > -150.0 && p[1] < 146.0 && p[2] > 0.0 && p[2] < 217.0;
+            if inner {
+                assert!(ring.contains(&whole(p)), "{p:?}");
+                shared += 1;
+            }
+        }
+        assert!(shared > 0);
+        let lintel = points(&gallery.vault_end)
+            .filter(|p| p[1].abs() < 57.0)
+            .map(|p| p[2])
+            .fold(f32::MAX, f32::min);
+        assert!(lintel > 200.0 && f64::from(lintel) < ROOF_CM, "{lintel}");
     }
 
     #[test]
