@@ -324,7 +324,9 @@ fn find_min_separation(fcn: &SeparationFunction, t: Real) -> (Real, i32, i32) {
             let edge_a = rotate_vector(xf_a.q, fcn.witness1);
             let edge_b = rotate_vector(xf_b.q, fcn.witness2);
             let mut axis = cross(edge_a, edge_b);
-            debug_assert!(axis.x != fix!(0.0) || axis.y != fix!(0.0) || axis.z != fix!(0.0));
+            if axis == VEC3_ZERO {
+                return (fix!(0.0), 0, 0);
+            }
             axis = normalize(axis);
 
             let axis_a = inv_rotate_vector(xf_a.q, axis);

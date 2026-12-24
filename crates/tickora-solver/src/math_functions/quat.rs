@@ -294,7 +294,6 @@ pub fn get_swing_angle(q: Quat) -> Real {
 }
 
 pub fn nlerp(mut q1: Quat, q2: Quat, alpha: Real) -> Quat {
-    debug_assert!((fix!(0.0)..=fix!(1.0)).contains(&alpha));
     if dot_quat(q1, q2) < fix!(0.0) {
         q1 = Quat {
             v: Vec3 {

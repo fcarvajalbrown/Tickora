@@ -203,8 +203,6 @@ pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
 }
 
 pub fn lerp(a: Vec3, b: Vec3, alpha: Real) -> Vec3 {
-    debug_assert!((fix!(0.0)..=fix!(1.0)).contains(&alpha));
-
     Vec3 {
         x: (fix!(1.0) - alpha) * a.x + alpha * b.x,
         y: (fix!(1.0) - alpha) * a.y + alpha * b.y,

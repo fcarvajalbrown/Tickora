@@ -10,9 +10,9 @@ use tickora_solver::distance::{
 use tickora_solver::fix;
 use tickora_solver::hull::make_box_hull;
 use tickora_solver::math_functions::{
-    QUAT_IDENTITY, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_Z, VEC3_ZERO, Vec3, add, distance, dot,
-    inv_transform_point, is_normalized, length_squared, make_quat_from_axis_angle, mul_sv,
-    scalar_triple_product, segment_distance, sub, transform_point,
+    QUAT_IDENTITY, Quat, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_Z, VEC3_ZERO, Vec3, add,
+    distance, dot, inv_transform_point, is_normalized, length_squared, make_quat_from_axis_angle,
+    mul_sv, normalize_quat, scalar_triple_product, segment_distance, sub, transform_point,
 };
 use tickora_solver::real::Real;
 
@@ -935,4 +935,100 @@ fn a_search_too_fast_for_the_steps_of_time_gives_up_at_once() {
     assert_eq!(output.fraction, Real::ZERO);
     assert!(output.push_back_iterations <= output.distance_iterations);
     assert!(output.root_iterations < MOST_ROOT_ITERATIONS * output.distance_iterations / 4);
+}
+
+struct TurnToFlat {
+    halves: [Vec3; 2],
+    turn: Quat,
+    places: [Vec3; 2],
+}
+
+fn impact_while_turning_flat(case: &TurnToFlat) -> ToiOutput {
+    let [proxy_a, proxy_b] = case.halves.map(|half| {
+        let hull = make_box_hull(half.x, half.y, half.z);
+        make_proxy(&hull.box_points, Real::ZERO)
+    });
+    time_of_impact(&ToiInput {
+        proxy_a,
+        proxy_b,
+        sweep_a: Sweep::default(),
+        sweep_b: Sweep {
+            c1: case.places[0],
+            c2: case.places[1],
+            q1: case.turn,
+            ..Sweep::default()
+        },
+        max_fraction: Real::ONE,
+    })
+}
+
+#[test]
+fn boxes_whose_edges_end_parallel_have_a_time_of_impact() {
+    let case = TurnToFlat {
+        halves: [
+            raw_vec3(128343, 112061, 174590),
+            raw_vec3(56250, 153980, 171796),
+        ],
+        turn: Quat {
+            v: raw_vec3(-11811, -40118, 33436),
+            s: Real::from_raw(37788),
+        },
+        places: [
+            raw_vec3(389127, -369174, 231913),
+            raw_vec3(85945, 187202, -177087),
+        ],
+    };
+    let output = impact_while_turning_flat(&case);
+    assert_eq!(output.state, ToiState::Hit);
+    assert_eq!(output.fraction, Real::from_raw(17053));
+    assert_eq!(output.point, raw_vec3(128377, -112219, 127934));
+    assert_eq!(output.normal, raw_vec3(14058, -64010, 0));
+}
+
+#[test]
+fn a_time_rounded_past_the_end_does_not_stop_the_search() {
+    let case = TurnToFlat {
+        halves: [
+            raw_vec3(16935, 47686, 11231),
+            raw_vec3(158666, 129649, 60426),
+        ],
+        turn: Quat {
+            v: raw_vec3(25836, -44892, -27130),
+            s: Real::from_raw(29598),
+        },
+        places: [
+            raw_vec3(-196927, 121866, -99959),
+            raw_vec3(-142423, 103700, -25700),
+        ],
+    };
+    let output = impact_while_turning_flat(&case);
+    assert_eq!(output.state, ToiState::Failed);
+    assert_eq!(output.fraction, Real::from_raw(30513));
+    assert_eq!(output.root_iterations, 265);
+}
+
+fn random_vec3(state: &mut u64, low: i64, high: i64) -> Vec3 {
+    let [x, y, z] = std::array::from_fn(|_| random_raw(state, low, high));
+    raw_vec3(x, y, z)
+}
+
+#[test]
+fn boxes_that_turn_flat_meet_at_the_same_time_in_every_build() {
+    let mut state = 0x5EED0011;
+    let mut hash = Hash::new();
+    for _ in 0..20000 {
+        let halves = [0; 2].map(|_| random_vec3(&mut state, 3277, 262144));
+        let turn = normalize_quat(Quat {
+            v: random_vec3(&mut state, -65536, 65536),
+            s: Real::from_raw(random_raw(&mut state, -65536, 65536)),
+        });
+        let places = [0; 2].map(|_| random_vec3(&mut state, -393216, 393216));
+        let case = TurnToFlat {
+            halves,
+            turn,
+            places,
+        };
+        hash_impact(&mut hash, &impact_while_turning_flat(&case));
+    }
+    assert_eq!(hash.0, 0x94f42b570dda50c);
 }
