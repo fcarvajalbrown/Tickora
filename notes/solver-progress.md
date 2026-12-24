@@ -12,6 +12,49 @@ Read first, together with `docs/design/physics.md` (the numbered steps) and "Sta
 | 4. Lower half | `3b7b9eb`, `3d072c5` | Compiles with no `f32`, no `unsafe`, no comment: `test_the_solver_has_no_comments_floats_or_unsafe_code`. All functions of its 14 modules are `unchecked` in `ported/`. `tests/lower_half.rs`: 15 tests |
 | 5. Upper half | `a299b6e`, `bfbf2ac` | `tests/upper_half.rs`, `a_box_dropped_on_a_box_comes_to_rest_and_sleeps`: asleep after 76 ticks. 14 tests |
 | 6. Joint kinds and inverse scale | `11c40d2`, `781e50a` | `tests/pushes.rs`, `a_push_gives_heavy_and_light_bodies_the_right_speed`: 1,000 kg and 0.1 kg are right to one step of `Real`. `tests/joints.rs`, `a_hinge_holds_a_swinging_body`: ten seconds of swinging, never 5 mm apart. 8 and 13 tests |
+| 7. Distance, geometry | `af09abe`, `063b72a` | `tests/distance.rs` 21, `tests/geometry.rs` 24. The five stored results of the C match |
+| 8. Hulls | `016dcb6` | `tests/hull.rs`: 46 |
+| 9. Tree, pairs, containers | `ec7ffd2` | `tests/tree.rs`: 34 |
+| 10. Bodies and the step | `fa62502`, `3af0d03` | `tests/body.rs`: 70 |
+| 11. Queries, sensors, settings | `4eb24c8` | `tests/shape.rs` 37, `tests/world.rs` 32 (31 in release), `tests/query.rs` 42 |
+| 12. Contacts, sets, islands, colours | `9431302` | `tests/contact.rs`: 35, and one ignored until step 18 |
+| 13. Contact solver | `4ace48a` | `tests/contact_solver.rs`: 26 |
+| 14. Level meshes | `d503ee1` | `tests/mesh.rs`: 48 |
+| 15. Hinge, slider, joint frame | `c751d52`, `5f9a338` | `tests/joint_hinge.rs`: 27 |
+| 16. Other joints | `1ae0ed6`, `8d36040` | `tests/joint_other.rs`: 38. The stored chain hashes match |
+| 17. Height fields | `56868fb` | `tests/height_field.rs`: 28 |
+
+What each of steps 7 to 17 corrected, left different on purpose and did not check is in `notes/solver-steps/step-<number>.md`.
+
+## Steps 7 to 17 joined
+
+Merges: `1539dff` (7, 8, 14), `e2aadfd` (9, 10, 12), `24a4b20` (11, 13, 17), `12ed6b7` (15, 16). Only `tests/mutations.json` had a conflict; it holds all changes of the four lanes, and every one of them finds its text once.
+
+**Compared with stored results of the C, and equal in debug and release on Windows after the merge:** the five results of step 7 and the two chain hashes of `SphericalGeometryTest` (step 16, from the table of step 20). No other number of the C has been compared yet.
+
+Changes the steps had asked for in files of others, each read beside the C:
+
+- `body_disable` calls `validate_connectivity`, as `body.c` does.
+- `body_is_valid`, `shape_is_valid` and `joint_is_valid` refuse an id of another world, as `contact_is_valid` already did.
+- The ball joint keeps its turned anchors (`cachedAnchorA`, `cachedAnchorB`, `geometryGeneration`) and convex contacts keep their separations until `position_generation` moves, as in the C. No result changed.
+- Convex anchors and their rows stop a debug build beyond 32,768 m and are clamped there in release (`b3StoreNarrow`).
+- `update_contact` borrows both shapes of a mesh contact, so step 19 has nothing left to do for this.
+- `events.rs` was read beside the event structs of `types.h`: the same fields. The C lists of body and joint events are plain slices here.
+- `tests/pushes.rs` uses an inertia the C refuses; zero and negative ones now get the least inertia. `tests/tree.rs` compares the largest number of pairs during a run, and its long swarm runs in debug too.
+- `port_box3d.py check` now counts calls written with the module name (`body::body_cast_ray(...)`). Nine more test cells were filled for that.
+
+**The exact bits.** `every_build_gives_the_same_bits` in `tests/upper_half.rs` is now 78 ticks, lower box [-1, 32760, -1], upper box [636, 98267, 15], the same in debug and release, and the same as on the branch of step 13 alone. The cause is the convex path of `contact_solver/convex.rs`: with that path switched off, the old numbers came back to the last bit. `tests/joints.rs` did not change.
+
+**Rows per status for steps 7 and 8:**
+
+| Table | same | retyped | rewritten | all |
+| --- | --- | --- | --- | --- |
+| `distance` | 7 | 16 | 6 | 29 |
+| `geometry` | 9 | 9 | 7 | 25 |
+| `hull` | 54 | 23 | 68 | 145 |
+| All | 70 | 48 | 81 | 199 |
+
+41 % say `rewritten`, more than the third at which the first check of the port (after step 18) says stop and ask Felipe. `manifold` has 47 rows today, so two rewritten ones there already pass a third of all three steps. Of the 81, 35 are storage and not arithmetic: 19 in `hull/builder_pool.rs` (lists by index instead of pointers), 14 in `hull/types.rs` and 2 in `geometry/types.rs` (byte layout and defaults).
 
 Review of steps 1 to 3, all findings confirmed and fixed:
 
@@ -23,9 +66,9 @@ No fault was found in the ported code itself; the review changed tests, tables a
 
 ## Step 4: what was not a plain import
 
-The modules are `id`, `id_pool`, `bitset`, `table`, `aabb`, `core`, `rapidhash`, `geometry`, `distance`, `hull`, `manifold`, `dynamic_tree`, `mesh` and `height_field`. `core` and `rapidhash` are not named in the plan, but the others need them. The methods are still those of `box3d-rust`; nothing was compared with the C beyond this list:
+The modules are `id`, `id_pool`, `bitset`, `table`, `aabb`, `core`, `rapidhash`, `geometry`, `distance`, `hull`, `manifold`, `dynamic_tree`, `mesh` and `height_field`. `core` and `rapidhash` are not named in the plan, but the others need them. Written before steps 7 to 17; `manifold` is the only one of them not yet compared with the C, apart from the small modules under "Open":
 
-- **No SIMD.** `simd_scalar` is not imported. `find_hull_support_vertex` and `manifold/separating_axis.rs` are plain loops with the same tests as before. The hull no longer keeps a second copy of its points and normals, because `fixed3d` has none. Step 8 still has to make the support search exact, and step 18 still replaces `separating_axis.rs` with the edge test of `convex_manifold.c`.
+- **No SIMD.** `simd_scalar` is not imported. `find_hull_support_vertex` and `manifold/separating_axis.rs` are plain loops with the same tests as before. The hull no longer keeps a second copy of its points and normals, because `fixed3d` has none. Step 18 still replaces `separating_axis.rs` with the edge test of `convex_manifold.c`.
 - **Byte layouts** of hull, box hull, mesh, height field, tree and surface material follow the structs of `fixed3d`, with its version numbers: 8 bytes for a `Real`, its field order and its padding. Content hashes depend on them.
 - **Hull builder lists** use indices; the pointers are gone. The order of the list is as in the C and has a test.
 - **Height field text files** are written and read with whole-number arithmetic, nine decimals, as the C prints them.
@@ -37,28 +80,22 @@ The modules are `id`, `id_pool`, `bitset`, `table`, `aabb`, `core`, `rapidhash`,
 The modules are those of the plan, and `name_cache` and `blocks`, which the others need. Nothing was compared with the C. The result was compared line by line with the raw output of the import tool; the differences are these:
 
 - **Recording calls** are now dropped by `port_box3d.py` itself. The recording inside `world/query.rs` and `world/step.rs` was taken out by hand.
-- **Contact solver.** `contact_solver/wide` is not imported. Convex contacts keep their own list for each colour and go through the plain path (`prepare_contacts`, once `prepare_mesh_contacts`), before the mesh contacts of that colour. Step 13 still writes `contact_solver/` again from the C.
+- **Contact solver.** `contact_solver/wide` is not imported. Convex contacts keep their own list for each colour, before the mesh contacts of that colour. Step 13 wrote `contact_solver/` again from the C.
 - **Threads.** The worker count and every worker index are gone; `task_contexts[0]` is the only one. `blocks::for_each_block` keeps the block sizes that `b3ParallelFor` uses with one worker.
 - **Compound** is gone from shapes, pairs, contacts, sensors and time of impact. `ShapeType::Compound` stays, so that the numbers of the other types do not move. Step 39 has to put these branches back.
 - **Joint frame.** Everything but the wheel, which is left out. The kinds came with step 6.
 - **Dropped:** debug drawing with its fields (`user_shape`, `draw_scale`, the debug callbacks), the length unit, `overlap_v` (`aabb_overlaps` is used), a second `modified_cross`, `load_name`.
 
-Seen while testing, not fixed:
-
-- In the done check the upper box ends 5 mm to the side (315 of 65,536 parts of a metre after step 6, 333 before) and the lower one 0.4 mm. Step 6 did not cure it. Look again after step 13. The bits are held in `every_build_gives_the_same_bits`; every step that changes the arithmetic has to renew them.
-- `update_contact` clones both shapes for every contact and tick, and a mesh shape owns its data, so a big level mesh is copied each time. Steps 12 and 19 should borrow it or share it.
-
 ## Step 6: what was not a plain import
 
-- **Joint kinds:** distance, motor, parallel, prismatic, revolute, spherical, weld, first as the import tool gives them (`11c40d2`), then at the inverse scale (`781e50a`). `joint/wheel` is out. The functions are `unchecked`; steps 15 and 16 compare them with the C.
+- **Joint kinds:** distance, motor, parallel, prismatic, revolute, spherical, weld, first as the import tool gives them (`11c40d2`), then at the inverse scale (`781e50a`). `joint/wheel` is out.
 - **Every crossing follows the C:** `inv_mul_*` where a push becomes a speed, `inv_reciprocal`, `matrix_of_inverse`, `invert2_across_scales`, `solve2_across_scales` and `solve3_across_scales` where an inverse is turned over, `scaled_*` where it stays one. The types leave no other way to compile.
 - **New in `inverse.rs`:** `inverse_mass` (`b3InverseMass`: a huge mass gets the smallest inverse, never zero), `world_inverse_inertia` and `scaled_point_mass`, which the C writes out at each place, `inv_mul_vs`, `trace`.
 - **Taken from the C while there:** a joint counts as locked when the sum of the inverse inertias has no diagonal, not when its determinant rounds to zero; a body turns when its inverse inertia has a positive diagonal entry; rolling mass is only computed with rolling resistance.
-- **Left for step 10:** the least inertia (`b3FloorInertia`), and the spin step, which still turns the inverse inertia over again each substep where the C reads the stored inertia.
 
 Seen while testing, not fixed:
 
-- **A small light shape gets no inertia from its own shape.** The hull keeps its inertia for density 1, and for a 10 cm cube that rounds to zero, so a 0.1 kg cube does not turn, and its joint limits, motors and angular locks do nothing. The C has the same rounding and then sets the least inertia of 4 steps, where the right value is 11, so such a cube would turn almost three times too easily. Step 10 has to add the least inertia. Step 22 should work out the mass data of small props itself and give it with `body_set_mass_data`, as `add_weight` in `tests/common/scene.rs` does.
+- **A small light shape gets no inertia from its own shape.** The hull keeps its inertia for density 1, and for a 10 cm cube that rounds to zero. The body then gets the least inertia of 4 steps, as in the C, where the right value is 11, so such a cube turns almost three times too easily. Step 22 should work out the mass data of small props itself and give it with `body_set_mass_data`, as `add_weight` in `tests/common/scene.rs` does.
 - **Turning a light body is coarse.** With the right inertia, one step of angular push turns a 0.1 kg, 10 cm cube by 0.09 radians a second. A motor asked for 0.5 gives 0.545. This follows from the size of one step, and the C stores a push in the same steps.
 - **A light body on a long arm sags.** A 10 cm, 0.1 kg cube welded one metre away hangs 10 cm low. The tests use an arm as long as the box.
 - **Limits, motors and springs of a slider do nothing when both bodies have locked rotation.** The C does this too (`prismatic_joint.c`, `fixedRotation`). Step 31 must not lock the rotation of a drawer.
@@ -72,28 +109,32 @@ Both findings were real and are fixed.
 - `e24ea6e`: `joint/cap.rs` compares a push with its cap in 128 bits (`b3ImpulseOverCap2`, `b3ImpulseOverCap3`), used in the parallel joint and at the four places of the motor joint. The 200 random parallel joints were compared with the C in release again: 4 differ, 69 did before. With the other six kinds it is 19 of 1,400. The reviewer traced such cases to the least inertia of step 10; the 19 were not looked at one by one.
 - Tests: `tests/distance.rs` (2), `tests/piles.rs` (4), 5 more in `tests/joints.rs`; 9 wrong changes named `steps 4 to 6 fixes`, all caught. A one-off run of 900 piles of 30 bodies in debug had no panic.
 
-Left for later steps:
+## Open
 
-- **Step 7:** `shape_distance` still lacks the flush of doubled points, the restart after a failed first step and the progress in 128 bits. In the 5 mm case it gives 358 steps, the C 349, the right value is 357. Its two `debug_assert!(backup.count != 0)` can still stop a debug build until the restart is in; the 900 piles never reached them.
-- **Steps 8 and 13: a capsule can stay stuck inside the floor.** Seen in 2 of about 390 capsule piles, before and after these fixes. Fast capsules falling on others push them in, and one comes to rest with its centre 0.5 m below the top of a 2 m thick floor. To see it: 30 capsules (centres at 0.25 m on each side, radius 0.2), body `i` at x = 5898 * (i % 3), y = 0.6 m + 97646 * i, z = 5898 * (i % 2) in raw steps, turned 0.4 * (i % 5) about x, or about z when i / 2 is odd; 600 ticks; body 23. The C leaves none stuck in the same scene, but its pile falls differently, so that proves nothing yet.
-- **Step 13:** friction and rolling caps in `contact_solver/solve.rs` still square in 64 bits. The C guards them with `B3_IMPULSE_CAP_GATE`.
+- **Step 18:** `collide_spheres` and `collide_capsule_and_sphere` give no point before the shapes touch, unlike the C. After that, take `#[ignore]` off `a_slow_ball_does_not_sink_in_through_a_kept_empty_contact` in `tests/contact.rs`.
+- **Steps 18 and 20: capsules sink into the floor or fall through it.** Step 13 counted 28 in 800 piles of 30 capsules, 49 with the old contact solver. Not found and not measured again after the merge. The likely places are the capsule contact and the sweep in the world.
+- **Step 18: the upper box of the done check drifts** 636 steps (9.7 mm), 315 before the new contact solver. The test allows 655.
+- **Step 22: hulls of small props.** A cube of 4 cm or less gets no hull, a 10 cm cube no inertia; the C has the same arithmetic. See `step-8.md`.
+- **No step owns** `core`, `id`, `id_pool`, `rapidhash`, `name_cache` and `blocks`: 46 rows `unchecked`. The other `unchecked` rows are `manifold` (47, steps 18 and 19) and the mesh files of `contact` (19, step 19).
+- **No test reaches** the restart of `shape_distance` after a failed first step.
+- **Never compared with a run of the C:** everything but the results named above.
 
 ## Checked on Windows
 
-Debug and release tests, formatting and lints of `tickora-solver`, and the Python tests of the three tools above. For step 4: the same crate checks and `test_port_box3d.py`; of the wrong changes, only the 15 named `lower half`, all caught. The full workspace tests were not run for the review fixes. For step 5: the same crate checks in debug and release, `test_port_box3d.py`, and the 9 wrong changes named `upper half`, all caught. For step 6: the same crate checks in debug and release with the same bits, `test_port_box3d.py`, and the 15 wrong changes named `joint kinds`, all caught. The full workspace tests and the 69 older wrong changes were not run. For the fixes to steps 4 to 6: the same crate checks in debug and release, `port_box3d.py check`, `test_port_box3d.py`, and the 9 wrong changes named `steps 4 to 6 fixes`; the older wrong changes and the full workspace tests were not run.
+After steps 7 to 17 were joined: all tests of `tickora-solver` in debug (629 pass, 1 ignored) and release (627 pass, 1 ignored), clippy with `-D warnings` for all targets in debug, formatting, `port_box3d.py check` (0 problems) and `test_port_box3d.py` (25 tests). Of the 357 wrong changes, only the 6 named `join of steps 7 to 17` and `step 13 separations are kept after a move` were run after the join. The last run of the others was in their own lanes.
+
+Not run after the join: the other wrong changes, the full workspace tests, Linux, frame time.
 
 ## Checked on Linux
 
-`tools/build/linux-check.sh` ran in WSL at `2850d54dae9cb07717696b725bbbbe35b79b4bf9`, after the fixes to steps 4 to 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. This covers the code of steps 1 to 6 as it stands. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
+`tools/build/linux-check.sh` ran in WSL at `2850d54dae9cb07717696b725bbbbe35b79b4bf9`, after the fixes to steps 4 to 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. Steps 7 to 17 have not run on Linux. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
 
 ## Commands
 
 - Tests: `CARGO_TARGET_DIR=C:/Projects/Tickora/target/solver bash tools/build/gnu-env.sh cargo test -j 2 -p tickora-solver --offline`
 - Tables: `python -I tools/port_box3d/port_box3d.py check`
-- Wrong changes, about 10 to 15 minutes, resumes when run again: `bash tools/build/gnu-env.sh C:/Projects/Tickora/.venv/Scripts/python.exe -I tools/mutation_check/mutation_check.py crates/tickora-solver --copy C:/Projects/Tickora/target/mutation_check`
+- Wrong changes, resumes when run again, `--only <text>` for some of them: `bash tools/build/gnu-env.sh C:/Projects/Tickora/.venv/Scripts/python.exe -I tools/mutation_check/mutation_check.py crates/tickora-solver --copy C:/Projects/Tickora/target/mutation_check`
 
 ## Next step
 
-Steps 7 to 17 of `docs/design/physics.md` can now run in parallel (group A). Each owns the files in its row.
-
-First action of each: take its module's rows in `ported/`, lay every function beside the C, correct it and set its status. Step 10 begins with the least inertia in `body/mass.rs` (`update_inverse_inertia`), step 15 with `joint/revolute.rs`, and both should read "Step 6" above. Step 7 starts with `shape_distance`, in the order of "Review of steps 4 to 6". Any step that changes the arithmetic renews the numbers in `every_build_gives_the_same_bits` (`tests/upper_half.rs`) and `every_build_swings_a_hinge_to_the_same_bits` (`tests/joints.rs`). When agents work in parallel, those two tests are renewed by whoever merges.
+Step 18: `manifold/` except the triangle files, from `convex_manifold.c`. First action: lay `collide_spheres` in `manifold/spheres.rs` beside `b3CollideSpheres`, add the points before touching with the compare in 128 bits, and take the `#[ignore]` off in `tests/contact.rs`. Then the other round pairs, then `sat.rs`; `simplify_hull_2d`, which it calls, now keeps the outermost points. It ends with the first check of the port: count the rows of steps 7, 8 and 18 again and put the result to Felipe.
