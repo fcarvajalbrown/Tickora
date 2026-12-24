@@ -153,7 +153,7 @@
     {"at":3140,"entity":{"generation":0,"index":3},"field":"crank.turning","value":{"eq":false}},
     {"at":3140,"entity":{"generation":0,"index":3},"field":"hoist.travelled","value":{"eq":66}},
     {"at":2976,"audio":[2880,2976],"sound":"crank","starts":{"eq":2}},
-    {"at":2910,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"investigate"}},
+    {"at":3080,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"investigate"}},
     {"at":10484,"entity":{"generation":0,"index":3},"field":"hoist.called","value":{"eq":false}},
     {"at":10484,"entity":{"generation":0,"index":3},"field":"hoist.travelled","value":{"eq":720}},
     {"at":10484,"entity":{"generation":0,"index":2},"field":"generator.fuel","value":{"eq":0}},

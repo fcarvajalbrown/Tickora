@@ -564,7 +564,7 @@ fn write_crank() {
             field(second, 3, "crank.turning", json!(false)),
             field(second, 3, "hoist.travelled", pulls),
             heard(first.0, first.0 + 96, sounds::CRANK, 2),
-            field(first.0 + 30, 1, "monster.mode", json!("investigate")),
+            field(first.1, 1, "monster.mode", json!("investigate")),
             field(end, 3, "hoist.called", json!(false)),
             field(end, 3, "hoist.travelled", json!(CAGE_TICKS)),
             field(end, 2, "generator.fuel", json!(0)),
