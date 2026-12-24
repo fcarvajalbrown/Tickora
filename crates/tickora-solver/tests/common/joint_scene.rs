@@ -1,0 +1,66 @@
+#![allow(dead_code)]
+
+use tickora_solver::body::{
+    body_disable, body_enable, body_get_contact_capacity, body_get_joints,
+    body_set_angular_velocity, body_set_awake, body_set_linear_velocity, body_set_motion_locks,
+    body_set_transform, body_set_type,
+};
+use tickora_solver::events::JointEvent;
+use tickora_solver::id::{BodyId, JointId};
+use tickora_solver::math_functions::{Pos, Quat, Vec3};
+use tickora_solver::types::{BodyType, MotionLocks};
+use tickora_solver::world::{World, world_enable_warm_starting, world_get_joint_events};
+
+pub fn contacts_of(world: &World, body: BodyId) -> i32 {
+    body_get_contact_capacity(world, body)
+}
+
+pub fn joints_of(world: &World, body: BodyId) -> Vec<JointId> {
+    body_get_joints(world, body, 8)
+}
+
+pub fn joint_events(world: &World) -> &[JointEvent] {
+    world_get_joint_events(world)
+}
+
+pub fn give_speed(world: &mut World, body: BodyId, speed: Vec3) {
+    body_set_linear_velocity(world, body, speed);
+}
+
+pub fn give_turn(world: &mut World, body: BodyId, turning: Vec3) {
+    body_set_angular_velocity(world, body, turning);
+}
+
+pub fn put_at(world: &mut World, body: BodyId, place: Pos, turn: Quat) {
+    body_set_transform(world, body, place, turn);
+}
+
+pub fn put_to_sleep(world: &mut World, body: BodyId) {
+    body_set_awake(world, body, false);
+}
+
+pub fn turn_into(world: &mut World, body: BodyId, type_: BodyType) {
+    body_set_type(world, body, type_);
+}
+
+pub fn switch_off(world: &mut World, body: BodyId) {
+    body_disable(world, body);
+}
+
+pub fn switch_on(world: &mut World, body: BodyId) {
+    body_enable(world, body);
+}
+
+pub fn stop_from_turning(world: &mut World, body: BodyId) {
+    let locks = MotionLocks {
+        angular_x: true,
+        angular_y: true,
+        angular_z: true,
+        ..MotionLocks::default()
+    };
+    body_set_motion_locks(world, body, locks);
+}
+
+pub fn forget_pushes_every_tick(world: &mut World) {
+    world_enable_warm_starting(world, false);
+}
