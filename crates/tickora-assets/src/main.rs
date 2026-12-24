@@ -32,7 +32,10 @@ fn write(folder: &Path, file: &Path) -> Result<(), String> {
     let source = Folder::open(folder).map_err(|e| e.to_string())?;
     let built = pack::build(&source).map_err(|e| e.to_string())?;
     for path in &built.unlisted {
-        eprintln!("tickora-pack: warning: {path} is in no manifest and was left out");
+        eprintln!("tickora-pack: warning: {path} is not used and was left out");
+    }
+    for warning in built.set.warnings() {
+        eprintln!("tickora-pack: warning: {warning}");
     }
     let pack = Pack::parse(built.bytes.clone()).map_err(|e| e.to_string())?;
     if AssetSet::load(&pack).map_err(|e| e.to_string())? != built.set {

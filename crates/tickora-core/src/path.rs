@@ -48,6 +48,32 @@ impl AssetPath {
         name.rsplit_once('.').map_or(name, |(stem, _)| stem)
     }
 
+    pub fn ending(&self) -> Option<String> {
+        let (_, ending) = self.file_name().rsplit_once('.')?;
+        Some(ending.to_ascii_lowercase())
+    }
+
+    pub fn has_ending(&self, endings: &[&str]) -> bool {
+        self.ending()
+            .is_some_and(|ending| endings.contains(&ending.as_str()))
+    }
+
+    pub fn linked(&self, text: &str) -> Result<AssetPath, String> {
+        let mut parts: Vec<&str> = self.folder().split('/').filter(|p| !p.is_empty()).collect();
+        for part in text.split('/') {
+            match part {
+                "." => {}
+                ".." => {
+                    parts
+                        .pop()
+                        .ok_or_else(|| format!("{text:?} leaves the asset folder"))?;
+                }
+                part => parts.push(part),
+            }
+        }
+        AssetPath::new(&parts.join("/"))
+    }
+
     pub fn beside(&self, text: &str) -> Result<AssetPath, String> {
         AssetPath::new(text)?;
         match self.folder() {
@@ -84,6 +110,29 @@ mod tests {
         assert_eq!(path.beside("b.wav").unwrap().as_str(), "audio/b.wav");
         assert_eq!(AssetPath::new("manifest.json").unwrap().folder(), "");
         assert!(AssetPath::new("command.png").is_ok());
+    }
+
+    #[test]
+    fn a_link_inside_a_model_may_climb_but_not_leave_the_folder() {
+        let model = AssetPath::new("meshes/lamp/lamp.GLTF").unwrap();
+        for (link, found) in [
+            ("lamp.bin", "meshes/lamp/lamp.bin"),
+            ("./a/b.png", "meshes/lamp/a/b.png"),
+            ("../../textures/b.png", "textures/b.png"),
+        ] {
+            assert_eq!(model.linked(link).unwrap().as_str(), found);
+        }
+        for bad in [
+            "../../../secret.png",
+            "/etc/passwd",
+            "C:/a.png",
+            "",
+            "a\\b.png",
+        ] {
+            assert!(model.linked(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(model.ending().as_deref(), Some("gltf"));
+        assert!(model.has_ending(&["glb", "gltf"]) && !model.has_ending(&["glb"]));
     }
 
     #[test]

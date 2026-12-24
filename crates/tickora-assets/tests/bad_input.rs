@@ -149,8 +149,6 @@ fn a_missing_file_is_named_with_the_file_that_asked_for_it() {
             "textures/stone.png",
             &["textures/stone.png", "named by textures/materials.json"],
         ),
-        ("textures/materials.json", &["textures/materials.json"]),
-        ("audio/manifest.json", &["audio/manifest.json"]),
         (
             "audio/hit.wav",
             &["audio/hit.wav", "named by audio/manifest.json"],
@@ -198,7 +196,11 @@ fn a_file_of_another_kind_is_refused() {
         ("textures/stone.png", "audio/hit.wav", "is not a PNG"),
         ("normals/stone.png", "meshes/cube.glb", "is not a PNG"),
         ("gobos/blink_1.png", "layout.csv", "is not a PNG"),
-        ("audio/hit.wav", "textures/stone.png", "not a RIFF/WAVE"),
+        (
+            "audio/hit.wav",
+            "textures/stone.png",
+            "is not a WAV, OGG Vorbis, MP3 or FLAC",
+        ),
         ("manifest.json", "meshes/cube.glb", "is not valid JSON"),
         ("layout.csv", "audio/hit.wav", "is not UTF-8"),
     ];
@@ -413,4 +415,152 @@ fn a_link_out_of_the_folder_is_refused() {
     assert!(error.to_string().contains("link that leaves"), "{error}");
     fs::remove_dir_all(&root).unwrap();
     fs::remove_file(&outside).unwrap();
+}
+
+type Edit = fn(&mut Files);
+
+fn forgiven(name: &str, edit: impl FnOnce(&mut Files)) -> AssetSet {
+    let mut files = whole();
+    edit(&mut files);
+    let root = on_disk(name, &files);
+    let set = AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+    set
+}
+
+fn told(notes: &[AssetError], words: &[&str]) {
+    let found = notes.iter().map(ToString::to_string);
+    let found: Vec<String> = found.collect();
+    let all = |note: &String| words.iter().all(|word| note.contains(word));
+    assert!(found.iter().any(all), "{words:?}: {found:?}");
+}
+
+#[test]
+fn one_bad_file_never_takes_the_others_down() {
+    let bad: [(&str, &str, Edit); 9] = [
+        ("manifest.json", "is not valid JSON", |files| {
+            files.insert(path("manifest.json"), b"{".to_vec());
+        }),
+        ("meshes/cube.glb", "is not a GLB", |files| {
+            files.insert(path("meshes/cube.glb"), b"nonsense".to_vec());
+        }),
+        ("meshes/new.glb", "is not a GLB", |files| {
+            files.insert(path("meshes/new.glb"), b"nonsense".to_vec());
+        }),
+        ("textures/stone.png", "is not a PNG", |files| {
+            files.insert(path("textures/stone.png"), b"nonsense".to_vec());
+        }),
+        ("textures/materials.json", "is not valid JSON", |files| {
+            files.insert(path("textures/materials.json"), b"{".to_vec());
+        }),
+        ("normals/stone.png", "is not a PNG", |files| {
+            files.insert(path("normals/stone.png"), b"nonsense".to_vec());
+        }),
+        ("gobos/blink_1.png", "is not a PNG", |files| {
+            files.insert(path("gobos/blink_1.png"), b"nonsense".to_vec());
+        }),
+        ("audio/hit.wav", "is not a WAV", |files| {
+            files.insert(path("audio/hit.wav"), b"nonsense".to_vec());
+        }),
+        ("audio/hit.wav", "does not exist", |files| {
+            files.remove(&path("audio/hit.wav"));
+        }),
+    ];
+    for (at, (file, reason, edit)) in bad.into_iter().enumerate() {
+        let set = forgiven(&format!("forgiven-{at}"), edit);
+        assert_eq!(set.faults.len(), 1, "{file}: {:?}", set.faults);
+        told(&set.faults, &[file, reason]);
+        assert!(set.mesh("cube").is_ok(), "{file}");
+        let cube = AssetPath::new("meshes/cube.glb").unwrap();
+        assert!(set.mesh_in(&cube).is_ok(), "{file}");
+        assert!(set.texture("stone").is_ok(), "{file}");
+        let sound = set.sound_source("hit", Pick::default()).unwrap();
+        assert!(sound.pcm(0).is_some_and(|(samples, _)| !samples.is_empty()));
+        let is_stand_in = set.mesh("cube").unwrap().name == "placeholder";
+        assert_eq!(is_stand_in, file == "meshes/cube.glb", "{file}");
+    }
+}
+
+#[test]
+fn a_whole_folder_loads_the_same_whether_forgiving_or_strict() {
+    let root = on_disk("same", &whole());
+    let strict = AssetSet::from_folder(&root).unwrap();
+    assert_eq!(
+        strict,
+        AssetSet::load_what_works(&Folder::open(&root).unwrap())
+    );
+    assert_eq!(strict.warnings().count(), 0);
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn files_that_no_list_names_are_found_in_folders_and_packs() {
+    let mut files = whole();
+    let cube = files[&path("meshes/cube.glb")].clone();
+    let stone = files[&path("textures/stone.png")].clone();
+    let hit = files[&path("audio/hit.wav")].clone();
+    for table in [
+        "manifest.json",
+        "textures/materials.json",
+        "audio/manifest.json",
+    ] {
+        files.remove(&path(table));
+    }
+    for (file, bytes) in [
+        ("meshes/lamps/Old Lamp (1).GLB", &cube),
+        ("meshes/a/scene.glb", &cube),
+        ("meshes/b/scene.glb", &cube),
+        ("textures/wood.png", &stone),
+        ("audio/music/theme.wav", &hit),
+        ("audio/step_1.wav", &hit),
+        ("audio/step_2.wav", &hit),
+    ] {
+        files.insert(path(file), bytes.clone());
+    }
+    let root = on_disk("found", &files);
+    let set = AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    fs::remove_dir_all(&root).unwrap();
+    assert_eq!(set.warnings().collect::<Vec<_>>(), Vec::<String>::new());
+    let names: Vec<&str> = set.meshes.keys().map(String::as_str).collect();
+    assert_eq!(names, ["Old Lamp (1)", "b/scene", "cube", "scene"]);
+    let lamp = AssetPath::new("meshes/lamps/Old Lamp (1).GLB").unwrap();
+    assert_eq!(set.mesh_in(&lamp).unwrap().triangle_count(), 12);
+    assert!(set.texture("wood").is_ok() && set.texture("stone").is_ok());
+    assert_eq!(set.recordings("theme").unwrap().len(), 1);
+    assert_eq!(set.recordings("step").unwrap().len(), 2);
+    files.insert(path("manifest.json"), b"{}".to_vec());
+    assert_eq!(from_pack(&files).unwrap(), set);
+}
+
+#[test]
+fn a_file_saved_in_another_format_takes_the_place_of_the_listed_one() {
+    let set = forgiven("instead", |files| {
+        files.remove(&path("audio/hit.wav"));
+        let flac = include_bytes!("../../tickora-audio/tests/files/two_tones.flac");
+        files.insert(path("audio/hit.flac"), flac.to_vec());
+    });
+    told(&set.dropped, &["audio/hit.wav", "audio/hit.flac is used"]);
+    assert!(set.faults.is_empty() && set.sounds.len() == 1);
+    let sound = set.sound_source("hit", Pick::default()).unwrap();
+    assert!(matches!(
+        sound,
+        tickora_audio::Source::Stereo { rate: 48_000, .. }
+    ));
+}
+
+#[test]
+fn a_model_of_a_kind_that_is_not_read_is_named_with_the_way_out() {
+    let set = forgiven("unread", |files| {
+        files.insert(path("meshes/chair.fbx"), b"Kaydara".to_vec());
+        files.insert(path("audio/song.m4a"), b"ftyp".to_vec());
+    });
+    told(&set.dropped, &["meshes/chair.fbx", "save it as GLB"]);
+    told(&set.dropped, &["audio/song.m4a", "MP3 or FLAC"]);
+}
+
+#[test]
+fn a_changed_model_is_used_even_when_the_list_describes_the_old_one() {
+    let set = forgiven("changed", |files| manifest("12}", "13}")(files));
+    told(&set.dropped, &["meshes/cube.glb", "lists 13"]);
+    assert_eq!(set.mesh("cube").unwrap().triangle_count(), 12);
 }

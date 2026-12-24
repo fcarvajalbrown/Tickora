@@ -264,12 +264,15 @@ fn the_window_cache_holds_the_normal_map_with_the_sampling_it_was_built_for() {
 }
 
 #[test]
-fn a_normal_map_outside_the_file_or_in_another_format_is_refused() {
+fn a_normal_map_that_is_no_picture_is_refused_and_a_wrong_label_does_not_matter() {
     let png = ridge(Slope::AcrossU).to_png().unwrap();
     let good = glb(PLAIN, &png);
     let mut wrong = good.clone();
     let at = wrong.windows(9).position(|w| w == b"image/png").unwrap();
     wrong[at..at + 9].copy_from_slice(b"image/jpg");
-    assert!(Mesh::from_glb("wall", &wrong).is_err());
+    assert_eq!(
+        Mesh::from_glb("wall", &wrong),
+        Mesh::from_glb("wall", &good)
+    );
     assert!(Mesh::from_glb("wall", &glb(PLAIN, b"not a png")).is_err());
 }

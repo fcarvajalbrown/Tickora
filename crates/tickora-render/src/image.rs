@@ -1,4 +1,44 @@
 use tickora_core::hash::StateHasher;
+use zune_core::bytestream::ZCursor;
+use zune_core::colorspace::ColorSpace;
+use zune_core::options::DecoderOptions;
+use zune_jpeg::JpegDecoder;
+
+use crate::texture::{Content, mip_chain};
+
+pub const MAX_SOURCE_SIZE: u32 = 8192;
+const PNG_SIGNATURE: [u8; 8] = *b"\x89PNG\r\n\x1a\n";
+const JPEG_SIGNATURE: [u8; 3] = [0xFF, 0xD8, 0xFF];
+const PNG_SIZE_AT: usize = 16;
+
+fn jpeg(bytes: &[u8]) -> JpegDecoder<ZCursor<&[u8]>> {
+    let options = DecoderOptions::default()
+        .jpeg_set_out_colorspace(ColorSpace::RGBA)
+        .set_max_width(MAX_SOURCE_SIZE as usize)
+        .set_max_height(MAX_SOURCE_SIZE as usize);
+    JpegDecoder::new_with_options(ZCursor::new(bytes), options)
+}
+
+fn size_of(bytes: &[u8]) -> Result<[u32; 2], String> {
+    if bytes.starts_with(&PNG_SIGNATURE) {
+        let side = |at: usize| {
+            bytes
+                .get(at..at + 4)
+                .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+                .ok_or("ends before its PNG size")
+        };
+        return Ok([side(PNG_SIZE_AT)?, side(PNG_SIZE_AT + 4)?]);
+    }
+    if !bytes.starts_with(&JPEG_SIGNATURE) {
+        return Err("is not a PNG or JPEG".to_string());
+    }
+    let mut decoder = jpeg(bytes);
+    decoder
+        .decode_headers()
+        .map_err(|e| format!("cannot be decoded: {e}"))?;
+    let (width, height) = decoder.dimensions().ok_or("the JPEG has no size")?;
+    Ok([width as u32, height as u32])
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Image {
@@ -54,9 +94,42 @@ impl Image {
         Ok(out)
     }
 
+    pub fn from_jpeg(bytes: &[u8]) -> Result<Self, String> {
+        let mut decoder = jpeg(bytes);
+        let pixels = decoder.decode().map_err(|e| e.to_string())?;
+        let (width, height) = decoder.dimensions().ok_or("the JPEG has no size")?;
+        Image::new(width as u32, height as u32, pixels)
+    }
+
+    pub fn read(bytes: &[u8]) -> Result<Self, String> {
+        let [width, height] = size_of(bytes)?;
+        if width == 0 || height == 0 || width.max(height) > MAX_SOURCE_SIZE {
+            return Err(format!(
+                "is {width}x{height}, sides must be from 1 to {MAX_SOURCE_SIZE} pixels"
+            ));
+        }
+        let read = if bytes.starts_with(&PNG_SIGNATURE) {
+            Image::from_png(bytes)
+        } else {
+            Image::from_jpeg(bytes)
+        };
+        read.map_err(|e| format!("cannot be decoded: {e}"))
+    }
+
+    pub fn fitted(self, content: Content) -> Image {
+        if self.width.max(self.height) <= crate::MAX_SIZE {
+            return self;
+        }
+        let fits = |level: &Image| level.width.max(level.height) <= crate::MAX_SIZE;
+        mip_chain(&self, content)
+            .into_iter()
+            .find(fits)
+            .unwrap_or(self)
+    }
+
     pub fn from_png(bytes: &[u8]) -> Result<Self, String> {
         let mut decoder = png::Decoder::new(std::io::Cursor::new(bytes));
-        decoder.set_transformations(png::Transformations::EXPAND);
+        decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
         let mut reader = decoder.read_info().map_err(|e| e.to_string())?;
         let size = reader
             .output_buffer_size()
@@ -70,10 +143,16 @@ impl Image {
                 .chunks(3)
                 .flat_map(|rgb| [rgb[0], rgb[1], rgb[2], 255])
                 .collect(),
+            (png::ColorType::Grayscale, png::BitDepth::Eight) => buffer
+                .iter()
+                .flat_map(|grey| [*grey, *grey, *grey, 255])
+                .collect(),
+            (png::ColorType::GrayscaleAlpha, png::BitDepth::Eight) => buffer
+                .chunks(2)
+                .flat_map(|pair| [pair[0], pair[0], pair[0], pair[1]])
+                .collect(),
             (color, depth) => {
-                return Err(format!(
-                    "PNG must be 8-bit RGB or RGBA, found {color:?} at {depth:?}"
-                ));
+                return Err(format!("a PNG of {color:?} at {depth:?} is not read"));
             }
         };
         Image::new(frame.width, frame.height, pixels)

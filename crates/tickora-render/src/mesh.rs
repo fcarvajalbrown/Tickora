@@ -2,10 +2,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use gltf::buffer::Source;
-use gltf::mesh::Mode;
-
 use crate::image::Image;
+use crate::import::import;
 
 pub const CENTIMETRES_PER_METRE: f32 = 100.0;
 
@@ -45,38 +43,15 @@ impl Mesh {
     }
 
     pub fn from_glb(name: &str, bytes: &[u8]) -> Result<Mesh, String> {
-        let gltf = gltf::Gltf::from_slice(bytes).map_err(|e| format!("not a readable GLB: {e}"))?;
-        if gltf.buffers().len() > 1 {
-            return Err("more than one buffer is not supported".to_string());
+        let nowhere = |file: &str| Err(format!("{file:?} is another file"));
+        let imported = import(name, bytes, &nowhere)?;
+        if !imported.pictures.is_empty() {
+            return Err("holds its own colour pictures; read it with import".to_string());
         }
-        if let Some(Source::Uri(uri)) = gltf.buffers().next().map(|buffer| buffer.source()) {
-            return Err(format!("external buffer {uri:?} is not supported"));
+        match imported.faults.into_iter().chain(imported.dropped).next() {
+            Some(reason) => Err(reason),
+            None => Ok(imported.mesh),
         }
-        let blob = gltf.blob.as_deref();
-        let scene = gltf
-            .default_scene()
-            .or_else(|| gltf.scenes().next())
-            .ok_or("the file has no scene")?;
-        let mut primitives = Vec::new();
-        let mut stack: Vec<(gltf::Node, [[f32; 4]; 4])> =
-            scene.nodes().map(|node| (node, IDENTITY)).collect();
-        while let Some((node, parent)) = stack.pop() {
-            let transform = multiply(&parent, &node.transform().matrix());
-            if node.skin().is_some() {
-                return Err("skinned meshes are not supported".to_string());
-            }
-            if let Some(mesh) = node.mesh() {
-                for primitive in mesh.primitives() {
-                    primitives.push(read_primitive(&primitive, blob, &transform)?);
-                }
-            }
-            stack.extend(node.children().map(|child| (child, transform)));
-        }
-        primitives.sort_by(|a, b| a.material.cmp(&b.material));
-        Ok(Mesh {
-            name: name.to_string(),
-            primitives,
-        })
     }
 
     pub fn bounds(&self) -> Option<([f32; 3], [f32; 3])> {
@@ -95,146 +70,12 @@ impl Mesh {
     }
 }
 
-const IDENTITY: [[f32; 4]; 4] = [
-    [1.0, 0.0, 0.0, 0.0],
-    [0.0, 1.0, 0.0, 0.0],
-    [0.0, 0.0, 1.0, 0.0],
-    [0.0, 0.0, 0.0, 1.0],
-];
-
-fn multiply(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
-    let mut out = [[0.0; 4]; 4];
-    for (column, out_column) in out.iter_mut().enumerate() {
-        for (row, cell) in out_column.iter_mut().enumerate() {
-            *cell = (0..4).map(|k| a[k][row] * b[column][k]).sum();
-        }
-    }
-    out
-}
-
-fn transform_point(m: &[[f32; 4]; 4], p: [f32; 3]) -> [f32; 3] {
-    [0, 1, 2].map(|row| m[0][row] * p[0] + m[1][row] * p[1] + m[2][row] * p[2] + m[3][row])
-}
-
-fn transform_normal(m: &[[f32; 4]; 4], n: [f32; 3]) -> [f32; 3] {
-    let moved = [0, 1, 2].map(|row| m[0][row] * n[0] + m[1][row] * n[1] + m[2][row] * n[2]);
-    let length = moved.iter().map(|v| v * v).sum::<f32>().sqrt();
-    if length > 0.0 {
-        moved.map(|v| v / length)
-    } else {
-        moved
-    }
-}
-
 pub fn gltf_to_unreal(point: [f32; 3]) -> [f32; 3] {
     [point[0], point[2], point[1]].map(|v| v * CENTIMETRES_PER_METRE)
 }
 
-fn gltf_direction_to_unreal(direction: [f32; 3]) -> [f32; 3] {
+pub(crate) fn gltf_direction_to_unreal(direction: [f32; 3]) -> [f32; 3] {
     [direction[0], direction[2], direction[1]]
-}
-
-fn read_primitive(
-    primitive: &gltf::Primitive,
-    blob: Option<&[u8]>,
-    transform: &[[f32; 4]; 4],
-) -> Result<Primitive, String> {
-    let material = primitive.material();
-    let label = material.name().unwrap_or("unnamed").to_string();
-    if primitive.mode() != Mode::Triangles {
-        return Err(format!(
-            "primitive {label:?}: mode {:?} is not supported, only triangles",
-            primitive.mode()
-        ));
-    }
-    if primitive.morph_targets().next().is_some() {
-        return Err(format!(
-            "primitive {label:?}: morph targets are not supported"
-        ));
-    }
-    if primitive
-        .attributes()
-        .any(|(_, accessor)| accessor.sparse().is_some())
-    {
-        return Err(format!(
-            "primitive {label:?}: sparse accessors are not supported"
-        ));
-    }
-    let reader = primitive.reader(|_| blob);
-    let positions: Vec<[f32; 3]> = reader
-        .read_positions()
-        .ok_or_else(|| format!("primitive {label:?} has no POSITION"))?
-        .map(|p| gltf_to_unreal(transform_point(transform, p)))
-        .collect();
-    let normals: Vec<[f32; 3]> = reader
-        .read_normals()
-        .ok_or_else(|| format!("primitive {label:?} has no NORMAL"))?
-        .map(|n| gltf_direction_to_unreal(transform_normal(transform, n)))
-        .collect();
-    let uvs: Vec<[f32; 2]> = match reader.read_tex_coords(0) {
-        Some(coords) => coords.into_f32().collect(),
-        None => vec![[0.0, 0.0]; positions.len()],
-    };
-    let mut indices: Vec<u32> = match reader.read_indices() {
-        Some(indices) => indices.into_u32().collect(),
-        None => (0..positions.len() as u32).collect(),
-    };
-    if normals.len() != positions.len() || uvs.len() != positions.len() {
-        return Err(format!("primitive {label:?}: attribute counts differ"));
-    }
-    if !indices.len().is_multiple_of(3) || indices.iter().any(|&i| i as usize >= positions.len()) {
-        return Err(format!(
-            "primitive {label:?}: indices are not whole triangles"
-        ));
-    }
-    for triangle in indices.chunks_mut(3) {
-        triangle.swap(1, 2);
-    }
-    let normal_map = match material.normal_texture() {
-        Some(texture) => {
-            if texture.tex_coord() != 0 {
-                return Err(format!(
-                    "primitive {label:?}: the normal map must use TEXCOORD_0"
-                ));
-            }
-            Some(NormalMap {
-                image: normal_image(texture.texture().source().source(), blob)
-                    .map_err(|e| format!("primitive {label:?}: normal map {e}"))?,
-                scale: texture.scale(),
-                tangents: vertex_tangents(&positions, &normals, &uvs, &indices),
-            })
-        }
-        None => None,
-    };
-    Ok(Primitive {
-        material: label,
-        base_color: material.pbr_metallic_roughness().base_color_factor(),
-        positions,
-        normals,
-        uvs,
-        indices,
-        normal_map,
-    })
-}
-
-fn normal_image(
-    source: gltf::image::Source<'_>,
-    blob: Option<&[u8]>,
-) -> Result<Arc<Image>, String> {
-    let gltf::image::Source::View { view, mime_type } = source else {
-        return Err("must be embedded in the file".to_string());
-    };
-    if mime_type != "image/png" {
-        return Err(format!("is {mime_type}, only image/png is supported"));
-    }
-    let bytes = blob
-        .and_then(|blob| blob.get(view.offset()..view.offset() + view.length()))
-        .ok_or("lies outside the buffer")?;
-    let image = Image::from_png(bytes)?;
-    if image.width.max(image.height) > crate::MAX_SIZE {
-        return Err(format!("is larger than {} pixels", crate::MAX_SIZE));
-    }
-    Ok(Arc::new(image))
 }
 
 pub fn vertex_tangents(

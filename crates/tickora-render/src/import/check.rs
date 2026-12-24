@@ -1,35 +1,38 @@
 use serde_json::Value;
-use tickora_render::Mesh;
-
-use crate::image;
 
 const HEADER_BYTES: usize = 12;
 const CHUNK_HEADER_BYTES: usize = 8;
+const BYTE: u64 = 5121;
+const SHORT: u64 = 5123;
+const WORD: u64 = 5125;
 const FLOAT: u64 = 5126;
-const UV_COMPONENTS: [u64; 3] = [5121, 5123, FLOAT];
-const INDEX_COMPONENTS: [u64; 3] = [5121, 5123, 5125];
+const NORMALIZED: [u64; 3] = [BYTE, SHORT, FLOAT];
+const INDICES: [u64; 3] = [BYTE, SHORT, WORD];
+const JOINTS: [u64; 2] = [BYTE, SHORT];
+const UNPACKED_BY_NOBODY: [&str; 5] = [
+    "KHR_draco_mesh_compression",
+    "EXT_meshopt_compression",
+    "KHR_meshopt_compression",
+    "KHR_mesh_quantization",
+    "KHR_gaussian_splatting",
+];
 
-pub fn read(name: &str, bytes: &[u8]) -> Result<Mesh, String> {
-    check(bytes)?;
-    let mesh = Mesh::from_glb(name, bytes)?;
-    let finite = mesh.primitives.iter().all(|primitive| {
-        let points = primitive.positions.iter().chain(&primitive.normals);
-        points.flatten().all(|value| value.is_finite())
-            && primitive
-                .uvs
-                .iter()
-                .flatten()
-                .all(|value| value.is_finite())
-    });
-    if !finite {
-        return Err("holds a coordinate that is not a finite number".to_string());
-    }
-    Ok(mesh)
+pub struct Parts<'a> {
+    pub json: &'a [u8],
+    pub blob: Option<&'a [u8]>,
 }
 
-fn check(bytes: &[u8]) -> Result<(), String> {
+pub fn split(bytes: &[u8]) -> Result<Parts<'_>, String> {
     if !bytes.starts_with(b"glTF") {
-        return Err("is not a GLB".to_string());
+        let text = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+        let start = text.iter().find(|byte| !byte.is_ascii_whitespace());
+        if start != Some(&b'{') {
+            return Err("is not a GLB or glTF model".to_string());
+        }
+        return Ok(Parts {
+            json: text,
+            blob: None,
+        });
     }
     let declared = word(bytes, 8)?;
     if declared != bytes.len() {
@@ -40,18 +43,45 @@ fn check(bytes: &[u8]) -> Result<(), String> {
     }
     let (json, rest) = chunk(&bytes[HEADER_BYTES..], b"JSON")?;
     let blob = match rest {
-        [] => &[][..],
-        _ => chunk(rest, b"BIN\0")?.0,
+        [] => None,
+        _ => Some(chunk(rest, b"BIN\0")?.0),
     };
+    Ok(Parts { json, blob })
+}
+
+pub fn document(json: &[u8]) -> Result<Value, String> {
     let document: Value =
         serde_json::from_slice(json).map_err(|e| format!("has broken JSON: {e}"))?;
-    let glb = Glb {
-        document: &document,
-        blob,
-    };
-    glb.check_tree()?;
-    glb.check_primitives()?;
-    glb.check_images()
+    let version = document["asset"]["version"].as_str().unwrap_or("unknown");
+    if !version.starts_with("2.") {
+        return Err(format!("is glTF version {version}; only version 2 is read"));
+    }
+    let packed = items(&document, "extensionsRequired")
+        .iter()
+        .filter_map(Value::as_str)
+        .find(|name| UNPACKED_BY_NOBODY.contains(name));
+    match packed {
+        Some(name) => Err(format!(
+            "is compressed with {name}, which is not read; export it again without compression"
+        )),
+        None => Ok(document),
+    }
+}
+
+pub fn check(document: &Value, buffers: &[Vec<u8>]) -> Result<(), String> {
+    let model = Model { document, buffers };
+    model.check_tree()?;
+    model.check_primitives()?;
+    model.check_skins()
+}
+
+pub fn view<'a>(
+    document: &'a Value,
+    buffers: &'a [Vec<u8>],
+    index: &Value,
+) -> Result<&'a [u8], String> {
+    let model = Model { document, buffers };
+    model.view(model.item("bufferViews", index)?)
 }
 
 fn word(bytes: &[u8], at: usize) -> Result<usize, String> {
@@ -71,17 +101,17 @@ fn chunk<'a>(bytes: &'a [u8], kind: &[u8; 4]) -> Result<(&'a [u8], &'a [u8]), St
         .ok_or_else(|| format!("ends inside its {} chunk", kind.escape_ascii()))
 }
 
-struct Glb<'a> {
+struct Model<'a> {
     document: &'a Value,
-    blob: &'a [u8],
+    buffers: &'a [Vec<u8>],
 }
 
-impl Glb<'_> {
-    fn list(&self, key: &str) -> &[Value] {
+impl<'a> Model<'a> {
+    fn list(&self, key: &str) -> &'a [Value] {
         items(self.document, key)
     }
 
-    fn item(&self, list: &str, index: &Value) -> Result<&Value, String> {
+    fn item(&self, list: &str, index: &Value) -> Result<&'a Value, String> {
         position(index)
             .and_then(|index| self.list(list).get(index))
             .ok_or_else(|| format!("points at entry {index} of {list}, which does not exist"))
@@ -119,16 +149,33 @@ impl Glb<'_> {
             .flat_map(|mesh| items(mesh, "primitives"))
         {
             let attributes = &primitive["attributes"];
-            for (accessor, shape, components) in [
+            let sets = (0..).map(|set| &attributes[format!("TEXCOORD_{set}")]);
+            let coordinates = sets
+                .take_while(|accessor| !accessor.is_null())
+                .map(|accessor| (accessor, "VEC2", &NORMALIZED[..]));
+            let named = [
                 (&attributes["POSITION"], "VEC3", &[FLOAT][..]),
                 (&attributes["NORMAL"], "VEC3", &[FLOAT][..]),
-                (&attributes["TEXCOORD_0"], "VEC2", &UV_COMPONENTS[..]),
-                (&primitive["indices"], "SCALAR", &INDEX_COMPONENTS[..]),
-            ] {
+                (&attributes["JOINTS_0"], "VEC4", &JOINTS[..]),
+                (&attributes["WEIGHTS_0"], "VEC4", &NORMALIZED[..]),
+                (&primitive["indices"], "SCALAR", &INDICES[..]),
+            ];
+            for (accessor, shape, components) in named.into_iter().chain(coordinates) {
                 if !accessor.is_null() {
                     self.check_accessor(accessor, shape, components)
                         .map_err(|e| format!("accessor {accessor} {e}"))?;
                 }
+            }
+        }
+        Ok(())
+    }
+
+    fn check_skins(&self) -> Result<(), String> {
+        for skin in self.list("skins") {
+            let matrices = &skin["inverseBindMatrices"];
+            if !matrices.is_null() {
+                self.check_accessor(matrices, "MAT4", &[FLOAT])
+                    .map_err(|e| format!("accessor {matrices} {e}"))?;
             }
         }
         Ok(())
@@ -166,32 +213,21 @@ impl Glb<'_> {
         }
     }
 
-    fn view(&self, view: &Value) -> Result<&[u8], String> {
+    fn view(&self, view: &Value) -> Result<&'a [u8], String> {
         let start = optional(view, "byteOffset", 0)?;
         let length = optional(view, "byteLength", 0)?;
         start
             .checked_add(length)
-            .and_then(|end| self.blob.get(start..end))
+            .and_then(|end| {
+                self.buffers
+                    .get(position(&view["buffer"])?)?
+                    .get(start..end)
+            })
             .ok_or_else(|| "has a buffer view past the end of the file".to_string())
-    }
-
-    fn check_images(&self) -> Result<(), String> {
-        for texture in self.list("textures") {
-            self.item("images", &texture["source"])?;
-        }
-        for (index, picture) in self.list("images").iter().enumerate() {
-            let embedded = picture["bufferView"].is_u64() && picture["mimeType"].is_string();
-            if !embedded {
-                return Err(format!("image {index} is not embedded"));
-            }
-            let view = self.item("bufferViews", &picture["bufferView"])?;
-            image::check(self.view(view)?).map_err(|e| format!("image {index} {e}"))?;
-        }
-        Ok(())
     }
 }
 
-fn items<'a>(value: &'a Value, key: &str) -> &'a [Value] {
+pub fn items<'a>(value: &'a Value, key: &str) -> &'a [Value] {
     value[key].as_array().map_or(&[], Vec::as_slice)
 }
 
@@ -208,6 +244,8 @@ fn optional(value: &Value, key: &str, default: usize) -> Result<usize, String> {
 
 fn shape_length(shape: &str) -> usize {
     match shape {
+        "MAT4" => 16,
+        "VEC4" => 4,
         "VEC3" => 3,
         "VEC2" => 2,
         _ => 1,
@@ -216,8 +254,8 @@ fn shape_length(shape: &str) -> usize {
 
 fn component_bytes(component: u64) -> usize {
     match component {
-        5121 => 1,
-        5123 => 2,
+        BYTE => 1,
+        SHORT => 2,
         _ => 4,
     }
 }
@@ -225,10 +263,15 @@ fn component_bytes(component: u64) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mesh::Mesh;
     use tickora_core::rng::Rng;
 
-    const CUBE: &[u8] = include_bytes!("../../../assets/gen/render_fixtures/meshes/cube.glb");
-    const NEEDLE: &[u8] = include_bytes!("../../../assets/gen/mine/meshes/generator_needle.glb");
+    const CUBE: &[u8] = include_bytes!("../../../../assets/gen/render_fixtures/meshes/cube.glb");
+    const NEEDLE: &[u8] = include_bytes!("../../../../assets/gen/mine/meshes/generator_needle.glb");
+
+    fn read(name: &str, bytes: &[u8]) -> Result<Mesh, String> {
+        Mesh::from_glb(name, bytes)
+    }
 
     fn edited(bytes: &[u8], edit: impl FnOnce(&mut Value)) -> Vec<u8> {
         let (json, rest) = chunk(&bytes[HEADER_BYTES..], b"JSON").unwrap();
@@ -247,9 +290,8 @@ mod tests {
     }
 
     #[test]
-    fn a_whole_file_reads_the_same_as_through_the_renderer() {
+    fn a_file_written_again_reads_the_same() {
         for bytes in [CUBE, NEEDLE] {
-            assert_eq!(read("x", bytes), Mesh::from_glb("x", bytes));
             assert_eq!(read("x", &edited(bytes, |_| {})), read("x", bytes));
         }
         let needle = read("needle", NEEDLE).unwrap();
@@ -266,7 +308,7 @@ mod tests {
     #[test]
     fn documents_that_would_loop_or_crash_the_reader_are_refused() {
         type Edit = fn(&mut Value);
-        let edits: [(&str, Edit); 12] = [
+        let edits: [(&str, Edit); 10] = [
             ("cycle", |d| d["nodes"][0]["children"] = [0].into()),
             ("two parents", |d| {
                 d["nodes"] = serde_json::json!([{"children": [1, 1]}, {}]);
@@ -285,12 +327,6 @@ mod tests {
             }),
             ("view", |d| {
                 d["bufferViews"][0]["byteLength"] = u64::MAX.into();
-            }),
-            ("bare image", |d| {
-                d["images"] = serde_json::json!([{"bufferView": 0}]);
-            }),
-            ("loose image", |d| {
-                d["images"] = serde_json::json!([{"uri": "../../secret.png"}]);
             }),
         ];
         for (name, edit) in edits {

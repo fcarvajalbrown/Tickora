@@ -6,12 +6,25 @@ use std::path::{Path, PathBuf};
 use crate::error::{AssetError, Problem};
 use crate::path::AssetPath;
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Found {
+    pub files: Vec<AssetPath>,
+    pub unusable: Vec<AssetError>,
+}
+
+pub(crate) fn is_below(file: &AssetPath, folder: &str) -> bool {
+    let rest = file.as_str().strip_prefix(folder);
+    rest.is_some_and(|rest| rest.starts_with('/'))
+}
+
 pub trait AssetSource {
     fn label(&self) -> String;
 
     fn read(&self, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError>;
 
     fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError>;
+
+    fn find(&self, folder: &str) -> Found;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +57,18 @@ impl AssetSource for Embedded {
         }
         files.sort();
         Ok(files)
+    }
+
+    fn find(&self, folder: &str) -> Found {
+        let paths = self.files.iter().map(|(path, _)| path);
+        let mut files: Vec<AssetPath> =
+            paths.filter_map(|path| AssetPath::new(path).ok()).collect();
+        files.retain(|file| is_below(file, folder));
+        files.sort();
+        Found {
+            files,
+            unusable: Vec::new(),
+        }
     }
 }
 
@@ -138,5 +163,36 @@ impl AssetSource for Folder {
         }
         files.sort();
         Ok(files)
+    }
+
+    fn find(&self, folder: &str) -> Found {
+        let mut found = Found::default();
+        let mut folders = vec![folder.to_string()];
+        while let Some(folder) = folders.pop() {
+            let entries = match fs::read_dir(self.root.join(&folder)) {
+                Ok(entries) => entries,
+                Err(e) if e.kind() == ErrorKind::NotFound => continue,
+                Err(e) => {
+                    found.unusable.push(io_error(&folder, &e));
+                    continue;
+                }
+            };
+            for entry in entries.flatten() {
+                let text = format!("{folder}/{}", entry.file_name().to_string_lossy());
+                if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                    folders.push(text);
+                    continue;
+                }
+                match AssetPath::new(&text) {
+                    Ok(path) => found.files.push(path),
+                    Err(e) => found
+                        .unusable
+                        .push(AssetError::new(&text, Problem::BadPath, e)),
+                }
+            }
+        }
+        found.files.sort();
+        found.unusable.sort_by(|a, b| a.file.cmp(&b.file));
+        found
     }
 }

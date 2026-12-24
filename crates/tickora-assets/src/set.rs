@@ -1,20 +1,25 @@
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::Arc;
 
-use tickora_audio::wav::{Recording, read_recording};
+use serde_json::Value;
+use tickora_audio::import::{self, ENDINGS as SOUND_ENDINGS};
+use tickora_audio::wav::{READ_SAMPLE_RATE, Recording};
 use tickora_audio::{Pick, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
+use tickora_render::texture::Content;
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
 use crate::error::{AssetError, Problem};
+use crate::image;
 use crate::json::{self, Node};
 use crate::layout::Layout;
 use crate::pack::Pack;
 use crate::path::AssetPath;
+use crate::placeholder::placeholder;
 use crate::source::{AssetSource, Folder};
-use crate::{glb, image};
 
 const MANIFEST: &str = "manifest.json";
 const TEXTURE_TABLE: &str = "textures/materials.json";
@@ -22,7 +27,14 @@ const SOUND_TABLE: &str = "audio/manifest.json";
 const LAYOUT: &str = "layout.csv";
 
 type MeshesByName = BTreeMap<String, Arc<Mesh>>;
-type NamesByFile = BTreeMap<AssetPath, String>;
+type Materials = BTreeMap<String, Material>;
+
+pub const MESH_ENDINGS: [&str; 2] = ["glb", "gltf"];
+const UNREAD_MESH_ENDINGS: [&str; 9] = [
+    "fbx", "obj", "blend", "dae", "stl", "usdz", "usd", "3ds", "ply",
+];
+const UNREAD_SOUND_ENDINGS: [&str; 7] = ["m4a", "aac", "opus", "wma", "aiff", "aif", "mid"];
+const SILENT_SAMPLES: usize = 4_800;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Texture {
@@ -41,7 +53,10 @@ pub struct AssetSet {
     pub gobos: BTreeMap<String, Vec<Arc<Image>>>,
     pub materials: BTreeMap<String, Material>,
     pub sounds: BTreeMap<String, Recording>,
+    pub sound_files: BTreeSet<AssetPath>,
     pub layout: Option<Layout>,
+    pub faults: Vec<AssetError>,
+    pub dropped: Vec<AssetError>,
 }
 
 impl AssetSet {
@@ -54,11 +69,31 @@ impl AssetSet {
     }
 
     pub fn load(source: &dyn AssetSource) -> Result<AssetSet, AssetError> {
+        AssetSet::load_as(source, Manner::Strict).map_err(|e| e.within(&source.label()))
+    }
+
+    pub fn load_what_works(source: &dyn AssetSource) -> AssetSet {
+        AssetSet::load_as(source, Manner::Forgiving).unwrap_or_else(|error| AssetSet {
+            faults: vec![error],
+            ..AssetSet::default()
+        })
+    }
+
+    fn load_as(source: &dyn AssetSource, manner: Manner) -> Result<AssetSet, AssetError> {
         let loader = Loader {
             source,
+            manner,
             maps: Vec::new(),
+            set: AssetSet::default(),
         };
-        loader.load().map_err(|e| e.within(&source.label()))
+        loader.load()
+    }
+
+    pub fn warnings(&self) -> impl Iterator<Item = String> {
+        self.faults
+            .iter()
+            .chain(&self.dropped)
+            .map(ToString::to_string)
     }
 
     pub fn with_normal_maps(mut self) -> AssetSet {
@@ -86,12 +121,23 @@ impl AssetSet {
         named(&self.meshes, "mesh", name)
     }
 
+    pub fn mesh_or_placeholder(&self, name: &str) -> Arc<Mesh> {
+        self.meshes.get(name).cloned().unwrap_or_else(placeholder)
+    }
+
+    pub fn sound_or_silence(&self, name: &str, pick: Pick) -> Source {
+        self.sound_source(name, pick).unwrap_or_else(|_| {
+            let Recording { samples, rate, .. } = silence();
+            Source::Pcm { samples, rate }
+        })
+    }
+
     pub fn mesh_in(&self, file: &AssetPath) -> Result<&Arc<Mesh>, AssetError> {
         let name = self.mesh_files.get(file).ok_or_else(|| {
             AssetError::new(
                 file,
                 Problem::Missing,
-                format!("is not a mesh that {MANIFEST} lists"),
+                "is not a model in the assets folder",
             )
         })?;
         self.mesh(name)
@@ -110,6 +156,9 @@ impl AssetSet {
     }
 
     pub fn recordings(&self, name: &str) -> Result<Vec<Recording>, AssetError> {
+        if let Some(recording) = self.sounds.get(name) {
+            return Ok(vec![recording.clone()]);
+        }
         let mut takes: Vec<(u32, &Recording)> = self
             .sounds
             .iter()
@@ -119,32 +168,36 @@ impl AssetSet {
             })
             .collect();
         takes.sort_by_key(|(number, _)| *number);
-        match (self.sounds.get(name), takes.is_empty()) {
-            (Some(_), false) => Err(AssetError::malformed(
-                name,
-                "is both one sound and a set of numbered takes",
-            )),
-            (Some(samples), true) => Ok(vec![samples.clone()]),
-            (None, false) => Ok(takes.into_iter().map(|(_, take)| take.clone()).collect()),
-            (None, true) => Err(unknown("sound", name)),
+        if takes.is_empty() {
+            return Err(unknown("sound", name));
         }
+        Ok(takes.into_iter().map(|(_, take)| take.clone()).collect())
     }
 
     pub fn sound_source(&self, name: &str, pick: Pick) -> Result<Source, AssetError> {
-        let recordings = self.recordings(name)?;
-        let rate = recordings[0].rate;
-        if recordings.iter().any(|take| take.rate != rate) {
-            return Err(AssetError::malformed(name, "has takes at different rates"));
+        let mut recordings = self.recordings(name)?;
+        if let [one] = &recordings[..] {
+            let (samples, rate) = (one.samples.clone(), one.rate);
+            return Ok(match one.right.clone() {
+                None => Source::Pcm { samples, rate },
+                Some(right) => Source::Stereo {
+                    left: samples,
+                    right,
+                    rate,
+                },
+            });
         }
-        let takes: Vec<Arc<[i32]>> = recordings.into_iter().map(|take| take.samples).collect();
-        Ok(match <[Arc<[i32]>; 1]>::try_from(takes) {
-            Ok([samples]) => Source::Pcm { samples, rate },
-            Err(takes) => Source::Takes {
-                weights: vec![1; takes.len()].into(),
-                takes: takes.into(),
-                rate,
-                pick,
-            },
+        let mut rate = recordings[0].rate;
+        if recordings.iter().any(|take| take.rate != rate) {
+            rate = READ_SAMPLE_RATE;
+            recordings = recordings.iter().map(|take| take.at_rate(rate)).collect();
+        }
+        let takes: Vec<Arc<[i32]>> = recordings.iter().map(Recording::mono).collect();
+        Ok(Source::Takes {
+            weights: vec![1; takes.len()].into(),
+            takes: takes.into(),
+            rate,
+            pick,
         })
     }
 
@@ -190,52 +243,133 @@ fn numbered(name: &str) -> Option<(&str, u32)> {
     Some((base, digits.parse().ok().filter(|_| plain)?))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Manner {
+    Strict,
+    Forgiving,
+}
+
 struct Loader<'a> {
     source: &'a dyn AssetSource,
+    manner: Manner,
     maps: Vec<Arc<Image>>,
+    set: AssetSet,
+}
+
+fn guarded<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    catch_unwind(AssertUnwindSafe(work))
+        .unwrap_or_else(|_| Err("is damaged in a way that stops its reader".to_string()))
 }
 
 impl Loader<'_> {
     fn load(mut self) -> Result<AssetSet, AssetError> {
         let file = known(MANIFEST)?;
-        let manifest = json::parse(&file, &self.source.read(&file)?)?;
+        let manifest = match self.table(&file) {
+            Err(error) if error.problem == Problem::Missing && self.manner == Manner::Forgiving => {
+                Value::Object(Default::default())
+            }
+            Err(error) => {
+                self.fault(error)?;
+                Value::Object(Default::default())
+            }
+            Ok(manifest) => manifest,
+        };
         let root = Node::root(&file, &manifest);
-        if root.get("meshes").is_none() && root.get("pieces").is_none() {
-            return Ok(AssetSet {
-                sounds: self.sounds(&root)?,
-                ..AssetSet::default()
-            });
+        if let Err(error) = root.fields() {
+            self.fault(error)?;
         }
-        let normal_maps = self.normal_maps()?;
-        let (meshes, mesh_files) = self.meshes(&root.need("meshes")?)?;
-        let pieces = pieces(&root.need("pieces")?, &meshes)?;
-        Ok(AssetSet {
-            layout: self.layout(&pieces)?,
-            textures: self.textures()?,
-            gobos: self.gobos()?,
-            materials: match root.get("materials") {
-                Some(table) => materials(&table)?,
-                None => self.texture_materials()?,
-            },
-            sounds: self.sound_table()?,
-            meshes,
-            mesh_files,
-            pieces,
-            normal_maps,
-        })
+        if is_sound_table(&root) {
+            self.listed_sounds(&root)?;
+            return Ok(self.set);
+        }
+        self.normal_maps()?;
+        let textures = self.textures()?;
+        let table = root.get("materials").map(|table| materials(&table));
+        match table.unwrap_or(textures) {
+            Ok(materials) => self.set.materials = materials,
+            Err(error) => self.fault(error)?,
+        }
+        if let Some(table) = root.get("meshes") {
+            self.listed_meshes(&table)?;
+        }
+        self.found_meshes()?;
+        self.pieces(&root)?;
+        match self.gobos() {
+            Ok(gobos) => self.set.gobos = gobos,
+            Err(error) => self.fault(error)?,
+        }
+        self.sounds()?;
+        match self.layout() {
+            Ok(layout) => self.set.layout = layout,
+            Err(error) => self.fault(error)?,
+        }
+        Ok(self.set)
     }
 
-    fn named_file(&self, node: &Node) -> Result<(AssetPath, Cow<'_, [u8]>), AssetError> {
+    fn fault(&mut self, error: AssetError) -> Result<(), AssetError> {
+        match self.manner {
+            Manner::Strict => Err(error),
+            Manner::Forgiving => {
+                self.set.faults.push(error);
+                Ok(())
+            }
+        }
+    }
+
+    fn drop_part(&mut self, file: &AssetPath, reason: impl std::fmt::Display) {
+        self.set.dropped.push(AssetError::malformed(file, reason));
+    }
+
+    fn table(&self, file: &AssetPath) -> Result<Value, AssetError> {
+        json::parse(file, &self.source.read(file)?)
+    }
+
+    fn found(&mut self, folder: &str, unread: &[&str]) -> Result<Vec<AssetPath>, AssetError> {
+        let found = self.source.find(folder);
+        for error in found.unusable {
+            self.fault(error)?;
+        }
+        for file in found.files.iter().filter(|file| file.has_ending(unread)) {
+            let better = if folder == "meshes" {
+                "GLB"
+            } else {
+                "WAV, OGG, MP3 or FLAC"
+            };
+            self.drop_part(
+                file,
+                format!("is of a kind that is not read; save it as {better}"),
+            );
+        }
+        Ok(found.files)
+    }
+
+    fn listed_file(&mut self, node: &Node, endings: &[&str]) -> Result<AssetPath, AssetError> {
         let file = node.file.beside(node.text()?).map_err(|e| {
             let mut error = node.error(format!("is not usable: {e}"));
             error.problem = Problem::BadPath;
             error
         })?;
-        let bytes = self.source.read(&file).map_err(|mut error| {
+        if self.manner == Manner::Strict || !is_missing(self.source, &file) {
+            return Ok(file);
+        }
+        let beside = self.source.list(file.folder()).unwrap_or_default();
+        let other = beside.into_iter().find(|other| {
+            other.stem() == file.stem() && *other != file && other.has_ending(endings)
+        });
+        if let Some(other) = &other {
+            self.drop_part(
+                &file,
+                format!("does not exist; {other} is used in its place"),
+            );
+        }
+        Ok(other.unwrap_or(file))
+    }
+
+    fn named_by(&self, node: &Node, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError> {
+        self.source.read(file).map_err(|mut error| {
             error.reason = format!("{}, named by {}", error.reason, node.file);
             error
-        })?;
-        Ok((file, bytes))
+        })
     }
 
     fn share(&mut self, image: Arc<Image>) -> Arc<Image> {
@@ -248,98 +382,271 @@ impl Loader<'_> {
         }
     }
 
-    fn meshes(&mut self, table: &Node) -> Result<(MeshesByName, NamesByFile), AssetError> {
-        let mut meshes = BTreeMap::new();
-        let mut names = BTreeMap::new();
-        for (name, entry) in table.fields()? {
-            let files = entry.need("files")?;
-            let [node] = &files.items()?[..] else {
-                return Err(files.error("should name exactly one file"));
-            };
-            let (file, bytes) = self.named_file(node)?;
-            let mut mesh = glb::read(name, &bytes).map_err(|e| AssetError::malformed(&file, e))?;
-            matches_entry(&mesh, &entry, &file)?;
-            for primitive in &mut mesh.primitives {
-                if let Some(map) = &mut primitive.normal_map {
-                    map.image = self.share(map.image.clone());
-                }
+    fn mesh(&mut self, name: &str, file: &AssetPath, bytes: &[u8]) -> Result<Mesh, AssetError> {
+        let source = self.source;
+        let fetch = |link: &str| {
+            let file = file.linked(link)?;
+            let bytes = source.read(&file).map_err(|error| error.to_string())?;
+            Ok(bytes.into_owned())
+        };
+        let imported = guarded(|| tickora_render::import(name, bytes, &fetch))
+            .map_err(|e| AssetError::malformed(file, e))?;
+        for reason in imported.faults {
+            self.fault(AssetError::malformed(file, reason))?;
+        }
+        for reason in imported.dropped {
+            self.drop_part(file, reason);
+        }
+        let mut mesh = imported.mesh;
+        for primitive in &mut mesh.primitives {
+            if let Some(map) = &mut primitive.normal_map {
+                map.image = self.share(map.image.clone());
             }
-            meshes.insert(name.to_string(), Arc::new(mesh));
+            if let Some(picture) = imported.pictures.get(&primitive.material) {
+                let own = format!("{file}/{}", primitive.material);
+                if let Some(material) = self.set.materials.get(&primitive.material) {
+                    self.set.materials.insert(own.clone(), *material);
+                }
+                self.set
+                    .textures
+                    .entry(own.clone())
+                    .or_insert_with(|| Texture {
+                        image: picture.clone(),
+                        alpha: false,
+                        tile_m: None,
+                    });
+                primitive.material = own;
+            }
+        }
+        Ok(mesh)
+    }
+
+    fn listed_meshes(&mut self, table: &Node) -> Result<(), AssetError> {
+        let entries = match table.fields() {
+            Ok(entries) => entries,
+            Err(error) => return self.fault(error),
+        };
+        for (name, entry) in entries {
+            if let Err(error) = self.listed_mesh(name, &entry) {
+                self.fault(error)?;
+                self.set.meshes.insert(name.to_string(), placeholder());
+            }
+        }
+        Ok(())
+    }
+
+    fn listed_mesh(&mut self, name: &str, entry: &Node) -> Result<(), AssetError> {
+        let files = entry.need("files")?;
+        let [node] = &files.items()?[..] else {
+            return Err(files.error("should name exactly one file"));
+        };
+        let file = self.listed_file(node, &MESH_ENDINGS)?;
+        let mut called = vec![file.clone()];
+        called.extend(node.file.beside(node.text()?));
+        for file in called {
+            let names = &mut self.set.mesh_files;
             names.entry(file).or_insert_with(|| name.to_string());
         }
-        Ok((meshes, names))
+        let source = self.source;
+        let bytes = source.read(&file).map_err(|mut error| {
+            error.reason = format!("{}, named by {}", error.reason, node.file);
+            error
+        })?;
+        let mesh = self.mesh(name, &file, &bytes)?;
+        if let Err(error) = matches_entry(&mesh, entry, &file) {
+            match self.manner {
+                Manner::Strict => return Err(error),
+                Manner::Forgiving => self.set.dropped.push(error),
+            }
+        }
+        self.set.meshes.insert(name.to_string(), Arc::new(mesh));
+        Ok(())
     }
 
-    fn image(&self, file: &AssetPath) -> Result<Arc<Image>, AssetError> {
-        decode(file, &self.source.read(file)?)
+    fn found_meshes(&mut self) -> Result<(), AssetError> {
+        for file in self.found("meshes", &UNREAD_MESH_ENDINGS)? {
+            if !file.has_ending(&MESH_ENDINGS) || self.set.mesh_files.contains_key(&file) {
+                continue;
+            }
+            let name = free_name(&file, "meshes", &self.set.meshes);
+            let source = self.source;
+            let read = source.read(&file);
+            let mesh = match read.and_then(|bytes| self.mesh(&name, &file, &bytes)) {
+                Ok(mesh) => Arc::new(mesh),
+                Err(error) => {
+                    self.fault(error)?;
+                    placeholder()
+                }
+            };
+            self.set.meshes.insert(name.clone(), mesh);
+            self.set.mesh_files.insert(file, name);
+        }
+        Ok(())
     }
 
-    fn pictures(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
-        let mut files = self.source.list(folder)?;
-        files.retain(|file| file.as_str().ends_with(".png"));
+    fn pieces(&mut self, root: &Node) -> Result<(), AssetError> {
+        let entries = match root.get("pieces").map(|table| table.fields()) {
+            Some(Ok(entries)) => entries,
+            Some(Err(error)) => {
+                self.fault(error)?;
+                Vec::new()
+            }
+            None => Vec::new(),
+        };
+        for (name, list) in entries {
+            match piece(&list, &self.set.meshes) {
+                Ok(parts) => {
+                    self.set.pieces.insert(name.to_string(), parts);
+                }
+                Err(error) => self.fault(error)?,
+            }
+        }
+        let used: BTreeSet<&String> = self.set.pieces.values().flatten().collect();
+        let loose: Vec<String> = self
+            .set
+            .meshes
+            .keys()
+            .filter(|name| !used.contains(name) && !self.set.pieces.contains_key(*name))
+            .cloned()
+            .collect();
+        for name in loose {
+            self.set.pieces.insert(name.clone(), vec![name]);
+        }
+        Ok(())
+    }
+
+    fn image(&mut self, file: &AssetPath, content: Content) -> Result<Arc<Image>, AssetError> {
+        let source = self.source;
+        let bytes = source.read(file)?;
+        let picture = guarded(|| image::read(file, &bytes, content))
+            .map_err(|e| AssetError::malformed(file, e))?;
+        if let Some([width, height]) = picture.shrunk_from {
+            let (to_width, to_height) = (picture.image.width, picture.image.height);
+            self.drop_part(
+                file,
+                format!(
+                    "is {width}x{height} pixels, which is made smaller, {to_width}x{to_height}"
+                ),
+            );
+        }
+        Ok(Arc::new(picture.image))
+    }
+
+    fn pictures(&mut self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
+        let mut files = self.found(folder, &[])?;
+        files.retain(|file| file.has_ending(&image::ENDINGS));
         Ok(files)
     }
 
-    fn normal_maps(&mut self) -> Result<BTreeMap<String, Arc<Image>>, AssetError> {
-        let mut maps = BTreeMap::new();
+    fn normal_maps(&mut self) -> Result<(), AssetError> {
         for file in self.pictures("normals")? {
-            let image = self.image(&file)?;
-            maps.insert(file.stem().to_string(), self.share(image));
-        }
-        Ok(maps)
-    }
-
-    fn textures(&self) -> Result<BTreeMap<String, Texture>, AssetError> {
-        let mut textures = BTreeMap::new();
-        if self.source.list("textures")?.is_empty() {
-            return Ok(textures);
-        }
-        let file = known(TEXTURE_TABLE)?;
-        let table = json::parse(&file, &self.source.read(&file)?)?;
-        for (name, entry) in Node::root(&file, &table).fields()? {
-            let picture = file
-                .beside(&format!("{name}.png"))
-                .map_err(|e| AssetError::new(&file, Problem::BadPath, e))?;
-            let image = self.image(&picture).map_err(|mut error| {
-                error.reason = format!("{}, named by {file}", error.reason);
-                error
-            })?;
-            let texture = Texture {
-                image,
-                alpha: match entry.get("alpha") {
-                    Some(alpha) => alpha.flag()?,
-                    None => false,
-                },
-                tile_m: match entry.get("tile_m") {
-                    Some(tile_m) => Some(tile_m.number()?),
-                    None => None,
-                },
-            };
-            textures.insert(name.to_string(), texture);
-        }
-        Ok(textures)
-    }
-
-    fn texture_materials(&self) -> Result<BTreeMap<String, Material>, AssetError> {
-        let mut found = BTreeMap::new();
-        if self.source.list("textures")?.is_empty() {
-            return Ok(found);
-        }
-        let file = known(TEXTURE_TABLE)?;
-        let table = json::parse(&file, &self.source.read(&file)?)?;
-        for (name, entry) in Node::root(&file, &table).fields()? {
-            if entry.get("specular").is_some() {
-                found.insert(name.to_string(), material(&entry)?);
+            match self.image(&file, Content::Normal) {
+                Ok(image) => {
+                    let image = self.share(image);
+                    self.set.normal_maps.insert(file.stem().to_string(), image);
+                }
+                Err(error) => self.fault(error)?,
             }
         }
-        Ok(found)
+        Ok(())
     }
 
-    fn gobos(&self) -> Result<BTreeMap<String, Vec<Arc<Image>>>, AssetError> {
+    fn textures(&mut self) -> Result<Result<Materials, AssetError>, AssetError> {
+        let files = self.pictures("textures")?;
+        let file = known(TEXTURE_TABLE)?;
+        let table = match self.table(&file) {
+            Err(error) if error.problem == Problem::Missing => Value::Object(Default::default()),
+            Err(error) => {
+                self.fault(error)?;
+                Value::Object(Default::default())
+            }
+            Ok(table) => table,
+        };
+        let root = Node::root(&file, &table);
+        let entries = match root.fields() {
+            Ok(entries) => entries,
+            Err(error) => {
+                self.fault(error)?;
+                Vec::new()
+            }
+        };
+        let mut shine = Ok(BTreeMap::new());
+        for (name, entry) in entries {
+            if let Err(error) = self.listed_texture(name, &entry, &files) {
+                self.fault(error)?;
+                self.set
+                    .textures
+                    .insert(name.to_string(), missing_texture());
+            }
+            if entry.get("specular").is_some()
+                && let Ok(found) = &mut shine
+            {
+                match material(&entry) {
+                    Ok(material) => {
+                        found.insert(name.to_string(), material);
+                    }
+                    Err(error) => shine = Err(error),
+                }
+            }
+        }
+        for file in files {
+            if self.set.textures.contains_key(file.stem()) {
+                continue;
+            }
+            let texture = match self.image(&file, Content::Colour) {
+                Ok(image) => Texture {
+                    image,
+                    alpha: false,
+                    tile_m: None,
+                },
+                Err(error) => {
+                    self.fault(error)?;
+                    missing_texture()
+                }
+            };
+            self.set.textures.insert(file.stem().to_string(), texture);
+        }
+        Ok(shine)
+    }
+
+    fn listed_texture(
+        &mut self,
+        name: &str,
+        entry: &Node,
+        files: &[AssetPath],
+    ) -> Result<(), AssetError> {
+        let usual = entry
+            .file
+            .beside(&format!("{name}.png"))
+            .map_err(|e| AssetError::new(entry.file, Problem::BadPath, e))?;
+        let other = files.iter().find(|file| {
+            file.stem() == name && file.folder() == usual.folder() && !files.contains(&usual)
+        });
+        let picture = other.unwrap_or(&usual);
+        let image = self.image(picture, Content::Colour).map_err(|mut error| {
+            error.reason = format!("{}, named by {}", error.reason, entry.file);
+            error
+        })?;
+        let texture = Texture {
+            image,
+            alpha: match entry.get("alpha") {
+                Some(alpha) => alpha.flag()?,
+                None => false,
+            },
+            tile_m: match entry.get("tile_m") {
+                Some(tile_m) => Some(tile_m.number()?),
+                None => None,
+            },
+        };
+        self.set.textures.insert(name.to_string(), texture);
+        Ok(())
+    }
+
+    fn gobos(&mut self) -> Result<BTreeMap<String, Vec<Arc<Image>>>, AssetError> {
         let mut frames: BTreeMap<String, BTreeMap<u32, Arc<Image>>> = BTreeMap::new();
         for file in self.pictures("gobos")? {
             let (name, frame) = numbered(file.stem()).unwrap_or((file.stem(), 0));
-            let image = self.image(&file)?;
+            let image = self.image(&file, Content::Colour)?;
             let taken = frames.entry(name.to_string()).or_default();
             if taken.insert(frame, image).is_some() {
                 return Err(AssetError::malformed(
@@ -363,29 +670,73 @@ impl Loader<'_> {
             .collect())
     }
 
-    fn sound_table(&self) -> Result<BTreeMap<String, Recording>, AssetError> {
-        if self.source.list("audio")?.is_empty() {
-            return Ok(BTreeMap::new());
-        }
+    fn sounds(&mut self) -> Result<(), AssetError> {
         let file = known(SOUND_TABLE)?;
-        let table = json::parse(&file, &self.source.read(&file)?)?;
-        self.sounds(&Node::root(&file, &table))
-    }
-
-    fn sounds(&self, table: &Node) -> Result<BTreeMap<String, Recording>, AssetError> {
-        let mut sounds = BTreeMap::new();
-        for (name, entry) in table.fields()? {
-            let (file, bytes) = self.named_file(&entry.need("file")?)?;
-            let recording = read_recording(&bytes).map_err(|e| AssetError::malformed(&file, e))?;
-            if recording.samples.is_empty() {
-                return Err(AssetError::malformed(&file, "holds no samples"));
-            }
-            sounds.insert(name.to_string(), recording);
+        match self.table(&file) {
+            Ok(table) => self.listed_sounds(&Node::root(&file, &table))?,
+            Err(error) if error.problem == Problem::Missing => {}
+            Err(error) => self.fault(error)?,
         }
-        Ok(sounds)
+        for file in self.found("audio", &UNREAD_SOUND_ENDINGS)? {
+            if !file.has_ending(&SOUND_ENDINGS) || self.set.sound_files.contains(&file) {
+                continue;
+            }
+            let name = free_name(&file, "audio", &self.set.sounds);
+            let source = self.source;
+            let read = source.read(&file);
+            let recording = match read.and_then(|bytes| self.sound(&file, &bytes)) {
+                Ok(recording) => recording,
+                Err(error) => {
+                    self.fault(error)?;
+                    silence()
+                }
+            };
+            self.set.sounds.insert(name, recording);
+            self.set.sound_files.insert(file);
+        }
+        Ok(())
     }
 
-    fn layout(&self, pieces: &BTreeMap<String, Vec<String>>) -> Result<Option<Layout>, AssetError> {
+    fn listed_sounds(&mut self, table: &Node) -> Result<(), AssetError> {
+        let entries = match table.fields() {
+            Ok(entries) => entries,
+            Err(error) => return self.fault(error),
+        };
+        for (name, entry) in entries {
+            let recording = match self.listed_sound(&entry) {
+                Ok(recording) => recording,
+                Err(error) => {
+                    self.fault(error)?;
+                    silence()
+                }
+            };
+            self.set.sounds.insert(name.to_string(), recording);
+        }
+        Ok(())
+    }
+
+    fn listed_sound(&mut self, entry: &Node) -> Result<Recording, AssetError> {
+        let node = entry.need("file")?;
+        let file = self.listed_file(&node, &SOUND_ENDINGS)?;
+        self.set.sound_files.insert(file.clone());
+        let bytes = self.named_by(&node, &file)?.into_owned();
+        self.sound(&file, &bytes)
+    }
+
+    fn sound(&mut self, file: &AssetPath, bytes: &[u8]) -> Result<Recording, AssetError> {
+        let ending = file.ending().unwrap_or_default();
+        let imported = guarded(|| import::import(bytes.to_vec(), &ending))
+            .map_err(|e| AssetError::malformed(file, e))?;
+        for reason in imported.faults {
+            self.fault(AssetError::malformed(file, reason))?;
+        }
+        for reason in imported.dropped {
+            self.drop_part(file, reason);
+        }
+        Ok(imported.recording)
+    }
+
+    fn layout(&self) -> Result<Option<Layout>, AssetError> {
         let file = known(LAYOUT)?;
         let bytes = match self.source.read(&file) {
             Err(error) if error.problem == Problem::Missing => return Ok(None),
@@ -397,7 +748,7 @@ impl Loader<'_> {
         match layout
             .rows
             .iter()
-            .find(|row| !pieces.contains_key(&row.piece))
+            .find(|row| !self.set.pieces.contains_key(&row.piece))
         {
             Some(row) => Err(AssetError::malformed(
                 &file,
@@ -408,14 +759,50 @@ impl Loader<'_> {
     }
 }
 
-fn known(path: &str) -> Result<AssetPath, AssetError> {
-    AssetPath::new(path).map_err(|e| AssetError::new(path, Problem::BadPath, e))
+fn is_sound_table(root: &Node) -> bool {
+    let is_sound = |entry: &Node| entry.get("file").is_some();
+    root.get("meshes").is_none()
+        && root.get("pieces").is_none()
+        && root
+            .fields()
+            .is_ok_and(|fields| fields.iter().any(|(_, entry)| is_sound(entry)))
 }
 
-fn decode(file: &AssetPath, bytes: &[u8]) -> Result<Arc<Image>, AssetError> {
-    image::read(bytes)
-        .map(Arc::new)
-        .map_err(|e| AssetError::malformed(file, e))
+fn is_missing(source: &dyn AssetSource, file: &AssetPath) -> bool {
+    source
+        .read(file)
+        .is_err_and(|error| error.problem == Problem::Missing)
+}
+
+fn free_name<T>(file: &AssetPath, folder: &str, taken: &BTreeMap<String, T>) -> String {
+    let inside = file.as_str().strip_prefix(folder).unwrap_or(file.as_str());
+    let inside = inside.trim_start_matches('/');
+    let without_ending = inside.rsplit_once('.').map_or(inside, |(name, _)| name);
+    [file.stem(), without_ending, inside]
+        .into_iter()
+        .find(|name| !taken.contains_key(*name))
+        .unwrap_or(file.as_str())
+        .to_string()
+}
+
+fn missing_texture() -> Texture {
+    Texture {
+        image: Arc::new(tickora_render::import::checker()),
+        alpha: false,
+        tile_m: None,
+    }
+}
+
+fn silence() -> Recording {
+    Recording {
+        samples: vec![0; SILENT_SAMPLES].into(),
+        right: None,
+        rate: READ_SAMPLE_RATE,
+    }
+}
+
+fn known(path: &str) -> Result<AssetPath, AssetError> {
+    AssetPath::new(path).map_err(|e| AssetError::new(path, Problem::BadPath, e))
 }
 
 fn matches_entry(mesh: &Mesh, entry: &Node, file: &AssetPath) -> Result<(), AssetError> {
@@ -442,23 +829,16 @@ fn matches_entry(mesh: &Mesh, entry: &Node, file: &AssetPath) -> Result<(), Asse
     Ok(())
 }
 
-fn pieces(
-    table: &Node,
-    meshes: &BTreeMap<String, Arc<Mesh>>,
-) -> Result<BTreeMap<String, Vec<String>>, AssetError> {
-    let mut pieces = BTreeMap::new();
-    for (name, list) in table.fields()? {
-        let mut parts = Vec::new();
-        for part in list.items()? {
-            let mesh = part.text()?;
-            if !meshes.contains_key(mesh) {
-                return Err(part.error(format!("names {mesh:?}, which is not a mesh")));
-            }
-            parts.push(mesh.to_string());
+fn piece(list: &Node, meshes: &MeshesByName) -> Result<Vec<String>, AssetError> {
+    let mut parts = Vec::new();
+    for part in list.items()? {
+        let mesh = part.text()?;
+        if !meshes.contains_key(mesh) {
+            return Err(part.error(format!("names {mesh:?}, which is not a mesh")));
         }
-        pieces.insert(name.to_string(), parts);
+        parts.push(mesh.to_string());
     }
-    Ok(pieces)
+    Ok(parts)
 }
 
 fn materials(table: &Node) -> Result<BTreeMap<String, Material>, AssetError> {

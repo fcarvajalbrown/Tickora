@@ -7,11 +7,16 @@ license = "GPL-3.0-only OR LicenseRef-Tickora-Small-Studio"
 rust-version.workspace = true
 
 [dependencies]
-gltf = { version = "=1.4.1", default-features = false, features = ["names", "utils"] }
+base64 = "0.22.1"
+gltf = { version = "=1.4.1", default-features = false, features = ["KHR_materials_pbrSpecularGlossiness", "KHR_texture_transform", "allow_empty_texture", "names", "utils"] }
+percent-encoding = "2.3.2"
 png = "0.18.1"
 pollster = "1.0.1"
+serde_json = "1.0.154"
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 wgpu = { version = "30.0.1", default-features = false, features = ["dx12", "vulkan", "wgsl", "std"] }
+zune-core = "0.5.6"
+zune-jpeg = "0.5.19"
 
 [lints]
 workspace = true

@@ -10,7 +10,7 @@ use symphonia::core::meta::MetadataOptions;
 
 use crate::format::{BITS_PER_SAMPLE, MAX_SAMPLE};
 use crate::resample::resample;
-use crate::wav::{READ_SAMPLE_RATE, READ_SAMPLE_RATES, Recording, read_recording};
+use crate::wav::{READ_SAMPLE_RATE, READ_SAMPLE_RATES, Recording, ends_early, read_recording};
 
 pub const ENDINGS: [&str; 5] = ["wav", "ogg", "oga", "mp3", "flac"];
 pub const MOST_SECONDS: usize = 30 * 60;
@@ -20,6 +20,7 @@ const TO_24_BITS: u32 = 32 - BITS_PER_SAMPLE as u32;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imported {
     pub recording: Recording,
+    pub faults: Vec<String>,
     pub dropped: Vec<String>,
 }
 
@@ -36,8 +37,13 @@ pub fn import(bytes: Vec<u8>, ending: &str) -> Result<Imported, String> {
     {
         return Ok(Imported {
             recording,
+            faults: Vec::new(),
             dropped: Vec::new(),
         });
+    }
+    let mut faults = Vec::new();
+    if ends_early(&bytes) {
+        faults.push("ends early; only what is there is played".to_string());
     }
     let decoded = decode(bytes, ending)?;
     let mut dropped = Vec::new();
@@ -48,7 +54,7 @@ pub fn import(bytes: Vec<u8>, ending: &str) -> Result<Imported, String> {
         ));
     }
     if decoded.damaged > 0 {
-        dropped.push(format!(
+        faults.push(format!(
             "has {} damaged parts, which are left out",
             decoded.damaged
         ));
@@ -70,6 +76,7 @@ pub fn import(bytes: Vec<u8>, ending: &str) -> Result<Imported, String> {
             right,
             rate,
         },
+        faults,
         dropped,
     })
 }

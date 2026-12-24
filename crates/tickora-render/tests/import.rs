@@ -1,0 +1,363 @@
+use std::cell::RefCell;
+
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::{Value, json};
+use tickora_render::{Image, Imported, MAX_SIZE, import};
+
+const CORNERS: [[f32; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [1.0, 0.0, 0.0],
+    [1.0, 1.0, 0.0],
+    [0.0, 1.0, 0.0],
+];
+const RED: [u8; 4] = [255, 0, 0, 255];
+
+struct Model {
+    json: Value,
+    data: Vec<u8>,
+}
+
+impl Model {
+    fn new() -> Model {
+        let mut model = Model {
+            json: json!({
+                "asset": {"version": "2.0"},
+                "scenes": [{"nodes": [0]}],
+                "nodes": [{"mesh": 0}],
+                "materials": [{"name": "paint"}],
+                "meshes": [{"primitives": [{"attributes": {}, "material": 0}]}],
+                "accessors": [], "bufferViews": [],
+            }),
+            data: Vec::new(),
+        };
+        let uvs = CORNERS.map(|[x, y, _]| [x, y]);
+        model.attribute("POSITION", "VEC3", &CORNERS);
+        model.attribute("NORMAL", "VEC3", &[[0.0, 0.0, 1.0]; 4]);
+        model.attribute("TEXCOORD_0", "VEC2", &uvs);
+        let indices: Vec<u8> = [0u16, 1, 2, 0, 2, 3]
+            .iter()
+            .flat_map(|index| index.to_le_bytes())
+            .collect();
+        let at = model.accessor("SCALAR", 5123, 6, &indices);
+        model.primitive()["indices"] = json!(at);
+        model
+    }
+
+    fn primitive(&mut self) -> &mut Value {
+        &mut self.json["meshes"][0]["primitives"][0]
+    }
+
+    fn material(&mut self) -> &mut Value {
+        &mut self.json["materials"][0]
+    }
+
+    fn view(&mut self, bytes: &[u8]) -> usize {
+        self.data.resize(self.data.len().next_multiple_of(4), 0);
+        let views = self.json["bufferViews"].as_array_mut().unwrap();
+        views.push(json!({
+            "buffer": 0, "byteOffset": self.data.len(), "byteLength": bytes.len()
+        }));
+        self.data.extend_from_slice(bytes);
+        views.len() - 1
+    }
+
+    fn accessor(&mut self, shape: &str, component: u32, count: usize, bytes: &[u8]) -> usize {
+        let view = self.view(bytes);
+        let mut accessor = json!({
+            "bufferView": view, "componentType": component, "count": count, "type": shape
+        });
+        if shape == "VEC3" {
+            accessor["min"] = json!([0, 0, 0]);
+            accessor["max"] = json!([1, 1, 1]);
+        }
+        let accessors = self.json["accessors"].as_array_mut().unwrap();
+        accessors.push(accessor);
+        accessors.len() - 1
+    }
+
+    fn attribute<const N: usize>(&mut self, name: &str, shape: &str, values: &[[f32; N]]) {
+        let bytes: Vec<u8> = values
+            .iter()
+            .flatten()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+        let at = self.accessor(shape, 5126, values.len(), &bytes);
+        self.primitive()["attributes"][name] = json!(at);
+    }
+
+    fn paint(&mut self, image: Value) {
+        self.json["images"] = json!([image]);
+        self.json["textures"] = json!([{"source": 0}]);
+        self.material()["pbrMetallicRoughness"] = json!({"baseColorTexture": {"index": 0}});
+    }
+
+    fn embedded(&mut self, bytes: &[u8], kind: &str) {
+        let view = self.view(bytes);
+        self.paint(json!({"bufferView": view, "mimeType": kind}));
+    }
+
+    fn glb(&self) -> Vec<u8> {
+        let mut document = self.json.clone();
+        document["buffers"] = json!([{"byteLength": self.data.len()}]);
+        let mut text = serde_json::to_vec(&document).unwrap();
+        text.resize(text.len().next_multiple_of(4), b' ');
+        let mut data = self.data.clone();
+        data.resize(data.len().next_multiple_of(4), 0);
+        let length = 28 + text.len() + data.len();
+        [
+            &b"glTF\x02\0\0\0"[..],
+            &(length as u32).to_le_bytes(),
+            &(text.len() as u32).to_le_bytes(),
+            b"JSON",
+            &text,
+            &(data.len() as u32).to_le_bytes(),
+            b"BIN\0",
+            &data,
+        ]
+        .concat()
+    }
+
+    fn read(&self) -> Imported {
+        import("model", &self.glb(), &nothing).unwrap()
+    }
+}
+
+fn nothing(file: &str) -> Result<Vec<u8>, String> {
+    Err(format!("{file:?} does not exist"))
+}
+
+fn plain(width: u32, height: u32, color: [u8; 4]) -> Image {
+    let pixels = color.repeat((width * height) as usize);
+    Image::new(width, height, pixels).unwrap()
+}
+
+fn said(notes: &[String], words: &[&str]) {
+    for word in words {
+        assert!(
+            notes.iter().any(|note| note.contains(word)),
+            "{word}: {notes:?}"
+        );
+    }
+}
+
+#[test]
+fn a_picture_inside_the_file_comes_with_the_mesh() {
+    let mut model = Model::new();
+    model.embedded(&plain(2, 2, RED).to_png().unwrap(), "image/png");
+    let found = model.read();
+    assert_eq!(found.pictures["paint"].pixels, RED.repeat(4));
+    assert_eq!(found.mesh.primitives[0].material, "paint");
+    assert!(
+        found.faults.is_empty() && found.dropped.is_empty(),
+        "{found:?}"
+    );
+}
+
+#[test]
+fn a_gltf_finds_its_data_and_pictures_beside_it_and_in_data_addresses() {
+    let mut model = Model::new();
+    let png = plain(2, 2, RED).to_png().unwrap();
+    model.paint(json!({"uri": "my%20textures/red.png"}));
+    let mut document = model.json.clone();
+    document["buffers"] = json!([{"byteLength": model.data.len(), "uri": "./model.bin"}]);
+    let asked = RefCell::new(Vec::new());
+    let beside = |file: &str| {
+        asked.borrow_mut().push(file.to_string());
+        match file {
+            "model.bin" => Ok(model.data.clone()),
+            "my textures/red.png" => Ok(png.clone()),
+            other => nothing(other),
+        }
+    };
+    let found = import("model", document.to_string().as_bytes(), &beside).unwrap();
+    assert_eq!(found, model_with(&png).read());
+    assert_eq!(asked.into_inner(), ["model.bin", "my textures/red.png"]);
+
+    let data = format!(
+        "data:application/octet-stream;base64,{}",
+        STANDARD.encode(&model.data)
+    );
+    let picture = format!("data:image/png;base64,{}", STANDARD.encode(&png));
+    document["buffers"][0]["uri"] = json!(data);
+    document["images"][0]["uri"] = json!(picture);
+    let inside = import("model", document.to_string().as_bytes(), &nothing).unwrap();
+    assert_eq!(inside, found);
+}
+
+fn model_with(png: &[u8]) -> Model {
+    let mut model = Model::new();
+    model.embedded(png, "image/png");
+    model
+}
+
+#[test]
+fn a_picture_that_cannot_be_read_leaves_a_checker_and_a_reason() {
+    let mut missing = Model::new();
+    missing.paint(json!({"uri": "gone.png"}));
+    let mut webp = Model::new();
+    webp.paint(json!({"uri": "unused.png"}));
+    webp.json["textures"] = json!([{"extensions": {"EXT_texture_webp": {"source": 0}}}]);
+    webp.json["extensionsUsed"] = json!(["EXT_texture_webp"]);
+    webp.json["extensionsRequired"] = json!(["EXT_texture_webp"]);
+    let broken = model_with(b"not a picture");
+    for (model, reason) in [
+        (missing, "gone.png"),
+        (webp, "save it as PNG or JPEG"),
+        (broken, "is not a PNG or JPEG"),
+    ] {
+        let found = model.read();
+        assert_eq!(*found.pictures["paint"], tickora_render::import::checker());
+        said(&found.faults, &[reason, "paint", "colour picture"]);
+        assert_eq!(found.mesh.triangle_count(), 2);
+    }
+}
+
+#[test]
+fn a_large_picture_is_made_smaller_and_grey_ones_are_read() {
+    let large = plain(MAX_SIZE * 2, 8, RED).to_png().unwrap();
+    let found = model_with(&large).read();
+    let picture = &found.pictures["paint"];
+    assert_eq!((picture.width, picture.height), (MAX_SIZE, 4));
+    assert_eq!(picture.pixel(7, 2), RED);
+    said(&found.dropped, &["4096x8", "2048x4"]);
+
+    let mut grey = Vec::new();
+    let mut encoder = png::Encoder::new(&mut grey, 2, 1);
+    encoder.set_color(png::ColorType::Grayscale);
+    encoder.set_depth(png::BitDepth::Sixteen);
+    let mut writer = encoder.write_header().unwrap();
+    writer.write_image_data(&[9, 0, 200, 0]).unwrap();
+    writer.finish().unwrap();
+    let read = Image::read(&grey).unwrap();
+    assert_eq!(read.pixels, [9, 9, 9, 255, 200, 200, 200, 255]);
+}
+
+#[test]
+fn whatever_is_left_out_is_named() {
+    let mut model = Model::new();
+    *model.material() = json!({
+        "name": "leaf", "alphaMode": "MASK", "emissiveFactor": [1, 0, 0],
+    });
+    model.json["nodes"] = json!([{"mesh": 0}, {"name": "bone"}]);
+    model.json["cameras"] = json!([
+        {"type": "perspective", "perspective": {"yfov": 1.0, "znear": 0.1}}
+    ]);
+    model.json["extensionsUsed"] = json!(["KHR_lights_punctual", "KHR_materials_clearcoat"]);
+    model.json["extensionsRequired"] = json!(["KHR_materials_clearcoat"]);
+    model.attribute("COLOR_0", "VEC3", &[[1.0, 0.0, 0.0]; 4]);
+    let position = model.primitive()["attributes"]["POSITION"].clone();
+    model.primitive()["targets"] = json!([{"POSITION": position}]);
+    let found = model.read();
+    said(
+        &found.dropped,
+        &[
+            "leaf",
+            "holes",
+            "glow",
+            "camera",
+            "lights",
+            "KHR_materials_clearcoat",
+            "colours painted",
+            "morph targets",
+        ],
+    );
+    assert_eq!(found.mesh.triangle_count(), 2);
+    assert!(found.faults.is_empty());
+}
+
+#[test]
+fn a_model_with_a_skeleton_stands_still_in_its_saved_pose() {
+    let mut model = Model::new();
+    let joints = model.accessor("VEC4", 5121, 4, &[0u8; 16]);
+    model.primitive()["attributes"]["JOINTS_0"] = json!(joints);
+    model.attribute("WEIGHTS_0", "VEC4", &[[1.0, 0.0, 0.0, 0.0]; 4]);
+    model.json["scenes"] = json!([{"nodes": [0, 1]}]);
+    model.json["nodes"] = json!([
+        {"mesh": 0, "skin": 0, "scale": [100, 100, 100]},
+        {"children": [2], "scale": [0.5, 0.5, 0.5]},
+        {"translation": [0, 6, 0]},
+    ]);
+    model.json["skins"] = json!([{"joints": [2]}]);
+    let found = model.read();
+    assert_eq!(
+        found.mesh.bounds().unwrap(),
+        ([0.0, 0.0, 300.0], [50.0, 0.0, 350.0])
+    );
+    said(&found.dropped, &["skeleton"]);
+}
+
+#[test]
+fn a_mirrored_part_keeps_its_faces_outward_and_missing_normals_are_made() {
+    for (scale, has_normals) in [([-1, 1, 1], true), ([1, 1, 1], false), ([-1, 1, 1], false)] {
+        let mut model = Model::new();
+        model.json["nodes"] = json!([{"mesh": 0, "scale": scale}]);
+        if !has_normals {
+            let attributes = model.primitive()["attributes"].as_object_mut().unwrap();
+            attributes.remove("NORMAL");
+        }
+        let found = model.read();
+        let part = &found.mesh.primitives[0];
+        for corners in part.indices.chunks(3) {
+            let [a, b, c] = [0, 1, 2].map(|i| part.positions[corners[i] as usize]);
+            let up = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+            let normal = part.normals[corners[0] as usize];
+            assert_eq!(normal, [0.0, 1.0, 0.0], "{scale:?}");
+            assert!(up > 0.0, "{scale:?} {has_normals}: {up}");
+        }
+    }
+}
+
+#[test]
+fn strips_and_fans_become_triangles_and_lines_are_left_out() {
+    for (mode, triangles) in [(5, 4), (6, 4), (1, 0)] {
+        let mut model = Model::new();
+        model.primitive()["mode"] = json!(mode);
+        let found = model.read();
+        assert_eq!(found.mesh.triangle_count(), triangles, "{mode}");
+        assert_eq!(found.dropped.is_empty(), triangles > 0, "{mode}");
+    }
+}
+
+#[test]
+fn a_moved_and_scaled_picture_lies_where_the_file_says() {
+    let mut model = model_with(&plain(2, 2, RED).to_png().unwrap());
+    model.material()["pbrMetallicRoughness"]["baseColorTexture"]["extensions"] =
+        json!({"KHR_texture_transform": {"offset": [0.5, 0.25], "scale": [2, 4]}});
+    model.json["extensionsUsed"] = json!(["KHR_texture_transform"]);
+    let found = model.read();
+    assert_eq!(found.mesh.primitives[0].uvs[2], [2.5, 4.25]);
+    assert!(found.dropped.is_empty());
+}
+
+#[test]
+fn two_materials_of_one_name_keep_their_own_pictures() {
+    let mut model = model_with(&plain(1, 1, RED).to_png().unwrap());
+    let blue = plain(1, 1, [0, 0, 255, 255]).to_png().unwrap();
+    let view = model.view(&blue);
+    let images = model.json["images"].as_array_mut().unwrap();
+    images.push(json!({"bufferView": view, "mimeType": "image/png"}));
+    model.json["textures"] = json!([{"source": 0}, {"source": 1}]);
+    let mut second = model.material().clone();
+    second["pbrMetallicRoughness"]["baseColorTexture"]["index"] = json!(1);
+    model.json["materials"].as_array_mut().unwrap().push(second);
+    let mut other = model.primitive().clone();
+    other["material"] = json!(1);
+    let primitives = &mut model.json["meshes"][0]["primitives"];
+    primitives.as_array_mut().unwrap().push(other);
+    let found = model.read();
+    assert_eq!(found.pictures["paint"].pixels, RED);
+    assert_eq!(found.pictures["paint 2"].pixels, [0, 0, 255, 255]);
+}
+
+#[test]
+fn compressed_and_old_files_are_refused_with_what_to_do() {
+    let mut packed = Model::new();
+    packed.json["extensionsRequired"] = json!(["KHR_draco_mesh_compression"]);
+    let mut old = Model::new();
+    old.json["asset"]["version"] = json!("1.0");
+    for (model, words) in [(packed, "without compression"), (old, "version 1.0")] {
+        let error = import("model", &model.glb(), &nothing).unwrap_err();
+        assert!(error.contains(words), "{error}");
+    }
+}

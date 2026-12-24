@@ -8,7 +8,7 @@ use tickora_core::hash::StateHasher;
 use crate::error::{AssetError, Problem};
 use crate::path::AssetPath;
 use crate::set::AssetSet;
-use crate::source::AssetSource;
+use crate::source::{AssetSource, Found, is_below};
 
 pub const MAGIC: [u8; 8] = *b"TICKPACK";
 pub const VERSION: u32 = 1;
@@ -60,6 +60,14 @@ impl AssetSource for Pack {
             .filter(|path| path.folder() == folder)
             .cloned()
             .collect())
+    }
+
+    fn find(&self, folder: &str) -> Found {
+        let files = self.files.keys().filter(|path| is_below(path, folder));
+        Found {
+            files: files.cloned().collect(),
+            unusable: Vec::new(),
+        }
     }
 }
 
@@ -222,5 +230,9 @@ impl AssetSource for Recorder<'_> {
 
     fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
         self.source.list(folder)
+    }
+
+    fn find(&self, folder: &str) -> Found {
+        self.source.find(folder)
     }
 }

@@ -1,28 +1,26 @@
-use tickora_render::{Image, MAX_SIZE};
+use tickora_render::Image;
+use tickora_render::texture::Content;
 
-const SIGNATURE: [u8; 8] = *b"\x89PNG\r\n\x1a\n";
-const SIZE_AT: usize = 16;
+use crate::path::AssetPath;
 
-pub fn check(bytes: &[u8]) -> Result<(), String> {
-    if !bytes.starts_with(&SIGNATURE) {
-        return Err("is not a PNG".to_string());
-    }
-    let side = |at: usize| {
-        bytes
-            .get(at..at + 4)
-            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
-            .ok_or("ends before its PNG size")
-    };
-    let (width, height) = (side(SIZE_AT)?, side(SIZE_AT + 4)?);
-    if width == 0 || height == 0 || width.max(height) > MAX_SIZE {
-        return Err(format!(
-            "is {width}x{height}, sides must be from 1 to {MAX_SIZE} pixels"
-        ));
-    }
-    Ok(())
+pub const ENDINGS: [&str; 3] = ["png", "jpg", "jpeg"];
+
+pub struct Picture {
+    pub image: Image,
+    pub shrunk_from: Option<[u32; 2]>,
 }
 
-pub fn read(bytes: &[u8]) -> Result<Image, String> {
-    check(bytes)?;
-    Image::from_png(bytes).map_err(|e| format!("cannot be decoded: {e}"))
+pub fn read(file: &AssetPath, bytes: &[u8], content: Content) -> Result<Picture, String> {
+    let is_png = file.ending().is_some_and(|ending| ending == "png");
+    if is_png && !bytes.starts_with(b"\x89PNG") {
+        return Err("is not a PNG".to_string());
+    }
+    let image = Image::read(bytes)?;
+    let before = [image.width, image.height];
+    let image = image.fitted(content);
+    let shrunk = before != [image.width, image.height];
+    Ok(Picture {
+        image,
+        shrunk_from: shrunk.then_some(before),
+    })
 }

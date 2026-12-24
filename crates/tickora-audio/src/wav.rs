@@ -153,6 +153,23 @@ fn read_samples(bytes: &[u8]) -> Result<(Vec<i32>, u32), String> {
     Err("no data chunk".to_string())
 }
 
+pub(crate) fn ends_early(bytes: &[u8]) -> bool {
+    const NOT_KNOWN: [u32; 2] = [0, u32::MAX];
+    if !bytes.starts_with(b"RIFF") || bytes.get(8..12) != Some(b"WAVE") {
+        return false;
+    }
+    let mut at = 12;
+    while let Some(size) = bytes.get(at + 4..at + 8) {
+        let size = u32::from_le_bytes([size[0], size[1], size[2], size[3]]);
+        let end = at + 8 + size as usize;
+        if &bytes[at..at + 4] == b"data" {
+            return !NOT_KNOWN.contains(&size) && end > bytes.len();
+        }
+        at = end + size as usize % 2;
+    }
+    false
+}
+
 fn read_format(body: &[u8]) -> Result<u32, String> {
     if body.len() < 16 {
         return Err(format!("fmt chunk of {} bytes is too short", body.len()));
