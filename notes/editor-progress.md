@@ -15,6 +15,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 7 | Done on Windows and the graphics card: the 3D view, the fly camera, drawn only after a change. Not run on Linux or WARP, and never in a real window |
 | 8 | Done on Windows and the graphics card: Outliner and Details from the kinds, undo, redo, save, and a question before unsaved changes are lost. Not run on Linux or WARP, and never in a real window |
 | 9 | Done on Windows and the graphics card: select in the view, handles, snapping, copy, delete, drop to the floor. Not run on Linux or WARP, and never in a real window |
+| 10 | Done on Windows and the graphics card: three themes in text files, icons from a font, pictures at 1920x1080 and 3840x2160. Which look stays is Felipe's decision. Not run on Linux or WARP, and never in a real window |
 
 ## Step 1: what is there
 
@@ -149,6 +150,20 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - The workspace tests in release on Windows and the graphics card: 1,082 passed, 1 ignored, and one failed, an example in the renderer's README with the old `submit3`; it was corrected and passes. `escape_drops_a_picked_colour` was in that run. Clippy with `-D warnings` on the three changed crates and rustfmt are clean.
 - Not run: a real window; Linux; WARP; debug tests; a GTX 1080; a card with too little free memory, which still stops the program.
 
+## Step 10: what is there
+
+- `themes/canary.json`, `ash.json` and `iron.json` hold every colour and size; they are built into the program. `src/look.rs` reads them and `look::of(context)` gives the one in use. Canary is the default, see `notes/overnight-decisions.md`.
+- `--theme NAME or FILE`; without it `editor-theme.json` in the data folder is used when it is there. A file names only what it changes and can start from another theme with `based_on`. A file with a mistake is not used and the status bar says why. It is read once, at the start; there is no menu for it.
+- `docs/design/editor-looks.png` is the same screen in the three, `docs/design/editor-look-canary-4k.png` is 3840x2160 with `--scale 2`: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select mesh-head --theme ash --picture FILE`, then `tools/contact_sheet`. The older `editor-*.png` still show the look before this step.
+- At 3840x2160 the 3D view is wider than 2048 pixels, so it is drawn smaller and stretched, as step 7 says. Text and icons are sharp.
+- Icons are the Phosphor font (`egui-phosphor`), text is Inter Medium. **They are two font families on purpose:** Inter has its own signs at Phosphor's numbers, and mixed in one family the toolbar showed letters. `every_sign_comes_from_the_icon_font_and_no_word_does` guards it.
+- The toolbar has icons without words; hovering and screen readers give the name. What is switched on has a coloured icon, the tool in use a filled button.
+- `tests/look.rs` holds the done check. The contrast is measured in the picture: `Screenless::texts` gives each text with its place and colour, and the test reads the pixels around it. It covers menus, the list of steps, hovered and selected lines, a refused number, disabled buttons and the question on closing, in all three themes, not texts over the 3D view. It does not open the colour picker, hover over buttons or show the texts that appear on hovering.
+- Fifteen faults put in on purpose; fourteen failed a test. The other changed `panel_fill` in egui's own colours, which nothing shows because the dock paints over it.
+- `time_panels` on the cellar, RTX 3060, 1920x1080, other builds running, two runs: nothing moves 0.24 ms on the processor and 1.40 ms until the card is done; flying 0.62 ms on the processor and 1.29 ms until the card is done; nothing moves 0.22 ms on the processor and 1.11 ms until the card is done; flying 0.71 ms on the processor and 1.52 ms until the card is done.
+- The workspace tests in release on Windows and the graphics card: 1,093 passed, none failed, 1 ignored. Clippy with `-D warnings` on the workspace and rustfmt are clean.
+- Not run: a real window, so nobody has seen the look on a screen with another scaling; Linux; WARP; debug tests; a GTX 1080. The renderer did not change.
+
 ## Open
 
 - **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -157,7 +172,8 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - **WARP is not usable on this PC at the moment.** Nearly every 3D test fails there with "frame readback failed" or an invalid buffer, in `tickora-render` and in `tickora-level`. The code of f1824b7 fails the same way (`render3`), and step 3 reported `tickora-render` passing there, bar one test, about an hour earlier, so the editor's code is not the cause. No run of `tickora-level` on WARP has passed yet. The number of failures changes from run to run. The processor was 70 to 80% busy; whether that is the cause is not known. Run `TICKORA_ADAPTER=software cargo test -p tickora-level -p tickora-render` again on a quiet PC.
 - **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
 - **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
-- **For step 10:** the colours and sizes are in `src/look.rs`, to be moved to a text file. The seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
+- **From step 10:** the seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that Inter and egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
+- **Text over the 3D view** (the letters of the axes, "This level is empty") is not in the contrast test, because the level behind it can have any colour.
 - **Unreal's other mouse moves** (left drag, middle drag, orbiting an object, F to go to it) are not made.
 - **For a large level:** each picture while flying makes the whole scene again, 10 ms for 10,000 objects (step 4's measurement).
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
@@ -173,6 +189,8 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 
 ## Next step
 
-Step 10 of the table in `docs/design/editor.md`. Read its row and the paragraph "Layout and look", then move the colours and sizes of `crates/tickora-editor/src/look.rs`, with the numbers at the top of `src/handles.rs`, into one text file. Start with a failing test in `crates/tickora-editor/tests/look.rs`: a changed colour in that file changes the picture, and a file that cannot be read is told in the status bar and not used. Its done check also asks for text contrast of at least 4.5 to 1 in a test, and pictures at 1920x1080 and 3840x2160. The icons in `src/overlay.rs` belong to that step too. Decision 7, the look, is Felipe's: make two or three versions of the same picture for him.
+Step 11 of the table in `docs/design/editor.md`, the content browser. Read its row first. Start with a failing test in `crates/tickora-editor/tests/content.rs`: a mesh dragged from the panel `ContentBrowser` into the 3D view makes one new object, in one step. The panel now says "Not built yet" in `src/dock.rs`. `icons::of_kind` in `src/icons.rs` has a sign for each kind of object; signs for files are still to be chosen there. Colours and sizes come from `look::of(ui.ctx())`; a new one goes into `src/look.rs` and all three files in `themes/`, and `every_colour_and_size_of_a_theme_is_used` fails until something draws with it.
+
+Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
 
 When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.
