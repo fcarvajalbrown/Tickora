@@ -25,3 +25,19 @@ Branch `overnight/editor-view`, with steps 10 to 14 of `overnight/editor` merged
 | A double click in the Outliner did nothing, nothing could be hidden | It goes to the object; an eye on each line |
 | Hovering gave no key for many buttons | Every button says what it does and its key |
 | In Ash the warning was near the selection box, the accent near the Z axis | New colours, and a test that keeps them apart |
+
+## Checked
+
+- The workspace tests in release on Windows and the graphics card, in a build folder of their own: 1,185 passed, none failed, 2 ignored. Clippy for the workspace with `-D warnings` and rustfmt pass.
+- Five faults put in on purpose, all found: a tremor of half a point, panning the wrong way, orbiting without a pivot, a cut that is called a deletion, *Show in Content Browser* that shows nothing.
+- **Not run:** a real window, so the folder chooser of the system, the pointer held by Windows and the clipboard of the system are only tested up to what the editor asks for. Linux, WARP, frame times, a GTX 1080.
+
+## Open
+
+- An object is renamed in Details, not in its line of the Outliner.
+- What is hidden is not remembered after closing, and hiding is not a step to undo.
+- The editor started alone cannot play a game: Play is grey and says so.
+
+## Next step
+
+Join with `overnight/editor-terminal`. It has its own *Terminal* menu and key handling in `src/app.rs`; its acts belong in `ACTS` in `src/acts.rs`, so *Keys and Mouse* shows them. Renew `src/libraries.txt` after joining. Then open the editor once in a real window and try the folder chooser, a long drag and copy and paste.

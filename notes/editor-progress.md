@@ -158,7 +158,7 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 
 - `themes/canary.json`, `ash.json` and `iron.json` hold every colour and size; they are built into the program. `src/look.rs` reads them and `look::of(context)` gives the one in use. Ash is the default, see `notes/overnight-decisions.md`.
 - `--theme NAME or FILE`; without it `editor-theme.json` in the data folder is used when it is there. A file names only what it changes and can start from another theme with `based_on`. A file with a mistake is not used and the status bar says why. It is read once, at the start; there is no menu for it.
-- `docs/design/editor-looks.png` is the same screen in the three, `docs/design/editor-look-canary-4k.png` is 3840x2160 with `--scale 2`: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select mesh-head --theme ash --picture FILE`, then `tools/contact_sheet`. The older `editor-*.png` still show the look before this step.
+- `docs/design/editor-looks.png` is the same screen in the three, `docs/design/editor-look-canary-4k.png` is 3840x2160 with `--scale 2`: `tickora-editor work/cellar --from -420,330,230,-16,-39 --select mesh-head --theme ash --picture FILE`, then `tools/contact_sheet`. `editor-look-canary-4k.png`, `editor-view.png`, `editor-unlit.png` and `editor-empty-room.png` show older looks and menus.
 - At 3840x2160 the 3D view is wider than 2048 pixels, so it is drawn smaller and stretched, as step 7 says. Text and icons are sharp.
 - Icons are the Phosphor font (`egui-phosphor`), text is Inter Medium. **They are two font families on purpose:** Inter has its own signs at Phosphor's numbers, and mixed in one family the toolbar showed letters. `every_sign_comes_from_the_icon_font_and_no_word_does` guards it.
 - The toolbar has icons without words; hovering and screen readers give the name. What is switched on has a coloured icon, the tool in use a filled button.
@@ -283,7 +283,7 @@ Finish the faults of step 11. The work stopped because C: fell to 5.9 GB free an
 3. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo test --release -j 4 --workspace --no-fail-fast`. Then mark step 11 as done in the table.
 4. Step 15 of `docs/design/editor.md`: Play in a separate window. Begin with a failing test in `templates/starter/tests/editor.rs` that starts the built game as a second process, with no window, on the folder of a Play and compares its hash; see "For step 15" under "Open". `--headless` goes only with `--measure` today and prints no hash.
 
-Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
+Decision 7, the look, is made: Ash, for now. It is `DEFAULT` in `src/look.rs`.
 
 When Felipe allows a window, first Play: `cargo editor` in `templates/starter`, then Alt+P. Check that a click takes the mouse, that it turns without stopping at the edge of the screen, that Shift+F1 and Escape give it back, that there is sound and that it stops with the game.
 

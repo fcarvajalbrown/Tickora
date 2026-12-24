@@ -216,6 +216,8 @@ Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.co
 
 Nothing of this part is ported from HPL2.
 
+Pictures: [the menu of an object](editor-menu.png), [Keys and Mouse](editor-keys.png), [About](editor-about.png).
+
 ## Steps
 
 Each is one sitting. "Alone" means nothing else may change that crate at the same time. No check opens a window.
