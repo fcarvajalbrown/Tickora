@@ -658,5 +658,101 @@
     "file": "src/geometry/capsule.rs",
     "old": "    if cylinder_height > Real::ZERO {",
     "new": "    if cylinder_height * cylinder_height > Real::ZERO {"
+  },
+  {
+    "name": "step 8: the support search rounds its products",
+    "file": "src/hull/validate.rs",
+    "old": "let exact_dot = dot_raw(direction, vector);",
+    "new": "let exact_dot = dot_raw(direction, vector) >> 16;"
+  },
+  {
+    "name": "step 8: the first triangle uses rounded squares",
+    "file": "src/hull/builder_init.rs",
+    "old": "let cross_sqr = dot_raw(c, c);",
+    "new": "let cross_sqr = (dot_raw(c, c) >> 16) << 16;"
+  },
+  {
+    "name": "step 8: the centre uses a reciprocal",
+    "file": "src/hull/create.rs",
+    "old": "divide(mul_sv(fix!(0.25), center), volume)",
+    "new": "mul_sv(fix!(0.25) / volume, center)"
+  },
+  {
+    "name": "step 8: the inertia uses a reciprocal",
+    "file": "src/hull/create.rs",
+    "old": "cx: divide(inertia.cx, fix!(120.0)),",
+    "new": "cx: mul_sv(fix!(1.0) / fix!(120.0), inertia.cx),"
+  },
+  {
+    "name": "step 8: a mirrored copy is found by the product",
+    "file": "src/hull/create.rs",
+    "old": "if is_reflected(safe_scale) {",
+    "new": "if safe_scale.x * safe_scale.y * safe_scale.z < fix!(0.0) {"
+  },
+  {
+    "name": "step 8: random points are rounded to the nearest step",
+    "file": "src/hull/create.rs",
+    "old": "raw * 65536 / 65535 - 32768",
+    "new": "(raw * 65536 + 32767) / 65535 - 32768"
+  },
+  {
+    "name": "step 8: a horizon of two edges is accepted",
+    "file": "src/hull/builder_ops.rs",
+    "old": "self.holds(self.horizon_count >= 3)",
+    "new": "self.holds(self.horizon_count >= 0)"
+  },
+  {
+    "name": "step 8: a torn ring is accepted",
+    "file": "src/hull/builder_ops.rs",
+    "old": "b.holds(twin != NULL_INDEX && b.edges[twin as usize].twin == edge)",
+    "new": "b.holds(twin != NULL_INDEX)"
+  },
+  {
+    "name": "step 8: a failed merge is tried for ever",
+    "file": "src/hull/builder_ops.rs",
+    "old": "while !self.failed && self.merge_concave(face) {}",
+    "new": "while self.merge_concave(face) {}"
+  },
+  {
+    "name": "step 8: outline areas are rounded",
+    "file": "src/hull/hull2d.rs",
+    "old": "    side(a.x, b.x) * side(a.y, c.y) - side(a.y, b.y) * side(a.x, c.x)",
+    "new": "    (side(a.x, b.x) * side(a.y, c.y) - side(a.y, b.y) * side(a.x, c.x)) >> 16"
+  },
+  {
+    "name": "step 8: the weld distance rounds to zero",
+    "file": "src/hull/hull2d.rs",
+    "old": "let tol_sqr = tolerance * tolerance;",
+    "new": "let tol_sqr = ((tolerance * tolerance) >> 16) << 16;"
+  },
+  {
+    "name": "step 8: the slop area rounds to zero",
+    "file": "src/hull/hull2d.rs",
+    "old": "let area_tol = linear_slop * linear_slop / 4;",
+    "new": "let area_tol = (linear_slop * linear_slop / 4) >> 16;"
+  },
+  {
+    "name": "step 8: outermost points may be dropped",
+    "file": "src/hull/hull2d.rs",
+    "old": "if target >= 4 && extrema.contains(i as usize) {",
+    "new": "if target > 4 && extrema.contains(i as usize) {"
+  },
+  {
+    "name": "step 8: four points are simplified further",
+    "file": "src/hull/hull2d.rs",
+    "old": "if target >= 4 && count2 <= 4 {",
+    "new": "if target > 4 && count2 <= 4 {"
+  },
+  {
+    "name": "step 8: a flat box has no thickness",
+    "file": "src/hull/box_hull.rs",
+    "old": "let min_h = fix!(0.2) * linear_slop();",
+    "new": "let min_h = fix!(0.0) * linear_slop();"
+  },
+  {
+    "name": "step 8: a ray along a face ignores its distance",
+    "file": "src/hull/queries.rs",
+    "old": "            if distance < fix!(0.0) {",
+    "new": "            if distance < fix!(-1000.0) {"
   }
 ]
