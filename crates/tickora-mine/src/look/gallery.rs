@@ -19,6 +19,9 @@ pub(super) const FRAME_SPACING_CM: f64 = 100.0;
 const NEAR_CM: f64 = 800.0;
 const HALF_TILE_CM: f64 = 150.0;
 const WALL_TEXTURE_STEP: f32 = 0.37;
+const BEHIND_A_WALL_CM: [f32; 3] = [-50.0, 0.0, 125.0];
+const ABOVE_A_ROOF_CM: [f32; 3] = [0.0, 0.0, 40.0];
+const UNDER_A_FLOOR_CM: [f32; 3] = [0.0, 0.0, -20.0];
 const STAIR_SLOPE: f32 = 5.0 / 9.0;
 
 const HAULAGE: [(i32, i32); 40] = [
@@ -206,7 +209,36 @@ impl Normals {
     }
 }
 
+pub(super) fn faced(mesh: &Mesh, behind: [f32; 3]) -> Arc<Mesh> {
+    let mut mesh = mesh.clone();
+    for primitive in &mut mesh.primitives {
+        let positions = &primitive.positions;
+        let hidden = |corner: &u32| {
+            let at = positions[*corner as usize];
+            (0..3).all(|i| (at[i] - behind[i]).abs() < 0.1)
+        };
+        primitive.indices = primitive
+            .indices
+            .chunks_exact(3)
+            .filter(|corners| !corners.iter().any(hidden))
+            .flatten()
+            .copied()
+            .collect();
+    }
+    Arc::new(mesh)
+}
+
 impl Detail {
+    fn without_backs(self) -> Detail {
+        Detail {
+            walls: self.walls.map(|mesh| faced(&mesh, BEHIND_A_WALL_CM)),
+            roofs: self.roofs.map(|mesh| faced(&mesh, ABOVE_A_ROOF_CM)),
+            sagging_roof: faced(&self.sagging_roof, ABOVE_A_ROOF_CM),
+            floors: self.floors.map(|mesh| faced(&mesh, UNDER_A_FLOOR_CM)),
+            ..self
+        }
+    }
+
     fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         self.walls
             .iter()
@@ -271,7 +303,8 @@ pub(super) fn load(normals: &Normals) -> Gallery {
                 piece!("gallery_frame_b"),
                 piece!("gallery_frame_c"),
             ],
-        },
+        }
+        .without_backs(),
         far: Detail {
             walls: [
                 piece!("gallery_wall_a_far", 0.0 * WALL_TEXTURE_STEP),
@@ -293,7 +326,8 @@ pub(super) fn load(normals: &Normals) -> Gallery {
                 piece!("gallery_frame_b_far"),
                 piece!("gallery_frame_c_far"),
             ],
-        },
+        }
+        .without_backs(),
         roof_step: piece!("gallery_step"),
         rail: piece!("gallery_rail"),
         rail_swerve: piece!("gallery_rail_swerve"),
@@ -647,6 +681,28 @@ mod tests {
                 assert_eq!(edge(wall), first, "{}", wall.name);
                 let deepest = points(wall).map(|p| p[0]).fold(f32::MIN, f32::max);
                 assert!(deepest <= 10.1, "{} reaches {deepest}", wall.name);
+            }
+        }
+    }
+
+    #[test]
+    fn walls_roofs_and_floors_have_no_faces_inside_the_rock() {
+        let gallery = &assets().gallery;
+        for detail in [&gallery.near, &gallery.far] {
+            let backs = detail
+                .walls
+                .iter()
+                .map(|mesh| (mesh, BEHIND_A_WALL_CM))
+                .chain(detail.roofs.iter().map(|mesh| (mesh, ABOVE_A_ROOF_CM)))
+                .chain(detail.floors.iter().map(|mesh| (mesh, UNDER_A_FLOOR_CM)));
+            for (mesh, behind) in backs {
+                assert!(points(mesh).any(|p| (0..3).all(|i| (p[i] - behind[i]).abs() < 0.1)));
+                for part in &mesh.primitives {
+                    for &corner in &part.indices {
+                        let p = part.positions[corner as usize];
+                        assert!((0..3).any(|i| (p[i] - behind[i]).abs() >= 0.1));
+                    }
+                }
             }
         }
     }

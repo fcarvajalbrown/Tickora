@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
-use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, offset, pick, timber_set};
+use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LIFT, Start, Tile, WEAK_ROOF};
 use crate::shared;
@@ -26,11 +26,14 @@ const WRECK_SHIFT_CM: [f64; 2] = [-43.0, -4.0];
 const NEAR_THE_VAULT_ROW: i32 = 18;
 const WRECK_YAW: f64 = 225.0;
 
+const BEHIND_AN_ALCOVE_CM: [f32; 3] = [-260.0, 0.0, 0.0];
+
 const NORTH: usize = 0;
 const EAST: usize = 1;
 const SOUTH: usize = 2;
 const WEST: usize = 3;
 
+const ALCOVES: [&str; 2] = ["alcove_a", "alcove_b"];
 const COAL_FACE: (i32, i32, usize) = (10, 11, NORTH);
 const BARRICADE: (i32, i32, usize) = (17, 13, EAST);
 const DRAIN: [(i32, i32, usize, &str); 4] = [
@@ -140,10 +143,17 @@ struct Kit {
 
 impl Kit {
     fn load(normals: &Normals) -> Kit {
-        let meshes: BTreeMap<&'static str, Arc<Mesh>> = MESHES
+        let mut meshes: BTreeMap<&'static str, Arc<Mesh>> = MESHES
             .into_iter()
-            .map(|(name, bytes)| (name, sawn(&normals.mesh(&format!("dress_{name}"), bytes))))
+            .map(|(name, bytes)| {
+                let mesh = normals.mesh(&format!("dress_{name}"), bytes);
+                (name, sawn(&mesh))
+            })
             .collect();
+        for name in ALCOVES {
+            let closed = &meshes[name];
+            meshes.insert(name, faced(closed, BEHIND_AN_ALCOVE_CM));
+        }
         let plaques = std::array::from_fn(|row| lettered(&meshes["plaque"], row));
         Kit { meshes, plaques }
     }
@@ -216,11 +226,11 @@ pub(super) fn load(normals: &Normals, gallery: &Gallery) -> Dressing {
 
 pub(super) fn textures() -> [(String, Arc<Image>); 4] {
     let plaques = include_bytes!("../../../../assets/gen/mine/textures/plaque.png");
-    let linen = include_bytes!("../../../../assets/gen/mine/textures/wrap.png");
+    let cloth = include_bytes!("../../../../assets/gen/mine/textures/wrap.png");
     let gravel = include_bytes!("../../../../assets/gen/mine/textures/gravel.png");
     [
         ("plaque".to_string(), shared::png("plaques", plaques)),
-        ("sacking".to_string(), load_texture("wrap", linen)),
+        ("sacking".to_string(), load_texture("wrap", cloth)),
         ("wet".to_string(), load_texture("gravel", gravel)),
         ("water".to_string(), load_texture("gravel", gravel)),
     ]
@@ -360,7 +370,7 @@ impl Plan<'_> {
                 let variant = chance >> 8;
                 match cover {
                     Cover::Alcove => {
-                        let name = pick(&["alcove_a", "alcove_b"], variant);
+                        let name = pick(&ALCOVES, variant);
                         let mesh = self.kit.mesh(name).clone();
                         self.alcoves.insert((tile, side), mesh);
                     }

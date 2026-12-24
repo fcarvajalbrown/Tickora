@@ -146,7 +146,8 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
     let posed = name.starts_with("hand_") || name == "fuel_can";
     assert_eq!(own.primitives.len(), embedded.primitives.len(), "{name}");
     for (own, embedded) in own.primitives.iter().zip(&embedded.primitives) {
-        assert!(own.indices == embedded.indices, "{name}");
+        let backless = redressed(name) && only_lost_its_back(own, embedded);
+        assert!(own.indices == embedded.indices || backless, "{name}");
         assert_eq!(own.positions.len(), embedded.positions.len(), "{name}");
         assert!(posed || own.positions == embedded.positions, "{name}");
         if redressed(name) {
@@ -162,6 +163,22 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
 
 fn redressed(name: &str) -> bool {
     REDRESSED.iter().any(|prefix| name.starts_with(prefix))
+}
+
+fn only_lost_its_back(own: &Primitive, embedded: &Primitive) -> bool {
+    let kept: BTreeSet<&[u32]> = embedded.indices.chunks_exact(3).collect();
+    let lost: Vec<&[u32]> = own
+        .indices
+        .chunks_exact(3)
+        .filter(|corners| !kept.contains(corners))
+        .collect();
+    let place = |corner: u32| own.positions[corner as usize];
+    let shared = |at: [f32; 3]| {
+        lost.iter()
+            .all(|corners| corners.iter().any(|&corner| place(corner) == at))
+    };
+    let whole = lost.len() + kept.len() == own.indices.len() / 3;
+    whole && (lost.is_empty() || lost[0].iter().any(|&corner| shared(place(corner))))
 }
 
 fn normal_image(primitive: &Primitive) -> Option<&Image> {
