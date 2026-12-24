@@ -4,8 +4,10 @@ use egui::{
     Modal, Modifiers, Panel as Bar, Rect, RichText, Ui, UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
+use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, ObjectId};
 
+use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::deeds::{self, Deed};
 use crate::details::Details;
@@ -18,6 +20,7 @@ use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::{NOT_BUILT, Panel};
 use crate::selection::Selection;
+use crate::small::SmallPictures;
 use crate::tools::{Group, Tool, Tools};
 use crate::view::View;
 
@@ -85,11 +88,13 @@ pub struct EditorApp {
     view: View,
     outliner: Outliner,
     details: Details,
+    browser: Browser,
     selection: Selection,
     tools: Tools,
     project: Option<OpenProject>,
     said: Option<Said>,
     leaving: Leaving,
+    opening: Option<AssetPath>,
     tray_widths: [f32; TRAYS.len()],
 }
 
@@ -108,16 +113,20 @@ impl EditorApp {
             view: View::default(),
             outliner: Outliner::default(),
             details: Details::default(),
+            browser: Browser::default(),
             selection: Selection::default(),
             tools: Tools::default(),
             project: None,
             said: None,
             leaving: Leaving::No,
+            opening: None,
             tray_widths: [0.0; TRAYS.len()],
         }
     }
 
     pub fn with_graphics(mut self, graphics: Graphics) -> EditorApp {
+        let pictures = SmallPictures::with_graphics(graphics.device.clone());
+        self.browser = Browser::with_pictures(pictures);
         self.view = View::with_graphics(graphics);
         self
     }
@@ -130,11 +139,24 @@ impl EditorApp {
 
     pub fn with_project(mut self, project: Option<OpenProject>) -> EditorApp {
         self.project = project;
+        self.browser.forget_project();
+        self.forget_level();
+        self
+    }
+
+    fn forget_level(&mut self) {
         self.view.forget_level();
         self.outliner.forget_level();
         self.details = Details::default();
         self.selection = Selection::default();
-        self
+    }
+
+    pub fn browser(&self) -> &Browser {
+        &self.browser
+    }
+
+    pub fn browser_mut(&mut self) -> &mut Browser {
+        &mut self.browser
     }
 
     pub fn selected(&self) -> Option<&Target> {
@@ -211,6 +233,7 @@ impl EditorApp {
         self.status(ui);
         let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
+        self.browser.begin();
         DockArea::new(&mut self.dock)
             .style(style)
             .show_leaf_close_all_buttons(false)
@@ -221,13 +244,18 @@ impl EditorApp {
                     view: &mut self.view,
                     outliner: &mut self.outliner,
                     details: &mut self.details,
+                    browser: &mut self.browser,
                     selection: &mut self.selection,
                     tools: &self.tools,
                     project: self.project.as_ref(),
                 },
             );
         self.view.end(ui.ctx(), &mut self.selection);
+        if !self.view.is_placing() {
+            self.browser.show_carried(ui.ctx());
+        }
         self.settle(ui.ctx());
+        self.change_level(ui.ctx());
         self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
@@ -244,6 +272,9 @@ impl EditorApp {
         }
         if let Some(deed) = self.view.take_deed() {
             self.said = run(project, deed).err().map(Said::Failed);
+        }
+        if let Some(reason) = self.view.take_refusal() {
+            self.said = Some(Said::Failed(reason));
         }
         let shown = match self.view.dragged() {
             Some(edits) => Some(edits).filter(|edits| !edits.is_empty()),
@@ -283,11 +314,12 @@ impl EditorApp {
 
     fn shortcut(&mut self, context: &Context) -> Option<Act> {
         let busy = self.view.flying_speed().is_some() || self.view.is_dragging();
-        if self.leaving == Leaving::Asking || busy {
+        if self.leaving == Leaving::Asking || self.opening.is_some() || busy {
             return None;
         }
         let writing = context.text_edit_focused();
-        if !writing && self.project.is_some() {
+        let in_browser = self.browser.has_keyboard();
+        if !writing && !in_browser && self.project.is_some() {
             self.choose_tool(context);
         }
         context.input_mut(|input| {
@@ -299,6 +331,8 @@ impl EditorApp {
                 Some(Act::Redo)
             } else if input.consume_shortcut(&UNDO) {
                 Some(Act::Undo)
+            } else if in_browser {
+                None
             } else if input.consume_shortcut(&COPY) {
                 Some(Act::Copy)
             } else if input.consume_shortcut(&DELETE) {
@@ -319,6 +353,7 @@ impl EditorApp {
         if !self.details.finish(project) {
             return false;
         }
+        let before = project.file().clone();
         let said = match act {
             Act::Save => match project.save() {
                 Ok(files) => files.first().map(|first| match files.len() {
@@ -366,7 +401,11 @@ impl EditorApp {
                 }
             }
         };
+        let is_another = *project.file() != before;
         self.said = said;
+        if is_another {
+            self.forget_level();
+        }
         !matches!(self.said, Some(Said::Failed(_)))
     }
 
@@ -475,32 +514,74 @@ impl EditorApp {
         if self.leaving != Leaving::Asking {
             return;
         }
-        let mut next = Leaving::Asking;
-        let asked = Modal::new(Id::unique("leaving")).show(context, |ui| {
-            ui.set_width(look::of(ui.ctx()).sizes.question);
-            ui.strong("Save the changes before leaving?");
-            ui.label("Without saving, they are lost.");
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button("Save and Leave").clicked() {
-                    let saved = self.act(Act::Save);
-                    next = if saved { Leaving::Yes } else { Leaving::No };
-                }
-                if ui.button("Leave Without Saving").clicked() {
-                    next = Leaving::Yes;
-                }
-                if ui.button("Stay").clicked() {
-                    next = Leaving::No;
-                }
-            });
-        });
-        if asked.should_close() && next == Leaving::Asking {
-            next = Leaving::No;
-        }
+        let save = "Save the changes before leaving?";
+        let answer = question(
+            context,
+            save,
+            "Without saving, they are lost.",
+            ["Save and Leave", "Leave Without Saving", "Stay"],
+        );
+        let next = match answer {
+            None => Leaving::Asking,
+            Some(Answer::Save) if self.act(Act::Save) => Leaving::Yes,
+            Some(Answer::GoOn) => Leaving::Yes,
+            Some(Answer::Save | Answer::Stay) => Leaving::No,
+        };
         self.leaving = next;
         if next == Leaving::Yes {
             context.send_viewport_cmd(ViewportCommand::Close);
         }
+    }
+
+    fn change_level(&mut self, context: &Context) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        if let Some(file) = self.browser.take_level()
+            && file != *project.file()
+            && self.details.finish(project)
+        {
+            self.opening = Some(file);
+        }
+        let Some(file) = self.opening.clone() else {
+            return;
+        };
+        if self.leaving != Leaving::No {
+            self.opening = None;
+            return;
+        }
+        let answer = if project.is_unsaved(project.file()) {
+            question(
+                context,
+                &format!("Save the changes before opening {file}?"),
+                "Without saving, they stay in the editor until you save or leave.",
+                ["Save and Open", "Open Without Saving", "Stay"],
+            )
+        } else {
+            Some(Answer::GoOn)
+        };
+        let go_on = match answer {
+            None => return,
+            Some(Answer::Save) => self.act(Act::Save),
+            Some(Answer::GoOn) => true,
+            Some(Answer::Stay) => false,
+        };
+        self.opening = None;
+        if go_on {
+            self.show_level(&file);
+            context.request_repaint();
+        }
+    }
+
+    pub fn show_level(&mut self, file: &AssetPath) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        self.said = Some(match project.show_level(file) {
+            Ok(()) => Said::Done(format!("Opened {file}")),
+            Err(reason) => Said::Failed(reason),
+        });
+        self.forget_level();
     }
 
     fn tray_rows(&self, room: f32, between: f32) -> Vec<Vec<usize>> {
@@ -710,6 +791,32 @@ impl EditorApp {
             self.file.keep(&self.seen);
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    Save,
+    GoOn,
+    Stay,
+}
+
+fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> Option<Answer> {
+    let mut answer = None;
+    let asked = Modal::new(Id::unique("question")).show(context, |ui| {
+        ui.set_width(look::of(ui.ctx()).sizes.question);
+        ui.strong(asks);
+        ui.label(about);
+        ui.add_space(8.0);
+        ui.horizontal_wrapped(|ui| {
+            let kinds = [Answer::Save, Answer::GoOn, Answer::Stay];
+            for (words, kind) in answers.into_iter().zip(kinds) {
+                if ui.button(words).clicked() {
+                    answer = Some(kind);
+                }
+            }
+        });
+    });
+    answer.or(asked.should_close().then_some(Answer::Stay))
 }
 
 fn name(act: Act) -> &'static str {

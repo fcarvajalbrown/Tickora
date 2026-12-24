@@ -61,6 +61,8 @@
     "mark": 3,
     "reset": 20,
     "question": 320,
+    "tile": 76,
+    "tree": 170,
     "view_line": 1.5,
     "view_axes": 24,
     "view_letter": 11

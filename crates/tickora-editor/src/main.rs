@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use tickora_editor::content::Content;
 use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::look::ThemeFile;
@@ -20,6 +21,7 @@ tickora-editor [PROJECT] opens the editor, with the project in the folder PROJEC
   --from X,Y,Z,PITCH,YAW
                    where the 3D view of that picture stands, in centimetres and degrees
   --select ID      the object that is selected in that picture, or world
+  --folder PATH    the folder the Content Browser shows in that picture
   --tool NAME      the handles in that picture: move, turn or size
   --unlit          draw the level in that picture without lights
   --size WxH       size of that picture, 1920x1080 when left out
@@ -39,6 +41,7 @@ struct Options {
     picture: Option<PathBuf>,
     from: Option<PerspectiveCamera>,
     select: Option<Target>,
+    folder: Option<String>,
     tool: Option<Tool>,
     unlit: bool,
     size: Option<(u32, u32)>,
@@ -84,6 +87,7 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--picture" => options.picture = Some(value()?.into()),
             "--from" => options.from = Some(read_camera(&value()?)?),
             "--select" => options.select = Some(read_target(&value()?)?),
+            "--folder" => options.folder = Some(value()?),
             "--tool" => options.tool = Some(read_tool(&value()?)?),
             "--unlit" => options.unlit = true,
             "--scale" => options.scale = Some(read_scale(&value()?)?),
@@ -98,10 +102,11 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         || options.scale.is_some()
         || options.from.is_some()
         || options.select.is_some()
+        || options.folder.is_some()
         || options.tool.is_some()
         || options.unlit;
     if of_a_picture && options.picture.is_none() {
-        let words = "--size, --scale, --from, --select, --tool and --unlit";
+        let words = "--size, --scale, --from, --select, --folder, --tool and --unlit";
         return Err(format!("{words} go with --picture"));
     }
     Ok(options)
@@ -141,6 +146,18 @@ fn check_target(target: &Target, project: Option<&OpenProject>) -> Result<(), St
     }
 }
 
+fn check_folder(folder: &str, project: Option<&OpenProject>) -> Result<(), String> {
+    let project = project.ok_or("--folder needs a project")?;
+    let levels = project.project().levels().map(|(file, _)| file);
+    let assets = project.assets().files();
+    let content = Content::new(project.folder().root(), assets, levels);
+    if content.has_folder(folder) {
+        Ok(())
+    } else {
+        Err(format!("the Content Browser has no folder {folder:?}"))
+    }
+}
+
 fn read_size(text: &str) -> Result<(u32, u32), String> {
     text.split_once('x')
         .and_then(|(width, height)| Some((width.parse().ok()?, height.parse().ok()?)))
@@ -177,6 +194,9 @@ fn start(options: Options) -> Result<(), String> {
     if let Some(target) = &options.select {
         check_target(target, project.as_ref())?;
     }
+    if let Some(folder) = &options.folder {
+        check_folder(folder, project.as_ref())?;
+    }
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let tools = Tools {
         tool: options.tool.unwrap_or(Tool::Move),
@@ -191,6 +211,7 @@ fn start(options: Options) -> Result<(), String> {
             project,
             camera: options.from,
             selected: options.select,
+            folder: options.folder,
             tools,
             size: options.size.unwrap_or(PICTURE_SIZE),
             scale: options.scale.unwrap_or(1.0),

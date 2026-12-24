@@ -3,6 +3,7 @@ use egui::{
 };
 use egui_phosphor::regular as sign;
 
+use crate::content::Sort;
 use crate::look;
 
 pub const FONT: &str = "Phosphor";
@@ -41,6 +42,15 @@ pub fn of_kind(kind: &str) -> &'static str {
         "tiles" => sign::SQUARES_FOUR,
         "prefab" => sign::PACKAGE,
         _ => sign::QUESTION,
+    }
+}
+
+pub fn of_file(sort: Sort) -> &'static str {
+    match sort {
+        Sort::Level => sign::MAP_TRIFOLD,
+        Sort::Mesh => sign::CUBE,
+        Sort::Texture => sign::IMAGE,
+        Sort::Sound => sign::SPEAKER_HIGH,
     }
 }
 

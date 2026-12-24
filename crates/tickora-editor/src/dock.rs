@@ -4,11 +4,12 @@ use egui_dock::{
     Tree,
 };
 
+use crate::browser::Browser;
 use crate::details::Details;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::open::OpenProject;
 use crate::outliner::Outliner;
-use crate::panel::{NOT_BUILT, Panel};
+use crate::panel::Panel;
 use crate::selection::Selection;
 use crate::tools::Tools;
 use crate::view::{Desk, View};
@@ -22,6 +23,7 @@ pub struct Panels<'a> {
     pub view: &'a mut View,
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
+    pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
     pub project: Option<&'a OpenProject>,
@@ -55,7 +57,7 @@ impl TabViewer for Panels<'_> {
                     words(ui, Panel::Details.empty_text());
                 }
             }
-            (Panel::ContentBrowser, Some(_)) => words(ui, NOT_BUILT),
+            (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
             (panel, _) => words(ui, panel.empty_text()),
         }
     }

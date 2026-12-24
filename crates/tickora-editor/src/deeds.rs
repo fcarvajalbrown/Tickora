@@ -24,8 +24,16 @@ pub fn chosen(selection: &Selection, level: &Level) -> Vec<Object> {
     selection.objects(level).cloned().collect()
 }
 
+fn chance() -> Rng {
+    Rng::from_seed(RandomState::new().build_hasher().finish())
+}
+
+pub fn fresh_id(kind: &str, level: &Level) -> ObjectId {
+    ObjectId::fresh(kind, &mut chance(), |id| level.object(id).is_some())
+}
+
 pub fn copies(objects: &[Object], level: &Level) -> Vec<Object> {
-    let mut rng = Rng::from_seed(RandomState::new().build_hasher().finish());
+    let mut rng = chance();
     let mut made: Vec<Object> = Vec::with_capacity(objects.len());
     for object in objects {
         let taken =

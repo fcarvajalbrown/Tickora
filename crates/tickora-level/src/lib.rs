@@ -10,10 +10,10 @@ pub mod ray;
 mod shape;
 pub mod view;
 
-pub use assets::ProjectAssets;
+pub use assets::{AssetFile, ProjectAssets};
 pub use lens::Lens;
 pub use outside::start_camera;
-pub use pick::{Hit, Mark};
-pub use ray::Ray;
+pub use pick::{Hit, Mark, Surface};
+pub use ray::{Ray, along, dot};
 pub use shape::corners;
 pub use view::{LevelView, Source};

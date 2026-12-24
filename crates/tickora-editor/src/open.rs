@@ -18,7 +18,7 @@ pub struct OpenProject {
     revision: u64,
     preview: Option<Level>,
     previews: u64,
-    unsaved: bool,
+    unsaved_files: Vec<AssetPath>,
 }
 
 impl OpenProject {
@@ -31,7 +31,7 @@ impl OpenProject {
             .ok_or_else(|| format!("{} has no levels", root.display()))?;
         let mut assets = ProjectAssets::default();
         assets.refresh(root);
-        let unsaved = !folder.unsaved(&project).is_empty();
+        let unsaved_files = folder.unsaved(&project);
         Ok(OpenProject {
             folder,
             project,
@@ -40,7 +40,7 @@ impl OpenProject {
             revision: 0,
             preview: None,
             previews: 0,
-            unsaved,
+            unsaved_files,
         })
     }
 
@@ -65,7 +65,37 @@ impl OpenProject {
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        self.unsaved
+        !self.unsaved_files.is_empty()
+    }
+
+    pub fn assets(&self) -> &ProjectAssets {
+        &self.assets
+    }
+
+    pub fn is_unsaved(&self, file: &AssetPath) -> bool {
+        self.unsaved_files.contains(file)
+    }
+
+    pub fn show_level(&mut self, file: &AssetPath) -> Result<(), String> {
+        if self.project.level(file).is_none() {
+            return Err(format!("{file} is not in this project"));
+        }
+        if *file != self.file {
+            self.stop_preview();
+            self.file = file.clone();
+            self.revision += 1;
+        }
+        Ok(())
+    }
+
+    fn show_what_changed(&mut self, files: Vec<AssetPath>) {
+        let there = |file: &AssetPath| self.project.level(file).is_some();
+        if files.contains(&self.file) && there(&self.file) {
+            return;
+        }
+        if let Some(file) = files.into_iter().find(there) {
+            self.file = file;
+        }
     }
 
     pub fn level(&self) -> Option<&Level> {
@@ -107,14 +137,26 @@ impl OpenProject {
 
     pub fn undo(&mut self) -> Option<&Step> {
         self.stop_preview();
-        self.project.undo()?;
+        let step = self.project.undo()?;
+        let files = step
+            .changes()
+            .iter()
+            .map(|change| change.undone().file.clone());
+        let files = files.collect();
+        self.show_what_changed(files);
         self.changed();
         self.project.undone().next()
     }
 
     pub fn redo(&mut self) -> Option<&Step> {
         self.stop_preview();
-        self.project.redo()?;
+        let step = self.project.redo()?;
+        let files = step
+            .changes()
+            .iter()
+            .map(|change| change.done().file.clone());
+        let files = files.collect();
+        self.show_what_changed(files);
         self.changed();
         self.project.done().next_back()
     }
@@ -134,12 +176,12 @@ impl OpenProject {
 
     pub fn save(&mut self) -> Result<Vec<AssetPath>, String> {
         let saved = self.folder.save(&self.project);
-        self.unsaved = !self.folder.unsaved(&self.project).is_empty();
+        self.unsaved_files = self.folder.unsaved(&self.project);
         saved
     }
 
     fn changed(&mut self) {
         self.revision += 1;
-        self.unsaved = !self.folder.unsaved(&self.project).is_empty();
+        self.unsaved_files = self.folder.unsaved(&self.project);
     }
 }

@@ -30,6 +30,7 @@ pub struct Screenless {
     frames: u32,
     closing: bool,
     shapes: Vec<ClippedShape>,
+    waits: bool,
 }
 
 pub struct Wanted {
@@ -38,6 +39,7 @@ pub struct Wanted {
     pub project: Option<OpenProject>,
     pub camera: Option<PerspectiveCamera>,
     pub selected: Option<Target>,
+    pub folder: Option<String>,
     pub tools: Tools,
     pub size: (u32, u32),
     pub scale: f32,
@@ -57,6 +59,9 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
     screenless.set_scale(wanted.scale);
     screenless.app_mut().select(wanted.selected);
     *screenless.app_mut().tools_mut() = wanted.tools;
+    if let Some(folder) = wanted.folder {
+        screenless.app_mut().browser_mut().go_to(&folder);
+    }
     if let Some(camera) = wanted.camera {
         screenless.app_mut().view_mut().stand_at(camera);
     }
@@ -110,6 +115,7 @@ impl Screenless {
             frames: 0,
             closing: false,
             shapes: Vec::new(),
+            waits: true,
         })
     }
 
@@ -138,7 +144,14 @@ impl Screenless {
         self.context.set_pixels_per_point(pixels_per_point);
     }
 
+    pub fn do_not_wait_for_small_pictures(&mut self) {
+        self.waits = false;
+    }
+
     pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
+        if self.waits {
+            self.app.browser().pictures().wait();
+        }
         let (width, height) = self.size;
         let scale = self.context.pixels_per_point();
         let mut input = RawInput {

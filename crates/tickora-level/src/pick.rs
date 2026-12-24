@@ -7,7 +7,7 @@ use tickora_render::math::Vec3;
 use tickora_render::{Mesh, MeshInstance};
 
 use crate::lens::Lens;
-use crate::ray::dot;
+use crate::ray::{along, dot};
 
 const MARK_SHARE_OF_WIDTH: f64 = 0.03;
 const LEAST_MARK_PIXELS: f64 = 12.0;
@@ -29,6 +29,13 @@ pub struct Hit {
     pub id: ObjectId,
     pub depth: f64,
     pub point: Vec3,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Surface {
+    pub depth: f64,
+    pub point: Vec3,
+    pub normal: Vec3,
 }
 
 impl Mark {
@@ -128,4 +135,40 @@ pub(crate) fn under<'a>(
     }
     hits.sort_by(|a, b| a.depth.total_cmp(&b.depth).then_with(|| a.id.cmp(&b.id)));
     hits
+}
+
+pub(crate) fn surface<'a>(
+    lens: &Lens,
+    pixel: [f64; 2],
+    meshes: impl Iterator<Item = &'a MeshInstance>,
+) -> Option<Surface> {
+    let ray = lens.ray(pixel);
+    let mut bounds: BTreeMap<*const Mesh, Option<Corners>> = BTreeMap::new();
+    let mut nearest: Option<Surface> = None;
+    for instance in meshes {
+        let mesh = &instance.mesh;
+        let around = bounds
+            .entry(Arc::as_ptr(mesh))
+            .or_insert_with(|| mesh.bounds());
+        let inside = ray.seen_from(instance);
+        if !around.is_some_and(|around| inside.meets_box(around, NEAR_PLANE)) {
+            continue;
+        }
+        let Some((depth, side)) = inside.meets_side(mesh, NEAR_PLANE) else {
+            continue;
+        };
+        if nearest.is_some_and(|nearest| nearest.depth <= depth) {
+            continue;
+        }
+        let axes = instance.rotation.axes();
+        let normal = (0..3).fold([0.0; 3], |sum, axis| along(sum, axes[axis], side[axis]));
+        let towards_the_eye = -dot(normal, ray.step).signum();
+        let length = dot(normal, normal).sqrt();
+        nearest = Some(Surface {
+            depth,
+            point: ray.at(depth),
+            normal: normal.map(|part| part * towards_the_eye / length),
+        });
+    }
+    nearest
 }

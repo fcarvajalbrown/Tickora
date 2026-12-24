@@ -129,6 +129,8 @@ sizes!(
     mark,
     reset,
     question,
+    tile,
+    tree,
     view_line,
     view_axes,
     view_letter,

@@ -1,7 +1,9 @@
 #![doc = include_str!("../README.md")]
 
 pub mod app;
+mod browser;
 pub mod canvas;
+pub mod content;
 mod deeds;
 pub mod details;
 mod dock;
@@ -16,8 +18,10 @@ pub mod outliner;
 mod overlay;
 pub mod panel;
 pub mod picture;
+mod placing;
 pub mod selection;
 pub mod sight;
+pub mod small;
 pub mod tools;
 pub mod view;
 

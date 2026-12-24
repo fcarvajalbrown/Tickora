@@ -205,6 +205,14 @@ fn every_text_of_every_theme_stands_out_by_at_least_4_5_to_1() {
         editor.app_mut().select(None);
         idle(&mut editor, 4);
         check(&editor, "a change to save");
+        for (folder, file) in [("assets/meshes", "crates"), ("assets/audio", "lamp")] {
+            editor.app_mut().browser_mut().go_to(folder);
+            idle(&mut editor, 4);
+            check(&editor, folder);
+            let tile = find(&editor, file).center();
+            click(&mut editor, tile);
+            check(&editor, "a chosen file");
+        }
         editor.ask_to_close();
         idle(&mut editor, 4);
         find(&editor, "Save the changes before leaving?");

@@ -8,7 +8,7 @@ use tickora_render::{Fog, MeshInstance, PointLight, Scene3, SpotLight};
 use crate::lens::Lens;
 use crate::lights;
 use crate::objects::{self, Table};
-use crate::pick::{self, Hit, Mark};
+use crate::pick::{self, Hit, Mark, Surface};
 
 #[derive(Clone, Copy)]
 pub struct Source<'a> {
@@ -206,6 +206,12 @@ impl LevelView {
     pub fn under(&self, pixel: [f64; 2]) -> Vec<Hit> {
         let meshes = self.owners.iter().zip(&self.scene.instances);
         pick::under(&self.lens, pixel, meshes, &self.marks)
+    }
+
+    pub fn surface_under(&self, pixel: [f64; 2], except: Option<&ObjectId>) -> Option<Surface> {
+        let meshes = self.owners.iter().zip(&self.scene.instances);
+        let others = meshes.filter(|(id, _)| Some(*id) != except);
+        pick::surface(&self.lens, pixel, others.map(|(_, instance)| instance))
     }
 
     pub fn object_at(&self, pixel: [f64; 2]) -> Option<ObjectId> {

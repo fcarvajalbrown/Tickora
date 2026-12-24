@@ -29,6 +29,10 @@ pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
     ]
 }
 
+fn triangle_normal(corners: [Vec3; 3]) -> Vec3 {
+    cross(minus(corners[1], corners[0]), minus(corners[2], corners[1]))
+}
+
 impl Ray {
     pub fn at(&self, times: f64) -> Vec3 {
         along(self.from, self.step, times)
@@ -68,7 +72,7 @@ impl Ray {
 
     pub(crate) fn meets_triangle(&self, corners: [Vec3; 3]) -> Option<f64> {
         let sides = [0, 1, 2].map(|i| minus(corners[(i + 1) % 3], corners[i]));
-        let normal = cross(sides[0], sides[1]);
+        let normal = triangle_normal(corners);
         let approach = dot(normal, self.step);
         if approach == 0.0 {
             return None;
@@ -82,24 +86,32 @@ impl Ray {
         inside.then_some(times)
     }
 
-    fn meetings(&self, mesh: &Mesh, nearest: f64) -> impl Iterator<Item = f64> {
+    fn meetings(&self, mesh: &Mesh, nearest: f64) -> impl Iterator<Item = (f64, [Vec3; 3])> {
         mesh.primitives
             .iter()
             .flat_map(|part| part.indices.chunks_exact(3).map(move |of| (part, of)))
             .filter_map(|(part, corners)| {
                 let corners =
                     [0, 1, 2].map(|corner| part.positions[corners[corner] as usize].map(f64::from));
-                self.meets_triangle(corners)
+                Some((self.meets_triangle(corners)?, corners))
             })
-            .filter(move |times| *times >= nearest)
+            .filter(move |(times, _)| *times >= nearest)
     }
 
     pub(crate) fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {
-        self.meetings(mesh, nearest).min_by(f64::total_cmp)
+        let times = self.meetings(mesh, nearest).map(|(times, _)| times);
+        times.min_by(f64::total_cmp)
+    }
+
+    pub(crate) fn meets_side(&self, mesh: &Mesh, nearest: f64) -> Option<(f64, Vec3)> {
+        self.meetings(mesh, nearest)
+            .min_by(|(one, _), (other, _)| one.total_cmp(other))
+            .map(|(times, corners)| (times, triangle_normal(corners)))
     }
 
     pub(crate) fn meets_mesh_before(&self, mesh: &Mesh, nearest: f64, farthest: f64) -> bool {
-        self.meetings(mesh, nearest).any(|times| times < farthest)
+        self.meetings(mesh, nearest)
+            .any(|(times, _)| times < farthest)
     }
 
     pub(crate) fn meets_ball_before(&self, centre: Vec3, radius: f64, farthest: f64) -> bool {

@@ -40,6 +40,7 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 ## What is found
 
 - `under` gives everything below a pixel, the nearest first, with the point where it was met. `object_at` gives the first.
+- `surface_under` gives the nearest mesh surface below a pixel, with its point and the direction it faces, for putting something on it. One object can be left out.
 - A mesh is met on its triangles, from both sides, as the renderer draws them. A click through a gap finds what is behind it.
 - An object without a mesh has a `Mark`: a square around its place, 3% of the picture wide and at least 12 pixels, whatever its distance. A mesh in front of it hides it. The editor draws its icons in these squares.
 - Pixels are counted from the upper left corner, so the middle of the first one is `[0.5, 0.5]`.

@@ -5,16 +5,21 @@ use std::time::SystemTime;
 use tickora_assets::AssetSet;
 use tickora_project::folder::ASSET_FOLDER;
 
-type Listed = (PathBuf, u64, Option<SystemTime>);
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct AssetFile {
+    pub path: PathBuf,
+    pub bytes: u64,
+    pub changed: Option<SystemTime>,
+}
 
 #[derive(Default)]
 pub struct ProjectAssets {
-    files: Vec<Listed>,
+    files: Vec<AssetFile>,
     set: AssetSet,
     problem: Option<String>,
 }
 
-fn list_files(folder: &Path, files: &mut Vec<Listed>) {
+fn list_files(folder: &Path, files: &mut Vec<AssetFile>) {
     for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
         let Ok(about) = entry.metadata() else {
             continue;
@@ -22,7 +27,11 @@ fn list_files(folder: &Path, files: &mut Vec<Listed>) {
         if about.is_dir() {
             list_files(&entry.path(), files);
         } else {
-            files.push((entry.path(), about.len(), about.modified().ok()));
+            files.push(AssetFile {
+                path: entry.path(),
+                bytes: about.len(),
+                changed: about.modified().ok(),
+            });
         }
     }
 }
@@ -62,6 +71,10 @@ impl ProjectAssets {
             set,
             problem,
         };
+    }
+
+    pub fn files(&self) -> &[AssetFile] {
+        &self.files
     }
 
     pub fn set(&self) -> &AssetSet {

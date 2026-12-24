@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use egui::viewport::CursorGrab;
 use egui::{
     Align2, Color32, Context, CursorIcon, Id, Key, Mesh, PointerButton, Pos2, Rect, Response, Role,
@@ -16,6 +18,7 @@ use crate::handles::{Grip, Handle, Motion, can_be_sized};
 use crate::look;
 use crate::open::OpenProject;
 use crate::overlay::{self, Icon};
+use crate::placing::{Carried, Placing};
 use crate::selection::Selection;
 use crate::sight::Sight;
 use crate::tools::{Tool, Tools};
@@ -72,8 +75,10 @@ pub struct View {
     level: Option<LevelView>,
     icons: Vec<Icon>,
     drag: Option<Drag>,
+    placing: Option<Placing>,
     deed: Option<Deed>,
     says: Option<String>,
+    refused: Option<String>,
     pictures: u64,
     place: Option<Rect>,
 }
@@ -155,7 +160,11 @@ impl View {
     }
 
     pub fn is_dragging(&self) -> bool {
-        self.drag.is_some()
+        self.drag.is_some() || self.placing.is_some()
+    }
+
+    pub fn is_placing(&self) -> bool {
+        self.placing.is_some()
     }
 
     pub fn says(&self) -> Option<&str> {
@@ -163,7 +172,8 @@ impl View {
     }
 
     pub(crate) fn dragged(&self) -> Option<Vec<Edit>> {
-        self.drag.as_ref().map(|drag| drag.edits.clone())
+        let placing = self.placing.as_ref().map(Placing::edits);
+        placing.or_else(|| self.drag.as_ref().map(|drag| drag.edits.clone()))
     }
 
     pub(crate) fn take_deed(&mut self) -> Option<Deed> {
@@ -177,6 +187,7 @@ impl View {
         self.level = None;
         self.icons.clear();
         self.drag = None;
+        self.placing = None;
         self.deed = None;
     }
 
@@ -188,6 +199,7 @@ impl View {
     pub(crate) fn end(&mut self, context: &Context, selection: &mut Selection) {
         if self.place.is_none() {
             self.land(context);
+            self.placing = None;
             self.let_go(selection);
         }
     }
@@ -214,6 +226,7 @@ impl View {
             (Some(problem), _) => {
                 let text = format!("The level cannot be drawn: {problem}");
                 ui.centered_and_justified(|ui| ui.colored_label(ui.visuals().warn_fg_color, text));
+                self.placing = None;
                 self.let_go(desk.selection);
             }
             (None, Some(canvas)) => {
@@ -337,8 +350,9 @@ impl View {
         let look = look::of(ui.ctx());
         let kinds = project.project().kinds();
         self.keep_dragging(ui, &sight, desk);
+        self.hold(ui, response, &sight, desk);
         let mut hot = self.drag.as_ref().map(|drag| drag.grip);
-        if self.drag.is_none() && self.flying_from.is_none() {
+        if !self.is_dragging() && self.flying_from.is_none() {
             hot = self.press(ui, response, &sight, desk);
         }
         let objects: Vec<&Object> = desk.selection.objects(source.level).collect();
@@ -366,6 +380,9 @@ impl View {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
         }
         overlay::draw_boxes(&painter, &sight, source, objects.iter().copied());
+        let placed = self.placing.iter();
+        let placed = placed.filter_map(|placing| source.level.object(&placing.id));
+        overlay::draw_boxes(&painter, &sight, source, placed);
         if let Some(handle) = &handle {
             handle.draw(&sight, &painter, hot, self.drag.is_some());
         }
@@ -380,6 +397,48 @@ impl View {
             _ => None,
         }
         .filter(|says| !says.is_empty());
+        if let Some(placing) = &self.placing {
+            self.says = Some(placing.says());
+        }
+    }
+
+    fn hold(&mut self, ui: &Ui, response: &Response, sight: &Sight, desk: &mut Desk) {
+        let carried = response.dnd_hover_payload::<Carried>();
+        let at = ui.input(|input| input.pointer.latest_pos().filter(|_| input.focused));
+        let (Some(carried), Some(at), Some(level)) = (carried, at, &self.level) else {
+            self.placing = None;
+            return;
+        };
+        let same = |placing: &Placing| Arc::ptr_eq(&placing.carried, &carried);
+        if !self.placing.as_ref().is_some_and(same) {
+            self.placing = Placing::new(carried, desk.project);
+        }
+        let Some(placing) = &mut self.placing else {
+            return;
+        };
+        placing.follow(
+            desk.project,
+            level,
+            sight,
+            sight.pixel(at),
+            desk.tools.place,
+        );
+        if placing.placed.is_err() {
+            ui.ctx().set_cursor_icon(CursorIcon::NotAllowed);
+        }
+        if response.dnd_release_payload::<Carried>().is_some() {
+            response.request_focus();
+            if let Some(deed) = placing.deed() {
+                *desk.selection = Selection::of([placing.id.clone()]);
+                self.deed = Some(deed);
+            }
+            self.refused = placing.placed.as_ref().err().cloned();
+            self.placing = None;
+        }
+    }
+
+    pub(crate) fn take_refusal(&mut self) -> Option<String> {
+        self.refused.take()
     }
 
     fn keep_dragging(&mut self, ui: &Ui, sight: &Sight, desk: &mut Desk) {
