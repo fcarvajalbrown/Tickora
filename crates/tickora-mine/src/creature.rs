@@ -823,6 +823,7 @@ fn assets() -> &'static Assets {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Start;
 
     #[test]
     fn the_catch_flare_lights_at_once_holds_until_the_fade_and_goes_out() {
@@ -834,7 +835,7 @@ mod tests {
     }
 
     fn standing(heading: f64) -> Gait {
-        let mut body = Body::of(&Mine::new(1), 0, [0.0, 0.0, 170.0]);
+        let mut body = Body::of(&Mine::starting(1, Start::Underground), 0, [0.0, 0.0, 170.0]);
         body.heading = heading;
         body.walked = 0.0;
         body.stand();
@@ -917,8 +918,8 @@ mod tests {
 
     #[test]
     fn the_gait_follows_the_monster_without_touching_the_rules() {
-        let mine = Mine::new(3);
-        let mut runner = tickora_core::sim::Runner::new(Mine::new(3), 3);
+        let mine = Mine::starting(3, Start::Underground);
+        let mut runner = tickora_core::sim::Runner::new(Mine::starting(3, Start::Underground), 3);
         let mut plain = tickora_core::sim::Runner::new(mine, 3);
         let log = tickora_core::input::InputLog::new();
         let eye = [0.0, 0.0, 170.0];

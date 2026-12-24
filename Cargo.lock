@@ -1899,6 +1899,7 @@ dependencies = [
 name = "tickora-mine"
 version = "0.7.0"
 dependencies = [
+ "tickora-assets",
  "tickora-audio",
  "tickora-core",
  "tickora-play",

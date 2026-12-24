@@ -3,7 +3,7 @@ use tickora_app::session::Summary;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_mine::component::{FuelCan, Player};
-use tickora_mine::{Command, Eye, Mine, Outcome, creature, look};
+use tickora_mine::{Command, Eye, Mine, Outcome, Start, creature, look};
 
 pub const MAX_EYE_PITCH: f64 = 80.0;
 pub const FACE_MONSTER_TICKS: f64 = 14.0;
@@ -19,7 +19,11 @@ pub struct Game {
 
 impl Game {
     pub fn new(seed: u64) -> Self {
-        let stage = Stage::new(Mine::new(seed), seed);
+        Game::starting(seed, Start::Surface)
+    }
+
+    pub fn starting(seed: u64, start: Start) -> Self {
+        let stage = Stage::new(Mine::starting(seed, start), seed).started_at(start.name());
         let previous = look::eye(stage.sim()).location;
         let cans = remaining_cans(stage.sim());
         let creature = creature::Gait::new(stage.sim(), 0, previous);
@@ -150,7 +154,7 @@ mod tests {
 
     #[test]
     fn the_eye_is_interpolated_and_the_latest_look_applies_at_once() {
-        let mut game = Game::new(1);
+        let mut game = Game::starting(1, Start::Underground);
         let start = game.eye(1.0, (0, 0));
         game.step(&[AHEAD]);
         let end = game.eye(1.0, (0, 0));
@@ -180,7 +184,7 @@ mod tests {
         assert_eq!(summary, game.summary());
         let start = Mine::new(summary.seed);
         let end = replay(Mine::new(summary.seed), &log, summary.seed, summary.ticks);
-        assert_eq!(Summary::of(&end, summary.seed), summary);
+        assert_eq!(Summary::of(&end, summary.seed, Some("surface")), summary);
         assert_ne!(
             start.location(start.player()),
             end.sim().location(end.sim().player())

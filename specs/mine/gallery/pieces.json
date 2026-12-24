@@ -17,11 +17,12 @@
  "gallery_frame_c": {"uv_tile": 1.0, "embed_normals": false, "parts": [{"t": "gallery", "kind": "frame", "seed": 27}, {"t": "gallery", "kind": "frame", "seed": 27, "far": true, "group": "far"}]},
  "gallery_step": {"uv_tile": 1.7, "embed_normals": false, "parts": [{"t": "gallery", "kind": "step"}]},
  "gallery_rail": {"uv_tile": 0.8, "embed_normals": false, "parts": [{"t": "gallery", "kind": "rail", "seed": 5}]},
- "gallery_rail_half": {"uv_tile": 0.8, "embed_normals": false, "parts": [{"t": "gallery", "kind": "rail", "seed": 7, "length": 1.5}]},
+ "gallery_rail_swerve": {"uv_tile": 0.8, "embed_normals": false, "parts": [{"t": "gallery", "kind": "swerve", "seed": 7, "aside": -1.9}]},
  "gallery_rail_curve": {"uv_tile": 0.8, "embed_normals": false, "parts": [{"t": "gallery", "kind": "curve", "seed": 9}]},
  "gallery_lamp": {"uv_tile": 0.5, "embed_normals": false, "parts": [{"t": "gallery", "kind": "lamp"}, {"t": "gallery", "kind": "lamp_glass", "group": "bulb"}]},
  "vault_shell": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_shell"}]},
  "vault_floor": {"uv_tile": 1.7, "embed_normals": false, "uv_axes": [0, 1], "parts": [{"t": "gallery", "kind": "floor", "seed": 41, "left": -2.35}]},
  "vault_fittings": {"uv_tile": 0.6, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_fittings"}]},
- "vault_end": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_end"}]}
+ "vault_end": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_end"}]},
+ "vault_lintel": {"uv_tile": 1.4, "embed_normals": false, "parts": [{"t": "gallery", "kind": "vault_lintel"}]}
 }

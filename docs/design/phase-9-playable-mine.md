@@ -17,9 +17,11 @@ A session is its seed, its tick count and its input log. Replaying those headles
 
 ## World
 
-`specs/mine/layout.txt`, 25 by 22 tiles of 3 m, 2.5 m high: two mains joined by crosscuts, with dead-end panels off them, as in room-and-pillar plans. `#` rock, `.` tunnel, `o` tunnel with a ceiling lamp, `S` start, `L` lift, `G` generator (solid), `F` fuel can, `M` monster start. Rows run from +X (top) to 0, columns along +Y; yaw 0 looks up the map. Shortest way to the lift: 39 tiles.
+`specs/mine/layout.txt`, 25 by 34 tiles of 3 m. Rows 0 to 20 are the mine, 2.5 m high: two mains joined by crosscuts, with dead-end panels off them, as in room-and-pillar plans. `#` rock, `.` tunnel, `o` tunnel with a ceiling lamp, `S` start, `L` lift, `G` generator (solid), `F` fuel can, `M` monster start. Rows run from +X (top) to -X, with x = 0 under row 21, columns along +Y; yaw 0 looks up the map.
 
-Entities, spawned in this order: 0 player (`player`, `lamp`, `location`, `listener`), 1 monster (`monster`, `location`, `hearing`), 2 generator (`generator`, `location`), 3 lift (`winch`, `location`), then the fuel cans (`fuel_can`, `location`).
+Rows 21 to 32 are the way in, from `docs/research/chiflon-plan.md`: lamp room (`R`, `n` in front of the lamp racks), its door (`D` shut, `d` open), yard and shed (`a`, `h`, `x` solid), landing (`c`), stair (`v`, `r` solid beside it), vault (`A` over the last steps, `b`, `t` its foot). The surface floor is 5 m up and the stair takes three tiles to come down. `w` marks a weak roof, which does nothing yet, and `k` a wrecked cart that blocks its tile. A new game starts at `S` in the lamp room; `Start::Underground` starts at the tile above `t`, 39 tiles from the lift.
+
+Entities, spawned in this order: 0 player (`player`, `lamp`, `location`, `listener`), 1 monster (`monster`, `location`, `hearing`), 2 generator (`generator`, `location`), 3 lift (`winch`, `location`), then the fuel cans (`fuel_can`, `location`), and after the sound entities the door (`door`, `location`).
 
 ## Input
 
@@ -39,6 +41,8 @@ Esc frees the mouse, Esc again quits.
 
 ## Rules
 
+- The player starts without a lamp. `Use` within 60 cm of the `n` tile takes one, lit, and opens the door; near the shut door the prompt reads that a lamp is needed first.
+- The generator burns no fuel until the player first reaches the foot of the stair. The monster cannot enter, see or hear the surface. A player can therefore wait there in safety, until a later wave closes the way back.
 - Walk 4 cm a tick, run 7.5. The player is a 70 cm square that slides along rock.
 - Noise uses `tickora_core::noise` with a monster hearing range of 24 m, and passes through rock, as Unreal's rule has it. Loudness: lamp click 0.1, walking step 0.15, picking up a can 0.2, the lit lamp 0.35 twice a second, pouring 0.5, winding 0.8 three times a second, running step 1.0, the winch 1.25 twice a second. The generator makes none. A noise of 0.75 or more is loud.
 - The player is lit when the lamp is on and has charge, or when the generator runs and a ceiling lamp is within 4.5 m with a clear line, just inside the 5.2 m its light reaches.

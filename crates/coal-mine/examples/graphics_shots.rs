@@ -5,7 +5,7 @@ use std::time::Instant;
 use coal_mine::graphics::{Flattened, Preset};
 use coal_mine::settings::{Field, Settings};
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, Tile, look};
+use tickora_mine::{Eye, Mine, Start, Tile, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const USAGE: &str = "graphics_shots [--out DIR] [ROUNDS]\n\
@@ -29,7 +29,7 @@ const SWITCHES: [Field; 12] = [
 ];
 
 fn views() -> Vec<Scene3> {
-    let mine = Mine::new(1);
+    let mine = Mine::starting(1, Start::Underground);
     let generator = Generator {
         running: true,
         fuel: 1_000,

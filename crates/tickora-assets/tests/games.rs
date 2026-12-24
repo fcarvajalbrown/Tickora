@@ -10,14 +10,14 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mcp::{demo, lighting};
 use tickora_mine::creature::{self, Body};
-use tickora_mine::{Command, Eye, Grid, Mine, look, objects, sounds};
+use tickora_mine::{Command, Grid, Mine, look, objects, sounds};
 use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 2] = ["gravel", "timber"];
 const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 1] = [("culm", "coal")];
-const NOT_IN_THE_MINE_YET: &str = "vault_";
-const REDRESSED: &str = "gallery_";
+const SLOPED_COPY: &str = "_mouth";
+const REDRESSED: [&str; 2] = ["gallery_", "vault_"];
 const UV_ROUNDING: f32 = 1e-4;
 
 fn folder(name: &str) -> PathBuf {
@@ -121,14 +121,9 @@ fn mine_scenes() -> Vec<Scene3> {
     let mine = Mine::new(7);
     let grid = mine.grid();
     for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
-        let centre = grid.centre(open);
-        let location = [centre.x.to_f64(), centre.y.to_f64(), 170.0];
         for heading in 0..4 {
-            let eye = Eye {
-                location,
-                yaw: f64::from(heading) * 90.0,
-                pitch: 0.0,
-            };
+            let at = (open.row.into(), open.column.into());
+            let eye = look::eye_at(grid, at, f64::from(heading) * 90.0, 0.0);
             scenes.push(look::scene3(&mine, 0, eye));
         }
     }
@@ -147,7 +142,7 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
         assert!(own.indices == embedded.indices, "{name}");
         assert_eq!(own.positions.len(), embedded.positions.len(), "{name}");
         assert!(posed || own.positions == embedded.positions, "{name}");
-        if name.starts_with(REDRESSED) {
+        if redressed(name) {
             assert!(own.normals == embedded.normals, "{name}");
             same_after_redressing(name, own, embedded, set);
         } else {
@@ -158,8 +153,31 @@ fn same_surface(own: &Mesh, embedded: &Mesh, set: &AssetSet) {
     }
 }
 
+fn redressed(name: &str) -> bool {
+    REDRESSED.iter().any(|prefix| name.starts_with(prefix))
+}
+
 fn normal_image(primitive: &Primitive) -> Option<&Image> {
     primitive.normal_map.as_ref().map(|map| &*map.image)
+}
+
+fn same_kit_piece(own: &Mesh, drawn: &Mesh, mine: &AssetSet) {
+    let name = &own.name;
+    assert_eq!(own.primitives.len(), drawn.primitives.len(), "{name}");
+    for (own, drawn) in own.primitives.iter().zip(&drawn.primitives) {
+        assert_eq!(own.material, drawn.material, "{name}");
+        assert!(own.positions == drawn.positions, "{name}");
+        assert!(own.normals == drawn.normals, "{name}");
+        assert!(own.uvs == drawn.uvs, "{name}");
+        match (normal_image(own), normal_image(drawn)) {
+            (Some(own), drawn) => assert!(drawn == Some(own), "{name}"),
+            (None, Some(drawn)) => {
+                let known = mine.normal_maps.values().any(|map| **map == *drawn);
+                assert!(known, "{name}");
+            }
+            (None, None) => {}
+        }
+    }
 }
 
 fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set: &AssetSet) {
@@ -189,13 +207,23 @@ fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set:
 #[test]
 fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     let set = loaded("mine");
+    let surface = loaded("surface");
     let mut seen = BTreeSet::new();
     let mut identical = BTreeSet::new();
     let mut checked = BTreeSet::new();
+    let mut seen_above = BTreeSet::new();
     let scenes = mine_scenes();
     for instance in scenes.iter().flat_map(|scene| &scene.instances) {
         let mesh = &instance.mesh;
         if !checked.insert(Arc::as_ptr(mesh)) {
+            continue;
+        }
+        if mesh.name.ends_with(SLOPED_COPY) {
+            continue;
+        }
+        if let Ok(own) = surface.mesh(&mesh.name) {
+            same_kit_piece(own, mesh, &set);
+            seen_above.insert(mesh.name.as_str());
             continue;
         }
         let own = set.mesh(&mesh.name).unwrap();
@@ -206,15 +234,15 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
         }
     }
     println!("{} seen, identical: {identical:?}", seen.len());
-    let drawn = set
-        .meshes
-        .keys()
-        .filter(|name| !name.starts_with(NOT_IN_THE_MINE_YET));
-    for name in drawn.map(String::as_str) {
+    for name in surface.meshes.keys() {
+        assert!(seen_above.contains(name.as_str()), "{name} never appears");
+    }
+    for name in set.meshes.keys().map(String::as_str) {
         assert!(seen.contains(name), "{name} never appears");
-        let altered = ["hand_", "monster_", REDRESSED]
+        let posed = ["hand_", "monster_"]
             .iter()
             .any(|prefix| name.starts_with(prefix));
+        let altered = posed || redressed(name);
         assert!(altered || identical.contains(name), "{name}");
     }
 }
@@ -253,6 +281,7 @@ fn the_mine_objects_are_the_same_meshes_and_share_their_normal_maps() {
 #[test]
 fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     let set = loaded("mine");
+    let surface = loaded("surface");
     let mut embedded: BTreeMap<String, Arc<Image>> = BTreeMap::new();
     for scene in mine_scenes() {
         embedded.extend(scene.textures);
@@ -261,6 +290,10 @@ fn the_mine_folder_gives_every_texture_the_mine_embeds() {
     for (name, image) in &embedded {
         let renamed = RENAMED_TEXTURES.iter().find(|(drawn, _)| drawn == name);
         let file = renamed.map_or(name.as_str(), |(_, file)| file);
+        if let Ok(own) = surface.texture(file) {
+            assert!(own.image == *image, "{name}");
+            continue;
+        }
         let own = &set.texture(file).unwrap().image;
         if FADED_TEXTURES.contains(&name.as_str()) {
             assert!(faded_from(own, image), "{name}");
@@ -291,7 +324,7 @@ fn faded_from(own: &Image, faded: &Image) -> bool {
 
 #[test]
 fn every_file_decodes_to_the_same_content_as_through_the_engine_readers() {
-    for name in ["mine", "lighting", "render_fixtures"] {
+    for name in ["mine", "surface", "lighting", "render_fixtures"] {
         let set = loaded(name);
         for (mesh, own) in &set.meshes {
             let bytes = fs::read(folder(name).join(format!("meshes/{mesh}.glb"))).unwrap();

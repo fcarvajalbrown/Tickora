@@ -14,6 +14,20 @@ pub trait Host {
 
     fn reset(&mut self, seed: u64);
 
+    fn start_at(&mut self, start: &str) -> Result<(), String> {
+        Err(format!(
+            "start {start:?} is unknown: this host has only one start"
+        ))
+    }
+
+    fn start(&self) -> Option<&str> {
+        None
+    }
+
+    fn start_of_unmarked_logs(&self) -> Option<&str> {
+        None
+    }
+
     fn step(&mut self, inputs: &[Value]) -> Result<(), String>;
 
     fn seed(&self) -> u64;

@@ -10,12 +10,14 @@ WALL_COLUMNS = 8
 WALL_ROWS = (0.0, 0.62, 1.24, 1.3, 1.55, 1.63, 2.04, 2.5)
 WALL_EDGE = (0.0,) * len(WALL_ROWS)
 WALL_RELIEF = ((0.0, 0.0), (0.0, 0.09), (0.0, 0.05), (0.07, 0.1), (0.04, 0.09), (0.0, 0.03), (0.0, 0.1), (0.0, 0.0))
+BAND_ROWS = (2, 3, 4)
 VAULT_LEFT = -2.3
 VAULT_RIGHT = 1.45
 VAULT_SPRING = 1.3
 VAULT_CROWN = 2.35
 VAULT_SEGMENTS = 8
-GALLERY_ROOF = 2.2
+VAULT_END_CLEAR = 2.17
+STAIR_FALL = 5.0 / 9.0
 
 
 def sheet(mesh, grid, material_of, apex):
@@ -73,12 +75,19 @@ def band_thickness(rng, columns, pinches):
     return thickness
 
 
+def eased(values, passes=2):
+    for _ in range(passes):
+        inner = [(before + 2 * here + after) / 4 for before, here, after in zip(values, values[1:], values[2:])]
+        values = [values[0], *inner, values[-1]]
+    return values
+
+
 def wall(p):
     rng = random.Random(int(p["seed"]))
     columns = WALL_COLUMNS
     thickness = band_thickness(rng, columns, int(p.get("thin", 1)))
     band = "olive" if p.get("olive") else "pale"
-    grid = []
+    lines = []
     for i in range(columns + 1):
         edge = i in (0, columns)
         y = -HALF + 2 * HALF * i / columns
@@ -95,7 +104,12 @@ def wall(p):
             depths[4] = 0.02 + (depths[4] - 0.02) * thickness[i]
             heights[5] = heights[4] + rng.uniform(0.05, 0.12)
             heights[6] += rng.uniform(-0.15, 0.15)
-        grid.append([(round(x, 3), round(y, 3), round(z, 3)) for x, z in zip(depths, heights)])
+        lines.append((y, depths, heights))
+    for row in BAND_ROWS:
+        for part in (1, 2):
+            for line, value in zip(lines, eased([line[part][row] for line in lines])):
+                line[part][row] = value
+    grid = [[(round(x, 3), round(y, 3), round(z, 3)) for x, z in zip(depths, heights)] for y, depths, heights in lines]
 
     kept = range(len(WALL_ROWS))
     if p.get("far"):
@@ -224,6 +238,28 @@ def rail(p):
     return mesh
 
 
+def swerve(p):
+    rng = random.Random(int(p["seed"]))
+    mesh = mk.Mesh()
+    aside = float(p["aside"])
+
+    def middle(x):
+        part = (x + HALF) / (2 * HALF)
+        return aside * (1.0 - part * part * (3.0 - 2.0 * part))
+
+    alongs = [-HALF + 2 * HALF * k / 6 for k in range(7)]
+    for side in (-0.3, 0.3):
+        for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
+            stations = [[(x, middle(x) + side + y, z) for y, z in ((width, low), (width, high), (-width, high), (-width, low))] for x in alongs]
+            prism(mesh, material, stations)
+    for k in range(5):
+        x = -HALF + 0.3 + 0.6 * k
+        lean = math.atan2(middle(x + 0.05) - middle(x - 0.05), 0.1)
+        sleeper = mk.Mesh().box("slate", (rng.uniform(0.15, 0.21), rng.uniform(0.92, 1.1), 0.07))
+        mesh.include(sleeper, mk.rotation_z(lean), (x, middle(x), 0.012))
+    return mesh
+
+
 def curve(p):
     rng = random.Random(int(p["seed"]))
     mesh = mk.Mesh()
@@ -235,7 +271,7 @@ def curve(p):
 
     for radius in (1.2, 1.8):
         for material, width, low, high in (("rust", 0.025, 0.03, 0.09), ("steel", 0.021, 0.087, 0.105)):
-            stations = [[point(a, radius + width, low), point(a, radius + width, high), point(a, radius - width, high), point(a, radius - width, low)] for a in angles]
+            stations = [[point(a, radius - width, low), point(a, radius - width, high), point(a, radius + width, high), point(a, radius + width, low)] for a in angles]
             prism(mesh, material, stations)
     for k in range(4):
         angle = math.radians(-90.0 + 90.0 * (k + 0.5) / 4 + rng.uniform(-3, 3))
@@ -259,13 +295,6 @@ def step(p):
     return mk.Mesh().box("rock", (0.06, 3.0, 0.32), (0.0, 0.0, 0.15))
 
 
-def arch(y):
-    centre = (VAULT_LEFT + VAULT_RIGHT) / 2
-    half = (VAULT_RIGHT - VAULT_LEFT) / 2
-    lean = min(max((y - centre) / half, -1.0), 1.0)
-    return VAULT_SPRING + (VAULT_CROWN - VAULT_SPRING) * math.sqrt(1.0 - lean * lean)
-
-
 def vault_profile(grow=0.0):
     centre = (VAULT_LEFT + VAULT_RIGHT) / 2
     half = (VAULT_RIGHT - VAULT_LEFT) / 2 + grow
@@ -284,10 +313,21 @@ def vault_shell(p):
 
 def vault_end(p):
     near, far = -1.5, VAULT_RIGHT
-    steps = [near + (far - near) * k / 8 for k in range(9)]
-    opening = [(near, -0.05)] + [(y, min(arch(y), GALLERY_ROOF)) for y in steps] + [(far, -0.05)]
+    ring = vault_profile()[1:-1]
+    crossings = [y + (VAULT_END_CLEAR - z) / (above - z) * (beyond - y) for (y, z), (beyond, above) in zip(ring, ring[1:]) if (z - VAULT_END_CLEAR) * (above - VAULT_END_CLEAR) < 0]
+    corners = sorted([near, *crossings, *(y for y, z in ring if y > near and z < VAULT_END_CLEAR)])
+    heights = np.interp(corners, [y for y, _ in ring], [z for _, z in ring])
+    opening = [(near, -0.05)] + [(y, min(z, VAULT_END_CLEAR)) for y, z in zip(corners, heights)] + [(far, -0.05)]
     profile = [(-2.65, -0.05)] + opening + [(1.8, -0.05), (1.8, 2.7), (-2.65, 2.7)]
-    return mk.Mesh().extrude("brick", profile, 0.12, "x", (-0.06, 0.0, 0.0))
+    return mk.Mesh().extrude("brick", profile, 0.06, "x")
+
+
+def vault_lintel(p):
+    rise = 2 * HALF * STAIR_FALL
+    arc = [(y, z + rise) for y, z in vault_profile()[2:-2]]
+    top = VAULT_CROWN + rise + 0.6
+    profile = [*arc, (arc[-1][0], top), (arc[0][0], top)]
+    return mk.Mesh().extrude("brick", profile, 0.2, "x", (-HALF - 0.002, 0.0, 0.0))
 
 
 def vault_fittings(p):
@@ -309,11 +349,13 @@ KINDS = {
     "frame": frame,
     "rail": rail,
     "curve": curve,
+    "swerve": swerve,
     "lamp": lamp,
     "lamp_glass": lamp_glass,
     "step": step,
     "vault_shell": vault_shell,
     "vault_end": vault_end,
+    "vault_lintel": vault_lintel,
     "vault_fittings": vault_fittings,
 }
 

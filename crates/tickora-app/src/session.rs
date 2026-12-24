@@ -8,18 +8,20 @@ use crate::files::write_atomic;
 
 pub const MAX_REPLAY_TICKS: u64 = 24 * 60 * 60 * 60;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Summary {
     pub seed: u64,
+    pub start: Option<String>,
     pub ticks: u64,
     pub state_hash: u64,
     pub replay_hash: u64,
 }
 
 impl Summary {
-    pub fn of<S: Sim>(runner: &Runner<S>, seed: u64) -> Self {
+    pub fn of<S: Sim>(runner: &Runner<S>, seed: u64, start: Option<&str>) -> Self {
         Summary {
             seed,
+            start: start.map(str::to_string),
             ticks: runner.tick(),
             state_hash: runner.state_hash(),
             replay_hash: runner.replay_hash().hash,
@@ -27,8 +29,12 @@ impl Summary {
     }
 
     pub fn to_text(&self) -> String {
+        let start = self
+            .start
+            .as_ref()
+            .map_or(String::new(), |start| format!("start={start}\n"));
         format!(
-            "seed={}\nticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n",
+            "seed={}\n{start}ticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n",
             self.seed, self.ticks, self.state_hash, self.replay_hash
         )
     }
@@ -47,6 +53,7 @@ impl Summary {
         };
         Ok(Summary {
             seed: number("seed", 10)?,
+            start: value("start").ok().map(str::to_string),
             ticks: number("ticks", 10)?,
             state_hash: number("state_hash", 16)?,
             replay_hash: number("replay_hash", 16)?,
@@ -127,6 +134,16 @@ mod tests {
     }
 
     #[test]
+    fn a_start_is_saved_only_when_there_is_one() {
+        let old = "seed=1\nticks=2\nstate_hash=0000000000000003\nreplay_hash=0000000000000004\n";
+        let mut summary = Summary::parse(old).unwrap();
+        assert_eq!(summary.start, None);
+        assert_eq!(summary.to_text(), old);
+        summary.start = Some("cellar".to_string());
+        assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
+    }
+
+    #[test]
     fn broken_sessions_are_errors() {
         let directory = scratch("broken");
         fs::create_dir_all(&directory).unwrap();
@@ -140,6 +157,7 @@ mod tests {
             &InputLog::<Press>::new(),
             &Summary {
                 seed: 1,
+                start: None,
                 ticks: u64::MAX,
                 state_hash: 0,
                 replay_hash: 0,

@@ -220,7 +220,8 @@ impl Mine {
     pub(super) fn fuel_tone(&mut self) {
         let generator: Generator = *self.get(self.generator);
         let tone = self.scape.tone;
-        if !generator.running {
+        let descended = self.get::<Player>(self.player).descended;
+        if !generator.running || !descended {
             self.stop_loop(tone);
             return;
         }
@@ -253,8 +254,16 @@ impl Mine {
         }
         self.scape.ambient_in = ambient_gap(&mut self.scape.rng);
         let (sound, height) = AMBIENT[self.scape.rng.below(AMBIENT.len() as u32) as usize];
+        if self.on_surface() && sound != sounds::CREAK {
+            return;
+        }
+        let around = if self.on_surface() {
+            &self.grid
+        } else {
+            &self.hunting_ground
+        };
         let spots = ambient_spots(
-            &self.grid,
+            around,
             self.location(self.player),
             sound == sounds::ROCK_SCRAPE,
         );
@@ -263,7 +272,7 @@ impl Mine {
         }
         let spot = spots[self.scape.rng.below(spots.len() as u32) as usize];
         let mut at = self.grid.centre(spot);
-        at.z = Fx::from_int(height);
+        at.z = self.grid.floor_height(at.x, at.y) + Fx::from_int(height);
         self.cue(sound, at, Fx::ONE);
     }
 

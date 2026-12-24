@@ -9,7 +9,7 @@ use coal_mine::screens::{self, Info, Summary};
 use tickora_app::canvas::Canvas;
 use tickora_app::{Game as _, KeyCode, KeyInput, advance};
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, Outcome, Tile, look};
+use tickora_mine::{Eye, Mine, Outcome, Start, Tile, look};
 use tickora_render::{
     AdapterChoice, Display, OffscreenSurface, PixelRect, Renderer, Scene3, ViewMode,
 };
@@ -119,6 +119,7 @@ fn menu_screens(booth: &mut Booth) {
 
 fn caught_screens(booth: &mut Booth) {
     let mut play = Play::new(1, 1.0);
+    play.begin_at(Start::Underground);
     play.focus(true);
     run(&mut play, 30);
     tap(&mut play, KeyCode::KeyF);
@@ -141,7 +142,7 @@ fn caught_screens(booth: &mut Booth) {
 }
 
 fn staged(row: f64, column: f64, yaw: f64, lamp: bool) -> Scene3 {
-    let mine = Mine::new(1);
+    let mine = Mine::starting(1, Start::Underground);
     let corner = mine.grid().centre(Tile::new(row as i32, column as i32));
     let eye = Eye {
         location: [corner.x.to_f64(), corner.y.to_f64(), look::EYE_HEIGHT_CM],

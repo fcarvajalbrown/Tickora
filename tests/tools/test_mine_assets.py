@@ -78,6 +78,15 @@ class MineAssetsTest(unittest.TestCase):
             self.assertEqual(len(edges), 5)
             self.assertTrue(all(edge == edges[0] for edge in edges), suffix)
 
+    def test_rail_heads_face_up_and_not_into_the_rail(self):
+        for name, piece in self.pieces().items():
+            if not name.startswith("gallery_rail"):
+                continue
+            steel = parts.build_piece(piece)["main"].merged()["steel"]
+            upward = steel[meshkit.face_normals(steel)[:, 2] > 0.9]
+            self.assertGreater(len(upward), 0, name)
+            self.assertTrue(np.all(upward[:, :, 2] == steel[:, :, 2].max()), name)
+
     def test_tube_caps_face_outwards(self):
         mesh = meshkit.Mesh().tube("wood", [[0, 0, 0], [0, 0, 1]], [0.5, 0.5], 6)
         triangles = mesh.merged()["wood"]

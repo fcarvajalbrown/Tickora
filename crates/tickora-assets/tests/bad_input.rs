@@ -295,6 +295,11 @@ fn a_wrong_type_or_value_in_a_table_is_named_with_its_place() {
         &["textures/materials.json", "alpha"],
     );
     refused(
+        shine_in_the_texture_table(2.0),
+        malformed,
+        &["textures/materials.json", "from 0 to 1"],
+    );
+    refused(
         text("audio/manifest.json", r#"{"hit": {}}"#),
         malformed,
         &["audio/manifest.json", r#"has no "file""#],
@@ -307,6 +312,34 @@ fn a_wrong_type_or_value_in_a_table_is_named_with_its_place() {
         malformed,
         &["layout.csv", "ball"],
     );
+}
+
+fn shine_in_the_texture_table(power: f64) -> impl Fn(&mut Files) {
+    move |files| {
+        let cube =
+            r#"{"meshes": {"cube": {"files": ["meshes/cube.glb"]}}, "pieces": {"cube": ["cube"]}}"#;
+        let table = format!(
+            r#"{{"stone": {{"specular": 0.1, "specular_power": {power}}}, "chalk": {{}}}}"#
+        );
+        let stone = files[&path("textures/stone.png")].clone();
+        files.insert(path("manifest.json"), cube.into());
+        files.insert(path("textures/materials.json"), table.into());
+        files.insert(path("textures/chalk.png"), stone);
+    }
+}
+
+#[test]
+fn without_a_material_section_the_texture_table_gives_the_shine_it_has() {
+    let mut files = whole();
+    shine_in_the_texture_table(0.4)(&mut files);
+    let root = on_disk("shine", &files);
+    let set = AssetSet::from_folder(&root).unwrap();
+    let stone = set.material("stone").unwrap();
+    assert_eq!((stone.specular, stone.specular_power), ([0.1; 3], 0.4));
+    assert!(set.material("chalk").is_err());
+    let chalk = set.texture("chalk").unwrap();
+    assert_eq!((chalk.alpha, chalk.tile_m), (false, None));
+    fs::remove_dir_all(&root).unwrap();
 }
 
 #[test]

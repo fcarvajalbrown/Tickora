@@ -261,10 +261,10 @@
    "piece": "gallery_rail_curve",
    "triangles": 256
   },
-  "gallery_rail_half": {
+  "gallery_rail_swerve": {
    "collision": "none",
    "files": [
-    "meshes/gallery_rail_half.glb"
+    "meshes/gallery_rail_swerve.glb"
    ],
    "instance": false,
    "materials": [
@@ -272,9 +272,9 @@
     "slate",
     "steel"
    ],
-   "name": "gallery_rail_half",
-   "piece": "gallery_rail_half",
-   "triangles": 72
+   "name": "gallery_rail_swerve",
+   "piece": "gallery_rail_swerve",
+   "triangles": 268
   },
   "gallery_roof_a": {
    "collision": "none",
@@ -875,7 +875,7 @@
    ],
    "name": "vault_end",
    "piece": "vault_end",
-   "triangles": 56
+   "triangles": 44
   },
   "vault_fittings": {
    "collision": "none",
@@ -905,6 +905,19 @@
    "name": "vault_floor",
    "piece": "vault_floor",
    "triangles": 50
+  },
+  "vault_lintel": {
+   "collision": "none",
+   "files": [
+    "meshes/vault_lintel.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brick"
+   ],
+   "name": "vault_lintel",
+   "piece": "vault_lintel",
+   "triangles": 32
   },
   "vault_shell": {
    "collision": "none",
@@ -962,8 +975,8 @@
   "gallery_rail_curve": [
    "gallery_rail_curve"
   ],
-  "gallery_rail_half": [
-   "gallery_rail_half"
+  "gallery_rail_swerve": [
+   "gallery_rail_swerve"
   ],
   "gallery_roof_a": [
    "gallery_roof_a_far",
@@ -1063,6 +1076,9 @@
   ],
   "vault_floor": [
    "vault_floor"
+  ],
+  "vault_lintel": [
+   "vault_lintel"
   ],
   "vault_shell": [
    "vault_shell"

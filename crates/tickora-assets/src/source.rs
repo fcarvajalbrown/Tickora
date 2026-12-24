@@ -14,6 +14,39 @@ pub trait AssetSource {
     fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError>;
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Embedded {
+    pub label: &'static str,
+    pub files: &'static [(&'static str, &'static [u8])],
+}
+
+impl AssetSource for Embedded {
+    fn label(&self) -> String {
+        self.label.to_string()
+    }
+
+    fn read(&self, file: &AssetPath) -> Result<Cow<'_, [u8]>, AssetError> {
+        self.files
+            .iter()
+            .find(|(path, _)| *path == file.as_str())
+            .map(|(_, bytes)| Cow::Borrowed(*bytes))
+            .ok_or_else(|| AssetError::new(file, Problem::Missing, "does not exist"))
+    }
+
+    fn list(&self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
+        let mut files = Vec::new();
+        for (path, _) in self.files {
+            let path =
+                AssetPath::new(path).map_err(|e| AssetError::new(path, Problem::BadPath, e))?;
+            if path.folder() == folder {
+                files.push(path);
+            }
+        }
+        files.sort();
+        Ok(files)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Folder {
     label: String,

@@ -21,6 +21,7 @@ struct Record {
 
 pub struct Stage<S: Sim<Input: InputCodec>> {
     seed: u64,
+    start: Option<&'static str>,
     runner: Runner<S>,
     log: InputLog<S::Input>,
     pacer: Pacer,
@@ -40,6 +41,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     pub fn new(sim: S, seed: u64) -> Self {
         Stage {
             seed,
+            start: None,
             runner: Runner::new(sim, seed),
             log: InputLog::new(),
             pacer: Pacer::default(),
@@ -54,6 +56,11 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             adapter: String::new(),
             preferences: Preferences::default(),
         }
+    }
+
+    pub fn started_at(mut self, start: &'static str) -> Self {
+        self.start = Some(start);
+        self
     }
 
     pub fn sim(&self) -> &S {
@@ -77,7 +84,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     }
 
     pub fn summary(&self) -> Summary {
-        Summary::of(&self.runner, self.seed)
+        Summary::of(&self.runner, self.seed, self.start)
     }
 
     pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
@@ -196,7 +203,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             return;
         };
         record.saved = Instant::now();
-        let summary = Summary::of(&self.runner, self.seed);
+        let summary = Summary::of(&self.runner, self.seed, self.start);
         let result = session::save(&record.path, &self.log, &summary);
         if let (Err(error), false) = (result, record.reported) {
             record.reported = true;

@@ -81,8 +81,8 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_reset",
-            "Restart the simulation at tick 0 with a seed, discarding all state and recorded inputs. Without a seed the current one is reused.",
-            json!({ "seed": seed }),
+            "Restart the simulation at tick 0 with a seed, discarding all state and recorded inputs. Without a seed the current one is reused. A host with several starts takes the name of one in start: the mine has \"surface\", the default, and \"underground\".",
+            json!({ "seed": seed, "start": { "type": "string" } }),
             &[],
         ),
         tool(
@@ -312,7 +312,7 @@ fn get_entity(host: &dyn Host, args: &Args) -> Result<Value, String> {
 }
 
 fn reset(session: &mut Session, args: &Args) -> Result<Value, String> {
-    only(args, &["seed"])?;
+    only(args, &["seed", "start"])?;
     let host = session.host_mut();
     let seed = match args.get("seed") {
         None => host.seed(),
@@ -321,7 +321,23 @@ fn reset(session: &mut Session, args: &Args) -> Result<Value, String> {
             .map_err(|_| format!("seed {text:?} is not an unsigned 64-bit decimal"))?,
         Some(_) => required(args, "seed")?,
     };
-    host.reset(seed);
+    let start = match args.get("start") {
+        None => None,
+        Some(Value::String(start)) => Some(start.as_str()),
+        Some(_) => return Err("argument \"start\" must be a string".to_string()),
+    };
+    let host = match start {
+        None => {
+            host.reset(seed);
+            return Ok(hashes(session));
+        }
+        Some(start) => {
+            let mut fresh = session.registry().create(session.name(), seed)?;
+            fresh.start_at(start)?;
+            fresh
+        }
+    };
+    session.replace_host(host);
     Ok(hashes(session))
 }
 

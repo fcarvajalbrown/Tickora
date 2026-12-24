@@ -47,6 +47,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 #[derive(Debug, PartialEq)]
 struct Summary {
     host: Option<String>,
+    start: Option<String>,
     seed: u64,
     ticks: u64,
     state_hash: u64,
@@ -58,6 +59,7 @@ impl Summary {
         let host = session.host();
         Summary {
             host: Some(session.name().to_string()),
+            start: host.start().map(str::to_string),
             seed: host.seed(),
             ticks: host.tick(),
             state_hash: host.state_hash(),
@@ -72,6 +74,9 @@ impl Summary {
         );
         if let Some(host) = &self.host {
             text += &format!("host={host}\n");
+        }
+        if let Some(start) = &self.start {
+            text += &format!("start={start}\n");
         }
         text
     }
@@ -90,6 +95,7 @@ impl Summary {
         };
         Ok(Summary {
             host: find("host").map(str::to_string),
+            start: find("start").map(str::to_string),
             seed: number("seed", 10)?,
             ticks: number("ticks", 10)?,
             state_hash: number("state_hash", 16)?,
@@ -137,6 +143,13 @@ pub fn load_session(session: &mut Session, path: &str, tick: Option<u64>) -> Res
         ));
     }
     let mut host = session.registry().create(session.name(), summary.seed)?;
+    let start = summary
+        .start
+        .clone()
+        .or_else(|| host.start_of_unmarked_logs().map(str::to_string));
+    if let Some(start) = start {
+        host.start_at(&start)?;
+    }
     let batches = host.read_log(&read(&target)?)?;
     replay(host.as_mut(), &batches, to)?;
     let matches = (to == summary.ticks).then(|| {
@@ -196,6 +209,9 @@ pub fn export_scenario(session: &Session, path: &str, name: Option<&str>) -> Res
             { "at": tick, "audio": [0, tick], "hash": audio_hash },
         ],
     });
+    if let Some(start) = host.start() {
+        scenario["start"] = json!(start);
+    }
     if let Some(name) = name {
         scenario["name"] = json!(name);
     }
@@ -227,9 +243,10 @@ mod tests {
     }
 
     #[test]
-    fn the_sidecar_round_trips_and_the_host_line_is_optional() {
+    fn the_sidecar_round_trips_and_its_host_and_start_are_optional() {
         let mut summary = Summary {
             host: Some("mine".to_string()),
+            start: Some("underground".to_string()),
             seed: u64::MAX,
             ticks: 7,
             state_hash: 1,
@@ -237,6 +254,7 @@ mod tests {
         };
         assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
         summary.host = None;
+        summary.start = None;
         assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
         assert!(Summary::parse("seed=1\n").is_err());
     }

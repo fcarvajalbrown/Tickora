@@ -1,18 +1,20 @@
 use std::path::PathBuf;
 
 use tickora_core::input::InputLog;
+use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Command, Eye, Grid, Mine, Outcome, Tile, creature, look};
+use tickora_mine::{Command, Grid, Mine, Outcome, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [NAME ROW COLUMN YAW PITCH lit|lamp|dark [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
-lit is the generator running, lamp is the player's lamp with the generator off, dark is neither. \
+lit is the generator running, lamp is the player's lamp with the generator off, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --turn renders eight frames of the monster walking round a right angle. \
+--way renders the way from the lamp room down to the vault. \
 --catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
 --hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
 
@@ -52,6 +54,33 @@ fn standard() -> Vec<View> {
         view("monster_12m_power", (13.0, 7.0), 0.0, "lit", Some((9, 7))),
         view("lamp_near", (8.0, 6.3), 270.0, "lit", None),
         view("wall_2m", (8.17, 8.0), 0.0, "lamp", None),
+    ]
+}
+
+fn way_down() -> Vec<View> {
+    let shot = |name: &str, at: (f64, f64), yaw: f64, pitch: f64, light: &str| View {
+        pitch,
+        ..view(name, at, yaw, light, None)
+    };
+    vec![
+        shot("way_01_start", (30.0, 6.0), 270.0, -4.0, "new"),
+        shot("way_02_racks", (29.6, 5.6), 45.0, -4.0, "new"),
+        shot("way_03_door_shut", (30.0, 5.2), 270.0, -4.0, "new"),
+        shot("way_04_door_open", (30.0, 5.2), 270.0, -4.0, "torch"),
+        shot("way_05_outside", (30.0, 3.6), 270.0, -2.0, "torch"),
+        shot("way_06_yard", (31.6, 3.0), 0.0, 0.0, "torch"),
+        shot("way_07_shed", (29.0, 3.0), 0.0, -4.0, "torch"),
+        shot("way_08_landing", (26.6, 3.0), 0.0, -14.0, "torch"),
+        shot("way_09_stair", (24.8, 3.0), 0.0, -12.0, "torch"),
+        shot("way_10_mouth", (23.4, 3.0), 0.0, -14.0, "lit"),
+        shot("way_11_vault", (22.4, 3.0), 0.0, -4.0, "lit"),
+        shot("way_12_gallery", (21.0, 3.0), 0.0, -4.0, "lit"),
+        shot("way_13_look_back", (20.0, 3.0), 180.0, 4.0, "lit"),
+        shot("way_14_up_the_stair", (22.6, 3.0), 180.0, 24.0, "lit"),
+        shot("way_15_vault_dark", (22.4, 3.0), 0.0, -4.0, "lamp"),
+        shot("way_16_back_to_shed", (26.6, 3.0), 180.0, -2.0, "torch"),
+        shot("way_17_cart_wreck", (3.0, 6.6), 90.0, -8.0, "lit"),
+        shot("way_18_under_the_front", (24.0, 3.0), 0.0, 0.0, "torch"),
     ]
 }
 
@@ -99,22 +128,20 @@ fn layout_with_monster(monster: Option<Tile>) -> Result<String, String> {
 
 fn scene(view: &View) -> Result<Scene3, String> {
     let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
-    let location = [
-        (f64::from(grid.rows()) - 0.5 - view.at.0) * 300.0,
-        (view.at.1 + 0.5) * 300.0,
-        look::EYE_HEIGHT_CM,
-    ];
-    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
-    let eye = Eye {
-        location,
-        yaw: view.yaw,
-        pitch: view.pitch,
+    let new_game = view.light == "new";
+    let start = if new_game {
+        Start::Surface
+    } else {
+        Start::Underground
     };
+    let mine = Mine::with_grid_from(grid, Rng::from_seed(1), start);
+    let eye = look::eye_at(mine.grid(), view.at, view.yaw, view.pitch);
     let generator = Generator {
-        running: view.light == "lit",
+        running: new_game || matches!(view.light.as_str(), "lit" | "torch"),
         fuel: 1_000,
     };
-    Ok(look::staged(&mine, 0, eye, generator, view.light == "lamp"))
+    let lamp_on = matches!(view.light.as_str(), "lamp" | "torch");
+    Ok(look::staged(&mine, 0, eye, generator, lamp_on))
 }
 
 type Act = fn(&mut creature::Body);
@@ -187,7 +214,7 @@ fn walking(body: &mut creature::Body, step: u8) {
 fn acted(view: &View, act: Act) -> Result<Scene3, String> {
     let mut scene = scene(view)?;
     let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
-    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
     let mut body = creature::Body::of(&mine, 0, scene.camera.location);
     act(&mut body);
     creature::repose(&mut scene, &body);
@@ -198,7 +225,7 @@ fn turning() -> Result<Vec<(String, Scene3)>, String> {
     let mut over = view("turn", (10.2, 7.0), 0.0, "lamp", Some((9, 7)));
     over.pitch = -20.0;
     let grid = Grid::parse(&layout_with_monster(over.monster)?)?;
-    let mine = Mine::with_grid(grid, tickora_core::rng::Rng::from_seed(1));
+    let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
     let mut truth = creature::Body::of(&mine, 0, scene(&over)?.camera.location);
     let corner = truth.at;
     truth.at[0] += 90.0;
@@ -342,7 +369,7 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
         .into_iter()
         .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
         .collect();
-    let mine = Mine::with_grid(Grid::parse(&layout)?, tickora_core::rng::Rng::from_seed(1));
+    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1));
     let mut runner = Runner::new(mine, 1);
     let mut log = InputLog::new();
     log.push(
@@ -392,8 +419,8 @@ fn catches() -> Result<Vec<(String, Scene3)>, String> {
             .into_iter()
             .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
             .collect();
-        let mine = Mine::with_grid(Grid::parse(&layout)?, tickora_core::rng::Rng::from_seed(1))
-            .with_lamp_charge(charge);
+        let mine =
+            Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1)).with_lamp_charge(charge);
         let mut runner = Runner::new(mine, 1);
         let mut log = InputLog::new();
         if lamp_lit {
@@ -468,7 +495,12 @@ fn main() -> Result<(), String> {
             .collect::<Result<Vec<_>, String>>()?;
         ((1_280, 720), scenes)
     } else {
-        let views = if args.is_empty() {
+        let views = if args.first().is_some_and(|arg| arg == "--way") {
+            way_down()
+                .into_iter()
+                .filter(|view| args.len() == 1 || args[1..].contains(&view.name))
+                .collect()
+        } else if args.is_empty() {
             standard()
         } else {
             vec![parse(&args)?]

@@ -1,5 +1,5 @@
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, creature, look};
+use tickora_mine::{Mine, Start, creature, look};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
 const WIDTH: u32 = 160;
@@ -29,12 +29,8 @@ fn walk(mine: &Mine) -> Vec<Scene3> {
         .step_by(tiles.len() / 6)
         .enumerate()
         .map(|(step, &tile)| {
-            let at = grid.centre(tile);
-            let eye = Eye {
-                location: [at.x.to_f64(), at.y.to_f64(), look::EYE_HEIGHT_CM],
-                yaw: step as f64 * 75.0,
-                pitch: -4.0,
-            };
+            let at = (tile.row.into(), tile.column.into());
+            let eye = look::eye_at(grid, at, step as f64 * 75.0, -4.0);
             let generator = if step % 3 == 2 { stopped } else { running };
             let mut scene = look::staged(mine, step as u64, eye, generator, step % 4 != 3);
             if step % 2 == 1 {
@@ -62,7 +58,7 @@ fn drawn(renderer: &Renderer, scene: &Scene3) -> Image {
 
 #[test]
 fn a_preloaded_walk_uploads_nothing_new_and_draws_what_a_fresh_renderer_draws() {
-    let mine = Mine::new(7);
+    let mine = Mine::starting(7, Start::Underground);
     let scenes = walk(&mine);
     let kept = renderer();
     let mut target = kept.offscreen(WIDTH, HEIGHT).unwrap();

@@ -38,6 +38,7 @@ pub struct Player {
     pub reach: u32,
     pub ended: u64,
     pub winding: bool,
+    pub descended: bool,
 }
 
 impl Player {
@@ -53,6 +54,7 @@ pub struct Lamp {
     pub easing: u32,
     pub charge: u32,
     pub wound: u32,
+    pub held: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +103,7 @@ impl Component for Player {
         hasher.write_u32(self.reach);
         hasher.write_u64(self.ended);
         hasher.write_bool(self.winding);
+        hasher.write_bool(self.descended);
     }
 
     fn fields(&self) -> Fields {
@@ -118,6 +121,7 @@ impl Component for Player {
             ("reach", FieldValue::Int(i64::from(self.reach))),
             ("ended", FieldValue::Int(self.ended as i64)),
             ("winding", FieldValue::Bool(self.winding)),
+            ("descended", FieldValue::Bool(self.descended)),
         ]
     }
 }
@@ -131,6 +135,7 @@ impl Component for Lamp {
         hasher.write_u32(self.easing);
         hasher.write_u32(self.charge);
         hasher.write_u32(self.wound);
+        hasher.write_bool(self.held);
     }
 
     fn fields(&self) -> Fields {
@@ -140,6 +145,7 @@ impl Component for Lamp {
             ("easing", FieldValue::Int(i64::from(self.easing))),
             ("charge", FieldValue::Int(i64::from(self.charge))),
             ("wound", FieldValue::Int(i64::from(self.wound))),
+            ("held", FieldValue::Bool(self.held)),
         ]
     }
 }

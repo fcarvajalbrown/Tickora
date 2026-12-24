@@ -12,23 +12,74 @@ pub const GENERATOR: &str = "generator";
 pub const MONSTER: &str = "monster";
 pub const FUEL_CAN: &str = "fuel_can";
 pub const CEILING_LAMP: &str = "ceiling_lamp";
+pub const HAND_LAMPS: &str = "hand_lamps";
+pub const DOOR: &str = "door";
+pub const WAY_DOWN: &str = "way_down";
+pub const VAULT: &str = "vault";
+pub const WEAK_ROOF: &str = "weak_roof";
+pub const CART_WRECK: &str = "cart_wreck";
+
+pub const SURFACE_CM: i32 = 500;
+pub const OPEN_DOOR: u8 = b'd';
 
 const ROCK: u8 = b'#';
-const CELLS: [Cell; 8] = [
+const CELLS: [Cell; 23] = [
     Cell::wall(ROCK),
     Cell::open(b'.'),
     Cell::open(b'o').marked(&[CEILING_LAMP]),
-    Cell::open(b'S').marked(&[START]).exactly_one(),
+    Cell::open(b'S')
+        .marked(&[START])
+        .exactly_one()
+        .level_with_neighbour(),
     Cell::open(b'L').marked(&[LIFT]).exactly_one(),
     Cell::solid(b'G').marked(&[GENERATOR]).exactly_one(),
     Cell::open(b'F').marked(&[FUEL_CAN]),
     Cell::open(b'M').marked(&[MONSTER]).exactly_one(),
+    Cell::open(b'a').at_height(SURFACE_CM),
+    Cell::open(b'h').at_height(SURFACE_CM),
+    Cell::solid(b'x').at_height(SURFACE_CM),
+    Cell::open(b'R').at_height(SURFACE_CM),
+    Cell::wall(b'D').marked(&[DOOR]).at_height(SURFACE_CM),
+    Cell::open(OPEN_DOOR).marked(&[DOOR]).at_height(SURFACE_CM),
+    Cell::open(b'n').marked(&[HAND_LAMPS]).at_height(SURFACE_CM),
+    Cell::open(b'c').at_height(SURFACE_CM),
+    Cell::solid(b'r').level_with_neighbour(),
+    Cell::open(b'v').sloping(),
+    Cell::open(b'A').marked(&[VAULT]).sloping(),
+    Cell::open(b'b').marked(&[VAULT]),
+    Cell::open(b't').marked(&[VAULT, WAY_DOWN]),
+    Cell::open(b'w').marked(&[WEAK_ROOF]),
+    Cell::solid(b'k').marked(&[CART_WRECK]),
 ];
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Start {
+    Surface,
+    Underground,
+}
+
+impl Start {
+    pub const ALL: [Start; 2] = [Start::Surface, Start::Underground];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Start::Surface => "surface",
+            Start::Underground => "underground",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Start> {
+        Start::ALL.into_iter().find(|start| start.name() == name)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Grid(grid::Grid);
+pub struct Grid {
+    cells: grid::Grid,
+    way_down: Option<Tile>,
+}
 
 impl Grid {
     pub fn mine() -> Grid {
@@ -37,7 +88,49 @@ impl Grid {
 
     pub fn parse(text: &str) -> Result<Grid, String> {
         let legend = Legend::new(&CELLS, ROCK, TILE_CM)?;
-        grid::Grid::parse(legend, text).map(Grid)
+        let cells = grid::Grid::parse(legend, text)?;
+        let way_down = cells.marked(WAY_DOWN).first().copied();
+        let cells = match way_down {
+            Some(tile) => cells.with_origin_row(tile.row),
+            None => cells,
+        };
+        Ok(Grid { cells, way_down })
+    }
+
+    pub fn way_down(&self) -> Option<Tile> {
+        self.way_down
+    }
+
+    pub fn on_surface(&self, tile: Tile) -> bool {
+        self.way_down.is_some_and(|way| tile.row >= way.row)
+    }
+
+    pub fn usual_start(&self) -> Start {
+        if self.on_surface(self.marked(START)[0]) {
+            Start::Surface
+        } else {
+            Start::Underground
+        }
+    }
+
+    pub fn start_tile(&self, start: Start) -> Tile {
+        match (start, self.way_down) {
+            (Start::Underground, Some(way)) if self.usual_start() == Start::Surface => {
+                Tile::new(way.row - 1, way.column)
+            }
+            _ => self.marked(START)[0],
+        }
+    }
+
+    pub fn hunting_ground(&self) -> Grid {
+        let cells = self
+            .cells
+            .closed_off(ROCK, |tile| self.on_surface(tile))
+            .expect("rock is in the legend");
+        Grid {
+            cells,
+            way_down: self.way_down,
+        }
     }
 
     pub fn is_rock(&self, tile: Tile) -> bool {
@@ -49,19 +142,20 @@ impl Deref for Grid {
     type Target = grid::Grid;
 
     fn deref(&self) -> &grid::Grid {
-        &self.0
+        &self.cells
     }
 }
 
 impl DerefMut for Grid {
     fn deref_mut(&mut self) -> &mut grid::Grid {
-        &mut self.0
+        &mut self.cells
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tickora_core::fx::Fx;
 
     #[test]
     fn a_tile_centre_maps_back_to_its_tile() {
@@ -84,6 +178,92 @@ mod tests {
         }
         assert!(grid.is_rock(Tile::new(-1, 3)));
         assert!(grid.is_rock(Tile::new(3, 999)));
+    }
+
+    #[test]
+    fn the_surface_is_added_below_the_old_map_without_moving_it() {
+        let grid = Grid::mine();
+        assert_eq!((grid.rows(), grid.columns()), (34, 25));
+        assert_eq!(grid.origin_row(), 21);
+        let old_start = grid.centre(Tile::new(20, 3));
+        assert_eq!(old_start.x, Fx::from_int(450));
+        assert_eq!(old_start.y, Fx::from_int(1_050));
+        let start = grid.centre(grid.start_tile(Start::Surface));
+        assert_eq!(start.x, Fx::from_int(-2_550));
+        assert_eq!(grid.start_tile(Start::Underground), Tile::new(20, 3));
+        assert_eq!(grid.usual_start(), Start::Surface);
+    }
+
+    #[test]
+    fn the_floor_falls_five_metres_between_the_landing_and_the_vault() {
+        let grid = Grid::mine();
+        let height = |row: i32, column: i32| {
+            let at = grid.centre(Tile::new(row, column));
+            grid.floor_height(at.x, at.y).to_f64()
+        };
+        for (row, column) in [
+            (30, 6),
+            (30, 4),
+            (29, 6),
+            (28, 3),
+            (32, 2),
+            (26, 3),
+            (26, 2),
+        ] {
+            assert_eq!(height(row, column), 500.0, "{row} {column}");
+        }
+        for (row, expected) in [(25, 416.6), (24, 250.0), (23, 83.3)] {
+            assert!((height(row, 3) - expected).abs() < 0.1, "{row}");
+        }
+        assert!((height(25, 2) - height(25, 3)).abs() < 1e-6);
+        assert!((height(24, 2) - height(24, 3)).abs() < 1e-6);
+        for row in [22, 21, 20, 17] {
+            assert_eq!(height(row, 3), 0.0);
+        }
+    }
+
+    #[test]
+    fn only_an_open_door_joins_the_start_to_the_lift() {
+        let mut grid = Grid::mine();
+        let (start, lift) = (grid.start_tile(Start::Surface), grid.marked(LIFT)[0]);
+        assert_eq!(grid.path(start, lift), None);
+        let door = grid.marked(DOOR)[0];
+        grid.set_cell(door, OPEN_DOOR).unwrap();
+        let way = grid.path(start, lift).unwrap();
+        assert!(way.contains(&grid.way_down().unwrap()));
+        assert_eq!(
+            grid.floor_height(Fx::from_int(-2_550), Fx::from_int(1_350)),
+            Fx::from_int(500)
+        );
+    }
+
+    #[test]
+    fn every_loss_of_the_weak_roofs_leaves_the_whole_mine_in_reach() {
+        let whole = Grid::mine().hunting_ground();
+        let weak = whole.marked(WEAK_ROOF);
+        assert_eq!(weak.len(), 3);
+        let monster = whole.marked(MONSTER)[0];
+        for fallen in 0..1 << weak.len() {
+            let grid = whole
+                .closed_off(ROCK, |tile| {
+                    weak.iter()
+                        .position(|other| *other == tile)
+                        .is_some_and(|index| fallen & (1 << index) != 0)
+                })
+                .unwrap();
+            for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+                assert!(grid.path(monster, tile).is_some(), "{fallen} {tile:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_monster_has_no_way_and_no_view_onto_the_surface() {
+        let ground = Grid::mine().hunting_ground();
+        for tile in ground.tiles().filter(|tile| tile.row >= 21) {
+            assert!(ground.is_rock(tile), "{tile:?}");
+        }
+        assert!(!ground.is_rock(Tile::new(20, 3)));
     }
 
     #[test]

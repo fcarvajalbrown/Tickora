@@ -7,8 +7,8 @@ use tickora_core::sim::Runner;
 use tickora_mine::power::START_FUEL;
 use tickora_mine::{
     AMBIENT_FAR_CM, AMBIENT_MAX_TICKS, AMBIENT_MIN_TICKS, AMBIENT_NEAR_CM, Command,
-    GROWL_COOLDOWN_TICKS, Grid, Mine, Mode, Monster, Outcome, Player, SPUTTER_FUEL_TICKS, movement,
-    sounds,
+    GROWL_COOLDOWN_TICKS, Grid, Mine, Mode, Monster, Outcome, Player, SPUTTER_FUEL_TICKS, Start,
+    movement, sounds,
 };
 
 const SEALED: &str =
@@ -117,7 +117,7 @@ impl Game {
 fn the_mine_sounds_every_8_to_25_seconds_near_but_not_on_the_player() {
     let mut heard = Vec::new();
     for seed in 0..8 {
-        let mut runner = Runner::new(Mine::new(seed), seed);
+        let mut runner = Runner::new(Mine::starting(seed, Start::Underground), seed);
         let log = InputLog::new();
         let mut last = 0;
         for tick in 0..6_000u64 {
@@ -321,8 +321,8 @@ fn random_log(seed: u64, ticks: u64) -> InputLog<Command> {
 fn the_new_sounds_change_no_step_of_the_monster_or_the_player() {
     for seed in 0..12 {
         let log = random_log(seed, 4_000);
-        let mut full = Runner::new(Mine::new(seed), seed);
-        let mut silent = Mine::new(seed);
+        let mut full = Runner::new(Mine::starting(seed, Start::Underground), seed);
+        let mut silent = Mine::starting(seed, Start::Underground);
         silent.silence_soundscape();
         let mut silent = Runner::new(silent, seed);
         for tick in 0..4_000 {

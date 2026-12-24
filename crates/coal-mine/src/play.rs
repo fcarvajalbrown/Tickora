@@ -6,7 +6,7 @@ use tickora_app::input::bound;
 use tickora_app::readout::Readout;
 use tickora_app::{Action, KeyCode, KeyInput, Options, Picture, Preferences, Sound, Stage};
 use tickora_mine::component::Player;
-use tickora_mine::{Eye, Grid, Mine, Outcome, Tile, creature, look, sounds};
+use tickora_mine::{Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3, ViewMode};
 
@@ -82,6 +82,10 @@ impl Play {
         };
         play.configure();
         play
+    }
+
+    pub fn begin_at(&mut self, start: Start) {
+        self.game = Game::starting(self.game.seed(), start);
     }
 
     pub fn open_menu(&mut self) {
@@ -398,6 +402,16 @@ impl tickora_app::Game for Play {
 
     fn sim(seed: u64) -> Mine {
         Mine::new(seed)
+    }
+
+    fn sim_at(seed: u64, start: Option<&str>) -> Result<Mine, String> {
+        let start = match start {
+            None => Start::Underground,
+            Some(name) => {
+                Start::from_name(name).ok_or_else(|| format!("the mine has no start {name:?}"))?
+            }
+        };
+        Ok(Mine::starting(seed, start))
     }
 
     fn new(seed: u64, options: &Options) -> Self {
@@ -991,6 +1005,7 @@ mod tests {
 
     fn caught() -> Play {
         let mut play = Play::new(1, 1.0);
+        play.begin_at(Start::Underground);
         play.focus(true);
         play.key(key(KeyCode::KeyF, true));
         play.key(key(KeyCode::ShiftLeft, true));
@@ -1027,6 +1042,15 @@ mod tests {
         tap(&mut play, KeyCode::ArrowDown);
         assert_eq!(tap(&mut play, KeyCode::Enter), Action::Stay);
         assert_eq!(play.view(), View::Title);
+    }
+
+    #[test]
+    fn a_session_without_a_start_is_an_old_underground_one() {
+        use tickora_app::Game;
+        let start = |name| Play::sim_at(1, name).map(|mine| mine.start());
+        assert_eq!(start(None), Ok(Start::Underground));
+        assert_eq!(start(Some("surface")), Ok(Start::Surface));
+        assert!(start(Some("cellar")).is_err());
     }
 
     #[test]
@@ -1080,7 +1104,10 @@ mod tests {
             summary.seed,
             summary.ticks,
         );
-        assert_eq!(session::Summary::of(&replayed, summary.seed), summary);
+        assert_eq!(
+            session::Summary::of(&replayed, summary.seed, Some("surface")),
+            summary
+        );
         assert!(commands(&play).contains(&Command::Run(true)));
     }
 

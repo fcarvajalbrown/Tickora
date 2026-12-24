@@ -1,13 +1,25 @@
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, look};
+use tickora_mine::{Mine, Start, look};
 use tickora_render::{AdapterChoice, Display, Fog, Post, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "effect_cost [ROUNDS [WIDTH HEIGHT]]\n\
+const USAGE: &str = "effect_cost [--surface] [ROUNDS [WIDTH HEIGHT]]\n\
 Draws views of the coal mine headless with each air and film effect alone, round robin, \
-and prints the median frame time of each.";
-const TILE_CM: f64 = 300.0;
+and prints the median, 99th percentile and longest frame time of each. --surface draws the yard, the shed and the stair.";
+
+const UNDERGROUND: [((f64, f64), f64); 4] = [
+    ((20.0, 3.0), 90.0),
+    ((13.0, 7.0), 0.0),
+    ((8.0, 6.3), 270.0),
+    ((3.2, 23.0), 0.0),
+];
+const SURFACE: [((f64, f64), f64); 4] = [
+    ((31.6, 3.0), 0.0),
+    ((29.0, 3.0), 0.0),
+    ((26.6, 3.0), 180.0),
+    ((20.0, 3.0), 180.0),
+];
 
 #[derive(Clone, Copy)]
 enum Effects {
@@ -55,33 +67,19 @@ fn only(full: &Scene3, effects: Effects) -> Scene3 {
     scene
 }
 
-fn views() -> Vec<Scene3> {
-    let mine = Mine::new(1);
-    let rows = f64::from(mine.grid().rows());
+fn views(places: [((f64, f64), f64); 4]) -> Vec<Scene3> {
+    let mine = Mine::starting(1, Start::Underground);
     let generator = Generator {
         running: true,
         fuel: 1_000,
     };
-    [
-        ((20.0, 3.0), 90.0),
-        ((13.0, 7.0), 0.0),
-        ((8.0, 6.3), 270.0),
-        ((3.2, 23.0), 0.0),
-    ]
-    .into_iter()
-    .map(|((row, column), yaw)| {
-        let eye = Eye {
-            location: [
-                (rows - 0.5 - row) * TILE_CM,
-                (column + 0.5) * TILE_CM,
-                look::EYE_HEIGHT_CM,
-            ],
-            yaw,
-            pitch: -4.0,
-        };
-        look::staged(&mine, 0, eye, generator, true)
-    })
-    .collect()
+    places
+        .into_iter()
+        .map(|(at, yaw)| {
+            let eye = look::eye_at(mine.grid(), at, yaw, -4.0);
+            look::staged(&mine, 0, eye, generator, true)
+        })
+        .collect()
 }
 
 fn median(times: &mut [f64]) -> f64 {
@@ -90,8 +88,13 @@ fn median(times: &mut [f64]) -> f64 {
 }
 
 fn main() -> Result<(), String> {
-    let numbers: Vec<u32> = std::env::args()
-        .skip(1)
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let surface = args.first().is_some_and(|arg| arg == "--surface");
+    if surface {
+        args.remove(0);
+    }
+    let numbers: Vec<u32> = args
+        .iter()
         .map(|arg| arg.parse().map_err(|_| USAGE.to_string()))
         .collect::<Result<_, _>>()?;
     let rounds = numbers.first().copied().unwrap_or(100).max(1);
@@ -101,7 +104,7 @@ fn main() -> Result<(), String> {
     };
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(size.0, size.1)?;
-    let scenes: Vec<Vec<Scene3>> = views()
+    let scenes: Vec<Vec<Scene3>> = views(if surface { SURFACE } else { UNDERGROUND })
         .iter()
         .map(|full| {
             VARIANTS
@@ -145,8 +148,10 @@ fn main() -> Result<(), String> {
     for ((name, _), samples) in VARIANTS.iter().zip(&mut times) {
         let value = median(samples);
         println!(
-            "{name:<11} median_ms {value:7.3}  added {:+.3}",
-            value - base
+            "{name:<11} median_ms {value:7.3}  added {:+.3}  p99_ms {:7.3}  max_ms {:7.3}",
+            value - base,
+            samples[(samples.len() - 1) * 99 / 100],
+            samples[samples.len() - 1]
         );
     }
     Ok(())

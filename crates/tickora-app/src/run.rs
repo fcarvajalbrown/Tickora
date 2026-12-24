@@ -82,8 +82,16 @@ fn replay<G: Game>(path: &Path) -> u8 {
             return UNUSABLE;
         }
     };
-    let runner = session::replay(G::sim(saved.seed), &log, saved.seed, saved.ticks);
-    let got = Summary::of(&runner, saved.seed);
+    let start = saved.start.as_deref();
+    let (fresh, sim) = match (G::sim_at(saved.seed, start), G::sim_at(saved.seed, start)) {
+        (Ok(fresh), Ok(sim)) => (fresh, sim),
+        (Err(error), _) | (_, Err(error)) => {
+            eprintln!("{error}");
+            return UNUSABLE;
+        }
+    };
+    let runner = session::replay(sim, &log, saved.seed, saved.ticks);
+    let got = Summary::of(&runner, saved.seed, start);
     println!("seed: {}  ticks: {}", saved.seed, saved.ticks);
     println!(
         "state_hash: saved {:016x} replayed {:016x}",
@@ -93,7 +101,7 @@ fn replay<G: Game>(path: &Path) -> u8 {
         "replay_hash: saved {:016x} replayed {:016x}",
         saved.replay_hash, got.replay_hash
     );
-    for line in G::replay_lines(&G::sim(saved.seed), runner.sim()) {
+    for line in G::replay_lines(&fresh, runner.sim()) {
         println!("{line}");
     }
     if got == saved {

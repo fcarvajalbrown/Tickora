@@ -171,3 +171,25 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **The replay reads the start position from a fresh simulation** instead of the one it is about to run. The printed lines are the same.
 - **Not tried in a window:** no window may open here, so the moved window code is checked by reading and by its unchanged structure, not by running it. The headless paths, sessions and pictures were run.
 - **Frame time is unchanged within noise.** 13 alternating pairs of 10 s headless runs at 1920x1080 on the RTX 3060, other builds running for most of them: median of the run medians 3.51 ms before and 3.40 ms after, p99 8.7 and 5.7 ms, longest frame 47.5 and 39.1 ms. The gap follows how busy the machine was, not the code.
+
+## Wave 0: the way in
+
+- **The monster's surface rule is a second map.** It gets `Grid::hunting_ground()`, where every surface tile, the foot of the stair included, is rock. Noises made up there are not sent to it. Waiting on the surface is therefore safe and can be abused until the roof fall of a later wave. Reverse: pass `&self.grid` to `monster::step` in `sim.rs`.
+- **The lamp lights when it is taken, and the door opens by itself.** The player needs light for the shed and learns what the lamp does. Reverse: drop `toggle_lamp` or `open_door` from the `TakeLamp` arm in `sim.rs`.
+- **The generator burns no fuel before the player has gone down once** (`Player::descended`), or its 20 s would be gone before the stair. Reverse: the check in `burn_fuel`.
+- **Underground starts skip all of it:** lamp in hand and unlit, door open, same tile and heading as before. A mine log or session with no start line counts as underground. Reverse: `start_of_unmarked_logs` in `tickora-mine-mcp` and `Summary::parse` in `coal-mine/src/session.rs`.
+- **State hashes changed for every mine run,** because the player, the lamp and the door carry new hashed fields. Old playthroughs changed too, for one reason only: the wrecked cart `k` takes a walkable tile, which moves the monster's random picks. With `k` replaced by floor, all seven old scenarios without pictures passed untouched. Seven files were written again by `mine_bot`: win, look, fuel, noise, noise-quiet, light and light-dark. Lose and look-monster only gained the start line. Reverse: put `.` back at row 3, column 8.
+- **The surface kit is loaded by `tickora-assets` from bytes in the program** (`Embedded`), and the shine is read from its texture table. No size cap was raised. Reverse: revert the `feat(assets)` commit and write a loader in `look/surface.rs`.
+- **Dusk, fog and sky** blend with the height of the eye (`daylight` in `look/surface.rs`). The sky is one flat colour. Reverse: the `DUSK` constants there.
+- **The vault's first tile slopes** by shearing the finished vault mesh in code by the stair's 5 in 9, so no new asset was needed. Reverse: `sloped` in `look/gallery.rs`.
+- **What the arch hides is not drawn:** `hidden` in `look/surface.rs` drops the mine seen from the yard and the yard seen from below. It is there to stay under 25,000 triangles; how much it saves was not measured. Reverse: remove the `retain` in `staged`.
+- **The vault roof hides more:** standing in the level vault or a gallery, the landing and all behind it are not drawn, and from far enough back in the yard the vault and galleries are not. The old rule only knew the arch, so the whole yard was drawn behind the player's back. Reverse: `under_the_vault` and `past_the_landing` in `hidden`.
+- **Looking steeply up or down draws all round only within 6 m** (`STEEP_REACH_CM` in `look/mod.rs`), not to the end of sight. Reverse: raise it.
+- **The monster is left out when it is behind the player** and no shadow-casting lamp could throw its shadow into view. The limit of 25,000 triangles now counts it. Reverse: `monster_shows` in `look/mod.rs`.
+- **A brick lintel, `vault_lintel`,** fills the gap between the painted front and the sloped vault. Reverse: drop it from `vault` in `look/gallery.rs`.
+- **The opening key hints still name the lamp before the player has one.** The fix belongs in `coal-mine/src/hud.rs`, which another builder owns: show the lamp and winding part, and start its 13 s, when `Mine::has_lamp` turns true.
+- **The rail swerves over the first gallery tile,** from the vault's side track to the middle. It replaces the half rail. Reverse: `Rail::Swerve` in `look/gallery.rs`.
+- **The wrecked cart is a kit cart on its side,** a placeholder until it has a piece. Weak roofs look like any tunnel, because they do nothing yet.
+- **Commit dd8d9f5 from `overnight/playable-mine`** was cherry-picked here, because without one copy of each image the preload test uploads two textures again.
+- **`vault_shot` is gone;** `mine_shot --way` shows the vault in its place.
+- **`coal-mine` was edited only for the start:** the session file and its replay, `Game::starting`, `Play::begin_at`, and tests and examples that need the underground start.

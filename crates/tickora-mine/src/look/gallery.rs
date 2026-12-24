@@ -19,6 +19,7 @@ const FRAME_SPACING_CM: f64 = 100.0;
 const NEAR_CM: f64 = 800.0;
 const HALF_TILE_CM: f64 = 150.0;
 const WALL_TEXTURE_STEP: f32 = 0.37;
+const STAIR_SLOPE: f32 = 5.0 / 9.0;
 
 const HAULAGE: [(i32, i32); 40] = [
     (20, 3),
@@ -77,7 +78,7 @@ pub(super) struct Gallery {
     pub(super) far: Detail,
     pub(super) roof_step: Arc<Mesh>,
     pub(super) rail: Arc<Mesh>,
-    pub(super) rail_half: Arc<Mesh>,
+    pub(super) rail_swerve: Arc<Mesh>,
     pub(super) rail_curve: Arc<Mesh>,
     pub(super) lamp: Arc<Mesh>,
     pub(super) lamp_bulb: Arc<Mesh>,
@@ -85,6 +86,8 @@ pub(super) struct Gallery {
     pub(super) vault_floor: Arc<Mesh>,
     pub(super) vault_fittings: Arc<Mesh>,
     pub(super) vault_end: Arc<Mesh>,
+    pub(super) vault_mouth: [Arc<Mesh>; 2],
+    pub(super) vault_lintel: Arc<Mesh>,
 }
 
 macro_rules! png {
@@ -95,6 +98,16 @@ macro_rules! png {
             "/",
             $name,
             ".png"
+        ))
+    };
+}
+
+macro_rules! mesh_file {
+    ($name:literal) => {
+        include_bytes!(concat!(
+            "../../../../assets/gen/mine/meshes/",
+            $name,
+            ".glb"
         ))
     };
 }
@@ -114,7 +127,7 @@ macro_rules! texture {
     };
 }
 
-struct Normals {
+pub(super) struct Normals {
     rock: Arc<Image>,
     gravel: Arc<Image>,
     timber: Arc<Image>,
@@ -126,6 +139,37 @@ struct Normals {
 }
 
 impl Normals {
+    pub(super) fn load() -> Normals {
+        Normals {
+            rock: normal!("rock"),
+            gravel: normal!("gravel"),
+            timber: normal!("timber"),
+            rust: normal!("rust"),
+            slate: normal!("slate"),
+            tread: normal!("tread"),
+            brick: normal!("brick"),
+            paint: normal!("paint"),
+        }
+    }
+
+    pub(super) fn dress(&self, mesh: &mut Mesh) {
+        for primitive in &mut mesh.primitives {
+            if primitive.normal_map.is_some() {
+                continue;
+            }
+            primitive.normal_map = self.of(&primitive.material).map(|image| NormalMap {
+                image: image.clone(),
+                scale: 1.0,
+                tangents: vertex_tangents(
+                    &primitive.positions,
+                    &primitive.normals,
+                    &primitive.uvs,
+                    &primitive.indices,
+                ),
+            });
+        }
+    }
+
     fn of(&self, material: &str) -> Option<&Arc<Image>> {
         match material {
             "rock" | "coal" | "culm" | "pale" | "olive" | "ochre" => Some(&self.rock),
@@ -156,17 +200,8 @@ impl Normals {
                 .uvs
                 .iter_mut()
                 .for_each(|uv| uv[0] += texture_offset);
-            primitive.normal_map = self.of(&primitive.material).map(|image| NormalMap {
-                image: image.clone(),
-                scale: 1.0,
-                tangents: vertex_tangents(
-                    &primitive.positions,
-                    &primitive.normals,
-                    &primitive.uvs,
-                    &primitive.indices,
-                ),
-            });
         }
+        self.dress(&mut mesh);
         Arc::new(mesh)
     }
 }
@@ -188,7 +223,7 @@ impl Gallery {
         self.near.meshes().chain(self.far.meshes()).chain([
             &self.roof_step,
             &self.rail,
-            &self.rail_half,
+            &self.rail_swerve,
             &self.rail_curve,
             &self.lamp,
             &self.lamp_bulb,
@@ -196,42 +231,22 @@ impl Gallery {
             &self.vault_floor,
             &self.vault_fittings,
             &self.vault_end,
+            &self.vault_mouth[0],
+            &self.vault_mouth[1],
+            &self.vault_lintel,
         ])
     }
 }
 
-pub(super) fn load() -> Gallery {
-    let normals = Normals {
-        rock: normal!("rock"),
-        gravel: normal!("gravel"),
-        timber: normal!("timber"),
-        rust: normal!("rust"),
-        slate: normal!("slate"),
-        tread: normal!("tread"),
-        brick: normal!("brick"),
-        paint: normal!("paint"),
-    };
+pub(super) fn load(normals: &Normals) -> Gallery {
+    let shell = normals.mesh("vault_shell", mesh_file!("vault_shell"));
+    let fittings = normals.mesh("vault_fittings", mesh_file!("vault_fittings"));
     macro_rules! piece {
         ($name:literal) => {
-            normals.mesh(
-                $name,
-                include_bytes!(concat!(
-                    "../../../../assets/gen/mine/meshes/",
-                    $name,
-                    ".glb"
-                )),
-            )
+            normals.mesh($name, mesh_file!($name))
         };
         ($name:literal, $texture_offset:expr) => {
-            normals.slid(
-                $name,
-                include_bytes!(concat!(
-                    "../../../../assets/gen/mine/meshes/",
-                    $name,
-                    ".glb"
-                )),
-                $texture_offset,
-            )
+            normals.slid($name, mesh_file!($name), $texture_offset)
         };
     }
     Gallery {
@@ -281,15 +296,45 @@ pub(super) fn load() -> Gallery {
         },
         roof_step: piece!("gallery_step"),
         rail: piece!("gallery_rail"),
-        rail_half: piece!("gallery_rail_half"),
+        rail_swerve: piece!("gallery_rail_swerve"),
         rail_curve: piece!("gallery_rail_curve"),
         lamp: piece!("gallery_lamp"),
         lamp_bulb: piece!("gallery_lamp_bulb"),
-        vault_shell: piece!("vault_shell"),
+        vault_mouth: [
+            sloped(&shell, |_| true),
+            sloped(&fittings, |material| material == "iron"),
+        ],
+        vault_shell: shell,
         vault_floor: piece!("vault_floor"),
-        vault_fittings: piece!("vault_fittings"),
+        vault_fittings: fittings,
         vault_end: piece!("vault_end"),
+        vault_lintel: piece!("vault_lintel"),
     }
+}
+
+fn sloped(mesh: &Mesh, kept: impl Fn(&str) -> bool) -> Arc<Mesh> {
+    let mut mesh = mesh.clone();
+    mesh.name.push_str("_mouth");
+    mesh.primitives.retain(|part| kept(&part.material));
+    for primitive in &mut mesh.primitives {
+        for p in &mut primitive.positions {
+            p[2] += (HALF_TILE_CM as f32 - p[0]) * STAIR_SLOPE;
+        }
+        for n in &mut primitive.normals {
+            n[0] += STAIR_SLOPE * n[2];
+            let length = n[0].hypot(n[1]).hypot(n[2]);
+            *n = n.map(|v| v / length);
+        }
+        if let Some(map) = &mut primitive.normal_map {
+            map.tangents = vertex_tangents(
+                &primitive.positions,
+                &primitive.normals,
+                &primitive.uvs,
+                &primitive.indices,
+            );
+        }
+    }
+    Arc::new(mesh)
 }
 
 pub(super) fn textures() -> [(String, Arc<Image>); 11] {
@@ -357,7 +402,7 @@ fn side_towards(from: Tile, to: (i32, i32)) -> Option<f64> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Rail {
     Straight(f64),
-    Half(f64),
+    Swerve(f64),
     Curve(f64),
 }
 
@@ -372,7 +417,7 @@ fn rail_on(tile: Tile) -> Option<Rail> {
         .get(index + 1)
         .and_then(|&after| side_towards(tile, after))?;
     Some(match back {
-        None => Rail::Half((ahead + 180.0) % 360.0),
+        None => Rail::Swerve(ahead),
         Some(back) => match (back - ahead).rem_euclid(360.0) {
             90.0 => Rail::Curve((ahead - 90.0).rem_euclid(360.0)),
             270.0 => Rail::Curve((back - 90.0).rem_euclid(360.0)),
@@ -383,6 +428,9 @@ fn rail_on(tile: Tile) -> Option<Rail> {
 
 impl Frame<'_> {
     pub(super) fn tunnel(&mut self, tile: Tile) {
+        if self.grid().on_surface(tile) {
+            return;
+        }
         let gallery = &self.assets.gallery;
         let at @ [x, y] = centre(self.grid(), tile);
         let noise = hash(tile, 0);
@@ -425,7 +473,7 @@ impl Frame<'_> {
         }
         match rail_on(tile) {
             Some(Rail::Straight(yaw)) => self.place(&gallery.rail, [x, y, 0.0], yaw),
-            Some(Rail::Half(yaw)) => self.place(&gallery.rail_half, [x, y, 0.0], yaw),
+            Some(Rail::Swerve(yaw)) => self.place(&gallery.rail_swerve, [x, y, 0.0], yaw),
             Some(Rail::Curve(yaw)) => self.place(&gallery.rail_curve, [x, y, 0.0], yaw),
             None => {}
         }
@@ -459,7 +507,7 @@ fn instance(mesh: &Arc<Mesh>, at: [f64; 3], yaw: f64) -> MeshInstance {
     instance
 }
 
-pub fn vault(run: &[[f64; 2]], yaw: f64, powered: bool, lamps_lit: usize) -> Vault {
+pub fn vault(mouth: [f64; 2], run: &[[f64; 2]], yaw: f64, power: f32, lamps_lit: usize) -> Vault {
     let gallery = &assets().gallery;
     let mut vault = Vault {
         instances: Vec::new(),
@@ -468,6 +516,10 @@ pub fn vault(run: &[[f64; 2]], yaw: f64, powered: bool, lamps_lit: usize) -> Vau
     let (Some(&first), Some(&last)) = (run.first(), run.last()) else {
         return vault;
     };
+    for mesh in gallery.vault_mouth.iter().chain([&gallery.vault_lintel]) {
+        let at = [mouth[0], mouth[1], 0.0];
+        vault.instances.push(instance(mesh, at, yaw));
+    }
     for &[x, y] in run {
         for mesh in [
             &gallery.vault_shell,
@@ -481,12 +533,10 @@ pub fn vault(run: &[[f64; 2]], yaw: f64, powered: bool, lamps_lit: usize) -> Vau
             .instances
             .push(instance(&gallery.rail, [rx, ry, 0.0], yaw));
     }
-    for (end, along) in [(first, -HALF_TILE_CM), (last, HALF_TILE_CM)] {
-        let [x, y] = offset(end, yaw, along, 0.0);
-        vault
-            .instances
-            .push(instance(&gallery.vault_end, [x, y, 0.0], yaw));
-    }
+    let [x, y] = offset(last, yaw, HALF_TILE_CM, 0.0);
+    vault
+        .instances
+        .push(instance(&gallery.vault_end, [x, y, 0.0], yaw));
     let bulbs = if run.len() > 1 {
         vec![first, last]
     } else {
@@ -496,10 +546,10 @@ pub fn vault(run: &[[f64; 2]], yaw: f64, powered: bool, lamps_lit: usize) -> Vau
     for [x, y] in bulbs {
         let top = [x, y, VAULT_CROWN_CM];
         vault.instances.push(instance(&gallery.lamp, top, 0.0));
-        let lit = powered && free > 0;
+        let lit = power > 0.0 && free > 0;
         let mut bulb = instance(&gallery.lamp_bulb, top, 0.0);
         bulb.color = Some(if lit {
-            [30.0, 20.0, 9.0, 1.0]
+            [30.0 * power, 20.0 * power, 9.0 * power, 1.0]
         } else {
             [0.25, 0.25, 0.25, 1.0]
         });
@@ -511,7 +561,7 @@ pub fn vault(run: &[[f64; 2]], yaw: f64, powered: bool, lamps_lit: usize) -> Vau
         vault.lights.push(PointLight {
             location: [x, y, VAULT_CROWN_CM - VAULT_BULB_DROP_CM],
             color: [1.0, 0.72, 0.4],
-            intensity: 4.5,
+            intensity: 4.5 * power,
             attenuation_radius: 560.0,
             falloff_pow: 1.0,
             specular_color: None,
@@ -524,7 +574,9 @@ pub fn vault(run: &[[f64; 2]], yaw: f64, powered: bool, lamps_lit: usize) -> Vau
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grid::Start;
     use std::collections::BTreeSet;
+    use tickora_core::fx::Fx;
 
     fn points(mesh: &Mesh) -> impl Iterator<Item = [f32; 3]> + '_ {
         mesh.primitives
@@ -533,10 +585,11 @@ mod tests {
     }
 
     #[test]
-    fn the_haulage_way_runs_over_open_floor_from_the_start_to_the_lift() {
+    fn the_haulage_way_runs_over_open_floor_from_the_vault_to_the_lift() {
         let grid = Grid::mine();
         let tiles: Vec<Tile> = HAULAGE.iter().map(|&(r, c)| Tile::new(r, c)).collect();
-        assert_eq!(grid.cell(tiles[0]), b'S');
+        assert_eq!(tiles[0], grid.start_tile(Start::Underground));
+        assert!(tiles[0].neighbours().contains(&grid.way_down().unwrap()));
         assert_eq!(grid.cell(tiles[tiles.len() - 1]), b'L');
         for pair in tiles.windows(2) {
             assert!(pair[0].neighbours().contains(&pair[1]), "{pair:?}");
@@ -619,11 +672,97 @@ mod tests {
             assert!(!inside || p[2] > 180.0 || p[2] < 0.0, "{p:?}");
         }
         let run = [[0.0, 0.0], [300.0, 0.0], [600.0, 0.0]];
-        assert_eq!(vault(&run, 0.0, true, 0).lights.len(), 2);
-        assert_eq!(vault(&run, 0.0, true, MAX_LIT_LAMPS - 1).lights.len(), 1);
-        assert_eq!(vault(&run, 0.0, true, MAX_LIT_LAMPS).lights.len(), 0);
-        assert_eq!(vault(&run, 0.0, false, 0).lights.len(), 0);
-        assert_eq!(vault(&run, 0.0, true, 0).instances.len(), 3 * 4 + 2 + 4);
-        assert!(vault(&[], 0.0, true, 0).instances.is_empty());
+        let built = |power, lit| vault([-300.0, 0.0], &run, 0.0, power, lit);
+        assert_eq!(built(1.0, 0).lights.len(), 2);
+        assert_eq!(built(1.0, MAX_LIT_LAMPS - 1).lights.len(), 1);
+        assert_eq!(built(1.0, MAX_LIT_LAMPS).lights.len(), 0);
+        assert_eq!(built(0.0, 0).lights.len(), 0);
+        assert_eq!(built(1.0, 0).instances.len(), 3 + 3 * 4 + 1 + 4);
+        let none = vault([-300.0, 0.0], &[], 0.0, 1.0, 0);
+        assert!(none.instances.is_empty());
+    }
+
+    #[test]
+    fn the_vault_mouth_climbs_with_the_stair_and_meets_the_level_vault() {
+        let gallery = &assets().gallery;
+        let edge = |mesh: &Mesh, x: f32, drop: f32| -> BTreeSet<[i32; 2]> {
+            points(mesh)
+                .filter(|p| (p[0] - x).abs() < 0.1)
+                .map(|p| [p[1].round() as i32, (p[2] - drop).round() as i32])
+                .collect()
+        };
+        let mouth = &gallery.vault_mouth[0];
+        let level = edge(&gallery.vault_shell, -150.0, 0.0);
+        assert!(!level.is_empty());
+        assert_eq!(edge(mouth, 150.0, 0.0), level);
+        assert_eq!(edge(mouth, -150.0, 500.0 / 3.0), level);
+        let grid = Grid::mine();
+        let arch = grid.centre(Tile::new(23, 3));
+        for p in points(mouth).filter(|p| p[2] > 0.0 && p[1] > -150.0 && p[1] < 115.0) {
+            let along = Fx::from_int((p[0] as i32).clamp(-150, 149));
+            let floor = grid.floor_height(arch.x + along, arch.y).to_f64() as f32;
+            assert!(p[2] - floor > 175.0 || p[2] < floor, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn brick_fills_the_gap_between_the_painted_front_and_the_vault() {
+        const FRONT_CROWN_CM: f32 = 436.7;
+        let gallery = &assets().gallery;
+        let front = |mesh: &Mesh| -> Vec<[f32; 3]> {
+            points(mesh)
+                .filter(|p| (p[0] + 150.0).abs() < 0.5 && (p[1] + 42.5).abs() < 50.0)
+                .collect()
+        };
+        let lowest = |mesh: &Mesh| front(mesh).iter().map(|p| p[2]).fold(f32::MAX, f32::min);
+        let shell = front(&gallery.vault_mouth[0]);
+        let shell_top = shell.iter().map(|p| p[2]).fold(f32::MIN, f32::max);
+        assert!(lowest(&gallery.vault_lintel) < shell_top);
+        let top = points(&gallery.vault_lintel)
+            .map(|p| p[2])
+            .fold(f32::MIN, f32::max);
+        assert!(top > FRONT_CROWN_CM + 20.0, "{top}");
+    }
+
+    #[test]
+    fn the_last_vault_ring_follows_the_vault_and_hangs_below_the_gallery_roof() {
+        let gallery = &assets().gallery;
+        let whole = |p: [f32; 3]| [p[1].round() as i32, p[2].round() as i32];
+        let ring: BTreeSet<[i32; 2]> = points(&gallery.vault_end).map(whole).collect();
+        let mut shared = 0;
+        for p in points(&gallery.vault_shell) {
+            let inner = p[1] > -150.0 && p[1] < 146.0 && p[2] > 0.0 && p[2] < 217.0;
+            if inner {
+                assert!(ring.contains(&whole(p)), "{p:?}");
+                shared += 1;
+            }
+        }
+        assert!(shared > 0);
+        let lintel = points(&gallery.vault_end)
+            .filter(|p| p[1].abs() < 57.0)
+            .map(|p| p[2])
+            .fold(f32::MAX, f32::min);
+        assert!(lintel > 200.0 && f64::from(lintel) < ROOF_CM, "{lintel}");
+    }
+
+    #[test]
+    fn the_swerving_rail_joins_the_vault_rails_to_the_gallery_rails() {
+        let swerve = &assets().gallery.rail_swerve;
+        let middle = |x: f32| {
+            let across: Vec<f32> = swerve
+                .primitives
+                .iter()
+                .filter(|part| part.material == "steel")
+                .flat_map(|part| &part.positions)
+                .filter(|p| (p[0] - x).abs() < 0.1)
+                .map(|p| p[1])
+                .collect();
+            let (low, high) = across
+                .iter()
+                .fold((f32::MAX, f32::MIN), |(l, h), &y| (l.min(y), h.max(y)));
+            (low + high) / 2.0
+        };
+        assert!((middle(-150.0) - VAULT_RAIL_CM as f32).abs() < 0.1);
+        assert!(middle(150.0).abs() < 0.1);
     }
 }

@@ -80,6 +80,13 @@ pub trait Game: Sized {
 
     fn sim(seed: u64) -> Self::Sim;
 
+    fn sim_at(seed: u64, start: Option<&str>) -> Result<Self::Sim, String> {
+        match start {
+            None => Ok(Self::sim(seed)),
+            Some(start) => Err(format!("{} has no start named {start:?}", Self::NAME)),
+        }
+    }
+
     fn new(seed: u64, options: &Options) -> Self;
 
     fn stage(&self) -> &Stage<Self::Sim>;

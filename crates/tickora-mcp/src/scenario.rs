@@ -48,6 +48,7 @@ pub struct Scenario {
     pub name: Option<String>,
     pub host: Option<String>,
     pub seed: u64,
+    pub start: Option<String>,
     pub inputs: Vec<Batch>,
     pub run_to: u64,
     pub expect: Vec<Assertion>,
@@ -190,7 +191,9 @@ pub fn from_json(value: &Value) -> Result<Scenario, String> {
     only(
         root,
         "scenario",
-        &["name", "host", "seed", "inputs", "run_to", "expect"],
+        &[
+            "name", "host", "seed", "start", "inputs", "run_to", "expect",
+        ],
     )?;
     let name = match root.get("name") {
         None => None,
@@ -207,6 +210,10 @@ pub fn from_json(value: &Value) -> Result<Scenario, String> {
         }
     };
     let seed = seed(need(root, "scenario", "seed")?)?;
+    let start = match root.get("start") {
+        None => None,
+        Some(value) => Some(string(value, "start")?),
+    };
     let run_to = unsigned(need(root, "scenario", "run_to")?, "run_to")?;
     if run_to > MAX_RUN_TICKS {
         return Err(format!("run_to must be at most {MAX_RUN_TICKS}"));
@@ -248,6 +255,7 @@ pub fn from_json(value: &Value) -> Result<Scenario, String> {
         name,
         host,
         seed,
+        start,
         inputs,
         run_to,
         expect,
@@ -727,6 +735,9 @@ pub fn run_recording<H: Host + ?Sized>(
     record: Record,
 ) -> Result<Report, String> {
     host.reset(scenario.seed);
+    if let Some(start) = &scenario.start {
+        host.start_at(start)?;
+    }
     let shots = scenario
         .expect
         .iter()

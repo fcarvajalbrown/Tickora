@@ -10,8 +10,8 @@ use tickora_mine::power::{
 };
 use tickora_mine::{
     CLICK_LOUDNESS, Command, Flicker, Generator, Grid, Lamp, Mine, Mode, Monster, Outcome,
-    PICKUP_LOUDNESS, POUR_LOUDNESS, Player, RUN_LOUDNESS, Tile, WINCH_LOUDNESS, WIND_LOUDNESS,
-    Winch, monster, movement, power, sounds,
+    PICKUP_LOUDNESS, POUR_LOUDNESS, Player, RUN_LOUDNESS, Start, Tile, WINCH_LOUDNESS,
+    WIND_LOUDNESS, Winch, monster, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -215,18 +215,23 @@ fn a_patrolling_monster_catches_a_lit_player_and_then_only_restart_acts() {
     assert_eq!((game.noises(), game.heard().len()), (0, 0));
     game.press(&[Command::Restart]);
     assert_eq!(game.mine().outcome(), Outcome::Playing);
-    assert_eq!(game.player(), Player::default());
+    let fresh = Player {
+        descended: true,
+        ..Player::default()
+    };
+    assert_eq!(game.player(), fresh);
     assert_eq!(game.generator().fuel, START_FUEL - 1);
 }
 
 #[test]
 fn the_monster_reaches_every_walkable_tile_it_targets_without_entering_rock() {
-    let grid = Grid::mine();
+    let grid = Grid::mine().hunting_ground();
     let walkable: Vec<Tile> = grid
         .tiles()
         .filter(|tile| !grid.blocks_walking(*tile))
         .collect();
-    let starts = (*b"MSL").map(|cell| grid.find(cell)[0]);
+    let [monster, lift] = (*b"ML").map(|cell| grid.find(cell)[0]);
+    let starts = [monster, lift, Grid::mine().start_tile(Start::Underground)];
     for start in starts {
         for target in &walkable {
             let steps = grid.path(start, *target).expect("the mine is connected");
@@ -236,6 +241,105 @@ fn the_monster_reaches_every_walkable_tile_it_targets_without_entering_rock() {
                 assert!(!grid.blocks_walking(grid.tile_at(at.x, at.y)));
             }
             assert_eq!(at, grid.centre(*target), "{start:?} to {target:?}");
+        }
+    }
+}
+
+fn at_the_surface(seed: u64) -> Game {
+    let mine = Mine::new(seed);
+    Game {
+        runner: Runner::new(mine, seed),
+        log: InputLog::new(),
+    }
+}
+
+fn walk_west(game: &mut Game, ticks: u64) {
+    game.press(&[AHEAD]);
+    game.wait(ticks);
+    game.press(&[STOP]);
+    game.wait(1);
+}
+
+#[test]
+fn a_new_game_starts_in_the_lamp_room_without_a_lamp_and_nothing_running_down() {
+    let mut game = at_the_surface(3);
+    assert!(game.mine().on_surface());
+    assert!(!game.mine().has_lamp());
+    assert!(!game.mine().door().unwrap().open);
+    game.press(&[Command::Lamp, Command::Wind(true)]);
+    game.wait(600);
+    let lamp: Lamp = *game.mine().get(game.mine().player());
+    assert!(!lamp.on && !lamp.held);
+    assert!(!game.player().winding);
+    assert_eq!(game.generator().fuel, START_FUEL);
+    assert_eq!(
+        game.mine().location(game.mine().player()).z,
+        Fx::from_int(500)
+    );
+}
+
+#[test]
+fn the_lamp_room_door_stays_shut_until_the_player_takes_a_lamp() {
+    let mut game = at_the_surface(3);
+    walk_west(&mut game, 400);
+    let door = game.mine().door().unwrap().tile;
+    let at = game.mine().location(game.mine().player());
+    assert_eq!(
+        game.mine().grid().tile_at(at.x, at.y),
+        Tile::new(door.row, door.column + 1)
+    );
+    assert_eq!(game.mine().prompt(), Some("TAKE A LAMP FIRST"));
+    game.press(&[Command::Use]);
+    game.wait(1);
+    assert!(!game.mine().has_lamp());
+}
+
+#[test]
+fn taking_a_lamp_opens_the_door_and_a_restart_begins_at_the_surface_again() {
+    let mut game = at_the_surface(3);
+    let north = Command::Look {
+        yaw: 9_000,
+        pitch: 0,
+    };
+    game.press(&[north, AHEAD]);
+    game.wait(75);
+    game.press(&[STOP]);
+    game.wait(1);
+    assert_eq!(game.mine().prompt(), Some("E  TAKE A LAMP"));
+    game.press(&[Command::Use]);
+    assert!(game.mine().has_lamp() && game.mine().door().unwrap().open);
+    assert!(game.mine().lamp_shining());
+    let noisy = [sounds::CAN_PICKUP, sounds::CREAK];
+    assert!(noisy.iter().all(|sound| game.heard().contains(sound)));
+    assert_ne!(game.mine().prompt(), Some("E  TAKE A LAMP"));
+    game.wait(u64::from(power::DOOR_TUNING.swing_ticks));
+    assert_eq!(
+        game.mine().door().unwrap().swing,
+        power::DOOR_TUNING.swing_ticks
+    );
+    game.press(&[Command::Restart]);
+    assert!(!game.mine().has_lamp() && !game.mine().door().unwrap().open);
+    assert!(game.mine().on_surface());
+}
+
+#[test]
+fn a_player_on_the_surface_is_neither_heard_nor_followed() {
+    for seed in 0..6 {
+        let mut game = at_the_surface(seed);
+        let mut quiet = at_the_surface(seed);
+        game.press(&[Command::Run(true), AHEAD]);
+        quiet.wait(1);
+        for _ in 0..1_800 {
+            game.wait(1);
+            quiet.wait(1);
+            let monster = |game: &Game| {
+                let mine = game.mine();
+                let at = mine.location(mine.monster());
+                assert!(!mine.grid().on_surface(mine.grid().tile_at(at.x, at.y)));
+                (at, *mine.get::<Monster>(mine.monster()))
+            };
+            assert_eq!(monster(&game), monster(&quiet));
+            assert_eq!(game.noises(), 0);
         }
     }
 }
@@ -272,7 +376,7 @@ fn random_log(seed: u64, ticks: u64) -> InputLog<Command> {
 fn random_play_keeps_everyone_out_of_the_rock_and_the_fuel_in_range() {
     for seed in 0..6 {
         let log = random_log(seed, 4_000);
-        let mut runner = Runner::new(Mine::new(seed), seed);
+        let mut runner = Runner::new(Mine::starting(seed, Start::Underground), seed);
         for _ in 0..4_000 {
             runner.step(&log);
             let mine = runner.sim();
@@ -296,7 +400,7 @@ fn a_saved_log_replays_to_the_same_hashes_through_restarts() {
     let loaded = InputLog::<Command>::from_bytes(&bytes).unwrap();
     assert_eq!(loaded, log);
     let replay = |log: &InputLog<Command>| {
-        let mut runner = Runner::new(Mine::new(3), 3);
+        let mut runner = Runner::new(Mine::starting(3, Start::Underground), 3);
         let replay = runner.run(log, 4_000);
         (replay, runner.state_hash())
     };

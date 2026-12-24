@@ -9,6 +9,7 @@ A scenario is a JSON file that seeds a simulation, feeds it inputs at fixed tick
 | `name` | no | Free text shown in reports. |
 | `host` | no | The simulation the scenario runs on: `"arena"` (the default), `"lighting"`, the fixed room for lighting work described in `docs/screenshots.md`, or `"mine"`, the coal-mine game (see "The mine host" below). A game registers its own names (see "Hosts and binaries"). The lighting host takes no inputs; its only state is the tick. |
 | `seed` | yes | Unsigned 64-bit seed, as an integer or a decimal string for values above 2^53. |
+| `start` | no | Where the run begins, on a host with more than one start. The mine has `"surface"`, the default, and `"underground"`. A name the host does not know is a scenario error. |
 | `inputs` | no | List of `{ "at": tick, "inputs": [...] }`. Each input is the same object `tickora_step` takes. Ticks strictly increasing. |
 | `run_to` | yes | Final tick, at most 1,000,000. At least the last input tick + 1 and at least the last assertion tick. |
 | `expect` | yes | List of assertions. |
@@ -80,6 +81,8 @@ The host renders one block of audio per tick, offline: 800 stereo samples at 48,
 
 `"host": "mine"` runs the game of `docs/design/phase-9-playable-mine.md` through the same `tickora-mine` simulation the window runs, so a scenario is a scripted playthrough.
 
+Without `start` the player begins in the lamp room on the surface, facing its shut door, with no lamp: `lamp` and `wind` do nothing until `use` beside the racks takes one, which lights it and opens the door. The generator burns no fuel until the player reaches the foot of the stair (`player.descended`). With `"start": "underground"` the player begins at the foot of the vault with a lamp in hand and the door already open, as every run did before the surface existed. `mine-surface-win.json` plays the whole way from the lamp room to the lift; the other mine scenarios start underground.
+
 Inputs are strict: every listed key is required, any other key is rejected, and a bad input fails the whole step.
 
 | Input | Shape |
@@ -94,7 +97,7 @@ Inputs are strict: every listed key is required, any other key is rejected, and 
 
 Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be written tile by tile.
 
-Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`location`), then one per fuel can (`fuel_can`, `location`). A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left). The ceiling lamps are lit exactly while `generator.running` is true.
+Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`location`), then one per fuel can (`fuel_can`, `location`). The door of the lamp room (`door`, `location`) comes last. A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `lamp.held`, `door.open`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left). The ceiling lamps are lit exactly while `generator.running` is true.
 
 The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
 
@@ -102,7 +105,7 @@ The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp
 
 ## Hosts and binaries
 
-A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. Besides stepping, hashing and rendering it returns its input log as bytes and reads one back as inputs (`input_log`, `read_log`; `tickora_mcp::host::batches` does the reading for any `InputCodec` command). `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
+A host is a simulation behind the `tickora_mcp::Host` trait, registered under a name. Besides stepping, hashing and rendering it returns its input log as bytes and reads one back as inputs (`input_log`, `read_log`; a host with several starts also names them in `start_at`, `start` and `start_of_unmarked_logs`; `tickora_mcp::host::batches` does the reading for any `InputCodec` command). `tickora-mcp` registers `arena` and `lighting`. `tickora-mine-mcp` registers those two and `mine`, and takes the same commands, so wherever this page says `tickora-mcp` it runs mine scenarios too.
 
 A game gets the MCP server and the scenario CLI with a binary of its own:
 
@@ -133,8 +136,8 @@ Every assertion is evaluated; a run does not stop at the first failure.
 
 ## From a live run
 
-- `tickora_export_scenario` writes the live run as a scenario file: its host, seed, every recorded input, `run_to` at the current tick, and assertions of the state hash, replay hash and audio hash of the whole run. `tickora_run_scenario` on the same path proves it replays. Add assertions about what the run shows before keeping the file as a test.
-- `tickora_save_log` writes the recorded inputs to a `.tkil` file and a `.txt` beside it with the host, seed, ticks and hashes. The coal-mine game saves its sessions in the same format, under `work/sessions/`, without the host line.
+- `tickora_export_scenario` writes the live run as a scenario file: its host, start, seed, every recorded input, `run_to` at the current tick, and assertions of the state hash, replay hash and audio hash of the whole run. `tickora_run_scenario` on the same path proves it replays. Add assertions about what the run shows before keeping the file as a test.
+- `tickora_save_log` writes the recorded inputs to a `.tkil` file and a `.txt` beside it with the host, the start if the host has several, the seed, ticks and hashes. The coal-mine game saves its sessions in the same format, under `work/sessions/`, without the host line. A mine log whose sidecar names no start was saved before there were two, and is replayed from underground.
 - `tickora_load_session` replays such a session on the active host, up to `tick` if given, and makes it the live simulation. `matches_recorded` compares the hashes when the whole session is replayed. A bug hit while playing the mine is loaded with a server started as `tickora-mine-mcp --host mine`.
 
 File arguments of the MCP tools are relative and stay inside the server's working directory, links included, and so do the golden folders a scenario names when it runs over MCP. The rules are in `docs/mcp.md`. The command line is not restricted.

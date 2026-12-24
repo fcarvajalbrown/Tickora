@@ -6,7 +6,8 @@
 
 | Module | What it gives |
 | --- | --- |
-| `grid` | `Legend` of `Cell`s chosen by the game (blocks walking, blocks sight, marks, exactly one per map), `Grid` with paths, line of sight and cells that change |
+| `grid` | `Legend` of `Cell`s chosen by the game (blocks walking, blocks sight, marks, exactly one per map, floor height), `Grid` with paths, line of sight and cells that change |
+| `door` | `Door`: a tile that opens by becoming another cell, with a swing counted in ticks for the view. Numbers in `DoorTuning` |
 | `mover` | `Mover` with yaw, pitch and held movement; collision that slides along walls; footfalls. Numbers in `MoverTuning` |
 | `stalker` | `Stalker`: patrol, investigate, hunt, search. Numbers in `StalkerTuning` |
 | `light` | Which tiles a marked lamp cell lights |
@@ -19,6 +20,12 @@
 A stalker is shy while `Senses::shunned_light` is given and bold while it is `None`. Shy, it patrols dark dead ends, keeps out of the light and ignores quiet noise; bold, it prowls toward the quarry and answers any noise. Its hearing range is the `Hearing` component of `tickora-core`, not a tuning number.
 
 A mover may be wider than a tile and may step further than one in a tick: every tile it covers is checked, and a step longer than a tile is taken in parts.
+
+## Floor heights
+
+A cell has a `Floor`: `at_height(cm)` for a level floor, `sloping()` for a ramp, `level_with_neighbour()` for a cell that can stand anywhere, such as a start. `Grid::floor_height(x, y)` answers in fixed point. A slope runs along x between the level floors at the two ends of its run of tiles, so a stair of any length needs no numbers of its own. Movement, sight and paths stay flat: height is only read, by the game for where things stand and by the view for the eye.
+
+`Grid::closed_off(symbol, |tile| ...)` is a copy with some tiles turned into another cell. The mine gives its monster a copy where the surface is rock, so the monster has no path to it and no sight of it, with no rule in the stalker.
 
 ## Cells that change state
 
@@ -39,7 +46,7 @@ Cell::open(b'/').marked(&["gate"]),
 - `exactly_one` is checked when the map is parsed, not after a change.
 - `Grid::with_origin_row` names the row whose lower edge is x = 0. Rows added below it get negative x and every existing coordinate stays. This is what the surface rows of `docs/research/chiflon-plan.md` need.
 
-No new mine cell, door or weak roof is built here.
+The mine's lamp room door is the first user: `Door::open` sets the cell, and the grid's changes are hashed from then on.
 
 ## Decisions, and how to reverse them
 
