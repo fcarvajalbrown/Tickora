@@ -10,6 +10,7 @@ const WHEEL_CM: [f64; 3] = [70.0, -36.0, 52.0];
 const GAUGE_CM: [f64; 3] = [-36.0, -30.0, 98.0];
 const STATUS_LAMP_CM: [f64; 3] = [-58.0, -30.0, 98.0];
 const CRANK_AXLE_CM: [f64; 3] = [147.0, -122.0, 94.0];
+const CRANK_GRIP_CM: [f64; 3] = [15.0, 0.0, 24.0];
 const DIAL_SWEEP: f64 = 60.0;
 const WHEEL_DEGREES_PER_TICK: u32 = 7;
 const RUNNING_LAMP: [f32; 4] = [0.2, 7.0, 0.9, 1.0];
@@ -126,6 +127,25 @@ fn offset(at: [f64; 2], yaw: f64, local: [f64; 3]) -> [f64; 3] {
         at[1] + sin * local[0] + cos * local[1],
         local[2],
     ]
+}
+
+pub struct Grip {
+    pub at: [f64; 3],
+    pub along: [f64; 3],
+}
+
+pub fn crank_grip(at: [f64; 2], yaw: f64, crank: Crank) -> Grip {
+    let axle = offset(at, yaw, CRANK_AXLE_CM);
+    let axes = Rotator::new(0.0, yaw, crank_roll(crank)).axes();
+    let out = |i: usize| {
+        (0..3)
+            .map(|axis| axes[axis][i] * CRANK_GRIP_CM[axis])
+            .sum::<f64>()
+    };
+    Grip {
+        at: [0, 1, 2].map(|i| axle[i] + out(i)),
+        along: axes[0],
+    }
 }
 
 impl Objects {

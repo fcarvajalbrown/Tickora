@@ -620,11 +620,17 @@ fn tunnel_yaw(grid: &Grid, tile: Tile) -> Option<f64> {
 }
 
 fn straight(grid: &Grid, tile: Tile) -> bool {
-    let along = matches!(
+    matches!(
         open_sides(grid, tile),
         [true, false, true, false] | [false, true, false, true]
-    );
-    along
+    )
+}
+
+pub(crate) fn crank_grip(mine: &Mine) -> objects::Grip {
+    let at = mine.location(mine.lift());
+    let yaw = opening_yaw(mine.grid(), mine.grid().tile_at(at.x, at.y));
+    let place = [at.x.to_f64(), at.y.to_f64()];
+    objects::crank_grip(place, yaw, *mine.crank())
 }
 
 fn opening_yaw(grid: &Grid, tile: Tile) -> f64 {
