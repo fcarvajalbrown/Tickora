@@ -37,7 +37,7 @@ Sizes: S is days of small work in one crate, M is a new module with tests, L is 
 | Blackboard | A shared store the tree reads [16] | Not found | Fields of `Stalker`, readable over MCP and in scenarios | A creature cannot hold values its author names | S | Own ECS components | Partly: components already do most of it |
 | Finding a way | Navigation mesh, with links and areas in the debugger [18] | Path nodes: HPL2 makes them with a grid size, wall distance and height [19]; HPL3 has path node areas and tracks [20] | Tiles only: `crates/tickora-play/src/grid.rs:435`. Nodes every 40 cm are designed in `docs/design/physics.md`, not built | Free-form rooms, stairs, doors as links | L, already part of the physics plan | Recast and Detour [21], `rerecast` [22], `landmass`, `polyanya` | Yes, as soon as rooms leave the tile grid |
 | Many creatures avoiding each other | Not searched here | Not found | Missing | Steering around others | M | Detour's crowd module [21] | No: one hunter, few others |
-| Sight | Radius, a longer radius to lose the target, side angle, memory time [23] | HPL2: line of sight with a field of view check [6] | Two ranges (player lit or dark), a cone, a clear line: `stalker.rs`, `sees` | It is all or nothing: no slow noticing, no crouch, no lose radius | M | Own | Yes: slow noticing is what makes hiding tense and fair |
+| Sight | Radius, a longer radius to lose the target, side angle, memory time [23] | HPL2: line of sight with a field of view check [6] | Two ranges (player lit or dark), a cone, a clear line: `stalker.rs`, `sees` | It is all or nothing: no slow noticing, no lose radius. No crouch either; the physics design brings it | M | Own | Yes: slow noticing is what makes hiding tense and fair |
 | Hearing | Reported noise, range, memory time [23] | HPL2 enemies have a hearing volume [6] | Loudness, range, who made it: `crates/tickora-core/src/noise.rs` | Walls do not dampen noise for the creature, only for the player's ears. Only the loudest noise is kept | S | `GridOccluder` in `crates/tickora-play/src/occlusion.rs` | Yes: what you hear and what it hears should agree |
 | Other senses | Touch, damage, team, prediction [23] | Not checked | Missing | A bump sense | S | Own | Touch only, once physics exists |
 | Debugging | Gameplay Debugger with navmesh, tree and perception views; Visual Logger with a recorded timeline [18] | Not found | Fields over MCP and in scenarios; replay of any run. No drawing | Draw the view cone, hearing, path and target in a screenshot; list each change of mode with its reason | M | The existing `view_mode` and MCP tools | Yes, and more so for an agent, which cannot watch the game live |
@@ -87,7 +87,7 @@ Sizes: S is days of small work in one crate, M is a new module with tests, L is 
 
 **ozz-animation.** The C++ library is MIT and reads glTF through its tools [5]. The Rust version claims the same result on every system, uses ordinary floats, has blending, two-bone and aim IK, root motion and skinning [42]. Three things count against taking it as it is: it needs nightly Rust, its licence is MPL-2.0, and its files are made with the C++ tools. It is the best reference.
 
-**Path nodes or a navigation mesh.** HPL uses nodes, and the physics design already follows it. `rerecast` makes a mesh from any room and claims the same result on every system with one switch, but it does not search for routes [22]. Frictional's own guide says monsters have trouble on maps without nodes [43]. Photon Quantum, a fixed-point engine, bakes its mesh ahead and shares it [44], which is the same idea as saving our nodes in the level file.
+**Path nodes or a navigation mesh.** HPL uses nodes, and the physics design already follows it. `rerecast` makes a mesh from any room and claims the same result on every system with one switch, but it does not search for routes [22]. A community tutorial on Frictional's wiki says a monster cannot look for you where no nodes are near [43]. Photon Quantum, a fixed-point engine, bakes its mesh ahead and shares it [44], which is the same idea as saving our nodes in the level file.
 
 **Rooms by recording.** SOMA did not add reverb to footsteps. Frictional recorded them in rooms of different sizes, over 2,000 in all, and picks by the size of the room around the player [45]. A reverb at run time needs far fewer files. The room size idea still helps: the area can say how large it is.
 
@@ -111,7 +111,7 @@ Sizes: S is days of small work in one crate, M is a new module with tests, L is 
 - Behaviour trees as in Unreal. Easier to recombine and to draw later in a node editor, but a new idea on top of code that works.
 - Keep `Stalker` and let each game copy it. No work now, and every new creature is Rust.
 
-**4. How are walking routes made in free-form rooms?**
+**4. How are walking routes made in free-form rooms?** Since recorded as path nodes in `notes/overnight-decisions.md`, "Physics design"; the options stay here for the record.
 - (Recommended) Nodes, as designed in `docs/design/physics.md`, since HPL does it and whole numbers are easy to save and check.
 - A navigation mesh from `rerecast`, rounded to whole numbers once and saved in the level. Smoother routes in large halls, one more dependency, and our own route search.
 
