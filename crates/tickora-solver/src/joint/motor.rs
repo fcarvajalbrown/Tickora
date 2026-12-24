@@ -1,4 +1,6 @@
-use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_type_ref};
+use super::{
+    JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_type_ref, impulse_over_cap3,
+};
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
@@ -8,8 +10,8 @@ use crate::inverse::{
 };
 use crate::math_functions::{
     QUAT_IDENTITY, VEC3_ZERO, Vec3, add, cross, delta_quat_to_rotation, dot_quat, inv_mul_quat,
-    length_squared, max_float, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize,
-    rotate_vector, sub, sub_pos,
+    max_float, mul_mv, mul_quat, mul_sub, mul_sv, neg, negate_quat, normalize, rotate_vector, sub,
+    sub_pos,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -327,7 +329,7 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
             old_impulse,
         );
         joint.angular_spring_impulse = add(old_impulse, impulse);
-        if length_squared(joint.angular_spring_impulse) > max_impulse * max_impulse {
+        if impulse_over_cap3(joint.angular_spring_impulse, max_impulse) {
             joint.angular_spring_impulse =
                 mul_sv(max_impulse, normalize(joint.angular_spring_impulse));
         }
@@ -344,7 +346,7 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
         let max_impulse = context.h * joint.max_velocity_torque;
         let old_impulse = joint.angular_velocity_impulse;
         joint.angular_velocity_impulse = add(old_impulse, impulse);
-        if length_squared(joint.angular_velocity_impulse) > max_impulse * max_impulse {
+        if impulse_over_cap3(joint.angular_velocity_impulse, max_impulse) {
             joint.angular_velocity_impulse =
                 mul_sv(max_impulse, normalize(joint.angular_velocity_impulse));
         }
@@ -377,7 +379,7 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
         let max_impulse = context.h * joint.max_spring_force;
         joint.linear_spring_impulse = add(joint.linear_spring_impulse, impulse);
 
-        if length_squared(joint.linear_spring_impulse) > max_impulse * max_impulse {
+        if impulse_over_cap3(joint.linear_spring_impulse, max_impulse) {
             joint.linear_spring_impulse =
                 mul_sv(max_impulse, normalize(joint.linear_spring_impulse));
         }
@@ -402,7 +404,7 @@ pub fn solve_motor_joint(base: &mut JointSim, context: &StepContext, states: &mu
         let max_impulse = context.h * joint.max_velocity_force;
         joint.linear_velocity_impulse = add(joint.linear_velocity_impulse, impulse);
 
-        if length_squared(joint.linear_velocity_impulse) > max_impulse * max_impulse {
+        if impulse_over_cap3(joint.linear_velocity_impulse, max_impulse) {
             joint.linear_velocity_impulse =
                 mul_sv(max_impulse, normalize(joint.linear_velocity_impulse));
         }

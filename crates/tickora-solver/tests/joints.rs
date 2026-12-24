@@ -10,12 +10,12 @@ use tickora_solver::id::{BodyId, JointId};
 use tickora_solver::joint::{
     create_distance_joint, create_motor_joint, create_parallel_joint, create_prismatic_joint,
     create_revolute_joint, create_spherical_joint, create_weld_joint,
-    distance_joint_get_current_length, joint_get_angular_separation, joint_get_constraint_force,
-    joint_get_constraint_torque, joint_get_linear_separation, prismatic_joint_get_translation,
-    revolute_joint_get_angle,
+    distance_joint_get_current_length, impulse_over_cap2, impulse_over_cap3,
+    joint_get_angular_separation, joint_get_constraint_force, joint_get_constraint_torque,
+    joint_get_linear_separation, prismatic_joint_get_translation, revolute_joint_get_angle,
 };
 use tickora_solver::math_functions::{
-    POS_ZERO, Quat, VEC3_AXIS_X, VEC3_AXIS_Y, VEC3_AXIS_Z, VEC3_ZERO, Vec3, length,
+    POS_ZERO, Quat, VEC3_AXIS_X, VEC3_AXIS_Y, VEC3_AXIS_Z, VEC3_ZERO, Vec2, Vec3, length,
     make_quat_from_axis_angle, rotate_vector,
 };
 use tickora_solver::real::Real;
@@ -342,4 +342,111 @@ fn a_parallel_joint_turns_a_body_upright() {
         assert_near(axis.y, -fix!(0.4794), tolerance);
         assert_near(axis.z, fix!(0.8776), tolerance);
     }
+}
+
+fn spring_to_a_turned_post(weight: Weight, max_torque: Real) -> Vec<Vec3> {
+    let mut pair = post_and_body(weight, VEC3_ZERO);
+    let mut def = ParallelJointDef {
+        max_torque,
+        ..ParallelJointDef::default()
+    };
+    joined_at_the_post(&mut def.base, &pair, VEC3_ZERO);
+    def.base.local_frame_a.q = make_quat_from_axis_angle(VEC3_AXIS_X, fix!(0.5));
+    create_parallel_joint(&mut pair.world, &def);
+    let axis_after_a_tick = |_| {
+        step(&mut pair.world, 1);
+        rotate_vector(body_get_transform(&pair.world, pair.body).q, VEC3_AXIS_Z)
+    };
+    (0..120).map(axis_after_a_tick).collect()
+}
+
+#[test]
+fn a_parallel_joint_has_no_torque_limit_unless_given_one() {
+    assert_eq!(ParallelJointDef::default().max_torque, Real::MAX);
+    for weight in [HEAVY, LIGHT] {
+        let limited = spring_to_a_turned_post(weight, weight.mass * fix!(1000.0));
+        assert_eq!(spring_to_a_turned_post(weight, Real::MAX), limited);
+    }
+    let last = spring_to_a_turned_post(HEAVY, Real::MAX)[119];
+    assert_near(last.y, -fix!(0.4794), fix!(0.01));
+    assert_near(last.z, fix!(0.8776), fix!(0.01));
+}
+
+#[test]
+fn a_motor_joint_without_limits_reaches_the_wanted_speed() {
+    for weight in [HEAVY, LIGHT] {
+        let mut pair = post_and_body(weight, VEC3_ZERO);
+        let mut def = MotorJointDef {
+            linear_velocity: Vec3::new(fix!(0.5), Real::ZERO, Real::ZERO),
+            max_velocity_force: Real::MAX,
+            angular_velocity: Vec3::new(Real::ZERO, fix!(0.5), Real::ZERO),
+            max_velocity_torque: Real::MAX,
+            ..MotorJointDef::default()
+        };
+        joined_at_the_post(&mut def.base, &pair, VEC3_ZERO);
+        create_motor_joint(&mut pair.world, &def);
+        step(&mut pair.world, 30);
+        let speed = body_get_linear_velocity(&pair.world, pair.body);
+        assert_near(speed.x, fix!(0.5), fix!(0.02));
+        assert_near(speed.y, Real::ZERO, fix!(0.02));
+        let turning = body_get_angular_velocity(&pair.world, pair.body);
+        assert_near(turning.y, fix!(0.5), fix!(0.02) + smallest_turn(weight));
+    }
+}
+
+#[test]
+fn a_motor_joint_spring_without_limits_pulls_a_body_back() {
+    for weight in [HEAVY, LIGHT] {
+        let mut pair = post_and_body(weight, beside(weight));
+        let mut def = MotorJointDef {
+            linear_hertz: fix!(4.0),
+            linear_damping_ratio: fix!(1.0),
+            max_spring_force: Real::MAX,
+            angular_hertz: fix!(4.0),
+            angular_damping_ratio: fix!(1.0),
+            max_spring_torque: Real::MAX,
+            ..MotorJointDef::default()
+        };
+        joined_at_the_post(&mut def.base, &pair, VEC3_ZERO);
+        def.base.local_frame_a.q = make_quat_from_axis_angle(VEC3_AXIS_X, fix!(0.5));
+        create_motor_joint(&mut pair.world, &def);
+        step(&mut pair.world, 120);
+        let place = body_get_position(&pair.world, pair.body);
+        assert_near(place.x, Real::ZERO, fix!(0.02));
+        let turn = body_get_transform(&pair.world, pair.body).q;
+        let axis = rotate_vector(turn, VEC3_AXIS_Z);
+        assert_near(axis.y, -fix!(0.4794), fix!(0.01) + smallest_turn(weight));
+    }
+}
+
+#[test]
+fn a_motor_joint_holds_no_more_than_its_limit() {
+    let mut pair = post_and_body(HEAVY, VEC3_ZERO);
+    let mut def = MotorJointDef {
+        max_velocity_force: HEAVY.mass * GRAVITY / fix!(2.0),
+        ..MotorJointDef::default()
+    };
+    joined_at_the_post(&mut def.base, &pair, VEC3_ZERO);
+    create_motor_joint(&mut pair.world, &def);
+    step(&mut pair.world, 60);
+    let speed = body_get_linear_velocity(&pair.world, pair.body);
+    assert_near(speed.y, -GRAVITY / fix!(2.0), fix!(0.02));
+}
+
+#[test]
+fn a_push_is_over_its_cap_at_every_size() {
+    for size in [fix!(1.0), fix!(1000.0), fix!(100000000.0)] {
+        let flat = Vec2 {
+            x: fix!(3.0) * size,
+            y: -fix!(4.0) * size,
+        };
+        assert!(!impulse_over_cap2(flat, fix!(5.0) * size));
+        assert!(impulse_over_cap2(flat, fix!(4.9) * size));
+        let push = Vec3::new(fix!(2.0) * size, -fix!(3.0) * size, fix!(6.0) * size);
+        assert!(!impulse_over_cap3(push, fix!(7.0) * size));
+        assert!(impulse_over_cap3(push, fix!(6.9) * size));
+    }
+    let largest = Vec3::new(Real::MAX, Real::MIN, Real::MAX);
+    assert!(impulse_over_cap3(largest, Real::MAX));
+    assert!(!impulse_over_cap3(VEC3_ZERO, Real::MAX));
 }

@@ -1,4 +1,6 @@
-use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_type_ref};
+use super::{
+    JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_type_ref, impulse_over_cap2,
+};
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
@@ -7,8 +9,8 @@ use crate::inverse::{
     solve2_across_scales,
 };
 use crate::math_functions::{
-    VEC3_AXIS_X, VEC3_AXIS_Y, Vec2, Vec3, add, blend2, cross, dot, dot_quat, inv_mul_quat,
-    length_squared2, length2, mul_quat, mul_sv, negate_quat, rotate_vector, sub, sub2,
+    VEC3_AXIS_X, VEC3_AXIS_Y, Vec2, Vec3, add, blend2, cross, dot, dot_quat, inv_mul_quat, length2,
+    mul_quat, mul_sv, negate_quat, rotate_vector, sub, sub2,
 };
 use crate::real::Real;
 use crate::solver::{StepContext, make_soft};
@@ -294,7 +296,7 @@ pub fn solve_parallel_joint(base: &mut JointSim, context: &StepContext, states: 
             x: old_impulse.x + delta_impulse.x,
             y: old_impulse.y + delta_impulse.y,
         };
-        if length_squared2(joint.perp_impulse) > max_impulse * max_impulse {
+        if impulse_over_cap2(joint.perp_impulse, max_impulse) {
             let s = max_impulse / length2(joint.perp_impulse);
             joint.perp_impulse = Vec2 {
                 x: s * joint.perp_impulse.x,

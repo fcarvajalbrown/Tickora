@@ -20,6 +20,10 @@ joint/api::joint_set_user_data,b3Joint_SetUserData,,unchecked
 joint/api::joint_sim_copy,,,unchecked
 joint/api::joint_wake_bodies,b3Joint_WakeBodies,,unchecked
 joint/api::with_joint_sim_mut,,,unchecked
+joint/cap::impulse_over_cap2,b3ImpulseOverCap2,tests/joints.rs,rewritten
+joint/cap::impulse_over_cap3,b3ImpulseOverCap3,tests/joints.rs,rewritten
+joint/cap::rounded,,,rewritten
+joint/cap::square,,,rewritten
 joint/distance::distance_joint_enable_limit,b3DistanceJoint_EnableLimit,,unchecked
 joint/distance::distance_joint_enable_motor,b3DistanceJoint_EnableMotor,,unchecked
 joint/distance::distance_joint_enable_spring,b3DistanceJoint_EnableSpring,,unchecked

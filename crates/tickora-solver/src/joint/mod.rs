@@ -1,4 +1,5 @@
 mod api;
+mod cap;
 mod distance;
 mod lifecycle;
 mod motor;
@@ -12,6 +13,7 @@ mod types;
 mod weld;
 
 pub use api::*;
+pub use cap::*;
 pub use distance::*;
 pub use lifecycle::*;
 pub use motor::*;
