@@ -1,5 +1,5 @@
 use super::{AWAKE_SET, DISABLED_SET, SolverSet};
-use crate::body::sleep_body_sim_index;
+use crate::body::{make_body_id, sleep_body_sim_index};
 use crate::core::NULL_INDEX;
 use crate::island::IslandSim;
 use crate::world::World;
@@ -50,14 +50,14 @@ pub fn try_sleep_island(world: &mut World, island_id: i32) {
             debug_assert!(world.bodies[body_id as usize].island_id == island_id);
             debug_assert!(world.bodies[body_id as usize].island_index == i as i32);
 
+            let own_id = make_body_id(world, body_id);
             let body_move_index = world.bodies[body_id as usize].body_move_index;
             if body_move_index != NULL_INDEX {
-                let move_event = &mut world.body_move_events[body_move_index as usize];
-                debug_assert!(move_event.body_id.index1 - 1 == body_id);
-                debug_assert!(
-                    move_event.body_id.generation == world.bodies[body_id as usize].generation
-                );
-                move_event.fell_asleep = true;
+                if let Some(move_event) = world.body_move_events.get_mut(body_move_index as usize)
+                    && move_event.body_id == own_id
+                {
+                    move_event.fell_asleep = true;
+                }
                 world.bodies[body_id as usize].body_move_index = NULL_INDEX;
             }
 

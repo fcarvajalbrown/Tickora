@@ -130,6 +130,11 @@ So simple functions can be retyped, and the list below cannot.
 10. "Unlimited" values are guarded before any sum or product, empty tree boxes included.
 11. Very small bodies get a least inertia; very heavy ones never get inverse mass zero.
 
+Where Tickora differs from `fixed3d` on purpose:
+
+- **Move event of a body put to sleep.** The C keeps the place of the event after the list was emptied or filled again, and then writes to old memory or marks another body. `try_sleep_island` marks the event only when it is there and carries the id of the body.
+- **Debug checks in time of impact.** The C stops a debug build when two edges end parallel, and when a rounded time falls just outside 0 to 1. Both happen with ordinary turning boxes. Here parallel edges give a separation of zero, which is what the release build works out, and `lerp` and `nlerp` take any time. Release results do not change.
+
 ### Build order
 
 Each step passes its own C tests, ported, before the next one starts.

@@ -37,9 +37,9 @@ use tickora_solver::hull;
 use tickora_solver::id::{BodyId, ShapeId};
 use tickora_solver::inverse::{INVERSE_FRACTION_BITS, Inverse};
 use tickora_solver::math_functions::{
-    MAT3_ZERO, Matrix3, PI, POS_ZERO, Pos, Quat, VEC3_AXIS_X, VEC3_AXIS_Y, VEC3_AXIS_Z, VEC3_ONE,
-    VEC3_ZERO, Vec3, WorldTransform, add, make_diagonal_matrix, make_quat_from_axis_angle, mul_sv,
-    normalize, rotate_vector,
+    MAT3_ZERO, Matrix3, PI, POS_ZERO, Pos, QUAT_IDENTITY, Quat, VEC3_AXIS_X, VEC3_AXIS_Y,
+    VEC3_AXIS_Z, VEC3_ONE, VEC3_ZERO, Vec3, WorldTransform, add, inv_mul_quat, length,
+    make_diagonal_matrix, make_quat_from_axis_angle, mul_sv, normalize, rotate_vector, sub_pos,
 };
 use tickora_solver::real::Real;
 use tickora_solver::shape::{create_hull_shape, create_sphere_shape};
@@ -2165,4 +2165,117 @@ fn joint_definitions_start_with_the_values_of_the_c() {
     }
     let spherical = default_spherical_joint_def();
     assert_eq!(spherical.target_rotation, unturned(POS_ZERO).q);
+}
+
+fn two_cubes_apart(world: &mut World) -> [BodyId; 2] {
+    [Real::ZERO, fix!(5.0)].map(|x| cube_at(world, x, Real::ZERO))
+}
+
+fn sleep_marks(world: &World) -> Vec<(BodyId, bool)> {
+    world::world_get_body_events(world)
+        .iter()
+        .map(|event| (event.body_id, event.fell_asleep))
+        .collect()
+}
+
+#[test]
+fn a_body_put_to_sleep_marks_its_own_move_event() {
+    let mut world = still_world();
+    let [first, second] = two_cubes_apart(&mut world);
+    step(&mut world, 1);
+    body_set_awake(&mut world, second, false);
+    assert_eq!(sleep_marks(&world), [(first, false), (second, true)]);
+}
+
+#[test]
+fn a_body_can_be_put_to_sleep_after_a_step_without_time() {
+    let mut world = still_world();
+    let id = cube_at(&mut world, Real::ZERO, Real::ZERO);
+    step(&mut world, 1);
+    world.step(Real::ZERO, SUB_STEPS);
+    body_set_awake(&mut world, id, false);
+    assert!(!body_is_awake(&world, id));
+    assert_eq!(sleep_marks(&world), []);
+}
+
+#[test]
+fn a_body_that_missed_a_step_marks_no_other_body_when_put_to_sleep() {
+    for missing in [0, 1] {
+        let mut world = still_world();
+        let ids = two_cubes_apart(&mut world);
+        step(&mut world, 1);
+        body_disable(&mut world, ids[missing]);
+        step(&mut world, 1);
+        body_enable(&mut world, ids[missing]);
+        body_set_awake(&mut world, ids[missing], false);
+        assert!(!body_is_awake(&world, ids[missing]));
+        assert_eq!(sleep_marks(&world), [(ids[1 - missing], false)]);
+    }
+}
+
+fn welded_to_a_post_from(place: Pos, turn: Quat) -> (World, BodyId) {
+    let mut world = still_world();
+    let post = add_body(&mut world, BodyType::Static, POS_ZERO);
+    let id = cube_at(&mut world, Real::ZERO, Real::ZERO);
+    body_set_transform(&mut world, id, place, turn);
+    let mut def = default_weld_joint_def();
+    def.base.body_id_a = post;
+    def.base.body_id_b = id;
+    joint::create_weld_joint(&mut world, &def);
+    (world, id)
+}
+
+fn assert_kept_awake_by_the_way_it_went(place: Pos, turn: Quat) {
+    let half_a_tick_rate = fix!(30.0);
+    let edge_from_middle = fix!(0.70710678);
+    let (mut world, id) = welded_to_a_post_from(place, turn);
+    step(&mut world, 1);
+    let moved = length(sub_pos(body_get_position(&world, id), place));
+    let turned = fix!(2.0) * inv_mul_quat(body_get_rotation(&world, id), turn).v.z.abs();
+    let speed = half_a_tick_rate * (moved + turned * edge_from_middle);
+    assert!(speed > fix!(1.0));
+    assert!(length(body_get_linear_velocity(&world, id)) < fix!(0.01));
+    assert!(length(body_get_angular_velocity(&world, id)) < fix!(0.01));
+    assert_near(organised(&world, id).sleep_velocity, speed, fix!(0.01));
+
+    let (mut world, id) = welded_to_a_post_from(place, turn);
+    body_set_sleep_threshold(&mut world, id, fix!(0.75) * speed);
+    step(&mut world, 1);
+    assert_eq!(organised(&world, id).sleep_time, Real::ZERO);
+}
+
+#[test]
+fn a_body_pulled_back_without_speed_stays_awake() {
+    assert_kept_awake_by_the_way_it_went(along_x(fix!(0.3)), QUAT_IDENTITY);
+}
+
+#[test]
+fn a_body_turned_back_without_speed_stays_awake() {
+    let turn = make_quat_from_axis_angle(VEC3_AXIS_Z, fix!(0.5));
+    assert_kept_awake_by_the_way_it_went(POS_ZERO, turn);
+}
+
+#[test]
+fn of_two_equally_tired_islands_the_later_one_is_split_and_sleeps_first() {
+    let mut world = still_world();
+    let pairs = [Real::ZERO, fix!(10.0)].map(|x| {
+        let ids = [x, x + fix!(3.0)].map(|x| cube_at(&mut world, x, Real::ZERO));
+        let mut def = default_weld_joint_def();
+        def.base.body_id_a = ids[0];
+        def.base.body_id_b = ids[1];
+        def.base.local_frame_a.p = along_x(fix!(3.0));
+        let joint = joint::create_weld_joint(&mut world, &def);
+        (ids[0], joint)
+    });
+    step(&mut world, 1);
+    let islands = pairs.map(|(id, _)| organised(&world, id).island_id);
+    let later = usize::from(islands[1] > islands[0]);
+    for (_, joint) in pairs {
+        joint::destroy_joint(&mut world, joint, false);
+    }
+    while pairs.iter().all(|(id, _)| body_is_awake(&world, *id)) {
+        step(&mut world, 1);
+    }
+    assert!(!body_is_awake(&world, pairs[later].0));
+    assert!(body_is_awake(&world, pairs[1 - later].0));
 }
