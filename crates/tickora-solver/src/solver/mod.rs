@@ -90,4 +90,6 @@ pub struct StepContext {
     pub contact_speed: Real,
 
     pub enable_warm_starting: bool,
+
+    pub position_generation: i32,
 }

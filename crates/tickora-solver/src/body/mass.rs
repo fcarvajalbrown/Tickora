@@ -8,20 +8,22 @@ use crate::inverse::{
     Inverse, InverseMatrix3, inverse_mass, inverse_of_matrix, world_inverse_inertia,
 };
 use crate::math_functions::{
-    MAT3_ZERO, VEC3_ZERO, Vec3, add, add_mm, cross, max, min_float, mul_add, mul_sv, steiner, sub,
-    sub_pos, transform_world_point,
+    MAT3_ZERO, Matrix3, VEC3_ZERO, Vec3, add, add_mm, cross, max, max_float, min_float, mul_add,
+    mul_sv, steiner, sub, sub_pos, transform_world_point,
 };
+use crate::real::Real;
 use crate::shape::{compute_shape_extent, compute_shape_mass};
 use crate::solver_set::AWAKE_SET;
 use crate::types::BodyType;
 use crate::world::World;
+
+const LEAST_INERTIA: Real = Real::from_raw(4);
 
 pub fn update_body_mass_data(world: &mut World, body_index: i32) {
     let (set_index, local_index, body_type, head_shape_id, shape_count) = {
         let body = &mut world.bodies[body_index as usize];
         body.flags &= !body_flags::DIRTY_MASS;
         body.mass = fix!(0.0);
-        body.inertia = MAT3_ZERO;
         (
             body.set_index,
             body.local_index,
@@ -34,6 +36,7 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
 
     {
         let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
+        sim.inertia = MAT3_ZERO;
         sim.inv_mass = Inverse::ZERO;
         sim.inv_inertia_local = InverseMatrix3::ZERO;
         sim.inv_inertia_world = InverseMatrix3::ZERO;
@@ -102,6 +105,7 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
         local_center = mul_sv(fix!(1.0) / body_mass, local_center);
     }
 
+    let mut body_inertia = MAT3_ZERO;
     for mass_data in &masses {
         if mass_data.mass == fix!(0.0) {
             continue;
@@ -109,11 +113,10 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
 
         let offset = sub(local_center, mass_data.center);
         let inertia = add_mm(mass_data.inertia, steiner(mass_data.mass, offset));
-        world.bodies[body_index as usize].inertia =
-            add_mm(world.bodies[body_index as usize].inertia, inertia);
+        body_inertia = add_mm(body_inertia, inertia);
     }
 
-    update_inverse_inertia(world, body_index);
+    set_inertia(world, body_index, body_inertia);
 
     let old_center = {
         let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
@@ -150,28 +153,37 @@ pub fn update_body_mass_data(world: &mut World, body_index: i32) {
     if (world.bodies[body_index as usize].flags & body_flags::FIXED_ROTATION)
         == body_flags::FIXED_ROTATION
     {
-        world.bodies[body_index as usize].inertia = MAT3_ZERO;
         let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];
+        sim.inertia = MAT3_ZERO;
         sim.inv_inertia_local = InverseMatrix3::ZERO;
         sim.inv_inertia_world = InverseMatrix3::ZERO;
     }
 }
 
-pub(crate) fn update_inverse_inertia(world: &mut World, body_index: i32) {
-    let inertia = world.bodies[body_index as usize].inertia;
-    let local = inverse_of_matrix(inertia);
+fn floor_inertia(inertia: Matrix3, mass: Real) -> Matrix3 {
+    if mass <= fix!(0.0) {
+        return inertia;
+    }
+    let mut floored = inertia;
+    floored.cx.x = max_float(inertia.cx.x, LEAST_INERTIA);
+    floored.cy.y = max_float(inertia.cy.y, LEAST_INERTIA);
+    floored.cz.z = max_float(inertia.cz.z, LEAST_INERTIA);
+    floored
+}
+
+pub(crate) fn set_inertia(world: &mut World, body_index: i32, inertia: Matrix3) {
+    let floored = floor_inertia(inertia, world.bodies[body_index as usize].mass);
+    let local = inverse_of_matrix(floored);
     let can_turn =
         local.cx.x > Inverse::ZERO || local.cy.y > Inverse::ZERO || local.cz.z > Inverse::ZERO;
 
-    if !can_turn {
-        world.bodies[body_index as usize].inertia = MAT3_ZERO;
-    }
-
     let sim = get_body_sim_mut(world, body_index);
     if can_turn {
+        sim.inertia = floored;
         sim.inv_inertia_local = local;
         sim.inv_inertia_world = world_inverse_inertia(sim.transform.q, local);
     } else {
+        sim.inertia = MAT3_ZERO;
         sim.inv_inertia_local = InverseMatrix3::ZERO;
         sim.inv_inertia_world = InverseMatrix3::ZERO;
     }

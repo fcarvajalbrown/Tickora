@@ -102,8 +102,6 @@ pub struct Body {
     pub safety_factor: Real,
     pub mass: Real,
 
-    pub inertia: Matrix3,
-
     pub body_move_index: i32,
 
     pub id: i32,
@@ -136,7 +134,6 @@ impl Default for Body {
             sleep_velocity: fix!(0.0),
             safety_factor: fix!(0.0),
             mass: fix!(0.0),
-            inertia: MAT3_ZERO,
             body_move_index: NULL_INDEX,
             id: NULL_INDEX,
             flags: 0,
@@ -189,6 +186,7 @@ pub struct BodySim {
 
     pub inv_mass: Inverse,
 
+    pub inertia: Matrix3,
     pub inv_inertia_local: InverseMatrix3,
     pub inv_inertia_world: InverseMatrix3,
 
@@ -214,6 +212,7 @@ impl Default for BodySim {
             force: VEC3_ZERO,
             torque: VEC3_ZERO,
             inv_mass: Inverse::ZERO,
+            inertia: MAT3_ZERO,
             inv_inertia_local: InverseMatrix3::ZERO,
             inv_inertia_world: InverseMatrix3::ZERO,
             min_extent: fix!(0.0),
