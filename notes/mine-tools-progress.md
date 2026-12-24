@@ -8,15 +8,16 @@ Branch `overnight/mine-tools`, for ROADMAP 9.5, 9.1, 9.6 and 9.7. How to use the
 - 9.1: the monster hears the generator, and the hunt is retuned. The human-like bot wins 43.0% of 2,000 seeds, before 21.1%.
 - 9.6: the hand crank (`tickora_play::crank`, `sim/lift.rs`), its prompt, sound, winch, hand motion, the `hold` input and `mine-crank.json`. No dead end in 5,000 seeds for each of six bots; tables in `docs/playtests.md`.
 - 9.7, first tool: the pickaxe (`tickora_play::breach` and `load`, `sim/tools.rs`, `look/tools.rs`, `bots/dig.rs`), its meshes, swing, sounds, prompts, `mine-pickaxe.json` and the `digger` expert. No bot wins more with it.
+- 9.7, second tool: timber props (`Collapse` in `tickora-play`, `sim/props.rs`, `bots/shore.rs`), with meshes, hand, sounds, prompts, two scenarios and the `timberman` expert. No bot wins more with them.
 - The runs are in `work/playtests/before`, `after-final`, `silent-final` and `crank-final-*` of the main checkout, which git ignores. The other folders there are trials and can go.
 
 ## Open
 
 - Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`. Until then `every_mine_scenario_has_its_expected_outcome` fails on `mine-look-monster` and `mine-look`, and on nothing else.
 - No Linux run yet.
-- The bots know no props or throwing. Each new tool needs a variant of `Tool` in `bots/mod.rs`, a rule in `bots/plan.rs` or `navigate.rs`, and an expert. `Hold` is there for tools that are held.
+- The bots know no throwing. Each new tool needs a variant of `Tool` in `bots/mod.rs`, a rule in `bots/plan.rs` or `navigate.rs`, and an expert. `Hold` is there for tools that are held.
 - No bot listens between turns of the crank as a person would, so 18% wins without fuel may be low for a person.
 
 ## Next step
 
-Build the timber props (`Collapse` gains a propped stage in `tickora-play`), then the coal lumps, then the keep-or-remove test in `docs/research/bot-playtests.md`.
+Build the coal lumps (a throw module in `tickora-play`, `Command::Throw`), then the keep-or-remove test in `docs/research/bot-playtests.md`.

@@ -376,3 +376,14 @@ How to use the bots is in `docs/playtests.md`.
 - **A bot digs only when that saves the digging time and 8 more tiles** (`NOISE_IS_WORTH_TILES` in `bots/dig.rs`). My pick, set after seeing results on the same 300 seeds.
 - **It has not earned its place yet:** no bot wins more with it (`docs/playtests.md`). It stays in for the keep-or-remove test.
 - **The shovel moved** from row 11, column 12 to row 11, column 13, because the weak wall is there.
+
+## Timber props
+
+- **One prop at a time, in the right hand; no running with it.** Pressing run, digging or cranking drops it with a noise, so it never blocks the crank. The other choice was to refuse to run, which would trap a hunted player. Reverse: `drop_the_prop_to_run` and `free_the_hands` in `sim/props.rs`.
+- **Setting a prop stops a roof that is already coming down.** Reverse: `Stage::Cracking` in `Collapse::prop`.
+- **A knocked-out prop is lost, and the roof falls 1 s later.** The weak roofs warn for 1.5 s. Reverse: `KNOCK_WARNING_TICKS`.
+- **Setting, dropping and knocking out all make a noise of 1.25,** and the fall itself 3 as before. Reverse: `PROP_LOUDNESS`.
+- **Two more weak roofs, already propped,** at row 5, column 20 and row 6, column 16, and two loose props. Reverse: the letters `P` and `T` in `specs/mine/layout.txt`.
+- **Props are drawn in lighter wood than the old timbers,** so they can be told apart. Reverse: `FRESH_WOOD` in `objects.rs`.
+- **Bots knock a prop out only when hunted,** when it makes the monster's way at least 6 tiles longer and their own way to the lift at most 4. Only the careful and human-like kinds carry props, and only 2 tiles; the running bots would drop them at once.
+- **No bot wins more with them** (`docs/playtests.md`). They stay in for the keep-or-remove test.
