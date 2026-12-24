@@ -31,3 +31,24 @@
 - Inventory, item combining, notes and journal pages.
 - Level changes that remember everything, and checkpoints.
 - Water and swimming. Ropes and chains.
+
+## Versions
+
+- The ROADMAP is split into micro steps, each small, using three SemVer numbers.
+- 1.0.0 is the target of this page. Later items name their version.
+
+## Physics
+
+- 1.0.0: breakable objects, vehicles, and everything in `docs/design/physics.md`.
+- 2.0.0: cloth, full destruction, the script language.
+
+## Characters
+
+- 1.0.0: glTF and FBX import; state machines and blending, drawn as a graph.
+- 1.5.0: ragdoll mixed with animation.
+- 3.0.0: feet and hands that reach (IK), sharing animations between characters.
+- Creature behaviour: behaviour trees edited as a graph or as text, plus a ready-made hunter with settings.
+
+## How decisions are made
+
+- In auto mode the agent takes the recommended option. Every such decision then goes to Felipe afterwards.
