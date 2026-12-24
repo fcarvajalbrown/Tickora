@@ -13,12 +13,11 @@ Next step: rewrite `docs/design/physics.md` to follow `docs/research/physics-sol
 | Agent: physics design | `docs/design/physics.md` | Audit, commit, start the build workflow |
 | Agent: brand and README | `work/trees/brand`, branch `overnight/brand` | Look at every image, show Felipe, merge |
 | Agent: usability summary | `docs/research/ue4-usability.md` | Audit, commit, use for the 1.0 talk |
-| Agent: last 24 shape searches | `docs/research/physics-shapes.md` | Audit, commit |
 | Task `bletcnanh`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop it before the session ends |
 
 ## Research count
 
-- Solver 64 of 64. Shapes 104 of 128; 24 left. Usability 128 of 128.
+- Solver 64 of 64. Shapes 128 of 128. Research is finished. Usability 128 of 128.
 
 ## Done
 
