@@ -1,29 +1,40 @@
 #![doc = include_str!("../README.md")]
 
+pub mod acts;
 pub mod app;
 mod browser;
 pub mod canvas;
+pub mod clip;
 pub mod content;
 mod deeds;
 pub mod details;
 mod dock;
+pub mod facts;
 pub mod fields;
 pub mod flight;
+mod greeting;
 pub mod handles;
 mod icons;
 pub mod layout;
 pub mod look;
+mod making;
+mod menus;
+pub mod moves;
+mod naming;
 pub mod open;
+pub mod orders;
 pub mod outliner;
 mod overlay;
 pub mod panel;
 pub mod picture;
 mod placing;
 pub mod selection;
+pub mod settings;
 pub mod sight;
 pub mod small;
 pub mod tools;
 pub mod view;
+mod windows;
 
 use std::path::PathBuf;
 
@@ -37,10 +48,12 @@ use crate::canvas::Graphics;
 use crate::layout::{LayoutFile, WindowPlace};
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
+use crate::settings::SettingsFile;
 
 pub const TITLE: &str = "Tickora Editor";
 const APP_ID: &str = "tickora-editor";
 const LAYOUT_FILE: &str = "editor-layout.json";
+const SETTINGS_FILE: &str = "editor-settings.json";
 const THEME_FILE: &str = "editor-theme.json";
 pub const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
 const ICON: &[u8] = include_bytes!("../../../assets/brand/icon-192.png");
@@ -49,13 +62,18 @@ pub fn layout_path() -> PathBuf {
     tickora_app::data::folder("editor").join(LAYOUT_FILE)
 }
 
+pub fn settings_path() -> PathBuf {
+    tickora_app::data::folder("editor").join(SETTINGS_FILE)
+}
+
 pub fn theme_path() -> PathBuf {
     tickora_app::data::folder("editor").join(THEME_FILE)
 }
 
 pub fn run(
     layout: LayoutFile,
-    theme: ThemeFile,
+    settings: SettingsFile,
+    theme: Option<ThemeFile>,
     project: Option<OpenProject>,
 ) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
@@ -73,8 +91,12 @@ pub fn run(
                     device: graphics,
                     panels,
                 })
-                .with_theme(&theme)
-                .with_project(project);
+                .with_settings(settings);
+            let app = match &theme {
+                Some(theme) => app.with_theme(theme),
+                None => app,
+            };
+            let app = app.with_project(project);
             Ok(Box::new(app))
         }),
     )

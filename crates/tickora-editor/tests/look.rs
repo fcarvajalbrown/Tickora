@@ -20,6 +20,7 @@ use tickora_render::{AdapterChoice, GraphicsDevice, Image, PerspectiveCamera, Ro
 const SIZE: (u32, u32) = (1920, 1080);
 const A_SIGN: std::ops::RangeInclusive<char> = '\u{E000}'..='\u{F8FF}';
 const LEAST_CONTRAST: f64 = 4.5;
+const LEAST_DIFFERENCE: f64 = 20.0;
 
 static GRAPHICS: LazyLock<GraphicsDevice> =
     LazyLock::new(|| GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap());
@@ -166,12 +167,27 @@ fn every_text_of_every_theme_stands_out_by_at_least_4_5_to_1() {
         editor.app_mut().tools_mut().icons = false;
         idle(&mut editor, 2);
         check(&editor, "nothing selected");
-        for menu in ["File", "Edit", "Window", "Help"] {
+        for menu in ["File", "Edit", "View", "Add", "Window", "Help"] {
             let at = find(&editor, menu).center();
             click(&mut editor, at);
             check(&editor, menu);
             press(&mut editor, Key::Escape, Modifiers::NONE);
         }
+        for (keys, words) in [
+            ((Key::F1, Modifiers::NONE), "Fly forward"),
+            ((Key::Comma, Modifiers::COMMAND), "Preferences"),
+            ((Key::N, Modifiers::COMMAND), "New Level"),
+        ] {
+            press(&mut editor, keys.0, keys.1);
+            find(&editor, words);
+            check(&editor, words);
+            press(&mut editor, Key::Escape, Modifiers::NONE);
+        }
+        let version = find(&editor, concat!("Tickora ", env!("CARGO_PKG_VERSION"))).center();
+        click(&mut editor, version);
+        find(&editor, "Licences");
+        check(&editor, "the About window");
+        press(&mut editor, Key::Escape, Modifiers::NONE);
         let head = find(&editor, "Head").center();
         click(&mut editor, head);
         assert!(editor.app().selected().is_some());
@@ -229,6 +245,55 @@ fn find_part(editor: &Screenless, part: &str) -> ShownText {
         let texts: Vec<_> = editor.texts().into_iter().map(|text| text.text).collect();
         panic!("no {part:?} in {texts:?}")
     })
+}
+
+fn lab(color: Color32) -> [f64; 3] {
+    let [r, g, b, _] = color.to_array().map(|part| {
+        let part = f64::from(part) / 255.0;
+        if part <= 0.04045 {
+            part / 12.92
+        } else {
+            ((part + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    let curve = |part: f64| {
+        if part > 0.008_856 {
+            part.cbrt()
+        } else {
+            7.787 * part + 16.0 / 116.0
+        }
+    };
+    let x = curve((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047);
+    let y = curve(0.2126 * r + 0.7152 * g + 0.0722 * b);
+    let z = curve((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
+}
+
+#[test]
+fn in_the_default_look_no_colour_with_a_meaning_is_taken_for_another() {
+    let look = Look::default();
+    assert_eq!(look.name, "Ash");
+    let colors = &look.colors;
+    let known = [
+        ("selection box", colors.outline),
+        ("warning", colors.warning),
+        ("accent", colors.accent),
+        ("held handle", colors.held_handle),
+        ("X handle", colors.first_handle),
+        ("Y handle", colors.second_handle),
+        ("Z handle", colors.third_handle),
+    ];
+    for (at, (one, color)) in known.iter().enumerate() {
+        for (other, beside) in &known[..at] {
+            let (a, b) = (lab(*color), lab(*beside));
+            let apart = (0..3).map(|part| (a[part] - b[part]).powi(2)).sum::<f64>();
+            assert!(
+                apart.sqrt() > LEAST_DIFFERENCE,
+                "{one} and {other}: {}",
+                apart.sqrt()
+            );
+        }
+    }
 }
 
 #[test]
@@ -484,7 +549,7 @@ fn the_program_takes_a_theme_by_name_or_file_and_a_scale() {
         let image = draw(&format!("--theme {name}"));
         assert_eq!(at(&image, 700, 200), panel(name), "{name}");
     }
-    assert_eq!(draw("--size 1920x1080"), draw("--theme canary"));
+    assert_eq!(draw("--size 1920x1080"), draw("--theme ash"));
     assert_eq!(at(&draw("--theme own.json"), 700, 200), [0x40, 0x20, 0x10]);
     let double = draw("--theme canary --size 3840x2160 --scale 2");
     assert_eq!((double.width, double.height), (3840, 2160));

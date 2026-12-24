@@ -1,0 +1,251 @@
+use egui::{Button, Context, Id, LayerId, Order as Layer, Popup, PopupCloseBehavior, PopupKind};
+use egui::{Pos2, RectAlign, ScrollArea, Ui, vec2};
+use tickora_core::path::AssetPath;
+use tickora_level::Surface;
+use tickora_project::ObjectId;
+
+use crate::acts::Act;
+use crate::app::EditorApp;
+use crate::fields::title;
+use crate::icons;
+use crate::look;
+use crate::moves::MouseStyle;
+use crate::orders::Order;
+
+const TALLEST_LIST: f32 = 420.0;
+const OBJECT: [&[Act]; 6] = [
+    &[Act::GoTo],
+    &[
+        Act::Cut,
+        Act::Copy,
+        Act::PasteHere,
+        Act::Duplicate,
+        Act::Delete,
+        Act::Rename,
+    ],
+    &[Act::SelectKind, Act::SelectMesh],
+    &[Act::Hide, Act::ShowAll],
+    &[Act::Drop, Act::SnapToGrid, Act::ResetShape],
+    &[Act::Browse],
+];
+const GROUND: [&[Act]; 3] = [
+    &[Act::PasteHere, Act::SelectAll],
+    &[Act::GoTo, Act::ShowAll],
+    &[Act::Lit, Act::Unlit, Act::Grid, Act::Icons],
+];
+const EDIT: [&[Act]; 4] = [
+    &[Act::Undo, Act::Redo],
+    &[
+        Act::Cut,
+        Act::Copy,
+        Act::Paste,
+        Act::Duplicate,
+        Act::Delete,
+        Act::Rename,
+    ],
+    &[
+        Act::SelectAll,
+        Act::SelectNothing,
+        Act::SelectKind,
+        Act::SelectMesh,
+    ],
+    &[Act::Drop, Act::SnapToGrid, Act::ResetShape],
+];
+const VIEW: [&[Act]; 4] = [
+    &[Act::GoTo, Act::Browse],
+    &[Act::Hide, Act::ShowAll],
+    &[Act::Lit, Act::Unlit, Act::Grid, Act::Icons],
+    &[Act::MoveTool, Act::TurnTool, Act::SizeTool],
+];
+
+pub(crate) struct OpenMenu {
+    pub at: Pos2,
+    pub surface: Option<Surface>,
+    pub on: Option<ObjectId>,
+    pub fresh: bool,
+}
+
+impl EditorApp {
+    fn item(&self, ui: &mut Ui, act: Act) -> Option<Order> {
+        let known = act.known();
+        let keys = known.keys_text(ui.ctx());
+        let can = self.can(act);
+        let button = Button::new(known.name)
+            .shortcut_text(keys.clone())
+            .selected(self.is_on(act).unwrap_or(false));
+        let response = ui.add_enabled(can.is_ok(), button);
+        icons::name(ui, &response, known.name);
+        let response = match can {
+            Ok(about) if keys.is_empty() => response.on_hover_text(about),
+            Ok(about) => response.on_hover_text(format!("{about} ({keys})")),
+            Err(reason) => response.on_disabled_hover_text(reason),
+        };
+        response.clicked().then_some(Order::Act(act))
+    }
+
+    fn items(&self, ui: &mut Ui, parts: &[&[Act]]) -> Option<Order> {
+        let mut chosen = None;
+        for (at, part) in parts.iter().enumerate() {
+            if at > 0 {
+                ui.separator();
+            }
+            for act in *part {
+                chosen = self.item(ui, *act).or(chosen);
+            }
+        }
+        chosen
+    }
+
+    pub(crate) fn file_menu(&self, ui: &mut Ui) -> Option<Order> {
+        let mut chosen = self.items(ui, &[&[Act::NewProject, Act::OpenProject]]);
+        let recent = self.settings.recent();
+        let menu = ui.add_enabled_ui(!recent.is_empty(), |ui| {
+            ui.menu_button("Open Recent", |ui| {
+                for project in recent {
+                    let path = project.display().to_string();
+                    let name = project
+                        .file_name()
+                        .map_or(path.clone(), |name| name.to_string_lossy().into_owned());
+                    if ui.button(name).on_hover_text(path).clicked() {
+                        chosen = Some(Order::Open(project.clone()));
+                    }
+                }
+            })
+        });
+        menu.response
+            .on_disabled_hover_text("No project was opened before");
+        ui.separator();
+        chosen = self.item(ui, Act::NewLevel).or(chosen);
+        if let Some(project) = &self.project {
+            ui.menu_button("Open Level", |ui| {
+                scrolled(ui, |ui| {
+                    for (file, _) in project.project().levels() {
+                        let is_here = file == project.file();
+                        let button = Button::new(file.as_str()).selected(is_here);
+                        if ui.add(button).on_hover_text("Show this level").clicked() {
+                            chosen = Some(Order::Level(file.clone()));
+                        }
+                    }
+                });
+            });
+        }
+        chosen = self.items(ui, &[&[Act::Save, Act::SaveAs]]).or(chosen);
+        ui.separator();
+        self.item(ui, Act::Exit).or(chosen)
+    }
+
+    pub(crate) fn edit_menu(&self, ui: &mut Ui) -> Option<Order> {
+        let mut chosen = self.items(ui, &EDIT);
+        ui.separator();
+        ui.menu_button("Mouse", |ui| {
+            for style in MouseStyle::ALL {
+                let button = Button::new(style.name()).selected(self.tools.mouse == style);
+                if ui.add(button).on_hover_text(style.about()).clicked() {
+                    chosen = Some(Order::Mouse(style));
+                }
+            }
+        });
+        self.item(ui, Act::Preferences).or(chosen)
+    }
+
+    pub(crate) fn view_menu(&self, ui: &mut Ui) -> Option<Order> {
+        self.items(ui, &VIEW)
+    }
+
+    pub(crate) fn help_menu(&self, ui: &mut Ui) -> Option<Order> {
+        self.items(ui, &[&[Act::Keys, Act::About]])
+    }
+
+    pub(crate) fn add_menu(&self, ui: &mut Ui) -> Option<Order> {
+        let Some(project) = &self.project else {
+            ui.weak("No project is open");
+            return None;
+        };
+        let mut chosen = None;
+        for kind in project.project().kinds().iter() {
+            let name = title(kind.name());
+            let add = |file: Option<AssetPath>| Order::Add {
+                kind: kind.name().to_string(),
+                file,
+            };
+            let ending = match kind.name() {
+                "mesh" => ".glb",
+                "prefab" => ".prefab.json",
+                _ => {
+                    if ui.button(name).on_hover_text(kind.help()).clicked() {
+                        chosen = Some(add(None));
+                    }
+                    continue;
+                }
+            };
+            let files = project.files_to_add(ending);
+            let menu = ui.add_enabled_ui(!files.is_empty(), |ui| {
+                ui.menu_button(name, |ui| {
+                    scrolled(ui, |ui| {
+                        for file in files {
+                            let button = ui.button(file.as_str());
+                            if button.on_hover_text(kind.help()).clicked() {
+                                chosen = Some(add(Some(file)));
+                            }
+                        }
+                    });
+                })
+            });
+            menu.response
+                .on_disabled_hover_text(format!("The project has no {ending} files to add"));
+        }
+        chosen
+    }
+
+    pub(crate) fn open_menu(&mut self, menu: OpenMenu) {
+        self.menu = Some(menu);
+    }
+
+    pub(crate) fn show_menu(&mut self, context: &Context) -> Option<Order> {
+        let mut menu = self.menu.take()?;
+        let id = Id::unique("right click");
+        if std::mem::take(&mut menu.fresh) {
+            Popup::close_all(context);
+        }
+        let mut open = true;
+        let layer = LayerId::new(Layer::Foreground, id);
+        let popup = Popup::new(id, context.clone(), menu.at, layer)
+            .kind(PopupKind::Menu)
+            .layout(egui::Layout::top_down_justified(egui::Align::Min))
+            .style(egui::containers::menu::menu_style)
+            .align(RectAlign::BOTTOM_START)
+            .close_behavior(PopupCloseBehavior::CloseOnClick)
+            .open_bool(&mut open);
+        let shown = popup.show(|ui| {
+            let look = look::of(ui.ctx());
+            ui.spacing_mut().button_padding = vec2(look.sizes.button_wide, look.sizes.button_high);
+            let mut chosen = None;
+            let parts: &[&[Act]] = match menu.on {
+                Some(_) => &OBJECT,
+                None => &GROUND,
+            };
+            if menu.on.is_some() {
+                chosen = self.items(ui, parts);
+                ui.separator();
+            }
+            ui.menu_button("Add", |ui| chosen = self.add_menu(ui).or(chosen.take()));
+            if menu.on.is_none() {
+                chosen = self.items(ui, parts).or(chosen);
+            }
+            chosen
+        });
+        let chosen = shown.and_then(|shown| shown.inner);
+        if chosen.is_some() {
+            self.place = menu.surface;
+        } else if open {
+            self.menu = Some(menu);
+        }
+        chosen
+    }
+}
+
+fn scrolled(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    ScrollArea::vertical()
+        .max_height(TALLEST_LIST)
+        .show(ui, add);
+}

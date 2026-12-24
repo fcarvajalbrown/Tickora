@@ -7,6 +7,7 @@ use tickora_editor::layout::LayoutFile;
 use tickora_editor::look::ThemeFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::{Wanted, picture};
+use tickora_editor::settings::SettingsFile;
 use tickora_editor::tools::{Tool, Tools};
 use tickora_project::ObjectId;
 use tickora_render::camera::DEFAULT_FOV;
@@ -182,10 +183,11 @@ fn start(options: Options) -> Result<(), String> {
         .transpose()?;
     let Some(file) = options.picture else {
         let path = options.layout.unwrap_or_else(tickora_editor::layout_path);
-        let theme = options
-            .theme
-            .unwrap_or_else(|| ThemeFile::open_if_there(&tickora_editor::theme_path()));
-        return tickora_editor::run(LayoutFile::open(&path), theme, project);
+        let own = tickora_editor::theme_path();
+        let own = own.exists().then(|| ThemeFile::open(&own));
+        let settings = SettingsFile::open(&tickora_editor::settings_path());
+        let layout = LayoutFile::open(&path);
+        return tickora_editor::run(layout, settings, options.theme.or(own), project);
     };
     let layout = match options.layout {
         Some(path) => LayoutFile::open(&path).read_only(),

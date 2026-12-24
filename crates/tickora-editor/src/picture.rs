@@ -3,8 +3,8 @@ use std::sync::Arc;
 use egui::epaint::ClippedShape;
 use egui::mutex::RwLock;
 use egui::{
-    Color32, Context, Event, FontId, Pos2, RawInput, Rect, Shape, Vec2, ViewportEvent, ViewportId,
-    ViewportOutput,
+    Color32, Context, Event, FontId, OutputCommand, Pos2, RawInput, Rect, Shape, Vec2,
+    ViewportEvent, ViewportId, ViewportOutput,
 };
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
@@ -15,6 +15,7 @@ use crate::fields::Target;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
+use crate::settings::SettingsFile;
 use crate::tools::Tools;
 
 const FRAMES: u32 = 8;
@@ -31,6 +32,8 @@ pub struct Screenless {
     closing: bool,
     shapes: Vec<ClippedShape>,
     waits: bool,
+    copied: Option<String>,
+    visited: Option<String>,
 }
 
 pub struct Wanted {
@@ -116,7 +119,18 @@ impl Screenless {
             closing: false,
             shapes: Vec::new(),
             waits: true,
+            copied: None,
+            visited: None,
         })
+    }
+
+    pub fn with_settings(mut self, settings: SettingsFile) -> Screenless {
+        self.app = self.app.with_settings(settings);
+        let folder = self.app.project().map(|project| project.folder().root());
+        if let Some(folder) = folder.map(std::path::Path::to_path_buf) {
+            self.app.remember(&folder);
+        }
+        self
     }
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> Screenless {
@@ -146,6 +160,14 @@ impl Screenless {
 
     pub fn do_not_wait_for_small_pictures(&mut self) {
         self.waits = false;
+    }
+
+    pub fn copied(&self) -> Option<&str> {
+        self.copied.as_deref()
+    }
+
+    pub fn visited(&self) -> Option<&str> {
+        self.visited.as_deref()
     }
 
     pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
@@ -181,6 +203,13 @@ impl Screenless {
         }
         for id in output.textures_delta.free.drain() {
             renderer.free_texture(&id);
+        }
+        for command in &output.platform_output.commands {
+            match command {
+                OutputCommand::CopyText(text) => self.copied = Some(text.clone()),
+                OutputCommand::OpenUrl(address) => self.visited = Some(address.url.clone()),
+                _ => {}
+            }
         }
         self.shapes = output.shapes;
         output

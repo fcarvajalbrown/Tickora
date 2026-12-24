@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use egui::{Context, Id, Margin, Pos2, Rect, Ui, Vec2, WidgetText};
 use egui_dock::{
     DockState, LeafNode, Node, NodeIndex, Surface, SurfaceIndex, TabIndex, TabStyle, TabViewer,
@@ -6,8 +8,10 @@ use egui_dock::{
 
 use crate::browser::Browser;
 use crate::details::Details;
+use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::open::OpenProject;
+use crate::orders::Order;
 use crate::outliner::Outliner;
 use crate::panel::Panel;
 use crate::selection::Selection;
@@ -27,6 +31,8 @@ pub struct Panels<'a> {
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
     pub project: Option<&'a OpenProject>,
+    pub recent: &'a [PathBuf],
+    pub order: Option<Order>,
 }
 
 impl TabViewer for Panels<'_> {
@@ -58,6 +64,7 @@ impl TabViewer for Panels<'_> {
                 }
             }
             (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
+            (Panel::Viewport, None) => self.order = greeting::show(ui, self.recent),
             (panel, _) => words(ui, panel.empty_text()),
         }
     }

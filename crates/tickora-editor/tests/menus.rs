@@ -1,0 +1,572 @@
+#[path = "../examples/shared/cellar.rs"]
+mod cellar;
+mod common;
+#[path = "shared/hands.rs"]
+#[allow(dead_code)]
+mod hands;
+
+use std::sync::LazyLock;
+
+use common::Folder;
+use egui::{Event, Key, Modifiers, PointerButton, Pos2, ViewportCommand, vec2};
+use hands::{Hands, target};
+use tickora_editor::acts::{ACTS, Act, Needs};
+use tickora_editor::facts::{COMMIT, REPOSITORY, RUST, VERSION, libraries};
+use tickora_editor::layout::Layout;
+use tickora_editor::moves::MouseStyle;
+use tickora_editor::orders::FolderFor;
+use tickora_editor::panel::Panel;
+use tickora_editor::settings::SettingsFile;
+use tickora_project::{Hundredths, Kinds, Level};
+
+const HEAD: &str = "mesh-head";
+const FLASK: &str = "mesh-flsk";
+const LIGHT: &str = "point_light-cld4";
+const RIGHT: PointerButton = PointerButton::Secondary;
+
+static CELLAR: LazyLock<Folder> = LazyLock::new(|| {
+    let folder = Folder::new("menus-cellar");
+    cellar::write(folder.path()).unwrap();
+    assert!(folder.file(cellar::LEVEL).exists());
+    folder
+});
+
+fn hands() -> Hands {
+    Hands::with(Some(CELLAR.path()), SettingsFile::default(), (1280, 720))
+}
+
+fn on_flask(hands: &Hands) -> Pos2 {
+    hands.at([-60.0, 60.0, 12.0])
+}
+
+fn nothing(hands: &Hands) -> Pos2 {
+    hands.sight().place.left_top() + vec2(20.0, 20.0)
+}
+
+fn paste(hands: &mut Hands, text: &str) {
+    hands.does(vec![Event::Paste(text.to_string())]);
+    hands.idle(4);
+}
+
+fn zero() -> [Hundredths; 3] {
+    [Hundredths::ZERO; 3]
+}
+
+#[test]
+fn a_right_click_opens_the_menu_and_a_drag_does_not() {
+    let mut hands = hands();
+    let at = on_flask(&hands);
+    hands.right_click(at);
+    assert!(hands.shows("Go To") && hands.shows("Rename"));
+    hands.keep_picture("object-menu");
+    assert_eq!(hands.selected(), Some(target(FLASK)));
+    hands.key(Modifiers::NONE, Key::Escape);
+    assert!(!hands.shows("Go To"));
+    assert_eq!(
+        hands.selected(),
+        Some(target(FLASK)),
+        "Escape only closed the menu"
+    );
+
+    let before = hands.camera();
+    hands.moves(at);
+    hands.button(at, RIGHT, true);
+    hands.moves(at + vec2(2.0, 1.0));
+    hands.button(at + vec2(2.0, 1.0), RIGHT, false);
+    hands.idle(4);
+    assert!(
+        hands.shows("Go To"),
+        "a tremor of two pixels kept the menu shut"
+    );
+    assert_eq!(hands.camera(), before, "a tremor turned the camera");
+    hands.key(Modifiers::NONE, Key::Escape);
+
+    hands.drag(&[RIGHT], at, vec2(40.0, 0.0));
+    assert!(!hands.shows("Go To"), "a drag opened the menu");
+    assert_ne!(hands.camera(), before);
+    hands.moves(at);
+    hands.button(at, RIGHT, true);
+    hands.does(vec![Event::Key {
+        key: Key::W,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    }]);
+    hands.idle(3);
+    hands.button(at, RIGHT, false);
+    hands.idle(4);
+    assert!(!hands.shows("Go To"), "flying opened the menu");
+}
+
+#[test]
+fn a_right_click_on_one_of_several_keeps_them_all() {
+    let mut hands = hands();
+    let ids = [HEAD, FLASK].map(|id| tickora_project::ObjectId::new(id).unwrap());
+    hands.editor.app_mut().select_all(&ids);
+    hands.idle(2);
+    let at = on_flask(&hands);
+    hands.right_click(at);
+    hands.choose(&["Delete"]);
+    assert_eq!(hands.steps(), ["Delete 2 objects"]);
+}
+
+#[test]
+fn everything_in_the_menu_of_an_object_does_what_it_says() {
+    let mut hands = hands();
+    let count = hands.objects().len();
+    let pick = |hands: &mut Hands, words: &[&str]| {
+        hands.editor.app_mut().select(Some(target(HEAD)));
+        hands.idle(2);
+        let row = hands.row("Head").center();
+        hands.right_click(row);
+        hands.choose(words);
+    };
+    let before = hands.camera();
+    pick(&mut hands, &["Go To"]);
+    assert_ne!(hands.camera(), before);
+
+    pick(&mut hands, &["Duplicate"]);
+    assert_eq!(hands.objects().len(), count + 1);
+    assert_ne!(hands.selected(), Some(target(HEAD)));
+    hands.key(Modifiers::COMMAND, Key::Z);
+
+    pick(&mut hands, &["Hide"]);
+    let hidden = |hands: &Hands| {
+        let id = hands.object(HEAD).id().clone();
+        hands.app().project().unwrap().is_hidden(&id)
+    };
+    assert!(hidden(&hands));
+    assert_eq!(hands.selected(), None);
+    hands.key(Modifiers::COMMAND, Key::H);
+    assert!(!hidden(&hands));
+
+    pick(&mut hands, &["Rename"]);
+    hands.writes("Skull");
+    hands.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(hands.object(HEAD).name, "Skull");
+    hands.key(Modifiers::COMMAND, Key::Z);
+    assert_eq!(hands.object(HEAD).name, "Head");
+
+    pick(&mut hands, &["Reset Turn and Size"]);
+    let head = hands.object(HEAD);
+    assert_eq!(head.turn, zero());
+    let kinds = Kinds::engine();
+    let scale = kinds.get("mesh").unwrap().setting("scale").unwrap();
+    assert_eq!(head.get(&kinds, "scale"), scale.default.as_ref());
+    hands.key(Modifiers::COMMAND, Key::Z);
+
+    hands.editor.app_mut().tools_mut().place.step = 100.0;
+    pick(&mut hands, &["Snap to Grid"]);
+    for part in hands.object(HEAD).at {
+        assert_eq!(part.to_f64() % 100.0, 0.0);
+    }
+    hands.key(Modifiers::COMMAND, Key::Z);
+
+    pick(&mut hands, &["Drop to Floor"]);
+    assert!(hands.steps().last().unwrap().contains("to the floor"));
+
+    pick(&mut hands, &["Select All of This Kind"]);
+    let meshes = hands.objects();
+    let meshes = meshes.iter().filter(|object| object.kind() == "mesh");
+    let level = hands.app().project().unwrap().level().unwrap();
+    let selected = hands.app().selection().objects(level).count();
+    assert_eq!(selected, meshes.count());
+    assert_eq!(hands.selected(), Some(target(HEAD)), "the main one stays");
+
+    pick(&mut hands, &["Select All with This Mesh"]);
+    let level = hands.app().project().unwrap().level().unwrap();
+    assert_eq!(hands.app().selection().objects(level).count(), 1);
+
+    pick(&mut hands, &["Show in Content Browser"]);
+    assert_eq!(hands.app().browser().folder(), "assets/meshes");
+    let chosen = hands.app().browser().chosen();
+    assert_eq!(chosen, Some("assets/meshes/creature_head.glb"));
+
+    pick(&mut hands, &["Cut"]);
+    assert_eq!(hands.objects().len(), count - 1);
+    assert_eq!(hands.steps().last().unwrap(), "Cut Head");
+    assert!(hands.editor.copied().unwrap().contains(HEAD));
+}
+
+#[test]
+fn copy_and_paste_go_through_the_clipboard_as_text() {
+    let mut hands = hands();
+    let count = hands.objects().len();
+    let ids = [HEAD, LIGHT].map(|id| tickora_project::ObjectId::new(id).unwrap());
+    hands.editor.app_mut().select_all(&ids);
+    hands.idle(2);
+    hands.does(vec![Event::Copy]);
+    let text = hands.editor.copied().unwrap().to_string();
+    let read = Level::read(&Kinds::engine(), text.as_bytes()).unwrap();
+    assert_eq!(read.objects().len(), 2);
+    assert_eq!(hands.objects().len(), count);
+    for time in 1..=2 {
+        paste(&mut hands, &text);
+        assert_eq!(hands.objects().len(), count + 2 * time);
+    }
+    assert_eq!(hands.steps(), ["Paste 2 objects"; 2]);
+    let level = hands.app().project().unwrap().level().unwrap();
+    let pasted: Vec<_> = hands.app().selection().objects(level).cloned().collect();
+    let head = hands.object(HEAD);
+    let copy = pasted.iter().find(|it| it.kind() == "mesh").unwrap();
+    assert_eq!((&copy.name, copy.turn), (&head.name, head.turn));
+    let aside = copy.at[0].to_f64() - head.at[0].to_f64();
+    assert_eq!(aside, 20.0, "each paste stands beside the last");
+
+    paste(&mut hands, "a shopping list");
+    assert!(hands.shows("The clipboard holds no objects of a level"));
+    assert_eq!(hands.objects().len(), count + 4);
+}
+
+#[test]
+fn paste_here_asks_for_the_clipboard_and_puts_it_where_the_click_was() {
+    let mut hands = hands();
+    hands.editor.app_mut().tools_mut().place.on = false;
+    hands.editor.app_mut().select(Some(target(FLASK)));
+    hands.idle(2);
+    hands.does(vec![Event::Copy]);
+    let text = hands.editor.copied().unwrap().to_string();
+    let at = hands.at([-100.0, 0.0, 0.0]);
+    hands.right_click(at);
+    let place = hands.find("Paste Here").center();
+    hands.moves(place);
+    hands.button(place, PointerButton::Primary, true);
+    let mut asked = Vec::new();
+    asked.extend(hands.does(vec![Event::PointerButton {
+        pos: place,
+        button: PointerButton::Primary,
+        pressed: false,
+        modifiers: Modifiers::NONE,
+    }]));
+    assert!(asked.contains(&ViewportCommand::RequestPaste));
+    paste(&mut hands, &text);
+    assert_eq!(hands.steps(), ["Paste Flask"]);
+    let Some(tickora_editor::fields::Target::Object(id)) = hands.selected() else {
+        panic!("nothing is selected");
+    };
+    let there = hands.object(id.as_str()).at.map(Hundredths::to_f64);
+    assert!(
+        (there[0] + 100.0).abs() < 3.0 && there[1].abs() < 3.0,
+        "{there:?}"
+    );
+}
+
+#[test]
+fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
+    let mut hands = hands();
+    let corner = nothing(&hands);
+    hands.right_click(corner);
+    for words in ["Add", "Paste Here", "Select All", "Lit", "Grid"] {
+        assert!(hands.shows(words), "{words}");
+    }
+    hands.choose(&["Add"]);
+    hands.keep_picture("ground-menu");
+    for kind in Kinds::engine().iter() {
+        let name = tickora_editor::fields::title(kind.name());
+        assert!(hands.shows(&name), "{name}");
+    }
+    hands.key(Modifiers::NONE, Key::Escape);
+    hands.key(Modifiers::NONE, Key::Escape);
+    let floor = [-100.0, 0.0, 0.0];
+    for (kind, words) in [
+        ("area", vec!["Add", "Area"]),
+        ("start", vec!["Add", "Start"]),
+        ("point_light", vec!["Add", "Point Light"]),
+        ("spot_light", vec!["Add", "Spot Light"]),
+        ("tiles", vec!["Add", "Tiles"]),
+        ("mesh", vec!["Add", "Mesh", "meshes/flask.glb"]),
+    ] {
+        let mut hands = self::hands();
+        hands.editor.app_mut().tools_mut().place.on = false;
+        let count = hands.objects().len();
+        let at = hands.at(floor);
+        hands.right_click(at);
+        hands.choose(&words);
+        assert_eq!(hands.objects().len(), count + 1, "{kind}");
+        let Some(tickora_editor::fields::Target::Object(id)) = hands.selected() else {
+            panic!("the new {kind} is not selected");
+        };
+        let object = hands.object(id.as_str());
+        assert_eq!(object.kind(), kind);
+        let there = object.at.map(Hundredths::to_f64);
+        assert!(
+            (there[0] + 100.0).abs() < 8.0 && there[1].abs() < 8.0,
+            "{kind} {there:?}"
+        );
+        assert!(hands.steps()[0].starts_with("Add "));
+    }
+}
+
+#[test]
+fn the_outliner_goes_to_an_object_and_has_eyes_and_the_same_menu() {
+    let mut hands = hands();
+    let before = hands.camera();
+    let head = hands.row("Head").center();
+    hands.double_click(head);
+    assert_eq!(hands.selected(), Some(target(HEAD)));
+    assert_ne!(hands.camera(), before);
+    hands.right_click(head);
+    assert!(hands.shows("Rename") && hands.shows("Show in Content Browser"));
+    hands.key(Modifiers::NONE, Key::Escape);
+    let row = hands.row("Head");
+    let outliner = hands.app().view().place().unwrap().right();
+    assert!(row.left() > outliner);
+    let eyes: Vec<_> = hands
+        .editor
+        .texts()
+        .into_iter()
+        .filter(|text| text.text == egui_phosphor::regular::EYE)
+        .collect();
+    assert!(eyes.len() > 3);
+    let eye = eyes
+        .iter()
+        .find(|eye| (eye.place.center().y - row.center().y).abs() < 4.0)
+        .unwrap();
+    let id = hands.object(HEAD).id().clone();
+    hands.click(eye.place.center());
+    assert!(hands.app().project().unwrap().is_hidden(&id));
+    let view = hands.app().view().pictures();
+    hands.click(eye.place.center());
+    assert!(!hands.app().project().unwrap().is_hidden(&id));
+    assert_eq!(hands.app().view().pictures(), view + 1);
+    assert!(hands.steps().is_empty(), "hiding is not a step");
+}
+
+#[test]
+fn the_version_opens_the_about_window_and_escape_closes_it() {
+    let mut hands = hands();
+    let version = format!("Tickora {VERSION}");
+    hands.choose(&[version.as_str()]);
+    assert!(hands.shows(&format!("Tickora Editor {VERSION}")));
+    for (name, value) in tickora_editor::facts::Facts::new(Some(&hands::GRAPHICS)).lines() {
+        assert!(name == "Version" || hands.shows(&value), "{name}: {value}");
+        assert_ne!(value, "unknown", "{name}");
+    }
+    hands.keep_picture("about");
+    assert!(hands.shows("Made by Felipe Carvajal, Br\u{f8}wn Marc\u{f3} Studios"));
+    assert!(libraries().count() > 100);
+    hands.choose(&["Copy for a Bug Report"]);
+    let copied = hands.editor.copied().unwrap();
+    for part in [VERSION, COMMIT, RUST] {
+        assert!(copied.contains(part), "{part} is not in {copied}");
+    }
+    hands.choose(&["Repository"]);
+    assert_eq!(hands.editor.visited(), Some(REPOSITORY));
+    hands.key(Modifiers::NONE, Key::Escape);
+    assert!(!hands.shows("Copy for a Bug Report") && !hands.shows("Copied"));
+    hands.choose(&["Help", "About Tickora"]);
+    assert!(hands.shows("Licences"));
+    hands.choose(&["Close"]);
+    assert!(!hands.shows("Licences"));
+}
+
+#[test]
+fn the_keys_window_has_every_key_and_mouse_move_of_the_tables() {
+    let mut hands = Hands::with(None, SettingsFile::default(), (1280, 2000));
+    hands.key(Modifiers::NONE, Key::F1);
+    hands.keep_picture("keys");
+    let context = egui::Context::default();
+    for known in ACTS.iter().filter(|known| known.keys.is_some()) {
+        let does = known.explained();
+        assert!(hands.shows(&does), "{does}");
+        assert!(hands.shows(&known.keys_text(&context)), "{does}");
+    }
+    for one in MouseStyle::Unreal.moves() {
+        assert!(hands.shows(&one.mouse()) && hands.shows(one.does()));
+    }
+    hands.key(Modifiers::NONE, Key::Escape);
+    hands.choose(&[
+        "Edit",
+        "Preferences...",
+        "Blender",
+        "Close",
+        "Help",
+        "Keys and Mouse",
+    ]);
+    for one in MouseStyle::Blender.moves() {
+        assert!(hands.shows(&one.mouse()), "{}", one.mouse());
+    }
+}
+
+#[test]
+fn every_key_of_the_table_does_its_act() {
+    let answers = |act: Act, hands: &Hands| match act {
+        Act::OpenProject => hands.app().wants_folder() == Some(FolderFor::OpenProject),
+        Act::NewLevel => hands.shows("New Level"),
+        Act::SaveAs => hands.shows("Save Level As"),
+        Act::Preferences => hands.shows("Preferences"),
+        Act::Keys => hands.shows("Keys and Mouse") || hands.shows("Fly forward"),
+        Act::Rename => hands.app().is_open(Panel::Details),
+        Act::Browse => hands.app().browser().chosen().is_some(),
+        Act::SelectAll => {
+            let level = hands.app().project().unwrap().level().unwrap();
+            hands.app().selection().objects(level).count() == level.objects().len()
+        }
+        Act::SelectNothing => hands.selected().is_none(),
+        Act::Hide => hands.app().project().unwrap().hides_something(),
+        Act::ShowAll => !hands.app().project().unwrap().hides_something(),
+        Act::Unlit => hands.app().tools().unlit,
+        Act::Icons => !hands.app().tools().icons,
+        Act::Duplicate => hands.steps().last().is_some_and(|step| step == "Copy Head"),
+        Act::Delete => hands
+            .steps()
+            .last()
+            .is_some_and(|step| step == "Delete Head"),
+        Act::SnapToGrid | Act::Drop => !hands.steps().is_empty() || !hands.shows("Ready"),
+        _ => true,
+    };
+    for known in &ACTS {
+        let clipboard = matches!(known.act, Act::Copy | Act::Cut | Act::Paste);
+        let Some(keys) = known.keys.filter(|_| !clipboard) else {
+            continue;
+        };
+        if matches!(known.act, Act::Save | Act::Undo | Act::Redo | Act::RedoToo) {
+            continue;
+        }
+        let mut hands = hands();
+        hands.editor.app_mut().select(Some(target(HEAD)));
+        hands.idle(2);
+        if known.act == Act::ShowAll {
+            hands.key(Modifiers::NONE, Key::H);
+        }
+        hands.key(keys.modifiers, keys.logical_key);
+        assert!(answers(known.act, &hands), "{}", known.name);
+    }
+}
+
+#[test]
+fn an_editor_without_a_project_greets_with_the_last_ones() {
+    let folder = Folder::new("menus-greeting");
+    let project = folder.file("Old Mine");
+    cellar::write(&project).unwrap();
+    let mut settings = SettingsFile::default();
+    settings.remember(&folder.file("gone"));
+    settings.remember(&project);
+    let mut hands = Hands::with(None, settings, (1280, 720));
+    hands.keep_picture("greeting");
+    for words in ["New Project...", "Open Project...", "Recent projects"] {
+        assert!(hands.shows(words), "{words}");
+    }
+    hands.choose(&["gone"]);
+    let texts = hands.all_texts();
+    assert!(texts.iter().any(|text| text.contains("cannot be opened")));
+    hands.choose(&["Old Mine"]);
+    assert_eq!(hands.app().project().unwrap().folder().root(), project);
+    let titles = hands.app().settings().recent().to_vec();
+    assert_eq!(titles[0], project);
+}
+
+#[test]
+fn a_new_project_starts_with_the_horror_game_or_an_empty_room() {
+    let folder = Folder::new("menus-new");
+    for (start, first) in [
+        ("A small horror game", "levels/cellar.level.json"),
+        ("An empty room", "levels/empty_room.level.json"),
+    ] {
+        let place = folder.file(if first.contains("cellar") {
+            "one"
+        } else {
+            "two"
+        });
+        std::fs::create_dir_all(&place).unwrap();
+        let mut hands = Hands::with(None, SettingsFile::default(), (1280, 720));
+        hands.choose(&["New Project...", "Folder..."]);
+        assert_eq!(hands.app().wants_folder(), Some(FolderFor::NewProject));
+        hands.editor.app_mut().take_folder(Some(place.clone()));
+        hands.idle(4);
+        hands.choose(&[start]);
+        hands.keep_picture("new-project");
+        hands.choose(&["Create"]);
+        hands.idle(4);
+        assert!(place.join("my-game/tickora.json").exists());
+        assert!(place.join("my-game/src/main.rs").exists());
+        let project = hands.app().project().unwrap();
+        assert_eq!(project.file().as_str(), first);
+        assert!(!hands.objects().is_empty());
+    }
+}
+
+#[test]
+fn opening_another_project_asks_about_changes_first() {
+    let folder = Folder::new("menus-switch");
+    let place = folder.file("first");
+    cellar::write(&place).unwrap();
+    let mut hands = Hands::with(Some(&place), SettingsFile::default(), (1280, 720));
+    hands.editor.app_mut().select(Some(target(HEAD)));
+    hands.idle(2);
+    hands.key(Modifiers::NONE, Key::Delete);
+    let count = hands.objects().len();
+    hands.key(Modifiers::COMMAND, Key::O);
+    hands
+        .editor
+        .app_mut()
+        .take_folder(Some(CELLAR.path().to_path_buf()));
+    hands.idle(4);
+    hands.choose(&["Stay"]);
+    assert_eq!(hands.objects().len(), count, "the changes were thrown away");
+    hands.key(Modifiers::COMMAND, Key::O);
+    hands
+        .editor
+        .app_mut()
+        .take_folder(Some(CELLAR.path().to_path_buf()));
+    hands.idle(4);
+    hands.choose(&["Save and Open"]);
+    assert_eq!(hands.objects().len(), count + 1);
+    let saved = std::fs::read_to_string(place.join(cellar::LEVEL)).unwrap();
+    assert!(!saved.contains(HEAD));
+}
+
+#[test]
+fn new_level_and_save_as_write_what_they_say() {
+    let folder = Folder::new("menus-levels");
+    cellar::write(folder.path()).unwrap();
+    let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
+    let first = std::fs::read(folder.file(cellar::LEVEL)).unwrap();
+    hands.editor.app_mut().select(Some(target(HEAD)));
+    hands.idle(2);
+    hands.key(Modifiers::NONE, Key::Delete);
+    let count = hands.objects().len();
+    hands.choose(&["File", "Save Level As..."]);
+    hands.key(Modifiers::COMMAND, Key::A);
+    hands.writes("Second Try");
+    hands.key(Modifiers::NONE, Key::Enter);
+    assert!(folder.file("levels/second_try.level.json").exists());
+    assert_eq!(hands.objects().len(), count);
+    assert_eq!(std::fs::read(folder.file(cellar::LEVEL)).unwrap(), first);
+
+    hands.key(Modifiers::COMMAND, Key::N);
+    hands.writes("Attic");
+    hands.key(Modifiers::NONE, Key::Enter);
+    assert_eq!(hands.objects().len(), 0);
+    assert!(!folder.file("levels/attic.level.json").exists());
+    hands.key(Modifiers::COMMAND, Key::N);
+    hands.writes("attic");
+    hands.key(Modifiers::NONE, Key::Enter);
+    assert!(hands.shows("New Level"), "the same file was made twice");
+    hands.key(Modifiers::NONE, Key::Escape);
+    hands.key(Modifiers::COMMAND, Key::Z);
+    assert!(!hands.objects().is_empty(), "after undo no level is shown");
+}
+
+#[test]
+fn nothing_that_can_be_clicked_is_without_a_word_about_it() {
+    for known in &ACTS {
+        assert!(!known.about.is_empty(), "{}", known.name);
+    }
+    let mut hands = hands();
+    for menu in ["File", "Edit", "View", "Add", "Window", "Help"] {
+        hands.choose(&[menu]);
+        let texts = hands.all_texts();
+        assert!(
+            !texts.iter().any(|text| text.contains("Not built")),
+            "{menu}"
+        );
+        hands.key(Modifiers::NONE, Key::Escape);
+    }
+    assert_eq!(hands.app().layout(), Layout::default());
+    let without = Hands::with(None, SettingsFile::default(), (1280, 720));
+    let free = ACTS.iter().filter(|known| known.needs == Needs::Nothing);
+    assert_eq!(free.count(), 6);
+    assert!(without.shows("No level is open"));
+}

@@ -35,6 +35,7 @@ pub struct Browser {
     branches: Vec<Branch>,
     shown: Option<(String, Shown)>,
     chosen: Option<String>,
+    look_for: Option<String>,
     pictures: SmallPictures,
     wants: Option<AssetPath>,
     has_keyboard: bool,
@@ -96,6 +97,16 @@ impl Browser {
             above = parent(above);
         }
         self.branches.clear();
+    }
+
+    pub fn reveal(&mut self, path: &str) {
+        self.go_to(parent(path));
+        self.chosen = Some(path.to_string());
+        self.look_for = Some(path.to_string());
+    }
+
+    pub fn chosen(&self) -> Option<&str> {
+        self.chosen.as_deref()
     }
 
     fn refresh(&mut self, project: &OpenProject) {
@@ -282,6 +293,12 @@ impl Browser {
         let mut did = Did::Nothing;
         let mut has_keyboard = false;
         let mut missing: Vec<&ContentFile> = Vec::new();
+        let look_for = self.look_for.take().and_then(|path| {
+            (0..shown.len()).find(|at| {
+                let tile = content.tile(shown, *at);
+                tile.is_some_and(|tile| path_of(tile) == path)
+            })
+        });
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing = Vec2::ZERO;
             ScrollArea::vertical()
@@ -290,6 +307,11 @@ impl Browser {
                 .max_height(room)
                 .show_rows(ui, size.y, rows, |ui, seen| {
                     let first = seen.start;
+                    if let Some(at) = look_for {
+                        let below = ((at / in_a_row) as f32 - first as f32) * size.y;
+                        let top = ui.max_rect().left_top() + vec2(0.0, below);
+                        ui.scroll_to_rect(Rect::from_min_size(top, size), None);
+                    }
                     for row in seen {
                         for column in 0..in_a_row {
                             let Some(what) = content.tile(shown, row * in_a_row + column) else {

@@ -6,6 +6,8 @@ use tickora_project::{
 
 const DRAGGED_DECIMALS: f64 = 10_000.0;
 
+pub const GENERAL: &str = "General";
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
     World,
@@ -89,7 +91,7 @@ pub fn sections(level: &Level, kinds: &Kinds, target: &Target) -> Option<Vec<Sec
 
 fn general(help: &str, entries: Vec<Entry>) -> Section {
     Section {
-        title: "General".to_string(),
+        title: GENERAL.to_string(),
         help: help.to_string(),
         entries,
         unknown: Vec::new(),

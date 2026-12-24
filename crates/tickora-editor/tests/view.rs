@@ -269,11 +269,15 @@ fn the_right_button_and_a_key_fly_and_letting_go_stops() {
     assert_eq!(desk.eye(), start, "it flew without the right button");
     desk.key(Key::W, false);
 
-    let commands = desk.press(middle);
-    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::Locked)));
+    assert!(
+        desk.press(middle).is_empty(),
+        "a press alone took the pointer"
+    );
     desk.idle(5);
     assert_eq!((desk.eye(), desk.pictures()), (start, 1));
     desk.key(Key::W, true);
+    let grabbed = ViewportCommand::CursorGrab(CursorGrab::Locked);
+    assert!(desk.last.commands.contains(&grabbed));
     let first = desk.eye();
     let pictures = desk.pictures();
     desk.idle(10);
@@ -329,6 +333,7 @@ fn losing_the_window_or_the_panel_gives_the_mouse_back() {
     let mut desk = Desk::new();
     let middle = desk.middle();
     desk.press(middle);
+    desk.does(Event::MouseMoved(vec2(20.0, 0.0)));
     assert!(desk.does(Event::WindowFocused(false)).contains(&free));
     let start = desk.eye();
     desk.key(Key::W, true);
@@ -338,6 +343,7 @@ fn losing_the_window_or_the_panel_gives_the_mouse_back() {
     desk.button(middle, false);
 
     desk.press(middle);
+    desk.does(Event::MouseMoved(vec2(20.0, 0.0)));
     assert!(desk.editor.app().view().flying_speed().is_some());
     desk.editor.app_mut().close(Panel::Viewport);
     desk.last = desk.editor.frame(Vec::new());
