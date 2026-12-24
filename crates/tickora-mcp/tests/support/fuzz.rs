@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -18,7 +19,8 @@ const METHODS: [&str; 8] = [
     "",
 ];
 
-const PATHS: [&str; 18] = [
+const PATHS: [&str; 19] = [
+    "game",
     "good.tkil",
     "good.json",
     "bent.tkil",
@@ -50,6 +52,56 @@ const TEXTS: [&str; 10] = [
     "\u{0}\u{7f}\u{feff}",
     "\u{1f3ae}\u{202e}",
     "{\"type\":\"spawn\"}",
+];
+
+const LEVELS: [&str; 5] = [
+    "levels/good.level.json",
+    "levels/good.level.json",
+    "levels/good.level.json",
+    "levels/main.level.json",
+    "../levels/good.level.json",
+];
+
+const KINDS: [&str; 8] = [
+    "mesh",
+    "point_light",
+    "spot_light",
+    "area",
+    "start",
+    "tiles",
+    "prefab",
+    "world",
+];
+
+const IDS: [&str; 4] = ["mesh-aaaa", "point_light-bbbb", "start-cccc", "mesh-gone"];
+
+const SETTINGS: [&str; 6] = [
+    "intensity",
+    "color",
+    "scale",
+    "fog_density",
+    "fog_end",
+    "mesh",
+];
+
+const GOOD_LEVEL: &str = r#"{"format": "tickora-level 0", "name": "Good", "objects": [
+  {"id": "mesh-aaaa", "kind": "mesh", "at": [0, 0, 0], "set": {"mesh": "a.glb"}},
+  {"id": "point_light-bbbb", "kind": "point_light", "folder": "Lights", "at": [9, 9, 9]},
+  {"id": "start-cccc", "kind": "start", "at": [0, 0, 0]}]}"#;
+const GOOD_PROJECT: &str = r#"{"format": "tickora-project 0", "name": "Good"}"#;
+
+const EDITING_TOOLS: [&str; 11] = [
+    "tickora_open_project",
+    "tickora_list_objects",
+    "tickora_describe_kind",
+    "tickora_place_object",
+    "tickora_set_object",
+    "tickora_set_level",
+    "tickora_delete_object",
+    "tickora_undo",
+    "tickora_redo",
+    "tickora_save_project",
+    "tickora_level_picture",
 ];
 
 const SHORT_RUN: u32 = 40;
@@ -93,6 +145,22 @@ fn junk(rng: &mut Rng, depth: u32) -> Value {
     }
 }
 
+fn settings(rng: &mut Rng) -> Value {
+    let mut map = Map::new();
+    for _ in 0..rng.below(3) {
+        let name = *pick(rng, &SETTINGS);
+        let value = match rng.below(5) {
+            0 => junk(rng, 2),
+            1 => Value::Null,
+            _ if name == "color" => json!([1, rng.below(3), 0.5]),
+            _ if name == "mesh" => json!("meshes/new.glb"),
+            _ => json!(1),
+        };
+        map.insert(name.to_string(), value);
+    }
+    Value::Object(map)
+}
+
 fn fitting(rng: &mut Rng, key: &str, schema: &Value) -> Value {
     if rng.chance(1, 12) {
         return junk(rng, 3);
@@ -101,6 +169,11 @@ fn fitting(rng: &mut Rng, key: &str, schema: &Value) -> Value {
         "path" | "sheet" => return json!(pick(rng, &PATHS)),
         "ticks" | "from" | "to" | "tick" => return json!(rng.below(SHORT_RUN)),
         "scenario" => return scenario(rng),
+        "level" => return json!(pick(rng, &LEVELS)),
+        "kind" => return json!(pick(rng, &KINDS)),
+        "id" => return json!(pick(rng, &IDS)),
+        "set" => return settings(rng),
+        "at" | "turn" => return json!([rng.below(500), rng.below(500), 0.5]),
         "camera" => return json!(pick(rng, &TEXTS)),
         _ => {}
     }
@@ -183,7 +256,10 @@ fn scenario(rng: &mut Rng) -> Value {
 fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
     let tool = pick(rng, tools);
     let name = tool["name"].as_str().unwrap().to_string();
-    let arguments = arguments(rng, &tool["inputSchema"]);
+    let mut arguments = arguments(rng, &tool["inputSchema"]);
+    if name == "tickora_open_project" && rng.chance(1, 2) {
+        arguments = json!({ "path": "game", "discard": true });
+    }
     let mut params = json!({ "name": name, "arguments": arguments });
     if rng.chance(1, 2) {
         params["_meta"] = modern_meta();
@@ -274,7 +350,23 @@ fn check_shape(reply: &Value) -> Result<(), String> {
     Ok(())
 }
 
+fn write_project(rng: &mut Rng, folder: &Path) {
+    let game = folder.join("game");
+    fs::create_dir_all(game.join("levels")).unwrap();
+    for (file, good) in [
+        ("tickora.json", GOOD_PROJECT),
+        ("levels/good.level.json", GOOD_LEVEL),
+    ] {
+        let mut bytes = good.as_bytes().to_vec();
+        if rng.chance(1, 5) {
+            bend(rng, &mut bytes);
+        }
+        fs::write(game.join(file), bytes).unwrap();
+    }
+}
+
 fn write_bent(rng: &mut Rng, folder: &Path) {
+    write_project(rng, folder);
     for (good, bent) in [
         ("kept/good.tkil", "bent.tkil"),
         ("kept/good.txt", "bent.txt"),
@@ -312,9 +404,20 @@ pub fn server_survives(binary: &str, args: &[&str], name: &str, seed: u64, cases
 
     let mut rng = Rng::from_seed(seed);
     let (mut answered, mut accepted) = (0, 0);
+    let mut worked = BTreeSet::new();
     for case in 0..cases {
         if case % 25 == 0 {
             write_bent(&mut rng, &folder.path());
+            let game = json!({ "path": "game", "discard": true });
+            client.extend_time_limit();
+            client.call(era, "tickora_open_project", game);
+            let start = json!({ "kind": "start", "at": [0, 0, 0] });
+            for _ in 0..3 {
+                client.call(era, "tickora_place_object", start.clone());
+            }
+            for _ in 0..2 {
+                client.call(era, "tickora_undo", json!({}));
+            }
         }
         let (line, tool) = match rng.below(10) {
             0 => (noise(&mut rng), None),
@@ -354,6 +457,7 @@ pub fn server_survives(binary: &str, args: &[&str], name: &str, seed: u64, cases
         if let Some(tool) = tool {
             if first["result"]["isError"] == false {
                 accepted += 1;
+                worked.insert(tool.clone());
                 validate_result(&schemas, &tool, &first["result"]).unwrap_or_else(|e| fail(e));
             } else if first["result"]["isError"] != true {
                 fail(format!("{first} is not a tool result"));
@@ -368,6 +472,14 @@ pub fn server_survives(binary: &str, args: &[&str], name: &str, seed: u64, cases
     assert!(
         answered > cases / 2 && accepted > cases / 20,
         "{answered} answered, {accepted} accepted"
+    );
+    let never: Vec<&str> = EDITING_TOOLS
+        .into_iter()
+        .filter(|tool| !worked.contains(*tool))
+        .collect();
+    assert!(
+        offset > 0 || never.is_empty(),
+        "{name} seed {seed}: {never:?} never worked"
     );
     folder.assert_nothing_escaped();
 }

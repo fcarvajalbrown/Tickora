@@ -39,7 +39,7 @@ fn malformed_messages_and_arguments_neither_crash_nor_hang_the_arena() {
 
 #[test]
 fn malformed_messages_and_arguments_neither_crash_nor_hang_the_lighting_room() {
-    fuzz::server_survives(SERVER, &["--host", "lighting"], "lighting", 4, 500);
+    fuzz::server_survives(SERVER, &["--host", "lighting"], "lighting", 4, 1_000);
 }
 
 #[test]
@@ -69,6 +69,14 @@ fn every_file_argument_is_kept_inside_the_working_directory() {
         ("tickora_save_log", json!({ "path": "../a.tkil" })),
         ("tickora_load_session", json!({ "path": "../a.tkil" })),
         ("tickora_export_scenario", json!({ "path": "../a.json" })),
+        (
+            "tickora_open_project",
+            json!({ "path": "..", "create": "A" }),
+        ),
+        (
+            "tickora_open_project",
+            json!({ "path": absolute("a"), "create": "A" }),
+        ),
     ] {
         let result = client.call(era, tool, arguments.clone());
         assert_eq!(result["isError"], true, "{tool} {arguments}");

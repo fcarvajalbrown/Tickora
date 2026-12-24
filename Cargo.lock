@@ -1918,8 +1918,11 @@ version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tickora-assets",
  "tickora-audio",
  "tickora-core",
+ "tickora-level",
+ "tickora-project",
  "tickora-render",
  "winresource",
 ]

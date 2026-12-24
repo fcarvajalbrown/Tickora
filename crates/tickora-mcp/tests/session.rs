@@ -258,7 +258,7 @@ fn reset_returns_to_a_fresh_run() {
 }
 
 #[test]
-fn tools_list_exposes_the_twelve_tools_with_object_schemas() {
+fn tools_list_exposes_every_tool_with_object_schemas() {
     let mut script = Script::new(Era::Modern);
     script.request("tools/list", json!({}));
     let replies = script.run(0);
@@ -281,6 +281,17 @@ fn tools_list_exposes_the_twelve_tools_with_object_schemas() {
             "tickora_save_log",
             "tickora_load_session",
             "tickora_export_scenario",
+            "tickora_open_project",
+            "tickora_list_objects",
+            "tickora_describe_kind",
+            "tickora_place_object",
+            "tickora_set_object",
+            "tickora_set_level",
+            "tickora_delete_object",
+            "tickora_undo",
+            "tickora_redo",
+            "tickora_save_project",
+            "tickora_level_picture",
         ]
     );
     for tool in tools {

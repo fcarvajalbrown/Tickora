@@ -1,7 +1,9 @@
 pub mod base64;
 pub mod cli;
 pub mod demo;
+pub mod desk;
 pub mod doctor;
+pub mod editing;
 pub mod game;
 pub mod hearing;
 pub mod host;

@@ -9,14 +9,14 @@ use crate::host::Host;
 use crate::jsonrpc::RpcError;
 use crate::registry::Registry;
 use crate::session::Session;
-use crate::{base64, hearing, paths, saved, scenario, schemas, shot};
+use crate::{base64, editing, hearing, paths, saved, scenario, schemas, shot};
 
 pub const MAX_STEP_TICKS: u64 = 100_000;
 pub const DEFAULT_QUERY_LIMIT: u64 = 100;
 
 const SCENARIO_FORMAT: &str = "optional inputs as [{at, inputs}] applied in the step from tick at to at + 1, run_to, and expect: a list of {at} plus one check, which is state_hash or replay_hash (decimal string), entities (count), component with count, query (component names) with count, or entity {index, generation} with field \"component.field\" and value, or audio [from, to] (ticks, to <= at) with one of hash (decimal string), channel \"left\" or \"right\" plus peak_dbfs or rms_dbfs as {min, max}, voices (count), clipped (count), loudness_lufs as {min, max} (integrated, null for a range too quiet or short to gate), onsets (count of transients) or sound (a sound name) with starts (count of its voice starts). Counts and int values take {eq} or {min, max}; bool and text take {eq}; fx takes {raw} (Q32.32 decimal string), {raw_min, raw_max} or {approx, tol}. A failed assertion returns passed false, not a tool error.";
 
-type Args = Map<String, Value>;
+pub type Args = Map<String, Value>;
 
 pub fn definitions(session: &Session, output_schemas: bool) -> Value {
     let mut tools = described(session);
@@ -42,7 +42,7 @@ fn described(session: &Session) -> Value {
         "type": ["integer", "string"],
         "description": "Unsigned 64-bit seed, as an integer or a decimal string for values above 2^53.",
     });
-    json!([
+    let mut tools = vec![
         tool(
             "tickora_step",
             "Advance the simulation. The inputs are applied on the first stepped tick only, then the remaining ticks run with no input. Returns the tick and the hashes after the last tick.",
@@ -147,7 +147,9 @@ fn described(session: &Session) -> Value {
             json!({ "path": { "type": "string" }, "name": { "type": "string" } }),
             &["path"],
         ),
-    ])
+    ];
+    tools.extend(editing::definitions());
+    Value::Array(tools)
 }
 
 pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value, RpcError> {
@@ -175,7 +177,8 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
         "tickora_save_log" => save_log(session, args).map(plain),
         "tickora_load_session" => load_session(session, args).map(plain),
         "tickora_export_scenario" => export_scenario(session, args).map(plain),
-        _ => return Err(RpcError::invalid_params(format!("unknown tool {name}"))),
+        _ => editing::call(session.desk_mut(), name, args)
+            .ok_or_else(|| RpcError::invalid_params(format!("unknown tool {name}")))?,
     };
     Ok(match outcome {
         Ok((structured, image)) => {
@@ -194,7 +197,7 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
     })
 }
 
-fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
+pub(crate) fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> Value {
     json!({
         "name": name,
         "description": description,
@@ -207,20 +210,23 @@ fn tool(name: &str, description: &str, properties: Value, required: &[&str]) -> 
     })
 }
 
-fn only(args: &Args, allowed: &[&str]) -> Result<(), String> {
+pub(crate) fn only(args: &Args, allowed: &[&str]) -> Result<(), String> {
     match args.keys().find(|key| !allowed.contains(&key.as_str())) {
         Some(key) => Err(format!("unexpected argument {key:?}")),
         None => Ok(()),
     }
 }
 
-fn typed<T: for<'de> Deserialize<'de>>(args: &Args, key: &str) -> Result<Option<T>, String> {
+pub(crate) fn typed<T: for<'de> Deserialize<'de>>(
+    args: &Args,
+    key: &str,
+) -> Result<Option<T>, String> {
     args.get(key)
         .map(|value| T::deserialize(value).map_err(|e| format!("argument {key:?}: {e}")))
         .transpose()
 }
 
-fn required<T: for<'de> Deserialize<'de>>(args: &Args, key: &str) -> Result<T, String> {
+pub(crate) fn required<T: for<'de> Deserialize<'de>>(args: &Args, key: &str) -> Result<T, String> {
     typed(args, key)?.ok_or_else(|| format!("missing argument {key:?}"))
 }
 
@@ -369,32 +375,24 @@ fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), St
     if let Some(target) = &target {
         saved::write(target, &png)?;
     }
-    let mut structured = json!({
-        "tick": host.tick(),
-        "state_hash": host.state_hash().to_string(),
-        "width": capture.image.width,
-        "height": capture.image.height,
-        "pixel_hash": capture.image.pixel_hash().to_string(),
-        "camera": capture.camera.to_string(),
-        "view_mode": shot.view_mode.name(),
-        "show_grid": shot.show_grid,
-        "off_screen": capture.off_screen,
-        "adapter": capture.adapter,
-        "bucket": capture.bucket,
-    });
-    if let Some(Value::Object(details)) = capture.details {
-        for (key, value) in details {
-            structured[key] = value;
-        }
-    }
+    let mut structured = capture.describe(&shot);
+    structured["tick"] = json!(host.tick());
+    structured["state_hash"] = json!(host.state_hash().to_string());
+    structured["show_grid"] = json!(shot.show_grid);
     if let Some(path) = path {
         structured["path"] = json!(path);
     }
-    let image = json!({ "type": "image", "data": base64::encode(&png), "mimeType": "image/png" });
-    Ok((structured, Some(image)))
+    Ok((structured, Some(image_block(&png))))
 }
 
-fn output_file(args: &Args, key: &str) -> Result<(Option<String>, Option<PathBuf>), String> {
+pub(crate) fn image_block(png: &[u8]) -> Value {
+    json!({ "type": "image", "data": base64::encode(png), "mimeType": "image/png" })
+}
+
+pub(crate) fn output_file(
+    args: &Args,
+    key: &str,
+) -> Result<(Option<String>, Option<PathBuf>), String> {
     let path: Option<String> = typed(args, key)?;
     let target = path.as_deref().map(paths::file).transpose()?;
     Ok((path, target))
@@ -468,10 +466,7 @@ fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String
     if let (Value::Object(into), Value::Object(described)) = (&mut structured, heard.to_json()) {
         into.extend(described);
     }
-    let image = png.map(
-        |png| json!({ "type": "image", "data": base64::encode(&png), "mimeType": "image/png" }),
-    );
-    Ok((structured, image))
+    Ok((structured, png.map(|png| image_block(&png))))
 }
 
 fn save_log(session: &Session, args: &Args) -> Result<Value, String> {
