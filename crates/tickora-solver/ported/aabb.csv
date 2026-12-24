@@ -1,6 +1,6 @@
 function,c_function,test,status
-aabb::clip_slab,,,unchecked
-aabb::enlarge_aabb,b3EnlargeAABB,,unchecked
-aabb::farthest_point_on_aabb,b3FarthestPointOnAABB,,unchecked
-aabb::perimeter,b3Perimeter,,unchecked
-aabb::ray_cast_aabb,b3RayCastAABB,,unchecked
+aabb::clip_slab,,,retyped
+aabb::enlarge_aabb,b3EnlargeAABB,tests/tree.rs,same
+aabb::farthest_point_on_aabb,b3FarthestPointOnAABB,tests/tree.rs,same
+aabb::perimeter,b3Perimeter,tests/tree.rs,retyped
+aabb::ray_cast_aabb,b3RayCastAABB,tests/tree.rs,retyped
