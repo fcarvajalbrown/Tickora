@@ -6,6 +6,7 @@ use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LIFT, Start, Tile, WEAK_ROOF};
+use crate::hands::smooth_normals;
 use crate::shared;
 
 const DEBRIS_CM: f64 = 900.0;
@@ -18,6 +19,8 @@ const HUNG_SIGNS: [(i32, i32, f64, Notice); 2] =
 const HUNG_MIDDLE_CM: f64 = 205.5;
 const PLAQUE_CM: [f64; 2] = [60.0, 25.0];
 const PLAQUES: usize = 4;
+const SACK_CM: [f64; 2] = [90.0, 130.0];
+const SACK_TOP_CM: f64 = 192.0;
 const CHALK_SUNK_CM: f64 = 0.6;
 const CHALK_STEP_CM: f64 = 10.5;
 const CHALK_ARROW_CM: f64 = 15.0;
@@ -147,7 +150,7 @@ impl Kit {
             .into_iter()
             .map(|(name, bytes)| {
                 let mesh = normals.mesh(&format!("dress_{name}"), bytes);
-                (name, sawn(&mesh))
+                (name, draped(&sawn(&mesh)))
             })
             .collect();
         for name in ALCOVES {
@@ -169,6 +172,22 @@ fn sawn(mesh: &Arc<Mesh>) -> Arc<Mesh> {
         if primitive.material == "plank" {
             primitive.material = "cutwood".to_string();
             primitive.uvs.iter_mut().for_each(|uv| uv.swap(0, 1));
+        }
+    }
+    Arc::new(mesh)
+}
+
+fn draped(mesh: &Arc<Mesh>) -> Arc<Mesh> {
+    let mut mesh = Mesh::clone(mesh);
+    for primitive in &mut mesh.primitives {
+        if primitive.material == "sacking" {
+            smooth_normals(&primitive.positions, &mut primitive.normals);
+            for (uv, p) in primitive.uvs.iter_mut().zip(&primitive.positions) {
+                *uv = [
+                    (f64::from(p[1]) / SACK_CM[0]) as f32,
+                    ((SACK_TOP_CM - f64::from(p[2])) / SACK_CM[1]) as f32,
+                ];
+            }
         }
     }
     Arc::new(mesh)
@@ -226,11 +245,11 @@ pub(super) fn load(normals: &Normals, gallery: &Gallery) -> Dressing {
 
 pub(super) fn textures() -> [(String, Arc<Image>); 4] {
     let plaques = include_bytes!("../../../../assets/gen/mine/textures/plaque.png");
-    let cloth = include_bytes!("../../../../assets/gen/mine/textures/wrap.png");
+    let cloth = include_bytes!("../../../../assets/gen/mine/textures/sacking.png");
     let gravel = include_bytes!("../../../../assets/gen/mine/textures/gravel.png");
     [
         ("plaque".to_string(), shared::png("plaques", plaques)),
-        ("sacking".to_string(), load_texture("wrap", cloth)),
+        ("sacking".to_string(), shared::png("sacking", cloth)),
         ("wet".to_string(), load_texture("gravel", gravel)),
         ("water".to_string(), load_texture("gravel", gravel)),
     ]

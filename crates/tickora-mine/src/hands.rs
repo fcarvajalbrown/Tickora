@@ -303,7 +303,7 @@ fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     Arc::new(mesh)
 }
 
-fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
+pub(crate) fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
     let key = |p: [f32; 3]| p.map(|v| (v * 1_000.0).round() as i64);
     let mut shared: BTreeMap<[i64; 3], Vec<[f32; 3]>> = BTreeMap::new();
     for (&position, &normal) in positions.iter().zip(normals.iter()) {

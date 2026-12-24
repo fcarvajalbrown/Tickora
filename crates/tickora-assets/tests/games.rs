@@ -15,16 +15,13 @@ use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 4] = ["gravel", "timber", "water", "wet"];
 const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-const RENAMED_TEXTURES: [(&str, &str); 4] = [
-    ("culm", "coal"),
-    ("sacking", "wrap"),
-    ("water", "gravel"),
-    ("wet", "gravel"),
-];
+const RENAMED_TEXTURES: [(&str, &str); 3] =
+    [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const SLOPED_COPY: &str = "_mouth";
 const REDRESSED: [&str; 3] = ["dress_", "gallery_", "vault_"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
+const DRAPED: &str = "dress_sacking";
 const UV_ROUNDING: f32 = 1e-4;
 
 fn folder(name: &str) -> PathBuf {
@@ -214,6 +211,15 @@ fn same_but_for_its_lettering(blank: &Mesh, drawn: &Mesh) {
     }
 }
 
+fn same_but_for_its_folds(flat: &Mesh, drawn: &Mesh) {
+    assert_eq!(flat.primitives.len(), drawn.primitives.len());
+    for (flat, drawn) in flat.primitives.iter().zip(&drawn.primitives) {
+        assert_eq!(flat.material, drawn.material);
+        assert!(flat.indices == drawn.indices);
+        assert!(flat.positions == drawn.positions);
+    }
+}
+
 fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set: &AssetSet) {
     let turned = TURNED.contains(&(own.material.as_str(), embedded.material.as_str()));
     assert!(turned || own.material == embedded.material, "{name}");
@@ -258,6 +264,11 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
         if mesh.name.starts_with(LETTERED) {
             same_but_for_its_lettering(set.mesh(LETTERED).unwrap(), mesh);
             seen.insert(LETTERED);
+            continue;
+        }
+        if mesh.name.starts_with(DRAPED) {
+            same_but_for_its_folds(set.mesh(&mesh.name).unwrap(), mesh);
+            seen.insert(mesh.name.as_str());
             continue;
         }
         if let Ok(own) = surface.mesh(&mesh.name) {

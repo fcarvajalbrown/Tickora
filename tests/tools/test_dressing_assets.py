@@ -15,6 +15,7 @@ import gallery
 import lettering
 import parts
 import plaques
+import sacking
 
 SPEC = ROOT / "specs" / "mine" / "dressing"
 ON_WALLS = ("brace", "planks", "rubble", "pipe", "log_pile", "coal_face", "barricade", "sacking", "shovel")
@@ -47,9 +48,14 @@ class DressingAssetsTest(unittest.TestCase):
             self.assertEqual(image.size, (spec["row_size"][0], spec["row_size"][1] * len(spec["plaques"])))
             self.assertTrue(np.array_equal(np.asarray(image.convert("RGB")), np.asarray(painted.convert("RGB"))))
 
-    def test_the_plaque_sheet_is_listed_with_the_other_textures(self):
+    def test_the_sacking_is_what_the_tool_paints(self):
+        spec = json.loads((SPEC / "sacking.json").read_text(encoding="utf-8"))
+        with Image.open(ROOT / spec["out"]) as image:
+            self.assertTrue(np.array_equal(np.asarray(image.convert("RGB")), np.asarray(sacking.cloth(spec).convert("RGB"))))
+
+    def test_the_painted_textures_are_listed_with_the_others(self):
         table = json.loads((ROOT / "assets/gen/mine/textures/materials.json").read_text(encoding="utf-8"))
-        self.assertIn("plaque", table)
+        self.assertLessEqual({"plaque", "sacking"}, set(table))
 
     def test_every_letter_stays_in_its_cell(self):
         spec = json.loads((SPEC / "plaques.json").read_text(encoding="utf-8"))

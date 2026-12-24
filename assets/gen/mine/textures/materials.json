@@ -70,6 +70,9 @@
   "alpha": false,
   "tile_m": 1.0
  },
+ "sacking": {
+  "alpha": false
+ },
  "slate": {
   "alpha": false,
   "tile_m": 0.7

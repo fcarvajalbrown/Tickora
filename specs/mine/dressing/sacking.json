@@ -1,0 +1,10 @@
+{
+ "out": "assets/gen/mine/textures/sacking.png",
+ "seed": 21,
+ "size": [256, 256],
+ "yarns": [92, 104],
+ "colours": 32,
+ "jute": [104, 93, 74],
+ "coal": [30, 27, 25],
+ "damp": [52, 45, 36]
+}

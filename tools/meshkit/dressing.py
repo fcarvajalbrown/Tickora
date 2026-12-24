@@ -226,23 +226,63 @@ CABLES = {
 }
 
 
+def strung(nails, y):
+    for (y0, z0), (y1, z1) in zip(nails, nails[1:]):
+        if y <= y1:
+            share = (y - y0) / (y1 - y0)
+            return z0 + (z1 - z0) * share - 0.16 * (y1 - y0) * 4.0 * share * (1.0 - share)
+    return nails[-1][1]
+
+
+def sack(kit, rng, nails, length, columns, rows, torn):
+    left, right = nails[0][0], nails[-1][0]
+    shares = [(k + (rng.uniform(-0.3, 0.3) if 0 < k < columns else 0.0)) / columns for k in range(columns + 1)]
+    for y, _ in nails[1:-1]:
+        held = (y - left) / (right - left)
+        shares[min(range(1, columns), key=lambda k: abs(shares[k] - held))] = held
+    folds = [rng.uniform(0.55, 1.0) * (1 if k % 2 else -1) for k in range(columns + 1)]
+    lean = rng.uniform(-0.05, 0.05)
+    hem = [rng.uniform(-0.07, 0.07) for _ in shares]
+    front = []
+    for k, share in enumerate(shares):
+        line = []
+        top = strung(nails, left + (right - left) * share)
+        for j in range(rows + 1):
+            down = j / rows
+            gather = 1.0 - 0.14 * math.sin(math.pi * down) - 0.05 * down
+            y = left + (right - left) * (0.5 + (share - 0.5) * gather) + lean * down
+            depth = 0.3 + 0.032 * folds[k] * (0.3 + 0.7 * down) + rng.uniform(-0.006, 0.006)
+            if abs(y) > 0.17:
+                depth -= 0.05 * (0.4 + math.sin(math.pi * down)) * (1.0 - folds[k])
+            line.append((min(depth, REACH - 0.012), y, top - length * down + hem[k] * down * down))
+        front.append(line)
+    faces = []
+    for k in range(columns):
+        for j in range(rows):
+            a, b, c, d = (k, j), (k + 1, j), (k + 1, j + 1), (k, j + 1)
+            halves = [(a, b, d), (b, c, d)] if (k + j) % 2 else [(a, b, c), (a, c, d)]
+            faces += [half for half in halves if not ((k, "left") in torn and j == rows - 1 and c in half)]
+    edges = {(face[i], face[(i + 1) % 3]) for face in faces for i in range(3)}
+    rim = {corner for edge in edges if edge[::-1] not in edges for corner in edge}
+
+    def at(corner, behind):
+        x, y, z = front[corner[0]][corner[1]]
+        return surface.turned((x - (0.012 if behind and corner not in rim else 0.0), y, z))
+
+    sheet = [[at(corner, False) for corner in face] for face in faces]
+    sheet += [[at(corner, True) for corner in face[::-1]] for face in faces]
+    kit.mesh.add("sacking", surface.oriented(np.array(sheet)))
+    for _ in range(max(3, columns // 2)):
+        k = rng.randrange(columns)
+        x, y, z = front[k][rows]
+        end = (x + rng.uniform(-0.01, 0.01), y + rng.uniform(-0.02, 0.02), z - rng.uniform(0.05, 0.13))
+        kit.rod("sacking", [(x - 0.004, y, z + 0.02), end], 0.003, 3)
+
+
 def sacking(kit, part):
     rng = random.Random(part["seed"])
-    for y0, y1, low in part["strips"]:
-        columns = 8
-        phase = rng.uniform(0.0, 3.0)
-        rings = []
-        for step, z in enumerate((1.9, 1.3, low)):
-            front, back = [], []
-            for k in range(columns):
-                share = k / (columns - 1)
-                y = y0 + (y1 - y0) * (0.5 + (share - 0.5) * (0.86, 0.96, 1.0)[step])
-                x = 0.255 + 0.045 * math.sin(phase + share * 13.0) + 0.018 * step
-                droop = rng.uniform(-0.09, 0.09) if step == 2 else rng.uniform(-0.02, 0.02)
-                front.append(surface.turned((x, y, z + droop)))
-                back.append(surface.turned((x - 0.012, y, z + droop)))
-            rings.append(front + back[::-1])
-        objects.loft(kit.mesh, "sacking", rings)
+    for cloth in part["cloths"]:
+        sack(kit, rng, cloth["nails"], cloth["length"], cloth["columns"], cloth["rows"], {(k, "left") for k in cloth["torn"]})
     kit.rod("timber", [(0.27, -0.88, 1.9), (0.27, 0.88, 1.91)], 0.022, 4)
 
 
