@@ -145,6 +145,38 @@ class ImportTest(unittest.TestCase):
             self.assertEqual(table.read_text(encoding="utf-8"), "function,c_function,test,status\na,b3A,,same\nb,,,unchecked\n")
 
 
+class TableTest(unittest.TestCase):
+    def check(self, rows, tests="fn all() { near(a.speed()); }\n"):
+        with tempfile.TemporaryDirectory() as folder:
+            crate = Path(folder)
+            for name in ("src", "tests", "ported"):
+                (crate / name).mkdir()
+            (crate / "src" / "distance.rs").write_text("pub fn near() {}\nfn far() {}\nimpl Body { pub fn speed() {} }\n", encoding="utf-8")
+            (crate / "tests" / "all.rs").write_text(tests, encoding="utf-8")
+            port_box3d.merge_table(crate / "ported" / "distance.csv", rows)
+            return port_box3d.check_tables(crate)
+
+    def test_a_complete_table_has_no_problems(self):
+        rows = [["distance::near", "b3Near", "tests/all.rs", "same"], ["distance::far", "", "", "retyped"], ["distance::Body::speed", "", "tests/all.rs", "rewritten"]]
+        self.assertEqual(self.check(rows), [])
+
+    def test_missing_wrong_and_forgotten_entries_are_named(self):
+        rows = [["distance::near", "b3Near", "", "same"], ["distance::far", "", "tests/all.rs", "done"], ["distance::gone", "", "", "same"]]
+        self.assertEqual(
+            sorted(self.check(rows)),
+            [
+                "distance::Body::speed: no row in distance.csv",
+                "distance::far: status 'done'",
+                "distance::far: tests/all.rs does not call it",
+                "distance::gone: in distance.csv but not in the code",
+                "distance::near: called in tests/all.rs, but its test is empty",
+            ],
+        )
+
+    def test_the_tables_of_the_solver_are_complete(self):
+        self.assertEqual(port_box3d.check_tables(ROOT / "crates" / "tickora-solver"), [])
+
+
 class FreezeTest(unittest.TestCase):
     def test_hash_ignores_line_endings_and_git(self):
         with tempfile.TemporaryDirectory() as folder:

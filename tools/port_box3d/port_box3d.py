@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RECORD = Path(__file__).resolve().parent / "sources.json"
 CSV_HEADER = ["function", "c_function", "test", "status"]
+STATUSES = ("unchecked", "same", "retyped", "rewritten")
 OPENERS = "([{"
 CLOSERS = ")]}"
 
@@ -414,6 +415,45 @@ def merge_table(path, rows):
         writer.writerows(known[name] for name in sorted(known))
 
 
+def read_table(path):
+    with path.open(encoding="utf-8", newline="") as handle:
+        return list(csv.reader(handle))[1:]
+
+
+def called_in(tests, function):
+    owner, _, name = function.split("::", 1)[1].rpartition("::")
+    if owner:
+        return {path for path, text in tests.items() if re.search(rf"(?:\.|\b{owner}::){name}\(", text)}
+    return {path for path, text in tests.items() if re.search(rf"(?<![\w.:]){name}\(|\.map\({name}\)", text) and not re.search(rf"\bfn {name}\(", text)}
+
+
+def check_tables(crate):
+    source = crate / "src"
+    expected = {}
+    for path in sorted(source.rglob("*.rs")):
+        relative = path.relative_to(source).with_suffix("")
+        names = {f"{relative.as_posix()}::{row[0]}" for row in list_functions(path.read_text(encoding="utf-8"), {})}
+        expected.setdefault(relative.parts[0], set()).update(names)
+    tests = {path.relative_to(crate).as_posix(): path.read_text(encoding="utf-8") for path in sorted((crate / "tests").glob("*.rs"))}
+    problems = []
+    for module, names in sorted(expected.items()):
+        table = crate / "ported" / f"{module}.csv"
+        rows = read_table(table) if table.exists() else []
+        listed = [row[0] for row in rows]
+        problems += [f"{name}: no row in {table.name}" for name in sorted(names - set(listed))]
+        problems += [f"{name}: in {table.name} but not in the code" for name in sorted(set(listed) - names)]
+        problems += [f"{name}: two rows in {table.name}" for name in sorted({name for name in listed if listed.count(name) > 1})]
+        for function, c_function, test, status in rows:
+            called = called_in(tests, function)
+            if status not in STATUSES:
+                problems.append(f"{function}: status {status!r}")
+            if test and test not in called:
+                problems.append(f"{function}: {test} does not call it")
+            if not test and called and function.count("::") == 1:
+                problems.append(f"{function}: called in {sorted(called)[0]}, but its test is empty")
+    return problems
+
+
 def tree_hash(directory):
     digest = hashlib.sha256()
     count = 0
@@ -471,6 +511,8 @@ def main(argv=None):
     command.add_argument("--out", type=Path, default=ROOT / "crates" / "tickora-solver" / "src")
     command.add_argument("--ported", type=Path, default=ROOT / "crates" / "tickora-solver" / "ported")
     command.add_argument("--force", action="store_true")
+    command = commands.add_parser("check", help="compare the ported tables with the functions and tests of the crate")
+    command.add_argument("--crate", type=Path, default=ROOT / "crates" / "tickora-solver")
     args = parser.parse_args(argv)
     try:
         if args.command == "hash":
@@ -479,6 +521,10 @@ def main(argv=None):
             freeze([("box3d-rust-0.4.1", args.box3d_rust), ("fixed3d", args.fixed3d)], args.reference)
         elif args.command == "verify":
             return 1 if verify(args.reference) else 0
+        elif args.command == "check":
+            problems = check_tables(args.crate)
+            print("\n".join([*problems, f"{len(problems)} problems"]))
+            return 1 if problems else 0
         else:
             import_modules(args.reference / "box3d-rust-0.4.1" / "src", args.reference / "fixed3d", args.out, args.ported, args.modules, args.force)
     except PortError as error:
