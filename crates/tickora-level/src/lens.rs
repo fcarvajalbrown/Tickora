@@ -26,7 +26,7 @@ impl Lens {
         }
     }
 
-    fn slopes(&self) -> [f64; 2] {
+    pub(crate) fn slopes(&self) -> [f64; 2] {
         let sideways = (self.camera.fov.to_radians() / 2.0).tan();
         [
             sideways,

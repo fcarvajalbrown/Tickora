@@ -34,7 +34,8 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 
 - `mesh` objects, found by their file through `AssetSet::mesh_in`, `point_light`, `spot_light` and the settings of the world.
 - The renderer draws at most 16 point lights and 16 spot lights, 4 of them with shadows. Lights that cannot reach the picture are left out, then the nearest are taken.
-- Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture.
+- Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture. `area` and `start` have no shape by design, so they give no warning; `tiles`, `prefab` and kinds that are not known do.
+- `Lens::from_outside` stands far enough away that every mesh, area and place is in the picture, whatever its shape and field of view.
 
 ## What is found
 

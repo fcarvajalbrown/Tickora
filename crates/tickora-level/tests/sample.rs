@@ -122,7 +122,16 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
     let level = sample();
     assert_eq!(level.write(), sample_text());
     assert_eq!(level.warnings(&KINDS), []);
-    assert_eq!(view(&level, &[]).warnings(), []);
+    let warnings: Vec<String> = view(&level, &[])
+        .warnings()
+        .iter()
+        .map(|warning| warning.to_string())
+        .collect();
+    let undrawn = [
+        "prefab-prf7: is not drawn yet",
+        "tiles-tls8: is not drawn yet",
+    ];
+    assert_eq!(warnings, undrawn);
     let kinds: BTreeSet<&str> = level.objects().map(|object| object.kind()).collect();
     assert_eq!(kinds.len(), KINDS.iter().count(), "{kinds:?}");
 }

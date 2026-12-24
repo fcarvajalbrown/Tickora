@@ -27,7 +27,7 @@ pub struct LevelView {
     warnings: Vec<Warning>,
 }
 
-enum Part {
+pub(crate) enum Part {
     Mesh(MeshInstance),
     Point(PointLight),
     Spot(SpotLight),
@@ -48,9 +48,12 @@ fn mesh(object: &Object, table: Table, assets: &AssetSet) -> Result<Part, String
     Ok(Part::Mesh(instance))
 }
 
-fn part(object: &Object, source: Source) -> Result<Part, String> {
+pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
     let Some(kind) = source.kinds.get(object.kind()) else {
-        return Ok(Part::Nothing);
+        return Err(format!(
+            "is not drawn: the kind {:?} is not known here",
+            object.kind()
+        ));
     };
     let table = Table {
         kind,
@@ -65,6 +68,7 @@ fn part(object: &Object, source: Source) -> Result<Part, String> {
         "spot_light" => objects::spot_light(object, table)
             .map(Part::Spot)
             .ok_or_else(|| unfit.to_string()),
+        "tiles" | "prefab" => Err("is not drawn yet".to_string()),
         _ => Ok(Part::Nothing),
     }
 }

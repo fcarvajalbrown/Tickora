@@ -3,6 +3,7 @@
 pub mod lens;
 mod lights;
 mod objects;
+mod outside;
 pub mod pick;
 mod ray;
 pub mod view;

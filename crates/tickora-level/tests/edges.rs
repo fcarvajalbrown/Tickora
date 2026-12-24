@@ -138,9 +138,13 @@ fn what_cannot_be_drawn_is_named_and_can_still_be_clicked() {
     let level = Level::read(&KINDS, text.as_bytes()).unwrap();
     let view = view(&level);
     let warnings: Vec<String> = view.warnings().iter().map(|w| w.to_string()).collect();
-    assert_eq!(warnings.len(), 1);
-    assert!(warnings[0].starts_with("mesh-lost: "), "{warnings:?}");
-    assert!(warnings[0].contains("meshes/lost.glb"), "{warnings:?}");
+    assert_eq!(warnings.len(), 2);
+    assert_eq!(
+        warnings[0],
+        "ghost-aaaa: is not drawn: the kind \"ghost\" is not known here"
+    );
+    assert!(warnings[1].starts_with("mesh-lost: "), "{warnings:?}");
+    assert!(warnings[1].contains("meshes/lost.glb"), "{warnings:?}");
     assert_eq!(view.marks().len(), 2);
     for mark in view.marks() {
         assert_eq!(view.object_at(mark.centre).as_ref(), Some(&mark.id));
