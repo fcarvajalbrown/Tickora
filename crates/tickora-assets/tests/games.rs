@@ -10,14 +10,15 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mcp::{demo, lighting};
 use tickora_mine::creature::{self, Body};
-use tickora_mine::{Command, Grid, Mine, look, objects, sounds};
+use tickora_mine::power::HOIST_TUNING;
+use tickora_mine::{Command, Grid, Mine, Tile, look, objects, sounds};
 use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 2] = ["gravel", "timber"];
 const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 1] = [("culm", "coal")];
 const SLOPED_COPY: &str = "_mouth";
-const REDRESSED: [&str; 2] = ["gallery_", "vault_"];
+const REDRESSED: [&str; 4] = ["gallery_", "vault_", "rubble_", "weak_roof"];
 const UV_ROUNDING: f32 = 1e-4;
 
 fn folder(name: &str) -> PathBuf {
@@ -103,6 +104,19 @@ fn played(steps: &[(u32, Vec<Command>)]) -> Runner<Mine> {
     runner
 }
 
+fn scenes_everywhere(mine: &Mine) -> Vec<Scene3> {
+    let grid = mine.grid();
+    let mut scenes = Vec::new();
+    for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+        for heading in 0..4 {
+            let at = (open.row.into(), open.column.into());
+            let eye = look::eye_at(grid, at, f64::from(heading) * 90.0, 0.0);
+            scenes.push(look::scene3(mine, 0, eye));
+        }
+    }
+    scenes
+}
+
 fn mine_scenes() -> Vec<Scene3> {
     let walk = |forward| Command::Move { forward, right: 0 };
     let west = Command::Look {
@@ -121,15 +135,14 @@ fn mine_scenes() -> Vec<Scene3> {
         let mine = runner.sim();
         scenes.push(look::scene3(mine, runner.tick(), look::eye(mine)));
     }
+    let roofs: Vec<Tile> = Mine::new(7).roofs().map(|roof| roof.tile).collect();
+    let fallen = roofs
+        .into_iter()
+        .fold(Mine::new(7), |mine, tile| mine.with_fallen_roof(tile, 5))
+        .with_cage_after(HOIST_TUNING.travel_ticks);
+    scenes.extend(scenes_everywhere(&fallen));
     let mine = Mine::new(7);
-    let grid = mine.grid();
-    for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
-        for heading in 0..4 {
-            let at = (open.row.into(), open.column.into());
-            let eye = look::eye_at(grid, at, f64::from(heading) * 90.0, 0.0);
-            scenes.push(look::scene3(&mine, 0, eye));
-        }
-    }
+    scenes.extend(scenes_everywhere(&mine));
     let body = Body::of(&mine, 0, [0.0, 0.0, 170.0]);
     if let Some(scene) = scenes.last_mut() {
         creature::appear(scene, &body);

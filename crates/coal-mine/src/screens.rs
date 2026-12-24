@@ -552,14 +552,8 @@ pub fn clock(seconds: u64) -> String {
 pub fn ending(outcome: Outcome) -> (&'static str, &'static str) {
     match outcome {
         Outcome::Caught => ("IT FOUND YOU", "You did not leave the mine."),
-        Outcome::Crushed => (
-            "THE ROOF CAME DOWN",
-            "Cracked roof holds a walk. It does not hold a run.",
-        ),
-        Outcome::ShutOut => (
-            "THE WAY IN IS GONE",
-            "The bell called and you stayed up. The mine closed without you.",
-        ),
+        Outcome::Crushed => ("THE ROOF CAME DOWN", "Cracked roof does not hold a run."),
+        Outcome::ShutOut => ("THE WAY IN IS GONE", "The bell called and you stayed up."),
         Outcome::Escaped | Outcome::Playing => {
             ("YOU MADE IT OUT", "The lift took you up into the air.")
         }

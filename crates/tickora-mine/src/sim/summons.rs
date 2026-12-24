@@ -19,7 +19,7 @@ pub const SETTLE_WARNING_TICKS: u32 = 9_000;
 pub const GIVE_WAY_TICKS: u32 = 12_600;
 pub const SUMMONS: [(u32, Summons); 16] = [
     (OPENING_TICKS, Summons::Bell),
-    (OPENING_TICKS + 1 * OPENING_EVERY_TICKS, Summons::Bell),
+    (OPENING_TICKS + OPENING_EVERY_TICKS, Summons::Bell),
     (OPENING_TICKS + 2 * OPENING_EVERY_TICKS, Summons::Bell),
     (OPENING_TICKS + 3 * OPENING_EVERY_TICKS, Summons::Bell),
     (OPENING_TICKS + 4 * OPENING_EVERY_TICKS, Summons::Bell),

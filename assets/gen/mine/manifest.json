@@ -750,7 +750,7 @@
    ],
    "name": "lift_landing",
    "piece": "lift_landing",
-   "triangles": 318
+   "triangles": 298
   },
   "monster_arm": {
    "collision": "none",
