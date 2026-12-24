@@ -24,12 +24,14 @@ use tickora_solver::math_functions::{
     POS_ZERO, Pos, QUAT_IDENTITY, Quat, VEC3_AXIS_X, VEC3_AXIS_Y, VEC3_AXIS_Z, VEC3_ONE, VEC3_ZERO,
     Vec3, make_quat_from_axis_angle,
 };
-use tickora_solver::mesh::create_box_mesh;
+use tickora_solver::mesh::{self, create_box_mesh};
 use tickora_solver::real::Real;
 use tickora_solver::shape::{
     create_capsule_shape, create_hull_shape, create_mesh_shape, create_sphere_shape,
 };
-use tickora_solver::solver_set::{AWAKE_SET, DISABLED_SET, FIRST_SLEEPING_SET, STATIC_SET};
+use tickora_solver::solver_set::{
+    AWAKE_SET, DISABLED_SET, FIRST_SLEEPING_SET, STATIC_SET, try_sleep_island,
+};
 use tickora_solver::types::{BodyDef, BodyType, ShapeDef, SphericalJointDef, WorldDef};
 use tickora_solver::world::{self, World, world_get_contact_events};
 
@@ -657,8 +659,9 @@ fn small_moves_add_up_until_the_contact_is_built_again() {
 #[test]
 fn a_recycled_contact_gets_the_separation_of_a_new_one() {
     let turn = turned(VEC3_AXIS_Z, fix!(0.02));
-    let (mut kept, kept_cube) = settled(HALF, Real::ZERO, true);
-    let (mut fresh, fresh_cube) = settled(HALF, Real::ZERO, false);
+    let sunk = -fix!(0.01);
+    let (mut kept, kept_cube) = settled(HALF, sunk, true);
+    let (mut fresh, fresh_cube) = settled(HALF, sunk, false);
     let anchors = |world: &World| {
         let manifold = &only_contact(world).manifolds[0];
         manifold
@@ -668,7 +671,7 @@ fn a_recycled_contact_gets_the_separation_of_a_new_one() {
     let before = anchors(&kept);
     kept.contacts[0].manifolds[0].points[0].normal_velocity = -fix!(3.0);
     for (world, cube) in [(&mut kept, kept_cube), (&mut fresh, fresh_cube)] {
-        body_set_transform(world, cube, up(HALF + fix!(0.01)), turn);
+        body_set_transform(world, cube, up(HALF), turn);
         collide_only(world);
     }
     assert_eq!((recycled(&kept), recycled(&fresh)), (1, 0));
@@ -686,7 +689,7 @@ fn a_recycled_contact_gets_the_separation_of_a_new_one() {
     let point = &only_contact(&kept).manifolds[0].points[0];
     assert!(point.persisted);
     assert_eq!(point.normal_velocity, -fix!(3.0));
-    assert_near(point.base_separation, Real::ZERO, FEW_STEPS);
+    assert_near(point.base_separation, sunk, FEW_STEPS);
 
     collide_only(&mut kept);
     assert_eq!(separations(&kept), kept_gaps);
@@ -831,8 +834,8 @@ fn rolling_resistance_uses_the_larger_radius_and_a_quarter_of_a_box() {
     let mut world = still_world();
     let rough = surface(HALF, Real::ZERO, Real::ONE, 0);
     add_ball(&mut world, BodyType::Dynamic, POS_ZERO, HALF, &rough);
-    let apart = up(Real::ONE + fix!(0.05));
-    add_ball(&mut world, BodyType::Dynamic, apart, fix!(0.5), &rough);
+    let apart = up(fix!(0.8));
+    add_ball(&mut world, BodyType::Dynamic, apart, fix!(0.25), &rough);
     collide_only(&mut world);
     assert!(!touches(only_contact(&world)));
     assert_eq!(only_contact(&world).rolling_resistance, HALF);
@@ -859,12 +862,13 @@ fn moving_surfaces_turn_with_their_bodies() {
     body_set_transform(&mut world, lower.0, POS_ZERO, quarter);
     let above = up(fix!(0.99));
     let upper = belt(VEC3_AXIS_Z);
-    add_box(&mut world, BodyType::Dynamic, above, HALF_CUBE, &upper);
+    let (cube, _) = add_box(&mut world, BodyType::Dynamic, above, HALF_CUBE, &upper);
+    body_set_transform(&mut world, cube, above, quarter);
     collide_only(&mut world);
     let velocity = only_contact(&world).tangent_velocity;
-    assert_near(velocity.x, Real::ZERO, FEW_STEPS);
+    assert_near(velocity.x, -Real::ONE, FEW_STEPS);
     assert_near(velocity.y, Real::ZERO, FEW_STEPS);
-    assert_near(velocity.z, -fix!(2.0), FEW_STEPS);
+    assert_near(velocity.z, -Real::ONE, FEW_STEPS);
 }
 
 #[test]
@@ -954,6 +958,25 @@ fn shapes_of_a_pair_are_put_in_one_order() {
 }
 
 #[test]
+fn a_level_contact_tells_the_solver_how_many_faces_it_touches() {
+    let mut world = still_world();
+    let room = add_body(&mut world, BodyType::Static, POS_ZERO);
+    let half = Vec3::new(fix!(3.0), fix!(3.0), fix!(3.0));
+    let walls = mesh::create_hollow_box_mesh(VEC3_ZERO, half).unwrap();
+    create_mesh_shape(&mut world, room, &ShapeDef::default(), &walls, VEC3_ONE);
+    let cube = add_cube(&mut world, up(-fix!(2.5)));
+    let mut counts = Vec::new();
+    for x in [Real::ZERO, fix!(2.5), Real::ZERO] {
+        let place = at(x, -fix!(2.5), Real::ZERO);
+        body_set_transform(&mut world, cube, place, QUAT_IDENTITY);
+        collide_only(&mut world);
+        check_world(&world);
+        counts.push(only_contact(&world).manifold_count());
+    }
+    assert_eq!(counts, [1, 2, 1]);
+}
+
+#[test]
 fn contact_data_belongs_to_one_life_of_a_contact() {
     let mut world = still_world();
     let def = ShapeDef {
@@ -1037,6 +1060,7 @@ fn contacts_by_color(world: &World) -> Vec<usize> {
 fn colours_fill_from_the_front_for_loose_pairs_and_from_the_back_for_fixed_ones() {
     let (dynamic, overflow) = (DYNAMIC_COLOR_COUNT as usize, OVERFLOW_INDEX as usize);
     let count = overflow + 1;
+    assert_eq!((dynamic, count), (20, 24));
     let (loose, _) = hub_with_neighbours(BodyType::Dynamic, BodyType::Dynamic);
     let mut wanted = vec![0; count];
     wanted[..dynamic].fill(1);
@@ -1268,6 +1292,28 @@ fn an_island_that_lost_its_link_splits_before_it_sleeps() {
         (island.bodies.len(), island.contacts.len())
     });
     assert_eq!(sizes, [(3, 2), (2, 1)]);
+}
+
+#[test]
+fn a_group_with_a_lost_link_may_not_sleep_unless_it_is_alone() {
+    let mut world = still_world();
+    let pair = [0, 5].map(|x| add_cube(&mut world, up(Real::from_int(x))));
+    let link = pin(&mut world, pair[0], pair[1]);
+    destroy_joint(&mut world, link, false);
+    let island = world.bodies[slot(pair[0])].island_id;
+    assert_eq!(world.islands[island as usize].constraint_remove_count, 1);
+    try_sleep_island(&mut world, island);
+    assert_eq!(sets_of(&world, &pair), [AWAKE_SET; 2]);
+
+    let post = add_body(&mut world, BodyType::Static, POS_ZERO);
+    let alone = add_cube(&mut world, up(fix!(20.0)));
+    let link = pin(&mut world, post, alone);
+    destroy_joint(&mut world, link, false);
+    let island = world.bodies[slot(alone)].island_id;
+    assert_eq!(world.islands[island as usize].constraint_remove_count, 1);
+    try_sleep_island(&mut world, island);
+    assert!(!body_is_awake(&world, alone));
+    check_world(&world);
 }
 
 #[test]

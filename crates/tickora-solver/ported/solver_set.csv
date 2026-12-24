@@ -1,7 +1,7 @@
 function,c_function,test,status
 solver_set/mod::SolverSet::free_slot,,,same
 solver_set/mod::destroy_solver_set,b3DestroySolverSet,,same
-solver_set/sleep::try_sleep_island,b3TrySleepIsland,,rewritten
+solver_set/sleep::try_sleep_island,b3TrySleepIsland,tests/contact.rs,rewritten
 solver_set/transfer::merge_solver_sets,b3MergeSolverSets,,same
 solver_set/transfer::transfer_body,b3TransferBody,,rewritten
 solver_set/transfer::transfer_joint,b3TransferJoint,,rewritten
