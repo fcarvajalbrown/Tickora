@@ -12,7 +12,7 @@
 - UE4's layout, with our own modern design. Closer to UE5's style; never UE4's cartoon look.
 - Play works both inside the editor and in a separate window.
 - The agent's changes appear live, and one undo list covers person and agent.
-- Import of SketchUp files, as Unity does.
+- SketchUp models come in through an export step to glTF.
 
 ## Blueprints
 
@@ -80,7 +80,15 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 
 ## Shipping (1.0.0)
 
-- Finished games: an `.exe` plus pack files, encrypted against asset stealing. Details being decided.
+- Finished games: an `.exe` plus pack files, as in UE4. Encryption against asset stealing exists and is off unless a developer switches it on; it covers everything, with a new key per game.
 - Games and editor run on Windows and Linux, and games on Steam Deck.
 - People download a zip, unpack it and open the editor. Blueprint-only games need no Rust.
 - Goal: free code signing from [SignPath Foundation](https://signpath.org/apply). Its [published conditions](https://signpath.org/terms), as listed there: OSI-approved licence without commercial dual licensing for all components; no proprietary component; no malware; actively maintained; already released in the form to be signed; functionality described on the download page; only our own source built and signed; no tools that find or use security holes; no data sent without a privacy policy and a way to turn it off; uninstall instructions; multi-factor login for every member; author, reviewer and approver roles; a "Code signing policy" on the home page with their credit line; name and version set in every program; builds automated and traceable to the source; a person approves each release. They also want some known reputation.
+
+## Mods, files, templates, learning (1.0.0)
+
+- Mods as Frictional does them: the real editor for players, a mods folder, custom stories and Steam Workshop.
+- Dropped straight into the editor: glTF, FBX, `.blend`, OBJ; PNG, JPG, TGA, TIFF, WebP, BMP, HDR, EXR, PSD, KRA; WAV, OGG, MP3, FLAC, AIFF; TTF, OTF; CSV tables.
+- Video after 2.0.0.
+- New Project offers the horror starter and an empty room.
+- A website with a written guide, and a sample room per feature that is also an automatic test.
