@@ -272,3 +272,7 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **The itch.io cover and banner carry the game's title, not the engine's,** because the page would be the coal mine's.
 - **`fonttools` 4.69.1 (MIT) is a new tool dependency.** It turns the logo's letters into outlines, so the SVG files need no font. The engine does not use it.
 - **GitHub's description, topics and social preview are proposals** in `docs/brand/README.md`. Nothing was changed on GitHub.
+
+## Brand, for Felipe to decide
+
+- **Should the README say that agents help build Tickora?** The research in `docs/research/ai-backlash.md` recommends saying it, because being found out does more harm than saying it first. It speaks in your name and your rule is no AI credit in documents, so it was left out and nothing denies it. The proposed text: "Coding agents also help build Tickora: its code, the scripts that make its assets, and its documents, this one included. I decide what gets built. No AI model runs inside the engine or the demo, and the creature in the mine follows fixed rules." It goes in the README under "People and agents", and in the fact sheet.
