@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use egui::{Align, Atom, Button, Image, Layout, RichText, Ui, Vec2, vec2};
 
@@ -68,7 +68,7 @@ fn end_of(path: &str, letters: usize) -> String {
     format!("\u{2026}{end}")
 }
 
-fn line(ui: &mut Ui, project: &PathBuf) -> Option<Order> {
+fn line(ui: &mut Ui, project: &Path) -> Option<Order> {
     let look = look::of(ui.ctx());
     let path = project.display().to_string();
     let name = project.file_name();
@@ -83,7 +83,7 @@ fn line(ui: &mut Ui, project: &PathBuf) -> Option<Order> {
         let open = ui.add(open.min_size(vec2(width, look.sizes.row)));
         icons::name(ui, &open, &name);
         if open.on_hover_text(format!("Open {path}")).clicked() {
-            chosen = Some(Order::Open(project.clone()));
+            chosen = Some(Order::Open(project.to_path_buf()));
         }
         let forget = ui.add(Button::new(icons::text(
             icons::REMOVE,
@@ -92,7 +92,7 @@ fn line(ui: &mut Ui, project: &PathBuf) -> Option<Order> {
         icons::name(ui, &forget, &format!("Forget {name}"));
         let about = "Take it off this list; the project stays where it is";
         if forget.on_hover_text(about).clicked() {
-            chosen = Some(Order::Forget(project.clone()));
+            chosen = Some(Order::Forget(project.to_path_buf()));
         }
     });
     chosen
