@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 250" role="img">
+  <title>Tickora: a Rust engine for first-person horror games built with coding agents</title>
+  <g transform="translate(181 16) scale(.6)">
+    <g>{mark}</g>
+    <text x="304" y="213" font-family="Barlow Condensed ExtraBold" font-size="244" fill="{ink}">Tickora</text>
+  </g>
+  <text x="480" y="228" text-anchor="middle" font-family="Barlow Condensed Medium" font-size="33" fill="{quiet}">First-person horror games in Rust, built with coding agents</text>
+</svg>

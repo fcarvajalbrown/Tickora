@@ -1,0 +1,45 @@
+{
+ "folder": "assets/brand",
+ "mark": "assets/brand/tickora.svg",
+ "fonts": {
+  "Barlow Condensed ExtraBold": "assets/fonts/barlow-condensed/BarlowCondensed-ExtraBold.ttf",
+  "Barlow Condensed Medium": "assets/fonts/barlow-condensed/BarlowCondensed-Medium.ttf",
+  "Special Elite": "assets/fonts/special-elite/SpecialElite-Regular.ttf"
+ },
+ "palette": {"Canary": "#FFD21F", "Coal": "#1C1B1A", "Beak": "#E8401C", "Wing": "#C98500", "Lamp white": "#F5F1E6", "Dust": "#6B655A", "Haze": "#B9B2A2"},
+ "themes": {
+  "light": {"ink": "#1C1B1A", "quiet": "#6B655A"},
+  "dark": {"ink": "#F5F1E6", "quiet": "#B9B2A2"},
+  "black": {"ink": "#000000", "quiet": "#000000"},
+  "white": {"ink": "#FFFFFF", "quiet": "#FFFFFF"}
+ },
+ "builds": [
+  {"source": "src/lockup-horizontal.svg", "theme": "light", "svg": "logo/horizontal-light.svg", "raster": "logo/horizontal-light.png", "width": 2000, "height": 512},
+  {"source": "src/lockup-horizontal.svg", "theme": "dark", "svg": "logo/horizontal-dark.svg", "raster": "logo/horizontal-dark.png", "width": 2000, "height": 512},
+  {"source": "src/lockup-stacked.svg", "theme": "light", "svg": "logo/stacked-light.svg", "raster": "logo/stacked-light.png", "width": 1024, "height": 928},
+  {"source": "src/lockup-stacked.svg", "theme": "dark", "svg": "logo/stacked-dark.svg", "raster": "logo/stacked-dark.png", "width": 1024, "height": 928},
+  {"source": "src/wordmark.svg", "theme": "light", "svg": "logo/wordmark-light.svg"},
+  {"source": "src/wordmark.svg", "theme": "dark", "svg": "logo/wordmark-dark.svg"},
+  {"source": "src/mark-mono.svg", "theme": "black", "svg": "logo/mark-black.svg", "raster": "logo/mark-black.png", "width": 512, "height": 512},
+  {"source": "src/mark-mono.svg", "theme": "white", "svg": "logo/mark-white.svg", "raster": "logo/mark-white.png", "width": 512, "height": 512},
+  {"source": "src/avatar.svg", "theme": "light", "raster": "promo/avatar-512.png", "width": 512, "height": 512},
+  {"source": "src/readme-header.svg", "theme": "light", "svg": "promo/readme-header-light.svg", "raster": "promo/readme-header-light.png", "width": 1920, "height": 500},
+  {"source": "src/readme-header.svg", "theme": "dark", "svg": "promo/readme-header-dark.svg", "raster": "promo/readme-header-dark.png", "width": 1920, "height": 500},
+  {"source": "src/social-preview.svg", "theme": "light", "raster": "promo/social-preview.png", "width": 1280, "height": 640},
+  {"source": "src/video-thumbnail.svg", "theme": "dark", "raster": "promo/video-thumbnail.png", "width": 1280, "height": 720},
+  {"source": "src/itch-cover.svg", "theme": "dark", "raster": "promo/itch-cover.png", "width": 630, "height": 500},
+  {"source": "src/itch-banner.svg", "theme": "dark", "raster": "promo/itch-banner.png", "width": 960, "height": 300}
+ ],
+ "screens": [
+  {"program": "screens", "args": ["1080"], "frame": "target/audit/01-title-1080.png", "out": "press/screens/title.jpg"},
+  {"program": "mine_shot", "args": ["--out", "shots", "--size", "1920x1080", "lamp-room", "30.2", "6.4", "250", "-4", "new"], "frame": "shots/lamp-room.png", "out": "press/screens/lamp-room.jpg"},
+  {"program": "mine_shot", "args": ["--out", "shots", "--size", "1920x1080", "--way", "way_08_landing"], "frame": "shots/way_08_landing.png", "out": "press/screens/mine-mouth.jpg"},
+  {"program": "mine_shot", "args": ["--out", "shots", "--size", "1920x1080", "tunnel_power", "13", "7", "0", "-4", "lit"], "frame": "shots/tunnel_power.png", "out": "press/screens/gallery.jpg"},
+  {"program": "mine_shot", "args": ["--out", "shots", "--size", "1920x1080", "--hands", "hands_switch"], "frame": "shots/hands_switch.png", "out": "press/screens/generator.jpg"},
+  {"program": "mine_shot", "args": ["--out", "shots", "--size", "1920x1080", "--creature", "near_quarter"], "frame": "shots/near_quarter.png", "out": "press/screens/creature-tunnel.jpg"},
+  {"program": "screens", "args": ["1080"], "frame": "target/audit/11-face-1080.png", "out": "press/screens/creature.jpg"},
+  {"program": "screens", "args": ["1080"], "frame": "target/audit/23-engine-wireframe-1080.png", "out": "press/screens/engine-wireframe.jpg"},
+  {"program": "../starter-game-mcp", "args": ["scenario", "--record", "../../templates/starter/scenarios/look.json"], "frame": "../../templates/starter/work/look/exit/windows_dx12.png", "out": "press/screens/starter-game.jpg"}
+ ],
+ "press": ["press/**/*", "logo/*", "tickora.svg", "icon-512.png", "promo/avatar-512.png"]
+}
