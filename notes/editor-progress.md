@@ -16,7 +16,9 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 8 | Done on Windows and the graphics card: Outliner and Details from the kinds, undo, redo, save, and a question before unsaved changes are lost. Not run on Linux or WARP, and never in a real window |
 | 9 | Done on Windows and the graphics card: select in the view, handles, snapping, copy, delete, drop to the floor. Not run on Linux or WARP, and never in a real window |
 | 10 | Done on Windows and the graphics card: three themes in text files, icons from a font, pictures at 1920x1080 and 3840x2160. Which look stays is Felipe's decision. Not run on Linux or WARP, and never in a real window |
-| 11 | Built and pushed, not finished: stopped because less than 6 GB was free on C:. See "Step 11" and "Next step" |
+| 11 | Works on Windows and the graphics card, and its done check passes. Not finished: three faults are caught by no test and eight were not tried, see "Next step". Not run on Linux or WARP, and never in a real window |
+| 12 | Done on Windows and the graphics card: a game runs without a window of its own, levels are named starts. Not run on Linux or WARP; the changed game window was never opened |
+| 13 | Done on Windows and the graphics card: the starter reads its cellar from a level file, and an empty room is its second level. Not run on Linux or WARP, and never in a real window |
 
 ## Step 1: what is there
 
@@ -176,7 +178,7 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - `OpenProject::show_level` changes the level; undo and redo go to the level that their step changed.
 - `tests/content.rs` has eight tests, the done check among them. All eight, all nine of `tests/look.rs` with the new states, and the rest of `tickora-editor` passed on Windows and the graphics card. The contrast test found the yellow links of the path too faint in Ash and Iron; they have the quiet text colour now.
 - With 5,200 files in one folder and pictures being made: 0.5 ms for the middle frame on the processor, 0.9 ms for the longest, 1.7 ms for the first, in one run with other builds running. It did not measure very large meshes or textures: a small picture holds the lock of the graphics device while it is drawn, so a very large mesh can delay the 3D view.
-- **Not run:** the workspace tests, clippy, the faults put in on purpose, `time_panels`, a real window, Linux, WARP, debug tests, a GTX 1080, and the corrected test `the_nearest_surface_faces_the_eye_and_one_object_can_be_passed_over` in `crates/tickora-level/tests/edges.rs`. Its first version failed because the wall in it stood beside the pixel; the new version has never been compiled.
+- Of the faults put in on purpose, one was caught and three were missed; see "Next step". `time_panels` was not run after this step.
 
 ## Step 12: what is there
 
@@ -209,6 +211,13 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - The workspace tests in release on Windows and the graphics card: 1,112 passed, none failed, 1 ignored. Clippy over the workspace with `-D warnings` and rustfmt are clean.
 - The ignored test `a_new_game_builds_plays_and_takes_a_picture` passes with the map in the level file, 93 s.
 - `lighting` and `arena` pass, and all 13 mine scenarios, `mine-look` and `mine-look-monster` with their stored pictures among them.
+
+## Steps 10 to 13 joined
+
+- The branch `overnight/editor-app` is merged here. The only conflict was the list of exports in `crates/tickora-level/src/lib.rs`.
+- The joined tree in release on Windows and the graphics card: 1,136 passed, none failed, 1 ignored (`a_new_game_builds_plays_and_takes_a_picture`, not run again). Clippy over the workspace with `-D warnings` and rustfmt were clean.
+- After that run one test was added to `crates/tickora-editor/tests/content.rs`. That file was run again, 9 of 9, and rustfmt is clean; clippy and the workspace were not run again.
+- All 13 mine scenarios, `lighting` and `arena` pass, `mine-look`, `mine-look-monster` and `lighting` with their stored pictures among them; the two `arena-wrong-*.fail` files fail as they should. The starter's `win.json` and `lose.json` end with `10822267129859232627` and `4760525334845555186`, as before.
 
 ## Open
 
@@ -244,14 +253,18 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 
 ## Next step
 
-Finish step 11, once at least 6 GB is free on C: (5.9 GB by `df -h` when it stopped; `C:/Projects/Tickora/target/editor/release` holds 6.5 GB, nothing was deleted). With `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor` and `CARGO_INCREMENTAL=0`, through `tools/build/gnu-env.sh`:
+Finish the faults of step 11. The work stopped because C: fell to 5.9 GB free and Felipe began a game; `tests/content.rs` draws at 1920x1080, so wait until the game has ended and at least 6 GB is free. Use `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor` and `CARGO_INCREMENTAL=0`, through `tools/build/gnu-env.sh`. The old test programs in `release/deps` and `release/examples` there were deleted to make room (4.4 GB); cargo links them again.
 
-1. `cargo test --release -j 4 -p tickora-level --test edges`, the test that was never compiled.
-2. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings` and `cargo fmt --all --check`.
-3. `cargo test --release -j 4 --workspace --no-fail-fast`.
-4. Faults, one at a time, each should fail a test: `Some(&self.id)` to `None` in `placing.rs` (the mesh climbs on itself), `-reach` to `0.0`, no snapping in `on_the_grid`, `towards_the_eye` to `1.0` in `pick.rs`, no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`.
-5. Mark step 11 as done in the table. Then step 12 of `docs/design/editor.md`.
+1. Three faults passed every test of `--lib`, `content` and `edges`. The code is right as far as it was read; the tests are too weak. Make each fail first with its fault in place. The reasons are read from the code, not tried:
+   - `Some(&self.id)` to `None` in `placing.rs` (the carried mesh stands in its own way). The drag test looks at one frame only, and the mesh may jump up and back from frame to frame. Compare its place over several frames with the mouse held still.
+   - `surface.point` in place of `on_the_grid(surface, snap)` in `resting`. The drag test drops at 0, 0, where steps change nothing. Drop near 13, 27.
+   - `towards_the_eye` to `1.0` in `pick.rs`. `edges.rs` sees every surface from its front. Add a surface seen from behind.
+2. Not tried yet, one at a time: no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`. `-reach` to `0.0` in `placing.rs` was caught by two tests.
+3. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo test --release -j 4 --workspace --no-fail-fast`. Then mark step 11 as done in the table.
+4. Step 14 of `docs/design/editor.md`: Play inside the view. Begin with a failing test in `crates/tickora-editor/tests/` that plays the starter through `tickora_app::Running` from a changed, unsaved level and compares its replay hash with the same keys played with no window. First add the way to hand over the level, see "For steps 14 and 15" under "Open".
 
 Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
 
 When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.
+
+Then the game window: `cargo run --release -p tickora-app --example one_room -- --start hall`, the mine, and `cargo run --release -p starter-game -- --start empty_room`. Check that a click holds the mouse, Esc and Alt+Tab give it back, a click goes on, and the sound pauses with the game.

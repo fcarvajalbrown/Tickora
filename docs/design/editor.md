@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: steps 1 to 8 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp` and `crates/tickora-editor`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
+Status: steps 1 to 13 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp`, `crates/tickora-editor`, `crates/tickora-app` and `templates/starter`, but some checks of step 11 are still open; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
