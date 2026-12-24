@@ -123,3 +123,41 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 - The lighthouse stays an option, before or after 1.0.0, to be decided later. Idea: only the inside of a small lighthouse that grows like a dream, with new doors, rooms and corridors where they should not be. 32 web searches on it.
 - Until the ROADMAP order is decided: build physics, start the editor, and draft an order for Felipe to correct.
 - Tickora stays first person only, never third person.
+
+## Order, versions and release
+
+- The order to 1.0.0 is `docs/research/roadmap-draft.md`: thin slices, each version ending in something visible, with what others depend on first.
+- A visible result raises the middle version number, fixes raise the last. Work that is ready early takes the next free number.
+- `ROADMAP.md` has one line for each version, with steps only for the current one and the next two. Finished versions move to `docs/ROADMAP-HISTORY.md`.
+- First public download: 0.10.0, with the mine. The name Tickora is final.
+- Ready-made objects come before Blueprints. Saving comes early, at 0.16.0.
+- Rust 1.96 for the whole project.
+- A person with a real GTX 1080 measures the speed before 0.17.0 ends.
+- PSD and KRA come in as one flat picture; `.blend` goes through the installed Blender.
+
+## Editor
+
+- Play runs inside the editor or in its own window, as in Unreal.
+- An agent undoes only its own last step.
+- One file for each level.
+- The first levels in the editor are both the horror starter and an empty room, as in Unreal.
+
+## The first game
+
+- Worth 5 USD is proved by about a million bot playtests, Felipe's own playtest "and so on". The method is being researched in `docs/research/bot-playtests.md`.
+- The endless mine comes after the story and does not hold back 1.0.0.
+- One weak weapon, as in Amnesia: The Bunker.
+- Chilean Spanish voices with English and Spanish subtitles.
+
+## The coal mine demo
+
+- Four new tools: a hand crank that calls the lift without fuel, a pickaxe, timber props and things to throw. The last three are removed if the bots show they are not usable.
+- Contact shadows on at strength 3, with a switch in the menu.
+
+## Brand
+
+- The look, with Barlow Condensed, is approved. The line is "A Rust engine for first-person horror, for people and coding agents".
+- The README and press text stress that people and AI can work side by side, written with care after web research on the backlash against AI in games.
+- The video thumbnail shows the tunnel with "The canary goes in first."
+- The README and images may go to `main` once the text matches this.
+- Both pitch demos are shown as ready-built games in one folder inside the project, with a one-page pitch each. Nothing opens by itself.
