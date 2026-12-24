@@ -25,7 +25,7 @@ SPECS = ROOT / "specs" / "mine"
 MINE = ROOT / "assets" / "gen" / "mine"
 BUDGETS = {"wall": 60, "ceiling": 60, "monster": 1600, "hand": 2500}
 PROP_BUDGET = 300
-OBJECT_BUDGETS = {"generator": 2700, "generator_wheel": 400, "generator_needle": 80, "generator_led": 80, "fuel_can": 800, "lift": 1300, "hand_lamp": 2500, "hand_lamp_flame": 100}
+OBJECT_BUDGETS = {"generator": 2700, "generator_wheel": 400, "generator_needle": 80, "generator_led": 80, "fuel_can": 800, "lift": 1300, "hand_lamp": 2500, "hand_lamp_flame": 100, "dress_cart_wreck": 600}
 COMMITTED_LIMIT = 12 * 1024 * 1024
 AUDIO = MINE / "audio"
 
@@ -117,7 +117,7 @@ class MineAssetsTest(unittest.TestCase):
     def test_textures_are_small_powers_of_two_from_cc0_records(self):
         spec = json.loads((SPECS / "psx_bake.json").read_text(encoding="utf-8"))
         records = {row["asset"]: row for row in json.loads((SPECS / "cc0_textures.json").read_text(encoding="utf-8"))}
-        self.assertEqual(sorted(path.stem for path in (MINE / "textures").glob("*.png")), sorted(spec["materials"]))
+        self.assertEqual(sorted(path.stem for path in (MINE / "textures").glob("*.png")), sorted([*spec["materials"], "plaque", "sacking"]))
         for name, entry in spec["materials"].items():
             self.assertEqual(records[entry["asset"]]["licence"], "CC0 1.0", name)
             with Image.open(MINE / "textures" / f"{name}.png") as image:

@@ -153,8 +153,9 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         place(&assets.flame, pose.lamp, Some(flame));
     }
     if let Some(offset) = pose.carrying {
-        place(&assets.can_arm, offset, None);
-        place(&assets.can, offset, None);
+        for mesh in carried_can() {
+            place(mesh, offset, None);
+        }
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
@@ -173,6 +174,11 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
             cast_specular: true,
         });
     }
+}
+
+pub fn carried_can() -> [&'static Arc<Mesh>; 2] {
+    let assets = assets();
+    [&assets.can_arm, &assets.can]
 }
 
 pub(crate) fn stock(scene: &mut Scene3) {
@@ -297,7 +303,7 @@ fn rig(name: &str, bytes: &[u8], turn: fn([f64; 3]) -> [f64; 3]) -> Arc<Mesh> {
     Arc::new(mesh)
 }
 
-fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
+pub(crate) fn smooth_normals(positions: &[[f32; 3]], normals: &mut [[f32; 3]]) {
     let key = |p: [f32; 3]| p.map(|v| (v * 1_000.0).round() as i64);
     let mut shared: BTreeMap<[i64; 3], Vec<[f32; 3]>> = BTreeMap::new();
     for (&position, &normal) in positions.iter().zip(normals.iter()) {

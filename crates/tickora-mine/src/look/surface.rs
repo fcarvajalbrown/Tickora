@@ -5,10 +5,11 @@ use tickora_render::{Fog, Image, Mesh, MeshInstance, PointLight, Rotator};
 
 use super::gallery::{Normals, VAULT_CROWN_CM};
 use super::{Eye, Frame, tile_under};
-use crate::grid::{Grid, Tile};
+use crate::grid::{DOOR, Grid, Tile};
 use crate::power::DOOR_TUNING;
 
 pub(super) const SKY: [u8; 4] = [27, 32, 42, 255];
+const DOOR_MARGIN_TILES: f64 = 1.5;
 const DUSK: [f32; 3] = [0.052, 0.062, 0.080];
 const DUSK_FOG: Fog = Fog {
     start: 900.0,
@@ -226,15 +227,18 @@ impl Surface {
     pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         self.set.meshes.values()
     }
-
-    pub(super) fn wrecked_cart(&self) -> &Arc<Mesh> {
-        &self.set.meshes["cart_low"]
-    }
 }
 
-pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
+pub(super) fn shed_door(grid: &Grid) -> Option<Tile> {
+    grid.marked(DOOR).first().copied()
+}
+
+pub(super) fn hidden(grid: &Grid, door: Option<Tile>, eye: Eye, tile: Tile) -> bool {
     if grid.way_down().is_none() {
         return false;
+    }
+    if door.is_some_and(|door| past_the_shed_door(grid, door, eye, tile)) {
+        return true;
     }
     let size = f64::from(grid.tile_cm());
     let near = f64::from(grid.origin_row() - tile.row) * size;
@@ -262,6 +266,17 @@ pub(super) fn hidden(grid: &Grid, eye: Eye, tile: Tile) -> bool {
         return over_the_landing >= under_the_arch.min(under_the_vault);
     }
     false
+}
+
+fn past_the_shed_door(grid: &Grid, door: Tile, eye: Eye, tile: Tile) -> bool {
+    if tile.column <= door.column || !grid.on_surface(tile) {
+        return false;
+    }
+    let size = f64::from(grid.tile_cm());
+    let at = grid.centre(door);
+    let along = (eye.location[0] - at.x.to_f64()).abs() / size;
+    let across = (at.y.to_f64() - eye.location[1]) / size;
+    across > 0.0 && along > across + DOOR_MARGIN_TILES
 }
 
 pub(super) fn daylight(eye: Eye) -> f32 {
@@ -376,20 +391,49 @@ mod tests {
     use crate::look::eye_at;
 
     #[test]
+    fn the_lamp_room_is_drawn_only_from_where_its_door_can_show_it() {
+        let grid = Grid::mine();
+        let room = Tile::new(29, 5);
+        let from = |row, column| eye_at(&grid, (row, column), 150.0, 0.0);
+        assert!(hidden(&grid, shed_door(&grid), from(24.0, 2.62), room));
+        assert!(hidden(&grid, shed_door(&grid), from(26.9, 3.0), room));
+        assert!(!hidden(&grid, shed_door(&grid), from(28.0, 3.0), room));
+        assert!(!hidden(&grid, shed_door(&grid), from(30.0, 3.0), room));
+        assert!(!hidden(&grid, shed_door(&grid), from(30.0, 5.0), room));
+        assert!(!hidden(
+            &grid,
+            shed_door(&grid),
+            from(24.0, 2.62),
+            Tile::new(29, 3)
+        ));
+    }
+
+    #[test]
     fn the_shed_and_the_gallery_are_drawn_from_the_stair_and_not_from_each_other() {
         let grid = Grid::mine();
         let shed = Tile::new(28, 3);
         let gallery = Tile::new(20, 3);
         let stair = Tile::new(24, 3);
         let looking_back = |row: f64| eye_at(&grid, (row, 3.0), 180.0, 0.0);
-        assert!(!hidden(&grid, looking_back(25.0), shed));
-        assert!(!hidden(&grid, looking_back(22.6), shed));
+        assert!(!hidden(&grid, shed_door(&grid), looking_back(25.0), shed));
+        assert!(!hidden(&grid, shed_door(&grid), looking_back(22.6), shed));
         let looking_down = |row: f64| eye_at(&grid, (row, 3.0), 0.0, 0.0);
-        assert!(hidden(&grid, looking_down(30.0), gallery));
-        assert!(!hidden(&grid, looking_down(24.0), gallery));
+        assert!(hidden(&grid, shed_door(&grid), looking_down(30.0), gallery));
+        assert!(!hidden(
+            &grid,
+            shed_door(&grid),
+            looking_down(24.0),
+            gallery
+        ));
         for row in [21.5, 21.0, 20.0, 19.3, 17.0] {
-            assert!(hidden(&grid, looking_back(row), shed), "{row}");
-            assert!(!hidden(&grid, looking_back(row), stair), "{row}");
+            assert!(
+                hidden(&grid, shed_door(&grid), looking_back(row), shed),
+                "{row}"
+            );
+            assert!(
+                !hidden(&grid, shed_door(&grid), looking_back(row), stair),
+                "{row}"
+            );
         }
     }
 }

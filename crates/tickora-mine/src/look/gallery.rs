@@ -15,10 +15,13 @@ pub const HIGH_ROOF_CM: f64 = 250.0;
 pub const VAULT_CROWN_CM: f64 = 235.0;
 const VAULT_RAIL_CM: f64 = -190.0;
 const VAULT_BULB_DROP_CM: f64 = 31.0;
-const FRAME_SPACING_CM: f64 = 100.0;
+pub(super) const FRAME_SPACING_CM: f64 = 100.0;
 const NEAR_CM: f64 = 800.0;
 const HALF_TILE_CM: f64 = 150.0;
 const WALL_TEXTURE_STEP: f32 = 0.37;
+const BEHIND_A_WALL_CM: [f32; 3] = [-50.0, 0.0, 125.0];
+const ABOVE_A_ROOF_CM: [f32; 3] = [0.0, 0.0, 40.0];
+const UNDER_A_FLOOR_CM: [f32; 3] = [0.0, 0.0, -20.0];
 const STAIR_SLOPE: f32 = 5.0 / 9.0;
 
 const HAULAGE: [(i32, i32); 40] = [
@@ -173,7 +176,7 @@ impl Normals {
     fn of(&self, material: &str) -> Option<&Arc<Image>> {
         match material {
             "rock" | "coal" | "culm" | "pale" | "olive" | "ochre" => Some(&self.rock),
-            "gravel" => Some(&self.gravel),
+            "gravel" | "wet" | "water" => Some(&self.gravel),
             "timber" => Some(&self.timber),
             "rust" | "iron" => Some(&self.rust),
             "slate" => Some(&self.slate),
@@ -184,7 +187,7 @@ impl Normals {
         }
     }
 
-    fn mesh(&self, name: &str, bytes: &[u8]) -> Arc<Mesh> {
+    pub(super) fn mesh(&self, name: &str, bytes: &[u8]) -> Arc<Mesh> {
         self.slid(name, bytes, 0.0)
     }
 
@@ -206,7 +209,36 @@ impl Normals {
     }
 }
 
+pub(super) fn faced(mesh: &Mesh, behind: [f32; 3]) -> Arc<Mesh> {
+    let mut mesh = mesh.clone();
+    for primitive in &mut mesh.primitives {
+        let positions = &primitive.positions;
+        let hidden = |corner: &u32| {
+            let at = positions[*corner as usize];
+            (0..3).all(|i| (at[i] - behind[i]).abs() < 0.1)
+        };
+        primitive.indices = primitive
+            .indices
+            .chunks_exact(3)
+            .filter(|corners| !corners.iter().any(hidden))
+            .flatten()
+            .copied()
+            .collect();
+    }
+    Arc::new(mesh)
+}
+
 impl Detail {
+    fn without_backs(self) -> Detail {
+        Detail {
+            walls: self.walls.map(|mesh| faced(&mesh, BEHIND_A_WALL_CM)),
+            roofs: self.roofs.map(|mesh| faced(&mesh, ABOVE_A_ROOF_CM)),
+            sagging_roof: faced(&self.sagging_roof, ABOVE_A_ROOF_CM),
+            floors: self.floors.map(|mesh| faced(&mesh, UNDER_A_FLOOR_CM)),
+            ..self
+        }
+    }
+
     fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         self.walls
             .iter()
@@ -271,7 +303,8 @@ pub(super) fn load(normals: &Normals) -> Gallery {
                 piece!("gallery_frame_b"),
                 piece!("gallery_frame_c"),
             ],
-        },
+        }
+        .without_backs(),
         far: Detail {
             walls: [
                 piece!("gallery_wall_a_far", 0.0 * WALL_TEXTURE_STEP),
@@ -293,7 +326,8 @@ pub(super) fn load(normals: &Normals) -> Gallery {
                 piece!("gallery_frame_b_far"),
                 piece!("gallery_frame_c_far"),
             ],
-        },
+        }
+        .without_backs(),
         roof_step: piece!("gallery_step"),
         rail: piece!("gallery_rail"),
         rail_swerve: piece!("gallery_rail_swerve"),
@@ -380,11 +414,11 @@ pub fn roof_cm(grid: &Grid, tile: Tile) -> f64 {
     }
 }
 
-fn pick<T>(choices: &[T], value: u64) -> &T {
+pub(super) fn pick<T>(choices: &[T], value: u64) -> &T {
     &choices[(value % choices.len() as u64) as usize]
 }
 
-fn offset(from: [f64; 2], yaw: f64, along: f64, across: f64) -> [f64; 2] {
+pub(super) fn offset(from: [f64; 2], yaw: f64, along: f64, across: f64) -> [f64; 2] {
     let (sin, cos) = yaw.to_radians().sin_cos();
     [
         from[0] + along * cos - across * sin,
@@ -426,6 +460,12 @@ fn rail_on(tile: Tile) -> Option<Rail> {
     })
 }
 
+pub(super) fn timber_set(tile: Tile, step: i32) -> (usize, f64) {
+    let chance = hash(tile, 20 + (step + 1) as u64);
+    let turned = if chance & 4 == 0 { 0.0 } else { 180.0 };
+    (((chance >> 3) % 3) as usize, turned)
+}
+
 impl Frame<'_> {
     pub(super) fn tunnel(&mut self, tile: Tile) {
         if self.grid().on_surface(tile) {
@@ -464,6 +504,10 @@ impl Frame<'_> {
                 }
                 continue;
             }
+            if let Some(alcove) = self.assets.dressing.alcove(tile, side) {
+                self.place(alcove, [edge[0], edge[1], 0.0], inward);
+                continue;
+            }
             let order = (tile.row + 3 * tile.column) as u64 + 2 * side as u64;
             self.place(pick(&detail.walls, order), [edge[0], edge[1], 0.0], inward);
             if self.grid().cell(tile) != b'L' {
@@ -484,14 +528,9 @@ impl Frame<'_> {
             if lamp && step == 0 {
                 continue;
             }
-            let chance = hash(tile, 20 + (step + 1) as u64);
             let [fx, fy] = offset(at, yaw, f64::from(step) * FRAME_SPACING_CM, 0.0);
-            let turned = if chance & 4 == 0 { 0.0 } else { 180.0 };
-            self.place(
-                pick(&detail.frames, chance >> 3),
-                [fx, fy, 0.0],
-                yaw + turned,
-            );
+            let (frame, turned) = timber_set(tile, step);
+            self.place(&detail.frames[frame], [fx, fy, 0.0], yaw + turned);
         }
     }
 }
@@ -642,6 +681,28 @@ mod tests {
                 assert_eq!(edge(wall), first, "{}", wall.name);
                 let deepest = points(wall).map(|p| p[0]).fold(f32::MIN, f32::max);
                 assert!(deepest <= 10.1, "{} reaches {deepest}", wall.name);
+            }
+        }
+    }
+
+    #[test]
+    fn walls_roofs_and_floors_have_no_faces_inside_the_rock() {
+        let gallery = &assets().gallery;
+        for detail in [&gallery.near, &gallery.far] {
+            let backs = detail
+                .walls
+                .iter()
+                .map(|mesh| (mesh, BEHIND_A_WALL_CM))
+                .chain(detail.roofs.iter().map(|mesh| (mesh, ABOVE_A_ROOF_CM)))
+                .chain(detail.floors.iter().map(|mesh| (mesh, UNDER_A_FLOOR_CM)));
+            for (mesh, behind) in backs {
+                assert!(points(mesh).any(|p| (0..3).all(|i| (p[i] - behind[i]).abs() < 0.1)));
+                for part in &mesh.primitives {
+                    for &corner in &part.indices {
+                        let p = part.positions[corner as usize];
+                        assert!((0..3).any(|i| (p[i] - behind[i]).abs() >= 0.1));
+                    }
+                }
             }
         }
     }
