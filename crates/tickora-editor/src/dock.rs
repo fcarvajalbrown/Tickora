@@ -1,19 +1,25 @@
-use egui::{Context, Id, Pos2, Rect, Ui, Vec2, WidgetText};
+use egui::{Context, Id, Margin, Pos2, Rect, Ui, Vec2, WidgetText};
 use egui_dock::{
-    DockState, LeafNode, Node, NodeIndex, Surface, SurfaceIndex, TabIndex, TabViewer, Tree,
+    DockState, LeafNode, Node, NodeIndex, Surface, SurfaceIndex, TabIndex, TabStyle, TabViewer,
+    Tree,
 };
 
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
-use crate::panel::Panel;
+use crate::open::OpenProject;
+use crate::panel::{NOT_BUILT, Panel};
+use crate::view::View;
 
 const UNPLACED: Rect = Rect {
     min: Pos2::new(200.0, 200.0),
     max: Pos2::new(700.0, 600.0),
 };
 
-pub struct Panels;
+pub struct Panels<'a> {
+    pub view: &'a mut View,
+    pub project: Option<&'a OpenProject>,
+}
 
-impl TabViewer for Panels {
+impl TabViewer for Panels<'_> {
     type Tab = Panel;
 
     fn id(&mut self, panel: &mut Panel) -> Id {
@@ -25,12 +31,28 @@ impl TabViewer for Panels {
     }
 
     fn ui(&mut self, ui: &mut Ui, panel: &mut Panel) {
-        ui.centered_and_justified(|ui| ui.weak(panel.empty_text()));
+        match (panel, self.project) {
+            (Panel::Viewport, Some(project)) => self.view.show(ui, project),
+            (Panel::Outliner | Panel::ContentBrowser, Some(_)) => words(ui, NOT_BUILT),
+            (panel, _) => words(ui, panel.empty_text()),
+        }
+    }
+
+    fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
+        (*panel == Panel::Viewport).then(|| {
+            let mut style = style.clone();
+            style.tab_body.inner_margin = Margin::ZERO;
+            style
+        })
     }
 
     fn scroll_bars(&self, _panel: &Panel) -> [bool; 2] {
         [false, false]
     }
+}
+
+fn words(ui: &mut Ui, text: &str) {
+    ui.centered_and_justified(|ui| ui.weak(text));
 }
 
 pub fn from_layout(layout: &Layout) -> DockState<Panel> {

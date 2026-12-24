@@ -1,3 +1,5 @@
+#[path = "../examples/shared/cellar.rs"]
+mod cellar;
 mod common;
 
 use std::process::{Command, Output};
@@ -65,6 +67,9 @@ fn wrong_words_are_refused_before_a_window_could_open() {
     for words in [
         &["--pictures"][..],
         &["--layout"],
+        &["one", "two"],
+        &["--from", "0,0,0,0,0"],
+        &["--picture", "a.png", "--from", "0,0,0,0"],
         &["--size", "10x10"],
         &["--picture", "a.png", "--size", "10"],
         &["--picture", "a.png", "--size", "10x-1"],
@@ -76,4 +81,30 @@ fn wrong_words_are_refused_before_a_window_could_open() {
         assert_eq!(done.status.code(), Some(1), "{size}");
     }
     assert!(!folder.file("a.png").exists());
+}
+
+#[test]
+fn the_program_draws_a_project_and_refuses_a_folder_without_one() {
+    let folder = Folder::new("project");
+    cellar::write(&folder.file("cellar")).unwrap();
+    let words = ["cellar", "--picture", "a.png", "--size", "960x540"];
+    let done = editor(&words, &folder);
+    assert!(done.status.success(), "{done:?}");
+    let image = Image::from_png(&std::fs::read(folder.file("a.png")).unwrap()).unwrap();
+    let view = (10..600).flat_map(|x| (100..350).map(move |y| (x, y)));
+    let view = view.map(|(x, y)| image.pixel(x, y));
+    assert!(view.collect::<std::collections::BTreeSet<_>>().len() > 100);
+    let elsewhere = "cellar --from -420,330,230,-16,-39 --size 960x540 --picture c.png";
+    let done = editor(&elsewhere.split(' ').collect::<Vec<_>>(), &folder);
+    assert!(done.status.success(), "{done:?}");
+    let other = Image::from_png(&std::fs::read(folder.file("c.png")).unwrap()).unwrap();
+    assert_ne!(other, image);
+    let done = editor(&["nowhere", "--picture", "b.png"], &folder);
+    assert_eq!(done.status.code(), Some(1));
+    let said = String::from_utf8_lossy(&done.stderr).into_owned();
+    assert!(
+        said.contains("nowhere") && said.contains("tickora.json"),
+        "{said}"
+    );
+    assert!(!folder.file("b.png").exists());
 }

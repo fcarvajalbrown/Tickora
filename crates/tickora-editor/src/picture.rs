@@ -1,98 +1,211 @@
-use egui::{Context, Pos2, RawInput, Rect, Vec2};
-use egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor, wgpu};
-use tickora_render::{GraphicsDevice, Image};
+use std::sync::Arc;
+
+use egui::epaint::ClippedShape;
+use egui::mutex::RwLock;
+use egui::{Context, Event, Pos2, RawInput, Rect, Vec2, ViewportId, ViewportOutput};
+use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
+use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
 use crate::app::EditorApp;
+use crate::canvas::Graphics;
 use crate::layout::LayoutFile;
+use crate::open::OpenProject;
 
 const FRAMES: u32 = 8;
-const FRAME_SECONDS: f64 = 0.1;
+pub const FRAME_SECONDS: f64 = 0.1;
 const BYTES_A_PIXEL: u32 = 4;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
+pub struct Screenless {
+    context: Context,
+    app: EditorApp,
+    graphics: Graphics,
+    size: (u32, u32),
+    frames: u32,
+    shapes: Vec<ClippedShape>,
+}
 
 pub fn picture(
     graphics: &GraphicsDevice,
     layout: LayoutFile,
-    width: u32,
-    height: u32,
+    project: Option<OpenProject>,
+    camera: Option<PerspectiveCamera>,
+    size: (u32, u32),
 ) -> Result<Image, String> {
-    let device = graphics.device();
-    let queue = graphics.queue();
-    let largest = device.limits().max_texture_dimension_2d;
-    if width == 0 || height == 0 || width.max(height) > largest {
-        return Err(format!(
-            "a picture of {width}x{height} is not possible; each side can be 1 to {largest}"
-        ));
+    let mut screenless = Screenless::new(graphics, layout, project, size)?;
+    if let Some(camera) = camera {
+        screenless.app_mut().view_mut().stand_at(camera);
     }
-    let context = Context::default();
-    let mut app = EditorApp::new(&context, layout);
-    let mut renderer = Renderer::new(device, FORMAT, RendererOptions::PREDICTABLE);
-    let mut shapes = Vec::new();
-    for frame in 0..FRAMES {
+    for _ in 0..FRAMES {
+        screenless.frame(Vec::new());
+    }
+    screenless.picture()
+}
+
+fn largest_side(graphics: &GraphicsDevice) -> u32 {
+    graphics.device().limits().max_texture_dimension_2d
+}
+
+impl Screenless {
+    pub fn new(
+        graphics: &GraphicsDevice,
+        layout: LayoutFile,
+        project: Option<OpenProject>,
+        size: (u32, u32),
+    ) -> Result<Screenless, String> {
+        let (width, height) = size;
+        let largest = largest_side(graphics);
+        if width == 0 || height == 0 || width.max(height) > largest {
+            return Err(format!(
+                "a picture of {width}x{height} is not possible; each side can be 1 to {largest}"
+            ));
+        }
+        let device = graphics.device().clone();
+        let renderer = Renderer::new(&device, FORMAT, RendererOptions::PREDICTABLE);
+        let graphics = Graphics {
+            device: graphics.clone(),
+            panels: RenderState {
+                adapter: graphics.adapter().clone(),
+                available_adapters: Vec::new(),
+                instance: graphics.instance().clone(),
+                device,
+                queue: graphics.queue().clone(),
+                target_format: FORMAT,
+                renderer: Arc::new(RwLock::new(renderer)),
+            },
+        };
+        let context = Context::default();
+        let app = EditorApp::new(&context, layout)
+            .with_graphics(graphics.clone())
+            .with_project(project);
+        Ok(Screenless {
+            context,
+            app,
+            graphics,
+            size,
+            frames: 0,
+            shapes: Vec::new(),
+        })
+    }
+
+    pub fn app(&self) -> &EditorApp {
+        &self.app
+    }
+
+    pub fn app_mut(&mut self) -> &mut EditorApp {
+        &mut self.app
+    }
+
+    pub fn resize(&mut self, size: (u32, u32)) {
+        self.size = size;
+    }
+
+    pub fn set_scale(&self, pixels_per_point: f32) {
+        self.context.set_pixels_per_point(pixels_per_point);
+    }
+
+    pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
+        let (width, height) = self.size;
+        let scale = self.context.pixels_per_point();
         let input = RawInput {
             screen_rect: Some(Rect::from_min_size(
                 Pos2::ZERO,
-                Vec2::new(width as f32, height as f32),
+                Vec2::new(width as f32, height as f32) / scale,
             )),
-            max_texture_side: Some(largest as usize),
-            time: Some(f64::from(frame) * FRAME_SECONDS),
+            max_texture_side: Some(largest_side(&self.graphics.device) as usize),
+            time: Some(f64::from(self.frames) * FRAME_SECONDS),
+            focused: !events.contains(&Event::WindowFocused(false)),
+            events,
             ..RawInput::default()
         };
-        let mut output = context.run_ui(input, |ui| app.show(ui));
+        self.frames += 1;
+        let app = &mut self.app;
+        let mut output = self.context.run_ui(input, |ui| app.show(ui));
+        let panels = &self.graphics.panels;
+        let mut renderer = panels.renderer.write();
         for (id, changes) in output.textures_delta.set.drain() {
             for change in changes {
-                renderer.update_texture(device, queue, id, &change);
+                renderer.update_texture(&panels.device, &panels.queue, id, &change);
             }
         }
         for id in output.textures_delta.free.drain() {
             renderer.free_texture(&id);
         }
-        shapes = output.shapes;
+        self.shapes = output.shapes;
+        output
+            .viewport_output
+            .remove(&ViewportId::ROOT)
+            .expect("egui always answers for the main window")
     }
 
-    let triangles = context.tessellate(shapes, context.pixels_per_point());
-    let screen = ScreenDescriptor {
-        size_in_pixels: [width, height],
-        pixels_per_point: context.pixels_per_point(),
-    };
-    let target = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("editor picture"),
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
-    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
-    let mut commands = renderer.update_buffers(device, queue, &mut encoder, &triangles, &screen);
-    {
-        let mut pass = encoder
-            .begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("editor picture"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..wgpu::RenderPassDescriptor::default()
-            })
-            .forget_lifetime();
-        renderer.render(&mut pass, &triangles, &screen);
+    pub fn picture(&self) -> Result<Image, String> {
+        read_back(&self.graphics.device, &self.paint())
     }
-    commands.push(encoder.finish());
-    queue.submit(commands);
-    read_back(graphics, &target)
+
+    pub fn finish(&self) -> Result<(), String> {
+        self.paint();
+        wait(&self.graphics.device)
+    }
+
+    fn paint(&self) -> wgpu::Texture {
+        let panels = &self.graphics.panels;
+        let (device, queue) = (&panels.device, &panels.queue);
+        let (width, height) = self.size;
+        let scale = self.context.pixels_per_point();
+        let triangles = self.context.tessellate(self.shapes.clone(), scale);
+        let screen = ScreenDescriptor {
+            size_in_pixels: [width, height],
+            pixels_per_point: scale,
+        };
+        let target = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("editor picture"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        let mut renderer = panels.renderer.write();
+        let mut commands =
+            renderer.update_buffers(device, queue, &mut encoder, &triangles, &screen);
+        {
+            let mut pass = encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("editor picture"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..wgpu::RenderPassDescriptor::default()
+                })
+                .forget_lifetime();
+            renderer.render(&mut pass, &triangles, &screen);
+        }
+        commands.push(encoder.finish());
+        queue.submit(commands);
+        target
+    }
+}
+
+fn wait(graphics: &GraphicsDevice) -> Result<(), String> {
+    graphics
+        .device()
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map(|_| ())
+        .map_err(|error| format!("the picture was not finished: {error}"))
 }
 
 fn read_back(graphics: &GraphicsDevice, texture: &wgpu::Texture) -> Result<Image, String> {
@@ -124,9 +237,7 @@ fn read_back(graphics: &GraphicsDevice, texture: &wgpu::Texture) -> Result<Image
     buffer.map_async(wgpu::MapMode::Read, .., move |result| {
         let _ = tell.send(result);
     });
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .map_err(|error| format!("the picture was not finished: {error}"))?;
+    wait(graphics)?;
     told.recv()
         .map_err(|error| error.to_string())?
         .map_err(|error| format!("the picture cannot be read: {error}"))?;

@@ -1,11 +1,15 @@
 #![doc = include_str!("../README.md")]
 
 pub mod app;
+pub mod canvas;
 mod dock;
+pub mod flight;
 pub mod layout;
 pub mod look;
+pub mod open;
 pub mod panel;
 pub mod picture;
+pub mod view;
 
 use std::path::PathBuf;
 
@@ -15,7 +19,9 @@ use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
 use crate::app::EditorApp;
+use crate::canvas::Graphics;
 use crate::layout::{LayoutFile, WindowPlace};
+use crate::open::OpenProject;
 
 pub const TITLE: &str = "Tickora Editor";
 const APP_ID: &str = "tickora-editor";
@@ -27,13 +33,25 @@ pub fn layout_path() -> PathBuf {
     tickora_app::data::folder("editor").join(LAYOUT_FILE)
 }
 
-pub fn run(layout: LayoutFile) -> Result<(), String> {
+pub fn run(layout: LayoutFile, project: Option<OpenProject>) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let options = window_options(&graphics, layout.window())?;
     eframe::run_native(
         TITLE,
         options,
-        Box::new(|creation| Ok(Box::new(EditorApp::new(&creation.egui_ctx, layout)))),
+        Box::new(|creation| {
+            let panels = creation
+                .wgpu_render_state
+                .clone()
+                .ok_or("the window has no graphics card")?;
+            let app = EditorApp::new(&creation.egui_ctx, layout)
+                .with_graphics(Graphics {
+                    device: graphics,
+                    panels,
+                })
+                .with_project(project);
+            Ok(Box::new(app))
+        }),
     )
     .map_err(|error| format!("the editor window failed: {error}"))
 }

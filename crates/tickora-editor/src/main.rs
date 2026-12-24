@@ -2,14 +2,18 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use tickora_editor::layout::LayoutFile;
+use tickora_editor::open::OpenProject;
 use tickora_editor::picture::picture;
-use tickora_render::{AdapterChoice, GraphicsDevice};
+use tickora_render::camera::DEFAULT_FOV;
+use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
 
 const HELP: &str = "\
-tickora-editor opens the editor.
+tickora-editor [PROJECT] opens the editor, with the project in the folder PROJECT.
 
   --layout FILE    read and keep the layout of the panels in FILE
   --picture FILE   write a PNG of the editor to FILE and open no window
+  --from X,Y,Z,PITCH,YAW
+                   where the 3D view of that picture stands, in centimetres and degrees
   --size WxH       size of that picture, 1920x1080 when left out
   --version        print the version
   --help           print this text
@@ -18,8 +22,10 @@ const PICTURE_SIZE: (u32, u32) = (1920, 1080);
 
 #[derive(Default)]
 struct Options {
+    project: Option<PathBuf>,
     layout: Option<PathBuf>,
     picture: Option<PathBuf>,
+    from: Option<PerspectiveCamera>,
     size: Option<(u32, u32)>,
 }
 
@@ -59,14 +65,26 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         match word.as_str() {
             "--layout" => options.layout = Some(value()?.into()),
             "--picture" => options.picture = Some(value()?.into()),
+            "--from" => options.from = Some(read_camera(&value()?)?),
             "--size" => options.size = Some(read_size(&value()?)?),
-            _ => return Err(format!("{word:?} is not an option")),
+            _ if word.starts_with('-') || options.project.is_some() => {
+                return Err(format!("{word:?} is not an option"));
+            }
+            _ => options.project = Some(word.into()),
         }
     }
-    if options.size.is_some() && options.picture.is_none() {
-        return Err("--size goes with --picture".to_string());
+    if (options.size.is_some() || options.from.is_some()) && options.picture.is_none() {
+        return Err("--size and --from go with --picture".to_string());
     }
     Ok(options)
+}
+
+fn read_camera(text: &str) -> Result<PerspectiveCamera, String> {
+    let numbers: Result<Vec<f64>, _> = text.split(',').map(str::parse).collect();
+    let Ok([x, y, z, pitch, yaw]) = numbers.as_deref() else {
+        return Err(format!("{text:?} is not five numbers such as 0,0,170,0,90"));
+    };
+    PerspectiveCamera::new([*x, *y, *z], Rotator::new(*pitch, *yaw, 0.0), DEFAULT_FOV)
 }
 
 fn read_size(text: &str) -> Result<(u32, u32), String> {
@@ -76,9 +94,13 @@ fn read_size(text: &str) -> Result<(u32, u32), String> {
 }
 
 fn start(options: Options) -> Result<(), String> {
+    let project = options
+        .project
+        .map(|folder| OpenProject::open(&folder))
+        .transpose()?;
     let Some(file) = options.picture else {
         let path = options.layout.unwrap_or_else(tickora_editor::layout_path);
-        return tickora_editor::run(LayoutFile::open(&path));
+        return tickora_editor::run(LayoutFile::open(&path), project);
     };
     let layout = match options.layout {
         Some(path) => LayoutFile::open(&path).read_only(),
@@ -86,7 +108,7 @@ fn start(options: Options) -> Result<(), String> {
     };
     let (width, height) = options.size.unwrap_or(PICTURE_SIZE);
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
-    let image = picture(&graphics, layout, width, height)?;
+    let image = picture(&graphics, layout, project, options.from, (width, height))?;
     std::fs::write(&file, image.to_png()?)
         .map_err(|error| format!("{} cannot be written: {error}", file.display()))
 }

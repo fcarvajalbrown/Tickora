@@ -2,13 +2,15 @@ use egui::accesskit::Role;
 use egui::{Align, Button, Context, Frame, Layout as Flow, MenuBar, Panel as Bar, Ui};
 use egui_dock::{DockArea, DockState};
 
+use crate::canvas::Graphics;
 use crate::dock::{self, Panels};
 use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look;
-use crate::panel::Panel;
+use crate::open::OpenProject;
+use crate::panel::{NOT_BUILT, Panel};
+use crate::view::View;
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
-const NOT_BUILT: &str = "Not built yet";
 const TOOLS: [&[&str]; 3] = [&["Save"], &["Undo", "Redo"], &["Play", "Stop"]];
 
 pub struct EditorApp {
@@ -18,6 +20,8 @@ pub struct EditorApp {
     file: LayoutFile,
     seen: Layout,
     changed_at: f64,
+    view: View,
+    project: Option<OpenProject>,
 }
 
 impl EditorApp {
@@ -31,7 +35,36 @@ impl EditorApp {
             seen: layout,
             file,
             changed_at: 0.0,
+            view: View::default(),
+            project: None,
         }
+    }
+
+    pub fn with_graphics(mut self, graphics: Graphics) -> EditorApp {
+        self.view = View::with_graphics(graphics);
+        self
+    }
+
+    pub fn with_project(mut self, project: Option<OpenProject>) -> EditorApp {
+        self.project = project;
+        self.view.forget_level();
+        self
+    }
+
+    pub fn view(&self) -> &View {
+        &self.view
+    }
+
+    pub fn view_mut(&mut self) -> &mut View {
+        &mut self.view
+    }
+
+    pub fn project(&self) -> Option<&OpenProject> {
+        self.project.as_ref()
+    }
+
+    pub fn project_mut(&mut self) -> Option<&mut OpenProject> {
+        self.project.as_mut()
     }
 
     pub fn layout(&self) -> Layout {
@@ -63,11 +96,19 @@ impl EditorApp {
         toolbar(ui);
         self.status(ui);
         let style = look::dock(ui.style());
+        self.view.begin();
         DockArea::new(&mut self.dock)
             .style(style)
             .show_leaf_close_all_buttons(false)
             .show_leaf_collapse_buttons(false)
-            .show_inside(ui, &mut Panels);
+            .show_inside(
+                ui,
+                &mut Panels {
+                    view: &mut self.view,
+                    project: self.project.as_ref(),
+                },
+            );
+        self.view.end(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
     }
@@ -117,12 +158,30 @@ impl EditorApp {
             .frame(look::bar(look::RECESS))
             .show(ui, |ui| {
                 ui.with_layout(Flow::left_to_right(Align::Center), |ui| {
-                    match self.file.problem() {
-                        Some(problem) => ui.colored_label(ui.visuals().warn_fg_color, problem),
-                        None => ui.weak("Ready"),
+                    let warn = ui.visuals().warn_fg_color;
+                    let warnings = self.warnings();
+                    if let Some(problem) = self.file.problem() {
+                        ui.colored_label(warn, problem);
+                    } else if let Some(speed) = self.view.flying_speed() {
+                        ui.weak(format!("Camera speed {:.1} m/s", speed / 100.0));
+                    } else if warnings.is_empty() {
+                        ui.weak("Ready");
+                    } else {
+                        let count = match warnings.len() {
+                            1 => "1 warning".to_string(),
+                            count => format!("{count} warnings"),
+                        };
+                        ui.colored_label(warn, count)
+                            .on_hover_text(warnings.join("\n"));
                     }
                 });
             });
+    }
+
+    fn warnings(&self) -> Vec<String> {
+        let project = self.project.iter().flat_map(OpenProject::warnings);
+        let level = self.view.warnings().iter().map(ToString::to_string);
+        project.chain(level).collect()
     }
 
     fn watch_window(&mut self, context: &Context) {

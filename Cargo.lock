@@ -3216,6 +3216,8 @@ dependencies = [
  "serde_json",
  "tickora-app",
  "tickora-core",
+ "tickora-level",
+ "tickora-project",
  "tickora-render",
  "winresource",
 ]
