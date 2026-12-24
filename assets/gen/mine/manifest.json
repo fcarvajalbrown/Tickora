@@ -1557,6 +1557,32 @@
    "piece": "pickaxe",
    "triangles": 134
   },
+  "prop": {
+   "collision": "none",
+   "files": [
+    "meshes/prop.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "prop",
+   "piece": "prop",
+   "triangles": 60
+  },
+  "prop_set": {
+   "collision": "none",
+   "files": [
+    "meshes/prop_set.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "prop_set",
+   "piece": "prop_set",
+   "triangles": 172
+  },
   "rubble_a": {
    "collision": "none",
    "files": [
@@ -2018,6 +2044,12 @@
   ],
   "pickaxe": [
    "pickaxe"
+  ],
+  "prop": [
+   "prop"
+  ],
+  "prop_set": [
+   "prop_set"
   ],
   "rubble_a": [
    "rubble_a"

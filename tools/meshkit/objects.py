@@ -398,6 +398,25 @@ def pickaxe(part):
     return mesh
 
 
+def prop(part):
+    mesh = mk.Mesh()
+    half = 0.95
+    loft(mesh, "timber", [circle((0.0, 0.0, z), (0, 0, 1), r, 8) for z, r in ((-half, 0.066), (-0.3, 0.07), (0.35, 0.064), (half, 0.068))])
+    return mesh
+
+
+def prop_set(part):
+    mesh = mk.Mesh()
+    under = 1.97
+    mesh.box("timber", (0.2, 2.5, 0.12), (0.0, 0.0, under + 0.06))
+    for side in (-1, 1):
+        y = side * 1.12
+        loft(mesh, "timber", [circle((0.0, y, z), (0, 0, 1), r, 8) for z, r in ((0.0, 0.08), (0.9, 0.076), (under, 0.07))])
+        rod(mesh, "timber", (0.0, side * 1.1, 1.45), (0.0, side * 0.62, under + 0.02), 0.045, 6)
+        mesh.box("timber", (0.24, 0.24, 0.05), (0.0, y, 0.025))
+    return mesh
+
+
 BUILDERS = {
     "lantern": lantern,
     "flame": flame,
@@ -412,6 +431,8 @@ BUILDERS = {
     "crank": crank,
     "crank_handle": crank_handle,
     "pickaxe": pickaxe,
+    "prop": prop,
+    "prop_set": prop_set,
 }
 
 

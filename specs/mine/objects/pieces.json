@@ -18,5 +18,7 @@
   {"t": "object", "name": "crank"},
   {"t": "object", "name": "crank_handle", "group": "handle"}
  ]},
+ "prop": {"uv_tile": 0.6, "parts": [{"t": "object", "name": "prop"}]},
+ "prop_set": {"uv_tile": 0.6, "parts": [{"t": "object", "name": "prop_set"}]},
  "pickaxe": {"uv_tile": 0.45, "parts": [{"t": "object", "name": "pickaxe"}]}
 }

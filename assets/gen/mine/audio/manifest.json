@@ -648,6 +648,74 @@
   "peak_dbfs": -2.54,
   "sha256": "c71ecfa6873c45522b0b0cb3ba98b641d2aefc6ea7402055f4c7edf3a26f6012"
  },
+ "prop_drop": {
+  "file": "prop_drop.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_drop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.8,
+  "lufs_before": -17.87,
+  "gain_db": -3.13,
+  "lufs_after": -21.0,
+  "peak_dbfs": -4.23,
+  "sha256": "b637f076252aebf2408ad4913bbb6f96718d749ed4e154bbd707408dd41d5056"
+ },
+ "prop_knock": {
+  "file": "prop_knock.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_knock"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.9,
+  "lufs_before": -18.47,
+  "gain_db": -2.53,
+  "lufs_after": -21.0,
+  "peak_dbfs": -3.76,
+  "sha256": "f6ff8c9db17606c922e8f385b7cfbf0a1b9ef8e62ca694294c98aa4d6675d276"
+ },
+ "prop_set": {
+  "file": "prop_set.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_set"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.9,
+  "lufs_before": -16.86,
+  "gain_db": -4.14,
+  "lufs_after": -21.0,
+  "peak_dbfs": -5.37,
+  "sha256": "b4303ac6ce9b9d3dae5599cd90c16a5bbc5dd109faecd316470349cf507cb9b2"
+ },
+ "prop_take": {
+  "file": "prop_take.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_take"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.6,
+  "lufs_before": -20.9,
+  "gain_db": -0.1,
+  "lufs_after": -21.0,
+  "peak_dbfs": -1.45,
+  "sha256": "b3f176a97f86fad90cad0fed39b82b48abf383f0a194e8d20a735bac347bf43a"
+ },
  "rock_scrape": {
   "file": "rock_scrape.wav",
   "sample_rate": 24000,
