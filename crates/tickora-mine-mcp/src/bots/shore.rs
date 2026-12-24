@@ -7,7 +7,7 @@ use super::tally::KNOCK;
 use super::{Bot, Nerve, Tool, landing};
 
 const WORTH_DROPPING_TILES: u32 = 6;
-const LONGER_WAY_TILES: usize = 4;
+const LONGER_WAY_TILES: u32 = 4;
 const PROP_TRIP_TILES: u32 = 2;
 const PROP_TRIPS: u32 = 2;
 const PATIENCE_TICKS: u64 = 7_200;
@@ -16,6 +16,10 @@ impl Bot {
     pub(super) fn is_coming_down(&self, tile: Tile) -> bool {
         let mine = self.mine();
         tile != self.tile()
+            && self
+                .senses
+                .as_ref()
+                .is_none_or(|senses| senses.notices_the_crack(mine, tile))
             && mine
                 .roofs()
                 .any(|roof| roof.tile == tile && roof.is_cracking())
@@ -38,13 +42,19 @@ impl Bot {
         fallen
             .set_cell(roof, FALLEN_ROOF)
             .expect("the legend has rubble");
-        let after = fallen
-            .path(hunter.tile, self.tile())
-            .map_or(u32::MAX, |path| path.len() as u32);
+        let here = self.tile();
+        let way = |grid: &Grid, from: Tile| {
+            let known = |tile: Tile| tile == here || tile == from || self.knows(tile);
+            let distances = grid.walking_distances_through(from, known);
+            grid.distance_in(&distances, here)
+        };
+        let after = match way(self.grid(), hunter.tile) {
+            Some(_) => way(&fallen, hunter.tile).unwrap_or(u32::MAX),
+            None => before,
+        };
         let lift = landing(self);
-        let way = |grid: &Grid| grid.path(self.tile(), lift).map(|path| path.len());
-        let still_near = way(&fallen).is_some_and(|steps| {
-            way(self.grid()).is_some_and(|now| steps <= now + LONGER_WAY_TILES)
+        let still_near = way(self.grid(), lift).is_none_or(|now| {
+            way(&fallen, lift).is_some_and(|steps| steps <= now + LONGER_WAY_TILES)
         });
         let worth_it = still_near && after >= before.saturating_add(WORTH_DROPPING_TILES);
         if worth_it {

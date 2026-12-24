@@ -2,11 +2,12 @@ use tickora_core::rng::Rng;
 use tickora_mine::Tile;
 use tickora_mine::power::{self, Action};
 
-use super::{Bot, Command, Nerve, Tool, cage, engine, landing};
+use super::{Bot, Command, Nerve, Tool, cage, landing};
 
 const BELL_TICKS: u32 = 121;
 const WALK_TICKS_PER_TILE: u32 = 75;
 const RUN_TICKS_PER_TILE: u32 = 40;
+const UNKNOWN_WAY_TILES: u32 = 20;
 const WATCH_TICKS: u64 = 60;
 const CRANK_LOOK_TICKS: u64 = 10;
 const WHIM_TILES: u32 = 8;
@@ -102,11 +103,11 @@ impl Bot {
         let grid = self.grid();
         let here = self.tile();
         let from_here = grid.walking_distances_through(here, |tile| self.knows(tile));
-        let heard = self
+        let goal = self
             .senses
             .as_ref()
-            .is_some_and(|senses| senses.engine_found());
-        let goal = (heard && self.player().cans > 0).then(|| engine(grid));
+            .and_then(|senses| senses.engine_place())
+            .filter(|_| self.player().cans > 0);
         grid.tiles()
             .filter(|tile| self.leads_on(*tile))
             .filter_map(|tile| {
@@ -187,10 +188,7 @@ impl Bot {
         } else {
             BELL_TICKS
         };
-        let walk = self
-            .grid()
-            .path(self.tile(), landing(self))
-            .map_or(0, |path| path.len() as u32);
+        let walk = self.walk_to(landing(self)).unwrap_or(UNKNOWN_WAY_TILES);
         let pace = if self.nerve == Nerve::Careful {
             WALK_TICKS_PER_TILE
         } else {

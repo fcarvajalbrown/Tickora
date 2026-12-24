@@ -260,7 +260,7 @@ impl Bot {
         let sought = self
             .threat()
             .is_some_and(|threat| matches!(threat.mode, Mode::Hunt | Mode::Investigate));
-        let from_lift = grid.walking_distances(landing(self));
+        let from_lift = grid.walking_distances_through(landing(self), |tile| self.knows(tile));
         self.reached_before_it(&gaps)
             .into_iter()
             .filter(|flight| !self.is_trap(flight.to, flight.from))
@@ -379,7 +379,7 @@ impl Bot {
         let lift = landing(self);
         let watched = |bot: &Bot| match bot.nerve {
             Nerve::Hurried => false,
-            _ => bot.gap(lift) <= LEAVE_TILES,
+            _ => bot.knows(lift) && bot.gap(lift) <= LEAVE_TILES,
         };
         while self.playing() && (self.coming() || watched(self)) {
             if self.can_dash() {

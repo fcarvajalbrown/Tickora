@@ -18,6 +18,7 @@ const LIT_VIEW_CM: i32 = 2_400;
 const LAMP_VIEW_CM: i32 = 1_200;
 const DARK_VIEW_CM: i32 = 450;
 const HUM_CM: i32 = 2_000;
+const CRACK_CM: i32 = 1_200;
 const BREATHING_CM: i32 = 900;
 const SENSES_STREAM: u64 = 0x7365_6e73;
 const MONSTER_SOUNDS: [(&str, i32, Mode); 4] = [
@@ -46,7 +47,8 @@ pub(super) struct Senses {
     last: Option<Percept>,
     alarm: Mode,
     alarmed_until: u64,
-    engine_found: bool,
+    engine_place: Option<Tile>,
+    engine_seen: bool,
     cage_landed: bool,
     fuel_guess: u32,
     cans_before: u32,
@@ -61,7 +63,8 @@ impl Senses {
             last: None,
             alarm: Mode::Patrol,
             alarmed_until: 0,
-            engine_found: false,
+            engine_place: None,
+            engine_seen: false,
             cage_landed: false,
             fuel_guess: power::START_FUEL,
             cans_before: 0,
@@ -75,8 +78,14 @@ impl Senses {
         self.known.contains(&tile)
     }
 
-    pub(super) fn engine_found(&self) -> bool {
-        self.engine_found
+    pub(super) fn engine_place(&self) -> Option<Tile> {
+        self.engine_place
+    }
+
+    pub(super) fn notices_the_crack(&self, mine: &Mine, tile: Tile) -> bool {
+        let grid = ground(mine);
+        let (eye, at) = (mine.location(mine.player()), grid.centre(tile));
+        near(eye, at, CRACK_CM) || visible(mine, grid, eye, at) && grid.line_clear(&eye, &at)
     }
 
     pub(super) fn cage_landed(&self) -> bool {
@@ -160,22 +169,28 @@ impl Senses {
             self.place_by_ear(tick, mine, Mode::Patrol);
         }
         let hum = mine.location(mine.generator());
-        self.engine_found |= mine.lamps_powered() && near(ears, hum, HUM_CM);
+        if self.engine_place.is_none() && mine.lamps_powered() && near(ears, hum, HUM_CM) {
+            self.engine_place = Some(self.heard_at(mine, hum));
+        }
     }
 
     fn place_by_ear(&mut self, tick: u64, mine: &Mine, mode: Mode) {
-        let grid = ground(mine);
-        let at = mine.location(mine.monster());
-        let mut tile = grid.tile_at(at.x, at.y);
-        if !grid.line_clear(&mine.location(mine.player()), &at) {
-            tile.row += self.rng.below(3) as i32 - 1;
-            tile.column += self.rng.below(3) as i32 - 1;
-        }
+        let tile = self.heard_at(mine, mine.location(mine.monster()));
         self.pending.push_back(Percept {
             at: tick,
             tile,
             mode,
         });
+    }
+
+    fn heard_at(&mut self, mine: &Mine, at: Location) -> Tile {
+        let grid = ground(mine);
+        let mut tile = grid.tile_at(at.x, at.y);
+        if !grid.line_clear(&mine.location(mine.player()), &at) {
+            tile.row += self.rng.below(3) as i32 - 1;
+            tile.column += self.rng.below(3) as i32 - 1;
+        }
+        tile
     }
 
     fn watch(&mut self, tick: u64, mine: &Mine) {
@@ -209,7 +224,10 @@ impl Senses {
             .filter(|tile| sees(*tile))
             .collect();
         self.known.extend(new);
-        self.engine_found |= sees(engine(grid));
+        if !self.engine_seen && sees(engine(grid)) {
+            self.engine_seen = true;
+            self.engine_place = Some(engine(grid));
+        }
         self.cage_landed |= mine.cage_is_here() && near(eye, mine.location(mine.lift()), 600);
     }
 }
@@ -232,4 +250,27 @@ fn in_front(yaw: i32, eye: Location, at: Location) -> bool {
         _ => (at.x - eye.x, at.y - eye.y),
     };
     ahead.raw() >= 0 && right.raw().unsigned_abs() <= ahead.raw().unsigned_abs()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Kit, Persona, landing};
+    use super::*;
+
+    #[test]
+    fn the_human_like_bot_starts_with_only_what_it_can_see_and_hear() {
+        let bot = Persona::named("human").unwrap().sent_in(7, Kit::default());
+        let (mine, senses) = (bot.mine(), bot.senses.as_ref().unwrap());
+        assert_eq!(senses.engine_place(), None);
+        assert!(!senses.knows(landing(&bot)) && bot.walk_to(landing(&bot)).is_none());
+        assert!(senses.notices_the_crack(mine, bot.tile()));
+        let roofs: Vec<Tile> = mine.roofs().map(|roof| roof.tile).collect();
+        let far = roofs
+            .iter()
+            .filter(|tile| tile.row.abs_diff(bot.tile().row) > 4);
+        assert!(far.clone().count() > 1);
+        for roof in far {
+            assert!(!senses.notices_the_crack(mine, *roof), "{roof:?}");
+        }
+    }
 }
