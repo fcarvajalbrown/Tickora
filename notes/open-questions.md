@@ -8,6 +8,17 @@ Left out, because you are being asked now: the lantern's beam or round light, th
 
 ## 1. The mine as a demo
 
+### 1.0 Which creature hunts you in the mine?
+
+Pictures: `work/trees/creatures/work/creatures/creatures.png`. Open them in paint.net when asking.
+
+- **a. The Blind Mare.** A starved pit horse. From afar it is only a horse. Weak: head-on it shows little more than a pale face.
+- **b. The Stooper.** Tall, pale, no eyes, holding the roof timbers. Reads best in the dark. Weak: a familiar kind of monster.
+- **c. The Hide.** A living skin that crawls on the roof. The strangest. Weak: looks like a bat when it crawls.
+- **Built:** all three, behind a switch, on `overnight/creatures`. The game still shows the old one.
+- **Recommended:** a. It belongs to a mine that had pit horses, and few games have it.
+- **Source:** `notes/creatures.md` on that branch.
+
 ### 1.1 Calling the lift: may the player walk away while it comes?
 
 You had asked for a 20 to 30 second wait at the lift. An agent changed it.
