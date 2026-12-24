@@ -44,6 +44,9 @@ impl InputCodec for Does {
 
 pub const SLOW: i16 = 7_777;
 pub const STUCK: i16 = 6_666;
+pub const CRUMBLES: i16 = 5_555;
+pub const CRUMBLES_AT_TICK: u64 = 30;
+pub const CRUMBLING: &str = "the floor\ncrumbles";
 
 pub struct Hall {
     pub at: i64,
@@ -54,12 +57,16 @@ pub struct Hall {
 impl Sim for Hall {
     type Input = Does;
 
-    fn step(&mut self, _: u64, events: &[InputEvent<Does>], _: &mut Rng) {
+    fn step(&mut self, tick: u64, events: &[InputEvent<Does>], _: &mut Rng) {
         while self.at == Hundredths::whole(STUCK).count() {
             std::thread::sleep(Duration::from_millis(20));
         }
         if self.at == Hundredths::whole(SLOW).count() {
             std::thread::sleep(Duration::from_millis(2));
+        }
+        if self.at == Hundredths::whole(CRUMBLES).count() && tick == CRUMBLES_AT_TICK {
+            self.facing += 1;
+            panic!("{CRUMBLING}");
         }
         for event in events {
             match event.input {

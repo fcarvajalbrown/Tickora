@@ -11,7 +11,7 @@ use crate::game::{Game, Place};
 use crate::leash::Leash;
 use crate::options::{self, Offers, Options};
 use crate::pacing::TICK_RATE;
-use crate::session::{self, Summary};
+use crate::session::{self, Summary, said};
 use crate::{data, measure, report, starts, window};
 
 const TICK: Duration = Duration::from_nanos(1_000_000_000 / TICK_RATE as u64);
@@ -122,14 +122,6 @@ fn play_and_report<G: Game>(mut options: Options) -> u8 {
     FAILED
 }
 
-fn said(panic: &(dyn std::any::Any + Send)) -> &str {
-    panic
-        .downcast_ref::<String>()
-        .map(String::as_str)
-        .or_else(|| panic.downcast_ref::<&str>().copied())
-        .unwrap_or_default()
-}
-
 fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<String, String> {
     let choice = match AdapterChoice::from_env()? {
         AdapterChoice::Auto => AdapterChoice::Hardware,
@@ -193,9 +185,10 @@ fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), 
     let place = Place { project, start };
     let fresh = G::sim_at(saved.seed, place).map_err(unusable)?;
     let sim = G::sim_at(saved.seed, place).map_err(unusable)?;
-    let runner = session::replay(sim, &log, saved.seed, saved.ticks);
+    let (runner, broke) = session::replay_until_it_breaks(sim, &log, &saved);
     let got = Summary {
         level: saved.level,
+        broke,
         ..Summary::of(&runner, saved.seed, start)
     };
     let (code, verdict) = if got == saved {
@@ -217,7 +210,11 @@ fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), 
     if saved.level.is_some() && saved.level != starts::fingerprint::<G>(place) {
         lines.push("the level has changed since this session was saved".to_string());
     }
-    lines.extend(G::replay_lines(&fresh, runner.sim()));
+    match (&got.broke, &saved.broke) {
+        (Some(reason), _) => lines.push(format!("broke in tick {}: {reason}", got.ticks + 1)),
+        (None, Some(reason)) => lines.push(format!("did not break as it did: {reason}")),
+        (None, None) => lines.extend(G::replay_lines(&fresh, runner.sim())),
+    }
     lines.push(verdict.to_string());
     Ok((code, lines.join("\n")))
 }

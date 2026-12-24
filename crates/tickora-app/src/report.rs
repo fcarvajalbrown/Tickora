@@ -162,8 +162,10 @@ mod tests {
         tell("the second run");
         note(no_graphics("no adapter"));
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.starts_with("the second run\nThe game cannot start its graphics."));
-        assert!(text.ends_with("Details: no adapter\n"));
+        assert!(!text.contains("the first run"));
+        let (_, after) = text.split_once("the second run\n").unwrap();
+        assert!(after.contains("The game cannot start its graphics."));
+        assert!(after.contains("Details: no adapter\n"));
         *LOG_FILE.lock().unwrap() = None;
         fs::remove_dir_all(&folder).unwrap();
     }

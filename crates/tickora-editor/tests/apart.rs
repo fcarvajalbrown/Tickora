@@ -22,7 +22,7 @@ use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_project::{Author, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
-use walker::{Does, SLOW, STUCK, Walker};
+use walker::{CRUMBLES, CRUMBLES_AT_TICK, Does, SLOW, STUCK, Walker};
 
 const SIZE: (u32, u32) = (960, 540);
 const TICKS: u64 = 90;
@@ -189,13 +189,20 @@ fn the_second_process_gets_the_unsaved_level_and_returns_the_same_hash() {
     assert!(desk.project().has_unsaved_changes());
 }
 
-fn keys_pressed_in_the_view_give_the_same_hash_in_the_second_process() {
-    let mut desk = Desk::new("apart-keys", TICKS);
-    desk.move_the_start(5, 5);
-    desk.editor.app_mut().play_from(SEED).unwrap();
-    desk.idle(2);
-    let play = desk.editor.app().play().unwrap();
-    let (at, played) = (play.place().unwrap().center(), play.folder().to_path_buf());
+fn replayed(played: &Path) -> (bool, String) {
+    let replayed = Command::new(std::env::current_exe().unwrap())
+        .args([AS_THE_GAME, "--project"])
+        .arg(played)
+        .arg("--replay")
+        .arg(played.join(SESSION))
+        .output()
+        .unwrap();
+    let text = String::from_utf8(replayed.stdout).unwrap();
+    (replayed.status.success(), text)
+}
+
+fn click_the_view(desk: &mut Desk) {
+    let at = desk.editor.app().play().unwrap().place().unwrap().center();
     desk.editor.frame(vec![Event::PointerMoved(at)]);
     desk.editor.frame(vec![Event::PointerButton {
         pos: at,
@@ -203,23 +210,75 @@ fn keys_pressed_in_the_view_give_the_same_hash_in_the_second_process() {
         pressed: true,
         modifiers: Modifiers::NONE,
     }]);
+}
+
+fn a_game_that_broke_in_the_view_breaks_again_when_replayed() {
+    let mut desk = Desk::new("apart-broke-in-view", TICKS);
+    desk.editor.app_mut().play_from(SEED).unwrap();
+    desk.idle(2);
+    let played = desk.editor.app().play().unwrap().folder().to_path_buf();
+    click_the_view(&mut desk);
+    desk.idle(1);
+    desk.editor.frame(vec![
+        Event::MouseMoved(egui::vec2(31.0, 0.0)),
+        Event::Key {
+            key: Key::B,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        },
+    ]);
+    assert!(desk.editor.app().play().is_none());
+    let (log, saved) = session::load::<Does>(&played.join(SESSION)).unwrap();
+    let events = log.events().iter().map(|event| (event.tick, event.input));
+    assert_eq!(
+        events.collect::<Vec<_>>(),
+        [(saved.ticks, Does::Turn(31)), (saved.ticks, Does::Break)]
+    );
+    let (is_good, text) = replayed(&played);
+    let broke = format!("broke in tick {}: the floor gave way", saved.ticks + 1);
+    assert!(is_good && text.contains(&broke), "{text}");
+}
+
+fn a_game_that_broke_in_the_second_process_breaks_again_when_replayed() {
+    let mut desk = Desk::new("apart-broke-apart", TICKS);
+    desk.move_the_start(CRUMBLES, 0);
+    let played = desk.start();
+    desk.wait_for_the_end();
+    desk.says("The game broke after 0.5 s: the floor\ncrumbles (");
+    assert_eq!(summary(&played).ticks, CRUMBLES_AT_TICK);
+    let (is_good, text) = replayed(&played);
+    assert!(
+        is_good && text.contains("broke in tick 31: the floor crumbles"),
+        "{text}"
+    );
+    let sidecar = session::sidecar(&played.join(SESSION));
+    let kept = std::fs::read_to_string(&sidecar).unwrap();
+    std::fs::write(&sidecar, kept.replace("crumbles", "is gone")).unwrap();
+    let (is_good, text) = replayed(&played);
+    assert!(!is_good && text.contains("MISMATCH"), "{text}");
+    let whole = kept.replace("broke=the floor crumbles\n", "");
+    std::fs::write(&sidecar, whole.replace("ticks=30", "ticks=31")).unwrap();
+    let (is_good, text) = replayed(&played);
+    let broke = text.contains("broke in tick 31: the floor crumbles");
+    assert!(!is_good && broke, "{text}");
+}
+
+fn keys_pressed_in_the_view_give_the_same_hash_in_the_second_process() {
+    let mut desk = Desk::new("apart-keys", TICKS);
+    desk.move_the_start(5, 5);
+    desk.editor.app_mut().play_from(SEED).unwrap();
+    desk.idle(2);
+    let played = desk.editor.app().play().unwrap().folder().to_path_buf();
+    click_the_view(&mut desk);
     desk.key(Key::W, Modifiers::NONE);
     desk.idle(5);
     desk.key(Key::Escape, Modifiers::SHIFT);
     let (log, _) = session::load::<Does>(&played.join(SESSION)).unwrap();
     assert_eq!(log.events().len(), 1);
-    let replayed = Command::new(std::env::current_exe().unwrap())
-        .args([AS_THE_GAME, "--project"])
-        .arg(&played)
-        .arg("--replay")
-        .arg(played.join(SESSION))
-        .output()
-        .unwrap();
-    let text = String::from_utf8(replayed.stdout).unwrap();
-    assert!(
-        replayed.status.success() && text.contains("match"),
-        "{text}"
-    );
+    let (is_good, text) = replayed(&played);
+    assert!(is_good && text.contains("match"), "{text}");
 }
 
 fn the_button_and_the_keys_play_apart_and_stop_ends_it() {
@@ -361,9 +420,11 @@ macro_rules! checks {
     ($($name:ident),+ $(,)?) => { [$((stringify!($name), $name as fn())),+] };
 }
 
-const CHECKS: [Check; 9] = checks![
+const CHECKS: [Check; 11] = checks![
     the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
     keys_pressed_in_the_view_give_the_same_hash_in_the_second_process,
+    a_game_that_broke_in_the_view_breaks_again_when_replayed,
+    a_game_that_broke_in_the_second_process_breaks_again_when_replayed,
     the_button_and_the_keys_play_apart_and_stop_ends_it,
     the_level_can_be_changed_meanwhile_and_only_one_game_runs,
     a_game_that_breaks_says_why_and_the_editor_lives,
