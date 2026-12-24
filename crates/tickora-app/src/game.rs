@@ -1,0 +1,144 @@
+use std::time::Duration;
+
+use tickora_core::input::InputCodec;
+use tickora_core::sim::Sim;
+use tickora_render::{Display, PixelRect, Scene3, ViewMode};
+use winit::keyboard::KeyCode;
+
+use crate::options::Options;
+use crate::sound::Sound;
+use crate::stage::Stage;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    Stay,
+    ReleaseMouse,
+    TakeMouse,
+    Quit,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct KeyInput {
+    pub code: KeyCode,
+    pub pressed: bool,
+    pub repeat: bool,
+    pub synthetic: bool,
+}
+
+impl KeyInput {
+    pub fn is_fresh(&self) -> bool {
+        !self.repeat && !self.synthetic
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Preferences {
+    pub fullscreen: bool,
+    pub vsync: bool,
+    pub frame_limit: u32,
+    pub gain: f32,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Preferences {
+            fullscreen: false,
+            vsync: true,
+            frame_limit: 0,
+            gain: 1.0,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Picture {
+    pub scene: Scene3,
+    pub overlay: Vec<PixelRect>,
+    pub display: Display,
+    pub view: ViewMode,
+}
+
+impl Picture {
+    pub fn new(scene: Scene3, overlay: Vec<PixelRect>) -> Self {
+        Picture {
+            scene,
+            overlay,
+            display: Display::default(),
+            view: ViewMode::Lit,
+        }
+    }
+}
+
+pub trait Game: Sized {
+    type Sim: Sim<Input: InputCodec>;
+
+    const NAME: &'static str;
+    const TITLE: &'static str;
+    const HELP: &'static str = "";
+    const HAS_MENU: bool = false;
+    const SESSIONS: &'static str = "work/sessions";
+
+    fn sim(seed: u64) -> Self::Sim;
+
+    fn new(seed: u64, options: &Options) -> Self;
+
+    fn stage(&self) -> &Stage<Self::Sim>;
+
+    fn stage_mut(&mut self) -> &mut Stage<Self::Sim>;
+
+    fn key(&mut self, input: KeyInput) -> Action;
+
+    fn tick(&mut self) -> bool;
+
+    fn draw(&self, width: u32, height: u32) -> Picture;
+
+    fn mouse(&mut self, _dx: f64, _dy: f64) {}
+
+    fn pointer(&mut self, _x: f64, _y: f64) {}
+
+    fn click(&mut self) -> Action {
+        if self.stage().paused() {
+            self.stage_mut().resume();
+        }
+        Action::TakeMouse
+    }
+
+    fn focus(&mut self, focused: bool) -> bool {
+        self.stage_mut().focus(focused)
+    }
+
+    fn running(&self) -> bool {
+        self.stage().running()
+    }
+
+    fn wants_mouse(&self) -> bool {
+        !self.stage().paused()
+    }
+
+    fn preferences(&self) -> Preferences {
+        self.stage().preferences
+    }
+
+    fn elapsed(&mut self, _elapsed: Duration) {}
+
+    fn sound() -> Option<Sound<Self::Sim>> {
+        None
+    }
+
+    fn preload(&self, _scene: &mut Scene3) {}
+
+    fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+pub fn advance<G: Game>(game: &mut G, elapsed: Duration, mut on_tick: impl FnMut(&G::Sim, bool)) {
+    game.elapsed(elapsed);
+    if !game.running() {
+        return;
+    }
+    for _ in 0..game.stage_mut().ticks_due(elapsed) {
+        let restarted = game.tick();
+        on_tick(game.stage().sim(), restarted);
+    }
+}

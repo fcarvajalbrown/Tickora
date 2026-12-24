@@ -43,7 +43,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Being caught turns the view to the monster** for about a second before the end screen.
 - **A can is poured only when all of it fits**; otherwise Use switches the generator.
 - **Searching monster turns a quarter every 45 ticks**, so it can spot someone behind it. With a can and the generator both in reach, Use picks up the can.
-- **Window and sound libraries:** winit 0.30.13 and cpal 0.18.2, both open source and permissively licensed. On Linux, sound needs `--features alsa`, so the workspace builds without the ALSA headers. Reverse: they are used only by `crates/coal-mine`.
+- **Window and sound libraries:** winit 0.30.13 and cpal 0.18.2, both open source and permissively licensed. On Linux, sound needs `--features alsa`, so the workspace builds without the ALSA headers. Reverse: they are used only by `crates/tickora-app`.
 - **Window behaviour:** losing focus pauses the game and drops held keys; the seed comes from the clock unless `--seed` is given; sessions are saved in the git-ignored `work/sessions/`.
 - **Assets:** meshes are generated from `specs/mine/pieces.json`; textures are Poly Haven, CC0; sounds are BigSoundBank recordings, CC0, layered with generated noise. Sources are in `assets/gen/mine/CREDITS.md`. Nobody has listened to the sounds: they were judged by level and spectrum only.
 - **Mine goldens recorded locally**, at Felipe's request ("make the goldens locally for now"): Windows on the RTX 3060 (dx12), Linux on Mesa lavapipe in WSL, all looked at. They replace the CI-artifact rule only for `scenarios/goldens/mine/`; re-record from CI artifacts once CI runs on this branch.
@@ -155,4 +155,19 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Areas are sorted by the plane that separates each pair of boxes, then by distance from the eye.** Turning never reorders them, and separate boxes blend in the right order for every ray. Overlapping boxes, and three or more that cover each other in a ring, can still blend in the wrong order. I tried sorting along each ray in the shader and dropped it: one area cost 0.67 ms instead of 0.12 ms. Reverse: drop `covers_another` from `farthest_first` in `atmosphere.rs`, which leaves the distance alone.
 - **The cost is measured in the renderer's own example,** not in `effect_cost`, which gets its variants when the mine gains areas.
 - **`tickora_screenshot` reports a `fog_areas` count.** Reverse: remove it from `shot.rs` and `schemas.rs`.
-- **Failing before this work too, and left alone:** `a_preloaded_walk_uploads_nothing_new_and_draws_what_a_fresh_renderer_draws` in `tickora-mine` finds two textures that `look::stock` does not preload since the gallery merge; `mine-look.json` and `mine-look-monster.json` fail on WARP; the bloom test fails on WARP.
+
+## tickora-app
+
+Design and the full list of choices: `docs/design/app-crate.md`.
+
+- **A `Game` trait with ten required items and defaults for the rest.** The game owns a `Stage` (simulation, log, clock, focus, saved session) and the engine calls the game. Reverse: hold the stage in `window.rs` and pass it to each method.
+- **The mine keeps its own pause, menus on screen and settings fields.** Menu state (`menu.rs`) and the settings file reader (`store.rs`) are the engine's; the drawing stays in `screens.rs`. Reverse: move `column`, `marker` and `heading` to `tickora-app` when a second game wants them.
+- **The typeface moved to `crates/tickora-app/assets/type.bin`,** and `bake_font.py` writes there. Reverse: move the file back and pass its bytes to `font`.
+- **winit and cpal moved with the window.** `coal-mine` depends on neither; `KeyCode` comes from `tickora_app`. On Linux `--features alsa` still works on `coal-mine` and is passed on.
+- **`--skip-menu` is offered only by a game that has a menu** (`Game::HAS_MENU`). The mine's help is unchanged, byte for byte.
+- **The engine passes mouse movement to a game only while the mouse is grabbed and the window has focus.** The mine already ignored it otherwise. Reverse: the condition in `App::device_event`.
+- **`--mute` is applied by the engine** until the volume the game asks for changes. Before, a game with its own `preferences` ignored it unless it handled the option itself, as the mine does. The mine sounds the same. Reverse: `Mute` in `crates/tickora-app/src/sound.rs`.
+- **The README's first game is now `examples/look_around.rs`,** a lit room of eight coloured walls built in code. The old text drew one flat colour whichever way you turned. A test keeps the README and the file the same. Reverse: delete the example and `tests/readme.rs`, and shorten the README.
+- **The replay reads the start position from a fresh simulation** instead of the one it is about to run. The printed lines are the same.
+- **Not tried in a window:** no window may open here, so the moved window code is checked by reading and by its unchanged structure, not by running it. The headless paths, sessions and pictures were run.
+- **Frame time is unchanged within noise.** 13 alternating pairs of 10 s headless runs at 1920x1080 on the RTX 3060, other builds running for most of them: median of the run medians 3.51 ms before and 3.40 ms after, p99 8.7 and 5.7 ms, longest frame 47.5 and 39.1 ms. The gap follows how busy the machine was, not the code.

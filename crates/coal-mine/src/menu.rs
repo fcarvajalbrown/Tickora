@@ -1,3 +1,4 @@
+use tickora_app::menu::{self, Book};
 use tickora_mine::Outcome;
 
 use crate::settings::Field;
@@ -62,13 +63,10 @@ pub enum Page {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum View {
-    Title,
-    Playing,
-    Pause,
-    Page(Page),
-    End(Outcome),
-}
+pub struct MineBook;
+
+pub type View = menu::View<MineBook>;
+pub type Menu = menu::Menu<MineBook>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
@@ -155,9 +153,13 @@ const BACK: [Item; 1] = [Item::Back];
 const CONFIRM: [Item; 2] = [Item::No, Item::Yes];
 const END: [Item; 2] = [Item::Restart, Item::MainMenu];
 
-impl View {
-    pub fn items(self) -> &'static [Item] {
-        match self {
+impl Book for MineBook {
+    type Page = Page;
+    type Ending = Outcome;
+    type Item = Item;
+
+    fn items(view: View) -> &'static [Item] {
+        match view {
             View::Title => &TITLE,
             View::Playing => &[],
             View::Pause => &PAUSE,
@@ -166,68 +168,6 @@ impl View {
             View::Page(Page::Confirm(_)) => &CONFIRM,
             View::End(_) => &END,
         }
-    }
-}
-
-#[derive(Debug, Default)]
-pub struct Menu {
-    pub in_run: bool,
-    pub paused: bool,
-    pub selected: usize,
-    page: Option<Page>,
-    under: usize,
-}
-
-impl Menu {
-    pub fn view(&self, ended: Option<Outcome>) -> View {
-        match (self.page, self.in_run, ended) {
-            (Some(page), _, _) => View::Page(page),
-            (None, false, _) => View::Title,
-            (None, true, Some(outcome)) => View::End(outcome),
-            (None, true, None) if self.paused => View::Pause,
-            (None, true, None) => View::Playing,
-        }
-    }
-
-    pub fn open(&mut self, page: Page) {
-        self.under = self.selected;
-        self.selected = 0;
-        self.page = Some(page);
-    }
-
-    pub fn turn_to(&mut self, tab: Tab) {
-        if let Some(Page::Settings(current)) = self.page
-            && current != tab
-        {
-            self.page = Some(Page::Settings(tab));
-            self.selected = 0;
-        }
-    }
-
-    pub fn back(&mut self) {
-        if self.page.take().is_some() {
-            self.selected = self.under;
-        }
-    }
-
-    pub fn show(&mut self, in_run: bool, paused: bool) {
-        self.in_run = in_run;
-        self.paused = paused;
-        self.page = None;
-        self.selected = 0;
-        self.under = 0;
-    }
-
-    pub fn step(&mut self, view: View, direction: i32) {
-        let count = view.items().len();
-        if count > 0 {
-            let next = self.selected as i32 + direction;
-            self.selected = next.rem_euclid(count as i32) as usize;
-        }
-    }
-
-    pub fn item(&self, view: View) -> Option<Item> {
-        view.items().get(self.selected).copied()
     }
 }
 

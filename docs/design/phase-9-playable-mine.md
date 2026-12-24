@@ -6,11 +6,12 @@ Written overnight on `overnight/playable-mine` with Felipe's leave to decide; ev
 
 - `crates/tickora-mine` (library): the whole game as a `Sim` in fixed point, plus what is derived from its state: `look::scene3` and the sound bank. Depends on core, audio and render. No window, no clock, no JSON.
 - `crates/tickora-mine-mcp`: `MineHost` in `src/lib.rs`, `"host": "mine"` in scenario files and the binary that serves it, over `crates/tickora-mcp`. Input JSON is parsed here.
-- `crates/coal-mine` (binary): window, input, wall clock, audio device, session files. Decides only how many ticks to run and which commands enter them.
+- `crates/tickora-app` (engine library): window, wall clock, audio device, session files. Decides only how many ticks to run. See `app-crate.md`.
+- `crates/coal-mine` (binary): the mine's keys, menus, HUD, settings and graphics presets on top of it. Decides which commands enter the ticks.
 
 ## Loop (HPL3)
 
-`coal-mine` turns wall time into 60 Hz ticks. Each tick: commands gathered since the last tick go into the `InputLog`, `Runner::step` runs, the mixer renders that tick's 800-sample block to the audio device. Then one frame is drawn from `look::scene3(mine, tick, eye)`, with the eye's location interpolated between the last two ticks. At most 5 ticks per frame; time beyond that is dropped. Nothing flows from the window, renderer or audio device into the sim except commands.
+`tickora-app` turns wall time into 60 Hz ticks. Each tick: commands gathered since the last tick go into the `InputLog`, `Runner::step` runs, the mixer renders that tick's 800-sample block to the audio device. Then one frame is drawn from `look::scene3(mine, tick, eye)`, with the eye's location interpolated between the last two ticks. At most 5 ticks per frame; time beyond that is dropped. Nothing flows from the window, renderer or audio device into the sim except commands.
 
 A session is its seed, its tick count and its input log. Replaying those headless must give the same state and replay hashes. Restart is a command, so one log covers every attempt.
 
@@ -59,5 +60,5 @@ Esc frees the mouse, Esc again quits.
 | Builder | Files |
 | --- | --- |
 | Rules | `crates/tickora-mine/src/{grid,monster,power,movement,sim,component}.rs`, `crates/tickora-mine-mcp`, `scenarios/mine-*.json` |
-| Window | `crates/coal-mine`, `crates/tickora-render` |
+| Window | `crates/coal-mine`, `crates/tickora-app`, `crates/tickora-render` |
 | Assets | `crates/tickora-mine/src/{look,sounds}.rs`, `specs/mine` except `layout.txt`, `assets/gen/mine`, `tools/`, `tests/tools/` |

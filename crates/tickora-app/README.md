@@ -1,0 +1,204 @@
+# tickora-app
+
+Runs a Tickora game: the window and mouse, 60 ticks a second at any frame rate, the sound device, saved sessions and their replay, settings files, text on screen, a headless frame time measure and the common command line. A game says what it is through the `Game` trait and starts with one line. Its code names no game.
+
+## A game in one file
+
+This one is a lit room with eight coloured walls, and the mouse turns you round in it. It is complete, needs no asset files and is `examples/look_around.rs`, so `cargo run --release -p tickora-app --example look_around` starts it. It opens a window, pauses on Esc or when it loses focus, saves its session and replays it.
+
+```rust,no_run
+use std::collections::BTreeMap;
+use std::process::ExitCode;
+use std::sync::Arc;
+
+use tickora_app::input::MouseLook;
+use tickora_app::{Action, Game, KeyInput, Options, Picture, Stage};
+use tickora_core::hash::StateHasher;
+use tickora_core::input::{InputCodec, InputEvent};
+use tickora_core::rng::Rng;
+use tickora_core::sim::Sim;
+use tickora_render::{
+    Mesh, MeshInstance, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
+};
+
+struct Turn(i32);
+
+impl InputCodec for Turn {
+    fn encode(&self, out: &mut Vec<u8>) {
+        out.extend(self.0.to_le_bytes());
+    }
+
+    fn decode(bytes: &[u8]) -> Option<Self> {
+        Some(Turn(i32::from_le_bytes(bytes.try_into().ok()?)))
+    }
+}
+
+#[derive(Default)]
+struct Head {
+    yaw: i32,
+}
+
+impl Sim for Head {
+    type Input = Turn;
+
+    fn step(&mut self, _tick: u64, inputs: &[InputEvent<Turn>], _rng: &mut Rng) {
+        for event in inputs {
+            self.yaw = (self.yaw + event.input.0).rem_euclid(36_000);
+        }
+    }
+
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        hasher.write_i32(self.yaw);
+    }
+}
+
+const SIDES: u32 = 8;
+const TO_THE_WALL_CM: f32 = 300.0;
+
+fn wall() -> Mesh {
+    let half = TO_THE_WALL_CM * (std::f32::consts::PI / SIDES as f32).tan();
+    Mesh {
+        name: "wall".to_string(),
+        primitives: vec![Primitive {
+            material: "wall".to_string(),
+            base_color: [1.0; 4],
+            positions: vec![
+                [0.0, -half, 0.0],
+                [0.0, half, 0.0],
+                [0.0, half, 330.0],
+                [0.0, -half, 330.0],
+            ],
+            normals: vec![[-1.0, 0.0, 0.0]; 4],
+            uvs: vec![[0.0; 2]; 4],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            normal_map: None,
+        }],
+    }
+}
+
+fn walls(mesh: &Arc<Mesh>) -> Vec<MeshInstance> {
+    (0..SIDES)
+        .map(|side| {
+            let yaw = 360.0 * f64::from(side) / f64::from(SIDES);
+            let (sin, cos) = yaw.to_radians().sin_cos();
+            let away = f64::from(TO_THE_WALL_CM);
+            let shade = 0.3 + 0.08 * side as f32;
+            MeshInstance {
+                rotation: Rotator::new(0.0, yaw, 0.0),
+                color: Some([shade, 0.45, 0.4, 1.0]),
+                ..MeshInstance::new(mesh.clone(), [away * cos, away * sin, 0.0])
+            }
+        })
+        .collect()
+}
+
+struct LookAround {
+    stage: Stage<Head>,
+    look: MouseLook,
+    wall: Arc<Mesh>,
+}
+
+impl Game for LookAround {
+    type Sim = Head;
+
+    const NAME: &'static str = "look-around";
+    const TITLE: &'static str = "Look around";
+
+    fn sim(_seed: u64) -> Head {
+        Head::default()
+    }
+
+    fn new(seed: u64, options: &Options) -> Self {
+        LookAround {
+            stage: Stage::new(Self::sim(seed), seed),
+            look: MouseLook::new(options.sensitivity.unwrap_or(1.0)),
+            wall: Arc::new(wall()),
+        }
+    }
+
+    fn stage(&self) -> &Stage<Head> {
+        &self.stage
+    }
+
+    fn stage_mut(&mut self) -> &mut Stage<Head> {
+        &mut self.stage
+    }
+
+    fn key(&mut self, input: KeyInput) -> Action {
+        self.stage.escape(input).unwrap_or(Action::Stay)
+    }
+
+    fn mouse(&mut self, dx: f64, dy: f64) {
+        self.look.moved(dx, dy);
+    }
+
+    fn tick(&mut self) -> bool {
+        let turn = self.look.take().map(|(yaw, _)| Turn(yaw));
+        self.stage.step(turn);
+        false
+    }
+
+    fn draw(&self, _width: u32, _height: u32) -> Picture {
+        let yaw = f64::from(self.stage.sim().yaw + self.look.pending().0) / 100.0;
+        let camera = PerspectiveCamera::new([0.0, 0.0, 165.0], Rotator::new(0.0, yaw, 0.0), 80.0)
+            .expect("the eye is finite");
+        let scene = Scene3 {
+            background: [0, 0, 0, 255],
+            ambient: [0.02; 3],
+            exposure: 1.0,
+            white_point: 11.2,
+            instances: walls(&self.wall),
+            lights: vec![PointLight {
+                location: [150.0, 0.0, 220.0],
+                color: [1.0, 0.8, 0.55],
+                intensity: 1.5,
+                attenuation_radius: 700.0,
+                falloff_pow: 1.0,
+                specular_color: None,
+                cast_specular: true,
+            }],
+            spots: Vec::new(),
+            textures: BTreeMap::new(),
+            gobos: BTreeMap::new(),
+            materials: BTreeMap::new(),
+            sampling: Default::default(),
+            fog: Default::default(),
+            post: Default::default(),
+            tick: self.stage.ticks(),
+            camera,
+        };
+        Picture::new(scene, Vec::new())
+    }
+}
+
+fn main() -> ExitCode {
+    tickora_app::run::<LookAround>()
+}
+```
+
+`examples/one_room` is the next step up: walking, walls that stop you, a footstep and a paused screen, in one file with its tests beside it. `cargo run --release -p tickora-app --example one_room` plays it. The coal mine (`crates/coal-mine`) is the large user, with menus, settings and a HUD.
+
+## What a game must and may say
+
+Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
+
+The rest has defaults: `mouse`, `pointer` and `click`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
+
+Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
+
+## Command line
+
+| Option | Effect |
+| --- | --- |
+| `--seed N` | Seed of the run |
+| `--skip-menu` | Start playing at once; only for a game with `HAS_MENU` |
+| `--sensitivity F` | Mouse sensitivity multiplier, for the game to use |
+| `--windowed-size WxH` | Size of the window |
+| `--mute` | Start silent, whatever `preferences` says, until the volume it gives changes |
+| `--measure SECONDS` | Run without vsync, print frame times and exit |
+| `--headless` | With `--measure`: draw offscreen, with no window and no sound |
+| `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read |
+
+Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` under the working directory.
+
+On Linux, sound needs the ALSA headers and `--features alsa`. Without them the game runs silent. The text on screen is Special Elite by Astigmatic, Apache License 2.0.

@@ -1,7 +1,6 @@
+use tickora_app::KeyCode;
+use tickora_app::input::{Held, MouseLook};
 use tickora_mine::Command;
-
-pub const HUNDREDTHS_PER_COUNT: f64 = 5.0;
-const LOOK_LIMIT: f64 = 36_000.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Key {
@@ -17,7 +16,17 @@ pub enum Key {
     Wind,
 }
 
-const KEYS: usize = 10;
+pub const KEYS: [(KeyCode, Key); 9] = [
+    (KeyCode::KeyW, Key::Forward),
+    (KeyCode::KeyS, Key::Back),
+    (KeyCode::KeyA, Key::Left),
+    (KeyCode::KeyD, Key::Right),
+    (KeyCode::ShiftLeft, Key::RunLeft),
+    (KeyCode::ShiftRight, Key::RunRight),
+    (KeyCode::KeyF, Key::Lamp),
+    (KeyCode::KeyE, Key::Use),
+    (KeyCode::KeyR, Key::Restart),
+];
 
 impl Key {
     fn is_action(self) -> bool {
@@ -27,39 +36,32 @@ impl Key {
 
 #[derive(Debug)]
 pub struct Controls {
-    per_count: f64,
-    invert_y: bool,
+    look: MouseLook,
     run_toggle: bool,
     run_switched: bool,
-    held: [bool; KEYS],
+    held: Held<Key>,
     sent_move: (i8, i8),
     sent_run: bool,
     sent_wind: bool,
     queue: Vec<Command>,
-    yaw: f64,
-    pitch: f64,
 }
 
 impl Controls {
     pub fn new(sensitivity: f64) -> Self {
         Controls {
-            per_count: HUNDREDTHS_PER_COUNT * sensitivity,
-            invert_y: false,
+            look: MouseLook::new(sensitivity),
             run_toggle: false,
             run_switched: false,
-            held: [false; KEYS],
+            held: Held::default(),
             sent_move: (0, 0),
             sent_run: false,
             sent_wind: false,
             queue: Vec::new(),
-            yaw: 0.0,
-            pitch: 0.0,
         }
     }
 
     pub fn configure(&mut self, sensitivity: f64, invert_y: bool, run_toggle: bool) {
-        self.per_count = HUNDREDTHS_PER_COUNT * sensitivity;
-        self.invert_y = invert_y;
+        self.look.configure(sensitivity, invert_y);
         if self.run_toggle != run_toggle {
             self.run_toggle = run_toggle;
             self.run_switched = false;
@@ -68,10 +70,10 @@ impl Controls {
     }
 
     pub fn press(&mut self, key: Key, fresh: bool) {
-        if self.held[key as usize] || (key.is_action() && !fresh) {
+        if self.held.is_down(key) || (key.is_action() && !fresh) {
             return;
         }
-        self.held[key as usize] = true;
+        self.held.press(key);
         if fresh && matches!(key, Key::RunLeft | Key::RunRight) {
             self.run_switched = !self.run_switched;
         }
@@ -83,8 +85,7 @@ impl Controls {
                 self.sent_move = (0, 0);
                 self.sent_run = false;
                 self.sent_wind = false;
-                self.yaw = 0.0;
-                self.pitch = 0.0;
+                self.look.clear();
                 self.sync();
             }
             _ => self.sync(),
@@ -92,44 +93,39 @@ impl Controls {
     }
 
     pub fn release(&mut self, key: Key) {
-        self.held[key as usize] = false;
+        self.held.release(key);
         self.sync();
     }
 
     pub fn release_all(&mut self) {
-        self.held = [false; KEYS];
+        self.held.release_all();
         self.run_switched = false;
-        self.yaw = 0.0;
-        self.pitch = 0.0;
+        self.look.clear();
         self.sync();
     }
 
     pub fn mouse(&mut self, dx: f64, dy: f64) {
-        self.yaw += dx * self.per_count;
-        let up = if self.invert_y { dy } else { -dy };
-        self.pitch += up * self.per_count;
+        self.look.moved(dx, dy);
     }
 
     pub fn pending_look(&self) -> (i32, i32) {
-        let whole = |value: f64| value.trunc().clamp(-LOOK_LIMIT, LOOK_LIMIT) as i32;
-        (whole(self.yaw), whole(self.pitch))
+        self.look.pending()
     }
 
     pub fn take_tick(&mut self) -> Vec<Command> {
         let mut commands = std::mem::take(&mut self.queue);
-        let (yaw, pitch) = self.pending_look();
-        if (yaw, pitch) != (0, 0) {
-            self.yaw -= f64::from(yaw);
-            self.pitch -= f64::from(pitch);
+        if let Some((yaw, pitch)) = self.look.take() {
             commands.push(Command::Look { yaw, pitch });
         }
         commands
     }
 
     fn sync(&mut self) {
-        let held = |key: Key| self.held[key as usize];
-        let axis = |plus: Key, minus: Key| i8::from(held(plus)) - i8::from(held(minus));
-        let wanted = (axis(Key::Forward, Key::Back), axis(Key::Right, Key::Left));
+        let held = |key: Key| self.held.is_down(key);
+        let wanted = (
+            self.held.axis(Key::Forward, Key::Back),
+            self.held.axis(Key::Right, Key::Left),
+        );
         let run = if self.run_toggle {
             self.run_switched
         } else {
@@ -146,7 +142,7 @@ impl Controls {
             self.sent_run = run;
             self.queue.push(Command::Run(run));
         }
-        let wind = self.held[Key::Wind as usize];
+        let wind = held(Key::Wind);
         if wind != self.sent_wind {
             self.sent_wind = wind;
             self.queue.push(Command::Wind(wind));

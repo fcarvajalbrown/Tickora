@@ -1,10 +1,10 @@
 use std::fmt::Write;
 use std::time::Instant;
 
-use tickora_mine::look;
 use tickora_render::{AdapterChoice, AdapterInfo, FrameCost, Renderer};
 
-use crate::play::Play;
+use crate::game::{Game, advance};
+use crate::options::Options;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stats {
@@ -163,38 +163,38 @@ pub fn report(info: &AdapterInfo, size: (u32, u32), milliseconds: &[f64]) -> Str
     text
 }
 
-pub fn headless(
-    seed: u64,
-    size: (u32, u32),
+pub fn headless<G: Game>(
+    options: &Options,
     seconds: f64,
     choice: AdapterChoice,
 ) -> Result<String, String> {
+    let size = options.window_size();
     let renderer = Renderer::new(choice)?;
     let mut target = renderer.offscreen(size.0, size.1)?;
-    let mut play = Play::new(seed, 1.0);
-    play.never_pause();
+    let mut game = G::new(options.seed.unwrap_or(1), options);
+    game.stage_mut().never_pause();
     let loading = Instant::now();
-    let (mut everything, _) = play.picture(size.0, size.1);
-    look::stock(&mut everything);
-    renderer.preload_offscreen(&mut target, &everything, &play.display())?;
+    let mut everything = game.draw(size.0, size.1);
+    game.preload(&mut everything.scene);
+    renderer.preload_offscreen(&mut target, &everything.scene, &everything.display)?;
     let load_ms = loading.elapsed().as_secs_f64() * 1000.0;
     let mut frames = Vec::new();
     let start = Instant::now();
     let mut last = start;
     while start.elapsed().as_secs_f64() < seconds {
         let now = Instant::now();
-        play.advance(now.duration_since(last), |_, _| {});
+        advance(&mut game, now.duration_since(last), |_, _| {});
         last = now;
         let advanced = Instant::now();
-        let (scene, overlay) = play.picture(size.0, size.1);
+        let picture = game.draw(size.0, size.1);
         let pictured = Instant::now();
         renderer.draw3(
             &mut target,
-            &scene,
-            &scene.camera,
-            play.view_mode(),
-            &play.display(),
-            &overlay,
+            &picture.scene,
+            &picture.scene.camera,
+            picture.view,
+            &picture.display,
+            &picture.overlay,
         )?;
         frames.push(Frame {
             at_s: now.duration_since(start).as_secs_f64(),

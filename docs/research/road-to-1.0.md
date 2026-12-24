@@ -32,6 +32,8 @@ Work: Let the host declare its default viewport and make perspective the default
 
 ### Window, loop, sound device, sessions and settings live in the demo, typed to the mine (L)
 
+Built: `crates/tickora-app`, see `docs/design/app-crate.md`. The menu's state moved, its drawing did not. The paths below are from before the move.
+
 Evidence: Generic code sits in crates/coal-mine: fixed-step pacing (src/pacing.rs:8-23), resampler and ring buffer (src/sound.rs:11-54), audio device (src/audio.rs:22-70, typed to &Mine), window and mouse grab (src/app.rs:68-125), session save/load/replay (src/session.rs:79-123, typed to Command and Mine), overlay canvas and font (src/canvas.rs, src/font.rs), settings file (src/settings.rs). src/play.rs:50 mixes this with mine rules, menus and a backdrop tile fixed to one map (BACKDROP_TILE). No engine crate opens a window; only the render surface is shared (crates/tickora-render/src/renderer/window.rs:106).
 
 Work: Create an engine crate (for example tickora-app) with a Game trait: tick, commands from input, scene and overlay, audio block, prompt. Move the loop, window, device audio, sessions, replay, settings store, canvas, font and base menus there, generic over the game. Port coal-mine onto it with unchanged state and replay hashes as the check.

@@ -163,7 +163,7 @@ Shared checks for every package:
 
 ### Wave 3: one builder
 
-**G. Story text.** Owns `crates/coal-mine/src/font.rs`, `hud.rs`, end screens.
+**G. Story text.** Owns `crates/tickora-app/src/font.rs`, `crates/coal-mine/src/hud.rs`, end screens.
 - Add accented letters and the Spanish N with tilde.
 - Two-line start card, Spanish with English under it. Five tally cards in carts on the safe route, one original line each.
 - Win card: "era el aliento del monstruo ahíto de sangre en el fondo de su cubil", credited to Baldomero Lillo.

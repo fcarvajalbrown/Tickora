@@ -1,16 +1,8 @@
-pub mod canvas;
-pub mod engine;
-pub mod font;
 pub mod game;
 pub mod graphics;
 pub mod hud;
 pub mod input;
-pub mod measure;
 pub mod menu;
-pub mod options;
-pub mod pacing;
 pub mod play;
 pub mod screens;
-pub mod session;
 pub mod settings;
-pub mod sound;

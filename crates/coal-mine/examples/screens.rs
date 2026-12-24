@@ -2,17 +2,17 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use coal_mine::canvas::Canvas;
 use coal_mine::hud::{self, Hud};
 use coal_mine::menu::View;
-use coal_mine::play::{KeyInput, Play};
+use coal_mine::play::Play;
 use coal_mine::screens::{self, Info, Summary};
+use tickora_app::canvas::Canvas;
+use tickora_app::{Game as _, KeyCode, KeyInput, advance};
 use tickora_mine::component::Generator;
 use tickora_mine::{Eye, Mine, Outcome, Tile, look};
 use tickora_render::{
     AdapterChoice, Display, OffscreenSurface, PixelRect, Renderer, Scene3, ViewMode,
 };
-use winit::keyboard::KeyCode;
 
 const SIZES: [(u32, u32); 2] = [(1280, 720), (1920, 1080)];
 const TICK: Duration = Duration::from_micros(16_667);
@@ -53,7 +53,7 @@ impl Booth {
     }
 
     fn play(&mut self, name: &str, play: &mut Play) {
-        play.resize(self.size.0, self.size.1);
+        play.stage_mut().resize(self.size.0, self.size.1);
         let picture = play.picture(self.size.0, self.size.1);
         let (display, view) = (play.display(), play.view_mode());
         self.shoot(name, picture, display, view);
@@ -76,7 +76,7 @@ fn hold(play: &mut Play, code: KeyCode, pressed: bool) {
 
 fn run(play: &mut Play, ticks: u32) {
     for _ in 0..ticks {
-        play.advance(TICK, |_, _| {});
+        advance(play, TICK, |_, _| {});
     }
 }
 
@@ -211,7 +211,7 @@ fn composed_screens(booth: &mut Booth) {
 
 fn settings_screens(booth: &mut Booth) {
     let mut play = menu();
-    play.set_adapter(format!(
+    play.stage_mut().set_adapter(format!(
         "{} ({})",
         booth.renderer.info().name,
         booth.renderer.info().backend
@@ -240,10 +240,10 @@ fn settings_screens(booth: &mut Booth) {
     tap(&mut play, KeyCode::ArrowUp);
     tap(&mut play, KeyCode::Enter);
     run(&mut play, 30);
-    play.frame_time(TICK);
+    play.stage_mut().frame_time(TICK);
     booth.play("25-stats-start-card", &mut play);
     run(&mut play, 14 * 60);
-    play.frame_time(TICK);
+    play.stage_mut().frame_time(TICK);
     booth.play("24-stats-in-play", &mut play);
 }
 

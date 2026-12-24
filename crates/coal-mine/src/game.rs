@@ -1,18 +1,15 @@
+use tickora_app::Stage;
+use tickora_app::session::Summary;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
-use tickora_core::sim::Runner;
 use tickora_mine::component::{FuelCan, Player};
 use tickora_mine::{Command, Eye, Mine, Outcome, creature, look};
-
-use crate::session::Summary;
 
 pub const MAX_EYE_PITCH: f64 = 80.0;
 pub const FACE_MONSTER_TICKS: f64 = 14.0;
 
 pub struct Game {
-    seed: u64,
-    runner: Runner<Mine>,
-    log: InputLog<Command>,
+    pub stage: Stage<Mine>,
     previous: [f64; 3],
     creature: creature::Gait,
     ended: Option<u64>,
@@ -22,14 +19,12 @@ pub struct Game {
 
 impl Game {
     pub fn new(seed: u64) -> Self {
-        let runner = Runner::new(Mine::new(seed), seed);
-        let previous = look::eye(runner.sim()).location;
-        let cans = remaining_cans(runner.sim());
-        let creature = creature::Gait::new(runner.sim(), 0, previous);
+        let stage = Stage::new(Mine::new(seed), seed);
+        let previous = look::eye(stage.sim()).location;
+        let cans = remaining_cans(stage.sim());
+        let creature = creature::Gait::new(stage.sim(), 0, previous);
         Game {
-            seed,
-            runner,
-            log: InputLog::new(),
+            stage,
             previous,
             creature,
             ended: None,
@@ -39,49 +34,40 @@ impl Game {
     }
 
     pub fn mine(&self) -> &Mine {
-        self.runner.sim()
+        self.stage.sim()
     }
 
     pub fn ticks(&self) -> u64 {
-        self.runner.tick()
+        self.stage.ticks()
     }
 
     pub fn log(&self) -> &InputLog<Command> {
-        &self.log
+        self.stage.log()
     }
 
     pub fn state_hash(&self) -> u64 {
-        self.runner.state_hash()
+        self.stage.state_hash()
     }
 
     pub fn summary(&self) -> Summary {
-        Summary {
-            seed: self.seed,
-            ticks: self.runner.tick(),
-            state_hash: self.runner.state_hash(),
-            replay_hash: self.runner.replay_hash().hash,
-        }
+        self.stage.summary()
     }
 
     pub fn step(&mut self, commands: &[Command]) -> bool {
         let restarted = commands.contains(&Command::Restart);
-        for &command in commands {
-            self.log.push(self.runner.tick(), command);
-        }
         self.previous = look::eye(self.mine()).location;
-        self.runner.step(&self.log);
+        self.stage.step(commands.iter().copied());
         if self.mine().outcome() == Outcome::Playing {
             self.ended = None;
         } else if self.ended.is_none() {
-            self.ended = Some(self.runner.tick());
+            self.ended = Some(self.stage.ticks());
         }
         let at = look::eye(self.mine()).location;
-        self.creature
-            .step(self.runner.sim(), self.runner.tick(), at);
+        self.creature.step(self.stage.sim(), self.stage.ticks(), at);
         if restarted {
             self.previous = at;
-            self.creature = creature::Gait::new(self.runner.sim(), self.runner.tick(), at);
-            self.started = self.runner.tick();
+            self.creature = creature::Gait::new(self.stage.sim(), self.stage.ticks(), at);
+            self.started = self.stage.ticks();
         }
         restarted
     }
@@ -92,16 +78,16 @@ impl Game {
 
     pub fn ticks_since_end(&self) -> u64 {
         self.ended
-            .map_or(0, |ended| self.runner.tick().saturating_sub(ended))
+            .map_or(0, |ended| self.stage.ticks().saturating_sub(ended))
     }
 
     pub fn seed(&self) -> u64 {
-        self.seed
+        self.stage.seed()
     }
 
     pub fn run_ticks(&self) -> u64 {
         self.ended
-            .unwrap_or_else(|| self.runner.tick())
+            .unwrap_or_else(|| self.stage.ticks())
             .saturating_sub(self.started)
     }
 
@@ -151,6 +137,10 @@ fn remaining_cans(mine: &Mine) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use tickora_app::session::{load, new_path, replay, save};
+
     use super::*;
 
     const AHEAD: Command = Command::Move {
@@ -169,6 +159,33 @@ mod tests {
         let middle = (start.location[0] + end.location[0]) / 2.0;
         assert!((half.location[0] - middle).abs() < 1e-9);
         assert!((half.yaw - end.yaw - 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_session_round_trips_and_replays_to_the_same_hashes() {
+        let directory =
+            std::env::temp_dir().join(format!("coal-mine-session-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&directory);
+        let mut game = Game::new(7);
+        game.step(&[AHEAD]);
+        for _ in 0..40 {
+            game.step(&[Command::Look { yaw: 10, pitch: 0 }]);
+        }
+        let path = new_path(&directory, 100);
+        save(&path, game.log(), &game.summary()).unwrap();
+        save(&path, game.log(), &game.summary()).unwrap();
+        assert_eq!(new_path(&directory, 100), directory.join("101.tkil"));
+        let (log, summary) = load(&path).unwrap();
+        assert_eq!(&log, game.log());
+        assert_eq!(summary, game.summary());
+        let start = Mine::new(summary.seed);
+        let end = replay(Mine::new(summary.seed), &log, summary.seed, summary.ticks);
+        assert_eq!(Summary::of(&end, summary.seed), summary);
+        assert_ne!(
+            start.location(start.player()),
+            end.sim().location(end.sim().player())
+        );
+        fs::remove_dir_all(&directory).unwrap();
     }
 
     #[test]

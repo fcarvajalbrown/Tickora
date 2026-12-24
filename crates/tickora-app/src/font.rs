@@ -186,8 +186,8 @@ mod tests {
     fn a_wanted_size_picks_the_largest_face_that_fits() {
         assert_eq!(face(1).size, faces()[0].size);
         assert_eq!(face(29).size, 28);
-        let narrow = fitted(100, "COAL MINE", 0, 200);
-        assert!(narrow.width("COAL MINE", 0) <= 200 && narrow.size < 100);
+        let narrow = fitted(100, "ONE TITLE", 0, 200);
+        assert!(narrow.width("ONE TITLE", 0) <= 200 && narrow.size < 100);
     }
 
     #[test]
