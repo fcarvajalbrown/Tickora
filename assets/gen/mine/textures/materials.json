@@ -59,6 +59,9 @@
   "alpha": false,
   "tile_m": 1.9
  },
+ "plaque": {
+  "alpha": false
+ },
  "rock": {
   "alpha": false,
   "tile_m": 1.9

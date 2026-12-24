@@ -68,7 +68,7 @@ def sheet(spec):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Paint the mine's black plaques from a JSON list, one above the other in one indexed PNG. Every plaque fills a whole row, so its texture is stretched to the row's size.")
+    parser = argparse.ArgumentParser(description="Paint the mine's black plaques from a JSON list, one above the other in one indexed PNG, and list it in the materials.json beside it; run it after psx_bake, which writes that table anew. Every plaque fills a whole row, so its texture is stretched to the row's size.")
     parser.add_argument("--spec", type=Path, default=Path("specs/mine/dressing/plaques.json"))
     parser.add_argument("--root", type=Path, default=Path("."))
     args = parser.parse_args(argv)
@@ -76,6 +76,10 @@ def main(argv=None):
     out = args.root / spec["out"]
     out.parent.mkdir(parents=True, exist_ok=True)
     sheet(spec).save(out, optimize=True)
+    listed = out.parent / "materials.json"
+    table = json.loads(listed.read_text(encoding="utf-8")) if listed.exists() else {}
+    table[out.stem] = {"alpha": False}
+    listed.write_text(json.dumps(table, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     print(f"{len(spec['plaques'])} plaques, {out.stat().st_size} bytes -> {out}")
     return 0
 

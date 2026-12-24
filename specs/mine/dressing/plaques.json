@@ -1,5 +1,5 @@
 {
- "out": "assets/gen/mine/dressing/plaques.png",
+ "out": "assets/gen/mine/textures/plaque.png",
  "seed": 6,
  "metres": [0.6, 0.25],
  "row_size": [256, 128],

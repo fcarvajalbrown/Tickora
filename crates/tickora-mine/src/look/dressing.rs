@@ -22,8 +22,8 @@ const CHALK_SUNK_CM: f64 = 0.6;
 const CHALK_STEP_CM: f64 = 10.5;
 const CHALK_ARROW_CM: f64 = 15.0;
 const ROW_GALLERIES_FROM: i32 = 20;
-const WRECK_SHIFT_CM: [f64; 2] = [24.0, 0.0];
-const WRECK_YAW: f64 = 22.0;
+const WRECK_SHIFT_CM: [f64; 2] = [-43.0, -4.0];
+const WRECK_YAW: f64 = 225.0;
 
 const NORTH: usize = 0;
 const EAST: usize = 1;
@@ -214,7 +214,7 @@ pub(super) fn load(normals: &Normals, gallery: &Gallery) -> Dressing {
 }
 
 pub(super) fn textures() -> [(String, Arc<Image>); 4] {
-    let plaques = include_bytes!("../../../../assets/gen/mine/dressing/plaques.png");
+    let plaques = include_bytes!("../../../../assets/gen/mine/textures/plaque.png");
     let linen = include_bytes!("../../../../assets/gen/mine/textures/wrap.png");
     let gravel = include_bytes!("../../../../assets/gen/mine/textures/gravel.png");
     [

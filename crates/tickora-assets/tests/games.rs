@@ -13,11 +13,18 @@ use tickora_mine::creature::{self, Body};
 use tickora_mine::{Command, Grid, Mine, look, objects, sounds};
 use tickora_render::{Image, Mesh, Primitive, Scene3};
 
-const FADED_TEXTURES: [&str; 2] = ["gravel", "timber"];
+const FADED_TEXTURES: [&str; 4] = ["gravel", "timber", "water", "wet"];
 const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-const RENAMED_TEXTURES: [(&str, &str); 1] = [("culm", "coal")];
+const RENAMED_TEXTURES: [(&str, &str); 4] = [
+    ("culm", "coal"),
+    ("sacking", "wrap"),
+    ("water", "gravel"),
+    ("wet", "gravel"),
+];
 const SLOPED_COPY: &str = "_mouth";
-const REDRESSED: [&str; 2] = ["gallery_", "vault_"];
+const REDRESSED: [&str; 3] = ["dress_", "gallery_", "vault_"];
+const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
+const LETTERED: &str = "dress_plaque";
 const UV_ROUNDING: f32 = 1e-4;
 
 fn folder(name: &str) -> PathBuf {
@@ -180,8 +187,18 @@ fn same_kit_piece(own: &Mesh, drawn: &Mesh, mine: &AssetSet) {
     }
 }
 
+fn same_but_for_its_lettering(blank: &Mesh, drawn: &Mesh) {
+    assert_eq!(blank.primitives.len(), drawn.primitives.len());
+    for (blank, drawn) in blank.primitives.iter().zip(&drawn.primitives) {
+        assert_eq!(blank.material, drawn.material);
+        assert!(blank.indices == drawn.indices);
+        assert!(blank.positions == drawn.positions);
+        assert!(blank.normals == drawn.normals);
+    }
+}
+
 fn same_after_redressing(name: &str, own: &Primitive, embedded: &Primitive, set: &AssetSet) {
-    let turned = own.material == "beam" && embedded.material == "timber";
+    let turned = TURNED.contains(&(own.material.as_str(), embedded.material.as_str()));
     assert!(turned || own.material == embedded.material, "{name}");
     let own_uvs = own.uvs.iter().map(|&[u, v]| match turned {
         true => [v, u],
@@ -219,6 +236,11 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
             continue;
         }
         if mesh.name.ends_with(SLOPED_COPY) {
+            continue;
+        }
+        if mesh.name.starts_with(LETTERED) {
+            same_but_for_its_lettering(set.mesh(LETTERED).unwrap(), mesh);
+            seen.insert(LETTERED);
             continue;
         }
         if let Ok(own) = surface.mesh(&mesh.name) {

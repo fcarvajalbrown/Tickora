@@ -47,6 +47,10 @@ class DressingAssetsTest(unittest.TestCase):
             self.assertEqual(image.size, (spec["row_size"][0], spec["row_size"][1] * len(spec["plaques"])))
             self.assertTrue(np.array_equal(np.asarray(image.convert("RGB")), np.asarray(painted.convert("RGB"))))
 
+    def test_the_plaque_sheet_is_listed_with_the_other_textures(self):
+        table = json.loads((ROOT / "assets/gen/mine/textures/materials.json").read_text(encoding="utf-8"))
+        self.assertIn("plaque", table)
+
     def test_every_letter_stays_in_its_cell(self):
         spec = json.loads((SPEC / "plaques.json").read_text(encoding="utf-8"))
         for letter in sorted(set("".join(line for entry in spec["plaques"] for line in entry["lines"]))):
