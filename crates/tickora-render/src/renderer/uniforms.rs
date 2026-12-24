@@ -5,6 +5,7 @@ use super::cost::FrameCost;
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Uniform {
     Frame,
+    Indirect,
     Tone,
     Air,
     Grade,

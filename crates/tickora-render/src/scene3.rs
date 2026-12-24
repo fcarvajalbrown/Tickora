@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::image::Image;
@@ -332,6 +333,7 @@ pub struct Scene3 {
     pub sampling: Sampling,
     pub fog: Fog,
     pub fog_areas: Vec<FogArea>,
+    pub indirect: Indirect,
     pub post: Post,
     pub tick: u64,
     pub camera: PerspectiveCamera,
@@ -816,6 +818,7 @@ mod tests {
             sampling: Sampling::default(),
             fog: Default::default(),
             fog_areas: Vec::new(),
+            indirect: Default::default(),
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0, 0.0, 0.0], Rotator::default(), 90.0).unwrap(),

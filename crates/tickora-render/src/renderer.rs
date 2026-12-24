@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use wgpu::util::DeviceExt;
 
+use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::check_fog_areas;
 use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
@@ -86,9 +87,20 @@ struct Frame {
     spots: array<Spot, 16>,
 }
 
+struct AmbientProbe {
+    light: array<vec4<f32>, 9>,
+}
+
+struct Indirect {
+    sky_count: vec4<f32>,
+    ground: vec4<f32>,
+    probes: array<AmbientProbe, 96>,
+}
+
 @group(0) @binding(0) var<uniform> frame: Frame;
 @group(0) @binding(1) var gobos: texture_2d_array<f32>;
 @group(0) @binding(2) var shadow_maps: texture_depth_2d_array;
+@group(0) @binding(3) var<uniform> indirect: Indirect;
 @group(1) @binding(0) var albedo: texture_2d<f32>;
 @group(1) @binding(1) var albedo_sampler: sampler;
 @group(1) @binding(2) var normal_map: texture_2d<f32>;
@@ -224,13 +236,13 @@ fn spot_gobo(spot: Spot, world: vec3<f32>) -> vec3<f32> {
     return pow(textureLoad(gobos, texel, layer, 0).rgb, vec3<f32>(CONTENT_GAMMA));
 }
 
-fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>) -> vec4<f32> {
+fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) -> vec4<f32> {
     let base = decoded(input.uv);
     let shine = input.specular_power.rgb;
     let shiny = any(shine > vec3<f32>(0.0));
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
     let to_camera = normalize(frame.camera_normal_offset.xyz - input.world);
-    var light = frame.ambient.rgb;
+    var light = start;
     var specular = vec3<f32>(0.0);
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
         let source = frame.lights[index];
@@ -277,7 +289,55 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>) -> vec4<f32> {
 @fragment
 fn fs_lit(input: Out) -> @location(0) vec4<f32> {
     let normal = normalize(input.normal);
-    return lit(input, normal, normal);
+    return lit(input, normal, normal, frame.ambient.rgb);
+}
+
+fn probe_corner(index: u32, first: u32) -> vec3<f32> {
+    return vec3<f32>(
+        indirect.probes[index].light[first].w,
+        indirect.probes[index].light[first + 1u].w,
+        indirect.probes[index].light[first + 2u].w,
+    );
+}
+
+fn probe_light(index: u32, n: vec3<f32>) -> vec3<f32> {
+    return indirect.probes[index].light[0].rgb
+        + indirect.probes[index].light[1].rgb * n.y
+        + indirect.probes[index].light[2].rgb * n.z
+        + indirect.probes[index].light[3].rgb * n.x
+        + indirect.probes[index].light[4].rgb * (n.x * n.y)
+        + indirect.probes[index].light[5].rgb * (n.y * n.z)
+        + indirect.probes[index].light[6].rgb * (3.0 * n.z * n.z - 1.0)
+        + indirect.probes[index].light[7].rgb * (n.x * n.z)
+        + indirect.probes[index].light[8].rgb * (n.x * n.x - n.y * n.y);
+}
+
+fn starting_light(point: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+    let count = u32(indirect.sky_count.w);
+    var sum = vec3<f32>(0.0);
+    var total = 0.0;
+    for (var index = 0u; index < count; index = index + 1u) {
+        let away = abs(point - probe_corner(index, 0u));
+        let inside = (probe_corner(index, 3u) - away) * indirect.probes[index].light[6].w;
+        if all(inside > vec3<f32>(0.0)) {
+            let near = min(inside, vec3<f32>(1.0));
+            let weight = near.x * near.y * near.z;
+            sum = sum + probe_light(index, normal) * weight;
+            total = total + weight;
+        }
+    }
+    let open = mix(indirect.ground.rgb, indirect.sky_count.rgb, 0.5 + 0.5 * normal.z);
+    if total <= 0.0 {
+        return frame.ambient.rgb + open;
+    }
+    let covered = max(sum / total, vec3<f32>(0.0));
+    return frame.ambient.rgb + mix(open, covered, min(4.0 * total, 1.0));
+}
+
+@fragment
+fn fs_lit_probed(input: Out) -> @location(0) vec4<f32> {
+    let normal = normalize(input.normal);
+    return lit(input, normal, normal, starting_light(input.world, normal));
 }
 
 struct Bumped {
@@ -312,16 +372,17 @@ fn vs_bumped(
     return out;
 }
 
-@fragment
-fn fs_lit_bumped(input: Bumped) -> @location(0) vec4<f32> {
-    let geometric = normalize(input.normal);
+fn bent_normal(input: Bumped, geometric: vec3<f32>) -> vec3<f32> {
     let texel = textureSample(normal_map, albedo_sampler, input.uv).xyz * 2.0 - 1.0;
     let bent = input.tangent * texel.x + input.bitangent * texel.y + geometric * texel.z;
-    var normal = geometric;
     if dot(bent, bent) > 0.000001 {
-        normal = normalize(bent);
+        return normalize(bent);
     }
-    let surface = Out(
+    return geometric;
+}
+
+fn surface(input: Bumped) -> Out {
+    return Out(
         input.position,
         input.world,
         input.normal,
@@ -329,7 +390,20 @@ fn fs_lit_bumped(input: Bumped) -> @location(0) vec4<f32> {
         input.color,
         input.specular_power,
     );
-    return lit(surface, normal, geometric);
+}
+
+@fragment
+fn fs_lit_bumped(input: Bumped) -> @location(0) vec4<f32> {
+    let geometric = normalize(input.normal);
+    let normal = bent_normal(input, geometric);
+    return lit(surface(input), normal, geometric, frame.ambient.rgb);
+}
+
+@fragment
+fn fs_lit_bumped_probed(input: Bumped) -> @location(0) vec4<f32> {
+    let geometric = normalize(input.normal);
+    let normal = bent_normal(input, geometric);
+    return lit(surface(input), normal, geometric, starting_light(input.world, normal));
 }
 ";
 
@@ -400,9 +474,14 @@ struct TonePipeline {
     grade: post::GradePipeline,
 }
 
-struct MeshPipelines {
-    lit: wgpu::RenderPipeline,
+struct LitPipelines {
+    plain: wgpu::RenderPipeline,
     bumped: wgpu::RenderPipeline,
+}
+
+struct MeshPipelines {
+    lit: LitPipelines,
+    probed: LitPipelines,
     bumped_texture_layout: wgpu::BindGroupLayout,
     frame_layout: wgpu::BindGroupLayout,
     texture_layout: wgpu::BindGroupLayout,
@@ -676,6 +755,7 @@ impl Renderer {
         scene.sampling.check()?;
         scene.fog.check()?;
         check_fog_areas(&scene.fog_areas)?;
+        scene.indirect.check()?;
         scene.post.check()?;
         let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
         let Retained {
@@ -684,8 +764,13 @@ impl Renderer {
             gobos: kept_gobos,
         } = &mut *retained;
         let allocations_before = self.scratch.allocations();
+        let lighting = if scene.indirect.active() {
+            &self.mesh.probed
+        } else {
+            &self.mesh.lit
+        };
         let pipeline = match view_mode {
-            ViewMode::Lit => &self.mesh.lit,
+            ViewMode::Lit => &lighting.plain,
             ViewMode::Unlit => &self.mesh.triangles,
             ViewMode::Wireframe => &self.mesh.lines,
         };
@@ -786,6 +871,13 @@ impl Renderer {
         cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
         let frame_buffer =
             kept_uniforms.buffer(&self.device, &self.queue, Uniform::Frame, &uniforms, cost);
+        let indirect_buffer = kept_uniforms.buffer(
+            &self.device,
+            &self.queue,
+            Uniform::Indirect,
+            &scene.indirect.bytes(),
+            cost,
+        );
         let frame_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora frame uniforms"),
             layout: &self.mesh.frame_layout,
@@ -801,6 +893,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 2,
                     resource: wgpu::BindingResource::TextureView(&shadow_maps.all),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: indirect_buffer.as_entire_binding(),
                 },
             ],
         });
@@ -896,7 +992,7 @@ impl Renderer {
             if let Some(moving) = &moving {
                 for draw in &draws {
                     pass.set_pipeline(if draw.bumped {
-                        &self.mesh.bumped
+                        &lighting.bumped
                     } else {
                         pipeline
                     });
@@ -1478,6 +1574,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
                 },
                 count: None,
             },
+            uniform_entry(3, AMBIENT_BYTES_SIZE as u64),
         ],
     });
     let texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1590,6 +1687,10 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
             cache: None,
         })
     };
+    let lit = |plain: &str, bumped: &str| LitPipelines {
+        plain: build(&layout, TRIANGLES, "vs", &buffers[..2], plain),
+        bumped: build(&bumped_layout, TRIANGLES, "vs_bumped", &buffers, bumped),
+    };
     let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora shadow maps"),
         source: wgpu::ShaderSource::Wgsl(SHADOW_SHADER.into()),
@@ -1606,14 +1707,8 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
     };
     MeshPipelines {
         shadow,
-        lit: build(&layout, TRIANGLES, "vs", &buffers[..2], "fs_lit"),
-        bumped: build(
-            &bumped_layout,
-            TRIANGLES,
-            "vs_bumped",
-            &buffers,
-            "fs_lit_bumped",
-        ),
+        lit: lit("fs_lit", "fs_lit_bumped"),
+        probed: lit("fs_lit_probed", "fs_lit_bumped_probed"),
         triangles: build(&layout, TRIANGLES, "vs", &buffers[..2], "fs_unlit"),
         lines: build(&layout, LINES, "vs", &buffers[..2], "fs_unlit"),
         bumped_texture_layout,

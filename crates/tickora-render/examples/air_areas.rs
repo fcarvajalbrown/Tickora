@@ -225,6 +225,7 @@ fn scene(stand: &Stand) -> Result<Scene3, String> {
         sampling: Sampling::Trilinear { anisotropy: 4 },
         fog: Fog::default(),
         fog_areas: Vec::new(),
+        indirect: Default::default(),
         post: Post::default(),
         tick: 0,
         camera: stand.camera()?,

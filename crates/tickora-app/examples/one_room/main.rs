@@ -299,6 +299,7 @@ impl Game for OneRoom {
             sampling: Default::default(),
             fog: Default::default(),
             fog_areas: Vec::new(),
+            indirect: Default::default(),
             post: Default::default(),
             tick: self.stage.ticks(),
             camera: PerspectiveCamera::new(eye, facing, 80.0).expect("the eye is finite"),

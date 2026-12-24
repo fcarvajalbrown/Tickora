@@ -155,6 +155,7 @@ impl Game for LookAround {
             sampling: Default::default(),
             fog: Default::default(),
             fog_areas: Vec::new(),
+            indirect: Default::default(),
             post: Default::default(),
             tick: self.stage.ticks(),
             camera,
