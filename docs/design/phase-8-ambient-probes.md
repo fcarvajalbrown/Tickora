@@ -204,7 +204,7 @@ A scene without probes did not get slower. Four alternating pairs of the build b
 
 Bake time for 1,024 rays and 3 passes, median of 15 on a 12-thread processor in use by other builds: 12 probes, 216 triangles and one lamp take 5 ms, or 14 ms on one thread; 168 probes, 3,024 triangles and 14 lamps take 99 ms, or 492 ms on one thread. The mine has about as many probes and more triangles and lamps.
 
-Add `hemisphere` and `probes` variants to `effect_cost`, clear both fields in its `only` function so `none` stays a baseline, run it at 1920 by 1080 and report the difference from `none`. It times whole frames, so use many rounds; GPU timestamps are an optional feature. This machine has an RTX 3060; a GTX 1080 figure needs that card. If the budget fails, switch to the grid lookup below before cutting quality.
+For the mine, add `hemisphere` and `probes` variants to `effect_cost` and reset `indirect` in its `only` function, so `none` stays a baseline. It times whole frames, so use many rounds; GPU timestamps are an optional feature.
 
 ## Decisions
 
