@@ -358,5 +358,59 @@
     "file": "src/hull/validate.rs",
     "old": "let d = dot(direction, point);",
     "new": "let d = -dot(direction, point);"
+  },
+  {
+    "name": "upper half: warm start skips convex contacts",
+    "file": "src/solver/solve.rs",
+    "old": "                warm_start_contacts(&mut convex_constraints[color_index], states);\n",
+    "new": ""
+  },
+  {
+    "name": "upper half: convex contacts are not pushed apart",
+    "file": "src/solver/solve.rs",
+    "old": "            push_contacts(convex, states, context);\n",
+    "new": ""
+  },
+  {
+    "name": "upper half: convex contacts are not relaxed",
+    "file": "src/solver/solve.rs",
+    "old": "            solve_contacts(convex, states, context);\n",
+    "new": ""
+  },
+  {
+    "name": "upper half: convex restitution is ignored",
+    "file": "src/solver/solve.rs",
+    "old": "convex_restitution || mesh_restitution",
+    "new": "mesh_restitution"
+  },
+  {
+    "name": "upper half: convex impulses are not stored",
+    "file": "src/solver/solve.rs",
+    "old": "            store_impulses(&convex_constraints[color_index], &mut world.contacts);\n",
+    "new": ""
+  },
+  {
+    "name": "upper half: convex hits are not flagged",
+    "file": "src/solver/solve.rs",
+    "old": "                &convex_constraints[color_index],\n                &mesh_constraints[color_index],\n            ] {",
+    "new": "                &mesh_constraints[color_index],\n            ] {"
+  },
+  {
+    "name": "upper half: last block is lost",
+    "file": "src/blocks.rs",
+    "old": "while start < item_count",
+    "new": "while start + block_size < item_count"
+  },
+  {
+    "name": "upper half: last candidate pair is lost",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "let count1 = context.batch_count;",
+    "new": "let count1 = context.batch_count.saturating_sub(1);"
+  },
+  {
+    "name": "upper half: overlap test is inverted",
+    "file": "src/contact/collide.rs",
+    "old": "        if !overlap {",
+    "new": "        if overlap {"
   }
 ]
