@@ -556,5 +556,143 @@
     "file": "src/joint/motor.rs",
     "old": "impulse_over_cap3(joint.linear_velocity_impulse, max_impulse)",
     "new": "crate::math_functions::length_squared(joint.linear_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "step 11 a step of no time counts",
+    "file": "src/world/step.rs",
+    "old": "        if time_step > fix!(0.0) {\n            self.step_index = self.step_index.wrapping_add(1);\n",
+    "new": "        self.step_index = self.step_index.wrapping_add(1);\n        if time_step > fix!(0.0) {\n"
+  },
+  {
+    "name": "step 11 counters answer while locked",
+    "file": "src/world/api.rs",
+    "old": "pub fn world_get_counters(world: &World) -> Counters {\n    debug_assert!(!world.locked);\n",
+    "new": "pub fn world_get_counters(world: &World) -> Counters {\n"
+  },
+  {
+    "name": "step 11 an explosion on the center has no direction",
+    "file": "src/world/api.rs",
+    "old": "length_squared(direction) > Real::ZERO",
+    "new": "length_squared(direction) >= Real::ZERO"
+  },
+  {
+    "name": "step 11 an explosion does not fade",
+    "file": "src/world/api.rs",
+    "old": "if output.distance > radius && falloff > fix!(0.0)",
+    "new": "if output.distance > radius && falloff < fix!(0.0)"
+  },
+  {
+    "name": "step 11 an explosion does not spin",
+    "file": "src/world/api.rs",
+    "old": "inv_mul_mv(body_sim.inv_inertia_world, cross(r, impulse))",
+    "new": "inv_mul_mv(body_sim.inv_inertia_world, cross(r, r))"
+  },
+  {
+    "name": "step 11 a triangle past the end is accepted",
+    "file": "src/world/validate.rs",
+    "old": "(0..triangle_count).contains(&entry.triangle_index)",
+    "new": "(0..=triangle_count).contains(&entry.triangle_index)"
+  },
+  {
+    "name": "step 11 a joint may be in another island",
+    "file": "src/world/validate.rs",
+    "old": "debug_assert!(joint.island_id == body.island_id);",
+    "new": "debug_assert!(joint.island_id != NULL_INDEX);"
+  },
+  {
+    "name": "step 11 a ray does not get shorter for the next tree",
+    "file": "src/world/query.rs",
+    "old": "        input.max_fraction = fraction;\n    }\n\n    tree_stats\n}\n\npub fn world_cast_ray_closest",
+    "new": "    }\n\n    tree_stats\n}\n\npub fn world_cast_ray_closest"
+  },
+  {
+    "name": "step 11 the closest ray stops at the shape around its start",
+    "file": "src/world/query.rs",
+    "old": "                return -fix!(1.0);",
+    "new": "                return fraction;"
+  },
+  {
+    "name": "step 11 a mover cast stops at the shape around its start",
+    "file": "src/world/query.rs",
+    "old": "if output.fraction == fix!(0.0) {\n                    return fraction;",
+    "new": "if output.fraction == fix!(0.0) {\n                    fraction = fix!(0.0);\n                    return fraction;"
+  },
+  {
+    "name": "step 11 a sensor sees its own body",
+    "file": "src/sensor.rs",
+    "old": "if other_shape.body_id == sensor_shape.body_id {",
+    "new": "if other_shape.id == sensor_shape.id {"
+  },
+  {
+    "name": "step 11 a sensor sees meshes",
+    "file": "src/sensor.rs",
+    "old": "if !is_convex(other_shape.shape_type()) {",
+    "new": "if other_shape.shape_type() == crate::geometry::ShapeType::Height {"
+  },
+  {
+    "name": "step 11 the last sensor keeps its old place",
+    "file": "src/sensor.rs",
+    "old": ".sensor_index = sensor_index;",
+    "new": ".sensor_index = last;"
+  },
+  {
+    "name": "step 11 a sensor confuses a shape with the next one in its place",
+    "file": "src/sensor.rs",
+    "old": "s1.shape_id != s2.shape_id || s1.generation != s2.generation",
+    "new": "s1.shape_id != s2.shape_id"
+  },
+  {
+    "name": "step 11 a mover gets a material the shape lacks",
+    "file": "src/shape/query.rs",
+    "old": "            0,\n            shape.material_count() - 1,",
+    "new": "            0,\n            shape.material_count(),"
+  },
+  {
+    "name": "step 11 a static shape gets the wide box",
+    "file": "src/shape/dispatch.rs",
+    "old": "if proxy_type_ == BodyType::Static {",
+    "new": "if proxy_type_ == BodyType::Kinematic {"
+  },
+  {
+    "name": "step 11 a new filter keeps the old proxy",
+    "file": "src/shape/mutators.rs",
+    "old": "filter.category_bits == world.shapes[index as usize].filter.category_bits;",
+    "new": "filter.category_bits != world.shapes[index as usize].filter.category_bits;"
+  },
+  {
+    "name": "step 11 a mesh stops a body that comes from behind",
+    "file": "src/shape/toi.rs",
+    "old": "    if offset1 < fix!(0.0) {\n        return true;",
+    "new": "    if offset1 < -crate::constants::huge() {\n        return true;"
+  },
+  {
+    "name": "step 11 no second try with the center",
+    "file": "src/shape/toi.rs",
+    "old": "} else if output.fraction == fix!(0.0) {",
+    "new": "} else if output.fraction < fix!(0.0) {"
+  },
+  {
+    "name": "step 11 wind on a capsule pushes its axis",
+    "file": "src/shape/wind.rs",
+    "old": "mul_add(lever, radius, normal)",
+    "new": "lever"
+  },
+  {
+    "name": "step 11 wind has no highest speed on a hull",
+    "file": "src/shape/wind.rs",
+    "old": "                        let speed = min_float(speed, max_speed);\n",
+    "new": ""
+  },
+  {
+    "name": "step 11 a transformed hull ignores its scale",
+    "file": "src/shape/lifecycle.rs",
+    "old": "clone_and_transform_hull(hull, transform, scale)",
+    "new": "clone_and_transform_hull(hull, transform, safe_scale(crate::math_functions::VEC3_ONE))"
+  },
+  {
+    "name": "step 11 an old hull is never released",
+    "file": "src/shape/lifecycle.rs",
+    "old": "            world.hull_database.release(rc);\n",
+    "new": "            let _ = rc;\n"
   }
 ]

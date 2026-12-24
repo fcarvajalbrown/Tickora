@@ -8,23 +8,13 @@ use shapes::{
     EIGHT_STEPS, ball, made_of, material, near, near_distance, near_vec, pill, placed,
     quarter_turn, r, small, two_material_mesh, v, world_with_body, world_without_gravity,
 };
-use tickora_solver::body::{
-    body_get_mass, body_get_position, body_is_awake, body_set_awake, body_set_transform,
-    create_body, get_body_full_id, get_body_sim,
-};
-use tickora_solver::constants::{linear_slop, max_aabb_margin, speculative_distance};
+use tickora_solver::body::{self, body_get_mass, body_get_position, body_is_awake, create_body};
+use tickora_solver::constants::{self};
 use tickora_solver::distance::{CastOutput, Sweep, ToiState};
 use tickora_solver::fix;
-use tickora_solver::geometry::{
-    Capsule, MassData, RayCastInput, ShapeType, SurfaceMaterial, compute_capsule_aabb,
-    compute_capsule_mass, compute_sphere_aabb, compute_sphere_mass, ray_cast_capsule,
-    ray_cast_sphere,
-};
+use tickora_solver::geometry::{self, Capsule, MassData, RayCastInput, ShapeType, SurfaceMaterial};
 use tickora_solver::height_field::{HeightFieldData, HeightFieldDef, create_height_field};
-use tickora_solver::hull::{
-    compute_hull_aabb, compute_hull_mass, create_hull, get_hull_points, make_box_hull,
-    make_transformed_box_hull, ray_cast_hull,
-};
+use tickora_solver::hull::{self, create_hull, make_box_hull, make_transformed_box_hull};
 use tickora_solver::id::{BodyId, ShapeId};
 use tickora_solver::math_functions::{
     Aabb, Matrix3, QUAT_IDENTITY, Quat, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_X, VEC3_AXIS_Y,
@@ -101,14 +91,14 @@ mod mass {
 
     #[test]
     fn of_a_ball_and_a_cube() {
-        let ball_mass = compute_sphere_mass(&ball(v(1.0, 0.0, 0.0), 1.0), ONE);
+        let ball_mass = geometry::compute_sphere_mass(&ball(v(1.0, 0.0, 0.0), 1.0), ONE);
         let wanted = fix!(4.0) / fix!(3.0) * PI;
         near(ball_mass.mass, wanted, EIGHT_STEPS);
         assert_eq!(ball_mass.center, v(1.0, 0.0, 0.0));
         let inertia = fix!(2.0) / fix!(5.0) * wanted;
         near_diagonal(ball_mass.inertia, inertia, EIGHT_STEPS);
 
-        let cube = compute_hull_mass(&unit_box().base, ONE);
+        let cube = hull::compute_hull_mass(&unit_box().base, ONE);
         near(cube.mass, fix!(8.0), EIGHT_STEPS);
         near_vec(cube.center, VEC3_ZERO, EIGHT_STEPS);
         let inertia = fix!(8.0) * fix!(8.0) / fix!(12.0);
@@ -118,8 +108,8 @@ mod mass {
     fn assert_same_box(half: Vec3, pose: Transform, turned_half: Vec3) {
         let moved = make_transformed_box_hull(half.x, half.y, half.z, pose);
         let plain = make_box_hull(turned_half.x, turned_half.y, turned_half.z);
-        let moved_mass = compute_hull_mass(&moved.base, ONE);
-        let plain_mass = compute_hull_mass(&plain.base, ONE);
+        let moved_mass = hull::compute_hull_mass(&moved.base, ONE);
+        let plain_mass = hull::compute_hull_mass(&plain.base, ONE);
         near(moved_mass.mass, plain_mass.mass, EIGHT_STEPS);
         near_vec(moved_mass.center, pose.p, EIGHT_STEPS);
         near_matrix(
@@ -167,12 +157,12 @@ mod mass {
     #[test]
     fn of_a_capsule_is_between_a_hull_inside_and_a_box_around() {
         let capsule = test_capsule();
-        let mass = compute_capsule_mass(&capsule, ONE);
+        let mass = geometry::compute_capsule_mass(&capsule, ONE);
         let half_length = fix!(0.5) * distance(capsule.center1, capsule.center2);
         let around = make_box_hull(capsule.radius + half_length, capsule.radius, capsule.radius);
-        let upper = compute_hull_mass(&around.base, ONE);
+        let upper = hull::compute_hull_mass(&around.base, ONE);
         let inside = create_hull(&points_on_the_capsule(&capsule), 32).unwrap();
-        let lower = compute_hull_mass(&inside, ONE);
+        let lower = hull::compute_hull_mass(&inside, ONE);
         assert!(lower.mass < mass.mass && mass.mass < upper.mass);
         let diagonal = |mass: &MassData| [mass.inertia.cx.x, mass.inertia.cy.y, mass.inertia.cz.z];
         for axis in 0..3 {
@@ -199,7 +189,7 @@ mod mass {
         near(body_get_mass(&world, body), fix!(24.0), EIGHT_STEPS);
         assert_eq!(
             shape_compute_mass_data(&world, shape),
-            compute_hull_mass(&hull, fix!(3.0))
+            hull::compute_hull_mass(&hull, fix!(3.0))
         );
     }
 }
@@ -219,9 +209,12 @@ fn boxes_fit_around_the_shapes() {
     let around_capsule = (v(-2.0, -1.0, -1.0), v(2.0, 1.0, 1.0));
     let around_box = (v(-1.0, -1.0, -1.0), v(1.0, 1.0, 1.0));
     let fits = |value, wanted: (Vec3, Vec3)| assert_box(value, wanted.0, wanted.1, EIGHT_STEPS);
-    fits(compute_sphere_aabb(&sphere, still), around_ball);
-    fits(compute_capsule_aabb(&capsule, still), around_capsule);
-    fits(compute_hull_aabb(&hull, still), around_box);
+    fits(geometry::compute_sphere_aabb(&sphere, still), around_ball);
+    fits(
+        geometry::compute_capsule_aabb(&capsule, still),
+        around_capsule,
+    );
+    fits(hull::compute_hull_aabb(&hull, still), around_box);
     let shapes = [
         (ShapeGeometry::Sphere(sphere), around_ball),
         (ShapeGeometry::Capsule(capsule), around_capsule),
@@ -235,11 +228,11 @@ fn boxes_fit_around_the_shapes() {
 #[test]
 fn a_moving_body_gets_a_wider_box_than_a_static_one() {
     let mut world = world_without_gravity();
-    let near_by = speculative_distance();
+    let near_by = constants::speculative_distance();
     for (type_, radius, margin) in [
         (BodyType::Static, 0.2, near_by),
         (BodyType::Dynamic, 0.2, fix!(0.125) * r(0.2)),
-        (BodyType::Dynamic, 4.0, max_aabb_margin()),
+        (BodyType::Dynamic, 4.0, constants::max_aabb_margin()),
     ] {
         let body = add_body(&mut world, type_, v(3.0, 0.0, 0.0));
         let sphere = ball(VEC3_ZERO, radius);
@@ -270,9 +263,9 @@ fn a_ray_hits_each_shape() {
     };
     let sphere = ball(v(1.0, 0.0, 0.0), 1.0);
     let hull = unit_box().base;
-    assert_hit(ray_cast_sphere(&sphere, &input), 0.5);
-    assert_hit(ray_cast_capsule(&test_capsule(), &input), 0.25);
-    assert_hit(ray_cast_hull(&hull, &input), 0.375);
+    assert_hit(geometry::ray_cast_sphere(&sphere, &input), 0.5);
+    assert_hit(geometry::ray_cast_capsule(&test_capsule(), &input), 0.25);
+    assert_hit(hull::ray_cast_hull(&hull, &input), 0.375);
     let shapes = [
         (ShapeGeometry::Sphere(sphere), 0.5),
         (ShapeGeometry::Capsule(test_capsule()), 0.25),
@@ -509,7 +502,7 @@ fn a_transformed_hull_is_baked_into_its_own_shape() {
     assert_eq!(world.hull_database.len(), 1);
     let baked = shape_get_hull(&world, first).unwrap();
     assert!(same_place(shape_get_hull(&world, second).unwrap(), baked));
-    let corners = get_hull_points(baked);
+    let corners = hull::get_hull_points(baked);
     assert_eq!(corners.len(), 8);
     for &corner in corners {
         let from_center = corner - pose.p;
@@ -571,7 +564,7 @@ fn a_moving_body_takes_no_height_field() {
 fn a_short_capsule_becomes_a_ball() {
     let (mut world, body) = world_with_body();
     let def = ShapeDef::default();
-    let half_slop = fix!(0.5) * linear_slop();
+    let half_slop = fix!(0.5) * constants::linear_slop();
     let short = Capsule {
         center1: Vec3::new(-half_slop, ONE, Real::ZERO),
         center2: Vec3::new(half_slop, ONE, Real::ZERO),
@@ -610,7 +603,9 @@ fn a_new_geometry_replaces_the_old_one_with_its_box_and_hull() {
     let (mut world, body) = world_with_body();
     let hull = unit_box().base;
     let shape = create_hull_shape(&mut world, body, &ShapeDef::default(), &hull);
-    let top = |world: &World| shape_get_aabb(world, shape).upper_bound.y - speculative_distance();
+    let top = |world: &World| {
+        shape_get_aabb(world, shape).upper_bound.y - constants::speculative_distance()
+    };
     near(top(&world), ONE, EIGHT_STEPS);
 
     let sphere = ball(VEC3_ZERO, 2.0);
@@ -750,7 +745,7 @@ fn the_closest_point_and_a_ray_follow_the_body() {
     let (mut world, body) = world_with_body();
     let sphere = ball(v(2.0, 0.0, 0.0), 0.5);
     let shape = create_sphere_shape(&mut world, body, &ShapeDef::default(), &sphere);
-    body_set_transform(
+    body::body_set_transform(
         &mut world,
         body,
         v(0.0, 0.0, 7.0),
@@ -1093,7 +1088,7 @@ mod wind {
         let (drag, lift) = (r(breeze.drag), r(breeze.lift));
         let (wind, max_speed) = (vector(breeze.wind), r(breeze.max_speed));
         shape_apply_wind(&mut world, shape, wind, drag, lift, max_speed, true);
-        let sim = get_body_sim(&world, get_body_full_id(&world, body));
+        let sim = body::get_body_sim(&world, body::get_body_full_id(&world, body));
         (triple(sim.force), triple(sim.torque))
     }
 
@@ -1164,12 +1159,12 @@ mod wind {
         let mut world = world_without_gravity();
         let (body, shape) = dynamic_ball(&mut world, &ShapeDef::default());
         step(&mut world, 1);
-        body_set_awake(&mut world, body, false);
+        body::body_set_awake(&mut world, body, false);
         let mut blow = |wake| {
             let wind = v(10.0, 0.0, 0.0);
             shape_apply_wind(&mut world, shape, wind, ONE, Real::ZERO, r(100.0), wake);
-            let index = get_body_full_id(&world, body);
-            let force = get_body_sim(&world, index).force;
+            let index = body::get_body_full_id(&world, body);
+            let force = body::get_body_sim(&world, index).force;
             (body_is_awake(&world, body), length(force) > ONE)
         };
         assert_eq!(blow(false), (false, false));
@@ -1187,8 +1182,8 @@ mod wind {
         for (body, shape) in [(body, fixed), (mover, sheet)] {
             let wind = v(10.0, 0.0, 0.0);
             shape_apply_wind(&mut world, shape, wind, ONE, ONE, r(100.0), true);
-            let index = get_body_full_id(&world, body);
-            small(length(get_body_sim(&world, index).force), Real::ZERO);
+            let index = body::get_body_full_id(&world, body);
+            small(length(body::get_body_sim(&world, index).force), Real::ZERO);
         }
     }
 }

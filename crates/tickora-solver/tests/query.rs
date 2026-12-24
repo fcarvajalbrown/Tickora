@@ -8,10 +8,7 @@ use shapes::{
     EIGHT_STEPS, ball, made_of, material, near, near_vec, pill, placed, quarter_turn, r, small,
     two_material_mesh, v, world_with_body, world_without_gravity,
 };
-use tickora_solver::body::{
-    BodyPlaneResult, body_cast_ray, body_cast_shape, body_collide_mover, body_get_transform,
-    body_overlap_shape, body_time_of_impact_mover, create_body,
-};
+use tickora_solver::body::{self, BodyPlaneResult, body_get_transform, create_body};
 use tickora_solver::distance::{ShapeProxy, make_proxy};
 use tickora_solver::dynamic_tree::TreeStats;
 use tickora_solver::fix;
@@ -23,7 +20,7 @@ use tickora_solver::math_functions::{
     Aabb, POS_ZERO, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_X, VEC3_AXIS_Y, VEC3_AXIS_Z, VEC3_ONE,
     VEC3_ZERO, Vec3, is_normalized, make_quat_from_axis_angle, normalize_quat, offset_pos,
 };
-use tickora_solver::mesh::get_mesh_material_indices;
+use tickora_solver::mesh::{self};
 use tickora_solver::real::Real;
 use tickora_solver::shape::{
     create_capsule_shape, create_height_field_shape, create_hull_shape, create_mesh_shape,
@@ -80,7 +77,7 @@ mod body_ray {
         let (world, body, shape) = world_with_ball(VEC3_ZERO, 1.0);
         let pose = placed(v(5.0, 0.0, 0.0));
         let ray = v(10.0, 0.0, 0.0);
-        let hit = body_cast_ray(&world, body, POS_ZERO, ray, &every_shape(), ONE, pose);
+        let hit = body::body_cast_ray(&world, body, POS_ZERO, ray, &every_shape(), ONE, pose);
         assert!(hit.hit);
         assert_eq!(hit.shape_id, shape);
         near(hit.fraction, r(0.4), EIGHT_STEPS);
@@ -93,7 +90,7 @@ mod body_ray {
         let (world, body, _) = world_with_ball(VEC3_ZERO, 1.0);
         let pose = placed(v(5.0, 0.0, 0.0));
         let ray = v(0.0, 10.0, 0.0);
-        let hit = body_cast_ray(&world, body, POS_ZERO, ray, &every_shape(), ONE, pose);
+        let hit = body::body_cast_ray(&world, body, POS_ZERO, ray, &every_shape(), ONE, pose);
         assert!(!hit.hit);
     }
 
@@ -105,7 +102,7 @@ mod body_ray {
         let origin = v(-5.0, 0.0, 0.0);
         let ray = v(10.0, 0.0, 0.0);
         let pose = TRANSFORM_IDENTITY;
-        let hit = body_cast_ray(&world, body, origin, ray, &every_shape(), ONE, pose);
+        let hit = body::body_cast_ray(&world, body, origin, ray, &every_shape(), ONE, pose);
         assert!(hit.hit);
         assert_eq!(hit.shape_id, closest);
         near(hit.fraction, r(0.4), EIGHT_STEPS);
@@ -116,7 +113,7 @@ mod body_ray {
         let (world, body, _) = world_with_ball(v(0.0, 2.0, 0.0), 0.5);
         let pose = Transform::new(VEC3_ZERO, quarter_turn(VEC3_AXIS_Z));
         let ray = v(-4.0, 0.0, 0.0);
-        let hit = body_cast_ray(&world, body, POS_ZERO, ray, &every_shape(), ONE, pose);
+        let hit = body::body_cast_ray(&world, body, POS_ZERO, ray, &every_shape(), ONE, pose);
         assert!(hit.hit);
         near(hit.fraction, r(0.375), EIGHT_STEPS);
         near(hit.normal.x, ONE, EIGHT_STEPS);
@@ -128,7 +125,7 @@ mod body_ray {
         let (world, body, _) = world_with_ball(VEC3_ZERO, 1.0);
         let pose = placed(offset_pos(far_away(), v(5.0, 0.0, 0.0)));
         let ray = v(10.0, 0.0, 0.0);
-        let hit = body_cast_ray(&world, body, far_away(), ray, &every_shape(), ONE, pose);
+        let hit = body::body_cast_ray(&world, body, far_away(), ray, &every_shape(), ONE, pose);
         assert!(hit.hit);
         near(hit.fraction, r(0.4), EIGHT_STEPS);
         near_vec(hit.normal, v(-1.0, 0.0, 0.0), EIGHT_STEPS);
@@ -147,7 +144,7 @@ mod body_shape_cast {
     ) -> tickora_solver::body::BodyCastResult {
         let filter = every_shape();
         let proxy = point_proxy(0.5);
-        body_cast_shape(
+        body::body_cast_shape(
             world,
             body,
             origin,
@@ -206,7 +203,7 @@ mod body_overlap {
 
     fn overlaps(origin: Vec3, pose: Transform, filter: &QueryFilter) -> bool {
         let (world, body, _) = world_with_box(1.0);
-        body_overlap_shape(&world, body, origin, &point_proxy(0.5), filter, pose)
+        body::body_overlap_shape(&world, body, origin, &point_proxy(0.5), filter, pose)
     }
 
     #[test]
@@ -293,7 +290,7 @@ mod body_mover {
         capacity: usize,
     ) -> Vec<BodyPlaneResult> {
         let mut planes = [BodyPlaneResult::default(); 4];
-        let count = body_collide_mover(
+        let count = body::body_collide_mover(
             world,
             body,
             &mut planes[..capacity],
@@ -389,7 +386,7 @@ mod body_time_of_impact {
         translation: Vec3,
         poses: [Transform; 2],
     ) -> BodyToiResult {
-        body_time_of_impact_mover(
+        body::body_time_of_impact_mover(
             world,
             body,
             origin,
@@ -508,7 +505,7 @@ fn a_mover_on_a_mesh_gets_the_material_of_the_triangle() {
     let def = made_of(&[material(0.25, 1), material(0.75, 2)]);
     create_mesh_shape(&mut world, body, &def, &mesh, VEC3_ONE);
     step(&mut world, 1);
-    let baked = get_mesh_material_indices(&mesh);
+    let baked = mesh::get_mesh_material_indices(&mesh);
     for (x, wanted) in [(-2.0, 0), (2.0, 1)] {
         let planes = planes_touched(&world, POS_ZERO, &mover_over(x));
         assert_eq!(planes.len(), 1);
@@ -920,7 +917,7 @@ fn world_queries_find_what_asking_every_shape_finds() {
             .iter()
             .filter(|&&(body, _)| {
                 let pose = body_get_transform(&world, body);
-                body_overlap_shape(&world, body, origin, &proxy, &filter, pose)
+                body::body_overlap_shape(&world, body, origin, &proxy, &filter, pose)
             })
             .map(|&(_, shape)| shape.index1)
             .collect();
