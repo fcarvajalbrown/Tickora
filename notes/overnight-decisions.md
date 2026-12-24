@@ -457,6 +457,9 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Leaving the editor while a program runs in the terminal | ask, leave at once | ask | `leave` in `src/app.rs` |
 | Font of the terminal | JetBrains Mono, Cascadia Mono, egui's Hack | JetBrains Mono without ligatures, 420 KB for two weights. Lines and blocks are drawn by our code, so they always join | `TERMINAL_FONT` in `src/look.rs`, `src/terminal/boxes.rs` |
 | Letters that no built-in font has | boxes, the fonts of the system | the fonts of the system, through eframe's `system_fonts`, in the whole editor | `system_fonts` in `Cargo.toml` |
+| Room after joining the 3D view's branch | keep 82 and 58 of 100, or give Details more | the right column from 80, the terminal from 57 and the lower row from 77 of 100: at 82 the lists in Details were cut in small windows, and the terminal keeps 80 columns | the three `_FROM` numbers in `src/layout.rs` |
+| Tests of the 3D view in small windows | make the usual layout wide enough for them, give them a layout of their own | one of their own with a wide 3D view, `tests/shared/roomy.rs` | `LayoutFile::none()` in those tests |
+| Vim from Git Bash misses some resizes until the next key, on Windows' own console too | resize twice, leave it | left as it is; the live test sends Escape after its resizes | that line in `tests/terminal.rs` |
 
 ## Physics after steps 7 to 17
 
