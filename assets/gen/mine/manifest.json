@@ -1366,7 +1366,7 @@
    ],
    "name": "lift_crank_handle",
    "piece": "lift_crank",
-   "triangles": 348
+   "triangles": 284
   },
   "lift_gate": {
    "collision": "none",

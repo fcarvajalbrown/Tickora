@@ -374,9 +374,9 @@ def crank(part):
 def crank_handle(part):
     mesh = mk.Mesh()
     radius = 0.24
-    lathe(mesh, "iron", (-0.012, 0.0, 0.0), (1, 0, 0), ((0.0, 0.085), (0.02, 0.085)), 14)
-    for index in range(14):
-        angle = 2.0 * math.pi * index / 14
+    lathe(mesh, "iron", (-0.012, 0.0, 0.0), (1, 0, 0), ((0.0, 0.085), (0.02, 0.085)), 10)
+    for index in range(10):
+        angle = 2.0 * math.pi * index / 10
         mesh.box("iron", (0.02, 0.022, 0.022), (-0.002, 0.088 * math.cos(angle), 0.088 * math.sin(angle)))
     rod(mesh, "iron", (0.0, 0.0, 0.0), (0.085, 0.0, 0.0), 0.02, 8)
     mesh.box("iron", (0.018, 0.045, radius + 0.06), (0.075, 0.0, radius / 2.0))
