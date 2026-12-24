@@ -46,7 +46,25 @@ Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
 
-## Last results
+## Results with the hand crank
+
+5,000 seeds a bot, on the rules with the crank (`notes/overnight-decisions.md`).
+
+| Bot | Wins | Caught or crushed | Out of time | Ran out of all fuel | Of those, won |
+| --- | --- | --- | --- | --- | --- |
+| `careful` | 94.2% | 255 | 37 | 1 | 1 |
+| `human` | 43.9% | 2,663 | 143 | 1 | 0 |
+| `hurried` | 0.7% | 4,650 | 316 | 3 | 0 |
+| `dawdler` | 80.3% | 983 | 2 | 4,321 | 4,015 |
+| `careless`, `straight` | 0% | 5,000 each | 0 | 0 | |
+| `careful`, `no-cans` | 93.5% | 326 | 1 | 5,000 | 4,673 |
+| `human`, `no-cans` | 18.0% | 4,098 | 0 | 4,974 | 902 |
+
+- **No run was a dead end.** Before the crank, 1,219 of 2,000 `dawdler` runs were.
+- **Three runs without fuel ran out of time** (`dawdler` 311 and 4092, `careful` without cans 2098). The lift was in reach and the crank partly turned in all three. The one looked at, 311, was a bot that kept its distance from the monster for 30 minutes.
+- **Fuel is the better way.** The human-like bot wins 43.9% with cans and 18.0% without. The careful bot, which always knows where the monster is, wins nearly as often without, but its median win takes 313 s, against 124 s. Counting only wins within ten minutes it is 94.1% with cans and 79.6% without.
+
+## Results before the crank
 
 2,000 seeds a bot. Before is the mine whose monster did not hear the generator; after is with hearing and new numbers for the hunt (`notes/overnight-decisions.md`).
 
