@@ -1,3 +1,4 @@
+mod dig;
 mod navigate;
 mod plan;
 mod playtest;
@@ -11,9 +12,11 @@ use tickora_audio::component::PlaySound;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::grid::{GENERATOR, LIFT};
-use tickora_mine::{Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Start, Tile};
+use tickora_mine::{
+    Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Start, Tile, Tools,
+};
 
-pub use playtest::{diary, fingerprint, play, tools_of};
+pub use playtest::{diary, fingerprint, kit_of, play};
 pub use roster::{Persona, ROSTER, careful, careless};
 use senses::Senses;
 pub use senses::{REACTION_TICKS, Threat};
@@ -29,10 +32,17 @@ pub enum Tool {
     Run,
     Crank,
     Cans,
+    Pickaxe,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 4] = [Tool::Wind, Tool::Run, Tool::Crank, Tool::Cans];
+    pub const ALL: [Tool; 5] = [
+        Tool::Wind,
+        Tool::Run,
+        Tool::Crank,
+        Tool::Cans,
+        Tool::Pickaxe,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -40,6 +50,7 @@ impl Tool {
             Tool::Run => "run",
             Tool::Crank => "crank",
             Tool::Cans => "cans",
+            Tool::Pickaxe => "pickaxe",
         }
     }
 }
@@ -49,6 +60,21 @@ pub enum Nerve {
     Careless,
     Careful,
     Hurried,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kit {
+    pub forbidden: BTreeSet<Tool>,
+    pub placed: Tools,
+}
+
+impl Default for Kit {
+    fn default() -> Kit {
+        Kit {
+            forbidden: BTreeSet::new(),
+            placed: Tools::ALL,
+        }
+    }
 }
 
 pub struct Bot {
@@ -75,7 +101,11 @@ impl Bot {
     }
 
     pub fn starting(seed: u64, start: Start) -> Self {
-        let mine = Mine::starting(seed, start);
+        Bot::supplied(seed, start, Tools::ALL)
+    }
+
+    pub fn supplied(seed: u64, start: Start, tools: Tools) -> Self {
+        let mine = Mine::supplied(seed, start, tools);
         let yaw = mine.get::<Player>(mine.player()).yaw.rem_euclid(36_000);
         Bot {
             runner: Runner::new(mine, seed),

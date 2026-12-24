@@ -1,9 +1,7 @@
-use std::collections::BTreeSet;
-
-use tickora_mine::power;
+use tickora_mine::{Start, power};
 
 use super::senses::Senses;
-use super::{Bot, LIMIT, Nerve, Tool, cage, landing};
+use super::{Bot, Kit, LIMIT, Nerve, cage, landing};
 
 #[derive(Clone, Copy)]
 pub struct Persona {
@@ -47,17 +45,22 @@ const DAWDLER: Persona = Persona {
     play: waste_and_escape,
     ..CAREFUL
 };
-pub const ROSTER: [Persona; 6] = [STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER];
+const DIGGER: Persona = Persona {
+    name: "digger",
+    play: dig_and_escape,
+    ..CAREFUL
+};
+pub const ROSTER: [Persona; 7] = [STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER, DIGGER];
 
 impl Persona {
     pub fn named(name: &str) -> Option<Persona> {
         ROSTER.into_iter().find(|persona| persona.name == name)
     }
 
-    pub fn sent_in(&self, seed: u64, forbidden: BTreeSet<Tool>) -> Bot {
-        let mut bot = Bot::new(seed);
+    pub fn sent_in(&self, seed: u64, kit: Kit) -> Bot {
+        let mut bot = Bot::supplied(seed, Start::Underground, kit.placed);
         bot.nerve = self.nerve;
-        bot.forbidden = forbidden;
+        bot.forbidden = kit.forbidden;
         if !self.knows_everything {
             bot.senses = Some(Senses::new(seed, bot.runner.sim()));
         }
@@ -69,7 +72,7 @@ impl Persona {
     }
 
     fn played(&self, seed: u64) -> Bot {
-        let mut bot = self.sent_in(seed, BTreeSet::new());
+        let mut bot = self.sent_in(seed, Kit::default());
         self.play(&mut bot);
         bot
     }
@@ -91,6 +94,11 @@ fn run_and_escape(bot: &mut Bot) {
 fn waste_and_escape(bot: &mut Bot) {
     bot.patience = 2 * LIMIT;
     bot.waste_the_fuel();
+    bot.escape();
+}
+
+fn dig_and_escape(bot: &mut Bot) {
+    bot.break_every_wall();
     bot.escape();
 }
 

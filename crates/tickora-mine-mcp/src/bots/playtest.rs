@@ -1,33 +1,47 @@
-use std::collections::BTreeSet;
-
 use tickora_mine::{Mode, Outcome};
 use tickora_playtest::{Job, Record};
 
-use super::{Bot, Persona, ROSTER, Tool, mode};
+use super::{Bot, Kit, Persona, ROSTER, Tool, mode};
 
 const ALL_TOOLS: &str = "all";
-const WITHOUT: &str = "no-";
+const FORBIDDEN: &str = "no-";
+const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
 
-pub fn tools_of(variant: &str) -> Result<BTreeSet<Tool>, String> {
+pub fn kit_of(variant: &str) -> Result<Kit, String> {
+    let mut kit = Kit::default();
     if variant == ALL_TOOLS {
-        return Ok(BTreeSet::new());
+        return Ok(kit);
     }
-    variant
-        .split('+')
-        .map(|part| {
+    for part in variant.split('+') {
+        let named = |prefix: &str| {
             Tool::ALL
                 .into_iter()
-                .find(|tool| part.strip_prefix(WITHOUT) == Some(tool.name()))
-                .ok_or_else(|| format!("{part} is not {ALL_TOOLS} or {WITHOUT}<tool>"))
-        })
-        .collect()
+                .find(|tool| part.strip_prefix(prefix) == Some(tool.name()))
+        };
+        let absent = named(ABSENT);
+        let tool = named(FORBIDDEN).or(absent).ok_or_else(|| {
+            format!("{part} is not {ALL_TOOLS}, {FORBIDDEN}<tool> or {ABSENT}<tool>")
+        })?;
+        kit.forbidden.insert(tool);
+        match absent {
+            None => {}
+            Some(Tool::Pickaxe) => kit.placed.pickaxe = false,
+            Some(tool) => {
+                return Err(format!(
+                    "{} is always in the mine; forbid it instead",
+                    tool.name()
+                ));
+            }
+        }
+    }
+    Ok(kit)
 }
 
 fn sent_in(job: &Job) -> (Persona, Bot) {
     let persona = Persona::named(&job.bot).expect("the bot is on the roster");
-    let forbidden = tools_of(&job.variant).expect("the variant was checked");
-    let bot = persona.sent_in(job.seed, forbidden);
+    let kit = kit_of(&job.variant).expect("the variant was checked");
+    let bot = persona.sent_in(job.seed, kit);
     (persona, bot)
 }
 

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use tickora_mine_mcp::bots::{play, tools_of};
+use tickora_mine_mcp::bots::{kit_of, play};
 use tickora_playtest::{Campaign, Job, report};
 
 fn jobs(bots: &[&str], seeds: std::ops::Range<u64>) -> Vec<Job> {
@@ -67,5 +67,5 @@ fn a_forbidden_tool_is_never_used() {
         job.seed = seed;
         assert_eq!(play(&job).count("lamp wound"), 0);
     }
-    assert!(tools_of("no-ladder").is_err());
+    assert!(kit_of("no-ladder").is_err());
 }

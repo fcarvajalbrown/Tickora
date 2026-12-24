@@ -9,7 +9,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `--bots` | Any of `straight`, `careless`, `careful`, `human`, `hurried`, `dawdler` | `careful,human,hurried` |
-| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. Several, with commas, play the same seeds in each version and are compared | `all` |
+| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-pickaxe`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-pickaxe` plays a mine that has no pickaxe, weak walls or store at all. Several, with commas, play the same seeds in each version and are compared | `all` |
 | `--seeds` | A number, or a range such as `100..300` | `2000` |
 | `--threads` | 1 to 6 | 6 |
 
@@ -41,10 +41,25 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `human` | Tiles it has seen, cans it has seen, the way to the lift from the chalk arrows, and the monster only when seen or heard, half a second late and forgotten after 8 s. A sound through rock is placed up to one tile wrong | As careful as it can be |
 | `hurried` | As `human` | Runs whenever it believes the monster is not near, hides late, winds the lamp only when it is dark |
 | `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
+| `digger` | Everything | The expert with the pickaxe. Fetches it, breaks every weak wall, then plays as `careful` |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
+
+## Results with the pickaxe
+
+300 seeds a bot, on the rules with the pickaxe. Wins with it, and with it forbidden:
+
+| Bot | With | Forbidden | Difference, 95% interval | Took it | Walls broken a run |
+| --- | --- | --- | --- | --- | --- |
+| `careful` | 95.7% | 95.0% | 0.7 (-0.3 to 1.6) | 100% | 0.00 |
+| `human` | 39.0% | 41.3% | -2.3 (-8.6 to 3.9) | 77.3% | 0.20 |
+| `digger` | 86.0% | 95.0% | -9.0 (-13.3 to -4.7) | 100% | 1.31 |
+
+- **The pickaxe does not help any bot win.** For `careful` and `human` no difference was measured. Breaking every wall costs `digger` 9 points.
+- **A bot digs only when the way through the wall is shorter by the time of the digging and 8 tiles more,** a price for the noise. Without the 8 tiles `careful` won 90.3% of the same seeds.
+- In 200 earlier seeds, with the pickaxe further away, forbidden and absent gave the same results for all four bots tried.
 
 ## Results with the hand crank
 
