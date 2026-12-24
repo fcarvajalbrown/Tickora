@@ -21,6 +21,12 @@ Read `PRD.md` first.
 
 - Hard rule (Felipe): before building any engine system, find what is already written, in this order: any language first (C++ such as Bullet, C, C#), then Rust frameworks. Compare them, then decide in writing: use it, adapt or port it to Rust, or write our own. Writing our own needs the reason the others do not serve. Why: it saves time.
 
+## Subagents and decisions
+
+- Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: use subagents freely, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
+- When a decision comes up in auto mode, go with the recommended option and keep working. Felipe makes the final decision later, so log each one in `notes/overnight-decisions.md` with the options, the choice and how to undo it.
+- Still only with Felipe: ADRs, tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
+
 ## Minimum hardware: GTX 1080
 
 - Hard rule (Felipe): the engine and its games run on an NVIDIA GTX 1080, so no one is left behind. Never require a GPU feature or limit that card lacks: no hardware ray tracing, mesh shaders, DLSS or other RTX-only features, not even behind a default. Anything beyond it is optional, off by default, and the game must look and play right without it.
