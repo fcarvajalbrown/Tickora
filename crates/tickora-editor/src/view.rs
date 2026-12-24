@@ -27,22 +27,13 @@ use crate::tools::{Tool, Tools};
 
 pub const NAME: &str = "3D view";
 pub const MORE: [(&str, &str); 9] = [
-    (
-        "Click",
-        "Select; with Ctrl add or take away, with Shift add",
-    ),
-    (
-        "Right click",
-        "Menu of the object, or of the place, under the mouse",
-    ),
+    ("Click", "Select; Ctrl and Shift select more"),
+    ("Right click", "Menu of what is there"),
     ("Wheel", "Go forward and back"),
-    ("Wheel with the right button held", "Fly faster or slower"),
+    ("Wheel, right button held", "Fly faster or slower"),
     ("Drag a handle", "Move, turn or size what is selected"),
     ("Alt + drag a handle", "Move a copy"),
-    (
-        "Drag a mesh from the Content Browser",
-        "Add it to the level",
-    ),
+    ("Drag a mesh file", "Add it to the level"),
     ("Double click in the Outliner", "Go to that object"),
     ("Escape", "Give up a drag"),
 ];

@@ -1,8 +1,9 @@
-use egui::{Context, Id, Key, Modal, TextEdit};
+use egui::{Context, Key, TextEdit};
 use tickora_core::path::AssetPath;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 
 use crate::app::EditorApp;
+use crate::windows::modal;
 use crate::{icons, look};
 
 pub(crate) struct Naming {
@@ -63,7 +64,7 @@ impl EditorApp {
         };
         let mut confirmed = false;
         let mut cancelled = false;
-        let modal = Modal::new(Id::unique("naming")).show(context, |ui| {
+        let shown = modal(context, "naming").show(context, |ui| {
             let look = look::of(ui.ctx());
             ui.set_width(look.sizes.question);
             ui.strong(title);
@@ -86,8 +87,11 @@ impl EditorApp {
             };
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                confirmed |= ui.button(does).on_hover_text("Enter").clicked();
-                cancelled = ui.button("Cancel").on_hover_text("Escape").clicked();
+                confirmed |= ui
+                    .button(does)
+                    .on_hover_text(format!("{does} (Enter)"))
+                    .clicked();
+                cancelled = ui.button("Cancel").on_hover_text("Cancel (Esc)").clicked();
             });
         });
         if confirmed {
@@ -99,7 +103,7 @@ impl EditorApp {
                     context.request_repaint();
                 }
             }
-        } else if cancelled || modal.should_close() {
+        } else if cancelled || shown.should_close() {
             return;
         }
         self.naming = Some(naming);

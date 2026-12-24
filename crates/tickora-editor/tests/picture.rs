@@ -32,7 +32,7 @@ fn the_program_draws_the_same_picture_twice_and_opens_no_window() {
     assert!(one == std::fs::read(folder.file("two.png")).unwrap());
     let image = Image::from_png(&one).unwrap();
     assert_eq!((image.width, image.height), (1920, 1080));
-    assert_eq!(pixel(&image, 700, 200), Look::default().colors.panel);
+    assert_eq!(pixel(&image, 100, 200), Look::default().colors.panel);
     assert_eq!(pixel(&image, 1700, 10), Look::default().colors.bar);
     let white = |x: std::ops::Range<u32>, y: std::ops::Range<u32>| {
         x.flat_map(|x| y.clone().map(move |y| (x, y)))

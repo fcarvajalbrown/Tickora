@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use egui::{Align, Button, Image, Layout, Ui, Vec2, vec2};
+use egui::{Align, Atom, Button, Image, Layout, RichText, Ui, Vec2, vec2};
 
 use crate::acts::Act;
 use crate::orders::Order;
@@ -9,7 +9,8 @@ use crate::windows::logo;
 use crate::{icons, look};
 
 const LOGO_HEIGHT: f32 = 64.0;
-const WIDTH: f32 = 420.0;
+const WIDTH: f32 = 480.0;
+const PLACE_LETTERS: usize = 48;
 
 pub(crate) fn show(ui: &mut Ui, recent: &[PathBuf]) -> Option<Order> {
     let look = look::of(ui.ctx());
@@ -34,8 +35,8 @@ pub(crate) fn show(ui: &mut Ui, recent: &[PathBuf]) -> Option<Order> {
                 for act in [Act::NewProject, Act::OpenProject] {
                     let known = act.known();
                     let keys = known.keys_text(ui.ctx());
-                    let button = Button::new(known.name)
-                        .shortcut_text(keys)
+                    let keys = RichText::new(keys).color(look.colors.text);
+                    let button = Button::new((known.name, Atom::grow(), keys))
                         .min_size(vec2(ui.available_width(), look.sizes.row * 1.4));
                     if ui.add(button).on_hover_text(known.about).clicked() {
                         chosen = Some(Order::Act(act));
@@ -47,6 +48,7 @@ pub(crate) fn show(ui: &mut Ui, recent: &[PathBuf]) -> Option<Order> {
                     return;
                 }
                 ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                    ui.set_max_width(WIDTH.min(room.x));
                     ui.strong("Recent projects");
                     for project in recent {
                         chosen = line(ui, project).or(chosen.take());
@@ -57,6 +59,15 @@ pub(crate) fn show(ui: &mut Ui, recent: &[PathBuf]) -> Option<Order> {
     chosen
 }
 
+fn end_of(path: &str, letters: usize) -> String {
+    let count = path.chars().count();
+    if count <= letters {
+        return path.to_string();
+    }
+    let end: String = path.chars().skip(count - letters).collect();
+    format!("\u{2026}{end}")
+}
+
 fn line(ui: &mut Ui, project: &PathBuf) -> Option<Order> {
     let look = look::of(ui.ctx());
     let path = project.display().to_string();
@@ -65,11 +76,11 @@ fn line(ui: &mut Ui, project: &PathBuf) -> Option<Order> {
     let mut chosen = None;
     ui.horizontal(|ui| {
         let sign = icons::text(icons::FOLDER, look.sizes.icon);
-        let width = ui.available_width() - look.sizes.row * 1.6;
-        let open = Button::new((sign, name.as_str(), egui::RichText::new(&path).weak()))
-            .truncate()
-            .min_size(vec2(width, look.sizes.row));
-        let open = ui.add_sized(vec2(width, look.sizes.row), open);
+        let place = RichText::new(end_of(&path, PLACE_LETTERS.saturating_sub(name.len())));
+        let place = place.color(look.colors.text);
+        let open = Button::new((sign, name.as_str(), Atom::grow(), place));
+        let width = WIDTH - look.sizes.row * 1.6;
+        let open = ui.add(open.min_size(vec2(width, look.sizes.row)));
         icons::name(ui, &open, &name);
         if open.on_hover_text(format!("Open {path}")).clicked() {
             chosen = Some(Order::Open(project.clone()));

@@ -451,14 +451,14 @@ fn a_file_that_cannot_be_read_is_told_and_not_used() {
 fn a_file_can_start_from_another_theme() {
     let folder = Folder::new("look-based");
     let own = json!({
-        "format": "tickora-theme 0", "based_on": "ash", "name": "Mine", "sizes": {"row": 30}
+        "format": "tickora-theme 0", "based_on": "iron", "name": "Mine", "sizes": {"row": 30}
     });
     let theme = theme(&folder, &own);
     assert_eq!(theme.problem(), None);
-    let ash = Look::built_in("ash").unwrap();
+    let iron = Look::built_in("iron").unwrap();
     let look = theme.look();
     assert_eq!((look.name.as_str(), look.sizes.row), ("Mine", 30.0));
-    assert_eq!(look.colors, ash.colors);
+    assert_eq!(look.colors, iron.colors);
     assert_ne!(look.colors, Look::default().colors);
 }
 
@@ -547,10 +547,10 @@ fn the_program_takes_a_theme_by_name_or_file_and_a_scale() {
     };
     for (name, _) in BUILT_IN {
         let image = draw(&format!("--theme {name}"));
-        assert_eq!(at(&image, 700, 200), panel(name), "{name}");
+        assert_eq!(at(&image, 100, 200), panel(name), "{name}");
     }
     assert_eq!(draw("--size 1920x1080"), draw("--theme ash"));
-    assert_eq!(at(&draw("--theme own.json"), 700, 200), [0x40, 0x20, 0x10]);
+    assert_eq!(at(&draw("--theme own.json"), 100, 200), [0x40, 0x20, 0x10]);
     let double = draw("--theme canary --size 3840x2160 --scale 2");
     assert_eq!((double.width, double.height), (3840, 2160));
     let bar = Look::built_in("canary").unwrap().colors.bar.to_array();

@@ -97,8 +97,8 @@ impl Known {
         }
     }
 
-    pub fn explained(&self) -> String {
-        format!("{}: {}", self.name.trim_end_matches('.'), self.about)
+    pub fn plain_name(&self) -> &'static str {
+        self.name.trim_end_matches('.')
     }
 
     pub fn keys_text(&self, context: &Context) -> String {
@@ -378,6 +378,10 @@ impl Act {
         let mut acts = ACTS.iter();
         acts.find(|known| known.act == self)
             .expect("every act is in the table")
+    }
+
+    pub fn is_a_switch(self) -> bool {
+        matches!(self, Act::Grid | Act::Icons)
     }
 
     pub fn works_while_writing(self) -> bool {

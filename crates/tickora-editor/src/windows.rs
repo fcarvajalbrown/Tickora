@@ -1,10 +1,10 @@
 use egui::{
-    Align, ColorImage, Context, Grid, Id, Image as Picture, Key, Layout, Modal, RichText,
+    Align, ColorImage, Context, Frame, Grid, Id, Image as Picture, Layout, Modal, RichText,
     ScrollArea, TextureHandle, TextureOptions, Ui, vec2,
 };
 use tickora_render::Image;
 
-use crate::acts::{ACTS, Known, Part};
+use crate::acts::{ACTS, Part};
 use crate::app::EditorApp;
 use crate::facts::{LICENCE, MAKER, REPORT, REPOSITORY, VERSION, libraries};
 use crate::flight::KEYS;
@@ -17,7 +17,10 @@ const LOGO: &[u8] = include_bytes!("../../../assets/brand/logo/horizontal-dark.p
 const LOGO_MADE_SMALLER: usize = 4;
 const LOGO_HEIGHT: f32 = 56.0;
 const ABOUT_WIDTH: f32 = 480.0;
-const KEYS_WIDTH: f32 = 860.0;
+const KEYS_WIDTH: f32 = 800.0;
+const MOUSE_WIDTH: f32 = 480.0;
+const MARGIN: i8 = 14;
+const KEYS_COLUMN: f32 = 120.0;
 const COPIED: &str = "Copied";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -64,12 +67,17 @@ pub(crate) fn logo(context: &Context) -> TextureHandle {
     logo
 }
 
+pub(crate) fn modal(context: &Context, name: impl std::hash::Hash + std::fmt::Debug) -> Modal {
+    let frame = Frame::popup(&context.global_style()).inner_margin(MARGIN);
+    Modal::new(Id::unique(name)).frame(frame)
+}
+
 impl EditorApp {
     pub(crate) fn show_window(&mut self, context: &Context) -> Option<Order> {
         let window = self.dialog?;
         let mut chosen = None;
         let mut closed = false;
-        let modal = Modal::new(Id::unique(("window", window as u8))).show(context, |ui| {
+        let shown = modal(context, ("window", window as u8)).show(context, |ui| {
             let room = ui.ctx().content_rect().size() - vec2(60.0, 60.0);
             match window {
                 Window::About => {
@@ -90,7 +98,7 @@ impl EditorApp {
                 closed = ui.button("Close").on_hover_text("Close (Esc)").clicked();
             });
         });
-        if closed || modal.should_close() {
+        if closed || shown.should_close() {
             self.dialog = None;
         }
         chosen
@@ -145,13 +153,16 @@ impl EditorApp {
             .max_height((room - 420.0).clamp(60.0, 180.0))
             .auto_shrink([false, true])
             .show(ui, |ui| {
-                Grid::new("libraries").num_columns(2).show(ui, |ui| {
-                    for (name, licence) in libraries() {
-                        ui.label(name);
-                        ui.weak(licence);
-                        ui.end_row();
-                    }
-                });
+                Grid::new("libraries")
+                    .num_columns(2)
+                    .striped(true)
+                    .show(ui, |ui| {
+                        for (name, licence) in libraries() {
+                            ui.label(name);
+                            ui.weak(licence);
+                            ui.end_row();
+                        }
+                    });
             });
         chosen
     }
@@ -182,55 +193,70 @@ impl EditorApp {
 
 fn table(ui: &mut Ui, title: &str, rows: impl Iterator<Item = (String, String)>) {
     ui.strong(title);
-    Grid::new(title).num_columns(2).show(ui, |ui| {
-        for (keys, does) in rows {
-            ui.label(RichText::new(keys).color(look::of(ui.ctx()).colors.bright_text));
-            ui.weak(does);
-            ui.end_row();
-        }
-    });
+    Grid::new(title)
+        .num_columns(2)
+        .min_col_width(KEYS_COLUMN)
+        .show(ui, |ui| {
+            for (keys, does) in rows {
+                ui.label(RichText::new(keys).color(look::of(ui.ctx()).colors.bright_text));
+                ui.weak(does);
+                ui.end_row();
+            }
+        });
     ui.add_space(10.0);
 }
 
-fn keys(ui: &mut Ui, style: MouseStyle, room: f32) {
+fn mouse(ui: &mut Ui, style: MouseStyle) {
+    let title = format!("Mouse in the 3D view, as in {}", style.name());
+    let moves = style.moves();
+    table(
+        ui,
+        &title,
+        moves.map(|it| (it.mouse(), it.does().to_string())),
+    );
+    let flying = KEYS.iter();
+    let flying = flying.map(|(key, _, does)| (key.name().to_string(), does.to_string()));
+    table(ui, "While the right button is held", flying);
+    let more = MORE.into_iter();
+    let more = more.map(|(mouse, does)| (mouse.to_string(), does.to_string()));
+    table(ui, "Also with the mouse", more);
+}
+
+fn keyboard(ui: &mut Ui) {
     let context = ui.ctx().clone();
+    for (title, part) in [
+        ("File", Part::File),
+        ("Edit", Part::Edit),
+        ("Select", Part::Select),
+        ("View", Part::View),
+        ("Play", Part::Play),
+        ("Help", Part::Help),
+    ] {
+        let known = ACTS.iter().filter(|known| known.part == part);
+        let known = known.filter(|known| known.keys.is_some());
+        let rows = known.map(|known| (known.keys_text(&context), known.plain_name().to_string()));
+        table(ui, title, rows);
+    }
+}
+
+fn keys(ui: &mut Ui, style: MouseStyle, room: f32) {
+    let tallest = (room - 60.0).max(100.0);
+    let width = ui.available_width();
     ScrollArea::vertical()
-        .max_height((room - 60.0).max(100.0))
-        .auto_shrink([false, true])
+        .max_height(tallest)
+        .min_scrolled_height(tallest)
         .show(ui, |ui| {
-            let of_part = |part: Part| {
-                let of_it = move |known: &&Known| known.part == part && known.keys.is_some();
-                let context = context.clone();
-                ACTS.iter()
-                    .filter(of_it)
-                    .map(move |known| (known.keys_text(&context), known.explained()))
-            };
-            let title = format!("Mouse in the 3D view, as in {}", style.name());
-            let moves = style.moves();
-            table(
-                ui,
-                &title,
-                moves.map(|it| (it.mouse(), it.does().to_string())),
-            );
-            let more = MORE.into_iter();
-            table(
-                ui,
-                "Also with the mouse",
-                more.map(|(a, b)| (a.to_string(), b.to_string())),
-            );
-            let keys = KEYS.into_iter();
-            let keys = keys
-                .map(|(key, _, does): (Key, _, &str)| (key.name().to_string(), does.to_string()));
-            table(ui, "While the right button is held", keys);
-            for (title, part) in [
-                ("File", Part::File),
-                ("Edit", Part::Edit),
-                ("Select", Part::Select),
-                ("View", Part::View),
-                ("Play", Part::Play),
-                ("Help", Part::Help),
-            ] {
-                table(ui, title, of_part(part));
+            if width < KEYS_WIDTH {
+                mouse(ui, style);
+                keyboard(ui);
+                return;
             }
+            ui.horizontal_top(|ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(MOUSE_WIDTH);
+                    mouse(ui, style);
+                });
+                ui.vertical(keyboard);
+            });
         });
 }

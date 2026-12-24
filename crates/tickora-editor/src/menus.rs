@@ -1,5 +1,8 @@
-use egui::{Button, Context, Id, LayerId, Order as Layer, Popup, PopupCloseBehavior, PopupKind};
-use egui::{Pos2, RectAlign, ScrollArea, Ui, vec2};
+use egui::{
+    Atom, Button, Checkbox, Context, Id, LayerId, Order as Layer, Popup, PopupCloseBehavior,
+    PopupKind,
+};
+use egui::{Pos2, RadioButton, RectAlign, RichText, ScrollArea, Ui, vec2};
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
 use tickora_project::ObjectId;
@@ -70,17 +73,24 @@ impl EditorApp {
         let known = act.known();
         let keys = known.keys_text(ui.ctx());
         let can = self.can(act);
-        let button = Button::new(known.name)
-            .shortcut_text(keys.clone())
-            .selected(self.is_on(act).unwrap_or(false));
-        let response = ui.add_enabled(can.is_ok(), button);
+        let words = |keys: &str| (known.name, Atom::grow(), RichText::new(keys).weak());
+        let response = ui.add_enabled_ui(can.is_ok(), |ui| match self.is_on(act) {
+            Some(mut on) if act.is_a_switch() => ui.add(Checkbox::new(&mut on, words(&keys))),
+            Some(on) => ui.add(RadioButton::new(on, words(&keys))),
+            None => ui.add(Button::new(known.name).shortcut_text(keys.clone())),
+        });
+        let response = response.inner;
         icons::name(ui, &response, known.name);
         let response = match can {
             Ok(about) if keys.is_empty() => response.on_hover_text(about),
             Ok(about) => response.on_hover_text(format!("{about} ({keys})")),
             Err(reason) => response.on_disabled_hover_text(reason),
         };
-        response.clicked().then_some(Order::Act(act))
+        if response.clicked() {
+            ui.close();
+            return Some(Order::Act(act));
+        }
+        None
     }
 
     fn items(&self, ui: &mut Ui, parts: &[&[Act]]) -> Option<Order> {
@@ -121,8 +131,9 @@ impl EditorApp {
                 scrolled(ui, |ui| {
                     for (file, _) in project.project().levels() {
                         let is_here = file == project.file();
-                        let button = Button::new(file.as_str()).selected(is_here);
+                        let button = RadioButton::new(is_here, file.as_str());
                         if ui.add(button).on_hover_text("Show this level").clicked() {
+                            ui.close();
                             chosen = Some(Order::Level(file.clone()));
                         }
                     }
@@ -139,8 +150,9 @@ impl EditorApp {
         ui.separator();
         ui.menu_button("Mouse", |ui| {
             for style in MouseStyle::ALL {
-                let button = Button::new(style.name()).selected(self.tools.mouse == style);
+                let button = RadioButton::new(self.tools.mouse == style, style.name());
                 if ui.add(button).on_hover_text(style.about()).clicked() {
+                    ui.close();
                     chosen = Some(Order::Mouse(style));
                 }
             }

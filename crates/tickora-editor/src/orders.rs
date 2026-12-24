@@ -450,6 +450,7 @@ impl EditorApp {
 
     pub(crate) fn escape_is_free(&self, context: &Context) -> bool {
         !Popup::is_any_open(context)
+            && !self.details.is_in_use()
             && self.dialog.is_none()
             && self.naming.is_none()
             && self.making.is_none()

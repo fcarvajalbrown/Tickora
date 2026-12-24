@@ -1,12 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use egui::{Context, Id, Key, Label, Modal, TextEdit};
+use egui::{Context, Key, Label, TextEdit};
 use tickora_core::path::AssetPath;
 use tickora_new::{Engine, Order as NewGame};
 use tickora_project::folder::{PROJECT_FILE, ProjectFile};
 
 use crate::app::EditorApp;
 use crate::orders::FolderFor;
+use crate::windows::modal;
 use crate::{icons, look};
 
 const EMPTY_ROOM: &str = "levels/empty_room.level.json";
@@ -125,7 +126,7 @@ impl EditorApp {
             return;
         };
         let (mut confirmed, mut cancelled) = (false, false);
-        let modal = Modal::new(Id::unique("making")).show(context, |ui| {
+        let shown = modal(context, "making").show(context, |ui| {
             let look = look::of(ui.ctx());
             ui.set_width(look.sizes.question * 1.4);
             ui.strong("New Project");
@@ -181,7 +182,7 @@ impl EditorApp {
                 }
                 Err(reason) => making.refused = Some(reason),
             }
-        } else if cancelled || modal.should_close() {
+        } else if cancelled || shown.should_close() {
             return;
         }
         self.making = Some(making);

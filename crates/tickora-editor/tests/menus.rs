@@ -17,6 +17,7 @@ use tickora_editor::moves::MouseStyle;
 use tickora_editor::orders::FolderFor;
 use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
+use tickora_editor::tools::Tool;
 use tickora_project::{Hundredths, Kinds, Level};
 
 const HEAD: &str = "mesh-head";
@@ -32,7 +33,7 @@ static CELLAR: LazyLock<Folder> = LazyLock::new(|| {
 });
 
 fn hands() -> Hands {
-    Hands::with(Some(CELLAR.path()), SettingsFile::default(), (1280, 720))
+    Hands::with(Some(CELLAR.path()), SettingsFile::default(), (1280, 960))
 }
 
 fn on_flask(hands: &Hands) -> Pos2 {
@@ -362,14 +363,32 @@ fn the_version_opens_the_about_window_and_escape_closes_it() {
 }
 
 #[test]
+fn switches_and_choices_in_a_menu_show_what_is_on() {
+    let mut hands = hands();
+    let corner = nothing(&hands);
+    let grid = |hands: &Hands| hands.app().tools().grid;
+    let before = grid(&hands);
+    hands.right_click(corner);
+    hands.choose(&["Grid"]);
+    assert_ne!(grid(&hands), before);
+    assert!(!hands.shows("Paste Here"), "the menu stayed open");
+    hands.choose(&["View", "Unlit"]);
+    assert!(hands.app().tools().unlit);
+    hands.choose(&["View"]);
+    hands.keep_picture("view-menu");
+    hands.choose(&["Turn"]);
+    assert_eq!(hands.app().tools().tool, Tool::Turn);
+}
+
+#[test]
 fn the_keys_window_has_every_key_and_mouse_move_of_the_tables() {
-    let mut hands = Hands::with(None, SettingsFile::default(), (1280, 2000));
+    let mut hands = Hands::with(None, SettingsFile::default(), (1000, 1300));
     hands.key(Modifiers::NONE, Key::F1);
     hands.keep_picture("keys");
     let context = egui::Context::default();
     for known in ACTS.iter().filter(|known| known.keys.is_some()) {
-        let does = known.explained();
-        assert!(hands.shows(&does), "{does}");
+        let does = known.plain_name();
+        assert!(hands.shows(does), "{does}");
         assert!(hands.shows(&known.keys_text(&context)), "{does}");
     }
     for one in MouseStyle::Unreal.moves() {

@@ -124,6 +124,10 @@ impl Details {
         context.memory_mut(|memory| memory.request_focus(id));
     }
 
+    pub(crate) fn is_in_use(&self) -> bool {
+        self.held.is_some() || self.typing.is_some()
+    }
+
     pub(crate) fn is_changing(&self) -> bool {
         self.held.is_some()
             || self

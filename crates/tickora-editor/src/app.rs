@@ -3,8 +3,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use egui::accesskit::Role;
 use egui::{
-    Align, Color32, Context, Frame, Id, Layout as Flow, MenuBar, Modal, Panel as Bar, Rect,
-    RichText, Ui, UiBuilder, ViewportCommand, pos2, vec2,
+    Align, Color32, Context, Frame, Layout as Flow, MenuBar, Panel as Bar, Rect, RichText, Ui,
+    UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
 use tickora_app::pacing::TICK_RATE;
@@ -38,7 +38,7 @@ use crate::settings::SettingsFile;
 use crate::small::SmallPictures;
 use crate::tools::{Group, Tools};
 use crate::view::View;
-use crate::windows::Window;
+use crate::windows::{Window, modal};
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1003,7 +1003,7 @@ enum Answer {
 
 fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> Option<Answer> {
     let mut answer = None;
-    let asked = Modal::new(Id::unique("question")).show(context, |ui| {
+    let asked = modal(context, "question").show(context, |ui| {
         ui.set_width(look::of(ui.ctx()).sizes.question);
         ui.strong(asks);
         ui.label(about);
