@@ -1,4 +1,11 @@
-use super::{JointSim, JointType};
+use super::{
+    JointSim, JointType, prepare_distance_joint, prepare_motor_joint, prepare_parallel_joint,
+    prepare_prismatic_joint, prepare_revolute_joint, prepare_spherical_joint, prepare_weld_joint,
+    solve_distance_joint, solve_motor_joint, solve_parallel_joint, solve_prismatic_joint,
+    solve_revolute_joint, solve_spherical_joint, solve_weld_joint, warm_start_distance_joint,
+    warm_start_motor_joint, warm_start_parallel_joint, warm_start_prismatic_joint,
+    warm_start_revolute_joint, warm_start_spherical_joint, warm_start_weld_joint,
+};
 use crate::body::{BodyState, get_body_transform};
 use crate::math_functions::{
     VEC3_AXIS_Z, Vec3, abs_float, add, cross, length, min_float, mul_add, mul_quat, normalize,
@@ -9,21 +16,31 @@ use crate::solver::{StepContext, make_soft};
 use crate::world::World;
 
 pub fn prepare_joint(world: &World, base: &mut JointSim, context: &StepContext) {
-    let _ = world;
     let hertz = min_float(base.constraint_hertz, fix!(0.25) * context.inv_h);
     base.constraint_softness = make_soft(hertz, base.constraint_damping_ratio, context.h);
 
     match base.type_ {
         JointType::Filter => {}
-        _ => unimplemented!("this joint kind has no solver yet"),
+        JointType::Distance => prepare_distance_joint(world, base, context),
+        JointType::Motor => prepare_motor_joint(world, base, context),
+        JointType::Parallel => prepare_parallel_joint(world, base, context),
+        JointType::Prismatic => prepare_prismatic_joint(world, base, context),
+        JointType::Revolute => prepare_revolute_joint(world, base, context),
+        JointType::Spherical => prepare_spherical_joint(world, base, context),
+        JointType::Weld => prepare_weld_joint(world, base, context),
     }
 }
 
 pub fn warm_start_joint(base: &mut JointSim, states: &mut [BodyState]) {
-    let _ = states;
     match base.type_ {
         JointType::Filter => {}
-        _ => unimplemented!("this joint kind has no solver yet"),
+        JointType::Distance => warm_start_distance_joint(base, states),
+        JointType::Motor => warm_start_motor_joint(base, states),
+        JointType::Parallel => warm_start_parallel_joint(base, states),
+        JointType::Prismatic => warm_start_prismatic_joint(base, states),
+        JointType::Revolute => warm_start_revolute_joint(base, states),
+        JointType::Spherical => warm_start_spherical_joint(base, states),
+        JointType::Weld => warm_start_weld_joint(base, states),
     }
 }
 
@@ -33,11 +50,15 @@ pub fn solve_joint(
     states: &mut [BodyState],
     use_bias: bool,
 ) {
-    let _ = (context, states, use_bias);
-
     match base.type_ {
         JointType::Filter => {}
-        _ => unimplemented!("this joint kind has no solver yet"),
+        JointType::Distance => solve_distance_joint(base, context, states, use_bias),
+        JointType::Motor => solve_motor_joint(base, context, states),
+        JointType::Parallel => solve_parallel_joint(base, context, states),
+        JointType::Prismatic => solve_prismatic_joint(base, context, states, use_bias),
+        JointType::Revolute => solve_revolute_joint(base, context, states, use_bias),
+        JointType::Spherical => solve_spherical_joint(base, context, states, use_bias),
+        JointType::Weld => solve_weld_joint(base, context, states, use_bias),
     }
 }
 

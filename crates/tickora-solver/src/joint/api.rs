@@ -1,10 +1,17 @@
-use super::{JointSim, JointType, get_joint_full_id, get_joint_sim, get_joint_sim_ref};
+use super::{
+    JointSim, JointType, get_distance_joint_force, get_joint_full_id, get_joint_sim,
+    get_joint_sim_ref, get_motor_joint_force, get_motor_joint_torque, get_parallel_joint_torque,
+    get_prismatic_joint_force, get_prismatic_joint_torque, get_revolute_joint_force,
+    get_revolute_joint_torque, get_spherical_joint_force, get_spherical_joint_torque,
+    get_weld_joint_force, get_weld_joint_torque,
+};
 use crate::body::{get_body_transform, wake_body};
+use crate::core::NULL_INDEX;
 use crate::id::{JointId, WorldId};
 use crate::math_functions::{
-    Transform, VEC3_AXIS_X, abs_float, dot, get_quat_angle, get_swing_angle, get_twist_angle,
-    inv_mul_quat, is_valid_float, is_valid_transform, length, max_float, perp, rotate_vector,
-    sub_pos, transform_world_point,
+    Transform, VEC3_AXIS_X, VEC3_ZERO, Vec3, abs_float, dot, get_quat_angle, get_swing_angle,
+    get_twist_angle, inv_mul_quat, is_valid_float, is_valid_transform, length, max_float, perp,
+    rotate_vector, sub_pos, transform_world_point,
 };
 use crate::real::Real;
 use crate::solver_set::AWAKE_SET;
@@ -241,5 +248,80 @@ pub fn joint_get_angular_separation(world: &World, joint_id: JointId) -> Real {
                 fix!(0.0)
             }
         }
+    }
+}
+
+pub fn joint_get_constraint_force(world: &World, joint_id: JointId) -> Vec3 {
+    let id = get_joint_full_id(world, joint_id);
+    let type_ = world.joints[id as usize].type_;
+    let base = joint_sim_copy(world, id);
+
+    match type_ {
+        JointType::Parallel => VEC3_ZERO,
+        JointType::Distance => get_distance_joint_force(world, &base),
+        JointType::Filter => VEC3_ZERO,
+        JointType::Motor => get_motor_joint_force(world, &base),
+        JointType::Prismatic => get_prismatic_joint_force(world, &base),
+        JointType::Revolute => get_revolute_joint_force(world, &base),
+        JointType::Spherical => get_spherical_joint_force(world, &base),
+        JointType::Weld => get_weld_joint_force(world, &base),
+    }
+}
+
+pub fn joint_get_constraint_torque(world: &mut World, joint_id: JointId) -> Vec3 {
+    let id = get_joint_full_id(world, joint_id);
+    let type_ = world.joints[id as usize].type_;
+
+    match type_ {
+        JointType::Parallel => {
+            let inv_h = world.inv_h;
+            let mut base = joint_sim_copy(world, id);
+            get_parallel_joint_torque(inv_h, &mut base)
+        }
+        JointType::Distance | JointType::Filter => VEC3_ZERO,
+        JointType::Motor => {
+            let base = joint_sim_copy(world, id);
+            get_motor_joint_torque(world, &base)
+        }
+        JointType::Prismatic => {
+            let base = joint_sim_copy(world, id);
+            get_prismatic_joint_torque(world, &base)
+        }
+        JointType::Revolute => with_joint_sim_mut(world, id, |world, base| {
+            get_revolute_joint_torque(world, base)
+        }),
+        JointType::Spherical => {
+            let base = joint_sim_copy(world, id);
+            get_spherical_joint_torque(world, &base)
+        }
+        JointType::Weld => {
+            let base = joint_sim_copy(world, id);
+            get_weld_joint_torque(world, &base)
+        }
+    }
+}
+
+fn with_joint_sim_mut<R>(
+    world: &mut World,
+    joint_id: i32,
+    f: impl FnOnce(&World, &mut JointSim) -> R,
+) -> R {
+    let set_index = world.joints[joint_id as usize].set_index;
+    let color_index = world.joints[joint_id as usize].color_index;
+    let local_index = world.joints[joint_id as usize].local_index as usize;
+
+    if color_index != NULL_INDEX {
+        let mut sim = std::mem::take(
+            &mut world.constraint_graph.colors[color_index as usize].joint_sims[local_index],
+        );
+        let result = f(world, &mut sim);
+        world.constraint_graph.colors[color_index as usize].joint_sims[local_index] = sim;
+        result
+    } else {
+        let mut sim =
+            std::mem::take(&mut world.solver_sets[set_index as usize].joint_sims[local_index]);
+        let result = f(world, &mut sim);
+        world.solver_sets[set_index as usize].joint_sims[local_index] = sim;
+        result
     }
 }
