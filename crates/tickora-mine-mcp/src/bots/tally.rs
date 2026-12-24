@@ -3,12 +3,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use tickora_core::noise::Noise;
 use tickora_mine::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
-    Grid, LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS,
-    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS,
-    WALL_LOUDNESS, WIND_LOUDNESS, monster,
+    LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, PROP_LOUDNESS,
+    Player, ROOF_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
-use tickora_mine::grid::{BROKEN_WALL, LIFT, PICKAXE, WEAK_WALL};
+use tickora_mine::grid::LIFT;
 
 use super::{Tool, ground};
 
@@ -50,8 +49,6 @@ pub(super) struct Tally {
     landed: bool,
     powered: bool,
     cans: u32,
-    armed: bool,
-    broken: usize,
     laden: bool,
     propped: Option<usize>,
     last_progress: u64,
@@ -109,14 +106,12 @@ impl Tally {
         self.follow_the_player(tick, mine);
         if tick.is_multiple_of(CHECK_EVERY_TICKS) {
             let may_fetch = !forbidden.contains(&Tool::Cans);
-            let may_dig = !forbidden.contains(&Tool::Pickaxe);
-            let dry = out_of_fuel(mine, may_fetch, false);
+            let dry = out_of_fuel(mine, may_fetch);
             let may_crank = !forbidden.contains(&Tool::Crank);
             if dry && self.dry_at.is_none() {
                 self.dry_at = Some(tick);
             }
-            self.stranded =
-                dry && !(may_crank && lift_in_reach(mine)) && out_of_fuel(mine, may_fetch, may_dig);
+            self.stranded = dry && !(may_crank && lift_in_reach(mine));
         }
     }
 
@@ -182,18 +177,6 @@ impl Tally {
         }
         self.landed = landed;
         progress |= crank.turning;
-        if mine.has_pickaxe() && !self.armed {
-            self.armed = true;
-            self.add("pickaxe taken", 1);
-            progress = true;
-        }
-        self.add("ticks digging", i64::from(mine.swing().is_some()));
-        let broken = mine.walls().filter(|wall| wall.broken).count();
-        if broken > self.broken {
-            self.add("walls broken", (broken - self.broken) as i64);
-            progress = true;
-        }
-        self.broken = broken;
         let laden = mine.has_prop();
         let propped = mine.roofs().filter(|roof| roof.is_propped()).count();
         let before = self.propped.unwrap_or(propped);
@@ -249,8 +232,6 @@ fn name_of(noise: &Noise) -> &'static str {
         (CRANK_LOUDNESS, "the crank"),
         (GENERATOR_START_LOUDNESS, "the generator starting"),
         (ROOF_LOUDNESS, "a roof fall"),
-        (STRIKE_LOUDNESS, "the pickaxe"),
-        (WALL_LOUDNESS, "a wall breaking"),
         (PROP_LOUDNESS, "a prop"),
     ]
     .into_iter()
@@ -260,7 +241,6 @@ fn name_of(noise: &Noise) -> &'static str {
 
 fn came_for(lure: &str) -> Option<&'static str> {
     match lure {
-        "the pickaxe" | "a wall breaking" => Some("came to look at the digging"),
         "a prop" | "a roof fall" => Some("came to look at a prop or a fall"),
         _ => None,
     }
@@ -268,7 +248,6 @@ fn came_for(lure: &str) -> Option<&'static str> {
 
 fn hunt_after(lure: &str) -> Option<&'static str> {
     match lure {
-        "the pickaxe" | "a wall breaking" => Some("hunts that the digging began"),
         "a prop" | "a roof fall" => Some("hunts that a prop or a fall began"),
         _ => None,
     }
@@ -285,13 +264,7 @@ fn lift_in_reach(mine: &Mine) -> bool {
         .any(|landing| grid.distance_in(&reach, landing).is_some())
 }
 
-fn pickaxe_in_reach(grid: &Grid, here: Tile) -> bool {
-    grid.marked(PICKAXE)
-        .into_iter()
-        .any(|tile| grid.path(here, tile).is_some())
-}
-
-fn out_of_fuel(mine: &Mine, may_fetch: bool, may_dig: bool) -> bool {
+fn out_of_fuel(mine: &Mine, may_fetch: bool) -> bool {
     let generator: &Generator = mine.get(mine.generator());
     let player: &Player = mine.get(mine.player());
     if mine.cage_is_here() || generator.fuel > 0 || player.cans > 0 {
@@ -301,14 +274,8 @@ fn out_of_fuel(mine: &Mine, may_fetch: bool, may_dig: bool) -> bool {
         return true;
     }
     let at = mine.location(mine.player());
-    let mut grid = ground(mine).clone();
+    let grid = ground(mine);
     let here = grid.tile_at(at.x, at.y);
-    if may_dig && (mine.has_pickaxe() || pickaxe_in_reach(&grid, here)) {
-        for wall in grid.marked(WEAK_WALL) {
-            grid.set_cell(wall, BROKEN_WALL)
-                .expect("the legend has a broken wall");
-        }
-    }
     let reach = grid.walking_distances(here);
     !mine.world().query::<FuelCan>().into_iter().any(|(can, _)| {
         let at = mine.location(can);

@@ -37,7 +37,6 @@ pub(super) struct Events {
     rubble_vault: Arc<Mesh>,
     slab: Arc<Mesh>,
     weak_roof: Arc<Mesh>,
-    weak_wall: [Arc<Mesh>; 2],
 }
 
 macro_rules! mesh_file {
@@ -63,10 +62,6 @@ impl Events {
             rubble_vault: mesh_file!(normals, "rubble_vault"),
             slab: mesh_file!(normals, "rubble_slab"),
             weak_roof: mesh_file!(normals, "weak_roof"),
-            weak_wall: [
-                mesh_file!(normals, "weak_wall_open"),
-                mesh_file!(normals, "weak_wall"),
-            ],
         }
     }
 
@@ -74,11 +69,6 @@ impl Events {
         self.rubble
             .iter()
             .chain([&self.rubble_vault, &self.slab, &self.weak_roof])
-            .chain(&self.weak_wall)
-    }
-
-    pub(super) fn weak_wall(&self, whole: bool) -> &Arc<Mesh> {
-        &self.weak_wall[usize::from(whole)]
     }
 }
 

@@ -2,14 +2,10 @@ use std::collections::BTreeSet;
 
 use tickora_core::ecs::Entity;
 use tickora_core::noise::Location;
-use tickora_play::{
-    BreachTuning, Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light,
-};
+use tickora_play::{Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light};
 
 use crate::component::{Belt, Collapse, Generator, Hoist};
-use crate::grid::{
-    BROKEN_WALL, CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile, WEAK_WALL,
-};
+use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
 use tickora_play::collapse::Stage;
 
 pub const START_FUEL: u32 = 1_200;
@@ -35,13 +31,6 @@ pub const CRANK_TUNING: CrankTuning = CrankTuning {
     pull_ticks: 3,
 };
 pub const ROOF_REACH_CM: i32 = 170;
-pub const WALL_REACH_CM: i32 = 160;
-pub const BREACH_TUNING: BreachTuning = BreachTuning {
-    swing_ticks: 48,
-    strike_at: 26,
-    blows: 3,
-    broken_cell: BROKEN_WALL,
-};
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;
 pub const LAMP_DIM_TICKS: u32 = 600;
 pub const LAMP_WIND_PER_TICK: u32 = 10;
@@ -61,9 +50,6 @@ pub enum Action {
     CageComing,
     Board,
     Crank,
-    TakePickaxe(Entity),
-    Dig(Tile),
-    LooseWall { store: bool },
     TakeProp(Entity),
     SetProp(Tile),
     KnockOut(Tile),
@@ -86,15 +72,9 @@ impl Action {
             Action::RingBell => Prompt::offer("E  RING FOR THE CAGE"),
             Action::CageComing => Prompt::notice("THE CAGE IS COMING"),
             Action::Board => Prompt::notice("STEP INTO THE CAGE"),
-            Action::TakePickaxe(_) => Prompt::offer("E  TAKE THE PICKAXE"),
-            Action::Dig(_) => Prompt::offer("HOLD E  BREAK THE WALL, IT IS LOUD"),
             Action::TakeProp(_) => Prompt::offer("E  TAKE THE PROP"),
             Action::SetProp(_) => Prompt::offer("E  PROP THE ROOF"),
             Action::KnockOut(_) => Prompt::offer("E  KNOCK THE PROP OUT, THE ROOF FALLS"),
-            Action::LooseWall { store: true } => {
-                Prompt::notice("FUEL BEHIND THIS WALL, IT NEEDS A PICKAXE")
-            }
-            Action::LooseWall { store: false } => Prompt::notice("LOOSE WALL, IT NEEDS A PICKAXE"),
             Action::Crank => Prompt::offer("HOLD E  NO POWER, CRANK IT BY HAND"),
         }
     }
@@ -103,7 +83,6 @@ impl Action {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Item {
     Can,
-    Pickaxe,
     Prop,
 }
 
@@ -131,10 +110,6 @@ pub fn action(
     } = player;
     let mut items = items.to_vec();
     items.sort_by_key(|(entity, _, _)| entity.index());
-    let walls = grid
-        .marked(WEAK_WALL)
-        .into_iter()
-        .filter(|wall| grid.is_weak_wall(*wall));
     let propping = roofs.iter().filter_map(|roof| match roof.stage {
         Stage::Propped => Some((Near::Prop(roof.tile), roof.tile)),
         Stage::Standing | Stage::Cracking if !belt.prop.is_empty() => {
@@ -151,7 +126,6 @@ pub fn action(
             })
         })
         .chain(propping.map(|(near, tile)| Spot::tile(near, grid, tile, ROOF_REACH_CM).ranked(1)))
-        .chain(walls.map(|wall| Spot::tile(Near::Wall(wall), grid, wall, WALL_REACH_CM).ranked(1)))
         .chain(machine(
             grid,
             GENERATOR,
@@ -165,14 +139,9 @@ pub fn action(
         Near::HandLamps => Action::TakeLamp,
         Near::Door => Action::NoLamp,
         Near::Item(entity, Item::Can) => Action::PickUp(entity),
-        Near::Item(entity, Item::Pickaxe) => Action::TakePickaxe(entity),
         Near::Item(entity, Item::Prop) => Action::TakeProp(entity),
         Near::Prop(roof) => Action::KnockOut(roof),
         Near::BadRoof(roof) => Action::SetProp(roof),
-        Near::Wall(wall) if !belt.pickaxe.is_empty() => Action::Dig(wall),
-        Near::Wall(wall) => Action::LooseWall {
-            store: grid.store_behind(wall).is_some(),
-        },
         Near::Lift if hoist.has_arrived(&HOIST_TUNING) => Action::Board,
         Near::Lift if !generator.running => Action::Crank,
         Near::Lift if hoist.called => Action::CageComing,
@@ -193,7 +162,6 @@ enum Near {
     HandLamps,
     Door,
     Item(Entity, Item),
-    Wall(Tile),
     Prop(Tile),
     BadRoof(Tile),
     Generator,

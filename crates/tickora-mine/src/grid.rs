@@ -23,9 +23,6 @@ pub const ARCH: &str = "arch";
 pub const WEAK_ROOF: &str = "weak_roof";
 pub const CART_WRECK: &str = "cart_wreck";
 pub const RUBBLE: &str = "rubble";
-pub const WEAK_WALL: &str = "weak_wall";
-pub const STORE: &str = "store";
-pub const PICKAXE: &str = "pickaxe";
 pub const PROPPED_ROOF: &str = "propped_roof";
 pub const LOOSE_PROP: &str = "loose_prop";
 
@@ -34,7 +31,6 @@ pub const OPEN_DOOR: u8 = b'd';
 pub const LANDED_CAGE: u8 = b'C';
 pub const FALLEN_ROOF: u8 = b'*';
 pub const FALLEN_ARCH: u8 = b'%';
-pub const BROKEN_WALL: u8 = b'B';
 
 pub const WET_TILES: [(i32, i32); 6] = [(13, 8), (8, 4), (14, 2), (18, 7), (5, 2), (10, 16)];
 pub const DRAUGHTS: [(i32, i32); 4] = [(14, 7), (5, 16), (9, 2), (2, 13)];
@@ -43,7 +39,7 @@ const STOVE_FROM_START_CM: i32 = 120;
 const ROCK: u8 = b'#';
 const LIFT_SHAFT: u8 = b'L';
 const SHAFT_FOOT: u8 = b'l';
-const CELLS: [Cell; 33] = [
+const CELLS: [Cell; 29] = [
     Cell::wall(ROCK),
     Cell::open(b'.'),
     Cell::open(b'o').marked(&[CEILING_LAMP]),
@@ -76,10 +72,6 @@ const CELLS: [Cell; 33] = [
     Cell::open(b'w').marked(&[WEAK_ROOF]),
     Cell::wall(FALLEN_ROOF).marked(&[RUBBLE]),
     Cell::solid(b'k').marked(&[CART_WRECK]),
-    Cell::wall(b'W').marked(&[WEAK_WALL]),
-    Cell::open(BROKEN_WALL).marked(&[WEAK_WALL]),
-    Cell::open(b's').marked(&[STORE]),
-    Cell::open(b'p').marked(&[PICKAXE]),
     Cell::open(b'P').marked(&[WEAK_ROOF, PROPPED_ROOF]),
     Cell::open(b'T').marked(&[LOOSE_PROP]),
 ];
@@ -109,24 +101,15 @@ impl Start {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Tools {
-    pub pickaxe: bool,
     pub props: bool,
 }
 
 impl Tools {
-    pub const ALL: Tools = Tools {
-        pickaxe: true,
-        props: true,
-    };
-    pub const NONE: Tools = Tools {
-        pickaxe: false,
-        props: false,
-    };
+    pub const ALL: Tools = Tools { props: true };
+    pub const NONE: Tools = Tools { props: false };
 
     fn without_the_rest(self, cell: char) -> char {
         match cell {
-            'W' | 's' if !self.pickaxe => '#',
-            'p' if !self.pickaxe => '.',
             'P' | 'T' if !self.props => '.',
             other => other,
         }
@@ -240,23 +223,7 @@ impl Grid {
     }
 
     pub fn is_rock(&self, tile: Tile) -> bool {
-        self.cell(tile) == ROCK || self.is_weak_wall(tile)
-    }
-
-    pub fn is_weak_wall(&self, tile: Tile) -> bool {
-        self.has_mark(tile, WEAK_WALL) && self.cell(tile) != BROKEN_WALL
-    }
-
-    pub fn store_behind(&self, wall: Tile) -> Option<Tile> {
-        wall.neighbours()
-            .into_iter()
-            .find(|next| self.has_mark(*next, STORE))
-    }
-
-    pub fn beside_a_weak_wall(&self, tile: Tile) -> bool {
-        tile.neighbours()
-            .into_iter()
-            .any(|next| self.has_mark(next, WEAK_WALL))
+        self.cell(tile) == ROCK
     }
 }
 
@@ -378,37 +345,11 @@ mod tests {
                         .is_some_and(|index| fallen & (1 << index) != 0)
                 })
                 .unwrap();
-            let open = |tile: &Tile| !grid.blocks_walking(*tile) && !grid.has_mark(*tile, STORE);
+            let open = |tile: &Tile| !grid.blocks_walking(*tile);
             for tile in grid.tiles().filter(open) {
                 assert!(grid.path(monster, tile).is_some(), "{fallen} {tile:?}");
             }
         }
-    }
-
-    #[test]
-    fn without_the_pickaxe_the_map_is_the_old_one_and_with_it_every_wall_opens_onto_something() {
-        let bare = Grid::mine_with(Tools::NONE);
-        for mark in [WEAK_WALL, STORE, PICKAXE] {
-            assert!(bare.marked(mark).is_empty(), "{mark}");
-        }
-        let grid = Grid::mine();
-        for wall in grid.marked(WEAK_WALL) {
-            let sides = wall.neighbours().map(|next| !grid.blocks_walking(next));
-            assert_eq!(sides.iter().filter(|open| **open).count(), 2, "{wall:?}");
-        }
-        let way = |grid: &Grid, to: Tile| grid.path(grid.start_tile(Start::Underground), to);
-        for store in grid.marked(STORE) {
-            assert_eq!(way(&grid, store), None);
-            let mut opened = grid.clone();
-            for wall in grid.marked(WEAK_WALL) {
-                opened.set_cell(wall, BROKEN_WALL).unwrap();
-            }
-            assert!(way(&opened, store).is_some());
-        }
-        assert!(
-            grid.path(grid.start_tile(Start::Underground), grid.marked(PICKAXE)[0])
-                .is_some()
-        );
     }
 
     #[test]

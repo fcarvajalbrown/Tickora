@@ -45,9 +45,6 @@ impl Bot {
             self.explore();
             return;
         };
-        if self.dig_if_shorter(Bot::steps_to_the_engine) {
-            return;
-        }
         self.go(engine);
         while self.playing() && self.mine().prompt() == Some(Action::Pour.prompt()) {
             self.use_it();
@@ -204,8 +201,6 @@ impl Bot {
 
     pub fn waste_the_fuel(&mut self) {
         self.waste_what_is_in_reach();
-        self.break_every_wall();
-        self.waste_what_is_in_reach();
     }
 
     fn waste_what_is_in_reach(&mut self) {
@@ -252,7 +247,6 @@ impl Bot {
     }
 
     fn note_the_chances(&mut self) {
-        self.note_a_chance("could dig", Bot::can_dig);
         self.note_a_chance("could prop a roof", Bot::can_shore);
     }
 
@@ -268,10 +262,10 @@ impl Bot {
             return;
         }
         self.note_the_chances();
-        if self.dig_on_trial() || self.shore_on_trial() {
+        if self.shore_on_trial() {
             return;
         }
-        if self.pick_up_what_is_close() || self.prop_a_roof_close_by() {
+        if self.prop_a_roof_close_by() {
             return;
         }
         let wanted = self.fuel_wanted();
@@ -279,9 +273,6 @@ impl Bot {
         let cans = self.player().cans;
         let held = tank + cans * power::CAN_FUEL;
         if held < wanted {
-            if self.dig_if_shorter(Bot::steps_for_fuel) {
-                return;
-            }
             if self.nearest_can().is_some() {
                 let short = (wanted - held).div_ceil(power::CAN_FUEL);
                 self.fetch(cans + short.min(2));

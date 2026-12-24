@@ -5,7 +5,7 @@ use tickora_core::noise::Noise;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::grid::{
-    FALLEN_ARCH, FALLEN_ROOF, FUEL_CAN, GENERATOR, LIFT, MONSTER, STORE, WAY_DOWN, WEAK_ROOF,
+    FALLEN_ARCH, FALLEN_ROOF, FUEL_CAN, GENERATOR, LIFT, MONSTER, WAY_DOWN, WEAK_ROOF,
 };
 use tickora_mine::{
     Command, ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, Grid, LAST_WARNING_TICKS,
@@ -228,9 +228,7 @@ fn everything_stays_in_reach_for_every_combination_of_falls() {
                 assert!(reached, "{falls:b} {mark} {goal:?}");
             }
         }
-        let open = ground
-            .tiles()
-            .filter(|tile| !ground.blocks_walking(*tile) && !ground.has_mark(*tile, STORE));
+        let open = ground.tiles().filter(|tile| !ground.blocks_walking(*tile));
         for tile in open {
             assert!(
                 ground.path(from, tile).is_some(),

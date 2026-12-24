@@ -217,28 +217,12 @@ fn events() -> Vec<(View, Staging)> {
             },
             |mine| mine,
         ),
-        (
-            facing("wall_whole", (10.75, 12.0), 180.0, "torch"),
-            |mine| mine,
-        ),
-        (facing("wall_open", (10.75, 12.0), 180.0, "torch"), |mine| {
-            mine.with_broken_wall(Tile::new(12, 12))
-        }),
-        (
-            facing("shortcut_whole", (12.6, 10.0), 180.0, "lit"),
-            |mine| mine,
-        ),
-        (
-            facing("shortcut_open", (12.6, 10.0), 180.0, "lit"),
-            |mine| mine.with_broken_wall(Tile::new(14, 10)),
-        ),
         (facing("roof_propped", (6.7, 20.0), 0.0, "torch"), |mine| {
             mine
         }),
         (facing("prop_loose", (13.0, 3.6), 90.0, "torch"), |mine| {
             mine
         }),
-        (facing("pickaxe", (20.0, 3.9), 100.0, "torch"), |mine| mine),
     ]
 }
 
@@ -448,21 +432,6 @@ fn poses() -> Vec<Pose> {
             false,
             vec![(1_200, vec![]), (ticks, turn)],
         ));
-    }
-    let mut armed = Belt::default();
-    armed.pickaxe.take(1, 1);
-    for (name, ticks) in [
-        ("hands_pick0", 48),
-        ("hands_pick1", 62),
-        ("hands_pick2", 70),
-        ("hands_pick3", 74),
-        ("hands_pick4", 84),
-    ] {
-        let swing = vec![Command::Lamp, Command::Use, Command::Hold(true)];
-        all.push(Pose {
-            belt: armed,
-            ..pose(name, (11, 12), 18_000, -400, false, vec![(ticks, swing)])
-        });
     }
     let mut laden = Belt::default();
     laden.prop.take(1, 1);

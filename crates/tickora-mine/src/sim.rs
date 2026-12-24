@@ -12,9 +12,7 @@ use tickora_core::sim::Sim;
 use tickora_play::{Charge, Collapse, Crank, Door, Hoist, Stalker, Stride, Timeline};
 
 use crate::command::Command;
-use crate::component::{
-    Belt, Breach, FuelCan, Generator, Lamp, Monster, Outcome, Pickaxe, Player, Prop,
-};
+use crate::component::{Belt, FuelCan, Generator, Lamp, Monster, Outcome, Player, Prop};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{
@@ -41,7 +39,6 @@ pub use soundscape::{
     SPUTTER_FUEL_TICKS,
 };
 pub use summons::{FIRST_BELL_TICKS, GIVE_WAY_TICKS, SETTLE_WARNING_TICKS, SUMMONS, Summons};
-pub use tools::{STRIKE_LOUDNESS, WALL_LOUDNESS};
 
 pub const WALK_LOUDNESS: Fx = Fx::from_raw(644_245_094);
 pub const RUN_LOUDNESS: Fx = Fx::ONE;
@@ -69,7 +66,6 @@ pub struct Mine {
     door: Option<Entity>,
     roofs: Vec<Entity>,
     summons: Entity,
-    walls: Vec<Entity>,
     lamplight: BTreeSet<Tile>,
     audio_rng: Rng,
     takes: TakeHistory,
@@ -113,9 +109,7 @@ impl Mine {
         world.register::<Collapse>();
         world.register::<Timeline>();
         world.register::<Belt>();
-        world.register::<Pickaxe>();
         world.register::<Prop>();
-        world.register::<Breach>();
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -184,7 +178,7 @@ impl Mine {
         let gate = grid.centre(grid.arch().unwrap_or(grid.marked(LIFT)[0]));
         let summons = place(&mut world, grounded(&grid, gate));
         put(&mut world, summons, Timeline::default());
-        let walls = tools::lay_out(&mut world, &grid);
+        tools::lay_out(&mut world, &grid);
         let lamplight = power::lit_tiles(&grid);
         let mut mine = Mine {
             lamplight,
@@ -199,7 +193,6 @@ impl Mine {
             door,
             roofs,
             summons,
-            walls,
             audio_rng,
             takes: TakeHistory::new(),
             scape,
@@ -484,12 +477,9 @@ impl Mine {
             }
             Some(Action::NoFuel) => self.dry_click(generator),
             Some(Action::RingBell) => self.ring_for_the_cage(),
-            Some(Action::TakePickaxe(pickaxe)) => self.take_the_pickaxe(pickaxe),
             Some(Action::TakeProp(prop)) => self.take_the_prop(prop),
             Some(Action::SetProp(roof)) => self.set_the_prop(roof),
             Some(Action::KnockOut(roof)) => self.knock_the_prop_out(roof),
-            Some(Action::Dig(_)) => {}
-            Some(Action::LooseWall { .. }) => self.play(sounds::DRY_CLICK, here),
             Some(Action::NoLamp | Action::CageComing | Action::Board | Action::Crank) | None => {}
         }
     }
@@ -593,7 +583,7 @@ impl Mine {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
-        let cranking = self.crank().turning || self.swing().is_some();
+        let cranking = self.crank().turning;
         let player: &mut Player = self.edit(self.player);
         player.reach = match player.reach {
             0 if cranking => REACH_TICKS,
@@ -718,7 +708,6 @@ impl Sim for Mine {
             self.burn_fuel();
             self.run_hoist();
             self.turn_the_crank();
-            self.swing_the_pickaxe();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

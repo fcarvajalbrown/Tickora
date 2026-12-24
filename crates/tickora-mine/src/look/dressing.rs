@@ -6,8 +6,7 @@ use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
 use crate::grid::{
-    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, STORE, Start, Tile, WEAK_ROOF,
-    WET_TILES,
+    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
 };
 use crate::hands::smooth_normals;
 use crate::shared;
@@ -319,7 +318,7 @@ impl Plan<'_> {
 
     fn walled(&self, tile: Tile, side: usize) -> bool {
         let next = tile.neighbours()[side];
-        self.grid.is_rock(next) && !self.grid.is_weak_wall(next)
+        self.grid.is_rock(next)
     }
 
     fn dressed_tiles(&self) -> Vec<Tile> {
@@ -330,7 +329,6 @@ impl Plan<'_> {
                     && !grid.on_surface(tile)
                     && !grid.has_mark(tile, WEAK_ROOF)
                     && !grid.has_mark(tile, LIFT)
-                    && !grid.has_mark(tile, STORE)
             })
             .collect()
     }

@@ -10,7 +10,6 @@ use crate::grid::Grid;
 use crate::look::Eye;
 use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
 use crate::objects::{self, FRESH_WOOD};
-use crate::power::BREACH_TUNING;
 use crate::shared;
 use crate::sim::Mine;
 
@@ -28,18 +27,9 @@ const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [45.0, 15.0, -7.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const CAN_SET_DOWN: [f64; 3] = [0.0, 2.0, -45.0];
-const PICK_ARM_YAW: f64 = -106.0;
-const PICK_WRIST_PART: f64 = 0.35;
-const PICK_LIFT_PART: f64 = 0.62;
+const HAFT_ARM_YAW: f64 = -106.0;
 const CRANK_CIRCLE: f64 = 6.0;
 const CRANK_LIFT: f64 = 3.0;
-const PICK_HIDDEN: [f64; 3] = [49.5, 15.0, -61.0];
-const PICK_READY: [f64; 3] = [49.5, 14.0, -14.0];
-const PICK_RAISED: [f64; 3] = [50.0, 16.0, 2.0];
-const PICK_STRUCK: [f64; 3] = [47.0, 9.0, -9.0];
-const PICK_READY_PITCH: f64 = -12.0;
-const PICK_RAISED_PITCH: f64 = 2.0;
-const PICK_STRUCK_PITCH: f64 = -66.0;
 const PROP_REST: [f64; 3] = [48.0, 15.0, -12.0];
 const PROP_REACH: [f64; 3] = [2.0, -4.0, 8.0];
 const PROP_GIRTH: f64 = 0.3;
@@ -59,7 +49,6 @@ const LAMP_PITCH: f64 = 8.0;
 const REACH_ROLL: f64 = 28.0;
 const REACH_PITCH: f64 = 8.0;
 const REACH_YAW: f64 = 22.0;
-const PICK_SCALE: f64 = 0.7;
 const CAN_SCALE: f64 = 0.8;
 const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
 const CREASE_COSINE: f32 = 0.25;
@@ -71,7 +60,6 @@ pub struct Pose {
     pub carrying: Option<[f64; 3]>,
     pub reaching: Option<[f64; 3]>,
     pub propping: Option<[f64; 3]>,
-    pub swinging: Option<([f64; 3], f64)>,
     pub shown: bool,
 }
 
@@ -92,7 +80,6 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         / f64::from(REACH_TICKS))
     .sin();
     let reach = if player.reach == 0 { 0.0 } else { reach };
-    let pick = pick_swing(mine, reach);
     let crank = crank_turn(mine).map(|turn| {
         [
             0.0,
@@ -101,7 +88,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         ]
     });
     let circle = crank.unwrap_or_default();
-    let can_reach = if crank.is_some() || pick.is_some() {
+    let can_reach = if crank.is_some() {
         CAN_SET_DOWN
     } else {
         CAN_REACH
@@ -129,7 +116,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let propping = mine
         .has_prop()
         .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
-    let free = pick.is_none() && propping.is_none() && (player.cans == 0 || crank.is_some());
+    let free = propping.is_none() && (player.cans == 0 || crank.is_some());
     let reaching = (free && player.reach > 0).then(|| {
         [0, 1, 2].map(|i| {
             REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i] + circle[i]
@@ -140,42 +127,8 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         carrying,
         propping,
         reaching,
-        swinging: pick.map(|(at, pitch)| ([0, 1, 2].map(|i| at[i] + right[i]), pitch)),
         shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
     }
-}
-
-fn pick_swing(mine: &Mine, reach: f64) -> Option<([f64; 3], f64)> {
-    mine.at_a_weak_wall().filter(|_| reach > 0.0)?;
-    let swing = mine.swing().map_or(0, |wall| wall.swing);
-    let strike = f64::from(BREACH_TUNING.strike_at);
-    let whole = f64::from(BREACH_TUNING.swing_ticks);
-    let now = f64::from(swing);
-    let lift = strike * PICK_LIFT_PART;
-    let between = |from: ([f64; 3], f64), to: ([f64; 3], f64), part: f64| {
-        let part = part.clamp(0.0, 1.0);
-        let mixed = |a: f64, b: f64| a + (b - a) * part;
-        (
-            [0, 1, 2].map(|i| mixed(from.0[i], to.0[i])),
-            mixed(from.1, to.1),
-        )
-    };
-    let ready = (PICK_READY, PICK_READY_PITCH);
-    let raised = (PICK_RAISED, PICK_RAISED_PITCH);
-    let struck = (PICK_STRUCK, PICK_STRUCK_PITCH);
-    let swung = if now < lift {
-        between(ready, raised, smooth(now / lift))
-    } else if now <= strike {
-        let fall = (now - lift) / (strike - lift);
-        between(raised, struck, fall * fall)
-    } else {
-        between(struck, ready, smooth((now - strike) / (whole - strike)))
-    };
-    Some(between(
-        (PICK_HIDDEN, PICK_READY_PITCH),
-        swung,
-        smooth(reach),
-    ))
 }
 
 fn crank_turn(mine: &Mine) -> Option<f64> {
@@ -217,15 +170,9 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         instance.scale = SCALE;
         instance
     };
-    if let Some((offset, pitch)) = pose.swinging {
-        scene.instances.extend([
-            held_at(&assets.pick_arm, offset, pitch * PICK_WRIST_PART),
-            held_at(&assets.pick, offset, pitch),
-        ]);
-    }
     if let Some(offset) = pose.propping {
         scene.instances.extend([
-            held_at(&assets.pick_arm, offset, 0.0),
+            held_at(&assets.prop_arm, offset, 0.0),
             MeshInstance {
                 color: Some(FRESH_WOOD),
                 ..held_at(&assets.prop, offset, 0.0)
@@ -295,8 +242,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
         &assets.can_arm,
         &assets.can,
         &assets.reach_arm,
-        &assets.pick_arm,
-        &assets.pick,
+        &assets.prop_arm,
         &assets.prop,
     ];
     scene
@@ -342,8 +288,7 @@ struct Assets {
     can_arm: Arc<Mesh>,
     can: Arc<Mesh>,
     reach_arm: Arc<Mesh>,
-    pick_arm: Arc<Mesh>,
-    pick: Arc<Mesh>,
+    prop_arm: Arc<Mesh>,
     prop: Arc<Mesh>,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
@@ -446,12 +391,8 @@ fn upright(p: [f64; 3]) -> [f64; 3] {
 }
 
 fn behind_the_haft(p: [f64; 3]) -> [f64; 3] {
-    let (sin, cos) = PICK_ARM_YAW.to_radians().sin_cos();
+    let (sin, cos) = HAFT_ARM_YAW.to_radians().sin_cos();
     [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos, p[2]]
-}
-
-fn held_by_the_haft(p: [f64; 3]) -> [f64; 3] {
-    p.map(|v| v * PICK_SCALE)
 }
 
 fn hugged(p: [f64; 3]) -> [f64; 3] {
@@ -489,8 +430,7 @@ fn assets() -> &'static Assets {
         can_arm: rig!("hand_can", gripping_the_handle),
         can: rig!("fuel_can", hanging_can),
         reach_arm: rig!("hand_reach", open_palm),
-        pick_arm: rig!("hand_can", behind_the_haft),
-        pick: rig!("pickaxe", held_by_the_haft),
+        prop_arm: rig!("hand_can", behind_the_haft),
         prop: rig!("prop", hugged),
         textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
         materials: BTreeMap::from([
@@ -594,33 +534,6 @@ mod tests {
         )
     }
 
-    const QUARRY: &str = "########\n#SpW.L##\n##G#####\n#M######\n########\n";
-
-    fn digging(ticks: u32) -> Runner<Mine> {
-        played_on(
-            QUARRY,
-            &[
-                (75, vec![turn(), Command::Lamp, walk(1)]),
-                (40, vec![walk(0), Command::Use]),
-                (ticks, vec![Command::Use, Command::Hold(true)]),
-            ],
-        )
-    }
-
-    #[test]
-    fn the_pickaxe_is_lifted_then_comes_down_as_it_strikes() {
-        let pitch_after = |ticks: u32| {
-            let runner = digging(ticks);
-            let pose = pose(runner.sim(), runner.tick(), true);
-            assert!(pose.reaching.is_none());
-            pose.swinging.expect("the player swings the pickaxe").1
-        };
-        let whole = BREACH_TUNING.swing_ticks;
-        let raised = pitch_after(whole + BREACH_TUNING.strike_at / 2);
-        let struck = pitch_after(whole + BREACH_TUNING.strike_at);
-        assert!(raised > PICK_READY_PITCH && struck < PICK_STRUCK_PITCH + 5.0);
-    }
-
     #[test]
     fn the_right_hand_goes_round_with_the_crank_and_the_can_is_set_down() {
         let turn = crate::power::CRANK_TUNING.turn_ticks;
@@ -645,8 +558,7 @@ mod tests {
             &assets.can_arm,
             &assets.can,
             &assets.reach_arm,
-            &assets.pick_arm,
-            &assets.pick,
+            &assets.prop_arm,
         ];
         scene
             .instances
@@ -677,8 +589,7 @@ mod tests {
         let all = scripts()
             .into_iter()
             .map(|script| (script.clone(), played(&script)))
-            .chain(turned)
-            .chain((1..60).step_by(4).map(|ticks| (vec![], digging(ticks))));
+            .chain(turned);
         for (script, runner) in all {
             let mine = runner.sim();
             let mut eye = look::eye(mine);

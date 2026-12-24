@@ -50,11 +50,6 @@ const DAWDLER: Persona = Persona {
     play: waste_and_escape,
     ..CAREFUL
 };
-const DIGGER: Persona = Persona {
-    name: "digger",
-    play: dig_and_escape,
-    ..CAREFUL
-};
 const TIMBERMAN: Persona = Persona {
     name: "timberman",
     play: prop_and_escape,
@@ -67,16 +62,14 @@ const fn trying(name: &'static str, tool: Tool) -> Persona {
         ..HUMAN
     }
 }
-pub const ROSTER: [Persona; 10] = [
+pub const ROSTER: [Persona; 8] = [
     STRAIGHT,
     CARELESS,
     CAREFUL,
     HUMAN,
     HURRIED,
     DAWDLER,
-    DIGGER,
     TIMBERMAN,
-    trying("try-pickaxe", Tool::Pickaxe),
     trying("try-props", Tool::Props),
 ];
 
@@ -122,11 +115,6 @@ fn run_and_escape(bot: &mut Bot) {
 fn waste_and_escape(bot: &mut Bot) {
     bot.patience = 2 * LIMIT;
     bot.waste_the_fuel();
-    bot.escape();
-}
-
-fn dig_and_escape(bot: &mut Bot) {
-    bot.break_every_wall();
     bot.escape();
 }
 

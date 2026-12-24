@@ -31,7 +31,6 @@ pub struct Objects {
     pub lift_gate: Arc<Mesh>,
     pub crank: Arc<Mesh>,
     pub crank_handle: Arc<Mesh>,
-    pub pickaxe: Arc<Mesh>,
     pub prop: Arc<Mesh>,
     pub prop_set: Arc<Mesh>,
 }
@@ -69,7 +68,6 @@ pub fn load() -> Objects {
         lift_gate: object!("lift_gate"),
         crank: object!("lift_crank"),
         crank_handle: object!("lift_crank_handle"),
-        pickaxe: object!("pickaxe"),
         prop: object!("prop"),
         prop_set: object!("prop_set"),
     }

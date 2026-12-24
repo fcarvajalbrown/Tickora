@@ -48,12 +48,10 @@ pub const SHIFT_BELL: &str = "shift_bell";
 pub const ENTRANCE_CRACK: &str = "entrance_crack";
 pub const CAGE_LANDS: &str = "cage_lands";
 pub const CRANK: &str = "crank";
-pub const PICK_STRIKE: &str = "pick_strike";
 pub const PROP_TAKE: &str = "prop_take";
 pub const PROP_SET: &str = "prop_set";
 pub const PROP_KNOCK: &str = "prop_knock";
 pub const PROP_DROP: &str = "prop_drop";
-pub const WALL_BREAKS: &str = "wall_breaks";
 pub const WIND_LOOP: &str = "wind_loop";
 pub const STOVE_LOOP: &str = "stove_loop";
 pub const DRAUGHT_LOOP: &str = "draught_loop";
@@ -70,7 +68,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 37] = [
+pub const ONE_SHOTS: [&str; 35] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -102,8 +100,6 @@ pub const ONE_SHOTS: [&str; 37] = [
     SHIFT_BELL,
     ENTRANCE_CRACK,
     CRANK,
-    PICK_STRIKE,
-    WALL_BREAKS,
     PROP_TAKE,
     PROP_SET,
     PROP_KNOCK,
@@ -226,10 +222,6 @@ const DRAUGHT_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/draught_loop.wav"
 )];
 const CRANK_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/crank.wav")];
-const PICK_STRIKE_WAVS: &[&[u8]] = &[
-    include_bytes!("../../../assets/gen/mine/audio/pick_strike_1.wav"),
-    include_bytes!("../../../assets/gen/mine/audio/pick_strike_2.wav"),
-];
 const PROP_TAKE_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/prop_take.wav"
 )];
@@ -241,9 +233,6 @@ const PROP_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
 )];
 const PROP_DROP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/prop_drop.wav"
-)];
-const WALL_BREAKS_WAVS: &[&[u8]] = &[include_bytes!(
-    "../../../assets/gen/mine/audio/wall_breaks.wav"
 )];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
@@ -273,12 +262,10 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         BELL | SHIFT_BELL => BELL_WAVS,
         CAGE_LANDS => CAGE_LANDS_WAVS,
         CRANK => CRANK_WAVS,
-        PICK_STRIKE => PICK_STRIKE_WAVS,
         PROP_TAKE => PROP_TAKE_WAVS,
         PROP_SET => PROP_SET_WAVS,
         PROP_KNOCK => PROP_KNOCK_WAVS,
         PROP_DROP => PROP_DROP_WAVS,
-        WALL_BREAKS => WALL_BREAKS_WAVS,
         WIND_LOOP => WIND_LOOP_WAVS,
         STOVE_LOOP => STOVE_LOOP_WAVS,
         DRAUGHT_LOOP => DRAUGHT_LOOP_WAVS,
@@ -332,9 +319,7 @@ fn attenuation(name: &str) -> Attenuation {
         ROOF_FALL => (1_000, 9_000),
         SHIFT_BELL | ENTRANCE_CRACK => (2_500, 12_000),
         BELL => (400, 5_000),
-        CAGE_LANDS | CRANK | PICK_STRIKE | WALL_BREAKS | PROP_SET | PROP_KNOCK | PROP_DROP => {
-            (300, 3_000)
-        }
+        CAGE_LANDS | CRANK | PROP_SET | PROP_KNOCK | PROP_DROP => (300, 3_000),
         STOVE_LOOP => (150, 1_100),
         DRAUGHT_LOOP => (150, 1_000),
         DRY_CLICK => (300, 1_000),
@@ -386,7 +371,7 @@ fn variation(name: &str) -> Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(96), percent(104)),
         },
-        CRANK | PICK_STRIKE => Variation {
+        CRANK => Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(94), percent(106)),
         },

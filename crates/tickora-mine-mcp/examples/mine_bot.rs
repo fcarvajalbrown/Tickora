@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 use tickora_audio::wav;
 use tickora_core::sim::Runner;
-use tickora_mine::component::{Breach, Collapse};
-use tickora_mine::grid::{BROKEN_WALL, DOOR, HAND_LAMPS, PICKAXE, WEAK_WALL};
+use tickora_mine::component::Collapse;
+use tickora_mine::grid::{DOOR, HAND_LAMPS};
 use tickora_mine::{
     Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
     Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, monster, power, sounds,
@@ -599,29 +599,6 @@ fn cranked_out(seed: u64) -> Option<(Bot, (u64, u64), u64)> {
     ))
 }
 
-fn write_pickaxe() {
-    let (bot, from, broke) = (0..2_000)
-        .find_map(dug_out)
-        .expect("some seed lets the player break into the store and win");
-    let end = bot.tick();
-    let wall = wall_index(&bot);
-    let blows = power::BREACH_TUNING.blows as usize;
-    bot.write(
-        "mine-pickaxe.json",
-        "mine: the player takes the pickaxe, breaks into the store of cans, and rides out on their fuel",
-        vec![
-            field(from, 0, "belt.pickaxe", json!(1)),
-            field(from, wall, "breach.blows", json!(0)),
-            field(broke - 1, wall, "breach.broken", json!(false)),
-            field(broke, wall, "breach.broken", json!(true)),
-            heard(from, broke, sounds::PICK_STRIKE, blows - 1),
-            heard(from, broke, sounds::WALL_BREAKS, 1),
-            field(broke, 1, "monster.mode", json!("investigate")),
-            field(end, 0, "player.outcome", json!("escaped")),
-        ],
-    );
-}
-
 fn write_prop() {
     let (bot, roof, set, under) = (0..2_000)
         .find_map(shored_up)
@@ -696,56 +673,6 @@ fn shut_behind(seed: u64) -> Option<(Bot, u32, u64)> {
     let won = bot.mine().outcome() == Outcome::Escaped && bot.tick() < 14_000;
     let roof = roof_over(&bot, fallen.tile);
     (once && won).then_some((bot, roof, knocked))
-}
-
-fn store_wall(mine: &Mine) -> Tile {
-    let grid = mine.grid();
-    grid.marked(WEAK_WALL)
-        .into_iter()
-        .find(|wall| grid.store_behind(*wall).is_some())
-        .expect("the mine has a store")
-}
-
-fn wall_index(bot: &Bot) -> u32 {
-    let tile = store_wall(bot.mine());
-    bot.mine()
-        .world()
-        .query::<Breach>()
-        .into_iter()
-        .find(|(_, wall)| wall.tile == tile)
-        .map(|(entity, _)| entity.index())
-        .expect("the store has a wall")
-}
-
-fn dug_out(seed: u64) -> Option<(Bot, u64, u64)> {
-    let mut bot = Bot::new(seed);
-    let wall = store_wall(bot.mine());
-    bot.follow(bot.grid().marked(PICKAXE)[0]);
-    bot.use_it();
-    bot.follow(Tile::new(wall.row - 1, wall.column));
-    if !bot.playing() || !bot.mine().has_pickaxe() {
-        return None;
-    }
-    let from = bot.tick();
-    bot.press(Command::Hold(true));
-    let broken = |bot: &Bot| bot.grid().cell(wall) == BROKEN_WALL;
-    while bot.playing() && !broken(&bot) {
-        bot.wait(1);
-    }
-    let broke = bot.tick();
-    let drawn = mode(&bot) == Mode::Investigate;
-    bot.press(Command::Hold(false));
-    if !drawn || !bot.playing() {
-        return None;
-    }
-    let store = bot.grid().store_behind(wall)?;
-    bot.follow(store);
-    bot.use_it();
-    if bot.player().cans == 0 {
-        return None;
-    }
-    bot.escape();
-    (bot.mine().outcome() == Outcome::Escaped && bot.tick() < 14_000).then_some((bot, from, broke))
 }
 
 fn render(bot: &Bot, to: u64) -> (Vec<[i32; 2]>, u32) {
@@ -940,7 +867,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 11] = [
+            let writers: [(&str, fn()); 10] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -950,7 +877,6 @@ fn main() {
                 ("roof", write_roof),
                 ("shut-out", write_shut_out),
                 ("crank", write_crank),
-                ("pickaxe", write_pickaxe),
                 ("prop", write_prop),
             ];
             for (name, write) in writers {
@@ -966,7 +892,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|pickaxe|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }

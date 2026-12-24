@@ -81,7 +81,7 @@ impl Mine {
     }
 
     pub(super) fn free_the_hands(&mut self) {
-        let works = matches!(self.action(), Some(Action::Dig(_) | Action::Crank));
+        let works = self.at_the_crank();
         if self.get::<Player>(self.player).holding && works {
             self.drop_the_prop();
         }

@@ -1,7 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::{Breach, Collapse, Crank, Hoist, Mode, Timeline};
+pub use tickora_play::{Collapse, Crank, Hoist, Mode, Timeline};
 
 use tickora_play::Load;
 
@@ -91,25 +91,11 @@ pub struct FuelCan {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Pickaxe;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Prop;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Belt {
-    pub pickaxe: Load,
     pub prop: Load,
-}
-
-impl Component for Pickaxe {
-    const NAME: &'static str = "pickaxe";
-
-    fn hash_into(&self, _: &mut StateHasher) {}
-
-    fn fields(&self) -> Fields {
-        Vec::new()
-    }
 }
 
 impl Component for Prop {
@@ -126,15 +112,11 @@ impl Component for Belt {
     const NAME: &'static str = "belt";
 
     fn hash_into(&self, hasher: &mut StateHasher) {
-        hasher.write_u32(self.pickaxe.count);
         hasher.write_u32(self.prop.count);
     }
 
     fn fields(&self) -> Fields {
-        vec![
-            ("pickaxe", FieldValue::Int(i64::from(self.pickaxe.count))),
-            ("prop", FieldValue::Int(i64::from(self.prop.count))),
-        ]
+        vec![("prop", FieldValue::Int(i64::from(self.prop.count)))]
     }
 }
 

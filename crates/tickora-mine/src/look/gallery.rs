@@ -7,7 +7,7 @@ use super::{
     Frame, MAX_LIT_LAMPS, assets, centre, hash, load_texture, material, quarter, straight,
     tunnel_yaw,
 };
-use crate::grid::{Grid, LIFT, RUBBLE, Tile, WEAK_ROOF, WEAK_WALL};
+use crate::grid::{Grid, LIFT, RUBBLE, Tile, WEAK_ROOF};
 use crate::shared;
 
 pub const ROOF_CM: f64 = 220.0;
@@ -498,15 +498,6 @@ impl Frame<'_> {
             let [nx, ny] = centre(self.grid(), neighbour);
             let edge = [(x + nx) / 2.0, (y + ny) / 2.0];
             let inward = (y - ny).atan2(x - nx).to_degrees();
-            let weak = self.grid().has_mark(neighbour, WEAK_WALL);
-            if weak {
-                let whole = self.grid().is_weak_wall(neighbour);
-                let mesh = self.assets.events.weak_wall(whole);
-                self.place(mesh, [edge[0], edge[1], 0.0], inward);
-                if whole {
-                    continue;
-                }
-            }
             if !self.grid().is_rock(neighbour) {
                 if roof > roof_cm(self.grid(), neighbour) {
                     self.place(&gallery.roof_step, [edge[0], edge[1], ROOF_CM], inward);

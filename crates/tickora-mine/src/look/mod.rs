@@ -18,7 +18,7 @@ use tickora_render::{
 use crate::component::{FuelCan, Generator, Lamp, Player};
 use crate::creature;
 use crate::gobo;
-use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT, WEAK_WALL};
+use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
@@ -233,7 +233,6 @@ pub fn stock(scene: &mut Scene3) {
         &objects.lift_gate,
         &objects.crank,
         &objects.crank_handle,
-        &objects.pickaxe,
         &objects.prop,
         &objects.prop_set,
     ]);
@@ -606,8 +605,7 @@ fn centre(grid: &Grid, tile: Tile) -> [f64; 2] {
 }
 
 fn open_sides(grid: &Grid, tile: Tile) -> [bool; 4] {
-    tile.neighbours()
-        .map(|next| !grid.is_rock(next) && !grid.has_mark(next, WEAK_WALL))
+    tile.neighbours().map(|next| !grid.is_rock(next))
 }
 
 fn tunnel_yaw(grid: &Grid, tile: Tile) -> Option<f64> {
@@ -626,7 +624,7 @@ fn straight(grid: &Grid, tile: Tile) -> bool {
         open_sides(grid, tile),
         [true, false, true, false] | [false, true, false, true]
     );
-    along && !grid.beside_a_weak_wall(tile)
+    along
 }
 
 fn opening_yaw(grid: &Grid, tile: Tile) -> f64 {
@@ -821,13 +819,6 @@ mod tests {
             .fold(whole, |mine, tile| mine.with_fallen_roof(tile, 60))
             .with_cage_after(power::HOIST_TUNING.travel_ticks);
         stays_cheap(&fallen);
-    }
-
-    #[test]
-    fn a_mine_with_every_weak_wall_broken_is_as_cheap() {
-        let whole = Mine::starting(7, Start::Underground);
-        let tiles: Vec<Tile> = whole.walls().map(|wall| wall.tile).collect();
-        stays_cheap(&tiles.into_iter().fold(whole, Mine::with_broken_wall));
     }
 
     fn stays_cheap(mine: &Mine) {

@@ -1,4 +1,3 @@
-mod dig;
 mod navigate;
 mod plan;
 mod playtest;
@@ -35,19 +34,11 @@ pub enum Tool {
     Run,
     Crank,
     Cans,
-    Pickaxe,
     Props,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 6] = [
-        Tool::Wind,
-        Tool::Run,
-        Tool::Crank,
-        Tool::Cans,
-        Tool::Pickaxe,
-        Tool::Props,
-    ];
+    pub const ALL: [Tool; 5] = [Tool::Wind, Tool::Run, Tool::Crank, Tool::Cans, Tool::Props];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -55,7 +46,6 @@ impl Tool {
             Tool::Run => "run",
             Tool::Crank => "crank",
             Tool::Cans => "cans",
-            Tool::Pickaxe => "pickaxe",
             Tool::Props => "props",
         }
     }
@@ -97,7 +87,6 @@ pub struct Bot {
     run: bool,
     by_the_chalk: bool,
     prop_trips: u32,
-    dig_trips: u32,
     senses: Option<Senses>,
     tally: Tally,
     diary: Option<Vec<String>>,
@@ -130,7 +119,6 @@ impl Bot {
             run: false,
             by_the_chalk: false,
             prop_trips: 0,
-            dig_trips: 0,
             senses: None,
             tally: Tally::default(),
             diary: None,

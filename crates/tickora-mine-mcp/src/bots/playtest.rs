@@ -32,7 +32,6 @@ pub fn kit_of(variant: &str) -> Result<Kit, String> {
         kit.forbidden.insert(tool);
         match absent {
             None => {}
-            Some(Tool::Pickaxe) => kit.placed.pickaxe = false,
             Some(Tool::Props) => kit.placed.props = false,
             Some(tool) => {
                 return Err(format!(

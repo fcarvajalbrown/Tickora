@@ -19,7 +19,7 @@ const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const SLOPED_COPY: &str = "_mouth";
-const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_"];
+const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
 const DRAPED: &str = "dress_sacking";
@@ -147,9 +147,6 @@ fn mine_scenes() -> Vec<Scene3> {
         .fold(Mine::new(7), |mine, tile| mine.with_fallen_roof(tile, 5))
         .with_cage_after(HOIST_TUNING.travel_ticks);
     scenes.extend(scenes_everywhere(&fallen));
-    let walls: Vec<Tile> = Mine::new(7).walls().map(|wall| wall.tile).collect();
-    let dug = walls.into_iter().fold(Mine::new(7), Mine::with_broken_wall);
-    scenes.extend(scenes_everywhere(&dug));
     let mine = Mine::new(7);
     scenes.extend(scenes_everywhere(&mine));
     let body = Body::of(&mine, 0, [0.0, 0.0, 170.0]);
