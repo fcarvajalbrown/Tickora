@@ -22,7 +22,7 @@ distance/toi::evaluate_separation,b3EvaluateSeparation,,unchecked
 distance/toi::find_min_separation,b3FindMinSeparation,,unchecked
 distance/toi::force_fixed_axis,b3ForceFixedAxis,,unchecked
 distance/toi::make_separation_function,b3MakeSeparationFunction,,unchecked
-distance/toi::time_of_impact,b3TimeOfImpact,,unchecked
+distance/toi::time_of_impact,b3TimeOfImpact,tests/distance.rs,unchecked
 distance/toi::unique_count,b3UniqueCount,,unchecked
 distance/types::CastOutput::default,,,unchecked
 distance/types::ShapeProxy::default,,,unchecked

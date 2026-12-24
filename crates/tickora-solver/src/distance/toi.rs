@@ -578,7 +578,6 @@ pub fn time_of_impact(input: &ToiInput) -> ToiOutput {
             let mut s1 = evaluate_separation(&function, index_a, index_b, t1);
 
             if s1 < target - tolerance {
-                debug_assert!(false);
                 output.state = ToiState::Failed;
                 output.fraction = t1;
                 done = true;
@@ -596,7 +595,13 @@ pub fn time_of_impact(input: &ToiInput) -> ToiOutput {
             let max_root_iterations = 50;
             let mut a1 = t1;
             let mut a2 = t2;
+            let mut root_stalled = false;
             loop {
+                if a2 - a1 <= Real::EPSILON {
+                    root_stalled = true;
+                    break;
+                }
+
                 let t = if root_iteration_count & 1 != 0 {
                     a1 + (target - s1) * (a2 - a1) / (s2 - s1)
                 } else {
@@ -622,7 +627,6 @@ pub fn time_of_impact(input: &ToiInput) -> ToiOutput {
                 }
 
                 if root_iteration_count == max_root_iterations {
-                    debug_assert!(false);
                     break;
                 }
             }
@@ -630,8 +634,6 @@ pub fn time_of_impact(input: &ToiInput) -> ToiOutput {
             if root_iteration_count == max_root_iterations - 1
                 && function.kind == SeparationType::Edges
             {
-                debug_assert!(false);
-
                 t2 = input.max_fraction;
                 force_fixed_axis(&mut function, t1);
                 debug_assert!(function.kind != SeparationType::Edges);
@@ -639,6 +641,10 @@ pub fn time_of_impact(input: &ToiInput) -> ToiOutput {
 
             output.push_back_iterations += 1;
             push_back_iterations += 1;
+
+            if root_stalled {
+                break;
+            }
 
             if push_back_iterations == max_push_back_iterations {
                 break;

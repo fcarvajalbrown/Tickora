@@ -44,9 +44,9 @@ shape/geometry_set::shape_set_hull,b3Shape_SetHull,,unchecked
 shape/geometry_set::shape_set_mesh,b3Shape_SetMesh,,unchecked
 shape/geometry_set::shape_set_sphere,b3Shape_SetSphere,,unchecked
 shape/lifecycle::compute_shape_margin,b3ComputeShapeMargin,,unchecked
-shape/lifecycle::create_capsule_shape,b3CreateCapsuleShape,,unchecked
+shape/lifecycle::create_capsule_shape,b3CreateCapsuleShape,tests/piles.rs,unchecked
 shape/lifecycle::create_height_field_shape,b3CreateHeightFieldShape,,unchecked
-shape/lifecycle::create_hull_shape,b3CreateHullShape,,unchecked
+shape/lifecycle::create_hull_shape,b3CreateHullShape,tests/piles.rs,unchecked
 shape/lifecycle::create_mesh_shape,b3CreateMeshShape,tests/upper_half.rs,unchecked
 shape/lifecycle::create_shape,b3CreateShape,,unchecked
 shape/lifecycle::create_shape_internal,b3CreateShapeInternal,,unchecked

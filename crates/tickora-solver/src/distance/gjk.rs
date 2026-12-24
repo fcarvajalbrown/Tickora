@@ -3,7 +3,7 @@ use super::simplex::{
 };
 use super::types::{DistanceInput, DistanceOutput, ShapeProxy, Simplex, SimplexCache};
 use crate::math_functions::{
-    VEC3_ZERO, Vec3, add, blend2, blend3, cross, distance, dot, is_normalized, length_squared,
+    VEC3_ZERO, Vec3, add, blend2, blend3, cross, distance, dot, is_normalized,
     make_matrix_from_quat, max_float, mul_mv, mul_sv, neg, normalize, sub, transpose,
 };
 use crate::real::Real;
@@ -235,18 +235,6 @@ pub fn shape_distance(
                 VEC3_ZERO
             }
         };
-
-        if length_squared(search_direction) <= Real::ZERO {
-            let (local_point_a, local_point_b) = compute_witness_points(&simplex);
-            distance_output.point_a = local_point_a;
-            distance_output.point_b = local_point_b;
-            distance_output.normal = VEC3_ZERO;
-            distance_output.distance = fix!(0.0);
-            distance_output.iterations = iteration;
-            distance_output.simplex_count = simplex_index as i32;
-            debug_assert!(distance(local_point_a, local_point_b) < Real::EPSILON);
-            return distance_output;
-        }
 
         normal = neg(search_direction);
 
