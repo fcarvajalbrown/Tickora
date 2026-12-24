@@ -1955,6 +1955,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-solver"
+version = "0.7.0"
+
+[[package]]
 name = "tiny-skia"
 version = "0.11.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
