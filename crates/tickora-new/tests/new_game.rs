@@ -1,0 +1,186 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use tickora_new::{Engine, Order, check_name, create, engine_folder, title};
+
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new(name: &str) -> Folder {
+        let unique = format!("tickora-new-{name}-{}", std::process::id());
+        let folder = std::env::temp_dir().join(unique);
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        Folder(folder)
+    }
+
+    fn order(&self, name: &str) -> Order {
+        Order {
+            name: name.to_string(),
+            path: Some(self.0.join(name)),
+            engine: Engine::Here,
+        }
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn read(line: &str) -> Result<Order, String> {
+    Order::read(line.split_whitespace().map(str::to_string))
+}
+
+fn texts(folder: &Path, found: &mut Vec<(PathBuf, String)>) {
+    for entry in fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            texts(&path, found);
+        } else if let Ok(text) = String::from_utf8(fs::read(&path).unwrap()) {
+            found.push((path, text));
+        }
+    }
+}
+
+#[test]
+fn names_a_game_cannot_have_are_refused() {
+    for name in ["drowned-chapel", "well", "floor-13", "a"] {
+        assert_eq!(check_name(name), Ok(()));
+    }
+    for name in [
+        "",
+        "Chapel",
+        "13-floor",
+        "a--b",
+        "a-",
+        "-a",
+        "a_b",
+        "a b",
+        "../a",
+        "n\u{ed}spero",
+        "test",
+        "fn",
+        "com1",
+        "nul",
+    ] {
+        assert!(check_name(name).is_err(), "{name}");
+    }
+    assert!(check_name(&"a".repeat(41)).is_err());
+    assert_eq!(title("floor-13-b"), "Floor 13 B");
+}
+
+#[test]
+fn the_command_line_says_what_it_does_not_understand() {
+    let order = read("well --path x/y --git https://example.org/e --rev abc").unwrap();
+    assert_eq!(order.path, Some(PathBuf::from("x/y")));
+    let engine = Engine::Git {
+        url: "https://example.org/e".to_string(),
+        rev: Some("abc".to_string()),
+    };
+    assert_eq!(order.engine, engine);
+    assert_eq!(read("well").unwrap().engine, Engine::Here);
+    for line in ["", "a b", "a --path", "a --fast", "a --rev abc"] {
+        assert!(read(line).is_err(), "{line}");
+    }
+}
+
+#[test]
+fn an_existing_folder_is_left_alone() {
+    let folder = Folder::new("taken");
+    let order = folder.order("well");
+    let path = order.path.clone().unwrap();
+    fs::create_dir_all(&path).unwrap();
+    fs::write(path.join("mine.txt"), "keep me").unwrap();
+    let error = create(&engine_folder(), &order).unwrap_err();
+    assert!(error.contains("already exists"), "{error}");
+    assert_eq!(fs::read_dir(&path).unwrap().count(), 1);
+    assert!(create(&engine_folder(), &folder.order("tickora-core")).is_err());
+}
+
+#[test]
+fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
+    let folder = Folder::new("names");
+    let game = create(&engine_folder(), &folder.order("drowned-chapel")).unwrap();
+    let mut found = Vec::new();
+    texts(&game, &mut found);
+    assert!(found.len() > 20);
+    for (path, text) in &found {
+        let lock = path.ends_with("Cargo.lock");
+        for old in ["starter-game", "starter_game", "Starter Game"] {
+            assert!(lock || !text.contains(old), "{old} in {}", path.display());
+            assert!(!path.to_string_lossy().contains(old));
+        }
+    }
+    let manifest = fs::read_to_string(game.join("Cargo.toml")).unwrap();
+    assert!(manifest.contains("name = \"drowned-chapel\""));
+    assert!(manifest.ends_with("\n[workspace]\n") && !manifest.contains("../"));
+    assert!(game.join("src/bin/drowned-chapel-mcp.rs").is_file());
+    assert!(game.join(".gitignore").is_file() && game.join(".mcp.json").is_file());
+    assert!(!game.join("work").exists() && !game.join("target").exists());
+}
+
+#[test]
+fn a_game_can_take_the_engine_from_git() {
+    let folder = Folder::new("git");
+    let mut order = folder.order("well");
+    order.engine = Engine::Git {
+        url: "https://example.org/engine".to_string(),
+        rev: Some("abc123".to_string()),
+    };
+    let game = create(&engine_folder(), &order).unwrap();
+    let manifest = fs::read_to_string(game.join("Cargo.toml")).unwrap();
+    let wanted = "tickora-play = { git = \"https://example.org/engine\", rev = \"abc123\" }\n";
+    assert!(manifest.contains(wanted), "{manifest}");
+    assert!(!manifest.contains("path = "));
+}
+
+#[test]
+#[ignore = "builds a whole game; run it with --release -- --ignored"]
+fn a_new_game_builds_plays_and_takes_a_picture() {
+    let folder = Folder::new("whole");
+    let game = create(&engine_folder(), &folder.order("drowned-chapel")).unwrap();
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).parent().unwrap();
+    let cargo = |arguments: &[&str]| -> Output {
+        let run = Command::new(env!("CARGO"))
+            .current_dir(&game)
+            .env("CARGO_TARGET_DIR", target)
+            .args(arguments)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&run.stderr);
+        let report = String::from_utf8_lossy(&run.stdout);
+        assert!(run.status.success(), "{arguments:?}\n{report}\n{said}");
+        run
+    };
+    cargo(&["test", "--release", "--offline", "-j", "4"]);
+    let server = [
+        "run",
+        "--release",
+        "--offline",
+        "-j",
+        "4",
+        "--bin",
+        "drowned-chapel-mcp",
+        "--",
+    ];
+    let scenario = |more: &[&str]| {
+        let run = cargo(&[&server[..], &["scenario"], more].concat());
+        String::from_utf8_lossy(&run.stdout).into_owned()
+    };
+    let report = scenario(&["scenarios/win.json", "scenarios/lose.json"]);
+    assert_eq!(report.matches("PASS").count(), 2, "{report}");
+    let report = scenario(&["--record", "scenarios/look.json"]);
+    let pictures = report.matches("RECORDED").count();
+    assert!(pictures > 0, "{report}");
+    let mut drawn = Vec::new();
+    for shot in fs::read_dir(game.join("work/look")).unwrap() {
+        for picture in fs::read_dir(shot.unwrap().path()).unwrap() {
+            drawn.push(fs::metadata(picture.unwrap().path()).unwrap().len());
+        }
+    }
+    assert_eq!(drawn.len(), pictures);
+    assert!(drawn.iter().all(|bytes| *bytes > 20_000), "{drawn:?}");
+}

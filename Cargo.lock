@@ -1931,6 +1931,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-new"
+version = "0.7.0"
+
+[[package]]
 name = "tickora-play"
 version = "0.7.0"
 dependencies = [
