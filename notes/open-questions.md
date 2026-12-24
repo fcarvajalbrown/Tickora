@@ -482,3 +482,53 @@ Already decided by you or overtaken by later work, so not asked. One line each, 
 
 - **Other branches have choices of their own:** `overnight/mine-tools` (generator noise, crank, pickaxe, props, coal lumps) and `overnight/pitch-mine` (12 entries). They were outside the sources for this list.
 - **These wait for pictures or for you to play:** brightness and fog of each room in the mine, bounced light in the mine, and how walking, doors and holding things feel.
+
+## 7a. Objects that do something
+
+From `docs/design/objects.md`. Nothing is built.
+
+### 7.0 How does a maker make one object act on another without code?
+
+An architecture answer: it gets a decision record.
+
+- **a. Links stored in the level file (recommended).** "When the player enters here, put out that lamp." Blueprints later use the same names, so levels stay as they are. The names of events can never change after a release.
+- **b. Wait for Blueprints.** One system in place of two, but no working level without Rust until 0.20.0.
+- **c. A script name on each object, as in Amnesia's editor.** The most freedom, and every small thing needs code.
+
+### 7.1 How does the player open a door?
+
+- **A key press first, dragging by hand once doors have real hinges (recommended).** You get doors that work soon. Later the player pulls them with the mouse as in Amnesia, and your levels stay the same.
+- **Only ever a key press.** Less to build, but one of the things people know Amnesia for is missing.
+- **Dragging from the start.** Nothing is done twice, but no level can use a door until physics step 31.
+
+### 7.2 What does the creature do at a locked door?
+
+- **It stops, unless the maker sets that door to break (recommended).** A locked door is safe by default, and you choose the doors that are not. Player guides describe both kinds in The Bunker.
+- **It always breaks doors in the end.** More fear, but no safe room anywhere.
+- **It never breaks them.** Simplest and fair, and easy for a player to abuse.
+
+### 7.3 Does the world stop while the player reads a note?
+
+- **It stops (recommended).** Nobody dies while reading your story, and slow readers are not punished.
+- **It goes on.** More tension, and long notes become dangerous. We could not find out what The Bunker does.
+- **Each project chooses.** One more setting, and both ways to test for good.
+
+### 7.4 How is a key used?
+
+- **By itself: with the key in the pocket, using the door unlocks it (recommended).** It works before there is an inventory, and nobody searches a list with a monster behind them.
+- **The player takes it out and uses it on the door, as in Amnesia: The Dark Descent.** Closer to that game and allows wrong keys, but has to wait for the inventory of 0.19.0.
+
+### 7.5 How often can the player save at a save place?
+
+- **As often as they like, and the maker can set a number (recommended).** Kind to a first game, and a strict one is a single setting away.
+- **A few times by default.** Each save becomes a choice, but a new project may frustrate the first person who tries it.
+
+### 7.6 What happens to the letter map of the cellar?
+
+- **Walls and floor stay letters; everything that works becomes a placed object (recommended).** The creature needs the letters to find its way until physics step 33.
+- **No letters at all, once step 33 is there.** The first level people open is then built just as they would build theirs. More work, and the cellar is redone twice.
+
+### 7.7 When does an exit lead to another level?
+
+- **Later, with the work on several levels (recommended).** The exit wins the game now and gains a "next level" setting then. No level has to change.
+- **In this work.** Games of several levels sooner, but remembering every level needs saving finished first, and it delays the doors and keys.
