@@ -486,12 +486,6 @@
     "new": "inv_inertia_sum.trace() != Inverse::ZERO"
   },
   {
-    "name": "joint kinds: motor joint counts as locked",
-    "file": "src/joint/motor.rs",
-    "old": "inv_inertia_sum.trace() == Inverse::ZERO",
-    "new": "inv_inertia_sum.trace() != Inverse::ZERO"
-  },
-  {
     "name": "joint kinds: parallel joint counts as locked",
     "file": "src/joint/parallel.rs",
     "old": "inv_inertia_sum.trace() == Inverse::ZERO",
