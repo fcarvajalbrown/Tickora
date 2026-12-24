@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" role="img">
-  <title>Tickora: a horror game with no editor</title>
-  <defs><linearGradient id="shade" x1="0" x2="1"><stop offset=".27" stop-color="#1C1B1A"/><stop offset=".62" stop-color="#1C1B1A" stop-opacity="0"/></linearGradient></defs>
+  <title>Tickora: the canary goes in first</title>
+  <defs><linearGradient id="shade" x1="0" x2="1"><stop offset=".34" stop-color="#1C1B1A"/><stop offset=".66" stop-color="#1C1B1A" stop-opacity="0"/></linearGradient></defs>
   <rect width="1280" height="720" fill="#1C1B1A"/>
-  <image href="../press/screens/creature.jpg" x="340" y="0" width="1280" height="720" preserveAspectRatio="xMidYMid slice"/>
+  <image href="../press/screens/gallery.jpg" x="400" y="0" width="1280" height="720" preserveAspectRatio="xMidYMid slice"/>
   <rect width="1280" height="720" fill="url(#shade)"/>
-  <text x="60" y="230" font-family="Barlow Condensed ExtraBold" font-size="150" fill="#F5F1E6">Horror game.</text>
-  <text x="60" y="375" font-family="Barlow Condensed ExtraBold" font-size="150" fill="#FFD21F">No editor.</text>
+  <text x="60" y="205" font-family="Barlow Condensed ExtraBold" font-size="140" fill="#F5F1E6">The canary</text>
+  <text x="60" y="338" font-family="Barlow Condensed ExtraBold" font-size="140" fill="#FFD21F">goes in first.</text>
   <g transform="translate(60 552) scale(.42)">{mark}</g>
   <text x="192" y="642" font-family="Barlow Condensed ExtraBold" font-size="102" fill="#F5F1E6">Tickora</text>
 </svg>
