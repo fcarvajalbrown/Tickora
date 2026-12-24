@@ -9,7 +9,7 @@ use winit::event_loop::EventLoop;
 use crate::game::Game;
 use crate::options::{self, Options};
 use crate::session::{self, Summary};
-use crate::{data, measure, report, window};
+use crate::{data, measure, report, starts, window};
 
 const DONE: u8 = 0;
 const FAILED: u8 = 1;
@@ -25,12 +25,15 @@ pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
         Err(error) => return finish::<G>(Err((UNUSABLE, error))),
     };
     if options.help {
-        let help = options::help(G::NAME, G::HAS_MENU, G::HELP);
+        let help = options::help(G::NAME, G::HAS_MENU, &G::starts(), G::HELP);
         return finish::<G>(Ok((DONE, help)));
     }
     if let Some(path) = &options.replay {
         let folder = options.data.unwrap_or_else(|| data::folder(G::NAME));
         return finish::<G>(replay::<G>(&session_file::<G>(path, &folder)));
+    }
+    if let Err(error) = starts::check::<G>(options.start.as_deref()) {
+        return finish::<G>(Err((UNUSABLE, error)));
     }
     if let (Some(seconds), true) = (options.measure, options.headless) {
         let measured = measure_headless::<G>(&options, seconds);
@@ -115,7 +118,7 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
     let folder = options.data.clone().unwrap_or_default();
     let path = session::new_path(&folder.join(G::SESSIONS), clock.as_secs());
     let event_loop = EventLoop::new().map_err(report::no_desktop)?;
-    let mut app = window::App::<G>::new(options, seed, path);
+    let mut app = window::App::<G>::new(options, seed, path)?;
     let ran = event_loop.run_app(&mut app);
     let error = app.error.take();
     drop(app);
@@ -130,7 +133,10 @@ fn replay<G: Game>(path: &Path) -> Result<(u8, String), (u8, String)> {
     let fresh = G::sim_at(saved.seed, start).map_err(unusable)?;
     let sim = G::sim_at(saved.seed, start).map_err(unusable)?;
     let runner = session::replay(sim, &log, saved.seed, saved.ticks);
-    let got = Summary::of(&runner, saved.seed, start);
+    let got = Summary {
+        level: saved.level,
+        ..Summary::of(&runner, saved.seed, start)
+    };
     let (code, verdict) = if got == saved {
         (DONE, "match")
     } else {
@@ -147,6 +153,9 @@ fn replay<G: Game>(path: &Path) -> Result<(u8, String), (u8, String)> {
             saved.replay_hash, got.replay_hash
         ),
     ];
+    if saved.level.is_some() && saved.level != starts::fingerprint::<G>(start) {
+        lines.push("the level has changed since this session was saved".to_string());
+    }
     lines.extend(G::replay_lines(&fresh, runner.sim()));
     lines.push(verdict.to_string());
     Ok((code, lines.join("\n")))
@@ -155,11 +164,39 @@ fn replay<G: Game>(path: &Path) -> Result<(u8, String), (u8, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::toy::{CELLAR, Toy};
 
     #[test]
     fn a_panic_is_reported_in_its_own_words() {
         assert_eq!(said(&"plain"), "plain");
         assert_eq!(said(&format!("made {}", 1)), "made 1");
         assert_eq!(said(&7), "");
+    }
+
+    #[test]
+    fn replaying_a_session_of_a_changed_level_says_so() {
+        let folder = std::env::temp_dir().join(format!("tickora-replay-{}", std::process::id()));
+        let path = folder.join("1.tkil");
+        CELLAR.set("####".to_string());
+        let options = Options {
+            start: Some("cellar".to_string()),
+            ..Options::default()
+        };
+        let mut toy: Toy = starts::open(1, &options).unwrap();
+        toy.stage.record_to(path.clone());
+        toy.stage.step([]);
+        drop(toy);
+        let (code, text) = replay::<Toy>(&path).unwrap();
+        assert_eq!(code, DONE, "{text}");
+        assert!(!text.contains("changed"), "{text}");
+        CELLAR.set("#####".to_string());
+        let (code, text) = replay::<Toy>(&path).unwrap();
+        assert_eq!(code, FAILED, "{text}");
+        assert!(text.contains("the level has changed"), "{text}");
+        CELLAR.set("#..#".to_string());
+        let (code, text) = replay::<Toy>(&path).unwrap();
+        assert_eq!(code, DONE, "{text}");
+        assert!(text.contains("the level has changed"), "{text}");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

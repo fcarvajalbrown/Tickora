@@ -4,7 +4,7 @@ use std::process::{Command, Output};
 use std::time::Duration;
 
 use coal_mine::play::Play;
-use tickora_app::{Game as _, KeyCode, KeyInput, advance};
+use tickora_app::{Action, Game as _, KeyCode, KeyInput, Options, Running, advance};
 
 fn scratch(name: &str) -> PathBuf {
     let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
@@ -106,4 +106,51 @@ fn a_wrong_sidecar_exits_1_and_an_unreadable_session_exits_2() {
     fs::write(&sidecar, changed).unwrap();
     assert_eq!(replay(&path).status.code(), Some(1));
     assert_eq!(replay(&directory.join("none.tkil")).status.code(), Some(2));
+}
+
+#[test]
+fn a_host_without_a_window_plays_the_mine_to_the_same_hashes() {
+    let options = Options {
+        seed: Some(1),
+        sensitivity: Some(1.0),
+        ..Options::default()
+    };
+    let mut running = Running::<Play>::start(1, &options).unwrap();
+    assert_eq!(running.focus(true), Action::TakeMouse);
+    running.hold_mouse(true);
+    let key = |running: &mut Running<Play>, code, pressed| {
+        running.key(KeyInput {
+            code,
+            pressed,
+            repeat: false,
+            synthetic: false,
+        })
+    };
+    let frames = |running: &mut Running<Play>, count| {
+        for _ in 0..count {
+            assert_eq!(running.frame(Duration::from_millis(7)), Action::Stay);
+        }
+    };
+    frames(&mut running, 20);
+    key(&mut running, KeyCode::KeyW, true);
+    frames(&mut running, 140);
+    key(&mut running, KeyCode::KeyW, false);
+    for _ in 0..40 {
+        running.mouse(10.0, 1.0);
+        frames(&mut running, 1);
+    }
+    key(&mut running, KeyCode::KeyF, true);
+    key(&mut running, KeyCode::ShiftLeft, true);
+    key(&mut running, KeyCode::KeyW, true);
+    frames(&mut running, 80);
+    let path = scratch("replay-hosted").join("1.tkil");
+    record(&path);
+    let saved = fs::read_to_string(path.with_extension("txt")).unwrap();
+    assert_eq!(running.game().stage().summary().to_text(), saved);
+    assert_eq!(
+        key(&mut running, KeyCode::Escape, true),
+        Action::ReleaseMouse
+    );
+    running.mouse(500.0, 0.0);
+    assert_eq!(key(&mut running, KeyCode::Escape, true), Action::TakeMouse);
 }

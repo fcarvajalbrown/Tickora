@@ -87,6 +87,14 @@ pub trait Game: Sized {
         }
     }
 
+    fn starts() -> Vec<String> {
+        Vec::new()
+    }
+
+    fn level(_start: Option<&str>) -> Option<Vec<u8>> {
+        None
+    }
+
     fn new(seed: u64, options: &Options) -> Self;
 
     fn stage(&self) -> &Stage<Self::Sim>;

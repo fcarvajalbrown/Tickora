@@ -6,6 +6,12 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- The starter game reads its levels from files (`docs/design/editor.md`, step 13): `levels/cellar.level.json` holds the map, lamps and fog, and `levels/empty_room.level.json` is an empty room to build in, started with `--start empty_room`. `tickora.json` makes the game a project the editor and the tools can open. `assets/layout.txt` is gone.
+- `Source::parts` and `Source::empty_scene` in `tickora-level`: the meshes, lights and world of a level for a game that draws its own scene.
+- `Grid::with_origin_column` and `light::reaches` in `tickora-play`: a map can start left of zero, and a lamp can stand anywhere.
+- `tools/package/package.py` packs `tickora.json` and `levels/` with a game that has them.
+- `tickora_app::Running` (`docs/design/editor.md`, step 12): a game that runs without owning a window. The game window now runs on it, and another program can hold one and supply time, keys, focus and mouse, with the same hashes.
+- Named levels in `tickora-app`: `Game::starts` and `--start NAME`. A saved session keeps a short mark of its level, from `Game::level`, and `--replay` says when the level has changed since.
 - `tickora-editor` (`docs/design/editor.md`, steps 6 and 7): the editor's window with five panels that can be moved and are kept, and a 3D view that shows the first level of a project and flies as in Unreal, with the right mouse button. The view is drawn again only after a change. Nothing can be edited in it yet. `--picture` writes a picture of the editor and opens no window.
 - `Renderer::submit3` takes an optional `Ground`, a grid with axes that meshes hide, in place of its overlay. A scene with more meshes than one buffer of the card holds is drawn from several, and one that needs too much returns an error, where both stopped the program before.
 - `Renderer::resize_offscreen` gives a picture a new size without uploading its textures again.

@@ -115,12 +115,14 @@ A kind is a table: name, settings, and for each setting its type, unit, limits, 
 
 | Today | In a level | When |
 | --- | --- | --- |
-| The starter's `layout.txt` | One `tiles` object holding the same rows of text. `Grid` parses them with the game's own legend | Step 13 |
-| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Step 13 |
+| The starter's `layout.txt` | One `tiles` object in `levels/cellar.level.json` holding the rows of text. `Grid` parses them with the game's own legend. Its lamps are light objects, no longer letters | Done, step 13 |
+| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Done, step 13 |
 | `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
 | `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
 | `collision.json` from the physics design | A `collision` setting on `mesh` objects and shape objects; `tools/collision_build` reads the level | With physics step 23 |
 | The coal mine | Stays as it is until Felipe moves it to physics | His decision |
+
+**The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the editor draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.
 
 A game keeps its rules in Rust and reads where things are from the level. A saved session stores a short fingerprint of its level, so an old recording warns instead of quietly ending differently.
 

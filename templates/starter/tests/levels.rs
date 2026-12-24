@@ -1,0 +1,285 @@
+use std::sync::Arc;
+
+use starter_game::cellar::Cellar;
+use starter_game::command::Command;
+use starter_game::game::Window;
+use starter_game::level::{Plan, names, open};
+use starter_game::look;
+use tickora_app::{Game, Options};
+use tickora_audio::component::audio_rng;
+use tickora_core::input::InputLog;
+use tickora_core::noise::Location;
+use tickora_core::sim::Runner;
+use tickora_mcp::Playable;
+use tickora_play::Stalker;
+use tickora_render::Scene3;
+
+const ROOM: &str = "empty_room";
+
+fn level(objects: &str) -> Result<Plan, String> {
+    let text =
+        format!(r#"{{"format": "tickora-level 0", "name": "Test", "objects": [{objects}]}}"#);
+    Plan::read(text.as_bytes())
+}
+
+fn refusal(objects: &str) -> String {
+    level(objects).err().expect("the level is refused")
+}
+
+fn floor(id: &str, at: [i32; 3]) -> String {
+    format!(
+        r#"{{"id": "{id}", "kind": "mesh", "at": {at:?}, "set": {{"mesh": "meshes/floor.glb"}}}}"#
+    )
+}
+
+fn start(id: &str, x: i32, y: i32) -> String {
+    format!(r#"{{"id": "{id}", "kind": "start", "at": [{x}, {y}, 0], "turn": [0, -90, 0]}}"#)
+}
+
+fn tiles(rows: &[&str], x: i32, more: &str) -> String {
+    format!(
+        r#"{{"id": "tiles-a", "kind": "tiles", "at": [{x}, 0, 0], "set": {{"rows": {rows:?}{more}}}}}"#
+    )
+}
+
+fn picture(cellar: &Cellar) -> Scene3 {
+    look::scene(cellar, 0, look::eye(cellar))
+}
+
+fn walked(level: &str, ticks: u32, commands: &[Command]) -> Location {
+    let mut runner = Runner::new(Cellar::at(1, Some(level)).unwrap(), 1);
+    let mut log = InputLog::new();
+    for command in commands {
+        log.push(0, *command);
+    }
+    for _ in 0..ticks {
+        runner.step(&log);
+    }
+    *runner.sim().player()
+}
+
+const AHEAD: Command = Command::Move {
+    forward: 1,
+    right: 0,
+};
+
+#[test]
+fn every_level_opens_and_shows_all_it_holds() {
+    let names = names();
+    assert!(!names.is_empty());
+    assert_eq!(Window::starts(), names);
+    for name in names {
+        let cellar = Cellar::at(1, Some(&name)).unwrap_or_else(|error| panic!("{error}"));
+        let warnings = &cellar.plan().parts().warnings;
+        assert!(warnings.is_empty(), "{name}: {warnings:?}");
+        assert!(!picture(&cellar).instances.is_empty(), "{name}");
+        let options = Options {
+            start: Some(name.clone()),
+            ..Options::default()
+        };
+        let window = Window::new(1, &options);
+        assert_eq!(window.stage().start(), Some(name.as_str()));
+        assert!(Window::level(Some(&name)).is_some());
+    }
+    assert!(Cellar::at(1, Some("attic")).is_err());
+    assert_eq!(Window::level(Some("attic")), None);
+}
+
+#[test]
+fn a_game_with_no_level_named_starts_in_the_first_one() {
+    let first = Cellar::start(1);
+    let named = Cellar::at(1, Some("cellar")).unwrap();
+    assert_eq!(first.plan().grid, named.plan().grid);
+    assert_eq!(Window::level(None), Window::level(Some("cellar")));
+    assert_ne!(Window::level(None), Window::level(Some(ROOM)));
+}
+
+#[test]
+fn the_player_walks_in_the_empty_room_and_its_walls_stop_him() {
+    let from = walked(ROOM, 0, &[]);
+    let near = walked(ROOM, 30, &[AHEAD]);
+    assert_eq!((near.x - from.x).floor_to_int(), 120);
+    assert_eq!(near.y, from.y);
+    let far = walked(ROOM, 600, &[AHEAD]);
+    assert_eq!(far.x.floor_to_int(), 800 - 30);
+    let sideways = Command::Look {
+        yaw: 9_000,
+        pitch: 0,
+    };
+    let right = walked(ROOM, 600, &[sideways, AHEAD]);
+    assert_eq!(right.y.floor_to_int(), 800 - 30);
+}
+
+#[test]
+fn nothing_hunts_and_nothing_ends_in_the_empty_room() {
+    let cellar = Cellar::at(1, Some(ROOM)).unwrap();
+    assert!(cellar.creature::<Location>().is_none());
+    assert_eq!(cellar.action(), None);
+    let options = |start: &str| Options {
+        start: Some(start.to_string()),
+        ..Options::default()
+    };
+    let opening = |start: &str| {
+        let mut window = Window::new(1, &options(start));
+        window.focus(true);
+        window.draw(640, 360).overlay.len()
+    };
+    assert_eq!(opening(ROOM), 0);
+    assert!(opening("cellar") > 0);
+}
+
+#[test]
+fn a_floor_opens_the_ground_under_it_wherever_it_lies() {
+    let floors = [
+        floor("mesh-a", [-300, -500, 0]),
+        floor("mesh-b", [-90, -510, 0]),
+        floor("mesh-c", [100, -500, 40]),
+    ];
+    let plan = level(&format!(
+        "{}, {}",
+        floors.join(","),
+        start("start-a", -320, -480)
+    ))
+    .unwrap();
+    let open: Vec<[f64; 2]> = plan
+        .grid
+        .tiles()
+        .filter(|tile| !plan.grid.blocks_walking(*tile))
+        .map(|tile| look::flat(&plan.grid.centre(tile)))
+        .collect();
+    assert_eq!(open, [[-100.0, -500.0], [-300.0, -500.0]]);
+    assert_eq!(look::flat(&plan.start), [-320.0, -480.0]);
+    assert_eq!(plan.facing, 27_000);
+}
+
+#[test]
+fn a_level_that_cannot_be_played_is_refused_in_words() {
+    let ground = floor("mesh-a", [100, 100, 0]);
+    let begin = start("start-a", 100, 100);
+    let tiles = |x: i32, more: &str| tiles(&["#####", "SMDE#"], x, more);
+    assert!(level(&tiles(0, "")).is_ok());
+    assert!(level(&format!("{ground}, {begin}")).is_ok());
+    for (objects, words) in [
+        (String::new(), "no start"),
+        (begin.clone(), "no floor to walk on"),
+        (
+            format!("{ground}, {}", start("start-a", 180, 100)),
+            "inside a wall",
+        ),
+        (
+            format!("{ground}, {begin}, {}", start("start-b", 100, 100)),
+            "start-b is one too many",
+        ),
+        (
+            format!(
+                "{ground}, {begin}, {}",
+                floor("mesh-b", [900_000, 900_000, 0])
+            ),
+            "too far apart",
+        ),
+        (format!("{}, {begin}", tiles(0, "")), "start-a has to go"),
+        (tiles(200, ""), "should stay at 0, 0, 0"),
+        (tiles(0, r#", "tile": 300"#), "200 cm wide"),
+    ] {
+        let error = refusal(&objects);
+        assert!(error.contains(words), "{words}: {error}");
+    }
+}
+
+#[test]
+fn a_lamp_of_the_level_is_what_the_creature_sees_by_and_what_is_drawn() {
+    let cellar = Cellar::start(1);
+    let plan = cellar.plan();
+    let lamps: Vec<[f64; 2]> = plan.lamps.iter().map(look::flat).collect();
+    let drawn = picture(&cellar).spots;
+    assert_eq!(lamps.len(), 2);
+    for [x, y] in lamps {
+        assert!(drawn.iter().any(|spot| spot.location == [x, y, 198.0]));
+    }
+    assert_eq!(open(Some(ROOM)).unwrap().lamps.len(), 1);
+}
+
+fn light(kind: &str, number: usize, x: usize, more: &str) -> String {
+    format!(r#"{{"id": "{kind}-{number}", "kind": "{kind}", "at": [{x}, 100, 198]{more}}}"#)
+}
+
+fn cellar(objects: &str) -> Cellar {
+    let plan = Arc::new(level(objects).unwrap_or_else(|error| panic!("{error}")));
+    Cellar::new(plan, audio_rng(1))
+}
+
+#[test]
+fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
+    let down = r#", "turn": [-90, 0, 0], "set": {"cast_shadows": true}"#;
+    let ahead = r#", "set": {"cast_shadows": true}"#;
+    let mut objects = vec![
+        floor("mesh-a", [100, 100, 0]),
+        start("start-a", 100, 100),
+        r#"{"id": "mesh-b", "kind": "mesh", "at": [150, 60, 0], "set": {"mesh": "meshes/crates.glb"}}"#
+            .to_string(),
+    ];
+    for number in 0..14 {
+        let turn = if number == 0 { ahead } else { down };
+        objects.push(light("spot_light", number, 100 + number * 10, turn));
+        objects.push(light("point_light", number, 100 + number * 10, ""));
+    }
+    let cellar = cellar(&objects.join(","));
+    let scene = picture(&cellar);
+    let shadows = scene.spots.iter().filter(|spot| spot.cast_shadows).count();
+    assert_eq!(
+        (scene.spots.len(), scene.lights.len(), shadows),
+        (13, 13, 3)
+    );
+    let farthest = |x: f64| x <= 210.0;
+    assert!(
+        scene.lights[1..]
+            .iter()
+            .all(|light| farthest(light.location[0]))
+    );
+    let bulbs = scene.instances.iter().filter(|mesh| mesh.color.is_some());
+    assert_eq!(bulbs.count(), 11);
+    let crates = scene
+        .instances
+        .iter()
+        .filter(|mesh| mesh.location == [150.0, 60.0, 0.0]);
+    assert_eq!(crates.count(), 1);
+}
+
+#[test]
+fn the_creature_sees_a_player_with_no_lamp_only_near_a_light_of_the_level() {
+    let hall = tiles(&["#########", "#S...M.D#", "#######E#", "#########"], 0, "");
+    let seen = |objects: &str| {
+        let mut runner = Runner::new(cellar(objects), 1);
+        let mut log = InputLog::new();
+        log.push(0, Command::Lamp);
+        (0..200).any(|_| {
+            runner.step(&log);
+            let far = runner
+                .sim()
+                .creature::<Location>()
+                .unwrap()
+                .y
+                .floor_to_int()
+                > 600;
+            far && runner.sim().creature::<Stalker>().unwrap().sees_quarry
+        })
+    };
+    assert!(!seen(&hall));
+    assert!(seen(&format!(
+        r#"{hall}, {{"id": "point_light-a", "kind": "point_light", "at": [500, 500, 180]}}"#
+    )));
+}
+
+#[test]
+fn a_level_without_any_ambient_light_can_still_be_drawn() {
+    let objects = format!(
+        r#"{}, {}, {{"id": "spot_light-a", "kind": "spot_light", "at": [100, 100, 198], "turn": [-90, 0, 0]}}"#,
+        floor("mesh-a", [100, 100, 0]),
+        start("start-a", 100, 100)
+    );
+    let colors = picture(&cellar(&objects)).instances;
+    let colors = colors.iter().filter_map(|instance| instance.color);
+    let parts: Vec<f32> = colors.flatten().collect();
+    assert_eq!(parts.len(), 4);
+    assert!(parts.iter().all(|part| part.is_finite()));
+}

@@ -183,15 +183,32 @@ fn main() -> ExitCode {
 
 Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
 
-The rest has defaults: `mouse`, `pointer` and `click`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
+The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer` and `click`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
 
 Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
+
+## Levels to start at
+
+A game with more than one place to begin gives their names in `starts`. `sim_at(seed, start)` builds the simulation of one, `new` reads `options.start` and tells its stage with `started_at`, and a saved session keeps the name. `level(start)` may give the bytes the place is built from. The session then keeps a short mark of them, and `--replay` says when the level has changed since. `examples/one_room` has two levels.
+
+## A game without a window of its own
+
+`Running<G>` is the game that `run` puts in a window: its loop, sound, mouse, pause and saved session. A program with its own window, such as the editor, can hold one instead.
+
+- `Running::start(seed, &options)` makes it. It is silent until `open_sound`.
+- `key`, `click`, `focus` and `frame(elapsed)` answer with an `Action`. On `TakeMouse` take the pointer and call `hold_mouse(true)`; on `ReleaseMouse` give it back. `mouse` turns the game only while the pointer is held.
+- Nothing moves until `focus(true)`.
+- `draw(width, height)` gives the picture. `everything` gives the first one, with all the game will need, to load before the game begins.
+- `game_mut().stage_mut().record_to(path)` saves the session, every 10 seconds and when the game is dropped.
+
+The same keys and frame times give the same hashes in a window and here.
 
 ## Command line
 
 | Option | Effect |
 | --- | --- |
 | `--seed N` | Seed of the run |
+| `--start NAME` | Where to begin; `--help` lists the names of a game that has `starts` |
 | `--skip-menu` | Start playing at once; only for a game with `HAS_MENU` |
 | `--sensitivity F` | Mouse sensitivity multiplier, for the game to use |
 | `--windowed-size WxH` | Size of the window |
