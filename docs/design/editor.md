@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: steps 1 to 5 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level` and `crates/tickora-mcp`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
+Status: steps 1 to 6 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp` and `crates/tickora-editor`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
@@ -187,7 +187,7 @@ Versions and minimum Rust are from crates.io.
 | --- | --- | --- |
 | A whole editor | [HPL2's editors](https://github.com/FrictionalGames/AmnesiaTheDarkDescent/tree/master/HPL2/tools/NewEditors) (C++), [Fyrox](https://github.com/FyroxEngine/Fyrox), [Godot](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html), [Bevy's prototype](https://github.com/bevyengine/bevy_editor_prototypes), [Jackdaw](https://docs.rs/crate/jackdaw/latest) | **Adapt HPL2's logic**, write the panels ourselves. Each of the others edits its own engine's scenes. HPL2's code for undo, selection, grid and edit modes is small and close to our games |
 | Window toolkit | [egui](https://github.com/emilk/egui) 0.38.1 (wgpu 30, Rust 1.95), [Slint](https://docs.slint.dev/latest/docs/rust/slint/wgpu_29/) 1.19.1 (wgpu 30, marked unstable), [iced](https://crates.io/crates/iced_wgpu) 0.14.0 (wgpu 27), [gpui](https://docs.rs/gpui-pre-wgpu/0.3.0/) (wgpu 29 in the snapshot found), [dear-imgui-rs](https://crates.io/crates/dear-imgui-wgpu) 0.24 (wgpu 30, C++, Rust 1.97) | **Use egui with eframe.** Same wgpu, all Rust, and the most ready parts for editors. eframe brings windows, clipboard, typing in other scripts and lost-screen handling. Its loop can be [wrapped](https://docs.rs/eframe/latest/eframe/fn.create_native.html), so a game gets raw keys |
-| Docking | [egui_dock](https://github.com/anhosh/egui_dock) 0.23, [egui_tiles](https://github.com/rerun-io/egui_crates) 0.19, [egui_dockspace](https://docs.rs/egui_dockspace/latest/egui_dockspace/) 0.11 | **Use egui_dock.** Tabs, splits, floating panels, saved layout. egui_tiles is well kept but has no floating panels that I found. egui_dockspace can pull a panel out to a second screen, but went from 0.4 to 0.11 in about ten days; look again later |
+| Docking | [egui_dock](https://github.com/anhosh/egui_dock) 0.23, [egui_tiles](https://github.com/rerun-io/egui_crates) 0.19, [egui_dockspace](https://docs.rs/egui_dockspace/latest/egui_dockspace/) 0.11 | **Use egui_dock.** Tabs, splits, floating panels, saved layout. egui_tiles is well kept but has no floating panels that I found. egui_dockspace can pull a panel out to a second screen, but went from 0.4 to 0.11 in about ten days; look again later. Found in step 6: egui_dock 0.23 stores floating panels without their place, and a layout never drawn cannot be read back, so the editor has its own layout file |
 | Move, turn and size handles | [transform-gizmo](https://github.com/urholaukkarinen/transform-gizmo) 0.11 (Rust 1.96), HPL2's `EdEditModeSelectTool*` | **Use transform-gizmo's core,** which has snapping and does not need egui itself. It is two egui versions behind and brings a second copy of egui's drawing library. If that gets in the way, write our own |
 | Node graphs | [egui-snarl](https://github.com/zakarumych/egui-snarl) 0.14 (egui 0.38) | **Use later, for drawing only.** Our file stays the graph. Not needed for the first editor |
 | Terminal | [alacritty_terminal](https://crates.io/crates/alacritty_terminal) 0.26, [egui_term](https://github.com/kemokempo/egui_term) (egui 0.35 on its main branch, tested on Windows by its author; the published 0.1.0 is on egui 0.31), [vt100](https://crates.io/crates/vt100), [portable-pty](https://crates.io/crates/portable-pty) 0.9 | **Use alacritty_terminal, adapt egui_term's drawing and keys.** The first holds both the screen and the [Windows and Linux shell connection](https://github.com/alacritty/alacritty/blob/master/alacritty_terminal/src/tty/windows/conpty.rs), so portable-pty is not needed |
@@ -198,7 +198,7 @@ Versions and minimum Rust are from crates.io.
 | Tests of panels | [egui_kittest](https://docs.rs/egui_kittest) 0.38.1, [egui_mcp](https://github.com/rerun-io/kittest_inspector/tree/main/crates/egui_mcp) | **Use egui_kittest.** It clicks and takes pictures with no window. egui_mcp can later let an agent drive the panels themselves |
 | Level file | `serde_json`, already in the workspace | **Use for reading, own writer.** Its writer puts every number of a list on its own line |
 
-I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. I did not compile them when this was written; step 6 does, with Rust 1.96.
+I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. Step 6 compiled egui, eframe, egui_dock and egui_kittest with Rust 1.96, on wgpu 30.0.1. The versions above were still the newest on crates.io then, and egui-wgpu still needed wgpu 30.
 
 ## Steps
 
@@ -277,7 +277,7 @@ Listed only; none is written or changed here.
 
 ## What I could not check
 
-- Nothing was compiled or run with egui before step 6. That the picture reaches a panel with the same colours is read from source, not seen.
+- The editor has been drawn without a window only; no real window has been opened yet. That the 3D picture reaches a panel with the same colours is read from source, not seen.
 - How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
 - The inside of an HPL3 map file from Rebirth or The Bunker. What is written under "How HPL3 stores a map" comes from SOMA's editor, a public tool that writes its files, and forum posts.
 - UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.
