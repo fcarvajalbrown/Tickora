@@ -11,6 +11,8 @@
 | `collapse` | `Collapse`: a roof tile that stands, cracks for some ticks, then becomes another cell. Numbers in `CollapseTuning` |
 | `hoist` | `Hoist`: a lift called by a signal of strokes, that travels only with power and stays once it has arrived. `Hoist::haul` moves it without a call or power. Numbers in `HoistTuning` |
 | `crank` | `Crank`: turned while held, with a clank every so many ticks and a pull on whatever it drives. It keeps its place when let go. Numbers in `CrankTuning` |
+| `breach` | `Breach`: a grid tile broken open by blows while the swing is held. Each swing has a strike moment, blows are kept when it stops, and the last one changes the tile. Numbers in `BreachTuning` |
+| `load` | `Load`: a count of one kind of thing carried, with a limit the game sets |
 | `timeline` | `Timeline`: a clock over a list of ticks and cues, for countdowns and warnings |
 | `mover` | `Mover` with yaw, pitch and held movement; collision that slides along walls; footfalls. Numbers in `MoverTuning` |
 | `stalker` | `Stalker`: patrol, investigate, hunt, search. Numbers in `StalkerTuning` |
