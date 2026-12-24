@@ -92,3 +92,17 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 - Video after 2.0.0.
 - New Project offers the horror starter and an empty room.
 - A website with a written guide, and a sample room per feature that is also an automatic test.
+
+## Agent and debugging
+
+- 1.0.0: the agent can do everything a person can in the open editor, except that deleting files and changing project settings asks the person first.
+- 1.0.0: a terminal panel inside the editor, beside the 3D view, where any agent runs. A chat panel comes later.
+- 1.0.0: views of what a creature sees, hears and plans; collision and triggers; frame time per effect with a limit that can fail a test. Rewind was not chosen.
+- 1.0.0: a developer console, left out of finished games unless switched on.
+
+## Levels and modelling (1.0.0)
+
+- Separate levels loaded one at a time, with everything remembered.
+- Small outdoor areas: shape ground with a brush, paint it, scatter plants.
+- Simple shapes for building rooms, with holes cut in them.
+- A modelling mode with only automatic UVs, needed for SketchUp models, and moving a model's origin.
