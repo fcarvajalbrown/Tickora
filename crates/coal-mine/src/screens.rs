@@ -26,7 +26,7 @@ pub const CONTROLS: [(&str, &str); 8] = [
     ("Shift", "Run, which is loud"),
     ("F", "Lamp on or off"),
     ("E", "Take, pour, start, stop"),
-    ("G", "Throw coal, to draw it away"),
+    ("G", "Throw coal as a lure"),
     ("Esc", "Pause"),
     ("R", "Hold to wind the lamp, loud"),
 ];
@@ -499,7 +499,7 @@ fn controls(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
     if info.settings.run_toggle {
         rows[2].1 = "Run on and off, loud";
     }
-    let step = face.size as i32 * 17 / 10;
+    let step = (face.size as i32 * 17 / 10).min(height * 40 / 100 / rows.len() as i32);
     let end = table(canvas, metrics, &rows, height * 23 / 100, step);
     for (index, line) in RULES.iter().enumerate() {
         let y = end + face.size as i32 + index as i32 * face.size as i32 * 3 / 2;

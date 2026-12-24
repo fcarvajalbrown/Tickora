@@ -9,8 +9,8 @@ pub const GOAL: [&str; 2] = [
     "Something is down here with you.",
 ];
 pub const KEY_HINTS: [&str; 2] = [
-    "WASD walk    Shift run    Mouse look    E use    G throw    Esc pause",
-    "F lamp    Hold R to wind it",
+    "WASD walk    Shift run    Mouse look    E use    Esc pause",
+    "F lamp    Hold R to wind it    G throw coal",
 ];
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
@@ -299,6 +299,10 @@ mod tests {
                 "E  STOP GENERATOR",
                 "NO FUEL",
                 "HOLD E  NO POWER, CRANK IT BY HAND",
+                "HOLD E  BREAK THE WALL, IT IS LOUD",
+                "FUEL BEHIND THIS WALL, IT NEEDS A PICKAXE",
+                "E  KNOCK THE PROP OUT, THE ROOF FALLS",
+                "E  TAKE COAL TO THROW WITH G",
             ] {
                 let mut hud = Hud::default();
                 for _ in 0..PROMPT_FADE {
