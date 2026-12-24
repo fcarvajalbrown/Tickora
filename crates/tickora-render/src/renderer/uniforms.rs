@@ -10,6 +10,7 @@ pub(super) enum Uniform {
     Air,
     Ssao,
     Grade,
+    Ground,
     Bloom(usize),
 }
 

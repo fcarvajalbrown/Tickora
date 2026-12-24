@@ -3,9 +3,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::{
-    AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Renderer, TonePipeline, VERTEX_SIZE,
-    check_exposure, check_size, choose_adapter, cost, new_instance, pipeline, stream::Stream,
-    tone_pipeline, vertex_bytes,
+    AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, TonePipeline,
+    VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance, pipeline,
+    stream::Stream, tone_pipeline, vertex_bytes,
 };
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
@@ -94,6 +94,7 @@ struct View<'a> {
     view_mode: ViewMode,
     display: &'a Display,
     overlay: &'a [PixelRect],
+    ground: Option<&'a Ground>,
 }
 
 impl WindowSurface {
@@ -269,6 +270,7 @@ impl Renderer {
                 view_mode,
                 display,
                 overlay,
+                ground: None,
             },
         )?;
         let start = Instant::now();
@@ -340,6 +342,7 @@ impl Renderer {
                 view_mode,
                 display,
                 overlay,
+                ground: None,
             },
         )?;
         self.wait_for(target)
@@ -353,7 +356,7 @@ impl Renderer {
         camera: &PerspectiveCamera,
         view_mode: ViewMode,
         display: &Display,
-        overlay: &[PixelRect],
+        ground: Option<&Ground>,
     ) -> Result<(), String> {
         let _frame = self.graphics.lock_frame();
         self.paint_offscreen(
@@ -363,7 +366,8 @@ impl Renderer {
                 camera,
                 view_mode,
                 display,
-                overlay,
+                overlay: &[],
+                ground,
             },
         )?;
         if self.graphics.software() {
@@ -451,6 +455,7 @@ impl Renderer {
                 height,
                 output,
                 tone,
+                ground: view.ground,
                 cost,
             },
             &mut |albedo, normal| {
@@ -579,6 +584,7 @@ impl Renderer {
                 view_mode: ViewMode::Lit,
                 display,
                 overlay: &[],
+                ground: None,
             },
         )?;
         for cached in painter.textures.values_mut() {

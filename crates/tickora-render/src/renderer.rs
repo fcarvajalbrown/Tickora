@@ -21,6 +21,7 @@ mod blocks;
 mod cost;
 mod device;
 mod geometry;
+mod ground;
 mod pages;
 mod post;
 mod scratch;
@@ -34,6 +35,7 @@ mod window;
 
 pub use cost::FrameCost;
 pub use device::GraphicsDevice;
+pub use ground::Ground;
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
@@ -516,6 +518,7 @@ struct Frame3<'a> {
     height: u32,
     output: &'a wgpu::TextureView,
     tone: &'a TonePipeline,
+    ground: Option<&'a Ground>,
     cost: &'a mut FrameCost,
 }
 
@@ -690,6 +693,7 @@ pub struct Renderer {
     tone: TonePipeline,
     air: air::AirPipeline,
     bloom: post::BloomPipelines,
+    ground: ground::GroundPipeline,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
 }
@@ -710,6 +714,7 @@ impl Renderer {
             tone: tone_pipeline(&device, FORMAT),
             air: air::pipeline(&device, &mesh.frame_layout),
             bloom: post::bloom_pipelines(&device),
+            ground: Default::default(),
             mesh,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
@@ -790,6 +795,7 @@ impl Renderer {
                 height,
                 output: &frame_view,
                 tone: &self.tone,
+                ground: None,
                 cost: &mut FrameCost::default(),
             },
             &mut |albedo, normal| {
@@ -816,6 +822,7 @@ impl Renderer {
             height,
             output,
             tone,
+            ground,
             cost,
         } = frame;
         let recording = Instant::now();
@@ -998,9 +1005,10 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = match aired_view {
-            Some(_) => wgpu::StoreOp::Store,
-            None => wgpu::StoreOp::Discard,
+        let depth_store = if aired_view.is_some() || ground.is_some() {
+            wgpu::StoreOp::Store
+        } else {
+            wgpu::StoreOp::Discard
         };
         let depth_view = self
             .scratch
@@ -1212,6 +1220,22 @@ impl Renderer {
                 output,
                 &tone.pipeline,
                 &[&tone_group],
+            );
+        }
+        if let Some(ground) = ground {
+            self.ground.record(
+                &self.device,
+                &self.queue,
+                kept_uniforms,
+                cost,
+                encoder,
+                ground::GroundFrame {
+                    ground,
+                    camera,
+                    size: (width, height),
+                    output,
+                    depth: &depth_view,
+                },
             );
         }
         cost.allocations += self.scratch.allocations() - allocations_before;
