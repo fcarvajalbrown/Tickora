@@ -6,9 +6,13 @@ Felipe is away playing. He gave full liberty: launch agents and workflows withou
 
 Felipe's order before leaving: "develop both game ideas the procedural chiflon vs the surreal impossible lighthouse i described and make a demo for both A SIMPLE ENOUGH ONE SO I CAN DECIDE YES THIS ONE. USE FREE TEXTURES SOUNDS WHATEVER YOU WANT GO CRAZY TO CONVINCE ME LIKE YOU ARE A DEVELOPER PITCHING TO A PUBLSIHER". So: two playable demos, `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`, each with a one-page pitch, started once the idea research is back and the mine merge is done.
 
-Next step: the merge is in `work/trees/merge` (branch `overnight/merge`): dressing is in, events being resolved. Before: read the reviews of workflow `wwqflg9li` (finished; dressing and events), audit, fix what is open, merge both, re-record mine goldens on Windows and Linux.
+Next step: `work/trees/merge` (`overnight/merge`) holds dressing, events and package. When Hitman is closed (a background task reports it): run all tests, re-record the four or five mine goldens on Windows and Linux, look at each, then fast-forward `overnight/playable-mine`, push, `tools/build/main-when-green.sh`. The README of the brand branch is not in it.
 
-Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided. `docs/research/five-dollar-game.md` is still to be written: Steam's review service redirects to the home page, so playtimes are not measured; `tools/steam_compare` is unfinished for that reason.
+Running: workflow `wc6xqo4zq` (wf_cf188fb0-bda) builds the mine pitch in `work/trees/pitch-mine` (design, build, art, critic, fix, critic, fix). Its script takes the demo as `args`: start it again for the lighthouse (key `lighthouse`, tree `work/trees/pitch-lighthouse`, own target folder) when `docs/research/lighthouse-game-idea.md` is done and audited. Agent a03c111d170a1c3cc designs the editor in `work/trees/editor-design`. `docs/research/five-dollar-game.md` and `chiflon-game-idea.md` are written; the second has 11 questions for Felipe.
+
+Task `bo9tf61mg` runs `tools/game_mode/game_mode.ps1`; see "While Felipe plays" in `CLAUDE.md`.
+
+Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided.
 
 ## Then, in order
 
@@ -24,7 +28,7 @@ Also decided: start the editor before the ROADMAP order is settled, and draft th
 | Agents: game ideas | `docs/research/chiflon-game-idea.md`, `docs/research/lighthouse-game-idea.md` | Audit, then Felipe decides the open questions |
 | FINISHED, not merged: workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
 | Workflow `wpc71r89z` (wf_2ccd8479-05a) | `work/trees/ssao`, `work/trees/package` | Same |
-| Task `bletcnanh`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
+| Task `bo9tf61mg`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
 
 Felipe removed the approval prompt for agents and workflows.
 
