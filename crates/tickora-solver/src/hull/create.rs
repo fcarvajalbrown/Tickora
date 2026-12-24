@@ -4,9 +4,9 @@ use super::validate::is_valid_hull;
 use crate::constants::{MAX_HULL_EDGES, MAX_HULL_FACES, MAX_HULL_VERTICES};
 use crate::core::{NULL_INDEX, hash64_non_zero};
 use crate::math_functions::{
-    PI, Transform, VEC3_ZERO, Vec3, add, align_up8, clamp_int, compute_cos_sin, cos, cross, length,
-    make_matrix_from_quat, make_plane_from_normal_and_point, max, min, mul, mul_mv, mul_sm, mul_sv,
-    plane_separation, safe_scale, scalar_triple_product, sin, steiner, sub, sub_mm,
+    Matrix3, PI, Transform, VEC3_ZERO, Vec3, add, align_up8, clamp_int, compute_cos_sin, cos,
+    cross, length, make_matrix_from_quat, make_plane_from_normal_and_point, max, min, mul, mul_mv,
+    mul_sv, plane_separation, safe_scale, scalar_triple_product, sin, steiner, sub, sub_mm,
 };
 use crate::real::Real;
 
@@ -24,6 +24,14 @@ fn update_hull_bounds(hull: &mut HullData) {
         bounds.upper_bound = max(bounds.upper_bound, p);
     }
     hull.aabb = bounds;
+}
+
+fn divide(v: Vec3, divisor: Real) -> Vec3 {
+    Vec3 {
+        x: v.x / divisor,
+        y: v.y / divisor,
+        z: v.z / divisor,
+    }
 }
 
 fn update_hull_bulk_properties(hull: &mut HullData) -> bool {
@@ -87,10 +95,8 @@ fn update_hull_bulk_properties(hull: &mut HullData) -> bool {
         }
     }
 
-    debug_assert!(volume > fix!(0.0));
-
     let local_center = if volume > fix!(0.0) {
-        mul_sv(fix!(0.25) / volume, center)
+        divide(mul_sv(fix!(0.25), center), volume)
     } else {
         VEC3_ZERO
     };
@@ -100,11 +106,8 @@ fn update_hull_bulk_properties(hull: &mut HullData) -> bool {
     for face_index in 0..face_count {
         let plane = planes[face_index];
         let distance = plane_separation(plane, center);
-        debug_assert!(distance < fix!(0.0));
         radius = crate::math_functions::min_float(radius, -distance);
     }
-
-    debug_assert!(fix!(0.0) < radius && radius < Real::MAX);
 
     let mut inertia = crate::math_functions::MAT3_ZERO;
     inertia.cx.x = yy + zz;
@@ -118,8 +121,12 @@ fn update_hull_bulk_properties(hull: &mut HullData) -> bool {
     inertia.cz.z = xx + yy;
 
     let mass = volume / fix!(6.0);
-    let mut central_inertia = mul_sm(fix!(1.0) / fix!(120.0), inertia);
-    central_inertia = sub_mm(central_inertia, steiner(mass, local_center));
+    let scaled_inertia = Matrix3 {
+        cx: divide(inertia.cx, fix!(120.0)),
+        cy: divide(inertia.cy, fix!(120.0)),
+        cz: divide(inertia.cz, fix!(120.0)),
+    };
+    let central_inertia = sub_mm(scaled_inertia, steiner(mass, local_center));
 
     hull.center = center;
     hull.central_inertia = central_inertia;
@@ -294,6 +301,12 @@ pub fn clone_hull(hull: &HullData) -> Option<HullData> {
     Some(hull.clone())
 }
 
+fn is_reflected(scale: Vec3) -> bool {
+    let factors = [scale.x, scale.y, scale.z];
+    let negative = factors.iter().filter(|&&factor| factor < fix!(0.0));
+    negative.count() % 2 == 1 && factors.iter().all(|&factor| factor != fix!(0.0))
+}
+
 pub fn clone_and_transform_hull(
     original: &HullData,
     transform: Transform,
@@ -310,7 +323,7 @@ pub fn clone_and_transform_hull(
     let face_count = hull.face_count as usize;
     let vertex_count = hull.vertex_count as usize;
 
-    if safe_scale.x * safe_scale.y * safe_scale.z < fix!(0.0) {
+    if is_reflected(safe_scale) {
         for i in 0..face_count {
             let start_edge_index = hull.faces[i].edge as i32;
             let mut current_edge_index = start_edge_index;
@@ -401,7 +414,6 @@ pub fn clone_and_transform_hull(
         centroid = add(centroid, origin);
 
         let area = length(normal);
-        debug_assert!(area > fix!(0.0));
         normal = mul_sv(fix!(1.0) / area, normal);
 
         hull.planes[i] = make_plane_from_normal_and_point(normal, centroid);
@@ -521,16 +533,17 @@ fn next_complex_hull_random(state: &mut u32) -> u32 {
     *state
 }
 
-fn complex_hull_random_float(state: &mut u32) -> Real {
-    Real::from_int((next_complex_hull_random(state) & 0xffff) as i64) / fix!(65535.0) - fix!(0.5)
+fn complex_hull_random_fixed(state: &mut u32) -> Real {
+    let raw = (next_complex_hull_random(state) & 0xffff) as i64;
+    Real::from_raw(raw * 65536 / 65535 - 32768)
 }
 
 fn complex_hull_random_direction(state: &mut u32) -> Vec3 {
     let mut point;
     loop {
-        let x = complex_hull_random_float(state);
-        let y = complex_hull_random_float(state);
-        let z = complex_hull_random_float(state);
+        let x = complex_hull_random_fixed(state);
+        let y = complex_hull_random_fixed(state);
+        let z = complex_hull_random_fixed(state);
         point = Vec3 { x, y, z };
         let length_squared = crate::math_functions::dot(point, point);
         if length_squared <= fix!(0.25) {
@@ -542,10 +555,14 @@ fn complex_hull_random_direction(state: &mut u32) -> Vec3 {
 }
 
 pub fn create_complex_hull(radius: Real) -> Option<HullData> {
+    create_complex_hull_seeded(radius, 42)
+}
+
+pub fn create_complex_hull_seeded(radius: Real, seed: u32) -> Option<HullData> {
     const POINT_COUNT: usize = 32;
 
     let mut points = [VEC3_ZERO; POINT_COUNT];
-    let mut state: u32 = 42;
+    let mut state = seed;
     for point in points.iter_mut() {
         *point = mul_sv(radius, complex_hull_random_direction(&mut state));
     }

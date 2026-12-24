@@ -3,10 +3,10 @@ use super::simplex::{
 };
 use super::types::{DistanceInput, DistanceOutput, ShapeProxy, Simplex, SimplexCache};
 use crate::math_functions::{
-    VEC3_ZERO, Vec3, add, blend2, blend3, cross, distance, dot, is_normalized,
+    VEC3_ZERO, Vec3, add, blend2, blend3, cross, distance, dot, dot_raw, is_normalized,
     make_matrix_from_quat, max_float, mul_mv, mul_sv, neg, normalize, sub, transpose,
 };
-use crate::real::Real;
+use crate::real::{FRACTION_BITS, Real};
 
 const MAX_SIMPLEX_VERTICES: i32 = 4;
 const MAX_GJK_ITERATIONS: i32 = 32;
@@ -47,6 +47,15 @@ pub fn get_point_support(points: &[Vec3], axis: Vec3) -> i32 {
     }
 
     max_index
+}
+
+fn has_doubled_points(simplex: &Simplex) -> bool {
+    let vertices = &simplex.vertices[..simplex.count as usize];
+    vertices.iter().enumerate().any(|(index, vertex)| {
+        vertices[index + 1..]
+            .iter()
+            .any(|other| other.w == vertex.w)
+    })
 }
 
 pub fn shape_distance(
@@ -96,6 +105,10 @@ pub fn shape_distance(
         }
     }
 
+    if has_doubled_points(&simplex) {
+        simplex.count = 0;
+    }
+
     if simplex.count == 0 {
         let vertex1 = proxy_a.points[0];
         let vertex2 = add(mul_mv(m, proxy_b.points[0]), xf.p);
@@ -121,7 +134,7 @@ pub fn shape_distance(
 
     let mut distance_output = DistanceOutput::default();
 
-    let mut distance_sq = Real::MAX;
+    let mut distance_sq_raw = (Real::MAX.raw() as i128) << FRACTION_BITS;
 
     let mut normal = VEC3_ZERO;
 
@@ -142,7 +155,13 @@ pub fn shape_distance(
         };
 
         if !solved {
-            debug_assert!(backup.count != 0);
+            if backup.count == 0 {
+                simplex.count = 1;
+                simplex.vertices[0].a = fix!(1.0);
+                iteration += 1;
+                continue;
+            }
+
             simplex = backup;
             break;
         }
@@ -167,7 +186,7 @@ pub fn shape_distance(
             return distance_output;
         }
 
-        let old_distance_sq = distance_sq;
+        let old_distance_sq_raw = distance_sq_raw;
 
         let closest_point = match simplex.count {
             1 => simplex.vertices[0].w,
@@ -205,9 +224,9 @@ pub fn shape_distance(
             }
         };
 
-        distance_sq = dot(closest_point, closest_point);
+        distance_sq_raw = dot_raw(closest_point, closest_point);
 
-        if distance_sq >= old_distance_sq {
+        if distance_sq_raw >= old_distance_sq_raw {
             debug_assert!(backup.count != 0);
             simplex = backup;
             break;

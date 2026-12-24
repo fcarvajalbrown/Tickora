@@ -1,6 +1,6 @@
 use super::types::{
     CONCAVE_EDGE1, CONCAVE_EDGE2, CONCAVE_EDGE3, INVERSE_CONCAVE_EDGE1, INVERSE_CONCAVE_EDGE2,
-    INVERSE_CONCAVE_EDGE3, MESH_STACK_SIZE, Mesh,
+    INVERSE_CONCAVE_EDGE3, MESH_STACK_SIZE, Mesh, is_scale_counter_clockwise, is_scale_reflected,
 };
 use crate::constants::linear_slop;
 use crate::distance::{
@@ -130,7 +130,7 @@ pub fn get_mesh_triangle(mesh: &Mesh<'_>, triangle_index: i32) -> Triangle {
     };
     result.vertices[0] = mul(scale, vertices[triangle.index1 as usize]);
 
-    if scale.x * scale.y * scale.z < fix!(0.0) {
+    if is_scale_reflected(scale) {
         result.vertices[1] = mul(scale, vertices[triangle.index3 as usize]);
         result.vertices[2] = mul(scale, vertices[triangle.index2 as usize]);
         result.i2 = triangle.index3;
@@ -186,7 +186,7 @@ pub fn collide_mover_and_mesh(
     let bounds_max = add(max(mover.center1, mover.center2), r);
 
     let mesh_scale = shape.scale;
-    let ccw = mesh_scale.x * mesh_scale.y * mesh_scale.z > fix!(0.0);
+    let ccw = is_scale_counter_clockwise(mesh_scale);
     let inv_scale = Vec3 {
         x: fix!(1.0) / mesh_scale.x,
         y: fix!(1.0) / mesh_scale.y,
@@ -307,7 +307,7 @@ where
     F: FnMut(Vec3, Vec3, Vec3, i32) -> bool,
 {
     let mesh_scale = mesh.scale;
-    let ccw = mesh_scale.x * mesh_scale.y * mesh_scale.z > fix!(0.0);
+    let ccw = is_scale_counter_clockwise(mesh_scale);
 
     let inv_scale = Vec3 {
         x: fix!(1.0) / mesh_scale.x,

@@ -1,3 +1,4 @@
+use super::quadratic::Quadratic;
 use super::types::{Capsule, MassData, PlaneResult, RayCastInput, ShapeCastInput, Sphere};
 use crate::constants::{linear_slop, overlap_slop};
 use crate::distance::{
@@ -5,9 +6,9 @@ use crate::distance::{
     shape_cast, shape_distance,
 };
 use crate::math_functions::{
-    Aabb, Plane, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_Y, Vec3, add, get_length_and_normalize,
-    inv_mul_transforms, length_squared, make_diagonal_matrix, max, min, mul_add, normalize, perp,
-    point_to_segment_distance, sub, transform_point,
+    Aabb, Plane, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_Y, Vec3, add, clamp_float, dot, dot_raw,
+    get_length_and_normalize, inv_mul_transforms, make_diagonal_matrix, max, min, mul_add,
+    normalize, perp, point_to_segment_distance, sub, transform_point,
 };
 use crate::real::Real;
 
@@ -76,50 +77,41 @@ pub fn ray_cast_sphere(shape: &Sphere, input: &RayCastInput) -> CastOutput {
     let s = sub(input.origin, p);
 
     let r = shape.radius;
-    let rr = r * r;
 
-    let mut length = fix!(0.0);
-    let d = get_length_and_normalize(&mut length, input.translation);
-    if length == fix!(0.0) {
-        if length_squared(s) < rr {
-            output.point = input.origin;
-            output.hit = true;
-        }
+    let dr = input.translation;
+    let quadratic = Quadratic {
+        square: dot_raw(dr, dr),
+        half_linear: dot_raw(s, dr),
+        constant: dot_raw(s, s) - r.raw() as i128 * r.raw() as i128,
+    };
 
+    if quadratic.constant < 0 {
+        output.point = input.origin;
+        output.hit = true;
         return output;
     }
 
-    let t = -crate::math_functions::dot(s, d);
-
-    let c = mul_add(s, t, d);
-
-    let cc = crate::math_functions::dot(c, c);
-
-    if cc > rr {
+    if quadratic.square == 0 || quadratic.half_linear >= 0 {
         return output;
     }
 
-    let h = (rr - cc).sqrt();
+    let Some(fraction_q32) = quadratic.fit_discriminant().near_root_q32() else {
+        return output;
+    };
 
-    let fraction = t - h;
-
-    if fraction < fix!(0.0) || input.max_fraction * length < fraction {
-        if length_squared(s) < rr {
-            output.point = input.origin;
-            output.hit = true;
-        }
-
+    if fraction_q32 > (input.max_fraction.raw() as i128) << 16 {
         return output;
     }
 
-    let hit_point = mul_add(s, fraction, d);
+    let fraction = clamp_float(
+        Real::from_raw(((fraction_q32 + (1 << 15)) >> 16) as i64),
+        fix!(0.0),
+        input.max_fraction,
+    );
 
-    output.fraction = fraction / length;
+    let hit_point = mul_add(s, fraction, dr);
 
-    if output.fraction > input.max_fraction {
-        output.fraction = input.max_fraction;
-    }
-
+    output.fraction = fraction;
     output.normal = normalize(hit_point);
     output.point = mul_add(p, shape.radius, output.normal);
     output.hit = true;
@@ -135,11 +127,11 @@ pub fn ray_cast_hollow_sphere(sphere: &Sphere, input: &RayCastInput) -> CastOutp
     let s = sub(input.origin, p);
     let d = normalize(input.translation);
 
-    let t = -crate::math_functions::dot(s, d);
+    let t = -dot(s, d);
 
     let c = mul_add(s, t, d);
 
-    let cc = crate::math_functions::dot(c, c);
+    let cc = dot(c, c);
     let r = sphere.radius;
     let rr = r * r;
 

@@ -1,11 +1,11 @@
 use super::builder_pool::*;
 use crate::core::NULL_INDEX;
 use crate::math_functions::{
-    Aabb, BOUNDS3_EMPTY, SQRT3, VEC3_ZERO, Vec3, abs, abs_float, add, cross, dot,
+    Aabb, BOUNDS3_EMPTY, SQRT3, VEC3_ZERO, Vec3, abs, abs_float, add, cross, dot_raw,
     make_plane_from_points, max, max_element_index, max_float, min_float, mul_sv, plane_separation,
     scalar_triple_product, sub,
 };
-use crate::real::Real;
+use crate::real::{FRACTION_BITS, Real};
 
 const AXIS_X: usize = 0;
 const AXIS_Y: usize = 1;
@@ -82,11 +82,14 @@ fn find_farthest_point_from_line(
     let a = vertices[index1 as usize];
     let b = vertices[index2 as usize];
     let ab = sub(b, a);
-    let ab_length_sqr = dot(ab, ab);
-    debug_assert!(ab_length_sqr > fix!(0.0));
+    let ab_length_sqr = dot_raw(ab, ab);
+    if ab_length_sqr == 0 {
+        return NULL_INDEX;
+    }
 
-    let inv_ab_length_sqr = fix!(1.0) / ab_length_sqr;
-    let mut max_distance_sqr = fix!(4.0) * tolerance * tolerance;
+    let threshold = fix!(4.0) * tolerance * tolerance;
+    let scaled_threshold = (threshold.raw() as i128).wrapping_mul(ab_length_sqr);
+    let mut max_cross_sqr = 0;
     let mut max_index = NULL_INDEX;
 
     for (i, &p) in vertices.iter().enumerate() {
@@ -96,9 +99,9 @@ fn find_farthest_point_from_line(
         }
         let ap = sub(p, a);
         let c = cross(ap, ab);
-        let distance_sqr = dot(c, c) * inv_ab_length_sqr;
-        if distance_sqr > max_distance_sqr {
-            max_distance_sqr = distance_sqr;
+        let cross_sqr = dot_raw(c, c);
+        if cross_sqr << FRACTION_BITS > scaled_threshold && cross_sqr > max_cross_sqr {
+            max_cross_sqr = cross_sqr;
             max_index = i;
         }
     }

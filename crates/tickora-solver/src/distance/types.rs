@@ -1,5 +1,4 @@
 use crate::constants::MAX_SHAPE_CAST_POINTS;
-use crate::core::NULL_INDEX;
 use crate::math_functions::{QUAT_IDENTITY, Quat, Transform, VEC3_ZERO, Vec3};
 use crate::real::Real;
 
@@ -91,7 +90,7 @@ impl Default for CastOutput {
             point: VEC3_ZERO,
             fraction: fix!(0.0),
             iterations: 0,
-            triangle_index: NULL_INDEX,
+            triangle_index: 0,
             child_index: 0,
             material_index: 0,
             hit: false,

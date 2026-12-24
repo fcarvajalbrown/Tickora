@@ -356,8 +356,8 @@
   {
     "name": "lower half: hull support vertex is the nearest",
     "file": "src/hull/validate.rs",
-    "old": "let d = dot(direction, point);",
-    "new": "let d = -dot(direction, point);"
+    "old": "let exact_dot = dot_raw(direction, vector);",
+    "new": "let exact_dot = -dot_raw(direction, vector);"
   },
   {
     "name": "upper half: warm start skips convex contacts",
@@ -556,5 +556,317 @@
     "file": "src/joint/motor.rs",
     "old": "impulse_over_cap3(joint.linear_velocity_impulse, max_impulse)",
     "new": "crate::math_functions::length_squared(joint.linear_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "step 7: doubled points are kept",
+    "file": "src/distance/gjk.rs",
+    "old": "if has_doubled_points(&simplex) {",
+    "new": "if has_doubled_points(&simplex) && simplex.count == 1 {"
+  },
+  {
+    "name": "step 7: progress is rounded",
+    "file": "src/distance/gjk.rs",
+    "old": "distance_sq_raw = dot_raw(closest_point, closest_point);",
+    "new": "distance_sq_raw = (dot_raw(closest_point, closest_point) + 32768) >> 16 << 16;"
+  },
+  {
+    "name": "step 7: edge weights use a rounded reciprocal",
+    "file": "src/distance/simplex.rs",
+    "old": "    vs[1].a = Real::from_raw((((v.raw() as u128) << FRACTION_BITS) / sum) as i64);",
+    "new": "    vs[1].a = Real::ONE / Real::from_raw(sum as i64) * v;"
+  },
+  {
+    "name": "step 7: edge weights do not add up to one",
+    "file": "src/distance/simplex.rs",
+    "old": "    vs[0].a = Real::ONE - vs[1].a;",
+    "new": "    vs[0].a = u / divisor;"
+  },
+  {
+    "name": "step 7: almost touching counts as overlap",
+    "file": "src/distance/cast.rs",
+    "old": "} else if input.can_encroach && distance_output.distance > fix!(0.0) {",
+    "new": "} else if input.can_encroach && distance_output.distance > fix!(1.0) {"
+  },
+  {
+    "name": "step 7: the whole gap may be used up",
+    "file": "src/distance/cast.rs",
+    "old": "let retained = fix!(0.5) * linear_slop;",
+    "new": "let retained = fix!(0.0) * linear_slop;"
+  },
+  {
+    "name": "step 7: a small approach closes the gap",
+    "file": "src/distance/cast.rs",
+    "old": "if approach <= max_float(needed, fix!(0.0)) {",
+    "new": "if approach < fix!(0.0) {"
+  },
+  {
+    "name": "step 7: closing the gap ignores the limit",
+    "file": "src/distance/cast.rs",
+    "old": "if fraction >= input.max_fraction {",
+    "new": "if fraction >= fix!(1.0) {"
+  },
+  {
+    "name": "step 7: a cast hits triangle zero",
+    "file": "src/distance/cast.rs",
+    "old": "triangle_index: NULL_INDEX,",
+    "new": "triangle_index: 0,"
+  },
+  {
+    "name": "step 7: a ball ray hits a triangle",
+    "file": "src/distance/types.rs",
+    "old": "            triangle_index: 0,",
+    "new": "            triangle_index: -1,"
+  },
+  {
+    "name": "step 7: a ball ray starts inside but goes on",
+    "file": "src/geometry/sphere.rs",
+    "old": "    if quadratic.constant < 0 {",
+    "new": "    if quadratic.constant < 0 && quadratic.square == 0 {"
+  },
+  {
+    "name": "step 7: a ball ray hits past its end",
+    "file": "src/geometry/sphere.rs",
+    "old": "    if fraction_q32 > (input.max_fraction.raw() as i128) << 16 {",
+    "new": "    if fraction_q32 > (input.max_fraction.raw() as i128) << 20 {"
+  },
+  {
+    "name": "step 7: the quadratic is not scaled down",
+    "file": "src/geometry/quadratic.rs",
+    "old": "while self.square >= LIMIT || -self.half_linear >= LIMIT || self.constant >= LIMIT {",
+    "new": "while self.square < 0 {"
+  },
+  {
+    "name": "step 7: far capsule rays start from afar",
+    "file": "src/geometry/capsule.rs",
+    "old": "    if length(sub(input.origin, mid)) > far_threshold {",
+    "new": "    if length(sub(input.origin, mid)) > Real::MAX {"
+  },
+  {
+    "name": "step 7: far capsule fractions are not mapped back",
+    "file": "src/geometry/capsule.rs",
+    "old": "                t0 + near_output.fraction * remaining,",
+    "new": "                near_output.fraction,"
+  },
+  {
+    "name": "step 7: the capsule axis uses a reciprocal",
+    "file": "src/geometry/capsule.rs",
+    "old": "    let axis = normalize(d);",
+    "new": "    let axis = mul_sv(fix!(1.0) / length, d);"
+  },
+  {
+    "name": "step 7: a short capsule keeps its frame",
+    "file": "src/geometry/capsule.rs",
+    "old": "    if cylinder_height > Real::ZERO {",
+    "new": "    if cylinder_height * cylinder_height > Real::ZERO {"
+  },
+  {
+    "name": "step 8: the support search rounds its products",
+    "file": "src/hull/validate.rs",
+    "old": "let exact_dot = dot_raw(direction, vector);",
+    "new": "let exact_dot = dot_raw(direction, vector) >> 16;"
+  },
+  {
+    "name": "step 8: the first triangle uses rounded squares",
+    "file": "src/hull/builder_init.rs",
+    "old": "let cross_sqr = dot_raw(c, c);",
+    "new": "let cross_sqr = (dot_raw(c, c) >> 16) << 16;"
+  },
+  {
+    "name": "step 8: the centre uses a reciprocal",
+    "file": "src/hull/create.rs",
+    "old": "divide(mul_sv(fix!(0.25), center), volume)",
+    "new": "mul_sv(fix!(0.25) / volume, center)"
+  },
+  {
+    "name": "step 8: the inertia uses a reciprocal",
+    "file": "src/hull/create.rs",
+    "old": "cx: divide(inertia.cx, fix!(120.0)),",
+    "new": "cx: mul_sv(fix!(1.0) / fix!(120.0), inertia.cx),"
+  },
+  {
+    "name": "step 8: a mirrored copy is found by the product",
+    "file": "src/hull/create.rs",
+    "old": "if is_reflected(safe_scale) {",
+    "new": "if safe_scale.x * safe_scale.y * safe_scale.z < fix!(0.0) {"
+  },
+  {
+    "name": "step 8: random points are rounded to the nearest step",
+    "file": "src/hull/create.rs",
+    "old": "raw * 65536 / 65535 - 32768",
+    "new": "(raw * 65536 + 32767) / 65535 - 32768"
+  },
+  {
+    "name": "step 8: a horizon of two edges is accepted",
+    "file": "src/hull/builder_ops.rs",
+    "old": "self.holds(self.horizon_count >= 3)",
+    "new": "self.holds(self.horizon_count >= 0)"
+  },
+  {
+    "name": "step 8: a failed merge is tried for ever",
+    "file": "src/hull/builder_ops.rs",
+    "old": "while !self.failed && self.merge_concave(face) {}",
+    "new": "while self.merge_concave(face) {}"
+  },
+  {
+    "name": "step 8: outline areas are rounded",
+    "file": "src/hull/hull2d.rs",
+    "old": "    side(a.x, b.x) * side(a.y, c.y) - side(a.y, b.y) * side(a.x, c.x)",
+    "new": "    (side(a.x, b.x) * side(a.y, c.y) - side(a.y, b.y) * side(a.x, c.x)) >> 16"
+  },
+  {
+    "name": "step 8: the weld distance rounds to zero",
+    "file": "src/hull/hull2d.rs",
+    "old": "let tol_sqr = tolerance * tolerance;",
+    "new": "let tol_sqr = ((tolerance * tolerance) >> 16) << 16;"
+  },
+  {
+    "name": "step 8: the slop area rounds to zero",
+    "file": "src/hull/hull2d.rs",
+    "old": "let area_tol = linear_slop * linear_slop / 4;",
+    "new": "let area_tol = (linear_slop * linear_slop / 4) >> 16;"
+  },
+  {
+    "name": "step 8: outermost points may be dropped",
+    "file": "src/hull/hull2d.rs",
+    "old": "if target >= 4 && extrema.contains(i as usize) {",
+    "new": "if target > 4 && extrema.contains(i as usize) {"
+  },
+  {
+    "name": "step 8: four points are simplified further",
+    "file": "src/hull/hull2d.rs",
+    "old": "if target >= 4 && count2 <= 4 {",
+    "new": "if target > 4 && count2 <= 4 {"
+  },
+  {
+    "name": "step 8: a flat box has no thickness",
+    "file": "src/hull/box_hull.rs",
+    "old": "let min_h = fix!(0.2) * linear_slop();",
+    "new": "let min_h = fix!(0.0) * linear_slop();"
+  },
+  {
+    "name": "step 8: a ray along a face ignores its distance",
+    "file": "src/hull/queries.rs",
+    "old": "            if distance < fix!(0.0) {",
+    "new": "            if distance < fix!(-1000.0) {"
+  },
+  {
+    "name": "step 14: triangles without area are kept",
+    "file": "src/mesh/bvh.rs",
+    "old": ".max(Real::from_raw(1));",
+    "new": ".max(Real::from_raw(0));"
+  },
+  {
+    "name": "step 14: the report skips its last place",
+    "file": "src/mesh/bvh.rs",
+    "old": "slots.get_mut(degenerate_count as usize)",
+    "new": "slots.get_mut(degenerate_count as usize + 1)"
+  },
+  {
+    "name": "step 14: welding stops short of its tolerance",
+    "file": "src/mesh/bvh.rs",
+    "old": "if (vertex.x - other.x).abs() <= tolerance",
+    "new": "if (vertex.x - other.x).abs() < tolerance"
+  },
+  {
+    "name": "step 14: welding looks in one cell only",
+    "file": "src/mesh/bvh.rs",
+    "old": "for dx in -1..=1 {",
+    "new": "for dx in 0..=0 {"
+  },
+  {
+    "name": "step 14: clockwise input is not turned",
+    "file": "src/mesh/bvh.rs",
+    "old": "if clock_wise {",
+    "new": "if false && clock_wise {"
+  },
+  {
+    "name": "step 14: materials stay behind when the tree is built",
+    "file": "src/mesh/bvh.rs",
+    "old": "material_indices[index] = mats[ti as usize];",
+    "new": "material_indices[index] = mats[index];"
+  },
+  {
+    "name": "step 14: a scale of three small parts is clockwise",
+    "file": "src/mesh/types.rs",
+    "old": "factors.iter().all(|&factor| factor != fix!(0.0)) && !is_scale_reflected(scale)",
+    "new": "scale.x * scale.y * scale.z > fix!(0.0)"
+  },
+  {
+    "name": "step 14: a small mirror is not seen",
+    "file": "src/mesh/types.rs",
+    "old": "    negative.count() % 2 == 1 && factors.iter().all(|&factor| factor != fix!(0.0))",
+    "new": "    negative.count() < 4 && scale.x * scale.y * scale.z < fix!(0.0)"
+  },
+  {
+    "name": "step 14: a scale of zero is mirrored",
+    "file": "src/mesh/types.rs",
+    "old": "negative.count() % 2 == 1 && factors.iter().all(|&factor| factor != fix!(0.0))",
+    "new": "negative.count() % 2 == 1"
+  },
+  {
+    "name": "step 14: mirrored edges keep their marks",
+    "file": "src/mesh/query.rs",
+    "old": "if (triangle_flags as i32) & INVERSE_CONCAVE_EDGE2 != 0 {",
+    "new": "if (triangle_flags as i32) & CONCAVE_EDGE2 != 0 {"
+  },
+  {
+    "name": "step 14: casts hit from behind",
+    "file": "src/mesh/cast.rs",
+    "old": "if signed_volume < fix!(0.0) {",
+    "new": "if signed_volume < fix!(-1000.0) {"
+  },
+  {
+    "name": "step 14: a mover is pushed from behind",
+    "file": "src/mesh/query.rs",
+    "old": "if signed_volume < fix!(0.0) {",
+    "new": "if signed_volume < fix!(-1000.0) {"
+  },
+  {
+    "name": "step 14: folds are flat up to eight degrees",
+    "file": "src/mesh/create.rs",
+    "old": "fix!(0.9962)",
+    "new": "fix!(0.99)"
+  },
+  {
+    "name": "step 14: solid and hollow folds are swapped",
+    "file": "src/mesh/create.rs",
+    "old": "if signed_vol > fix!(0.0) ||",
+    "new": "if signed_vol < fix!(0.0) ||"
+  },
+  {
+    "name": "step 14: an edge of three triangles is marked",
+    "file": "src/mesh/create.rs",
+    "old": "if edge.triangle_count != 2 {",
+    "new": "if edge.triangle_count < 2 {"
+  },
+  {
+    "name": "step 14: a node may stick out of its parent",
+    "file": "src/mesh/create.rs",
+    "old": ".is_some_and(|child| aabb_contains(node.aabb(), child.aabb()));",
+    "new": ".is_some();"
+  },
+  {
+    "name": "step 14: a corner that does not exist is accepted",
+    "file": "src/mesh/create.rs",
+    "old": "(0..vertex_count).contains(index)",
+    "new": "(0..=vertex_count).contains(index)"
+  },
+  {
+    "name": "step 14: a cast box is not widened by the scale",
+    "file": "src/mesh/cast.rs",
+    "old": "let inv_scaled_shape_extent = mul(abs_inv_scale, shape_extent);",
+    "new": "let inv_scaled_shape_extent = shape_extent;"
+  },
+  {
+    "name": "step 14: the mesh box ignores a mirror",
+    "file": "src/mesh/cast.rs",
+    "old": "lower_bound: min(scaled_lower, scaled_upper),",
+    "new": "lower_bound: scaled_lower,"
+  },
+  {
+    "name": "step 14: overlaps reach half a millimetre too far",
+    "file": "src/mesh/query.rs",
+    "old": "fix!(0.1) * linear_slop();",
+    "new": "fix!(0.2) * linear_slop();"
   }
 ]

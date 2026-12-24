@@ -1,5 +1,6 @@
 use crate::constants::linear_slop;
-use crate::math_functions::{Vec2, distance_squared2};
+use crate::core::NULL_INDEX;
+use crate::math_functions::{Vec2, Vec3, dot_raw, sub2};
 use crate::real::Real;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -10,8 +11,43 @@ pub struct Point2D {
 }
 
 #[inline]
-fn cross_2d(a: Vec2, b: Vec2, c: Vec2) -> Real {
-    (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
+fn cross_2d(a: Vec2, b: Vec2, c: Vec2) -> i128 {
+    let side = |from: Real, to: Real| to.raw() as i128 - from.raw() as i128;
+    side(a.x, b.x) * side(a.y, c.y) - side(a.y, b.y) * side(a.x, c.x)
+}
+
+#[derive(Default)]
+struct HullExtrema2D {
+    min_x: usize,
+    max_x: usize,
+    min_y: usize,
+    max_y: usize,
+}
+
+impl HullExtrema2D {
+    fn contains(&self, index: usize) -> bool {
+        [self.min_x, self.max_x, self.min_y, self.max_y].contains(&index)
+    }
+}
+
+fn find_hull_extrema_2d(hull: &[Point2D]) -> HullExtrema2D {
+    debug_assert!(!hull.is_empty());
+    let mut extrema = HullExtrema2D::default();
+    for (index, point) in hull.iter().enumerate().skip(1) {
+        if point.p.x < hull[extrema.min_x].p.x {
+            extrema.min_x = index;
+        }
+        if point.p.x > hull[extrema.max_x].p.x {
+            extrema.max_x = index;
+        }
+        if point.p.y < hull[extrema.min_y].p.y {
+            extrema.min_y = index;
+        }
+        if point.p.y > hull[extrema.max_y].p.y {
+            extrema.max_y = index;
+        }
+    }
+    extrema
 }
 
 pub fn simplify_hull_2d(hull: &mut [Point2D], count1: i32, target: i32) -> i32 {
@@ -21,13 +57,18 @@ pub fn simplify_hull_2d(hull: &mut [Point2D], count1: i32, target: i32) -> i32 {
         return count1;
     }
 
-    let linear_slop = linear_slop();
-    let area_tol = fix!(0.25) * linear_slop * linear_slop;
+    let linear_slop = linear_slop().raw() as i128;
+    let area_tol = linear_slop * linear_slop / 4;
     let mut count2 = count1;
 
     loop {
-        let mut min_area = Real::MAX;
-        let mut min_index = 0;
+        if target >= 4 && count2 <= 4 {
+            break;
+        }
+
+        let extrema = find_hull_extrema_2d(&hull[..count2 as usize]);
+        let mut min_area = 0;
+        let mut min_index = NULL_INDEX;
 
         for i in 0..count2 {
             let prev = (i + count2 - 1) % count2;
@@ -37,15 +78,18 @@ pub fn simplify_hull_2d(hull: &mut [Point2D], count1: i32, target: i32) -> i32 {
                 hull[i as usize].p,
                 hull[next as usize].p,
             );
-            debug_assert!(area >= -Real::EPSILON);
+            debug_assert!(area >= -(Real::ONE.raw() as i128));
+            if target >= 4 && extrema.contains(i as usize) {
+                continue;
+            }
 
-            if area + area_tol < min_area {
+            if min_index == NULL_INDEX || area + area_tol < min_area {
                 min_area = area;
                 min_index = i;
             }
         }
 
-        if count2 <= 3 || (min_area > area_tol && count2 <= target) {
+        if min_index == NULL_INDEX || count2 <= 3 || (min_area > area_tol && count2 <= target) {
             break;
         }
 
@@ -81,13 +125,15 @@ fn weld_2d(pts: &mut [Point2D], count1: i32) -> i32 {
         return count1;
     }
 
-    let linear_slop = fix!(0.25) * linear_slop();
-    let tol_sqr = linear_slop * linear_slop;
+    let tolerance = (fix!(0.25) * linear_slop()).raw() as i128;
+    let tol_sqr = tolerance * tolerance;
 
     let mut count2 = 1;
     let mut base_index = 0;
     for i in 1..count1 {
-        let distance_sqr = distance_squared2(pts[i as usize].p, pts[base_index as usize].p);
+        let delta = sub2(pts[i as usize].p, pts[base_index as usize].p);
+        let delta = Vec3::new(delta.x, delta.y, fix!(0.0));
+        let distance_sqr = dot_raw(delta, delta);
         if distance_sqr < tol_sqr {
             if pts[i as usize].original_index < pts[base_index as usize].original_index {
                 pts[base_index as usize] = pts[i as usize];
@@ -137,7 +183,7 @@ pub fn hull_2d(pts: &mut [Point2D], count: i32, hull: &mut [Point2D]) -> i32 {
                 hull[(count2 - 1) as usize].p,
                 pts[i as usize].p,
             );
-            if area > fix!(0.0) {
+            if area > 0 {
                 break;
             }
 
@@ -159,7 +205,7 @@ pub fn hull_2d(pts: &mut [Point2D], count: i32, hull: &mut [Point2D]) -> i32 {
                 hull[(count2 - 1) as usize].p,
                 pts[i as usize].p,
             );
-            if area > fix!(0.0) {
+            if area > 0 {
                 break;
             }
 

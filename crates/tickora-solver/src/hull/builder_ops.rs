@@ -29,12 +29,14 @@ fn is_edge_concave(b: &HullBuilder, edge: i32, tolerance: Real) -> bool {
     distance > tolerance
 }
 
-fn vertex_count_of_face(b: &HullBuilder, face: i32) -> i32 {
+fn vertex_count_of_face(b: &mut HullBuilder, face: i32) -> i32 {
     let mut count = 0;
     let start = b.faces[face as usize].edge;
     let mut edge = start;
     loop {
-        count += 1;
+        if !b.holds(edge != NULL_INDEX) || b.walked_too_far(&mut count) {
+            return 0;
+        }
         edge = b.edges[edge as usize].next;
         if edge == start {
             break;
@@ -54,8 +56,13 @@ fn newell_plane(b: &mut HullBuilder, face: i32) {
 
     let mut edge = start;
     loop {
+        if !b.holds(edge != NULL_INDEX) {
+            return;
+        }
         let twin = b.edges[edge as usize].twin;
-        debug_assert!(b.edges[twin as usize].twin == edge);
+        if !b.holds(twin != NULL_INDEX && b.edges[twin as usize].twin == edge) {
+            return;
+        }
 
         let v1 = sub(
             b.vertices[b.edges[edge as usize].origin as usize].position,
@@ -66,7 +73,9 @@ fn newell_plane(b: &mut HullBuilder, face: i32) {
             origin,
         );
 
-        count += 1;
+        if b.walked_too_far(&mut count) {
+            return;
+        }
         centroid = add(centroid, v1);
         normal.x += (v1.y - v2.y) * (v1.z + v2.z);
         normal.y += (v1.z - v2.z) * (v1.x + v2.x);
@@ -83,7 +92,6 @@ fn newell_plane(b: &mut HullBuilder, face: i32) {
     centroid = add(centroid, origin);
 
     let len = length(normal);
-    debug_assert!(len > fix!(0.0));
     normal = mul_sv(fix!(1.0) / len, normal);
 
     b.faces[face as usize].centroid = centroid;
@@ -222,6 +230,9 @@ impl HullBuilder {
             let origin = self.edges[edge as usize].origin;
             let twin_origin = self.edges[self.edges[edge as usize].twin as usize].origin;
             let face = self.new_face(apex, origin, twin_origin);
+            if self.failed {
+                return;
+            }
             debug_assert!(self.cone_count < self.cone.len() as i32);
             self.cone[self.cone_count as usize] = face;
             self.cone_count += 1;
@@ -247,8 +258,9 @@ impl HullBuilder {
     }
 
     fn connect_edges(&mut self, prev: i32, next: i32) {
-        debug_assert!(prev != next);
-        debug_assert!(self.edges[prev as usize].face == self.edges[next as usize].face);
+        if !self.holds(prev != next && self.are_on_one_face(prev, next)) {
+            return;
+        }
 
         let prev_twin_face = self.edges[self.edges[prev as usize].twin as usize].face;
         let next_twin_face = self.edges[self.edges[next as usize].twin as usize].face;
@@ -259,7 +271,11 @@ impl HullBuilder {
             }
 
             let twin;
-            if vertex_count_of_face(self, prev_twin_face) == 3 {
+            let opposing_count = vertex_count_of_face(self, prev_twin_face);
+            if self.failed {
+                return;
+            }
+            if opposing_count == 3 {
                 let dead_edge0 = self.edges[prev as usize].twin;
                 let dead_edge1 = self.edges[next as usize].twin;
                 let dead_edge2 = self.edges[dead_edge1 as usize].prev;
@@ -358,6 +374,24 @@ impl HullBuilder {
         }
     }
 
+    fn are_twins(&self, edge1: i32, edge2: i32) -> bool {
+        self.edges[edge1 as usize].twin == edge2 && self.edges[edge2 as usize].twin == edge1
+    }
+
+    fn are_on_one_face(&self, edge1: i32, edge2: i32) -> bool {
+        self.edges[edge1 as usize].face == self.edges[edge2 as usize].face
+    }
+
+    fn holds(&mut self, condition: bool) -> bool {
+        self.failed |= !condition;
+        condition
+    }
+
+    fn walked_too_far(&mut self, steps: &mut i32) -> bool {
+        *steps += 1;
+        !self.holds(*steps <= self.edge_capacity)
+    }
+
     fn connect_faces(&mut self, edge: i32) {
         let face = self.edges[edge as usize].face;
         let twin = self.edges[edge as usize].twin;
@@ -366,26 +400,39 @@ impl HullBuilder {
         let mut edge_next = self.edges[edge as usize].next;
         let mut twin_prev = self.edges[twin as usize].prev;
         let mut twin_next = self.edges[twin as usize].next;
+        let mut steps = 0;
 
         while self.edges[self.edges[edge_prev as usize].twin as usize].face
             == self.edges[twin as usize].face
         {
-            debug_assert!(self.edges[edge_prev as usize].twin == twin_next);
-            debug_assert!(self.edges[twin_next as usize].twin == edge_prev);
+            if !self.holds(self.are_twins(edge_prev, twin_next)) {
+                return;
+            }
             edge_prev = self.edges[edge_prev as usize].prev;
             twin_next = self.edges[twin_next as usize].next;
+            if self.walked_too_far(&mut steps) {
+                return;
+            }
         }
-        debug_assert!(self.edges[edge_prev as usize].face != self.edges[twin_next as usize].face);
+        if !self.holds(!self.are_on_one_face(edge_prev, twin_next)) {
+            return;
+        }
 
         while self.edges[self.edges[edge_next as usize].twin as usize].face
             == self.edges[twin as usize].face
         {
-            debug_assert!(self.edges[edge_next as usize].twin == twin_prev);
-            debug_assert!(self.edges[twin_prev as usize].twin == edge_next);
+            if !self.holds(self.are_twins(edge_next, twin_prev)) {
+                return;
+            }
             edge_next = self.edges[edge_next as usize].next;
             twin_prev = self.edges[twin_prev as usize].prev;
+            if self.walked_too_far(&mut steps) {
+                return;
+            }
         }
-        debug_assert!(self.edges[edge_next as usize].face != self.edges[twin_prev as usize].face);
+        if !self.holds(!self.are_on_one_face(edge_next, twin_prev)) {
+            return;
+        }
 
         self.faces[face as usize].edge = edge_prev;
 
@@ -402,6 +449,9 @@ impl HullBuilder {
         while absorbed != stop {
             self.edges[absorbed as usize].face = face;
             absorbed = self.edges[absorbed as usize].next;
+            if self.walked_too_far(&mut steps) {
+                return;
+            }
         }
 
         let ep_next = self.edges[edge_prev as usize].next;
@@ -410,9 +460,18 @@ impl HullBuilder {
         self.destroy_edges(tp_next, twin_next);
 
         self.connect_edges(edge_prev, twin_next);
+        if self.failed {
+            return;
+        }
         self.connect_edges(twin_prev, edge_next);
+        if self.failed {
+            return;
+        }
 
         newell_plane(self, face);
+        if self.failed {
+            return;
+        }
         let min_outside = self.min_outside;
         recache_conflicts(self, face, min_outside);
         self.absorb_faces(face);
@@ -421,6 +480,7 @@ impl HullBuilder {
     fn merge_concave(&mut self, face: i32) -> bool {
         let start = self.faces[face as usize].edge;
         let mut edge = start;
+        let mut steps = 0;
         loop {
             let twin = self.edges[edge as usize].twin;
             if is_edge_concave(self, edge, self.min_radius)
@@ -430,6 +490,9 @@ impl HullBuilder {
                 return true;
             }
             edge = self.edges[edge as usize].next;
+            if self.walked_too_far(&mut steps) {
+                return false;
+            }
             if edge == start {
                 break;
             }
@@ -440,6 +503,7 @@ impl HullBuilder {
     fn merge_coplanar(&mut self, face: i32) -> bool {
         let start = self.faces[face as usize].edge;
         let mut edge = start;
+        let mut steps = 0;
         loop {
             let twin = self.edges[edge as usize].twin;
             if !is_edge_convex(self, edge, self.min_radius)
@@ -449,6 +513,9 @@ impl HullBuilder {
                 return true;
             }
             edge = self.edges[edge as usize].next;
+            if self.walked_too_far(&mut steps) {
+                return false;
+            }
             if edge == start {
                 break;
             }
@@ -467,6 +534,7 @@ impl HullBuilder {
 
                 let start = self.faces[face as usize].edge;
                 let mut edge = start;
+                let mut steps = 0;
                 loop {
                     let twin = self.edges[edge as usize].twin;
                     let area = self.faces[self.edges[twin as usize].face as usize].area;
@@ -475,27 +543,36 @@ impl HullBuilder {
                         best_edge = edge;
                     }
                     edge = self.edges[edge as usize].next;
+                    if self.walked_too_far(&mut steps) {
+                        return;
+                    }
                     if edge == start {
                         break;
                     }
                 }
 
-                debug_assert!(best_edge != NULL_INDEX);
+                if best_edge == NULL_INDEX {
+                    self.failed = true;
+                    return;
+                }
                 self.connect_faces(best_edge);
+                if self.failed {
+                    return;
+                }
             }
         }
 
         for i in 0..self.cone_count {
             let face = self.cone[i as usize];
             if self.faces[face as usize].mark == MARK_VISIBLE {
-                while self.merge_concave(face) {}
+                while !self.failed && self.merge_concave(face) {}
             }
         }
 
         for i in 0..self.cone_count {
             let face = self.cone[i as usize];
             if self.faces[face as usize].mark == MARK_VISIBLE {
-                while self.merge_coplanar(face) {}
+                while !self.failed && self.merge_coplanar(face) {}
             }
         }
     }
@@ -580,13 +657,20 @@ impl HullBuilder {
 
         self.horizon_count = 0;
         self.build_horizon(vertex, face);
-        debug_assert!(self.horizon_count >= 3);
+        if !self.holds(self.horizon_count >= 3) {
+            return;
+        }
 
         self.cone_count = 0;
         self.build_cone(vertex);
-        debug_assert!(self.cone_count >= 3);
+        if self.failed {
+            return;
+        }
 
         self.merge_faces();
+        if self.failed {
+            return;
+        }
         self.resolve_vertices();
         self.resolve_faces();
     }
@@ -667,10 +751,14 @@ impl HullBuilder {
 
         let mut budget = clamp_int(max_vertex_count - 4, 0, HULL_MAX_COUNT - 4);
         let mut vertex = self.next_conflict_vertex();
-        while vertex != NULL_INDEX && budget > 0 {
+        while vertex != NULL_INDEX && budget > 0 && !self.failed {
             self.add_vertex_to_hull(vertex);
             vertex = self.next_conflict_vertex();
             budget -= 1;
+        }
+
+        if self.failed {
+            return false;
         }
 
         self.clean_hull(origin);

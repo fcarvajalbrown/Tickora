@@ -1,3 +1,4 @@
+use super::quadratic::Quadratic;
 use super::sphere::ray_cast_sphere;
 use super::types::{Capsule, MassData, PlaneResult, RayCastInput, ShapeCastInput, Sphere};
 use crate::constants::{linear_slop, overlap_slop};
@@ -7,10 +8,10 @@ use crate::distance::{
 };
 use crate::math_functions::{
     Aabb, MAT3_IDENTITY, Plane, TRANSFORM_IDENTITY, Transform, VEC3_AXIS_Y, Vec3, add, add_mm,
-    clamp_float, compute_quat_between_unit_vectors, cylinder_inertia, distance, dot,
-    get_length_and_normalize, inv_mul_transforms, length_squared, make_matrix_from_quat, max, min,
-    mul_add, mul_mm, mul_sub, mul_sv, normalize, perp, segment_distance, sphere_inertia, sub,
-    transform_point, transpose,
+    clamp_float, compute_quat_between_unit_vectors, cylinder_inertia, distance, dot, dot_raw,
+    get_length_and_normalize, inv_mul_transforms, length, length_squared, make_matrix_from_quat,
+    max, min, min_float, mul_add, mul_mm, mul_sub, mul_sv, normalize, perp, segment_distance,
+    sphere_inertia, sub, transform_point, transpose,
 };
 use crate::real::Real;
 
@@ -37,7 +38,7 @@ pub fn compute_capsule_mass(shape: &Capsule, density: Real) -> MassData {
     inertia.cz.z += steiner;
 
     let mut rotation = MAT3_IDENTITY;
-    if cylinder_height * cylinder_height > Real::ZERO {
+    if cylinder_height > Real::ZERO {
         let direction = normalize(sub(c2, c1));
         let q = compute_quat_between_unit_vectors(VEC3_AXIS_Y, direction);
         rotation = make_matrix_from_quat(q);
@@ -118,10 +119,48 @@ pub fn ray_cast_capsule(shape: &Capsule, input: &RayCastInput) -> CastOutput {
         return ray_cast_sphere(&sphere, input);
     }
 
+    let half_length = fix!(0.5) * length_squared_d.sqrt();
+    let mid = mul_sv(fix!(0.5), add(c1, c2));
+    let bound_radius = half_length + r + fix!(1.0);
+    let far_threshold = fix!(8.0) * bound_radius + fix!(256.0);
+
+    if length(sub(input.origin, mid)) > far_threshold {
+        let bound = Sphere {
+            center: mid,
+            radius: bound_radius,
+        };
+        let entry = ray_cast_sphere(&bound, input);
+        if !entry.hit {
+            return output;
+        }
+
+        let t0 = entry.fraction;
+        let remaining = fix!(1.0) - t0;
+        if input.max_fraction <= t0 || remaining <= fix!(0.0) {
+            return output;
+        }
+
+        let advanced = RayCastInput {
+            origin: mul_add(input.origin, t0, input.translation),
+            translation: mul_sv(remaining, input.translation),
+            max_fraction: min_float((input.max_fraction - t0) / remaining, fix!(1.0)),
+        };
+
+        let mut near_output = ray_cast_capsule(shape, &advanced);
+        if near_output.hit {
+            near_output.fraction = clamp_float(
+                t0 + near_output.fraction * remaining,
+                fix!(0.0),
+                input.max_fraction,
+            );
+        }
+        return near_output;
+    }
+
     let s = sub(input.origin, c1);
 
     let length = length_squared_d.sqrt();
-    let axis = mul_sv(fix!(1.0) / length, d);
+    let axis = normalize(d);
 
     let u = dot(s, axis);
 
@@ -171,46 +210,29 @@ pub fn ray_cast_capsule(shape: &Capsule, input: &RayCastInput) -> CastOutput {
     let a2 = ray_axis;
     let a12 = dot(a1, a2);
 
-    let tr;
+    let dr_dot_axis = dot(dr, a1);
+    let w = mul_sub(dr, dr_dot_axis, a1);
 
-    let det = fix!(1.0) - a12 * a12;
-    if det < Real::EPSILON {
-        let perp = mul_sub(a2, a12, a1);
-        let perp2 = length_squared(perp);
+    let quadratic = Quadratic {
+        square: dot_raw(w, w),
+        half_linear: dot_raw(sc, w),
+        constant: ((sc2 - r * r).raw() as i128) << 16,
+    };
 
-        let beta = dot(sc, perp);
-
-        let gamma = sc2 - r * r;
-
-        let disc = beta * beta - perp2 * gamma;
-
-        if beta >= fix!(0.0) || disc < fix!(0.0) {
-            return output;
-        }
-
-        tr = gamma / (-beta + disc.sqrt());
-    } else {
-        let inv_det = fix!(1.0) / det;
-        let sa1 = u;
-        let sa2 = dot(s, a2);
-
-        let t1 = (sa1 - a12 * sa2) * inv_det;
-        let t2 = (a12 * sa1 - sa2) * inv_det;
-
-        let p1 = mul_sv(t1, a1);
-        let p2 = mul_add(s, t2, a2);
-
-        let g = sub(p2, p1);
-
-        let g2 = length_squared(g);
-        if g2 > r * r {
-            return output;
-        }
-
-        let h = ((r * r - g2) * inv_det).sqrt();
-
-        tr = t2 - h;
+    if quadratic.half_linear >= 0 || quadratic.square == 0 {
+        return output;
     }
+
+    let quadratic = quadratic.fit_discriminant();
+    if quadratic.square == 0 {
+        return output;
+    }
+
+    let Some(fraction_q32) = quadratic.near_root_q32() else {
+        return output;
+    };
+
+    let tr = Real::from_raw(((fraction_q32 * ray_length.raw() as i128) >> 32) as i64);
 
     if tr < fix!(0.0) || input.max_fraction * ray_length < tr {
         return output;

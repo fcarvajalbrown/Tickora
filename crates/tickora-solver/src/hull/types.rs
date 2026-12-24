@@ -97,17 +97,6 @@ pub struct BoxHull {
 }
 
 impl BoxHull {
-    pub fn as_hull_data(&self) -> HullDataView<'_> {
-        HullDataView {
-            header: &self.base,
-            vertices: &self.box_vertices,
-            points: &self.box_points,
-            edges: &self.box_edges,
-            faces: &self.box_faces,
-            planes: &self.box_planes,
-        }
-    }
-
     pub fn sync_base_arrays(&mut self) {
         self.base.vertices = self.box_vertices.to_vec();
         self.base.points = self.box_points.to_vec();
@@ -115,15 +104,6 @@ impl BoxHull {
         self.base.faces = self.box_faces.to_vec();
         self.base.planes = self.box_planes.to_vec();
     }
-}
-
-pub struct HullDataView<'a> {
-    pub header: &'a HullData,
-    pub vertices: &'a [HullVertex],
-    pub points: &'a [Vec3],
-    pub edges: &'a [HullHalfEdge],
-    pub faces: &'a [HullFace],
-    pub planes: &'a [Plane],
 }
 
 pub fn get_hull_vertices(hull: &HullData) -> &[HullVertex] {

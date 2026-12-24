@@ -3,37 +3,30 @@ use super::types::{
     get_hull_vertices,
 };
 use crate::core::NULL_INDEX;
-use crate::math_functions::{Vec3, dot, plane_separation};
-use crate::real::Real;
+use crate::math_functions::{Vec3, dot_raw, plane_separation};
 
-pub fn find_hull_support_vertex(hull: &HullData, direction: Vec3) -> i32 {
+fn furthest_along(direction: Vec3, vectors: impl Iterator<Item = Vec3>) -> i32 {
     let mut best_index = NULL_INDEX;
-    let mut best_dot = -Real::MAX;
-
-    for (index, &point) in get_hull_points(hull).iter().enumerate() {
-        let d = dot(direction, point);
-        if d > best_dot {
-            best_dot = d;
+    let mut best_dot = 0;
+    for (index, vector) in vectors.enumerate() {
+        let exact_dot = dot_raw(direction, vector);
+        if best_index == NULL_INDEX || exact_dot > best_dot {
+            best_dot = exact_dot;
             best_index = index as i32;
         }
     }
+    best_index
+}
 
+pub fn find_hull_support_vertex(hull: &HullData, direction: Vec3) -> i32 {
+    let best_index = furthest_along(direction, get_hull_points(hull).iter().copied());
     debug_assert!(0 <= best_index && best_index < hull.vertex_count);
     best_index
 }
 
 pub fn find_hull_support_face(hull: &HullData, direction: Vec3) -> i32 {
-    let mut best_index = NULL_INDEX;
-    let mut best_dot = -Real::MAX;
-    let planes = get_hull_planes(hull);
-
-    for (index, plane) in planes.iter().enumerate() {
-        let d = dot(plane.normal, direction);
-        if d > best_dot {
-            best_dot = d;
-            best_index = index as i32;
-        }
-    }
+    let normals = get_hull_planes(hull).iter().map(|plane| plane.normal);
+    let best_index = furthest_along(direction, normals);
     debug_assert!(best_index >= 0);
     best_index
 }

@@ -8,7 +8,8 @@ use super::types::{
 };
 use crate::core::{NULL_INDEX, hash64_non_zero};
 use crate::math_functions::{
-    Vec3, align_up8, cross, dot, max_int, min_int, normalize, signed_volume, sub,
+    Aabb, BOUNDS3_EMPTY, Vec3, aabb_add_point, aabb_contains, align_up8, cross, dot, max_int,
+    min_int, normalize, signed_volume, sub,
 };
 use crate::real::Real;
 use std::collections::HashMap;
@@ -87,7 +88,7 @@ fn identify_edges(mesh: &mut MeshData) {
                 base.triangle2 = triangle1;
                 base.triangle_edge_index2 = triangle_edge_index1;
             }
-            base.triangle_count += 1;
+            base.triangle_count = base.triangle_count.saturating_add(1);
         } else {
             map.insert(key, i as i32);
         }
@@ -172,17 +173,62 @@ pub fn get_height(mesh: &MeshData) -> i32 {
     node_height(&mesh.nodes, 0)
 }
 
+fn triangle_bounds(mesh: &MeshData, triangle: MeshTriangle) -> Option<Aabb> {
+    let mut bounds = BOUNDS3_EMPTY;
+    for index in [triangle.index1, triangle.index2, triangle.index3] {
+        let vertex = mesh.vertices.get(usize::try_from(index).ok()?)?;
+        bounds = aabb_add_point(bounds, *vertex);
+    }
+    Some(bounds)
+}
+
+fn is_leaf_consistent(mesh: &MeshData, node: &MeshNode) -> bool {
+    let start = node.triangle_offset as usize;
+    let end = start + node.triangle_count() as usize;
+    let Some(triangles) = mesh.triangles.get(start..end) else {
+        return false;
+    };
+    triangles.iter().all(|&triangle| {
+        triangle_bounds(mesh, triangle).is_some_and(|bounds| aabb_contains(node.aabb(), bounds))
+    })
+}
+
+fn is_consistent(mesh: &MeshData) -> bool {
+    let mut visited = 0;
+    let mut stack = vec![0usize];
+    while let Some(index) = stack.pop() {
+        let Some(node) = mesh.nodes.get(index) else {
+            return false;
+        };
+        visited += 1;
+        if visited > mesh.nodes.len() {
+            return false;
+        }
+        if node.is_leaf() {
+            if !is_leaf_consistent(mesh, node) {
+                return false;
+            }
+            continue;
+        }
+        for child in [index + node.child_offset() as usize, index + 1] {
+            let is_inside = mesh
+                .nodes
+                .get(child)
+                .is_some_and(|child| aabb_contains(node.aabb(), child.aabb()));
+            if !is_inside {
+                return false;
+            }
+            stack.push(child);
+        }
+    }
+    true
+}
+
 pub fn is_valid_mesh(mesh: Option<&MeshData>) -> bool {
     let Some(mesh) = mesh else {
         return false;
     };
-    if mesh.version != MESH_VERSION {
-        return false;
-    }
-    if mesh.byte_count < MESH_DATA_SIZE as i32 {
-        return false;
-    }
-    true
+    mesh.version == MESH_VERSION && mesh.byte_count >= MESH_DATA_SIZE as i32 && is_consistent(mesh)
 }
 
 const MAX_STRIDE: usize = 4096;
@@ -214,6 +260,15 @@ fn gather_strided_vertices(def: &MeshDef, stride: usize) -> Vec<Vec3> {
             }
         })
         .collect()
+}
+
+fn are_references_inside(def: &MeshDef, vertex_count: i32, triangle_count: i32) -> bool {
+    let is_vertex = |index: &i32| (0..vertex_count).contains(index);
+    let material_count = def.material_indices.len();
+    def.indices[..3 * triangle_count as usize]
+        .iter()
+        .all(is_vertex)
+        && (material_count == 0 || material_count >= triangle_count as usize)
 }
 
 pub fn create_mesh(
@@ -255,6 +310,10 @@ pub fn create_mesh(
         return None;
     }
 
+    if !are_references_inside(def, vertex_count_in, triangle_count_in) {
+        return None;
+    }
+
     let mut indices = vec![0i32; (3 * triangle_count_in) as usize];
     let mut vertices: Vec<Vec3>;
     let mut vertex_count = vertex_count_in;
@@ -282,33 +341,13 @@ pub fn create_mesh(
     };
 
     let (mut primitives, degenerate_count, surface_area, material_count, mesh_bounds) =
-        collect_primitives(&vertices, &indices, src_materials, triangle_count_in);
-
-    if let Some(out) = degenerate_triangle_indices {
-        let min_area =
-            fix!(0.01) * crate::constants::linear_slop() * crate::constants::linear_slop();
-        let mut written = 0usize;
-        let mut seen = 0i32;
-        for index in 0..triangle_count_in {
-            let index1 = indices[(3 * index) as usize];
-            let index2 = indices[(3 * index + 1) as usize];
-            let index3 = indices[(3 * index + 2) as usize];
-            let vertex1 = vertices[index1 as usize];
-            let vertex2 = vertices[index2 as usize];
-            let vertex3 = vertices[index3 as usize];
-            let normal = cross(sub(vertex2, vertex1), sub(vertex3, vertex1));
-            let area = fix!(0.5) * crate::math_functions::length(normal);
-            if area < min_area && index1 != index2 && index1 != index3 && index2 != index3 {
-                seen += 1;
-                if written < out.len() {
-                    out[written] = index;
-                    written += 1;
-                }
-            }
-        }
-        debug_assert_eq!(seen, degenerate_count);
-        let _ = seen;
-    }
+        collect_primitives(
+            &vertices,
+            &indices,
+            src_materials,
+            triangle_count_in,
+            degenerate_triangle_indices,
+        );
 
     let triangle_count = primitives.len() as i32;
     if !crate::math_functions::is_sane_aabb(mesh_bounds) {
@@ -380,6 +419,8 @@ pub fn create_mesh(
     if def.identify_edges {
         identify_edges(&mut mesh);
     }
+
+    debug_assert!(is_consistent(&mesh));
 
     mesh.hash = 0;
     let bytes = mesh.to_bytes_with_hash(0);

@@ -1,4 +1,4 @@
-use super::types::{MESH_STACK_SIZE, Mesh, MeshData};
+use super::types::{MESH_STACK_SIZE, Mesh, MeshData, is_scale_counter_clockwise};
 use crate::core::NULL_INDEX;
 use crate::distance::{CastOutput, ShapeCastPairInput, make_proxy, shape_cast};
 use crate::geometry::{RayCastInput, ShapeCastInput};
@@ -37,7 +37,7 @@ pub fn ray_cast_mesh(mesh: &Mesh<'_>, input: &RayCastInput) -> CastOutput {
         y: fix!(1.0) / mesh_scale.y,
         z: fix!(1.0) / mesh_scale.z,
     };
-    let ccw = mesh_scale.x * mesh_scale.y * mesh_scale.z > fix!(0.0);
+    let ccw = is_scale_counter_clockwise(mesh_scale);
 
     let inv_scaled_ray_start = mul(inv_scale, ray_start);
     let inv_scaled_ray_delta = mul(inv_scale, ray_delta);
@@ -167,7 +167,7 @@ pub fn shape_cast_mesh(mesh: &Mesh<'_>, input: &ShapeCastInput) -> CastOutput {
         z: fix!(1.0) / mesh_scale.z,
     };
     let abs_inv_scale = abs(inv_scale);
-    let ccw = mesh_scale.x * mesh_scale.y * mesh_scale.z > fix!(0.0);
+    let ccw = is_scale_counter_clockwise(mesh_scale);
 
     let inv_scaled_ray_start = mul(inv_scale, ray_start);
     let inv_scaled_ray_delta = mul(inv_scale, ray_delta);

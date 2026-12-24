@@ -2,7 +2,7 @@ use super::types::{Simplex, SimplexCache};
 use crate::math_functions::{
     VEC3_ZERO, Vec3, add, blend2, blend3, cross, distance, dot, length, scalar_triple_product, sub,
 };
-use crate::real::Real;
+use crate::real::{FRACTION_BITS, Real};
 
 fn barycentric_coords_edge(a: Vec3, b: Vec3) -> [Real; 3] {
     let ab = sub(b, a);
@@ -124,9 +124,9 @@ pub(crate) fn solve_simplex2(simplex: &mut Simplex) -> bool {
         return false;
     }
 
-    let denominator = fix!(1.0) / divisor;
-    vs[0].a = denominator * u;
-    vs[1].a = denominator * v;
+    let sum = (u.raw() as u64 + v.raw() as u64) as u128;
+    vs[1].a = Real::from_raw((((v.raw() as u128) << FRACTION_BITS) / sum) as i64);
+    vs[0].a = Real::ONE - vs[1].a;
 
     true
 }

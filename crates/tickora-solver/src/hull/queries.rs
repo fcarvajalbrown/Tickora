@@ -4,6 +4,7 @@ use crate::distance::{
     CastOutput, DistanceInput, ShapeCastPairInput, ShapeProxy, SimplexCache, make_proxy,
     shape_cast, shape_distance,
 };
+use crate::geometry::is_valid_ray;
 use crate::geometry::types::{
     Capsule, MassData, PlaneResult, RayCastInput, ShapeCastInput, ShapeExtent,
 };
@@ -107,15 +108,7 @@ pub fn overlap_hull(shape: &HullData, shape_transform: Transform, proxy: &ShapeP
 }
 
 pub fn ray_cast_hull(shape: &HullData, input: &RayCastInput) -> CastOutput {
-    debug_assert!({
-        use crate::constants::huge;
-        use crate::math_functions::{is_valid_float, is_valid_vec3};
-        is_valid_vec3(input.origin)
-            && is_valid_vec3(input.translation)
-            && is_valid_float(input.max_fraction)
-            && fix!(0.0) <= input.max_fraction
-            && input.max_fraction < huge()
-    });
+    debug_assert!(is_valid_ray(input));
     let mut output = CastOutput::default();
 
     let mut lower = fix!(0.0);

@@ -88,9 +88,9 @@ impl<'a> SpatialHash<'a> {
         for dx in -1..=1 {
             for dy in -1..=1 {
                 for dz in -1..=1 {
-                    let x = base_x + dx;
-                    let y = base_y + dy;
-                    let z = base_z + dz;
+                    let x = base_x.wrapping_add(dx);
+                    let y = base_y.wrapping_add(dy);
+                    let z = base_z.wrapping_add(dz);
                     let key = cell_key(x, y, z);
 
                     if let Some(&mut_node_index) = self.vertex_map.get(&key) {
@@ -506,10 +506,11 @@ pub(super) fn collect_primitives(
     indices: &[i32],
     material_indices: Option<&[u8]>,
     triangle_count: i32,
+    mut degenerate_indices: Option<&mut [i32]>,
 ) -> (Vec<Primitive>, i32, Real, i32, Aabb) {
     let mut primitives = Vec::with_capacity(triangle_count as usize);
     let mut degenerate_count = 0i32;
-    let min_area = fix!(0.01) * linear_slop() * linear_slop();
+    let min_area = (fix!(0.01) * linear_slop() * linear_slop()).max(Real::from_raw(1));
     let mut surface_area = fix!(0.0);
     let mut material_count = 1i32;
     let mut mesh_bounds = BOUNDS3_EMPTY;
@@ -531,6 +532,12 @@ pub(super) fn collect_primitives(
 
         if area < min_area {
             if index1 != index2 && index1 != index3 && index2 != index3 {
+                if let Some(slot) = degenerate_indices
+                    .as_deref_mut()
+                    .and_then(|slots| slots.get_mut(degenerate_count as usize))
+                {
+                    *slot = index;
+                }
                 degenerate_count += 1;
             }
             continue;

@@ -1,6 +1,7 @@
 use super::gjk::shape_distance;
 use super::types::{CastOutput, DistanceInput, ShapeCastPairInput, SimplexCache, Sweep};
 use crate::constants::linear_slop;
+use crate::core::NULL_INDEX;
 use crate::math_functions::{
     Transform, VEC3_ZERO, dot, is_normalized, lerp, max_float, mul_add, nlerp, rotate_vector, sub,
 };
@@ -47,7 +48,10 @@ pub fn shape_cast(input: &ShapeCastPairInput) -> CastOutput {
     };
 
     let delta2 = input.translation_b;
-    let mut output = CastOutput::default();
+    let mut output = CastOutput {
+        triangle_index: NULL_INDEX,
+        ..CastOutput::default()
+    };
 
     let max_iterations = 20;
 
@@ -60,6 +64,34 @@ pub fn shape_cast(input: &ShapeCastPairInput) -> CastOutput {
             if iteration == 0 {
                 if input.can_encroach && distance_output.distance > fix!(2.0) * linear_slop {
                     target = distance_output.distance - linear_slop;
+                } else if input.can_encroach && distance_output.distance > fix!(0.0) {
+                    let retained = fix!(0.5) * linear_slop;
+                    let needed = distance_output.distance - retained;
+
+                    let approach = -dot(delta2, distance_output.normal);
+
+                    if approach <= max_float(needed, fix!(0.0)) {
+                        return output;
+                    }
+
+                    let fraction = if needed > fix!(0.0) {
+                        needed / approach
+                    } else {
+                        fix!(0.0)
+                    };
+                    if fraction >= input.max_fraction {
+                        return output;
+                    }
+
+                    output.fraction = fraction;
+                    output.point = mul_add(
+                        distance_output.point_a,
+                        input.proxy_a.radius,
+                        distance_output.normal,
+                    );
+                    output.normal = distance_output.normal;
+                    output.hit = true;
+                    return output;
                 } else {
                     output.hit = true;
 
