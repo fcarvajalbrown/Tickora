@@ -553,7 +553,10 @@ pub fn ending(outcome: Outcome) -> (&'static str, &'static str) {
     match outcome {
         Outcome::Caught => ("IT FOUND YOU", "You did not leave the mine."),
         Outcome::Crushed => ("THE ROOF CAME DOWN", "Cracked roof does not hold a run."),
-        Outcome::ShutOut => ("THE WAY IN IS GONE", "The bell called and you stayed up."),
+        Outcome::ShutOut => (
+            "THE WAY IN IS GONE",
+            "The bell called and you did not go down in time.",
+        ),
         Outcome::Escaped | Outcome::Playing => {
             ("YOU MADE IT OUT", "The lift took you up into the air.")
         }

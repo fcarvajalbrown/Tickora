@@ -42,6 +42,11 @@ impl Mine {
         self.get::<Timeline>(self.summons).clock
     }
 
+    pub fn after_waiting(mut self, ticks: u32) -> Self {
+        self.edit::<Timeline>(self.summons).clock = ticks;
+        self
+    }
+
     pub(super) fn call_down(&mut self) {
         if self.get::<Player>(self.player).descended {
             return;
@@ -74,7 +79,11 @@ impl Mine {
         let line: &Timeline = self.get(self.summons);
         let shown = |at: u32| line.since(at).is_some_and(|age| age < NOTICE_TICKS);
         if shown(SETTLE_WARNING_TICKS) || line.since(GIVE_WAY_TICKS).is_some() {
-            Some("THE WAY IN WILL NOT HOLD, GO DOWN")
+            Some(if self.has_lamp() {
+                "THE WAY IN WILL NOT HOLD, GO DOWN"
+            } else {
+                "THE WAY IN WILL NOT HOLD, TAKE A LAMP"
+            })
         } else if shown(FIRST_BELL_TICKS) && self.has_lamp() {
             Some("THE SHIFT BELL, GO DOWN")
         } else if shown(FIRST_BELL_TICKS) {

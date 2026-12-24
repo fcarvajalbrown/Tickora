@@ -13,9 +13,10 @@ use crate::{movement, power, sounds};
 pub const ROOF_LOUDNESS: Fx = Fx::from_int(3);
 pub const WEAK_WARNING_TICKS: u32 = 90;
 pub const ENTRANCE_WARNING_TICKS: u32 = 30;
-pub const LAST_WARNING_TICKS: u32 = 240;
+pub const LAST_WARNING_TICKS: u32 = 600;
 pub const SETTLE_TICKS: u32 = 600;
 pub const WEAK_ROOF_NOTICE_CM: i32 = 120;
+const CARRY_CM_PER_TICK: Fx = Fx::from_int(12);
 const ANSWER_TICKS: u32 = 150;
 const ANSWER_FROM_CM: i32 = 2_000;
 const WEAK: CollapseTuning = CollapseTuning {
@@ -126,6 +127,12 @@ impl Mine {
             if running && !is_entrance && state.tile == here {
                 self.crack(roof, WEAK_WARNING_TICKS);
             }
+            let state: Collapse = *self.get(roof);
+            let falls_now = state.is_cracking() && state.ticks <= 1;
+            if is_entrance && falls_now && self.player_tile() == state.tile {
+                self.carry_through(state.tile);
+                continue;
+            }
             let (state, fell) = self.step_roof(roof);
             if fell {
                 self.bury(state.tile, self.location(roof), is_entrance);
@@ -154,6 +161,13 @@ impl Mine {
         (state, fell)
     }
 
+    fn carry_through(&mut self, arch: Tile) {
+        let inside = self.grid.centre(Tile::new(arch.row - 1, arch.column));
+        let from = self.location(self.player);
+        let to = approach(from, inside, CARRY_CM_PER_TICK);
+        *self.edit::<Location>(self.player) = grounded(&self.grid, to);
+    }
+
     fn bury(&mut self, tile: Tile, at: Location, is_entrance: bool) {
         self.refresh_hunting_ground();
         self.lamplight = power::lit_tiles(&self.grid);
@@ -171,6 +185,8 @@ impl Mine {
             self.make_noise(self.near_side_of(tile), ROOF_LOUDNESS);
         } else if here.row > tile.row {
             self.edit::<Player>(self.player).outcome = Outcome::ShutOut;
+        } else {
+            self.edit::<Player>(self.player).descended = true;
         }
     }
 
@@ -218,7 +234,9 @@ impl Mine {
             Spot::tile((), &self.grid, roof.tile, WEAK_ROOF_NOTICE_CM)
                 .in_reach(self.location(self.player))
         };
+        let descended = self.get::<Player>(self.player).descended;
         self.roofs()
+            .filter(|roof| descended || Some(roof.tile) != self.grid.arch())
             .any(|roof| roof.is_cracking() && near(roof))
             .then_some("THE ROOF IS COMING DOWN")
     }

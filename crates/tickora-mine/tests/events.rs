@@ -9,7 +9,7 @@ use tickora_mine::grid::{
 };
 use tickora_mine::{
     Command, ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, Grid, LAST_WARNING_TICKS,
-    Mine, Mode, Monster, Outcome, ROOF_LOUDNESS, SETTLE_WARNING_TICKS, Start, Tile,
+    Mine, Mode, Monster, Outcome, Player, ROOF_LOUDNESS, SETTLE_WARNING_TICKS, Start, Tile,
     WEAK_WARNING_TICKS, look, movement, power, sounds,
 };
 
@@ -281,8 +281,11 @@ fn a_player_who_never_goes_down_is_called_warned_and_shut_out() {
     assert!(game.loop_gain(sounds::STOVE_LOOP) == Fx::ONE);
     let prompts = [
         (FIRST_BELL_TICKS, "THE SHIFT BELL, TAKE A LAMP"),
-        (SETTLE_WARNING_TICKS, "THE WAY IN WILL NOT HOLD, GO DOWN"),
-        (GIVE_WAY_TICKS, "THE WAY IN WILL NOT HOLD, GO DOWN"),
+        (
+            SETTLE_WARNING_TICKS,
+            "THE WAY IN WILL NOT HOLD, TAKE A LAMP",
+        ),
+        (GIVE_WAY_TICKS, "THE WAY IN WILL NOT HOLD, TAKE A LAMP"),
     ];
     for (at, text) in prompts {
         game.wait(u64::from(at) - game.runner.tick());
@@ -299,6 +302,86 @@ fn a_player_who_never_goes_down_is_called_warned_and_shut_out() {
         game.mine().get::<Monster>(game.mine().monster()).mode,
         Mode::Patrol
     );
+}
+
+fn row(game: &Game) -> i32 {
+    game.tile().row
+}
+
+fn on_the_shed_path(steps: u64) -> Game {
+    let waited = GIVE_WAY_TICKS - 1_200;
+    let mut game = Game::of(Mine::new(5).after_waiting(waited), 5);
+    game.walk_out_of_the_lamp_room();
+    game.press(&[Command::Run(false)]);
+    game.wait(steps);
+    game.press(&[STOP]);
+    game.wait(u64::from(GIVE_WAY_TICKS - waited) + 1 - game.runner.tick());
+    assert!(game.mine().entrance().unwrap().is_cracking());
+    game
+}
+
+#[test]
+fn going_down_in_the_last_warning_never_kills() {
+    let mut rows = Vec::new();
+    for steps in [0, 60, 120, 180, 240, 300, 360] {
+        for delay in (0..=600).step_by(40) {
+            for run in [true, false] {
+                let mut game = on_the_shed_path(steps);
+                let arch = game.mine().grid().arch().unwrap();
+                rows.push(row(&game) - arch.row);
+                game.wait(delay);
+                game.press(&[AHEAD, Command::Run(run)]);
+                for _ in 0..800 {
+                    let before = game.mine().location(game.mine().player());
+                    game.wait(1);
+                    let after = game.mine().location(game.mine().player());
+                    let moved = movement::distance(before, after);
+                    assert!(moved <= Fx::from_int(50), "{steps} {delay} {run} {moved:?}");
+                    let above = row(&game) > arch.row;
+                    let told_to_stop = game.mine().prompt() == Some("THE ROOF IS COMING DOWN");
+                    assert!(!(above && told_to_stop), "{steps} {delay} {run}");
+                }
+                let outcome = game.mine().outcome();
+                assert_ne!(outcome, Outcome::Crushed, "{steps} {delay} {run}");
+                assert!(game.mine().entrance().unwrap().is_fallen());
+                if run && delay <= 180 {
+                    assert_eq!(outcome, Outcome::Playing, "{steps} {delay}");
+                }
+            }
+        }
+    }
+    assert!(rows.iter().max() >= Some(&6) && rows.iter().min() <= Some(&2));
+}
+
+#[test]
+fn a_player_who_waits_under_the_arch_or_turns_back_there_is_carried_through() {
+    for back in [false, true] {
+        let mut game = on_the_shed_path(0);
+        let arch = game.mine().grid().arch().unwrap();
+        game.press(&[AHEAD]);
+        assert!(game.until(900, |game| game.tile() == arch));
+        game.wait(20);
+        game.press(&[STOP]);
+        while game.mine().entrance().unwrap().ticks > 1 {
+            game.wait(1);
+        }
+        if back {
+            game.press(&[
+                Command::Look {
+                    yaw: 18_000,
+                    pitch: 0,
+                },
+                AHEAD,
+                Command::Run(true),
+            ]);
+        }
+        assert!(game.until(120, |game| game.mine().entrance().unwrap().is_fallen()));
+        assert_eq!(game.mine().outcome(), Outcome::Playing);
+        assert_eq!(row(&game), arch.row - 1);
+        assert!(game.mine().get::<Player>(game.mine().player()).descended);
+        let at = game.mine().location(game.mine().player());
+        assert!(movement::free(game.mine().grid(), at.x, at.y));
+    }
 }
 
 fn view_is_still(game: &mut Game) -> bool {
