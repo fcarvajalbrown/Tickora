@@ -193,3 +193,19 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **Commit dd8d9f5 from `overnight/playable-mine`** was cherry-picked here, because without one copy of each image the preload test uploads two textures again.
 - **`vault_shot` is gone;** `mine_shot --way` shows the vault in its place.
 - **`coal-mine` was edited only for the start:** the session file and its replay, `Game::starting`, `Play::begin_at`, and tests and examples that need the underground start.
+
+## Dressing and lettering
+
+- **Tiles are culled by a box against the view frustum,** not by a cone. This paid for the dressing, and 68 of 68 views were pixel-identical before and after. Reverse: revert the commit "draw only the tiles whose box meets the view frustum".
+- **The lamp room is not drawn from places its door cannot show it.** 198 of 198 views from the stair and shed were pixel-identical. With the culling, the heaviest swept view fell from 27,074 to 24,578 triangles. Reverse: `past_the_shed_door` in `look/surface.rs`.
+- **Small edits outside `look/dressing.rs`:** `gallery.rs` hands the wall of an alcove to the dressing and shares its frame positions, `surface.rs` lost the placeholder cart. Reverse: the alcove branch in `tunnel` and `wrecked_carts`.
+- **The dressing is computed once from the map,** from a hash of the tile, so it needs no data file and nothing in the simulation. No state hash changed. Reverse: the call to `frame.dressing` in `look/mod.rs`.
+- **Chalk shows the gallery number and an arrow along the shortest way to the lift that avoids weak roofs.** North-south galleries use their column, east-west ones 20 plus their row. 49 marks, about 1 cap in 6, never on two neighbouring tiles. Reverse: `chalk` in `dressing.rs`.
+- **Six plaques:** SECTOR WINCHES twice at the generator, ASCENSOR with an arrow at (17,3), (7,7) and (8,14), and PELIGRO DERRUMBES before the weak roof at (6,10). The plan left the warning's wording open. Reverse: `SIGNS` and `HUNG_SIGNS` in `dressing.rs`, text in `specs/mine/dressing/plaques.json`.
+- **The plaque sheet is `textures/plaque.png`,** painted by `tools/signs/plaques.py`, which also lists it in `materials.json`. `psx_bake` writes that table anew, so run `plaques.py` after it; a test fails if the entry is missing. No CC0 texture was added, so the credits did not change.
+- **The ceiling lamps stay flush with the roof.** The plan asks for a bulb on a flex at 2.07 to 2.15 m, but the caps hang to 1.98 m and would hide it and its halo from a few metres off. Only the cable was added. Reverse: lower the lamp in `gallery.rs`.
+- **Sacking hangs at (14,7), (5,16), (9,2) and (2,13).** The whistle sound belongs there. Puddles for the dripping lie at (13,8), (8,4), (14,2), (18,7), (5,2) and (10,16). Reverse: `SACKING` and `PUDDLES`.
+- **Weak roofs carry nothing but the cable,** so the roof-fall work can dress them. Reverse: `WEAK_ROOF` in `dressed_tiles`.
+- **No alcove from row 18 down,** because pieces that throw shadows are drawn even behind the player and counted against the heaviest view. Reverse: `NEAR_THE_VAULT_ROW`.
+- **Debris is drawn within 9 m and timber covers within 18 m.** Reverse: `DEBRIS_CM` and `TIMBER_CM`.
+- **Nothing was cut.** `assets/gen/mine` has about 205 KB left under its 12 MiB cap, which later packages must share.
