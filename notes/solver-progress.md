@@ -8,9 +8,10 @@ Read first, together with `docs/design/physics.md` (the numbered steps) and "Sta
 | --- | --- | --- |
 | 1. Sources and import tool | `8042f8d` | `tests/tools/test_port_box3d.py`: 19 tests then, 24 now. `port_box3d.py verify` says both frozen sources are the same as recorded |
 | 2. Numbers | `ffdccf5`, `00bc3eb` | `tests/numbers.rs`: 20 tests, 19 in release because one needs the debug checks |
-| 3. Maths and inverse scale | `8f159c8` | `tests/maths.rs`: 25 tests then, 40 now |
+| 3. Maths and inverse scale | `8f159c8` | `tests/maths.rs`: 25 tests then, 41 now |
 | 4. Lower half | `3b7b9eb`, `3d072c5` | Compiles with no `f32`, no `unsafe`, no comment: `test_the_solver_has_no_comments_floats_or_unsafe_code`. All functions of its 14 modules are `unchecked` in `ported/`. `tests/lower_half.rs`: 15 tests |
 | 5. Upper half | `a299b6e`, `bfbf2ac` | `tests/upper_half.rs`, `a_box_dropped_on_a_box_comes_to_rest_and_sleeps`: asleep after 76 ticks. 14 tests |
+| 6. Joint kinds and inverse scale | `11c40d2`, `781e50a` | `tests/pushes.rs`, `a_push_gives_heavy_and_light_bodies_the_right_speed`: 1,000 kg and 0.1 kg are right to one step of `Real`. `tests/joints.rs`, `a_hinge_holds_a_swinging_body`: ten seconds of swinging, never 5 mm apart. 8 and 13 tests |
 
 Review of steps 1 to 3, all findings confirmed and fixed:
 
@@ -39,22 +40,36 @@ The modules are those of the plan, and `name_cache` and `blocks`, which the othe
 - **Contact solver.** `contact_solver/wide` is not imported. Convex contacts keep their own list for each colour and go through the plain path (`prepare_contacts`, once `prepare_mesh_contacts`), before the mesh contacts of that colour. Step 13 still writes `contact_solver/` again from the C.
 - **Threads.** The worker count and every worker index are gone; `task_contexts[0]` is the only one. `blocks::for_each_block` keeps the block sizes that `b3ParallelFor` uses with one worker.
 - **Compound** is gone from shapes, pairs, contacts, sensors and time of impact. `ShapeType::Compound` stays, so that the numbers of the other types do not move. Step 39 has to put these branches back.
-- **Joint frame.** The data, `create_` functions and separations of all kinds but the wheel are in. `joint/solve.rs` stops with a panic on any kind but the filter joint, because the kinds come with step 6. Step 6 also has to bring back `joint_get_constraint_force`, `joint_get_constraint_torque` and `with_joint_sim_mut` in `joint/api.rs`, which call the kinds.
+- **Joint frame.** Everything but the wheel, which is left out. The kinds came with step 6.
 - **Dropped:** debug drawing with its fields (`user_shape`, `draw_scale`, the debug callbacks), the length unit, `overlap_v` (`aabb_overlaps` is used), a second `modified_cross`, `load_name`.
 
 Seen while testing, not fixed:
 
-- Inverse mass and inertia are still `Real` with 16 bits. That is step 6. A cube of 1,000 kg loses 0.8% of each push.
-- In the done check the upper box ends 5 mm to the side (333 of 65,536 parts of a metre) and the lower one 0.4 mm. Look again after steps 6 and 13. The bits are held in `every_build_gives_the_same_bits`; every step that changes the arithmetic has to renew them.
+- In the done check the upper box ends 5 mm to the side (315 of 65,536 parts of a metre after step 6, 333 before) and the lower one 0.4 mm. Step 6 did not cure it. Look again after step 13. The bits are held in `every_build_gives_the_same_bits`; every step that changes the arithmetic has to renew them.
 - `update_contact` clones both shapes for every contact and tick, and a mesh shape owns its data, so a big level mesh is copied each time. Steps 12 and 19 should borrow it or share it.
+
+## Step 6: what was not a plain import
+
+- **Joint kinds:** distance, motor, parallel, prismatic, revolute, spherical, weld, first as the import tool gives them (`11c40d2`), then at the inverse scale (`781e50a`). `joint/wheel` is out. The functions are `unchecked`; steps 15 and 16 compare them with the C.
+- **Every crossing follows the C:** `inv_mul_*` where a push becomes a speed, `inv_reciprocal`, `matrix_of_inverse`, `invert2_across_scales`, `solve2_across_scales` and `solve3_across_scales` where an inverse is turned over, `scaled_*` where it stays one. The types leave no other way to compile.
+- **New in `inverse.rs`:** `inverse_mass` (`b3InverseMass`: a huge mass gets the smallest inverse, never zero), `world_inverse_inertia` and `scaled_point_mass`, which the C writes out at each place, `inv_mul_vs`, `trace`.
+- **Taken from the C while there:** a joint counts as locked when the sum of the inverse inertias has no diagonal, not when its determinant rounds to zero; a body turns when its inverse inertia has a positive diagonal entry; rolling mass is only computed with rolling resistance.
+- **Left for step 10:** the least inertia (`b3FloorInertia`), and the spin step, which still turns the inverse inertia over again each substep where the C reads the stored inertia.
+
+Seen while testing, not fixed:
+
+- **A small light shape gets no inertia from its own shape.** The hull keeps its inertia for density 1, and for a 10 cm cube that rounds to zero, so a 0.1 kg cube does not turn, and its joint limits, motors and angular locks do nothing. The C has the same rounding and then sets the least inertia of 4 steps, where the right value is 11, so such a cube would turn almost three times too easily. Step 10 has to add the least inertia. Step 22 should work out the mass data of small props itself and give it with `body_set_mass_data`, as `add_weight` in `tests/common/scene.rs` does.
+- **Turning a light body is coarse.** With the right inertia, one step of angular push turns a 0.1 kg, 10 cm cube by 0.09 radians a second. A motor asked for 0.5 gives 0.545. This follows from the size of one step, and the C stores a push in the same steps.
+- **A light body on a long arm sags.** A 10 cm, 0.1 kg cube welded one metre away hangs 10 cm low. The tests use an arm as long as the box.
+- **Limits, motors and springs of a slider do nothing when both bodies have locked rotation.** The C does this too (`prismatic_joint.c`, `fixedRotation`). Step 31 must not lock the rotation of a drawer.
 
 ## Checked on Windows
 
-Debug and release tests, formatting and lints of `tickora-solver`, and the Python tests of the three tools above. For step 4: the same crate checks and `test_port_box3d.py`; of the wrong changes, only the 15 named `lower half`, all caught. The full workspace tests were not run for the review fixes. For step 5: the same crate checks in debug and release, `test_port_box3d.py`, and the 9 wrong changes named `upper half`, all caught.
+Debug and release tests, formatting and lints of `tickora-solver`, and the Python tests of the three tools above. For step 4: the same crate checks and `test_port_box3d.py`; of the wrong changes, only the 15 named `lower half`, all caught. The full workspace tests were not run for the review fixes. For step 5: the same crate checks in debug and release, `test_port_box3d.py`, and the 9 wrong changes named `upper half`, all caught. For step 6: the same crate checks in debug and release with the same bits, `test_port_box3d.py`, and the 15 wrong changes named `joint kinds`, all caught. The full workspace tests and the 69 older wrong changes were not run.
 
 ## Not checked
 
-- **Linux: no record that it was ever run for steps 1 to 3, and it was not run for the review fixes, step 4 or step 5**, because a game was open on the PC. When `HITMAN3.exe` is not in `tasklist`: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`. Write the hash it prints here.
+- **Linux: no record that it was ever run for steps 1 to 3, and it was not run for the review fixes, step 4, step 5 or step 6**, because a game was open on the PC. When `HITMAN3.exe` is not in `tasklist`: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`. Write the hash it prints here.
 - `linux-check.sh` was tested with a stand-in for `wsl`, not in WSL.
 
 ## Commands
@@ -65,11 +80,6 @@ Debug and release tests, formatting and lints of `tickora-solver`, and the Pytho
 
 ## Next step
 
-Step 6 of `docs/design/physics.md`:
+Steps 7 to 17 of `docs/design/physics.md` can now run in parallel (group A). Each owns the files in its row. Before they start, run the Linux check above, if no game is open.
 
-1. `python -I tools/port_box3d/port_box3d.py import joint/distance joint/motor joint/parallel joint/prismatic joint/revolute joint/spherical joint/weld --reference C:/Projects/Tickora/work/reference`. Leave `joint/wheel`, `joint/wheel_api` and `joint/draw` out. Add the modules to `joint/mod.rs`.
-2. Put the dispatch of `joint/solve.rs` and the two constraint force functions of `joint/api.rs` back from the frozen source, without the wheel, and remove the `unimplemented!` arms.
-3. Make it compile, then change inverse mass and inertia to `Inverse` and `InverseMatrix3` in `body/types.rs`, `body/mass.rs`, `solver/`, `contact_solver/` and `joint/`.
-4. Renew the numbers in `every_build_gives_the_same_bits`.
-
-Done when a 1,000 kg body and a 0.1 kg body gain the right speed from a push, and a hinge holds.
+First action of each: take its module's rows in `ported/`, lay every function beside the C, correct it and set its status. Step 10 begins with the least inertia in `body/mass.rs` (`update_inverse_inertia`), step 15 with `joint/revolute.rs`, and both should read "Step 6" above. Any step that changes the arithmetic renews the numbers in `every_build_gives_the_same_bits` (`tests/upper_half.rs`) and `every_build_swings_a_hinge_to_the_same_bits` (`tests/joints.rs`). When agents work in parallel, those two tests are renewed by whoever merges.
