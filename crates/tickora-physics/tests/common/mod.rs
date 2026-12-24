@@ -89,3 +89,40 @@ pub fn steps(world: &mut PhysicsWorld, ticks: u32) {
         world.step();
     }
 }
+
+pub fn slab(name: &str, low: Location, high: Location) -> LevelPart {
+    wedge(name, low, high, high.z)
+}
+
+pub fn wedge(name: &str, low: Location, high: Location, far: Fx) -> LevelPart {
+    let corner = |x: Fx, y: Fx, z: Fx| Location::new(x, y, z);
+    let [a, b, c, d] = [
+        corner(low.x, low.y, low.z),
+        corner(high.x, low.y, low.z),
+        corner(high.x, high.y, low.z),
+        corner(low.x, high.y, low.z),
+    ];
+    let [e, f, g, h] = [
+        corner(low.x, low.y, high.z),
+        corner(high.x, low.y, far),
+        corner(high.x, high.y, far),
+        corner(low.x, high.y, high.z),
+    ];
+    let sides = [
+        [e, f, g, h],
+        [d, c, b, a],
+        [a, b, f, e],
+        [b, c, g, f],
+        [c, d, h, g],
+        [d, a, e, h],
+    ];
+    let flat = |[a, b, c]: &[Location; 3]| a == b || b == c || a == c;
+    let triangles = sides.into_iter().flat_map(quad);
+    part(name, triangles.filter(|one| !flat(one)).collect())
+}
+
+pub fn standing_on(parts: &[LevelPart]) -> PhysicsWorld {
+    let mut world = PhysicsWorld::new();
+    world.set_level(Some(level(parts))).unwrap();
+    world
+}

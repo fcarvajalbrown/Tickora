@@ -71,7 +71,7 @@ impl QueryParams<'_> {
         }
     }
 
-    fn filter(&self) -> QueryFilter {
+    pub(crate) fn filter(&self) -> QueryFilter {
         QueryFilter {
             category_bits: QUERY_BIT,
             mask_bits: self.channel.bit(),
@@ -87,7 +87,7 @@ impl Found {
 }
 
 impl PhysicsWorld {
-    fn struck(&self, shape: ShapeId, triangle: i32) -> (Struck, Option<u32>) {
+    pub(crate) fn struck(&self, shape: ShapeId, triangle: i32) -> (Struck, Option<u32>) {
         let index = shape.index1 - 1;
         match self.level_pieces.get(&index) {
             Some(LevelPiece::Solid(part)) => (Struck::Level, Some(*part)),

@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod body;
+pub mod character;
 mod error;
 mod hashing;
 pub mod level;
@@ -12,6 +13,9 @@ pub mod units;
 pub mod world;
 
 pub use body::{Body, BodySetup, Mobility};
+pub use character::{
+    CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size,
+};
 pub use error::PhysicsError;
 pub use level::{Built, CollisionLevel, Form, LevelPart};
 pub use material::{CollisionProfile, PhysicalMaterial};
