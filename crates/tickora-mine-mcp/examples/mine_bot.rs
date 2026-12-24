@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tickora_audio::wav;
 use tickora_core::sim::Runner;
 use tickora_mine::component::{Breach, Collapse};
-use tickora_mine::grid::{BROKEN_WALL, DOOR, HAND_LAMPS, PICKAXE, WEAK_WALL};
+use tickora_mine::grid::{BROKEN_WALL, COAL_PILE, DOOR, HAND_LAMPS, PICKAXE, WEAK_WALL};
 use tickora_mine::{
     Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
     Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, monster, power, sounds,
@@ -622,6 +622,63 @@ fn write_pickaxe() {
     );
 }
 
+fn write_coal() {
+    let (bot, thrown, landed) = (0..2_000)
+        .find_map(lured_away)
+        .expect("some seed lets a lump draw the monster past the player");
+    let end = bot.tick();
+    bot.write(
+        "mine-coal.json",
+        "mine: the player takes coal and throws a lump, and the monster goes to where it lands",
+        vec![
+            field(thrown, 0, "belt.lumps", json!(3)),
+            field(thrown, 1, "monster.mode", json!("patrol")),
+            field(landed - 1, 0, "belt.lumps", json!(2)),
+            heard(thrown, landed, sounds::COAL_THROW, 1),
+            heard(thrown, landed, sounds::COAL_LANDS, 1),
+            field(landed, 1, "monster.mode", json!("investigate")),
+            field(end, 1, "monster.mode", json!("search")),
+            field(end, 0, "player.outcome", json!("playing")),
+        ],
+    );
+}
+
+fn lured_away(seed: u64) -> Option<(Bot, u64, u64)> {
+    let mut bot = Bot::new(seed);
+    bot.follow(bot.grid().marked(COAL_PILE)[1]);
+    bot.halt();
+    bot.use_it();
+    bot.wait(20);
+    if !bot.playing() || bot.mine().lumps() != 3 || mode(&bot) != Mode::Patrol {
+        return None;
+    }
+    let thrown = bot.tick();
+    bot.press(Command::Look {
+        yaw: 9_000 - bot.facing_yaw(),
+        pitch: 0,
+    });
+    bot.press(Command::Throw);
+    while bot.playing() && bot.starts(thrown, bot.tick(), sounds::COAL_LANDS) == 0 {
+        bot.wait(1);
+    }
+    let landed = bot.tick();
+    let aim = bot
+        .mine()
+        .thrown()
+        .first()
+        .map(|(_, at)| bot.grid().tile_at(at.x, at.y))?;
+    if mode(&bot) != Mode::Investigate {
+        return None;
+    }
+    let deadline = landed + 1_200;
+    while bot.playing() && mode(&bot) == Mode::Investigate && bot.tick() < deadline {
+        bot.wait(1);
+    }
+    let at = bot.mine().location(bot.mine().monster());
+    let there = bot.grid().tile_at(at.x, at.y) == aim;
+    (bot.playing() && there && mode(&bot) == Mode::Search).then_some((bot, thrown, landed))
+}
+
 fn write_prop() {
     let (bot, roof, set, under) = (0..2_000)
         .find_map(shored_up)
@@ -940,7 +997,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 11] = [
+            let writers: [(&str, fn()); 12] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -952,6 +1009,7 @@ fn main() {
                 ("crank", write_crank),
                 ("pickaxe", write_pickaxe),
                 ("prop", write_prop),
+                ("coal", write_coal),
             ];
             for (name, write) in writers {
                 if args.len() == 1 || args[1..].iter().any(|wanted| wanted == name) {
@@ -966,7 +1024,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|pickaxe|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|pickaxe|prop|coal ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }

@@ -256,7 +256,8 @@ impl Bot {
             self.ride();
             return;
         }
-        if self.pick_up_what_is_close() || self.prop_a_roof_close_by() {
+        if self.take_coal_close_by() || self.pick_up_what_is_close() || self.prop_a_roof_close_by()
+        {
             return;
         }
         let wanted = self.fuel_wanted();

@@ -9,7 +9,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `--bots` | Any of `straight`, `careless`, `careful`, `human`, `hurried`, `dawdler` | `careful,human,hurried` |
-| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-pickaxe`, `no-props`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-pickaxe` plays a mine that has no pickaxe, weak walls or store at all, and `without-props` one with no loose props or propped roofs. Several, with commas, play the same seeds in each version and are compared | `all` |
+| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-pickaxe`, `no-props`, `no-lumps`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-pickaxe` plays a mine that has no pickaxe, weak walls or store at all, and `without-props` one with no loose props or propped roofs; `without-lumps` has no piles of coal. Several, with commas, play the same seeds in each version and are compared | `all` |
 | `--seeds` | A number, or a range such as `100..300` | `2000` |
 | `--threads` | 1 to 6 | 6 |
 
@@ -43,6 +43,7 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
 | `digger` | Everything | The expert with the pickaxe. Fetches it, breaks every weak wall, then plays as `careful` |
 | `timberman` | Everything | The expert with the props. Carries them to the cracked roofs and props each, then plays as `careful` |
+| `thrower` | Everything | The expert with the coal. Goes up to 14 tiles for coal whenever it has none, where the others go 2 |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 

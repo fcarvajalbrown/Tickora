@@ -55,8 +55,13 @@ const TIMBERMAN: Persona = Persona {
     play: prop_and_escape,
     ..CAREFUL
 };
-pub const ROSTER: [Persona; 8] = [
-    STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER, DIGGER, TIMBERMAN,
+const THROWER: Persona = Persona {
+    name: "thrower",
+    play: stock_up_and_escape,
+    ..CAREFUL
+};
+pub const ROSTER: [Persona; 9] = [
+    STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER, DIGGER, TIMBERMAN, THROWER,
 ];
 
 impl Persona {
@@ -111,6 +116,11 @@ fn dig_and_escape(bot: &mut Bot) {
 
 fn prop_and_escape(bot: &mut Bot) {
     bot.prop_every_roof();
+    bot.escape();
+}
+
+fn stock_up_and_escape(bot: &mut Bot) {
+    bot.stay_stocked_with_coal();
     bot.escape();
 }
 

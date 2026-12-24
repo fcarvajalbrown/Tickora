@@ -1,0 +1,27 @@
+{
+  "name": "mine: the player takes coal and throws a lump, and the monster goes to where it lands",
+  "host": "mine",
+  "seed": 0,
+  "start": "underground",
+  "inputs": [
+    {"at":0,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":150,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":225,"inputs":[{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":300,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":375,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":450,"inputs":[{"forward":0,"right":0,"type":"move"},{"forward":0,"right":0,"type":"move"},{"type":"use"}]},
+    {"at":471,"inputs":[{"pitch":0,"type":"look","yaw":0},{"type":"throw"}]}
+  ],
+  "run_to": 1193,
+  "expect": [
+    {"at":471,"entity":{"generation":0,"index":0},"field":"belt.lumps","value":{"eq":3}},
+    {"at":471,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
+    {"at":525,"entity":{"generation":0,"index":0},"field":"belt.lumps","value":{"eq":2}},
+    {"at":526,"audio":[471,526],"sound":"coal_throw","starts":{"eq":1}},
+    {"at":526,"audio":[471,526],"sound":"coal_lands","starts":{"eq":1}},
+    {"at":526,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"investigate"}},
+    {"at":1193,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"search"}},
+    {"at":1193,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}}
+  ]
+}

@@ -33,10 +33,10 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "run" => &["on"],
         "look" => &["yaw", "pitch"],
         "wind" | "hold" => &["on"],
-        "lamp" | "use" | "restart" => &[],
+        "lamp" | "use" | "restart" | "throw" => &[],
         other => {
             return Err(format!(
-                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\", \"restart\", \"wind\" or \"hold\""
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\", \"restart\", \"wind\", \"hold\" or \"throw\""
             ));
         }
     };
@@ -77,6 +77,7 @@ pub fn command(value: &Value) -> Result<Command, String> {
         ),
         "lamp" => Command::Lamp,
         "use" => Command::Use,
+        "throw" => Command::Throw,
         _ => Command::Restart,
     })
 }
@@ -103,6 +104,7 @@ pub fn to_json(command: Command) -> Value {
         Command::Look { yaw, pitch } => json!({ "type": "look", "yaw": yaw, "pitch": pitch }),
         Command::Lamp => json!({ "type": "lamp" }),
         Command::Use => json!({ "type": "use" }),
+        Command::Throw => json!({ "type": "throw" }),
         Command::Restart => json!({ "type": "restart" }),
         Command::Wind(on) => json!({ "type": "wind", "on": on }),
         Command::Hold(on) => json!({ "type": "hold", "on": on }),
@@ -175,6 +177,7 @@ impl Host for MineHost {
             with("look", json!({ "yaw": range(MAX_LOOK), "pitch": range(MAX_LOOK) })),
             plain("lamp"),
             plain("use"),
+            plain("throw"),
             plain("restart"),
             with("wind", json!({ "on": { "type": "boolean" } })),
             with("hold", json!({ "on": { "type": "boolean" } })),
@@ -288,6 +291,7 @@ mod tests {
             },
             Command::Lamp,
             Command::Use,
+            Command::Throw,
             Command::Restart,
             Command::Wind(true),
             Command::Hold(true),
@@ -350,6 +354,7 @@ mod tests {
             Command::Run(false),
             Command::Lamp,
             Command::Use,
+            Command::Throw,
             Command::Restart,
             Command::Wind(true),
             Command::Wind(false),
@@ -378,6 +383,7 @@ mod tests {
                 Command::Look { .. } => "look",
                 Command::Lamp => "lamp",
                 Command::Use => "use",
+                Command::Throw => "throw",
                 Command::Restart => "restart",
                 Command::Wind(_) => "wind",
                 Command::Hold(_) => "hold",

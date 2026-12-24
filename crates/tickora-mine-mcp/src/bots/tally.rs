@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use tickora_core::noise::Noise;
 use tickora_mine::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
-    Grid, LAMP_LOUDNESS, Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS, PROP_LOUDNESS,
-    Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS, WALL_LOUDNESS,
-    WIND_LOUDNESS, monster,
+    Grid, LAMP_LOUDNESS, LUMP_LOUDNESS, Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS,
+    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS,
+    WALL_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
 use tickora_mine::grid::{BROKEN_WALL, LIFT, PICKAXE, WEAK_WALL};
@@ -30,6 +30,7 @@ pub(super) struct Tally {
     armed: bool,
     broken: usize,
     laden: bool,
+    lumps: u32,
     propped: Option<usize>,
     last_progress: u64,
 }
@@ -141,6 +142,8 @@ impl Tally {
         if self.laden && !laden && propped == before {
             self.add("props dropped", 1);
         }
+        self.add("coal thrown", i64::from(self.lumps > mine.lumps()));
+        self.lumps = mine.lumps();
         self.laden = laden;
         self.propped = Some(propped);
         if player.winding && !self.winding {
@@ -182,6 +185,7 @@ fn name_of(noise: &Noise) -> &'static str {
         (STRIKE_LOUDNESS, "the pickaxe"),
         (WALL_LOUDNESS, "a wall breaking"),
         (PROP_LOUDNESS, "a prop"),
+        (LUMP_LOUDNESS, "a thrown lump"),
     ]
     .into_iter()
     .find(|(loudness, _)| *loudness == noise.loudness)

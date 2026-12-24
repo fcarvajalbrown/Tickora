@@ -134,6 +134,10 @@ impl Bot {
             .collect()
     }
 
+    pub(super) fn in_its_view(&self) -> bool {
+        self.exposed().contains(&self.tile())
+    }
+
     pub(super) fn lamp(&mut self, on: bool) {
         if self.mine().get::<Lamp>(self.mine().player()).on != on {
             self.press(Command::Lamp);
@@ -224,12 +228,16 @@ impl Bot {
         match (next, self.retreat(&exposed)) {
             (Some(next), _) => self.step_to(next),
             (None, Some(away)) if self.gap(here) <= ALARM_TILES => self.step_to(away),
-            _ => self.stand_by(),
+            _ => {
+                self.throw_a_lure();
+                self.stand_by();
+            }
         }
     }
 
     pub(super) fn flee(&mut self) {
         self.drop_the_roof_behind();
+        self.throw_a_lure();
         let exposed = self.exposed();
         let here = self.tile();
         let next = self.shelter(&exposed).or_else(|| self.retreat(&exposed));

@@ -1,3 +1,4 @@
+mod bait;
 mod dig;
 mod navigate;
 mod plan;
@@ -35,16 +36,18 @@ pub enum Tool {
     Cans,
     Pickaxe,
     Props,
+    Lumps,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 6] = [
+    pub const ALL: [Tool; 7] = [
         Tool::Wind,
         Tool::Run,
         Tool::Crank,
         Tool::Cans,
         Tool::Pickaxe,
         Tool::Props,
+        Tool::Lumps,
     ];
 
     pub fn name(self) -> &'static str {
@@ -55,6 +58,7 @@ impl Tool {
             Tool::Cans => "cans",
             Tool::Pickaxe => "pickaxe",
             Tool::Props => "props",
+            Tool::Lumps => "lumps",
         }
     }
 }
@@ -95,6 +99,8 @@ pub struct Bot {
     run: bool,
     by_the_chalk: bool,
     prop_trips: u32,
+    coal_trip_tiles: u32,
+    next_lure: u64,
     senses: Option<Senses>,
     tally: Tally,
     diary: Option<Vec<String>>,
@@ -126,6 +132,8 @@ impl Bot {
             run: false,
             by_the_chalk: false,
             prop_trips: 0,
+            coal_trip_tiles: bait::ON_THE_WAY_TILES,
+            next_lure: 0,
             senses: None,
             tally: Tally::default(),
             diary: None,
@@ -233,6 +241,10 @@ impl Bot {
             right: 0,
         });
         self.wait(if self.run { 40 } else { 75 });
+    }
+
+    pub fn facing_yaw(&self) -> i32 {
+        self.yaw
     }
 
     pub fn halt(&mut self) {
