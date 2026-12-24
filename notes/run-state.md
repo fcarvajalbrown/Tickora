@@ -2,7 +2,7 @@
 
 Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4. All of Felipe's answers are in `docs/research/engine-1.0-answers.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
 
-Next step: ask Felipe through the UI which game is the first real one made with Tickora: `salvador-364` (private repo; third person, 6 to 8 hours, PS2 look, pre-production) or `lighthouse-godot-spike` (private repo; "Stories from Chile: Game 01"; read its README first). His words: "or the lighthouse spike whatever is simplest ask dont guess". Note that `salvador-364` is third person and Tickora is first person only (ADR 0002), so say so in the question.
+Next step: finish `docs/research/five-dollar-game.md` (what a 5 USD horror game on Steam has: length, content, reviews, page), compare it with the mine demo, then ask Felipe through the UI: the size of the El Chiflón game, and whether the lighthouse chapter follows it. Decided: 1.0.0 needs a game worth 5 USD on Steam, El Chiflón counts; first person only, for good.
 
 ## Then, in order
 

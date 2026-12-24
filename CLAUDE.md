@@ -11,6 +11,11 @@ Read `PRD.md` first.
 - Hard rule (Felipe): the coal mine demo exists to showcase the engine, and that comes first in every decision about it. Between two options, take the one that shows more of what Tickora really does, and let the player see and switch it.
 - Show only what works today: no option, label or claim for something the engine cannot do.
 
+## What makes 1.0.0
+
+- Hard rule (Felipe): 1.0.0 is approved when every feature in `docs/research/engine-1.0-answers.md` passes its tests and a game made with Tickora is worth at least 5 USD on Steam. A small game counts. The El Chiflón del Diablo demo, grown into a full small game, meets this; see `docs/research/five-dollar-game.md`.
+- Tickora is first person only, for good.
+
 ## HPL3 first, Unreal as a would-like
 
 - Hard rule: HPL3, the engine behind Amnesia: The Bunker that Tickora reverse-engineers, comes first. Wherever its choices are known (Frictional's tech posts, `docs/research/bunker-look.md`, `research-private/bunker/NOTES.md`), follow HPL3, because that keeps the engine simpler to code.

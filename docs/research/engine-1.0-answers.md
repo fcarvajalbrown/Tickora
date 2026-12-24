@@ -118,4 +118,6 @@ The ROADMAP order gets its own set of questions, when Felipe says he is ready.
 
 ## What makes it 1.0.0
 
-- Every feature on this page passes its tests, and the first real game is made with Tickora.
+- Every feature on this page passes its tests, and a game made with Tickora is worth at least 5 USD on Steam. A small one counts. El Chiflón del Diablo, grown from the demo, meets this.
+- The lighthouse game, one short chapter, was picked as first real game just before that. Whether it follows El Chiflón or is dropped from 1.0.0 is to be asked.
+- Tickora stays first person only, never third person.
