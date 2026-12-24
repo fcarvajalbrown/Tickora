@@ -702,12 +702,18 @@ fn a_new_filter_drops_the_contact_at_once_or_later() {
 
 #[test]
 fn a_new_category_is_seen_by_the_queries() {
-    let (mut world, _, _, shape) = ball_on_a_floor();
-    let filter = Filter {
-        category_bits: 2,
+    let (mut world, body) = world_with_body();
+    let of_category = |category_bits| Filter {
+        category_bits,
         ..Filter::default()
     };
-    shape_set_filter(&mut world, shape, filter, true);
+    let def = ShapeDef {
+        filter: of_category(1),
+        ..ShapeDef::default()
+    };
+    let shape = create_sphere_shape(&mut world, body, &def, &ball(VEC3_ZERO, 0.5));
+    step(&mut world, 1);
+    shape_set_filter(&mut world, shape, of_category(2), true);
     let query = QueryFilter {
         mask_bits: 2,
         ..QueryFilter::default()
@@ -899,7 +905,7 @@ fn a_sunken_cube_falls_back_to_its_center_and_the_back_of_a_mesh_is_open() {
         scale: VEC3_ONE,
     });
     let bullet = shape_of(ShapeGeometry::Sphere(ball(VEC3_ZERO, 0.25)));
-    let from_below = slide(v(-2.0, -3.0, 0.0), v(-2.0, 3.0, 0.0));
+    let from_below = slide(v(-2.0, -3.0, 0.0), v(-2.0, -0.1, 0.0));
     let missed = shape_time_of_impact(&sheet, &bullet, &still, &from_below, ONE);
     assert_ne!(missed.state, ToiState::Hit);
     let from_above = slide(v(-2.0, 3.0, 0.0), v(-2.0, -3.0, 0.0));

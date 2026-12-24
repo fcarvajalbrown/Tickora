@@ -27,7 +27,7 @@ Branch `overnight/solver-c`. Files: `shape/`, `sensor.rs`, `world/`, their three
 - Tolerances are those of the C tests where a test comes from the C. The C has no stored results for this step; nothing was compared with the output of a compiled fixed3d.
 - The numbers in `every_build_gives_the_same_bits` and `every_build_swings_a_hinge_to_the_same_bits` did not change.
 - Tests in debug and release, clippy with `-D warnings` in both, fmt, `port_box3d.py check` with 0 problems, `test_port_box3d.py` with 24 tests.
-- The 23 wrong changes named `step 11` were being run when this was written.
+- The 23 wrong changes named `step 11`: 21 were caught in the full run. The two missed ones (a new filter that keeps the old proxy, a mesh that stops a body from behind) showed weak tests; both tests were made stricter and each change was then caught in a run of its own. The other 21 were not run again after that.
 
 ## Not checked
 
