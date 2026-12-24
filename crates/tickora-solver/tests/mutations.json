@@ -502,5 +502,59 @@
     "file": "src/joint/solve.rs",
     "old": "JointType::Revolute => warm_start_revolute_joint(base, states),",
     "new": "JointType::Revolute => {}"
+  },
+  {
+    "name": "steps 4 to 6 fixes: a stalled root search goes on",
+    "file": "src/distance/toi.rs",
+    "old": "if a2 - a1 <= Real::EPSILON {",
+    "new": "if a2 - a1 < Real::ZERO {"
+  },
+  {
+    "name": "steps 4 to 6 fixes: a stalled root search pushes back again",
+    "file": "src/distance/toi.rs",
+    "old": "            if root_stalled {\n",
+    "new": "            if root_stalled && push_back_iterations > 2 {\n"
+  },
+  {
+    "name": "steps 4 to 6 fixes: a parallel cap wraps",
+    "file": "src/joint/parallel.rs",
+    "old": "impulse_over_cap2(joint.perp_impulse, max_impulse)",
+    "new": "crate::math_functions::length_squared2(joint.perp_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "steps 4 to 6 fixes: a flat push is never over its cap",
+    "file": "src/joint/cap.rs",
+    "old": "    rounded(square(impulse.x)) + rounded(square(impulse.y)) > rounded(square(max_impulse))",
+    "new": "    rounded(square(impulse.x)) > rounded(square(max_impulse)) && impulse.y > Real::MAX"
+  },
+  {
+    "name": "steps 4 to 6 fixes: a push is never over its cap",
+    "file": "src/joint/cap.rs",
+    "old": "    rounded(sum) > rounded(square(max_impulse))",
+    "new": "    rounded(sum) > rounded(square(max_impulse)) && max_impulse > Real::MAX"
+  },
+  {
+    "name": "steps 4 to 6 fixes: angular spring cap wraps",
+    "file": "src/joint/motor.rs",
+    "old": "impulse_over_cap3(joint.angular_spring_impulse, max_impulse)",
+    "new": "crate::math_functions::length_squared(joint.angular_spring_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "steps 4 to 6 fixes: angular velocity cap wraps",
+    "file": "src/joint/motor.rs",
+    "old": "impulse_over_cap3(joint.angular_velocity_impulse, max_impulse)",
+    "new": "crate::math_functions::length_squared(joint.angular_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "steps 4 to 6 fixes: linear spring cap wraps",
+    "file": "src/joint/motor.rs",
+    "old": "impulse_over_cap3(joint.linear_spring_impulse, max_impulse)",
+    "new": "crate::math_functions::length_squared(joint.linear_spring_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "steps 4 to 6 fixes: linear velocity cap wraps",
+    "file": "src/joint/motor.rs",
+    "old": "impulse_over_cap3(joint.linear_velocity_impulse, max_impulse)",
+    "new": "crate::math_functions::length_squared(joint.linear_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
   }
 ]
