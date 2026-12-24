@@ -24,10 +24,10 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
 | Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
 | Agent: three new creatures for the mine | `work/trees/creatures` | Open the pictures for Felipe, he picks |
-| Agent: sorts every logged choice into questions | `work/open-questions.md` | Ask Felipe, a batch at a time |
+| Open choices for Felipe: 36 questions and 75 details to accept together. `overnight/mine-tools` and `overnight/pitch-mine` are still to be added | `notes/open-questions.md` | Ask when he is back, four at a time, in that order; tick off here |
 | Not started: lantern shutter and Spanish menus | the mine, after `overnight/mine-tools` is merged | |
 | Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
-| Agent: mesh fans and needles, and a check that fails on them | `work/trees/topology` | Audit pictures, merge, carry over to both demos after the publisher audits |
+| Mesh fans and needles: repaired, checked and merged. Demos still to do | `notes/topology-progress.md` | Carry over to both demos after the publisher audits |
 
 ## Then
 
