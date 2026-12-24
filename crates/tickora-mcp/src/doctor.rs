@@ -1,4 +1,8 @@
+use std::collections::BTreeSet;
+use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
 use std::process::ExitCode;
+use std::{env, fs};
 
 use serde_json::{Map, Value, json};
 
@@ -10,6 +14,8 @@ use crate::shot;
 const FRAME_WIDTH: u32 = 160;
 const FRAME_HEIGHT: u32 = 90;
 const TEST_SEED: u64 = 1;
+const PACKAGE: &str = "package.json";
+const PARTS: [&str; 3] = ["assets", "frame", "sound"];
 
 pub fn run(registry: &Registry, as_json: bool) -> ExitCode {
     let report = examine(registry);
@@ -26,6 +32,30 @@ pub fn run(registry: &Registry, as_json: bool) -> ExitCode {
 }
 
 pub fn examine(registry: &Registry) -> Value {
+    let program = env::current_exe().unwrap_or_default();
+    let list = program.with_file_name(PACKAGE);
+    let list = fs::read_to_string(&list).ok();
+    examine_as(registry, &program, list.as_deref())
+}
+
+fn examine_as(registry: &Registry, program: &Path, list: Option<&str>) -> Value {
+    let list = list.map(|text| {
+        serde_json::from_str::<Value>(text).map_err(|e| format!("cannot read {PACKAGE}: {e}"))
+    });
+    let host_to_play = match &list {
+        Some(Ok(list)) => list["host"].as_str(),
+        _ => None,
+    };
+    let register = json!({
+        "type": "stdio",
+        "command": program.display().to_string().replace('\\', "/"),
+        "args": host_to_play.map_or(Vec::new(), |name| vec!["--host", name]),
+    });
+    let package = outcome(
+        list.map_or(Ok(json!({ "about": "not a packaged game" })), |list| {
+            package(&list?)
+        }),
+    );
     let adapter = outcome(adapter());
     let hosts: Vec<Value> = registry
         .descriptions()
@@ -33,17 +63,50 @@ pub fn examine(registry: &Registry) -> Value {
         .collect();
     let passed = adapter["passed"] == true
         && !hosts.is_empty()
+        && package["passed"] == true
         && hosts
             .iter()
-            .all(|host| host["frame"]["passed"] == true && host["sound"]["passed"] == true);
+            .all(|host| PARTS.iter().all(|part| host[part]["passed"] == true));
     let versions = [&MODERN_VERSIONS[..], &LEGACY_VERSIONS[..]].concat();
     json!({
         "passed": passed,
         "version": env!("CARGO_PKG_VERSION"),
         "protocol_versions": versions,
         "default_host": registry.default_name(),
+        "package": package,
         "adapter": adapter,
         "hosts": hosts,
+        "register": register,
+    })
+}
+
+fn package(list: &Value) -> Result<Value, String> {
+    let text = |key: &str| {
+        list[key]
+            .as_str()
+            .ok_or_else(|| format!("{PACKAGE} does not say its {key}"))
+    };
+    let (game, version, engine) = (text("game")?, text("version")?, text("engine")?);
+    let own = env!("CARGO_PKG_VERSION");
+    if engine != own {
+        return Err(format!(
+            "this server is Tickora {own}, but {game} beside it was packaged with {engine}"
+        ));
+    }
+    Ok(json!({ "about": format!("{game} {version}, revision {}", text("revision")?) }))
+}
+
+fn caught<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    let print = panic::take_hook();
+    panic::set_hook(Box::new(|_| {}));
+    let done = panic::catch_unwind(AssertUnwindSafe(work));
+    panic::set_hook(print);
+    done.unwrap_or_else(|panic| {
+        Err(panic
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| panic.downcast_ref::<&str>().map(|text| text.to_string()))
+            .unwrap_or_else(|| "it stopped without saying why".to_string()))
     })
 }
 
@@ -68,20 +131,42 @@ fn adapter() -> Result<Value, String> {
 }
 
 fn host(registry: &Registry, name: &str, about: &str) -> Value {
-    let started = registry.create(name, TEST_SEED).and_then(|mut host| {
+    let started = caught(|| {
+        let mut host = registry.create(name, TEST_SEED)?;
         host.step(&[])?;
         Ok(host)
     });
-    let (frame, sound) = match started {
-        Ok(host) => (frame(host.as_ref()), sound(host.as_ref())),
-        Err(error) => (Err(error.clone()), Err(error)),
+    let (assets, frame, sound) = match started {
+        Ok(host) => (
+            caught(|| assets(host.as_ref())),
+            caught(|| frame(host.as_ref())),
+            caught(|| sound(host.as_ref())),
+        ),
+        Err(error) => {
+            let skipped = || Err("not tried, because the game did not start".to_string());
+            (Err(error), skipped(), skipped())
+        }
     };
     json!({
         "name": name,
         "about": about,
+        "assets": outcome(assets),
         "frame": outcome(frame),
         "sound": outcome(sound),
     })
+}
+
+fn assets(host: &dyn Host) -> Result<Value, String> {
+    let scene = host.scene3();
+    let meshes: BTreeSet<&str> = scene
+        .instances
+        .iter()
+        .map(|instance| instance.mesh.name.as_str())
+        .collect();
+    if meshes.is_empty() {
+        return Err("the first scene has no meshes in it".to_string());
+    }
+    Ok(json!({ "meshes": meshes.len(), "textures": scene.textures.len() }))
 }
 
 fn frame(host: &dyn Host) -> Result<Value, String> {
@@ -157,26 +242,73 @@ fn describe(report: &Value) -> String {
         .map(plain)
         .collect();
     let mut text = format!(
-        "version  {}\nprotocol {}\nadapter  {}: {}\n",
+        "version  {}\npackage  {}: {}\nprotocol {}\nadapter  {}: {}\n",
         plain(&report["version"]),
+        word(&report["package"]),
+        detail(&report["package"], &["about"]),
         versions.join(", "),
         word(adapter),
         detail(adapter, &["name", "backend", "device_type"]),
     );
     for host in report["hosts"].as_array().into_iter().flatten() {
-        let (frame, sound) = (&host["frame"], &host["sound"]);
+        let [assets, frame, sound] = PARTS.map(|part| &host[part]);
         text += &format!(
-            "host     {}: {}\n  frame  {}: {}\n  sound  {}: {}\n",
+            "host     {}: {}\n  assets {}: {}\n  frame  {}: {}\n  sound  {}: {}\n",
             plain(&host["name"]),
             plain(&host["about"]),
+            word(assets),
+            detail(assets, &["meshes", "textures"]),
             word(frame),
             detail(frame, &["camera", "pixel_hash"]),
             word(sound),
             detail(sound, &["samples", "sample_rate", "hash"]),
         );
     }
+    if report["register"].is_object() {
+        text += &format!("register {}\n", report["register"]);
+    }
+    for advice in advice(report) {
+        text += &format!("to do    {advice}\n");
+    }
     text += &format!("result   {}\n", word(report));
     text
+}
+
+fn advice(report: &Value) -> Vec<&'static str> {
+    let failed = |part: &Value| part["passed"] == false;
+    let hosts = report["hosts"].as_array().map_or(&[][..], Vec::as_slice);
+    let any = |part: &str| hosts.iter().any(|host| failed(&host[part]));
+    let adapter = failed(&report["adapter"]);
+    [
+        (
+            failed(&report["package"]),
+            "Two versions are mixed in this folder. Unpack the whole archive again into an empty one.",
+        ),
+        (
+            adapter,
+            "Pictures need a graphics driver: DirectX 12 on Windows, Vulkan on Linux. Install the \
+             newest one for the card. TICKORA_ADAPTER can be auto, hardware or software; software \
+             draws without a card, slowly.",
+        ),
+        (
+            any("assets"),
+            "Files of the game are missing or damaged. Unpack the whole archive again, or restore \
+             the assets folder.",
+        ),
+        (
+            any("frame") && !adapter && !any("assets"),
+            "The driver works but the picture is wrong. Update the driver, then try \
+             TICKORA_ADAPTER=software to see whether the card is the cause.",
+        ),
+        (
+            any("sound") && !any("assets"),
+            "The sound was calculated wrongly. No device is needed for this, so it is a mistake in \
+             the game or the engine.",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(wrong, what)| wrong.then_some(what))
+    .collect()
 }
 
 fn plain(value: &Value) -> String {
@@ -188,6 +320,7 @@ fn plain(value: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lighting::LightingHost;
 
     #[test]
     fn a_registry_without_hosts_fails() {
@@ -215,8 +348,50 @@ mod tests {
             "frame  FAILED: no frame",
             "sound  ok: 800, 48000, 7",
             "result   FAILED",
+            "to do    Pictures need a graphics driver",
         ] {
             assert!(text.contains(line), "{line}: {text}");
         }
+        assert!(!text.contains("Update the driver, then"), "{text}");
+    }
+
+    #[test]
+    fn a_game_that_cannot_load_its_files_says_so_and_what_to_do() {
+        let registry =
+            Registry::new().with("broken", "a game without files", |_| -> LightingHost {
+                panic!("the folder \"assets\" is missing")
+            });
+        let report = examine(&registry);
+        let host = &report["hosts"][0];
+        assert_eq!(host["assets"]["error"], "the folder \"assets\" is missing");
+        assert_eq!(host["frame"]["passed"], false);
+        let text = describe(&report);
+        assert!(text.contains("to do    Files of the game are missing"));
+        assert!(!text.contains("calculated wrongly"), "{text}");
+    }
+
+    #[test]
+    fn a_package_registers_its_own_program_and_must_match_the_server() {
+        let list = |engine: &str| {
+            let list = json!({
+                "game": "well", "version": "1.2.3", "engine": engine,
+                "revision": "abc", "host": "deep",
+            });
+            examine_as(
+                &Registry::new(),
+                Path::new("games/well-mcp"),
+                Some(&list.to_string()),
+            )
+        };
+        let same = list(env!("CARGO_PKG_VERSION"));
+        assert_eq!(same["package"]["about"], "well 1.2.3, revision abc");
+        assert_eq!(same["register"]["command"], "games/well-mcp");
+        assert_eq!(same["register"]["args"], json!(["--host", "deep"]));
+        let other = list("0.0.1");
+        assert_eq!(other["package"]["passed"], false);
+        assert!(describe(&other).contains("to do    Two versions are mixed"));
+        let damaged = examine_as(&Registry::new(), Path::new("well-mcp"), Some("{"));
+        assert_eq!(damaged["package"]["passed"], false);
+        assert_eq!(damaged["register"]["args"], json!([]));
     }
 }
