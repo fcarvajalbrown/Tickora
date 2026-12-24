@@ -1,4 +1,5 @@
 import math
+import random
 import sys
 import unittest
 from collections import Counter
@@ -36,6 +37,21 @@ class FillTest(unittest.TestCase):
         faces = fill.fill(outline, inner)
         self.assertEqual(len(faces), 20 + 2 * 5 - 2)
         self.assertAlmostEqual(self.area(outline + inner, faces), fill.signed_area(outline))
+
+    def test_the_last_bits_of_a_coordinate_change_no_triangle(self):
+        rng = random.Random(4)
+
+        def nudged(points):
+            return [tuple(value + rng.choice((-4, 0, 4)) * math.ulp(1.0) for value in point) for point in points]
+
+        for sides in (9, 10, 12, 14, 16, 20):
+            ring, inner = circle(sides), circle(5, 0.4)
+            solid = [(x, y, 0.0) for x, y in ring]
+            loop = fill.behind(solid, 2, -0.5, 4)
+            for _ in range(12):
+                self.assertEqual(fill.fill(nudged(ring)), fill.fill(ring), sides)
+                self.assertEqual(fill.fill(nudged(ring), nudged(inner)), fill.fill(ring, inner), sides)
+                self.assertEqual(fill.band(nudged(ring), [p[:2] for p in nudged(loop)]), fill.band(ring, [p[:2] for p in loop]), sides)
 
     def test_a_point_outside_the_outline_is_refused(self):
         with self.assertRaises(ValueError):
