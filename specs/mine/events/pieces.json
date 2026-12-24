@@ -4,6 +4,8 @@
  "rubble_vault": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "rubble", "seed": 9, "vault": true, "peak": 2.75}]},
  "rubble_slab": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "slab", "seed": 4}]},
  "weak_roof": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "weak_roof", "seed": 6}]},
+ "coal_lump": {"uv_tile": 0.4, "embed_normals": false, "parts": [{"t": "event", "kind": "coal_lump", "seed": 2}]},
+ "coal_pile": {"uv_tile": 0.8, "embed_normals": false, "parts": [{"t": "event", "kind": "coal_pile", "seed": 5}]},
  "weak_wall": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "weak_wall", "seed": 3}]},
  "weak_wall_open": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "weak_wall", "seed": 8, "open": true}]}
 }

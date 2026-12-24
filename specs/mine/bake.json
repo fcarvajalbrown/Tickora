@@ -456,6 +456,38 @@
    },
    "trim_db": -3,
    "sample_rate": 24000
+  },
+  "coal_take": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "coal_take"
+   },
+   "trim_db": -4,
+   "sample_rate": 24000
+  },
+  "coal_throw": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "coal_throw"
+   },
+   "trim_db": -4,
+   "sample_rate": 24000
+  },
+  "coal_knock": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "coal_knock"
+   },
+   "trim_db": -4,
+   "sample_rate": 24000
+  },
+  "coal_lands": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "coal_lands"
+   },
+   "trim_db": -2,
+   "sample_rate": 24000
   }
  }
 }

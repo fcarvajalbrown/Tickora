@@ -129,6 +129,74 @@
   "peak_dbfs": -2.66,
   "sha256": "cb3c4830d2a0049a78be8570ed4a9baecd81074b944e1c3ab4f5f7a00e0d8c4d"
  },
+ "coal_knock": {
+  "file": "coal_knock.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "coal_knock"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -4,
+  "seconds": 0.5,
+  "lufs_before": -21.96,
+  "gain_db": -0.04,
+  "lufs_after": -22.0,
+  "peak_dbfs": -3.09,
+  "sha256": "2183db7d362a5039712b72ff497bfb604243cc752b4cec90ebdcc3040c1b1d6e"
+ },
+ "coal_lands": {
+  "file": "coal_lands.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "coal_lands"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -2,
+  "seconds": 1.0,
+  "lufs_before": -20.09,
+  "gain_db": 0.09,
+  "lufs_after": -20.0,
+  "peak_dbfs": -1.53,
+  "sha256": "ac33e8b2fe21e1bed12893ea37794cfba711fa2808048782db1cb5401b93f0ad"
+ },
+ "coal_take": {
+  "file": "coal_take.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "coal_take"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -4,
+  "seconds": 0.6,
+  "lufs_before": -17.75,
+  "gain_db": -4.25,
+  "lufs_after": -22.0,
+  "peak_dbfs": -7.13,
+  "sha256": "23c53b0e8689458c692c30a37ef664aba4e7392df019c2cd01e35d9c48e9f751"
+ },
+ "coal_throw": {
+  "file": "coal_throw.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "coal_throw"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -4,
+  "seconds": 0.45,
+  "lufs_before": -18.03,
+  "gain_db": -3.97,
+  "lufs_after": -22.0,
+  "peak_dbfs": -5.29,
+  "sha256": "7f4882414b0b00c9c4664747e518e5aae9839355e99374fdacb43b0eefd09492"
+ },
  "crank": {
   "file": "crank.wav",
   "sample_rate": 24000,
