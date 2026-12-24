@@ -30,7 +30,7 @@ const FROM_A_CORNER: Rotator = Rotator {
     roll: 0.0,
 };
 const LONGEST_STEP_SECONDS: f32 = 0.1;
-const WHOLE_PICTURE: Rect = Rect {
+pub(crate) const WHOLE_PICTURE: Rect = Rect {
     min: pos2(0.0, 0.0),
     max: pos2(1.0, 1.0),
 };
@@ -571,7 +571,7 @@ impl View {
     }
 }
 
-fn whole_pixels(place: Rect, scale: f32) -> Rect {
+pub(crate) fn whole_pixels(place: Rect, scale: f32) -> Rect {
     let nearly = 1.0 / 64.0;
     let up = |side: f32| (side * scale - nearly).ceil() / scale;
     let down = |side: f32| (side * scale + nearly).floor() / scale;

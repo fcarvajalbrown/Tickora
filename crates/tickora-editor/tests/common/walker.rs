@@ -1,0 +1,178 @@
+use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage};
+use tickora_core::hash::StateHasher;
+use tickora_core::input::{InputCodec, InputEvent};
+use tickora_core::rng::Rng;
+use tickora_core::sim::Sim;
+use tickora_project::{Hundredths, Kinds, Level};
+use tickora_render::{PerspectiveCamera, PixelRect, Rotator, Scene3};
+
+pub static ASKED_FOR_SOUND: AtomicU32 = AtomicU32::new(0);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Does {
+    Walk(i8),
+    Turn(i32),
+    Break,
+}
+
+impl InputCodec for Does {
+    fn encode(&self, bytes: &mut Vec<u8>) {
+        let (kind, value) = match *self {
+            Does::Walk(way) => (0, i32::from(way)),
+            Does::Turn(by) => (1, by),
+            Does::Break => (2, 0),
+        };
+        bytes.push(kind);
+        bytes.extend(value.to_le_bytes());
+    }
+
+    fn decode(bytes: &[u8]) -> Option<Self> {
+        let (kind, value) = bytes.split_first()?;
+        let value = i32::from_le_bytes(value.try_into().ok()?);
+        match kind {
+            0 => Some(Does::Walk(value.try_into().ok()?)),
+            1 => Some(Does::Turn(value)),
+            2 => Some(Does::Break),
+            _ => None,
+        }
+    }
+}
+
+pub struct Hall {
+    pub at: i64,
+    pub facing: i64,
+    way: i8,
+}
+
+impl Sim for Hall {
+    type Input = Does;
+
+    fn step(&mut self, _: u64, events: &[InputEvent<Does>], _: &mut Rng) {
+        for event in events {
+            match event.input {
+                Does::Walk(way) => self.way = way,
+                Does::Turn(by) => self.facing += i64::from(by),
+                Does::Break => panic!("the floor gave way"),
+            }
+        }
+        self.at += i64::from(self.way);
+    }
+
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        for part in [self.at, self.facing, i64::from(self.way)] {
+            hasher.write_u64(part as u64);
+        }
+    }
+}
+
+pub struct Walker {
+    stage: Stage<Hall>,
+    next: Vec<Does>,
+}
+
+fn file(place: Place) -> Option<Vec<u8>> {
+    let file = format!("levels/{}.level.json", place.start?);
+    std::fs::read(place.project?.join(file)).ok()
+}
+
+impl Game for Walker {
+    type Sim = Hall;
+
+    const NAME: &'static str = "walker";
+    const TITLE: &'static str = "Walker";
+    const HAS_PROJECT: bool = true;
+
+    fn sim(_: u64) -> Hall {
+        unreachable!("the editor always names a level")
+    }
+
+    fn sim_at(_: u64, place: Place) -> Result<Hall, String> {
+        let bytes = file(place).ok_or("there is no such level")?;
+        let level = Level::read(&Kinds::engine(), &bytes).map_err(|error| error.to_string())?;
+        let mut starts = level.objects().filter(|object| object.kind() == "start");
+        let start = starts.next().ok_or("the level has no start")?;
+        assert!(start.at[1] < Hundredths::whole(9_000), "too far away");
+        Ok(Hall {
+            at: start.at[0].count(),
+            facing: 0,
+            way: 0,
+        })
+    }
+
+    fn starts(project: Option<&Path>) -> Vec<String> {
+        let entries = project.map(|project| std::fs::read_dir(project.join("levels")));
+        let entries = entries.into_iter().flatten().flatten().flatten();
+        entries
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter_map(|name| name.strip_suffix(".level.json").map(str::to_string))
+            .collect()
+    }
+
+    fn level(place: Place) -> Option<Vec<u8>> {
+        file(place)
+    }
+
+    fn new(seed: u64, options: &Options) -> Self {
+        let sim = Self::sim_at(seed, options.place()).expect("the level was checked");
+        let stage = Stage::new(sim, seed);
+        Walker {
+            stage: match &options.start {
+                Some(start) => stage.started_at(start),
+                None => stage,
+            },
+            next: Vec::new(),
+        }
+    }
+
+    fn stage(&self) -> &Stage<Hall> {
+        &self.stage
+    }
+
+    fn stage_mut(&mut self) -> &mut Stage<Hall> {
+        &mut self.stage
+    }
+
+    fn key(&mut self, input: KeyInput) -> Action {
+        if let Some(action) = self.stage.escape(input) {
+            return action;
+        }
+        match input.code {
+            KeyCode::KeyW if !input.repeat => self.next.push(Does::Walk(input.pressed.into())),
+            KeyCode::KeyB if input.pressed => self.next.push(Does::Break),
+            KeyCode::KeyN if input.pressed => panic!("no key for {}", 7),
+            KeyCode::KeyQ if input.pressed => return Action::Quit,
+            _ => {}
+        }
+        Action::Stay
+    }
+
+    fn mouse(&mut self, dx: f64, _: f64) {
+        self.next.push(Does::Turn(dx as i32));
+    }
+
+    fn tick(&mut self) -> bool {
+        self.stage.step(std::mem::take(&mut self.next));
+        false
+    }
+
+    fn draw(&self, width: u32, height: u32) -> Picture {
+        let ahead = Rotator::new(0.0, 0.0, 0.0);
+        let camera = PerspectiveCamera::new([0.0; 3], ahead, 80.0).unwrap();
+        let all_green = PixelRect {
+            x0: 0,
+            y0: 0,
+            x1: width,
+            y1: height,
+            color: [0, 255, 0, 255],
+        };
+        Picture::new(Scene3::new(camera), vec![all_green])
+    }
+
+    fn sound() -> Option<Sound<Hall>> {
+        ASKED_FOR_SOUND.fetch_add(1, Ordering::Relaxed);
+        None
+    }
+}

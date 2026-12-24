@@ -1,19 +1,21 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use tickora_editor::content::Content;
-use tickora_editor::fields::Target;
-use tickora_editor::layout::LayoutFile;
-use tickora_editor::look::ThemeFile;
-use tickora_editor::open::OpenProject;
-use tickora_editor::picture::{Wanted, picture};
-use tickora_editor::tools::{Tool, Tools};
+use crate::content::Content;
+use crate::fields::Target;
+use crate::game::LinkedGame;
+use crate::layout::LayoutFile;
+use crate::look::ThemeFile;
+use crate::open::OpenProject;
+use crate::picture::{Wanted, picture};
+use crate::tools::{Tool, Tools};
 use tickora_project::ObjectId;
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
 
 const HELP: &str = "\
 tickora-editor [PROJECT] opens the editor, with the project in the folder PROJECT.
+The editor of a game opens that game when PROJECT is left out.
 
   --layout FILE    read and keep the layout of the panels in FILE
   --theme NAME     the colours and sizes: canary, ash, iron or a .json file
@@ -23,6 +25,7 @@ tickora-editor [PROJECT] opens the editor, with the project in the folder PROJEC
   --select ID      the object that is selected in that picture, or world
   --folder PATH    the folder the Content Browser shows in that picture
   --tool NAME      the handles in that picture: move, turn or size
+  --play TICKS     play the level that many ticks, 60 a second, before that picture
   --unlit          draw the level in that picture without lights
   --size WxH       size of that picture, 1920x1080 when left out
   --scale N        points of that picture are N pixels wide, as on a display with that
@@ -31,6 +34,7 @@ tickora-editor [PROJECT] opens the editor, with the project in the folder PROJEC
   --help           print this text
 ";
 const PICTURE_SIZE: (u32, u32) = (1920, 1080);
+const MOST_TICKS: u64 = 36_000;
 const SCALES: std::ops::RangeInclusive<f32> = 0.5..=4.0;
 
 #[derive(Default)]
@@ -44,11 +48,12 @@ struct Options {
     folder: Option<String>,
     tool: Option<Tool>,
     unlit: bool,
+    play: Option<u64>,
     size: Option<(u32, u32)>,
     scale: Option<f32>,
 }
 
-fn main() -> ExitCode {
+pub fn start(game: Option<LinkedGame>) -> ExitCode {
     let words: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|word| word.to_string_lossy().into_owned())
@@ -62,7 +67,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     match read_options(words) {
-        Ok(options) => match start(options) {
+        Ok(options) => match open(options, game) {
             Ok(()) => ExitCode::SUCCESS,
             Err(reason) => {
                 eprintln!("{reason}");
@@ -89,6 +94,7 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--select" => options.select = Some(read_target(&value()?)?),
             "--folder" => options.folder = Some(value()?),
             "--tool" => options.tool = Some(read_tool(&value()?)?),
+            "--play" => options.play = Some(read_ticks(&value()?)?),
             "--unlit" => options.unlit = true,
             "--scale" => options.scale = Some(read_scale(&value()?)?),
             "--size" => options.size = Some(read_size(&value()?)?),
@@ -104,9 +110,10 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         || options.select.is_some()
         || options.folder.is_some()
         || options.tool.is_some()
+        || options.play.is_some()
         || options.unlit;
     if of_a_picture && options.picture.is_none() {
-        let words = "--size, --scale, --from, --select, --folder, --tool and --unlit";
+        let words = "--size, --scale, --from, --select, --folder, --tool, --play and --unlit";
         return Err(format!("{words} go with --picture"));
     }
     Ok(options)
@@ -164,6 +171,15 @@ fn read_size(text: &str) -> Result<(u32, u32), String> {
         .ok_or(format!("{text:?} is not a size such as 1920x1080"))
 }
 
+fn read_ticks(text: &str) -> Result<u64, String> {
+    text.parse()
+        .ok()
+        .filter(|ticks| (1..=MOST_TICKS).contains(ticks))
+        .ok_or(format!(
+            "{text:?} is not a number of ticks from 1 to {MOST_TICKS}"
+        ))
+}
+
 fn read_scale(text: &str) -> Result<f32, String> {
     text.parse()
         .ok()
@@ -175,17 +191,19 @@ fn read_scale(text: &str) -> Result<f32, String> {
         ))
 }
 
-fn start(options: Options) -> Result<(), String> {
+fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
+    let home = game.as_ref().map(|game| game.home().to_path_buf());
     let project = options
         .project
+        .or(home)
         .map(|folder| OpenProject::open(&folder))
         .transpose()?;
     let Some(file) = options.picture else {
-        let path = options.layout.unwrap_or_else(tickora_editor::layout_path);
+        let path = options.layout.unwrap_or_else(crate::layout_path);
         let theme = options
             .theme
-            .unwrap_or_else(|| ThemeFile::open_if_there(&tickora_editor::theme_path()));
-        return tickora_editor::run(LayoutFile::open(&path), theme, project);
+            .unwrap_or_else(|| ThemeFile::open_if_there(&crate::theme_path()));
+        return crate::open_window(LayoutFile::open(&path), theme, project, game);
     };
     let layout = match options.layout {
         Some(path) => LayoutFile::open(&path).read_only(),
@@ -209,6 +227,8 @@ fn start(options: Options) -> Result<(), String> {
             layout,
             theme: options.theme.unwrap_or_default(),
             project,
+            game,
+            play: options.play,
             camera: options.from,
             selected: options.select,
             folder: options.folder,

@@ -3072,6 +3072,7 @@ dependencies = [
  "tickora-assets",
  "tickora-audio",
  "tickora-core",
+ "tickora-editor",
  "tickora-level",
  "tickora-mcp",
  "tickora-play",

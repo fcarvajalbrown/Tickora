@@ -20,6 +20,30 @@ A double click on a level opens it. When the level that is open has unsaved chan
 
 The small pictures are made by a thread of their own, only for files in sight, and kept in `work/editor/pictures` in the project, which git ignores. One is made again when its mesh, texture or material changes. The folder can be deleted at any time.
 
+## Play
+
+A game is linked into its own editor, so the editor runs the game's Rust rules. `tickora-editor` alone holds no game and cannot play. A game made with `tickora-new` has a third program for it; `cargo editor` in its folder starts it. Its `main` is one line:
+
+```rust,ignore
+tickora_editor::run::<MyGame>(&folder_of_the_project)
+```
+
+The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
+
+Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was.
+
+Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
+
+```text
+cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/play/NUMBER/session.tkil
+```
+
+A game that panics is stopped, and the status bar shows its words and the line of code. A game that never returns from a tick freezes the editor.
+
+`--picture FILE --play TICKS` plays that many ticks, 60 a second, before it draws the picture. There is no sound without a window.
+
+## The view
+
 The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 
 Ctrl+S saves, Ctrl+Z takes back the last step, Ctrl+Y or Ctrl+Shift+Z does it again. While a text is being written, Ctrl+Z belongs to that text. Closing the window with unsaved changes asks first.

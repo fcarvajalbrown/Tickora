@@ -10,6 +10,7 @@ use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::open::OpenProject;
 use crate::outliner::Outliner;
 use crate::panel::Panel;
+use crate::play::Play;
 use crate::selection::Selection;
 use crate::tools::Tools;
 use crate::view::{Desk, View};
@@ -27,6 +28,7 @@ pub struct Panels<'a> {
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
     pub project: Option<&'a OpenProject>,
+    pub play: Option<&'a mut Play>,
 }
 
 impl TabViewer for Panels<'_> {
@@ -42,6 +44,11 @@ impl TabViewer for Panels<'_> {
 
     fn ui(&mut self, ui: &mut Ui, panel: &mut Panel) {
         match (panel, self.project) {
+            (Panel::Viewport, Some(_)) if self.play.is_some() => {
+                if let Some(play) = &mut self.play {
+                    play.show(ui);
+                }
+            }
             (Panel::Viewport, Some(project)) => self.view.show(
                 ui,
                 &mut Desk {

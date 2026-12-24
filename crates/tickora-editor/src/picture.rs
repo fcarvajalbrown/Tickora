@@ -12,12 +12,14 @@ use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::fields::Target;
+use crate::game::LinkedGame;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
 use crate::tools::Tools;
 
 const FRAMES: u32 = 8;
+const PICTURE_SEED: u64 = 1;
 pub const FRAME_SECONDS: f64 = 0.1;
 const BYTES_A_PIXEL: u32 = 4;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -37,6 +39,8 @@ pub struct Wanted {
     pub layout: LayoutFile,
     pub theme: ThemeFile,
     pub project: Option<OpenProject>,
+    pub game: Option<LinkedGame>,
+    pub play: Option<u64>,
     pub camera: Option<PerspectiveCamera>,
     pub selected: Option<Target>,
     pub folder: Option<String>,
@@ -55,7 +59,8 @@ pub struct ShownText {
 
 pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, String> {
     let mut screenless = Screenless::new(graphics, wanted.layout, wanted.project, wanted.size)?
-        .with_theme(&wanted.theme);
+        .with_theme(&wanted.theme)
+        .with_game(wanted.game);
     screenless.set_scale(wanted.scale);
     screenless.app_mut().select(wanted.selected);
     *screenless.app_mut().tools_mut() = wanted.tools;
@@ -67,6 +72,9 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
     }
     for _ in 0..FRAMES {
         screenless.frame(Vec::new());
+    }
+    if let Some(ticks) = wanted.play {
+        screenless.play(ticks)?;
     }
     screenless.picture()
 }
@@ -122,6 +130,23 @@ impl Screenless {
     pub fn with_theme(mut self, theme: &ThemeFile) -> Screenless {
         self.app = self.app.with_theme(theme);
         self
+    }
+
+    pub fn with_game(mut self, game: Option<LinkedGame>) -> Screenless {
+        self.app = self.app.with_game(game);
+        self
+    }
+
+    fn play(&mut self, ticks: u64) -> Result<(), String> {
+        self.app.play_from(PICTURE_SEED)?;
+        for _ in 0..ticks + u64::from(FRAMES) {
+            self.frame(Vec::new());
+            let play = self.app.play().ok_or("the game stopped by itself")?;
+            if play.ticks() >= ticks {
+                return Ok(());
+            }
+        }
+        Err(format!("the game did not reach tick {ticks}"))
     }
 
     pub fn app(&self) -> &EditorApp {

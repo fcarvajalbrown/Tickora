@@ -1,16 +1,21 @@
 #![doc = include_str!("../README.md")]
 
+pub use egui;
+
 pub mod app;
 mod browser;
 pub mod canvas;
+pub mod command;
 pub mod content;
 mod deeds;
 pub mod details;
 mod dock;
 pub mod fields;
 pub mod flight;
+pub mod game;
 pub mod handles;
 mod icons;
+mod keys;
 pub mod layout;
 pub mod look;
 pub mod open;
@@ -19,21 +24,25 @@ mod overlay;
 pub mod panel;
 pub mod picture;
 mod placing;
+pub mod play;
 pub mod selection;
 pub mod sight;
 pub mod small;
 pub mod tools;
 pub mod view;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use eframe::NativeOptions;
 use egui::{IconData, ViewportBuilder};
 use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
+use tickora_app::Game;
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
+use crate::game::LinkedGame;
 use crate::layout::{LayoutFile, WindowPlace};
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
@@ -53,10 +62,15 @@ pub fn theme_path() -> PathBuf {
     tickora_app::data::folder("editor").join(THEME_FILE)
 }
 
-pub fn run(
+pub fn run<G: Game + 'static>(home: &Path) -> ExitCode {
+    command::start(Some(LinkedGame::new::<G>(home)))
+}
+
+pub(crate) fn open_window(
     layout: LayoutFile,
     theme: ThemeFile,
     project: Option<OpenProject>,
+    game: Option<LinkedGame>,
 ) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let options = window_options(&graphics, layout.window())?;
@@ -74,6 +88,8 @@ pub fn run(
                     panels,
                 })
                 .with_theme(&theme)
+                .with_game(game)
+                .with_sound()
                 .with_project(project);
             Ok(Box::new(app))
         }),

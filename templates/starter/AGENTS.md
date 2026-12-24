@@ -71,6 +71,16 @@ To add a thing the player can use, follow the oil flask through the code: a char
 
 To add a sound, put a 48 kHz mono 16-bit WAV in `assets/audio/`, name it in `assets/audio/manifest.json` as `{"file": "name.wav"}`, and add a row in `src/sounds.rs`. Files `name_1`, `name_2` are takes of one sound.
 
+## What the person played
+
+Each Play in the editor (`cargo editor`) leaves a folder `work/editor/play/<number>` with the levels as they were and the recording. The highest number is the newest. Run it again and compare its hashes:
+
+```
+cargo run --release -- --project work/editor/play/<number> --replay work/editor/play/<number>/session.tkil
+```
+
+A game that broke saved the inputs of its last tick too, but the replay ends one tick before it.
+
 ## Before you call it done
 
 ```
@@ -78,3 +88,5 @@ cargo fmt
 cargo clippy --release --all-targets -- -D warnings
 cargo test --release
 ```
+
+`cargo test --release --features editor` also plays both levels inside the editor, with no window.

@@ -420,6 +420,14 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Walking in a level without letters, before there is physics | on floor meshes, inside areas, everywhere | on `meshes/floor.glb` at height 0, one tile each. Walls and crates placed on a floor do not stop the player until physics does | `floors` in `templates/starter/src/level.rs` |
 | Letters and a `start` object in one level | an error, one of them wins | an error in words | `Plan::new` in `templates/starter/src/level.rs` |
 | Light in the empty room | a lamp with a bulb as in the cellar, a plain light | a plain light without fog, so all walls are seen while building | the `point_light` in `empty_room.level.json` |
+| Where a game runs when you press Play | inside the editor, always in its own process | inside, as the design recommends; the separate window is step 15 | `crates/tickora-editor/src/play.rs` |
+| How a game gets its editor | a feature `editor` with a third program, a dependency of every build, a second package | the feature, started with `cargo editor`, so building or testing the game never compiles egui | `[features]` and `[[bin]]` in `templates/starter/Cargo.toml`, `.cargo/config.toml` |
+| How Play hands over an unsaved level | a copy of the project's text in `work/editor/play/<number>` and `--project`, the text through `sim_at` | the copy: it also keeps the recording repeatable, is the backup, and serves step 15 | `Place` in `crates/tickora-app/src/game.rs` |
+| How many Plays are kept | all, 20, the last | 20, the oldest is deleted at the next Play | `MOST_KEPT` in `crates/tickora-editor/src/play.rs` |
+| Mouse when Play starts | taken at once, after a click | after a click, as the design says; the game already runs | `watch_the_mouse` in `crates/tickora-editor/src/play.rs` |
+| Key that stops Play | none, Shift+Esc | Shift+Esc, because Esc belongs to the game | `STOP` in `crates/tickora-editor/src/app.rs` and `takes` in `src/play.rs` |
+| A change to the level while playing | shown at once, at the next Play | at the next Play; showing it at once is written in the design as later work, and no step has it | `run_game` in `crates/tickora-editor/src/app.rs` |
+| A project that is not the game's own | refused with the reason, played with the game's own models | refused | `LinkedGame::plays` in `crates/tickora-editor/src/game.rs` |
 
 ## Physics after steps 7 to 17
 
