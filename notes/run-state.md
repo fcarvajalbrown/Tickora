@@ -2,11 +2,25 @@
 
 Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4. All of Felipe's answers are in `docs/research/engine-1.0-answers.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
 
-Felipe is away playing. He gave full liberty: launch agents and workflows without asking, merge and push to main when checks are green, take the recommended option and log it in `notes/overnight-decisions.md`. The README and brand branch wait for his eyes before main. ADRs, tags, releases, licence, project name and moving the mine to physics wait for him too.
+Felipe is asleep. He answered 28 of at most 32 questions; the answers are in `docs/research/engine-1.0-answers.md` (last four sections). He approved publishing the brand branch to `main` tonight once its text matches. Four questions remain for something that comes up.
 
-Next step: read the reviews of workflow `wwqflg9li` (finished; dressing and events), audit, fix what is open, merge both, re-record mine goldens on Windows and Linux.
+Next step: `work/trees/merge` at 8fb7c40: all code tests pass, contact shadows are on with a menu switch. Being recorded: mine goldens on Windows (task `b0awrqr7i`) and Linux (`bz81hm088`, copies them into the worktree). Look at each, commit, measure frame time with `effect_cost`, run the full checks, merge `overnight/brand` in (README line 148 must stop saying ambient occlusion is not built), fast-forward `overnight/playable-mine`, then `tools/build/main-when-green.sh`.
 
-Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided. `docs/research/five-dollar-game.md` is still to be written: Steam's review service redirects to the home page, so playtimes are not measured; `tools/steam_compare` is unfinished for that reason.
+Then: switch the project to Rust 1.96 (`1.96-x86_64-pc-windows-gnu` is installed beside the old one; change `RUSTUP_TOOLCHAIN` in `tools/build/gnu-env.sh` and `rust-version` in `Cargo.toml` when the running workflows have finished, never under them); editor steps 6 and on; the four mine tools (hand crank, pickaxe, props, things to throw) after `docs/research/bot-playtests.md` is ready, the last three removed if bots show them unusable; both pitch demos as ready-built games in one ignored folder inside the project with their one-page pitch.
+
+Finished and audited tonight: bot playtest research, ROADMAP and PRD, brand text and research on the backlash against AI. `overnight/brand` (b2acc76) goes to `main` by task `bqmrsu77s` when CI is green; then set the GitHub description and topics from `docs/brand/README.md`.
+
+Running: workflow `wmzj1p5yr` (wf_cb9386b9-f2e), bots, louder generator, hand crank, pickaxe, props, throwing, keep-or-remove test, in `work/trees/mine-tools`.
+
+For Felipe in the morning: should the README say that agents help build Tickora (text in the brand branch's `notes/overnight-decisions.md`); the four questions in `docs/research/bot-playtests.md`.
+
+Felipe's order before leaving: "develop both game ideas the procedural chiflon vs the surreal impossible lighthouse i described and make a demo for both A SIMPLE ENOUGH ONE SO I CAN DECIDE YES THIS ONE. USE FREE TEXTURES SOUNDS WHATEVER YOU WANT GO CRAZY TO CONVINCE ME LIKE YOU ARE A DEVELOPER PITCHING TO A PUBLSIHER". So: two playable demos, `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`, each with a one-page pitch, started once the idea research is back and the mine merge is done.
+
+Running: workflow `wc6xqo4zq` (wf_cf188fb0-bda) builds the mine pitch in `work/trees/pitch-mine` (design, build, art, critic, fix, critic, fix). The same script runs for the lighthouse in `work/trees/pitch-lighthouse`. Both idea documents are written and audited. Workflow `wc89xwtm6` (wf_f8e224e9-481) builds editor steps 1 to 5 in `work/trees/editor` (`overnight/editor`, based on `overnight/merge`); its open choices are in that branch's `notes/overnight-decisions.md`. The draft order of work is `docs/research/roadmap-draft.md`, with 12 questions to ask Felipe when he is ready. `docs/research/five-dollar-game.md` and `chiflon-game-idea.md` are written; the second has 11 questions for Felipe.
+
+Task `bo9tf61mg` runs `tools/game_mode/game_mode.ps1`; see "While Felipe plays" in `CLAUDE.md`.
+
+Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided.
 
 ## Then, in order
 
@@ -18,11 +32,12 @@ Also decided: start the editor before the ROADMAP order is settled, and draft th
 
 | What | Where | When it ends |
 | --- | --- | --- |
-| Agent: physics steps 1 to 3 (numbers done) | `work/trees/solver`, `overnight/solver` | Audit diff, rerun tests, merge, then steps 4 to 6 one by one, then 7 to 17 in parallel |
+| Workflow `wskp3dalx` (wf_ca2825cc-643): reviews physics steps 1 to 3 (built), then builds and reviews 4 to 6 | `work/trees/solver`, `overnight/solver` | Audit, merge, then steps 7 to 17 in parallel |
+| Workflow `w9a4h7a5v` (wf_fc5ec08e-e38): lighthouse demo | `work/trees/pitch-lighthouse` | Audit, look at the pictures, show Felipe |
 | Agents: game ideas | `docs/research/chiflon-game-idea.md`, `docs/research/lighthouse-game-idea.md` | Audit, then Felipe decides the open questions |
 | FINISHED, not merged: workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
-| Workflow `wpc71r89z` (wf_2ccd8479-05a) | `work/trees/ssao`, `work/trees/package` | Same |
-| Task `bletcnanh`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
+| FINISHED, audited: workflow `wpc71r89z`, contact shadows (SSAO) and package | `work/trees/ssao`, `work/trees/package` | Off by default, reviewed, its one finding fixed. Builder measured +0.72 ms at 1080p on the RTX 3060; nobody has repeated it, because the timing lock is held while Felipe plays. When Hitman closes: repeat it, time the first use with ten pipelines, and compare strengths 1 and 3 in the mine |
+| Task `bo9tf61mg`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
 
 Felipe removed the approval prompt for agents and workflows.
 

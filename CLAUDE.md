@@ -36,6 +36,10 @@ Read `PRD.md` first.
 - When a decision comes up in auto mode, go with the recommended option and keep working. Felipe makes the final decision later, so log each one in `notes/overnight-decisions.md` with the options, the choice and how to undo it.
 - Still only with Felipe: ADRs, tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
 
+## While Felipe plays
+
+- Hard rule (Felipe): work never makes his game stutter. While a game runs (`HITMAN3.exe` in `tasklist`), start `tools/game_mode/game_mode.ps1` in the background, use `cargo -j 2` with one build or test at a time, run nothing in WSL, and render only single pictures up to 960x540, one at a time. Leave Linux checks, frame time measurements and big render batches for when he stops.
+
 ## Long sessions (from Quillay)
 
 - Long sessions are allowed here: the main session plans, delegates, audits and merges, and may take several tasks in order.

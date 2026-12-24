@@ -1,9 +1,9 @@
 param(
     [Parameter(Mandatory)][int]$Root,
     [string]$Game = 'HITMAN3',
-    [int]$PlayingMask = 0xF00,
+    [int]$PlayingMask = 0xC00,
     [string]$Lock = 'C:\Projects\Tickora\work\gpu.lock',
-    [int]$EverySeconds = 5,
+    [int]$EverySeconds = 20,
     [int]$AwaySeconds = 120,
     [switch]$Once
 )
@@ -68,7 +68,7 @@ try {
         $running = [bool](Get-Process -Name $Game -ErrorAction SilentlyContinue)
         $playing = $running -and [GameMode.Input]::IdleSeconds() -lt $AwaySeconds
         if ($playing) {
-            $count = Set-Workers $PlayingMask 'BelowNormal'
+            $count = Set-Workers $PlayingMask 'Idle'
             if (-not $ownsLock -and -not (Test-Path $Lock)) {
                 try { New-Item -ItemType Directory -Path $Lock -ErrorAction Stop | Out-Null; $ownsLock = $true; 'gpu measurements paused' } catch { }
             }
