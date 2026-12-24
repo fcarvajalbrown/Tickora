@@ -6,3 +6,11 @@
 | [0002](0002-first-person-3d-target.md) | First-person 3D as the target for every Tickora game | Accepted |
 | [0003](0003-grey-box-3d-first.md) | Grey-box 3D first, with meshes and textures from generators | Accepted |
 | [0004](0004-assets-without-git-lfs.md) | Assets in plain git without LFS, raw CC0 downloads re-fetched from manifests | Accepted |
+| [0005](0005-visual-editor-in-1-0.md) | A visual editor is part of 1.0.0 | Accepted |
+| [0006](0006-one-text-file-per-level.md) | One file for each level | Accepted |
+| [0007](0007-own-fixed-point-physics-solver.md) | Our own physics solver, in whole numbers | Accepted |
+| [0008](0008-rust-1-96-for-the-whole-project.md) | Rust 1.96 for the whole project | Accepted |
+| [0009](0009-blueprints-as-text-graphs.md) | Blueprints are a text file that is the graph itself | Accepted |
+| [0010](0010-separate-levels-one-at-a-time.md) | Separate levels, loaded one at a time | Accepted |
+| [0011](0011-metal-and-roughness-materials.md) | Materials with metal and roughness | Accepted |
+| [0012](0012-behaviour-trees-for-creatures.md) | Creature behaviour in behaviour trees | Accepted |

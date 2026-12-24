@@ -663,10 +663,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "console-relay"
-version = "0.7.0"
-
-[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3065,22 +3061,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
-name = "starter-game"
-version = "0.1.0"
-dependencies = [
- "tickora-app",
- "tickora-assets",
- "tickora-audio",
- "tickora-core",
- "tickora-level",
- "tickora-mcp",
- "tickora-play",
- "tickora-project",
- "tickora-render",
- "winresource",
-]
-
-[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3317,6 +3297,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-solver"
+version = "0.7.0"
+
+[[package]]
 name = "tiff"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3362,13 +3346,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
 dependencies = [
  "pin-project-lite",
-]
-
-[[package]]
-name = "tolerance-table"
-version = "0.7.0"
-dependencies = [
- "tickora-render",
 ]
 
 [[package]]

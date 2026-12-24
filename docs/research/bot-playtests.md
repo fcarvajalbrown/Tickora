@@ -197,7 +197,7 @@ His session is saved and compared with the bots. If he dies or stalls where they
 
 **Gate 4: the shop.** Saves, settings, key remapping, subtitles, English and Spanish, trailer and real pictures, as in [five-dollar-game.md](five-dollar-game.md).
 
-The older check also asked five strangers. Felipe's answer names bots and himself "and so on", so whether strangers stay is question 1.
+The older check also asked five strangers. Felipe's answer names bots and himself "and so on". He has since kept the strangers.
 
 ## Build steps
 
@@ -231,9 +231,9 @@ Steps 1 to 7 are enough to judge the four tools.
 - The speed on a quiet PC, the speed of the new bots, and memory use were not measured.
 - Nobody has checked yet whether the 15 runs that reached the time limit are dead ends; earlier notes count 6 without fuel and 9 running in circles.
 
-## Questions for Felipe
+## Felipe's answers
 
-1. **Do strangers stay in the check?** Recommended: yes, five of them, after the bots and you have passed it. Fear and price are the two things neither can settle: you know the game, and it is yours.
-2. **How often should a first-time player survive a chapter?** Recommended: the human-like bot wins 40% to 70%. Below that the game repeats itself; above it the monster is no threat.
-3. **Is one run a chapter?** Recommended: yes, plus 1,000 full games. A million full games would take weeks on this PC.
-4. **If bots can use a tool but it does not help them win, does it go?** Recommended: yes, by your own rule, unless it clearly cuts chases or dead ends. Every tool kept has to be drawn, heard, explained and tested.
+1. **Five strangers play it too,** after the bots and Felipe have passed it.
+2. **A first-time player survives a chapter in 40% to 70% of the tries.**
+3. **One run is one chapter,** plus 1,000 full games. Taken as recommended.
+4. **A tool that does not help goes,** by Felipe's own rule, unless it clearly cuts chases or dead ends.

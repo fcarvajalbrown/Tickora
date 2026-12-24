@@ -34,7 +34,15 @@ Read `PRD.md` first.
 
 - Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: always launch subagents and workflows without asking him first, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
 - When a decision comes up in auto mode, go with the recommended option and keep working. Felipe makes the final decision later, so log each one in `notes/overnight-decisions.md` with the options, the choice and how to undo it.
-- Still only with Felipe: ADRs, tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
+- Still only with Felipe: architecture decisions (his answer becomes an ADR), tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
+
+## Decision records (ADRs)
+
+- Hard rule (Felipe): when Felipe gives an architecture answer, write its ADR in `docs/adr/` in the same turn, as Accepted, before building on it. His answer is the approval; do not ask again.
+- An ADR is a short record of one important decision: the context, what was decided, what follows from it, and the options turned down. `PRD.md` says what Tickora is, a design document says how something is built, and an ADR says why that way was chosen.
+- Appropriate when the decision is costly to reverse or shapes other work: structure, file formats, main libraries, hashed state, platforms, how systems talk to each other. Not for tuning numbers, looks or small choices; those go in `notes/overnight-decisions.md`.
+- Write only what he decided and the options he was shown. A choice an agent made alone gets no ADR until he answers.
+- An accepted ADR is never edited. A new decision gets a new number, and the old one's status becomes "Superseded by".
 
 ## While Felipe plays
 

@@ -1,0 +1,15 @@
+function,c_function,test,status
+id::ContactId::id_equals,,,unchecked
+id::ContactId::is_non_null,,,unchecked
+id::ContactId::is_null,,,unchecked
+id::ContactId::load,b3LoadContactId,,unchecked
+id::ContactId::store,b3Store,,unchecked
+id::WorldId::is_non_null,,,unchecked
+id::WorldId::is_null,,,unchecked
+id::WorldId::load,b3LoadWorldId,,unchecked
+id::WorldId::store,b3Store,,unchecked
+id::id_equals,,,unchecked
+id::is_non_null,,,unchecked
+id::is_null,,,unchecked
+id::load,,,unchecked
+id::store,b3Store,,unchecked

@@ -263,6 +263,7 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **Start from `box3d-rust` 0.4.1 and take the maths, contact solver and wide-number routines from `fixed3d`.** The options were `box3d-rust` alone, `fixed3d` from C, or this mix. Why: `docs/research/physics-solver.md`, last section. Reverse: port `fixed3d` from C, step by step.
 - **The solver works in metres inside and the game stays in centimetres.** Why: `fixed3d`'s stored results use metres, and hard hits in centimetres pass its overflow guard. Cost: positions round to 0.0015 cm. Reverse: the two conversion functions at the solver's edge.
 - **The player and creatures use Box3D's geometric mover, a capsule outside the solver, plus our own weight, push limit, slope and lift rules.** Why: it is closest to HPL2 and a loose crate cannot throw the player. Reverse: port the dynamic mover sample instead.
+- **The limits of speed and spin are compared in 128 bits, unlike the C, whose squares wrap.** Options: this, or stay equal to the C and let a body at millions of metres a second pass the limit. Why: the limit fails exactly when it is needed. Cost: about 1 in 80 random joint worlds, those that fly apart, no longer equals the frozen C; each equals a C with the same change. Reverse: `dot(v, v) > limit * limit` in the two tests of `integrate_positions`.
 
 ## Dressing and lettering
 
@@ -428,3 +429,13 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Too many functions rewritten: 84 of the 199 in steps 7 and 8, over the third at which the plan says to stop and ask after step 18 | build step 18 and judge by comparing with the C, stop and port everything from the C | step 18 is built, straight from the C. The review ran the C beside the port and found the same results everywhere it compared except in contacts, which are step 18 | Nothing to undo before step 19. The plan's question goes to Felipe with step 18's numbers |
 | Small props: a cube of 4 cm or less gets no hull and one of 10 cm no inertia, as in the C | keep the solver equal to the C and work out small props in `tickora-physics`, more exact sums inside the solver | keep it equal to the C | Step 22 is not built; change the sums in `hull/` |
 | Comparing with the C | a kept tool, a comparison thrown away after each review | a kept tool, `tools/compare_box3d`, outside CI | Delete the folder |
+
+## Felipe's answers after playing with the editor
+
+- **Physics goes on with our port.** The check after step 18 is answered.
+- **HPL2 code may be copied or ported where it helps,** as CLAUDE.md says, and its binaries read with pyghidra when needed. Name every ported part in the design document, because those parts stay out of the paid and small studio versions.
+- **Which demo becomes the game: later.** First two auditors, in the role of a publisher, play both.
+- **The editor window, first time in his hands:** no new terminal can be opened, the middle mouse button neither pans nor turns the view, a right click in the view does nothing, and a click on the version shows nothing.
+- **The editor's look is number 2, ash,** because the yellow of canary can be confused with the selection box.
+- **Decision records 0005 to 0012 are accepted:** the editor in 1.0.0, one file for each level, our own physics solver, Rust 1.96, Blueprints as text, separate levels, metal and roughness, behaviour trees. They hold only what he had already decided.
+- **Five strangers test the game too, and a first-time player survives 4 to 7 chapters of 10.**
