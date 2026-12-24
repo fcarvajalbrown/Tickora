@@ -9,7 +9,7 @@ use tickora_solver::body::{
 };
 use tickora_solver::fix;
 use tickora_solver::geometry::MassData;
-use tickora_solver::math_functions::{MAT3_ZERO, POS_ZERO, VEC3_ZERO, Vec3, make_diagonal_matrix};
+use tickora_solver::math_functions::{MAT3_ZERO, Matrix3, POS_ZERO, VEC3_ZERO, Vec3};
 use tickora_solver::real::Real;
 use tickora_solver::types::WorldDef;
 use tickora_solver::world::World;
@@ -132,25 +132,28 @@ fn the_inverses_are_given_out_at_the_ordinary_scale() {
 
 #[test]
 fn a_body_without_usable_inertia_moves_but_does_not_turn() {
-    let negative = make_diagonal_matrix(-fix!(1.0), -fix!(1.0), -fix!(1.0));
-    for inertia in [MAT3_ZERO, negative] {
-        let mut world = still_world();
-        let body = add_weight(&mut world, HEAVY, POS_ZERO);
-        let data = MassData {
-            mass: fix!(1000.0),
-            center: VEC3_ZERO,
-            inertia,
-        };
-        body_set_mass_data(&mut world, body, data);
-        assert_eq!(body_get_mass_data(&world, body).inertia, MAT3_ZERO);
-        let above = at(Real::ZERO, fix!(0.5), Real::ZERO);
-        body_apply_linear_impulse(&mut world, body, along_x(fix!(1000.0)), above, true);
-        step(&mut world, 1);
-        assert_near(
-            body_get_linear_velocity(&world, body).x,
-            fix!(1.0),
-            Real::EPSILON,
-        );
-        assert_eq!(body_get_angular_velocity(&world, body), VEC3_ZERO);
-    }
+    let ones = Vec3::new(fix!(1.0), fix!(1.0), fix!(1.0));
+    let flat = Matrix3 {
+        cx: ones,
+        cy: ones,
+        cz: ones,
+    };
+    let mut world = still_world();
+    let body = add_weight(&mut world, HEAVY, POS_ZERO);
+    let data = MassData {
+        mass: fix!(1000.0),
+        center: VEC3_ZERO,
+        inertia: flat,
+    };
+    body_set_mass_data(&mut world, body, data);
+    assert_eq!(body_get_mass_data(&world, body).inertia, MAT3_ZERO);
+    let above = at(Real::ZERO, fix!(0.5), Real::ZERO);
+    body_apply_linear_impulse(&mut world, body, along_x(fix!(1000.0)), above, true);
+    step(&mut world, 1);
+    assert_near(
+        body_get_linear_velocity(&world, body).x,
+        fix!(1.0),
+        Real::EPSILON,
+    );
+    assert_eq!(body_get_angular_velocity(&world, body), VEC3_ZERO);
 }

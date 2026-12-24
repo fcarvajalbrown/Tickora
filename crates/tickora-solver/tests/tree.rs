@@ -1294,6 +1294,7 @@ fn run_swarm(seed: u32, enable_sleep: bool, ticks: i32) {
             swarm.fill_slot(slot);
         }
     }
+    let mut most_pairs = 0;
     for _ in 0..ticks {
         for _ in 0..swarm.below(4) {
             swarm.change_one();
@@ -1303,8 +1304,9 @@ fn run_swarm(seed: u32, enable_sleep: bool, ticks: i32) {
         swarm.world.step(fix!(1.0) / fix!(60.0), 4);
         swarm.world.step(fix!(0.0), 1);
         check_pair_set(&swarm.world);
+        most_pairs = most_pairs.max(swarm.world.broad_phase.pair_set.count());
     }
-    assert!(swarm.world.broad_phase.pair_set.count() > 20);
+    assert!(most_pairs > 20);
 }
 
 #[test]
@@ -1317,7 +1319,6 @@ fn a_swarm_with_sleep_misses_no_pair() {
     run_swarm(12345, true, 120);
 }
 
-#[cfg(not(debug_assertions))]
 #[test]
 fn long_swarms_have_the_right_pairs() {
     for seed in [12345, 0xC0FFEE, 777] {

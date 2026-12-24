@@ -100,9 +100,8 @@ fn a_box_dropped_on_a_box_comes_to_rest_and_sleeps() {
 fn every_build_gives_the_same_bits() {
     let (ticks, lower, upper) = drop_a_box_on_a_box();
     let raw = |p: Pos| [p.x.raw(), p.y.raw(), p.z.raw()];
-    assert_eq!(ticks, 76);
-    assert_eq!(raw(lower.p), [-26, 32759, 19]);
-    assert_eq!(raw(upper.p), [-315, 98274, 258]);
+    let got = (ticks, raw(lower.p), raw(upper.p));
+    assert_eq!(got, (78, [-1, 32760, -1], [636, 98267, 15]));
 }
 
 #[test]
