@@ -24,7 +24,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Result | Meaning |
 | --- | --- |
 | `escaped`, `caught`, `crushed`, `shut_out` | As in the game |
-| `dead end` | The time was up and the player had no way left to win: no fuel in the tank, none carried, no can in reach, no landed cage, and no crank to use, because it was forbidden or the lift could not be reached |
+| `dead end` | The time was up and the player had no way left to win: no fuel in the tank, none carried, no can in reach even by digging, no landed cage, and no crank to use, because it was forbidden or the lift could not be reached |
 | `out of time` | The time was up and winning was still possible |
 
 The time is ten minutes, twenty for the `dawdler`. Once a player has run out of all fuel it is thirty minutes more, so that a run without fuel nearly always ends in a win or a death.
@@ -49,33 +49,31 @@ Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
 
-## Results with the timber props
+## Results with the three tools
 
-300 seeds a bot (1000 to 1299), pickaxe allowed in both columns:
+600 seeds a bot (2000 to 2599). The number is the share of wins; the difference is all tools against that column, on the same seeds.
 
-| Bot | With | Forbidden | Difference, 95% interval | Roofs propped a run | Props knocked out a run |
+| Bot | All | No pickaxe | No props | No lumps | None in the mine |
 | --- | --- | --- | --- | --- | --- |
-| `careful` | 89.3% | 91.7% | -2.3 (-4.0 to -0.6) | 0.00 | 0.29 |
-| `human` | 34.0% | 36.0% | -2.0 (-7.0 to 3.0) | 0.22 | 0.25 |
-| `timberman` | 87.0% | 91.7% | -4.7 (-9.6 to 0.3) | 1.89 | 0.23 |
+| `careful` | 94.7% | 94.3% | 94.5% | 94.5% | 94.2% |
+| `human` | 36.3% | 41.3% | 38.7% | 38.8% | 44.7% |
+| All minus this, `human` | | -5.0 (-8.7 to -1.3) | -2.3 (-5.9 to 1.2) | -2.5 (-7.0 to 2.0) | -8.3 (-13.4 to -3.3) |
 
-- **The props do not help any bot win either.**
-- These runs came before one more rule: a bot no longer drops a roof that makes its own way to the lift more than 4 tiles longer. Its effect was not measured by itself.
-- With 200 other seeds and longer walks to fetch a prop (4 tiles, now 2), `human` won 32.0% with props and 40.0% without.
+- **No tool helps any bot win, and the three together cost the human-like bot 8.3 points.** Alone, only the pickaxe has a loss that can be told from chance.
+- **No run was a dead end** in these 9,000 (`careful`, `human` and `dawdler`, five versions).
+- **The pickaxe loss may be the bot's fault.** Watching a run showed bots walking back and forth between a weak wall and the lift. They now make at most 4 digging trips. On 200 fresh seeds (3000 to 3199) after that, `human` won 37.0% with the pickaxe and 35.5% without: 1.5 points (-5.8 to 8.8), too few runs to say more.
+- **`dawdler` won 46.3% with all tools and 77.8% without the pickaxe,** mostly because 126 runs ended at the clock: the cans behind an unbroken wall counted as fuel in reach, so it never got the extra time a player without fuel has. Out of fuel now means without digging. On the 200 fresh seeds it won 63.0% against 76.0%, with 3 timeouts. It opens the store and burns two cans more, and its winning runs are longer.
+- `hurried` won 1 run of 200 with everything, 0 without the coal.
 
-## Results with the pickaxe
+### The experts, while the tools were built
 
-300 seeds a bot, on the rules with the pickaxe. Wins with it, and with it forbidden:
+Each on the rules of that day, with later tools missing:
 
-| Bot | With | Forbidden | Difference, 95% interval | Took it | Walls broken a run |
-| --- | --- | --- | --- | --- | --- |
-| `careful` | 95.7% | 95.0% | 0.7 (-0.3 to 1.6) | 100% | 0.00 |
-| `human` | 39.0% | 41.3% | -2.3 (-8.6 to 3.9) | 77.3% | 0.20 |
-| `digger` | 86.0% | 95.0% | -9.0 (-13.3 to -4.7) | 100% | 1.31 |
-
-- **The pickaxe does not help any bot win.** For `careful` and `human` no difference was measured. Breaking every wall costs `digger` 9 points.
-- **A bot digs only when the way through the wall is shorter by the time of the digging and 8 tiles more,** a price for the noise. Without the 8 tiles `careful` won 90.3% of the same seeds.
-- In 200 earlier seeds, with the pickaxe further away, forbidden and absent gave the same results for all four bots tried.
+| Bot | Seeds | With its tool | Without | Difference, 95% interval |
+| --- | --- | --- | --- | --- |
+| `digger` | 300 | 86.0% | 95.0% | -9.0 (-13.3 to -4.7) |
+| `timberman` | 300 | 87.0% | 91.7% | -4.7 (-9.6 to 0.3) |
+| `thrower` | 200 | 94.0% | 95.0% | -1.0 (-3.0 to 1.0) |
 
 ## Results with the hand crank
 

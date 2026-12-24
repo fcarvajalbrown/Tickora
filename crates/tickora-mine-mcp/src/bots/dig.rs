@@ -11,6 +11,7 @@ const START_DIGGING_TILES: u32 = 12;
 const DOWN_TOOLS_TILES: u32 = 6;
 const NOISE_IS_WORTH_TILES: u32 = 8;
 const ON_THE_WAY_TILES: u32 = 5;
+const DIG_TRIPS: u32 = 4;
 const PATIENCE_TICKS: u64 = 7_200;
 
 type Way = fn(&Bot, &Grid, Tile) -> Option<u32>;
@@ -95,7 +96,9 @@ impl Bot {
     }
 
     pub(super) fn dig_if_shorter(&mut self, way: Way) -> bool {
-        if !self.may_dig() || self.coming() || self.gap(self.tile()) <= START_DIGGING_TILES {
+        let tired = self.dig_trips >= DIG_TRIPS;
+        if tired || !self.may_dig() || self.coming() || self.gap(self.tile()) <= START_DIGGING_TILES
+        {
             return false;
         }
         let grid = self.grid();
@@ -124,6 +127,7 @@ impl Bot {
         if detour.saturating_add(through) >= round {
             return false;
         }
+        self.dig_trips += 1;
         match pickaxe {
             Some(tile) => self.take_the_pickaxe(tile),
             None => self.dig(wall),

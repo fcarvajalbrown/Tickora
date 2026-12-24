@@ -44,16 +44,15 @@ impl Tally {
         self.follow_the_noise(mine);
         self.follow_the_player(tick, mine);
         if tick.is_multiple_of(CHECK_EVERY_TICKS) {
-            let dry = out_of_fuel(
-                mine,
-                !forbidden.contains(&Tool::Cans),
-                !forbidden.contains(&Tool::Pickaxe),
-            );
+            let may_fetch = !forbidden.contains(&Tool::Cans);
+            let may_dig = !forbidden.contains(&Tool::Pickaxe);
+            let dry = out_of_fuel(mine, may_fetch, false);
             let may_crank = !forbidden.contains(&Tool::Crank);
             if dry && self.dry_at.is_none() {
                 self.dry_at = Some(tick);
             }
-            self.stranded = dry && !(may_crank && lift_in_reach(mine));
+            self.stranded =
+                dry && !(may_crank && lift_in_reach(mine)) && out_of_fuel(mine, may_fetch, may_dig);
         }
     }
 
