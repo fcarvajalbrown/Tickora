@@ -2380,5 +2380,35 @@
     "file": "src/manifold/capsules.rs",
     "old": "if length_squared(axis) < alpha_tol_sqr {",
     "new": "if length_squared(axis) < fix!(0.0) {"
+  },
+  {
+    "name": "step 18: comparison, the nearest point moves the capsule side",
+    "file": "src/manifold/triangle.rs",
+    "old": "                sub(distance_output.point_a, mul_sv(radius, delta)),\n                distance_output.point_b,",
+    "new": "                distance_output.point_a,\n                sub(distance_output.point_b, mul_sv(radius, delta)),"
+  },
+  {
+    "name": "step 18: comparison, an edge contact is halved elsewhere",
+    "file": "src/manifold/triangle.rs",
+    "old": "        mul_sub(result.point1, capsule.radius, normal),\n        result.point2,",
+    "new": "        result.point1,\n        mul_sub(result.point2, capsule.radius, normal),"
+  },
+  {
+    "name": "step 18: comparison, triangle edges cross after rounding",
+    "file": "src/manifold/triangle_hull.rs",
+    "old": "    let cab = dot_raw(hull_normal1, triangle_edge);\n    let dab = dot_raw(hull_normal2, triangle_edge);",
+    "new": "    let cab = (dot(hull_normal1, triangle_edge).raw() as i128) << 16;\n    let dab = (dot(hull_normal2, triangle_edge).raw() as i128) << 16;"
+  },
+  {
+    "name": "step 18: comparison, equal triangles in any order",
+    "file": "src/contact/mesh_contact.rs",
+    "old": "sort_closest_first(&mut tentative_triangles);",
+    "new": "sort_closest_first(&mut tentative_triangles);\n        tentative_triangles.sort_unstable_by_key(|t| (t.squared_distance, -t.index));"
+  },
+  {
+    "name": "step 18: comparison, a long list keeps equal triangles in order",
+    "file": "src/contact/closest_first.rs",
+    "old": "const SHORT_PART: usize = 16;",
+    "new": "const SHORT_PART: usize = 4096;"
   }
 ]
