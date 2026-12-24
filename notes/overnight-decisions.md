@@ -329,7 +329,7 @@ The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none
 | Window toolkit | egui, Slint, our own | egui, not used before step 6 | Only the crate `tickora-editor` depends on it |
 | Newer Rust (1.96) | only for the editor, for everything | only for the editor, not installed yet | Nothing to undo |
 | Play | inside the editor and a separate window, always separate | both | Step 14 |
-| Level files | one per level, one per object | one per level | Rewrite the reader and writer while the format is version 0 |
+| Level files | one per level, one per type of object (as HPL3), one per object | one per level | Rewrite the reader and writer while the format is version 0 |
 | Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
 | First level file used by | the starter, a new test room | the starter | Step 13 |
 | Look | chosen from pictures | asked at step 10 | |

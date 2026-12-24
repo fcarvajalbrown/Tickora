@@ -20,6 +20,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - **Linux:** `tools/build/linux-check.sh overnight/editor test -p tickora-project` was not run, because a game was running on the PC.
 - **Defaults:** the defaults of lights and world are typed in `kind.rs` from `tickora-render`. Step 4 should test that they still match.
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 4 or 13 needs it. An added setting does not break old files.
+- **A test that already failed before the editor:** `the_mine_folder_gives_every_mesh_the_mine_draws` in `tickora-assets` says "dress_chalk_0 never appears". It fails the same way on f63e7c9, so it came with the mine merges. It is not fixed here.
 - **`tickora.json` and saving to disk** are not in step 1. Step 5 needs both.
 
 ## Next step
