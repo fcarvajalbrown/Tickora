@@ -9,7 +9,7 @@ use crate::power::Action;
 use crate::sounds;
 
 pub const KNOCK_WARNING_TICKS: u32 = 60;
-pub const PROP_LOUDNESS: Fx = Fx::from_raw(5 << 30);
+pub const PROP_LOUDNESS: Fx = Fx::from_raw(19 << 28);
 const PROP_LIMIT: u32 = 1;
 
 impl Mine {
@@ -80,13 +80,6 @@ impl Mine {
         }
     }
 
-    pub(super) fn free_the_hands(&mut self) {
-        let works = self.at_the_crank();
-        if self.get::<Player>(self.player).holding && works {
-            self.drop_the_prop();
-        }
-    }
-
     pub(super) fn drop_the_prop_to_run(&mut self) {
         let player: &Player = self.get(self.player);
         if player.sprinting() && !player.standing() {
@@ -94,7 +87,7 @@ impl Mine {
         }
     }
 
-    fn drop_the_prop(&mut self) {
+    pub(super) fn drop_the_prop(&mut self) {
         if self.edit::<Belt>(self.player).prop.spend() {
             let here = self.location(self.player);
             let prop = place(&mut self.world, here);

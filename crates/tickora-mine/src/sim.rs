@@ -625,10 +625,7 @@ impl Mine {
             Command::Run(on) => player.run = on,
             Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
             Command::Wind(on) => player.winding = on,
-            Command::Hold(on) => {
-                player.holding = on;
-                self.free_the_hands();
-            }
+            Command::Hold(on) => player.holding = on,
             Command::Lamp => self.toggle_lamp(),
             Command::Use => self.use_nearby(),
             Command::Restart => {}

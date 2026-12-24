@@ -74,6 +74,9 @@ impl Mine {
 
     pub(super) fn turn_the_crank(&mut self) {
         let turning = self.works_with_both_hands() && self.at_the_crank();
+        if turning {
+            self.drop_the_prop();
+        }
         let report = self.edit::<Crank>(self.lift).step(&CRANK_TUNING, turning);
         if report.clank {
             self.play(sounds::CRANK, self.location(self.lift));

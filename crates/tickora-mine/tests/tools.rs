@@ -128,7 +128,7 @@ fn a_prop_stops_a_roof_that_is_already_coming_down() {
 fn knocking_the_prop_out_drops_the_roof_behind_the_player() {
     let mut game = Game::on(HELD);
     game.press(&[EAST, AHEAD]);
-    game.wait(110);
+    game.wait(150);
     game.press(&[STOP]);
     assert_eq!(
         game.mine().prompt(),
@@ -165,4 +165,22 @@ fn working_with_both_hands_puts_the_prop_down() {
     assert!(game.mine().at_the_crank() && game.mine().has_prop());
     game.press(&[Command::Hold(true)]);
     assert!(game.mine().crank().turning && !game.mine().has_prop());
+}
+
+#[test]
+fn a_prop_is_dropped_even_when_the_hands_were_ready_before_the_lift() {
+    let mut game = Game::on("##########\n#ST..LG###\n#######.##\n#M######.#\n##########\n");
+    game.press(&[EAST, AHEAD]);
+    game.wait(74);
+    game.press(&[STOP, Command::Use]);
+    assert!(game.mine().has_prop());
+    game.wait(u64::from(START_FUEL));
+    game.press(&[Command::Hold(true), AHEAD]);
+    assert!(game.mine().has_prop() && !game.mine().crank().turning);
+    game.wait(150);
+    game.press(&[STOP]);
+    game.wait(2);
+    let mine = game.mine();
+    assert!(mine.crank().turning && !mine.has_prop());
+    assert_eq!(mine.world().query::<Prop>().len(), 1);
 }
