@@ -14,3 +14,5 @@
 | [0010](0010-separate-levels-one-at-a-time.md) | Separate levels, loaded one at a time | Accepted |
 | [0011](0011-metal-and-roughness-materials.md) | Materials with metal and roughness | Accepted |
 | [0012](0012-behaviour-trees-for-creatures.md) | Creature behaviour in behaviour trees | Accepted |
+| [0013](0013-placed-objects-solid-through-physics.md) | Placed objects become solid through the physics solver | Accepted |
+| [0014](0014-saving-at-places-with-autosave.md) | Saving at places in the level, with autosave | Accepted |

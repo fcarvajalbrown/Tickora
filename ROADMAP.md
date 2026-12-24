@@ -9,7 +9,6 @@ Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHA
 - Which game proves 1.0.0: El Chiflón or the lighthouse. Needed before 0.19.0; both pitch demos are being built.
 - Play the mine in its window (step 9.3).
 - Find a person with a GTX 1080 to measure the speed, before 0.17.0 ends.
-- The order after the engine audit: it asks for working objects, saves and animated characters earlier than planned (`docs/research/engine-verdict.md`, work list).
 - Review the choices agents made alone: `notes/overnight-decisions.md`.
 - Tags and releases.
 - The price of the paid licence (`LICENSING.md`).
@@ -17,7 +16,16 @@ Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHA
 ## Where the engine stands
 
 - An audit counted 77 features on the 1.0 page: 1 built, 24 partly built, 52 missing (`docs/research/engine-verdict.md`).
-- Work list items 1, 2, 3, 6 and 7 of that audit are being built early on `overnight/base`.
+- Felipe approved the audit's order. It goes before the version order below, and finished work takes the next free number:
+  1. Own models and sounds, on `overnight/base`.
+  2. Placed objects solid through physics, steps P22 to P25 (ADR 0013). No boxes.
+  3. Saving, at places and by itself (ADR 0014).
+  4. Objects that do something: exit, locked door, key, note, sound, trigger, lamp, creature.
+  5. New Level, Open Project, New Project, and a backup in a conflict.
+  6. All mouse buttons, then controllers.
+  7. Tests that see: dark pictures, text in screenshots, speed on a recorded run.
+  8. Renderer base, then skeletons, then grab and throw (P19 to P21, P28 to P37), then anti-aliasing and materials.
+- The mine goes out soon as a playable demo, 0.10.0. Its page says that the editor is not ready. Felipe releases it.
 - Open fault: the test `many_renderers` crashed in 3 of 80 runs with memory corruption, cause not found (`notes/editor-progress.md`).
 
 ## Rules

@@ -22,8 +22,8 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Two agents in the role of a publisher play both demos by hand | `work/audits/greenlight.md`, `work/audits/craft.md` | Read both, fix the demos, then Felipe picks |
 | Workflow `tickora-editor-steps-10-15`: look, content browser, games without a window, two first levels, Play; review, fix. Steps 1 to 9 and Rust 1.96 are audited and merged into `overnight/merge` (93b0ba6), not on `main` yet | `work/trees/editor`, `work/trees/editor-app` | Audit, look at the pictures, merge, then steps 16 to 18 |
 | Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
-| Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Ask Felipe about the order; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
-| Workflow `tickora-engine-base`: work list items 1, 2, 3, 6, 7, then review and fix | `work/trees/base` | Audit, merge |
+| Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
+| Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
 | Agent: mesh fans and needles, and a check that fails on them | `work/trees/topology` | Audit pictures, merge, carry over to both demos after the publisher audits |
 
 ## Then
