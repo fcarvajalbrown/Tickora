@@ -17,14 +17,15 @@ Read first, together with `docs/design/physics.md` (the numbered steps) and "Sta
 | 9. Tree, pairs, containers | `ec7ffd2` | `tests/tree.rs`: 34 |
 | 10. Bodies and the step | `fa62502`, `3af0d03` | `tests/body.rs`: 70 |
 | 11. Queries, sensors, settings | `4eb24c8` | `tests/shape.rs` 37, `tests/world.rs` 32 (31 in release), `tests/query.rs` 42 |
-| 12. Contacts, sets, islands, colours | `9431302` | `tests/contact.rs`: 35, and one ignored until step 18 |
+| 12. Contacts, sets, islands, colours | `9431302` | `tests/contact.rs`: 36 |
 | 13. Contact solver | `4ace48a` | `tests/contact_solver.rs`: 26 |
 | 14. Level meshes | `d503ee1` | `tests/mesh.rs`: 48 |
 | 15. Hinge, slider, joint frame | `c751d52`, `5f9a338` | `tests/joint_hinge.rs`: 27 |
 | 16. Other joints | `1ae0ed6`, `8d36040` | `tests/joint_other.rs`: 38. The stored chain hashes match |
 | 17. Height fields | `56868fb` | `tests/height_field.rs`: 28 |
+| 18. Convex contacts | `4dfbe3d`, `b8457ec` | `tests/manifold.rs`: 37. Two stored results of the C match: fifty box contacts and the ball on a box |
 
-What each of steps 7 to 17 corrected, left different on purpose and did not check is in `notes/solver-steps/step-<number>.md`.
+What each of steps 7 to 18 corrected, left different on purpose and did not check is in `notes/solver-steps/step-<number>.md`.
 
 ## Steps 7 to 17 joined
 
@@ -69,6 +70,22 @@ All 12 wrong changes named `steps 7 to 17 fixes` are caught. The tests for sleep
 
 Not run after these fixes: the wrong changes of other steps, the full workspace tests, Linux, frame time. The results were not compared with a run of the C.
 
+## First check of the port
+
+Rows of `ported/` for steps 7, 8 and 18, without the 16 rows of the triangle files, which are `unchecked` until step 19:
+
+| Table | same | retyped | rewritten | all |
+| --- | --- | --- | --- | --- |
+| `distance` | 7 | 15 | 7 | 29 |
+| `geometry` | 9 | 8 | 8 | 25 |
+| `hull` | 55 | 21 | 69 | 145 |
+| `manifold`, convex | 6 | 10 | 19 | 35 |
+| All | 77 | 54 | 103 | 234 |
+
+**44 % say `rewritten`, over the limit of a third.** `docs/design/physics.md` says to stop here and ask Felipe about porting `fixed3d` from the C instead.
+
+To read the number: `rewritten` means that the text differs from the Rust source it was imported from, not that it differs from the C. The convex contact rows were rewritten to follow the C. 35 of the 103 are storage and not arithmetic (see "Steps 7 to 17 joined"), and 50 have no C function of their own. The seven stored results of the C compared in these three steps all match. No C was run.
+
 ## Review of steps 1 to 3
 
 All findings confirmed and fixed:
@@ -81,9 +98,9 @@ No fault was found in the ported code itself; the review changed tests, tables a
 
 ## Step 4: what was not a plain import
 
-The modules are `id`, `id_pool`, `bitset`, `table`, `aabb`, `core`, `rapidhash`, `geometry`, `distance`, `hull`, `manifold`, `dynamic_tree`, `mesh` and `height_field`. `core` and `rapidhash` are not named in the plan, but the others need them. Written before steps 7 to 17; `manifold` is the only one of them not yet compared with the C, apart from the small modules under "Open":
+The modules are `id`, `id_pool`, `bitset`, `table`, `aabb`, `core`, `rapidhash`, `geometry`, `distance`, `hull`, `manifold`, `dynamic_tree`, `mesh` and `height_field`. `core` and `rapidhash` are not named in the plan, but the others need them. Written before steps 7 to 17; the triangle files of `manifold` and the small modules under "Open" are the only ones not yet compared with the C:
 
-- **No SIMD.** `simd_scalar` is not imported. `find_hull_support_vertex` and `manifold/separating_axis.rs` are plain loops with the same tests as before. The hull no longer keeps a second copy of its points and normals, because `fixed3d` has none. Step 18 still replaces `separating_axis.rs` with the edge test of `convex_manifold.c`.
+- **No SIMD.** `simd_scalar` is not imported. `find_hull_support_vertex` and `manifold/separating_axis.rs` are plain loops with the same tests as before. The hull no longer keeps a second copy of its points and normals, because `fixed3d` has none. Step 18 replaced `separating_axis.rs` with the edge test of `convex_manifold.c`.
 - **Byte layouts** of hull, box hull, mesh, height field, tree and surface material follow the structs of `fixed3d`, with its version numbers: 8 bytes for a `Real`, its field order and its padding. Content hashes depend on them.
 - **Hull builder lists** use indices; the pointers are gone. The order of the list is as in the C and has a test.
 - **Height field text files** are written and read with whole-number arithmetic, nine decimals, as the C prints them.
@@ -126,23 +143,22 @@ Both findings were real and are fixed.
 
 ## Open
 
-- **Step 18:** `collide_spheres` and `collide_capsule_and_sphere` give no point before the shapes touch, unlike the C. After that, take `#[ignore]` off `a_slow_ball_does_not_sink_in_through_a_kept_empty_contact` in `tests/contact.rs`.
-- **Steps 18 and 20: capsules sink into the floor or fall through it.** Step 13 counted 28 in 800 piles of 30 capsules, 49 with the old contact solver. Not found and not measured again after the merge. The likely places are the capsule contact and the sweep in the world.
-- **Step 18: the upper box of the done check drifts** 636 steps (9.7 mm), 315 before the new contact solver. The test allows 655.
+- **Step 20: capsules sink into the floor or fall through it.** Step 13 counted 28 in 800 piles of 30 capsules. Its scene was not kept. A new scene of the same size shows none, with the contact code from before step 18 or after it, so the fault is neither found nor shown to be gone.
+- **The upper box of the done check drifts** 636 steps (9.7 mm), 315 before the new contact solver. Step 18 did not change it. The test allows 655.
 - **Step 22: hulls of small props.** A cube of 4 cm or less gets no hull, a 10 cm cube no inertia; the C has the same arithmetic. See `step-8.md`.
-- **No step owns** `core`, `id`, `id_pool`, `rapidhash`, `name_cache` and `blocks`: 46 rows `unchecked`. The other `unchecked` rows are `manifold` (47, steps 18 and 19) and the mesh files of `contact` (19, step 19).
+- **No step owns** `core`, `id`, `id_pool`, `rapidhash`, `name_cache` and `blocks`: 46 rows `unchecked`. The other `unchecked` rows are the triangle files of `manifold` (16, step 19) and the mesh files of `contact` (19, step 19).
 - **No test reaches** the restart of `shape_distance` after a failed first step.
 - **Never compared with a run of the C:** everything but the results named above.
 
 ## Checked on Windows
 
-After the review of steps 7 to 17: all tests of `tickora-solver` in debug (640 pass, 1 ignored) and release (638 pass, 1 ignored), clippy with `-D warnings` for all targets in debug, formatting, `port_box3d.py check` (0 problems) and `test_port_box3d.py` (26 tests). After the join, only these of the wrong changes were run: the 12 named `steps 7 to 17 fixes`, the 6 named `join of steps 7 to 17` and `step 13 separations are kept after a move`. The last run of the others was in their own lanes.
+After step 18: all tests of `tickora-solver` in debug (678 pass) and release (676 pass), none ignored; clippy with `-D warnings` for all targets in debug, formatting and `port_box3d.py check` (0 problems). Of the wrong changes, the 28 named `step 18` and two older ones with new texts were run; all are caught.
 
-Not run after the join: the other wrong changes, the full workspace tests, Linux, frame time.
+Not run after step 18: the other wrong changes, `test_port_box3d.py`, the full workspace tests, Linux, frame time.
 
 ## Checked on Linux
 
-`tools/build/linux-check.sh` ran in WSL at `2850d54dae9cb07717696b725bbbbe35b79b4bf9`, after the fixes to steps 4 to 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. Steps 7 to 17 have not run on Linux. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
+`tools/build/linux-check.sh` ran in WSL at `2850d54dae9cb07717696b725bbbbe35b79b4bf9`, after the fixes to steps 4 to 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. Steps 7 to 18 have not run on Linux. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
 
 ## Commands
 
@@ -152,4 +168,4 @@ Not run after the join: the other wrong changes, the full workspace tests, Linux
 
 ## Next step
 
-Step 18: `manifold/` except the triangle files, from `convex_manifold.c`. First action: lay `collide_spheres` in `manifold/spheres.rs` beside `b3CollideSpheres`, add the points before touching with the compare in 128 bits, and take the `#[ignore]` off in `tests/contact.rs`. Then the other round pairs, then `sat.rs`; `simplify_hull_2d`, which it calls, now keeps the outermost points. It ends with the first check of the port: count the rows of steps 7, 8 and 18 again and put the result to Felipe.
+Stop: the first check of the port is over its limit. Felipe decides whether to go on with this port or to port `fixed3d` from the C instead. If this port goes on, the next step is 19: the triangle files of `manifold` and the mesh files of `contact`, first action `collide_triangle_and_sphere` in `manifold/triangle.rs` beside `triangle_manifold.c`, with the triangle tests of `test_manifold.c`.
