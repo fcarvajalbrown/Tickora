@@ -80,7 +80,7 @@ pub fn compute_mesh_manifolds(
         shape_a.shape_type() == ShapeType::Mesh || shape_a.shape_type() == ShapeType::Height
     );
 
-    let aabb_b = world.shapes[shape_b.id as usize].aabb;
+    let aabb_b = shape_b.aabb;
     {
         let mesh = mesh_contact_mut(&mut world.contacts[contact_id as usize].geometry);
         refresh_cache(mesh, shape_a, xf_a, aabb_b);

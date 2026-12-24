@@ -375,12 +375,13 @@ pub fn update_contact(
     let type_a = world.shapes[shape_id_a as usize].shape_type();
 
     let touching = if type_a == ShapeType::Mesh || type_a == ShapeType::Height {
-        let shape_a = std::mem::take(&mut world.shapes[shape_id_a as usize]);
-        let shape_b = world.shapes[shape_id_b as usize].clone();
+        let shapes = std::mem::take(&mut world.shapes);
+        let shape_a = &shapes[shape_id_a as usize];
+        let shape_b = &shapes[shape_id_b as usize];
         let touching =
-            compute_mesh_manifolds(world, contact_id, &shape_a, xf_a, &shape_b, xf_b, is_fast);
-        apply_mesh_hit_flags(world, contact_id, &shape_a, &shape_b);
-        world.shapes[shape_id_a as usize] = shape_a;
+            compute_mesh_manifolds(world, contact_id, shape_a, xf_a, shape_b, xf_b, is_fast);
+        apply_mesh_hit_flags(world, contact_id, shape_a, shape_b);
+        world.shapes = shapes;
         debug_assert!(
             (touching && !world.contacts[contact_id as usize].manifolds.is_empty())
                 || (!touching && world.contacts[contact_id as usize].manifolds.is_empty())
