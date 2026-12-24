@@ -126,6 +126,7 @@ pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, Strin
                 "point_lights": scene.lights.len(),
                 "spot_lights": scene.spots.len(),
                 "gobo_frames": frames,
+                "fog_areas": scene.fog_areas.iter().filter(|area| area.active()).count(),
                 "shadow_quality": shot.display.shadow_quality.name(),
                 "shadow_spots": scene.shadow_layers()?.count,
             });

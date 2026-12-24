@@ -632,6 +632,7 @@ fn perspective_results_carry_the_tone_settings_and_gamma_changes_the_frame() {
     assert_eq!(default["point_lights"], 2);
     assert_eq!(default["spot_lights"], 0);
     assert_eq!(default["gobo_frames"], 0);
+    assert_eq!(default["fog_areas"], 0);
     assert_eq!(default["shadow_quality"], "medium");
     assert_eq!(default["shadow_spots"], 0);
     assert!(top.get("spot_lights").is_none());

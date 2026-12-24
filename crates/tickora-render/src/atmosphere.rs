@@ -1,6 +1,12 @@
+use tickora_core::area::AreaBox;
+use tickora_core::noise::Location;
+
+use crate::math::Vec3;
 use crate::tone;
 
 pub const HAZE_STEPS: u32 = 8;
+pub const MAX_FOG_AREAS: usize = 8;
+const LEAST_SLOPE: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fog {
@@ -33,26 +39,12 @@ impl Fog {
     }
 
     pub fn amount(&self, distance: f64, height_factor: f64) -> f64 {
-        let along = ((distance - self.start) / (self.end - self.start)).clamp(0.0, 1.0);
-        let curve = if along > 0.0 {
-            along.powf(f64::from(self.falloff_exp))
-        } else {
-            0.0
-        };
+        let curve = grown(distance, self.start, self.end, self.falloff_exp);
         curve * f64::from(self.density) * height_factor
     }
 
     pub fn check(&self) -> Result<(), String> {
-        if !(self.start.is_finite() && self.end.is_finite() && self.end > self.start) {
-            return Err("fog end must be finite and beyond its start".to_string());
-        }
-        if !(0.0..=1.0).contains(&self.density) {
-            return Err(format!(
-                "fog density must be from 0 to 1, got {}",
-                self.density
-            ));
-        }
-        tone::check_positive("fog falloff_exp", f64::from(self.falloff_exp))?;
+        check_growth("fog", self.start, self.end, self.density, self.falloff_exp)?;
         if !(self.height_base.is_finite()
             && self.height_falloff.is_finite()
             && self.height_falloff >= 0.0)
@@ -61,6 +53,181 @@ impl Fog {
         }
         check_colour("fog color", self.color)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FogArea {
+    pub min: Vec3,
+    pub max: Vec3,
+    pub start: f64,
+    pub end: f64,
+    pub density: f32,
+    pub falloff_exp: f32,
+    pub color: [f32; 3],
+    pub show_backside_inside: bool,
+    pub show_backside_outside: bool,
+}
+
+impl FogArea {
+    pub fn new(min: Vec3, max: Vec3) -> FogArea {
+        FogArea {
+            min,
+            max,
+            start: 0.0,
+            end: 1_000.0,
+            density: 0.0,
+            falloff_exp: 1.0,
+            color: [0.0; 3],
+            show_backside_inside: true,
+            show_backside_outside: true,
+        }
+    }
+
+    pub fn filling(volume: &AreaBox) -> FogArea {
+        let corner = |at: &Location| [at.x, at.y, at.z].map(|value| value.to_f64());
+        FogArea::new(corner(&volume.min), corner(&volume.max))
+    }
+
+    pub fn active(&self) -> bool {
+        self.density > 0.0
+    }
+
+    pub fn shows_backside(&self, eye: Vec3) -> bool {
+        let inside = (0..3).all(|axis| self.min[axis] <= eye[axis] && eye[axis] < self.max[axis]);
+        if inside {
+            self.show_backside_inside
+        } else {
+            self.show_backside_outside
+        }
+    }
+
+    pub fn distance_from(&self, eye: Vec3) -> f64 {
+        (0..3)
+            .map(|axis| eye[axis] - eye[axis].clamp(self.min[axis], self.max[axis]))
+            .map(|gap| gap * gap)
+            .sum::<f64>()
+            .sqrt()
+    }
+
+    pub fn covers(&self, other: &FogArea, eye: Vec3) -> bool {
+        let parted = |near: &FogArea, far: &FogArea| {
+            (0..3).any(|axis| {
+                (near.max[axis] <= far.min[axis] && eye[axis] < far.min[axis])
+                    || (near.min[axis] >= far.max[axis] && eye[axis] > far.max[axis])
+            })
+        };
+        parted(self, other) && !parted(other, self)
+    }
+
+    pub fn travelled(&self, eye: Vec3, direction: Vec3, reach: f64) -> f64 {
+        let (mut entry, mut exit) = (0.0_f64, f64::INFINITY);
+        for axis in 0..3 {
+            let slope = match direction[axis] {
+                flat if flat.abs() >= LEAST_SLOPE => flat,
+                down if down < 0.0 => -LEAST_SLOPE,
+                _ => LEAST_SLOPE,
+            };
+            let one = (self.min[axis] - eye[axis]) / slope;
+            let other = (self.max[axis] - eye[axis]) / slope;
+            entry = entry.max(one.min(other));
+            exit = exit.min(one.max(other));
+        }
+        if exit <= entry {
+            return 0.0;
+        }
+        let last = if self.shows_backside(eye) {
+            exit.min(reach)
+        } else {
+            reach
+        };
+        (last - entry).max(0.0)
+    }
+
+    pub fn amount(&self, eye: Vec3, direction: Vec3, reach: f64) -> f64 {
+        let travelled = self.travelled(eye, direction, reach);
+        grown(travelled, self.start, self.end, self.falloff_exp) * f64::from(self.density)
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        let sound = (0..3).all(|axis| {
+            let (low, high) = (self.min[axis], self.max[axis]);
+            low.is_finite() && high.is_finite() && high > low
+        });
+        if !sound {
+            return Err("fog area box must be finite with max above min on each axis".to_string());
+        }
+        if self.start < 0.0 {
+            return Err(format!(
+                "fog area start must be at least 0, got {}",
+                self.start
+            ));
+        }
+        check_growth(
+            "fog area",
+            self.start,
+            self.end,
+            self.density,
+            self.falloff_exp,
+        )?;
+        check_colour("fog area color", self.color)
+    }
+}
+
+pub fn check_fog_areas(areas: &[FogArea]) -> Result<(), String> {
+    for area in areas {
+        area.check()?;
+    }
+    let active = areas.iter().filter(|area| area.active()).count();
+    if active > MAX_FOG_AREAS {
+        return Err(format!(
+            "a scene can hold {MAX_FOG_AREAS} active fog areas, got {active}"
+        ));
+    }
+    Ok(())
+}
+
+pub fn farthest_first(areas: &[FogArea], eye: Vec3) -> Vec<FogArea> {
+    let mut left: Vec<FogArea> = areas.iter().filter(|area| area.active()).copied().collect();
+    let mut sorted = Vec::with_capacity(left.len());
+    while !left.is_empty() {
+        let covers_another = |area: &FogArea| left.iter().any(|other| area.covers(other, eye));
+        let (next, _) = left
+            .iter()
+            .enumerate()
+            .min_by(|(_, a), (_, b)| {
+                covers_another(a)
+                    .cmp(&covers_another(b))
+                    .then(b.distance_from(eye).total_cmp(&a.distance_from(eye)))
+            })
+            .expect("the list is not empty");
+        sorted.push(left.remove(next));
+    }
+    sorted
+}
+
+fn grown(distance: f64, start: f64, end: f64, falloff_exp: f32) -> f64 {
+    let along = ((distance - start) / (end - start)).clamp(0.0, 1.0);
+    if along > 0.0 {
+        along.powf(f64::from(falloff_exp))
+    } else {
+        0.0
+    }
+}
+
+fn check_growth(
+    name: &str,
+    start: f64,
+    end: f64,
+    density: f32,
+    falloff_exp: f32,
+) -> Result<(), String> {
+    if !(start.is_finite() && end.is_finite() && end > start) {
+        return Err(format!("{name} end must be finite and beyond its start"));
+    }
+    if !(0.0..=1.0).contains(&density) {
+        return Err(format!("{name} density must be from 0 to 1, got {density}"));
+    }
+    tone::check_positive(&format!("{name} falloff_exp"), f64::from(falloff_exp))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -164,6 +331,277 @@ mod tests {
         assert_eq!(fog.amount(200.0, 1.0), 0.0);
         assert!((fog.amount(600.0, 1.0) - 0.15).abs() < 1e-6);
         assert!((fog.amount(5_000.0, 1.0) - 0.6).abs() < 1e-6);
+    }
+
+    const AHEAD: Vec3 = [1.0, 0.0, 0.0];
+
+    fn room() -> FogArea {
+        FogArea {
+            density: 0.8,
+            end: 400.0,
+            ..FogArea::new([100.0, -50.0, 0.0], [300.0, 50.0, 200.0])
+        }
+    }
+
+    fn close(value: f64, wanted: f64) {
+        assert!((value - wanted).abs() < 1e-3, "{value} {wanted}");
+    }
+
+    #[test]
+    fn a_ray_counts_only_the_part_inside_the_box() {
+        let room = room();
+        let outside = [0.0, 0.0, 100.0];
+        close(room.travelled(outside, AHEAD, 1_000.0), 200.0);
+        close(room.travelled(outside, AHEAD, 250.0), 150.0);
+        close(room.travelled(outside, AHEAD, 100.0), 0.0);
+        close(room.travelled([200.0, 0.0, 100.0], AHEAD, 1_000.0), 100.0);
+        close(room.travelled([200.0, 0.0, 100.0], AHEAD, 60.0), 60.0);
+        close(room.travelled([400.0, 0.0, 100.0], AHEAD, 1_000.0), 0.0);
+        close(room.travelled([0.0, 80.0, 100.0], AHEAD, 1_000.0), 0.0);
+        close(
+            room.travelled([200.0, 0.0, 500.0], [0.0, 0.0, -1.0], 1_000.0),
+            200.0,
+        );
+        let slant = [0.6, 0.0, 0.8];
+        close(
+            room.travelled([100.0, 0.0, 0.0], slant, 1_000.0),
+            200.0 / 0.8,
+        );
+    }
+
+    #[test]
+    fn a_hidden_backside_lets_fog_run_on_to_the_surface() {
+        let hidden = FogArea {
+            show_backside_inside: false,
+            show_backside_outside: false,
+            ..room()
+        };
+        let (outside, inside) = ([0.0, 0.0, 100.0], [200.0, 0.0, 100.0]);
+        close(hidden.travelled(outside, AHEAD, 1_000.0), 900.0);
+        close(hidden.travelled(inside, AHEAD, 1_000.0), 1_000.0);
+        close(hidden.travelled(outside, [-1.0, 0.0, 0.0], 1_000.0), 0.0);
+        let half = FogArea {
+            show_backside_inside: true,
+            ..hidden
+        };
+        close(half.travelled(inside, AHEAD, 1_000.0), 100.0);
+        close(half.travelled(outside, AHEAD, 1_000.0), 900.0);
+    }
+
+    #[test]
+    fn walking_through_a_face_changes_the_amount_smoothly() {
+        let room = room();
+        for direction in [AHEAD, [-1.0, 0.0, 0.0], [0.6, 0.64, 0.48]] {
+            let at = |step: i32| {
+                let eye = [f64::from(step) * 0.5, 3.0, 90.0];
+                room.amount(eye, direction, 5_000.0)
+            };
+            for step in 0..800 {
+                let change = (at(step + 1) - at(step)).abs();
+                assert!(change < 0.003, "{direction:?} {step} {change}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_amount_follows_the_curve() {
+        let mut room = room();
+        let eye = [0.0, 0.0, 100.0];
+        close(room.amount(eye, AHEAD, 400.0), 0.4);
+        room.falloff_exp = 2.0;
+        close(room.amount(eye, AHEAD, 400.0), 0.2);
+        room.start = 200.0;
+        close(room.amount(eye, AHEAD, 400.0), 0.0);
+    }
+
+    #[test]
+    fn areas_are_sorted_from_the_eye_and_ties_keep_their_order() {
+        let near = room();
+        let far = FogArea {
+            min: [500.0, 0.0, 0.0],
+            max: [600.0, 10.0, 10.0],
+            ..near
+        };
+        let twin = FogArea {
+            color: [1.0; 3],
+            ..near
+        };
+        let off = FogArea {
+            density: 0.0,
+            ..near
+        };
+        let sorted = farthest_first(&[near, off, far, twin], [0.0; 3]);
+        assert_eq!(sorted, [far, near, twin]);
+        close(near.distance_from([0.0, 0.0, 100.0]), 100.0);
+        close(near.distance_from([200.0, 0.0, 100.0]), 0.0);
+    }
+
+    #[test]
+    fn a_long_box_beside_the_eye_does_not_cover_the_box_ahead() {
+        let ahead = FogArea {
+            min: [300.0, -100.0, 0.0],
+            max: [700.0, 120.0, 300.0],
+            ..room()
+        };
+        let beside = FogArea {
+            min: [-500.0, 150.0, 0.0],
+            max: [3_000.0, 400.0, 300.0],
+            ..room()
+        };
+        let eye = [0.0, 0.0, 150.0];
+        assert!(beside.distance_from(eye) < ahead.distance_from(eye));
+        assert!(ahead.covers(&beside, eye));
+        assert!(!beside.covers(&ahead, eye));
+        for areas in [[ahead, beside], [beside, ahead]] {
+            assert_eq!(farthest_first(&areas, eye), [beside, ahead]);
+        }
+        let across = [500.0, 800.0, 150.0];
+        for areas in [[ahead, beside], [beside, ahead]] {
+            assert_eq!(farthest_first(&areas, across), [ahead, beside]);
+        }
+    }
+
+    #[test]
+    fn overlapping_boxes_cover_nothing_and_go_by_distance() {
+        let near = room();
+        let far = FogArea {
+            min: [200.0, -50.0, 0.0],
+            max: [900.0, 50.0, 200.0],
+            ..near
+        };
+        let eye = [0.0, 0.0, 100.0];
+        assert!(!near.covers(&far, eye) && !far.covers(&near, eye));
+        assert_eq!(farthest_first(&[near, far], eye), [far, near]);
+    }
+
+    #[test]
+    fn three_boxes_that_cover_each_other_in_a_ring_are_all_kept() {
+        let bar = |min, max| FogArea { min, max, ..room() };
+        let ring = [
+            bar([10.0, 10.0, 0.0], [20.0, 20.0, 100.0]),
+            bar([20.0, 0.0, 10.0], [30.0, 100.0, 20.0]),
+            bar([0.0, 20.0, 20.0], [100.0, 30.0, 30.0]),
+        ];
+        let eyes = (0..8).map(|corner| {
+            [0, 1, 2].map(|axis| {
+                if corner >> axis & 1 == 0 {
+                    -200.0
+                } else {
+                    200.0
+                }
+            })
+        });
+        let mut rings = 0;
+        for eye in eyes {
+            let covered = |area: &FogArea| ring.iter().filter(|a| area.covers(a, eye)).count();
+            rings += usize::from(ring.iter().all(|area| covered(area) == 1));
+            let sorted = farthest_first(&ring, eye);
+            assert_eq!(sorted.len(), 3);
+            assert!(ring.iter().all(|area| sorted.contains(area)));
+        }
+        assert!(rings > 0);
+    }
+
+    #[test]
+    fn separate_boxes_are_sorted_as_every_ray_meets_them() {
+        let mut state = 7_u64;
+        let mut roll = |below: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) % below
+        };
+        let (mut shared_rays, mut rings) = (0, 0);
+        for _ in 0..400 {
+            let mut areas: Vec<FogArea> = Vec::new();
+            while areas.len() < 4 {
+                let min = [0; 3].map(|_| roll(10) as f64 * 100.0);
+                let max = min.map(|low| low + (1 + roll(6)) as f64 * 100.0);
+                let apart = |other: &FogArea| {
+                    (0..3).any(|axis| max[axis] <= other.min[axis] || min[axis] >= other.max[axis])
+                };
+                if areas.iter().all(apart) {
+                    areas.push(FogArea { min, max, ..room() });
+                }
+            }
+            let eye = [0; 3].map(|_| roll(1_600) as f64 + 0.5);
+            let sorted = farthest_first(&areas, eye);
+            let ringed = (0..4).any(|at| {
+                sorted[at + 1..]
+                    .iter()
+                    .any(|later| sorted[at].covers(later, eye))
+            });
+            if ringed {
+                rings += 1;
+                continue;
+            }
+            for _ in 0..200 {
+                let aim = [0; 3].map(|_| roll(1_600) as f64 + 0.25);
+                let ray = [0, 1, 2].map(|axis| aim[axis] - eye[axis]);
+                let length = ray.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let direction = ray.map(|v| v / length);
+                let entries: Vec<f64> = sorted
+                    .iter()
+                    .filter(|area| area.travelled(eye, direction, 9_000.0) > 1e-6)
+                    .map(|area| {
+                        (0..3)
+                            .map(|axis| {
+                                let face = if direction[axis] > 0.0 {
+                                    area.min[axis]
+                                } else {
+                                    area.max[axis]
+                                };
+                                (face - eye[axis]) / direction[axis]
+                            })
+                            .fold(0.0, f64::max)
+                    })
+                    .collect();
+                shared_rays += usize::from(entries.len() > 1);
+                assert!(
+                    entries.windows(2).all(|pair| pair[0] >= pair[1]),
+                    "{sorted:?} {eye:?} {direction:?} {entries:?}"
+                );
+            }
+        }
+        assert!(shared_rays > 1_000, "{shared_rays}");
+        assert!(rings < 20, "{rings}");
+    }
+
+    #[test]
+    fn a_core_box_becomes_a_fog_area_that_is_off() {
+        use tickora_core::fx::Fx;
+        let at = |x, y, z| Location::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z));
+        let area = FogArea::filling(&AreaBox::new(at(-10, 0, 5), at(20, 30, 40)));
+        assert_eq!(area.min, [-10.0, 0.0, 5.0]);
+        assert_eq!(area.max, [20.0, 30.0, 40.0]);
+        assert!(!area.active());
+        assert!(area.check().is_ok());
+    }
+
+    #[test]
+    fn fog_area_mistakes_are_errors() {
+        let changed = |change: fn(&mut FogArea)| {
+            let mut area = room();
+            change(&mut area);
+            check_fog_areas(&[area])
+        };
+        assert!(changed(|_| {}).is_ok());
+        assert!(changed(|a| a.max[1] = a.min[1]).is_err());
+        assert!(changed(|a| a.min[2] = f64::NEG_INFINITY).is_err());
+        assert!(changed(|a| a.max[0] = f64::NAN).is_err());
+        assert!(changed(|a| a.start = -1.0).is_err());
+        assert!(changed(|a| a.start = f64::NAN).is_err());
+        assert!(changed(|a| a.end = a.start).is_err());
+        assert!(changed(|a| a.density = 1.1).is_err());
+        assert!(changed(|a| a.falloff_exp = 0.0).is_err());
+        assert!(changed(|a| a.color[2] = -0.1).is_err());
+        assert!(check_fog_areas(&[room(); MAX_FOG_AREAS]).is_ok());
+        assert!(check_fog_areas(&[room(); MAX_FOG_AREAS + 1]).is_err());
+        let off = FogArea {
+            density: 0.0,
+            ..room()
+        };
+        assert!(check_fog_areas(&[off; 30]).is_ok());
     }
 
     #[test]

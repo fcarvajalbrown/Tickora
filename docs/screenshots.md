@@ -74,7 +74,7 @@ The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 | `camera` | The camera string for this view. |
 | `view_mode`, `show_grid` | The drawing settings used. |
 | `exposure`, `white_point`, `gamma` | Perspective only: the scene's exposure and white point and the display gamma used. |
-| `point_lights`, `spot_lights`, `gobo_frames` | Perspective only: how many point lights, spot lights and gobo frames the scene holds. |
+| `point_lights`, `spot_lights`, `gobo_frames`, `fog_areas` | Perspective only: how many point lights, spot lights, gobo frames and active fog areas the scene holds. |
 | `shadow_quality`, `shadow_spots` | Perspective only: the shadow quality used and how many spot lights cast shadows. |
 | `off_screen` | Entities outside the view: for `perspective`, mesh instances whose bounds lie fully outside the view frustum. |
 | `adapter` | `name`, `backend` and `device_type` of the GPU or software adapter. |

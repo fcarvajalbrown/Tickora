@@ -302,6 +302,7 @@ mod tests {
             materials: Default::default(),
             sampling: Default::default(),
             fog: Default::default(),
+            fog_areas: Vec::new(),
             post: Default::default(),
             tick: 0,
             camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),

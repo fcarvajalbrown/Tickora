@@ -1,6 +1,6 @@
 # tickora-core
 
-The deterministic part of Tickora: fixed-point numbers, a seeded PCG32 generator, an FNV-1a state hasher, an input log, a tick runner, a small ECS and Unreal-style noise events. It has no dependencies, no clock and no I/O.
+The deterministic part of Tickora: fixed-point numbers, a seeded PCG32 generator, an FNV-1a state hasher, an input log, a tick runner, a small ECS, Unreal-style noise events and exposure areas. It has no dependencies, no clock and no I/O.
 
 ## Sim, Runner and replay
 
@@ -106,3 +106,35 @@ assert!(world.get::<Fuel>(generator).is_none());
 ```
 
 Components must be registered before use, and registration order is part of the state hash.
+
+## Exposure areas
+
+An `AreaBox` is an axis aligned box. An `ExposureArea` gives it an exposure, a white point and a fade time, as HPL3's exposure areas do. `ExposureState` belongs in the simulation: step it once a tick with the player's location, and hash it with the rest of the state. The highest priority wins where areas overlap, then the first in the list, and outside all of them the level's own values apply.
+
+```rust
+use tickora_core::area::{AreaBox, Exposure, ExposureArea, ExposureState};
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
+
+let at = |x: i32| Location::new(Fx::from_int(x), Fx::ZERO, Fx::ZERO);
+let level = Exposure {
+    exposure: Fx::ONE,
+    white_point: Fx::from_ratio(112, 10),
+    fade_ticks: 60,
+};
+let cellar = ExposureArea {
+    volume: AreaBox::new(at(0), Location::new(Fx::from_int(400), Fx::ONE, Fx::ONE)),
+    priority: 0,
+    settings: Exposure {
+        exposure: Fx::from_int(3),
+        ..level
+    },
+};
+
+let mut state = ExposureState::settled(&at(-50), &level, &[cellar]);
+assert_eq!(state.exposure(), Fx::ONE);
+for _ in 0..30 {
+    state.step(&at(50), &level, &[cellar]);
+}
+assert_eq!(state.exposure(), Fx::from_int(2));
+```

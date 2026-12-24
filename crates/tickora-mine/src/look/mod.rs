@@ -143,6 +143,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         materials: assets.materials.clone(),
         sampling: SAMPLING,
         fog: FOG,
+        fog_areas: Vec::new(),
         post: POST,
         tick,
         camera: eye.camera(),

@@ -1,8 +1,8 @@
 # Phase 8 design, items 6 and 7: exposure areas and fog areas
 
-Status: proposed. Felipe has not approved these choices.
+Status: build steps 1 to 4 are built, for review; steps 5 to 9 are not started. Felipe has not approved these choices.
 
-Already built, and unchanged here: distance and height fog (`Scene3::fog`, `atmosphere.rs`, `renderer/air.rs`), and one exposure and white point per scene. Missing: the box both area types share, the fade, and fog inside a box.
+Built before, and unchanged here: distance and height fog (`Scene3::fog`, `atmosphere.rs`, `renderer/air.rs`), and one exposure and white point per scene. Added here: the box both area types share, the fade, and fog inside a box.
 
 ## What HPL3 does
 
@@ -26,6 +26,8 @@ Unknown after many searches of Frictional's blog, wikis, forum and the web:
 
 `research-private/` is absent on this machine. Its Bunker notes might answer the first two.
 
+Searched again before building: the exposure area page names the fields and nothing on overlap or leaving, the wiki's "Fog Areas Tips and Tricks" and "Exposure Area Tips and Tricks" sections are empty, and no script function for either area type turned up. HPL2's source confirms the fog formula below: distance inside the box, start, end, falloff exponent, then the colour's alpha.
+
 ## What we build
 
 ### One box, two uses
@@ -46,7 +48,7 @@ For each pixel, `length` is the part of the ray between the eye and the surface 
 
 `colour = mix(colour, area colour, amount)`
 
-Areas go farthest first, by distance from the eye to the nearest point of the box, then by list order. Global fog follows, then beam haze, as today. Overlapping boxes are an approximation.
+Areas go farthest first. Two boxes that do not overlap have a plane between them, and the box on the eye's side of it is never behind the other, so one order is right for every ray. Where that rule does not decide, the distance from the eye to the nearest point of the box does, then list order. Global fog follows, then beam haze, as today. Overlapping boxes are an approximation.
 
 Fog colour ignores lights, as global fog does. Thick pale fog would glow in an unlit room, so mine colours stay near black, and smoke fades out when the generator stops.
 
@@ -167,6 +169,25 @@ Mine: entering and leaving the generator room reaches each target on the predict
 
 Arena and lighting goldens must stay byte-identical on both platforms.
 
+## As built
+
+Where the code differs from the plan above:
+
+- **A second fragment entry point, `fs_air_areas`, holds the box loop.** Scenes with no active area keep `fs_air`, so their shader and frame cannot change. The two share the rest of the pass.
+- **The processor picks the backside flag.** Whether the eye is inside a box is the same for every pixel, so the uniform carries one flag for each box in `exp_backside.y`, not two and an inside test in the shader.
+- **The count sits in `right_area_count.w`,** the renamed `right`.
+- **`FogArea` has `new(min, max)` and `filling(&AreaBox)`** instead of `Default`, because no box is a sensible default. Both give density 0, so the area is off.
+- **`start` below 0 is an error for an area.** With a negative start, a ray that misses the box would still gain fog.
+- **A finished `Fade` forgets where it came from,** so two states that behave the same also hash the same. `Fade` also has `target` and `is_settled`.
+- **Inactive areas are dropped before the limit of 8 is checked,** but their values are still validated.
+- **The switch is the list, as with `Scene3::fog`:** an empty `fog_areas`, or density 0, turns the effect off. Exposure areas are off when the view passes the level's own values.
+- **Cost is measured by `air_areas --cost` in `tickora-render`,** not by `effect_cost`, because the mine has no areas yet. Step 6 must add the variants to `effect_cost` and clear `fog_areas` in its `only` function.
+- **The speed pass changed nothing here.** The `Air` uniform goes through the kept buffer and is written only when it changes; mesh caching, texture caching and the software adapters' lock are untouched.
+- **Boxes are sorted by the plane between them, not by distance alone.** The first version used only the distance, and a long box beside the eye was then drawn over a separate box ahead of it. `FogArea::covers` holds the rule and `farthest_first` applies it on the processor, so the shader is unchanged. Sorting in the shader by each ray's entry distance gave the same picture, but one area took 0.67 ms over no pass instead of 0.12 ms, and 8 boxes in a row with fog 2.25 ms instead of 0.33 ms.
+- **Known limits:** boxes that overlap have no right order for a whole box and go by distance, so one can wrongly cover the other. Three or more separate boxes can cover each other in a ring; then one pair blends in the wrong order. Separate or touching boxes are otherwise right from every eye. Thick fog over smooth walls shows faint bands, because the output has 8 bits and no dither.
+
+`cargo run --release -p tickora-render --example air_areas` draws a lit hall and a dark boiler room with each effect on and off, both backside settings and the exposure fade.
+
 ## Build steps
 
 Each step ends in one commit.
@@ -174,7 +195,7 @@ Each step ends in one commit.
 1. `area` module in `tickora-core` with its tests.
 2. `FogArea` and its CPU reference and checks in `atmosphere.rs`.
 3. `Scene3::fog_areas`, the uniform, the shader loop, pixel tests and screenshot metadata. Run arena and lighting goldens.
-4. `effect_cost` variants, measured numbers written here.
+4. The cost variants, measured numbers written here.
 5. Mine exposure: `Grid::area`, the generator room, state, hash, and bloom threshold.
 6. Mine fog: the exhaust and its fade.
 7. Menu switches.
@@ -183,9 +204,33 @@ Each step ends in one commit.
 
 ## GPU cost
 
-Exposure adds none. Fog areas add at most 8 box tests per pixel to a pass the mine already runs. The estimate is under 0.2 ms at 1920x1080 on a GTX 1080; it is not measured. A scene with no other air effect also pays for the pass itself.
+Exposure adds none. Fog areas add at most 8 box tests per pixel to a pass the mine already runs. A scene with no other air effect also pays for the pass itself.
 
-Add two variants to `cargo run --release -p tickora-mine --example effect_cost`: the generator room alone, and 8 boxes that fill the view. Its `only` function must also clear `fog_areas`, or the `none` baseline would pay for them. It waits for the GPU and reports median frame time. Name the adapter in the result, and run it on a real GTX 1080 when one is available. If 8 boxes add more than 0.3 ms there, lower `MAX_FOG_AREAS` to 4.
+Measured with `air_areas --cost 2000` at 1920x1080 on an RTX 3060 (DX12), inside the example's boiler room, every box filling the whole view, variants interleaved, three runs. The times are whole frames, processor included, because GPU timestamps are an optional feature. Medians of the three runs:
+
+| Variant | Median ms | p99 ms | Longest of all ms | Added to no pass |
+| --- | --- | --- | --- | --- |
+| No air pass | 0.999 | 1.762 | 8.479 | |
+| One area | 1.111 | 1.904 | 9.469 | +0.112 |
+| 8 areas | 1.323 | 2.203 | 15.666 | +0.324 |
+| Fog | 1.107 | 1.884 | 16.927 | +0.108 |
+| Fog and one area | 1.117 | 1.871 | 17.439 | +0.118 |
+| Fog and 8 areas | 1.331 | 2.273 | 11.500 | +0.332 |
+
+So the pass itself costs about 0.11 ms, the first area on top of fog 0.01 ms and 8 areas on top of fog 0.22 ms. The medians repeat within 0.05 ms; the longest frames are noise from other programs, since they are as long with one area as with 8. No GTX 1080 has run it.
+
+Sorting by the plane between boxes costs nothing that shows. Four alternating pairs of `air_areas --cost 1000`, the distance sort before and the plane sort after, medians of the four runs, longest frame of all. "8 in a row" is 8 touching boxes one behind the other, listed nearest first:
+
+| Variant | Median ms, before / after | p99 ms, before / after | Longest ms, before / after |
+| --- | --- | --- | --- |
+| No air pass | 0.984 / 0.986 | 1.586 / 1.345 | 4.749 / 4.375 |
+| One area | 1.107 / 1.105 | 1.803 / 1.473 | 6.955 / 13.149 |
+| Fog and 8 areas | 1.316 / 1.313 | 1.964 / 1.923 | 6.683 / 16.433 |
+| Fog and 8 in a row | 1.316 / 1.312 | 2.031 / 1.824 | 18.598 / 6.816 |
+
+The mine, which has no areas, did not get slower: six pairs of 10 s headless runs in alternating order gave a median of 3.13 ms before and 3.10 ms after. p99 was 4.9 and 5.5 ms and the longest frame 28.9 and 19.0 ms. The runs were noisy, with single medians from 3.0 to 3.8 ms. An earlier set of five pairs, always with the new build second, gave 3.15 and 3.20 ms.
+
+For the mine, add two variants to `cargo run --release -p tickora-mine --example effect_cost`: the generator room alone, and 8 boxes that fill the view. Its `only` function must also clear `fog_areas`, or the `none` baseline would pay for them. It waits for the GPU and reports median frame time. Name the adapter in the result, and run it on a real GTX 1080 when one is available. If 8 boxes add more than 0.3 ms to the pass there, lower `MAX_FOG_AREAS` to 4.
 
 ## Decisions
 
@@ -197,7 +242,7 @@ Add two variants to `cargo run --release -p tickora-mine --example effect_cost`:
 | Linear multiplier | HPL3's editor range | matches Frictional's code [1] |
 | Axis-aligned boxes | rotated, as HPL3 | the mine is a grid; rotation can come later |
 | Two backside flags | one flag | HPL2's fields; fog can jump at a face when they differ |
-| Sort by distance | view depth, as HPL2 | turning on the spot cannot reorder fog |
+| Sort by the plane between boxes, then distance | view depth, as HPL2 | right for every ray between separate boxes, and turning on the spot cannot reorder fog |
 | Loop in the air pass | draw each box, as HPL2 | no new pass; the cap keeps cost bounded |
 
 ## Sources

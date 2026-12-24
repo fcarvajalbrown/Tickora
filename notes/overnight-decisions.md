@@ -144,3 +144,15 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Coal is slightly less black** (tint 0.23, was 0.17), and the banks use the coal texture under their own material, `culm`, with almost no shine.
 - **Texture patches:** a texture can take patches of a second tint where another CC0 colour map is bright (`patches` in `specs/mine/psx_bake.json`). Reverse: delete the `patches` entries and bake again.
 - **The mesh writer's two fixes from `overnight/playable-mine`** (cc4b252, 4cad779) were cherry-picked here so the committed meshes are what the merged generator builds.
+
+## Exposure areas and fog areas
+
+- **Engine only.** Steps 1 to 4 of `docs/design/phase-8-exposure-fog-volumes.md`; no mine state, hash or picture changed. Reverse: revert the `feat(core)` and `feat(render)` commits of this branch.
+- **Scenes without areas keep the old shader entry point.** The box loop is in a second one, `fs_air_areas`, which costs one more pipeline at start. Reverse: call `through_areas` from `fs_air` and drop `combine_areas` in `renderer/air.rs`.
+- **The switch is the list,** like the other air effects: an empty `Scene3::fog_areas` or density 0 is off. I did not add a field to `Display`, because that would have meant editing `coal-mine`. Reverse: add the field and skip the areas in `air::misty`.
+- **Up to 8 active areas; a ninth is an error, not silently dropped.** Reverse: `MAX_FOG_AREAS` in `atmosphere.rs` and the array length in `AIR_SHADER`.
+- **Overlap, leaving and the fade's shape are my choices, because HPL3's are not documented:** highest priority, then the first in the list; the level's time on leaving; a straight line. Reverse: `settings_at` and `Fade::value` in `tickora-core/src/area.rs`.
+- **Areas are sorted by the plane that separates each pair of boxes, then by distance from the eye.** Turning never reorders them, and separate boxes blend in the right order for every ray. Overlapping boxes, and three or more that cover each other in a ring, can still blend in the wrong order. I tried sorting along each ray in the shader and dropped it: one area cost 0.67 ms instead of 0.12 ms. Reverse: drop `covers_another` from `farthest_first` in `atmosphere.rs`, which leaves the distance alone.
+- **The cost is measured in the renderer's own example,** not in `effect_cost`, which gets its variants when the mine gains areas.
+- **`tickora_screenshot` reports a `fog_areas` count.** Reverse: remove it from `shot.rs` and `schemas.rs`.
+- **Failing before this work too, and left alone:** `a_preloaded_walk_uploads_nothing_new_and_draws_what_a_fresh_renderer_draws` in `tickora-mine` finds two textures that `look::stock` does not preload since the gallery merge; `mine-look.json` and `mine-look-monster.json` fail on WARP; the bloom test fails on WARP.

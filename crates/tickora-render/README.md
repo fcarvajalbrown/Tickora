@@ -1,6 +1,6 @@
 # tickora-render
 
-Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, fog and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
+Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
 
 Coordinates follow Unreal: centimetres, X forward, Y right, Z up.
 
@@ -45,6 +45,7 @@ fn main() -> Result<(), String> {
         materials: BTreeMap::new(),
         sampling: Default::default(),
         fog: Default::default(),
+        fog_areas: Vec::new(),
         post: Default::default(),
         tick: 0,
         camera,
@@ -69,3 +70,22 @@ fn main() -> Result<(), String> {
 ```
 
 Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image sides must be between `MIN_SIZE` and `MAX_SIZE`. Create one `Renderer` per process and share it: programs that create several at once have hung or crashed, and the cause has not been found.
+
+## Fog areas
+
+A `FogArea` is fog inside an axis aligned box, after HPL3's fog areas: it grows with the distance a view ray travels inside the box, from `start` to `end`, up to `density`. `show_backside_inside` and `show_backside_outside` say whether what lies beyond the box stays clear, seen from inside and from outside. A scene holds up to `MAX_FOG_AREAS` active ones, and an empty `Scene3::fog_areas` switches the effect off with no cost.
+
+```rust
+use tickora_render::FogArea;
+
+let cellar = FogArea {
+    density: 0.8,
+    end: 900.0,
+    color: [0.03, 0.038, 0.035],
+    ..FogArea::new([930.0, -350.0, 0.0], [1_700.0, 350.0, 300.0])
+};
+let halfway = cellar.amount([930.0, 0.0, 150.0], [1.0, 0.0, 0.0], 450.0);
+assert!((halfway - 0.4).abs() < 1e-6);
+```
+
+Exposure areas live in `tickora_core::area`; copy the state's exposure and white point into the scene each frame. `cargo run --release -p tickora-render --example air_areas` draws both in a small building, and `--cost 2000` times the pass.

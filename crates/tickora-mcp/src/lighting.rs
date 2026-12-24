@@ -244,6 +244,7 @@ pub fn scene3(tick: u64) -> Scene3 {
         materials: materials(),
         sampling: Default::default(),
         fog: Default::default(),
+        fog_areas: Vec::new(),
         post: Default::default(),
         tick,
         camera: default_camera(),

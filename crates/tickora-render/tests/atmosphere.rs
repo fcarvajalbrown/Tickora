@@ -51,6 +51,7 @@ fn scene(instances: Vec<MeshInstance>) -> Scene3 {
         materials: BTreeMap::new(),
         sampling: Default::default(),
         fog: Fog::default(),
+        fog_areas: Vec::new(),
         post: Post::default(),
         tick: 0,
         camera: camera(0.0),
