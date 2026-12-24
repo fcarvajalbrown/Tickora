@@ -1,112 +1,116 @@
-distance 0 c4278a36ce125ac5
-distance 1 d2d17533624af7ca
-distance 2 f796dd7397e1461d
-distance 3 d019843c6cd04414
-distance 4 89ed80f32150d8f2
-distance 5 cb5fe9609211565a
-distance 6 13294ef9570a68d8
-distance 7 9918d4f063ada3e2
-distance 8 5affe79092d0d177
-distance 9 357863cf12172c1f
-distance 10 4ed32b181559ef66
-distance 11 be0e3729ce3f00b9
-cast 0 7cc0c1f36d625307
-cast 1 19eb45b78196ffb9
-cast 2 5038237566fc6770
-cast 3 1fd06cd84c9474a4
-cast 4 1fd06cd84c9474a4
-cast 5 5dc5faea627308e6
-cast 6 7cc0c1f36d625307
-cast 7 1fd06cd84c9474a4
-cast 8 5dc5faea627308e6
-cast 9 1fd06cd84c9474a4
-cast 10 7cc0c1f36d625307
-cast 11 8e9373dee9896e47
-toi 0 1ae9730a55eec932
-toi 1 f04f76430f71ae0f
-toi 2 fa827a933155e4a9
-toi 3 22c5e4c9f1d219e6
-toi 4 f57920b00ccb9efb
-toi 5 5cb3e84ec41ebfa1
-toi 6 4a473c3e807bbb04
-toi 7 9b70ee013393d4cc
-toi 8 69bfe48a5392d4a8
-toi 9 f737954acbc10ebe
-toi 10 1fc0b27a4c975d69
-toi 11 abc2ead2ad4cc453
-hull 0 ef90feb4a9be5306
-hull 1 a8c7f832281a39c5
-hull 2 b37961c7c42203ea
-hull 3 ebee8642bb815c0c
-hull 4 7d082414aeb69063
-hull 5 e75b7737b6a0a0a7
-hull 6 5665e6fbfa901125
-hull 7 74818adbd0c12a54
-hull 8 875e762e1fd488d1
-hull 9 f396d799817cdc99
-hull 10 b7eb98e6b43a4bf8
-hull 11 c2dfbaa31c3ee54c
-manifold 0 2c55c205ef1233ac
-manifold 1 a81f6dea6d3206ee
-manifold 2 1f88b69054df2595
-manifold 3 54f90decdb6cb643
-manifold 4 06375d57a0df82a7
-manifold 5 95e7487c14e07865
-manifold 6 11e590c6a7e71e9b
-manifold 7 6b7dca95ad69e764
-manifold 8 259891ff08bc76a4
-manifold 9 2e5cd770031e6437
-manifold 10 cfc018e2de788007
-manifold 11 259891ff08bc76a4
-manifold 12 259891ff08bc76a4
-manifold 13 259891ff08bc76a4
-manifold 14 259891ff08bc76a4
-manifold 15 3e9bf111754806cb
-manifold 16 259891ff08bc76a4
-manifold 17 259891ff08bc76a4
-manifold 18 cd2c35a5b754fc47
-manifold 19 259891ff08bc76a4
-manifold 20 9d3e279a8f1a0210
-manifold 21 b0081a394ec0900a
-manifold 22 cdafcb8c5f15ba7a
-manifold 23 4a9db3f6231a2777
-triangle 0 dd100711f2990fa4
-triangle 1 259891ff08bc76a4
-triangle 2 81e7ac627a72b4ed
-triangle 3 2b4b9e55166eb1c0
-triangle 4 164c4ce943aeb9de
-triangle 5 89e2d1f15cab6cc3
-triangle 6 259891ff08bc76a4
-triangle 7 a63ce59e96e2fc43
-triangle 121 d2833e855e9fcd15
-triangle 159 f01976607c78dacd
-triangle 859 6c477c8f1e76d296
-triangle 884 b2ed8a6f44d1f275
-triangle 1626 c2c5d9d5574ff4e0
-triangle 3919 e5df098189ff25ea
-level 0 8c8363edfd8f4af0
-level 1 b96b649905c0444b
-level 2 57b1f718bc584ad4
-level 3 7912076ef46df4f2
-level 4 55c2d1c9075ce4e5
-level 5 1b355afe5016fd75
-level 6 8e437a19a3dc856f
-level 7 027da3f1943d8f54
-world-mixed 0 401960206358ce9b
-world-mixed 1 cbb265c1dad51185
-world-mixed 2 79a2a1c93e152648
-world-joints 0 e0673c94172aad08
-world-joints 1 c5f5563dddef7b45
-world-joints 2 2e05029bff0b2593
-world-joints 3 ff4af09c3df9a402
-world-joints 4 b159d3b0d296b378
-world-joints 5 74ca50ebbb5e2fc4
-world-joints 6 5035f53fe2307aba
-world-joints 7 28fc7dff4adc21ff
-world-mesh 3 afc69e2b4a19c03a
-world-mesh 6 a7db437591192c14
-world-mesh 9 70ed4c2e7f4269ed
-world-mesh 11 c55bcd93e1b85dca
-world-mesh 14 6508bec99d0f12e6
-world-field 0 9f5627e1331752f0
-world-field 16 0750d33eac4840ab
+1 distance 0 c4278a36ce125ac5
+1 distance 1 d2d17533624af7ca
+1 distance 2 f796dd7397e1461d
+1 distance 3 d019843c6cd04414
+1 distance 4 89ed80f32150d8f2
+1 distance 5 cb5fe9609211565a
+1 distance 6 13294ef9570a68d8
+1 distance 7 9918d4f063ada3e2
+1 distance 8 5affe79092d0d177
+1 distance 9 357863cf12172c1f
+1 distance 10 4ed32b181559ef66
+1 distance 11 be0e3729ce3f00b9
+1 cast 0 7cc0c1f36d625307
+1 cast 1 19eb45b78196ffb9
+1 cast 2 5038237566fc6770
+1 cast 3 1fd06cd84c9474a4
+1 cast 4 1fd06cd84c9474a4
+1 cast 5 5dc5faea627308e6
+1 cast 6 7cc0c1f36d625307
+1 cast 7 1fd06cd84c9474a4
+1 cast 8 5dc5faea627308e6
+1 cast 9 1fd06cd84c9474a4
+1 cast 10 7cc0c1f36d625307
+1 cast 11 8e9373dee9896e47
+1 toi 0 1ae9730a55eec932
+1 toi 1 f04f76430f71ae0f
+1 toi 2 fa827a933155e4a9
+1 toi 3 22c5e4c9f1d219e6
+1 toi 4 f57920b00ccb9efb
+1 toi 5 5cb3e84ec41ebfa1
+1 toi 6 4a473c3e807bbb04
+1 toi 7 9b70ee013393d4cc
+1 toi 8 69bfe48a5392d4a8
+1 toi 9 f737954acbc10ebe
+1 toi 10 1fc0b27a4c975d69
+1 toi 11 abc2ead2ad4cc453
+1 hull 0 ef90feb4a9be5306
+1 hull 1 a8c7f832281a39c5
+1 hull 2 b37961c7c42203ea
+1 hull 3 ebee8642bb815c0c
+1 hull 4 7d082414aeb69063
+1 hull 5 e75b7737b6a0a0a7
+1 hull 6 5665e6fbfa901125
+1 hull 7 74818adbd0c12a54
+1 hull 8 875e762e1fd488d1
+1 hull 9 f396d799817cdc99
+1 hull 10 b7eb98e6b43a4bf8
+1 hull 11 c2dfbaa31c3ee54c
+1 manifold 0 2c55c205ef1233ac
+1 manifold 1 a81f6dea6d3206ee
+1 manifold 2 1f88b69054df2595
+1 manifold 3 54f90decdb6cb643
+1 manifold 4 06375d57a0df82a7
+1 manifold 5 95e7487c14e07865
+1 manifold 6 11e590c6a7e71e9b
+1 manifold 7 6b7dca95ad69e764
+1 manifold 8 259891ff08bc76a4
+1 manifold 9 2e5cd770031e6437
+1 manifold 10 cfc018e2de788007
+1 manifold 11 259891ff08bc76a4
+1 manifold 12 259891ff08bc76a4
+1 manifold 13 259891ff08bc76a4
+1 manifold 14 259891ff08bc76a4
+1 manifold 15 3e9bf111754806cb
+1 manifold 16 259891ff08bc76a4
+1 manifold 17 259891ff08bc76a4
+1 manifold 18 cd2c35a5b754fc47
+1 manifold 19 259891ff08bc76a4
+1 manifold 20 9d3e279a8f1a0210
+1 manifold 21 b0081a394ec0900a
+1 manifold 22 cdafcb8c5f15ba7a
+1 manifold 23 4a9db3f6231a2777
+1 manifold 2991 0f811e48e311cc89
+1 manifold 5363 3cc74193c197d7e0
+1 manifold 30369 8dc700a416bfb1b5
+101 manifold 4554 257191a32d4ec058
+1 triangle 0 dd100711f2990fa4
+1 triangle 1 259891ff08bc76a4
+1 triangle 2 81e7ac627a72b4ed
+1 triangle 3 2b4b9e55166eb1c0
+1 triangle 4 164c4ce943aeb9de
+1 triangle 5 89e2d1f15cab6cc3
+1 triangle 6 259891ff08bc76a4
+1 triangle 7 a63ce59e96e2fc43
+1 triangle 121 d2833e855e9fcd15
+1 triangle 159 f01976607c78dacd
+1 triangle 859 6c477c8f1e76d296
+1 triangle 884 b2ed8a6f44d1f275
+1 triangle 1626 c2c5d9d5574ff4e0
+1 triangle 3919 e5df098189ff25ea
+1 level 0 8c8363edfd8f4af0
+1 level 1 b96b649905c0444b
+1 level 2 57b1f718bc584ad4
+1 level 3 7912076ef46df4f2
+1 level 4 55c2d1c9075ce4e5
+1 level 5 1b355afe5016fd75
+1 level 6 8e437a19a3dc856f
+1 level 7 027da3f1943d8f54
+1 world-mixed 0 401960206358ce9b
+1 world-mixed 1 cbb265c1dad51185
+1 world-mixed 2 79a2a1c93e152648
+1 world-joints 0 e0673c94172aad08
+1 world-joints 1 c5f5563dddef7b45
+1 world-joints 2 2e05029bff0b2593
+1 world-joints 3 ff4af09c3df9a402
+1 world-joints 4 b159d3b0d296b378
+1 world-joints 5 74ca50ebbb5e2fc4
+1 world-joints 6 5035f53fe2307aba
+1 world-joints 7 28fc7dff4adc21ff
+1 world-mesh 3 afc69e2b4a19c03a
+1 world-mesh 6 a7db437591192c14
+1 world-mesh 9 70ed4c2e7f4269ed
+1 world-mesh 11 c55bcd93e1b85dca
+1 world-mesh 14 6508bec99d0f12e6
+1 world-field 0 9f5627e1331752f0
+1 world-field 16 0750d33eac4840ab

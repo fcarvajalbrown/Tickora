@@ -2434,5 +2434,29 @@
     "file": "src/solver/integrate.rs",
     "old": "is_faster_than(w, max_angular_speed)",
     "new": "crate::math_functions::dot(w, w) > max_angular_speed * max_angular_speed"
+  },
+  {
+    "name": "step 18 fixes: two capsules side by side with one end too far",
+    "file": "src/manifold/capsules.rs",
+    "old": "if distance1 <= radius && distance2 <= radius {",
+    "new": "if distance1 <= radius || distance2 <= radius {"
+  },
+  {
+    "name": "step 18 fixes: the other of two equal incident faces",
+    "file": "src/manifold/clip.rs",
+    "old": "if dot(min_plane1.normal, ref_normal) < dot(min_plane2.normal, ref_normal) {",
+    "new": "if dot(min_plane1.normal, ref_normal) <= dot(min_plane2.normal, ref_normal) {"
+  },
+  {
+    "name": "step 18 fixes: the last of equally deep faces for a capsule",
+    "file": "src/manifold/sat.rs",
+    "old": "        if separation > max_face_separation {\n            max_vertex_index = vertex_index;\n            max_face_index = face_index;",
+    "new": "        if separation >= max_face_separation {\n            max_vertex_index = vertex_index;\n            max_face_index = face_index;"
+  },
+  {
+    "name": "step 18 fixes: a face contact exactly at the speculative distance",
+    "file": "src/manifold/hulls.rs",
+    "old": "if min_separation >= speculative_distance() {",
+    "new": "if min_separation > speculative_distance() {"
   }
 ]

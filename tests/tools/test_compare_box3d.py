@@ -198,10 +198,11 @@ class MissingTest(unittest.TestCase):
 class StoredTest(unittest.TestCase):
     def test_the_stored_results_are_those_the_tool_would_write(self):
         lines = (compare_box3d.STORE / "box3d_results.txt").read_text(encoding="ascii").splitlines()
-        wanted = [(suite, str(index)) for suite, indices in compare_box3d.STORED.items() for index in indices]
-        self.assertEqual([tuple(line.split()[:2]) for line in lines], wanted)
-        count = (compare_box3d.STORE / "box3d_cases.txt").read_text(encoding="ascii").split(maxsplit=1)[0]
+        wanted = compare_box3d.stored_names()
+        self.assertEqual([line.split()[:3] for line in lines], [[str(part) for part in name] for name in wanted])
+        count, *kept = (compare_box3d.STORE / "box3d_cases.txt").read_text(encoding="ascii").splitlines()
         self.assertEqual(int(count), len(wanted))
+        self.assertEqual(kept, [" ".join(map(str, cases.make(*name))) for name in wanted])
 
     def test_the_hash_is_fnv_over_eight_bytes_a_value(self):
         self.assertEqual(compare_box3d.hash_of([]), 0xCBF29CE484222325)

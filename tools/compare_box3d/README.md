@@ -32,7 +32,7 @@ The speed limit of the C can wrap for bodies above about 11.9 million m/s; the s
 
 ## Stored cases
 
-`--store` writes a few cases with the results of the C to `crates/tickora-solver/tests/box3d_cases.txt` and `box3d_results.txt`. The test `tests/box3d.rs` compares the solver with them, without a compiler. Run `--store` again after a change to `cases.py` or `reference.c`.
+`--store` writes a few cases with the results of the C to `crates/tickora-solver/tests/box3d_cases.txt` and `box3d_results.txt`. The test `tests/box3d.rs` compares the solver with them, without a compiler. `STORED` in `compare_box3d.py` lists them by seed, suite and case. Run `--store` again after a change to `cases.py` or `reference.c`.
 
 ## Files
 

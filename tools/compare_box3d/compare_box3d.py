@@ -46,20 +46,20 @@ LIMIT_CHANGES = tuple(
     )
     for speed, limit in (("v", "maxLinearSpeed"), ("w", "maxAngularSpeed"))
 )
-STORED_SEED = 1
-STORED = {
-    "distance": range(12),
-    "cast": range(12),
-    "toi": range(12),
-    "hull": range(12),
-    "manifold": range(24),
-    "triangle": (*range(8), 121, 159, 859, 884, 1626, 3919),
-    "level": range(8),
-    "world-mixed": range(3),
-    "world-joints": range(8),
-    "world-mesh": (3, 6, 9, 11, 14),
-    "world-field": (0, 16),
-}
+STORED = (
+    (1, "distance", range(12)),
+    (1, "cast", range(12)),
+    (1, "toi", range(12)),
+    (1, "hull", range(12)),
+    (1, "manifold", (*range(24), 2991, 5363, 30369)),
+    (101, "manifold", (4554,)),
+    (1, "triangle", (*range(8), 121, 159, 859, 884, 1626, 3919)),
+    (1, "level", range(8)),
+    (1, "world-mixed", range(3)),
+    (1, "world-joints", range(8)),
+    (1, "world-mesh", (3, 6, 9, 11, 14)),
+    (1, "world-field", (0, 16)),
+)
 STORE = ROOT / "crates" / "tickora-solver" / "tests"
 CAPSULE_LOW = cases.raw(0.15)
 FLOOR_EDGE = cases.raw(cases.FLOOR_HALF)
@@ -445,14 +445,18 @@ def hash_of(values):
     return result
 
 
+def stored_names():
+    return [(seed, suite, index) for seed, suite, indices in STORED for index in indices]
+
+
 def store_results(programs, folder, timeout):
-    names = [(suite, index) for suite, indices in STORED.items() for index in indices]
-    batch = [cases.make(STORED_SEED, suite, index) for suite, index in names]
+    names = stored_names()
+    batch = [cases.make(*name) for name in names]
     (left, left_end), _ = run_both(programs, batch, folder, timeout)
     if left_end:
         raise Missing(f"the C {left_end} on a case to store")
     write_cases(STORE / "box3d_cases.txt", batch)
-    lines = [f"{suite} {index} {hash_of(values):016x}\n" for (suite, index), values in zip(names, left)]
+    lines = [f"{seed} {suite} {index} {hash_of(values):016x}\n" for (seed, suite, index), values in zip(names, left)]
     (STORE / "box3d_results.txt").write_text("".join(lines), encoding="ascii", newline="\n")
     print(f"stored {len(batch)} cases in {STORE}")
     return EQUAL

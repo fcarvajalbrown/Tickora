@@ -11,11 +11,12 @@ fn stored_cases_give_the_results_of_the_c() {
     let count = input.whole();
     assert!(count > 100);
     for _ in 0..count {
+        let seed = names.next().unwrap();
         let suite = names.next().unwrap();
         let index = names.next().unwrap();
         let wanted = names.next().unwrap();
         if format!("{:016x}", hash_of(&run_case(&mut input))) != wanted {
-            different.push(format!("{suite} {index}"));
+            different.push(format!("{suite} {index} of seed {seed}"));
         }
     }
     assert!(names.next().is_none());
