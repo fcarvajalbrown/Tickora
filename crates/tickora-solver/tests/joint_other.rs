@@ -564,7 +564,7 @@ fn a_motor_joint_spring_pushes_no_harder_than_its_limit() {
     });
     pair.step(HALF_SECOND);
     assert_all_near(pair.speed(), along_x(fix!(-0.5)), fix!(0.005));
-    let force = joint_get_constraint_force(&mut pair.world, joint);
+    let force = joint_get_constraint_force(&pair.world, joint);
     assert_all_near(force, along_x(-HEAVY.mass), fix!(2.0));
 
     let turned = turn_about(VEC3_AXIS_X, fix!(1.0));
@@ -643,7 +643,7 @@ fn a_soft_weld_sags_as_a_spring_does() {
     });
     pair.step(240);
     assert_near(pair.place().y, fix!(-0.0633), fix!(0.001));
-    let force = joint_get_constraint_force(&mut pair.world, joint);
+    let force = joint_get_constraint_force(&pair.world, joint);
     assert_all_near(force, along_y(HEAVY.mass * GRAVITY), fix!(20.0));
 
     let (mut pair, _) = heavy_as_on_earth(HEAVY, along_x(fix!(1.0)), |def: &mut WeldJointDef| {
@@ -671,7 +671,7 @@ fn a_rod_carries_the_weight_below_it() {
     let (mut pair, joint) = hanging_below(|_| {});
     pair.step(120);
     assert_near(pair.place().y, fix!(-1.0), fix!(0.005));
-    let force = joint_get_constraint_force(&mut pair.world, joint);
+    let force = joint_get_constraint_force(&pair.world, joint);
     assert_all_near(force, along_y(HEAVY.mass * GRAVITY), fix!(20.0));
 }
 
@@ -863,7 +863,7 @@ fn a_rod_between_two_equal_points_has_no_direction() {
     let (mut pair, joint) = floating(HEAVY, VEC3_ZERO, |_: &mut DistanceJointDef| {});
     pair.step(30);
     assert_eq!((pair.place(), pair.speed()), (VEC3_ZERO, VEC3_ZERO));
-    let force = joint_get_constraint_force(&mut pair.world, joint);
+    let force = joint_get_constraint_force(&pair.world, joint);
     assert_eq!(force, VEC3_ZERO);
 }
 
