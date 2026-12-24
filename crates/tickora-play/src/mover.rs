@@ -183,6 +183,30 @@ pub fn is_free(grid: &Grid, half_width_cm: i32, x: Fx, y: Fx) -> bool {
     })
 }
 
+pub fn clear_of(grid: &Grid, half_width_cm: i32, at: Location, tile: Tile) -> Location {
+    let reach = Fx::from_int(grid.tile_cm() / 2 + half_width_cm);
+    let centre = grid.centre(tile);
+    let (across, along) = (at.x - centre.x, at.y - centre.y);
+    let depth = |offset: Fx| reach - offset.max(-offset);
+    if depth(across) <= Fx::ZERO || depth(along) <= Fx::ZERO {
+        return at;
+    }
+    let edge = |middle: Fx, offset: Fx| {
+        if offset < Fx::ZERO {
+            middle - reach
+        } else {
+            middle + reach
+        }
+    };
+    let mut clear = at;
+    if depth(across) <= depth(along) {
+        clear.x = edge(centre.x, across);
+    } else {
+        clear.y = edge(centre.y, along);
+    }
+    clear
+}
+
 fn stop_at_wall(
     tile_cm: i32,
     half_width_cm: i32,
@@ -317,5 +341,28 @@ mod tests {
         assert_eq!((mover.yaw, mover.pitch), (27_000, 4_500));
         mover.turn(&TUNING, 18_000, -36_000);
         assert_eq!((mover.yaw, mover.pitch), (9_000, -4_500));
+    }
+
+    #[test]
+    fn a_body_beside_a_tile_that_closes_is_moved_out_the_short_way() {
+        let grid = room();
+        let tile = Tile::new(1, 1);
+        let centre = grid.centre(tile);
+        let half = grid.tile_cm() / 2;
+        let at = |x: i32, y: i32| {
+            let mut at = centre;
+            at.x += Fx::from_int(x);
+            at.y += Fx::from_int(y);
+            at
+        };
+        assert_eq!(
+            clear_of(&grid, 10, at(half + 10, 0), tile),
+            at(half + 10, 0)
+        );
+        assert_eq!(clear_of(&grid, 10, at(half + 4, 3), tile), at(half + 10, 3));
+        assert_eq!(
+            clear_of(&grid, 10, at(2, -half - 1), tile),
+            at(2, -half - 10)
+        );
     }
 }
