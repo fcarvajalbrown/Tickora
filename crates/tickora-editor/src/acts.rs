@@ -36,6 +36,8 @@ pub enum Act {
     Unlit,
     Grid,
     Icons,
+    Play,
+    Stop,
     Preferences,
     Keys,
     About,
@@ -47,6 +49,7 @@ pub enum Part {
     Edit,
     Select,
     View,
+    Play,
     Help,
 }
 
@@ -104,10 +107,10 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 37] = {
+pub const ACTS: [Known; 39] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
-    use Part::{Edit, File, Help, Select, View};
+    use Part::{Edit, File, Help, Play, Select, View};
     const PLAIN: Modifiers = Modifiers::NONE;
     const COMMAND: Modifiers = Modifiers::COMMAND;
     [
@@ -232,6 +235,15 @@ pub const ACTS: [Known; 37] = {
             "Reset Turn and Size",
             "Take its turn away and give it its first size",
         ),
+        known(
+            A::Play,
+            Play,
+            Project,
+            "Play",
+            "Play the level as it is now",
+        )
+        .on(Modifiers::ALT, Key::P),
+        known(A::Stop, Play, Project, "Stop", "Stop the game").on(Modifiers::SHIFT, Key::Escape),
         known(
             A::Preferences,
             Edit,
@@ -369,7 +381,8 @@ impl Act {
     }
 
     pub fn works_while_writing(self) -> bool {
-        self.known().part == Part::File || matches!(self, Act::Keys | Act::Preferences)
+        matches!(self.known().part, Part::File | Part::Play)
+            || matches!(self, Act::Keys | Act::Preferences)
     }
 
     pub fn works_in_the_browser(self) -> bool {

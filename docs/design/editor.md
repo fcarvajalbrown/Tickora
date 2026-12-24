@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: steps 1 to 8 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp` and `crates/tickora-editor`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
+Status: steps 1 to 13 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp`, `crates/tickora-editor`, `crates/tickora-app` and `templates/starter`, but some checks of step 11 are still open; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
@@ -38,7 +38,7 @@ Not in it: Blueprints, modelling, terrain, timeline, material and particle panel
 
 Only `tickora-editor` depends on egui. If egui turns out wrong, that crate is what we lose.
 
-**How a game gets its editor.** A third small program beside `main.rs` and the `-mcp` one: `tickora_editor::run::<MyGame>()`. The editor then knows the game's own kinds and can run its Rust rules. This is how [Fyrox](https://fyrox-book.github.io/beginning/scripting.html) works: the editor crate is part of each project and links the game. The download holds the same editor linked with the engine's built-in game, for projects without Rust.
+**How a game gets its editor.** A third small program beside `main.rs` and the `-mcp` one, whose `main` calls `tickora_editor::run::<MyGame>(folder)`. `tickora-new` writes it. It sits behind the feature `editor`, so building the game itself never compiles the editor, and `cargo editor` in the game's folder starts it. The editor then knows the game's own kinds and can run its Rust rules. This is how [Fyrox](https://fyrox-book.github.io/beginning/scripting.html) works: the editor crate is part of each project and links the game. The download holds the same editor linked with the engine's built-in game, for projects without Rust.
 
 ## The project on disk
 
@@ -173,12 +173,12 @@ wgpu 31 is out, but [egui-wgpu 0.38.1](https://crates.io/crates/egui-wgpu/0.38.1
 
 - **Play makes a new simulation from the level as it is now,** saved or not. The simulation never sees the project, and the project never sees the simulation. Stop throws the simulation away. Unreal also [plays a copy](https://forums.unrealengine.com/t/pie-editor-how-to-change-a-variable-value-without-resetting-the-actor/265477).
 - **The same loop runs it.** `Stage`, `Pacer` and `advance` from `tickora-app` do the ticks. The panel only supplies time, keys and mouse. So a game played in the editor has the same replay hash as the same keys played with no window. That is the test of step 14.
-- **Every Play is recorded** as a `.tkil` session, so the agent can replay what the person just did.
-- **A change while playing.** Looks (lights, materials, meshes without collision) show at once. A change to rules or places starts a new simulation and replays the keys to the same tick. That is exact, and slower the longer you play; it uses saved states once the engine has them.
+- **Every Play is recorded** as a `.tkil` session, so the agent can replay what the person just did. It lies in `work/editor/play/<number>` beside a copy of the levels as they were, and the game reads that copy: `Options::project`, `--project` on the command line. The separate window of step 15 can be given the same folder.
+- **A change while playing** shows at the next Play for now. Later: looks (lights, materials, meshes without collision) show at once. A change to rules or places starts a new simulation and replays the keys to the same tick. That is exact, and slower the longer you play; it uses saved states once the engine has them.
 - **A Rust change** builds a new editor program under another file name, because Windows locks a running one. The editor saves its undo list, panel layout and session, starts the new program, and that one replays to the same tick.
 - **Separate window:** the same program started again with `--play`, the level and the seed. It is a process of its own, so a crash there does not touch the editor. Godot runs [every game this way](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html) for that reason.
-- **A panic inside the editor's Play** is caught, shows its message and stops Play. Unsaved work is backed up before each Play.
-- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back. Esc still belongs to the game, since our games pause with it.
+- **A panic inside the editor's Play** is caught, shows its message and stops Play. The copy of the levels is the backup of unsaved work.
+- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back, Shift+Esc stops. Esc still belongs to the game, since our games pause with it.
 - **When nothing moves, nothing is drawn.** The view is redrawn only after a change, so the editor leaves the card free.
 
 ## What we reuse

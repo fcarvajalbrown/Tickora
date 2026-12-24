@@ -6,8 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tickora_render::AdapterChoice;
 use winit::event_loop::EventLoop;
 
-use crate::game::Game;
-use crate::options::{self, Options};
+use crate::game::{Game, Place};
+use crate::options::{self, Offers, Options};
 use crate::session::{self, Summary};
 use crate::{data, measure, report, starts, window};
 
@@ -20,19 +20,32 @@ pub fn run<G: Game>() -> ExitCode {
 }
 
 pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
-    let options = match options::parse(arguments, G::HAS_MENU) {
+    let offers = Offers {
+        menu: G::HAS_MENU,
+        project: G::HAS_PROJECT,
+    };
+    let options = match options::parse(arguments, offers) {
         Ok(options) => options,
         Err(error) => return finish::<G>(Err((UNUSABLE, error))),
     };
     if options.help {
-        let help = options::help(G::NAME, G::HAS_MENU, &G::starts(), G::HELP);
+        let help = options::help(
+            G::NAME,
+            offers,
+            &G::starts(options.project.as_deref()),
+            G::HELP,
+        );
         return finish::<G>(Ok((DONE, help)));
     }
     if let Some(path) = &options.replay {
-        let folder = options.data.unwrap_or_else(|| data::folder(G::NAME));
-        return finish::<G>(replay::<G>(&session_file::<G>(path, &folder)));
+        let folder = options
+            .data
+            .clone()
+            .unwrap_or_else(|| data::folder(G::NAME));
+        let path = session_file::<G>(path, &folder);
+        return finish::<G>(replay::<G>(&path, options.project.as_deref()));
     }
-    if let Err(error) = starts::check::<G>(options.start.as_deref()) {
+    if let Err(error) = starts::check::<G>(options.place()) {
         return finish::<G>(Err((UNUSABLE, error)));
     }
     if let (Some(seconds), true) = (options.measure, options.headless) {
@@ -126,12 +139,13 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
     error.map_or(Ok(()), Err)
 }
 
-fn replay<G: Game>(path: &Path) -> Result<(u8, String), (u8, String)> {
+fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), (u8, String)> {
     let unusable = |error| (UNUSABLE, error);
     let (log, saved) = session::load(path).map_err(unusable)?;
     let start = saved.start.as_deref();
-    let fresh = G::sim_at(saved.seed, start).map_err(unusable)?;
-    let sim = G::sim_at(saved.seed, start).map_err(unusable)?;
+    let place = Place { project, start };
+    let fresh = G::sim_at(saved.seed, place).map_err(unusable)?;
+    let sim = G::sim_at(saved.seed, place).map_err(unusable)?;
     let runner = session::replay(sim, &log, saved.seed, saved.ticks);
     let got = Summary {
         level: saved.level,
@@ -153,7 +167,7 @@ fn replay<G: Game>(path: &Path) -> Result<(u8, String), (u8, String)> {
             saved.replay_hash, got.replay_hash
         ),
     ];
-    if saved.level.is_some() && saved.level != starts::fingerprint::<G>(start) {
+    if saved.level.is_some() && saved.level != starts::fingerprint::<G>(place) {
         lines.push("the level has changed since this session was saved".to_string());
     }
     lines.extend(G::replay_lines(&fresh, runner.sim()));
@@ -186,15 +200,15 @@ mod tests {
         toy.stage.record_to(path.clone());
         toy.stage.step([]);
         drop(toy);
-        let (code, text) = replay::<Toy>(&path).unwrap();
+        let (code, text) = replay::<Toy>(&path, None).unwrap();
         assert_eq!(code, DONE, "{text}");
         assert!(!text.contains("changed"), "{text}");
         CELLAR.set("#####".to_string());
-        let (code, text) = replay::<Toy>(&path).unwrap();
+        let (code, text) = replay::<Toy>(&path, None).unwrap();
         assert_eq!(code, FAILED, "{text}");
         assert!(text.contains("the level has changed"), "{text}");
         CELLAR.set("#..#".to_string());
-        let (code, text) = replay::<Toy>(&path).unwrap();
+        let (code, text) = replay::<Toy>(&path, None).unwrap();
         assert_eq!(code, DONE, "{text}");
         assert!(text.contains("the level has changed"), "{text}");
         std::fs::remove_dir_all(&folder).unwrap();

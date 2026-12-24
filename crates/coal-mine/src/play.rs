@@ -404,8 +404,8 @@ impl tickora_app::Game for Play {
         Mine::new(seed)
     }
 
-    fn sim_at(seed: u64, start: Option<&str>) -> Result<Mine, String> {
-        let start = match start {
+    fn sim_at(seed: u64, place: tickora_app::Place) -> Result<Mine, String> {
+        let start = match place.start {
             None => Start::Underground,
             Some(name) => {
                 Start::from_name(name).ok_or_else(|| format!("the mine has no start {name:?}"))?
@@ -1049,7 +1049,13 @@ mod tests {
     #[test]
     fn a_session_without_a_start_is_an_old_underground_one() {
         use tickora_app::Game;
-        let start = |name| Play::sim_at(1, name).map(|mine| mine.start());
+        let start = |start| {
+            let place = tickora_app::Place {
+                start,
+                ..Default::default()
+            };
+            Play::sim_at(1, place).map(|mine| mine.start())
+        };
         assert_eq!(start(None), Ok(Start::Underground));
         assert_eq!(start(Some("surface")), Ok(Start::Surface));
         assert!(start(Some("cellar")).is_err());

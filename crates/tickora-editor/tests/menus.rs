@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, ViewportCommand, vec2};
 use hands::{Hands, target};
-use tickora_editor::acts::{ACTS, Act, Needs};
+use tickora_editor::acts::{ACTS, Act, Needs, Part};
 use tickora_editor::facts::{COMMIT, REPOSITORY, RUST, VERSION, libraries};
 use tickora_editor::layout::Layout;
 use tickora_editor::moves::MouseStyle;
@@ -421,7 +421,9 @@ fn every_key_of_the_table_does_its_act() {
         let Some(keys) = known.keys.filter(|_| !clipboard) else {
             continue;
         };
-        if matches!(known.act, Act::Save | Act::Undo | Act::Redo | Act::RedoToo) {
+        if matches!(known.act, Act::Save | Act::Undo | Act::Redo | Act::RedoToo)
+            || known.part == Part::Play
+        {
             continue;
         }
         let mut hands = hands();

@@ -88,18 +88,11 @@ fn every_panel_is_found_by_name_in_its_ue4_place() {
 }
 
 #[test]
-fn buttons_with_nothing_to_do_cannot_be_pressed_and_none_waits_to_be_built() {
+fn buttons_that_do_nothing_yet_cannot_be_pressed() {
     let harness = window(LayoutFile::none());
-    for name in ["Save", "Undo", "Redo"] {
+    for name in ["Save", "Undo", "Redo", "Play", "Stop"] {
         let button = harness.get_by_role_and_label(Role::Button, name);
         assert!(button.accesskit_node().is_disabled(), "{name}");
-    }
-    for name in ["Play", "Stop"] {
-        assert!(
-            harness
-                .query_by_role_and_label(Role::Button, name)
-                .is_none()
-        );
     }
 }
 
@@ -263,6 +256,8 @@ fn every_tool_can_be_reached_in_the_smallest_window() {
             "Lit",
             "Grid",
             "Icons",
+            "Play",
+            "Stop",
             "Move in steps",
             "Turn in steps",
             "Size in steps",

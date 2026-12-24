@@ -370,6 +370,19 @@ impl ProjectFolder {
         Ok(written)
     }
 
+    pub fn write_copy(&self, project: &Project, root: &Path) -> Result<(), String> {
+        let about = (plain(PROJECT_FILE), self.about.write());
+        let levels = project
+            .levels()
+            .map(|(file, level)| (file.clone(), level.write()));
+        for (file, text) in std::iter::once(about).chain(levels) {
+            let path = place(root, &file)?;
+            write_whole(&path, text.as_bytes())
+                .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
+        }
+        Ok(())
+    }
+
     fn pending<'a>(
         &self,
         file: AssetPath,

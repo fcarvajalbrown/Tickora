@@ -16,7 +16,9 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 8 | Done on Windows and the graphics card: Outliner and Details from the kinds, undo, redo, save, and a question before unsaved changes are lost. Not run on Linux or WARP, and never in a real window |
 | 9 | Done on Windows and the graphics card: select in the view, handles, snapping, copy, delete, drop to the floor. Not run on Linux or WARP, and never in a real window |
 | 10 | Done on Windows and the graphics card: three themes in text files, icons from a font, pictures at 1920x1080 and 3840x2160. Which look stays is Felipe's decision. Not run on Linux or WARP, and never in a real window |
-| 11 | Built and pushed, not finished: stopped because less than 6 GB was free on C:. See "Step 11" and "Next step" |
+| 11 | Works on Windows and the graphics card, and its done check passes. Not finished: three faults are caught by no test and eight were not tried, see "Next step". Not run on Linux or WARP, and never in a real window |
+| 12 | Done on Windows and the graphics card: a game runs without a window of its own, levels are named starts. Not run on Linux or WARP; the changed game window was never opened |
+| 13 | Done on Windows and the graphics card: the starter reads its cellar from a level file, and an empty room is its second level. Not run on Linux or WARP, and never in a real window |
 
 ## Step 1: what is there
 
@@ -176,11 +178,50 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - `OpenProject::show_level` changes the level; undo and redo go to the level that their step changed.
 - `tests/content.rs` has eight tests, the done check among them. All eight, all nine of `tests/look.rs` with the new states, and the rest of `tickora-editor` passed on Windows and the graphics card. The contrast test found the yellow links of the path too faint in Ash and Iron; they have the quiet text colour now.
 - With 5,200 files in one folder and pictures being made: 0.5 ms for the middle frame on the processor, 0.9 ms for the longest, 1.7 ms for the first, in one run with other builds running. It did not measure very large meshes or textures: a small picture holds the lock of the graphics device while it is drawn, so a very large mesh can delay the 3D view.
-- **Not run:** the workspace tests, clippy, the faults put in on purpose, `time_panels`, a real window, Linux, WARP, debug tests, a GTX 1080, and the corrected test `the_nearest_surface_faces_the_eye_and_one_object_can_be_passed_over` in `crates/tickora-level/tests/edges.rs`. Its first version failed because the wall in it stood beside the pixel; the new version has never been compiled.
+- Of the faults put in on purpose, one was caught and three were missed; see "Next step". `time_panels` was not run after this step.
+
+## Step 12: what is there
+
+- `Running<G>` in `crates/tickora-app/src/running.rs` is a game with its loop, sound, mouse, pause and session. The game window of `run` now holds one, so window and editor share one loop. The README's part "A game without a window of its own" says how a host uses it.
+- It never touches a pointer: `key`, `click`, `focus` and `frame` answer with an `Action`, and the host says with `hold_mouse` what it did. A game that pauses itself inside a tick now also gives the pointer back, in the window too; before, it stayed held.
+- `Game::starts` lists the names, `--start NAME` picks one, `Options::start` hands it to `Game::new`, and `Stage::started_at` keeps it for the session. A name that is not listed, a level that cannot be built, and a game that lists a start and begins elsewhere are errors in words.
+- `Game::level(start)` gives the bytes a level is built from. The session's `.txt` keeps their hash as `level=`, and `--replay` says when the level has changed. Old sessions without that line read as before.
+- `examples/one_room` has two levels, `room` and `hall`. The mine lists no starts, so its command line is as it was.
+- The headless measure keeps its own loop, because it times each part.
+- `one_room` through `Running` gives replay hash `8637e8e649a5c18c`, the one the code before this step gave for the same keys. The test pins it.
+- The mine, old build against new: `--help` the same; two sessions saved by the old build match in the new one; the 50 pictures of `coal-mine --example screens` are byte for byte the same; the test sessions have the same hashes. A test plays the mine through `Running` and gets the sidecar of the direct run.
+- Frame time of the mine with `--headless` at 1920x1080, three runs of 8 s each in turns, other builds running: medians 4.33, 3.08, 3.75 ms before and 3.35, 3.22, 3.89 ms after. No difference can be seen.
+- Thirteen faults put in on purpose each failed at least one test.
+- Every scenario of the mine, the lighting room and the arena passes, `mine-look`, `mine-look-monster` and `lighting` with their stored pictures among them. The workspace tests do not run these files.
+- The workspace tests in release on Windows and the graphics card: 1,098 passed, none failed, 1 ignored. Clippy over the workspace with `-D warnings` and rustfmt are clean.
+
+## Step 13: what is there
+
+- `templates/starter` is a project: `tickora.json`, `levels/cellar.level.json` and `levels/empty_room.level.json`. `assets/layout.txt` is gone. `Game::starts` lists the files in `levels/`, so a level someone adds can be started at once. With no `--start` the one named in `tickora.json` is played.
+- `Plan` in `src/level.rs` is a level checked for this game: the map, the start, the places of the lights. `Plan::new` takes a `Level` and `Plan::read` its bytes, so step 14 can hand over an unsaved one: `Cellar::new(Arc::new(plan), rng)`. Starting again with R uses the plan it has and reads no file.
+- A level has letters (`tiles`) or a `start` object, never both. With letters all marks are needed, as before. Without them the player walks where `meshes/floor.glb` lies at height 0, and there is no creature, door or exit.
+- The cellar's lamps are `spot_light` objects, and the creature sees by any light of the level. The letter `l` is gone.
+- `Source::parts` and `Source::empty_scene` in `tickora-level` give a game the parts of a level; `LevelView` uses them too. `Grid::with_origin_column` and `light::reaches` are new in `tickora-play`.
+- `package.py` packs `tickora.json` and `levels/`.
+- The game uses only the engine's kinds, so nothing has to be handed to the agent's tools. The starter's tool server opens its own folder with `tickora_open_project`.
+- The pictures: 26 of the starter, from `look.json` and from `win.json` and `lose.json` with a picture every 97 ticks, drawn by the program built before this step and by the new one: same bytes. The two scenarios are unchanged and end with the same state hashes, `10822267129859232627` and `4760525334845555186`.
+- `crates/tickora-level/tests/starter.rs`: both files are as the editor writes them, and the empty room opens with no warning and draws the same bytes twice. `templates/starter/tests/levels.rs`: the player walks in it and its walls stop him.
+- Thirteen faults put in on purpose. Twelve failed a test at once; one, in `Grid::touches`, failed none, so the test of `with_origin_column` now compares every line of sight and catches it.
+- Frame time of the cellar with `--headless` at 1920x1080, four runs of 5 s each in turns, other builds running: medians 4.32, 8.03, 4.68, 5.55 ms before and 4.24, 4.41, 8.08, 5.50 ms after. No difference beyond the noise. An earlier set of three runs of 6 s was too disturbed to use: 5.26, 7.28, 4.90 ms before and 15.23, 5.07, 15.70 ms after. The time to build the scene was the same in both sets, 0.11 to 0.18 ms. Repeat it on a quiet PC.
+- The workspace tests in release on Windows and the graphics card: 1,112 passed, none failed, 1 ignored. Clippy over the workspace with `-D warnings` and rustfmt are clean.
+- The ignored test `a_new_game_builds_plays_and_takes_a_picture` passes with the map in the level file, 93 s.
+- `lighting` and `arena` pass, and all 13 mine scenarios, `mine-look` and `mine-look-monster` with their stored pictures among them.
+
+## Steps 10 to 13 joined
+
+- The branch `overnight/editor-app` is merged here. The only conflict was the list of exports in `crates/tickora-level/src/lib.rs`.
+- The joined tree in release on Windows and the graphics card: 1,136 passed, none failed, 1 ignored (`a_new_game_builds_plays_and_takes_a_picture`, not run again). Clippy over the workspace with `-D warnings` and rustfmt were clean.
+- After that run one test was added to `crates/tickora-editor/tests/content.rs`. That file was run again, 9 of 9, and rustfmt is clean; clippy and the workspace were not run again.
+- All 13 mine scenarios, `lighting` and `arena` pass, `mine-look`, `mine-look-monster` and `lighting` with their stored pictures among them; the two `arena-wrong-*.fail` files fail as they should. The starter's `win.json` and `lose.json` end with `10822267129859232627` and `4760525334845555186`, as before.
 
 ## Open
 
-- **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
+- **Kinds of a game:** the tools know only the engine's kinds. The starter needs no others. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
 - **A second level** cannot be made by a tool yet, nor can a level be renamed as a file. Step 5's list does not name them; `Edit::CreateFile` and `MoveFile` exist.
 
 - **WARP is not usable on this PC at the moment.** Nearly every 3D test fails there with "frame readback failed" or an invalid buffer, in `tickora-render` and in `tickora-level`. The code of f1824b7 fails the same way (`render3`), and step 3 reported `tickora-render` passing there, bar one test, about an hour earlier, so the editor's code is not the cause. No run of `tickora-level` on WARP has passed yet. The number of failures changes from run to run. The processor was 70 to 80% busy; whether that is the cause is not known. Run `TICKORA_ADAPTER=software cargo test -p tickora-level -p tickora-render` again on a quiet PC.
@@ -200,16 +241,29 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - **Snapping, axes, icons, grid and unlit** go back to their defaults when the editor starts; they are not in the layout file.
 - Dragging an object into a folder is not possible; the folder is typed in Details.
 
+- **For steps 14 and 15:** a start is only a name, and the game finds its level itself. Play must begin from the level as it is now, saved or not, so the editor needs a way to hand over the text. Two ways: write the level to a folder under `work/editor/` and tell the game that folder through `Options`, or give `sim_at` and `level` the text. The first also serves the separate window of step 15.
+- `Game::new` cannot fail, so `sim_at` runs once before it to give an error in words. A named level is therefore built twice.
+- The tool server's games (`tickora_mcp::Playable`) start from a seed only. A scenario on a named level needs the same there.
+- A game that puts a new `Stage` in place, as the mine's `begin_at` does, loses the level's mark; the mine has none.
+- The editor does not draw the letters of `tiles`; the cellar shows its lamps on an empty grid and one warning. A game would have to say what a letter looks like.
+- The editor does not know that this game hangs a bulb under a lamp that points down, so it shows the light only.
+- The tool server plays the first level only. A level that cannot be played stops the game with a message; in the tool server that ends the program, as a broken `layout.txt` did.
+- `tickora-editor` begins with the first level of a project; a double click in the Content Browser opens another. The test `both_levels_of_the_starter_game_open_from_the_browser` does it with the starter.
+
 ## Next step
 
-Finish step 11, once at least 6 GB is free on C: (5.9 GB by `df -h` when it stopped; `C:/Projects/Tickora/target/editor/release` holds 6.5 GB, nothing was deleted). With `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor` and `CARGO_INCREMENTAL=0`, through `tools/build/gnu-env.sh`:
+Finish the faults of step 11. The work stopped because C: fell to 5.9 GB free and Felipe began a game; `tests/content.rs` draws at 1920x1080, so wait until the game has ended and at least 6 GB is free. Use `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor` and `CARGO_INCREMENTAL=0`, through `tools/build/gnu-env.sh`. The old test programs in `release/deps` and `release/examples` there were deleted to make room (4.4 GB); cargo links them again.
 
-1. `cargo test --release -j 4 -p tickora-level --test edges`, the test that was never compiled.
-2. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings` and `cargo fmt --all --check`.
-3. `cargo test --release -j 4 --workspace --no-fail-fast`.
-4. Faults, one at a time, each should fail a test: `Some(&self.id)` to `None` in `placing.rs` (the mesh climbs on itself), `-reach` to `0.0`, no snapping in `on_the_grid`, `towards_the_eye` to `1.0` in `pick.rs`, no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`.
-5. Mark step 11 as done in the table. Then step 12 of `docs/design/editor.md`.
+1. Three faults passed every test of `--lib`, `content` and `edges`. The code is right as far as it was read; the tests are too weak. Make each fail first with its fault in place. The reasons are read from the code, not tried:
+   - `Some(&self.id)` to `None` in `placing.rs` (the carried mesh stands in its own way). The drag test looks at one frame only, and the mesh may jump up and back from frame to frame. Compare its place over several frames with the mouse held still.
+   - `surface.point` in place of `on_the_grid(surface, snap)` in `resting`. The drag test drops at 0, 0, where steps change nothing. Drop near 13, 27.
+   - `towards_the_eye` to `1.0` in `pick.rs`. `edges.rs` sees every surface from its front. Add a surface seen from behind.
+2. Not tried yet, one at a time: no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`. `-reach` to `0.0` in `placing.rs` was caught by two tests.
+3. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo test --release -j 4 --workspace --no-fail-fast`. Then mark step 11 as done in the table.
+4. Step 14 of `docs/design/editor.md`: Play inside the view. Begin with a failing test in `crates/tickora-editor/tests/` that plays the starter through `tickora_app::Running` from a changed, unsaved level and compares its replay hash with the same keys played with no window. First add the way to hand over the level, see "For steps 14 and 15" under "Open".
 
 Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
 
 When Felipe allows a window: `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.
+
+Then the game window: `cargo run --release -p tickora-app --example one_room -- --start hall`, the mine, and `cargo run --release -p starter-game -- --start empty_room`. Check that a click holds the mouse, Esc and Alt+Tab give it back, a click goes on, and the sound pauses with the game.

@@ -227,6 +227,7 @@ fn keys(ui: &mut Ui, style: MouseStyle, room: f32) {
                 ("Edit", Part::Edit),
                 ("Select", Part::Select),
                 ("View", Part::View),
+                ("Play", Part::Play),
                 ("Help", Part::Help),
             ] {
                 table(ui, title, of_part(part));

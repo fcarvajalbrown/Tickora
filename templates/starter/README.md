@@ -21,6 +21,8 @@ There are two levels: the cellar, and an empty room to build something of your o
 cargo run --release -- --start empty_room
 ```
 
+`cargo editor` opens the game in the Tickora editor. Change the level there and press Play, or Alt+P, to walk in it at once; `README.md` of `crates/tickora-editor` in the engine has the keys. The first start builds the editor, which takes a while. The game itself never contains it.
+
 On Linux, sound needs the ALSA headers and `--features alsa`.
 
 A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Tickora\starter-game` on Windows and `~/.local/share/tickora/starter-game` on Linux; `--data <folder>` changes that. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
@@ -74,6 +76,7 @@ The creature sees you from far when you stand near any light of the level. A cre
 | `src/look.rs` | Meshes, lights and the creature's pose |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, pause |
+| `src/bin/starter-game-editor.rs` | The editor with this game in it |
 | `src/bin/starter-game-mcp.rs` | The tool server and the scenario runner |
 | `levels/`, `tickora.json` | The levels, and which one comes first |
 | `assets/` | Meshes, textures and sounds, ready to load |

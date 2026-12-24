@@ -6,6 +6,8 @@ use egui_phosphor::regular as sign;
 use crate::content::Sort;
 use crate::look;
 
+pub const PLAY: &str = sign::PLAY;
+pub const STOP: &str = sign::STOP;
 pub const FONT: &str = "Phosphor";
 pub const SAVE: &str = sign::FLOPPY_DISK;
 pub const UNDO: &str = sign::ARROW_U_UP_LEFT;

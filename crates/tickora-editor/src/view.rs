@@ -61,7 +61,7 @@ const CLOSEST_TO_A_SHAPE_CM: f64 = 60.0;
 const CLOSEST_TO_A_PLACE_CM: f64 = 200.0;
 const CLOSEST_TO_A_LEVEL_CM: f64 = 300.0;
 const LONGEST_STEP_SECONDS: f32 = 0.1;
-const WHOLE_PICTURE: Rect = Rect {
+pub(crate) const WHOLE_PICTURE: Rect = Rect {
     min: pos2(0.0, 0.0),
     max: pos2(1.0, 1.0),
 };
@@ -801,7 +801,7 @@ fn middle_of(source: Source, selection: &Selection) -> Option<Vec3> {
     Some([0, 1, 2].map(|axis| f64::midpoint(low[axis], high[axis])))
 }
 
-fn whole_pixels(place: Rect, scale: f32) -> Rect {
+pub(crate) fn whole_pixels(place: Rect, scale: f32) -> Rect {
     let nearly = 1.0 / 64.0;
     let up = |side: f32| (side * scale - nearly).ceil() / scale;
     let down = |side: f32| (side * scale + nearly).floor() / scale;

@@ -15,6 +15,7 @@ use crate::naming::Naming;
 use crate::open::OpenProject;
 use crate::panel::Panel;
 use crate::placing;
+use crate::play::End;
 use crate::selection::Selection;
 use crate::tools::Tool;
 use crate::windows::Window;
@@ -140,6 +141,8 @@ impl EditorApp {
             }
             Act::Exit => context.send_viewport_cmd(ViewportCommand::Close),
             Act::Save => return self.save(),
+            Act::Play => return self.start_the_game(),
+            Act::Stop => self.stop(End::Stopped),
             Act::Undo | Act::Redo | Act::RedoToo => self.go_in_history(act),
             Act::Copy => return self.copy(context),
             Act::Cut => {
@@ -403,7 +406,7 @@ impl EditorApp {
         }
     }
 
-    pub(crate) fn can(&self, act: Act) -> Result<String, &'static str> {
+    pub(crate) fn can(&self, act: Act) -> Result<String, &str> {
         use crate::acts::Needs;
         let known = act.known();
         let fine = Ok(known.about.to_string());
@@ -411,8 +414,13 @@ impl EditorApp {
             return fine;
         }
         let project = self.project.as_ref().ok_or(NO_PROJECT)?;
-        if act == Act::NewLevel {
-            return fine;
+        match act {
+            Act::NewLevel => return fine,
+            Act::Play if self.play.is_some() => return Err("The game is running"),
+            Act::Play => return self.cannot_play.as_deref().map_or(fine, Err),
+            Act::Stop if self.play.is_none() => return Err("The game is not running"),
+            Act::Stop => return fine,
+            _ => {}
         }
         let level = project.level().ok_or("No level is open")?;
         if known.needs == Needs::Objects && self.selection.objects(level).next().is_none() {

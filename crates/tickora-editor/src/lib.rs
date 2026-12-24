@@ -1,10 +1,13 @@
 #![doc = include_str!("../README.md")]
 
+pub use egui;
+
 pub mod acts;
 pub mod app;
 mod browser;
 pub mod canvas;
 pub mod clip;
+pub mod command;
 pub mod content;
 mod deeds;
 pub mod details;
@@ -12,9 +15,11 @@ mod dock;
 pub mod facts;
 pub mod fields;
 pub mod flight;
+pub mod game;
 mod greeting;
 pub mod handles;
 mod icons;
+mod keys;
 pub mod layout;
 pub mod look;
 mod making;
@@ -28,6 +33,7 @@ mod overlay;
 pub mod panel;
 pub mod picture;
 mod placing;
+pub mod play;
 pub mod selection;
 pub mod settings;
 pub mod sight;
@@ -36,15 +42,18 @@ pub mod tools;
 pub mod view;
 mod windows;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use eframe::NativeOptions;
 use egui::{IconData, ViewportBuilder};
 use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
+use tickora_app::Game;
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
+use crate::game::LinkedGame;
 use crate::layout::{LayoutFile, WindowPlace};
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
@@ -70,11 +79,16 @@ pub fn theme_path() -> PathBuf {
     tickora_app::data::folder("editor").join(THEME_FILE)
 }
 
-pub fn run(
+pub fn run<G: Game + 'static>(home: &Path) -> ExitCode {
+    command::start(Some(LinkedGame::new::<G>(home)))
+}
+
+pub(crate) fn open_window(
     layout: LayoutFile,
     settings: SettingsFile,
     theme: Option<ThemeFile>,
     project: Option<OpenProject>,
+    game: Option<LinkedGame>,
 ) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let options = window_options(&graphics, layout.window())?;
@@ -91,7 +105,9 @@ pub fn run(
                     device: graphics,
                     panels,
                 })
-                .with_settings(settings);
+                .with_settings(settings)
+                .with_game(game)
+                .with_sound();
             let app = match &theme {
                 Some(theme) => app.with_theme(theme),
                 None => app,

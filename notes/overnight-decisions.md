@@ -379,7 +379,7 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
 | Flying in the 3D view | Unreal's right mouse button with W, A, S, D, E and Q, or HPL's editor keys | Unreal's. First speed 3 m/s, 0.2 degrees for each count of the mouse | The numbers at the top of `crates/tickora-editor/src/flight.rs`, the keys in `steer` in `src/view.rs` |
 | Where the 3D view starts | at the player's start, from outside with everything seen, where it was last time | at the player's start, or from outside when there is none. Remembering the last place can come later | `first_camera` in `crates/tickora-editor/src/view.rs` |
-| Buttons of later steps | shown in grey, left out | left out: Play and Stop come back with step 14 | `TRAYS` in `crates/tickora-editor/src/app.rs` |
+| Buttons that cannot be used now | shown in grey with the reason, left out | shown in grey, and the tooltip says why. Nothing waits to be built any more | `can` in `crates/tickora-editor/src/orders.rs` |
 | Order of the rotation numbers in Details | roll, pitch, yaw as Unreal shows them; pitch, yaw, roll as in the file | roll, pitch, yaw, with the red, green and blue of their axes | `TURNS` in `crates/tickora-editor/src/details.rs` |
 | A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
 | Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
@@ -430,6 +430,14 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | New Project | a bare folder, the starter from `tickora-new` | the starter, with the horror game or the empty room as its first level, as decided in step 13 | `crates/tickora-editor/src/making.rs` |
 | Choosing a folder | rfd, our own window | rfd: the system's own window | `choose_folder` in `crates/tickora-editor/src/app.rs` |
 | List of libraries in the About window | made while building, kept in a file and checked by a test | kept in a file; the test says how to renew it | `crates/tickora-editor/src/libraries.txt` and `tests/libraries.rs` |
+| Where a game runs when you press Play | inside the editor, always in its own process | inside, as the design recommends; the separate window is step 15 | `crates/tickora-editor/src/play.rs` |
+| How a game gets its editor | a feature `editor` with a third program, a dependency of every build, a second package | the feature, started with `cargo editor`, so building or testing the game never compiles egui | `[features]` and `[[bin]]` in `templates/starter/Cargo.toml`, `.cargo/config.toml` |
+| How Play hands over an unsaved level | a copy of the project's text in `work/editor/play/<number>` and `--project`, the text through `sim_at` | the copy: it also keeps the recording repeatable, is the backup, and serves step 15 | `Place` in `crates/tickora-app/src/game.rs` |
+| How many Plays are kept | all, 20, the last | 20, the oldest is deleted at the next Play | `MOST_KEPT` in `crates/tickora-editor/src/play.rs` |
+| Mouse when Play starts | taken at once, after a click | after a click, as the design says; the game already runs | `watch_the_mouse` in `crates/tickora-editor/src/play.rs` |
+| Key that stops Play | none, Shift+Esc | Shift+Esc, because Esc belongs to the game | `Act::Stop` in `crates/tickora-editor/src/acts.rs` and `takes` in `src/play.rs` |
+| A change to the level while playing | shown at once, at the next Play | at the next Play; showing it at once is written in the design as later work, and no step has it | `run_game` in `crates/tickora-editor/src/app.rs` |
+| A project that is not the game's own | refused with the reason, played with the game's own models | refused | `LinkedGame::plays` in `crates/tickora-editor/src/game.rs` |
 
 ## Physics after steps 7 to 17
 

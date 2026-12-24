@@ -24,7 +24,7 @@ pub mod store;
 mod toy;
 mod window;
 
-pub use game::{Action, Game, KeyInput, Picture, Preferences, advance};
+pub use game::{Action, Game, KeyInput, Picture, Place, Preferences, advance};
 pub use options::Options;
 pub use run::{run, run_from};
 pub use running::Running;

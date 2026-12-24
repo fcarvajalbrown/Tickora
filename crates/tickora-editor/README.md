@@ -1,6 +1,6 @@
 # tickora-editor
 
-The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one, and the Content Browser shows its files. The Terminal is still empty. `docs/design/editor.md` says what goes into them and in which order.
+The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows one level of a project, at first the one named in `tickora.json`, the Outliner lists its objects and Details changes the selected one, and the Content Browser shows its files. The Terminal is still empty. `docs/design/editor.md` says what goes into them and in which order.
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out. Then it shows the last projects, and buttons to make or open one.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
@@ -36,6 +36,30 @@ Drag a mesh into the 3D view to add it. It rests on the surface under the mouse,
 A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed.
 
 The small pictures are made by a thread of their own, only for files in sight, and kept in `work/editor/pictures` in the project, which git ignores. One is made again when its mesh, texture or material changes. The folder can be deleted at any time.
+
+## Play
+
+A game is linked into its own editor, so the editor runs the game's Rust rules. `tickora-editor` alone holds no game and cannot play. A game made with `tickora-new` has a third program for it; `cargo editor` in its folder starts it. Its `main` is one line:
+
+```rust,ignore
+tickora_editor::run::<MyGame>(&folder_of_the_project)
+```
+
+The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
+
+Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was.
+
+Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
+
+```text
+cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/play/NUMBER/session.tkil
+```
+
+A game that panics is stopped, and the status bar shows its words and the line of code. A game that never returns from a tick freezes the editor.
+
+`--picture FILE --play TICKS` plays that many ticks, 60 a second, before it draws the picture. There is no sound without a window.
+
+## The view
 
 The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 

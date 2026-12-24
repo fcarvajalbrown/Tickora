@@ -1,0 +1,442 @@
+#[path = "../examples/shared/cellar.rs"]
+mod cellar;
+mod common;
+#[path = "common/walker.rs"]
+mod walker;
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+
+use common::Folder;
+use egui::viewport::CursorGrab;
+use egui::{
+    Event, Key, Modifiers, PointerButton, Pos2, ViewportCommand, ViewportOutput, pos2, vec2,
+};
+use tickora_app::session::{self, Summary};
+use tickora_app::{Game, KeyCode, KeyInput, Options, Running};
+use tickora_core::path::AssetPath;
+use tickora_editor::game::LinkedGame;
+use tickora_editor::layout::LayoutFile;
+use tickora_editor::open::OpenProject;
+use tickora_editor::panel::Panel;
+use tickora_editor::picture::{FRAME_SECONDS, Screenless};
+use tickora_editor::play::{Play, SESSION};
+use tickora_project::{Author, Command, Edit, Field, Hundredths, ObjectId};
+use tickora_render::{AdapterChoice, GraphicsDevice};
+use walker::{ASKED_FOR_SOUND, Does, Walker};
+
+const SIZE: (u32, u32) = (960, 540);
+const FRAME: Duration = Duration::from_nanos((FRAME_SECONDS * 1e9) as u64);
+
+static GRAPHICS: LazyLock<GraphicsDevice> =
+    LazyLock::new(|| GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap());
+
+struct Desk {
+    editor: Screenless,
+    last: ViewportOutput,
+    folder: Folder,
+}
+
+fn files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let mut found = BTreeMap::new();
+    for entry in std::fs::read_dir(folder).unwrap().flatten() {
+        let path = entry.path();
+        if path.is_dir() && entry.file_name() != "work" {
+            found.extend(files(&path));
+        } else if path.is_file() {
+            found.insert(path.clone(), std::fs::read(&path).unwrap());
+        }
+    }
+    found
+}
+
+impl Desk {
+    fn new(name: &str) -> Desk {
+        let folder = Folder::new(name);
+        cellar::write(folder.path()).unwrap();
+        let project = OpenProject::open(folder.path()).unwrap();
+        let game = LinkedGame::new::<Walker>(folder.path());
+        let mut editor = Screenless::new(&GRAPHICS, LayoutFile::none(), Some(project), SIZE)
+            .unwrap()
+            .with_game(Some(game));
+        let last = editor.frame(Vec::new());
+        let mut desk = Desk {
+            editor,
+            last,
+            folder,
+        };
+        desk.idle(3);
+        desk
+    }
+
+    fn idle(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.last = self.editor.frame(Vec::new());
+        }
+    }
+
+    fn does(&mut self, event: Event) -> Vec<ViewportCommand> {
+        self.last = self.editor.frame(vec![event]);
+        self.last.commands.clone()
+    }
+
+    fn click(&mut self, at: Pos2) -> Vec<ViewportCommand> {
+        self.does(Event::PointerMoved(at));
+        let button = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        let commands = self.does(button(true));
+        self.does(button(false));
+        commands
+    }
+
+    fn click_the_view(&mut self) -> Vec<ViewportCommand> {
+        let at = self.play().place().unwrap().center();
+        self.click(at)
+    }
+
+    fn click_the_button(&mut self, icon: &str) {
+        let texts = self.editor.texts();
+        let button = texts.iter().find(|text| text.text == icon).unwrap();
+        self.click(button.place.center());
+    }
+
+    fn key(&mut self, key: Key, pressed: bool, modifiers: Modifiers) -> Vec<ViewportCommand> {
+        self.does(Event::Key {
+            key,
+            physical_key: None,
+            pressed,
+            repeat: false,
+            modifiers,
+        })
+    }
+
+    fn play(&self) -> &Play {
+        self.editor.app().play().unwrap()
+    }
+
+    fn start(&mut self) -> PathBuf {
+        self.editor.app_mut().play_from(7).unwrap();
+        self.idle(1);
+        self.play().folder().to_path_buf()
+    }
+
+    fn is_playing(&self) -> bool {
+        self.editor.app().play().is_some()
+    }
+
+    fn project(&mut self) -> &mut OpenProject {
+        self.editor.app_mut().project_mut().unwrap()
+    }
+
+    fn start_object(&mut self) -> ObjectId {
+        let level = self.project().level().unwrap();
+        let mut starts = level.objects().filter(|object| object.kind() == "start");
+        starts.next().unwrap().id().clone()
+    }
+
+    fn move_the_start(&mut self, x: i16, y: i16) {
+        let id = self.start_object();
+        let edit = Edit::Change(id, Field::At([x, y, 0].map(Hundredths::whole)));
+        let file = AssetPath::new(cellar::LEVEL).unwrap();
+        let commands = vec![Command::new(&file, edit)];
+        self.project()
+            .run(Author::Person, "Move the start", commands)
+            .unwrap();
+    }
+
+    fn says(&self, words: &str) -> bool {
+        self.editor
+            .texts()
+            .iter()
+            .any(|text| text.text.contains(words))
+    }
+
+    fn said(&self) -> Vec<String> {
+        let texts = self.editor.texts();
+        texts.into_iter().map(|text| text.text).collect()
+    }
+}
+
+fn summary(folder: &Path) -> Summary {
+    let (_, summary) = session::load::<Does>(&folder.join(SESSION)).unwrap();
+    summary
+}
+
+fn input(code: KeyCode, pressed: bool) -> KeyInput {
+    KeyInput {
+        code,
+        pressed,
+        repeat: false,
+        synthetic: false,
+    }
+}
+
+fn wait(game: &mut Running<Walker>, frames: u32) {
+    for _ in 0..frames {
+        game.frame(FRAME);
+    }
+}
+
+#[test]
+fn the_same_keys_give_the_same_hash_in_the_editor_and_with_no_window() {
+    let mut desk = Desk::new("play-hash");
+    desk.move_the_start(123, 45);
+    let before = files(desk.folder.path());
+    let level = desk.project().level().unwrap().write();
+    let played = desk.start();
+    desk.click_the_view();
+    assert!(desk.play().has_the_mouse());
+    desk.key(Key::W, true, Modifiers::NONE);
+    desk.does(Event::MouseMoved(vec2(31.0, 0.0)));
+    desk.idle(4);
+    desk.key(Key::W, false, Modifiers::NONE);
+    desk.idle(2);
+    let ticks = desk.play().ticks();
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    assert!(!desk.is_playing());
+    let in_the_editor = summary(&played);
+
+    let options = Options {
+        seed: Some(7),
+        start: Some("main".to_string()),
+        project: Some(played.clone()),
+        ..Options::default()
+    };
+    let mut alone = Running::<Walker>::start(7, &options).unwrap();
+    alone.focus(true);
+    alone.frame(Duration::ZERO);
+    wait(&mut alone, 2);
+    alone.click();
+    alone.hold_mouse(true);
+    alone.frame(FRAME);
+    alone.key(input(KeyCode::KeyW, true));
+    alone.frame(FRAME);
+    alone.mouse(31.0, 0.0);
+    wait(&mut alone, 5);
+    alone.key(input(KeyCode::KeyW, false));
+    wait(&mut alone, 4);
+    assert_eq!(in_the_editor, alone.game().stage().summary());
+    assert!(ticks > 40 && in_the_editor.level.is_some());
+    assert_eq!(alone.game().stage().sim().at, 12_300 + 30);
+    assert_eq!(alone.game().stage().sim().facing, 31);
+
+    assert_eq!(files(desk.folder.path()), before);
+    assert_eq!(desk.project().level().unwrap().write(), level);
+    assert!(desk.project().has_unsaved_changes());
+    assert_eq!(ASKED_FOR_SOUND.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn a_game_that_breaks_is_stopped_and_the_editor_lives() {
+    let mut desk = Desk::new("play-breaks");
+    let before = files(desk.folder.path());
+    for (key, words) in [(Key::B, "the floor gave way"), (Key::N, "no key for 7")] {
+        let played = desk.start();
+        desk.click_the_view();
+        desk.idle(2);
+        desk.key(key, true, Modifiers::NONE);
+        desk.idle(1);
+        assert!(!desk.is_playing());
+        assert!(desk.says(words), "{:?}", desk.said());
+        assert!(desk.says("walker.rs:"), "{:?}", desk.said());
+        assert!(summary(&played).ticks > 0);
+        let grabs = [
+            ViewportCommand::CursorGrab(CursorGrab::Confined),
+            ViewportCommand::CursorGrab(CursorGrab::Locked),
+        ];
+        assert!(!grabs.iter().any(|grab| desk.last.commands.contains(grab)));
+    }
+    assert_eq!(files(desk.folder.path()), before);
+    desk.move_the_start(1, 2);
+    assert!(desk.project().undo().is_some());
+    desk.start();
+    desk.idle(2);
+    assert!(desk.play().ticks() > 0);
+}
+
+#[test]
+fn a_level_that_cannot_be_played_says_why() {
+    let mut desk = Desk::new("play-refused");
+    desk.move_the_start(0, 9_500);
+    let error = desk.editor.app_mut().play_from(1).unwrap_err();
+    assert!(error.contains("too far away"), "{error}");
+    let edit = Edit::Delete(desk.start_object());
+    let file = AssetPath::new(cellar::LEVEL).unwrap();
+    let commands = vec![Command::new(&file, edit)];
+    desk.project()
+        .run(Author::Person, "Delete the start", commands)
+        .unwrap();
+    desk.key(Key::P, true, Modifiers::ALT);
+    desk.idle(1);
+    assert!(!desk.is_playing());
+    assert!(desk.says("the level has no start"), "{:?}", desk.said());
+}
+
+#[test]
+fn a_click_gives_the_mouse_and_the_keys_and_shift_f1_takes_them_back() {
+    let mut desk = Desk::new("play-mouse");
+    desk.start();
+    desk.key(Key::W, true, Modifiers::NONE);
+    desk.key(Key::W, false, Modifiers::NONE);
+    assert!(!desk.play().has_the_keyboard());
+    let commands = desk.click_the_view();
+    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::Locked)));
+    let steps = desk.project().project().done().count();
+    desk.editor.app_mut().select_all(&[]);
+    desk.key(Key::W, true, Modifiers::NONE);
+    let commands = desk.key(Key::F1, true, Modifiers::SHIFT);
+    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::None)));
+    assert!(!desk.play().has_the_mouse() && !desk.play().has_the_keyboard());
+    let ticks = desk.play().ticks();
+    desk.idle(3);
+    assert!(desk.play().ticks() > ticks);
+    let played = desk.play().folder().to_path_buf();
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    let (log, _) = session::load::<Does>(&played.join(SESSION)).unwrap();
+    let does: Vec<Does> = log.events().iter().map(|event| event.input).collect();
+    assert_eq!(does, [Does::Walk(1), Does::Walk(0)]);
+    assert_eq!(desk.project().project().done().count(), steps);
+}
+
+#[test]
+fn escape_pauses_the_game_and_a_click_goes_on() {
+    let mut desk = Desk::new("play-pause");
+    desk.start();
+    desk.click_the_view();
+    let commands = desk.key(Key::Escape, true, Modifiers::NONE);
+    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::None)));
+    let ticks = desk.play().ticks();
+    desk.idle(3);
+    assert_eq!(desk.play().ticks(), ticks);
+    assert!(desk.play().has_the_keyboard() && !desk.play().has_the_mouse());
+    desk.click_the_view();
+    assert!(desk.play().has_the_mouse() && desk.play().ticks() > ticks);
+    let commands = desk.does(Event::WindowFocused(false));
+    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::None)));
+    assert!(!desk.play().has_the_keyboard());
+}
+
+#[test]
+fn the_editor_keeps_its_keys_until_the_game_has_them() {
+    let mut desk = Desk::new("play-keys");
+    desk.move_the_start(5, 5);
+    desk.start();
+    desk.click_the_view();
+    desk.key(Key::Z, true, Modifiers::COMMAND);
+    assert_eq!(desk.project().project().done().count(), 1);
+    desk.key(Key::F1, true, Modifiers::SHIFT);
+    desk.key(Key::Z, true, Modifiers::COMMAND);
+    assert_eq!(desk.project().project().done().count(), 0);
+    assert!(desk.is_playing());
+}
+
+#[test]
+fn a_click_beside_the_view_gives_the_keys_to_the_editor() {
+    let mut desk = Desk::new("play-beside");
+    desk.start();
+    desk.click_the_view();
+    desk.key(Key::Escape, true, Modifiers::NONE);
+    assert!(desk.play().has_the_keyboard());
+    desk.click(pos2(SIZE.0 as f32 - 20.0, SIZE.1 as f32 / 2.0));
+    assert!(!desk.play().has_the_keyboard());
+}
+
+#[test]
+fn the_view_shows_the_game_while_it_plays_and_the_level_after() {
+    let mut desk = Desk::new("play-picture");
+    let green = |desk: &Desk, at: Pos2| {
+        let image = desk.editor.picture().unwrap();
+        let pixel = (at.y as usize * image.width as usize + at.x as usize) * 4;
+        let [red, green, blue] = [0, 1, 2].map(|part| image.pixels[pixel + part]);
+        green > 200 && red < 60 && blue < 60
+    };
+    let at = desk.editor.app().view().place().unwrap().center();
+    let camera = desk.editor.app().view().camera();
+    let level = desk.editor.picture().unwrap();
+    assert!(!green(&desk, at));
+    desk.key(Key::P, true, Modifiers::ALT);
+    desk.idle(2);
+    assert!(green(&desk, at));
+    desk.click_the_button(egui_phosphor::regular::STOP);
+    assert!(!desk.is_playing());
+    desk.does(Event::PointerGone);
+    desk.idle(3);
+    assert_eq!(desk.editor.app().view().camera(), camera);
+    let after = desk.editor.picture().unwrap();
+    let row = |image: &tickora_render::Image| {
+        let from = at.y as usize * image.width as usize * 4;
+        image.pixels[from + at.x as usize * 4..][..200].to_vec()
+    };
+    assert_eq!(row(&after), row(&level));
+}
+
+#[test]
+fn a_game_that_quits_or_loses_its_panel_leaves_the_mouse_free() {
+    let mut desk = Desk::new("play-quits");
+    desk.start();
+    desk.click_the_view();
+    desk.editor.app_mut().close(Panel::Viewport);
+    desk.idle(1);
+    assert!(!desk.play().has_the_mouse());
+    let ticks = desk.play().ticks();
+    desk.idle(2);
+    assert!(desk.play().ticks() > ticks);
+    desk.editor.app_mut().open(Panel::Viewport);
+    desk.idle(3);
+    desk.click_the_view();
+    let commands = desk.key(Key::Q, true, Modifiers::NONE);
+    assert!(!desk.is_playing());
+    assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::None)));
+    assert!(desk.says("kept in work/editor/play/"), "{:?}", desk.said());
+}
+
+#[test]
+fn only_the_games_own_project_can_be_played() {
+    let desk = Desk::new("play-home");
+    let other = Folder::new("play-elsewhere");
+    cellar::write(other.path()).unwrap();
+    let open = || Some(OpenProject::open(other.path()).unwrap());
+    let screenless = || Screenless::new(&GRAPHICS, LayoutFile::none(), open(), SIZE).unwrap();
+    let game = LinkedGame::new::<Walker>(desk.folder.path());
+    let mut editor = screenless().with_game(Some(game));
+    let error = editor.app_mut().play_from(1).unwrap_err();
+    assert!(error.contains("can only play Walker"), "{error}");
+    let error = screenless().app_mut().play_from(1).unwrap_err();
+    assert!(error.contains("Only the editor of a game"), "{error}");
+    assert!(!other.file("work/editor/play").exists());
+}
+
+#[test]
+fn what_is_still_being_typed_is_played_too() {
+    let mut desk = Desk::new("play-typed");
+    let id = desk.start_object();
+    let file = AssetPath::new(cellar::LEVEL).unwrap();
+    let edit = Edit::Change(id.clone(), Field::Name("Way in".to_string()));
+    desk.project()
+        .run(
+            Author::Person,
+            "Name the start",
+            vec![Command::new(&file, edit)],
+        )
+        .unwrap();
+    desk.editor.app_mut().select_all(std::slice::from_ref(&id));
+    desk.idle(3);
+    let texts = desk.editor.texts();
+    let fields = texts.iter().filter(|text| text.text == "Way in");
+    let field = fields.max_by(|one, other| one.place.min.y.total_cmp(&other.place.min.y));
+    let at = field.unwrap().place.center();
+    desk.click(at);
+    desk.does(Event::Text("Typed".to_string()));
+    desk.key(Key::P, true, Modifiers::ALT);
+    let level = desk.project().level().unwrap().write();
+    assert!(level.contains("Typed"), "{level}");
+    let played = desk.play().folder().join(cellar::LEVEL);
+    assert_eq!(std::fs::read_to_string(played).unwrap(), level);
+}
