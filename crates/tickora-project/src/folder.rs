@@ -328,9 +328,22 @@ impl ProjectFolder {
                 "nothing is saved: {file} was deleted or moved, and saving does not delete files"
             ));
         }
+        self.write_levels(project, |_| true)
+    }
+
+    pub fn save_level(&mut self, project: &Project, file: &AssetPath) -> Result<(), String> {
+        self.write_levels(project, |other| other == file)
+            .map(|_| ())
+    }
+
+    fn write_levels(
+        &mut self,
+        project: &Project,
+        is_wanted: impl Fn(&AssetPath) -> bool,
+    ) -> Result<Vec<AssetPath>, String> {
         let mut pending = Vec::new();
         for (file, level) in project.levels() {
-            if self.differs(file, level) {
+            if is_wanted(file) && self.differs(file, level) {
                 pending.push(self.pending(file.clone(), level.write(), Some(level))?);
             }
         }
