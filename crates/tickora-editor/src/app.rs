@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use egui::accesskit::Role;
@@ -105,6 +106,7 @@ pub struct EditorApp {
     browser: Browser,
     selection: Selection,
     tools: Tools,
+    unlit_in: BTreeMap<AssetPath, bool>,
     project: Option<OpenProject>,
     said: Option<Said>,
     leaving: Leaving,
@@ -137,6 +139,7 @@ impl EditorApp {
             browser: Browser::default(),
             selection: Selection::default(),
             tools: Tools::default(),
+            unlit_in: BTreeMap::new(),
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -166,9 +169,8 @@ impl EditorApp {
         self
     }
 
-    pub fn with_sound(mut self) -> EditorApp {
+    pub fn play_with_sound(&mut self) {
         self.with_sound = true;
-        self
     }
 
     pub fn with_play_apart(mut self, shown: Shown) -> EditorApp {
@@ -183,6 +185,10 @@ impl EditorApp {
             (Some(game), Some(project)) => game.plays(project.folder().root()),
         };
         self.cannot_play = can.err();
+        self.view.look_again();
+        if let Some(project) = &mut self.project {
+            project.forget_what_is_added();
+        }
     }
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> EditorApp {
@@ -198,13 +204,17 @@ impl EditorApp {
         self.see_what_can_be_played();
         self.browser.forget_project();
         self.view.forget_project();
+        self.unlit_in.clear();
         self.forget_level();
         self
     }
 
     fn change_level_from(&mut self, before: AssetPath) {
         if let Some(project) = &self.project {
-            self.view.change_level(before, project.file());
+            self.view.change_level(before.clone(), project.file());
+            self.unlit_in.insert(before, self.tools.unlit);
+            let known = self.unlit_in.get(project.file());
+            self.tools.unlit = known.copied().unwrap_or_default();
         }
         self.forget_level();
     }
@@ -386,6 +396,7 @@ impl EditorApp {
         if let Some(act) = typed.or(chosen).or(pressed) {
             self.act(act);
         }
+        self.show_what_the_game_adds();
         self.status(ui);
         let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
@@ -422,6 +433,26 @@ impl EditorApp {
         self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
+    }
+
+    fn show_what_the_game_adds(&mut self) {
+        if let (Some(game), Some(project), None) =
+            (&self.game, &mut self.project, &self.cannot_play)
+        {
+            project.add(|source| game.adds(source));
+            let is_new = !self.unlit_in.contains_key(project.file());
+            if is_new && project.is_too_dark() {
+                self.tools.unlit = true;
+                let lit = self.context.format_shortcut(&LIT);
+                self.said = Some(Said::Done(format!(
+                    "This level is dark, so it opens without its lights. {lit} shows them"
+                )));
+            }
+            if is_new {
+                self.unlit_in
+                    .insert(project.file().clone(), self.tools.unlit);
+            }
+        }
     }
 
     fn settle(&mut self, context: &Context) {

@@ -88,6 +88,11 @@ impl Sim for Hall {
 pub struct Walker {
     stage: Stage<Hall>,
     next: Vec<Does>,
+    pointer: (f64, f64),
+}
+
+pub fn points_at((x, y): (f64, f64)) -> Does {
+    Does::Turn(x as i32 * 10_000 + y as i32)
 }
 
 fn file(place: Place) -> Option<Vec<u8>> {
@@ -137,6 +142,7 @@ impl Game for Walker {
                 None => stage,
             },
             next: Vec::new(),
+            pointer: (0.0, 0.0),
         }
     }
 
@@ -155,11 +161,16 @@ impl Game for Walker {
         match input.code {
             KeyCode::KeyW if !input.repeat => self.next.push(Does::Walk(input.pressed.into())),
             KeyCode::KeyB if input.pressed => self.next.push(Does::Break),
+            KeyCode::KeyP if input.pressed => self.next.push(points_at(self.pointer)),
             KeyCode::KeyN if input.pressed => panic!("no key for {}", 7),
             KeyCode::KeyQ if input.pressed => return Action::Quit,
             _ => {}
         }
         Action::Stay
+    }
+
+    fn pointer(&mut self, x: f64, y: f64) {
+        self.pointer = (x, y);
     }
 
     fn mouse(&mut self, dx: f64, _: f64) {

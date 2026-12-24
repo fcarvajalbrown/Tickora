@@ -178,6 +178,44 @@ fn a_floor_opens_the_ground_under_it_wherever_it_lies() {
     assert_eq!(open, [[-100.0, -500.0], [-300.0, -500.0]]);
     assert_eq!(look::flat(&plan.start), [-320.0, -480.0]);
     assert_eq!(plan.facing, 27_000);
+    let warnings: Vec<String> = plan.warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(warnings[0].contains("mesh-b") && warnings[0].contains("middle at -100, -500"));
+    assert!(warnings[1].contains("mesh-c") && warnings[1].contains("height 40 cm"));
+    assert_eq!(plan.parts().warnings, plan.warnings);
+}
+
+#[test]
+fn a_floor_a_little_above_or_below_the_ground_can_be_walked_on() {
+    let plan = |z: i32| {
+        let floors = [
+            floor("mesh-a", [100, 100, 0]),
+            floor("mesh-b", [300, 100, z]),
+        ];
+        level(&format!(
+            "{}, {}",
+            floors.join(","),
+            start("start-a", 100, 100)
+        ))
+        .unwrap()
+    };
+    for (z, open, warnings) in [(10, 2, 0), (-10, 2, 0), (11, 1, 1), (-11, 1, 1)] {
+        let plan = plan(z);
+        let tiles = plan.grid.tiles();
+        let walked = tiles.filter(|tile| !plan.grid.blocks_walking(*tile));
+        assert_eq!(
+            (walked.count(), plan.warnings.len()),
+            (open, warnings),
+            "{z}"
+        );
+    }
+    let rooms = tiles(&["#####", "SMDE#"], 0, "");
+    let plan = level(&format!("{rooms}, {}", floor("mesh-b", [100, 100, 0]))).unwrap();
+    assert!(
+        plan.warnings[0]
+            .to_string()
+            .contains("the letters of tiles-a")
+    );
 }
 
 #[test]

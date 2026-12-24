@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use tickora_level::{Lens, LevelView, ProjectAssets, Source, start_camera};
+use tickora_level::{Lens, LevelView, NOTHING_ADDED, ProjectAssets, Source, start_camera};
 use tickora_project::{Kinds, ProjectFolder};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, ViewMode};
 
@@ -60,6 +60,7 @@ fn the_empty_room_opens_without_warnings_and_draws_twice_the_same() {
             kinds: project.kinds(),
             assets: assets.set(),
             hidden: &BTreeSet::new(),
+            added: &NOTHING_ADDED,
         };
         LevelView::new(
             source,

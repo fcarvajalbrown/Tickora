@@ -5,13 +5,14 @@ use std::sync::{LazyLock, OnceLock};
 use tickora_app::Place;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_level::{Parts, Source};
+use tickora_level::{NOTHING_ADDED, Parts, Source};
 use tickora_play::Grid;
 use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::LEVEL_FOLDER;
 use tickora_project::{
-    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Value, level_file, level_names,
+    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Value, Warning, level_file,
+    level_names,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
@@ -20,6 +21,7 @@ use crate::layout::{self, START};
 use crate::tuning::{START_YAW, TILE_CM, WALKER};
 
 const FLOOR: &str = "meshes/floor.glb";
+const A_STEP_CM: i64 = 10;
 
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -30,6 +32,7 @@ pub struct Plan {
     pub facing: i32,
     pub lamps: Vec<Location>,
     pub has_letters: bool,
+    pub warnings: Vec<Warning>,
     level: Level,
     parts: OnceLock<Parts>,
 }
@@ -69,6 +72,7 @@ impl Plan {
         Ok(Plan {
             lamps: lights.map(on_the_ground).collect(),
             has_letters: only(&level, "tiles")?.is_some(),
+            warnings: about_floors(&level, only(&level, "tiles")?),
             grid,
             start,
             facing,
@@ -85,6 +89,7 @@ impl Plan {
             parts
                 .warnings
                 .retain(|warning| tiles.is_none() || warning.object != tiles);
+            parts.warnings.extend(self.warnings.iter().cloned());
             for warning in &parts.warnings {
                 eprintln!("{}: {warning}", self.level.name);
             }
@@ -102,6 +107,7 @@ impl Plan {
             kinds: &KINDS,
             assets: &ASSETS,
             hidden: &NOTHING_HIDDEN,
+            added: &NOTHING_ADDED,
         }
     }
 }
@@ -132,14 +138,55 @@ fn drawn_with_letters(tiles: &Object) -> Result<Grid, String> {
     layout::parse(&rows.join("\n")).map_err(|error| format!("{id}: {error}"))
 }
 
-fn floors(level: &Level) -> Vec<[i64; 2]> {
+fn floor_meshes(level: &Level) -> impl Iterator<Item = &Object> {
     let floor = Value::Text(FLOOR.to_string());
-    level
-        .objects()
-        .filter(|object| object.get(&KINDS, "mesh") == Some(&floor))
-        .filter(|object| object.at[2] == Hundredths::ZERO)
-        .map(|object| [object.at[0], object.at[1]].map(|part| part.to_fx().floor_to_int()))
+    let objects = level.objects();
+    objects.filter(move |object| object.get(&KINDS, "mesh") == Some(&floor))
+}
+
+fn is_at_the_height_of_the_ground(floor: &Object) -> bool {
+    floor.at[2].count().abs() <= A_STEP_CM * Hundredths::whole(1).count()
+}
+
+fn floors(level: &Level) -> Vec<[i64; 2]> {
+    floor_meshes(level)
+        .filter(|floor| is_at_the_height_of_the_ground(floor))
+        .map(|floor| [floor.at[0], floor.at[1]].map(|part| part.to_fx().floor_to_int()))
         .collect()
+}
+
+fn about_floors(level: &Level, letters: Option<&Object>) -> Vec<Warning> {
+    let tile = i64::from(TILE_CM) * Hundredths::whole(1).count();
+    let reason = |floor: &Object| {
+        if let Some(letters) = letters {
+            return Some(format!(
+                "is only seen: the letters of {} say where one can walk",
+                letters.id()
+            ));
+        }
+        let [x, y, z] = floor.at;
+        if !is_at_the_height_of_the_ground(floor) {
+            return Some(format!(
+                "is a floor nobody can walk on: it lies at height {z} cm, and this game walks at 0"
+            ));
+        }
+        let middle = [x, y].map(|at| at.count().div_euclid(tile) * tile + tile / 2);
+        if middle == [x.count(), y.count()] {
+            return None;
+        }
+        let [x, y] = middle.map(|at| at / Hundredths::whole(1).count());
+        Some(format!(
+            "is not walked on where it is seen: this game walks on squares of {TILE_CM} cm, \
+             and this floor opens the one with its middle at {x}, {y}"
+        ))
+    };
+    let warnings = floor_meshes(level).filter_map(|floor| {
+        Some(Warning {
+            object: Some(floor.id().to_string()),
+            reason: reason(floor)?,
+        })
+    });
+    warnings.collect()
 }
 
 fn on_the_ground(object: &Object) -> Location {

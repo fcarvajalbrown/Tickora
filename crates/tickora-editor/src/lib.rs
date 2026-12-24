@@ -44,7 +44,7 @@ use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 use crate::apart::Shown;
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
-use crate::game::LinkedGame;
+use crate::game::{Adds, LinkedGame};
 use crate::layout::{LayoutFile, WindowPlace};
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
@@ -68,6 +68,10 @@ pub fn run<G: Game + 'static>(home: &Path) -> ExitCode {
     command::start(Some(LinkedGame::new::<G>(home)))
 }
 
+pub fn run_adding<G: Game + 'static>(home: &Path, adds: Adds) -> ExitCode {
+    command::start(Some(LinkedGame::new::<G>(home).adding(adds)))
+}
+
 pub(crate) fn open_window(
     layout: LayoutFile,
     theme: ThemeFile,
@@ -84,16 +88,16 @@ pub(crate) fn open_window(
                 .wgpu_render_state
                 .clone()
                 .ok_or("the window has no graphics card")?;
-            let app = EditorApp::new(&creation.egui_ctx, layout)
+            let mut app = EditorApp::new(&creation.egui_ctx, layout)
                 .with_graphics(Graphics {
                     device: graphics,
                     panels,
                 })
                 .with_theme(&theme)
                 .with_game(game)
-                .with_sound()
                 .with_play_apart(Shown::InAWindow)
                 .with_project(project);
+            app.play_with_sound();
             Ok(Box::new(app))
         }),
     )

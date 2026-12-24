@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use tickora_core::path::AssetPath;
-use tickora_level::{ProjectAssets, Source};
+use tickora_level::{Added, ProjectAssets, Source};
 use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
     Step,
@@ -19,6 +19,8 @@ pub struct OpenProject {
     preview: Option<Level>,
     previews: u64,
     unsaved_files: Vec<AssetPath>,
+    added: Added,
+    added_at: Option<(u64, u64)>,
 }
 
 impl OpenProject {
@@ -41,6 +43,8 @@ impl OpenProject {
             preview: None,
             previews: 0,
             unsaved_files,
+            added: Added::default(),
+            added_at: None,
         })
     }
 
@@ -108,7 +112,27 @@ impl OpenProject {
             kinds: self.project.kinds(),
             assets: self.assets.set(),
             hidden: &NOTHING_HIDDEN,
+            added: &self.added,
         })
+    }
+
+    pub(crate) fn is_too_dark(&self) -> bool {
+        self.added.too_dark_to_edit
+    }
+
+    pub(crate) fn forget_what_is_added(&mut self) {
+        self.added = Added::default();
+        self.added_at = None;
+    }
+
+    pub(crate) fn add(&mut self, adds: impl FnOnce(Source) -> Added) {
+        let now = (self.revision, self.previews);
+        if self.added_at == Some(now) {
+            return;
+        }
+        self.added = Added::default();
+        self.added = self.source().map(adds).unwrap_or_default();
+        self.added_at = Some(now);
     }
 
     pub fn warnings(&self) -> impl Iterator<Item = String> {

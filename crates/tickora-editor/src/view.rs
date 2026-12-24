@@ -183,6 +183,10 @@ impl View {
         self.deed.take()
     }
 
+    pub(crate) fn look_again(&mut self) {
+        self.looked = None;
+    }
+
     pub(crate) fn forget_project(&mut self) {
         self.forget_level();
         self.fly = None;

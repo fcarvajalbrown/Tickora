@@ -6,7 +6,7 @@ Turns a level from `tickora-project` into a `Scene3` for `tickora-render`, and f
 use std::collections::BTreeSet;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{NOTHING_ADDED, Lens, LevelView, Source};
 use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId};
 use tickora_render::{PerspectiveCamera, Rotator};
 
@@ -22,6 +22,7 @@ let source = Source {
     kinds: &kinds,
     assets: &AssetSet::default(),
     hidden: &BTreeSet::new(),
+    added: &NOTHING_ADDED,
 };
 let view = LevelView::new(source, Lens::new(camera, 640, 360));
 

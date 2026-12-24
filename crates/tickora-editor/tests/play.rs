@@ -26,7 +26,7 @@ use tickora_editor::picture::Screenless;
 use tickora_editor::play::{Play, SESSION};
 use tickora_project::{Author, Command, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
-use walker::{ASKED_FOR_SOUND, Does, Walker};
+use walker::{ASKED_FOR_SOUND, Does, Walker, points_at};
 
 const SIZE: (u32, u32) = (960, 540);
 const FRAME: Duration = Duration::from_millis(25);
@@ -170,6 +170,11 @@ fn summary(folder: &Path) -> Summary {
     summary
 }
 
+fn done(folder: &Path) -> Vec<Does> {
+    let (log, _) = session::load::<Does>(&folder.join(SESSION)).unwrap();
+    log.events().iter().map(|event| event.input).collect()
+}
+
 fn input(code: KeyCode, pressed: bool) -> KeyInput {
     KeyInput {
         code,
@@ -300,9 +305,7 @@ fn a_click_gives_the_mouse_and_the_keys_and_shift_f1_takes_them_back() {
     assert!(desk.play().ticks() > ticks);
     let played = desk.play().folder().to_path_buf();
     desk.key(Key::Escape, true, Modifiers::SHIFT);
-    let (log, _) = session::load::<Does>(&played.join(SESSION)).unwrap();
-    let does: Vec<Does> = log.events().iter().map(|event| event.input).collect();
-    assert_eq!(does, [Does::Walk(1), Does::Walk(0)]);
+    assert_eq!(done(&played), [Does::Walk(1), Does::Walk(0)]);
     assert_eq!(desk.project().project().done().count(), steps);
 }
 
@@ -376,6 +379,85 @@ fn the_view_shows_the_game_while_it_plays_and_the_level_after() {
         image.pixels[from + at.x as usize * 4..][..200].to_vec()
     };
     assert_eq!(row(&after), row(&level));
+}
+
+#[test]
+fn a_game_in_the_view_moves_without_any_input() {
+    let mut desk = Desk::new("play-repaint");
+    desk.idle(40);
+    assert!(
+        desk.last.repaint_delay > FRAME,
+        "{:?}",
+        desk.last.repaint_delay
+    );
+    desk.start();
+    for _ in 0..5 {
+        desk.idle(1);
+        assert_eq!(desk.last.repaint_delay, Duration::ZERO);
+    }
+}
+
+#[test]
+fn the_game_gets_the_pointer_in_its_own_pixels() {
+    let mut desk = Desk::new("play-pointer");
+    desk.editor.set_scale(2.0);
+    desk.editor.resize((2 * SIZE.0, 2 * SIZE.1));
+    desk.idle(5);
+    let played = desk.start();
+    desk.idle(1);
+    let place = desk.play().place().unwrap();
+    let at = place.min + vec2(40.25, 30.25);
+    desk.click(at);
+    desk.key(Key::P, true, Modifiers::NONE);
+    desk.does(Event::PointerMoved(place.min + vec2(7.25, 90.25)));
+    desk.key(Key::P, true, Modifiers::NONE);
+    desk.idle(1);
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    let points = [(80.0, 60.0), (14.0, 180.0)].map(points_at);
+    assert_eq!(done(&played), points);
+}
+
+#[test]
+fn a_key_counts_by_its_place_and_not_by_its_letter() {
+    let mut desk = Desk::new("play-physical");
+    let played = desk.start();
+    desk.click_the_view();
+    desk.does(Event::Key {
+        key: Key::Z,
+        physical_key: Some(Key::W),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    });
+    desk.idle(1);
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    assert_eq!(done(&played), [Does::Walk(1)]);
+}
+
+#[test]
+fn a_question_takes_the_keys_from_the_game() {
+    let mut desk = Desk::new("play-question");
+    desk.move_the_start(5, 5);
+    let played = desk.start();
+    desk.click_the_view();
+    assert!(desk.play().has_the_keyboard() && desk.play().has_the_mouse());
+    desk.editor.ask_to_close();
+    desk.idle(2);
+    assert!(desk.says("Save the changes before leaving?"));
+    assert!(!desk.play().has_the_keyboard() && !desk.play().has_the_mouse());
+    desk.key(Key::W, true, Modifiers::NONE);
+    desk.idle(1);
+    desk.editor.app_mut().close(Panel::Viewport);
+    drop(desk.editor);
+    assert_eq!(done(&played), []);
+}
+
+#[test]
+fn git_does_not_see_what_was_played() {
+    let mut desk = Desk::new("play-ignored");
+    let played = desk.start();
+    let ignore = played.parent().unwrap().join(".gitignore");
+    assert_eq!(std::fs::read_to_string(ignore).unwrap(), "*\n");
 }
 
 #[test]

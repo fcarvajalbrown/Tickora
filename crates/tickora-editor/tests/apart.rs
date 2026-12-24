@@ -7,6 +7,7 @@ mod walker;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::LazyLock;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use common::Folder;
@@ -14,7 +15,7 @@ use egui::{Event, Key, Modifiers, PointerButton};
 use tickora_app::session::{self, Summary};
 use tickora_app::{Game, Options, Running};
 use tickora_core::path::AssetPath;
-use tickora_editor::apart::AS_THE_GAME;
+use tickora_editor::apart::{AS_THE_GAME, LOOKED_AT_EVERY};
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
@@ -22,7 +23,7 @@ use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_project::{Author, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
-use walker::{CRUMBLES, CRUMBLES_AT_TICK, Does, SLOW, STUCK, Walker};
+use walker::{ASKED_FOR_SOUND, CRUMBLES, CRUMBLES_AT_TICK, Does, SLOW, STUCK, Walker};
 
 const SIZE: (u32, u32) = (960, 540);
 const TICKS: u64 = 90;
@@ -404,6 +405,29 @@ fn a_stuck_game_ends_by_itself_when_its_editor_is_gone() {
     }
 }
 
+fn a_game_in_the_view_opens_its_sound_only_when_the_editor_has_sound() {
+    let mut desk = Desk::new("apart-sound", TICKS);
+    let asked = || ASKED_FOR_SOUND.load(Ordering::Relaxed);
+    let before = asked();
+    desk.editor.app_mut().play_from(SEED).unwrap();
+    assert_eq!(asked(), before);
+    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.editor.app_mut().play_with_sound();
+    desk.editor.app_mut().play_from(SEED).unwrap();
+    assert_eq!(asked(), before + 1);
+}
+
+fn the_editor_looks_at_the_second_process_without_being_asked() {
+    let mut desk = Desk::new("apart-looks", NEVER_DONE);
+    desk.move_the_start(SLOW, 0);
+    desk.idle(12);
+    let delay = |desk: &mut Desk| desk.editor.frame(Vec::new()).repaint_delay;
+    assert!(delay(&mut desk) > LOOKED_AT_EVERY);
+    desk.start();
+    desk.idle(3);
+    assert!(delay(&mut desk) <= LOOKED_AT_EVERY);
+}
+
 fn a_program_that_is_not_there_is_an_error_in_words() {
     let desk = Desk::new("apart-missing", TICKS);
     let game = LinkedGame::new::<Walker>(desk.folder.path());
@@ -420,7 +444,7 @@ macro_rules! checks {
     ($($name:ident),+ $(,)?) => { [$((stringify!($name), $name as fn())),+] };
 }
 
-const CHECKS: [Check; 11] = checks![
+const CHECKS: [Check; 13] = checks![
     the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
     keys_pressed_in_the_view_give_the_same_hash_in_the_second_process,
     a_game_that_broke_in_the_view_breaks_again_when_replayed,
@@ -431,6 +455,8 @@ const CHECKS: [Check; 11] = checks![
     a_game_that_never_returns_from_a_tick_is_ended_by_force,
     closing_the_editor_ends_the_game_and_keeps_what_was_played,
     a_stuck_game_ends_by_itself_when_its_editor_is_gone,
+    a_game_in_the_view_opens_its_sound_only_when_the_editor_has_sound,
+    the_editor_looks_at_the_second_process_without_being_asked,
     a_program_that_is_not_there_is_an_error_in_words,
 ];
 

@@ -27,7 +27,7 @@ The editor of a game opens that game when PROJECT is left out.
   --folder PATH    the folder the Content Browser shows in that picture
   --tool NAME      the handles in that picture: move, turn or size
   --play TICKS     play the level that many ticks, 60 a second, before that picture
-  --unlit          draw the level in that picture without lights
+  --unlit, --lit   draw the level in that picture without its lights or with them
   --size WxH       size of that picture, 1920x1080 when left out
   --scale N        points of that picture are N pixels wide, as on a display with that
                    scale, 1 when left out
@@ -51,7 +51,7 @@ struct Options {
     select: Option<Target>,
     folder: Option<String>,
     tool: Option<Tool>,
-    unlit: bool,
+    unlit: Option<bool>,
     play: Option<u64>,
     size: Option<(u32, u32)>,
     scale: Option<f32>,
@@ -106,7 +106,8 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--folder" => options.folder = Some(value()?),
             "--tool" => options.tool = Some(read_tool(&value()?)?),
             "--play" => options.play = Some(read_ticks(&value()?)?),
-            "--unlit" => options.unlit = true,
+            "--unlit" => options.unlit = Some(true),
+            "--lit" => options.unlit = Some(false),
             "--scale" => options.scale = Some(read_scale(&value()?)?),
             "--size" => options.size = Some(read_size(&value()?)?),
             _ if word.starts_with('-') || options.project.is_some() => {
@@ -122,9 +123,10 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         || options.folder.is_some()
         || options.tool.is_some()
         || options.play.is_some()
-        || options.unlit;
+        || options.unlit.is_some();
     if of_a_picture && options.picture.is_none() {
-        let words = "--size, --scale, --from, --select, --folder, --tool, --play and --unlit";
+        let words =
+            "--size, --scale, --from, --select, --folder, --tool, --play, --unlit and --lit";
         return Err(format!("{words} go with --picture"));
     }
     Ok(options)
@@ -229,7 +231,6 @@ fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let tools = Tools {
         tool: options.tool.unwrap_or(Tool::Move),
-        unlit: options.unlit,
         ..Tools::default()
     };
     let image = picture(
@@ -244,6 +245,7 @@ fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
             selected: options.select,
             folder: options.folder,
             tools,
+            unlit: options.unlit,
             size: options.size.unwrap_or(PICTURE_SIZE),
             scale: options.scale.unwrap_or(1.0),
         },

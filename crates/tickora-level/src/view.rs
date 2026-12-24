@@ -8,6 +8,7 @@ use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
 use crate::lens::Lens;
 use crate::lights;
 use crate::objects::{self, Table};
+use crate::parts::Added;
 use crate::pick::{self, Hit, Mark, Surface};
 
 #[derive(Clone, Copy)]
@@ -16,6 +17,7 @@ pub struct Source<'a> {
     pub kinds: &'a Kinds,
     pub assets: &'a AssetSet,
     pub hidden: &'a BTreeSet<ObjectId>,
+    pub added: &'a Added,
 }
 
 #[derive(Clone, Debug, PartialEq)]
