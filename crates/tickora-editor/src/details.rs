@@ -179,8 +179,11 @@ impl Details {
             Some(held) => {
                 held.keep = false;
                 let value = Some(held.entry.value.clone());
-                let shown = edit(&held.target, &held.entry.slot, value)
-                    .and_then(|edit| project.preview(edit).map_err(|error| error.to_string()));
+                let shown = edit(&held.target, &held.entry.slot, value).and_then(|edit| {
+                    project
+                        .preview(vec![edit])
+                        .map_err(|error| error.to_string())
+                });
                 if let Err(reason) = shown {
                     self.refused = Some(reason);
                 }

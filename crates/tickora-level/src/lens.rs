@@ -57,7 +57,7 @@ impl Lens {
         })
     }
 
-    pub(crate) fn ray(&self, [x, y]: [f64; 2]) -> Ray {
+    pub fn ray(&self, [x, y]: [f64; 2]) -> Ray {
         let [forward, right, up] = self.camera.rotation.axes();
         let [sideways, upwards] = self.slopes();
         let across = (x / f64::from(self.width) * 2.0 - 1.0) * sideways;

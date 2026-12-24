@@ -4,24 +4,24 @@ use tickora_render::{Mesh, MeshInstance};
 const EDGE_SLACK: f64 = 1e-9;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Ray {
+pub struct Ray {
     pub from: Vec3,
     pub step: Vec3,
 }
 
-pub(crate) fn dot(a: Vec3, b: Vec3) -> f64 {
+pub fn dot(a: Vec3, b: Vec3) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-pub(crate) fn minus(a: Vec3, b: Vec3) -> Vec3 {
+pub fn minus(a: Vec3, b: Vec3) -> Vec3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-pub(crate) fn along(from: Vec3, step: Vec3, times: f64) -> Vec3 {
+pub fn along(from: Vec3, step: Vec3, times: f64) -> Vec3 {
     [0, 1, 2].map(|axis| from[axis] + step[axis] * times)
 }
 
-fn cross(a: Vec3, b: Vec3) -> Vec3 {
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
     [
         a[1] * b[2] - a[2] * b[1],
         a[2] * b[0] - a[0] * b[2],
@@ -34,7 +34,7 @@ impl Ray {
         along(self.from, self.step, times)
     }
 
-    pub fn seen_from(&self, instance: &MeshInstance) -> Ray {
+    pub(crate) fn seen_from(&self, instance: &MeshInstance) -> Ray {
         let axes = instance.rotation.axes();
         let inward = |v: Vec3| axes.map(|axis| dot(axis, v) / instance.scale);
         Ray {
@@ -43,7 +43,13 @@ impl Ray {
         }
     }
 
-    pub fn meets_box(&self, (low, high): ([f32; 3], [f32; 3]), nearest: f64) -> bool {
+    pub fn meets_plane(&self, point: Vec3, normal: Vec3) -> Option<Vec3> {
+        let approach = dot(normal, self.step);
+        let times = dot(normal, minus(point, self.from)) / approach;
+        (approach != 0.0 && times > 0.0).then(|| self.at(times))
+    }
+
+    pub(crate) fn meets_box(&self, (low, high): ([f32; 3], [f32; 3]), nearest: f64) -> bool {
         let (mut entry, mut exit) = (nearest, f64::INFINITY);
         for axis in 0..3 {
             let sides = [low[axis], high[axis]].map(|side| f64::from(side) - self.from[axis]);
@@ -60,7 +66,7 @@ impl Ray {
         entry <= exit + EDGE_SLACK * exit.abs()
     }
 
-    pub fn meets_triangle(&self, corners: [Vec3; 3]) -> Option<f64> {
+    pub(crate) fn meets_triangle(&self, corners: [Vec3; 3]) -> Option<f64> {
         let sides = [0, 1, 2].map(|i| minus(corners[(i + 1) % 3], corners[i]));
         let normal = cross(sides[0], sides[1]);
         let approach = dot(normal, self.step);
@@ -76,7 +82,7 @@ impl Ray {
         inside.then_some(times)
     }
 
-    pub fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {
+    pub(crate) fn meets_mesh(&self, mesh: &Mesh, nearest: f64) -> Option<f64> {
         let mut closest: Option<f64> = None;
         for part in &mesh.primitives {
             for corners in part.indices.chunks_exact(3) {
@@ -151,6 +157,16 @@ mod tests {
                 assert!(met.is_none_or(|times| (times - 1.0).abs() < 1e-9));
             }
         }
+    }
+
+    #[test]
+    fn a_plane_is_met_only_ahead() {
+        let ahead = towards(3.0, 4.0).meets_plane([50.0, 9.0, 9.0], [1.0, 0.0, 0.0]);
+        assert_eq!(ahead, Some([50.0, 3.0, 4.0]));
+        let behind = towards(3.0, 4.0).meets_plane([-50.0, 9.0, 9.0], [1.0, 0.0, 0.0]);
+        assert_eq!(behind, None);
+        let beside = towards(3.0, 4.0).meets_plane([50.0, 9.0, 9.0], [0.0, 1.0, 0.0]);
+        assert_eq!(beside, None);
     }
 
     #[test]

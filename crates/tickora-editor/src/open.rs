@@ -119,8 +119,8 @@ impl OpenProject {
         self.project.done().next_back()
     }
 
-    pub fn preview(&mut self, edit: Edit) -> Result<(), LevelError> {
-        let level = self.project.preview(Command::new(&self.file, edit))?;
+    pub fn preview(&mut self, edits: Vec<Edit>) -> Result<(), LevelError> {
+        let level = self.project.preview(&self.file, edits)?;
         if self.source().is_some_and(|source| *source.level != level) {
             self.preview = Some(level);
             self.previews += 1;

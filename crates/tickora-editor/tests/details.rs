@@ -504,7 +504,7 @@ fn the_3d_view_follows_a_drag_in_details() {
         tickora_project::Field::Setting("intensity".to_string(), Some(Value::Real(40.0)));
     let edit = Edit::Change(lamp, brighter);
     for _ in 0..3 {
-        project.preview(edit.clone()).unwrap();
+        project.preview(vec![edit.clone()]).unwrap();
     }
     assert_eq!(project.previews(), 1);
     assert_eq!(project.project().done().len(), 0);

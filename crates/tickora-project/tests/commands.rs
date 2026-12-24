@@ -413,16 +413,30 @@ fn a_step_that_changes_nothing_is_not_kept_and_leaves_redo_alone() {
 #[test]
 fn a_preview_shows_a_change_without_making_it() {
     let project = project();
-    let shown = project
-        .preview(Command::new(&cellar(), intensity(3.0)))
-        .unwrap();
+    let shown = project.preview(&cellar(), vec![intensity(3.0)]).unwrap();
     let mut changed = project.clone();
     run(&mut changed, vec![intensity(3.0)]).unwrap();
     assert_eq!(Some(&shown), changed.level(&cellar()));
     assert_ne!(Some(&shown), project.level(&cellar()));
     assert_eq!(project.done().len(), 0);
-    let wrong = Command::new(&cellar(), intensity(-1.0));
-    assert!(project.preview(wrong).is_err());
+    let wrong = vec![intensity(3.0), intensity(-1.0)];
+    assert!(project.preview(&cellar(), wrong).is_err());
+}
+
+#[test]
+fn a_preview_takes_edits_that_build_on_each_other() {
+    let project = project();
+    let lamp = project.level(&cellar()).unwrap().object(&id("lamp-1"));
+    let copy = lamp.unwrap().copied(id("lamp-9"));
+    let named = Edit::Change(id("lamp-9"), Field::Name("Second".to_string()));
+    let edits = vec![Edit::Create(copy), named];
+    let shown = project.preview(&cellar(), edits).unwrap();
+    let made = shown.object(&id("lamp-9")).unwrap();
+    assert_eq!(made.name, "Second");
+    assert_eq!(made.settings(), lamp.unwrap().settings());
+    assert_eq!(made.id(), &id("lamp-9"));
+    let level = project.level(&cellar()).unwrap();
+    assert!(level.object(&id("lamp-9")).is_none());
 }
 
 #[test]
