@@ -9,8 +9,8 @@ pub const GOAL: [&str; 2] = [
     "Something is down here with you.",
 ];
 pub const KEY_HINTS: [&str; 2] = [
-    "WASD walk    Shift run    Mouse look",
-    "F lamp    Hold R to wind it    E use    Esc pause",
+    "WASD walk    Shift run    Mouse look    E use    Esc pause",
+    "F lamp    Hold R to wind it",
 ];
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
@@ -25,6 +25,7 @@ pub struct Hud {
     level: u32,
     cans: u32,
     since_cans: Option<u64>,
+    since_lamp: Option<u64>,
     working: Option<(u32, u32)>,
 }
 
@@ -44,6 +45,10 @@ fn sentence(text: &str) -> String {
 impl Hud {
     pub fn work(&mut self, done_of_total: Option<(u32, u32)>) {
         self.working = done_of_total;
+    }
+
+    pub fn lamp(&mut self, held: bool) {
+        self.since_lamp = held.then(|| self.since_lamp.map_or(0, |age| age + 1));
     }
 
     pub fn tick(&mut self, prompt: Option<&'static str>, cans: u32) {
@@ -82,9 +87,11 @@ impl Hud {
                 shadowed(canvas, face, line, (x, y), 0, faded(color, card));
             }
         }
-        let hints = remaining(run_ticks, HINT_TICKS, CARD_FADE);
-        if hints > 0.0 {
-            hint_lines(canvas, &metrics, faded(DIM, hints));
+        for (line, age) in [Some(run_ticks), self.since_lamp].into_iter().enumerate() {
+            let left = age.map_or(0.0, |age| remaining(age, HINT_TICKS, CARD_FADE));
+            if left > 0.0 {
+                hint_line(canvas, &metrics, line, faded(DIM, left));
+            }
         }
         if let Some(prompt) = self.prompt
             && self.level > 0
@@ -107,14 +114,19 @@ impl Hud {
 }
 
 pub fn hint_lines(canvas: &mut Canvas, metrics: &Metrics, color: [u8; 4]) {
-    for (index, line) in KEY_HINTS.iter().enumerate() {
-        let face = font::fitted(metrics.small, line, 0, canvas.width * 19 / 20);
-        let x = (canvas.width as i32 - face.width(line, 0) as i32) / 2;
-        let size = face.size as i32;
-        let first = (canvas.height as i32 * 89 / 100).min(canvas.height as i32 - size * 3);
-        let y = first + index as i32 * size * 3 / 2;
-        shadowed(canvas, face, line, (x, y), 0, color);
+    for index in 0..KEY_HINTS.len() {
+        hint_line(canvas, metrics, index, color);
     }
+}
+
+fn hint_line(canvas: &mut Canvas, metrics: &Metrics, index: usize, color: [u8; 4]) {
+    let line = KEY_HINTS[index];
+    let face = font::fitted(metrics.small, line, 0, canvas.width * 19 / 20);
+    let x = (canvas.width as i32 - face.width(line, 0) as i32) / 2;
+    let size = face.size as i32;
+    let first = (canvas.height as i32 * 89 / 100).min(canvas.height as i32 - size * 3);
+    let y = first + index as i32 * size * 3 / 2;
+    shadowed(canvas, face, line, (x, y), 0, color);
 }
 
 fn draw_bar(canvas: &mut Canvas, metrics: &Metrics, done: u32, total: u32) {
@@ -188,6 +200,19 @@ mod tests {
         let hud = Hud::default();
         assert!(drawn(&hud, 0) > drawn(&hud, CARD_TICKS));
         assert!(drawn(&hud, CARD_TICKS) > 0);
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
+    }
+
+    #[test]
+    fn the_lamp_keys_show_for_a_while_from_the_moment_the_lamp_is_taken() {
+        let mut hud = Hud::default();
+        hud.lamp(false);
+        assert_eq!(drawn(&hud, HINT_TICKS), 0);
+        hud.lamp(true);
+        assert!(drawn(&hud, HINT_TICKS) > 0);
+        for _ in 0..HINT_TICKS {
+            hud.lamp(true);
+        }
         assert_eq!(drawn(&hud, HINT_TICKS), 0);
     }
 

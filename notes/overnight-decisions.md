@@ -187,7 +187,7 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **Looking steeply up or down draws all round only within 6 m** (`STEEP_REACH_CM` in `look/mod.rs`), not to the end of sight. Reverse: raise it.
 - **The monster is left out when it is behind the player** and no shadow-casting lamp could throw its shadow into view. The limit of 25,000 triangles now counts it. Reverse: `monster_shows` in `look/mod.rs`.
 - **A brick lintel, `vault_lintel`,** fills the gap between the painted front and the sloped vault. Reverse: drop it from `vault` in `look/gallery.rs`.
-- **The opening key hints still name the lamp before the player has one.** The fix belongs in `coal-mine/src/hud.rs`, which another builder owns: show the lamp and winding part, and start its 13 s, when `Mine::has_lamp` turns true.
+- **The lamp keys show for 13 s from the moment the player takes a lamp,** and the walking, use and pause keys from the start. Reverse: `Hud::lamp` in `crates/coal-mine/src/hud.rs`.
 - **The rail swerves over the first gallery tile,** from the vault's side track to the middle. It replaces the half rail. Reverse: `Rail::Swerve` in `look/gallery.rs`.
 - **The wrecked cart is a kit cart on its side,** a placeholder until it has a piece. Weak roofs look like any tunnel, because they do nothing yet.
 - **Commit dd8d9f5 from `overnight/playable-mine`** was cherry-picked here, because without one copy of each image the preload test uploads two textures again.

@@ -472,6 +472,7 @@ impl tickora_app::Game for Play {
         }
         self.hud
             .tick(self.game.mine().prompt(), self.game.cans_carried());
+        self.hud.lamp(self.game.mine().has_lamp());
         self.hud.work(working(self.game.mine()));
         if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
             self.menu.selected = 0;
