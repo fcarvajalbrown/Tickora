@@ -25,7 +25,7 @@ Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHA
   6. All mouse buttons, then controllers.
   7. Tests that see: dark pictures, text in screenshots, speed on a recorded run.
   8. Renderer base, then skeletons, then grab and throw (P19 to P21, P28 to P37), then anti-aliasing and materials.
-- The mine goes out soon as a playable demo, 0.10.0. Its page says that the editor is not ready. Felipe releases it.
+- The mine goes out soon as a playable demo, 0.10.0. Before that: a creature picked by Felipe from three, a lantern with a shutter (round light or beam), menus in English and Spanish. No saves in it. Its page says that the editor is not ready. Felipe releases it.
 - Open fault: the test `many_renderers` crashed in 3 of 80 runs with memory corruption, cause not found (`notes/editor-progress.md`).
 
 ## Rules

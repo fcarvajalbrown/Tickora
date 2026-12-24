@@ -421,3 +421,10 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 - **Every choice is asked, technical ones too.** Agents build the recommended option meanwhile, and he is asked when he is back.
 - **Saving: at places, plus autosave** (ADR 0014).
 - **First download: the mine, soon, as a game.** The page says that the editor is not ready.
+
+## Felipe's answers on the mine as a download
+
+- **Lantern: both lights.** A shutter, worked by the player, opens to a round glow or closes to a beam. Needs a control and new balance runs.
+- **Menus in English and Spanish,** picked by the player. Signs stay in Spanish.
+- **No saves in the demo.** The state can still be written for tools and tests.
+- **The creature gets a new idea.** Agents make three different ones and he picks from pictures.
