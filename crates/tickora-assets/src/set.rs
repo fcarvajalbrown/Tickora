@@ -10,7 +10,7 @@ use tickora_audio::wav::{READ_SAMPLE_RATE, Recording};
 use tickora_audio::{Pick, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::texture::Content;
-use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
+use tickora_render::{Image, Imported, Material, Mesh, MeshInstance, Rotator};
 
 use crate::error::{AssetError, Problem};
 use crate::image;
@@ -261,6 +261,21 @@ fn guarded<T>(work: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         .unwrap_or_else(|_| Err("is damaged in a way that stops its reader".to_string()))
 }
 
+pub fn read_model(
+    source: &dyn AssetSource,
+    name: &str,
+    file: &AssetPath,
+    bytes: &[u8],
+) -> Result<Imported, AssetError> {
+    let fetch = |link: &str| {
+        let file = file.linked(link)?;
+        let bytes = source.read(&file).map_err(|error| error.to_string())?;
+        Ok(bytes.into_owned())
+    };
+    guarded(|| tickora_render::import(name, bytes, &fetch))
+        .map_err(|e| AssetError::malformed(file, e))
+}
+
 impl Loader<'_> {
     fn load(mut self) -> Result<AssetSet, AssetError> {
         let file = known(MANIFEST)?;
@@ -383,14 +398,7 @@ impl Loader<'_> {
     }
 
     fn mesh(&mut self, name: &str, file: &AssetPath, bytes: &[u8]) -> Result<Mesh, AssetError> {
-        let source = self.source;
-        let fetch = |link: &str| {
-            let file = file.linked(link)?;
-            let bytes = source.read(&file).map_err(|error| error.to_string())?;
-            Ok(bytes.into_owned())
-        };
-        let imported = guarded(|| tickora_render::import(name, bytes, &fetch))
-            .map_err(|e| AssetError::malformed(file, e))?;
+        let imported = read_model(self.source, name, file, bytes)?;
         for reason in imported.faults {
             self.fault(AssetError::malformed(file, reason))?;
         }

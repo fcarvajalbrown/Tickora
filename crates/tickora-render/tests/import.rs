@@ -3,7 +3,7 @@ use std::cell::RefCell;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
-use tickora_render::{Image, Imported, MAX_SIZE, import};
+use tickora_render::{CollisionKind, Image, Imported, MAX_SIZE, import};
 
 const CORNERS: [[f32; 3]; 4] = [
     [0.0, 0.0, 0.0],
@@ -360,4 +360,61 @@ fn compressed_and_old_files_are_refused_with_what_to_do() {
         let error = import("model", &model.glb(), &nothing).unwrap_err();
         assert!(error.contains(words), "{error}");
     }
+}
+
+#[test]
+fn nodes_named_like_unreals_shapes_are_kept_as_shapes_and_not_drawn() {
+    let mut model = Model::new();
+    let quarter = std::f32::consts::FRAC_1_SQRT_2;
+    model.json["scenes"][0]["nodes"] = json!([0, 1, 2, 3, 4]);
+    model.json["nodes"] = json!([
+        {"mesh": 0, "name": "wall"},
+        {"mesh": 0, "name": "UCX_wall_01"},
+        {"mesh": 0, "name": "UBX_wall", "translation": [1, 2, 3], "scale": [2, 4, 1],
+         "rotation": [0, quarter, 0, quarter]},
+        {"mesh": 0, "name": "USP_wall"},
+        {"mesh": 0, "name": "UCP_wall"},
+    ]);
+    let read = model.read();
+    assert_eq!(read.mesh.triangle_count(), 2);
+    assert_eq!(read.dropped, Vec::<String>::new());
+    let kinds: Vec<(&str, CollisionKind)> = read
+        .collision
+        .iter()
+        .map(|piece| (piece.name.as_str(), piece.kind))
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            ("UBX_wall", CollisionKind::Box),
+            ("UCP_wall", CollisionKind::Capsule),
+            ("UCX_wall_01", CollisionKind::Convex),
+            ("USP_wall", CollisionKind::Sphere),
+        ]
+    );
+    let near = |found: [f32; 3], wanted: [f32; 3]| {
+        let far = found.iter().zip(wanted).any(|(a, b)| (a - b).abs() > 0.01);
+        assert!(!far, "{found:?} should be {wanted:?}");
+    };
+    let turned = &read.collision[0];
+    near(turned.center, [100.0, 200.0, 400.0]);
+    near(turned.half_edges[0], [0.0, -100.0, 0.0]);
+    near(turned.half_edges[1], [0.0, 0.0, 0.0]);
+    near(turned.half_edges[2], [0.0, 0.0, 200.0]);
+    let wrapped = &read.collision[2];
+    assert_eq!(wrapped.points.len(), 4);
+    near(wrapped.points[2], [100.0, 0.0, 100.0]);
+}
+
+#[test]
+fn a_collision_shape_without_corners_is_named() {
+    let mut model = Model::new();
+    model.json["nodes"] = json!([{"mesh": 0, "name": "UBX_wall"}]);
+    let attributes = model.primitive()["attributes"].as_object_mut().unwrap();
+    attributes.remove("POSITION");
+    let error = import("model", &model.glb(), &nothing).unwrap_err();
+    assert!(
+        error.contains("UBX_wall") || error.contains("POSITION"),
+        "{error}"
+    );
 }

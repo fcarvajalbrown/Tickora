@@ -25,7 +25,7 @@ pub use bake::{Bake, bake};
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
 pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;
-pub use import::{Imported, import};
+pub use import::{CollisionKind, CollisionPiece, Imported, import};
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;

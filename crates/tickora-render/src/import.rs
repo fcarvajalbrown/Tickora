@@ -1,4 +1,5 @@
 mod check;
+mod collision;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -13,6 +14,8 @@ use gltf::texture::{Texture, TextureTransform};
 use gltf::{Document, Material, Node, Semantic};
 use percent_encoding::percent_decode_str;
 use serde_json::Value;
+
+pub use collision::{CollisionKind, CollisionPiece};
 
 use crate::image::Image;
 use crate::mesh::{
@@ -47,6 +50,7 @@ pub struct Imported {
     pub pictures: BTreeMap<String, Arc<Image>>,
     pub faults: Vec<String>,
     pub dropped: Vec<String>,
+    pub collision: Vec<CollisionPiece>,
 }
 
 pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String> {
@@ -70,6 +74,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         pictures: BTreeMap::new(),
         faults: Vec::new(),
         dropped: Vec::new(),
+        collision: Vec::new(),
     };
     let primitives = reader.scene(&document)?;
     reader.look_for_the_rest(&document);
@@ -81,7 +86,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
                 .iter()
                 .flatten()
                 .all(|value| value.is_finite())
-    });
+    }) && reader.collision.iter().all(CollisionPiece::is_finite);
     if !finite {
         return Err("holds a coordinate that is not a finite number".to_string());
     }
@@ -93,6 +98,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         pictures: reader.pictures,
         faults: reader.faults,
         dropped: reader.dropped,
+        collision: reader.collision,
     })
 }
 
@@ -300,6 +306,7 @@ struct Reader<'a> {
     pictures: BTreeMap<String, Arc<Image>>,
     faults: Vec<String>,
     dropped: Vec<String>,
+    collision: Vec<CollisionPiece>,
 }
 
 fn note(notes: &mut Vec<String>, text: impl Into<String>) {
@@ -331,6 +338,11 @@ impl<'a> Reader<'a> {
         let mut primitives = Vec::new();
         for node in found {
             let Some(mesh) = node.mesh() else { continue };
+            if let Some(kind) = node.name().and_then(CollisionKind::of) {
+                let piece = self.collision_piece(kind, &node, &mesh, &places[node.index()])?;
+                self.collision.push(piece);
+                continue;
+            }
             let bones = node.skin().map(|skin| self.bones(&skin, &places));
             for primitive in mesh.primitives() {
                 let place = &places[node.index()];
@@ -338,7 +350,25 @@ impl<'a> Reader<'a> {
             }
         }
         primitives.sort_by(|a, b| a.material.cmp(&b.material));
+        self.collision.sort_by(|a, b| a.name.cmp(&b.name));
         Ok(primitives)
+    }
+
+    fn collision_piece(
+        &self,
+        kind: CollisionKind,
+        node: &Node,
+        mesh: &gltf::Mesh,
+        place: &Matrix,
+    ) -> Result<CollisionPiece, String> {
+        let name = node.name().unwrap_or(UNNAMED);
+        let mut points: Vec<[f32; 3]> = Vec::new();
+        for primitive in mesh.primitives() {
+            let reader = primitive.reader(|buffer| self.data(&buffer));
+            points.extend(reader.read_positions().into_iter().flatten());
+        }
+        CollisionPiece::new(name, kind, &points, &Motion::new(*place))
+            .ok_or_else(|| format!("the collision shape {name:?} has no corners"))
     }
 
     fn bones(&mut self, skin: &gltf::Skin, places: &[Matrix]) -> Vec<Matrix> {
