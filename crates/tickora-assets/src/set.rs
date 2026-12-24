@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use tickora_audio::wav::{READ_SAMPLE_RATE, read_mono16};
 use tickora_audio::{Pick, Source};
+use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
 use crate::error::{AssetError, Problem};
@@ -54,6 +55,27 @@ impl AssetSet {
             maps: Vec::new(),
         };
         loader.load().map_err(|e| e.within(&source.label()))
+    }
+
+    pub fn with_normal_maps(mut self) -> AssetSet {
+        for mesh in self.meshes.values_mut() {
+            for primitive in &mut Arc::make_mut(mesh).primitives {
+                let Some(image) = self.normal_maps.get(&primitive.material) else {
+                    continue;
+                };
+                primitive.normal_map.get_or_insert_with(|| NormalMap {
+                    image: image.clone(),
+                    scale: 1.0,
+                    tangents: vertex_tangents(
+                        &primitive.positions,
+                        &primitive.normals,
+                        &primitive.uvs,
+                        &primitive.indices,
+                    ),
+                });
+            }
+        }
+        self
     }
 
     pub fn mesh(&self, name: &str) -> Result<&Arc<Mesh>, AssetError> {

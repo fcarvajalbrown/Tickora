@@ -307,3 +307,29 @@ fn every_file_decodes_to_the_same_content_as_through_the_engine_readers() {
         }
     }
 }
+
+#[test]
+fn surfaces_without_a_normal_map_take_the_one_with_their_name() {
+    let mut set = loaded("mine");
+    let before = set.clone();
+    for mesh in set.meshes.values_mut() {
+        for primitive in &mut Arc::make_mut(mesh).primitives {
+            primitive.normal_map = None;
+        }
+    }
+    let set = set.with_normal_maps();
+    let mut mapped = 0;
+    for primitive in set.meshes.values().flat_map(|mesh| &mesh.primitives) {
+        let map = primitive.normal_map.as_ref();
+        let expected = set.normal_maps.get(&primitive.material);
+        assert_eq!(map.map(|map| &map.image), expected);
+        assert!(map.is_none_or(|map| map.tangents.len() == primitive.positions.len()));
+        mapped += usize::from(map.is_some());
+    }
+    assert!(mapped > 0);
+    for (name, mesh) in &before.clone().with_normal_maps().meshes {
+        for (kept, old) in mesh.primitives.iter().zip(&before.meshes[name].primitives) {
+            assert!(old.normal_map.is_none() || kept.normal_map == old.normal_map);
+        }
+    }
+}
