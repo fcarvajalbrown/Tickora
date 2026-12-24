@@ -1,6 +1,6 @@
 # tickora-render
 
-Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, hemisphere light, baked light probes, ambient occlusion, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
+Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits and the card's own texture size. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, hemisphere light, baked light probes, ambient occlusion, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
 
 Coordinates follow Unreal: centimetres, X forward, Y right, Z up.
 
@@ -71,7 +71,42 @@ fn main() -> Result<(), String> {
 }
 ```
 
-Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image sides must be between `MIN_SIZE` and `MAX_SIZE`. Create one `Renderer` per process and share it: programs that create several at once have hung or crashed, and the cause has not been found.
+Set `TICKORA_ADAPTER` to `hardware` or `software` to choose the adapter. Image sides must be between `MIN_SIZE` and `MAX_SIZE`. Open one device per process and share it: programs that opened several at once have hung or crashed, and the cause has not been found.
+
+## One device for several renderers and libraries
+
+A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a renderer on it, and its `instance`, `adapter`, `device` and `queue` can be given to another library that uses wgpu 30. It asks for the downlevel default limits, with textures as large as the card allows, so a window can be wider than `MAX_SIZE`; one picture cannot.
+
+`OffscreenSurface::view` lets another shader on the same device read the picture. `Renderer::submit3` draws like `draw3` but does not wait for the card. Work submitted to the same queue afterwards sees the finished picture. Nothing in `submit3` holds back a caller that draws faster than the card, so something else has to, such as presenting a window. On a software adapter it does wait: with two renderers in flight, WARP drew the first with the uniforms of the second.
+
+```rust
+use tickora_render::{
+    AdapterChoice, Display, GraphicsDevice, PerspectiveCamera, Renderer, Rotator, Scene3, ViewMode,
+};
+
+fn main() -> Result<(), String> {
+    let graphics = match GraphicsDevice::new(AdapterChoice::from_env()?) {
+        Ok(graphics) => graphics,
+        Err(reason) => {
+            println!("skipped: {reason}");
+            return Ok(());
+        }
+    };
+    let renderer = Renderer::on_device(&graphics);
+    let mut picture = renderer.offscreen(320, 180)?;
+    let scene = Scene3::new(PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0)?);
+    renderer.submit3(
+        &mut picture,
+        &scene,
+        &scene.camera,
+        ViewMode::Lit,
+        &Display::default(),
+        &[],
+    )?;
+    assert_eq!(picture.view().texture().width(), 320);
+    Ok(())
+}
+```
 
 ## Fog areas
 

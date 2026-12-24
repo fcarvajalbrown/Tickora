@@ -4,7 +4,7 @@ Copyright © Felipe Carvajal Brown.
 
 | Part | Terms |
 | --- | --- |
-| The engine: `crates/tickora-app`, `-assets`, `-audio`, `-core`, `-mcp`, `-new`, `-play` and `-render`, plus `tools`, `tests` and `docs` | One of the three licences below, as you choose |
+| The engine: `crates/tickora-app`, `-assets`, `-audio`, `-core`, `-level`, `-mcp`, `-new`, `-play`, `-project` and `-render`, plus `tools`, `tests` and `docs` | One of the three licences below, as you choose |
 | The starter game in `templates/starter`, and what `tickora-new` writes from it | [MIT No Attribution](templates/LICENSE-starter.txt) for those files. The engine they use keeps its own licence |
 | The coal mine: `crates/coal-mine`, `crates/tickora-mine`, `crates/tickora-mine-mcp`, `specs/mine`, `assets/gen/mine`, `assets/gen/surface` and `scenarios/mine-*` | All rights reserved. You may read it, build it and play it |
 | The name Tickora, the logo and `assets/brand` | All rights reserved. You may use them to write about Tickora or to say that a game is made with it |

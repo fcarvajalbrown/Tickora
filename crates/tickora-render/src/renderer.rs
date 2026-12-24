@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::str::FromStr;
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, mpsc};
+use std::sync::{Arc, Mutex, OnceLock, mpsc};
 use std::time::Instant;
 
 use wgpu::util::DeviceExt;
@@ -18,6 +18,7 @@ use crate::{MAX_SIZE, MIN_SIZE};
 
 mod air;
 mod cost;
+mod device;
 mod geometry;
 mod pages;
 mod post;
@@ -31,6 +32,7 @@ use uniforms::{Uniform, Uniforms};
 mod window;
 
 pub use cost::FrameCost;
+pub use device::GraphicsDevice;
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
@@ -678,6 +680,7 @@ impl AdapterInfo {
 }
 
 pub struct Renderer {
+    graphics: GraphicsDevice,
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
@@ -687,67 +690,37 @@ pub struct Renderer {
     bloom: post::BloomPipelines,
     scratch: scratch::Scratch,
     retained: Mutex<Retained>,
-    info: AdapterInfo,
-    one_frame_at_a_time: Mutex<()>,
-    software: bool,
-}
-
-static ONE_SOFTWARE_DEVICE_AT_A_TIME: Mutex<()> = Mutex::new(());
-
-struct FrameGuard<'a> {
-    _own: MutexGuard<'a, ()>,
-    _process: Option<MutexGuard<'static, ()>>,
-}
-
-fn unpoisoned(lock: &Mutex<()>) -> MutexGuard<'_, ()> {
-    lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl Renderer {
     pub fn new(choice: AdapterChoice) -> Result<Self, String> {
-        let instance = new_instance();
-        let adapter = choose_adapter(&instance, choice, None)?;
-        Renderer::with_adapter(&adapter)
+        Ok(Renderer::on_device(&GraphicsDevice::new(choice)?))
     }
 
-    fn with_adapter(adapter: &wgpu::Adapter) -> Result<Self, String> {
-        let raw = adapter.get_info();
-        let info = AdapterInfo {
-            name: raw.name.clone(),
-            backend: raw.backend.to_str().to_string(),
-            device_type: device_type(raw.device_type).to_string(),
-        };
-        let software = raw.device_type == wgpu::DeviceType::Cpu;
-        let _loading = software.then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME));
-        let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("tickora"),
-            required_limits: wgpu::Limits::downlevel_defaults(),
-            ..Default::default()
-        }))
-        .map_err(|e| format!("adapter {} refused a device: {e}", info.name))?;
-        let pipeline = pipeline(&device, FORMAT, None);
+    pub fn on_device(graphics: &GraphicsDevice) -> Self {
+        let _loading = graphics.lock_frame();
+        let device = graphics.device().clone();
         let mesh = mesh_pipelines(&device);
-        let tone = tone_pipeline(&device, FORMAT);
-        let air = air::pipeline(&device, &mesh.frame_layout);
-        let bloom = post::bloom_pipelines(&device);
-        Ok(Renderer {
-            device,
-            queue,
-            pipeline,
+        Renderer {
+            graphics: graphics.clone(),
+            queue: graphics.queue().clone(),
+            pipeline: pipeline(&device, FORMAT, None),
+            tone: tone_pipeline(&device, FORMAT),
+            air: air::pipeline(&device, &mesh.frame_layout),
+            bloom: post::bloom_pipelines(&device),
             mesh,
-            tone,
-            air,
-            bloom,
             scratch: scratch::Scratch::default(),
             retained: Mutex::new(Retained::default()),
-            info,
-            one_frame_at_a_time: Mutex::new(()),
-            software,
-        })
+            device,
+        }
+    }
+
+    pub fn graphics(&self) -> &GraphicsDevice {
+        &self.graphics
     }
 
     pub fn info(&self) -> &AdapterInfo {
-        &self.info
+        self.graphics.info()
     }
 
     pub fn render(
@@ -758,7 +731,7 @@ impl Renderer {
         height: u32,
     ) -> Result<(Image, Layout), String> {
         check_size(width, height)?;
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let layout = scene.layout(camera, width, height);
         let vertices = vertex_bytes(&layout.rects, width, height);
         let vertex_buffer = (!vertices.is_empty()).then(|| {
@@ -790,7 +763,7 @@ impl Renderer {
     ) -> Result<(Image, usize), String> {
         check_size(width, height)?;
         check_exposure(scene, display)?;
-        let _frame = self.lock_frame();
+        let _frame = self.graphics.lock_frame();
         let frame = self.target(
             "tickora frame",
             FORMAT,
@@ -1248,15 +1221,6 @@ impl Renderer {
             - cost.textures_ms
             - cost.pipelines_ms;
         Ok(())
-    }
-
-    fn lock_frame(&self) -> FrameGuard<'_> {
-        FrameGuard {
-            _process: self
-                .software
-                .then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME)),
-            _own: unpoisoned(&self.one_frame_at_a_time),
-        }
     }
 
     fn gobo_view(

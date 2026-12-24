@@ -19,6 +19,8 @@ These twelve names stay, with their arguments and the meaning of the keys they r
 
 `tickora_step`, `tickora_state_hash`, `tickora_list_components`, `tickora_query`, `tickora_get_entity`, `tickora_reset`, `tickora_run_scenario`, `tickora_screenshot`, `tickora_listen`, `tickora_save_log`, `tickora_load_session`, `tickora_export_scenario`
 
+The tools that edit levels (`tickora_open_project`, `tickora_level_picture` and the nine beside them) are not on this list yet, because the level file is still format 0.
+
 - New tools, new optional arguments and new keys in a result can be added.
 - Descriptions, error messages and the text of a reading are written for an agent to read. They can change, and nothing should parse them.
 - The MCP protocol versions the server accepts follow the MCP specification, so old ones can be dropped.

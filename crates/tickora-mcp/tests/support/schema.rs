@@ -208,6 +208,42 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             json!({ "scenario": audio_scenario }),
         ),
         ("tickora_reset", json!({ "seed": u64::MAX.to_string() })),
+        (
+            "tickora_open_project",
+            json!({ "path": "room", "create": "Room", "discard": true }),
+        ),
+        ("tickora_describe_kind", json!({})),
+        ("tickora_describe_kind", json!({ "kind": "world" })),
+        ("tickora_describe_kind", json!({ "kind": "mesh" })),
+        ("tickora_describe_kind", json!({ "kind": "tiles" })),
+        ("tickora_describe_kind", json!({ "kind": "spot_light" })),
+        (
+            "tickora_level_picture",
+            json!({ "width": 64, "height": 64 }),
+        ),
+        (
+            "tickora_set_level",
+            json!({ "name": "Hall", "set": { "fog_density": 0.5 } }),
+        ),
+        ("tickora_set_level", json!({ "name": "Hall" })),
+        (
+            "tickora_place_object",
+            json!({
+                "kind": "point_light", "at": [300, 0, 150.5], "turn": [0, 90, 0],
+                "name": "Lamp", "folder": "Lights", "set": { "intensity": 4 },
+            }),
+        ),
+        ("tickora_list_objects", json!({})),
+        (
+            "tickora_list_objects",
+            json!({ "folder": "Lights", "limit": 0 }),
+        ),
+        (
+            "tickora_level_picture",
+            json!({ "width": 64, "height": 64, "path": "level.png" }),
+        ),
+        ("tickora_undo", json!({})),
+        ("tickora_redo", json!({})),
     ];
     let folder = Folder::new(&format!("schemas-{host}"));
     for era in [
@@ -227,6 +263,20 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
                 .unwrap_or_else(|e| panic!("{era:?} {tool} {arguments}: {e}"));
             called.insert(tool.to_string());
         }
+        let listed = client.call(era, "tickora_list_objects", json!({}));
+        let id = &listed["structuredContent"]["objects"][0]["id"];
+        for (tool, arguments) in [
+            ("tickora_set_object", json!({ "id": id, "at": [1, 2, 3] })),
+            ("tickora_delete_object", json!({ "id": id })),
+            ("tickora_save_project", json!({})),
+        ] {
+            let result = client.call(era, tool, arguments);
+            assert_eq!(result["isError"], false, "{tool}: {result}");
+            validate_result(&schemas, tool, &result)
+                .unwrap_or_else(|e| panic!("{era:?} {tool}: {e}"));
+            called.insert(tool.to_string());
+        }
+        std::fs::remove_dir_all(folder.path().join("room")).unwrap();
         assert_eq!(called, schemas.keys().cloned().collect());
         assert!(client.finish().success());
     }

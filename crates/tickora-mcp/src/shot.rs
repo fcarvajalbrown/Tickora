@@ -6,7 +6,7 @@ use tickora_render::math::Vec3;
 use tickora_render::tone;
 use tickora_render::{
     AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, OrthoCamera, PerspectiveCamera, Renderer,
-    Rotator, ShadowQuality, ViewMode, Viewport,
+    Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
 };
 
 use crate::host::Host;
@@ -40,7 +40,10 @@ impl View {
         }
     }
 
-    fn perspective(&self, default: &PerspectiveCamera) -> Result<PerspectiveCamera, String> {
+    pub(crate) fn perspective(
+        &self,
+        default: &PerspectiveCamera,
+    ) -> Result<PerspectiveCamera, String> {
         match *self {
             View::Top(_) => Err("not a perspective view".to_string()),
             View::Perspective {
@@ -96,50 +99,87 @@ pub fn renderer() -> Result<&'static Renderer, String> {
         .map_err(Clone::clone)
 }
 
-pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, String> {
-    let renderer = renderer()?;
-    let (image, camera, off_screen, details) = match &shot.view {
-        View::Top(camera) => {
-            let mut scene = host.scene(shot.view_mode);
-            if !shot.show_grid {
-                scene.grid = None;
+impl Capture {
+    pub fn describe(&self, shot: &Shot) -> Value {
+        let mut told = json!({
+            "width": self.image.width,
+            "height": self.image.height,
+            "pixel_hash": self.image.pixel_hash().to_string(),
+            "camera": self.camera.to_string(),
+            "view_mode": shot.view_mode.name(),
+            "off_screen": self.off_screen,
+            "adapter": self.adapter,
+            "bucket": self.bucket,
+        });
+        if let Some(Value::Object(details)) = &self.details {
+            for (key, value) in details {
+                told[key] = value.clone();
             }
-            let (image, layout) = renderer.render(&scene, camera, shot.width, shot.height)?;
-            (image, Camera::Top(*camera), layout.off_screen, None)
         }
-        view @ View::Perspective { .. } => {
-            let scene = host.scene3();
-            let camera = view.perspective(&scene.camera)?;
-            let (image, off_screen) = renderer.render3(
-                &scene,
-                &camera,
-                shot.view_mode,
-                &shot.display,
-                shot.width,
-                shot.height,
-            )?;
-            let frames = scene.gobo_layers()?.frames.len();
-            let details = json!({
-                "exposure": scene.exposure,
-                "white_point": scene.white_point,
-                "gamma": shot.display.gamma,
-                "point_lights": scene.lights.len(),
-                "spot_lights": scene.spots.len(),
-                "gobo_frames": frames,
-                "fog_areas": scene.fog_areas.iter().filter(|area| area.active()).count(),
-                "shadow_quality": shot.display.shadow_quality.name(),
-                "shadow_spots": scene.shadow_layers()?.count,
-            });
-            (
-                image,
-                Camera::Perspective(camera),
-                off_screen,
-                Some(details),
-            )
-        }
+        told
+    }
+}
+
+pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, String> {
+    let View::Top(camera) = &shot.view else {
+        return capture_scene(&host.scene3(), shot);
     };
+    let renderer = renderer()?;
+    let mut scene = host.scene(shot.view_mode);
+    if !shot.show_grid {
+        scene.grid = None;
+    }
+    let (image, layout) = renderer.render(&scene, camera, shot.width, shot.height)?;
+    Ok(captured(
+        renderer,
+        image,
+        Camera::Top(*camera),
+        layout.off_screen,
+        None,
+    ))
+}
+
+pub fn capture_scene(scene: &Scene3, shot: &Shot) -> Result<Capture, String> {
+    let renderer = renderer()?;
+    let camera = shot.view.perspective(&scene.camera)?;
+    let (image, off_screen) = renderer.render3(
+        scene,
+        &camera,
+        shot.view_mode,
+        &shot.display,
+        shot.width,
+        shot.height,
+    )?;
+    let frames = scene.gobo_layers()?.frames.len();
+    let details = json!({
+        "exposure": scene.exposure,
+        "white_point": scene.white_point,
+        "gamma": shot.display.gamma,
+        "point_lights": scene.lights.len(),
+        "spot_lights": scene.spots.len(),
+        "gobo_frames": frames,
+        "fog_areas": scene.fog_areas.iter().filter(|area| area.active()).count(),
+        "shadow_quality": shot.display.shadow_quality.name(),
+        "shadow_spots": scene.shadow_layers()?.count,
+    });
+    Ok(captured(
+        renderer,
+        image,
+        Camera::Perspective(camera),
+        off_screen,
+        Some(details),
+    ))
+}
+
+fn captured(
+    renderer: &Renderer,
+    image: Image,
+    camera: Camera,
+    off_screen: usize,
+    details: Option<Value>,
+) -> Capture {
     let info = renderer.info();
-    Ok(Capture {
+    Capture {
         image,
         camera,
         off_screen,
@@ -150,7 +190,7 @@ pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, Strin
             "device_type": info.device_type,
         }),
         details,
-    })
+    }
 }
 
 pub const SHOT_KEYS: [&str; 12] = [

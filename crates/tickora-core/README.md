@@ -1,6 +1,6 @@
 # tickora-core
 
-The deterministic part of Tickora: fixed-point numbers, a seeded PCG32 generator, an FNV-1a state hasher, an input log, a tick runner, a small ECS, Unreal-style noise events and exposure areas. It has no dependencies, no clock and no I/O.
+The deterministic part of Tickora: fixed-point numbers, a seeded PCG32 generator, an FNV-1a state hasher, an input log, a tick runner, a small ECS, Unreal-style noise events, exposure areas and the rules for an asset path. It has no dependencies, no clock and no I/O.
 
 ## Sim, Runner and replay
 

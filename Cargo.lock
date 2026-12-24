@@ -1903,13 +1903,26 @@ name = "tickora-core"
 version = "0.7.0"
 
 [[package]]
+name = "tickora-level"
+version = "0.7.0"
+dependencies = [
+ "tickora-assets",
+ "tickora-core",
+ "tickora-project",
+ "tickora-render",
+]
+
+[[package]]
 name = "tickora-mcp"
 version = "0.7.0"
 dependencies = [
  "serde",
  "serde_json",
+ "tickora-assets",
  "tickora-audio",
  "tickora-core",
+ "tickora-level",
+ "tickora-project",
  "tickora-render",
  "winresource",
 ]
@@ -1947,6 +1960,15 @@ name = "tickora-play"
 version = "0.7.0"
 dependencies = [
  "tickora-audio",
+ "tickora-core",
+]
+
+[[package]]
+name = "tickora-project"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "serde_json",
  "tickora-core",
 ]
 

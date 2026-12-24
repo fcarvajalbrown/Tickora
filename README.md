@@ -99,7 +99,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | Fog areas, exposure areas and baked light probes. The coal mine uses only the fog areas so far, for the dust of a falling roof | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
 | Audio mixer with distance, panning and rock that muffles, and a text description of any stretch of sound | [tickora-audio](crates/tickora-audio/README.md) |
 | Creatures that hear noise and see better in the light | [tickora-play](crates/tickora-play/src/stalker.rs), [scenarios/mine-noise.json](scenarios/mine-noise.json) |
-| MCP server with twelve tools, and a command line runner for scenario files | [docs/mcp.md](docs/mcp.md), [docs/scenarios.md](docs/scenarios.md) |
+| MCP server with twenty-three tools, eleven of them for editing the level files of a project, and a command line runner for scenario files | [docs/mcp.md](docs/mcp.md), [docs/scenarios.md](docs/scenarios.md) |
 | Window, menus, settings files, saved sessions and their replay | [tickora-app](crates/tickora-app/README.md) |
 | A command that writes a new game, with its own server and tests | [docs/making-a-game.md](docs/making-a-game.md) |
 | Scripts that build meshes, textures and sounds from JSON files | [docs/assets.md](docs/assets.md) |
@@ -148,9 +148,9 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 - Movement is on a flat grid. There is no physics engine, no slopes the player can walk freely and no jumping.
 - Creatures are built from rigid parts, because meshes with skeletons do not load yet.
 - Anti-aliasing is not built.
-- There is no visual editor yet and no scripting language. Game rules are written in Rust.
+- There is no visual editor yet and no scripting language. Agents can already edit level files, but no game loads them yet. Game rules are written in Rust.
 - A session can be saved and replayed, but the player cannot save in the middle of a game and continue later.
-- The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits. Nobody has tested it on that card yet.
+- The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits and the texture size it already supports. Nobody has tested it on that card yet.
 - It is not on crates.io, and until 1.0 anything can change in any release. [docs/compatibility.md](docs/compatibility.md) has a proposal for what would stay stable after that.
 
 ## Project layout
@@ -159,6 +159,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 | --- | --- |
 | `crates/tickora-core`, `-audio`, `-render`, `-assets` | Simulation, sound, drawing, and loading a game's files |
 | `crates/tickora-app`, `-play` | Window and menus; grid movement, creature senses, doors and prompts |
+| `crates/tickora-project`, `-level` | Level files with undo, and a level as a 3D scene, for the coming editor |
 | `crates/tickora-mcp`, `-new` | Tool server and scenario runner; the new-game command |
 | `crates/tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: rules and look, tool server, screens |
 | `templates/starter` | The game that `tickora-new` copies |

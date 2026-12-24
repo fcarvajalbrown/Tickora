@@ -356,4 +356,22 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **Chosen for him in the small studio licence, for his review:** income counts every connected company and the publisher; games already released stay covered after a studio grows; 90 days to arrange a paid licence; the engine cannot be offered as an engine; the credit line is required.
 - **GPL version 3 only,** so a later version applies only if he says so. Reverse: `LICENSING.md` and the crates' `license` line.
 - **The coal mine, the name and the logo are all rights reserved,** because he plans to sell a game grown from the mine. Reverse: `LICENSING.md`.
-- **The two pieces ported from Frictional's GPL code on `overnight/editor` are written again before that branch joins `main`,** because they cannot go under the small studio or paid licence: the undo list and the ray and triangle test.
+- **The undo list and the ray and triangle test of the editor are our own code now.** The first versions followed Frictional's GPL code, which cannot go under the small studio or paid licence.
+- **The spot shadow filter in `crates/tickora-render/src/light.rs` still has to be written again** from published methods, because it follows the shader files shipped with The Bunker. Check the pictures after.
+
+## Editor, for Felipe to confirm
+
+The design is `docs/design/editor.md`. Steps 1 to 5 are being built because none of them depends on the first three choices.
+
+| Choice | Options | Taken for now | How to undo |
+| --- | --- | --- | --- |
+| Window toolkit | egui, Slint, our own | egui, not used before step 6 | Only the crate `tickora-editor` depends on it |
+| Newer Rust (1.96) | only for the editor, for everything | only for the editor, not installed yet | Nothing to undo |
+| Play | inside the editor and a separate window, always separate | both | Step 14 |
+| Level files | one per level, one per type of object (as HPL3), one per object | one per level | Rewrite the reader and writer while the format is version 0 |
+| Agent's undo | only its own last step, any step | only its own last step | One check in the undo tool |
+| First level file used by | the starter, a new test room | the starter | Step 13 |
+| Look | chosen from pictures | asked at step 10 | |
+| New project by the agent | allowed without asking, refused | allowed: with no `tickora.json` there is nothing to lose, and nothing is written before a save. No tool changes an existing one | Remove `create` from `tickora_open_project` |
+| A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
+| Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |

@@ -6,6 +6,12 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `tickora-project` (`docs/design/editor.md`, step 1): level files as JSON text and the kinds of object they hold. The same level always gives the same bytes, a bad file fails with the id of the object, and unknown settings are kept. No game reads them yet.
+- `tickora-project`, step 2: every change to a level or a level file is a command in one list with undo and redo, ported from the action list of HPL2's editor. A group of commands is one step, and a refused one changes nothing.
+- `tickora_project::ProjectFolder`: reads a project folder, which is `tickora.json` and `levels/`, and saves the levels that changed. It refuses to overwrite a file another program changed and never deletes one.
+- `tickora-level` (`docs/design/editor.md`, step 4): a level file becomes a `Scene3`, and a pixel gives the objects under it, the nearest first, after the picker of HPL2's editor. Objects without a mesh, such as lamps, are found by a square around their place. What cannot be drawn becomes a warning, not a failure. `AssetSet::mesh_in` finds a mesh by its file.
+- `tickora-mcp` edits levels with no window (`docs/design/editor.md`, step 5): `tickora_open_project`, `tickora_list_objects`, `tickora_describe_kind`, `tickora_place_object`, `tickora_set_object`, `tickora_set_level`, `tickora_delete_object`, `tickora_undo`, `tickora_redo`, `tickora_save_project` and `tickora_level_picture`. Every change is a step that can be undone, a save writes only the levels that changed, and the picture shows the level as it is before saving. Every game's tool server has them.
+- `tickora_render::GraphicsDevice` (`docs/design/editor.md`, step 3): several renderers, or another wgpu library, can use one device. It allows textures as large as the card does, where 2048 pixels was the limit. `OffscreenSurface::view` lets another shader read a picture, and `Renderer::submit3` draws without waiting for the card, except on a software adapter. Pictures are unchanged.
 - `tools/package/package.py` packs a game into one archive for Windows or Linux (`docs/packaging.md`): the program, its tool server, a readme with the controls, credits and the notices of every crate, the Rust standard library and the font. Linux packages have sound. `tools/package/smoke.py` unpacks an archive elsewhere and runs it without a window, and the `package` workflow does both by hand on GitHub without making a release.
 - Packaged games open no console window on Windows and come with a `.com` for the terminal. The game programs and the mine's server carry the icon.
 - `log.txt` beside the sessions, a message box when a game without a terminal cannot start, and plain words when there is no graphics driver, desktop or sound device. `--data <folder>` chooses where a game keeps its files.
@@ -38,6 +44,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- `tickora_screenshot` writes only to a path that ends in `.png`, and `tickora_listen` only to a `.wav` and a `.png` sheet. `tickora_export_scenario` refuses `tickora.json` and level files. Before, any of them could replace a file of the project.
 - The mine's lift is called with its bell and comes down as a cage the player steps into, instead of a winch held for 25 s. State hashes changed again.
 - A release build keeps settings and sessions in the player's data folder instead of `work/` in the working directory. Files already in `work/` are still found.
 - A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.

@@ -13,6 +13,16 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_save_log" => saved_log(),
         "tickora_load_session" => loaded_session(),
         "tickora_export_scenario" => exported_scenario(),
+        "tickora_open_project" => opened_project(),
+        "tickora_list_objects" => level_objects(),
+        "tickora_describe_kind" => kinds(),
+        "tickora_place_object"
+        | "tickora_set_object"
+        | "tickora_set_level"
+        | "tickora_delete_object" => level_step(),
+        "tickora_undo" | "tickora_redo" => taken_step(),
+        "tickora_save_project" => saved_project(),
+        "tickora_level_picture" => level_picture(),
         _ => return None,
     })
 }
@@ -405,4 +415,140 @@ fn exported_scenario() -> Value {
         }),
         &[],
     )
+}
+
+fn three() -> Value {
+    json!({ "type": "array", "items": number(), "minItems": 3, "maxItems": 3 })
+}
+
+fn settings() -> Value {
+    json!({ "type": "object", "description": "Settings by name; one that is not shown has its default." })
+}
+
+fn level_object() -> Value {
+    let mut schema = object(
+        json!({
+            "id": text(),
+            "kind": text(),
+            "name": text(),
+            "folder": text(),
+            "at": three(),
+            "turn": three(),
+            "set": settings(),
+        }),
+        &["name", "folder", "turn", "set"],
+    );
+    schema["additionalProperties"] = json!({ "description": "A part this version does not know." });
+    schema
+}
+
+fn opened_project() -> Value {
+    let level = object(
+        json!({ "file": text(), "name": text(), "objects": count() }),
+        &[],
+    );
+    object(
+        json!({
+            "path": text(),
+            "name": text(),
+            "first_level": nullable(text()),
+            "levels": list(level),
+            "warnings": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn level_objects() -> Value {
+    object(
+        json!({
+            "level": text(),
+            "name": text(),
+            "world": settings(),
+            "total": count(),
+            "truncated": flag(),
+            "objects": list(level_object()),
+            "warnings": list(text()),
+            "levels": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn kinds() -> Value {
+    let setting = object(
+        json!({
+            "name": text(),
+            "takes": text(),
+            "help": text(),
+            "needed": flag(),
+            "default": { "description": "What it is when nothing is set." },
+            "min": number(),
+            "max": number(),
+            "unit": { "type": "string", "enum": ["centimetres", "degrees"] },
+            "choices": list(text()),
+            "ending": text(),
+        }),
+        &["default", "min", "max", "unit", "choices", "ending"],
+    );
+    let kind = object(
+        json!({ "name": text(), "help": text(), "settings": list(setting) }),
+        &["settings"],
+    );
+    object(json!({ "kinds": list(kind) }), &[])
+}
+
+fn level_step() -> Value {
+    let mut changed = nullable(level_object());
+    changed["description"] = json!("The object as it is now; null after a delete.");
+    let mut step = nullable(text());
+    step["description"] = json!("The name of the step; null when nothing changed.");
+    object(
+        json!({
+            "step": step,
+            "level": text(),
+            "object": changed,
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn taken_step() -> Value {
+    object(
+        json!({
+            "step": text(),
+            "levels": list(text()),
+            "steps_to_undo": count(),
+            "steps_to_redo": count(),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn saved_project() -> Value {
+    object(json!({ "path": text(), "written": list(text()) }), &[])
+}
+
+fn level_picture() -> Value {
+    let mut schema = screenshot();
+    let host_parts = ["tick", "state_hash", "show_grid"];
+    if let Some(properties) = schema["properties"].as_object_mut() {
+        properties.retain(|name, _| !host_parts.contains(&name.as_str()));
+        let mark = object(
+            json!({
+                "id": text(),
+                "kind": text(),
+                "pixel": { "type": "array", "items": number(), "minItems": 2, "maxItems": 2 },
+            }),
+            &[],
+        );
+        properties.insert("level".to_string(), text());
+        properties.insert("marks".to_string(), list(mark));
+        properties.insert("warnings".to_string(), list(text()));
+    }
+    object(schema["properties"].take(), &["path"])
 }
