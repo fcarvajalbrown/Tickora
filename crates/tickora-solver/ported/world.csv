@@ -43,13 +43,9 @@ world/api::world_set_restitution_iterations,b3World_SetRestitutionIterations,,un
 world/api::world_set_restitution_threshold,b3World_SetRestitutionThreshold,,unchecked
 world/api::world_set_user_data,b3World_SetUserData,,unchecked
 world/mod::TaskContext::default,,,unchecked
-world/mod::World::enable_continuous,b3World_EnableContinuous,,unchecked
-world/mod::World::get_sensor_events,b3World_GetSensorEvents,,unchecked
-world/mod::World::is_continuous_enabled,b3World_IsContinuousEnabled,,unchecked
 world/mod::World::new,b3CreateWorld,,unchecked
 world/mod::default_friction_callback,b3DefaultFrictionCallback,,unchecked
 world/mod::default_restitution_callback,b3DefaultRestitutionCallback,,unchecked
-world/query::cast_ray_impl,,,unchecked
 world/query::query_shape_id,,,unchecked
 world/query::world_cast_mover,b3World_CastMover,,unchecked
 world/query::world_cast_ray,b3World_CastRay,,unchecked
@@ -59,4 +55,8 @@ world/query::world_collide_mover,b3World_CollideMover,,unchecked
 world/query::world_overlap_aabb,b3World_OverlapAABB,,unchecked
 world/query::world_overlap_shape,b3World_OverlapShape,,unchecked
 world/step::World::step,b3World_Step,,unchecked
+world/validate::World::count_dynamic_bodies,,,unchecked
+world/validate::World::validate_connectivity,b3ValidateConnectivity,,unchecked
+world/validate::World::validate_contacts,b3ValidateContacts,,unchecked
 world/validate::World::validate_solver_sets,b3ValidateSolverSets,,unchecked
+world/validate::World::validate_triangle_cache,,,unchecked

@@ -4,18 +4,21 @@ use super::{
 use crate::constants::{AABB_MARGIN_FRACTION, MAX_SHAPES, linear_slop, max_aabb_margin};
 use crate::core::{NULL_INDEX, SECRET_COOKIE};
 use crate::geometry::{Capsule, ShapeType, Sphere};
-use crate::height_field::HeightFieldData;
-use crate::hull::{HullData, get_hull_points};
+use crate::height_field::{HEIGHT_FIELD_VERSION, HeightFieldData};
+use crate::hull::{
+    HULL_VERSION, HullData, clone_and_transform_hull, get_hull_points, is_valid_hull,
+};
 use crate::id::{NULL_SHAPE_ID, ShapeId};
 use crate::math_functions::{
-    Aabb, VEC3_ZERO, Vec3, WorldTransform, distance, distance_squared, is_valid_float, lerp,
-    min_float, safe_scale,
+    Aabb, Transform, VEC3_ZERO, Vec3, WorldTransform, distance, distance_squared, is_valid_float,
+    lerp, min_float, safe_scale,
 };
-use crate::mesh::{MeshData, is_valid_mesh};
+use crate::mesh::{MESH_VERSION, MeshData, is_valid_mesh};
 use crate::real::Real;
 use crate::solver_set::DISABLED_SET;
 use crate::types::{BodyType, ShapeDef};
 use crate::world::World;
+use std::sync::Arc;
 
 pub fn compute_shape_margin(shape: &Shape) -> Real {
     let margin = match &shape.geometry {
@@ -259,16 +262,56 @@ pub fn create_hull_shape(
     def: &ShapeDef,
     hull: &HullData,
 ) -> ShapeId {
-    debug_assert!(crate::hull::is_valid_hull(hull));
-    debug_assert!(hull.version == crate::hull::HULL_VERSION);
-    debug_assert!(hull.hash != 0);
-
-    if hull.version != crate::hull::HULL_VERSION {
+    if !is_usable_hull(hull) {
         return NULL_SHAPE_ID;
     }
 
     let shared = world.hull_database.add(hull);
-    create_shape(world, body_id, def, ShapeGeometry::Hull(shared))
+    create_shared_hull_shape(world, body_id, def, shared)
+}
+
+pub fn create_transformed_hull_shape(
+    world: &mut World,
+    body_id: crate::id::BodyId,
+    def: &ShapeDef,
+    hull: &HullData,
+    transform: Transform,
+    scale: Vec3,
+) -> ShapeId {
+    if !is_usable_hull(hull) {
+        return NULL_SHAPE_ID;
+    }
+
+    let Some(baked) = clone_and_transform_hull(hull, transform, scale) else {
+        return NULL_SHAPE_ID;
+    };
+    let shared = world.hull_database.add_owned(baked);
+    create_shared_hull_shape(world, body_id, def, shared)
+}
+
+fn is_usable_hull(hull: &HullData) -> bool {
+    debug_assert!(hull.version == HULL_VERSION);
+    debug_assert!(hull.hash != 0);
+    if hull.version != HULL_VERSION || hull.hash == 0 {
+        return false;
+    }
+
+    debug_assert!(is_valid_hull(hull));
+    true
+}
+
+fn create_shared_hull_shape(
+    world: &mut World,
+    body_id: crate::id::BodyId,
+    def: &ShapeDef,
+    shared: Arc<HullData>,
+) -> ShapeId {
+    let geometry = ShapeGeometry::Hull(Arc::clone(&shared));
+    let shape_id = create_shape(world, body_id, def, geometry);
+    if shape_id == NULL_SHAPE_ID {
+        world.hull_database.release(&shared);
+    }
+    shape_id
 }
 
 pub fn create_mesh_shape(
@@ -278,20 +321,20 @@ pub fn create_mesh_shape(
     mesh: &MeshData,
     scale: Vec3,
 ) -> ShapeId {
-    debug_assert!(is_valid_mesh(Some(mesh)));
-    debug_assert!(mesh.version == crate::mesh::MESH_VERSION);
+    debug_assert!(mesh.version == MESH_VERSION);
     debug_assert!(mesh.hash != 0);
-
-    if mesh.version != crate::mesh::MESH_VERSION {
+    if mesh.version != MESH_VERSION || mesh.hash == 0 {
         return NULL_SHAPE_ID;
     }
+
+    debug_assert!(is_valid_mesh(Some(mesh)));
 
     create_shape(
         world,
         body_id,
         def,
         ShapeGeometry::Mesh {
-            data: mesh.clone(),
+            data: Arc::new(mesh.clone()),
             scale: safe_scale(scale),
         },
     )
@@ -303,10 +346,9 @@ pub fn create_height_field_shape(
     def: &ShapeDef,
     height_field: &HeightFieldData,
 ) -> ShapeId {
-    debug_assert!(height_field.version == crate::height_field::HEIGHT_FIELD_VERSION);
+    debug_assert!(height_field.version == HEIGHT_FIELD_VERSION);
     debug_assert!(height_field.hash != 0);
-
-    if height_field.version != crate::height_field::HEIGHT_FIELD_VERSION {
+    if height_field.version != HEIGHT_FIELD_VERSION || height_field.hash == 0 {
         return NULL_SHAPE_ID;
     }
 
@@ -314,7 +356,7 @@ pub fn create_height_field_shape(
         world,
         body_id,
         def,
-        ShapeGeometry::HeightField(height_field.clone()),
+        ShapeGeometry::HeightField(Arc::new(height_field.clone())),
     )
 }
 
@@ -361,7 +403,9 @@ pub(crate) fn destroy_shape_allocation_for_shape_change(world: &mut World, shape
 
 pub(crate) fn destroy_shape_allocations(world: &mut World, shape_index: i32) {
     destroy_shape_allocation_for_shape_change(world, shape_index);
-    world.shapes[shape_index as usize].materials.clear();
+    let shape = &mut world.shapes[shape_index as usize];
+    shape.geometry = ShapeGeometry::default();
+    shape.materials.clear();
 }
 
 pub(crate) fn destroy_shape_internal(

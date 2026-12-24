@@ -47,11 +47,7 @@ pub fn world_overlap_aabb(
                     return true;
                 }
 
-                let id = ShapeId {
-                    index1: shape_id + 1,
-                    world0: world.world_id,
-                    generation: shape.generation,
-                };
+                let id = query_shape_id(world, shape);
                 fcn(id)
             });
 
@@ -119,24 +115,6 @@ pub fn world_cast_ray(
     filter: &QueryFilter,
     mut fcn: impl FnMut(ShapeId, Pos, Vec3, Real, u64, i32, i32) -> Real,
 ) -> TreeStats {
-    cast_ray_impl(
-        world,
-        origin,
-        translation,
-        filter,
-        |id, point, normal, fraction, mid, tri, child| {
-            fcn(id, point, normal, fraction, mid, tri, child)
-        },
-    )
-}
-
-fn cast_ray_impl(
-    world: &World,
-    origin: Pos,
-    translation: Vec3,
-    filter: &QueryFilter,
-    mut fcn: impl FnMut(ShapeId, Pos, Vec3, Real, u64, i32, i32) -> Real,
-) -> TreeStats {
     let mut tree_stats = TreeStats::default();
 
     debug_assert!(!world.locked);
@@ -182,11 +160,7 @@ fn cast_ray_impl(
                 if output.hit {
                     debug_assert!(output.fraction <= ray_input.max_fraction);
 
-                    let id = ShapeId {
-                        index1: shape_id + 1,
-                        world0: world.world_id,
-                        generation: shape.generation,
-                    };
+                    let id = query_shape_id(world, shape);
                     let point = offset_pos(origin, output.point);
                     let material_index =
                         clamp_int(output.material_index, 0, shape.material_count() - 1);
@@ -243,7 +217,7 @@ pub fn world_cast_ray_closest(
     debug_assert!(is_valid_position(origin));
     debug_assert!(is_valid_vec3(translation));
 
-    let stats = cast_ray_impl(
+    let stats = world_cast_ray(
         world,
         origin,
         translation,
@@ -328,11 +302,7 @@ pub fn world_cast_shape(
                 let output = shape_cast_shape(shape, transform, &local_input);
 
                 if output.hit {
-                    let id = ShapeId {
-                        index1: shape_id + 1,
-                        world0: world.world_id,
-                        generation: shape.generation,
-                    };
+                    let id = query_shape_id(world, shape);
                     let material_index =
                         clamp_int(output.material_index, 0, shape.material_count() - 1);
                     let user_material_id =
@@ -470,11 +440,7 @@ pub fn world_cast_mover(
                     return fraction;
                 }
 
-                let id = ShapeId {
-                    index1: shape_id + 1,
-                    world0: world.world_id,
-                    generation: shape.generation,
-                };
+                let id = query_shape_id(world, shape);
 
                 let should_collide = if let Some(ref mut fcn) = filter_fcn {
                     fcn(id)

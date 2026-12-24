@@ -76,6 +76,7 @@ impl World {
         context.enable_warm_starting = self.enable_warm_starting;
 
         crate::contact::collide(self, time_step);
+        self.validate_contacts();
 
         let awake_set_empty = self.solver_sets[crate::solver_set::AWAKE_SET as usize]
             .body_sims
@@ -84,6 +85,7 @@ impl World {
         let tree_task_pending = !solve_finishes_tree_task;
 
         if time_step > fix!(0.0) {
+            self.step_index = self.step_index.wrapping_add(1);
             solve(self, &context);
         }
 
@@ -93,7 +95,6 @@ impl World {
 
         crate::sensor::overlap_sensors(self);
 
-        self.step_index = self.step_index.wrapping_add(1);
         self.validate_solver_sets();
 
         self.end_event_array_index = 1 - self.end_event_array_index;

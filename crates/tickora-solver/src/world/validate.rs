@@ -1,15 +1,21 @@
+use crate::bitset::BitSet;
+use crate::body::body_flags;
+use crate::broad_phase::proxy_type;
+use crate::constants::GRAPH_COLOR_COUNT;
+use crate::constraint_graph::OVERFLOW_INDEX;
+use crate::contact::{Contact, ContactGeometry, contact_flags};
+use crate::core::NULL_INDEX;
+use crate::height_field::get_height_field_triangle_count;
+use crate::shape::ShapeGeometry;
+use crate::solver_set::{AWAKE_SET, DISABLED_SET, FIRST_SLEEPING_SET, STATIC_SET};
+use crate::types::BodyType;
 use crate::world::World;
 
 impl World {
     pub fn validate_solver_sets(&self) {
-        use crate::body::body_flags;
-        use crate::broad_phase::proxy_type;
-        use crate::constants::GRAPH_COLOR_COUNT;
-        use crate::constraint_graph::OVERFLOW_INDEX;
-        use crate::contact::contact_flags;
-        use crate::core::NULL_INDEX;
-        use crate::solver_set::{AWAKE_SET, DISABLED_SET, FIRST_SLEEPING_SET, STATIC_SET};
-        use crate::types::BodyType;
+        if !cfg!(debug_assertions) {
+            return;
+        }
 
         debug_assert!(self.body_id_pool.id_capacity() == self.bodies.len() as i32);
         debug_assert!(self.contact_id_pool.id_capacity() == self.contacts.len() as i32);
@@ -17,7 +23,6 @@ impl World {
         debug_assert!(self.island_id_pool.id_capacity() == self.islands.len() as i32);
         debug_assert!(self.solver_set_id_pool.id_capacity() == self.solver_sets.len() as i32);
 
-        #[cfg(debug_assertions)]
         for contact in &self.contacts {
             if contact.contact_id == NULL_INDEX {
                 continue;
@@ -70,7 +75,6 @@ impl World {
                         if set_index == AWAKE_SET as usize {
                             let body_state = &set.body_states[local_index];
                             debug_assert!((body_state.flags & synced_flags) == synced_flags);
-                            let _ = body_state;
                         }
 
                         if body.type_ == BodyType::Dynamic {
@@ -98,7 +102,6 @@ impl World {
                                     proxy_type_ == BodyType::Kinematic
                                         || proxy_type_ == BodyType::Dynamic
                                 );
-                                let _ = proxy_type_;
                             }
 
                             prev_shape_id = shape_id;
@@ -162,12 +165,9 @@ impl World {
                             debug_assert!(joint_sim.joint_id == joint_id);
                             debug_assert!(joint_sim.body_id_a == joint.edges[0].body_id);
                             debug_assert!(joint_sim.body_id_b == joint.edges[1].body_id);
-                            let _ = joint_sim;
 
                             joint_key = joint.edges[edge_index].next_key;
                         }
-
-                        let _ = (body, local_index);
                     }
                 }
 
@@ -184,7 +184,6 @@ impl World {
                         debug_assert!(contact.set_index == set_index as i32);
                         debug_assert!(contact.color_index == NULL_INDEX);
                         debug_assert!(contact.local_index == local_index as i32);
-                        let _ = (contact, local_index);
                     }
                 }
 
@@ -195,7 +194,6 @@ impl World {
                         debug_assert!(joint.set_index == set_index as i32);
                         debug_assert!(joint.color_index == NULL_INDEX);
                         debug_assert!(joint.local_index == local_index as i32);
-                        let _ = (joint, local_index);
                     }
                 }
 
@@ -205,7 +203,6 @@ impl World {
                         let island = &self.islands[island_sim.island_id as usize];
                         debug_assert!(island.set_index == set_index as i32);
                         debug_assert!(island.local_index == local_index as i32);
-                        let _ = (island, local_index);
                     }
                 }
             } else {
@@ -239,29 +236,11 @@ impl World {
                 debug_assert!(contact.local_index == local_index as i32);
 
                 if color_index < OVERFLOW_INDEX {
-                    let body_a = &self.bodies[contact.edges[0].body_id as usize];
-                    let body_b = &self.bodies[contact.edges[1].body_id as usize];
-                    debug_assert!(
-                        color.body_set.get_bit(contact.edges[0].body_id as u32)
-                            == (body_a.type_ == BodyType::Dynamic)
+                    bit_count += self.count_dynamic_bodies(
+                        &color.body_set,
+                        [contact.edges[0].body_id, contact.edges[1].body_id],
                     );
-                    debug_assert!(
-                        color.body_set.get_bit(contact.edges[1].body_id as u32)
-                            == (body_b.type_ == BodyType::Dynamic)
-                    );
-
-                    bit_count += if body_a.type_ == BodyType::Dynamic {
-                        1
-                    } else {
-                        0
-                    };
-                    bit_count += if body_b.type_ == BodyType::Dynamic {
-                        1
-                    } else {
-                        0
-                    };
                 }
-                let _ = (contact, local_index);
             }
 
             total_contact_count += color.contacts.len() as i32;
@@ -278,29 +257,11 @@ impl World {
                 debug_assert!(contact.local_index == local_index as i32);
 
                 if color_index < OVERFLOW_INDEX {
-                    let body_a = &self.bodies[contact.edges[0].body_id as usize];
-                    let body_b = &self.bodies[contact.edges[1].body_id as usize];
-                    debug_assert!(
-                        color.body_set.get_bit(contact.edges[0].body_id as u32)
-                            == (body_a.type_ == BodyType::Dynamic)
+                    bit_count += self.count_dynamic_bodies(
+                        &color.body_set,
+                        [contact.edges[0].body_id, contact.edges[1].body_id],
                     );
-                    debug_assert!(
-                        color.body_set.get_bit(contact.edges[1].body_id as u32)
-                            == (body_b.type_ == BodyType::Dynamic)
-                    );
-
-                    bit_count += if body_a.type_ == BodyType::Dynamic {
-                        1
-                    } else {
-                        0
-                    };
-                    bit_count += if body_b.type_ == BodyType::Dynamic {
-                        1
-                    } else {
-                        0
-                    };
                 }
-                let _ = (contact, local_index);
             }
 
             total_joint_count += color.joint_sims.len() as i32;
@@ -311,46 +272,151 @@ impl World {
                 debug_assert!(joint.local_index == local_index as i32);
 
                 if color_index < OVERFLOW_INDEX {
-                    let body_a = &self.bodies[joint.edges[0].body_id as usize];
-                    let body_b = &self.bodies[joint.edges[1].body_id as usize];
-                    debug_assert!(
-                        color.body_set.get_bit(joint.edges[0].body_id as u32)
-                            == (body_a.type_ == BodyType::Dynamic)
+                    bit_count += self.count_dynamic_bodies(
+                        &color.body_set,
+                        [joint.edges[0].body_id, joint.edges[1].body_id],
                     );
-                    debug_assert!(
-                        color.body_set.get_bit(joint.edges[1].body_id as u32)
-                            == (body_b.type_ == BodyType::Dynamic)
-                    );
-
-                    bit_count += if body_a.type_ == BodyType::Dynamic {
-                        1
-                    } else {
-                        0
-                    };
-                    bit_count += if body_b.type_ == BodyType::Dynamic {
-                        1
-                    } else {
-                        0
-                    };
                 }
-                let _ = (joint, local_index);
             }
 
             debug_assert!(bit_count == color.body_set.count_set_bits());
-            let _ = bit_count;
         }
 
         debug_assert!(total_contact_count == self.contact_id_pool.id_count());
         debug_assert!(total_contact_count == self.broad_phase.pair_set.count());
 
         debug_assert!(total_joint_count == self.joint_id_pool.id_count());
+    }
 
-        let _ = (
-            active_set_count,
-            total_body_count,
-            total_joint_count,
-            total_contact_count,
-            total_island_count,
-        );
+    fn count_dynamic_bodies(&self, body_set: &BitSet, body_ids: [i32; 2]) -> i32 {
+        let mut count = 0;
+        for body_id in body_ids {
+            let is_dynamic = self.bodies[body_id as usize].type_ == BodyType::Dynamic;
+            debug_assert!(body_set.get_bit(body_id as u32) == is_dynamic);
+            count += is_dynamic as i32;
+        }
+        count
+    }
+
+    pub fn validate_connectivity(&self) {
+        if !cfg!(debug_assertions) {
+            return;
+        }
+
+        for (body_index, body) in self.bodies.iter().enumerate() {
+            if body.id == NULL_INDEX {
+                self.body_id_pool.validate_free_id(body_index as i32);
+                continue;
+            }
+
+            debug_assert!(body.id == body_index as i32);
+
+            let mut contact_key = body.head_contact_key;
+            while contact_key != NULL_INDEX {
+                let contact = &self.contacts[(contact_key >> 1) as usize];
+                if contact.flags & contact_flags::TOUCHING == 0 {
+                    debug_assert!(contact.island_id == NULL_INDEX);
+                } else if body.set_index != STATIC_SET {
+                    debug_assert!(contact.island_id == body.island_id);
+                }
+                contact_key = contact.edges[(contact_key & 1) as usize].next_key;
+            }
+
+            let mut joint_key = body.head_joint_key;
+            while joint_key != NULL_INDEX {
+                let joint = &self.joints[(joint_key >> 1) as usize];
+                let edge_index = (joint_key & 1) as usize;
+                let other_body = &self.bodies[joint.edges[edge_index ^ 1].body_id as usize];
+
+                if body.set_index == DISABLED_SET || other_body.set_index == DISABLED_SET {
+                    debug_assert!(joint.island_id == NULL_INDEX);
+                } else if body.set_index == STATIC_SET {
+                    if other_body.set_index == STATIC_SET {
+                        debug_assert!(joint.island_id == NULL_INDEX);
+                    }
+                } else if body.type_ != BodyType::Dynamic && other_body.type_ != BodyType::Dynamic {
+                    debug_assert!(joint.island_id == NULL_INDEX);
+                } else {
+                    debug_assert!(joint.island_id == body.island_id);
+                }
+
+                joint_key = joint.edges[edge_index].next_key;
+            }
+        }
+    }
+
+    pub fn validate_contacts(&self) {
+        if !cfg!(debug_assertions) {
+            return;
+        }
+
+        debug_assert!(self.contacts.len() as i32 == self.contact_id_pool.id_capacity());
+        let mut allocated_contact_count = 0;
+
+        for (contact_index, contact) in self.contacts.iter().enumerate() {
+            if contact.contact_id == NULL_INDEX {
+                continue;
+            }
+
+            let contact_index = contact_index as i32;
+            debug_assert!(contact.contact_id == contact_index);
+            allocated_contact_count += 1;
+
+            let touching = contact.flags & contact_flags::TOUCHING != 0;
+            let local_index = contact.local_index as usize;
+
+            if contact.set_index == AWAKE_SET && touching {
+                debug_assert!((0..GRAPH_COLOR_COUNT).contains(&contact.color_index));
+                let color = &self.constraint_graph.colors[contact.color_index as usize];
+                if contact.flags & contact_flags::SIM_MESH_CONTACT != 0
+                    || contact.color_index == OVERFLOW_INDEX
+                {
+                    debug_assert!(color.contacts[local_index].contact_id == contact_index);
+                } else {
+                    debug_assert!(color.convex_contacts[local_index] == contact_index);
+                }
+            } else {
+                if contact.set_index == AWAKE_SET {
+                    debug_assert!(contact.color_index == NULL_INDEX);
+                    debug_assert!(contact.manifold_count() == 0);
+                } else if contact.set_index >= FIRST_SLEEPING_SET {
+                    debug_assert!(touching);
+                    debug_assert!(contact.manifold_count() > 0);
+                } else {
+                    debug_assert!(!touching && contact.set_index == DISABLED_SET);
+                    debug_assert!(contact.manifold_count() == 0);
+                }
+                let set = &self.solver_sets[contact.set_index as usize];
+                debug_assert!(set.contact_indices[local_index] == contact_index);
+            }
+
+            if contact.flags & contact_flags::SIM_MESH_CONTACT != 0 {
+                self.validate_triangle_cache(contact);
+            }
+        }
+
+        debug_assert!(allocated_contact_count == self.contact_id_pool.id_count());
+    }
+
+    fn validate_triangle_cache(&self, contact: &Contact) {
+        let ContactGeometry::Mesh(mesh_contact) = &contact.geometry else {
+            debug_assert!(false, "a mesh contact without a triangle cache");
+            return;
+        };
+        if mesh_contact.triangle_cache.is_empty() {
+            return;
+        }
+
+        let triangle_count = match &self.shapes[contact.shape_id_a as usize].geometry {
+            ShapeGeometry::Mesh { data, .. } => data.triangles.len() as i32,
+            ShapeGeometry::HeightField(data) => get_height_field_triangle_count(data),
+            _ => {
+                debug_assert!(false, "a mesh contact without a mesh");
+                return;
+            }
+        };
+        for entry in &mesh_contact.triangle_cache {
+            debug_assert!((0..triangle_count).contains(&entry.triangle_index));
+        }
     }
 }

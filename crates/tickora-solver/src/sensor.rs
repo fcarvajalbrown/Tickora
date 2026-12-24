@@ -2,18 +2,20 @@ use crate::bitset::BitSet;
 use crate::body::get_body_transform;
 use crate::constants::MAX_SHAPE_CAST_POINTS;
 use crate::core::NULL_INDEX;
-use crate::distance::{ShapeProxy, make_proxy};
+use crate::distance::ShapeProxy;
 use crate::events::{SensorBeginTouchEvent, SensorEndTouchEvent};
 use crate::geometry::{overlap_capsule, overlap_sphere};
 use crate::height_field::overlap_height_field;
-use crate::hull::{get_hull_points, overlap_hull};
+use crate::hull::overlap_hull;
 use crate::id::ShapeId;
 use crate::math_functions::{
     POS_ZERO, TRANSFORM_IDENTITY, Transform, inv_mul_transforms, min_int, to_relative_transform,
     transform_point,
 };
 use crate::mesh::{Mesh, overlap_mesh};
-use crate::shape::{Shape, ShapeGeometry, is_convex, shape_flags, should_shapes_collide};
+use crate::shape::{
+    Shape, ShapeGeometry, is_convex, make_shape_proxy, shape_flags, should_shapes_collide,
+};
 use crate::solver_set::DISABLED_SET;
 use crate::types::BodyType;
 use crate::world::World;
@@ -70,23 +72,6 @@ impl Sensor {
 #[derive(Debug, Clone, Default)]
 pub struct SensorTaskContext {
     pub event_bits: BitSet,
-}
-
-fn make_shape_proxy(shape: &Shape) -> ShapeProxy {
-    match &shape.geometry {
-        ShapeGeometry::Capsule(capsule) => {
-            make_proxy(&[capsule.center1, capsule.center2], capsule.radius)
-        }
-        ShapeGeometry::Sphere(sphere) => make_proxy(&[sphere.center], sphere.radius),
-        ShapeGeometry::Hull(hull) => {
-            let points = get_hull_points(hull);
-            make_proxy(points, fix!(0.0))
-        }
-        _ => {
-            debug_assert!(false, "make_shape_proxy: unsupported visitor shape type");
-            ShapeProxy::default()
-        }
-    }
 }
 
 fn overlap_sensor(

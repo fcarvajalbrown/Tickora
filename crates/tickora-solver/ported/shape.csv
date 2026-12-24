@@ -38,6 +38,8 @@ shape/dispatch::get_shape_centroid,b3GetShapeCentroid,,unchecked
 shape/dispatch::make_shape_proxy,b3MakeShapeProxy,,unchecked
 shape/dispatch::update_shape_aabbs,b3UpdateShapeAABBs,,unchecked
 shape/geometry_set::shape_get_capsule,b3Shape_GetCapsule,,unchecked
+shape/geometry_set::shape_get_height_field,b3Shape_GetHeightField,,unchecked
+shape/geometry_set::shape_get_mesh,b3Shape_GetMesh,,unchecked
 shape/geometry_set::shape_get_sphere,b3Shape_GetSphere,,unchecked
 shape/geometry_set::shape_set_capsule,b3Shape_SetCapsule,,unchecked
 shape/geometry_set::shape_set_hull,b3Shape_SetHull,,unchecked
@@ -50,12 +52,15 @@ shape/lifecycle::create_hull_shape,b3CreateHullShape,tests/piles.rs,unchecked
 shape/lifecycle::create_mesh_shape,b3CreateMeshShape,tests/upper_half.rs,unchecked
 shape/lifecycle::create_shape,b3CreateShape,,unchecked
 shape/lifecycle::create_shape_internal,b3CreateShapeInternal,,unchecked
+shape/lifecycle::create_shared_hull_shape,,,unchecked
 shape/lifecycle::create_sphere_shape,b3CreateSphereShape,tests/upper_half.rs,unchecked
+shape/lifecycle::create_transformed_hull_shape,b3CreateTransformedHullShape,,unchecked
 shape/lifecycle::destroy_shape,b3DestroyShape,,unchecked
 shape/lifecycle::destroy_shape_allocation_for_shape_change,b3DestroyShapeAllocationForShapeChange,,unchecked
 shape/lifecycle::destroy_shape_allocations,b3DestroyShapeAllocations,,unchecked
 shape/lifecycle::destroy_shape_internal,b3DestroyShapeInternal,,unchecked
 shape/lifecycle::get_shape,b3GetShape,,unchecked
+shape/lifecycle::is_usable_hull,,,unchecked
 shape/lifecycle::shape_get_hull,b3Shape_GetHull,,unchecked
 shape/lifecycle::shape_is_valid,b3Shape_IsValid,,unchecked
 shape/mod::Shape::default,,,unchecked
@@ -69,7 +74,6 @@ shape/mod::Shape::shape_type,,,unchecked
 shape/mod::ShapeGeometry::default,,,unchecked
 shape/mod::ShapeGeometry::shape_type,,,unchecked
 shape/mod::is_convex,b3IsConvex,,unchecked
-shape/mod::mesh_geometry,,,unchecked
 shape/mod::should_query_collide,b3ShouldQueryCollide,,unchecked
 shape/mod::should_shapes_collide,b3ShouldShapesCollide,,unchecked
 shape/mutators::reset_proxy,b3ResetProxy,,unchecked
