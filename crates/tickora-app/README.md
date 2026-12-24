@@ -183,13 +183,15 @@ fn main() -> ExitCode {
 
 Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
 
-The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer` and `click`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
+The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer` and `click`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU`, `HAS_PROJECT` and `SESSIONS`.
 
 Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
 
 ## Levels to start at
 
-A game with more than one place to begin gives their names in `starts`. `sim_at(seed, start)` builds the simulation of one, `new` reads `options.start` and tells its stage with `started_at`, and a saved session keeps the name. `level(start)` may give the bytes the place is built from. The session then keeps a short mark of them, and `--replay` says when the level has changed since. `examples/one_room` has two levels.
+A game with more than one place to begin gives their names in `starts`. `sim_at(seed, place)` builds the simulation of the one in `place.start`, `new` reads `options.start` and tells its stage with `started_at`, and a saved session keeps the name. `level(place)` may give the bytes the place is built from. The session then keeps a short mark of them, and `--replay` says when the level has changed since. `examples/one_room` has two levels.
+
+A game that reads its levels from files can set `HAS_PROJECT`. `--project FOLDER` then says where `tickora.json` and `levels/` are, and `starts`, `sim_at` and `level` get that folder in `Place::project`. The editor uses it to play a level that is not saved. The starter does it in `src/level.rs`.
 
 ## A game without a window of its own
 
@@ -209,6 +211,7 @@ The same keys and frame times give the same hashes in a window and here.
 | --- | --- |
 | `--seed N` | Seed of the run |
 | `--start NAME` | Where to begin; `--help` lists the names of a game that has `starts` |
+| `--project FOLDER` | Read `tickora.json` and the levels from this folder; only for a game with `HAS_PROJECT` |
 | `--skip-menu` | Start playing at once; only for a game with `HAS_MENU` |
 | `--sensitivity F` | Mouse sensitivity multiplier, for the game to use |
 | `--windowed-size WxH` | Size of the window |

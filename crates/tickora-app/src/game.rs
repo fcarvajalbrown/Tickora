@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::time::Duration;
 
 use tickora_core::input::InputCodec;
@@ -50,6 +51,21 @@ impl Default for Preferences {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Place<'a> {
+    pub project: Option<&'a Path>,
+    pub start: Option<&'a str>,
+}
+
+impl<'a> Place<'a> {
+    pub fn named(start: &'a str) -> Place<'a> {
+        Place {
+            start: Some(start),
+            ..Place::default()
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Picture {
     pub scene: Scene3,
@@ -76,22 +92,23 @@ pub trait Game: Sized {
     const TITLE: &'static str;
     const HELP: &'static str = "";
     const HAS_MENU: bool = false;
+    const HAS_PROJECT: bool = false;
     const SESSIONS: &'static str = "sessions";
 
     fn sim(seed: u64) -> Self::Sim;
 
-    fn sim_at(seed: u64, start: Option<&str>) -> Result<Self::Sim, String> {
-        match start {
+    fn sim_at(seed: u64, place: Place) -> Result<Self::Sim, String> {
+        match place.start {
             None => Ok(Self::sim(seed)),
             Some(start) => Err(format!("{} has no start named {start:?}", Self::NAME)),
         }
     }
 
-    fn starts() -> Vec<String> {
+    fn starts(_project: Option<&Path>) -> Vec<String> {
         Vec::new()
     }
 
-    fn level(_start: Option<&str>) -> Option<Vec<u8>> {
+    fn level(_place: Place) -> Option<Vec<u8>> {
         None
     }
 

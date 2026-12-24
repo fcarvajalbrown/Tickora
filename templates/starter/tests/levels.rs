@@ -5,7 +5,7 @@ use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::{Plan, names, open};
 use starter_game::look;
-use tickora_app::{Game, Options};
+use tickora_app::{Game, Options, Place};
 use tickora_audio::component::audio_rng;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
@@ -47,7 +47,7 @@ fn picture(cellar: &Cellar) -> Scene3 {
 }
 
 fn walked(level: &str, ticks: u32, commands: &[Command]) -> Location {
-    let mut runner = Runner::new(Cellar::at(1, Some(level)).unwrap(), 1);
+    let mut runner = Runner::new(Cellar::at(1, Place::named(level)).unwrap(), 1);
     let mut log = InputLog::new();
     for command in commands {
         log.push(0, *command);
@@ -65,11 +65,11 @@ const AHEAD: Command = Command::Move {
 
 #[test]
 fn every_level_opens_and_shows_all_it_holds() {
-    let names = names();
+    let names = names(None);
     assert!(!names.is_empty());
-    assert_eq!(Window::starts(), names);
+    assert_eq!(Window::starts(None), names);
     for name in names {
-        let cellar = Cellar::at(1, Some(&name)).unwrap_or_else(|error| panic!("{error}"));
+        let cellar = Cellar::at(1, Place::named(&name)).unwrap_or_else(|error| panic!("{error}"));
         let warnings = &cellar.plan().parts().warnings;
         assert!(warnings.is_empty(), "{name}: {warnings:?}");
         assert!(!picture(&cellar).instances.is_empty(), "{name}");
@@ -79,19 +79,25 @@ fn every_level_opens_and_shows_all_it_holds() {
         };
         let window = Window::new(1, &options);
         assert_eq!(window.stage().start(), Some(name.as_str()));
-        assert!(Window::level(Some(&name)).is_some());
+        assert!(Window::level(Place::named(&name)).is_some());
     }
-    assert!(Cellar::at(1, Some("attic")).is_err());
-    assert_eq!(Window::level(Some("attic")), None);
+    assert!(Cellar::at(1, Place::named("attic")).is_err());
+    assert_eq!(Window::level(Place::named("attic")), None);
 }
 
 #[test]
 fn a_game_with_no_level_named_starts_in_the_first_one() {
     let first = Cellar::start(1);
-    let named = Cellar::at(1, Some("cellar")).unwrap();
+    let named = Cellar::at(1, Place::named("cellar")).unwrap();
     assert_eq!(first.plan().grid, named.plan().grid);
-    assert_eq!(Window::level(None), Window::level(Some("cellar")));
-    assert_ne!(Window::level(None), Window::level(Some(ROOM)));
+    assert_eq!(
+        Window::level(Place::default()),
+        Window::level(Place::named("cellar"))
+    );
+    assert_ne!(
+        Window::level(Place::default()),
+        Window::level(Place::named(ROOM))
+    );
 }
 
 #[test]
@@ -112,7 +118,7 @@ fn the_player_walks_in_the_empty_room_and_its_walls_stop_him() {
 
 #[test]
 fn nothing_hunts_and_nothing_ends_in_the_empty_room() {
-    let cellar = Cellar::at(1, Some(ROOM)).unwrap();
+    let cellar = Cellar::at(1, Place::named(ROOM)).unwrap();
     assert!(cellar.creature::<Location>().is_none());
     assert_eq!(cellar.action(), None);
     let options = |start: &str| Options {
@@ -196,7 +202,7 @@ fn a_lamp_of_the_level_is_what_the_creature_sees_by_and_what_is_drawn() {
     for [x, y] in lamps {
         assert!(drawn.iter().any(|spot| spot.location == [x, y, 198.0]));
     }
-    assert_eq!(open(Some(ROOM)).unwrap().lamps.len(), 1);
+    assert_eq!(open(Place::named(ROOM)).unwrap().lamps.len(), 1);
 }
 
 fn light(kind: &str, number: usize, x: usize, more: &str) -> String {
