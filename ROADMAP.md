@@ -60,7 +60,7 @@ Status: **Not Started**. PRD sections 9 and 12.
 - MCP: one simulation per process; no `outputSchema`.
 - ECS: derive macro, systems and schedules, `query3` and above, trig tables (ADR 0001).
 - After v1: a scripting layer and a node editor for teammates who don't use agents, with graphs stored as text an agent can edit too (`docs/research/scripting-language.md`).
-- Physics and 3D collision (ADR 0003).
+- Physics and 3D collision (ADR 0003): chosen by Felipe as the next large piece for 1.0; proposed design in `docs/design/physics.md`, waiting for approval.
 - Anti-aliasing, after the coal-mine demo (Felipe), FXAA included; the tolerance table is measured again when it lands.
 - Parallax mapping, decals and colour grading (`docs/research/bunker-look.md`).
 - `front` and `side` viewports, reserved.
