@@ -743,6 +743,64 @@ fn a_distance_spring_with_equal_limits_is_a_rod() {
     pair.step(120);
     let length = distance_joint_get_current_length(&pair.world, joint);
     assert_near(length, fix!(1.0), fix!(0.005));
+
+    let (mut pair, joint) = floating_beside(HEAVY, |def| {
+        def.length = fix!(1.2);
+        def.enable_limit = true;
+        def.min_length = fix!(1.0);
+        def.max_length = fix!(1.0);
+    });
+    pair.step(120);
+    let length = distance_joint_get_current_length(&pair.world, joint);
+    assert_near(length, fix!(1.2), fix!(0.005));
+}
+
+#[test]
+fn a_rod_at_the_end_of_an_arm_stays_calm() {
+    let (mut pair, joint) = floating(HEAVY, along_x(fix!(1.0)), |def: &mut DistanceJointDef| {
+        def.base.local_frame_a.p = along_y(fix!(1.0));
+        def.base.local_frame_b.p = along_y(fix!(1.0));
+    });
+    give_speed(&mut pair.world, pair.body, along_x(fix!(0.5)));
+    for _ in 0..60 {
+        pair.step(1);
+        let length = distance_joint_get_current_length(&pair.world, joint);
+        assert_near(length, fix!(1.0), fix!(0.005));
+        assert!(pair.speed().x.abs() < fix!(0.51));
+    }
+}
+
+#[test]
+fn a_motor_joint_drives_the_point_it_holds() {
+    let hold = along_x(fix!(0.5));
+    let (mut pair, _) = floating(HEAVY, VEC3_ZERO, |def: &mut MotorJointDef| {
+        def.base.local_frame_b.p = hold;
+        def.linear_velocity = along_z(fix!(0.1));
+        def.max_velocity_force = Real::MAX;
+    });
+    pair.step(1);
+    assert!(pair.turning().y < fix!(-0.05));
+    let at_the_hold = add(pair.speed(), cross(pair.turning(), hold));
+    assert_all_near(at_the_hold, along_z(fix!(0.1)), fix!(0.001));
+}
+
+#[test]
+fn a_parallel_joint_turns_a_body_upright_from_every_side() {
+    for side in [
+        Vec3::new(fix!(1.0), Real::ZERO, Real::ZERO),
+        Vec3::new(Real::ZERO, fix!(1.0), Real::ZERO),
+        Vec3::new(fix!(0.6), fix!(-0.8), Real::ZERO),
+    ] {
+        let wanted = turn_about(side, fix!(0.5));
+        let (mut pair, _) = floating(HEAVY, VEC3_ZERO, |def: &mut ParallelJointDef| {
+            def.base.local_frame_a.q = wanted;
+            def.hertz = fix!(4.0);
+        });
+        pair.step(120);
+        let up = along_z(fix!(1.0));
+        let axis = rotate_vector(pair.turn(), up);
+        assert_all_near(axis, rotate_vector(wanted, up), fix!(0.005));
+    }
 }
 
 #[test]

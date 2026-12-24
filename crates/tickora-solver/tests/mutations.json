@@ -670,5 +670,155 @@
     "file": "src/joint/solve.rs",
     "old": "min_float(base.constraint_hertz, fix!(0.25) * context.inv_h)",
     "new": "min_float(base.constraint_hertz, fix!(4.0) * context.inv_h)"
+  },
+  {
+    "name": "step 16: a ball joint adds its cone push the wrong way when warm starting",
+    "file": "src/joint/spherical.rs",
+    "old": "angular_impulse = mul_sub(angular_impulse, joint.swing_impulse, joint.swing_axis);",
+    "new": "angular_impulse = mul_add(angular_impulse, joint.swing_impulse, joint.swing_axis);"
+  },
+  {
+    "name": "step 16: a ball joint skips the orientation when only a cone is set",
+    "file": "src/joint/spherical.rs",
+    "old": "(joint.enable_spring || joint.enable_twist_limit || joint.enable_cone_limit)",
+    "new": "(joint.enable_spring || joint.enable_twist_limit)"
+  },
+  {
+    "name": "step 16: a ball joint has no turning mass for its motor",
+    "file": "src/joint/spherical.rs",
+    "old": "base.spherical().enable_spring || base.spherical().enable_motor;",
+    "new": "base.spherical().enable_spring;"
+  },
+  {
+    "name": "step 16: a ball joint has no turning mass for its spring",
+    "file": "src/joint/spherical.rs",
+    "old": "base.spherical().enable_spring || base.spherical().enable_motor;",
+    "new": "base.spherical().enable_motor;"
+  },
+  {
+    "name": "step 16: a ball motor forgets its cap",
+    "file": "src/joint/spherical.rs",
+    "old": "let max_impulse = joint.max_motor_torque * context.h;",
+    "new": "let max_impulse = joint.max_motor_torque;"
+  },
+  {
+    "name": "step 16: a ball joint leans its twist axis the wrong way",
+    "file": "src/joint/spherical.rs",
+    "old": "let jac = mul_add(cone_axis, tan_theta_over_2, perp_axis);",
+    "new": "let jac = mul_sub(cone_axis, tan_theta_over_2, perp_axis);"
+  },
+  {
+    "name": "step 16: a ball joint keeps its twist limits in the order they were given",
+    "file": "src/joint/spherical.rs",
+    "old": "let lower_angle = min_float(lower_limit_radians, upper_limit_radians);",
+    "new": "let lower_angle = lower_limit_radians;"
+  },
+  {
+    "name": "step 16: a ball joint without a cone keeps its cone push",
+    "file": "src/joint/spherical.rs",
+    "old": "        joint.swing_impulse = fix!(0.0);\n    }\n    joint.enable_cone_limit",
+    "new": "    }\n    joint.enable_cone_limit"
+  },
+  {
+    "name": "step 16: a ball joint without a spring keeps its spring push",
+    "file": "src/joint/spherical.rs",
+    "old": "        joint.spring_impulse = VEC3_ZERO;\n    }\n    joint.enable_spring",
+    "new": "    }\n    joint.enable_spring"
+  },
+  {
+    "name": "step 16: a motor joint has no turning mass for its velocity",
+    "file": "src/joint/motor.rs",
+    "old": "if spring_turns || joint.max_velocity_torque > fix!(0.0) {",
+    "new": "if spring_turns {"
+  },
+  {
+    "name": "step 16: a motor joint has no turning mass for its spring",
+    "file": "src/joint/motor.rs",
+    "old": "if spring_turns || joint.max_velocity_torque > fix!(0.0) {",
+    "new": "if joint.max_velocity_torque > fix!(0.0) {"
+  },
+  {
+    "name": "step 16: a motor joint forgets its arms when it only drives",
+    "file": "src/joint/motor.rs",
+    "old": "if spring_pulls || joint.max_velocity_force > fix!(0.0) {",
+    "new": "if spring_pulls {"
+  },
+  {
+    "name": "step 16: a motor joint spring turns without a cap",
+    "file": "src/joint/motor.rs",
+    "old": "if impulse_over_cap3(joint.angular_spring_impulse, max_impulse) {",
+    "new": "if false && impulse_over_cap3(joint.angular_spring_impulse, max_impulse) {"
+  },
+  {
+    "name": "step 16: a motor joint spring pulls without a cap",
+    "file": "src/joint/motor.rs",
+    "old": "if impulse_over_cap3(joint.linear_spring_impulse, max_impulse) {",
+    "new": "if false && impulse_over_cap3(joint.linear_spring_impulse, max_impulse) {"
+  },
+  {
+    "name": "step 16: a motor joint takes a cap below zero",
+    "file": "src/joint/motor.rs",
+    "old": ".max_spring_force = max_float(fix!(0.0), max_force);",
+    "new": ".max_spring_force = max_force;"
+  },
+  {
+    "name": "step 16: a weld takes its turning spring from the joint tuning",
+    "file": "src/joint/weld.rs",
+    "old": "            make_soft(joint.angular_hertz, joint.angular_damping_ratio, context.h);",
+    "new": "            constraint_softness;"
+  },
+  {
+    "name": "step 16: a soft weld is stiff",
+    "file": "src/joint/weld.rs",
+    "old": "make_soft(joint.linear_hertz, joint.linear_damping_ratio, context.h)",
+    "new": "constraint_softness"
+  },
+  {
+    "name": "step 16: a weld does not correct its turn",
+    "file": "src/joint/weld.rs",
+    "old": "            bias = mul_sv(joint.angular_spring.bias_rate, c);",
+    "new": "            bias = VEC3_ZERO;"
+  },
+  {
+    "name": "step 16: a distance spring ignores its force range",
+    "file": "src/joint/distance.rs",
+    "old": "                joint.lower_spring_force * h,",
+    "new": "                -Real::MAX,"
+  },
+  {
+    "name": "step 16: a distance joint pushes its upper limit the wrong way",
+    "file": "src/joint/distance.rs",
+    "old": "let p = mul_sv(-impulse, axis);",
+    "new": "let p = mul_sv(impulse, axis);"
+  },
+  {
+    "name": "step 16: a distance spring with equal limits stays a spring",
+    "file": "src/joint/distance.rs",
+    "old": "(joint.min_length < joint.max_length || !joint.enable_limit)",
+    "new": "(joint.min_length <= joint.max_length || !joint.enable_limit)"
+  },
+  {
+    "name": "step 16: a new length keeps the old push",
+    "file": "src/joint/distance.rs",
+    "old": "    joint.length = clamp_float(length, linear_slop(), huge());\n    joint.impulse = fix!(0.0);",
+    "new": "    joint.length = clamp_float(length, linear_slop(), huge());"
+  },
+  {
+    "name": "step 16: a rod forgets how its arms add to its mass",
+    "file": "src/joint/distance.rs",
+    "old": "        + scaled_dot(scaled_mul_mv(i_b, cr_b), cr_b);",
+    "new": ";"
+  },
+  {
+    "name": "step 16: a parallel joint forgets its torque cap",
+    "file": "src/joint/parallel.rs",
+    "old": "let max_impulse = context.h * joint.max_torque;",
+    "new": "let max_impulse = joint.max_torque;"
+  },
+  {
+    "name": "step 16: a parallel joint corrects only one of its two directions",
+    "file": "src/joint/parallel.rs",
+    "old": "y: joint.softness.bias_rate * c.y,",
+    "new": "y: fix!(0.0),"
   }
 ]
