@@ -2213,6 +2213,40 @@ fn a_body_that_missed_a_step_marks_no_other_body_when_put_to_sleep() {
     }
 }
 
+#[test]
+fn a_post_can_change_type_while_one_of_its_two_balls_sleeps() {
+    for sleeper in 0..2 {
+        let mut world = still_world();
+        let post = add_body(&mut world, BodyType::Static, POS_ZERO);
+        let balls = [fix!(2.0), -fix!(2.0)].map(|x| {
+            let id = add_body(&mut world, BodyType::Dynamic, along_x(x));
+            create_sphere_shape(
+                &mut world,
+                id,
+                &weightless_def(),
+                &ball(VEC3_ZERO, fix!(0.5)),
+            );
+            let mut def = default_weld_joint_def();
+            def.base.body_id_a = post;
+            def.base.body_id_b = id;
+            def.base.local_frame_a.p = along_x(x);
+            joint::create_weld_joint(&mut world, &def);
+            id
+        });
+        body_set_awake(&mut world, balls[sleeper], false);
+        assert!(!body_is_awake(&world, balls[sleeper]));
+        assert!(body_is_awake(&world, balls[1 - sleeper]));
+
+        body_set_type(&mut world, post, BodyType::Kinematic);
+        assert!(balls.iter().all(|&id| body_is_awake(&world, id)));
+        body_set_linear_velocity(&mut world, post, along_x(fix!(1.0)));
+        step(&mut world, 60);
+        for (id, x) in balls.into_iter().zip([3.0, -1.0]) {
+            assert!((to_f64(body_get_position(&world, id).x) - x).abs() < 0.05);
+        }
+    }
+}
+
 fn welded_to_a_post_from(place: Pos, turn: Quat) -> (World, BodyId) {
     let mut world = still_world();
     let post = add_body(&mut world, BodyType::Static, POS_ZERO);

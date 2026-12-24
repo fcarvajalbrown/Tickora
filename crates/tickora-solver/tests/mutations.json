@@ -2410,5 +2410,17 @@
     "file": "src/contact/closest_first.rs",
     "old": "const SHORT_PART: usize = 16;",
     "new": "const SHORT_PART: usize = 4096;"
+  },
+  {
+    "name": "step 18 fixes: a change of type checks the sets between two joints",
+    "file": "src/body/set_type.rs",
+    "old": "                wake_solver_set(world, set_index);",
+    "new": "                wake_solver_set(world, set_index);\n                world.validate_solver_sets();"
+  },
+  {
+    "name": "step 18 fixes: a change of type leaves the bodies at its joints asleep",
+    "file": "src/body/set_type.rs",
+    "old": "if set_index >= FIRST_SLEEPING_SET {",
+    "new": "if set_index < 0 {"
   }
 ]

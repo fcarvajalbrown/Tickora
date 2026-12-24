@@ -9,7 +9,10 @@ use crate::geometry::ShapeType;
 use crate::id::BodyId;
 use crate::island::{link_joint, unlink_joint, validate_island};
 use crate::shape::{create_shape_proxy, destroy_shape_proxy};
-use crate::solver_set::{AWAKE_SET, DISABLED_SET, STATIC_SET, transfer_body, transfer_joint};
+use crate::solver_set::{
+    AWAKE_SET, DISABLED_SET, FIRST_SLEEPING_SET, STATIC_SET, transfer_body, transfer_joint,
+    wake_solver_set,
+};
 use crate::types::BodyType;
 use crate::world::World;
 
@@ -71,8 +74,12 @@ pub fn body_set_type(world: &mut World, body_id: BodyId, type_: BodyType) {
 
         let body_a = world.joints[joint_id as usize].edges[0].body_id;
         let body_b = world.joints[joint_id as usize].edges[1].body_id;
-        wake_body(world, body_a);
-        wake_body(world, body_b);
+        for attached in [body_a, body_b] {
+            let set_index = world.bodies[attached as usize].set_index;
+            if set_index >= FIRST_SLEEPING_SET {
+                wake_solver_set(world, set_index);
+            }
+        }
 
         unlink_joint(world, joint_id);
 
