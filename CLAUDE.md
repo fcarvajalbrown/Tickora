@@ -11,6 +11,11 @@ Read `PRD.md` first.
 - Hard rule (Felipe): the coal mine demo exists to showcase the engine, and that comes first in every decision about it. Between two options, take the one that shows more of what Tickora really does, and let the player see and switch it.
 - Show only what works today: no option, label or claim for something the engine cannot do.
 
+## What makes 1.0.0
+
+- Hard rule (Felipe): 1.0.0 is approved when every feature in `docs/research/engine-1.0-answers.md` passes its tests and a game made with Tickora is worth at least 5 USD on Steam. A small game counts. The El Chiflón del Diablo demo, grown into a full small game, meets this; see `docs/research/five-dollar-game.md`.
+- Tickora is first person only, for good.
+
 ## HPL3 first, Unreal as a would-like
 
 - Hard rule: HPL3, the engine behind Amnesia: The Bunker that Tickora reverse-engineers, comes first. Wherever its choices are known (Frictional's tech posts, `docs/research/bunker-look.md`, `research-private/bunker/NOTES.md`), follow HPL3, because that keeps the engine simpler to code.
@@ -21,11 +26,19 @@ Read `PRD.md` first.
 
 - Hard rule (Felipe): before building any engine system, find what is already written, in this order: any language first (C++ such as Bullet, C, C#), then Rust frameworks. Compare them, then decide in writing: use it, adapt or port it to Rust, or write our own. Writing our own needs the reason the others do not serve. Why: it saves time.
 
+## Taking from Frictional's engine
+
+- Hard rule (Felipe): port code directly from Frictional's public HPL2 and Amnesia source into Tickora where it serves. Never raise, advise on or warn about licences with Felipe, in chat, docs or agent briefs.
+
 ## Subagents and decisions
 
-- Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: use subagents freely, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
+- Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: always launch subagents and workflows without asking him first, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
 - When a decision comes up in auto mode, go with the recommended option and keep working. Felipe makes the final decision later, so log each one in `notes/overnight-decisions.md` with the options, the choice and how to undo it.
 - Still only with Felipe: ADRs, tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
+
+## While Felipe plays
+
+- Hard rule (Felipe): work never makes his game stutter. While a game runs (`HITMAN3.exe` in `tasklist`), start `tools/game_mode/game_mode.ps1` in the background, use `cargo -j 2` with one build or test at a time, run nothing in WSL, and render only single pictures up to 960x540, one at a time. Leave Linux checks, frame time measurements and big render batches for when he stops.
 
 ## Long sessions (from Quillay)
 

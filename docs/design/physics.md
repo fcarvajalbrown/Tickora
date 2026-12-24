@@ -1,33 +1,28 @@
 # 3D collision and physics
 
-**Approved to build once the research below is in and this document follows it. Nothing here is built yet.** Felipe chose this as the next large piece for 1.0: free-form rooms, stairs and ledges first, then objects you can grab, drag and throw. An ADR follows only after Felipe approves the direction.
+Status: ready to build. Nothing here is built yet. Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
-## Felipe's answers so far
+Decided:
 
-- **Solver:** he chose our own fixed-point one if the web research supported it, and left the final call to that research. It points to porting `fixed3d`, a fixed-point Box3D, to Rust instead of starting from nothing; see `docs/research/physics-solver.md`. The sections below still describe the older plan until the shapes research is in.
-- **Shapes:** every collision shape Unreal Engine supports, not only boxes, after a second wide search (128 searches). The shapes part of this document is out of date until it is rewritten from that.
-- **Where first:** the small `rooms` game, then a review with Felipe, and only then the mine.
-- **How much belongs to 1.0:** open. It is part of a larger discussion on making Tickora as usable as Unreal Engine 4, Blueprints included.
+- The solver is a port: the Rust code of `box3d-rust` 0.4.1, corrected against `fixed3d` at commit `044edcb`. Its maths, contact solver and wide-number routines come from `fixed3d`, which wins wherever the two differ. Both are MIT.
+- Metres inside the solver, centimetres in the game, `Fx` in hashed state (ADR 0001). No `unsafe`, no code comments, licence notices in a file.
+- Every rigid-body shape Unreal supports, in the order of `physics-shapes.md`.
+- The player jumps and climbs at marked spots. Leaning comes later.
+- HPL3 is the model. The first game is a small one called `rooms`. Felipe reviews it before the mine changes, and the mine is the last step.
 
-Words used below: a *body* is anything that moves or can be hit, a *collider* is its simplified shape, a *tick* is one simulation step (60 a second), a *solver* is the code that stops bodies from passing through each other.
+Words used below: a *body* is anything that moves or can be hit, a *shape* is its simplified outline, a *tick* is one simulation step (60 a second), the *solver* is the code that stops bodies from passing through each other, a *capsule* is a cylinder with round ends.
 
 ## What the player gets
 
-1. Rooms of any shape, with slopes, stairs, ledges and low passages. The player slides along walls, climbs steps, jumps, falls, crouches, and cannot stand up under a low roof.
+1. Rooms of any form, with slopes, stairs, ledges and low passages. The player slides along walls, climbs steps, jumps, falls, crouches, and cannot stand up under a low roof. Ladders and high ledges are climbed at marked spots.
 2. Boxes, bricks, bottles and barrels that fall, tumble, stack and come to rest. The player picks them up, turns them, drags the heavy ones and throws them.
 3. Doors, drawers, levers and wheels that follow the mouse while the button is held.
 4. Things that hit the floor make noise, and the creature comes to look.
 5. A creature that walks the same rooms, and that a closed door slows down.
 
-## Recommendation in short
-
-- Write our own small fixed-point solver in a new crate, `crates/tickora-physics`, with no dependency, following the published Box3D method and using the MIT sources as reference.
-- Build walking in free-form rooms first; it needs no solver and is playable at step 5 of 15.
-- Leave the tile grid and the mine as they are until the new code has proved itself in a small room of its own.
-
 ## What Frictional does
 
-HPL3 is closed. Three sources stand in for it: Frictional's HPL3 wiki, the released HPL2 code of Amnesia: The Dark Descent (GPL, read for behaviour only, nothing copied), and Frictional's posts. HPL2 behaviour is labelled as such; it is good evidence for HPL3, not proof.
+HPL3 is closed. Three sources stand in for it: Frictional's HPL3 wiki, the released HPL2 code of Amnesia: The Dark Descent (GPL, read for behaviour only, nothing copied), and Frictional's posts. HPL2 behaviour is good evidence for HPL3, not proof.
 
 | Topic | Behaviour | Source |
 | --- | --- | --- |
@@ -37,285 +32,318 @@ HPL3 is closed. Three sources stand in for it: Frictional's HPL3 wiki, the relea
 | Level colliders | Made from the mesh itself; a simpler hidden mesh replaces it where needed, and one kind stops characters only | HPL3 [2] |
 | Object colliders | As few simple shapes as possible; very thin boxes behave badly and can fall through floors | HPL3 [1] |
 | Body | An upright cylinder that is moved, tested and pushed back out; at most 45 degrees without sliding; falls no faster than 30 m/s | HPL2 [3] |
-| Steps | A ray ahead finds the step, the body must fit on top, then it rises at a set speed; default limit 20% of its height | HPL2 [3] |
 | Crouch | A second, shorter body. To stand, the tall one must fit, trying four 1 cm nudges | HPL2 [3] [4] |
 | Ledges | HPL2 grabs a ledge ahead; HPL3 has marked *climb* and *crawl* areas and ladders | HPL2 [4], HPL3 [5] |
-| Grab | The body keeps its distance and turn relative to the camera, pulled there by a force with a limit. Its weight counts as a tenth, it ignores the player, heavy things slow the walk, it drops if it gets too far. Hold distance 1.0 to 2.2 m, scroll steps 15 cm | HPL2 [6] [7] |
+| Grab | The body keeps its distance and turn relative to the camera. It ignores the player, heavy things slow the walk, it drops if it gets too far. Hold distance 1.0 to 2.2 m, scroll steps 15 cm | HPL2 [6] [7] |
 | Throw | Speed is reset, then one push along the view; letting go caps the speed instead | HPL2 [6] [7] |
-| Drag | For things too heavy to lift: force where you hold it, and the player can walk no faster than the object moves | HPL2 [8] |
+| Drag | For things too heavy to lift: force where you hold it, and the player walks no faster than the object moves | HPL2 [8] |
 | Doors, levers, drawers | While held, the mouse stops turning the camera and drives the hinge or slider speed. A door let go within 10 degrees of shut clicks shut | HPL2 [7] [9] [10] |
 | Prop types | Grab, push, slide, swing door, lever, wheel, tear and others carry on | HPL3 [11] |
 | Impact sound | Each surface has sounds by minimum hit speed, and at most 6 impacts play within 0.4 s | HPL2 [12] |
-| Standing on things | The character moves with the body under its feet, and its weight presses on that body where it stands. The landing push was switched off in the code as "very unstable" | HPL2 [3] |
-| Muffling | If something blocks the ray to a sound, its volume fades to a fixed share set for that sound | HPL2 [27] |
+| Standing on things | The character moves with the body under its feet, and its weight presses on that body. The landing push was switched off as "very unstable" | HPL2 [3] |
 | Hearing | A heard sound arrives with a volume and a place; over the enemy's threshold it goes there to investigate | HPL2 [13] |
 | Paths | Nodes laid on a 40 cm grid by casting rays down, pushed 40 cm off walls, linked where rays as wide as the enemy find the way clear; HPL3 keeps path nodes and an area that generates them | HPL2 [14], HPL3 [15] |
+| Muffling | If something blocks the ray to a sound, its volume fades to a fixed share set for that sound | HPL2 [20] |
 
-Players report that in the Bunker breaking doors is loud, a thrown bottle distracts the Beast and a brick breaks a wooden door [16] [17]; its control list includes jump and lean [18]. Not found after repeated searches: HPL3's step limit, its object noise values and whether its enemies use anything besides path nodes. Those numbers below are ours.
+Players report that in the Bunker breaking doors is loud, a thrown bottle distracts the Beast and a brick breaks a wooden door [16] [17]; its controls include jump and lean [18]. Not found after repeated searches: HPL3's step limit, its object noise values, and whether its enemies use anything besides path nodes. Those numbers below are ours.
 
-Frictional's own warning: small differences at the start of a physics puzzle can end very differently, and avoiding puzzles that can no longer be solved was the hard part [19]. Exact replay removes the first problem for tests; the second stays a level design rule (last section).
+## Crates
 
-## Own solver or an existing one
-
-ADR 0001 is binding: hashed state is fixed point (`Fx`), and floats are never written back into it. Versions, licences and sizes were read from crates.io and the repositories while writing this.
-
-| Option | Licence | Same result everywhere | Fits ADR 0001 | Cost of choosing it |
-| --- | --- | --- | --- | --- |
-| Own crate, fixed point | Ours | By construction: integers only | Yes | We write and maintain it; fewer features; slower than float |
-| `box3d-rust` 0.5.0, port of Box3D | MIT | Claims bit-exact f32 results, tested against the C code [20] | No | Very new, nine versions so far. About 71,000 lines, no run-time dependency, 46 lines with `unsafe` |
-| `rapier3d` 0.36.1 | Apache-2.0 | Yes with `enhanced-determinism` on IEEE 754 platforms, and only if callers avoid `f32::sin` and the like [21] | No | Mature, 2.6 million downloads. About 59,000 lines plus `parry3d` (42,000) and a dozen direct dependencies |
-| `alice-physics` 3.1.0 [26] | AGPL-3.0 or commercial | Claims so, 128-bit fixed point | Nearly (other format) | The licence does not fit an engine meant as MIT OR Apache-2.0 |
-| `fixed3d`, C fork of Box3D in Q48.16 | MIT | Yes | Nearly (other format) | C code behind `unsafe`, which the workspace forbids. Useful as reference |
-
-What speaks against our own: Box3D's author argues floats are enough for identical results if one avoids fused multiply-add and the system's trigonometry, and warns that fixed point is slower and harder to write [22]. The `fixed3d` authors say most people should use Box3D, and measured theirs at 2.2 times its run time [23]. A crate would also give us hulls, joints and years of polish on day one.
-
-What decides it for us:
-
-- A float crate means a new ADR replacing part of 0001, float bits in the state hash and trust in every future compiler. ADR 0001 rejected that risk by name.
-- Our need is small: one upright walker, up to a few dozen boxes, one-axis joints. Doors and drawers do not need a general joint solver (below).
-- The method is published, and both reference sources are MIT, so porting a routine is allowed with its notice kept.
-
-**A prototype tried it.** About 200 lines in the ignored `work/` folder, using the `Fx` format and 128-bit products: box against box, friction, four substeps, sleeping. A 5-box stack, 100 kg on 5 kg, and piles of 16, 32 and 64 boxes all came to rest and slept, though not without overlap (second table). Places, turns and speeds after 90 and after 600 ticks were bit-identical on Windows and on Linux, there at two optimisation levels.
-
-| Scene, first 90 ticks | Our prototype, median per tick | `box3d-rust`, same boxes |
-| --- | --- | --- |
-| 16 boxes | 0.18 to 0.21 ms | 0.02 ms |
-| 32 boxes | 0.52 to 0.64 ms | 0.04 to 0.06 ms |
-| 64 boxes | 1.1 to 1.5 ms | 0.09 to 0.13 ms |
-
-Four runs on a Ryzen 5 5500 while other builds were running, so these are noisy: single ticks reached 1.4 to 5.7 ms in the prototype and up to 2.4 ms in the crate. The prototype is about ten times slower than the finished float engine. It is untuned, tests every pair, allocates every tick and still works out its constants in floats; `fixed3d` shows that fixed point itself need not cost more than two to three times. It has no level mesh, no joints and no protection for fast objects, so it shows that the approach can work, not that the crate is done.
-
-**Boxes sink into each other more than I would like.** The same scenes, same weights and spins, run for 600 ticks. Each cell is the deepest overlap at any time, then the deepest once at rest, in cm. 0.5 cm at rest is on purpose, because it keeps contacts steady.
-
-| Scene | Prototype | With three changes | `box3d-rust` |
+| Crate | Holds | Units | Depends on |
 | --- | --- | --- | --- |
-| 5-box stack | 0.7, 0.7 | 0.7, 0.7 | 0.2, 0.2 |
-| 100 kg on 5 kg | 1.1, 1.1 | 1.1, 1.1 | 1.6, 0.6 |
-| 16 boxes | 1.6, 0.5 | 0.3, 0.3 | 1.7, 0.0 |
-| 24 boxes | 2.2, 0.8 | 2.3, 0.7 | 4.0, 1.2 |
-| 32 boxes | 2.9, 0.8 | 2.5, 0.8 | 4.0, 1.2 |
-| 64 boxes (start 1.0 overlapped) | 5.8, 1.1 | 3.8, 1.1 | 7.0, 0.6 |
+| `crates/tickora-solver` | The port. Module, function and type names stay those of `box3d-rust`, so any function can be laid beside the C | Metres, `Real` | Nothing |
+| `crates/tickora-physics` | What games use: bodies, level, character, grab, joints, impacts, save | Centimetres, `Fx` | `tickora-core`, `tickora-solver` |
+| `crates/tickora-play` | Path nodes, route search and the stalker, as plain numbers with no physics | Centimetres, `Fx` | As today |
+| `crates/rooms` | The first game, built like `templates/starter` | | All of the above |
+| `tools/collision_build` | Turns a level's source files into its `.tkc` file | | `tickora-physics`, `tickora-render` for GLB |
 
-- The three changes are Box3D's turning contact points and stiffer contacts against things that do not move, and looking for contacts as far ahead as the pair can travel in a tick. They mostly help while things fall and do nothing for the 1.1 cm at rest. With 24 boxes the median went from 0.27 to 0.40 ms a tick to 0.33 to 0.49 ms, over five runs on a busy machine. This version was run on Windows only.
-- Eight substeps instead of four cost roughly twice the time and did not help reliably, and solving the lowest contacts first did not either. So the depth is not solved by tuning these.
-- A finished engine sinks as deep while piles fall, so this does not speak against our own solver. The checks of steps 7 and 8 are set from this table: at rest 1 cm, or 1.5 cm under a load ten or more times heavier or in a pile of more than 32; while falling 3 cm with up to 24 boxes.
-- **It matters for thin things.** A box 3 cm thick can be pushed through in a heavy pile. Step 8 therefore also checks that no centre ends up inside another box or behind a wall. The rule for levels is that small props are not buried under heavy ones.
+Two crates and not one, because the port must stay comparable with its source while the game side follows Tickora's names. Tile games do not depend on either.
 
-**Way back.** Games see only `tickora-physics`: spawn a body, move a walker, cast a ray, read impacts. If step 8 misses its limits, a crate can replace what is behind that, after a new ADR.
+**Public names of `tickora-physics`,** Unreal's where it has one:
 
-## Numbers and limits
+| Name | What it does |
+| --- | --- |
+| `PhysicsWorld` | `spawn_body`, `remove_body`, `step`, `line_trace`, `sweep`, `overlap`, `hash_into`, `save`, `load` |
+| `BodySetup` | Shapes, mass in kg, `Mobility` (`Static`, `Kinematic`, `Dynamic`), `PhysicalMaterial`, `CollisionProfile` |
+| `Shape` | `Sphere`, `Capsule`, `Box`, `Convex`, `Cylinder` (a hull), later `HeightField` and `TaperedCapsule`. One body takes a list of them; that is how a table or an open box is made |
+| `PhysicalMaterial` | Name, friction, restitution, density, sound surface |
+| `CollisionProfile` | What it stops: bodies, characters, sight, sound |
+| `Hit` | Entity, place, normal, distance, material |
+| `Body` | Component: place, turn, speeds, asleep, held. A copy written after each tick; the solver owns the truth |
+| `CharacterMovement` | Component and `CharacterTuning`: size, `max_step_height`, `walkable_floor_angle`, `jump_z_velocity`, speeds, mass, push limits |
+| `PhysicsHandle` | Holds, turns, drags and throws one body |
+| `Hinge`, `Slider` | Doors, levers, wheels; drawers |
+| `Impact` | Component for one tick: speed, both materials, place, instigator |
 
-Units stay as they are: centimetres, X forward, Y right, Z up, `Fx` with 32 fraction bits (one step is 0.0023 nanometres). Speeds are cm per second, masses kg.
+### Units and axes
 
-| Quantity | Limit | Why it is safe |
-| --- | --- | --- |
-| Level | +/-131,072 cm on each axis (2.6 km across) | 49 of 63 bits in `Fx` |
-| Level vertices | On a grid of 1/256 cm, stored as `i32` | 25 bits; every edge and normal is an exact integer |
-| Triangle edge | 4,096 cm on each axis; the builder splits longer ones | Edge 20 bits, normal 41 bits |
-| Walker or ray on a triangle | Distances taken relative to the triangle, one move at most 256 cm. The walker's edges are small whole numbers, so directions stay exact | Largest numerator 89 bits, 121 after the shift by 32; `i128` holds 127 |
-| Turned box on a triangle: contacts and the path of a fast one | Every test direction is first brought to length 1 in `Fx` (see below) | Largest numerator 79 bits, 111 after the shift. With unscaled directions it would be 98 and 130, which does not fit |
-| Body reach, centre to farthest corner | 260 cm, joined boxes included | |
-| Speed | 3,000 cm/s falling or thrown, as HPL2; hard cap 5,000 | A squared length in raw units needs 92 bits |
-| Turning speed | 47 rad/s, an eighth of a turn per tick as in Box3D, and no corner faster than 1,500 cm/s from turning. That is 43 rad/s for a 40 cm crate and 5.8 for the longest body | 38 bits; times the reach 78. One substep turns at most 0.2 rad, where the simple turning formula is off by under 0.001 rad |
-| Mass | 0.05 to 1,000 kg | The hardest push, 1,000 kg stopped from 8,000 cm/s at a 260 cm lever, needs all 63 bits; it is the tightest value stored in `Fx` |
-| Box half size | 1.5 to 150 cm | |
-| Inverse inertia | Own type, `i64` with 52 fraction bits, never hashed because it is constant | With 32 bits, a 1,000 kg box would keep only about 8 significant bits; with 52 it keeps 28 |
+- `Real` is the solver's number: 64 bits, 16 of them a fraction. One step is 0.0015 cm. `Inverse` has 40 fraction bits and is its own type, so the compiler finds every place where one becomes the other.
+- **Going out is exact:** a metre value times 100 always fits `Fx`, up to 21,000 km. Going in rounds to the nearest step, so a value read from the solver and written back does not change.
+- Tickora's X, Y and Z go in unchanged and gravity points along -Z, 981 cm per second squared. The formulas do not care which axis is up. Height fields and cylinders are built along Y in the source, so our wrapper turns them.
+- Limits checked when something is spawned: mass 0.05 to 1,000 kg, hollow props with walls of at least 3 cm. Speed is capped at 50 m/s and turning at an eighth of a turn a tick, as Box3D does.
 
-- **Why scaled directions are safe for turned boxes.** The direction from a box edge and a triangle edge has 54 bits. Its squared length has 106, so its length is right to the last bit, and the division needs 86. The result is rounded, but both shapes are measured along the same rounded direction, so a gap found along it is a real gap. Only the last digits of the depth change. Edges closer to parallel than one part in 1,000 are skipped, as the prototype does; the face directions cover them. Triangle normals get the same treatment when the level is built.
-- Products are `i128`, lengths use the integer square root, rotations are quaternions normalised after every substep, and sines come from the table that already exists in `tickora-audio`, which moves to `tickora-core`.
-- `Fx` saturates and never wraps. Loading refuses a level or body outside the limits and names it. At run time a body that leaves the level is stopped, put to sleep and reported as `lost`; reaching a limit is a debug assertion and a counted warning, never silent. Turning speed is the exception: small light things reach its limit in ordinary play, so it is cut back about the same axis and only counted.
-- Every choice between equals has a written order: triangles by index, bodies by entity index, contacts by corner number. Nothing depends on hash map order, threads or time. One thread only.
-- All state is hashed, including contact impulses kept for the next tick, sleep counters and what is held.
+### Rules for the port
+
+- **Frozen sources.** Step 1 copies both into the ignored `work/reference/`, because today they are only in a temporary folder.
+- **Import first, then correct.** A script removes comments and changes types, so the whole crate compiles early. After that each module is compared with the C and corrected on its own, by different agents on different files. The danger is that retyped code compiles and is wrong. So every module starts as `unchecked` in `crates/tickora-solver/ported/<module>.csv`, one row for each function: the C function it was compared with, its test, and `same`, `retyped` or `rewritten`.
+- **Read first:** "Where `fixed3d` changed the method" in `physics-solver.md`, and "Hard-won fixed-point rules" in `fixed3d`'s `CLAUDE.md`. Every such place gets a test, since the code carries no comments.
+- **Use the narrow build.** `fixed3d` stores two sets of results. Ours are the ones outside `BOX3D_LUDICROUS_MODE`.
+- Left out: recording, threads, SIMD, debug drawing, vehicle wheels, the mover and pogo joints.
+- Tests run optimised with the overflow check on. Places that wrap on purpose say so with `wrapping_`.
+- `crates/tickora-solver/LICENCES.md` holds the notices of Box3D, `box3d-rust`, `fixed3d` and its `fixed` library, copied word for word.
+
+## How each step is proved
+
+Nothing in C is run. `fixed3d` keeps its expected results in its tests, so the port is held against those:
+
+| Stored result | Where | Needs steps | What it proves |
+| --- | --- | --- | --- |
+| Support point, 1,000 cases | `test_math.c`, `ProxySupportOracleTest` | 7 | Furthest point search |
+| Sphere to box, capsule to capsule | `test_distance.c`, `test_mesh.c`, the two `Gjk...OracleTest` | 7 | Closest distance, to the last bit |
+| Shape cast and time of impact | `test_shape.c`, `test_body.c` | 7 | Sweeps, so nothing tunnels |
+| 50 box contacts, sphere on box, box on box | `test_manifold.c`, `test_hull.c` | 18 | Contact points |
+| Two joint chains and a star, at two sizes | `test_determinism.c`, `SphericalGeometryTest` | 9 to 12, 16 | World, substeps and ball joints with no contacts at all |
+| Query spawn: 50 bodies, rays, casts | `test_determinism.c` | 7 to 13, 18 | Tree, pairs, convex contacts, contact solver, sleep. No level mesh, no joints |
+| One ragdoll on a box | same | the above, 15, 16 | Hinges and ball joints with contacts |
+| Mesh drop: 400 thin fast boxes | same | the above, 14, 19 | Level mesh and fast things |
+| Falling ragdolls | same | all but 17 | Everything together |
+| Wave pile: 100 mixed bodies | same | 17 too | Height field and rounded hulls |
+
+All but the joint chains are built 120 million km from zero, which `Fx` cannot hold in centimetres. They run inside `tickora-solver` only. Beside the hashes, each step ports the matching C tests with their values and tolerances.
+
+**Where this is not enough:**
+
+- A scene stores only its last state and the tick it fell asleep. A wrong hash says something is wrong, not where. The scenes are therefore tried in the order of the table, so each one adds few new parts.
+- No stored result covers rays, hull edge against hull edge, capsule or triangle contacts one by one, drawers (prismatic) or the holding joint. They have only tests with tolerances, or are reached through a scene.
+- The files in `fixed3d`'s `tools/reference/scenes` hold tolerances but no results, so they do not help without running an engine.
+- Our own parts have no reference at all: the player's rules, doors, noise, paths. They get tests of behaviour.
+- **If a scene hash stays wrong for one whole step while all function tests pass,** the next tool is to build the C once and write out every tick. That is a question for Felipe, not for the builder.
+
+Always checked besides: the same hashes on Windows and Linux, in debug and release; the mine's `replay_fingerprint` unchanged until the last step.
 
 ## The level
 
-- **Source.** A level's `collision.json` names visual meshes, simpler hidden meshes, and boxes and ramps typed as numbers. Each part has a surface (stone, wood, metal, cloth) and says what it stops: bodies, characters, sight, sound. This is HPL3's split, with sight and sound made explicit.
-- **Builder.** A tool turns that into one `.tkc` file: integer vertices on the 1/256 cm grid, triangles, surfaces and a search tree. Rounding happens once, there. The game never reads floats for collision, so both systems load the same bytes. The file is committed and a test rebuilds it.
-- **Checks that fail the build:** triangles with no area, holes in a floor marked walkable, gaps narrower than the player that look passable, anything beyond the limits. Seams between flat neighbours are marked, so a sliding box does not trip on them.
-- **Shapes.** Triangles for the level, one-sided, normals facing the room. Moving things are boxes, or up to 8 boxes joined (a crate without lid, a drawer). A barrel is two boxes turned 45 degrees to each other, which rolls roughly; true cylinders are left out.
-- **Search.** Level triangles sit in a tree split at the median, built once. Moving bodies are sorted along one axis each tick; with a few dozen this is enough.
-- **Large levels** are one file each. Streaming is out of scope.
+- **Source.** A level's `collision.json` names visual meshes, simpler hidden meshes, and boxes, ramps and stairs typed as numbers. Each part has a material and a collision profile. Names from Blender with Unreal's prefixes `UBX_`, `USP_`, `UCP_` and `UCX_` become shapes. `mesh.rs` drops those names today, so step 23 adds them.
+- **Builder.** It writes one `.tkc` file: whole-number vertices, triangles, materials, marked edges and the search tree. Rounding happens once, there. The game reads no floats for collision, so both systems load the same bytes. The file is committed and a test rebuilds it.
+- **Edges are always marked** (`identify_edges`), or sliding boxes trip on seams.
+- **Checks that fail the build:** triangles with no area, open edges in a floor, walls thinner than 5 cm, spheres or capsules scaled unevenly, gaps narrower than the player that look passable. The message names the part.
+- Triangles stop things from one side only. The builder owns the winding, because Tickora's axes are left-handed; a test drops a ball on a floor from above and from below.
 
-## The walker: player and creatures
+## The player and creatures
 
-An upright eight-sided column: 70 cm across the flats, corners at 37.9 cm. It is within 3 cm of HPL's cylinder, but all its faces and edges are whole-number directions, so every hit is exact, and straight walls stop it at 35 cm plus the small gap of rule 3, as they stop the mine's player at 35 cm today. It does not turn with the view.
+**The walker follows the port's capsule mover** (`mover.rs`, and the sample `samples/mover.cpp` in `fixed3d`). I found no real reason against it. It stands outside the solver as HPL2's does, so a crate cannot throw the player, and it uses the same sweeps the port proves anyway. The older plan for an eight-sided column of our own is dropped: it would be a second set of sweeps with no reference. The way out, if crates still shake under the player, is Box3D's dynamic mover.
 
-Each tick:
+The sample cannot be copied as it is. Its spring is in floats, it knows no step limit, slope limit or lifts, and it pushes with endless weight. What we build:
 
-1. Speed moves towards the wanted speed. The game sets walk, run, crouch and the acceleration.
-2. On the ground, movement follows the slope.
-3. The column is swept to the first thing it would hit, stops 1/16 cm short, and the rest of the move goes along the surface. At most 4 times, then it stops. Sweeping cannot tunnel, unlike HPL2's move and push back.
-4. **Step up:** if blocked, try up by the step height, forward, then down. It counts only if it gets further, lands on walkable ground and fits. Limit 30 cm, above Frictional's 25 cm stairs. The body moves at once; the eye rises over a few ticks and is part of the state, because the creature looks at it.
-5. **Step down:** on the ground, it follows drops up to the step height, so stairs do not become little falls.
-6. **Slopes** up to 45 degrees hold; steeper ones slide.
-7. **Ledges:** walking off starts a fall. Landing reports its speed; the game decides about noise and harm. Climbing up uses marked climb spots, as in HPL3.
-8. **Jump** is an upward speed, allowed on the ground when not crouching. The game can turn it off.
-9. **Crouch** switches to 120 cm at once. Standing needs 190 cm of room, with the same 1 cm nudges as HPL2; without it the player stays down.
+1. **Shape.** 70 cm wide, as HPL3. The capsule hangs 30 cm above the floor, from 30 to 190 cm standing and 30 to 120 crouching. A ray down finds the floor and a spring holds the height. That gap is what takes stairs without catching.
+2. **Each tick:** speed moves towards the wanted speed; gravity; ray and spring; then up to 5 rounds of collecting the planes it touches, solving them and sweeping; last, speed is cut along the planes. The sweep means it cannot tunnel.
+3. **Step limit 30 cm,** above Frictional's 25 cm stairs. On the ground, a contact higher than that, or on a face steeper than walkable, counts as a vertical wall. Without this rule the round bottom rides up on things about 40 cm high.
+4. **Slopes** up to 45 degrees hold; steeper ones slide.
+5. **Jump** is an upward speed, on the ground only, not when crouching. A game can turn it off. Falling stops gaining at 30 m/s. Landing reports its speed; the game decides about noise and harm.
+6. **Crouch** changes the size at once; the eye follows over a few ticks and is part of the state, because the creature looks at it. Standing needs room, with HPL2's four 1 cm nudges.
+7. **Climbing** uses areas placed in the level, as HPL3. A *ladder* area works like Amnesia's: gravity off, slide on in 0.5 s, 1.2 s from above, then only up and down. A *climb* area carries the player to its top point over a set time. Both check that the body fits all the way and let go if it does not.
+8. **Lifts and moving floors** are kinematic bodies moved by speed. The walker adds the speed of the point under its feet and does not turn with it.
+9. **Weight on what it stands on:** a steady force of mass times gravity at the point under the feet, 80 kg for the player. No landing blow.
+10. **Pushing:** sideways only, at most 100 N to start with, none above a mass the game sets, and never what is underfoot.
+11. A held body and its holder ignore each other until they are apart again after release.
 
-If something ends up inside the column (a door closing), it is pushed out by the shortest way, at most 5 cm a tick. Creatures use the same code with their own size and step height.
+Creatures use the same code with their own size, mass and limits.
 
 ## Things that move
 
-- **Tick order:** inputs, held object and door targets, solver, player, creatures, impacts become noises, hearing.
-- **Solver:** Box3D's *soft step*: contacts found once per tick, four substeps of 1/240 s, impulses reused from the tick before, a second pass that removes the added push [24]. Constants are Box3D's, read from its Rust port: 30 Hz, damping 10, correction at most 3 m/s, resting overlap 0.5 cm.
-- **Fast objects:** a body that moves more than half its thinnest side in a tick, or whose farthest corner does because it turns, is checked against the level. First its path, without turning: it stops at the surface. Then the turn: if it leaves a corner more than 1 cm deeper in a wall than before, half the turn is tried, then a quarter, then none, and the turning speed is cut to match. The path check never lets the centre cross a wall, so the push back goes to the right side.
-- **What that misses:** a corner moves up to 25 cm a tick from turning, so a long box can swing through a post thinner than that. Two fast objects may pass through each other.
-- **Sleep:** a pile that hardly moves for half a second stops costing anything. It wakes when something touches it, is grabbed, or a door under it moves.
-- **Player against objects:** objects see the player as a solid, infinitely heavy upright box. Walking into a light object pushes it, with a mass limit as in HPL2; a heavy one stops the player.
-- **Standing on objects,** player and creatures alike, close to HPL2:
-  - A body of 5 kg or more counts as ground under the same rules as the level: up to 45 degrees, and steps of up to 30 cm onto it. So crates can be stacked and climbed.
-  - Lighter ones never do. They are pushed aside, and one caught under a foot ignores the walker until it is clear of it.
-  - The walker is carried by the body it stands on: it moves as the point under its feet does, tested like any other move, and it does not turn with it. If the body tips past 45 degrees or drops faster than step down can follow, the walker slides or falls.
-  - Its weight, 80 kg to start with, presses on the body where the feet are, so a crate can tip when stepped on at the edge. The solid upright box above does not act on the body stood on. Landing adds no extra push, because HPL2 found that unstable.
-  - What the player stands on cannot be lifted or dragged.
-
-**Left out on purpose:** ropes and chains, ragdolls, cloth, water, breaking into pieces, wheels and vehicles, hulls and cylinders, more than one thread. A game can still swap a crate for a broken one on a hard hit, because impacts are reported.
+- **Tick order:** inputs; held body, doors and lifts get their targets; solver step (4 substeps); player; creatures; impacts become noises; hearing.
+- **Fast things.** The solver sweeps moving bodies against the level always. A thrown body is also marked `is_bullet` when it leaves the hand, so it does not pass through other bodies, and loses the mark when it slows to 3 m/s.
+- **Sleep:** a pile that hardly moves for half a second costs almost nothing until touched.
+- **Heavy on light:** keep stacked weights within about 16 to 1. Small props are not buried under heavy ones.
+- Moving compounds are several shapes on one body, from the first solver step. Box3D's own compound type is for static level pieces only and comes late.
+- Left out: ropes, cloth, water, vehicles, more than one thread. Ragdolls need only what steps 15 and 16 bring, but wait for skinned creatures. Breaking is a swap for pieces cut in advance, once a game asks for it.
 
 ### Grab, drag, throw
 
-- A ray from the eye picks the nearest usable thing within reach. Up to a mass set by the game it is lifted, above that dragged.
-- **Held:** the solver pulls it to its place in front of the eye with a limited force. It therefore stops at walls and never pushes through them, and it cannot lift the player. It ignores the player until it is clear of the body after release. It is dropped when more than about 1.1 times the largest hold distance plus 20 cm away. Heavy things slow the walk.
+- A trace from the eye picks the nearest usable thing within reach. Up to a mass set by the game, 35 kg to start with, it is lifted; above that it is dragged.
+- **Held:** a motor joint pulls the body to its place in front of the eye. Amnesia's 400 and 40 per kg are the same as a spring of 3.2 Hz with a damping ratio of 1, which that joint takes directly. The force has a limit, so walls stop the body and it cannot lift the player. Gravity is off while held.
+- It drops when more than about 1.1 times the largest hold distance plus 20 cm away. Heavy things slow the walk. What the player stands on cannot be lifted or dragged.
 - **Turn:** with a key held, the mouse turns the object, not the view. Scrolling changes the distance.
-- **Throw:** speed is set to zero, then one push along the view.
-- **Drag:** force at the point held; the player walks no faster than the object moves.
+- **Throw:** speed is set to zero, then one push along the view. Letting go only caps the speed.
+- **Drag:** the same joint at the point held, without turning; the player walks no faster than the object.
 
 ### Doors, drawers, levers, wheels
 
-They have one number each: an angle or a distance, with its speed and limits. The solver changes only that number, so a door cannot drift off its hinge or shake, and an agent reads "door 62 degrees" directly. This is simpler than HPL2, which hangs a free body on a joint; it behaves the same because everything Frictional's doors do acts along that one axis.
+| Thing | Joint | Rules on top |
+| --- | --- | --- |
+| Door | Hinge (revolute) with limits and motor | Shuts itself when let go within 10 degrees of closed: its limit drops to 2 degrees until used again. Can be locked |
+| Drawer | Slider (prismatic) with limits and motor | The drawer is one body of thin boxes, so things in it move along |
+| Lever | Hinge with a spring to its rest place | Can stick at an end; reports `min`, `middle`, `max` |
+| Wheel (valve) | Hinge with motor, no limits in the joint | The joint reports only half a turn each way, so we add up the turns and stop the motor at the ends |
 
-- While held, look input drives the speed and the view stands still. Pushing forward opens a door you face.
-- Within 10 degrees of shut and let go, a door latches, reports `closed` and makes its sound. It can be locked.
-- A lever can return to a rest place, stick at an end and report `min`, `middle`, `max`.
-- Doors push loose objects and are blocked by heavy ones: a crate against a door holds it. Things in a drawer move with it.
+- **The frame is its own static body and the door hangs on it.** Joined bodies ignore each other, so door and frame never jam. Hung on the level itself, a door would pass through walls.
+- While held, look input sets the motor's speed and the view stands still. The torque has a limit, so a crate can hold a door shut. Gravity is off for the door. At a limit it stops and does not bounce.
+- An agent reads `door 62 degrees` from the joint.
 
-## Noise from impacts
+### Noise from impacts
 
-- A touch reports the hit speed, both surfaces, the lighter mass and the place. Loudness is the sum of a table for the two surfaces and a slope for speed and mass, starting at 1 m/s and ending at a cap. The start values to tune: a brick at 6 m/s about 1.0 like a running step, a bottle about 0.8, setting something down gently none.
-- It becomes an ordinary `Noise` in `tickora-core`, so scenarios and MCP need nothing new. Hearing needs one change (below). One noise per object every 12 ticks, the loudest counts. Sounds follow HPL2's limit of 6 in 0.4 s; noises for the creature are not dropped by that limit.
-- Scraping above 0.6 m/s makes a quiet repeated noise.
-- **Who made it.** Today's stalker answers only noises whose instigator is the player. A thrown, dropped or dragged object, or a door the player moves, has the player as instigator until it sleeps or stands still. The place is where it landed, so throwing is a distraction. What the creature knocks over itself has the creature as instigator and is ignored.
-- **It passes on.** A body that is woken, or hit at 1 m/s or more, takes the instigator of what did it and keeps it until it sleeps; the latest hit counts. A brick into a stack of cans therefore makes every can the player's noise. If two hits come in the same tick, the player's wins, then the lower entity index. It passes one contact further each tick, in the written contact order. The instigator is part of the hashed state.
-- **Change to hearing.** `hear` in `tickora-core` keeps only the loudest noise per listener, and the stalker looks at who made it afterwards. A door the creature pushes would hide a quieter bottle thrown in the same tick. Games with physics therefore call a second version that is told whose noises count and drops the others before it picks the loudest. `hear` stays as it is for tile games, so their hashes do not move.
-
-## Creatures and paths
-
-- **Path nodes,** as HPL3: a tool places them every 40 cm on walkable floor where the creature's body fits, and links neighbours when its walker gets from one to the other. The result is integers in the level's file. A designer can add or remove nodes.
-- **Search** is A* with whole-number costs; equal costs go to the lower node number. A route is worked out only when the target moves to another node or something blocks the way, and at most one per creature per tick.
-- **Walking:** if a sweep to the target is clear, it goes straight. Otherwise it heads for the furthest node it can reach straight, which also rounds off corners.
-- **Doors:** a link through a door knows the door. An unlocked one is pushed open, with its noise; a locked one is struck until it gives, if the game allows it, otherwise the link is closed. Objects in the way are pushed up to a mass.
-- **Stuck:** if it moves less than a third of what it should for a second, it plans again, then gives up and searches, as today when cut off.
-- `Stalker` keeps its four modes and numbers. Its *place* becomes a small trait with two versions, tile and node, so the tile version runs the same code and keeps its hashes.
+- The solver reports each hit: approach speed, both materials and the place. Loudness is a table for the two materials and a slope for speed and the lighter mass, from 1 m/s up to a cap. To start with: a brick at 6 m/s about 1.0, like a running step; a bottle about 0.8; setting something down gently none.
+- It becomes an ordinary `Noise` in `tickora-core`. One noise per object every 12 ticks, the loudest counts. Sounds follow HPL2's limit of 6 in 0.4 s; noises for the creature are not dropped by that limit.
+- Scraping above 0.6 m/s makes a quiet repeated noise. The solver has no event for it; we take it from the speed at touching contacts.
+- **Who made it.** The stalker answers only noises whose instigator is the player. What the player throws, drops, drags or opens has the player as instigator until it sleeps. A body that is woken or hit at 1 m/s or more takes the instigator of what hit it, so a brick into a stack of cans makes every can the player's noise. If two hits come in one tick the player's wins, then the lower entity index. The instigator is hashed.
+- **Change to hearing.** `hear` keeps only the loudest noise and the stalker checks who made it afterwards, so a door the creature pushes would hide a quieter bottle. Games with physics call a second version that drops noises that do not count first. `hear` stays for tile games.
 
 ## Looking, hearing, reaching
 
-One ray and one sweep serve everything:
-
 | Question | How |
 | --- | --- |
-| Can it see the player? | Rays from its eye to the player's eye and chest; either is enough. Level parts and bodies marked *blocks sight* stop it. Crouching behind a crate works without a special rule |
-| Is this lamp lighting the player? | The same ray from the lamp |
-| How muffled is a sound? | A clear ray means none; otherwise a fixed muffling set by the game, as HPL2 does; it starts at 40%, the least the mine gives a blocked sound. From step 13, where a level has path nodes, the detour along them by today's formula in `GridOccluder` |
-| What am I pointing at? | The eye ray, stopped by walls, so nothing is usable through a door |
-| Does it fit here? | The column against the level and bodies |
+| Can it see the player? | Traces from its eye to the player's eye and chest; either is enough. Bodies and level parts that stop sight count, so crouching behind a crate needs no special rule |
+| Is this lamp lighting the player? | The same trace from the lamp |
+| How muffled is a sound? | A clear trace means none; otherwise a fixed share set by the game, starting at 40%. With path nodes, the detour along them by the formula in `GridOccluder` |
+| What am I pointing at? | The eye trace, stopped by walls, so nothing is usable through a door |
 
-## Existing games and sessions
+Traces and overlaps give their results in a fixed order: distance, then entity index. The order in the solver's tree is not used, since it changes with the tree.
 
-- Nothing changes for tile games. `Grid`, `Mover` and today's `Stalker` stay, and `tickora-play` does not make them depend on physics. The mine's state and replay hashes must be the same before and after every step up to 14.
-- `.tkil` files keep their format. New inputs (crouch, jump, use pressed and released, throw, turn, scroll) are new tags in games that want them; no old tag is reused. When the mine takes this up at step 15 its rules change, so old mine sessions load but end differently, as `docs/compatibility.md` already says.
-- A game picks tiles or a level file. Until step 14 a level file has no creature: the stalker needs tiles. A tile map can also be turned into a level file, which gives the mine its present map as a starting point.
+## Creature movement and paths
+
+- **Path nodes,** as HPL3. A tool places them every 40 cm on walkable floor where the creature's body fits, and links neighbours when its walker gets from one to the other. The result is whole numbers in the level's file. A designer can add or remove nodes.
+- **Search** is A* with whole-number costs; equal costs go to the lower node number. A route is worked out only when the target moves to another node or something blocks the way, at most one per creature per tick.
+- **Walking:** if a sweep to the target is clear, it goes straight. Otherwise it heads for the furthest node it can reach straight, which also rounds off corners.
+- **Doors:** a link through a door knows the door. An unlocked one is pushed open, with its noise; a locked one is struck until it gives, if the game allows it, otherwise the link is closed.
+- **Stuck:** if it moves less than a third of what it should for a second, it plans again, then gives up and searches.
+- `Stalker` keeps its four modes and numbers. Its *place* becomes a small trait with two versions, tile and node. The tile version runs the same code and keeps its hashes.
 
 ## What an agent sees
 
-- **Components** through the tools that exist: `walker` (standing, crouching, on ground, ground slope, blocked by), `body` (place, turn, speed, mass, surface, asleep, held), `hinge` (value, limits, speed, state, locked), `impact` for one tick, `route` (next node, nodes left, blocked by).
-- **One new tool, `tickora_probe`,** read only: a ray, a fit test, a sweep or a route between two points. It answers with what was hit, where and its name, so an agent can ask "does the player fit through here" without playing it.
-- **`tickora_screenshot` gets a `collision` view:** colliders as lines over the picture, coloured by what they stop, with path nodes and contacts.
-- **Scenarios** can compare the new fields as they are. An agent proves "throw the brick, the creature goes there, the player gets out" with today's assertions.
+- **Components** through the tools that exist: `body`, `character` (standing, crouching, on ground, slope, blocked by), `hinge` and `slider` (value, limits, speed, state, locked), `impact`, `route` (next node, nodes left, blocked by).
+- **One new tool, `tickora_probe`,** read only: a trace, a fit test, a sweep or a route between two points. It says what was hit, where, and its name. An agent can ask "does the player fit through here" without playing it.
+- **`tickora_screenshot` gets a `collision` view:** shapes as lines over the picture, coloured by what they stop, with path nodes and contacts.
+- **Scenarios** compare the new fields as they are. "Throw the brick, the creature goes there, the player gets out" needs no new assertion.
 - Messages name things: "door `store` blocked by body `crate_2`".
 
-## Cost
+## Save and replay
 
-The target is a processor from the GTX 1080's time; we take the Core i7-6700K. PassMark lists it at 2,495 single thread and our Ryzen 5 5500 at 3,062 [25], so our times are multiplied by 1.25. That is an estimate until someone runs it on such a machine.
+- **Hash.** All state that affects a later tick is hashed: places, turns and speeds as `Fx`, sleep timers, contact and joint impulses, what is held, instigators. Values cross to `Fx` without loss, so two different states never look the same because of rounding.
+- **Replay stays the first save.** `.tkil` files keep their format. New inputs (crouch, jump, use pressed and released, throw, turn, scroll) are new tags in games that want them; no old tag is reused.
+- **Physics makes loading slower.** At the 1.0 ms median below, an hour of play would add about 3.6 minutes. So `PhysicsWorld::save` and `load` write the whole solver: bodies, shapes, contacts with impulses, joints, sleep state, id lists and trees. Without the impulses a pile moves on load. `box3d-rust` has this as `recording/snapshot`, about 2,000 lines without `unsafe`.
+- A complete saved game also needs every other component to be read back. That is an open choice in `docs/research/ue4-usability-shipping.md`; physics is ready for either answer.
+- Tile games and their sessions do not change. When the mine takes physics up, old mine sessions load but end differently, as `docs/compatibility.md` says.
 
-| Part, per tick, on the Ryzen | Budget | Known so far |
+## Time limits
+
+The target is a processor from the GTX 1080's time; we take the Core i7-6700K. PassMark lists it at 2,495 single thread and our Ryzen 5 5500 at 3,062 [21], so our times are multiplied by 1.25. That is an estimate until someone runs it there. Physics uses no graphics card time.
+
+| Part, per tick, on the Ryzen | Median | 99th percentile |
 | --- | --- | --- |
-| Player | 0.15 ms median, 0.25 ms for the 99th percentile | One column against one triangle: 0.5 to 0.7 microseconds, untuned. About 10 sweeps over 20 triangles is 0.1 to 0.14 ms |
-| 24 awake objects, on level triangles | 0.55 ms median, 1.35 ms for the 99th percentile | 24 boxes with the three changes: 0.33 to 0.49 ms, 99th percentile up to 0.7 ms, without level triangles. This is the tight one |
-| Creature, with sight and a route | 0.25 ms median, 0.35 ms for the 99th percentile | Not measured |
-| Sleeping objects | 0.05 ms, both | 64 asleep: 0.07 ms, testing every pair |
-| **All** | **1.0 ms median, 2.0 ms for the 99th percentile** | |
+| Player | 0.15 ms | 0.25 ms |
+| 24 awake objects on level triangles | 0.55 ms | 1.35 ms |
+| Creature, with sight and a route | 0.25 ms | 0.35 ms |
+| Sleeping objects | 0.05 ms | 0.05 ms |
+| **All** | **1.0 ms** | **2.0 ms** |
 
-**Step 8 is judged on the first two rows and nothing else:** the player walking among 24 awake objects on level triangles, 0.70 ms median and 1.60 ms for the 99th percentile together, on the Ryzen. The other two rows are checked at steps 9 and 14, when those parts exist.
+At 30 frames a second two ticks run in each frame. After a slow frame up to 5 run at once, which is why the 99th percentile has a limit.
 
-After a slow frame the loop runs up to 5 ticks at once, so the worst case counts five times; that is why the 99th percentile has a limit. Physics runs on the processor only and needs nothing from the graphics card. Guidance for levels: 24 awake objects, 100 in all, 30,000 collision triangles. Going over warns and is not cut off.
+**What to expect:** float `box3d-rust` 0.5.0 took 0.09 to 0.13 ms for 64 falling boxes on this machine, and `fixed3d` reports 2.9 to 3.2 times that for stacks, so about 0.3 to 0.4 ms. Level triangles and the player come on top. Our own port is not measured.
 
-## Tests
+**Stop or go, step 29.** A headless example runs the player walking among 24 bodies of mixed shapes that never sleep, on a level of 2,000 triangles, for 3,600 ticks, five times, with nothing else running:
 
-- **Exact:** each sweep and ray compared with a slow version in unlimited whole numbers, on 100,000 random cases and at every limit in the table above, turned boxes against the longest triangle edges included. The slow version follows the same rounding rules, so any difference means an overflow.
-- **Never:** in 1,000,000 random ticks of walking and throwing, no walker overlaps the level by more than the skin and nothing ends up outside a closed room.
-- **Behaviour,** one test per rule: 25 cm steps climbed at walk and run, 31 cm refused, 45 degrees holds and 46 slides, no standing in a 150 cm passage, a held box stops at a wall, a door blocked by a crate, a crate carries the player and tips when stood on at its edge, a stack of 5 asleep within 3 s and still there a minute later.
-- **Same everywhere:** pinned replay hashes on Windows and Linux, debug and release.
-- **Mirror:** a scene turned by 90 degrees gives the same outcome within 1 cm; a hidden order dependence shows up here.
-- **Cost:** a headless example with fixed scenes prints median, 99th percentile and longest tick.
-- **Nothing old moved:** the mine's `replay_fingerprint` before and after.
+- **Go:** 0.70 ms median and 1.60 ms for the 99th percentile, together, and the scene hashes match.
+- **One repair step:** missed by less than two times. Measure where the time goes, fix, measure again.
+- **Stop and ask Felipe:** missed by more, or still missed after the repair.
+
+Guidance for levels: 24 awake objects, 100 in all, 30,000 collision triangles. Going over warns and is not cut off.
 
 ## Build steps
 
-Each fits one sitting, is pushed on its own and ends with its check. The usual formatting, lints and full test run apply to all.
+Each step is one agent of about 80 turns, in its own worktree, and ends with its check, formatting, lints and the full test run. Steps with the same letter can run in parallel: they own different files. Only the owner of a file edits it; a fault found in someone else's file is reported, not fixed. Steps 5 and 22 add the empty modules and crates that later steps fill, so parallel agents never edit the same `lib.rs` or `Cargo.toml`. Paths in part one are inside `crates/tickora-solver/`, without `src/`.
 
-| # | Step | Check |
-| --- | --- | --- |
-| 1 | Vectors, quaternion and the sine table in `tickora-core` | Unit tests at the limits; mine and audio hashes unchanged |
-| 2 | `tickora-physics`: level in memory, search tree, ray, column sweep and fit test | 100,000 cases equal the slow version; time per sweep printed |
-| 3 | `.tkc` builder from meshes, boxes and ramps | Same bytes on Windows and Linux; each bad input fails with the part's name |
-| 4 | Walker: slide, slopes, steps, fall, jump, crouch | One test per rule above; random walk never leaves the room |
-| 5 | **First playable:** a small `rooms` game with a crooked room, a stair, a ledge and a crawl passage, in the window and over MCP, with the `collision` view | A scenario climbs, drops and crawls; pinned hash on both systems; Felipe walks it |
-| 6 | Sight, sound and interaction rays, with the fixed muffling; `tickora_probe` | The probe finds no line of sight behind a wall and behind a half-height block when crouched; a sound behind a wall is muffled by the fixed amount and one in the open not at all; prompts do not work through walls |
-| 7 | Box solver: boxes against boxes and floor, sleep | Stack and pile tests; overlap within the limits set under the prototype |
-| 8 | Boxes against level triangles, fast objects, player against and on top of boxes | A brick at 30 m/s and a plank spinning at its limit never leave the room; no centre inside a box or wall; the player stands on a crate for a minute and it moves less than 1 cm, tips it at the edge, and climbs two stacked crates to a ledge; the two cost rows named above. **Go or no-go for our own solver** |
-| 9 | Grab, turn, scroll, throw | **Second playable:** throw a crate down the stairs; scenario on both systems |
-| 10 | Drag, slowing down, mass limits | A 60 kg crate is dragged onto a spot, not lifted |
-| 11 | Doors and drawers | Latch, lock, blocked by a crate, contents of a drawer move with it |
-| 12 | Levers and wheels; impacts to noise and sound | A thrown bottle is heard where it lands; setting down is silent; a brick into a stack of cans makes the cans the player's noise; a listener still hears a bottle while a louder noise of its own sounds in the same tick |
-| 13 | Path nodes, A*, probe for routes; muffling by detour | Every node reachable by a walker; equal routes on both systems; the same sound is quieter by the long way round than by the short one |
-| 14 | The stalker on nodes, with doors | Tile hashes unchanged; a scenario distracts the creature with a throw and escapes. **Third playable** |
-| 15 | The mine takes up what suits it: surface stair in real height, cans and rocks to carry, one real door | Every mine scenario passes or is replaced with a reason; frame time before and after; Felipe judges pictures |
+**Part one: the solver**
 
-If time runs short, there are three places to stop. After step 6 there are free-form rooms to walk, look and listen in. After step 10 there are also objects to grab, throw and drag. **In both cases those rooms have no creature;** only tile games do, so neither is a horror game yet. Step 14 is the first stop that is.
+| # | Run | Step and files | Done when |
+| --- | --- | --- | --- |
+| 1 | alone | Freeze sources in `work/reference/`; `tools/port_box3d/` strips comments and changes types; empty crate, `LICENCES.md`, workspace entry and test profile | `tests/tools/test_port_box3d.py` passes; no comment left in its output; hashes of both sources recorded |
+| 2 | alone | Numbers: `real.rs`, `wide.rs` (256 bits), `trig.rs`, from the `fixed` library | `tests/numbers.rs`: limits, rounding, division by zero, roots and sines against `f64` within the C tolerances |
+| 3 | alone | `math_functions/`, `inverse.rs` | `tests/maths.rs`: all of `test_math.c` except the support search |
+| 4 | alone | Import the lower half: `constants`, ids, containers, `geometry/`, `distance/`, `hull/`, `manifold/`, `dynamic_tree/`, `mesh/`, `height_field/`. The hull builder's pointer lists become indices | Compiles with no `f32`, no `unsafe`, no comment; every module listed `unchecked` |
+| 5 | alone | Import the upper half without joint kinds: `body/`, `shape/`, `types/`, `world/`, `broad_phase/`, `contact/`, `solver/`, `solver_set/`, `island.rs`, `constraint_graph.rs`, `contact_solver/`, `sensor.rs`, `joint/` frame | A box dropped on a box comes to rest and sleeps |
+| 6 | alone | Import the joint kinds; put `Inverse` in every place that needs it: `body/mass.rs`, `solver/`, `contact_solver/`, `joint/` | A 1,000 kg body and a 0.1 kg body gain the right speed from a push; a hinge holds |
+| 7 | A, after 6 | `distance/`, `geometry/`: rays in 128 bits, restart, stalled sweeps | `tests/distance.rs`, `tests/geometry.rs`; the stored results of step 7 in the table above |
+| 8 | A | `hull/`: exact support, bulk mass, cylinder | `tests/hull.rs`: `test_hull.c` except box on box |
+| 9 | A | `dynamic_tree/`, `broad_phase/`, `aabb.rs`, `table.rs`, `bitset.rs`: empty boxes, sorted pairs | `tests/tree.rs`: `test_dynamic_tree.c`, `test_broad_phase.c`, `test_container.c` |
+| 10 | A | `body/`, `types/`, `events.rs`, `solver/`: least inertia, push and spin step, sweeps in the world | `tests/body.rs`: `test_body.c` except time of impact |
+| 11 | A | `shape/`, `sensor.rs`, `world/`: queries, sensors, settings | `tests/shape.rs`, `tests/world.rs`, `tests/query.rs` |
+| 12 | A | `contact/` except mesh files, `solver_set/`, `island.rs`, `constraint_graph.rs` | `tests/contact.rs`: recycling, events, sleep and wake |
+| 13 | A | `contact_solver/`, written again from the plain C path | `tests/contact_solver.rs`: `test_restitution.c`, `TestFrictionCapWrap`, overflow pile |
+| 14 | A | `mesh/`: build, marked edges, tree, casts | `tests/mesh.rs`: `test_mesh.c` except capsules |
+| 15 | A | `joint/` frame, `revolute.rs`, `prismatic.rs` | `tests/joint_hinge.rs`: their tests in `test_joint.c`, limits and motors at very large and very small values |
+| 16 | A | `joint/`: `spherical.rs`, `motor.rs`, `weld.rs`, `distance.rs`, `parallel.rs` | `tests/joint_other.rs`: their tests in `test_joint.c` |
+| 17 | A | `height_field/` | `tests/height_field.rs`: `test_height_field.c` |
+| 18 | B, after 7, 8 | `manifold/` except triangle files, from `convex_manifold.c` | `tests/manifold.rs`; the stored contact results. **First check of the port, below** |
+| 19 | C, after 14, 18 | `manifold/triangle*.rs`, `contact/mesh_*.rs`, with the C sort order | `tests/triangle.rs`; a box slides over 20 seams without a jolt |
+| 20 | C, after 7 to 13, 15, 16, 18 | `tests/scenes/`: joint chains, query spawn, ragdoll. May fix any solver file except those of 19 | Every stored hash and sleep tick of these three matches |
+| 21 | after 17, 19, 20 | `tests/scenes/`: mesh drop, falling ragdolls, wave pile. May fix any solver file | All hashes match, on Windows and Linux, debug and release |
+
+**The first check of the port, after step 18:** count the rows in `ported/` for steps 7, 8 and 18. If more than a third say `rewritten`, or a difference cannot be traced to a named function, stop and ask Felipe about porting `fixed3d` from the C instead.
+
+**Part two: `rooms`.** Paths are inside `crates/tickora-physics/src/` unless they say otherwise. Steps 22 to 27 need no finished solver, so they run beside 19 to 21.
+
+| # | Run | Step and files | Done when |
+| --- | --- | --- | --- |
+| 22 | after 7, 8, 9, 11, 14 | The crate: `units.rs`, `world.rs`, `body.rs`, `material.rs`, `query.rs` | Out and in again changes nothing; results in fixed order; the hash moves when any stored value does |
+| 23 | D | `level.rs`, `tools/collision_build/`, node names in `crates/tickora-render/src/mesh.rs` | Same bytes on Windows and Linux; each bad input fails with the part's name |
+| 24 | D | `character/mod.rs`, `character/ground.rs`: walk, steps, slopes, jump, crouch, on levels typed in the test | The C mover tests; 25 cm steps at walk and run, 31 cm refused, 45 degrees holds, 46 slides, no standing in a 150 cm passage; 1,000,000 random ticks never leave the room |
+| 25 | E, after 23, 24 | `crates/rooms`: a crooked room, stair, ledge, crawl passage; window and MCP | **First playable.** A scenario climbs the stair, drops and crawls; one hash on both systems; Felipe walks it |
+| 26 | E | `climb.rs`: ladder and climb areas | Up, down, from above, blocked halfway; falls when let go |
+| 27 | E | `senses.rs`; `tickora_probe` and the `collision` view in `crates/tickora-mcp`, `crates/tickora-render` | No sight through a wall or behind a half-height block when crouched; fixed muffling; prompts not through walls |
+| 28 | after 21, 24 | `character/riding.rs`, `character/pushing.rs`: weight, push limit, lifts | The player stands on a crate for a minute and it moves less than 1 cm; tips it at the edge; climbs two crates to a ledge; rides a lift up and down; cannot push 200 kg |
+| 29 | after 23, 28 | `crates/tickora-physics/examples/cost.rs` and the measurement above; pile tests | **Stop or go.** Also: at rest no overlap above 1 cm, or 1.5 cm under a load ten times heavier; a brick at 30 m/s and a spinning plank never leave the room; 5 stacked boxes sleep within 3 s |
+| 30 | F, after 29 | `grab.rs`: hold, turn, scroll, throw, drag | A held box stops at a wall and never lifts the player; a 60 kg crate is dragged, not lifted |
+| 31 | F | `hinge.rs`, `slider.rs` | Latch, lock, blocked by a crate, contents of a drawer move with it, a valve of three turns stops at both ends |
+| 32 | F | `impact.rs`; second hearing function in `crates/tickora-core/src/noise.rs` | A bottle is heard where it lands; setting down is silent; the cans are the player's noise; a louder noise of its own does not hide the bottle |
+| 33 | F | `crates/tickora-play/src/nav.rs`; `tools/nav_build/` | Every node is reachable by a walker; equal routes on both systems |
+| 34 | after 33 | `crates/tickora-play/src/stalker.rs`, `place.rs` | Tile hashes of the mine and starter unchanged; the four modes on a small node map |
+| 35 | F | `save.rs`; `snapshot.rs` in `tickora-solver` | Saved in mid fall with a hinge turning, loaded, then 600 ticks with the same hash each tick |
+| 36 | after 25 to 35 | `crates/rooms`: climb areas, loose things, doors, drawer, valve, creature, detour muffling, scenarios, session | **Second playable.** A scenario distracts the creature with a throw and escapes; the creature opens a door; full time table within limits |
+| 37 | Felipe | He plays `rooms` and judges walking, holding, doors and the creature | His answers are written here. **Nothing below starts before this** |
+
+**Part three: after the review**
+
+| # | Run | Step and files | Done when |
+| --- | --- | --- | --- |
+| 38 | alone | `Shape::HeightField` in the level file; then the tapered capsule from Jolt: `geometry/tapered.rs` in the solver, `Shape::TaperedCapsule` | The player walks over a hill with a hole in it; Furthest point against a slow version; one end inside the other acts as a sphere; Jolt's notice added |
+| 39 | after 38 | Static compound from `compound/` | `test_compound.c`; worth doing only if a level has thousands of pieces |
+| 40 | last | The mine: stair in real height, things to carry, one real door. Its own short plan is written first, since it is more than one step | Every mine scenario passes or is replaced with a reason; frame time before and after; Felipe judges pictures |
+
+The level set shape comes only when a game needs hollow debris. No fixed-point version was found, so it needs its own design. The shapes for cloth and flesh wait until Tickora has either.
+
+**Places to stop:** after step 27 there are free-form rooms to walk, climb, look and listen in, with nothing loose and no creature. After step 36 there is a horror game.
 
 ## Risks
 
-- **Fine-tuning takes longer than building.** Doors and grabbing took Frictional careful tuning [19]. Numbers live in one tuning struct per game, and Felipe has to try steps 5, 9 and 11 in the window.
-- **Boxes catch on level seams.** The usual trouble with triangle floors; seams are marked at step 3 and step 8 tests a slide over them.
-- **A player can block the way out.** Rule for levels: nothing needed to finish may be blocked by loose objects, and key objects that are `lost` return to their start.
-- **Boxes sink or slip through each other.** The prototype and a finished engine both do it in heavy piles. Steps 7 and 8 limit it, and missing those limits counts at the go or no-go like missing the cost.
-- **It is too slow.** Step 8 measures it before anything depends on it; the way back is above.
+| Risk | What we do |
+| --- | --- |
+| Retyped code compiles and is wrong | `ported/` lists every function; stored results; first check after step 18 |
+| A scene hash is wrong and cannot be traced | Scenes in small steps; then ask to run the C once |
+| Imports in steps 5 and 6 are too large for one agent | Hand over at a module border with the crate compiling; joint kinds one by one |
+| 128-bit division is slow on Windows | Step 2 measures it before anything depends on it |
+| The float code follows a newer Box3D than `fixed3d` in places | List the differences before each module starts; the C decides |
+| The hanging capsule feels like floating, or the eye bobs on stairs | Spring numbers are tuning; Felipe walks step 25 early |
+| Boxes jolt at mesh seams | Marked edges, step 19; the newest `box3d-rust` has more work on it, to take later |
+| The player blocks the way out with loose things | Rule for levels: nothing needed to finish may be blocked by them, and key objects that are lost return to their start |
+| Doors and grabbing need long tuning, as they did for Frictional [19] | All numbers in one struct per game; Felipe tries steps 36 and 37 |
+
+**What would overturn the plan:**
+
+- Too many rewritten functions at the first check: port `fixed3d` from the C.
+- Stop at step 29: `box3d-rust` or `rapier3d` in floats behind the same `tickora-physics` names. That needs an ADR from Felipe, because ADR 0001 forbids floats in hashed state.
+- Crates that shake or trap the player at step 28: the dynamic mover, with the mover and pogo joints of `fixed3d`.
 
 ## Sources
 
-1. HPL3 Artist's Guide: https://oldwiki.frictionalgames.com/hpl3/game/guides/artists_guide
-2. HPL3 static objects: https://oldwiki.frictionalgames.com/hpl3/engine/static_objects
-3. HPL2 character body: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/physics/CharacterBody.cpp
-4. HPL2 normal movement: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxMoveState_Normal.cpp
-5. HPL3 areas: https://oldwiki.frictionalgames.com/hpl3/game/areas
-6. HPL2 grab: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxPlayerState_InteractGrab.cpp
-7. HPL2 entity types: https://wiki.frictionalgames.com/page/HPL2/TDD/Entity_Types
-8. HPL2 push: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxPlayerState_InteractPush.cpp
-9. HPL2 rotating things: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxPlayerState_InteractRotateBase.cpp
-10. HPL2 swing door: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxProp_SwingDoor.cpp
-11. HPL3 prop types: https://oldwiki.frictionalgames.com/hpl3/game/prop_types
-12. HPL2 surfaces and impact limit: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/physics/SurfaceData.cpp and `Physics.cpp` beside it
-13. HPL2 grunt: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/amnesia/src/game/LuxEnemy_Grunt.cpp
-14. HPL2 node generator: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/ai/AINodeGenerator.cpp
-15. HPL3 path nodes: https://wiki.frictionalgames.com/page/HPL3/Areas/PathNode_Area and https://wiki.frictionalgames.com/page/HPL3/Amnesia:_Rebirth/Tutorials/Ghouls
-16. Empty bottle, fan wiki: https://amnesia.fandom.com/wiki/Empty_bottle
-17. Breaking doors in the Bunker: https://primagames.com/tips/how-to-break-open-wooden-doors-and-padlocks-in-amnesia-the-bunker
-18. The Bunker's controls: https://www.gamepressure.com/amnesia-the-bunker/controls/zb10cb5
-19. Frictional on physics in Penumbra: https://frictionalgames.com/?p=336
-20. box3d-rust: https://github.com/larsbrubaker/box3d-rust
-21. Rapier, determinism: https://www.rapier.rs/docs/user_guides/rust/determinism
-22. Erin Catto, Determinism: https://box2d.org/posts/2024/08/determinism/
-23. fixed3d: https://github.com/mas-bandwidth/fixed3d
-24. Erin Catto, Solver2D: https://box2d.org/posts/2024/02/solver2d/
-25. PassMark: https://www.cpubenchmark.net/compare/2565vs3001/Intel-i7-6700K-vs-AMD-Ryzen-5-1500X and https://www.cpubenchmark.net/compare/2794vs4807/Intel-i7-6900K-vs-AMD-Ryzen-5-5500
-26. alice-physics: https://crates.io/crates/alice-physics
-27. HPL2 blocked sounds: https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/HPL2/core/sources/sound/SoundEntity.cpp
+- 1. HPL3 Artist's Guide: https://oldwiki.frictionalgames.com/hpl3/game/guides/artists_guide
+- 2. HPL3 static objects: https://oldwiki.frictionalgames.com/hpl3/engine/static_objects
+- 5. HPL3 areas: https://oldwiki.frictionalgames.com/hpl3/game/areas
+- 7. HPL2 entity types: https://wiki.frictionalgames.com/page/HPL2/TDD/Entity_Types
+- 11. HPL3 prop types: https://oldwiki.frictionalgames.com/hpl3/game/prop_types
+- 15. HPL3 path nodes: https://wiki.frictionalgames.com/page/HPL3/Areas/PathNode_Area and https://wiki.frictionalgames.com/page/HPL3/Amnesia:_Rebirth/Tutorials/Ghouls
+- 16. Empty bottle, fan wiki: https://amnesia.fandom.com/wiki/Empty_bottle
+- 17. Breaking doors in the Bunker: https://primagames.com/tips/how-to-break-open-wooden-doors-and-padlocks-in-amnesia-the-bunker
+- 18. The Bunker's controls: https://www.gamepressure.com/amnesia-the-bunker/controls/zb10cb5
+- 19. Frictional on physics in Penumbra: https://frictionalgames.com/?p=336
+- 21. PassMark: https://www.cpubenchmark.net/compare/2565vs3001/Intel-i7-6700K-vs-AMD-Ryzen-5-1500X and https://www.cpubenchmark.net/compare/2794vs4807/Intel-i7-6900K-vs-AMD-Ryzen-5-5500
+- HPL2 code, all under https://github.com/FrictionalGames/AmnesiaTheDarkDescent/blob/master/ : 3 character body: `HPL2/core/sources/physics/CharacterBody.cpp`; 4 normal movement: `amnesia/src/game/LuxMoveState_Normal.cpp`; 6 grab: `amnesia/src/game/LuxPlayerState_InteractGrab.cpp`; 8 push: `amnesia/src/game/LuxPlayerState_InteractPush.cpp`; 9 rotating things: `amnesia/src/game/LuxPlayerState_InteractRotateBase.cpp`; 10 swing door: `amnesia/src/game/LuxProp_SwingDoor.cpp`; 12 surfaces and impact limit: `HPL2/core/sources/physics/SurfaceData.cpp and Physics.cpp`; 13 grunt: `amnesia/src/game/LuxEnemy_Grunt.cpp`; 14 node generator: `HPL2/core/sources/ai/AINodeGenerator.cpp`; 20 blocked sounds: `HPL2/core/sources/sound/SoundEntity.cpp`

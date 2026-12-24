@@ -9,7 +9,7 @@ Many UE pages found are for Unreal 5. The table marks these "(UE5 page)".
 ## Summary
 
 - In Tickora an agent can see, hear and test a game, but it cannot place anything through a tool. The 12 MCP tools step, query, screenshot, listen and run scenarios (`crates/tickora-mcp/src/tools.rs:47-145`); none edits a level.
-- A level is split over a text map, spec files and Rust code. In both the mine and the starter game, lights are placed in Rust.
+- A level is split over a text map, spec files and Rust code. In both the mine and the starter game a mark in the text map says which tile has a lamp; its height, colour and strength are set in Rust.
 - Frictional's editors are mostly forms over plain settings: a piece and its position, a material type and its values, an emitter and its numbers. An agent can write those as text, so the file format and the checks matter more than the windows.
 - The renderer lacks four things that most content needs: transparency, glow, decals and particles.
 
@@ -19,7 +19,7 @@ Many UE pages found are for Unreal 5. The table marks these "(UE5 page)".
 
 | Item | UE4 | HPL tools | Tickora today | Gap | Size | Reuse | Needed for an agent-made horror game |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Level file | Actors placed in a level | The Level Editor makes the map: static pieces, entities, lights, areas, decals, fog, sounds [1] | Split: a tile map read by `crates/tickora-play/src/grid.rs`; `layout.csv` rows read by `crates/tickora-assets/src/layout.rs` (position, yaw, one scale, no pitch or roll); lights and rules in Rust (`templates/starter/src/look.rs:274-323`) | No single file holds pieces, lights, areas, sounds and spawn points | L | Write our own small text format. Godot's `.tscn` [2] is the model for a readable one | Yes. It is what every other item here writes to |
+| Level file | Actors placed in a level | The Level Editor makes the map: static pieces, entities, lights, areas, decals, fog, sounds [1] | Split: a tile map read by `crates/tickora-play/src/grid.rs`; `layout.csv` rows read by `crates/tickora-assets/src/layout.rs` (position, yaw, one scale, no pitch or roll); lamp tiles are marks in the map, but lamp settings and rules are Rust (`templates/starter/src/look.rs:274-323`) | No single file holds pieces, lights, areas, sounds and spawn points. The physics design (`docs/design/physics.md`, not built) already plans a collision source file per level and its path nodes; the two must be designed as one | L | Write our own small text format. Godot's `.tscn` [2] is the model for a readable one | Yes. It is what every other item here writes to |
 | Editing tools for the agent | Epic's experimental MCP plugin spawns and edits actors (UE5 page) [3] | Not searched | Missing. The agent edits files and restarts the server (`templates/starter/AGENTS.md`) | No place, move, delete, list or undo | M | Write our own on the existing MCP server | Yes. This is the agent's level editor |
 | Editor window for people | Full editor with viewports [4] | Four viewports: front, right, top, perspective. Wireframe or shaded, Maya or fly camera, clip planes, undo [1] | Missing. PRD section 4 makes a visual editor a non-goal for v1 | No way for a person to move a thing by hand | L | Blender [5] or TrenchBroom [6] as the window; `egui` and `transform-gizmo` [7] if we build one | No for the agent. Useful for Felipe's corrections |
 | Views and view modes | Not checked on a UE page | As above | Works: `perspective` and `top`; lit, unlit, wireframe (`crates/tickora-render/src/scene.rs:12`). `front` and `side` are reserved. `top` draws nothing in the mine (`docs/screenshots.md`) | No plan view of a 3D level, no names or grid over the picture | S | Write our own on the current camera | Yes. A plan with labels shows an agent what a first-person shot hides |
@@ -58,7 +58,7 @@ Many UE pages found are for Unreal 5. The table marks these "(UE5 page)".
 
 | Item | UE4 | HPL tools | Tickora today | Gap | Size | Reuse | Needed for an agent-made horror game |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Post-process | Depth of field, bloom, exposure, vignette, grain, colour grading with lookup tables, motion blur, screen materials (UE5 page) [27] | Tone mapping, bloom, grain, colour grading, distortion, FXAA, SSAO (`bunker-look.md`) | Bloom, grain, vignette, saturation (`crates/tickora-render/src/atmosphere.rs:253`), fixed exposure | No colour grading table, anti-aliasing, SSAO (designed, not built) or fear effects such as image trail and lens distortion | M | Colour tables: read `.cube` files, write our own. SSAO: `docs/design/phase-8-ssao.md` | Yes: grading, SSAO, and one or two fear effects |
+| Post-process | Depth of field, bloom, exposure, vignette, grain, colour grading with lookup tables, motion blur, screen materials (UE5 page) [27] | Tone mapping, bloom, grain, colour grading, distortion, FXAA, SSAO (`bunker-look.md`) | Bloom, grain, vignette, saturation (`crates/tickora-render/src/atmosphere.rs:253`), fixed exposure | No colour grading table, anti-aliasing or fear effects such as image trail and lens distortion. SSAO is in progress on the branch `overnight/ssao` | M | Colour tables: read `.cube` files, write our own. SSAO: `docs/design/phase-8-ssao.md` | Yes: grading, SSAO, and one or two fear effects |
 | Areas that change the look | Volumes with priority and blend distance [28] | Exposure areas and fog areas placed in the level [1] [29] | Exposure areas (`crates/tickora-core/src/area.rs`) and fog areas (`atmosphere.rs:59`) are built, and no game uses them | Not placeable from a file; only exposure and fog | S | Ours | Yes. Leaving a lit room for the dark is the core moment |
 | Decals | A box that projects a material, with a sort order [30] | A box that builds a thin mesh on the surfaces inside it; sets which surface kinds it hits, offset, size, colour, random sub-picture and triangle limit [31] | Missing | No blood, damp, cracks, writing or arrows except as part of a mesh | M | Write our own. Bevy's forward decal [32] is a Rust reading example. Needs blending first | Yes. Clues and dirt, and it hides repeated pieces |
 | Particles | Niagara and Cascade: systems made of emitters and modules, on CPU or GPU [33] | An editor of plain numbers: rate, life, start box or sphere, velocity, gravity, size and colour fade, spin, collision [34] | Missing. Smoke is fog only | No dust, sparks, steam, drips or flies | M | See "Particles" below | Yes. Dust in the torch beam is a Bunker staple (`bunker-comparison.md`) |
@@ -82,7 +82,7 @@ Many UE pages found are for Unreal 5. The table marks these "(UE5 page)".
 - `bevy_hanabi`: runs on the GPU and works only inside Bevy [43].
 - Our own: HPL's list of settings [34] fits in a small file and can run on the CPU.
 
-**Decals.** HPL's way makes a decal once and then draws it like any mesh, which suits marks that never move. It needs a triangle clipper and a small depth offset. The Unreal way projects each frame and also covers moving things, but needs the depth picture that the SSAO design would add.
+**Decals.** HPL's way makes a decal once and then draws it like any mesh, which suits marks that never move. It needs a triangle clipper and a small depth offset. The Unreal way projects each frame and also covers moving things, but needs the depth picture that the SSAO branch adds.
 
 **Budget.** Frictional's SOMA guide aims at about 400 draw calls and 1 million triangles a frame at 1080p [24]. Tickora should measure its own numbers. No GTX 1080 has run it yet (`road-to-1.0.md`), so no cost is given for anything above.
 
@@ -139,7 +139,7 @@ Snapping to surfaces needs rays, which arrive with physics (`docs/design/physics
 - **A. Leave both out until a game needs a large outdoor area, and build only instancing (recommended).** Indoor horror does not use them.
 - B. A height map ground after physics, which plans a height field collider anyway (`physics-shapes.md`).
 
-`notify`, `intel_tex_2`, `egui` and `transform-gizmo` would each be a new dependency and need Felipe's approval.
+`notify`, `intel_tex_2`, `egui` and `transform-gizmo` would each be a new dependency and need Felipe's approval. Tickora builds with Rust 1.88. The latest `notify` (9.0.1) asks for 1.91, `egui` (0.38.1) for 1.95 and `transform-gizmo` (0.11.0) for 1.96, so taking those versions raises Tickora's minimum too.
 
 ## Not verified
 

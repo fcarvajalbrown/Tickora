@@ -262,6 +262,7 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 
 - **Start from `box3d-rust` 0.4.1 and take the maths, contact solver and wide-number routines from `fixed3d`.** The options were `box3d-rust` alone, `fixed3d` from C, or this mix. Why: `docs/research/physics-solver.md`, last section. Reverse: port `fixed3d` from C, step by step.
 - **The solver works in metres inside and the game stays in centimetres.** Why: `fixed3d`'s stored results use metres, and hard hits in centimetres pass its overflow guard. Cost: positions round to 0.0015 cm. Reverse: the two conversion functions at the solver's edge.
+- **The player and creatures use Box3D's geometric mover, a capsule outside the solver, plus our own weight, push limit, slope and lift rules.** Why: it is closest to HPL2 and a loose crate cannot throw the player. Reverse: port the dynamic mover sample instead.
 
 ## Brand kit and README
 
