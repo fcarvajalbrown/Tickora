@@ -8,7 +8,7 @@ Felipe's order before leaving: "develop both game ideas the procedural chiflon v
 
 Next step: `work/trees/merge` (`overnight/merge`) holds dressing, events and package. When Hitman is closed (a background task reports it): run all tests, re-record the four or five mine goldens on Windows and Linux, look at each, then fast-forward `overnight/playable-mine`, push, `tools/build/main-when-green.sh`. The README of the brand branch is not in it.
 
-Running: workflow `wc6xqo4zq` (wf_cf188fb0-bda) builds the mine pitch in `work/trees/pitch-mine` (design, build, art, critic, fix, critic, fix). The same script runs for the lighthouse in `work/trees/pitch-lighthouse`. Both idea documents are written and audited. Agent a03c111d170a1c3cc designs the editor in `work/trees/editor-design`. `docs/research/five-dollar-game.md` and `chiflon-game-idea.md` are written; the second has 11 questions for Felipe.
+Running: workflow `wc6xqo4zq` (wf_cf188fb0-bda) builds the mine pitch in `work/trees/pitch-mine` (design, build, art, critic, fix, critic, fix). The same script runs for the lighthouse in `work/trees/pitch-lighthouse`. Both idea documents are written and audited. Workflow `wc89xwtm6` (wf_f8e224e9-481) builds editor steps 1 to 5 in `work/trees/editor` (`overnight/editor`, based on `overnight/merge`); its open choices are in that branch's `notes/overnight-decisions.md`. An agent drafts the order of work in `docs/research/roadmap-draft.md`. `docs/research/five-dollar-game.md` and `chiflon-game-idea.md` are written; the second has 11 questions for Felipe.
 
 Task `bo9tf61mg` runs `tools/game_mode/game_mode.ps1`; see "While Felipe plays" in `CLAUDE.md`.
 
