@@ -1,0 +1,9 @@
+[package]
+name = "console-relay"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
