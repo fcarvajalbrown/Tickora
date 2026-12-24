@@ -1,15 +1,20 @@
 use std::panic::{self, AssertUnwindSafe, PanicHookInfo};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use tickora_render::AdapterChoice;
 use winit::event_loop::EventLoop;
 
 use crate::game::{Game, Place};
+use crate::leash::Leash;
 use crate::options::{self, Offers, Options};
+use crate::pacing::TICK_RATE;
 use crate::session::{self, Summary};
 use crate::{data, measure, report, starts, window};
+
+const TICK: Duration = Duration::from_nanos(1_000_000_000 / TICK_RATE as u64);
 
 const DONE: u8 = 0;
 const FAILED: u8 = 1;
@@ -85,23 +90,33 @@ fn session_file<G: Game>(path: &Path, folder: &Path) -> PathBuf {
 }
 
 fn play_and_report<G: Game>(mut options: Options) -> u8 {
-    let folder = options.data.get_or_insert_with(|| data::folder(G::NAME));
-    let log = report::open(folder);
+    if !options.headless {
+        options.data.get_or_insert_with(|| data::folder(G::NAME));
+    }
+    let log = options.data.as_deref().and_then(report::open);
     report::note(format!(
         "{} on Tickora {}",
         G::NAME,
         env!("CARGO_PKG_VERSION")
     ));
     let print = panic::take_hook();
+    let place = Arc::new(Mutex::new(String::new()));
+    let seen = place.clone();
     panic::set_hook(Box::new(move |info: &PanicHookInfo| {
         report::note(info);
+        if let Some(at) = info.location() {
+            *seen.lock().unwrap_or_else(PoisonError::into_inner) = format!(" ({at})");
+        }
         print(info);
     }));
     let played = panic::catch_unwind(AssertUnwindSafe(|| play::<G>(options)));
     let error = match played {
         Ok(Ok(())) => return DONE,
         Ok(Err(error)) => error,
-        Err(panic) => format!("The game had to stop.\nDetails: {}", said(&*panic)),
+        Err(panic) => {
+            let place = place.lock().unwrap_or_else(PoisonError::into_inner);
+            format!("The game had to stop.\nDetails: {}{place}", said(&*panic))
+        }
     };
     report::failed(G::TITLE, &error, log.as_deref());
     FAILED
@@ -124,19 +139,49 @@ fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<String, 
 }
 
 fn play<G: Game>(options: Options) -> Result<(), String> {
+    let leash = if options.until_input_ends {
+        Leash::on_the_input()
+    } else {
+        Leash::default()
+    };
+    if let Some(ticks) = options.ticks {
+        let summary = play_unseen::<G>(&options, ticks, &leash)?;
+        report::answer(G::TITLE, &summary.to_text());
+        return Ok(());
+    }
     let clock = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
     let seed = options.seed.unwrap_or(clock.as_nanos() as u64);
     let folder = options.data.clone().unwrap_or_default();
-    let path = session::new_path(&folder.join(G::SESSIONS), clock.as_secs());
+    let path = options
+        .record
+        .clone()
+        .unwrap_or_else(|| session::new_path(&folder.join(G::SESSIONS), clock.as_secs()));
     let event_loop = EventLoop::new().map_err(report::no_desktop)?;
-    let mut app = window::App::<G>::new(options, seed, path)?;
+    let mut app = window::App::<G>::new(options, seed, path, leash)?;
     let ran = event_loop.run_app(&mut app);
     let error = app.error.take();
     drop(app);
     ran.map_err(|e| format!("the window system failed: {e}"))?;
     error.map_or(Ok(()), Err)
+}
+
+fn play_unseen<G: Game>(options: &Options, ticks: u64, leash: &Leash) -> Result<Summary, String> {
+    let mut game: G = starts::open(options.seed.unwrap_or(1), options)?;
+    game.stage_mut().never_pause();
+    if let Some(path) = &options.record {
+        game.stage_mut().record_to(path.clone());
+    }
+    for _ in 0..ticks {
+        if leash.is_let_go() {
+            break;
+        }
+        game.elapsed(TICK);
+        game.tick();
+        game.stage_mut().save_if_due(Instant::now());
+    }
+    Ok(game.stage().summary())
 }
 
 fn replay<G: Game>(path: &Path, project: Option<&Path>) -> Result<(u8, String), (u8, String)> {
@@ -185,6 +230,43 @@ mod tests {
         assert_eq!(said(&"plain"), "plain");
         assert_eq!(said(&format!("made {}", 1)), "made 1");
         assert_eq!(said(&7), "");
+    }
+
+    #[test]
+    fn a_game_played_unseen_saves_what_a_replay_gives_again() {
+        let folder = std::env::temp_dir().join(format!("tickora-unseen-{}", std::process::id()));
+        let path = folder.join("1.tkil");
+        CELLAR.set("####".to_string());
+        let words = [
+            "--headless",
+            "--ticks",
+            "30",
+            "--start",
+            "cellar",
+            "--record",
+        ];
+        let words = words.map(str::to_string);
+        let named = path.to_string_lossy().into_owned();
+        assert_eq!(run_from::<Toy>(words.into_iter().chain([named])), DONE);
+        let (_, saved) = session::load::<crate::toy::Push>(&path).unwrap();
+        let level = starts::fingerprint::<Toy>(Place::named("cellar"));
+        assert_eq!((saved.ticks, saved.seed, saved.level), (30, 1, level));
+        assert_eq!(saved.start.as_deref(), Some("cellar"));
+        let (code, text) = replay::<Toy>(&path, None).unwrap();
+        assert_eq!(code, DONE, "{text}");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_game_played_unseen_ends_when_its_leash_is_let_go() {
+        let ends = |leash: &Leash| {
+            let options = Options::default();
+            play_unseen::<Toy>(&options, 9, leash).unwrap().ticks
+        };
+        let leash = Leash::default();
+        assert_eq!(ends(&leash), 9);
+        leash.let_go();
+        assert_eq!(ends(&leash), 0);
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use crate::game::Place;
+use crate::session::MAX_REPLAY_TICKS;
 
 pub const DEFAULT_WINDOW: (u32, u32) = (1280, 720);
 
@@ -18,7 +19,12 @@ const REST_HELP: &str =
   --windowed-size WxH      window of this size, not fullscreen (default 1280x720)
   --mute                   start silent; with --measure, open no audio at all
   --measure SECONDS        run without vsync, print frame times and exit
-  --headless               with --measure: draw offscreen, no window, no audio
+  --headless               no window, no audio: with --measure draw offscreen, with --ticks
+                           play without drawing
+  --ticks N                with --headless: play N ticks, 60 a second, with no keys and print
+                           the hashes
+  --record PATH            save the session to this .tkil file
+  --until-input-ends       end the game when its standard input is closed
   --replay PATH            replay a saved .tkil headless and compare hashes
   --data FOLDER            keep settings, sessions and the log in this folder
   --help                   this text";
@@ -51,6 +57,9 @@ pub struct Options {
     pub mute: bool,
     pub measure: Option<f64>,
     pub headless: bool,
+    pub ticks: Option<u64>,
+    pub record: Option<PathBuf>,
+    pub until_input_ends: bool,
     pub replay: Option<PathBuf>,
     pub data: Option<PathBuf>,
     pub help: bool,
@@ -84,14 +93,20 @@ pub fn parse(
             "--skip-menu" if offers.menu => options.skip_menu = true,
             "--replay" => options.replay = Some(PathBuf::from(value()?)),
             "--data" => options.data = Some(PathBuf::from(value()?)),
+            "--ticks" => options.ticks = Some(ticks(&value()?)?),
+            "--record" => options.record = Some(PathBuf::from(value()?)),
+            "--until-input-ends" => options.until_input_ends = true,
             "--mute" => options.mute = true,
             "--headless" => options.headless = true,
             "--help" => options.help = true,
             other => return Err(format!("unknown option {other:?}; see --help")),
         }
     }
-    if options.headless && options.measure.is_none() {
-        return Err("--headless only goes with --measure".to_string());
+    if options.headless && options.measure.is_some() == options.ticks.is_some() {
+        return Err("--headless goes with --measure or with --ticks".to_string());
+    }
+    if options.ticks.is_some() && !options.headless {
+        return Err("--ticks only goes with --headless".to_string());
     }
     Ok(options)
 }
@@ -105,7 +120,11 @@ impl Options {
     }
 
     pub fn opens_menu(&self) -> bool {
-        !self.skip_menu && self.seed.is_none() && self.start.is_none() && self.measure.is_none()
+        !self.skip_menu
+            && self.seed.is_none()
+            && self.start.is_none()
+            && self.measure.is_none()
+            && self.ticks.is_none()
     }
 
     pub fn window_size(&self) -> (u32, u32) {
@@ -118,6 +137,13 @@ fn positive(name: &str, text: &str) -> Result<f64, String> {
         .ok()
         .filter(|value| value.is_finite() && *value > 0.0 && *value <= 86_400.0)
         .ok_or_else(|| format!("{name} must be a number above 0, got {text:?}"))
+}
+
+fn ticks(text: &str) -> Result<u64, String> {
+    text.parse()
+        .ok()
+        .filter(|ticks| (1..=MAX_REPLAY_TICKS).contains(ticks))
+        .ok_or_else(|| format!("--ticks must be from 1 to {MAX_REPLAY_TICKS}, got {text:?}"))
 }
 
 fn size(text: &str) -> Result<(u32, u32), String> {
@@ -148,7 +174,7 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --data b --skip-menu --help",
+            "--seed 4 --start cellar --project house --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --record c.tkil --until-input-ends --replay a.tkil --data b --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
@@ -163,6 +189,9 @@ mod tests {
                 mute: true,
                 measure: Some(10.0),
                 headless: true,
+                ticks: None,
+                record: Some(PathBuf::from("c.tkil")),
+                until_input_ends: true,
                 replay: Some(PathBuf::from("a.tkil")),
                 data: Some(PathBuf::from("b")),
                 help: true,
@@ -180,6 +209,7 @@ mod tests {
             "--skip-menu",
             "--measure 2",
             "--measure 2 --headless",
+            "--ticks 2 --headless",
         ] {
             assert!(!run(line).unwrap().opens_menu(), "{line}");
         }
@@ -224,6 +254,11 @@ mod tests {
             "--seed -1",
             "--measure 0",
             "--headless",
+            "--ticks 5",
+            "--headless --ticks 0",
+            "--headless --ticks 5184001",
+            "--headless --ticks 5 --measure 5",
+            "--record",
             "--sensitivity nan",
             "--data",
             "--windowed-size 800",

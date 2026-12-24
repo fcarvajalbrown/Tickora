@@ -217,7 +217,10 @@ The same keys and frame times give the same hashes in a window and here.
 | `--windowed-size WxH` | Size of the window |
 | `--mute` | Start silent, whatever `preferences` says, until the volume it gives changes |
 | `--measure SECONDS` | Run without vsync, print frame times and exit |
-| `--headless` | With `--measure`: draw offscreen, with no window and no sound |
+| `--headless` | No window and no sound: with `--measure` draw offscreen, with `--ticks` play without drawing |
+| `--ticks N` | With `--headless`: play N ticks, 60 a second, with no keys, and print the seed, ticks and hashes. Nothing is saved without `--record` |
+| `--record PATH` | Save the session to this `.tkil` file, not among the others |
+| `--until-input-ends` | End the game and save it when its standard input is closed. The editor starts a game this way, so the game never outlives it. A game that has not ended 5 seconds later is ended by force |
 | `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read. A name alone is looked for among the saved sessions |
 | `--data FOLDER` | Keep settings, sessions and the log in this folder |
 
