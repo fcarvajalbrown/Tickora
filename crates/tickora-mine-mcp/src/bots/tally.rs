@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use tickora_core::noise::Noise;
 use tickora_mine::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
-    Grid, LAMP_LOUDNESS, LUMP_LOUDNESS, Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS,
-    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile, WALK_LOUDNESS,
-    WALL_LOUDNESS, WIND_LOUDNESS, monster,
+    Grid, LAMP_LOUDNESS, LUMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS,
+    POUR_LOUDNESS, PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, STRIKE_LOUDNESS, Tile,
+    WALK_LOUDNESS, WALL_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
 use tickora_mine::grid::{BROKEN_WALL, LIFT, PICKAXE, WEAK_WALL};
@@ -13,6 +13,35 @@ use tickora_mine::grid::{BROKEN_WALL, LIFT, PICKAXE, WEAK_WALL};
 use super::{Tool, ground};
 
 const CHECK_EVERY_TICKS: u64 = 60;
+const MOMENT_TICKS: u64 = 600;
+const CLOSER_CM: f64 = 300.0;
+
+pub(super) struct Moment {
+    all: &'static str,
+    shaken_off: &'static str,
+    caught: &'static str,
+    came_closer: &'static str,
+}
+
+pub(super) const THROW: Moment = Moment {
+    all: "moments to throw",
+    shaken_off: "moments to throw, not hunted 10 s later",
+    caught: "moments to throw, caught within 10 s",
+    came_closer: "moments to throw, it came 3 m closer",
+};
+pub(super) const KNOCK: Moment = Moment {
+    all: "moments to knock a prop out",
+    shaken_off: "moments to knock a prop out, not hunted 10 s later",
+    caught: "moments to knock a prop out, caught within 10 s",
+    came_closer: "moments to knock a prop out, it came 3 m closer",
+};
+
+struct Watch {
+    moment: &'static Moment,
+    until: u64,
+    apart_cm: f64,
+    nearest_cm: f64,
+}
 
 #[derive(Default)]
 pub(super) struct Tally {
@@ -33,11 +62,53 @@ pub(super) struct Tally {
     lumps: u32,
     propped: Option<usize>,
     last_progress: u64,
+    watches: Vec<Watch>,
 }
 
 impl Tally {
     pub fn add(&mut self, name: &'static str, by: i64) {
         *self.counts.entry(name).or_default() += by;
+    }
+
+    pub fn mark(&mut self, name: &'static str) {
+        self.counts.insert(name, 1);
+    }
+
+    pub fn has(&self, name: &str) -> bool {
+        self.counts.contains_key(name)
+    }
+
+    pub fn watch(&mut self, moment: &'static Moment, tick: u64, apart_cm: f64) {
+        if self.watches.iter().any(|w| w.moment.all == moment.all) {
+            return;
+        }
+        self.add(moment.all, 1);
+        self.watches.push(Watch {
+            moment,
+            until: tick + MOMENT_TICKS,
+            apart_cm,
+            nearest_cm: apart_cm,
+        });
+    }
+
+    pub fn follow_the_watches(&mut self, tick: u64, mine: &Mine, apart_cm: f64) {
+        let outcome = mine.outcome();
+        let hunted = mine.get::<Monster>(mine.monster()).mode == Mode::Hunt;
+        for mut watch in std::mem::take(&mut self.watches) {
+            watch.nearest_cm = watch.nearest_cm.min(apart_cm);
+            if outcome == Outcome::Playing && tick < watch.until {
+                self.watches.push(watch);
+                continue;
+            }
+            let moment = watch.moment;
+            if outcome == Outcome::Caught {
+                self.add(moment.caught, 1);
+            } else if outcome == Outcome::Escaped || !hunted {
+                self.add(moment.shaken_off, 1);
+            }
+            let closer = watch.apart_cm - watch.nearest_cm >= CLOSER_CM;
+            self.add(moment.came_closer, i64::from(closer));
+        }
     }
 
     pub fn note(&mut self, tick: u64, mine: &Mine, forbidden: &BTreeSet<Tool>) {
@@ -76,10 +147,16 @@ impl Tally {
                 Mode::Investigate => {
                     self.add("times it came to look", 1);
                     self.lure = loudest.map(|noise| name_of(&noise));
+                    if let Some(came) = self.lure.and_then(came_for) {
+                        self.add(came, 1);
+                    }
                 }
                 Mode::Hunt => {
                     self.add("hunts", 1);
                     self.hunt_from = self.lure.filter(|_| self.before != Mode::Patrol);
+                    if let Some(hunt) = self.hunt_from.and_then(hunt_after) {
+                        self.add(hunt, 1);
+                    }
                 }
                 Mode::Patrol => self.lure = None,
                 Mode::Search => {}
@@ -189,6 +266,24 @@ fn name_of(noise: &Noise) -> &'static str {
     .into_iter()
     .find(|(loudness, _)| *loudness == noise.loudness)
     .map_or("another noise", |(_, name)| name)
+}
+
+fn came_for(lure: &str) -> Option<&'static str> {
+    match lure {
+        "the pickaxe" | "a wall breaking" => Some("came to look at the digging"),
+        "a prop" | "a roof fall" => Some("came to look at a prop or a fall"),
+        "a thrown lump" => Some("came to look at a lump"),
+        _ => None,
+    }
+}
+
+fn hunt_after(lure: &str) -> Option<&'static str> {
+    match lure {
+        "the pickaxe" | "a wall breaking" => Some("hunts that the digging began"),
+        "a prop" | "a roof fall" => Some("hunts that a prop or a fall began"),
+        "a thrown lump" => Some("hunts that a lump began"),
+        _ => None,
+    }
 }
 
 fn lift_in_reach(mine: &Mine) -> bool {

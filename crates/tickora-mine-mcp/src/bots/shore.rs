@@ -3,6 +3,7 @@ use tickora_mine::grid::FALLEN_ROOF;
 use tickora_mine::power::Action;
 use tickora_mine::{Grid, Mode, Tile};
 
+use super::tally::KNOCK;
 use super::{Bot, Nerve, Tool, landing};
 
 const WORTH_DROPPING_TILES: u32 = 6;
@@ -21,7 +22,7 @@ impl Bot {
             return;
         };
         let hunter = self.threat().filter(|threat| threat.mode == Mode::Hunt);
-        let Some(hunter) = hunter.filter(|_| self.may_prop() && self.tile() != roof) else {
+        let Some(hunter) = hunter.filter(|_| self.tile() != roof) else {
             return;
         };
         let before = self.gap(self.tile());
@@ -37,7 +38,17 @@ impl Bot {
         let still_near = way(&fallen).is_some_and(|steps| {
             way(self.grid()).is_some_and(|now| steps <= now + LONGER_WAY_TILES)
         });
-        if still_near && after >= before.saturating_add(WORTH_DROPPING_TILES) {
+        let worth_it = still_near && after >= before.saturating_add(WORTH_DROPPING_TILES);
+        if worth_it {
+            self.watch(&KNOCK);
+        }
+        let knock = if self.may_ask(Tool::Props) {
+            self.ask(2) == 1
+        } else {
+            worth_it && self.may_prop() && !self.told_not_to(Tool::Props)
+        };
+        if knock {
+            self.tally.add("knocks tried", 1);
             self.use_it();
         }
     }
@@ -81,8 +92,42 @@ impl Bot {
         }
     }
 
+    pub(super) fn can_shore(&self) -> bool {
+        (self.mine().has_prop() || !self.loose_props().is_empty()) && !self.bare_roofs().is_empty()
+    }
+
+    pub(super) fn shore_on_trial(&mut self) -> bool {
+        if !self.may_ask(Tool::Props) || self.coming() || !self.can_shore() {
+            return false;
+        }
+        if self.ask(2) == 0 {
+            return false;
+        }
+        let until = self.tick() + PATIENCE_TICKS;
+        let trips = self.prop_trips;
+        while self.playing() && self.tick() < until && !self.cage_is_here() {
+            let before = self.tick();
+            if self.coming() {
+                self.hide();
+            } else if self.prop_trips > trips && !self.mine().has_prop() {
+                return true;
+            } else if let Some((_, tile)) = self.next_errand() {
+                self.run_the_errand(tile);
+            } else {
+                return true;
+            }
+            if self.tick() == before {
+                self.stand_by();
+            }
+        }
+        true
+    }
+
     pub(super) fn prop_a_roof_close_by(&mut self) -> bool {
-        let willing = self.may_prop() && self.nerve == Nerve::Careful && !self.coming();
+        let willing = self.may_prop()
+            && !self.told_not_to(Tool::Props)
+            && self.nerve == Nerve::Careful
+            && !self.coming();
         if !willing || self.prop_trips >= PROP_TRIPS && !self.mine().has_prop() {
             return false;
         }
@@ -107,6 +152,10 @@ impl Bot {
         if set && carried || take && !carried {
             self.use_it();
             self.prop_trips += u32::from(take);
+            self.tally.add("props handled", 1);
+            let failed = self.mine().has_prop() == carried;
+            self.tally
+                .add("props handled that failed", i64::from(failed));
         }
     }
 

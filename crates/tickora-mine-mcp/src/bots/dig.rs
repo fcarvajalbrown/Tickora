@@ -95,8 +95,59 @@ impl Bot {
             .min()
     }
 
+    fn nearest_walls(&self) -> Vec<Tile> {
+        let mut walls: Vec<(u32, Tile)> = self
+            .walls_known()
+            .into_iter()
+            .filter_map(|wall| Some((self.walk_to(self.beside(wall)?)?, wall)))
+            .collect();
+        walls.sort_unstable();
+        walls.into_iter().map(|(_, wall)| wall).collect()
+    }
+
+    pub(super) fn can_dig(&self) -> bool {
+        (self.mine().has_pickaxe() || self.pickaxe_known().is_some())
+            && !self.walls_known().is_empty()
+    }
+
+    pub(super) fn dig_on_trial(&mut self) -> bool {
+        if !self.may_ask(Tool::Pickaxe)
+            || self.coming()
+            || self.gap(self.tile()) <= START_DIGGING_TILES
+            || !self.can_dig()
+        {
+            return false;
+        }
+        let walls = self.nearest_walls();
+        let answer = self.ask(1 + walls.len().min(2));
+        let Some(wall) = answer.checked_sub(1).and_then(|index| walls.get(index)) else {
+            return false;
+        };
+        self.dig_out(*wall);
+        true
+    }
+
+    fn dig_out(&mut self, wall: Tile) {
+        let until = self.tick() + PATIENCE_TICKS;
+        while self.playing() && self.tick() < until && self.grid().is_weak_wall(wall) {
+            let before = self.tick();
+            if self.cage_is_here() {
+                return;
+            } else if self.coming() {
+                self.hide();
+            } else if let Some(tile) = self.pickaxe_known() {
+                self.take_the_pickaxe(tile);
+            } else {
+                self.dig(wall);
+            }
+            if self.tick() == before {
+                self.stand_by();
+            }
+        }
+    }
+
     pub(super) fn dig_if_shorter(&mut self, way: Way) -> bool {
-        let tired = self.dig_trips >= DIG_TRIPS;
+        let tired = self.dig_trips >= DIG_TRIPS || self.told_not_to(Tool::Pickaxe);
         if tired || !self.may_dig() || self.coming() || self.gap(self.tile()) <= START_DIGGING_TILES
         {
             return false;
@@ -171,6 +222,8 @@ impl Bot {
             return;
         }
         self.halt();
+        let begun = self.mine().prompt() == Some(Action::Dig(wall).prompt());
+        self.tally.add("digs begun", i64::from(begun));
         self.press(Command::Hold(true));
         while self.playing()
             && self.mine().prompt() == Some(Action::Dig(wall).prompt())
@@ -180,6 +233,11 @@ impl Bot {
             self.wait(DIG_LOOK_TICKS);
         }
         self.press(Command::Hold(false));
+        if begun && self.grid().is_weak_wall(wall) {
+            let left = !self.playing() || self.hunted() || self.gap(place) <= DOWN_TOOLS_TILES;
+            self.tally.add("digs left for the monster", i64::from(left));
+            self.tally.add("digs that failed", i64::from(!left));
+        }
         if self.playing() && self.coming() {
             self.hide();
         }

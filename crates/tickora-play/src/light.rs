@@ -8,8 +8,8 @@ use crate::mover::distance;
 
 pub fn is_lit(grid: &Grid, lamp_mark: &str, reach_cm: i32, at: &Location) -> bool {
     let reach = Fx::from_int(reach_cm);
-    grid.tiles()
-        .filter(|tile| grid.has_mark(*tile, lamp_mark))
+    grid.marked(lamp_mark)
+        .into_iter()
         .map(|tile| grid.centre(tile))
         .any(|lamp| distance(*at, lamp) <= reach && grid.line_clear(at, &lamp))
 }

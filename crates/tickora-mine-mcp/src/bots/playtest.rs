@@ -1,12 +1,18 @@
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
+
 use tickora_mine::{Mode, Outcome};
 use tickora_playtest::{Job, Record};
 
+use super::trial::{self, Futures};
 use super::{Bot, Kit, Persona, ROSTER, Tool, mode};
 
 const ALL_TOOLS: &str = "all";
 const FORBIDDEN: &str = "no-";
 const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
+const SAMPLE_THREADS: usize = 6;
 
 pub fn kit_of(variant: &str) -> Result<Kit, String> {
     let mut kit = Kit::default();
@@ -40,21 +46,24 @@ pub fn kit_of(variant: &str) -> Result<Kit, String> {
     Ok(kit)
 }
 
-fn sent_in(job: &Job) -> (Persona, Bot) {
+fn sent_in(job: &Job) -> (Persona, Bot, Futures) {
     let persona = Persona::named(&job.bot).expect("the bot is on the roster");
     let kit = kit_of(&job.variant).expect("the variant was checked");
-    let bot = persona.sent_in(job.seed, kit);
-    (persona, bot)
+    let (trial, futures) = trial::weigh_both(&persona, job.seed, &kit);
+    let mut bot = persona.sent_in(job.seed, kit);
+    bot.trial = trial;
+    (persona, bot, futures)
 }
 
 pub fn play(job: &Job) -> Record {
-    let (persona, mut bot) = sent_in(job);
+    let (persona, mut bot, futures) = sent_in(job);
     persona.play(&mut bot);
+    futures.write_to(&mut bot.tally);
     record(job, bot)
 }
 
 pub fn diary(job: &Job) -> (Vec<String>, Record) {
-    let (persona, mut bot) = sent_in(job);
+    let (persona, mut bot, _) = sent_in(job);
     bot.diary = Some(Vec::new());
     persona.play(&mut bot);
     (bot.diary.take().unwrap_or_default(), record(job, bot))
@@ -62,15 +71,34 @@ pub fn diary(job: &Job) -> (Vec<String>, Record) {
 
 pub fn fingerprint() -> String {
     let mut all = 0xcbf2_9ce4_8422_2325_u64;
-    for persona in ROSTER {
-        for seed in SAMPLE_SEEDS {
-            let run = play(&Job {
+    let jobs: Vec<Job> = ROSTER
+        .into_iter()
+        .flat_map(|persona| {
+            SAMPLE_SEEDS.map(move |seed| Job {
                 variant: ALL_TOOLS.to_string(),
                 bot: persona.name.to_string(),
                 seed,
+            })
+        })
+        .collect();
+    let next = AtomicUsize::new(0);
+    let hashes = Mutex::new(vec![0; jobs.len()]);
+    thread::scope(|scope| {
+        for _ in 0..SAMPLE_THREADS {
+            scope.spawn(|| {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(job) = jobs.get(index) else {
+                        return;
+                    };
+                    let hash = play(job).hash;
+                    hashes.lock().expect("no bot panics here")[index] = hash;
+                }
             });
-            all = (all ^ run.hash).wrapping_mul(0x0000_0100_0000_01b3);
         }
+    });
+    for hash in hashes.into_inner().expect("no bot panics here") {
+        all = (all ^ hash).wrapping_mul(0x0000_0100_0000_01b3);
     }
     format!("{all:016x}")
 }

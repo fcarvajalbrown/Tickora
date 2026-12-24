@@ -2,6 +2,7 @@ use tickora_mine::grid::COAL_PILE;
 use tickora_mine::power::Action;
 use tickora_mine::{Mode, RELEASE_TICKS, THROW_TICKS, Tile};
 
+use super::tally::THROW;
 use super::{Bot, Command, Tool, landing};
 
 pub(super) const ON_THE_WAY_TILES: u32 = 2;
@@ -20,6 +21,13 @@ impl Bot {
 
     pub(super) fn stay_stocked_with_coal(&mut self) {
         self.coal_trip_tiles = STOCKING_TILES;
+    }
+
+    pub(super) fn knows_a_pile(&self) -> bool {
+        self.grid()
+            .marked(COAL_PILE)
+            .into_iter()
+            .any(|tile| self.knows(tile) && self.walk_to(tile).is_some())
     }
 
     pub(super) fn take_coal_close_by(&mut self) -> bool {
@@ -46,9 +54,8 @@ impl Bot {
     }
 
     pub(super) fn throw_a_lure(&mut self) {
-        let ready = self.may_throw()
-            && self.playing()
-            && self.mine().lumps() > 0
+        let ready = self.playing()
+            && (self.mine().lumps() > 0 || !self.may_throw())
             && !self.mine().has_prop()
             && self.tick() >= self.next_lure;
         let Some(hunter) = self.threat().filter(|_| ready) else {
@@ -62,6 +69,16 @@ impl Bot {
         let Some(yaw) = self.best_throw() else {
             return;
         };
+        self.watch(&THROW);
+        let throws = if self.may_ask(Tool::Lumps) {
+            self.ask(2) == 1
+        } else {
+            self.may_throw() && !self.told_not_to(Tool::Lumps)
+        };
+        if !throws {
+            self.next_lure = self.tick() + LURE_EVERY_TICKS;
+            return;
+        }
         self.halt();
         self.press(Command::Look {
             yaw: yaw - self.yaw,

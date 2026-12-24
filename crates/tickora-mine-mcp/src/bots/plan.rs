@@ -251,9 +251,26 @@ impl Bot {
         self.halt();
     }
 
+    fn note_the_chances(&mut self) {
+        let chances: [(&'static str, fn(&Bot) -> bool); 3] = [
+            ("could dig", Bot::can_dig),
+            ("could prop a roof", Bot::can_shore),
+            ("could take coal", Bot::knows_a_pile),
+        ];
+        for (name, has) in chances {
+            if !self.tally.has(name) && has(self) {
+                self.tally.mark(name);
+            }
+        }
+    }
+
     fn work_towards_the_cage(&mut self) {
         if self.cage_is_here() {
             self.ride();
+            return;
+        }
+        self.note_the_chances();
+        if self.dig_on_trial() || self.shore_on_trial() {
             return;
         }
         if self.take_coal_close_by() || self.pick_up_what_is_close() || self.prop_a_roof_close_by()

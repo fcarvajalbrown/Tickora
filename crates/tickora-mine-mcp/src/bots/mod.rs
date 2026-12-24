@@ -7,6 +7,7 @@ mod roster;
 mod senses;
 mod shore;
 mod tally;
+mod trial;
 
 use std::collections::BTreeSet;
 
@@ -22,7 +23,8 @@ pub use playtest::{diary, fingerprint, kit_of, play};
 pub use roster::{Persona, ROSTER, careful, careless};
 use senses::Senses;
 pub use senses::{REACTION_TICKS, Threat};
-use tally::Tally;
+use tally::{Moment, Tally};
+use trial::Trial;
 
 pub const LIMIT: u64 = 36_000;
 const DRY_LIMIT: u64 = 3 * LIMIT;
@@ -105,6 +107,7 @@ pub struct Bot {
     senses: Option<Senses>,
     tally: Tally,
     diary: Option<Vec<String>>,
+    trial: Option<Trial>,
 }
 
 impl Bot {
@@ -139,6 +142,7 @@ impl Bot {
             senses: None,
             tally: Tally::default(),
             diary: None,
+            trial: None,
         }
     }
 
@@ -183,6 +187,7 @@ impl Bot {
             let apart = (a.x - b.x).to_f64().hypot((a.y - b.y).to_f64());
             self.closest_cm = self.closest_cm.min(apart);
             self.tally.note(tick, mine, &self.forbidden);
+            self.tally.follow_the_watches(tick, mine, apart);
             if let Some(senses) = &mut self.senses {
                 senses.perceive(tick, mine);
             }
@@ -216,6 +221,13 @@ impl Bot {
             mode(self).name(),
         );
         self.diary.get_or_insert_default().push(line);
+    }
+
+    fn watch(&mut self, moment: &'static Moment) {
+        let mine = self.runner.sim();
+        let (a, b) = (mine.location(mine.player()), mine.location(mine.monster()));
+        let apart = (a.x - b.x).to_f64().hypot((a.y - b.y).to_f64());
+        self.tally.watch(moment, self.tick(), apart);
     }
 
     pub fn tile(&self) -> Tile {

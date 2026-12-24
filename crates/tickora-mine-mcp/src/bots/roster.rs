@@ -1,7 +1,7 @@
 use tickora_mine::{Start, power};
 
 use super::senses::Senses;
-use super::{Bot, Kit, LIMIT, Nerve, cage, landing};
+use super::{Bot, Kit, LIMIT, Nerve, Tool, cage, landing};
 
 #[derive(Clone, Copy)]
 pub struct Persona {
@@ -9,6 +9,7 @@ pub struct Persona {
     nerve: Nerve,
     knows_everything: bool,
     play: fn(&mut Bot),
+    pub(super) on_trial: Option<Tool>,
 }
 
 const STRAIGHT: Persona = Persona {
@@ -16,18 +17,21 @@ const STRAIGHT: Persona = Persona {
     nerve: Nerve::Careless,
     knows_everything: true,
     play: run_straight_to_the_lift,
+    on_trial: None,
 };
 const CARELESS: Persona = Persona {
     name: "careless",
     nerve: Nerve::Careless,
     knows_everything: true,
     play: run_and_escape,
+    on_trial: None,
 };
 const CAREFUL: Persona = Persona {
     name: "careful",
     nerve: Nerve::Careful,
     knows_everything: true,
     play: Bot::escape,
+    on_trial: None,
 };
 const HUMAN: Persona = Persona {
     name: "human",
@@ -39,6 +43,7 @@ const HURRIED: Persona = Persona {
     nerve: Nerve::Hurried,
     knows_everything: false,
     play: Bot::escape,
+    on_trial: None,
 };
 const DAWDLER: Persona = Persona {
     name: "dawdler",
@@ -60,8 +65,26 @@ const THROWER: Persona = Persona {
     play: stock_up_and_escape,
     ..CAREFUL
 };
-pub const ROSTER: [Persona; 9] = [
-    STRAIGHT, CARELESS, CAREFUL, HUMAN, HURRIED, DAWDLER, DIGGER, TIMBERMAN, THROWER,
+const fn trying(name: &'static str, tool: Tool) -> Persona {
+    Persona {
+        name,
+        on_trial: Some(tool),
+        ..HUMAN
+    }
+}
+pub const ROSTER: [Persona; 12] = [
+    STRAIGHT,
+    CARELESS,
+    CAREFUL,
+    HUMAN,
+    HURRIED,
+    DAWDLER,
+    DIGGER,
+    TIMBERMAN,
+    THROWER,
+    trying("try-pickaxe", Tool::Pickaxe),
+    trying("try-props", Tool::Props),
+    trying("try-lumps", Tool::Lumps),
 ];
 
 impl Persona {
