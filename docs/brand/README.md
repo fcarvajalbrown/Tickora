@@ -9,7 +9,7 @@ The canary goes in first.
 
 ## The idea
 
-Miners took canaries underground because the birds felt bad air before people did. In Tickora an agent goes into the game before the player. It steps the simulation, looks at the frame, reads what it sounds like and comes back with a test. The logo is that bird.
+Miners took canaries underground because the birds felt bad air before people did. In Tickora an agent can go into the game before the player. It steps the simulation, looks at the frame, reads what it sounds like and comes back with a test. The person decides what to do about it, and whether the game is any good. The logo is that bird.
 
 The colours are swapped on purpose: the bird is coal and the tile is canary yellow. It stands on a short perch, alert. The brand is one bright, plain sign in front of very dark pictures, like a warning board at the mouth of a mine.
 
@@ -94,19 +94,22 @@ Plain and exact, a little dry. Say what the engine does and link the proof.
 | Write | Avoid |
 | --- | --- |
 | The agent reads the monster's state and exports the run as a test. | Unleash the power of agents. |
+| You make the game, play it and judge it. | The agent makes your game. |
+| Coding agents help build Tickora. | Handmade. No AI art. AI-powered. |
 | No GTX 1080 has been tested yet. | Runs on any hardware. |
 | A tunnel, a lamp and something that hears you. | A terrifying, immersive experience. |
 
 - The name is Tickora, with one capital. The game is El Chiflón del Diablo, with its accent.
 - The studio is Brøwn Marcó Studios and the credit is "Made by Felipe Carvajal Brown, Brøwn Marcó Studios".
 - Say "agent" or "coding agent" and leave product names out.
+- Name the person first and what they do, then the agent as a tool beside them. Never hide that agents help build Tickora. The reasons and sources are in [docs/research/ai-backlash.md](../research/ai-backlash.md).
 - Name Frictional's games only to say where an idea came from.
 
 Lines ready to use:
 
 - The canary goes in first.
-- Horror game. No editor.
-- A Rust engine for first-person horror, built for coding agents.
+- A Rust engine for first-person horror, for people and coding agents.
+- You make the game, play it and judge it. An agent can work beside you.
 
 ## Pictures
 
@@ -165,20 +168,20 @@ This is a proposal. Nothing on GitHub has been changed.
 
 Description:
 
-> Game engine in Rust for first-person 3D horror, built for coding agents: MCP server, deterministic replay, scenario tests, headless screenshots.
+> Rust game engine for first-person 3D horror, for people and coding agents: deterministic replay, scenario tests, headless screenshots, built-in MCP server.
 
 Topics: `game-engine`, `rust`, `gamedev`, `mcp-server`, `coding-agents`, `ecs`, `wgpu`, `horror-game`, `deterministic-simulation`, `survival-horror`.
 
 | Topic | Public repositories | Now on the repository |
 | --- | --- | --- |
-| `rust` | 201,206 | yes |
-| `mcp-server` | 62,201 | yes |
-| `gamedev` | 18,737 | yes |
-| `coding-agents` | 14,487 | yes |
-| `game-engine` | 11,908 | yes |
-| `ecs` | 4,621 | yes |
-| `wgpu` | 2,190 | no, add |
-| `horror-game` | 726 | no, add |
+| `rust` | 201,439 | yes |
+| `mcp-server` | 62,296 | yes |
+| `gamedev` | 18,756 | yes |
+| `coding-agents` | 14,518 | yes |
+| `game-engine` | 11,912 | yes |
+| `ecs` | 4,622 | yes |
+| `wgpu` | 2,191 | no, add |
+| `horror-game` | 728 | no, add |
 | `deterministic-simulation` | 481 | yes |
 | `survival-horror` | 216 | no, add |
 
