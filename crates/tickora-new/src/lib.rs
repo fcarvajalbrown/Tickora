@@ -122,8 +122,9 @@ impl Order {
 }
 
 pub fn engine_folder() -> PathBuf {
-    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-    here.ancestors().nth(2).unwrap_or(here).to_path_buf()
+    let built_in = || env!("CARGO_MANIFEST_DIR").into();
+    let here = PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(built_in));
+    here.ancestors().nth(2).unwrap_or(&here).to_path_buf()
 }
 
 pub fn check_name(name: &str) -> Result<(), String> {
