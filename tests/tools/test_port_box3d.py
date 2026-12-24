@@ -181,6 +181,11 @@ class TableTest(unittest.TestCase):
             ],
         )
 
+    def test_a_call_through_the_module_counts(self):
+        rows = [["distance::near", "b3Near", "", "same"], ["distance::far", "", "", "same"], ["distance::Body::speed", "", "", "same"]]
+        tests = "fn near() { distance::near(); other::far(); }\n"
+        self.assertEqual(self.check(rows, tests), ["distance::near: called in tests/all.rs, but its test is empty"])
+
     def test_the_tables_of_the_solver_are_complete(self):
         self.assertEqual(port_box3d.check_tables(ROOT / "crates" / "tickora-solver"), [])
 

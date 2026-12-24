@@ -448,11 +448,27 @@ def read_table(path):
         return list(csv.reader(handle))[1:]
 
 
+def calls_of(text):
+    return {
+        "methods": set(re.findall(r"\.(\w+)\(", text)),
+        "paths": set(re.findall(r"\b(\w+)::(\w+)\(", text)),
+        "names": set(re.findall(r"(?<![\w.:])(\w+)\(|\.map\((\w+)\)", text)),
+        "helpers": set(re.findall(r"\bfn (\w+)\(", text)),
+    }
+
+
 def called_in(tests, function):
-    owner, _, name = function.split("::", 1)[1].rpartition("::")
+    file, _, inner = function.partition("::")
+    owner, _, name = inner.rpartition("::")
     if owner:
-        return {path for path, text in tests.items() if re.search(rf"(?:\.|\b{owner}::){name}\(", text)}
-    return {path for path, text in tests.items() if re.search(rf"(?<![\w.:]){name}\(|\.map\({name}\)", text) and not re.search(rf"\bfn {name}\(", text)}
+        return {path for path, calls in tests.items() if name in calls["methods"] or (owner, name) in calls["paths"]}
+    module = file.split("/")[0]
+    by_name = {(name, ""), ("", name)}
+    return {
+        path
+        for path, calls in tests.items()
+        if (module, name) in calls["paths"] or (by_name & calls["names"] and name not in calls["helpers"])
+    }
 
 
 def check_tables(crate):
@@ -462,7 +478,7 @@ def check_tables(crate):
         relative = path.relative_to(source).with_suffix("")
         names = {f"{relative.as_posix()}::{row[0]}" for row in list_functions(path.read_text(encoding="utf-8"), {})}
         expected.setdefault(relative.parts[0], set()).update(names)
-    tests = {path.relative_to(crate).as_posix(): path.read_text(encoding="utf-8") for path in sorted((crate / "tests").glob("*.rs"))}
+    tests = {path.relative_to(crate).as_posix(): calls_of(path.read_text(encoding="utf-8")) for path in sorted((crate / "tests").glob("*.rs"))}
     problems = []
     for module, names in sorted(expected.items()):
         table = crate / "ported" / f"{module}.csv"
