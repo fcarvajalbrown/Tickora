@@ -395,6 +395,11 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
 | Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
 | Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
+| Loop of a game without a window | shared with the game window, a second one for the editor | shared: the window holds a `Running` as the editor will | `crates/tickora-app/src/running.rs` and `src/window.rs` |
+| Pointer of a game inside another program | the host is told by an `Action` and answers with `hold_mouse`, the host implements a trait | told by an `Action`, as games already do | `Running::settle` in `crates/tickora-app/src/running.rs` |
+| `--start` for the mine | offered, left out | left out, so its command line stays as it was | `starts` in `crates/coal-mine/src/play.rs` |
+| A session whose level has changed | say it and compare, refuse to replay | say it and compare; the hashes decide | `replay` in `crates/tickora-app/src/run.rs` |
+| A game that lists a start and does not begin there | error, ignore it | error | `open` in `crates/tickora-app/src/starts.rs` |
 
 ## Physics after steps 7 to 17
 

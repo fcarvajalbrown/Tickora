@@ -8,6 +8,8 @@
 | --- | --- |
 | `game` | The `Game` trait, `Picture`, `KeyInput`, `Action`, `Preferences` and `advance`, which runs the ticks a frame owes |
 | `stage` | `Stage<S>`: the running simulation, its input log, the pacer, focus, pause and mouse state, frame times and the saved session. Every game holds one |
+| `running` | `Running<G>`: a game that runs without owning a window. The window of `run` and the Play of the editor both hold one and supply time, keys, focus and mouse |
+| private `starts` | Building a game at a named start, and the errors in words |
 | `pacing` | `Pacer` (fixed 60 Hz ticks, at most 5 a frame) and `Limiter` (frame limit) |
 | `input` | `bound` (key tables), `Held` (which keys are down) and `MouseLook` (mouse counts to whole hundredths of a degree, the rest carried over) |
 | `session` | `.tkil` files with their `.txt` hashes: save, load, replay |
@@ -43,6 +45,11 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 `play.rs` (its screens and what each key does), `game.rs` (eye interpolation, the monster's gait, the end of a run), `screens.rs`, `hud.rs`, `graphics.rs` (presets), `settings.rs` (its fields) and the tables that name its keys and menu items.
 
 ## Decisions, and how to reverse them
+
+- **The window holds a `Running` too,** so there is one loop, not one for the window and one for the editor. The headless measure keeps its own small loop, which times each part. Reverse: nothing to gain.
+- **`Running` answers with an `Action`; it never touches a pointer.** The host takes or releases the pointer and says so with `hold_mouse`. Reverse: a trait the host implements.
+- **A start is a name.** `--start` works only for names in `Game::starts`, and help shows it only when there are some. The mine lists none, so its command line is as it was, though its sessions still name their start. Reverse: give the mine `starts`.
+- **A session keeps a mark of its level,** the hash of `Game::level`. A changed level is said, and the hashes still decide between match and mismatch. Reverse: remove `level` from `Summary`.
 
 - **The game owns its `Stage`; the engine does not own the game's state.** The mine's tests and pictures drive a game with no window, and this keeps that possible. The cost is two one-line accessors in every game. Reverse: hold the stage in the window code and pass it to each method.
 - **One trait with defaults, not one per subject.** A newcomer reads one page. Reverse: split sound and preferences into traits of their own.
