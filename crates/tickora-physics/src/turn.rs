@@ -1,0 +1,146 @@
+use tickora_core::fx::Fx;
+use tickora_core::noise::Location;
+use tickora_solver::math_functions::{
+    Matrix3, Quat, Vec3, is_valid_quat, make_matrix_from_quat, make_quat_from_matrix,
+    normalize_quat,
+};
+
+use crate::units::{plain, solver_plain, to_fx, to_real};
+
+const QUARTER_TURN: i64 = 90 << 32;
+const ANGLE_BITS: u32 = 60;
+const PI: i128 = 3_622_009_729_038_561_421;
+const HALF_TURN: i128 = 180;
+
+fn multiply(a: i128, b: i128) -> i128 {
+    (a * b) >> ANGLE_BITS
+}
+
+fn series(first: i128, square: i128, mut step: i128) -> i128 {
+    let mut term = first;
+    let mut sum = first;
+    while term != 0 {
+        term = -multiply(term, square) / (step * (step + 1));
+        sum += term;
+        step += 2;
+    }
+    sum
+}
+
+pub fn sin_cos(degrees: Fx) -> (Fx, Fx) {
+    let within = degrees.raw().rem_euclid(4 * QUARTER_TURN);
+    let quarter = within / QUARTER_TURN;
+    let rest = i128::from(within % QUARTER_TURN);
+    let one = 1i128 << ANGLE_BITS;
+    let angle = ((rest << 16) * (PI >> 16) / HALF_TURN) >> 32;
+    let square = multiply(angle, angle);
+    let to_fx = |value: i128| Fx::from_raw(((value + (1 << 27)) >> 28) as i64);
+    let sine = to_fx(series(angle, square, 2));
+    let cosine = to_fx(series(one, square, 1));
+    match quarter {
+        0 => (sine, cosine),
+        1 => (cosine, -sine),
+        2 => (-sine, -cosine),
+        _ => (-cosine, sine),
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Axes {
+    pub forward: Location,
+    pub right: Location,
+    pub up: Location,
+}
+
+impl Axes {
+    pub fn from_degrees(pitch: Fx, yaw: Fx, roll: Fx) -> Axes {
+        let (sp, cp) = sin_cos(pitch);
+        let (sy, cy) = sin_cos(yaw);
+        let (sr, cr) = sin_cos(roll);
+        Axes {
+            forward: Location::new(cp * cy, cp * sy, sp),
+            right: Location::new(sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -(sr * cp)),
+            up: Location::new(-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp),
+        }
+    }
+
+    pub fn turn(&self, point: Location) -> Location {
+        let along = |pick: fn(&Location) -> Fx| {
+            pick(&self.forward) * point.x + pick(&self.right) * point.y + pick(&self.up) * point.z
+        };
+        Location::new(
+            along(|axis| axis.x),
+            along(|axis| axis.y),
+            along(|axis| axis.z),
+        )
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rotation {
+    pub x: Fx,
+    pub y: Fx,
+    pub z: Fx,
+    pub w: Fx,
+}
+
+impl Default for Rotation {
+    fn default() -> Rotation {
+        Rotation::NONE
+    }
+}
+
+impl Rotation {
+    pub const NONE: Rotation = Rotation {
+        x: Fx::ZERO,
+        y: Fx::ZERO,
+        z: Fx::ZERO,
+        w: Fx::ONE,
+    };
+
+    pub fn from_degrees(pitch: Fx, yaw: Fx, roll: Fx) -> Rotation {
+        Rotation::from_axes(&Axes::from_degrees(pitch, yaw, roll))
+    }
+
+    pub fn from_axes(axes: &Axes) -> Rotation {
+        let matrix = Matrix3 {
+            cx: solver_plain(axes.forward),
+            cy: solver_plain(axes.right),
+            cz: solver_plain(axes.up),
+        };
+        Rotation::from_solver(normalize_quat(make_quat_from_matrix(&matrix)))
+    }
+
+    pub fn axes(&self) -> Axes {
+        let matrix = make_matrix_from_quat(self.to_solver());
+        Axes {
+            forward: plain(matrix.cx),
+            right: plain(matrix.cy),
+            up: plain(matrix.cz),
+        }
+    }
+
+    pub fn is_whole_turn(&self) -> bool {
+        is_valid_quat(self.to_solver())
+    }
+
+    pub(crate) fn from_solver(q: Quat) -> Rotation {
+        Rotation {
+            x: to_fx(q.v.x),
+            y: to_fx(q.v.y),
+            z: to_fx(q.v.z),
+            w: to_fx(q.s),
+        }
+    }
+
+    pub(crate) fn to_solver(self) -> Quat {
+        Quat {
+            v: Vec3 {
+                x: to_real(self.x),
+                y: to_real(self.y),
+                z: to_real(self.z),
+            },
+            s: to_real(self.w),
+        }
+    }
+}
