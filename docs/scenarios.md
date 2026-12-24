@@ -81,7 +81,7 @@ The host renders one block of audio per tick, offline: 800 stereo samples at 48,
 
 `"host": "mine"` runs the game of `docs/design/phase-9-playable-mine.md` through the same `tickora-mine` simulation the window runs, so a scenario is a scripted playthrough.
 
-Without `start` the player begins in the lamp room on the surface, facing its shut door, with no lamp: `lamp` and `wind` do nothing until `use` beside the racks takes one, which lights it and opens the door. The generator burns no fuel until the player reaches the foot of the stair (`player.descended`). With `"start": "underground"` the player begins at the foot of the vault with a lamp in hand and the door already open, as every run did before the surface existed. `mine-surface-win.json` plays the whole way from the lamp room to the lift, and `mine-shut-out.json` waits in the lamp room until the way in falls; the other mine scenarios start underground. `mine-weak-roof.json` runs under a cracked roof and dies, and `mine-weak-roof-walk.json` walks under the same one.
+Without `start` the player begins in the lamp room on the surface, facing its shut door, with no lamp: `lamp` and `wind` do nothing until `use` beside the racks takes one, which lights it and opens the door. The generator burns no fuel until the player reaches the foot of the stair (`player.descended`). With `"start": "underground"` the player begins at the foot of the vault with a lamp in hand and the door already open, as every run did before the surface existed. `mine-surface-win.json` plays the whole way from the lamp room to the lift, and `mine-shut-out.json` waits in the lamp room until the way in falls; the other mine scenarios start underground. `mine-weak-roof.json` runs under a cracked roof and dies, and `mine-weak-roof-walk.json` walks under the same one. `mine-crank.json` never touches a fuel can and cranks the cage down by hand.
 
 Inputs are strict: every listed key is required, any other key is rejected, and a bad input fails the whole step.
 
@@ -92,12 +92,13 @@ Inputs are strict: every listed key is required, any other key is rejected, and 
 | Look, relative | `{"type":"look","yaw":9000,"pitch":0}`, hundredths of a degree, -36000 to 36000; positive yaw turns right |
 | Lamp toggle | `{"type":"lamp"}` |
 | Wind the lamp, held | `{"type":"wind","on":true}` |
+| Hold the use key, for the lift's crank | `{"type":"hold","on":true}` |
 | Use | `{"type":"use"}` |
 | New attempt | `{"type":"restart"}` |
 
 Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be written tile by tile.
 
-Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`location`), then one per fuel can (`fuel_can`, `location`). The door of the lamp room (`door`, `location`) comes last. A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `lamp.held`, `door.open`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left). The ceiling lamps are lit exactly while `generator.running` is true.
+Entities keep these indices, all with generation 0: 0 is the player (`player`, `lamp`, `location`, `listener`), 1 the monster (`monster`, `location`, `hearing`, and `heard_noise` once it has heard something), 2 the generator (`generator`, `location`), 3 the lift (`hoist`, `crank`, `location`), then one per fuel can (`fuel_can`, `location`). The door of the lamp room (`door`, `location`) comes last. A picked-up can is despawned and its index can be reused by a sound or a noise. Useful fields: `player.outcome` (`playing`, `escaped`, `caught`), `player.cans`, `lamp.on`, `lamp.held`, `door.open`, `monster.mode` (`patrol`, `investigate`, `hunt`, `search`), `monster.sees_player`, `generator.running` and `generator.fuel` (ticks left), `hoist.travelled` (the cage lands at 720), `crank.turning` and `crank.turned`. The ceiling lamps are lit exactly while `generator.running` is true.
 
 The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
 

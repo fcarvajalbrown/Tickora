@@ -580,7 +580,7 @@ fn cranked_out(seed: u64) -> Option<(Bot, (u64, u64), u64)> {
     bot.wait(u64::from(power::START_FUEL).saturating_sub(bot.tick()) + 30);
     let from = bot.tick();
     bot.press(Command::Hold(true));
-    bot.wait(400);
+    bot.wait(200);
     let to = bot.tick();
     let drawn = bot.playing() && mode(&bot) == Mode::Investigate;
     bot.press(Command::Hold(false));
@@ -590,7 +590,11 @@ fn cranked_out(seed: u64) -> Option<(Bot, (u64, u64), u64)> {
         return None;
     }
     bot.escape();
-    (bot.mine().outcome() == Outcome::Escaped).then_some((bot, (from, to), back))
+    (bot.mine().outcome() == Outcome::Escaped && bot.tick() < 14_000).then_some((
+        bot,
+        (from, to),
+        back,
+    ))
 }
 
 fn render(bot: &Bot, to: u64) -> (Vec<[i32; 2]>, u32) {

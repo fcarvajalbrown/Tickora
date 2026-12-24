@@ -216,13 +216,6 @@ fn events() -> Vec<(View, Staging)> {
             },
             |mine| mine,
         ),
-        (
-            View {
-                pitch: -8.0,
-                ..view("crank_side", (3.25, 22.9), 35.0, "torch", None)
-            },
-            |mine| mine.with_cage_after(500),
-        ),
     ]
 }
 
