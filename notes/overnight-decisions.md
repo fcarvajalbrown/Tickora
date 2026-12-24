@@ -171,3 +171,15 @@ Design and the full list of choices: `docs/design/app-crate.md`.
 - **The replay reads the start position from a fresh simulation** instead of the one it is about to run. The printed lines are the same.
 - **Not tried in a window:** no window may open here, so the moved window code is checked by reading and by its unchanged structure, not by running it. The headless paths, sessions and pictures were run.
 - **Frame time is unchanged within noise.** 13 alternating pairs of 10 s headless runs at 1920x1080 on the RTX 3060, other builds running for most of them: median of the run medians 3.51 ms before and 3.40 ms after, p99 8.7 and 5.7 ms, longest frame 47.5 and 39.1 ms. The gap follows how busy the machine was, not the code.
+
+## Ambient probes
+
+- **Engine only.** Steps 1 to 4 of `docs/design/phase-8-ambient-probes.md`. No mine state, hash or picture changed. Reverse: revert the `feat(render)` commits of this branch.
+- **One field, `Scene3::indirect`, with an `enabled` switch,** instead of two fields. Off gives the same bytes as a scene without probes. Reverse: split `Indirect` in `ambient.rs` into two fields of `Scene3`.
+- **Scenes without a hemisphere or probes keep the old shader entry points.** The probed ones cost two more pipelines at start. Reverse: call `starting_light` from `fs_lit` and `fs_lit_bumped` and drop `MeshPipelines::probed`.
+- **A box has a `probe_offset`,** named after HPL3's `ProbeOffset`. What HPL3 does with it is inferred from the name. Reverse: remove the field and the three numbers in `probes.rs`, and raise `FORMAT_VERSION`.
+- **Overlapping boxes are averaged by weight and fade into the hemisphere,** as the design proposed; HPL3's rule is not documented. Reverse: `Indirect::light_at` and `starting_light`, which must stay the same.
+- **The baker has its own sine, cosine and power functions,** so Windows and Linux write the same file. Reverse: delete `portable.rs`, use the standard library, and compare values instead of bytes in the test.
+- **In the bake, walls block every lamp,** also lamps that cast no shadow in the renderer, so bounced light does not leak. Reverse: skip `tree.blocked` for such spots in `Source::strength`.
+- **`air_areas` and the new `bounced_light` example share their block, texture and lamp helpers** in `examples/common/mod.rs`.
+- **`tickora_screenshot` does not report probes yet,** because no scene it can draw has any. Add a count to `shot.rs` and `schemas.rs` with the mine's bake.

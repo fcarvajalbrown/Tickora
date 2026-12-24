@@ -1,6 +1,6 @@
 # Phase 8 design, item 10: sky and ground ambient, irradiance probes
 
-Status: proposed. Felipe has not approved these choices.
+Status: steps 1 to 4 are built in `tickora-render`, for review; the mine does not use them. Felipe has not approved these choices. Where the code and the plan disagree, "As built" is right.
 
 Today every surface gets one flat `Scene3::ambient`. This adds an ambient colour that depends on which way a surface faces, and probes that hold bounced light and follow the generator.
 
@@ -143,6 +143,33 @@ The probed path loops over the probes, skips boxes that miss the point, evaluate
   - a buried probe is an error.
 - Mine: input hash is current; four probes baked again match the file within 0.1% of its largest value; at most 96 probes at every tile; no corner-only tiles; `level` ramps and reverses.
 - Goldens: arena and lighting frames recorded before and after with `tools/shot_baseline` are byte-identical.
+
+## As built
+
+Where the code differs from the plan above:
+
+- **`Scene3` gained one field, `indirect: Indirect`,** instead of `hemisphere` and `probes`. It holds both, plus `enabled`. With `enabled` false the frame is byte-identical to one without probes, so a graphics menu needs to change only that. A later addition will not touch every scene literal again. The switch is not in `Display`, because `coal-mine` builds that struct in full.
+- **`light_at` is a method of `Indirect`** and returns 0 when it is off. It leaves out `Scene3::ambient`.
+- **A box has a `probe_offset`,** after HPL3's `ProbeOffset`: the light is captured at the centre plus the offset, so a box can fill a room whose middle is a pillar. The name is on HPL3's wiki with the value `0 0 0` and no explanation; what it does there is inferred. It is used by the baker and kept in the file, and the shader never sees it.
+- **The file has 10 numbers a box, not 7,** because of the offset: 166 probes in one set take 24,568 bytes plus a header of 24 bytes and the set names. The format lives in `probes.rs`, apart from `ambient.rs`. A file can hold more than 96 probes; the limit is per frame.
+- **The file is the same on Windows and Linux,** byte for byte, not only on one machine. The plan expected `cos` and `pow` to differ. `portable.rs` computes sine, cosine and powers with only the operations IEEE 754 fixes exactly, and agrees with the standard library within 1e-13. A test compares the hash of a whole file with a fixed value, so CI on both systems checks it.
+- **`Bake` also has `threads`.** It does not change the result.
+- **`bake::input_hash` is in the engine** and covers everything the bake reads: placed triangles, surface colours, lamps, ambient, boxes, rays, passes and `BAKER_VERSION`. The mine only has to compare it with the file's.
+- **The baker takes any number of lamps,** not the renderer's 16 and 4.
+- **Every lamp is blocked by walls in the bake,** also one that casts no shadow in the renderer. A spot ignores what is nearer than its near plane, as its shadow map does. A point light has no near plane, so its lamp mesh must be left out of the baked scene.
+- **A surface seen from behind gives no light.** Front and back come from the vertex normals, which are what the renderer lights by, not from the winding.
+- **Every pass uses the same rule:** light a hit with `ambient`, the lamps and `Indirect::light_at` over the previous pass's probes, which start black. A hit no probe reaches therefore gets the hemisphere from the first pass on, as the renderer draws it.
+- **The speed pass fits.** The block goes through the kept uniform buffers and is written only when it changes. Fog areas and haze share the frame group and need no change.
+- **The probed pipelines are made at start,** two more than before, so switching probes on causes no hitch.
+- **The cost and the pictures come from `bounced_light` in `tickora-render`,** not `effect_cost`. Step 7 must add the mine's variants and reset `indirect` in its `only` function.
+
+`cargo run --release -p tickora-render --example bounced_light` bakes a lamp-lit room beside a dark one, writes the `.tkp` file and draws both rooms without and with probes.
+
+Limits:
+
+- Lay boxes so that they end inside the wall, with the bevel no larger than the part inside it. A box that reaches past a wall leaks light through it, and a larger bevel lets the hemisphere in at corners.
+- Light changes smoothly between probes, so a small shadow under a crate gets the light of the whole box. SSAO is meant to darken it.
+- HPL3's own rules for overlap, `Weight`, `Bevel` and baking are still unknown. Four more searches and a second reading of its probe page found only example values.
 
 ## Build steps
 
