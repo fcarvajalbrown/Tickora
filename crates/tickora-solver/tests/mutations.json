@@ -1688,8 +1688,8 @@
   {
     "name": "step 13 separations are kept after a move",
     "file": "src/contact_solver/convex.rs",
-    "old": "!use_bias || !rows.separations_known",
-    "new": "!rows.separations_known"
+    "old": "rows.separation_generation != context.position_generation",
+    "new": "rows.separation_generation < 0"
   },
   {
     "name": "step 13 the group does not share rolling",
@@ -2104,5 +2104,41 @@
     "file": "src/joint/parallel.rs",
     "old": "y: joint.softness.bias_rate * c.y,",
     "new": "y: fix!(0.0),"
+  },
+  {
+    "name": "join of steps 7 to 17: anchors are kept after a move",
+    "file": "src/joint/spherical.rs",
+    "old": "joint.geometry_generation != generation",
+    "new": "joint.geometry_generation < 0"
+  },
+  {
+    "name": "join of steps 7 to 17: prepare keeps the old anchors",
+    "file": "src/joint/spherical.rs",
+    "old": "    joint.geometry_generation = -1;\n",
+    "new": ""
+  },
+  {
+    "name": "join of steps 7 to 17: anchors far out are not clamped",
+    "file": "src/contact_solver/convex.rs",
+    "old": "        clamp_float(x, -limit, limit)\n",
+    "new": "        x\n"
+  },
+  {
+    "name": "join of steps 7 to 17: a body of another world is valid",
+    "file": "src/body/lifecycle.rs",
+    "old": "    if id.world0 != world.world_id {\n        return false;\n    }\n\n",
+    "new": ""
+  },
+  {
+    "name": "join of steps 7 to 17: a shape of another world is valid",
+    "file": "src/shape/lifecycle.rs",
+    "old": "    if id.world0 != world.world_id {\n        return false;\n    }\n\n",
+    "new": ""
+  },
+  {
+    "name": "join of steps 7 to 17: a joint of another world is valid",
+    "file": "src/joint/plumbing.rs",
+    "old": "    if id.world0 != world.world_id {\n        return false;\n    }\n\n",
+    "new": ""
   }
 ]

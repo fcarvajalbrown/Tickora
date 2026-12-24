@@ -12,6 +12,7 @@ contact_solver/convex::mirror,b3PrepareContacts_Convex,,rewritten
 contact_solver/convex::mirror_inverse,b3PrepareContacts_Convex,,rewritten
 contact_solver/convex::mul_mv2_rounding_once,b3MulMV2W,,rewritten
 contact_solver/convex::mul_rows,b3MulMV3W,,rewritten
+contact_solver/convex::narrow,b3StoreNarrow,,rewritten
 contact_solver/convex::relative_velocity,b3RelVelocityW,,rewritten
 contact_solver/convex::restitute_convex,b3ApplyRestitution_Convex,,rewritten
 contact_solver/convex::rotation_rows,b3MakeMatrixFromQuatW,,rewritten

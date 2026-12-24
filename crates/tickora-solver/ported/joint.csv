@@ -197,6 +197,7 @@ joint/spherical::spherical_joint_set_spring_damping_ratio,b3SphericalJoint_SetSp
 joint/spherical::spherical_joint_set_spring_hertz,b3SphericalJoint_SetSpringHertz,tests/joint_other.rs,retyped
 joint/spherical::spherical_joint_set_target_rotation,b3SphericalJoint_SetTargetRotation,tests/joint_other.rs,retyped
 joint/spherical::spherical_joint_set_twist_limits,b3SphericalJoint_SetTwistLimits,tests/joint_other.rs,retyped
+joint/spherical::update_spherical_anchors,b3UpdateSphericalAnchors,,rewritten
 joint/spherical::warm_start_spherical_joint,b3WarmStartSphericalJoint,,rewritten
 joint/types::Joint::default,,,retyped
 joint/types::JointEdge::default,,,retyped

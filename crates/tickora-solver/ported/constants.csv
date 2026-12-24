@@ -1,9 +1,9 @@
 function,c_function,test,status
 constants::contact_recycle_distance,B3_CONTACT_RECYCLE_DISTANCE,,retyped
-constants::huge,B3_HUGE,,rewritten
-constants::linear_slop,B3_LINEAR_SLOP,,rewritten
-constants::max_aabb_margin,B3_MAX_AABB_MARGIN,,rewritten
+constants::huge,B3_HUGE,tests/body.rs,rewritten
+constants::linear_slop,B3_LINEAR_SLOP,tests/contact.rs,rewritten
+constants::max_aabb_margin,B3_MAX_AABB_MARGIN,tests/shape.rs,rewritten
 constants::mesh_rest_offset,B3_MESH_REST_OFFSET,,retyped
 constants::min_capsule_length,B3_MIN_CAPSULE_LENGTH,,retyped
 constants::overlap_slop,B3_OVERLAP_SLOP,,retyped
-constants::speculative_distance,B3_SPECULATIVE_DISTANCE,,retyped
+constants::speculative_distance,B3_SPECULATIVE_DISTANCE,tests/contact.rs,retyped

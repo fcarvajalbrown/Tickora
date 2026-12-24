@@ -31,7 +31,7 @@ pub fn prepare_joint(world: &World, base: &mut JointSim, context: &StepContext) 
     }
 }
 
-pub fn warm_start_joint(base: &mut JointSim, states: &mut [BodyState]) {
+pub fn warm_start_joint(base: &mut JointSim, context: &StepContext, states: &mut [BodyState]) {
     match base.type_ {
         JointType::Filter => {}
         JointType::Distance => warm_start_distance_joint(base, states),
@@ -39,7 +39,7 @@ pub fn warm_start_joint(base: &mut JointSim, states: &mut [BodyState]) {
         JointType::Parallel => warm_start_parallel_joint(base, states),
         JointType::Prismatic => warm_start_prismatic_joint(base, states),
         JointType::Revolute => warm_start_revolute_joint(base, states),
-        JointType::Spherical => warm_start_spherical_joint(base, states),
+        JointType::Spherical => warm_start_spherical_joint(base, context, states),
         JointType::Weld => warm_start_weld_joint(base, states),
     }
 }

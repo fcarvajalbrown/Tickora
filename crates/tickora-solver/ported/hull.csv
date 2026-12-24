@@ -120,7 +120,7 @@ hull/types::convert_bytes_to_hull,,tests/lower_half.rs,rewritten
 hull/types::get_hull_edges,b3GetHullEdges,,same
 hull/types::get_hull_faces,b3GetHullFaces,,same
 hull/types::get_hull_planes,b3GetHullPlanes,tests/hull.rs,same
-hull/types::get_hull_points,b3GetHullPoints,,same
+hull/types::get_hull_points,b3GetHullPoints,tests/shape.rs,same
 hull/types::get_hull_vertices,b3GetHullVertices,,same
 hull/types::pad_to,,,same
 hull/types::read_aabb,,,rewritten

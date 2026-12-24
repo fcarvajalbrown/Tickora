@@ -75,8 +75,8 @@ body/lifecycle::create_body,b3CreateBody,tests/body.rs,rewritten
 body/lifecycle::create_island_for_body,b3CreateIslandForBody,,same
 body/lifecycle::destroy_body,b3DestroyBody,tests/body.rs,retyped
 body/lifecycle::destroy_body_contacts,b3DestroyBodyContacts,,same
-body/lifecycle::get_body_full_id,b3GetBodyFullId,,same
-body/lifecycle::get_body_sim,b3GetBodySim,,same
+body/lifecycle::get_body_full_id,b3GetBodyFullId,tests/contact_solver.rs,same
+body/lifecycle::get_body_sim,b3GetBodySim,tests/contact_solver.rs,same
 body/lifecycle::get_body_sim_mut,b3GetBodySim,,same
 body/lifecycle::get_body_state_index,b3GetBodyState,,same
 body/lifecycle::get_body_transform,b3GetBodyTransform,,same
@@ -110,6 +110,6 @@ body/types::BodySim::default,,,rewritten
 body/types::BodyState::default,,,same
 body/types::BodyToiResult::default,,,retyped
 body/types::decode_awake_index,b3DecodeAwakeIndex,,same
-body/types::encode_body_sim_index,b3EncodeBodySimIndex,,same
+body/types::encode_body_sim_index,b3EncodeBodySimIndex,tests/contact.rs,same
 body/types::is_static_sim_index,b3IsStaticSimIndex,,same
 body/types::sleep_body_sim_index,b3SleepBodySimIndex,,same

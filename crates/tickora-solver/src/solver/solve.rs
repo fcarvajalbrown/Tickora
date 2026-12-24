@@ -205,12 +205,12 @@ pub fn solve(world: &mut World, start: &StepContext) {
             } = world;
             let states = &mut solver_sets[AWAKE_SET as usize].body_states;
             for joint in &mut constraint_graph.colors[OVERFLOW_INDEX as usize].joint_sims {
-                warm_start_joint(joint, states);
+                warm_start_joint(joint, &context, states);
             }
             warm_start_contacts(&mut mesh_constraints[OVERFLOW_INDEX as usize], states);
             for color_index in 0..OVERFLOW_INDEX as usize {
                 for joint in &mut constraint_graph.colors[color_index].joint_sims {
-                    warm_start_joint(joint, states);
+                    warm_start_joint(joint, &context, states);
                 }
                 warm_start_contacts(&mut convex_constraints[color_index], states);
                 warm_start_contacts(&mut mesh_constraints[color_index], states);

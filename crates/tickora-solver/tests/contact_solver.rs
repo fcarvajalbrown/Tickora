@@ -8,6 +8,7 @@ use common::scene::{SUB_STEPS, TICK, add_box, at, step};
 use common::{SEED, random_raw, to_f64};
 use contact_reference::{Patch, Path, Point, Reference, raw};
 use shapes::{ball, r, v};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use tickora_solver::bitset::BitSet;
 use tickora_solver::body::{
     self, BodySim, BodyState, body_flags, body_get_angular_velocity, body_get_linear_velocity,
@@ -1199,10 +1200,35 @@ enum Kind {
     Overflow,
 }
 
+#[test]
+fn anchors_beyond_32_km_stop_debug_builds_and_are_clamped_in_release() {
+    let mut scene = Scene::random(&mut Random(SEED), Kind::Convex);
+    let manifold = &mut scene.contacts[0].manifolds[0];
+    manifold.normal = v(1.0, 0.0, 0.0);
+    manifold.points[0].anchor_a = v(40000.0, 0.0, 0.0);
+    let prepared = catch_unwind(AssertUnwindSafe(|| {
+        let mut constraints = Vec::new();
+        prepare_contacts(
+            &mut constraints,
+            &scene.specs,
+            &mut scene.contacts,
+            &scene.sims,
+            &scene.states,
+            &step_context(),
+        );
+        constraints[0].constraints[0].points[0].r_a.x.raw()
+    }));
+    if cfg!(debug_assertions) {
+        assert!(prepared.is_err());
+    } else {
+        assert_eq!(prepared.unwrap(), i32::MAX as i64);
+    }
+}
+
 fn compare_with_the_formulas(kind: Kind) {
     let mut random = Random(SEED);
-    let context = step_context();
     for _ in 0..500 {
+        let mut context = step_context();
         let mut scene = Scene::random(&mut random, kind);
         let mut references = scene.references(kind, &context);
         let mut constraints = Vec::new();
@@ -1231,6 +1257,7 @@ fn compare_with_the_formulas(kind: Kind) {
             for state in &mut scene.states {
                 random.movement(state);
             }
+            context.position_generation += 1;
             for (contact, reference) in scene.contacts.iter().zip(&mut references) {
                 reference.solve(&scene.states_of(contact), &context, false);
             }

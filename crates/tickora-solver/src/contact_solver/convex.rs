@@ -35,7 +35,7 @@ pub struct ConvexRows {
     pub rt_a2: Vec3,
     pub rt_b1: Vec3,
     pub rt_b2: Vec3,
-    pub separations_known: bool,
+    pub separation_generation: i32,
     pub group_rolls: bool,
 }
 
@@ -61,6 +61,19 @@ fn mirror(m: Matrix3) -> Matrix3 {
     mirrored.cz.x = m.cx.z;
     mirrored.cz.y = m.cy.z;
     mirrored
+}
+
+fn narrow(v: Vec3) -> Vec3 {
+    let limit = Real::from_raw(i32::MAX as i64);
+    let fit = |x: Real| {
+        debug_assert!(-limit <= x && x <= limit);
+        clamp_float(x, -limit, limit)
+    };
+    Vec3 {
+        x: fit(v.x),
+        y: fit(v.y),
+        z: fit(v.z),
+    }
 }
 
 fn rotation_rows(q: Quat) -> [Vec3; 3] {
@@ -148,11 +161,15 @@ impl ConvexRows {
 
         let mut rows = [ConvexRow::default(); MAX_MANIFOLD_POINTS];
         let point_count = constraint.point_count as usize;
-        for (row, cp) in rows.iter_mut().zip(&constraint.points[..point_count]) {
-            row.rn_a = cross(cp.r_a, normal);
-            row.rn_b = cross(cp.r_b, normal);
-            row.inv_rn_a = scaled_mul_mv(body_a.inv_inertia, row.rn_a);
-            row.inv_rn_b = scaled_mul_mv(body_b.inv_inertia, row.rn_b);
+        for (row, cp) in rows.iter_mut().zip(&mut constraint.points[..point_count]) {
+            let rn_a = cross(cp.r_a, normal);
+            let rn_b = cross(cp.r_b, normal);
+            row.inv_rn_a = scaled_mul_mv(body_a.inv_inertia, rn_a);
+            row.inv_rn_b = scaled_mul_mv(body_b.inv_inertia, rn_b);
+            row.rn_a = narrow(rn_a);
+            row.rn_b = narrow(rn_b);
+            cp.r_a = narrow(cp.r_a);
+            cp.r_b = narrow(cp.r_b);
         }
 
         let inv_normal_a = scaled_mul_mv(body_a.inv_inertia, normal);
@@ -166,11 +183,11 @@ impl ConvexRows {
             mass_normal_b: scaled_mul_sv(body_b.inv_mass, normal),
             inv_normal_a,
             inv_normal_b,
-            rt_a1: cross(constraint.center_a, constraint.tangent1),
-            rt_a2: cross(constraint.center_a, constraint.tangent2),
-            rt_b1: cross(constraint.center_b, constraint.tangent1),
-            rt_b2: cross(constraint.center_b, constraint.tangent2),
-            separations_known: false,
+            rt_a1: narrow(cross(constraint.center_a, constraint.tangent1)),
+            rt_a2: narrow(cross(constraint.center_a, constraint.tangent2)),
+            rt_b1: narrow(cross(constraint.center_b, constraint.tangent1)),
+            rt_b2: narrow(cross(constraint.center_b, constraint.tangent2)),
+            separation_generation: -1,
             group_rolls: false,
         };
 
@@ -256,12 +273,12 @@ pub fn solve_convex(
     let normal = constraint.normal;
     let point_count = constraint.point_count as usize;
 
-    if !use_bias || !rows.separations_known {
+    if rows.separation_generation != context.position_generation {
         let separations = Separations::new(&state_a, &state_b, normal);
         for (row, cp) in rows.rows.iter_mut().zip(&constraint.points[..point_count]) {
             row.separation = separations.at(cp.r_a, cp.r_b, cp.base_separation);
         }
-        rows.separations_known = true;
+        rows.separation_generation = context.position_generation;
     }
 
     let softness = contact.softness;

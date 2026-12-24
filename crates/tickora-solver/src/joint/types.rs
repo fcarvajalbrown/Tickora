@@ -368,6 +368,10 @@ pub struct SphericalJoint {
     pub twist_mass: Real,
     pub spring_softness: Softness,
 
+    pub cached_anchor_a: Vec3,
+    pub cached_anchor_b: Vec3,
+    pub geometry_generation: i32,
+
     pub enable_spring: bool,
     pub enable_motor: bool,
     pub enable_cone_limit: bool,
@@ -402,6 +406,9 @@ impl Default for SphericalJoint {
             swing_mass: fix!(0.0),
             twist_mass: fix!(0.0),
             spring_softness: Softness::default(),
+            cached_anchor_a: VEC3_ZERO,
+            cached_anchor_b: VEC3_ZERO,
+            geometry_generation: 0,
             enable_spring: false,
             enable_motor: false,
             enable_cone_limit: false,

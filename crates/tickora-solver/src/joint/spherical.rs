@@ -1,4 +1,6 @@
-use super::{JointSim, JointType, get_joint_sim_check_type, get_joint_sim_check_type_ref};
+use super::{
+    JointSim, JointType, SphericalJoint, get_joint_sim_check_type, get_joint_sim_check_type_ref,
+};
 use crate::body::{BodyState, IDENTITY_BODY_STATE, body_flags, get_body_transform};
 use crate::core::NULL_INDEX;
 use crate::id::JointId;
@@ -367,6 +369,7 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
     };
 
     let joint = base.spherical_mut();
+    joint.geometry_generation = -1;
     joint.index_a = index_a;
     joint.index_b = index_b;
     joint.frame_a.q = frame_a_q;
@@ -397,7 +400,24 @@ pub fn prepare_spherical_joint(world: &World, base: &mut JointSim, context: &Ste
     }
 }
 
-pub fn warm_start_spherical_joint(base: &mut JointSim, states: &mut [BodyState]) {
+fn update_spherical_anchors(
+    joint: &mut SphericalJoint,
+    state_a: &BodyState,
+    state_b: &BodyState,
+    generation: i32,
+) {
+    if joint.geometry_generation != generation {
+        joint.cached_anchor_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
+        joint.cached_anchor_b = rotate_vector(state_b.delta_rotation, joint.frame_b.p);
+        joint.geometry_generation = generation;
+    }
+}
+
+pub fn warm_start_spherical_joint(
+    base: &mut JointSim,
+    context: &StepContext,
+    states: &mut [BodyState],
+) {
     debug_assert!(base.type_ == JointType::Spherical);
 
     let m_a = base.inv_mass_a;
@@ -423,8 +443,9 @@ pub fn warm_start_spherical_joint(base: &mut JointSim, states: &mut [BodyState])
     let mut v_b = state_b.linear_velocity;
     let mut w_b = state_b.angular_velocity;
 
-    let r_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
-    let r_b = rotate_vector(state_b.delta_rotation, joint.frame_b.p);
+    update_spherical_anchors(joint, &state_a, &state_b, context.position_generation);
+    let r_a = joint.cached_anchor_a;
+    let r_b = joint.cached_anchor_b;
 
     let mut angular_impulse = add(joint.spring_impulse, joint.motor_impulse);
     angular_impulse = mul_sub(angular_impulse, joint.swing_impulse, joint.swing_axis);
@@ -638,8 +659,9 @@ pub fn solve_spherical_joint(
     }
 
     {
-        let r_a = rotate_vector(state_a.delta_rotation, joint.frame_a.p);
-        let r_b = rotate_vector(state_b.delta_rotation, joint.frame_b.p);
+        update_spherical_anchors(joint, &state_a, &state_b, context.position_generation);
+        let r_a = joint.cached_anchor_a;
+        let r_b = joint.cached_anchor_b;
 
         let cdot = sub(sub(add(v_b, cross(w_b, r_b)), v_a), cross(w_a, r_a));
 
