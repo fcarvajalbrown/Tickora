@@ -5,7 +5,9 @@ use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
 
 use super::gallery::{FRAME_SPACING_CM, Gallery, Normals, faced, offset, pick, timber_set};
 use super::{Frame, centre, hash, load_texture, material, quarter, straight, tunnel_yaw};
-use crate::grid::{CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LIFT, Start, Tile, WEAK_ROOF};
+use crate::grid::{
+    CART_WRECK, CEILING_LAMP, GENERATOR, Grid, LANDED_CAGE, LIFT, Start, Tile, WEAK_ROOF, WET_TILES,
+};
 use crate::hands::smooth_normals;
 use crate::shared;
 
@@ -47,7 +49,6 @@ const DRAIN: [(i32, i32, usize, &str); 4] = [
 ];
 const SACKING: [(i32, i32, usize); 4] = [(14, 7, WEST), (5, 16, EAST), (9, 2, EAST), (2, 13, WEST)];
 const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 12, SOUTH), (17, 9, NORTH)];
-const PUDDLES: [(i32, i32); 6] = [(13, 8), (8, 4), (14, 2), (18, 7), (5, 2), (10, 16)];
 const SIGNS: [(i32, i32, usize, Notice); 4] = [
     (10, 10, NORTH, Notice::Winches),
     (11, 10, WEST, Notice::Winches),
@@ -349,7 +350,7 @@ impl Plan<'_> {
             self.on_wall(tile, side, name, drawn_within);
             self.taken.insert((tile, side), Cover::Landmark);
         }
-        for (index, (row, column)) in PUDDLES.into_iter().enumerate() {
+        for (index, (row, column)) in WET_TILES.into_iter().enumerate() {
             let tile = Tile::new(row, column);
             let [x, y] = centre(self.grid, tile);
             let yaw = quarter(hash(tile, 71));
@@ -526,12 +527,7 @@ impl Plan<'_> {
         let Some(&lift) = self.grid.marked(LIFT).first() else {
             return;
         };
-        let Ok(safe) = self
-            .grid
-            .closed_off(b'#', |tile| self.grid.has_mark(tile, WEAK_ROOF))
-        else {
-            return;
-        };
+        let safe = ways_to_the_lift(self.grid, |tile| self.grid.has_mark(tile, WEAK_ROOF));
         let mut chalked = BTreeSet::new();
         for tile in self.dressed_tiles() {
             let chance = hash(tile, 72);
@@ -585,6 +581,15 @@ impl Plan<'_> {
         let [x, y] = offset(at, yaw, -CHALK_SUNK_CM, across);
         self.add(tile, name, [x, y, CAP_MIDDLE_CM], yaw, DEBRIS_CM);
     }
+}
+
+fn ways_to_the_lift(grid: &Grid, shut: impl Fn(Tile) -> bool) -> tickora_play::Grid {
+    let mut open = grid.closed_off(b'#', shut).expect("rock is in the legend");
+    for shaft in grid.marked(LIFT) {
+        open.set_cell(shaft, LANDED_CAGE)
+            .expect("the landed cage is in the legend");
+    }
+    open
 }
 
 fn whole_path(grid: &tickora_play::Grid, from: Tile, to: Tile) -> Option<Vec<Tile>> {
@@ -645,6 +650,7 @@ impl Frame<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::grid::DRAUGHTS;
     use crate::look::assets;
     use crate::movement;
     use tickora_core::fx::Fx;
@@ -722,9 +728,14 @@ mod tests {
             assert!(!grid.is_rock(tile), "{tile:?}");
             assert!(grid.is_rock(tile.neighbours()[side]), "{tile:?} {side}");
         }
-        for (row, column) in PUDDLES {
+        for (row, column) in WET_TILES {
             assert!(!grid.blocks_walking(Tile::new(row, column)));
         }
+    }
+
+    #[test]
+    fn sacking_hangs_where_the_draught_whistles() {
+        assert_eq!(SACKING.map(|(row, column, _)| (row, column)), DRAUGHTS);
     }
 
     #[test]
@@ -742,8 +753,9 @@ mod tests {
     fn chalk_arrows_turn_the_way_the_lift_lies() {
         let grid = Grid::mine();
         let lift = grid.marked(LIFT)[0];
+        let open = ways_to_the_lift(&grid, |_| false);
         let arrow = |row: i32, column: i32| {
-            let way = whole_path(&grid, Tile::new(row, column), lift).unwrap();
+            let way = whole_path(&open, Tile::new(row, column), lift).unwrap();
             turn_ahead(&grid, &way)
         };
         assert_eq!(arrow(20, 3), "chalk_right");

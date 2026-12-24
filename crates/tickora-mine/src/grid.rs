@@ -30,8 +30,8 @@ pub const LANDED_CAGE: u8 = b'C';
 pub const FALLEN_ROOF: u8 = b'*';
 pub const FALLEN_ARCH: u8 = b'%';
 
-pub const WET_TILES: [(i32, i32); 5] = [(11, 10), (12, 10), (15, 10), (13, 17), (2, 23)];
-pub const DRAUGHTS: [(i32, i32); 3] = [(17, 6), (8, 5), (3, 17)];
+pub const WET_TILES: [(i32, i32); 6] = [(13, 8), (8, 4), (14, 2), (18, 7), (5, 2), (10, 16)];
+pub const DRAUGHTS: [(i32, i32); 4] = [(14, 7), (5, 16), (9, 2), (2, 13)];
 
 const STOVE_FROM_START_CM: i32 = 120;
 const ROCK: u8 = b'#';

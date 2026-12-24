@@ -61,7 +61,7 @@ Esc frees the mouse, Esc again quits.
 
 ## Sounds of the place
 
-Above ground the wind plays in full, and fades with the height of the floor on the way down while the mine's own bed fades in. The closed arch lets a sixth of it through. The stove crackles in the lamp room until the second warning. Three tiles have a draught that whistles, `DRAUGHTS`, and five are wet and drip when the player is within 10 m, `WET_TILES`, both in `grid.rs`. Their choices come from their own random stream, so nothing here moves the monster.
+Above ground the wind plays in full, and fades with the height of the floor on the way down while the mine's own bed fades in. The closed arch lets a sixth of it through. The stove crackles in the lamp room until the second warning. Four tiles have a draught that whistles, `DRAUGHTS`, where the sacking hangs, and six are wet and drip when the player is within 10 m, `WET_TILES`, where the puddles lie, both in `grid.rs`. Their choices come from their own random stream, so nothing here moves the monster.
 
 New sounds, all made by `tools/sfx_synth` from noise, tones and the CC0 recordings already credited: `roof_crack`, `roof_fall`, `bell`, `cage_lands`, `wind_loop`, `stove_loop`, `draught_loop`. A sound in `bake.json` may name its own `sample_rate` of 12, 16 or 24 kHz. The new ones do, and so do `mine_loop`, `far_thud`, `fuel_tone` and `rock_scrape`, which had next to nothing above it. That freed the room the new ones take under the 12 MB cap.
 

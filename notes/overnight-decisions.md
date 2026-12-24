@@ -305,6 +305,12 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **Goldens to record at the merge:** `mine/walk-1` to `walk-4`, since `mine-look` is a new playthrough. `walk-0` and `monster` pass as they are.
 - **Not tried by a person:** nothing was played in a window or listened to. The sound was checked by measurement.
 
+## Joining the dressing and the events
+
+- **Drips and draughts now sound where the puddles and the sacking are.** The two packages had chosen different tiles, so the sound came from bare floor. The drawn places won, because they were placed against the walls. Reverse: `WET_TILES` and `DRAUGHTS` in `grid.rs`.
+- **The chalk finds its way to the shut lift shaft again.** The events made the shaft solid, which removed every chalk mark. Reverse: not needed.
+- **The limit for the mine's files is 16 MiB, was 12.** Together the two packages need 12.13 MiB, and four new tools will bring sounds. Reverse: `COMMITTED_LIMIT` in `tests/tools/test_mine_assets.py`, and lower the rate of more sounds.
+
 ## Packaging
 
 - **The licence is open, so an archive claims none for the engine, its demos or their art.** The command prints that, and leaves only our own "© Felipe Carvajal Brown. All rights reserved." line out of the packed `CREDITS.md`, saying so. Every other line stays, whoever it names. Reverse: `without_own_claim` and `OPEN_LICENCE` in `tools/package/package.py`.
