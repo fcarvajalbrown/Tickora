@@ -1,11 +1,14 @@
-use super::lifecycle::{get_body_full_id, get_body_sim};
+use super::lifecycle::{get_body_full_id, get_body_sim, get_body_transform};
 use super::types::{BodyCastResult, BodyToiResult};
 use crate::core::NULL_INDEX;
-use crate::distance::{ShapeProxy, Sweep, ToiInput, ToiState, make_proxy, time_of_impact};
+use crate::distance::{
+    DistanceInput, ShapeProxy, SimplexCache, Sweep, ToiInput, ToiState, make_proxy, shape_distance,
+    time_of_impact,
+};
 use crate::geometry::{Capsule, RayCastInput, ShapeCastInput};
 use crate::id::{BodyId, ShapeId};
 use crate::math_functions::{
-    Pos, QUAT_IDENTITY, VEC3_ZERO, Vec3, WorldTransform, clamp_int, offset_pos,
+    POS_ZERO, Pos, QUAT_IDENTITY, VEC3_ZERO, Vec3, WorldTransform, clamp_int, offset_pos,
     to_relative_transform, transform_point,
 };
 use crate::real::Real;
@@ -15,6 +18,47 @@ use crate::shape::{
 };
 use crate::types::QueryFilter;
 use crate::world::World;
+
+pub fn body_get_closest_point(world: &World, body_id: BodyId, target: Vec3) -> (Real, Vec3) {
+    debug_assert!(!world.locked);
+    if world.locked {
+        return (fix!(0.0), VEC3_ZERO);
+    }
+
+    let body_index = get_body_full_id(world, body_id);
+    let transform = to_relative_transform(get_body_transform(world, body_index), POS_ZERO);
+
+    let mut closest_distance = Real::MAX;
+    let mut closest_point = transform.p;
+
+    let mut input = DistanceInput {
+        proxy_a: make_proxy(&[target], fix!(0.0)),
+        proxy_b: ShapeProxy::default(),
+        transform,
+        use_radii: false,
+    };
+
+    let mut shape_id = world.bodies[body_index as usize].head_shape_id;
+    while shape_id != NULL_INDEX {
+        let shape = &world.shapes[shape_id as usize];
+        shape_id = shape.next_shape_id;
+
+        match &shape.geometry {
+            ShapeGeometry::Sphere(_) | ShapeGeometry::Capsule(_) | ShapeGeometry::Hull(_) => {}
+            _ => continue,
+        }
+
+        input.proxy_b = make_shape_proxy(shape);
+
+        let output = shape_distance(&input, &mut SimplexCache::default(), None);
+        if output.distance < closest_distance {
+            closest_distance = output.distance;
+            closest_point = output.point_b;
+        }
+    }
+
+    (closest_distance, closest_point)
+}
 
 pub fn body_cast_ray(
     world: &World,

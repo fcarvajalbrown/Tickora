@@ -54,6 +54,10 @@ impl DynamicTree {
                     continue;
                 }
 
+                if node.is_empty() {
+                    continue;
+                }
+
                 if node.is_leaf() {
                     let proxy_id = node.proxy_id();
                     let proxy = &self.proxies[proxy_id as usize];

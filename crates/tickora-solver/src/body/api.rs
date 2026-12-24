@@ -1,16 +1,18 @@
 use super::body_flags;
 use super::lifecycle::{
     get_body_full_id, get_body_sim, get_body_sim_mut, get_body_state_index,
-    get_body_transform_quick, sync_body_flags, wake_body,
+    get_body_transform_quick, sync_body_flags, wake_body, wake_body_with_lock,
 };
 use super::mass::update_body_extents_from_shapes;
 use super::types::BodyPlaneResult;
 use crate::core::NULL_INDEX;
 use crate::geometry::{Capsule, MassData, PlaneResult};
 use crate::id::{BodyId, ShapeId};
-use crate::inverse::{InverseMatrix3, fixed_from_inv, fixed_from_inv_matrix, inverse_mass};
+use crate::inverse::{
+    Inverse, InverseMatrix3, fixed_from_inv, fixed_from_inv_matrix, inverse_mass,
+};
 use crate::math_functions::{
-    MAT3_ZERO, Matrix3, Pos, VEC3_ZERO, Vec3, WorldTransform, add, cross, inv_rotate_vector,
+    MAT3_ZERO, Matrix3, Pos, Quat, VEC3_ZERO, Vec3, WorldTransform, add, cross, inv_rotate_vector,
     inv_transform_world_point, is_valid_float, is_valid_matrix3, is_valid_vec3, length_squared,
     rotate_vector, sub, sub_pos, to_relative_transform, transform_world_point,
 };
@@ -27,7 +29,7 @@ pub fn body_get_mass(world: &World, body_id: BodyId) -> Real {
 
 pub fn body_get_local_rotational_inertia(world: &World, body_id: BodyId) -> Matrix3 {
     let body_index = get_body_full_id(world, body_id);
-    world.bodies[body_index as usize].inertia
+    get_body_sim(world, body_index).inertia
 }
 
 pub fn body_get_inverse_mass(world: &World, body_id: BodyId) -> Real {
@@ -42,6 +44,19 @@ pub fn body_get_world_inverse_rotational_inertia(world: &World, body_id: BodyId)
     let body = &world.bodies[body_index as usize];
     let sim = &world.solver_sets[body.set_index as usize].body_sims[body.local_index as usize];
     fixed_from_inv_matrix(sim.inv_inertia_world)
+}
+
+pub fn body_get_inverse_mass_precise(world: &World, body_id: BodyId) -> Inverse {
+    let body_index = get_body_full_id(world, body_id);
+    get_body_sim(world, body_index).inv_mass
+}
+
+pub fn body_get_world_inverse_rotational_inertia_precise(
+    world: &World,
+    body_id: BodyId,
+) -> InverseMatrix3 {
+    let body_index = get_body_full_id(world, body_id);
+    get_body_sim(world, body_index).inv_inertia_world
 }
 
 pub fn body_get_local_center(world: &World, body_id: BodyId) -> Vec3 {
@@ -63,7 +78,7 @@ pub fn body_get_mass_data(world: &World, body_id: BodyId) -> MassData {
     MassData {
         mass: body.mass,
         center: sim.local_center,
-        inertia: body.inertia,
+        inertia: sim.inertia,
     }
 }
 
@@ -83,7 +98,6 @@ pub fn body_set_mass_data(world: &mut World, body_id: BodyId, mass_data: MassDat
     sync_body_flags(world, body_index);
 
     world.bodies[body_index as usize].mass = mass_data.mass;
-    world.bodies[body_index as usize].inertia = mass_data.inertia;
 
     let old_center;
     {
@@ -105,13 +119,13 @@ pub fn body_set_mass_data(world: &mut World, body_id: BodyId, mass_data: MassDat
         state.linear_velocity = add(state.linear_velocity, delta_linear);
     }
 
-    super::mass::update_inverse_inertia(world, body_index);
+    super::mass::set_inertia(world, body_index, mass_data.inertia);
 
     if (world.bodies[body_index as usize].flags & body_flags::FIXED_ROTATION)
         == body_flags::FIXED_ROTATION
     {
-        world.bodies[body_index as usize].inertia = MAT3_ZERO;
         let sim = get_body_sim_mut(world, body_index);
+        sim.inertia = MAT3_ZERO;
         sim.inv_inertia_local = InverseMatrix3::ZERO;
         sim.inv_inertia_world = InverseMatrix3::ZERO;
     }
@@ -149,7 +163,7 @@ pub fn body_set_linear_velocity(world: &mut World, body_id: BodyId, linear_veloc
     }
 
     if length_squared(linear_velocity) > fix!(0.0) {
-        wake_body(world, body_index);
+        wake_body_with_lock(world, body_index);
     }
 
     if let Some(local_index) = get_body_state_index(world, body_index) {
@@ -187,7 +201,7 @@ pub fn body_set_angular_velocity(world: &mut World, body_id: BodyId, angular_vel
     };
 
     if length_squared(w) != fix!(0.0) {
-        wake_body(world, body_index);
+        wake_body_with_lock(world, body_index);
     }
 
     if let Some(local_index) = get_body_state_index(world, body_index) {
@@ -199,6 +213,11 @@ pub fn body_set_angular_velocity(world: &mut World, body_id: BodyId, angular_vel
 pub fn body_get_position(world: &World, body_id: BodyId) -> Pos {
     let body_index = get_body_full_id(world, body_id);
     get_body_transform_quick(world, &world.bodies[body_index as usize]).p
+}
+
+pub fn body_get_rotation(world: &World, body_id: BodyId) -> Quat {
+    let body_index = get_body_full_id(world, body_id);
+    get_body_transform_quick(world, &world.bodies[body_index as usize]).q
 }
 
 pub fn body_set_linear_damping(world: &mut World, body_id: BodyId, linear_damping: Real) {

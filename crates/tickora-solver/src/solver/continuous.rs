@@ -5,8 +5,8 @@ use crate::dynamic_tree::DEFAULT_MASK_BITS;
 use crate::geometry::ShapeType;
 use crate::id::ShapeId;
 use crate::math_functions::{
-    Aabb, Pos, Transform, WorldTransform, aabb_contains, aabb_inflate, aabb_union, add, lerp,
-    max_int, mul_sv, nlerp, offset_aabb, offset_pos, rotate_vector, sub, sub_pos, transform_point,
+    Aabb, Pos, Transform, Vec3, WorldTransform, aabb_contains, aabb_inflate, aabb_union, add, lerp,
+    max_int, nlerp, offset_aabb, offset_pos, rotate_vector, sub, sub_pos,
 };
 use crate::real::Real;
 use crate::sensor::SensorHit;
@@ -203,10 +203,6 @@ pub(super) fn solve_continuous(world: &mut World, body_sim_index: i32, dt: Real)
         base,
     );
 
-    let xf1 = Transform {
-        q: sweep.q1,
-        p: sub(sweep.c1, rotate_vector(sweep.q1, sweep.local_center)),
-    };
     let xf2 = Transform {
         q: sweep.q2,
         p: sub(sweep.c2, rotate_vector(sweep.q2, sweep.local_center)),
@@ -234,9 +230,6 @@ pub(super) fn solve_continuous(world: &mut World, body_sim_index: i32, dt: Real)
     let mut shape_id = world.bodies[fast_body_id as usize].head_shape_id;
     while shape_id != NULL_INDEX {
         let next_shape_id = world.shapes[shape_id as usize].next_shape_id;
-        let local_centroid = world.shapes[shape_id as usize].local_centroid;
-        let _centroid1 = transform_point(xf1, local_centroid);
-        let _centroid2 = transform_point(xf2, local_centroid);
 
         let box1 = world.shapes[shape_id as usize].aabb;
         let box2 = offset_aabb(
@@ -302,8 +295,13 @@ pub(super) fn solve_continuous(world: &mut World, body_sim_index: i32, dt: Real)
             let gravity = world.gravity;
             let fast_body_state = &mut world.solver_sets[AWAKE_SET as usize].body_states[sim_index];
             let v = fast_body_state.linear_velocity;
-            let time_loss = (fix!(1.0) - ctx.fraction) * dt;
-            let mut dv = mul_sv(-time_loss * gravity_scale, gravity);
+            let lost_fraction = fix!(1.0) - ctx.fraction;
+            let scaled_dt = gravity_scale * dt;
+            let mut dv = Vec3 {
+                x: -(lost_fraction * (scaled_dt * gravity.x)),
+                y: -(lost_fraction * (scaled_dt * gravity.y)),
+                z: -(lost_fraction * (scaled_dt * gravity.z)),
+            };
             let flags = fast_body_state.flags;
             dv.x = if (flags & body_flags::LOCK_LINEAR_X) != 0 {
                 fix!(0.0)
@@ -334,13 +332,12 @@ pub(super) fn solve_continuous(world: &mut World, body_sim_index: i32, dt: Real)
             if !aabb_contains(world.fat_aabbs[shape_id as usize], aabb) {
                 let fat_aabb = aabb_inflate(aabb, world.shapes[shape_id as usize].aabb_margin);
                 world.fat_aabbs[shape_id as usize] = fat_aabb;
+                world.solver_sets[AWAKE_SET as usize].body_sims[sim_index].flags |=
+                    body_flags::ENLARGE_BULLET_BOUNDS;
 
                 if !is_bullet {
                     let proxy_key = world.shapes[shape_id as usize].proxy_key;
                     world.broad_phase.mark_proxy_moved(proxy_key, fat_aabb);
-                } else {
-                    world.solver_sets[AWAKE_SET as usize].body_sims[sim_index].flags |=
-                        body_flags::ENLARGE_BULLET_BOUNDS;
                 }
             }
             shape_id = world.shapes[shape_id as usize].next_shape_id;
@@ -359,13 +356,12 @@ pub(super) fn solve_continuous(world: &mut World, body_sim_index: i32, dt: Real)
                 let fat_aabb =
                     aabb_inflate(shape_aabb, world.shapes[shape_id as usize].aabb_margin);
                 world.fat_aabbs[shape_id as usize] = fat_aabb;
+                world.solver_sets[AWAKE_SET as usize].body_sims[sim_index].flags |=
+                    body_flags::ENLARGE_BULLET_BOUNDS;
 
                 if !is_bullet {
                     let proxy_key = world.shapes[shape_id as usize].proxy_key;
                     world.broad_phase.mark_proxy_moved(proxy_key, fat_aabb);
-                } else {
-                    world.solver_sets[AWAKE_SET as usize].body_sims[sim_index].flags |=
-                        body_flags::ENLARGE_BULLET_BOUNDS;
                 }
             }
             shape_id = world.shapes[shape_id as usize].next_shape_id;

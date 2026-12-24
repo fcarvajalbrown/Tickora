@@ -97,6 +97,7 @@ impl HashSet {
     }
 
     fn grow_table(&mut self) {
+        let old_count = self.count;
         let old_items = core::mem::take(&mut self.items);
 
         self.count = 0;
@@ -109,6 +110,8 @@ impl HashSet {
 
             self.add_key_have_capacity(item.key, item.hash);
         }
+
+        debug_assert!(self.count == old_count);
     }
 
     pub fn contains_key(&self, key: u64) -> bool {

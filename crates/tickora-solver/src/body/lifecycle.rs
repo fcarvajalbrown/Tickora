@@ -362,7 +362,6 @@ pub fn create_body(world: &mut World, def: &crate::types::BodyDef) -> BodyId {
         body.sleep_velocity = fix!(0.0);
         body.safety_factor = def.safety_factor;
         body.mass = fix!(0.0);
-        body.inertia = crate::math_functions::MAT3_ZERO;
         body.name_id = name_id;
         body.type_ = def.type_;
         body.flags = sim_flags;

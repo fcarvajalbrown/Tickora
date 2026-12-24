@@ -37,11 +37,6 @@ fn solve_joints_then_contacts(
                 solve_joint(joint, context, states, use_bias);
             }
         }
-        if use_bias {
-            for joint in &mut joint_sims {
-                maybe_flag_joint_reaction(world, joint, context.inv_h);
-            }
-        }
         world.constraint_graph.colors[OVERFLOW_INDEX as usize].joint_sims = joint_sims;
 
         let states = &mut world.solver_sets[AWAKE_SET as usize].body_states;
@@ -109,7 +104,11 @@ fn maybe_flag_joint_reaction(world: &mut World, joint: &crate::joint::JointSim, 
     }
 }
 
-pub fn solve(world: &mut World, context: &StepContext) {
+pub fn solve(world: &mut World, start: &StepContext) {
+    let mut context = StepContext {
+        position_generation: 0,
+        ..*start
+    };
     let awake_body_count = world.solver_sets[AWAKE_SET as usize].body_sims.len();
     if awake_body_count == 0 {
         return;
@@ -147,7 +146,7 @@ pub fn solve(world: &mut World, context: &StepContext) {
         let mut joint_sims =
             std::mem::take(&mut world.constraint_graph.colors[color_index].joint_sims);
         for joint in &mut joint_sims {
-            prepare_joint(world, joint, context);
+            prepare_joint(world, joint, &context);
         }
         world.constraint_graph.colors[color_index].joint_sims = joint_sims;
     }
@@ -181,7 +180,7 @@ pub fn solve(world: &mut World, context: &StepContext) {
             contacts,
             sims,
             states,
-            context,
+            &context,
         );
         let mesh_restitution = prepare_contacts(
             &mut mesh_constraints[color_index],
@@ -189,14 +188,14 @@ pub fn solve(world: &mut World, context: &StepContext) {
             contacts,
             sims,
             states,
-            context,
+            &context,
         );
         any_restitution = any_restitution || convex_restitution || mesh_restitution;
     }
 
     let sub_step_count = context.sub_step_count;
     for _sub_step_index in 0..sub_step_count {
-        integrate_velocities(world, context);
+        integrate_velocities(world, &context);
 
         {
             let World {
@@ -224,12 +223,13 @@ pub fn solve(world: &mut World, context: &StepContext) {
                 world,
                 &mut mesh_constraints,
                 &mut convex_constraints,
-                context,
+                &context,
                 use_bias,
             );
         }
 
-        integrate_positions(world, context);
+        context.position_generation += 1;
+        integrate_positions(world, &context);
 
         for _ in 0..RELAX_ITERATIONS {
             let use_bias = false;
@@ -237,7 +237,7 @@ pub fn solve(world: &mut World, context: &StepContext) {
                 world,
                 &mut mesh_constraints,
                 &mut convex_constraints,
-                context,
+                &context,
                 use_bias,
             );
         }
@@ -252,7 +252,7 @@ pub fn solve(world: &mut World, context: &StepContext) {
             apply_restitution(
                 &mut mesh_constraints[OVERFLOW_INDEX as usize],
                 states,
-                context,
+                &context,
                 threshold,
                 propagate,
             );
@@ -261,14 +261,14 @@ pub fn solve(world: &mut World, context: &StepContext) {
                 apply_restitution(
                     &mut convex_constraints[color_index],
                     states,
-                    context,
+                    &context,
                     threshold,
                     propagate,
                 );
                 apply_restitution(
                     &mut mesh_constraints[color_index],
                     states,
-                    context,
+                    &context,
                     threshold,
                     propagate,
                 );
@@ -321,7 +321,7 @@ pub fn solve(world: &mut World, context: &StepContext) {
 
     world.broad_phase.validate_no_moved();
 
-    finalize_bodies(world, context, &mut bullet_bodies);
+    finalize_bodies(world, &context, &mut bullet_bodies);
 
     {
         debug_assert!(world.joint_events.is_empty());

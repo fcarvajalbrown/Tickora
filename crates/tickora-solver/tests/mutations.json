@@ -868,5 +868,617 @@
     "file": "src/mesh/query.rs",
     "old": "fix!(0.1) * linear_slop();",
     "new": "fix!(0.2) * linear_slop();"
+  },
+  {
+    "name": "step 9: empty node bounds collapse to zero",
+    "file": "src/dynamic_tree/mod.rs",
+    "old": "                x: -Real::MAX,",
+    "new": "                x: Real::MAX,"
+  },
+  {
+    "name": "step 9: a full query reads the empty node",
+    "file": "src/dynamic_tree/query.rs",
+    "old": "                if node.is_empty() {",
+    "new": "                if false {"
+  },
+  {
+    "name": "step 9: sibling cost forgets the grown ancestors",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "            inherited_cost += direct_cost - area_base;",
+    "new": "            inherited_cost += fix!(0.0);"
+  },
+  {
+    "name": "step 9: equal costs descend without the distance",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "            if lower_cost1 == lower_cost2 && !leaf1 {",
+    "new": "            if false {"
+  },
+  {
+    "name": "step 9: rotation picks the wrong grandchild",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "                best_up = i_f;",
+    "new": "                best_up = i_g;"
+  },
+  {
+    "name": "step 9: a moved proxy rotates the tree",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "        let should_rotate = false;",
+    "new": "        let should_rotate = true;"
+  },
+  {
+    "name": "step 9: an enlarged proxy leaves the root unmarked",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "            node.flag_index |= MOVED_NODE;\n            index = self.parents[index as usize];\n        }\n    }\n\n    pub fn set_category_bits",
+    "new": "            index = self.parents[index as usize];\n        }\n    }\n\n    pub fn set_category_bits"
+  },
+  {
+    "name": "step 9: the order flag survives a swap",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "        if !is_node_ordered(&self.nodes, i_down) || !is_node_ordered(&self.nodes, i_up) {",
+    "new": "        if false {"
+  },
+  {
+    "name": "step 9: a full rebuild drops the marks",
+    "file": "src/dynamic_tree/rebuild.rs",
+    "old": "                if !full_build {\n                    node.flag_index &= !MOVED_NODE;\n                }\n                self.leaf_indices[leaf_count]",
+    "new": "                node.flag_index &= !MOVED_NODE;\n                self.leaf_indices[leaf_count]"
+  },
+  {
+    "name": "step 9: the split takes boxes on the middle to the left",
+    "file": "src/dynamic_tree/rebuild.rs",
+    "old": "centers[i2 - 1].x >= pivot",
+    "new": "centers[i2 - 1].x > pivot"
+  },
+  {
+    "name": "step 9: the split ignores the longest axis",
+    "file": "src/dynamic_tree/rebuild.rs",
+    "old": "    if d.x >= d.y && d.x >= d.z {",
+    "new": "    if d.x >= d.y {"
+  },
+  {
+    "name": "step 9: a box cast ignores the size of the box",
+    "file": "src/dynamic_tree/cast.rs",
+    "old": "let lower = sub(node_aabb.lower_bound, extension);",
+    "new": "let lower = node_aabb.lower_bound;"
+  },
+  {
+    "name": "step 9: the closest query visits the far child first",
+    "file": "src/dynamic_tree/query.rs",
+    "old": "            if item2.distance_to_node_sqr < item1.distance_to_node_sqr {",
+    "new": "            if item1.distance_to_node_sqr < item2.distance_to_node_sqr {"
+  },
+  {
+    "name": "step 9: the refit skips the second sibling",
+    "file": "src/dynamic_tree/moved.rs",
+    "old": "            if refit2 {",
+    "new": "            if false {"
+  },
+  {
+    "name": "step 9: a loaded tree scales the empty node",
+    "file": "src/dynamic_tree/serialize.rs",
+    "old": "            if node.is_empty() {",
+    "new": "            if false {"
+  },
+  {
+    "name": "step 9: saved spare nodes",
+    "file": "src/dynamic_tree/serialize.rs",
+    "old": "        write_tree_header(&mut buf, self, self.node_end);",
+    "new": "        write_tree_header(&mut buf, self, self.node_capacity());"
+  },
+  {
+    "name": "step 9: byte count takes the size of the Rust struct",
+    "file": "src/dynamic_tree/validate.rs",
+    "old": "        let mut size = DYNAMIC_TREE_SIZE;",
+    "new": "        let mut size = core::mem::size_of::<DynamicTree>();"
+  },
+  {
+    "name": "step 9: new contacts keep the order of the search",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "    pair_keys.sort_unstable();\n",
+    "new": ""
+  },
+  {
+    "name": "step 9: the batch forgets which pairs exist",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "        if !bp.pair_set.contains_hashed_key(keys[i], hashes[i]) {",
+    "new": "        if keys[i] != 0 {"
+  },
+  {
+    "name": "step 9: a moved proxy skips unmarked neighbours",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "((node.flag_index | proxy_mark) & MOVED_NODE)",
+    "new": "(node.flag_index & MOVED_NODE)"
+  },
+  {
+    "name": "step 9: static proxies are always marked",
+    "file": "src/broad_phase/mod.rs",
+    "old": "        let mark = proxy_type_ != BodyType::Static || force_pair_creation;",
+    "new": "        let mark = true;"
+  },
+  {
+    "name": "step 9: the perimeter rounds once",
+    "file": "src/aabb.rs",
+    "old": "    fix!(2.0) * (wx * wz + wy * wx + wz * wy)",
+    "new": "    fix!(2.0) * crate::math_functions::dot(Vec3::new(wx, wy, wz), Vec3::new(wz, wx, wy))"
+  },
+  {
+    "name": "step 9: removal leaves a gap in the set",
+    "file": "src/table.rs",
+    "old": "                if i < k && k <= j {",
+    "new": "                if k <= j {"
+  },
+  {
+    "name": "step 9: removal leaves a gap at the end of the set",
+    "file": "src/table.rs",
+    "old": "            } else if i < k || k <= j {",
+    "new": "            } else if i < k {"
+  },
+  {
+    "name": "step 9: the set grows one key late",
+    "file": "src/table.rs",
+    "old": "        if 2 * self.count >= self.cap() {",
+    "new": "        if 2 * self.count > self.cap() {"
+  },
+  {
+    "name": "step 10: the least inertia is one step lower",
+    "file": "src/body/mass.rs",
+    "old": "Real = Real::from_raw(4);",
+    "new": "Real = Real::from_raw(3);"
+  },
+  {
+    "name": "step 10: a massless body gets the least inertia",
+    "file": "src/body/mass.rs",
+    "old": "    if mass <= fix!(0.0) {\n        return inertia;",
+    "new": "    if mass < fix!(0.0) {\n        return inertia;"
+  },
+  {
+    "name": "step 10: the least inertia skips the last axis",
+    "file": "src/body/mass.rs",
+    "old": "max_float(inertia.cz.z, LEAST_INERTIA)",
+    "new": "inertia.cz.z"
+  },
+  {
+    "name": "step 10: a refused inertia is kept",
+    "file": "src/body/mass.rs",
+    "old": "    } else {\n        sim.inertia = MAT3_ZERO;",
+    "new": "    } else {\n        sim.inertia = floored;"
+  },
+  {
+    "name": "step 10: the inertia is kept without its floor",
+    "file": "src/body/mass.rs",
+    "old": "sim.inertia = floored;",
+    "new": "sim.inertia = inertia;"
+  },
+  {
+    "name": "step 10: new shapes leave the speed as it was",
+    "file": "src/body/mass.rs",
+    "old": "state.linear_velocity = add(state.linear_velocity, delta_linear);",
+    "new": "let _ = delta_linear;"
+  },
+  {
+    "name": "step 10: new shapes keep old contacts",
+    "file": "src/body/mass.rs",
+    "old": "    invalidate_body_contact_transforms(world, body_index);\n\n    if",
+    "new": "    if"
+  },
+  {
+    "name": "step 10: shape inertia is taken about the origin",
+    "file": "src/body/mass.rs",
+    "old": "let offset = sub(local_center, mass_data.center);",
+    "new": "let offset = mass_data.center;"
+  },
+  {
+    "name": "step 10: given mass data leaves the speed as it was",
+    "file": "src/body/api.rs",
+    "old": "state.linear_velocity = add(state.linear_velocity, delta_linear);",
+    "new": "let _ = delta_linear;"
+  },
+  {
+    "name": "step 10: the spin step uses twice the time",
+    "file": "src/solver/integrate.rs",
+    "old": "y: i01 * dw.x + i11 * dw.y + i12 * dw.z + h * (w3 * iw1 - w1 * iw3),",
+    "new": "y: i01 * dw.x + i11 * dw.y + i12 * dw.z + h * (w3 * iw1 - w1 * iw3 - w1 * iw3),"
+  },
+  {
+    "name": "step 10: the spin step takes its last axis from the first",
+    "file": "src/solver/integrate.rs",
+    "old": "let i22 = sim.inertia.cz.z;",
+    "new": "let i22 = sim.inertia.cx.x;"
+  },
+  {
+    "name": "step 10: damping is left out of the turning",
+    "file": "src/solver/integrate.rs",
+    "old": "mul_add(angular_velocity_delta, angular_damping, w)",
+    "new": "add(angular_velocity_delta, w)"
+  },
+  {
+    "name": "step 10: gravity pulls a body without mass",
+    "file": "src/solver/integrate.rs",
+    "old": "if sim.inv_mass > Inverse::ZERO {",
+    "new": "if sim.inv_mass >= Inverse::ZERO {"
+  },
+  {
+    "name": "step 10: a capped speed is not marked",
+    "file": "src/solver/integrate.rs",
+    "old": "            v = mul_sv(ratio, v);\n            state.flags |= body_flags::IS_SPEED_CAPPED;",
+    "new": "            v = mul_sv(ratio, v);"
+  },
+  {
+    "name": "step 10: the turning limit ignores permission",
+    "file": "src/solver/integrate.rs",
+    "old": "            && (state.flags & body_flags::ALLOW_FAST_ROTATION) == 0\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: a lock on y is ignored",
+    "file": "src/solver/integrate.rs",
+    "old": "            v.y = fix!(0.0);",
+    "new": "            v.y = v.y;"
+  },
+  {
+    "name": "step 10: bullets are swept as ordinary bodies",
+    "file": "src/solver/integrate.rs",
+    "old": "if (sim.flags & body_flags::IS_BULLET) != 0 {",
+    "new": "if (sim.flags & body_flags::IS_BULLET) == 0 {"
+  },
+  {
+    "name": "step 10: a force acts for ever",
+    "file": "src/solver/integrate.rs",
+    "old": "        sim.force = VEC3_ZERO;\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: the lost gravity is the kept gravity",
+    "file": "src/solver/continuous.rs",
+    "old": "let lost_fraction = fix!(1.0) - ctx.fraction;",
+    "new": "let lost_fraction = ctx.fraction;"
+  },
+  {
+    "name": "step 10: the lost gravity is rounded early",
+    "file": "src/solver/continuous.rs",
+    "old": "y: -(lost_fraction * (scaled_dt * gravity.y)),",
+    "new": "y: -((lost_fraction * scaled_dt) * gravity.y),"
+  },
+  {
+    "name": "step 10: a locked axis gets its gravity back",
+    "file": "src/solver/continuous.rs",
+    "old": "dv.y = if (flags & body_flags::LOCK_LINEAR_Y) != 0 {",
+    "new": "dv.y = if (flags & body_flags::LOCK_LINEAR_Y) != 0 && false {"
+  },
+  {
+    "name": "step 10: the sweep hits bullets",
+    "file": "src/solver/continuous.rs",
+    "old": "    if (world.bodies[other_body_id as usize].flags & body_flags::IS_BULLET) != 0 {\n        return;\n    }\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: the sweep hits joined bodies",
+    "file": "src/solver/continuous.rs",
+    "old": "if !should_bodies_collide(world, fast_body_id, other_body_id) {",
+    "new": "if false {"
+  },
+  {
+    "name": "step 10: the sweep hits masked shapes",
+    "file": "src/solver/continuous.rs",
+    "old": "if !should_shapes_collide(filter_fast, filter_other) {",
+    "new": "if false {"
+  },
+  {
+    "name": "step 10: the sweep asks the filter for one shape only",
+    "file": "src/solver/continuous.rs",
+    "old": "if custom_a || custom_b {",
+    "new": "if custom_a {"
+  },
+  {
+    "name": "step 10: the sweep asks before solving for one shape only",
+    "file": "src/solver/continuous.rs",
+    "old": "if did_hit && (pre_a || pre_b) {",
+    "new": "if did_hit && pre_b {"
+  },
+  {
+    "name": "step 10: the point given before solving misses the base",
+    "file": "src/solver/continuous.rs",
+    "old": "let point = offset_pos(ctx.base, output.point);",
+    "new": "let point = output.point;"
+  },
+  {
+    "name": "step 10: a sensor behind the hit is reported",
+    "file": "src/solver/continuous.rs",
+    "old": "if ctx.sensor_fractions[i] < ctx.fraction {",
+    "new": "if ctx.sensor_fractions[i] <= fix!(1.0) {"
+  },
+  {
+    "name": "step 10: an impact leaves the move event as it was",
+    "file": "src/solver/continuous.rs",
+    "old": "        world.body_move_events[sim_index].transform = transform;\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: a hit is not marked",
+    "file": "src/solver/continuous.rs",
+    "old": "            sim.flags |= body_flags::HAD_TIME_OF_IMPACT;\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: a bullet skips moving bodies",
+    "file": "src/solver/continuous.rs",
+    "old": "query_tree_shape_ids(world, BodyType::Dynamic, swept_box)",
+    "new": "query_tree_shape_ids(world, BodyType::Kinematic, swept_box)"
+  },
+  {
+    "name": "step 10: overflow joints are reported",
+    "file": "src/solver/solve.rs",
+    "old": "            for joint in &mut joint_sims {\n                solve_joint(joint, context, states, use_bias);\n            }\n        }\n        world.constraint_graph.colors[OVERFLOW_INDEX as usize].joint_sims = joint_sims;",
+    "new": "            for joint in &mut joint_sims {\n                solve_joint(joint, context, states, use_bias);\n            }\n        }\n        for joint in &mut joint_sims {\n            maybe_flag_joint_reaction(world, joint, context.inv_h);\n        }\n        world.constraint_graph.colors[OVERFLOW_INDEX as usize].joint_sims = joint_sims;"
+  },
+  {
+    "name": "step 10: a joint at its threshold is not reported",
+    "file": "src/solver/solve.rs",
+    "old": "if force >= joint.force_threshold ||",
+    "new": "if force > joint.force_threshold ||"
+  },
+  {
+    "name": "step 10: a height field body changes its type and locks the world",
+    "file": "src/body/set_type.rs",
+    "old": "                world.locked = false;\n                return;\n            }\n            shape_id",
+    "new": "                return;\n            }\n            shape_id"
+  },
+  {
+    "name": "step 10: the closest point is the last one",
+    "file": "src/body/query.rs",
+    "old": "if output.distance < closest_distance {",
+    "new": "if output.distance >= fix!(0.0) {"
+  },
+  {
+    "name": "step 10: the inertia of a body that may not turn is kept",
+    "file": "src/body/mass.rs",
+    "old": "        == body_flags::FIXED_ROTATION\n    {\n        let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];\n        sim.inertia = MAT3_ZERO;",
+    "new": "        == body_flags::FIXED_ROTATION\n    {\n        let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];"
+  },
+  {
+    "name": "step 12: contacts without early points are recycled",
+    "file": "src/contact/lifecycle.rs",
+    "old": "        && (world.contacts[contact_id as usize].flags & contact_flags::ENABLE_SPECULATIVE_POINTS)\n            != 0\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: one body is enough to allow recycling",
+    "file": "src/contact/lifecycle.rs",
+    "old": "BODY_ENABLE_CONTACT_RECYCLING) != 0\n        && (world.bodies[body_id_b",
+    "new": "BODY_ENABLE_CONTACT_RECYCLING) != 0\n        || (world.bodies[body_id_b"
+  },
+  {
+    "name": "step 12: both shapes must want contact events",
+    "file": "src/contact/lifecycle.rs",
+    "old": "ENABLE_CONTACT_EVENTS) != 0\n        ||",
+    "new": "ENABLE_CONTACT_EVENTS) != 0\n        &&"
+  },
+  {
+    "name": "step 12: a pair keeps the order it came in",
+    "file": "src/contact/lifecycle.rs",
+    "old": "    if !primary {",
+    "new": "    if !primary && child_index > 0 {"
+  },
+  {
+    "name": "step 12: a reused contact keeps its generation",
+    "file": "src/contact/lifecycle.rs",
+    "old": "generation.wrapping_add(1)",
+    "new": "generation"
+  },
+  {
+    "name": "step 12: a contact of another world is valid",
+    "file": "src/contact/lifecycle.rs",
+    "old": "id.world0 != world.world_id",
+    "new": "false"
+  },
+  {
+    "name": "step 12: a contact moved by a removal keeps its old place",
+    "file": "src/contact/lifecycle.rs",
+    "old": "world.contacts[moved_contact_id as usize].local_index = local_index;",
+    "new": "world.contacts[moved_contact_id as usize].local_index = moved_index;"
+  },
+  {
+    "name": "step 12: rolling starts without a radius",
+    "file": "src/contact/lifecycle.rs",
+    "old": "max_float(rolling_a, rolling_b) * max_radius",
+    "new": "max_float(rolling_a, rolling_b) * radius_a.min(radius_b)"
+  },
+  {
+    "name": "step 12: a refused contact keeps its cache",
+    "file": "src/contact/update.rs",
+    "old": "            contact.flags &= !contact_flags::RELATIVE_TRANSFORM_VALID;\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: the caller is asked by every shape",
+    "file": "src/contact/update.rs",
+    "old": "if let Some(pre_solve) = world.pre_solve_fcn\n        && (world.contacts[contact_id as usize].flags & contact_flags::SIM_ENABLE_PRE_SOLVE_EVENTS)\n            != 0\n",
+    "new": "if let Some(pre_solve) = world.pre_solve_fcn\n"
+  },
+  {
+    "name": "step 12: a claimed old point can be claimed again without its push",
+    "file": "src/contact/update.rs",
+    "old": "matched_impulse = old.normal_impulse;",
+    "new": "matched_impulse = old.total_normal_impulse;"
+  },
+  {
+    "name": "step 12: the total push is kept",
+    "file": "src/contact/update.rs",
+    "old": "            pt2.total_normal_impulse = fix!(0.0);\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: rolling uses half of a box",
+    "file": "src/contact/update.rs",
+    "old": "fix!(0.25) * h.inner_radius",
+    "new": "fix!(0.5) * h.inner_radius"
+  },
+  {
+    "name": "step 12: the belt of the second shape does not turn",
+    "file": "src/contact/update.rs",
+    "old": "rotate_vector(xf_b.q, material_b.tangent_velocity)",
+    "new": "material_b.tangent_velocity"
+  },
+  {
+    "name": "step 12: the second anchor starts at the shape",
+    "file": "src/contact/update.rs",
+    "old": "mp.anchor_b = sub(mp.anchor_b, center_b);",
+    "new": "mp.anchor_b = sub(mp.anchor_b, center_a);"
+  },
+  {
+    "name": "step 12: friction swaps the materials",
+    "file": "src/contact/update.rs",
+    "old": "        material_a.friction,\n        material_a.user_material_id,",
+    "new": "        material_a.friction,\n        material_b.user_material_id,"
+  },
+  {
+    "name": "step 12: an empty contact is kept as long as a touching one",
+    "file": "src/contact/collide.rs",
+    "old": "let recycle_distance_non_touching = min_float(recycle_distance, speculative);",
+    "new": "let recycle_distance_non_touching = recycle_distance.max(speculative);"
+  },
+  {
+    "name": "step 12: a fast body keeps its contact",
+    "file": "src/contact/collide.rs",
+    "old": "if !is_fast\n            && recycle_distance",
+    "new": "if recycle_distance"
+  },
+  {
+    "name": "step 12: the angle limit is gone",
+    "file": "src/contact/collide.rs",
+    "old": "angular_distance > CONTACT_RECYCLE_ANGULAR_DISTANCE\n                && ",
+    "new": ""
+  },
+  {
+    "name": "step 12: the corners may move without limit",
+    "file": "src/contact/collide.rs",
+    "old": "if arc_sq < slack * slack {",
+    "new": "if arc_sq >= fix!(0.0) {"
+  },
+  {
+    "name": "step 12: the arc is half as long",
+    "file": "src/contact/collide.rs",
+    "old": "fix!(4.0) * length_squared(arc)",
+    "new": "length_squared(arc)"
+  },
+  {
+    "name": "step 12: the turn of the second body is not seen",
+    "file": "src/contact/collide.rs",
+    "old": "min_float(angle_a * angle_a, angle_b * angle_b)",
+    "new": "angle_a * angle_a"
+  },
+  {
+    "name": "step 12: a recycled gap starts from the last one",
+    "file": "src/contact/collide.rs",
+    "old": "mp.separation = mp.base_separation + dot(dp, normal);",
+    "new": "mp.separation += dot(dp, normal);"
+  },
+  {
+    "name": "step 12: a recycled contact forgets its approach speed",
+    "file": "src/contact/collide.rs",
+    "old": "mp.persisted = true;",
+    "new": "mp.persisted = true;\n                            mp.normal_velocity = fix!(0.0);"
+  },
+  {
+    "name": "step 12: a kept contact moves its cache along",
+    "file": "src/contact/collide.rs",
+    "old": "world.task_contexts[0].recycled_contact_count += 1;",
+    "new": "world.task_contexts[0].recycled_contact_count += 1;\n                    world.contacts[contact_index as usize].cached_relative_pose = xf;"
+  },
+  {
+    "name": "step 12: the base gap is not stored",
+    "file": "src/contact/collide.rs",
+    "old": "mp.base_separation = mp.separation;",
+    "new": "let _ = mp;"
+  },
+  {
+    "name": "step 12: the mesh spec keeps its old count",
+    "file": "src/contact/collide.rs",
+    "old": ".manifold_count = manifold_count as u16;",
+    "new": ".manifold_count = 1;"
+  },
+  {
+    "name": "step 12: a contact stays listed as empty after it began",
+    "file": "src/contact/collide.rs",
+    "old": "remove_non_touching_contact(world, AWAKE_SET, old_local_index);",
+    "new": "let _ = old_local_index;"
+  },
+  {
+    "name": "step 12: loose pairs use the reserved colours",
+    "file": "src/constraint_graph.rs",
+    "old": "pub const DYNAMIC_COLOR_COUNT: i32 = GRAPH_COLOR_COUNT - 4;",
+    "new": "pub const DYNAMIC_COLOR_COUNT: i32 = GRAPH_COLOR_COUNT - 3;"
+  },
+  {
+    "name": "step 12: the smaller island survives",
+    "file": "src/island.rs",
+    "old": "if count_a >= count_b {",
+    "new": "if count_a <= count_b {"
+  },
+  {
+    "name": "step 12: a merge forgets the lost links",
+    "file": "src/island.rs",
+    "old": "    world.islands[big_id as usize].constraint_remove_count +=\n        world.islands[small_id as usize].constraint_remove_count;\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: a removed contact is not counted",
+    "file": "src/island.rs",
+    "old": "    world.contacts[contact_id as usize].island_index = NULL_INDEX;\n    world.islands[island_id as usize].constraint_remove_count += 1;",
+    "new": "    world.contacts[contact_id as usize].island_index = NULL_INDEX;"
+  },
+  {
+    "name": "step 12: a whole island is still marked for a split",
+    "file": "src/island.rs",
+    "old": "        base_island.constraint_remove_count = 0;\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: a beginning contact does not wake the first body",
+    "file": "src/island.rs",
+    "old": "if set_b == AWAKE_SET && set_a >= FIRST_SLEEPING_SET {\n        wake_solver_set(world, set_a);\n    }\n\n    let island_id_a = world.bodies[body_id_a as usize].island_id;\n    let island_id_b = world.bodies[body_id_b as usize].island_id;\n\n    debug_assert!(\n        world.bodies",
+    "new": "if false {\n        wake_solver_set(world, set_a);\n    }\n\n    let island_id_a = world.bodies[body_id_a as usize].island_id;\n    let island_id_b = world.bodies[body_id_b as usize].island_id;\n\n    debug_assert!(\n        world.bodies"
+  },
+  {
+    "name": "step 12: waking keeps the clock",
+    "file": "src/solver_set/wake.rs",
+    "old": "            body.sleep_time = fix!(0.0);\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: an empty contact keeps its old place when it wakes",
+    "file": "src/solver_set/wake.rs",
+    "old": "                moved_contact.local_index = local_index;",
+    "new": "                moved_contact.local_index = moved_local_index;"
+  },
+  {
+    "name": "step 12: an island with a pending split falls asleep",
+    "file": "src/solver_set/sleep.rs",
+    "old": "constraint_remove_count > 0\n",
+    "new": "constraint_remove_count > 1\n"
+  },
+  {
+    "name": "step 12: falling asleep is not told",
+    "file": "src/solver_set/sleep.rs",
+    "old": "move_event.fell_asleep = true;",
+    "new": "move_event.fell_asleep = false;"
+  },
+  {
+    "name": "step 12: an empty contact leaves with the first sleeper",
+    "file": "src/solver_set/sleep.rs",
+    "old": "                if world.bodies[other_body_id as usize].set_index == AWAKE_SET {\n                    continue;\n                }\n",
+    "new": ""
+  },
+  {
+    "name": "step 12: sleeping bodies keep their colour",
+    "file": "src/solver_set/sleep.rs",
+    "old": "                color.body_set.clear_bit(body_id_a as u32);\n                color.body_set.clear_bit(body_id_b as u32);\n            }\n\n            let sleep_contact_index",
+    "new": "                let _ = (color, body_id_a, body_id_b);\n            }\n\n            let sleep_contact_index"
+  },
+  {
+    "name": "step 12: the smaller set survives",
+    "file": "src/solver_set/transfer.rs",
+    "old": "if count1 < count2 {",
+    "new": "if count1 > count2 {"
   }
 ]

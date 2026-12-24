@@ -555,7 +555,7 @@ pub fn split_island(world: &mut World, base_id: i32) {
 }
 
 pub fn validate_island(world: &World, island_id: i32) {
-    if island_id == NULL_INDEX {
+    if !cfg!(debug_assertions) || island_id == NULL_INDEX {
         return;
     }
 

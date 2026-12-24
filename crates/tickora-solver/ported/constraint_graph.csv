@@ -1,8 +1,8 @@
 function,c_function,test,status
-constraint_graph::ConstraintGraph::new,b3CreateGraph,,unchecked
-constraint_graph::add_contact_to_graph,b3AddContactToGraph,,unchecked
-constraint_graph::add_joint_to_graph,b3AddJointToGraph,,unchecked
-constraint_graph::assign_joint_color,b3AssignJointColor,,unchecked
-constraint_graph::create_joint_in_graph,b3CreateJointInGraph,,unchecked
-constraint_graph::remove_contact_from_graph,b3RemoveContactFromGraph,,unchecked
-constraint_graph::remove_joint_from_graph,b3RemoveJointFromGraph,,unchecked
+constraint_graph::ConstraintGraph::new,b3CreateGraph,tests/contact.rs,same
+constraint_graph::add_contact_to_graph,b3AddContactToGraph,,same
+constraint_graph::add_joint_to_graph,b3AddJointToGraph,,same
+constraint_graph::assign_joint_color,b3AssignJointColor,,same
+constraint_graph::create_joint_in_graph,b3CreateJointInGraph,,same
+constraint_graph::remove_contact_from_graph,b3RemoveContactFromGraph,,rewritten
+constraint_graph::remove_joint_from_graph,b3RemoveJointFromGraph,,rewritten

@@ -5,7 +5,7 @@ use crate::constants::{MAX_ROTATION, TIME_TO_SLEEP, speculative_distance};
 use crate::core::NULL_INDEX;
 use crate::events::BodyMoveEvent;
 use crate::id::BodyId;
-use crate::inverse::{Inverse, inv_mul_mv, inv_mul_sv, matrix_of_inverse, world_inverse_inertia};
+use crate::inverse::{Inverse, inv_mul_mv, inv_mul_sv, world_inverse_inertia};
 use crate::math_functions::{
     Matrix3, QUAT_IDENTITY, VEC3_ZERO, Vec3, aabb_contains, aabb_inflate, abs, add, dot,
     integrate_rotation, inv_rotate_vector, is_valid_vec3, length, max_float, modified_cross,
@@ -52,17 +52,15 @@ pub(super) fn integrate_velocities(world: &mut World, context: &StepContext) {
             let q0 = sim.transform.q;
             let q = mul_quat(state.delta_rotation, q0);
 
-            let inertia_local = matrix_of_inverse(sim.inv_inertia_local);
-
             let omega1 = inv_rotate_vector(q, w);
             let mut omega2 = omega1;
 
-            let i00 = inertia_local.cx.x;
-            let i01 = inertia_local.cy.x;
-            let i02 = inertia_local.cz.x;
-            let i11 = inertia_local.cy.y;
-            let i12 = inertia_local.cz.y;
-            let i22 = inertia_local.cz.z;
+            let i00 = sim.inertia.cx.x;
+            let i01 = sim.inertia.cy.x;
+            let i02 = sim.inertia.cz.x;
+            let i11 = sim.inertia.cy.y;
+            let i12 = sim.inertia.cz.y;
+            let i22 = sim.inertia.cz.z;
 
             for _gyro_iteration in 0..crate::constants::GYROSCOPIC_ITERATIONS {
                 let w1 = omega2.x;
@@ -287,21 +285,20 @@ pub(super) fn finalize_bodies(
 
         let sleep_time = world.bodies[body_id as usize].sleep_time;
         let island_id = world.bodies[body_id as usize].island_id;
-        if island_id != NULL_INDEX {
-            if sleep_time < TIME_TO_SLEEP {
-                let island_index = world.islands[island_id as usize].local_index;
-                world.task_contexts[0]
-                    .awake_island_bit_set
-                    .set_bit(island_index as u32);
-            } else if world.islands[island_id as usize].constraint_remove_count > 0 {
-                let task_context = &mut world.task_contexts[0];
-                if sleep_time > task_context.split_sleep_time
-                    || (sleep_time == task_context.split_sleep_time
-                        && island_id > task_context.split_island_id)
-                {
-                    task_context.split_island_id = island_id;
-                    task_context.split_sleep_time = sleep_time;
-                }
+        debug_assert!(island_id != NULL_INDEX);
+        if sleep_time < TIME_TO_SLEEP {
+            let island_index = world.islands[island_id as usize].local_index;
+            world.task_contexts[0]
+                .awake_island_bit_set
+                .set_bit(island_index as u32);
+        } else if world.islands[island_id as usize].constraint_remove_count > 0 {
+            let task_context = &mut world.task_contexts[0];
+            if sleep_time > task_context.split_sleep_time
+                || (sleep_time == task_context.split_sleep_time
+                    && island_id > task_context.split_island_id)
+            {
+                task_context.split_island_id = island_id;
+                task_context.split_sleep_time = sleep_time;
             }
         }
 
