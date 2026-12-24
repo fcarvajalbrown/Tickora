@@ -53,7 +53,6 @@ const POST: Post = Post {
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
-const BEHIND_MARGIN_CM: f64 = 260.0;
 const NARROWEST_ASPECT: f64 = 1.25;
 const FRAME_OVERHANG_CM: f64 = 30.0;
 const YARD_OVERHANG_CM: f64 = 250.0;
@@ -124,13 +123,12 @@ pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
 pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: bool) -> Scene3 {
     let assets = assets();
     let lamp_on = lamp_on && mine.has_lamp();
-    let mut seen = tiles_in_sight(mine.grid(), eye);
-    let door = surface::shed_door(mine.grid());
-    seen.retain(|tile| !surface::hidden(mine.grid(), door, eye, *tile));
+    let seen = tiles_shown_from(mine.grid(), eye);
     let mut frame = Frame {
         assets,
         mine,
         eye,
+        sight: Sight::of(eye),
         instances: Vec::new(),
         lights: Vec::new(),
         spots: Vec::new(),
@@ -139,7 +137,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     let casting = casting_lamps(&lamps, generator);
     let mut shown = Vec::new();
     for tile in mine.grid().tiles() {
-        let in_view = seen.contains(&tile) && in_view(mine.grid(), eye, tile);
+        let in_view = seen.contains(&tile) && in_view(mine.grid(), &frame.sight, tile);
         if in_view {
             shown.push(tile);
         }
@@ -155,6 +153,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
+    let sight = frame.sight;
     let daylight = surface::daylight(eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
     let mut scene = Scene3 {
@@ -181,11 +180,23 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     };
     let monster = mine.location(mine.monster());
     let lair = mine.grid().tile_at(monster.x, monster.y);
-    if seen.contains(&lair) && monster_shows(mine.grid(), eye, &casting, lair) {
+    let casting = casting_into_view(mine.grid(), casting, &shown);
+    if seen.contains(&lair) && monster_shows(mine.grid(), &sight, &shown, &casting, lair) {
         creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
     }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     scene
+}
+
+pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool {
+    let seen = tiles_shown_from(grid, eye);
+    let lamps = lamps_by_distance(grid, &seen, eye);
+    let sight = Sight::of(eye);
+    let mut shown = seen.clone();
+    shown.retain(|tile| in_view(grid, &sight, *tile));
+    let casting = casting_into_view(grid, casting_lamps(&lamps, generator), &shown);
+    seen.iter()
+        .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
 }
 
 pub fn stock(scene: &mut Scene3) {
@@ -217,6 +228,7 @@ struct Frame<'a> {
     assets: &'static Assets,
     mine: &'a Mine,
     eye: Eye,
+    sight: Sight,
     instances: Vec<MeshInstance>,
     lights: Vec<PointLight>,
     spots: Vec<SpotLight>,
@@ -291,7 +303,7 @@ impl Frame<'_> {
             } else {
                 0.0
             };
-            if in_view(self.grid(), self.eye, tile) {
+            if in_view(self.grid(), &self.sight, tile) {
                 self.place(&assets.gallery.lamp, [x, y, top], 0.0);
                 let bulb = if generator.running {
                     let shine = power.max(0.05);
@@ -392,13 +404,64 @@ impl Frame<'_> {
     }
 }
 
-fn in_view(grid: &Grid, eye: Eye, tile: Tile) -> bool {
+struct Sight {
+    from: [f64; 3],
+    inward: Vec<[f64; 3]>,
+}
+
+impl Sight {
+    fn of(eye: Eye) -> Sight {
+        let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+        let across = (FOV / 2.0).to_radians().tan();
+        let upright = across / NARROWEST_ASPECT;
+        let corners = [(1.0, 1.0), (1.0, -1.0), (-1.0, -1.0), (-1.0, 1.0)].map(|(x, y)| {
+            [0, 1, 2].map(|i| forward[i] + right[i] * across * x + up[i] * upright * y)
+        });
+        let sides = [0, 1, 2, 3].map(|corner| cross(corners[corner], corners[(corner + 1) % 4]));
+        let world = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let edges = corners
+            .into_iter()
+            .flat_map(|corner| world.map(|axis| cross(corner, axis)));
+        let inward = sides
+            .into_iter()
+            .chain(world)
+            .chain(edges)
+            .flat_map(|axis| [axis, axis.map(|v| -v)])
+            .filter(|axis| corners.iter().all(|corner| dot(*axis, *corner) > -1e-9))
+            .collect();
+        Sight {
+            from: eye.location,
+            inward,
+        }
+    }
+
+    fn meets(&self, middle: [f64; 3], half: [f64; 3]) -> bool {
+        let away = [0, 1, 2].map(|i| middle[i] - self.from[i]);
+        self.inward
+            .iter()
+            .all(|inward| dot(*inward, away) + dot(inward.map(f64::abs), half) >= 0.0)
+    }
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| a[i] * b[i]).sum()
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn in_view(grid: &Grid, sight: &Sight, tile: Tile) -> bool {
     let overhang = if above_the_galleries(grid, tile) {
         YARD_OVERHANG_CM
     } else {
         FRAME_OVERHANG_CM
     };
-    in_view_with(grid, eye, tile, overhang)
+    in_view_with(grid, sight, tile, overhang)
 }
 
 fn above_the_galleries(grid: &Grid, tile: Tile) -> bool {
@@ -416,7 +479,7 @@ fn height_span(grid: &Grid, tile: Tile) -> (f64, f64) {
     (foot, YARD_TOP_CM)
 }
 
-fn in_view_with(grid: &Grid, eye: Eye, tile: Tile, overhang: f64) -> bool {
+fn in_view_with(grid: &Grid, sight: &Sight, tile: Tile, overhang: f64) -> bool {
     let [x, y] = centre(grid, tile);
     let (foot, top) = height_span(grid, tile);
     let half = [
@@ -424,41 +487,29 @@ fn in_view_with(grid: &Grid, eye: Eye, tile: Tile, overhang: f64) -> bool {
         TILE / 2.0 + overhang,
         (top - foot) / 2.0,
     ];
-    let middle = [x, y, (top + foot) / 2.0];
-    let away = [0, 1, 2].map(|i| middle[i] - eye.location[i]);
-    let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-    let across = (FOV / 2.0).to_radians().tan();
-    let upright = across / NARROWEST_ASPECT;
-    let leaning = |side: [f64; 3], slope: f64, sign: f64| {
-        [0, 1, 2].map(|i| forward[i] * slope + side[i] * sign)
-    };
-    [
-        forward,
-        leaning(right, across, 1.0),
-        leaning(right, across, -1.0),
-        leaning(up, upright, 1.0),
-        leaning(up, upright, -1.0),
-    ]
-    .into_iter()
-    .all(|inward| {
-        let farthest: f64 = (0..3)
-            .map(|i| inward[i] * away[i] + inward[i].abs() * half[i])
-            .sum();
-        farthest >= 0.0
-    })
+    sight.meets([x, y, (top + foot) / 2.0], half)
 }
 
-fn monster_shows(grid: &Grid, eye: Eye, casting: &[Tile], lair: Tile) -> bool {
-    let lights_the_view = |lamp: &Tile| {
-        let [x, y] = centre(grid, *lamp);
-        let (sin, cos) = eye.yaw.to_radians().sin_cos();
-        let forward = (x - eye.location[0]) * cos + (y - eye.location[1]) * sin;
-        forward > -LAMP_RADIUS_CM - BEHIND_MARGIN_CM
-    };
-    in_view_with(grid, eye, lair, MONSTER_OVERHANG_CM)
-        || casting
+fn monster_shows(grid: &Grid, sight: &Sight, shown: &[Tile], casting: &[Tile], lair: Tile) -> bool {
+    let reaches_a_shown_tile = || {
+        shown
             .iter()
-            .any(|lamp| lights_the_view(lamp) && shades(grid, &[*lamp], lair))
+            .any(|tile| gap_between(grid, lair, *tile) < MONSTER_OVERHANG_CM)
+    };
+    in_view_with(grid, sight, lair, MONSTER_OVERHANG_CM) && reaches_a_shown_tile()
+        || shades(grid, casting, lair)
+}
+
+fn gap_between(grid: &Grid, one: Tile, other: Tile) -> f64 {
+    let [x, y] = centre(grid, one);
+    let [other_x, other_y] = centre(grid, other);
+    let beyond = |along: f64| (along.abs() - TILE).max(0.0);
+    beyond(x - other_x).hypot(beyond(y - other_y))
+}
+
+fn casting_into_view(grid: &Grid, mut casting: Vec<Tile>, shown: &[Tile]) -> Vec<Tile> {
+    casting.retain(|lamp| shown.iter().any(|tile| lamp_reaches(grid, *lamp, *tile)));
+    casting
 }
 
 fn casting_lamps(lamps: &[Tile], generator: Generator) -> Vec<Tile> {
@@ -486,12 +537,14 @@ fn shades(grid: &Grid, casting: &[Tile], tile: Tile) -> bool {
     if grid.is_rock(tile) || grid.on_surface(tile) {
         return false;
     }
+    casting.iter().any(|lamp| lamp_reaches(grid, *lamp, tile))
+}
+
+fn lamp_reaches(grid: &Grid, lamp: Tile, tile: Tile) -> bool {
     let [x, y] = centre(grid, tile);
-    casting.iter().any(|&lamp| {
-        let [from_x, from_y] = centre(grid, lamp);
-        let beyond = |along: f64| (along.abs() - TILE / 2.0).max(0.0);
-        beyond(x - from_x).hypot(beyond(y - from_y)) < LAMP_RADIUS_CM
-    })
+    let [from_x, from_y] = centre(grid, lamp);
+    let beyond = |along: f64| (along.abs() - TILE / 2.0).max(0.0);
+    beyond(x - from_x).hypot(beyond(y - from_y)) < LAMP_RADIUS_CM
 }
 
 fn lamp_power(generator: Generator, tile: Tile, tick: u64) -> f32 {
@@ -568,6 +621,13 @@ fn opening_yaw(grid: &Grid, tile: Tile) -> f64 {
 fn tile_under(grid: &Grid, x: f64, y: f64) -> Tile {
     let whole = |value: f64| Fx::from_int(value.floor() as i32);
     grid.tile_at(whole(x), whole(y))
+}
+
+fn tiles_shown_from(grid: &Grid, eye: Eye) -> Vec<Tile> {
+    let door = surface::shed_door(grid);
+    let mut seen = tiles_in_sight(grid, eye);
+    seen.retain(|tile| !surface::hidden(grid, door, eye, *tile));
+    seen
 }
 
 fn tiles_in_sight(grid: &Grid, eye: Eye) -> Vec<Tile> {
@@ -754,13 +814,7 @@ mod tests {
                     .retain(|instance| !instance.mesh.name.starts_with("monster"));
                 let triangles = count(&scene.instances);
                 most = most.max(triangles);
-                let mut seen = tiles_in_sight(grid, view);
-                seen.retain(|seen| !surface::hidden(grid, surface::shed_door(grid), view, *seen));
-                let casting = casting_lamps(&lamps_by_distance(grid, &seen, view), generator);
-                let monster_can_show = seen.iter().any(|&lair| {
-                    !grid.on_surface(lair) && monster_shows(grid, view, &casting, lair)
-                });
-                if monster_can_show {
+                if can_show_the_monster(grid, view, generator) {
                     creature::appear(&mut scene, &creature::Body::of(&mine, 0, view.location));
                     let crowded = count(&scene.instances);
                     assert!(crowded > triangles);
@@ -899,6 +953,50 @@ mod tests {
                 assert_eq!(*kept, seen, "{tile:?} at heading {heading}");
             }
         }
+    }
+
+    #[test]
+    fn a_box_is_in_sight_when_a_ray_through_the_picture_meets_it_and_not_behind_the_eye() {
+        let grid = Grid::mine();
+        let tiles: Vec<Tile> = grid.tiles().filter(|tile| !grid.is_rock(*tile)).collect();
+        for (yaw, pitch) in (0..24).flat_map(|h| [-60.0, -10.0, 30.0].map(|p| (h, p))) {
+            let eye = Eye {
+                pitch,
+                ..upright(&grid, Tile::new(8, 7), f64::from(yaw) * 15.0)
+            };
+            let sight = Sight::of(eye);
+            let [forward, right, up] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+            let across = (FOV / 2.0).to_radians().tan();
+            for (x, y) in [-1.0, -0.5, 0.0, 0.5, 1.0]
+                .map(|x| [-1.0, 0.0, 1.0].map(|y| (x, y)))
+                .concat()
+            {
+                let ray = [0, 1, 2]
+                    .map(|i| forward[i] + across * (right[i] * x + up[i] * y / NARROWEST_ASPECT));
+                for along in [50.0, 300.0, 900.0, 1_500.0] {
+                    let at = [0, 1, 2].map(|i| eye.location[i] + ray[i] * along);
+                    assert!(sight.meets(at, [1.0; 3]), "{eye:?} {at:?}");
+                    let behind = [0, 1, 2].map(|i| eye.location[i] - ray[i] * along);
+                    assert!(!sight.meets(behind, [1.0; 3]), "{eye:?} {behind:?}");
+                }
+            }
+            assert!(tiles.iter().any(|tile| !in_view(&grid, &sight, *tile)));
+        }
+    }
+
+    #[test]
+    fn the_monster_is_left_out_when_nothing_in_the_picture_can_show_it() {
+        let grid = Grid::mine();
+        let generator = Generator {
+            running: true,
+            fuel: 1_000,
+        };
+        let shows = |row: f64, yaw: f64| {
+            can_show_the_monster(&grid, eye_at(&grid, (row, 3.0), yaw, 0.0), generator)
+        };
+        assert!(!shows(22.0, 180.0));
+        assert!(shows(22.0, 0.0));
+        assert!(shows(20.0, 180.0));
     }
 
     #[test]
