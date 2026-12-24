@@ -3,7 +3,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tickora_assets::AssetSet;
+use tickora_assets::{AssetPath, AssetSet, Problem};
 use tickora_audio::{Pick, Source};
 use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
@@ -45,6 +45,20 @@ fn the_lighting_folder_gives_the_scene_the_lighting_host_embeds() {
     }
     assert_eq!(scene.gobos.len(), 2);
     assert_eq!(set.gobo("flicker").unwrap().len(), 4);
+}
+
+#[test]
+fn a_mesh_is_also_found_by_its_file() {
+    let set = loaded("render_fixtures");
+    let cube = AssetPath::new("meshes/cube.glb").unwrap();
+    assert!(Arc::ptr_eq(
+        set.mesh_in(&cube).unwrap(),
+        set.mesh("cube").unwrap()
+    ));
+    let lost = set.mesh_in(&AssetPath::new("meshes/lost.glb").unwrap());
+    let error = lost.unwrap_err();
+    assert_eq!(error.problem, Problem::Missing);
+    assert_eq!(error.file, "meshes/lost.glb");
 }
 
 #[test]
