@@ -26,7 +26,7 @@ pub struct Cursor {
     pub shape: CursorShape,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Screen {
     pub columns: usize,
     pub lines: usize,
@@ -36,21 +36,6 @@ pub struct Screen {
     pub below: usize,
     pub mode: TermMode,
     pub has_selection: bool,
-}
-
-impl Default for Screen {
-    fn default() -> Screen {
-        Screen {
-            columns: 0,
-            lines: 0,
-            cells: Vec::new(),
-            cursor: None,
-            above: 0,
-            below: 0,
-            mode: TermMode::default(),
-            has_selection: false,
-        }
-    }
 }
 
 impl Screen {
