@@ -13,6 +13,7 @@
 | `crank` | `Crank`: turned while held, with a clank every so many ticks and a pull on whatever it drives. It keeps its place when let go. Numbers in `CrankTuning` |
 | `breach` | `Breach`: a grid tile broken open by blows while the swing is held. Each swing has a strike moment, blows are kept when it stops, and the last one changes the tile. Numbers in `BreachTuning` |
 | `load` | `Load`: a count of one kind of thing carried, with a limit the game sets |
+| `toss` | `Toss`: a thrown thing. It flies, bounces off walls and stays under the roof in fixed point, lands, rests and goes. The game makes the noise where it lands. Numbers in `TossTuning` |
 | `timeline` | `Timeline`: a clock over a list of ticks and cues, for countdowns and warnings |
 | `mover` | `Mover` with yaw, pitch and held movement; collision that slides along walls; footfalls. Numbers in `MoverTuning` |
 | `stalker` | `Stalker`: patrol, investigate, hunt, search. Numbers in `StalkerTuning` |

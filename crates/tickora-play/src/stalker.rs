@@ -219,7 +219,7 @@ impl Stalker {
             Mode::Hunt => tuning.hunt_cm_per_tick,
             Mode::Search => Fx::ZERO,
         };
-        let knows = self.sees_quarry || answered;
+        let knows = self.sees_quarry || answered && self.target == there;
         let to = if speed == Fx::ZERO {
             from
         } else if knows && within_reach(grid, here, there) {

@@ -12,6 +12,7 @@ pub mod mover;
 pub mod occlusion;
 pub mod stalker;
 pub mod timeline;
+pub mod toss;
 
 pub use breach::{Breach, BreachReport, BreachTuning};
 pub use charge::Charge;
@@ -26,3 +27,4 @@ pub use mover::{Mover, MoverTuning, Stride};
 pub use occlusion::{GridOccluder, OcclusionTuning};
 pub use stalker::{Heard, Mode, Quarry, Report, Senses, Stalker, StalkerTuning, Temper};
 pub use timeline::Timeline;
+pub use toss::{Toss, TossReport, TossTuning};
