@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use tickora_assets::AssetSet;
 use tickora_core::fx::Fx;
@@ -47,6 +47,14 @@ const SKY_HEIGHT_CM: f64 = 347.0;
 const WALLS: [&str; 5] = ["wall_a", "wall_c", "wall_a", "wall_b", "wall_a"];
 const DOOR_LEAF_CM: f64 = 86.0;
 const DOOR_OPENS_TO: f64 = 96.0;
+
+static BLACK: LazyLock<Arc<Image>> = LazyLock::new(|| {
+    Arc::new(Image {
+        width: 1,
+        height: 1,
+        pixels: vec![0, 0, 0, 255],
+    })
+});
 
 pub struct Eye {
     pub at: [f64; 2],
@@ -110,7 +118,7 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         .iter()
         .map(|(name, texture)| (name.clone(), texture.image.clone()))
         .collect();
-    scene.textures.insert("void".to_string(), black());
+    scene.textures.insert("void".to_string(), BLACK.clone());
     build_rooms(&mut scene, assets, cellar.grid());
     hang_door(&mut scene, assets, cellar);
     for (_, at) in cellar.flasks() {
@@ -363,14 +371,6 @@ fn flicker(tick: u64, seed: u64) -> f64 {
     let at = tick as f64 / 60.0 + seed as f64 * 17.0;
     let waves = (at * 7.1).sin() + (at * 11.7).sin() + (at * 23.3).sin();
     0.5 + waves / 6.0
-}
-
-fn black() -> Arc<Image> {
-    Arc::new(Image {
-        width: 1,
-        height: 1,
-        pixels: vec![0, 0, 0, 255],
-    })
 }
 
 pub fn flat(at: &Location) -> [f64; 2] {
