@@ -85,17 +85,23 @@ class PackageTests(unittest.TestCase):
 
     def test_no_licence_is_claimed_for_our_own_work(self):
         credits = (REPO / "assets/gen/mine/CREDITS.md").read_text(encoding="utf-8")
-        kept = package.without_claims(credits)
-        self.assertNotIn("©", kept)
+        kept, removed = package.without_own_claim(credits)
+        self.assertEqual(removed, [package.OWN_CLAIM])
+        self.assertEqual(kept, credits.replace(f"{package.OWN_CLAIM}\n\n", ""))
         self.assertNotIn("rights reserved", kept)
-        self.assertIn("Joseph Sardin", kept)
-        self.assertEqual(len(credits.splitlines()) - len(kept.splitlines()), 2)
+
+    def test_every_line_about_the_work_of_others_stays(self):
+        credits = "# Well\n\n© Ana Perez. All rights reserved.\n\n\n## Sound\n\n**Choir** (c) Juan Soto, CC BY 4.0\n\n- Copyright 2021 Ana Perez, CC BY 4.0\n- © Felipe Carvajal Brown. All rights reserved. With Juan Soto\n- The licence asks to keep the copyright notice above"
+        self.assertEqual(package.without_own_claim(credits), (credits, []))
+        claimed = f"{package.OWN_CLAIM}\n\n{credits}\n{package.OWN_CLAIM}"
+        self.assertEqual(package.without_own_claim(claimed), (f"{credits}\n", [package.OWN_CLAIM] * 2))
 
     def test_the_readme_has_the_controls_and_the_registration(self):
         for system, program, folder in (("windows", "well.exe", "%LOCALAPPDATA%"), ("linux", "./well", "~/.local/share")):
             text = package.readme(GAME, system, {"revision": "abc"}, "Keys: W walk")
             for wanted in ("The Well", "Keys: W walk", program, folder, "well-mcp doctor"):
                 self.assertIn(wanted, text)
+            self.assertEqual("well.com, is only for terminals" in text, system == "windows")
             registration = text[text.index("{\n"):text.index("\n}\n") + 2]
             server = json.loads(registration)["mcpServers"]["well"]
             self.assertIn("/well-1.2.0/well-mcp", server["command"])

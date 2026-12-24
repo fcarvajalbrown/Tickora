@@ -15,7 +15,7 @@ On Windows without the Visual Studio tools, run it through `bash tools/build/gnu
 | File | What it is |
 | --- | --- |
 | `<game>.exe`, or `<game>` on Linux | The game. On Windows it opens no console window |
-| `<game>.com`, Windows only | The game for a terminal. `.\<game> --help` finds it before the `.exe`, waits for the game, prints what it says and passes on its exit code |
+| `<game>.com`, Windows only | The game for a terminal. `.\<game> --help` finds it before the `.exe`, waits for the game, prints what it says and passes on its exit code. It has no icon of its own, and opening it with the mouse shows a console window, so `README.txt` tells the player which of the two is the game |
 | the tool server | The MCP server and scenario runner of the game |
 | `README.txt` | How to start, the game's own `--help`, where its files are, how to register the server |
 | `CREDITS.md` | The makers of the sounds and pictures |
@@ -23,7 +23,7 @@ On Windows without the Visual Studio tools, run it through `bash tools/build/gnu
 | `assets/` | Only for a game that loads its files from a folder |
 | `package.json` | Name, version and revision, which the server's `doctor` compares with its own |
 
-The archive claims no licence for the game or the engine, and the command says that this is open. It stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
+The licence of the engine, its demos and their art is open, so the command leaves the line `© Felipe Carvajal Brown. All rights reserved.` out of the packed `CREDITS.md`, prints that it did, and says that the licence is open. Every other line of a game's credits is packed as written. The command stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
 
 Building the same commit again on the same computer, with the same toolchain, gives the same archive byte for byte. Another toolchain, folder or version of Python's zlib can change it.
 

@@ -16,12 +16,12 @@ from pathlib import Path
 ENGINE = Path(__file__).resolve().parents[2]
 RELAY = "console-relay"
 LICENCE_FILE = re.compile(r"(un)?licen[sc]e|copying|copyright|notice", re.IGNORECASE)
-CLAIM = re.compile(r"©|\(c\)|copyright|all rights reserved", re.IGNORECASE)
+OWN_CLAIM = "© Felipe Carvajal Brown. All rights reserved."
 APACHE = ENGINE / "assets/fonts/special-elite/LICENSE.txt"
 FONT_NOTES = {"special-elite": "Special Elite by Brian J. Bonislawsky, Astigmatic (http://www.astigmatic.com), Apache License 2.0. The game holds it as pictures of its letters, drawn from the original file."}
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 WINDOWS_PROGRAM = 2
-OPEN_LICENCE = "OPEN: no licence has been chosen for the game or the engine, so the archive claims none for their code and art. Decide before giving it to anyone."
+OPEN_LICENCE = "OPEN: no licence has been chosen for the engine, its demos or their art, so the archive claims none for them. Decide before giving it to anyone."
 RULE = "\n" + "-" * 78 + "\n"
 
 
@@ -203,9 +203,9 @@ def font_notices():
     return files
 
 
-def without_claims(credits):
-    kept = [line for line in credits.splitlines() if not CLAIM.search(line)]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip() + "\n"
+def without_own_claim(credits):
+    claim = re.compile(rf"^{re.escape(OWN_CLAIM)}$\n{{0,2}}", re.MULTILINE)
+    return claim.sub("", credits), [found.strip() for found in claim.findall(credits)]
 
 
 def readme(game, system, about, help_text):
@@ -218,6 +218,7 @@ def readme(game, system, about, help_text):
     command = {"type": "stdio", "command": f"{'C:/path/to' if windows else '/path/to'}/{game['name']}-{game['version']}/{game['server']}{'.exe' if windows else ''}", "args": ["--host", game["host"]] if game["host"] else []}
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
     terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
+    which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
     return f"""{game['title']}
 
@@ -227,7 +228,7 @@ START
 
 Unpack the whole archive, then open {program}.
 It needs {needs}.
-{beside}
+{which}{beside}
 CONTROLS AND OPTIONS
 
 {help_text.strip()}
@@ -319,9 +320,12 @@ def package(manifest, out=None, jobs=None):
     programs, help_text = built_programs(game, target, features, work / "build", jobs, manifest)
     about = {"game": game["name"], "title": game["title"], "version": game["version"], "engine": game["engine"], "revision": revision(game["folder"]), "target": target}
     about |= {"host": game["host"]} if game["host"] else {}
+    credits, removed = without_own_claim(game["credits"].read_text(encoding="utf-8"))
+    for line in removed:
+        print(f"left out of CREDITS.md: {line}")
     texts = {
         "README.txt": readme(game, system, about, help_text).encode(),
-        "CREDITS.md": without_claims(game["credits"].read_text(encoding="utf-8")).encode(),
+        "CREDITS.md": credits.encode(),
         "package.json": (json.dumps(about, indent=1, ensure_ascii=False) + "\n").encode(),
         "licences/crates.txt": crate_notices(linked_crates(metadata, [game["id"], game["server_id"]])).encode(),
     }
