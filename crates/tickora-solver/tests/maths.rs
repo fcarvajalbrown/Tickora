@@ -208,6 +208,7 @@ fn sine_cosine_and_arc_tangent_sweep() {
     while t < 10.0 {
         let angle = from_f64(std::f64::consts::PI * t);
         let cs = compute_cos_sin(angle);
+        assert_eq!((cos(angle), sin(angle)), (cs.cosine, cs.sine));
         assert_small(cs.cosine - from_f64(to_f64(angle).cos()), fix!(0.002));
         assert_small(cs.sine - from_f64(to_f64(angle).sin()), fix!(0.002));
 
@@ -645,6 +646,12 @@ fn random_vec3(state: &mut u64, limit: i64) -> Vec3 {
     raw_vec3(part(), part(), part())
 }
 
+fn random_turns(count: usize) -> Vec<Quat> {
+    let mut state = common::SEED;
+    let mut source = || raw((xorshift(&mut state) % (2 * 65536 + 1)) as i64 - 65536);
+    (0..count).map(|_| make_random_quat(&mut source)).collect()
+}
+
 fn random_matrix(state: &mut u64, limit: i64) -> Matrix3 {
     Matrix3 {
         cx: random_vec3(state, limit),
@@ -730,11 +737,7 @@ fn large_matrices_take_the_wide_path_to_the_same_answer() {
 #[test]
 fn turned_bounds_hold_every_turned_point() {
     let mut state = common::SEED;
-    let source = &mut || raw((xorshift(&mut state) % (2 * 65536 + 1)) as i64 - 65536);
-    let mut turns = Vec::new();
-    turns.resize_with(2048, || make_random_quat(source));
-    let mut state = common::SEED;
-    for q in turns {
+    for q in random_turns(2048) {
         let t = Transform::new(random_vec3(&mut state, 1 << 32), q);
         let (a, b) = (
             random_vec3(&mut state, 1 << 24),
@@ -859,4 +862,530 @@ fn distances_rays_and_inertia_of_simple_shapes() {
     assert_eq!(rod, make_diagonal_matrix(fix!(12.0), fix!(6.0), fix!(12.0)));
     let moved = steiner(fix!(2.0), Vec3::new(fix!(1.0), fix!(2.0), fix!(3.0)));
     assert_eq!(moved.cx, Vec3::new(fix!(26.0), -fix!(4.0), -fix!(6.0)));
+}
+
+fn whole(x: i64, y: i64, z: i64) -> Vec3 {
+    Vec3::new(Real::from_int(x), Real::from_int(y), Real::from_int(z))
+}
+
+fn whole2(x: i64, y: i64) -> Vec2 {
+    Vec2::new(Real::from_int(x), Real::from_int(y))
+}
+
+fn whole_matrix(columns: [[i64; 3]; 3]) -> Matrix3 {
+    let column = |c: [i64; 3]| whole(c[0], c[1], c[2]);
+    Matrix3 {
+        cx: column(columns[0]),
+        cy: column(columns[1]),
+        cz: column(columns[2]),
+    }
+}
+
+fn along(axis: usize, amount: Real) -> Vec3 {
+    let mut parts = [Real::ZERO; 3];
+    parts[axis] = amount;
+    Vec3::new(parts[0], parts[1], parts[2])
+}
+
+fn bounds(lower_bound: Vec3, upper_bound: Vec3) -> Aabb {
+    Aabb {
+        lower_bound,
+        upper_bound,
+    }
+}
+
+fn shifted(a: Aabb, by: Vec3) -> Aabb {
+    bounds(add(a.lower_bound, by), add(a.upper_bound, by))
+}
+
+fn bits_of_vec3(v: InverseVec3) -> Vec3 {
+    raw_vec3(v.x.raw(), v.y.raw(), v.z.raw())
+}
+
+fn bits_of_matrix(m: InverseMatrix3) -> Matrix3 {
+    Matrix3 {
+        cx: bits_of_vec3(m.cx),
+        cy: bits_of_vec3(m.cy),
+        cz: bits_of_vec3(m.cz),
+    }
+}
+
+fn inverse_with_bits_of(m: Matrix3) -> InverseMatrix3 {
+    let column = |v: Vec3| [v.x.raw(), v.y.raw(), v.z.raw()];
+    inverse_matrix([column(m.cx), column(m.cy), column(m.cz)])
+}
+
+fn third_turn() -> Quat {
+    let half = fix!(0.5);
+    Quat::new(Vec3::new(half, half, half), half)
+}
+
+#[test]
+fn sums_of_products_are_rounded_once() {
+    let ones = raw_vec3(1, 1, 1);
+    let quarters = raw_vec3(16384, 16384, 16384);
+    let halves = raw_vec3(32768, 32768, 32768);
+    assert_eq!(dot(ones, quarters), raw(1));
+    assert_eq!(dot(ones, halves), raw(2));
+    assert_eq!(length_squared(raw_vec3(128, 128, 128)), raw(1));
+    assert_eq!(distance_squared(ones, raw_vec3(129, 129, 129)), raw(1));
+    assert_eq!(distance_squared(whole(1, 2, 3), whole(4, 6, 3)), fix!(25.0));
+    assert_eq!(length(raw_vec3(3 << 40, 0, -4 << 40)), raw(5 << 40));
+
+    let small = Quat::new(raw_vec3(1, 1, 0), raw(1));
+    let large = Quat::new(raw_vec3(16384, 0, 16384), raw(16384));
+    assert_eq!(dot_quat(small, large), raw(1));
+    assert_eq!(mul_quat(small, large).v.x, raw(1));
+    assert_eq!(inv_mul_quat(small, large).s, raw(1));
+    let small = Quat::new(raw_vec3(-1, -1, 0), raw(1));
+    let large = Quat::new(raw_vec3(16384, 16384, 0), raw(16384));
+    assert_eq!(mul_quat(small, large).s, raw(1));
+}
+
+#[test]
+fn rays_and_triangles_round_every_product() {
+    let ray = |start: [i64; 3], delta: [i64; 3], corners: [[i64; 3]; 3]| {
+        let vector = |v: [i64; 3]| raw_vec3(v[0], v[1], v[2]);
+        let [a, b, c] = corners.map(vector);
+        intersect_ray_triangle(vector(start), vector(delta), a, b, c).raw()
+    };
+    let fraction = ray(
+        [-11499, 3904, -10976],
+        [8832, -14848, 11072],
+        [
+            [7296, -8064, -23296],
+            [-23808, -1792, 4864],
+            [-4736, -704, 2112],
+        ],
+    );
+    assert_eq!(fraction, 32768);
+    let fraction = ray(
+        [13994, -8395, -5536],
+        [128, -1344, 6464],
+        [
+            [-1088, -19968, 3136],
+            [17856, 7680, -18560],
+            [25408, -14912, 8512],
+        ],
+    );
+    assert_eq!(fraction, 32856);
+
+    for (extent, corners, overlap) in [
+        (
+            [11712, 12672, 2880],
+            [
+                [4992, -21248, 17088],
+                [23168, -512, -18240],
+                [-1984, -20992, -31936],
+            ],
+            false,
+        ),
+        (
+            [15552, 4096, 1856],
+            [
+                [-2240, 23168, -23936],
+                [16640, 5376, 2368],
+                [7104, -12800, -42880],
+            ],
+            true,
+        ),
+        (
+            [8640, 13184, 4608],
+            [
+                [-13632, 4544, -1920],
+                [-3712, 19008, -14912],
+                [-1216, 35136, 16832],
+            ],
+            true,
+        ),
+        (
+            [10560, 4672, 12416],
+            [
+                [21440, -4608, -4032],
+                [13632, -576, -15040],
+                [-4544, -9152, -18688],
+            ],
+            false,
+        ),
+    ] {
+        let vector = |v: [i64; 3]| raw_vec3(v[0], v[1], v[2]);
+        let [a, b, c] = corners.map(vector);
+        let found = test_bounds_triangle_overlap(VEC3_ZERO, vector(extent), a, b, c);
+        assert_eq!(found, overlap, "{extent:?}");
+    }
+}
+
+#[test]
+fn halves_round_up() {
+    for upper in -5..=5 {
+        for lower in -5..=5 {
+            let a = bounds(raw_vec3(lower, -lower, 0), raw_vec3(upper, -upper, upper));
+            let centre = [upper + lower, -upper - lower, upper];
+            let extent = [upper - lower, lower - upper, upper];
+            let [x, y, z] = centre.map(|a: i64| (a + 1).div_euclid(2));
+            assert_eq!(aabb_center(a), raw_vec3(x, y, z));
+            let [x, y, z] = extent.map(|a: i64| (a + 1).div_euclid(2));
+            assert_eq!(aabb_extents(a), raw_vec3(x, y, z));
+        }
+    }
+
+    let half = 1i64 << (INVERSE_FRACTION_BITS - 1);
+    for (inverse, product) in [(half, 1), (half - 1, 0), (-half, 0), (-half - 1, -1)] {
+        assert_eq!(inv_mul(Inverse::from_raw(inverse), raw(1)), raw(product));
+    }
+    let scaled = inv_mul_sv(Inverse::from_raw(half), raw_vec3(1, 4, -6));
+    assert_eq!(scaled, raw_vec3(1, 2, -3));
+}
+
+#[test]
+fn quaternion_products_follow_the_formula() {
+    let a = Quat::new(whole(1, 2, 3), fix!(4.0));
+    let b = Quat::new(whole(5, 6, 7), fix!(8.0));
+    assert_eq!(dot_quat(a, b), fix!(70.0));
+    assert_eq!(mul_quat(a, b), Quat::new(whole(24, 48, 48), -fix!(6.0)));
+    assert_eq!(inv_mul_quat(a, b), Quat::new(whole(16, 0, 8), fix!(70.0)));
+    assert_eq!(inv_mul_quat(a, b), mul_quat(conjugate(a), b));
+    assert_eq!(negate_quat(a), Quat::new(whole(-1, -2, -3), -fix!(4.0)));
+}
+
+#[test]
+fn a_third_of_a_turn_moves_every_axis_to_the_next() {
+    let q = third_turn();
+    let point = whole(1, 2, 3);
+    assert_eq!(rotate_vector(q, point), whole(3, 1, 2));
+    assert_eq!(inv_rotate_vector(q, point), whole(2, 3, 1));
+    let matrix = whole_matrix([[0, 1, 0], [0, 0, 1], [1, 0, 0]]);
+    assert_eq!(make_matrix_from_quat(q), matrix);
+    assert_eq!(make_quat_from_matrix(&matrix), q);
+
+    let t = Transform::new(point, q);
+    let back = invert_transform(t);
+    assert_eq!(back, Transform::new(whole(-2, -3, -1), conjugate(q)));
+    assert_eq!(mul_transforms(back, t), TRANSFORM_IDENTITY);
+
+    let floor = make_plane_from_normal_and_point(VEC3_AXIS_X, whole(4, 0, 0));
+    let moved = transform_plane(t, floor);
+    assert_eq!((moved.normal, moved.offset), (VEC3_AXIS_Y, fix!(6.0)));
+
+    let inertia = make_diagonal_matrix(fix!(1.0), fix!(2.0), fix!(3.0));
+    let turned = make_diagonal_matrix(fix!(3.0), fix!(1.0), fix!(2.0));
+    assert_eq!(rotate_inertia(q, inertia), turned);
+}
+
+#[test]
+fn turns_agree_as_quaternion_matrix_and_transform() {
+    let mut state = common::SEED;
+    let mut cases = [0; 4];
+    for q in random_turns(4096) {
+        let v = random_vec3(&mut state, 65536);
+        let matrix = make_matrix_from_quat(q);
+        let turned = rotate_vector(q, v);
+        assert_near(mul_mv(matrix, v), turned, 16);
+        assert_near(inv_rotate_vector(q, turned), v, 16);
+
+        let trace = matrix.cx.x + matrix.cy.y + matrix.cz.z;
+        let diagonal = Vec3::new(matrix.cx.x, matrix.cy.y, matrix.cz.z);
+        let case = if trace >= Real::ZERO {
+            0
+        } else {
+            1 + max_element_index(diagonal) as usize
+        };
+        cases[case] += 1;
+        let again = make_quat_from_matrix(&matrix);
+        let again = if dot_quat(again, q) < Real::ZERO {
+            negate_quat(again)
+        } else {
+            again
+        };
+        assert_near_quat(again, q, 8);
+
+        let t = Transform::new(random_vec3(&mut state, 4 * 65536), q);
+        let back = invert_transform(t);
+        assert_near(transform_point(back, transform_point(t, v)), v, 64);
+        assert_near(transform_point(back, v), inv_transform_point(t, v), 64);
+
+        let normal = normalize(random_vec3(&mut state, 65536));
+        let plane = make_plane_from_normal_and_point(normal, v);
+        let point = random_vec3(&mut state, 65536);
+        let moved = plane_separation(transform_plane(t, plane), transform_point(t, point));
+        assert_small(moved - plane_separation(plane, point), raw(64));
+
+        let inertia = random_matrix(&mut state, 65536);
+        let there_and_back = rotate_vector(q, mul_mv(inertia, inv_rotate_vector(q, v)));
+        assert_near(mul_mv(rotate_inertia(q, inertia), v), there_and_back, 32);
+    }
+    println!("matrix to quaternion: {cases:?}");
+    assert!(cases.iter().all(|&count| count > 100), "{cases:?}");
+}
+
+#[test]
+fn small_turns_are_integrated_and_measured() {
+    let turned = integrate_rotation(QUAT_IDENTITY, along(2, fix!(2.0)));
+    assert_eq!(turned, Quat::new(raw_vec3(0, 0, 46341), raw(46341)));
+    let quarter = delta_quat_to_rotation(QUAT_IDENTITY, turned);
+    assert_eq!(quarter, raw_vec3(0, 0, 2 * 46341));
+
+    let mut state = common::SEED;
+    for q in random_turns(4096) {
+        let step = random_vec3(&mut state, 3277);
+        let next = integrate_rotation(q, step);
+        assert!(is_normalized_quat(next));
+        assert_near(delta_quat_to_rotation(q, next), step, 16);
+        assert_near(delta_quat_to_rotation(q, negate_quat(next)), step, 16);
+    }
+
+    let q = make_quat_from_axis_angle(VEC3_AXIS_Y, Real::ONE);
+    assert_small(get_quat_angle(q) - Real::ONE, fix!(0.004));
+}
+
+#[test]
+fn the_inverse_scale_does_the_same_on_the_same_bits() {
+    let mut state = common::SEED;
+    for q in random_turns(1024) {
+        let (a, b) = (
+            random_matrix(&mut state, 1 << 40),
+            random_matrix(&mut state, 1 << 40),
+        );
+        let v = random_vec3(&mut state, 1 << 18);
+        let (ia, ib) = (inverse_with_bits_of(a), inverse_with_bits_of(b));
+        assert_eq!(
+            bits_of_matrix(scaled_rotate_inertia(q, ia)),
+            rotate_inertia(q, a)
+        );
+        assert_eq!(
+            bits_of_matrix(scaled_skew_sandwich(ia, v)),
+            skew_sandwich(a, v)
+        );
+        assert_eq!(bits_of_matrix(scaled_add_mm(ia, ib)), add_mm(a, b));
+        assert_eq!(bits_of_vec3(scaled_mul_mv(ia, v)), mul_mv(a, v));
+        assert_eq!(scaled_dot(ia.cx, v).raw(), dot(a.cx, v).raw());
+        let narrow = fixed_from_inv_matrix(ia);
+        assert_eq!(narrow.cy.z, fixed_from_inv(ia.cy.z));
+        assert_eq!(narrow.cz.x, fixed_from_inv(ia.cz.x));
+    }
+}
+
+#[test]
+fn boxes_touch_hold_and_miss_on_every_axis() {
+    let centre = whole(3, -2, 5);
+    let a = shifted(bounds(neg(VEC3_ONE), VEC3_ONE), centre);
+    let inner = shifted(bounds(neg(VEC3_AXIS_X), VEC3_AXIS_X), centre);
+    assert!(aabb_contains(a, a) && aabb_contains(a, inner) && !aabb_contains(inner, a));
+    let meet = |b: Aabb| {
+        let found = aabb_overlaps(a, b);
+        assert_eq!(aabb_overlaps(b, a), found);
+        let bounds =
+            test_bounds_overlap(a.lower_bound, a.upper_bound, b.lower_bound, b.upper_bound);
+        assert_eq!(bounds, found);
+        found
+    };
+    let ray = |start: Vec3, delta: Vec3| {
+        test_bounds_ray_overlap(a.lower_bound, a.upper_bound, add(centre, start), delta)
+    };
+    for axis in 0..3 {
+        for side in [Real::ONE, -Real::ONE] {
+            let step = raw(side.raw().signum());
+            assert!(meet(shifted(a, along(axis, side + side))));
+            assert!(!meet(shifted(a, along(axis, side + side + step))));
+            assert!(!aabb_contains(a, shifted(a, along(axis, step))));
+
+            let ahead = along((axis + 1) % 3, fix!(4.0));
+            assert!(ray(along(axis, side), ahead));
+            assert!(!ray(along(axis, side + step), ahead));
+
+            let outside = add(centre, along(axis, side * fix!(3.0)));
+            let nearest = add(centre, along(axis, side));
+            assert_eq!(closest_point_to_aabb(outside, a), nearest);
+        }
+    }
+    let inside = add(centre, Vec3::new(fix!(0.5), -fix!(0.25), fix!(0.75)));
+    assert_eq!(closest_point_to_aabb(inside, a), inside);
+}
+
+#[test]
+fn turned_bounds_round_outwards_and_add_the_error_of_the_turn() {
+    let q = Quat::new(raw_vec3(0, 0, 46341), raw(46341));
+    let line = bounds(raw_vec3(-1, 0, 0), raw_vec3(1, 0, 0));
+    let turned = aabb_transform(Transform::new(VEC3_ZERO, q), line);
+    assert_eq!(turned, bounds(raw_vec3(-8, -9, 0), raw_vec3(8, 9, 0)));
+    let still = Transform::new(whole(1, 2, 3), QUAT_IDENTITY);
+    assert_eq!(aabb_transform(still, line), shifted(line, whole(1, 2, 3)));
+}
+
+#[test]
+fn boxes_are_built_and_grown() {
+    let a = make_aabb(&[whole(1, 5, 2), whole(3, 4, 0), whole(2, 6, 1)], fix!(1.0));
+    assert_eq!(a, bounds(whole(0, 3, -1), whole(4, 7, 3)));
+    let b = bounds(whole(1, -2, 0), whole(2, 1, 9));
+    assert_eq!(aabb_union(a, b), bounds(whole(0, -2, -1), whole(4, 7, 9)));
+    assert_eq!(
+        aabb_add_point(b, whole(-1, 0, 10)),
+        bounds(whole(-1, -2, 0), whole(2, 1, 10))
+    );
+    assert_eq!(
+        aabb_inflate(b, fix!(2.0)),
+        bounds(whole(-1, -4, -2), whole(4, 3, 11))
+    );
+    assert_eq!(aabb_area(b), fix!(78.0));
+    assert_eq!(offset_aabb(b, whole(1, 2, 3)), shifted(b, whole(1, 2, 3)));
+
+    assert!(is_valid_aabb(b) && is_bounded_aabb(b) && is_sane_aabb(b));
+    let far = Real::from_int(1 << 40);
+    for axis in 0..3 {
+        let turned = shifted(b, VEC3_ZERO);
+        let upper = add(turned.upper_bound, along(axis, -fix!(20.0)));
+        assert!(!is_valid_aabb(bounds(turned.lower_bound, upper)));
+        assert!(!is_sane_aabb(bounds(turned.lower_bound, upper)));
+        let high = bounds(b.lower_bound, add(b.upper_bound, along(axis, far)));
+        let low = bounds(sub(b.lower_bound, along(axis, far)), b.upper_bound);
+        for wide in [high, low] {
+            assert!(is_valid_aabb(wide) && !is_bounded_aabb(wide) && !is_sane_aabb(wide));
+        }
+    }
+}
+
+#[test]
+fn an_invalid_number_is_found_in_every_part() {
+    for axis in 0..3 {
+        let mut parts = [Real::ONE; 3];
+        parts[axis] = Real::INVALID;
+        let broken = Vec3::new(parts[0], parts[1], parts[2]);
+        assert!(!is_valid_vec3(broken) && !is_valid_position(broken));
+        assert!(!is_valid_transform(Transform::new(broken, QUAT_IDENTITY)));
+        let mut columns = [VEC3_ONE; 3];
+        columns[axis] = broken;
+        let [cx, cy, cz] = columns;
+        assert!(!is_valid_matrix3(Matrix3 { cx, cy, cz }));
+    }
+    assert!(is_valid_vec3(VEC3_ONE) && is_valid_matrix3(MAT3_ZERO));
+    assert!(is_valid_transform(TRANSFORM_IDENTITY));
+    assert!(!is_valid_transform(Transform::new(
+        VEC3_ZERO,
+        Quat::new(VEC3_ZERO, Real::ZERO)
+    )));
+    assert!(is_valid_float(Real::MAX) && !is_valid_float(Real::INVALID));
+    let plane = |normal, offset| Plane { normal, offset };
+    assert!(is_valid_plane(plane(VEC3_AXIS_Z, Real::MAX)));
+    assert!(!is_valid_plane(plane(VEC3_ONE, Real::ZERO)));
+    assert!(!is_valid_plane(plane(VEC3_AXIS_Z, Real::INVALID)));
+}
+
+#[test]
+fn vector_helpers() {
+    let (a, b, c) = (whole(1, -2, 3), whole(4, 5, -6), whole(0, 1, 2));
+    let two = fix!(2.0);
+    assert_eq!(cross(a, b), whole(-3, 18, 13));
+    assert_eq!(modified_cross(a, b), whole(27, 6, -3));
+    assert_eq!(mul(a, b), whole(4, -10, -18));
+    assert_eq!(mul_sv(two, a), whole(2, -4, 6));
+    assert_eq!(mul_add(a, two, b), whole(9, 8, -9));
+    assert_eq!(mul_sub(a, two, b), whole(-7, -12, 15));
+    assert_eq!(blend2(two, a, -two, b), whole(-6, -14, 18));
+    assert_eq!(blend3(two, a, -two, b, fix!(3.0), c), whole(-6, -11, 24));
+    assert_eq!(abs(a), whole(1, 2, 3));
+    assert_eq!(sign(whole(0, -2, 3)), whole(1, -1, 1));
+    assert_eq!(clamp(b, neg(VEC3_ONE), whole(9, 2, 9)), whole(4, 2, -1));
+    assert_eq!(
+        safe_scale(whole(0, -2, 3)),
+        Vec3::new(MIN_SCALE, -two, fix!(3.0))
+    );
+    assert_eq!(perp(whole(3, 0, 0)), whole(0, -1, 0));
+    assert_eq!(perp(whole(0, 5, 0)), whole(0, 0, -1));
+    assert_eq!((a + b, a - b, -a), (add(a, b), sub(a, b), neg(a)));
+    assert_eq!(
+        (a * b, two * a, a * two),
+        (mul(a, b), mul_sv(two, a), mul_sv(two, a))
+    );
+    let mut d = a;
+    d += b;
+    d -= c;
+    d *= two;
+    assert_eq!(d, whole(10, 4, -10));
+
+    for (index, v) in [whole(3, 1, 2), whole(1, 3, 2), whole(1, 2, 3)]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(max_element_index(v), index as i32);
+        assert_eq!(major_axis(v), index as i32);
+        assert_eq!(get_by_index(v, index as i32), fix!(3.0));
+    }
+
+    let (p, q) = (whole2(1, 2), whole2(4, 6));
+    assert_eq!((add2(p, q), sub2(p, q)), (whole2(5, 8), whole2(-3, -4)));
+    assert_eq!(mul_sv2(two, p), whole2(2, 4));
+    assert_eq!((dot2(p, q), cross2(p, q)), (fix!(16.0), -two));
+    assert_eq!(length2(whole2(3, -4)), fix!(5.0));
+    assert_eq!(length_squared2(whole2(3, -4)), fix!(25.0));
+    assert_eq!(distance_squared2(p, q), fix!(25.0));
+}
+
+#[test]
+fn number_plane_and_segment_helpers() {
+    let (one, two) = (Real::ONE, fix!(2.0));
+    assert_eq!(lerp_float(two, fix!(4.0), fix!(0.25)), fix!(2.5));
+    assert_eq!((min_float(one, two), max_float(one, two)), (one, two));
+    assert_eq!(clamp_float(fix!(5.0), one, two), two);
+    assert_eq!(clamp_float(-one, one, two), one);
+    assert_eq!((abs_float(-two), abs_float(two)), (two, two));
+    assert_eq!((min_int(-1, 2), max_int(-1, 2)), (-1, 2));
+    assert_eq!([-3, 1, 9].map(|a| clamp_int(a, 0, 5)), [0, 1, 5]);
+    assert_eq!([0, 1, 8, 9].map(align_up8), [0, 8, 8, 16]);
+    assert_eq!([0, 1, 4, 9].map(|a| align_up(a, 4)), [0, 4, 4, 12]);
+
+    let (a, b, c) = (whole(0, 0, 2), whole(3, 0, 2), whole(0, 4, 2));
+    assert_eq!(make_normal_from_points(a, b, c), VEC3_AXIS_Z);
+    let plane = make_plane_from_points(a, b, c);
+    assert_eq!((plane.normal, plane.offset), (VEC3_AXIS_Z, two));
+    assert_eq!(plane_separation(plane, whole(9, 9, 7)), fix!(5.0));
+    assert_eq!(signed_volume(a, b, c, whole(1, 1, 3)), fix!(12.0));
+
+    let within = |fraction1, fraction2| {
+        is_within_segments(&SegmentDistanceResult {
+            point1: a,
+            fraction1,
+            point2: b,
+            fraction2,
+        })
+    };
+    let zero = Real::ZERO;
+    assert!(within(zero, one) && within(one, zero));
+    assert!(!within(raw(-1), zero) && !within(zero, raw(-1)));
+    assert!(!within(one + raw(1), zero) && !within(zero, one + raw(1)));
+
+    assert_eq!(lerp_position(a, c, fix!(0.25)), whole(0, 1, 2));
+    let local = to_relative_transform(make_world_transform(Transform::new(b, third_turn())), c);
+    assert_eq!(local, Transform::new(whole(3, -4, 0), third_turn()));
+}
+
+#[test]
+fn matrix_helpers() {
+    let a = whole_matrix([[1, -2, 3], [4, 5, -6], [-7, 8, 9]]);
+    let b = whole_matrix([[1, 1, 0], [0, 2, 1], [3, 0, 1]]);
+    assert_eq!(
+        transpose(a),
+        whole_matrix([[1, 4, -7], [-2, 5, 8], [3, -6, 9]])
+    );
+    assert_eq!(
+        abs_matrix3(a),
+        whole_matrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+    );
+    assert_eq!(
+        negate_mat3(a),
+        whole_matrix([[-1, 2, -3], [-4, -5, 6], [7, -8, -9]])
+    );
+    assert_eq!(
+        add_mm(a, b),
+        whole_matrix([[2, -1, 3], [4, 7, -5], [-4, 8, 10]])
+    );
+    assert_eq!(
+        sub_mm(a, b),
+        whole_matrix([[0, -3, 3], [4, 3, -7], [-10, 8, 8]])
+    );
+    assert_eq!(
+        mul_sm(fix!(2.0), b),
+        whole_matrix([[2, 2, 0], [0, 4, 2], [6, 0, 2]])
+    );
+    assert_eq!(mul_mm(a, b).cx, whole(5, 3, -3));
+    assert_eq!(invert_t(a), transpose(invert_matrix(a)));
 }

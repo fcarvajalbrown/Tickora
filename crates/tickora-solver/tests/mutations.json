@@ -1,0 +1,272 @@
+[
+  {
+    "name": "dot rounds each term",
+    "file": "src/math_functions/vector.rs",
+    "old": "    real_from_dot_raw(dot_raw(a, b))\n",
+    "new": "    a.x * b.x + a.y * b.y + a.z * b.z\n"
+  },
+  {
+    "name": "ray and triangle sum rounds once",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "    a.x * b.x + a.y * b.y + a.z * b.z\n",
+    "new": "    dot(a, b)\n"
+  },
+  {
+    "name": "ray denominator rounds once",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "let denominator = sum_of_rounded_products(normal, ray_delta);",
+    "new": "let denominator = dot(normal, ray_delta);"
+  },
+  {
+    "name": "ray numerator rounds once",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "sum_of_rounded_products(normal, sub(vertex1, ray_start)) / denominator",
+    "new": "dot(normal, sub(vertex1, ray_start)) / denominator"
+  },
+  {
+    "name": "triangle plane distance rounds once",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "let d = sum_of_rounded_products(normal, vertex1);",
+    "new": "let d = dot(normal, vertex1);"
+  },
+  {
+    "name": "triangle plane reach rounds once",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "let e = sum_of_rounded_products(abs(normal), node_extent);",
+    "new": "let e = dot(abs(normal), node_extent);"
+  },
+  {
+    "name": "distance_squared doubled",
+    "file": "src/math_functions/vector.rs",
+    "old": "    length_squared(dv)\n",
+    "new": "    length_squared(dv) + length_squared(dv)\n"
+  },
+  {
+    "name": "length truncates to 64 bits",
+    "file": "src/math_functions/vector.rs",
+    "old": "real_from_length(isqrt_u128(dot_raw(v, v) as u128))",
+    "new": "real_from_length(isqrt_u128(dot_raw(v, v) as u64 as u128))"
+  },
+  {
+    "name": "dot_quat ignores s",
+    "file": "src/math_functions/quat.rs",
+    "old": "dot_raw(a.v, b.v).wrapping_add(raw_product(a.s, b.s))",
+    "new": "dot_raw(a.v, b.v)"
+  },
+  {
+    "name": "mul_quat adds the scalar product",
+    "file": "src/math_functions/quat.rs",
+    "old": "raw_product(q1.s, q2.s).wrapping_sub(dot_raw(q1.v, q2.v))",
+    "new": "raw_product(q1.s, q2.s).wrapping_add(dot_raw(q1.v, q2.v))"
+  },
+  {
+    "name": "inv_mul_quat subtracts the scalar product",
+    "file": "src/math_functions/quat.rs",
+    "old": "raw_product(q1.s, q2.s).wrapping_add(dot_raw(q1.v, q2.v))",
+    "new": "raw_product(q1.s, q2.s).wrapping_sub(dot_raw(q1.v, q2.v))"
+  },
+  {
+    "name": "mul_quat rounds the scalar per term",
+    "file": "src/math_functions/quat.rs",
+    "old": "s: real_from_dot_raw(raw_product(q1.s, q2.s).wrapping_sub(dot_raw(q1.v, q2.v))),",
+    "new": "s: q1.s * q2.s - q1.v.x * q2.v.x - q1.v.y * q2.v.y - q1.v.z * q2.v.z,"
+  },
+  {
+    "name": "half_sum rounds down",
+    "file": "src/math_functions/query.rs",
+    "old": "((a | b) & 1)",
+    "new": "((a & b) & 1)"
+  },
+  {
+    "name": "half_difference rounds down",
+    "file": "src/math_functions/query.rs",
+    "old": "(a >> 1) - (b >> 1) + (a & 1 & !(b & 1))",
+    "new": "(a >> 1) - (b >> 1) - (b & 1 & !(a & 1))"
+  },
+  {
+    "name": "inv_mul truncates",
+    "file": "src/inverse.rs",
+    "old": "(a.0 as i128 * b.raw() as i128 + half) >> INVERSE_FRACTION_BITS",
+    "new": "(a.0 as i128 * b.raw() as i128 + half - half) >> INVERSE_FRACTION_BITS"
+  },
+  {
+    "name": "invert_transform without the conjugate",
+    "file": "src/math_functions/transform.rs",
+    "old": "q: conjugate(t.q),",
+    "new": "q: t.q,"
+  },
+  {
+    "name": "invert_transform without the turn",
+    "file": "src/math_functions/transform.rs",
+    "old": "p: inv_rotate_vector(t.q, neg(t.p)),",
+    "new": "p: neg(t.p),"
+  },
+  {
+    "name": "transform_plane with the wrong sign",
+    "file": "src/math_functions/internal.rs",
+    "old": "offset: plane.offset + dot(normal, transform.p)",
+    "new": "offset: plane.offset - dot(normal, transform.p)"
+  },
+  {
+    "name": "delta_quat_to_rotation without the factor 2",
+    "file": "src/math_functions/quat.rs",
+    "old": "mul_sv(fix!(2.0), product.v)",
+    "new": "product.v"
+  },
+  {
+    "name": "delta_quat_to_rotation takes the long way",
+    "file": "src/math_functions/quat.rs",
+    "old": "        s = negate_quat(q);\n",
+    "new": "        s = q;\n"
+  },
+  {
+    "name": "integrate_rotation without the factor 0.5",
+    "file": "src/math_functions/quat.rs",
+    "old": "v: mul_sv(fix!(0.5), delta_rotation)",
+    "new": "v: delta_rotation"
+  },
+  {
+    "name": "integrate_rotation multiplies from the other side",
+    "file": "src/math_functions/quat.rs",
+    "old": "mul_quat(qd, q1)",
+    "new": "mul_quat(q1, qd)"
+  },
+  {
+    "name": "make_quat_from_matrix first case",
+    "file": "src/math_functions/quat.rs",
+    "old": "x: c2.z - c3.y,",
+    "new": "x: c2.z + c3.y,"
+  },
+  {
+    "name": "make_quat_from_matrix x case",
+    "file": "src/math_functions/quat.rs",
+    "old": "z: c3.x + c1.z,",
+    "new": "z: c3.x - c1.z,"
+  },
+  {
+    "name": "make_quat_from_matrix y case",
+    "file": "src/math_functions/quat.rs",
+    "old": "y: c2.y - c3.z - c1.x + fix!(1.0)",
+    "new": "y: c2.y - c3.z + c1.x + fix!(1.0)"
+  },
+  {
+    "name": "make_quat_from_matrix z case",
+    "file": "src/math_functions/quat.rs",
+    "old": "s: c1.y - c2.x,",
+    "new": "s: c2.x - c1.y,"
+  },
+  {
+    "name": "make_matrix_from_quat wrong entry",
+    "file": "src/math_functions/matrix.rs",
+    "old": "z: fix!(2.0) * (yz + xw)",
+    "new": "z: fix!(2.0) * (yz - xw)"
+  },
+  {
+    "name": "inv_rotate_vector turns forward",
+    "file": "src/math_functions/quat.rs",
+    "old": "mul_sub(t1, q.s, v)",
+    "new": "mul_add(t1, q.s, v)"
+  },
+  {
+    "name": "rotate_inertia turns back",
+    "file": "src/math_functions/internal.rs",
+    "old": "let rotation_matrix = make_matrix_from_quat(q);",
+    "new": "let rotation_matrix = transpose(make_matrix_from_quat(q));"
+  },
+  {
+    "name": "scaled_rotate_inertia returns its input",
+    "file": "src/inverse.rs",
+    "old": "rotate_inertia(q, m.same_bits())",
+    "new": "{ let _ = rotate_inertia(q, m.same_bits()); m.same_bits() }"
+  },
+  {
+    "name": "scaled_dot negated",
+    "file": "src/inverse.rs",
+    "old": "dot(a.same_bits(), b)",
+    "new": "-dot(a.same_bits(), b)"
+  },
+  {
+    "name": "scaled_mul_mv transposed",
+    "file": "src/inverse.rs",
+    "old": "InverseVec3::from_same_bits(mul_mv(m.same_bits(), v))",
+    "new": "InverseVec3::from_same_bits(mul_mv(crate::math_functions::transpose(m.same_bits()), v))"
+  },
+  {
+    "name": "scaled_add_mm drops a side",
+    "file": "src/inverse.rs",
+    "old": "add_mm(a.same_bits(), b.same_bits())",
+    "new": "add_mm(a.same_bits(), a.same_bits())"
+  },
+  {
+    "name": "scaled_skew_sandwich returns its input",
+    "file": "src/inverse.rs",
+    "old": "skew_sandwich(m.same_bits(), r)",
+    "new": "{ let _ = skew_sandwich(m.same_bits(), r); m.same_bits() }"
+  },
+  {
+    "name": "inv_mul_sv repeats x",
+    "file": "src/inverse.rs",
+    "old": "y: inv_mul(a, v.y),",
+    "new": "y: inv_mul(a, v.x),"
+  },
+  {
+    "name": "closest_point_to_aabb returns the point",
+    "file": "src/math_functions/query.rs",
+    "old": "    clamp(point, a.lower_bound, a.upper_bound)\n",
+    "new": "    clamp(point, point, a.upper_bound)\n"
+  },
+  {
+    "name": "aabb_contains skips z",
+    "file": "src/math_functions/query.rs",
+    "old": "if a.lower_bound.z > b.lower_bound.z || b.upper_bound.z > a.upper_bound.z {",
+    "new": "if a.lower_bound.y > b.lower_bound.y || b.upper_bound.y > a.upper_bound.y {"
+  },
+  {
+    "name": "aabb_overlaps skips z",
+    "file": "src/math_functions/query.rs",
+    "old": "if a.upper_bound.z < b.lower_bound.z || a.lower_bound.z > b.upper_bound.z {",
+    "new": "if a.upper_bound.y < b.lower_bound.y || a.lower_bound.y > b.upper_bound.y {"
+  },
+  {
+    "name": "test_bounds_overlap one side",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "max(sub(node_min2, node_max1), sub(node_min1, node_max2))",
+    "new": "sub(node_min2, node_max1)"
+  },
+  {
+    "name": "test_bounds_ray_overlap always true",
+    "file": "src/math_functions/ray_triangle.rs",
+    "old": "    all_less_eq3(edge_separation, VEC3_ZERO)\n",
+    "new": "    all_less_eq3(edge_separation, edge_separation)\n"
+  },
+  {
+    "name": "turned bounds one step short",
+    "file": "src/math_functions/query.rs",
+    "old": ".wrapping_add(u32::MAX as i128) >> 32",
+    "new": ">> 32"
+  },
+  {
+    "name": "turned bounds without the error of the turn",
+    "file": "src/math_functions/query.rs",
+    "old": "const TURNED_AXIS_ERROR: i128 = 7;",
+    "new": "const TURNED_AXIS_ERROR: i128 = 0;"
+  },
+  {
+    "name": "sine negated",
+    "file": "src/trig.rs",
+    "old": "    let mut s = if x < 0 {",
+    "new": "    let mut s = if x > 0 {"
+  },
+  {
+    "name": "division without 128 bits",
+    "file": "src/real.rs",
+    "old": "if -SHORT_DIVIDEND < self.0 && self.0 < SHORT_DIVIDEND {",
+    "new": "if self.0 != 0 {"
+  },
+  {
+    "name": "div_shifted_256 loses the sign",
+    "file": "src/wide.rs",
+    "old": "    if negative { -magnitude } else { magnitude }\n",
+    "new": "    if negative { magnitude } else { magnitude }\n"
+  }
+]
