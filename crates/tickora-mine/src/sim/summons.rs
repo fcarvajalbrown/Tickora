@@ -12,10 +12,18 @@ pub enum Summons {
     GiveWay,
 }
 
+const OPENING_TICKS: u32 = 90;
+const OPENING_EVERY_TICKS: u32 = 170;
 pub const FIRST_BELL_TICKS: u32 = 5_400;
 pub const SETTLE_WARNING_TICKS: u32 = 9_000;
 pub const GIVE_WAY_TICKS: u32 = 12_600;
-pub const SUMMONS: [(u32, Summons); 10] = [
+pub const SUMMONS: [(u32, Summons); 16] = [
+    (OPENING_TICKS, Summons::Bell),
+    (OPENING_TICKS + 1 * OPENING_EVERY_TICKS, Summons::Bell),
+    (OPENING_TICKS + 2 * OPENING_EVERY_TICKS, Summons::Bell),
+    (OPENING_TICKS + 3 * OPENING_EVERY_TICKS, Summons::Bell),
+    (OPENING_TICKS + 4 * OPENING_EVERY_TICKS, Summons::Bell),
+    (OPENING_TICKS + 5 * OPENING_EVERY_TICKS, Summons::Bell),
     (FIRST_BELL_TICKS, Summons::Bell),
     (FIRST_BELL_TICKS + 72, Summons::Bell),
     (FIRST_BELL_TICKS + 96, Summons::Bell),

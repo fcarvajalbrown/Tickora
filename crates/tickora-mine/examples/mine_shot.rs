@@ -155,9 +155,9 @@ fn events() -> Vec<(View, Staging)> {
     const WEAK: Tile = Tile { row: 6, column: 10 };
     const WEAK_SIDE: Tile = Tile { row: 3, column: 15 };
     const ARCH: Tile = Tile { row: 23, column: 3 };
-    let gallery = (8.2, 10.0);
+    let gallery = (7.7, 10.0);
     let side = (3.0, 13.0);
-    let stair = (21.4, 3.0);
+    let stair = (20.6, 3.0);
     let lift = (3.2, 23.0);
     let up = |name: &str, at: (f64, f64), yaw: f64, light: &str| View {
         pitch: 5.0,
@@ -181,14 +181,14 @@ fn events() -> Vec<(View, Staging)> {
         (up("weak_settled_side", side, 90.0, "lit"), |mine| {
             mine.with_fallen_roof(WEAK_SIDE, 600)
         }),
-        (up("way_in_open", stair, 180.0, "torch"), |mine| mine),
-        (up("way_in_fall_12", stair, 180.0, "torch"), |mine| {
+        (up("way_in_open", stair, 180.0, "lamp"), |mine| mine),
+        (up("way_in_fall_12", stair, 180.0, "lamp"), |mine| {
             mine.with_fallen_roof(ARCH, 12)
         }),
-        (up("way_in_dust", stair, 180.0, "torch"), |mine| {
+        (up("way_in_dust", stair, 180.0, "lamp"), |mine| {
             mine.with_fallen_roof(ARCH, 90)
         }),
-        (up("way_in_closed", stair, 180.0, "torch"), |mine| {
+        (up("way_in_closed", stair, 180.0, "lamp"), |mine| {
             mine.with_fallen_roof(ARCH, 600)
         }),
         (up("way_in_from_above", (24.8, 3.0), 0.0, "torch"), |mine| {

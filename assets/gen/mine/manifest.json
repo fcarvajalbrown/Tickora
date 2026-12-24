@@ -907,7 +907,7 @@
    ],
    "name": "rubble_a",
    "piece": "rubble_a",
-   "triangles": 244
+   "triangles": 292
   },
   "rubble_b": {
    "collision": "none",
@@ -923,7 +923,7 @@
    ],
    "name": "rubble_b",
    "piece": "rubble_b",
-   "triangles": 244
+   "triangles": 292
   },
   "rubble_slab": {
    "collision": "none",
@@ -953,7 +953,7 @@
    ],
    "name": "rubble_vault",
    "piece": "rubble_vault",
-   "triangles": 244
+   "triangles": 292
   },
   "vault_end": {
    "collision": "none",

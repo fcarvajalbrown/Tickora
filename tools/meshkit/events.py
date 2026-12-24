@@ -28,7 +28,7 @@ def rubble(p):
 
     def height(x):
         away = abs(x) / HALF
-        return peak * max(0.0, 1.0 - max(0.0, away - 0.18) / 0.82) ** 0.75
+        return peak * max(0.0, 1.0 - max(0.0, away - 0.18) / 0.82) ** 0.9
 
     lines = []
     for i in range(columns + 1):
@@ -38,18 +38,21 @@ def rubble(p):
             y = left + (right - left) * j / rows
             inside = 0 < i < columns
             jog = rng.uniform(-0.12, 0.12) if inside else 0.0
-            lift = rng.uniform(-0.3, 0.16) if inside else rng.uniform(0.02, 0.12)
+            lift = rng.uniform(-0.42, 0.14) if inside else rng.uniform(0.02, 0.12)
             top = height(x + jog) + lift
             line.append((x + jog, y + (rng.uniform(-0.12, 0.12) if 0 < j < rows else 0.0), ground(x + jog) + max(top, 0.02)))
         lines.append(line)
-    sheet(mesh, lines, lambda i, j: "coal" if (i * 3 + j * 5) % 7 < 3 else "rock", (0.0, 0.0, -0.4))
+    sheet(mesh, lines, lambda i, j: "rock" if 2 <= i < columns - 2 else "coal", (0.0, 0.0, -0.4))
     for side in (-1, 1):
         for index in range(4):
             x = side * rng.uniform(0.35, 1.05)
             y = left + 0.35 + (right - left - 0.7) * (index + rng.uniform(0.2, 0.8)) / 4
-            size = (rng.uniform(0.45, 0.85), rng.uniform(0.4, 0.75), rng.uniform(0.12, 0.24))
-            tilted_box(mesh, "slate" if index % 2 else "rock", size, (x, y, ground(x) + height(x) * 0.98), rng.uniform(0, 180), side * rng.uniform(25, 55), rng.uniform(-20, 20))
-        tilted_box(mesh, "timber", (1.7, 0.17, 0.15), (side * 0.85, left + (right - left) * (0.3 if side > 0 else 0.72), ground(side * 0.85) + 1.25), side * rng.uniform(12, 30), side * rng.uniform(28, 40))
+            size = (rng.uniform(0.4, 0.8), rng.uniform(0.35, 0.65), rng.uniform(0.22, 0.4))
+            tilted_box(mesh, "slate" if index % 2 else "rock", size, (x, y, ground(x) + height(x) * 0.96), rng.uniform(0, 180), side * rng.uniform(-10, 40), rng.uniform(-35, 35))
+        tilted_box(mesh, "timber", (2.1, 0.18, 0.16), (side * 0.8, left + (right - left) * (0.3 if side > 0 else 0.72), ground(side * 0.8) + 1.5), side * rng.uniform(14, 34), side * rng.uniform(36, 46))
+        tilted_box(mesh, "timber", (0.16, 1.9, 0.17), (side * 0.95, left + (right - left) * (0.62 if side > 0 else 0.4), ground(side * 0.95) + 1.05), side * 14, 0, side * rng.uniform(12, 24))
+        for _ in range(3):
+            lump(mesh, "rock", rng, (side * rng.uniform(1.1, 1.4), rng.uniform(left + 0.3, right - 0.3), ground(side * 1.25) + 0.25), rng.uniform(0.18, 0.32))
     return mesh
 
 
@@ -75,16 +78,16 @@ def weak_roof(p):
             y = -1.1 + 2.2 * j / count
             edge = i in (0, count) or j in (0, count)
             fall = max(0.0, 1.0 - math.hypot(x / 1.15, y / 1.1))
-            z = ROOF + 0.03 if edge else ROOF - 0.04 - 0.24 * fall ** 0.8 + rng.uniform(-0.05, 0.03)
+            z = ROOF + 0.03 if edge else ROOF - 0.03 - 0.17 * fall ** 0.8 + rng.uniform(-0.04, 0.03)
             line.append((x, y, z))
         lines.append(line[::-1])
     sheet(mesh, lines, lambda i, j: "coal" if i + j in (5, 6) else "rock", (0.0, 0.0, ROOF + 0.3))
-    tilted_box(mesh, "timber", (0.2, 2.75, 0.18), (0.0, 0.0, 1.93), 4, 0, 4)
-    tilted_box(mesh, "timber", (0.17, 0.17, 1.86), (0.02, -1.24, 0.9), 8, 5, 3)
+    tilted_box(mesh, "timber", (0.2, 2.75, 0.17), (0.0, 0.0, 2.06), 4, 0, 2)
+    tilted_box(mesh, "timber", (0.17, 0.17, 1.96), (0.02, -1.24, 0.96), 8, 5, 3)
     tilted_box(mesh, "timber", (0.17, 0.17, 1.02), (0.05, 1.27, 0.5), 5, -4, 4)
-    tilted_box(mesh, "timber", (0.16, 0.16, 1.12), (0.1, 1.16, 1.42), 9, 13, 15)
+    tilted_box(mesh, "timber", (0.16, 0.16, 1.2), (0.1, 1.16, 1.46), 9, 13, 15)
     tilted_box(mesh, "timber", (0.13, 0.13, 1.9), (0.5, 1.08, 0.95), 0, -8, -6)
-    tilted_box(mesh, "slate", (0.7, 0.5, 0.1), (-0.72, 0.62, 2.08), 20, 13, -9)
+    tilted_box(mesh, "slate", (0.7, 0.5, 0.1), (-0.6, 1.0, 2.07), 20, 13, -9)
     for index in range(11):
         lump(mesh, "rock" if index % 3 else "coal", rng, (rng.uniform(-0.8, 0.9), rng.choice((-1, 1)) * rng.uniform(0.9, 1.3), 0.06), rng.uniform(0.12, 0.27))
     return mesh

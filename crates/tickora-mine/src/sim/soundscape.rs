@@ -14,7 +14,7 @@ use crate::power::MAX_FUEL;
 use crate::{movement, sounds};
 
 const STREAM: u64 = 0x0073_6361_7065;
-const DRIP_STREAM: u64 = 0x0064_7269_7073;
+const BED_STREAM: u64 = 0x0064_7269_7073;
 const DRIP_MIN_TICKS: u32 = 70;
 const DRIP_SPREAD_TICKS: u32 = 170;
 const DRIP_REACH_CM: i32 = 1_000;
@@ -53,10 +53,10 @@ pub(super) struct Soundscape {
     rng: Rng,
     takes: TakeHistory,
     tone: Entity,
-    wind: Entity,
-    depths: Entity,
+    wind: Option<Entity>,
+    depths: Option<Entity>,
     stove: Option<Entity>,
-    drip_rng: Rng,
+    bed_rng: Rng,
     drip_in: u32,
     ambient_in: u32,
     growl_in: u32,
@@ -76,10 +76,10 @@ impl Soundscape {
             rng,
             takes: TakeHistory::new(),
             tone: world.spawn(),
-            wind: world.spawn(),
-            depths: world.spawn(),
+            wind: None,
+            depths: None,
             stove: None,
-            drip_rng: Rng::new(audio_rng.raw_parts().0, DRIP_STREAM),
+            bed_rng: Rng::new(audio_rng.raw_parts().0, BED_STREAM),
             drip_in: DRIP_MIN_TICKS,
             ambient_in,
             growl_in: 0,
@@ -101,7 +101,7 @@ impl Soundscape {
         hasher.write_u64(state);
         hasher.write_u64(increment);
         self.takes.hash_into(hasher);
-        hasher.write_u64(self.drip_rng.raw_parts().0);
+        hasher.write_u64(self.bed_rng.raw_parts().0);
         hasher.write_u32(self.drip_in);
         for count in [
             self.ambient_in,
@@ -203,6 +203,13 @@ impl Mine {
         audio::emitter(bank, &mut self.scape.rng, sound).expect("the mine loops are single sources")
     }
 
+    fn bed_of(&mut self, sound: &str) -> SoundEmitter {
+        let bank = sounds::sound_bank();
+        let sound = bank.id(sound).expect("the mine bank has its sounds");
+        audio::emitter(bank, &mut self.scape.bed_rng, sound)
+            .expect("the mine loops are single sources")
+    }
+
     fn cue(&mut self, sound: &str, at: Location, gain: Fx) {
         let bank = sounds::sound_bank();
         let sound = bank.id(sound).expect("the mine bank has its sounds");
@@ -257,7 +264,10 @@ impl Mine {
     }
 
     pub(super) fn lay_beds(&mut self) {
-        self.start_loop(self.scape.depths, sounds::MINE_LOOP);
+        let depths = self.world.spawn();
+        self.start_loop(depths, sounds::MINE_LOOP);
+        self.scape.depths = Some(depths);
+        self.scape.wind = Some(self.world.spawn());
         for tile in DRAUGHTS.map(|(row, column)| Tile::new(row, column)) {
             if self.grid.way_down().is_some() && !self.grid.blocks_walking(tile) {
                 let at = self.grid.centre(tile);
@@ -274,7 +284,7 @@ impl Mine {
         let mut at = grounded(&self.grid, spot);
         at.z += Fx::from_int(height);
         let entity = place(&mut self.world, at);
-        let emitter = self.loop_of(sound);
+        let emitter = self.bed_of(sound);
         put(&mut self.world, entity, emitter);
         entity
     }
@@ -294,25 +304,26 @@ impl Mine {
         let depth = Fx::ONE - outside * Fx::from_ratio(4, 5);
         self.blend(self.scape.wind, sounds::WIND_LOOP, outside * open);
         self.blend(self.scape.depths, sounds::MINE_LOOP, depth);
-        if let Some(stove) = self.scape.stove {
-            let out = i64::from(self.waited()) - i64::from(SETTLE_WARNING_TICKS);
-            let left = (STOVE_OUT_TICKS - out.max(0)).max(0);
-            self.blend(
-                stove,
-                sounds::STOVE_LOOP,
-                Fx::from_ratio(left, STOVE_OUT_TICKS),
-            );
-        }
+        let out = i64::from(self.waited()) - i64::from(SETTLE_WARNING_TICKS);
+        let left = (STOVE_OUT_TICKS - out.max(0)).max(0);
+        self.blend(
+            self.scape.stove,
+            sounds::STOVE_LOOP,
+            Fx::from_ratio(left, STOVE_OUT_TICKS),
+        );
     }
 
-    fn blend(&mut self, entity: Entity, sound: &str, gain: Fx) {
+    fn blend(&mut self, bed: Option<Entity>, sound: &str, gain: Fx) {
+        let Some(entity) = bed else {
+            return;
+        };
         if gain < Fx::from_ratio(1, 256) {
             self.stop_loop(entity);
             return;
         }
         let mut emitter = match self.world.get::<SoundEmitter>(entity) {
             Some(emitter) => *emitter,
-            None => self.loop_of(sound),
+            None => self.bed_of(sound),
         };
         emitter.gain = gain;
         put(&mut self.world, entity, emitter);
@@ -326,7 +337,7 @@ impl Mine {
             self.scape.drip_in -= 1;
             return;
         }
-        self.scape.drip_in = DRIP_MIN_TICKS + self.scape.drip_rng.below(DRIP_SPREAD_TICKS);
+        self.scape.drip_in = DRIP_MIN_TICKS + self.scape.bed_rng.below(DRIP_SPREAD_TICKS);
         let from = self.location(self.player);
         let near: Vec<Location> = WET_TILES
             .map(|(row, column)| Tile::new(row, column))
@@ -338,7 +349,7 @@ impl Mine {
         if near.is_empty() {
             return;
         }
-        let pick = self.scape.drip_rng.below(near.len() as u32) as usize;
+        let pick = self.scape.bed_rng.below(near.len() as u32) as usize;
         let mut at = near[pick];
         at.z = self.grid.floor_height(at.x, at.y) + Fx::from_int(DRIP_HEIGHT_CM);
         self.cue(sounds::DRIP, at, Fx::ONE);
