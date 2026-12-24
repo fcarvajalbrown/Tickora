@@ -67,7 +67,7 @@ What is missing: a starter template, an asset loader, doors and triggers, skinne
 
 ## Play the coal mine
 
-A short first-person game built on the engine: fuel the generator, run the shaft lift's winch and get out of an abandoned coal mine. Something else is down there. It comes to noise, and it hunts what it can see in the light.
+A short first-person game built on the engine: fuel the generator, ring for the cage in the shaft and get out of an abandoned coal mine. Something else is down there. It comes to noise, and it hunts what it can see in the light.
 
 ```
 cargo run --release -p coal-mine
@@ -83,7 +83,7 @@ The game opens on its main menu, under the title El Chiflón del Diablo, the min
 | Mouse | Look |
 | Shift | Run, which is loud |
 | F | Lamp on or off; it hisses, and it makes you easy to see |
-| E | Pick up fuel, pour it into the generator, start or stop the generator, start the lift's winch |
+| E | Pick up fuel, pour it into the generator, start or stop the generator, ring for the lift's cage |
 | R | Held during play, winds the lamp, which is loud and stops you running |
 | Esc | Pause, and resume |
 | R, after an ending or while paused | Restart; while paused it asks first |
@@ -102,7 +102,9 @@ Settings has five tabs, changed with Q, E, Tab or the mouse. Graphics has Low, M
 - The generator starts with 20 seconds of fuel. There are cans in the side tunnels, each worth a minute.
 - While the generator runs, the monster patrols the unlit dead ends and ignores quiet noises. A loud noise still draws it into the light. In the dark it moves faster and drifts towards you.
 - Lit tunnels also show you to the monster. In the dark it only sees you up close.
-- The lift needs power. Its winch takes 25 seconds with you beside it, is very loud, and keeps its progress when it stops.
+- The lift needs power. Ring its bell, one stroke and then three, and the cage comes down in 12 seconds; without power it stops where it is. The monster can hear the bell. Step into the cage while there is power and you are out.
+- The way in falls shut behind you. Wait too long on the surface and it falls without you, after two bells and a warning.
+- Three stretches of roof are cracked. They hold a walk. Run under one and it cracks, and a second and a half later it comes down and closes the tunnel.
 - The lamp runs down after 40 seconds of light. Winding it brings it back.
 - Walking is quiet. Running can be heard 24 m away, through rock.
 - The lift is a red cage under a pale blue light, at the far end of the mine from where you start.

@@ -42,7 +42,7 @@ Status: **In Progress**, on the branch `overnight/playable-mine` ahead of phase 
 4. Done, for review. Miner: walk, run, lamp; running and the lamp make noise.
 5. Done, for review. Monster: investigates noise, hunts on sight in light.
 6. Done, for review. Pump generator burning limited fuel keeps tunnels lit.
-7. Done, for review. Shaft lift as the exit: it needs the generator running (Felipe) and a 25 s winch.
+7. Done, for review. Shaft lift as the exit: it needs the generator running (Felipe); rung for with a bell, it comes in 12 s.
 8. In Progress. Seven proof scenarios pass on Windows and in WSL; goldens recorded locally until CI runs on the branch; whether CI runs them (Felipe decides). CI on the branch is blocked by the GitHub token's missing `workflow` scope.
 9. In Progress. A window a human plays the game in, with audio and saved sessions. Built and tested headless; not yet checked: the open window, real mouse and keyboard, sound on a device, frame time in the window and on the RTX 2050.
 10. Not Started. Exterior opening: the mine yard at night, before the way in closes behind the player.

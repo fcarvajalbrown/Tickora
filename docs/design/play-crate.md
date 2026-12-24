@@ -8,6 +8,9 @@
 | --- | --- |
 | `grid` | `Legend` of `Cell`s chosen by the game (blocks walking, blocks sight, marks, exactly one per map, floor height), `Grid` with paths, line of sight and cells that change |
 | `door` | `Door`: a tile that opens by becoming another cell, with a swing counted in ticks for the view. Numbers in `DoorTuning` |
+| `collapse` | `Collapse`: a roof tile that stands, cracks for some ticks, then becomes another cell. Numbers in `CollapseTuning` |
+| `hoist` | `Hoist`: a lift called by a signal of strokes, that travels only with power and stays once it has arrived. Numbers in `HoistTuning` |
+| `timeline` | `Timeline`: a clock over a list of ticks and cues, for countdowns and warnings |
 | `mover` | `Mover` with yaw, pitch and held movement; collision that slides along walls; footfalls. Numbers in `MoverTuning` |
 | `stalker` | `Stalker`: patrol, investigate, hunt, search. Numbers in `StalkerTuning` |
 | `light` | Which tiles a marked lamp cell lights |
@@ -42,7 +45,7 @@ Cell::open(b'/').marked(&["gate"]),
 - `Grid::undo_changes` gives the parsed map back. The mine calls it on restart.
 - Lit tiles are worked out once and kept by the game. After a change that affects sight or lamps, call `light::lit_tiles` again. In the mine that is the `lamplight` field.
 - A stalker whose target can no longer be reached gives up at once: from Hunt or Investigate it goes to Search, and on Patrol it picks another target. It hunts again when it senses the quarry and has a way to it.
-- Nothing pushes a body out of a cell that closes on it. The game decides what happens to whoever stands there.
+- Nothing pushes a body out of a cell that closes on it. The game decides what happens to whoever stands there. `mover::clear_of` moves a body that only overlaps the edge out by the shortest way; the mine uses it for falling roofs, and moves its monster to the next tile.
 - `exactly_one` is checked when the map is parsed, not after a change.
 - `Grid::with_origin_row` names the row whose lower edge is x = 0. Rows added below it get negative x and every existing coordinate stays. This is what the surface rows of `docs/research/chiflon-plan.md` need.
 
