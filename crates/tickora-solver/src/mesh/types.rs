@@ -172,6 +172,17 @@ pub struct Mesh<'a> {
     pub scale: Vec3,
 }
 
+pub(super) fn is_scale_reflected(scale: Vec3) -> bool {
+    let factors = [scale.x, scale.y, scale.z];
+    let negative = factors.iter().filter(|&&factor| factor < fix!(0.0));
+    negative.count() % 2 == 1 && factors.iter().all(|&factor| factor != fix!(0.0))
+}
+
+pub(super) fn is_scale_counter_clockwise(scale: Vec3) -> bool {
+    let factors = [scale.x, scale.y, scale.z];
+    factors.iter().all(|&factor| factor != fix!(0.0)) && !is_scale_reflected(scale)
+}
+
 impl<'a> Mesh<'a> {
     pub fn new(data: &'a MeshData, scale: Vec3) -> Self {
         Self { data, scale }
