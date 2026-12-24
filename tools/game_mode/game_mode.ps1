@@ -3,13 +3,26 @@ param(
     [string]$Game = 'HITMAN3',
     [int]$PlayingMask = 0xF00,
     [string]$Lock = 'C:\Projects\Tickora\work\gpu.lock',
-    [int]$EverySeconds = 15,
+    [int]$EverySeconds = 5,
+    [int]$AwaySeconds = 120,
     [switch]$Once
 )
 
 $fullMask = [int]([math]::Pow(2, [Environment]::ProcessorCount) - 1)
 $ownsLock = $false
 $state = ''
+
+Add-Type -Namespace GameMode -Name Input -MemberDefinition @'
+[StructLayout(LayoutKind.Sequential)] public struct Last { public uint Size; public uint Tick; }
+[DllImport("user32.dll")] static extern bool GetLastInputInfo(ref Last last);
+[DllImport("kernel32.dll")] static extern uint GetTickCount();
+public static uint IdleSeconds() {
+    Last last = new Last();
+    last.Size = 8;
+    GetLastInputInfo(ref last);
+    return unchecked(GetTickCount() - last.Tick) / 1000;
+}
+'@
 
 function Get-Workers {
     $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine
@@ -52,7 +65,8 @@ function Set-Workers($mask, $class) {
 
 try {
     while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
-        $playing = [bool](Get-Process -Name $Game -ErrorAction SilentlyContinue)
+        $running = [bool](Get-Process -Name $Game -ErrorAction SilentlyContinue)
+        $playing = $running -and [GameMode.Input]::IdleSeconds() -lt $AwaySeconds
         if ($playing) {
             $count = Set-Workers $PlayingMask 'BelowNormal'
             if (-not $ownsLock -and -not (Test-Path $Lock)) {
