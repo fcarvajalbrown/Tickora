@@ -246,3 +246,15 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
 - **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
 - **No licence is stated for the template or for games made from it.** That is open.
+
+## Ambient occlusion (SSAO)
+
+- **Engine only, off by default.** Steps 1 to 6 of `docs/design/phase-8-ssao.md`. No mine picture, state or hash changed. Reverse: revert the commits of `overnight/ssao`.
+- **Strength goes up to 4; 1 is HPL3's formula.** Alone, HPL3's is faint, because its textures carry baked occlusion and ours do not. Reverse: `MAX_STRENGTH` in `occlusion.rs`.
+- **Lamps are not dimmed unless `affected_by_ssao` is set.** HPL3 has the same switch, its default is unknown. Reverse: `false` in `SpotLight::new` and in the point lights.
+- **Blur weights 1, 2, 2, 2, 1, once instead of twice.** They cancel the sampling pattern, and the second round cost 0.12 ms for about one level of smoothness. Reverse: `BLUR_WEIGHTS` with `blurred` in `ssao.rs`, and `BLUR_ROUNDS`.
+- **Blur and upsample also compare normals,** or creases show dashes. Reverse: `alike` in `occlusion.rs` and `ssao.rs`.
+- **Its shaders are built when first needed,** 1.6 to 1.9 s once, because building them at start slowed every program by 2.4 s. A menu switch needs a preload. Reverse: call `MeshPipelines::occluded` in `with_adapter`.
+- **The scenes of `tickora-app`, `tickora-mcp` and `tickora-mine` now end in `..Scene3::new(camera)`,** so the next scene field does not touch them. `PointLight` has no such default, so `affected_by_ssao: false` was added to each one, also in `templates/starter`.
+- **`air_areas` times its variants in a shuffled order,** with the code `bounced_light` uses, now in `examples/common/mod.rs`. The published fog area costs were right. Reverse: not needed.
+- **No scenario shot yet.** A corner shot needs goldens from CI on both systems.

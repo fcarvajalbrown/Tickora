@@ -206,7 +206,7 @@ Each step ends in one commit.
 
 Exposure adds none. Fog areas add at most 8 box tests per pixel to a pass the mine already runs. A scene with no other air effect also pays for the pass itself.
 
-Measured with `air_areas --cost 2000` at 1920x1080 on an RTX 3060 (DX12), inside the example's boiler room, every box filling the whole view, variants interleaved, three runs. The times are whole frames, processor included, because GPU timestamps are an optional feature. Medians of the three runs:
+Measured with `air_areas --cost 2000` at 1920x1080 on an RTX 3060 (DX12), inside the example's boiler room, every box filling the whole view, variants interleaved in a fixed cycle, three runs. The times are whole frames, processor included, because GPU timestamps are an optional feature. Medians of the three runs:
 
 | Variant | Median ms | p99 ms | Longest of all ms | Added to no pass |
 | --- | --- | --- | --- | --- |
@@ -216,6 +216,8 @@ Measured with `air_areas --cost 2000` at 1920x1080 on an RTX 3060 (DX12), inside
 | Fog | 1.107 | 1.884 | 16.927 | +0.108 |
 | Fog and one area | 1.117 | 1.871 | 17.439 | +0.118 |
 | Fog and 8 areas | 1.331 | 2.273 | 11.500 | +0.332 |
+
+That fixed cycle always drew each variant after the same one, as `bounced_light` once did, so the example now shuffles the order every round. The numbers held, because no variant here is heavy enough to slow the next: four alternating pairs of `air_areas --cost 1000`, fixed and shuffled, added 0.107 and 0.113 ms for one area, 0.318 and 0.333 for 8, 0.107 and 0.113 for fog, 0.333 and 0.339 for fog and 8 areas. Medians, p99 and longest frames were as noisy as before.
 
 So the pass itself costs about 0.11 ms, the first area on top of fog 0.01 ms and 8 areas on top of fog 0.22 ms. The medians repeat within 0.05 ms; the longest frames are noise from other programs, since they are as long with one area as with 8. No GTX 1080 has run it.
 

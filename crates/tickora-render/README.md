@@ -1,6 +1,6 @@
 # tickora-render
 
-Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, hemisphere light, baked light probes, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
+Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, hemisphere light, baked light probes, ambient occlusion, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
 
 Coordinates follow Unreal: centimetres, X forward, Y right, Z up.
 
@@ -176,3 +176,31 @@ How to lay out the boxes:
 - `MAX_PROBES` is a limit per frame, not per file. In a larger level, send the boxes near the camera.
 
 `cargo run --release -p tickora-render --example bounced_light` bakes a lit room beside a dark one and draws both without and with probes. `--cost 1500` times the shading and `--bake-time 15` the bake.
+
+## Ambient occlusion
+
+`Scene3::ssao` darkens corners and the places where things touch, after HPL3's screen-space ambient occlusion. `strength` 0, the default, switches it off and costs nothing. 1 is HPL3's formula, a soft effect, and up to 4 is allowed. `radius` is how far a surface looks for others, in centimetres.
+
+It dims `ambient` and `indirect`. A lamp keeps its light in corners unless its `affected_by_ssao` is true; set that on weak lamps without shadows that only fill a room.
+
+```rust
+use tickora_render::{PerspectiveCamera, Rotator, Scene3, Ssao};
+
+fn main() -> Result<(), String> {
+    let camera = PerspectiveCamera::new([0.0, 0.0, 165.0], Rotator::default(), 85.0)?;
+    let scene = Scene3 {
+        ssao: Ssao {
+            strength: 1.0,
+            ..Ssao::default()
+        },
+        ..Scene3::new(camera)
+    };
+    assert_eq!(scene.ssao.radius, 150.0);
+    assert!(scene.ssao.active() && !Scene3::new(camera).ssao.active());
+    Ok(())
+}
+```
+
+The same scene always gives the same picture, because no earlier frame is used. The first frame that needs it builds its shaders, which takes a second or more. Call `preload_window` with a scene that has it on, or that wait comes in the middle of the game.
+
+`cargo run --release -p tickora-render --example soft_corners` draws a room without it, at strength 1 and at 3. `--cost 1000` times it: about 0.7 ms at 1920 by 1080 on an RTX 3060.
