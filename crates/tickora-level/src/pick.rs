@@ -1,0 +1,90 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use tickora_project::ObjectId;
+use tickora_render::camera::NEAR_PLANE;
+use tickora_render::math::Vec3;
+use tickora_render::{Mesh, MeshInstance};
+
+use crate::lens::Lens;
+
+const MARK_SHARE_OF_WIDTH: f64 = 0.03;
+const LEAST_MARK_PIXELS: f64 = 12.0;
+
+type Corners = ([f32; 3], [f32; 3]);
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mark {
+    pub id: ObjectId,
+    pub kind: String,
+    pub centre: [f64; 2],
+    pub side: f64,
+    pub depth: f64,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hit {
+    pub id: ObjectId,
+    pub depth: f64,
+    pub point: Vec3,
+}
+
+impl Mark {
+    pub(crate) fn new(lens: &Lens, id: &ObjectId, kind: &str, place: Vec3) -> Option<Mark> {
+        let seen = lens.see(place)?;
+        let side = (f64::from(lens.width) * MARK_SHARE_OF_WIDTH).max(LEAST_MARK_PIXELS);
+        let on_picture = |at: f64, size: u32| at > -side / 2.0 && at < f64::from(size) + side / 2.0;
+        (on_picture(seen.at[0], lens.width) && on_picture(seen.at[1], lens.height)).then(|| Mark {
+            id: id.clone(),
+            kind: kind.to_string(),
+            centre: seen.at,
+            side,
+            depth: seen.depth,
+        })
+    }
+
+    pub fn covers(&self, pixel: [f64; 2]) -> bool {
+        self.centre
+            .into_iter()
+            .zip(pixel)
+            .all(|(centre, at)| (at - centre).abs() <= self.side / 2.0)
+    }
+
+    fn front(&self, lens: &Lens) -> f64 {
+        let half = lens.centimetres_per_pixel(self.depth) * self.side / 2.0;
+        (self.depth - half).max(NEAR_PLANE)
+    }
+}
+
+pub(crate) fn under<'a>(
+    lens: &Lens,
+    pixel: [f64; 2],
+    meshes: impl Iterator<Item = (&'a ObjectId, &'a MeshInstance)>,
+    marks: &[Mark],
+) -> Vec<Hit> {
+    let ray = lens.ray(pixel);
+    let hit = |id: &ObjectId, depth: f64| Hit {
+        id: id.clone(),
+        depth,
+        point: ray.at(depth),
+    };
+    let mut bounds: BTreeMap<*const Mesh, Option<Corners>> = BTreeMap::new();
+    let mut hits: Vec<Hit> = marks
+        .iter()
+        .filter(|mark| mark.covers(pixel))
+        .map(|mark| hit(&mark.id, mark.front(lens)))
+        .collect();
+    for (id, instance) in meshes {
+        let mesh = &instance.mesh;
+        let around = bounds
+            .entry(Arc::as_ptr(mesh))
+            .or_insert_with(|| mesh.bounds());
+        let ray = ray.seen_from(instance);
+        let near = around.is_some_and(|around| ray.meets_box(around, NEAR_PLANE));
+        if let Some(depth) = near.then(|| ray.meets_mesh(mesh, NEAR_PLANE)).flatten() {
+            hits.push(hit(id, depth));
+        }
+    }
+    hits.sort_by(|a, b| a.depth.total_cmp(&b.depth).then_with(|| a.id.cmp(&b.id)));
+    hits
+}

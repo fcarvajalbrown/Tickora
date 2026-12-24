@@ -164,6 +164,7 @@ Meshes, textures and sounds are built by Python scripts from JSON specs, so an a
 | [tickora-app](crates/tickora-app/README.md) | Window, loop, sound device, saved sessions, settings files, text and menus for any game |
 | `tickora-new` | The command that writes a new game from `templates/starter` |
 | [tickora-project](crates/tickora-project/README.md) | Level files and kinds of object, for the coming editor. No game reads them yet |
+| [tickora-level](crates/tickora-level/README.md) | A level file as a 3D scene, and the object under a pixel, for the coming editor |
 | `tickora-play` | Grid movement, a stalking monster, light and sound through walls, prompts |
 | `tickora-mcp` | MCP server and scenario runner for any registered game |
 | `tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: its rules and look, its server, its screens |

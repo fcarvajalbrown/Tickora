@@ -1,0 +1,17 @@
+[package]
+name = "tickora-level"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tickora-assets = { version = "0.7.0", path = "../tickora-assets" }
+tickora-project = { version = "0.7.0", path = "../tickora-project" }
+tickora-render = { version = "0.7.0", path = "../tickora-render" }
+
+[dev-dependencies]
+tickora-core = { version = "0.7.0", path = "../tickora-core" }
+
+[lints]
+workspace = true

@@ -1,0 +1,46 @@
+# tickora-level
+
+Turns a level from `tickora-project` into a `Scene3` for `tickora-render`, and finds the object under a pixel. It knows no window, panel or undo. The plan is in `docs/design/editor.md`.
+
+```rust
+use std::collections::BTreeSet;
+
+use tickora_assets::AssetSet;
+use tickora_level::{Lens, LevelView, Source};
+use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId};
+use tickora_render::{PerspectiveCamera, Rotator};
+
+let kinds = Kinds::engine();
+let lamp = ObjectId::new("point_light-k3f9").unwrap();
+let mut level = Level::new("Cellar");
+let place = [300, 0, 150].map(Hundredths::whole);
+level.insert(&kinds, Object::new(lamp.clone(), "point_light", place)).unwrap();
+
+let camera = PerspectiveCamera::new([0.0, 0.0, 150.0], Rotator::default(), 80.0).unwrap();
+let source = Source {
+    level: &level,
+    kinds: &kinds,
+    assets: &AssetSet::default(),
+    hidden: &BTreeSet::new(),
+};
+let view = LevelView::new(source, Lens::new(camera, 640, 360));
+
+assert_eq!(view.scene().lights.len(), 1);
+assert_eq!(view.object_at([320.0, 180.0]), Some(lamp));
+assert_eq!(view.object_at([10.0, 10.0]), None);
+```
+
+## What is drawn
+
+- `mesh` objects, found by their file through `AssetSet::mesh_in`, `point_light`, `spot_light` and the settings of the world.
+- The renderer draws at most 16 point lights and 16 spot lights, 4 of them with shadows. Lights that cannot reach the picture are left out, then the nearest are taken.
+- Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture.
+
+## What is found
+
+- `under` gives everything below a pixel, the nearest first, with the point where it was met. `object_at` gives the first.
+- A mesh is met on its triangles, from both sides, as the renderer draws them. A click through a gap finds what is behind it.
+- An object without a mesh has a `Mark`: a square around its place, 3% of the picture wide and at least 12 pixels, whatever its distance. A mesh in front of it hides it. The editor's icons belong in these squares.
+- Pixels are counted from the upper left corner, so the middle of the first one is `[0.5, 0.5]`.
+
+This follows the object picker and icons of HPL2's editor, whose ray and triangle test is ported here.
