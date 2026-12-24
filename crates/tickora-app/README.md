@@ -163,6 +163,7 @@ impl Game for LookAround {
             materials: BTreeMap::new(),
             sampling: Default::default(),
             fog: Default::default(),
+            fog_areas: Vec::new(),
             post: Default::default(),
             tick: self.stage.ticks(),
             camera,
