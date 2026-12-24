@@ -375,6 +375,7 @@ How to use the bots is in `docs/playtests.md`.
 - **Allowed, forbidden or absent:** a bot's variant `no-pickaxe` forbids it, and `without-pickaxe` builds the mine without it through `Mine::supplied` and `Tools`. There is no menu switch, and recorded sessions do not store the setting.
 - **A bot digs only when that saves the digging time and 8 more tiles** (`NOISE_IS_WORTH_TILES` in `bots/dig.rs`). My pick, set after seeing results on the same 300 seeds.
 - **It has not earned its place yet:** no bot wins more with it (`docs/playtests.md`). It stays in for the keep-or-remove test.
+- **A bot makes at most 4 digging trips** (`DIG_TRIPS`), and a run counts as out of fuel when no can is in reach without digging.
 - **The shovel moved** from row 11, column 12 to row 11, column 13, because the weak wall is there.
 
 ## Timber props
@@ -396,3 +397,4 @@ How to use the bots is in `docs/playtests.md`.
 - **A lump lies for 10 s and goes.** It cannot be picked up again. Reverse: `rest_ticks`.
 - **The monster no longer turns on a player next to it because of a noise made elsewhere.** Before, any noise it answered sent it to the player when they were a tile apart, so a lump thrown past it would have failed. Reverse: `knows` in `crates/tickora-play/src/stalker.rs`.
 - **Bots throw when it hunts or comes to look,** 4 to 12 tiles away, without a clear view of them, away from the lift, at most every 4 s. My numbers, in `bots/bait.rs`.
+- **The three tools together cost the human-like bot 8.3 points of 600 seeds,** and it falls below the 40% to 70% target. I did not make the monster weaker for it, because tools are kept or removed first. `Tools` in `grid.rs` leaves any of them out.

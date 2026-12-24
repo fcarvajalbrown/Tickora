@@ -10,10 +10,11 @@ Branch `overnight/mine-tools`, for ROADMAP 9.5, 9.1, 9.6 and 9.7. How to use the
 - 9.7, first tool: the pickaxe (`tickora_play::breach` and `load`, `sim/tools.rs`, `look/tools.rs`, `bots/dig.rs`), its meshes, swing, sounds, prompts, `mine-pickaxe.json` and the `digger` expert. No bot wins more with it.
 - 9.7, second tool: timber props (`Collapse` in `tickora-play`, `sim/props.rs`, `bots/shore.rs`), with meshes, hand, sounds, prompts, two scenarios and the `timberman` expert. No bot wins more with them.
 - 9.7, third tool: coal lumps (`tickora_play::toss`, `sim/coal.rs`, `bots/bait.rs`), with meshes, hand, sounds, prompt, the G key, a coal count on screen, `mine-coal.json` and the `thrower` expert.
-- The runs are in `work/playtests/before`, `after-final`, `silent-final` and `crank-final-*` of the main checkout, which git ignores. The other folders there are trials and can go.
+- The runs are in `work/playtests/before`, `after-final`, `silent-final` and `crank-final-*` of the main checkout, which git ignores. The other folders there are trials and can go. For 9.7 they are `tools-final`, `tools-fixed-2`, `pick-t3`, `prop-t2` and `coal-t1`.
 
 ## Open
 
+- With all three tools the human-like bot wins 36.3% of 600 seeds, under the 40% to 70% target; with none 44.7%. Digging was fixed after that run and only checked on 200 seeds.
 - Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`. Until then `every_mine_scenario_has_its_expected_outcome` fails on `mine-look-monster` and `mine-look`, and on nothing else.
 - No Linux run yet.
 - No bot listens between turns of the crank as a person would, so 18% wins without fuel may be low for a person.
