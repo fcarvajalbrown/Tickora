@@ -322,6 +322,20 @@ fn moving_the_centre_of_a_spinning_body_changes_its_speed() {
     assert_vec_near(body_get_angular_velocity(&world, id), turning, FEW_STEPS);
 }
 
+#[test]
+fn a_new_shape_on_a_spinning_body_changes_its_speed() {
+    let mut world = still_world();
+    let def = weightless_def();
+    let (id, _) = add_box(&mut world, BodyType::Dynamic, POS_ZERO, half_cube(), &def);
+    let turning = Vec3::new(Real::ZERO, Real::ZERO, fix!(2.0));
+    body_set_angular_velocity(&mut world, id, turning);
+    create_sphere_shape(&mut world, id, &def, &ball(along_x(fix!(1.0)), fix!(0.5)));
+    let shift = body_get_local_center(&world, id).x;
+    assert!(shift > fix!(0.2));
+    let wanted = Vec3::new(Real::ZERO, fix!(2.0) * shift, Real::ZERO);
+    assert_vec_near(body_get_linear_velocity(&world, id), wanted, FEW_STEPS);
+}
+
 fn inverses_of_mass(mass: Real) -> (i64, Real) {
     let mut world = world_with_gravity();
     let id = add_body(&mut world, BodyType::Dynamic, POS_ZERO);
@@ -1051,6 +1065,12 @@ fn speed_and_turning_are_capped() {
     assert_near(turning, fix!(90.0), fix!(0.01));
     let is_marked = |id| organised(&world, id).flags & body_flags::IS_SPEED_CAPPED != 0;
     assert_eq!([capped, free, slow].map(is_marked), [true, false, false]);
+    body_set_angular_velocity(&mut world, capped, VEC3_ZERO);
+    body_set_linear_velocity(&mut world, capped, velocity);
+    body_set_angular_velocity(&mut world, slow, fast_turn);
+    step(&mut world, 1);
+    let is_marked = |id| organised(&world, id).flags & body_flags::IS_SPEED_CAPPED != 0;
+    assert_eq!([capped, free, slow].map(is_marked), [true, false, true]);
 
     body_allow_fast_rotation(&mut world, free, false);
     assert!(!body_is_fast_rotation_allowed(&world, free));
@@ -2046,12 +2066,21 @@ fn the_closest_point_is_on_the_nearest_round_or_flat_shape() {
     let (away, point) = body_get_closest_point(&world, id, target);
     assert_eq!((away, point), (Real::MAX, along_x(fix!(10.0))));
     let def = ShapeDef::default();
-    create_hull_shape(&mut world, id, &def, &hull::make_cube_hull(fix!(1.0)).base);
+    let cube = hull::make_cube_hull(fix!(1.0));
     let far = ball(along_x(fix!(4.0)), fix!(0.5));
-    create_sphere_shape(&mut world, id, &def, &far);
-    let (away, point) = body_get_closest_point(&world, id, target);
-    assert_near(away, fix!(4.0), FEW_STEPS);
-    assert_near(point.x, fix!(9.0), FEW_STEPS);
+    for cube_first in [true, false] {
+        let id = add_body(&mut world, BodyType::Static, along_x(fix!(10.0)));
+        if cube_first {
+            create_hull_shape(&mut world, id, &def, &cube.base);
+            create_sphere_shape(&mut world, id, &def, &far);
+        } else {
+            create_sphere_shape(&mut world, id, &def, &far);
+            create_hull_shape(&mut world, id, &def, &cube.base);
+        }
+        let (away, point) = body_get_closest_point(&world, id, target);
+        assert_near(away, fix!(4.0), FEW_STEPS);
+        assert_near(point.x, fix!(9.0), FEW_STEPS);
+    }
 }
 
 #[test]

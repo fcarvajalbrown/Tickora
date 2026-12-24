@@ -706,5 +706,221 @@
     "file": "src/table.rs",
     "old": "        if 2 * self.count >= self.cap() {",
     "new": "        if 2 * self.count > self.cap() {"
+  },
+  {
+    "name": "step 10: the least inertia is one step lower",
+    "file": "src/body/mass.rs",
+    "old": "Real = Real::from_raw(4);",
+    "new": "Real = Real::from_raw(3);"
+  },
+  {
+    "name": "step 10: a massless body gets the least inertia",
+    "file": "src/body/mass.rs",
+    "old": "    if mass <= fix!(0.0) {\n        return inertia;",
+    "new": "    if mass < fix!(0.0) {\n        return inertia;"
+  },
+  {
+    "name": "step 10: the least inertia skips the last axis",
+    "file": "src/body/mass.rs",
+    "old": "max_float(inertia.cz.z, LEAST_INERTIA)",
+    "new": "inertia.cz.z"
+  },
+  {
+    "name": "step 10: a refused inertia is kept",
+    "file": "src/body/mass.rs",
+    "old": "    } else {\n        sim.inertia = MAT3_ZERO;",
+    "new": "    } else {\n        sim.inertia = floored;"
+  },
+  {
+    "name": "step 10: the inertia is kept without its floor",
+    "file": "src/body/mass.rs",
+    "old": "sim.inertia = floored;",
+    "new": "sim.inertia = inertia;"
+  },
+  {
+    "name": "step 10: new shapes leave the speed as it was",
+    "file": "src/body/mass.rs",
+    "old": "state.linear_velocity = add(state.linear_velocity, delta_linear);",
+    "new": "let _ = delta_linear;"
+  },
+  {
+    "name": "step 10: new shapes keep old contacts",
+    "file": "src/body/mass.rs",
+    "old": "    invalidate_body_contact_transforms(world, body_index);\n\n    if",
+    "new": "    if"
+  },
+  {
+    "name": "step 10: shape inertia is taken about the origin",
+    "file": "src/body/mass.rs",
+    "old": "let offset = sub(local_center, mass_data.center);",
+    "new": "let offset = mass_data.center;"
+  },
+  {
+    "name": "step 10: given mass data leaves the speed as it was",
+    "file": "src/body/api.rs",
+    "old": "state.linear_velocity = add(state.linear_velocity, delta_linear);",
+    "new": "let _ = delta_linear;"
+  },
+  {
+    "name": "step 10: the spin step uses twice the time",
+    "file": "src/solver/integrate.rs",
+    "old": "y: i01 * dw.x + i11 * dw.y + i12 * dw.z + h * (w3 * iw1 - w1 * iw3),",
+    "new": "y: i01 * dw.x + i11 * dw.y + i12 * dw.z + h * (w3 * iw1 - w1 * iw3 - w1 * iw3),"
+  },
+  {
+    "name": "step 10: the spin step takes its last axis from the first",
+    "file": "src/solver/integrate.rs",
+    "old": "let i22 = sim.inertia.cz.z;",
+    "new": "let i22 = sim.inertia.cx.x;"
+  },
+  {
+    "name": "step 10: damping is left out of the turning",
+    "file": "src/solver/integrate.rs",
+    "old": "mul_add(angular_velocity_delta, angular_damping, w)",
+    "new": "add(angular_velocity_delta, w)"
+  },
+  {
+    "name": "step 10: gravity pulls a body without mass",
+    "file": "src/solver/integrate.rs",
+    "old": "if sim.inv_mass > Inverse::ZERO {",
+    "new": "if sim.inv_mass >= Inverse::ZERO {"
+  },
+  {
+    "name": "step 10: a capped speed is not marked",
+    "file": "src/solver/integrate.rs",
+    "old": "            v = mul_sv(ratio, v);\n            state.flags |= body_flags::IS_SPEED_CAPPED;",
+    "new": "            v = mul_sv(ratio, v);"
+  },
+  {
+    "name": "step 10: the turning limit ignores permission",
+    "file": "src/solver/integrate.rs",
+    "old": "            && (state.flags & body_flags::ALLOW_FAST_ROTATION) == 0\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: a lock on y is ignored",
+    "file": "src/solver/integrate.rs",
+    "old": "            v.y = fix!(0.0);",
+    "new": "            v.y = v.y;"
+  },
+  {
+    "name": "step 10: bullets are swept as ordinary bodies",
+    "file": "src/solver/integrate.rs",
+    "old": "if (sim.flags & body_flags::IS_BULLET) != 0 {",
+    "new": "if (sim.flags & body_flags::IS_BULLET) == 0 {"
+  },
+  {
+    "name": "step 10: a force acts for ever",
+    "file": "src/solver/integrate.rs",
+    "old": "        sim.force = VEC3_ZERO;\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: the lost gravity is the kept gravity",
+    "file": "src/solver/continuous.rs",
+    "old": "let lost_fraction = fix!(1.0) - ctx.fraction;",
+    "new": "let lost_fraction = ctx.fraction;"
+  },
+  {
+    "name": "step 10: the lost gravity is rounded early",
+    "file": "src/solver/continuous.rs",
+    "old": "y: -(lost_fraction * (scaled_dt * gravity.y)),",
+    "new": "y: -((lost_fraction * scaled_dt) * gravity.y),"
+  },
+  {
+    "name": "step 10: a locked axis gets its gravity back",
+    "file": "src/solver/continuous.rs",
+    "old": "dv.y = if (flags & body_flags::LOCK_LINEAR_Y) != 0 {",
+    "new": "dv.y = if (flags & body_flags::LOCK_LINEAR_Y) != 0 && false {"
+  },
+  {
+    "name": "step 10: the sweep hits bullets",
+    "file": "src/solver/continuous.rs",
+    "old": "    if (world.bodies[other_body_id as usize].flags & body_flags::IS_BULLET) != 0 {\n        return;\n    }\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: the sweep hits joined bodies",
+    "file": "src/solver/continuous.rs",
+    "old": "if !should_bodies_collide(world, fast_body_id, other_body_id) {",
+    "new": "if false {"
+  },
+  {
+    "name": "step 10: the sweep hits masked shapes",
+    "file": "src/solver/continuous.rs",
+    "old": "if !should_shapes_collide(filter_fast, filter_other) {",
+    "new": "if false {"
+  },
+  {
+    "name": "step 10: the sweep asks the filter for one shape only",
+    "file": "src/solver/continuous.rs",
+    "old": "if custom_a || custom_b {",
+    "new": "if custom_a {"
+  },
+  {
+    "name": "step 10: the sweep asks before solving for one shape only",
+    "file": "src/solver/continuous.rs",
+    "old": "if did_hit && (pre_a || pre_b) {",
+    "new": "if did_hit && pre_b {"
+  },
+  {
+    "name": "step 10: the point given before solving misses the base",
+    "file": "src/solver/continuous.rs",
+    "old": "let point = offset_pos(ctx.base, output.point);",
+    "new": "let point = output.point;"
+  },
+  {
+    "name": "step 10: a sensor behind the hit is reported",
+    "file": "src/solver/continuous.rs",
+    "old": "if ctx.sensor_fractions[i] < ctx.fraction {",
+    "new": "if ctx.sensor_fractions[i] <= fix!(1.0) {"
+  },
+  {
+    "name": "step 10: an impact leaves the move event as it was",
+    "file": "src/solver/continuous.rs",
+    "old": "        world.body_move_events[sim_index].transform = transform;\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: a hit is not marked",
+    "file": "src/solver/continuous.rs",
+    "old": "            sim.flags |= body_flags::HAD_TIME_OF_IMPACT;\n",
+    "new": ""
+  },
+  {
+    "name": "step 10: a bullet skips moving bodies",
+    "file": "src/solver/continuous.rs",
+    "old": "query_tree_shape_ids(world, BodyType::Dynamic, swept_box)",
+    "new": "query_tree_shape_ids(world, BodyType::Kinematic, swept_box)"
+  },
+  {
+    "name": "step 10: overflow joints are reported",
+    "file": "src/solver/solve.rs",
+    "old": "            for joint in &mut joint_sims {\n                solve_joint(joint, context, states, use_bias);\n            }\n        }\n        world.constraint_graph.colors[OVERFLOW_INDEX as usize].joint_sims = joint_sims;",
+    "new": "            for joint in &mut joint_sims {\n                solve_joint(joint, context, states, use_bias);\n            }\n        }\n        for joint in &mut joint_sims {\n            maybe_flag_joint_reaction(world, joint, context.inv_h);\n        }\n        world.constraint_graph.colors[OVERFLOW_INDEX as usize].joint_sims = joint_sims;"
+  },
+  {
+    "name": "step 10: a joint at its threshold is not reported",
+    "file": "src/solver/solve.rs",
+    "old": "if force >= joint.force_threshold ||",
+    "new": "if force > joint.force_threshold ||"
+  },
+  {
+    "name": "step 10: a height field body changes its type and locks the world",
+    "file": "src/body/set_type.rs",
+    "old": "                world.locked = false;\n                return;\n            }\n            shape_id",
+    "new": "                return;\n            }\n            shape_id"
+  },
+  {
+    "name": "step 10: the closest point is the last one",
+    "file": "src/body/query.rs",
+    "old": "if output.distance < closest_distance {",
+    "new": "if output.distance >= fix!(0.0) {"
+  },
+  {
+    "name": "step 10: the inertia of a body that may not turn is kept",
+    "file": "src/body/mass.rs",
+    "old": "        == body_flags::FIXED_ROTATION\n    {\n        let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];\n        sim.inertia = MAT3_ZERO;",
+    "new": "        == body_flags::FIXED_ROTATION\n    {\n        let sim = &mut world.solver_sets[set_index as usize].body_sims[local_index as usize];"
   }
 ]
