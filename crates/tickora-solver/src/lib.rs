@@ -1,7 +1,21 @@
 #[macro_use]
 pub mod real;
+pub mod aabb;
+pub mod bitset;
 pub mod constants;
+pub mod core;
+pub mod distance;
+pub mod dynamic_tree;
+pub mod geometry;
+pub mod height_field;
+pub mod hull;
+pub mod id;
+pub mod id_pool;
 pub mod inverse;
+pub mod manifold;
 pub mod math_functions;
+pub mod mesh;
+pub mod rapidhash;
+pub mod table;
 pub mod trig;
 pub mod wide;

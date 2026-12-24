@@ -1,0 +1,12 @@
+function,c_function,test,status
+core::bounding_power_of2,b3BoundingPowerOf2,,unchecked
+core::clz32,b3CLZ32,,unchecked
+core::ctz32,b3CTZ32,,unchecked
+core::ctz64,b3CTZ64,,unchecked
+core::get_max_manifold_points,b3GetMaxManifoldPoints,,unchecked
+core::hash,b3Hash,,unchecked
+core::hash64_non_zero,b3Hash64NonZero,,unchecked
+core::is_power_of2,b3IsPowerOf2,,unchecked
+core::lower_power_of_2_exponent,b3LowerPowerOf2Exponent,,unchecked
+core::pop_count64,b3PopCount64,,unchecked
+core::round_up_power_of2,b3RoundUpPowerOf2,,unchecked

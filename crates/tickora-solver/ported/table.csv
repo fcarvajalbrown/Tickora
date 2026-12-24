@@ -1,0 +1,17 @@
+function,c_function,test,status
+table::HashSet::add_key,b3AddKey,,unchecked
+table::HashSet::add_key_have_capacity,b3AddKeyHaveCapacity,,unchecked
+table::HashSet::bytes,b3GetHashSetBytes,,unchecked
+table::HashSet::cap,,,unchecked
+table::HashSet::capacity,,,unchecked
+table::HashSet::clear,b3ClearSet,,unchecked
+table::HashSet::contains_hashed_key,b3ContainsHashedKey,,unchecked
+table::HashSet::contains_key,b3ContainsKey,,unchecked
+table::HashSet::count,,,unchecked
+table::HashSet::destroy,b3DestroySet,,unchecked
+table::HashSet::find_slot,b3FindSlot,,unchecked
+table::HashSet::grow_table,b3GrowTable,,unchecked
+table::HashSet::new,b3CreateSet,,unchecked
+table::HashSet::remove_key,b3RemoveKey,,unchecked
+table::key_hash,b3KeyHash,,unchecked
+table::shape_pair_key,b3ShapePairKey,,unchecked

@@ -1,0 +1,15 @@
+function,c_function,test,status
+bitset::BitSet::block,,,unchecked
+bitset::BitSet::block_capacity,,,unchecked
+bitset::BitSet::block_count,,,unchecked
+bitset::BitSet::bytes,b3GetBitSetBytes,,unchecked
+bitset::BitSet::clear_bit,b3ClearBit,,unchecked
+bitset::BitSet::count_set_bits,b3CountSetBits,,unchecked
+bitset::BitSet::destroy,b3DestroyBitSet,,unchecked
+bitset::BitSet::get_bit,b3GetBit,,unchecked
+bitset::BitSet::grow,b3GrowBitSet,,unchecked
+bitset::BitSet::in_place_union,b3InPlaceUnion,,unchecked
+bitset::BitSet::new,b3CreateBitSet,,unchecked
+bitset::BitSet::set_bit,b3SetBit,,unchecked
+bitset::BitSet::set_bit_count_and_clear,b3SetBitCountAndClear,,unchecked
+bitset::BitSet::set_bit_grow,b3SetBitGrow,,unchecked
