@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 pub mod ambient;
 pub mod atmosphere;
+pub mod bake;
 pub mod camera;
 pub mod compare;
 pub mod golden;
@@ -8,6 +9,7 @@ pub mod image;
 pub mod light;
 pub mod math;
 pub mod mesh;
+mod portable;
 pub mod probes;
 pub mod renderer;
 pub mod scene;
@@ -17,6 +19,7 @@ pub mod tone;
 
 pub use ambient::{Hemisphere, Indirect, Irradiance, Probe, ProbeBox};
 pub use atmosphere::{Bloom, Fog, FogArea, Post};
+pub use bake::{Bake, bake};
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
 pub use compare::{Comparison, Tolerance, compare};
 pub use image::Image;

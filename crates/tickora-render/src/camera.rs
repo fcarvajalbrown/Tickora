@@ -84,9 +84,13 @@ impl Rotator {
     }
 
     pub fn axes(&self) -> [Vec3; 3] {
-        let (sp, cp) = self.pitch.to_radians().sin_cos();
-        let (sy, cy) = self.yaw.to_radians().sin_cos();
-        let (sr, cr) = self.roll.to_radians().sin_cos();
+        self.axes_with(|degrees| degrees.to_radians().sin_cos())
+    }
+
+    pub(crate) fn axes_with(&self, sin_cos: impl Fn(f64) -> (f64, f64)) -> [Vec3; 3] {
+        let (sp, cp) = sin_cos(self.pitch);
+        let (sy, cy) = sin_cos(self.yaw);
+        let (sr, cr) = sin_cos(self.roll);
         let forward = [cp * cy, cp * sy, sp];
         let right = [sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp];
         let up = [-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp];

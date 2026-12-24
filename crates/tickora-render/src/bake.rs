@@ -1,0 +1,1077 @@
+use std::collections::BTreeMap;
+use std::ops::Range;
+
+use tickora_core::hash::StateHasher;
+
+use crate::ambient::{COEFFICIENTS, Indirect, Irradiance, Probe, ProbeBox, basis};
+use crate::image::Image;
+use crate::math::Vec3;
+use crate::portable::{power, sin_cos_degrees};
+use crate::scene3::{PointLight, Scene3, SpotLight};
+use crate::tone::CONTENT_GAMMA;
+
+pub const MIN_RAYS: u32 = 64;
+pub const MAX_RAYS: u32 = 65_536;
+pub const MAX_PASSES: u32 = 16;
+pub const MAX_ALBEDO: f64 = 0.95;
+pub const BAKER_VERSION: u32 = 1;
+
+const GOLDEN_TURN: f64 = 0.618_033_988_749_894_9;
+const LEAF_TRIANGLES: usize = 4;
+const EDGE_TOLERANCE: f64 = 1e-9;
+const LIFT_CM: f64 = 0.1;
+const BURIED_SHARE: f64 = 0.25;
+const PROJECTION: [f64; COEFFICIENTS] = [1.0, 2.0, 2.0, 2.0, 3.75, 3.75, 0.3125, 3.75, 0.9375];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Bake {
+    pub rays: u32,
+    pub passes: u32,
+    pub threads: usize,
+}
+
+impl Default for Bake {
+    fn default() -> Self {
+        Bake {
+            rays: 1_024,
+            passes: 3,
+            threads: std::thread::available_parallelism().map_or(1, usize::from),
+        }
+    }
+}
+
+impl Bake {
+    fn check(&self) -> Result<(), String> {
+        if !(MIN_RAYS..=MAX_RAYS).contains(&self.rays) {
+            return Err(format!("bake rays must be from {MIN_RAYS} to {MAX_RAYS}"));
+        }
+        if !(1..=MAX_PASSES).contains(&self.passes) {
+            return Err(format!("bake passes must be from 1 to {MAX_PASSES}"));
+        }
+        if self.threads == 0 {
+            return Err("bake threads must be at least 1".to_string());
+        }
+        Ok(())
+    }
+}
+
+fn add(a: Vec3, b: Vec3) -> Vec3 {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+fn sub(a: Vec3, b: Vec3) -> Vec3 {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn scaled(a: Vec3, by: f64) -> Vec3 {
+    a.map(|v| v * by)
+}
+
+fn dot(a: Vec3, b: Vec3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn unit(a: Vec3) -> Option<Vec3> {
+    let length = dot(a, a).sqrt();
+    (length > 0.0).then(|| a.map(|v| v / length))
+}
+
+struct Triangle {
+    corner: Vec3,
+    edges: [Vec3; 2],
+    normals: [Vec3; 3],
+    face: Vec3,
+    albedo: [f64; 3],
+}
+
+impl Triangle {
+    fn corners(&self) -> [Vec3; 3] {
+        [
+            self.corner,
+            add(self.corner, self.edges[0]),
+            add(self.corner, self.edges[1]),
+        ]
+    }
+
+    fn centre(&self) -> Vec3 {
+        let third = scaled(add(self.edges[0], self.edges[1]), 1.0 / 3.0);
+        add(self.corner, third)
+    }
+
+    fn meet(&self, origin: Vec3, direction: Vec3) -> Option<(f64, [f64; 2])> {
+        let across = cross(direction, self.edges[1]);
+        let determinant = dot(self.edges[0], across);
+        if determinant == 0.0 {
+            return None;
+        }
+        let away = sub(origin, self.corner);
+        let u = dot(away, across) / determinant;
+        if !(-EDGE_TOLERANCE..=1.0 + EDGE_TOLERANCE).contains(&u) {
+            return None;
+        }
+        let along = cross(away, self.edges[0]);
+        let v = dot(direction, along) / determinant;
+        if v < -EDGE_TOLERANCE || u + v > 1.0 + EDGE_TOLERANCE {
+            return None;
+        }
+        let distance = dot(self.edges[1], along) / determinant;
+        (distance > 0.0).then_some((distance, [u, v]))
+    }
+
+    fn normal(&self, [u, v]: [f64; 2]) -> Vec3 {
+        let [a, b, c] = self.normals;
+        let mixed = add(add(scaled(a, 1.0 - u - v), scaled(b, u)), scaled(c, v));
+        unit(mixed).unwrap_or(self.face)
+    }
+}
+
+fn mean_albedo(image: &Image) -> [f64; 3] {
+    let mut counts = [[0_u32; 256]; 3];
+    for texel in image.pixels.chunks_exact(4) {
+        for (channel, count) in counts.iter_mut().enumerate() {
+            count[usize::from(texel[channel])] += 1;
+        }
+    }
+    let texels = f64::from(image.width) * f64::from(image.height);
+    counts.map(|channel| {
+        let sum: f64 = (0..256)
+            .zip(channel)
+            .map(|(byte, count)| power(f64::from(byte) / 255.0, CONTENT_GAMMA) * f64::from(count))
+            .sum();
+        sum / texels
+    })
+}
+
+fn triangles(scene: &Scene3) -> Vec<Triangle> {
+    let means: BTreeMap<&str, [f64; 3]> = scene
+        .textures
+        .iter()
+        .map(|(name, image)| (name.as_str(), mean_albedo(image)))
+        .collect();
+    let mut found = Vec::new();
+    for instance in &scene.instances {
+        let rows = instance.model_with(sin_cos_degrees).rows();
+        let turn =
+            |v: Vec3| [0, 1, 2].map(|row| dot([rows[row][0], rows[row][1], rows[row][2]], v));
+        let place = |v: Vec3| add(turn(v), instance.location);
+        for part in &instance.mesh.primitives {
+            let mean = means
+                .get(part.material.as_str())
+                .copied()
+                .unwrap_or([1.0; 3]);
+            let color = instance.color.unwrap_or(part.base_color);
+            let albedo = [0, 1, 2]
+                .map(|channel| (mean[channel] * f64::from(color[channel])).clamp(0.0, MAX_ALBEDO));
+            for corners in part.indices.chunks_exact(3) {
+                let corners = [0, 1, 2].map(|at| corners[at] as usize);
+                let [a, b, c] = corners.map(|at| place(part.positions[at].map(f64::from)));
+                let normals = corners.map(|at| {
+                    let turned = turn(part.normals[at].map(f64::from));
+                    unit(turned).unwrap_or(turned)
+                });
+                let edges = [sub(b, a), sub(c, a)];
+                let Some(wound) = unit(cross(edges[0], edges[1])) else {
+                    continue;
+                };
+                let facing = dot(wound, add(add(normals[0], normals[1]), normals[2]));
+                found.push(Triangle {
+                    corner: a,
+                    edges,
+                    normals,
+                    face: if facing < 0.0 {
+                        scaled(wound, -1.0)
+                    } else {
+                        wound
+                    },
+                    albedo,
+                });
+            }
+        }
+    }
+    found
+}
+
+enum Below {
+    Triangles(Range<usize>),
+    Nodes(usize, usize),
+}
+
+struct Node {
+    low: Vec3,
+    high: Vec3,
+    below: Below,
+}
+
+struct Tree {
+    triangles: Vec<Triangle>,
+    order: Vec<usize>,
+    nodes: Vec<Node>,
+}
+
+struct Hit {
+    triangle: usize,
+    distance: f64,
+    across: [f64; 2],
+}
+
+struct Ray {
+    origin: Vec3,
+    direction: Vec3,
+    inverse: Vec3,
+}
+
+impl Ray {
+    fn new(origin: Vec3, direction: Vec3) -> Self {
+        Ray {
+            origin,
+            direction,
+            inverse: direction.map(f64::recip),
+        }
+    }
+
+    fn enters(&self, node: &Node, limit: f64) -> Option<f64> {
+        let (mut from, mut to) = (0.0_f64, limit);
+        for axis in 0..3 {
+            let a = (node.low[axis] - self.origin[axis]) * self.inverse[axis];
+            let b = (node.high[axis] - self.origin[axis]) * self.inverse[axis];
+            from = from.max(a.min(b));
+            to = to.min(a.max(b));
+        }
+        (from <= to).then_some(from)
+    }
+}
+
+impl Tree {
+    fn new(triangles: Vec<Triangle>) -> Self {
+        let mut tree = Tree {
+            order: (0..triangles.len()).collect(),
+            triangles,
+            nodes: Vec::new(),
+        };
+        if !tree.triangles.is_empty() {
+            let centres: Vec<Vec3> = tree.triangles.iter().map(Triangle::centre).collect();
+            tree.split(&centres, 0..centres.len());
+        }
+        tree
+    }
+
+    fn split(&mut self, centres: &[Vec3], range: Range<usize>) -> usize {
+        let mut low = [f64::INFINITY; 3];
+        let mut high = [f64::NEG_INFINITY; 3];
+        for &index in &self.order[range.clone()] {
+            for corner in self.triangles[index].corners() {
+                for axis in 0..3 {
+                    low[axis] = low[axis].min(corner[axis]);
+                    high[axis] = high[axis].max(corner[axis]);
+                }
+            }
+        }
+        let grown = 1e-6 * (1.0 + sub(high, low).into_iter().fold(0.0, f64::max));
+        let node = self.nodes.len();
+        self.nodes.push(Node {
+            low: low.map(|v| v - grown),
+            high: high.map(|v| v + grown),
+            below: Below::Triangles(range.clone()),
+        });
+        if range.len() > LEAF_TRIANGLES {
+            let size = sub(high, low);
+            let longest = (0..3).fold(
+                0,
+                |best, axis| if size[axis] > size[best] { axis } else { best },
+            );
+            self.order[range.clone()].sort_by(|&a, &b| {
+                centres[a][longest]
+                    .total_cmp(&centres[b][longest])
+                    .then(a.cmp(&b))
+            });
+            let middle = range.start + range.len() / 2;
+            let left = self.split(centres, range.start..middle);
+            let right = self.split(centres, middle..range.end);
+            self.nodes[node].below = Below::Nodes(left, right);
+        }
+        node
+    }
+
+    fn nearest(&self, ray: &Ray, limit: f64) -> Option<Hit> {
+        self.search(ray, limit, false)
+    }
+
+    fn blocked(&self, ray: &Ray, limit: f64) -> bool {
+        self.search(ray, limit, true).is_some()
+    }
+
+    fn search(&self, ray: &Ray, limit: f64, any: bool) -> Option<Hit> {
+        let mut best: Option<Hit> = None;
+        let mut limit = limit;
+        let mut waiting = Vec::with_capacity(64);
+        if let Some(root) = self.nodes.first() {
+            waiting.extend(ray.enters(root, limit).map(|from| (from, 0)));
+        }
+        while let Some((from, node)) = waiting.pop() {
+            if from > limit {
+                continue;
+            }
+            match &self.nodes[node].below {
+                Below::Triangles(range) => {
+                    for &triangle in &self.order[range.clone()] {
+                        let met = self.triangles[triangle].meet(ray.origin, ray.direction);
+                        if let Some((distance, across)) = met
+                            && distance < limit
+                        {
+                            limit = distance;
+                            best = Some(Hit {
+                                triangle,
+                                distance,
+                                across,
+                            });
+                            if any {
+                                return best;
+                            }
+                        }
+                    }
+                }
+                Below::Nodes(left, right) => {
+                    let near = |node: usize| {
+                        ray.enters(&self.nodes[node], limit)
+                            .map(|from| (from, node))
+                    };
+                    match (near(*left), near(*right)) {
+                        (Some(a), Some(b)) if a.0 <= b.0 => waiting.extend([b, a]),
+                        (a, b) => waiting.extend(a.into_iter().chain(b)),
+                    }
+                }
+            }
+        }
+        best
+    }
+}
+
+struct Source {
+    location: Vec3,
+    light: [f64; 3],
+    radius: f64,
+    falloff_pow: f64,
+    cone: Option<Cone>,
+}
+
+struct Cone {
+    forward: Vec3,
+    cos_half: f64,
+    falloff_pow: f64,
+    near_plane: f64,
+}
+
+fn glow(color: [f32; 3], intensity: f32) -> [f64; 3] {
+    color.map(|v| f64::from(v) * f64::from(intensity))
+}
+
+impl Source {
+    fn point(light: &PointLight) -> Self {
+        Source {
+            location: light.location,
+            light: glow(light.color, light.intensity),
+            radius: light.attenuation_radius,
+            falloff_pow: f64::from(light.falloff_pow),
+            cone: None,
+        }
+    }
+
+    fn spot(light: &SpotLight) -> Self {
+        Source {
+            location: light.location,
+            light: glow(light.color, light.intensity),
+            radius: light.attenuation_radius,
+            falloff_pow: f64::from(light.falloff_pow),
+            cone: Some(Cone {
+                forward: light.rotation.axes_with(sin_cos_degrees)[0],
+                cos_half: sin_cos_degrees(light.fov / 2.0).1,
+                falloff_pow: f64::from(light.spot_falloff_pow),
+                near_plane: light.near_plane,
+            }),
+        }
+    }
+
+    fn strength(&self, point: Vec3, normal: Vec3, tree: &Tree) -> f64 {
+        let to_light = sub(self.location, point);
+        let distance = dot(to_light, to_light).sqrt();
+        if distance >= self.radius || distance <= LIFT_CM {
+            return 0.0;
+        }
+        let direction = scaled(to_light, 1.0 / distance);
+        let lambert = dot(normal, direction);
+        if lambert <= 0.0 {
+            return 0.0;
+        }
+        let falloff = power(1.0 - distance / self.radius, self.falloff_pow);
+        let (shape, clear) = match &self.cone {
+            None => (1.0, 0.0),
+            Some(cone) => {
+                let cos_theta = -dot(direction, cone.forward);
+                if cos_theta <= cone.cos_half {
+                    return 0.0;
+                }
+                let edge = ((1.0 - cos_theta) / (1.0 - cone.cos_half)).max(0.0).sqrt();
+                (
+                    power(1.0 - edge, cone.falloff_pow),
+                    cone.near_plane / cos_theta,
+                )
+            }
+        };
+        let strength = lambert * falloff * shape;
+        let reach = distance - LIFT_CM - clear;
+        if strength > 0.0 && reach > 0.0 {
+            let from = add(point, scaled(normal, LIFT_CM));
+            if tree.blocked(&Ray::new(from, direction), reach) {
+                return 0.0;
+            }
+        }
+        strength
+    }
+}
+
+struct Bounce {
+    shares: [f64; COEFFICIENTS],
+    point: Vec3,
+    normal: Vec3,
+    albedo: [f64; 3],
+}
+
+type Sums = [[f64; 3]; COEFFICIENTS];
+
+struct Sight {
+    direct: Sums,
+    bounces: Vec<Bounce>,
+}
+
+fn gather(sums: &mut Sums, shares: &[f64; COEFFICIENTS], light: [f64; 3]) {
+    for (sum, share) in sums.iter_mut().zip(shares) {
+        for (sum, light) in sum.iter_mut().zip(light) {
+            *sum += light * share;
+        }
+    }
+}
+
+fn ray_directions(count: u32) -> Vec<Vec3> {
+    (0..count)
+        .map(|index| {
+            let index = f64::from(index);
+            let up = 1.0 - (2.0 * index + 1.0) / f64::from(count);
+            let turn = index * GOLDEN_TURN;
+            let (sin, cos) = sin_cos_degrees(360.0 * (turn - turn.floor()));
+            let flat = (1.0 - up * up).sqrt();
+            [flat * cos, flat * sin, up]
+        })
+        .collect()
+}
+
+fn in_parallel<T: Send>(count: usize, threads: usize, work: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let threads = threads.min(count).max(1);
+    let mut done: Vec<std::vec::IntoIter<T>> = std::thread::scope(|scope| {
+        let work = &work;
+        let running: Vec<_> = (0..threads)
+            .map(|first| {
+                scope.spawn(move || {
+                    (first..count)
+                        .step_by(threads)
+                        .map(work)
+                        .collect::<Vec<T>>()
+                })
+            })
+            .collect();
+        running
+            .into_iter()
+            .map(|thread| match thread.join() {
+                Ok(results) => results.into_iter(),
+                Err(panic) => std::panic::resume_unwind(panic),
+            })
+            .collect()
+    });
+    (0..count)
+        .filter_map(|index| done[index % threads].next())
+        .collect()
+}
+
+fn check(scene: &Scene3, boxes: &[ProbeBox], settings: &Bake) -> Result<(), String> {
+    settings.check()?;
+    scene.check_lights()?;
+    scene.indirect.check()?;
+    if scene.ambient.iter().any(|v| !v.is_finite() || *v < 0.0) {
+        return Err("ambient must be finite and at least 0".to_string());
+    }
+    if let Some(at) = scene.spots.iter().position(|spot| spot.gobo.is_some()) {
+        return Err(format!("spot light {at} has a gobo, which cannot be baked"));
+    }
+    for (index, bounds) in boxes.iter().enumerate() {
+        bounds.check().map_err(|e| format!("probe {index}: {e}"))?;
+    }
+    Ok(())
+}
+
+pub fn input_hash(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<u64, String> {
+    check(scene, boxes, &settings)?;
+    let mut hasher = StateHasher::new();
+    for value in [BAKER_VERSION, settings.rays, settings.passes] {
+        hasher.write_u32(value);
+    }
+    let mut put = |values: &[f64]| {
+        hasher.write_u64(values.len() as u64);
+        for value in values {
+            hasher.write_u64((value + 0.0).to_bits());
+        }
+    };
+    for triangle in triangles(scene) {
+        put(triangle.corners().as_flattened());
+        put(triangle.normals.as_flattened());
+        put(&triangle.albedo);
+    }
+    let sources = scene.lights.iter().map(Source::point);
+    for source in sources.chain(scene.spots.iter().map(Source::spot)) {
+        put(&source.location);
+        put(&source.light);
+        put(&[source.radius, source.falloff_pow]);
+        if let Some(cone) = source.cone {
+            put(&cone.forward);
+            put(&[cone.cos_half, cone.falloff_pow, cone.near_plane]);
+        }
+    }
+    let hemisphere = &scene.indirect.hemisphere;
+    for color in [scene.ambient, hemisphere.sky, hemisphere.ground] {
+        put(&color.map(f64::from));
+    }
+    for bounds in boxes {
+        put(&bounds.centre.map(f64::from));
+        put(&bounds.half.map(f64::from));
+        put(&bounds.probe_offset.map(f64::from));
+        put(&[f64::from(bounds.bevel)]);
+    }
+    Ok(hasher.finish())
+}
+
+pub fn bake(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<Vec<Irradiance>, String> {
+    check(scene, boxes, &settings)?;
+    let tree = Tree::new(triangles(scene));
+    let sources: Vec<Source> = scene
+        .lights
+        .iter()
+        .map(Source::point)
+        .chain(scene.spots.iter().map(Source::spot))
+        .collect();
+    let rays: Vec<(Vec3, [f64; COEFFICIENTS])> = ray_directions(settings.rays)
+        .into_iter()
+        .map(|direction| {
+            let mut shares = basis(direction);
+            for (share, scale) in shares.iter_mut().zip(PROJECTION) {
+                *share *= scale / f64::from(settings.rays);
+            }
+            (direction, shares)
+        })
+        .collect();
+    let look = |probe: usize| -> Result<Sight, String> {
+        let origin = boxes[probe].probe_location();
+        let mut sight = Sight {
+            direct: Sums::default(),
+            bounces: Vec::new(),
+        };
+        let mut backs = 0;
+        for &(direction, shares) in &rays {
+            let Some(hit) = tree.nearest(&Ray::new(origin, direction), f64::INFINITY) else {
+                let sky = scene.indirect.hemisphere.light(direction);
+                gather(&mut sight.direct, &shares, sky);
+                continue;
+            };
+            let triangle = &tree.triangles[hit.triangle];
+            if dot(triangle.face, direction) > 0.0 {
+                backs += 1;
+                continue;
+            }
+            let point = add(origin, scaled(direction, hit.distance));
+            let normal = triangle.normal(hit.across);
+            let mut light = scene.ambient.map(f64::from);
+            for source in &sources {
+                let strength = source.strength(point, normal, &tree);
+                for (light, color) in light.iter_mut().zip(source.light) {
+                    *light += color * strength;
+                }
+            }
+            let albedo = triangle.albedo;
+            let seen = [0, 1, 2].map(|channel| light[channel] * albedo[channel]);
+            gather(&mut sight.direct, &shares, seen);
+            sight.bounces.push(Bounce {
+                shares,
+                point,
+                normal,
+                albedo,
+            });
+        }
+        if f64::from(backs) > BURIED_SHARE * f64::from(settings.rays) {
+            let [x, y, z] = origin;
+            return Err(format!(
+                "probe {probe} at {x} {y} {z} is inside something: {backs} of {} rays meet the back of a surface",
+                settings.rays
+            ));
+        }
+        Ok(sight)
+    };
+    let sights = in_parallel(boxes.len(), settings.threads, look)
+        .into_iter()
+        .collect::<Result<Vec<Sight>, String>>()?;
+    let mut lights = vec![Irradiance::default(); boxes.len()];
+    for _ in 0..settings.passes {
+        let before = Indirect {
+            enabled: true,
+            hemisphere: scene.indirect.hemisphere,
+            probes: boxes
+                .iter()
+                .zip(&lights)
+                .map(|(bounds, light)| Probe {
+                    bounds: *bounds,
+                    light: *light,
+                })
+                .collect(),
+        };
+        lights = in_parallel(boxes.len(), settings.threads, |probe| {
+            let sight = &sights[probe];
+            let mut sums = sight.direct;
+            for bounce in &sight.bounces {
+                let light = before.light_at(bounce.point, bounce.normal);
+                let seen = [0, 1, 2].map(|channel| light[channel] * bounce.albedo[channel]);
+                gather(&mut sums, &bounce.shares, seen);
+            }
+            Irradiance(sums.map(|term| term.map(|v| v as f32 + 0.0)))
+        });
+    }
+    Ok(lights)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::ambient::Hemisphere;
+    use crate::camera::{PerspectiveCamera, Rotator};
+    use crate::light;
+    use crate::mesh::{Mesh, Primitive};
+    use crate::probes::{ProbeField, ProbeSet};
+    use crate::scene3::{GoboRef, MeshInstance};
+
+    const FEW: Bake = Bake {
+        rays: 1_024,
+        passes: 1,
+        threads: 2,
+    };
+
+    fn quad(material: &str, corners: [[f32; 3]; 4], normal: [f32; 3]) -> MeshInstance {
+        MeshInstance::new(
+            Arc::new(Mesh {
+                name: material.to_string(),
+                primitives: vec![Primitive {
+                    material: material.to_string(),
+                    base_color: [1.0; 4],
+                    positions: corners.to_vec(),
+                    normals: vec![normal; 4],
+                    uvs: vec![[0.0; 2]; 4],
+                    indices: vec![0, 1, 2, 0, 2, 3],
+                    normal_map: None,
+                }],
+            }),
+            [0.0; 3],
+        )
+    }
+
+    fn side(axis: usize, at: f32, facing: f32, reach: f32) -> MeshInstance {
+        let corner = |a: f32, b: f32| {
+            let mut corner = [0.0; 3];
+            corner[axis] = at;
+            corner[(axis + 1) % 3] = a;
+            corner[(axis + 2) % 3] = b;
+            corner
+        };
+        let mut normal = [0.0; 3];
+        normal[axis] = facing;
+        quad(
+            "wall",
+            [
+                corner(-reach, -reach),
+                corner(reach, -reach),
+                corner(reach, reach),
+                corner(-reach, reach),
+            ],
+            normal,
+        )
+    }
+
+    fn closed_box(reach: f32, color: [f32; 4]) -> Vec<MeshInstance> {
+        (0..3)
+            .flat_map(|axis| {
+                [
+                    side(axis, -reach, 1.0, reach),
+                    side(axis, reach, -1.0, reach),
+                ]
+            })
+            .map(|mut wall| {
+                wall.color = Some(color);
+                wall
+            })
+            .collect()
+    }
+
+    fn scene(instances: Vec<MeshInstance>) -> Scene3 {
+        Scene3 {
+            background: [0, 0, 0, 255],
+            ambient: [0.0; 3],
+            exposure: 1.0,
+            white_point: 11.2,
+            instances,
+            lights: Vec::new(),
+            spots: Vec::new(),
+            textures: BTreeMap::new(),
+            gobos: BTreeMap::new(),
+            materials: BTreeMap::new(),
+            sampling: Default::default(),
+            fog: Default::default(),
+            fog_areas: Vec::new(),
+            indirect: Default::default(),
+            post: Default::default(),
+            tick: 0,
+            camera: PerspectiveCamera::new([0.0; 3], Rotator::default(), 90.0).unwrap(),
+        }
+    }
+
+    fn bulb(location: Vec3) -> PointLight {
+        PointLight {
+            location,
+            color: [1.0, 0.5, 0.25],
+            intensity: 2.0,
+            attenuation_radius: 600.0,
+            falloff_pow: 1.5,
+            specular_color: None,
+            cast_specular: true,
+        }
+    }
+
+    fn around(centre: [f32; 3]) -> ProbeBox {
+        ProbeBox::new(centre, [250.0; 3], 50.0)
+    }
+
+    fn close(value: f64, wanted: f64, by: f64) {
+        assert!((value - wanted).abs() <= by, "{value} {wanted}");
+    }
+
+    const NORMALS: [Vec3; 5] = [
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+        [1.0, 0.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.6, 0.0, 0.8],
+    ];
+
+    #[test]
+    fn an_empty_scene_returns_the_hemisphere() {
+        let mut scene = scene(Vec::new());
+        scene.indirect.hemisphere = Hemisphere {
+            sky: [0.3; 3],
+            ground: [0.3; 3],
+        };
+        let flat = bake(&scene, &[around([0.0; 3])], FEW).unwrap()[0];
+        for normal in NORMALS {
+            close(flat.light(normal)[1], 0.3, 1e-4);
+        }
+        scene.indirect.hemisphere.ground = [0.1; 3];
+        let bent = bake(&scene, &[around([0.0; 3])], FEW).unwrap()[0];
+        for normal in NORMALS {
+            close(
+                bent.light(normal)[0],
+                0.2 + 0.1 * 2.0 / 3.0 * normal[2],
+                1e-4,
+            );
+        }
+    }
+
+    #[test]
+    fn one_lamp_in_a_closed_box_matches_an_integral_over_the_walls() {
+        let reach = 200.0;
+        let lamp = bulb([60.0, -30.0, 90.0]);
+        let mut scene = scene(closed_box(reach as f32, [0.5, 0.5, 0.5, 1.0]));
+        scene.lights = vec![lamp];
+        let probe = [-40.0, 20.0, -10.0];
+        let settings = Bake {
+            rays: 16_384,
+            ..FEW
+        };
+        let baked = bake(&scene, &[around(probe.map(|v: f64| v as f32))], settings).unwrap()[0];
+        let mut wanted = [0.0; COEFFICIENTS];
+        let steps = 160;
+        let cell = 2.0 * reach / f64::from(steps);
+        for axis in 0..3 {
+            for facing in [-1.0, 1.0] {
+                for index in 0..steps * steps {
+                    let at = |step: i32| (f64::from(step) + 0.5) * cell - reach;
+                    let mut point = [0.0; 3];
+                    point[axis] = -facing * reach;
+                    point[(axis + 1) % 3] = at(index % steps);
+                    point[(axis + 2) % 3] = at(index / steps);
+                    let to_lamp = sub(lamp.location, point);
+                    let distance = dot(to_lamp, to_lamp).sqrt();
+                    let lambert = (to_lamp[axis] * facing / distance).max(0.0);
+                    let falloff = light::distance_falloff(distance, 600.0, 1.5);
+                    let seen = 0.5 * 2.0 * lambert * falloff;
+                    let away = sub(point, probe);
+                    let far = dot(away, away).sqrt();
+                    let solid = cell * cell * (away[axis] * facing).abs() / (far * far * far);
+                    let shares = basis(scaled(away, 1.0 / far));
+                    for (at, share) in shares.into_iter().enumerate() {
+                        wanted[at] += seen * share * PROJECTION[at] * solid;
+                    }
+                }
+            }
+        }
+        let largest = wanted[0] / (4.0 * std::f64::consts::PI);
+        for (term, wanted) in baked.0.iter().zip(wanted) {
+            let wanted = wanted / (4.0 * std::f64::consts::PI);
+            close(f64::from(term[0]), wanted, 0.02 * largest);
+            close(f64::from(term[2]), wanted * 0.25, 0.005 * largest);
+        }
+    }
+
+    #[test]
+    fn more_passes_close_in_on_the_endless_bounce() {
+        let mut scene = scene(closed_box(200.0, [0.5, 0.5, 0.5, 1.0]));
+        scene.ambient = [1.0; 3];
+        let boxes = [around([0.0; 3])];
+        for (passes, wanted) in [(1, 0.5), (2, 0.75), (3, 0.875), (12, 1.0)] {
+            let settings = Bake { passes, ..FEW };
+            let light = bake(&scene, &boxes, settings).unwrap()[0].light([0.0, 0.0, 1.0]);
+            close(light[0], wanted, 1e-3);
+        }
+    }
+
+    #[test]
+    fn a_wall_stops_the_light() {
+        let mut scene = scene(closed_box(200.0, [0.5, 0.5, 0.5, 1.0]));
+        scene.lights = vec![bulb([-100.0, 0.0, 0.0])];
+        let boxes = [around([100.0, 0.0, 0.0])];
+        let open = bake(&scene, &boxes, FEW).unwrap()[0];
+        scene
+            .instances
+            .extend([side(0, 10.0, 1.0, 200.0), side(0, -10.0, -1.0, 200.0)]);
+        let shut = bake(&scene, &boxes, FEW).unwrap()[0];
+        assert!(open.0[0][0] > 0.1);
+        assert_eq!(shut, Irradiance::default());
+    }
+
+    #[test]
+    fn a_spot_ignores_what_is_nearer_than_its_near_plane() {
+        let mut scene = scene(closed_box(200.0, [0.5, 0.5, 0.5, 1.0]));
+        let mut spot = SpotLight::new([0.0, 0.0, 150.0], Rotator::new(-90.0, 0.0, 0.0));
+        spot.near_plane = 10.0;
+        scene.spots = vec![spot];
+        let boxes = [around([0.0; 3])];
+        let lit = bake(&scene, &boxes, FEW).unwrap()[0];
+        assert!(lit.0[0][0] > 0.01);
+        let mut shade = side(2, 145.0, -1.0, 30.0);
+        shade.color = Some([0.0, 0.0, 0.0, 1.0]);
+        scene.instances.push(shade);
+        let glass = bake(&scene, &boxes, FEW).unwrap()[0];
+        close(f64::from(glass.0[0][0]), f64::from(lit.0[0][0]), 1e-3);
+        scene.instances[6] = side(2, 120.0, -1.0, 90.0);
+        let shaded = bake(&scene, &boxes, FEW).unwrap()[0];
+        assert_eq!(shaded.0[0][0], 0.0);
+    }
+
+    #[test]
+    fn a_buried_probe_is_an_error_that_names_it() {
+        let scene = scene(closed_box(200.0, [1.0; 4]));
+        let boxes = [around([0.0; 3]), around([0.0, 0.0, -230.0])];
+        let error = bake(&scene, &boxes, FEW).unwrap_err();
+        assert!(
+            error.starts_with("probe 1 at 0 0 -230 is inside"),
+            "{error}"
+        );
+        let moved = ProbeBox {
+            probe_offset: [0.0, 0.0, 60.0],
+            ..boxes[1]
+        };
+        assert!(bake(&scene, &[boxes[0], moved], FEW).is_ok());
+    }
+
+    #[test]
+    fn the_tree_finds_the_same_triangle_as_a_full_search() {
+        let mut scene = scene(closed_box(200.0, [1.0; 4]));
+        for index in 0..60 {
+            let place = f64::from(index);
+            let mut wall = side((index % 3) as usize, 0.0, 1.0, 9.0);
+            wall.location = [
+                (place * 37.0) % 360.0 - 180.0,
+                (place * 59.0) % 360.0 - 180.0,
+                (place * 83.0) % 360.0 - 180.0,
+            ];
+            wall.rotation = Rotator::new(place * 7.0, place * 11.0, place * 13.0);
+            scene.instances.push(wall);
+        }
+        let tree = Tree::new(triangles(&scene));
+        for direction in ray_directions(3_000) {
+            let ray = Ray::new([3.0, 4.0, 5.0], direction);
+            let wanted = tree
+                .triangles
+                .iter()
+                .filter_map(|triangle| triangle.meet(ray.origin, direction))
+                .map(|(distance, _)| distance)
+                .fold(f64::INFINITY, f64::min);
+            let hit = tree.nearest(&ray, f64::INFINITY).unwrap();
+            assert_eq!(hit.distance, wanted);
+        }
+    }
+
+    #[test]
+    fn the_light_falls_off_as_the_renderer_draws_it() {
+        let empty = Tree::new(Vec::new());
+        let bulb = bulb([0.0, 0.0, 300.0]);
+        let mut spot = SpotLight::new([0.0, 0.0, 300.0], Rotator::new(-80.0, 30.0, 0.0));
+        spot.attenuation_radius = 700.0;
+        spot.falloff_pow = 1.7;
+        spot.spot_falloff_pow = 0.6;
+        spot.fov = 75.0;
+        let forward = spot.rotation.axes()[0];
+        for step in 0..200 {
+            let point = [f64::from(step) * 2.0, f64::from(step % 17) * 8.0, 0.0];
+            let to_light = sub([0.0, 0.0, 300.0], point);
+            let distance = dot(to_light, to_light).sqrt();
+            let direction = scaled(to_light, 1.0 / distance);
+            let up = [0.0, 0.0, 1.0];
+            close(
+                Source::point(&bulb).strength(point, up, &empty),
+                direction[2] * bulb.falloff(distance),
+                1e-12,
+            );
+            let cone = light::spot_cone(-dot(direction, forward), 75.0, f64::from(0.6_f32));
+            let falloff = light::distance_falloff(distance, 700.0, f64::from(1.7_f32));
+            close(
+                Source::spot(&spot).strength(point, up, &empty),
+                direction[2] * cone * falloff,
+                1e-12,
+            );
+        }
+    }
+
+    fn two_rooms() -> (Scene3, Vec<ProbeBox>) {
+        let mut scene = scene(closed_box(300.0, [0.9, 0.7, 0.5, 1.0]));
+        let mut crate_side = side(0, 0.0, 1.0, 80.0);
+        crate_side.location = [40.0, 60.0, -200.0];
+        crate_side.rotation = Rotator::new(17.0, 33.0, -8.0);
+        crate_side.scale = 1.3;
+        scene.instances.push(crate_side);
+        let texels = (0..64_u8).flat_map(|at| [at * 4, 255 - at, 90 + at, 255]);
+        scene.textures.insert(
+            "wall".to_string(),
+            Arc::new(Image::new(8, 8, texels.collect()).unwrap()),
+        );
+        let mut spot = SpotLight::new([-120.0, 40.0, 250.0], Rotator::new(-71.0, 12.0, 5.0));
+        spot.intensity = 9.0;
+        spot.falloff_pow = 1.3;
+        spot.spot_falloff_pow = 0.7;
+        spot.attenuation_radius = 800.0;
+        scene.spots = vec![spot];
+        scene.lights = vec![bulb([150.0, -170.0, 40.0])];
+        scene.ambient = [0.01, 0.02, 0.03];
+        let boxes = vec![
+            around([-150.0, 0.0, 0.0]),
+            around([150.0, 0.0, 0.0]),
+            around([0.0, 150.0, 100.0]),
+        ];
+        (scene, boxes)
+    }
+
+    fn file(settings: Bake) -> Vec<u8> {
+        let (scene, boxes) = two_rooms();
+        let lights = bake(&scene, &boxes, settings).unwrap();
+        let hash = input_hash(&scene, &boxes, settings).unwrap();
+        let set = ProbeSet {
+            name: "lamps".to_string(),
+            lights,
+        };
+        ProbeField::new(hash, boxes, vec![set]).unwrap().write()
+    }
+
+    #[test]
+    fn the_file_is_the_same_on_every_machine_and_thread_count() {
+        let settings = Bake {
+            rays: 512,
+            passes: 3,
+            threads: 1,
+        };
+        let one = file(settings);
+        for threads in [2, 3, 7] {
+            assert!(
+                file(Bake {
+                    threads,
+                    ..settings
+                }) == one,
+                "{threads}"
+            );
+        }
+        let mut hasher = StateHasher::new();
+        hasher.write_bytes(&one);
+        assert_eq!(
+            (one.len(), hasher.finish()),
+            (477, 4_353_041_512_885_510_855)
+        );
+    }
+
+    #[test]
+    fn the_input_hash_follows_what_the_bake_reads() {
+        let (scene, boxes) = two_rooms();
+        let hash = |change: fn(&mut Scene3, &mut Vec<ProbeBox>, &mut Bake)| {
+            let (mut scene, mut boxes, mut settings) = (scene.clone(), boxes.clone(), FEW);
+            change(&mut scene, &mut boxes, &mut settings);
+            input_hash(&scene, &boxes, settings).unwrap()
+        };
+        let same = hash(|_, _, _| {});
+        assert_eq!(hash(|_, _, bake| bake.threads = 9), same);
+        assert_eq!(hash(|scene, _, _| scene.exposure = 3.0), same);
+        for changed in [
+            hash(|scene, _, _| scene.instances[2].location[0] += 1.0),
+            hash(|scene, _, _| scene.lights[0].intensity = 1.0),
+            hash(|scene, _, _| scene.spots[0].fov = 50.0),
+            hash(|scene, _, _| scene.textures.clear()),
+            hash(|scene, _, _| scene.ambient[1] = 0.5),
+            hash(|scene, _, _| scene.indirect.hemisphere.sky[0] = 0.5),
+            hash(|_, boxes, _| boxes[1].bevel = 9.0),
+            hash(|_, _, bake| bake.rays = 100),
+        ] {
+            assert_ne!(changed, same);
+        }
+    }
+
+    #[test]
+    fn mistakes_are_errors() {
+        let boxes = [around([0.0; 3])];
+        let good = scene(Vec::new());
+        for settings in [
+            Bake { rays: 1, ..FEW },
+            Bake { passes: 0, ..FEW },
+            Bake { threads: 0, ..FEW },
+        ] {
+            assert!(bake(&good, &boxes, settings).is_err());
+        }
+        let mut gobo = good.clone();
+        let mut spot = SpotLight::new([0.0; 3], Rotator::default());
+        spot.gobo = Some(GoboRef::still("fan"));
+        gobo.spots = vec![spot];
+        assert!(bake(&gobo, &boxes, FEW).unwrap_err().contains("gobo"));
+        let mut broken = good.clone();
+        broken.lights = vec![bulb([f64::NAN; 3])];
+        assert!(bake(&broken, &boxes, FEW).is_err());
+        let flat = ProbeBox::new([0.0; 3], [0.0; 3], 1.0);
+        assert!(bake(&good, &[flat], FEW).is_err());
+        assert_eq!(bake(&good, &[], FEW).unwrap(), []);
+    }
+}
