@@ -67,10 +67,9 @@ Seen while testing, not fixed:
 
 Debug and release tests, formatting and lints of `tickora-solver`, and the Python tests of the three tools above. For step 4: the same crate checks and `test_port_box3d.py`; of the wrong changes, only the 15 named `lower half`, all caught. The full workspace tests were not run for the review fixes. For step 5: the same crate checks in debug and release, `test_port_box3d.py`, and the 9 wrong changes named `upper half`, all caught. For step 6: the same crate checks in debug and release with the same bits, `test_port_box3d.py`, and the 15 wrong changes named `joint kinds`, all caught. The full workspace tests and the 69 older wrong changes were not run.
 
-## Not checked
+## Checked on Linux
 
-- **Linux: no record that it was ever run for steps 1 to 3, and it was not run for the review fixes, step 4, step 5 or step 6**, because a game was open on the PC. When `HITMAN3.exe` is not in `tasklist`: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`. Write the hash it prints here.
-- `linux-check.sh` was tested with a stand-in for `wsl`, not in WSL.
+`tools/build/linux-check.sh` ran in WSL at `5ff05f37a40b9d4ebead8253cac74059602d6411`, after step 6: all tests of `tickora-solver` pass in debug and release, the two tests that hold exact bits included. This covers the code of steps 1 to 6 as it stands. The command: `bash tools/build/linux-check.sh HEAD test -p tickora-solver`, then the same with `--release`, only when `HITMAN3.exe` is not in `tasklist`.
 
 ## Commands
 
@@ -80,6 +79,6 @@ Debug and release tests, formatting and lints of `tickora-solver`, and the Pytho
 
 ## Next step
 
-Steps 7 to 17 of `docs/design/physics.md` can now run in parallel (group A). Each owns the files in its row. Before they start, run the Linux check above, if no game is open.
+Steps 7 to 17 of `docs/design/physics.md` can now run in parallel (group A). Each owns the files in its row.
 
 First action of each: take its module's rows in `ported/`, lay every function beside the C, correct it and set its status. Step 10 begins with the least inertia in `body/mass.rs` (`update_inverse_inertia`), step 15 with `joint/revolute.rs`, and both should read "Step 6" above. Any step that changes the arithmetic renews the numbers in `every_build_gives_the_same_bits` (`tests/upper_half.rs`) and `every_build_swings_a_hinge_to_the_same_bits` (`tests/joints.rs`). When agents work in parallel, those two tests are renewed by whoever merges.
