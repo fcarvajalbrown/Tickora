@@ -1,14 +1,10 @@
 use std::collections::BTreeSet;
-use std::fs;
 use std::hash::{BuildHasher, Hasher, RandomState};
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::path::Path;
 
-use tickora_assets::AssetSet;
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
-use tickora_level::Source;
-use tickora_project::folder::ASSET_FOLDER;
+use tickora_level::{ProjectAssets, Source};
 use tickora_project::{Author, Command, Kinds, Level, ObjectId, Project, ProjectFolder, Step};
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
@@ -22,65 +18,7 @@ pub struct OpenProject {
     pub folder: ProjectFolder,
     pub project: Project,
     pub rng: Rng,
-    assets: Assets,
-}
-
-#[derive(Default)]
-struct Assets {
-    files: Vec<(PathBuf, u64, Option<SystemTime>)>,
-    set: AssetSet,
-    problem: Option<String>,
-}
-
-fn list_files(folder: &Path, files: &mut Vec<(PathBuf, u64, Option<SystemTime>)>) {
-    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
-        let Ok(about) = entry.metadata() else {
-            continue;
-        };
-        if about.is_dir() {
-            list_files(&entry.path(), files);
-        } else {
-            files.push((entry.path(), about.len(), about.modified().ok()));
-        }
-    }
-}
-
-impl Assets {
-    fn refresh(&mut self, root: &Path) {
-        let folder = root.join(ASSET_FOLDER);
-        let mut files = Vec::new();
-        list_files(&folder, &mut files);
-        files.sort();
-        if files == self.files {
-            return;
-        }
-        let read = if files.is_empty() {
-            Ok(AssetSet::default())
-        } else {
-            read_inside(root, &folder)
-        };
-        let (set, problem) = match read {
-            Ok(set) => (set, None),
-            Err(problem) => (AssetSet::default(), Some(problem)),
-        };
-        *self = Assets {
-            files,
-            set,
-            problem,
-        };
-    }
-}
-
-fn read_inside(root: &Path, folder: &Path) -> Result<AssetSet, String> {
-    let real = |path: &Path| path.canonicalize().map_err(|error| error.to_string());
-    if !real(folder)?.starts_with(real(root)?) {
-        return Err(format!(
-            "{ASSET_FOLDER} is a link that leaves the project folder"
-        ));
-    }
-    AssetSet::from_folder(folder)
-        .map(AssetSet::with_normal_maps)
-        .map_err(|error| error.to_string())
+    assets: ProjectAssets,
 }
 
 impl Desk {
@@ -110,7 +48,7 @@ impl Desk {
             folder,
             project,
             rng: Rng::from_seed(RandomState::new().build_hasher().finish()),
-            assets: Assets::default(),
+            assets: ProjectAssets::default(),
         }))
     }
 
@@ -130,10 +68,9 @@ impl OpenProject {
     pub fn file(&self, wanted: Option<&str>) -> Result<AssetPath, String> {
         let levels = || self.project.levels().map(|(file, _)| file);
         let Some(wanted) = wanted else {
-            let first = self.folder.about().first_level.as_ref();
-            return first
-                .filter(|file| self.project.level(file).is_some())
-                .or_else(|| levels().next())
+            return self
+                .folder
+                .first_level(&self.project)
                 .cloned()
                 .ok_or_else(|| "this project has no levels".to_string());
         };
@@ -178,13 +115,13 @@ impl OpenProject {
         Ok(Source {
             level: self.level(file)?,
             kinds: self.project.kinds(),
-            assets: &self.assets.set,
+            assets: self.assets.set(),
             hidden: &NOTHING_HIDDEN,
         })
     }
 
     pub fn asset_problem(&self) -> Option<&str> {
-        self.assets.problem.as_deref()
+        self.assets.problem()
     }
 }
 

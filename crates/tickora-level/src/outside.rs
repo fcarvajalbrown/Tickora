@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use tickora_project::{Hundredths, Object, Value};
-use tickora_render::camera::NEAR_PLANE;
+use tickora_project::{Hundredths, Level, Object, Value};
+use tickora_render::camera::{DEFAULT_FOV, NEAR_PLANE};
 use tickora_render::math::Vec3;
 use tickora_render::{Mesh, PerspectiveCamera, Rotator};
 
@@ -12,6 +12,7 @@ use crate::ray::{along, dot, minus};
 use crate::view::{Part, Source, part};
 
 const LEAST_DISTANCE_CM: f64 = 300.0;
+const EYE_HEIGHT_CM: f64 = 170.0;
 const ROOM_AT_THE_EDGES: f64 = 1.05;
 
 type Corners = (Vec3, Vec3);
@@ -78,6 +79,16 @@ fn box_around(points: &[Vec3]) -> Option<Corners> {
             [0, 1, 2].map(|axis| high[axis].max(point[axis])),
         )
     }))
+}
+
+pub fn start_camera(level: &Level) -> Option<PerspectiveCamera> {
+    let start = level.objects().find(|object| object.kind() == "start")?;
+    let [x, y, z] = objects::place(start);
+    Some(PerspectiveCamera {
+        location: [x, y, z + EYE_HEIGHT_CM],
+        rotation: objects::turn(start),
+        fov: DEFAULT_FOV,
+    })
 }
 
 impl Lens {

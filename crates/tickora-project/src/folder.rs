@@ -286,6 +286,14 @@ impl ProjectFolder {
         &self.about
     }
 
+    pub fn first_level<'a>(&'a self, project: &'a Project) -> Option<&'a AssetPath> {
+        self.about
+            .first_level
+            .as_ref()
+            .filter(|file| project.level(file).is_some())
+            .or_else(|| project.levels().next().map(|(file, _)| file))
+    }
+
     pub fn warnings(&self) -> &[Warning] {
         &self.warnings
     }
