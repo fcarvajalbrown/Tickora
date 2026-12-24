@@ -353,7 +353,15 @@ impl Kinds {
     }
 }
 
+const SMALLEST_REAL: f64 = 0.001;
 const BIGGEST_REAL: f64 = 1_000_000.0;
+
+fn above_zero() -> Type {
+    Type::Real {
+        min: SMALLEST_REAL,
+        max: BIGGEST_REAL,
+    }
+}
 
 fn at_least_zero() -> Type {
     Type::Real {
@@ -397,14 +405,14 @@ fn world() -> Result<Kind, String> {
         )?
         .has(
             "exposure",
-            at_least_zero(),
+            above_zero(),
             Unit::None,
             Value::Real(1.0),
             "How bright the picture is",
         )?
         .has(
             "white_point",
-            at_least_zero(),
+            above_zero(),
             Unit::None,
             Value::Real(11.2),
             "The light that is drawn as pure white",
@@ -439,7 +447,7 @@ fn world() -> Result<Kind, String> {
         )?
         .has(
             "fog_falloff",
-            at_least_zero(),
+            above_zero(),
             Unit::None,
             Value::Real(1.0),
             "How the fog grows between start and end; 1 is even",
@@ -523,7 +531,7 @@ fn light(name: &str, help: &str) -> Result<Kind, String> {
         )?
         .has(
             "falloff_pow",
-            at_least_zero(),
+            above_zero(),
             Unit::None,
             Value::Real(1.0),
             "How the light weakens with distance; 1 is even",
@@ -554,7 +562,7 @@ fn spot_light() -> Result<Kind, String> {
         )?
         .has(
             "spot_falloff_pow",
-            at_least_zero(),
+            above_zero(),
             Unit::None,
             Value::Real(1.0),
             "How the light weakens towards the edge of the cone",

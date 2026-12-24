@@ -7,7 +7,7 @@ use tickora_project::{Json, Kinds, Level};
 const SEED: u64 = 20;
 const LEVELS: usize = 10_000;
 const MOST_OBJECTS: u32 = 8;
-const BYTES_ON_EVERY_SYSTEM: u64 = 0xb493_1fc8_6929_c03a;
+const BYTES_ON_EVERY_SYSTEM: u64 = 0xd9e6_9f1e_ded0_9f53;
 
 fn shuffle<T>(rng: &mut Rng, items: &mut [T]) {
     for last in (1..items.len()).rev() {
