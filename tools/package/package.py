@@ -52,7 +52,7 @@ def slug(text):
 
 
 def read_metadata(manifest, target, features):
-    command = ["cargo", "metadata", "--format-version", "1", "--locked", "--manifest-path", manifest, "--filter-platform", target]
+    command = ["cargo", "metadata", "--format-version", "1", "--manifest-path", manifest, "--filter-platform", target]
     return json.loads(run(command + (["--features", ",".join(features)] if features else [])))
 
 
@@ -103,7 +103,8 @@ def cargo_home():
 
 
 def private_folders(game):
-    return [(Path.home(), "/home"), (cargo_home(), "/cargo"), (ENGINE, "/engine"), (game["folder"], "/game")]
+    folders = [(Path.home(), "/home"), (cargo_home(), "/cargo"), (ENGINE, "/engine")]
+    return folders if game["folder"].is_relative_to(ENGINE) else [*folders, (game["folder"], "/game")]
 
 
 def rust_flags(game, target):
