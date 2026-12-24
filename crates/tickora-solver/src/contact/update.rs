@@ -68,11 +68,13 @@ fn compute_convex_manifold(
     world: &mut World,
 
     contact_id: i32,
-    geom_a: &ShapeGeometry,
+    shape_a: &Shape,
     xf_a: WorldTransform,
-    geom_b: &ShapeGeometry,
+    shape_b: &Shape,
     xf_b: WorldTransform,
 ) -> bool {
+    let geom_a = &shape_a.geometry;
+    let geom_b = &shape_b.geometry;
     let type_a = geom_a.shape_type();
     let type_b = geom_b.shape_type();
 
@@ -256,14 +258,12 @@ fn update_convex_contact(
 
     contact_id: i32,
     shape_a: &Shape,
-    geom_a: &ShapeGeometry,
     xf_a: WorldTransform,
     shape_b: &Shape,
-    geom_b: &ShapeGeometry,
     xf_b: WorldTransform,
     flip: bool,
 ) -> bool {
-    let touching = compute_convex_manifold(world, contact_id, geom_a, xf_a, geom_b, xf_b);
+    let touching = compute_convex_manifold(world, contact_id, shape_a, xf_a, shape_b, xf_b);
 
     if !touching {
         debug_assert!(world.contacts[contact_id as usize].manifolds.is_empty());
@@ -305,8 +305,8 @@ fn update_convex_contact(
     );
 
     if material_a.rolling_resistance > fix!(0.0) || material_b.rolling_resistance > fix!(0.0) {
-        let radius_a = shape_rolling_radius(geom_a);
-        let radius_b = shape_rolling_radius(geom_b);
+        let radius_a = shape_rolling_radius(&shape_a.geometry);
+        let radius_b = shape_rolling_radius(&shape_b.geometry);
         let max_radius = max_float(radius_a, radius_b);
         world.contacts[contact_id as usize].rolling_resistance =
             max_float(material_a.rolling_resistance, material_b.rolling_resistance) * max_radius;
@@ -342,7 +342,9 @@ fn update_convex_contact(
         let normal = world.contacts[contact_id as usize].manifolds[0].normal;
         let still_touching = pre_solve(shape_id_a, shape_id_b, point, normal, ctx);
         if !still_touching {
-            world.contacts[contact_id as usize].manifolds.clear();
+            let contact = &mut world.contacts[contact_id as usize];
+            contact.manifolds.clear();
+            contact.flags &= !contact_flags::RELATIVE_TRANSFORM_VALID;
             return false;
         }
     }
@@ -373,24 +375,25 @@ pub fn update_contact(
     let type_a = world.shapes[shape_id_a as usize].shape_type();
 
     let touching = if type_a == ShapeType::Mesh || type_a == ShapeType::Height {
-        let shape_a = world.shapes[shape_id_a as usize].clone();
+        let shape_a = std::mem::take(&mut world.shapes[shape_id_a as usize]);
         let shape_b = world.shapes[shape_id_b as usize].clone();
         let touching =
             compute_mesh_manifolds(world, contact_id, &shape_a, xf_a, &shape_b, xf_b, is_fast);
         apply_mesh_hit_flags(world, contact_id, &shape_a, &shape_b);
+        world.shapes[shape_id_a as usize] = shape_a;
         debug_assert!(
             (touching && !world.contacts[contact_id as usize].manifolds.is_empty())
                 || (!touching && world.contacts[contact_id as usize].manifolds.is_empty())
         );
         touching
     } else {
-        let geom_a = world.shapes[shape_id_a as usize].geometry.clone();
-        let geom_b = world.shapes[shape_id_b as usize].geometry.clone();
-        let shape_a = world.shapes[shape_id_a as usize].clone();
-        let shape_b = world.shapes[shape_id_b as usize].clone();
-        update_convex_contact(
-            world, contact_id, &shape_a, &geom_a, xf_a, &shape_b, &geom_b, xf_b, false,
-        )
+        let shapes = std::mem::take(&mut world.shapes);
+        let shape_a = &shapes[shape_id_a as usize];
+        let shape_b = &shapes[shape_id_b as usize];
+        let touching =
+            update_convex_contact(world, contact_id, shape_a, xf_a, shape_b, xf_b, false);
+        world.shapes = shapes;
+        touching
     };
 
     if touching {

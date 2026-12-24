@@ -1,7 +1,7 @@
 use super::{Contact, ContactGeometry, MeshContact, contact_flags};
 use crate::body::body_flags;
 use crate::core::NULL_INDEX;
-use crate::events::ContactEndTouchEvent;
+use crate::events::{ContactData, ContactEndTouchEvent};
 use crate::geometry::ShapeType;
 use crate::id::{ContactId, ShapeId};
 use crate::math_functions::max_float;
@@ -107,12 +107,6 @@ pub fn create_contact(world: &mut World, shape_id_a: i32, shape_id_b: i32, child
         contact.encoded_body_sim_b = encoded_b;
     }
 
-    if (world.bodies[body_id_a as usize].flags & body_flags::BODY_ENABLE_CONTACT_RECYCLING) != 0
-        && (world.bodies[body_id_b as usize].flags & body_flags::BODY_ENABLE_CONTACT_RECYCLING) != 0
-    {
-        world.contacts[contact_id as usize].flags |= contact_flags::RECYCLE;
-    }
-
     if type_a == ShapeType::Mesh || type_a == ShapeType::Height {
         world.contacts[contact_id as usize].flags |= contact_flags::SIM_MESH_CONTACT;
         world.contacts[contact_id as usize].geometry =
@@ -144,6 +138,14 @@ pub fn create_contact(world: &mut World, shape_id_a: i32, shape_id_b: i32, child
         && (world.shapes[shape_id_b as usize].flags & shape_flags::ENABLE_SPECULATIVE) != 0
     {
         world.contacts[contact_id as usize].flags |= contact_flags::ENABLE_SPECULATIVE_POINTS;
+    }
+
+    if (world.bodies[body_id_a as usize].flags & body_flags::BODY_ENABLE_CONTACT_RECYCLING) != 0
+        && (world.bodies[body_id_b as usize].flags & body_flags::BODY_ENABLE_CONTACT_RECYCLING) != 0
+        && (world.contacts[contact_id as usize].flags & contact_flags::ENABLE_SPECULATIVE_POINTS)
+            != 0
+    {
+        world.contacts[contact_id as usize].flags |= contact_flags::RECYCLE;
     }
 
     {
@@ -350,7 +352,37 @@ pub fn destroy_contact(world: &mut World, contact_id: i32, wake_bodies: bool) {
     }
 }
 
+fn get_contact_full_id(world: &World, id: ContactId) -> i32 {
+    debug_assert!(contact_is_valid(world, id));
+    id.index1 - 1
+}
+
+pub fn contact_get_data(world: &World, id: ContactId) -> ContactData {
+    let contact = &world.contacts[get_contact_full_id(world, id) as usize];
+    let shape_a = &world.shapes[contact.shape_id_a as usize];
+    let shape_b = &world.shapes[contact.shape_id_b as usize];
+
+    ContactData {
+        contact_id: id,
+        shape_id_a: ShapeId {
+            index1: shape_a.id + 1,
+            world0: id.world0,
+            generation: shape_a.generation,
+        },
+        shape_id_b: ShapeId {
+            index1: shape_b.id + 1,
+            world0: id.world0,
+            generation: shape_b.generation,
+        },
+        manifolds: contact.manifolds.clone(),
+    }
+}
+
 pub fn contact_is_valid(world: &World, id: ContactId) -> bool {
+    if id.world0 != world.world_id {
+        return false;
+    }
+
     let contact_id = id.index1 - 1;
     if contact_id < 0 || (world.contacts.len() as i32) <= contact_id {
         return false;
