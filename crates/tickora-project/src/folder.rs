@@ -186,6 +186,15 @@ fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     written
 }
 
+fn half_saved(file: &AssetPath, error: &std::io::Error, written: &[AssetPath]) -> String {
+    let failed = format!("{file} cannot be written: {error}");
+    if written.is_empty() {
+        return format!("nothing is saved: {failed}");
+    }
+    let written: Vec<&str> = written.iter().map(AssetPath::as_str).collect();
+    format!("{failed}; already saved: {}", written.join(", "))
+}
+
 impl ProjectFolder {
     pub fn open(root: &Path, kinds: Kinds) -> Result<(ProjectFolder, Project), String> {
         let file = plain(PROJECT_FILE);
@@ -328,8 +337,7 @@ impl ProjectFolder {
             level,
         } in pending
         {
-            write_whole(&path, &bytes)
-                .map_err(|error| format!("{file} cannot be written: {error}"))?;
+            write_whole(&path, &bytes).map_err(|error| half_saved(&file, &error, &written))?;
             match level.cloned() {
                 Some(level) => {
                     self.saved.insert(file.clone(), Saved { bytes, level });

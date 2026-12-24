@@ -142,6 +142,40 @@ fn a_file_another_program_changed_is_not_overwritten() {
 }
 
 #[test]
+fn a_save_that_fails_halfway_says_what_it_wrote() {
+    let scratch = Scratch::new("halfway");
+    scratch.write("tickora.json", r#"{"format": "tickora-project 0"}"#);
+    let files = ["levels/a.level.json", "levels/b.level.json"];
+    for file in files {
+        scratch.write(file, HAND_WRITTEN);
+    }
+    let (mut folder, mut project) = ProjectFolder::open(&scratch.game(), Kinds::engine()).unwrap();
+    for file in files {
+        place(&mut project, file, "start-bbbb");
+    }
+    let in_the_way = scratch.game().join("levels/b.level.json.saving");
+    fs::create_dir_all(&in_the_way).unwrap();
+    let error = folder.save(&project).unwrap_err();
+    assert!(
+        error.starts_with("levels/b.level.json cannot be written: "),
+        "{error}"
+    );
+    assert!(
+        error.ends_with("; already saved: levels/a.level.json"),
+        "{error}"
+    );
+    assert_eq!(names(&folder.unsaved(&project)), ["levels/b.level.json"]);
+    assert_eq!(scratch.read("levels/b.level.json"), HAND_WRITTEN);
+    let error = folder.save(&project).unwrap_err();
+    assert!(error.starts_with("nothing is saved: "), "{error}");
+    fs::remove_dir(&in_the_way).unwrap();
+    assert_eq!(
+        names(&folder.save(&project).unwrap()),
+        ["levels/b.level.json"]
+    );
+}
+
+#[test]
 fn a_save_never_deletes_a_level() {
     let scratch = Scratch::new("deleted");
     scratch.write("tickora.json", r#"{"format": "tickora-project 0"}"#);
