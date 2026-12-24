@@ -9,7 +9,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `--bots` | Any of `straight`, `careless`, `careful`, `human`, `hurried`, `dawdler` | `careful,human,hurried` |
-| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-pickaxe`, `no-props`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-pickaxe` plays a mine that has no pickaxe, weak walls or store at all, and `without-props` one with no loose props or propped roofs. Several, with commas, play the same seeds in each version and are compared | `all` |
+| `--tools` | `all`, or tools to forbid: `no-wind`, `no-run`, `no-crank`, `no-cans`, `no-props`, `no-wind+no-run`. `no-cans` never fetches fuel, so only the crank can win. `without-props` plays a mine with no loose props or propped roofs. Several, with commas, play the same seeds in each version and are compared | `all` |
 | `--seeds` | A number, or a range such as `100..300` | `2000` |
 | `--threads` | 1 to 6 | 6 |
 
@@ -24,7 +24,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 | Result | Meaning |
 | --- | --- |
 | `escaped`, `caught`, `crushed`, `shut_out` | As in the game |
-| `dead end` | The time was up and the player had no way left to win: no fuel in the tank, none carried, no can in reach even by digging, no landed cage, and no crank to use, because it was forbidden or the lift could not be reached |
+| `dead end` | The time was up and the player had no way left to win: no fuel in the tank, none carried, no can in reach, no landed cage, and no crank to use, because it was forbidden or the lift could not be reached |
 | `out of time` | The time was up and winning was still possible |
 
 The time is ten minutes, twenty for the `dawdler`. Once a player has run out of all fuel it is thirty minutes more, so that a run without fuel nearly always ends in a win or a death.
@@ -41,38 +41,16 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `human` | Tiles it has seen, cans it has seen, the way to the lift from the chalk arrows, and the monster only when seen or heard, half a second late and forgotten after 8 s. A sound through rock is placed up to one tile wrong | As careful as it can be |
 | `hurried` | As `human` | Runs whenever it believes the monster is not near, hides late, winds the lamp only when it is dark |
 | `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
-| `digger` | Everything | The expert with the pickaxe. Fetches it, breaks every weak wall, then plays as `careful` |
+| `try-props` | As `human` | At its first two chances to use a prop, plays 4 futures with it and 4 without, and takes the better |
 | `timberman` | Everything | The expert with the props. Carries them to the cracked roofs and props each, then plays as `careful` |
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
 
-## Results with the three tools
+## Results with the tools
 
-600 seeds a bot (2000 to 2599). The number is the share of wins; the difference is all tools against that column, on the same seeds.
-
-| Bot | All | No pickaxe | No props | No lumps | None in the mine |
-| --- | --- | --- | --- | --- | --- |
-| `careful` | 94.7% | 94.3% | 94.5% | 94.5% | 94.2% |
-| `human` | 36.3% | 41.3% | 38.7% | 38.8% | 44.7% |
-| All minus this, `human` | | -5.0 (-8.7 to -1.3) | -2.3 (-5.9 to 1.2) | -2.5 (-7.0 to 2.0) | -8.3 (-13.4 to -3.3) |
-
-- **No tool helps any bot win, and the three together cost the human-like bot 8.3 points.** Alone, only the pickaxe has a loss that can be told from chance.
-- **No run was a dead end** in these 9,000 (`careful`, `human` and `dawdler`, five versions).
-- **The pickaxe loss may be the bot's fault.** Watching a run showed bots walking back and forth between a weak wall and the lift. They now make at most 4 digging trips. On 200 fresh seeds (3000 to 3199) after that, `human` won 37.0% with the pickaxe and 35.5% without: 1.5 points (-5.8 to 8.8), too few runs to say more.
-- **`dawdler` won 46.3% with all tools and 77.8% without the pickaxe,** mostly because 126 runs ended at the clock: the cans behind an unbroken wall counted as fuel in reach, so it never got the extra time a player without fuel has. Out of fuel now means without digging. On the 200 fresh seeds it won 63.0% against 76.0%, with 3 timeouts. It opens the store and burns two cans more, and its winning runs are longer.
-- `hurried` won 1 run of 200 with everything, 0 without the coal.
-
-### The experts, while the tools were built
-
-Each on the rules of that day, with later tools missing:
-
-| Bot | Seeds | With its tool | Without | Difference, 95% interval |
-| --- | --- | --- | --- | --- |
-| `digger` | 300 | 86.0% | 95.0% | -9.0 (-13.3 to -4.7) |
-| `timberman` | 300 | 87.0% | 91.7% | -4.7 (-9.6 to 0.3) |
-| `thrower` | 200 | 94.0% | 95.0% | -1.0 (-3.0 to 1.0) |
+The pickaxe and the thrown coal were removed after this test, and the props are kept for now: `docs/research/mine-tools-test.md`.
 
 ## Results with the hand crank
 

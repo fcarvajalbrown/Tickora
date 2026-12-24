@@ -398,3 +398,14 @@ How to use the bots is in `docs/playtests.md`.
 - **The monster no longer turns on a player next to it because of a noise made elsewhere.** Before, any noise it answered sent it to the player when they were a tile apart, so a lump thrown past it would have failed. Reverse: `knows` in `crates/tickora-play/src/stalker.rs`.
 - **Bots throw when it hunts or comes to look,** 4 to 12 tiles away, without a clear view of them, away from the lift, at most every 4 s. My numbers, in `bots/bait.rs`.
 - **The three tools together cost the human-like bot 8.3 points of 600 seeds,** and it falls below the 40% to 70% target. I did not make the monster weaker for it, because tools are kept or removed first. `Tools` in `grid.rs` leaves any of them out.
+
+## The keep-or-remove test of the mine tools
+
+Numbers: `docs/research/mine-tools-test.md`. Written before the test, the sections above on the pickaxe and the coal describe things that are gone.
+
+- **The pickaxe, its walls and its store are removed.** Reverse: `git revert eafda72`.
+- **The thrown coal is removed.** Reverse: `git revert 3afa3e6`, after the pickaxe's revert.
+- **The props stay until Felipe has seen the numbers.** They cut the time hunted by a quarter and help the hurried bot by 3.3 points, but the human-like bot wins no more, 93 of its 4,604 runs end crushed, and the try-both bot loses 7.4 points. The other choice is to remove them too.
+- **`breach`, `load` and `toss` stay in `tickora-play`,** with their tests, for other games. No game here uses `breach` or `toss` now. Reverse: delete the modules.
+- **The human-like bot played 4,604 seeds, not 10,000,** because the machine was busy.
+- **Commit `442ae77` mixes two changes:** the faster grid search and the first part of the try-both bots. It was already pushed, so it stays.

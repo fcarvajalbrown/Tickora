@@ -12,13 +12,15 @@ Branch `overnight/mine-tools`, for ROADMAP 9.5, 9.1, 9.6 and 9.7. How to use the
 - 9.7, third tool: coal lumps (`tickora_play::toss`, `sim/coal.rs`, `bots/bait.rs`), with meshes, hand, sounds, prompt, the G key, a coal count on screen, `mine-coal.json` and the `thrower` expert.
 - The runs are in `work/playtests/before`, `after-final`, `silent-final` and `crank-final-*` of the main checkout, which git ignores. The other folders there are trials and can go. For 9.7 they are `tools-final`, `tools-fixed-2`, `pick-t3`, `prop-t2` and `coal-t1`.
 
+- 9.7, the keep-or-remove test: `docs/research/mine-tools-test.md`. The pickaxe (`eafda72`) and the coal (`3afa3e6`) are removed; the props stay until Felipe decides. The runs are in `work/playtests/round1`, `final` and `balance` of the mine-tools worktree, which git ignores.
+
 ## Open
 
-- With all three tools the human-like bot wins 36.3% of 600 seeds, under the 40% to 70% target; with none 44.7%. Digging was fixed after that run and only checked on 200 seeds.
-- Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`. Until then `every_mine_scenario_has_its_expected_outcome` fails on `mine-look-monster` and `mine-look`, and on nothing else.
-- No Linux run yet.
-- No bot listens between turns of the crank as a person would, so 18% wins without fuel may be low for a person.
+- **The full workspace test run has not been done since the removals.** Clippy is clean, and the unit, `tools`, `rules` and `events` tests of `tickora-mine` pass. Not run: its `drawing` test, the scenarios, `tickora-assets`, and the Python tests of the assets.
+- Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`, and any other view the new propped roofs changed.
+- Felipe decides on the props.
+- No person has played it, and no Linux run yet.
 
 ## Next step
 
-Run the keep-or-remove test for the three tools with `mine_bot playtest`, and let a person play them.
+Run `cargo test --workspace --release --no-fail-fast` and `tests/tools/test_mine_assets.py`, and fix what fails besides the goldens.
