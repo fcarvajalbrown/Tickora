@@ -59,9 +59,19 @@ python -I tools/check_mesh/check_mesh.py work/example/meshes/*.glb | python -I t
 ```
 
 ```
-cube.glb                         12 tris  nm    0  off-grid    0  ok
-floor.glb                        12 tris  nm    0  off-grid    0  ok
-marker.glb                       24 tris  nm    0  off-grid    0  ok
+cube.glb                         12 tris  pole   6  needles   0  nm    0  off-grid    0  ok
+floor.glb                        12 tris  pole   6  needles   0  nm    0  off-grid    0  ok
+marker.glb                       24 tris  pole   6  needles   0  nm    0  off-grid    0  ok
+```
+
+`pole` is the most triangles of one surface that meet at one point: a fan shows up here. `needles` counts triangles fifteen times longer than wide on a face that is itself wider than that, so a plank, a wire or a seam does not count. The limits, and the few meshes allowed past them with the reason, are in `tools/mesh_gate/limits.json`.
+
+Generators keep to them through `tools/meshkit/fill.py`: `cap` closes a round or angular end, `fill` cuts a flat outline into triangles, with inner points where the outline alone leaves needles, and `back` closes the hidden back of a relief. `Mesh.extrude` takes the inner points as `inner`.
+
+To compare the wireframes of two versions of a mesh:
+
+```
+python -I tools/mesh_preview/wire_preview.py --before old/meshes --after work/example/meshes --view cube:30:20 --out work/example/wires.png
 ```
 
 Texture coordinates:
