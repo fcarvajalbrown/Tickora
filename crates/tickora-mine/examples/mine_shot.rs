@@ -8,7 +8,7 @@ use tickora_mine::{Command, Grid, Mine, Outcome, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
@@ -603,6 +603,12 @@ fn main() -> Result<(), String> {
     if bare {
         args.remove(0);
     }
+    let view_mode = if args.first().is_some_and(|arg| arg == "--wire") {
+        args.remove(0);
+        ViewMode::Wireframe
+    } else {
+        ViewMode::Lit
+    };
     let mut asked = None;
     if args.first().is_some_and(|arg| arg == "--size") {
         asked = Some(parse_size(args.get(1).ok_or(USAGE)?)?);
@@ -665,7 +671,7 @@ fn main() -> Result<(), String> {
         let (image, _) = renderer.render3(
             &scene,
             &scene.camera,
-            ViewMode::Lit,
+            view_mode,
             &Display::default(),
             size.0,
             size.1,

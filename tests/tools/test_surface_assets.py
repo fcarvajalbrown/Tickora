@@ -157,7 +157,7 @@ class SurfaceAssetsTest(unittest.TestCase):
 
     def test_every_mesh_passes_the_gate(self):
         for path in sorted((OUT / "meshes").glob("*.glb")):
-            self.assertEqual(mesh_gate.failures(check_mesh.check(path)), [], path.name)
+            self.assertEqual(mesh_gate.failures(check_mesh.check(path), path.stem), [], path.name)
 
     def test_every_piece_keeps_to_its_triangle_budget_and_is_placed(self):
         used = {row["piece"] for row in self.rows}

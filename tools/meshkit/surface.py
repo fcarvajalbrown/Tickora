@@ -3,6 +3,7 @@ import random
 
 import numpy as np
 
+import fill
 import meshkit as mk
 import objects
 
@@ -69,9 +70,9 @@ class Kit:
     def ring(self, material, centre, axis, radius, thickness, sides, section=4):
         objects.torus(self.mesh, material, turned(centre), turned(axis), radius, thickness, sides, section)
 
-    def slice(self, material, outline, x):
-        profile = [(-e, z) for e, z in outline]
-        self.mesh.extrude(material, profile, x[1] - x[0], "x", (x[0], 0.0, 0.0))
+    def slice(self, material, outline, x, inner=()):
+        profile, inside = ([(-e, z) for e, z in points] for points in (outline, inner))
+        self.mesh.extrude(material, profile, x[1] - x[0], "x", (x[0], 0.0, 0.0), inside)
 
     def across(self, material, outline, e):
         self.mesh.extrude(material, outline, e[1] - e[0], "y", (0.0, -e[0], 0.0))
@@ -143,11 +144,12 @@ def mound(kit, material, rng, centre, radius, height, sides):
     for scale, z in ((1.0, 0.0), (0.62, 0.7)):
         rims.append([(centre[0] + radius * scale * rng.uniform(0.85, 1.1) * math.cos(2 * math.pi * k / sides), centre[1] + radius * scale * rng.uniform(0.85, 1.1) * math.sin(2 * math.pi * k / sides), centre[2] + height * z * (rng.uniform(0.7, 1.2) if z else 1.0)) for k in range(sides)])
     outer, inner = ([turned(point) for point in rim] for rim in rims)
-    top, bottom = turned((centre[0], centre[1], centre[2] + height)), turned(centre)
+    top = turned((centre[0], centre[1], centre[2] + height))
     triangles = []
     for k in range(sides):
         j = (k + 1) % sides
-        triangles += [(outer[k], outer[j], inner[j]), (outer[k], inner[j], inner[k]), (inner[k], inner[j], top), (outer[j], outer[k], bottom)]
+        triangles += [(outer[k], outer[j], inner[j]), (outer[k], inner[j], inner[k])]
+    triangles += fill.cap(inner, [top]) + fill.cap(outer[::-1])
     kit.mesh.add(material, oriented(np.array(triangles)))
 
 
@@ -478,7 +480,8 @@ def winch(kit, part):
         for step, reach in ((-0.32, 0.47), (-0.2, 0.525), (0.2, 0.525), (0.32, 0.47)):
             angle = 2 * math.pi * (index + step) / 20 + 0.03
             teeth.append((reach * math.cos(angle), centre + reach * math.sin(angle)))
-    kit.slice("rust", teeth, (0.895, 0.965))
+    web = [(0.34 * math.cos(2 * math.pi * k / 10), centre + 0.34 * math.sin(2 * math.pi * k / 10)) for k in range(10)]
+    kit.slice("rust", teeth, (0.895, 0.965), web)
     kit.disc("rust", (0.93, -0.60, 0.42), along, 0.13, 0.09, 10)
     kit.rod("iron", [(0.80, -0.60, 0.42), (1.12, -0.60, 0.42)], 0.03, 6)
     kit.rod("iron", [(-0.90, -0.42, 0.12), (-0.90, -0.62, 1.12)], 0.022, 6)
@@ -512,7 +515,7 @@ def yard_ground(kit, part):
 def lettered_wall(kit, part):
     wide, high, board = LETTERED["width"], LETTERED["height"], 0.6
     count = round(wide / board)
-    outline = [(-0.08, 0.0), (-0.08, -wide)]
+    outline = [(-0.08, -wide * k / 4) for k in range(5)]
     for index in reversed(range(count)):
         depth = 0.0 if index % 2 else 0.03
         outline += [(depth, -(index + 1) * board), (depth, -index * board)]
@@ -531,7 +534,7 @@ def stair_flight(kit, part):
         outline += [(edge + 0.025, level), (edge + 0.025, level - 0.045), (edge, level - 0.055)]
         if index + 1 < count:
             outline.append((edge, levels[index + 1]))
-    outline += [(FLIGHT, -FLIGHT * SLOPE - 0.45), (0.0, -0.45)]
+    outline += [(FLIGHT * k / 5, -FLIGHT * k / 5 * SLOPE - 0.45) for k in range(5, -1, -1)]
     treads = Kit()
     treads.across("step", outline, (0.0, 3.005))
     kit.mesh.include(recoloured(treads.mesh, "step", "rock", (1, 0, 0), 0.9))
@@ -590,7 +593,6 @@ def cutting_wall(kit, part):
             if 0 < i < columns and 0 < j < rows:
                 x, z, depth = x + rng.uniform(-0.2, 0.2), z + rng.uniform(-0.22, 0.22), rng.uniform(0.0, 0.11)
             points.append(turned((x, side * depth, z)))
-    points.append(turned((1.5, side * 0.6, high / 2)))
     faces = []
     for j in range(rows):
         for i in range(columns):
@@ -598,9 +600,9 @@ def cutting_wall(kit, part):
             b, c, d = a + 1, a + columns + 2, a + columns + 1
             faces += [(a, b, c), (a, c, d)] if rng.random() < 0.5 else [(a, b, d), (b, c, d)]
     front = len(faces)
-    edges = {(face[k], face[(k + 1) % 3]) for face in faces for k in range(3)}
-    faces += [(b, a, len(points) - 1) for a, b in sorted(edges) if (b, a) not in edges]
-    bricks = oriented(np.array([[points[index] for index in face] for face in faces]))
+    rim = [points[index] for index in fill.open_rim(faces)]
+    hidden = fill.back(rim, fill.behind(rim, 1, turned((0.0, side * 0.6, 0.0))[1], 4))
+    bricks = oriented(np.array([[points[index] for index in face] for face in faces] + [list(face) for face in hidden]))
     mossy = np.zeros(len(bricks), dtype=bool)
     if "moss" in part:
         mossy[:front] = above_stair(bricks[:front], MOSS["floors"][part["moss"]]).min(axis=1) < MOSS["top"]
@@ -629,16 +631,17 @@ def wall_cables(kit, part):
 
 def facade(kit, part):
     f = FACADE
-    wide, high = f["width"], f["height"]
-    arch = arch_points(f["arch_half"], f["rise"], f["floor"] + f["spring"], f["arch_centre"], 0.0)
-    kit.slice("facade", [(0.0, 0.0), *arch, (wide, 0.0), (wide, high), (0.0, high)], (-0.14, 0.0))
-    outer = arch_points(f["arch_half"] + f["ring"], f["rise"] + f["ring"], f["floor"] + f["spring"], f["arch_centre"], 0.0)
+    wide, high, spring = f["width"], f["height"], f["floor"] + f["spring"]
+    arch = arch_points(f["arch_half"], f["rise"], spring, f["arch_centre"], 0.0)
+    plate = [(0.0, 0.0), *arch, (wide, 0.0), (wide, spring), (wide, 4.1), (wide, high), (0.0, high), (0.0, spring)]
+    kit.slice("facade", plate, (-0.14, 0.0), [(e, 4.1) for e in (1.0, 2.2, 3.4)])
+    outer = arch_points(f["arch_half"] + f["ring"], f["rise"] + f["ring"], spring, f["arch_centre"], 0.0)
     right = min(outer[-1][0], wide - 0.004)
     outer = [(min(e, right), z) for e, z in outer]
     kit.slice("facade", [*arch, *reversed(outer)], (-0.175, -0.14))
     low = f["sill"][0]
     for e in ((0.0, f["post"]), (wide - f["post"], wide)):
-        start = 0.0 if e[0] == 0.0 else f["floor"] + f["spring"] + f["rise"] * 0.62
+        start = 0.0 if e[0] == 0.0 else spring + f["rise"] * 0.62
         kit.span("facade", (-0.23, -0.14), e, (start, f["title"][1]))
     kit.span("facade", (-0.215, -0.14), (f["post"], wide - f["post"]), f["title"])
     kit.span("facade", (-0.205, -0.14), (f["post"], wide - f["post"]), (low, f["sill"][1]))

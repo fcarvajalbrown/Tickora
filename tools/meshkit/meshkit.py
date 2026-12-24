@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+from fill import ROUND_FAN, cap, fill, signed_area
+
 CONTENT_GAMMA = 2.2
 
 PALETTE = {
@@ -123,50 +125,18 @@ def frustum_triangles(radius_bottom, radius_top, height, z0=0.0, sections=8, cap
         j = (i + 1) % sections
         triangles += [(bottom[i], bottom[j], top[j]), (bottom[i], top[j], top[i])]
         anchors += [(0, 0, z0 + height / 2)] * 2
-        if capped:
+        if capped and sections <= ROUND_FAN:
             triangles.append((np.array([0, 0, z0]), bottom[j], bottom[i]))
             anchors.append((0, 0, z0 + height / 2))
             if radius_top > 0:
                 triangles.append((np.array([0, 0, z0 + height]), top[i], top[j]))
                 anchors.append((0, 0, z0 + height / 2))
+    if capped and sections > ROUND_FAN:
+        for ring in (bottom, top)[: 1 + (radius_top > 0)]:
+            faces = cap(ring)
+            triangles += faces
+            anchors += [(0, 0, z0 + height / 2)] * len(faces)
     return orient_away(np.array(triangles), np.array(anchors, dtype=float))
-
-
-def signed_area(points):
-    return 0.5 * sum(points[i][0] * points[(i + 1) % len(points)][1] - points[(i + 1) % len(points)][0] * points[i][1] for i in range(len(points)))
-
-
-def inside_triangle(point, a, b, c):
-    def sign(p, q, r):
-        return (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1])
-
-    d1, d2, d3 = sign(point, a, b), sign(point, b, c), sign(point, c, a)
-    negative = d1 < 0 or d2 < 0 or d3 < 0
-    positive = d1 > 0 or d2 > 0 or d3 > 0
-    return not (negative and positive)
-
-
-def triangulate(points):
-    remaining = list(range(len(points)))
-    result = []
-    guard = 0
-    while len(remaining) > 3 and guard < 10000:
-        guard += 1
-        for k in range(len(remaining)):
-            i0, i1, i2 = remaining[k - 1], remaining[k], remaining[(k + 1) % len(remaining)]
-            a, b, c = points[i0], points[i1], points[i2]
-            if (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) <= 1e-12:
-                continue
-            if any(inside_triangle(points[j], a, b, c) for j in remaining if j not in (i0, i1, i2)):
-                continue
-            result.append((i0, i1, i2))
-            remaining.pop(k)
-            break
-        else:
-            break
-    if len(remaining) == 3:
-        result.append(tuple(remaining))
-    return result
 
 
 def clean_profile(points):
@@ -179,13 +149,14 @@ def clean_profile(points):
     return cleaned
 
 
-def extrude_triangles(profile, length):
+def extrude_triangles(profile, length, inner=()):
     points = clean_profile(profile)
     if signed_area(points) < 0:
         points.reverse()
+    corners = [*points, *(tuple(point) for point in inner)]
     triangles = []
-    for i0, i1, i2 in triangulate(points):
-        a, b, c = points[i0], points[i1], points[i2]
+    for face in fill(points, inner):
+        a, b, c = (corners[index] for index in face)
         triangles.append(((*a, length), (*b, length), (*c, length)))
         triangles.append(((*a, 0.0), (*c, 0.0), (*b, 0.0)))
     for i in range(len(points)):
@@ -231,7 +202,9 @@ def tube_triangles(path, radii, sections=5, capped=True, cap_start=True):
         for i in range(sections):
             j = (i + 1) % sections
             triangles += [(rings[index][i], rings[index][j], rings[index + 1][j]), (rings[index][i], rings[index + 1][j], rings[index + 1][i])]
-    if capped:
+    if capped and sections > ROUND_FAN:
+        triangles += cap(rings[-1]) + (cap(rings[0][::-1]) if cap_start else [])
+    elif capped:
         for i in range(sections):
             j = (i + 1) % sections
             if cap_start:
@@ -259,8 +232,8 @@ class Mesh:
     def frustum(self, material, radius_bottom, radius_top, height, z0=0.0, sections=8, capped=True):
         return self.add(material, frustum_triangles(radius_bottom, radius_top, height, z0, sections, capped))
 
-    def extrude(self, material, profile, length, axis="z", at=(0, 0, 0)):
-        triangles = extrude_triangles(profile, length) @ MAPPINGS[axis].T
+    def extrude(self, material, profile, length, axis="z", at=(0, 0, 0), inner=()):
+        triangles = extrude_triangles(profile, length, inner) @ MAPPINGS[axis].T
         return self.add(material, triangles + np.array(at, dtype=float))
 
     def tube(self, material, path, radii, sections=5, capped=True, cap_start=True):
