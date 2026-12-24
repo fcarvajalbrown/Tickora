@@ -401,6 +401,13 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Words in the toolbar | icons with words, icons alone with the name on hovering as in UE5 | icons alone, but Lit and the steps keep their words | `button` in `crates/tickora-editor/src/icons.rs` |
 | Typeface of the editor | egui's own Ubuntu Light, Inter | Inter Medium, easier to read when small; 417 KB in the program | `TEXT_FONT_BYTES` in `crates/tickora-editor/src/look.rs` |
 | Contrast of buttons that cannot be pressed | 4.5 to 1 as all other text, no limit as the web's rules allow | 4.5 to 1 as well, so they are only a little paler | `faded` in the files of `crates/tickora-editor/themes/` |
+| What the Content Browser shows | every file, only the types the editor knows | meshes, textures, sounds and levels; the others are counted below | `Sort::of_asset` in `crates/tickora-editor/src/content.rs` |
+| Small pictures of textures | drawn on a shape by the renderer, the picture itself made smaller | made smaller by our code, as sharp as it can be. Meshes are drawn by the renderer | `texture` in `crates/tickora-editor/src/small.rs` |
+| Where small pictures are kept | in the project under `work/`, in the user's data folder | in the project, `work/editor/pictures`, as the design says for files of this PC | `KEPT_IN` in `crates/tickora-editor/src/small.rs` |
+| How a dropped mesh stands | its origin on the surface, its box touching the surface | its box touches the surface, so it does not sink into floors or walls. It is not turned towards a wall | `resting` in `crates/tickora-editor/src/placing.rs` |
+| Steps while placing | the grid on all three axes, only along the surface, none | only along the surface, so it stays on it | `on_the_grid` in `crates/tickora-editor/src/placing.rs` |
+| Opening another level with unsaved changes | ask, open at once, throw the changes away | ask. "Open Without Saving" keeps the changes in the editor, because all levels of a project stay in memory | `change_level` in `crates/tickora-editor/src/app.rs` |
+| Undo of a step in another level | show that level, change it unseen, refuse | show that level | `show_what_changed` in `crates/tickora-editor/src/open.rs` |
 | Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
 
 ## Physics after steps 7 to 17

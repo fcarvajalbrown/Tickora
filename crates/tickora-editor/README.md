@@ -1,16 +1,24 @@
 # tickora-editor
 
-The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one; the Content Browser and the Terminal are still empty. `docs/design/editor.md` says what goes into them and in which order.
+The Tickora editor's window: menus, a toolbar and five panels that can be moved, joined, split, pulled out and closed. The 3D view shows the first level of a project, the Outliner lists its objects and Details changes the selected one, and the Content Browser shows its files. The Terminal is still empty. `docs/design/editor.md` says what goes into them and in which order.
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
-- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, and `--unlit` draws the level without lights.
+- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` draws the level without lights and `--folder assets/meshes` opens that folder in the Content Browser.
 
 Hold the right mouse button in the 3D view to fly: the mouse turns, W, A, S and D move, E and Q go up and down, the wheel changes the speed. Without the button the wheel moves forward and back. The view is drawn again only when the level, the camera or its size changed.
 
 The Outliner shows the objects in their folders; Search looks in names, kinds and ids. Its first line is the level itself, with fog, ambient light and exposure. Details is made from the kinds, so a setting that a kind adds appears by itself. Click a number to write a new one, or drag it sideways, slower with Shift. Enter, Tab or a click elsewhere makes the change, Escape drops it. The arrow at the end of a line puts the default back.
 
 Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes one away, Shift adds. W, E and R show the handles that move, turn and size it. Drag one, with Alt to move a copy; Escape drops the drag. The toolbar has the steps of each handle, and whether they follow the axes of the world or of the object. Ctrl+D copies, Delete deletes, End drops to the floor. Objects without a model have an icon; G hides the icons, and what has no icon is not selected by a click.
+
+The Content Browser shows the folders `assets` and `levels`. A double click opens a folder, a click on a name above the files goes back to it, and Search looks for names and types in the folder shown and all below it. Meshes and textures have a small picture, sounds and levels a sign with their type. Files of other types are only counted.
+
+Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. The whole drag is one step; Escape gives it up. A mesh must be listed in `assets/manifest.json`.
+
+A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed.
+
+The small pictures are made by a thread of their own, only for files in sight, and kept in `work/editor/pictures` in the project, which git ignores. One is made again when its mesh, texture or material changes. The folder can be deleted at any time.
 
 The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 

@@ -16,6 +16,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 8 | Done on Windows and the graphics card: Outliner and Details from the kinds, undo, redo, save, and a question before unsaved changes are lost. Not run on Linux or WARP, and never in a real window |
 | 9 | Done on Windows and the graphics card: select in the view, handles, snapping, copy, delete, drop to the floor. Not run on Linux or WARP, and never in a real window |
 | 10 | Done on Windows and the graphics card: three themes in text files, icons from a font, pictures at 1920x1080 and 3840x2160. Which look stays is Felipe's decision. Not run on Linux or WARP, and never in a real window |
+| 11 | Built and pushed, not finished: stopped because less than 6 GB was free on C:. See "Step 11" and "Next step" |
 
 ## Step 1: what is there
 
@@ -164,6 +165,19 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - The workspace tests in release on Windows and the graphics card: 1,093 passed, none failed, 1 ignored. Clippy with `-D warnings` on the workspace and rustfmt are clean.
 - Not run: a real window, so nobody has seen the look on a screen with another scaling; Linux; WARP; debug tests; a GTX 1080. The renderer did not change.
 
+## Step 11: what is there
+
+- `docs/design/editor-content.png` is the cellar with its meshes: `tickora-editor work/cellar --from -420,330,230,-16,-39 --folder assets/meshes --picture FILE`.
+- `src/content.rs` is the list of files, folders, search and tree, without egui. Assets come from `ProjectAssets::files`, read once when the project opens; watching them is step 18. Levels come from the project.
+- `src/browser.rs` is the panel. Only the rows in sight are drawn. While a tile has the keyboard, Delete, Ctrl+D, End and the tool keys do nothing in the level.
+- `src/small.rs` makes the small pictures on one thread of its own, with its own renderer on the shared device, for the files in sight only. The renderer is dropped after 3 s without work. At most 1,000 pictures stay in memory. Files are named by a hash of the path and one of the size and date of the mesh and its textures, with the material values. Raise `DRAWN_AS` when the drawing changes. Textures are made smaller by our code, not by the renderer.
+- `Screenless` waits for the small pictures before each frame, so its pictures are always the same; `do_not_wait_for_small_pictures` switches that off.
+- `src/placing.rs` works out where a carried mesh stands; `LevelView::surface_under` in `tickora-level` gives the surface and the way it faces. The view previews it like a drag of a handle.
+- `OpenProject::show_level` changes the level; undo and redo go to the level that their step changed.
+- `tests/content.rs` has eight tests, the done check among them. All eight, all nine of `tests/look.rs` with the new states, and the rest of `tickora-editor` passed on Windows and the graphics card. The contrast test found the yellow links of the path too faint in Ash and Iron; they have the quiet text colour now.
+- With 5,200 files in one folder and pictures being made: 0.5 ms for the middle frame on the processor, 0.9 ms for the longest, 1.7 ms for the first, in one run with other builds running. It did not measure very large meshes or textures: a small picture holds the lock of the graphics device while it is drawn, so a very large mesh can delay the 3D view.
+- **Not run:** the workspace tests, clippy, the faults put in on purpose, `time_panels`, a real window, Linux, WARP, debug tests, a GTX 1080, and the corrected test `the_nearest_surface_faces_the_eye_and_one_object_can_be_passed_over` in `crates/tickora-level/tests/edges.rs`. Its first version failed because the wall in it stood beside the pixel; the new version has never been compiled.
+
 ## Open
 
 - **For step 13:** the tools know only the engine's kinds. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -189,7 +203,13 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 
 ## Next step
 
-Step 11 of the table in `docs/design/editor.md`, the content browser. Read its row first. Start with a failing test in `crates/tickora-editor/tests/content.rs`: a mesh dragged from the panel `ContentBrowser` into the 3D view makes one new object, in one step. The panel now says "Not built yet" in `src/dock.rs`. `icons::of_kind` in `src/icons.rs` has a sign for each kind of object; signs for files are still to be chosen there. Colours and sizes come from `look::of(ui.ctx())`; a new one goes into `src/look.rs` and all three files in `themes/`, and `every_colour_and_size_of_a_theme_is_used` fails until something draws with it.
+Finish step 11, once at least 6 GB is free on C: (5.9 GB by `df -h` when it stopped; `C:/Projects/Tickora/target/editor/release` holds 6.5 GB, nothing was deleted). With `CARGO_TARGET_DIR=C:/Projects/Tickora/target/editor` and `CARGO_INCREMENTAL=0`, through `tools/build/gnu-env.sh`:
+
+1. `cargo test --release -j 4 -p tickora-level --test edges`, the test that was never compiled.
+2. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings` and `cargo fmt --all --check`.
+3. `cargo test --release -j 4 --workspace --no-fail-fast`.
+4. Faults, one at a time, each should fail a test: `Some(&self.id)` to `None` in `placing.rs` (the mesh climbs on itself), `-reach` to `0.0`, no snapping in `on_the_grid`, `towards_the_eye` to `1.0` in `pick.rs`, no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`.
+5. Mark step 11 as done in the table. Then step 12 of `docs/design/editor.md`.
 
 Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
 

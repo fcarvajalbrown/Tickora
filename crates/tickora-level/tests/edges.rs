@@ -236,27 +236,19 @@ fn settings_that_contradict_each_other_are_left_out_with_a_warning() {
 
 #[test]
 fn the_nearest_surface_faces_the_eye_and_one_object_can_be_passed_over() {
-    let mut near = mesh("near", "wall_a", [300, 100, -100]);
-    near.turn = [0, 90, 0].map(Hundredths::whole);
-    let mut away = mesh("away", "wall_a", [600, 100, -100]);
-    away.turn = [0, 270, 0].map(Hundredths::whole);
-    let view = view(&level([away, near, object("start", "fore", [100, 0, 0])]));
+    let view = view(&level([
+        mesh("near", "crates", [300, 0, -70]),
+        mesh("away", "crates", [600, 0, -70]),
+        object("start", "fore", [100, 0, 0]),
+    ]));
     let middle = [32.0, 32.0];
-    let id = ObjectId::new("mesh-near").unwrap();
     let hits = view.under(middle);
-    let first = hits.iter().find(|hit| hit.id == id).unwrap();
-    let surface = view.surface_under(middle, None).unwrap();
-    assert_eq!((surface.depth, surface.point), (first.depth, first.point));
-    let length: f64 = surface.normal.iter().map(|part| part * part).sum();
-    assert!((length - 1.0).abs() < 1e-9 && surface.normal[0] < -0.9);
-    if let Some(behind) = view.surface_under(middle, Some(&id)) {
-        assert!(behind.depth > 500.0 && behind.normal[0] < 0.0);
+    let near = view.surface_under(middle, None).unwrap();
+    let away = view.surface_under(middle, Some(&hits[1].id)).unwrap();
+    for (surface, hit) in [(near, &hits[1]), (away, &hits[2])] {
+        assert_eq!((surface.depth, surface.point), (hit.depth, hit.point));
+        let length: f64 = surface.normal.iter().map(|part| part * part).sum();
+        assert!((length - 1.0).abs() < 1e-9 && surface.normal[0] < 0.0);
     }
-    let without: Vec<_> = hits
-        .iter()
-        .filter(|hit| hit.id.as_str() == "mesh-away")
-        .collect();
-    let behind = view.surface_under(middle, Some(&id));
-    assert_eq!(behind.is_some(), !without.is_empty());
     assert_eq!(view.surface_under([1.0, 1.0], None), None);
 }
