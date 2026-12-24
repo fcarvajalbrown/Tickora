@@ -2,7 +2,11 @@
 
 Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4. All of Felipe's answers are in `docs/research/engine-1.0-answers.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
 
-Next step: finish `docs/research/five-dollar-game.md` (what a 5 USD horror game on Steam has: length, content, reviews, page), compare it with the mine demo, then ask Felipe through the UI: the size of the El Chiflón game, and whether the lighthouse chapter follows it. Decided: 1.0.0 needs a game worth 5 USD on Steam, El Chiflón counts; first person only, for good.
+Felipe is away playing. He gave full liberty: launch agents and workflows without asking, merge and push to main when checks are green, take the recommended option and log it in `notes/overnight-decisions.md`. The README and brand branch wait for his eyes before main. ADRs, tags, releases, licence, project name and moving the mine to physics wait for him too.
+
+Next step: read the reviews of workflow `wwqflg9li` (finished; dressing and events), audit, fix what is open, merge both, re-record mine goldens on Windows and Linux.
+
+Also decided: start the editor before the ROADMAP order is settled, and draft that order for him to correct. The El Chiflon game is about 2 hours for 5 to 8 USD; the lighthouse is undecided. `docs/research/five-dollar-game.md` is still to be written: Steam's review service redirects to the home page, so playtimes are not measured; `tools/steam_compare` is unfinished for that reason.
 
 ## Then, in order
 
@@ -15,11 +19,12 @@ Next step: finish `docs/research/five-dollar-game.md` (what a 5 USD horror game 
 | What | Where | When it ends |
 | --- | --- | --- |
 | Agent: physics steps 1 to 3 (numbers done) | `work/trees/solver`, `overnight/solver` | Audit diff, rerun tests, merge, then steps 4 to 6 one by one, then 7 to 17 in parallel |
-| Workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
+| Agents: game ideas | `docs/research/chiflon-game-idea.md`, `docs/research/lighthouse-game-idea.md` | Audit, then Felipe decides the open questions |
+| FINISHED, not merged: workflow `wwqflg9li` (wf_6fa6a207-840) | `work/trees/dressing`, `work/trees/events` | Audit, merge, re-record mine goldens on Windows and Linux and look at them, full checks, `tools/build/main-when-green.sh` |
 | Workflow `wpc71r89z` (wf_2ccd8479-05a) | `work/trees/ssao`, `work/trees/package` | Same |
 | Task `bletcnanh`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop before the session ends |
 
-Launching an agent or workflow now asks Felipe for approval: say in chat what and why first.
+Felipe removed the approval prompt for agents and workflows.
 
 ## Queued, decided by Felipe
 
