@@ -694,5 +694,125 @@
     "file": "src/shape/lifecycle.rs",
     "old": "            world.hull_database.release(rc);\n",
     "new": "            let _ = rc;\n"
+  },
+  {
+    "name": "step 13 friction cap squares in 64 bits",
+    "file": "src/contact_solver/clamp.rs",
+    "old": "    size * size\n",
+    "new": "    ((size * size) as i64).unsigned_abs() as u128\n"
+  },
+  {
+    "name": "step 13 rolling cap without its extra step",
+    "file": "src/contact_solver/clamp.rs",
+    "old": " + Real::EPSILON.raw() as u128",
+    "new": ""
+  },
+  {
+    "name": "step 13 friction length rounds once",
+    "file": "src/contact_solver/clamp.rs",
+    "old": "rounded(x) + rounded(y)",
+    "new": "rounded(x + y)"
+  },
+  {
+    "name": "step 13 convex friction scale without the extra step",
+    "file": "src/contact_solver/convex.rs",
+    "old": "friction_scale(new_impulse, max_impulse, Real::EPSILON)",
+    "new": "friction_scale(new_impulse, max_impulse, Real::ZERO)"
+  },
+  {
+    "name": "step 13 mesh friction scale with an extra step",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "friction_scale(new_impulse, max_impulse, Real::ZERO)",
+    "new": "friction_scale(new_impulse, max_impulse, Real::EPSILON)"
+  },
+  {
+    "name": "step 13 mesh rolling scale with an extra step",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "rolling_scale(new_impulse, max_impulse, Real::ZERO)",
+    "new": "rolling_scale(new_impulse, max_impulse, Real::EPSILON)"
+  },
+  {
+    "name": "step 13 the push counts toward the total",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "            if !use_bias {\n                cp.total_normal_impulse += new_impulse;\n            }\n",
+    "new": "            cp.total_normal_impulse += new_impulse;\n"
+  },
+  {
+    "name": "step 13 the convex push counts toward the total",
+    "file": "src/contact_solver/convex.rs",
+    "old": "        if !use_bias {\n            cp.total_normal_impulse += new_impulse;\n        }\n",
+    "new": "        cp.total_normal_impulse += new_impulse;\n"
+  },
+  {
+    "name": "step 13 restitution uses the inertia from before the step",
+    "file": "src/contact_solver/motion.rs",
+    "old": "mul_quat(turn, self.rotation)",
+    "new": "{\n            let _ = mul_quat(turn, self.rotation);\n            self.rotation\n        }"
+  },
+  {
+    "name": "step 13 overflow contacts take the convex path",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "\n        && contact.color_index != OVERFLOW_INDEX;",
+    "new": "\n        && contact.color_index != -OVERFLOW_INDEX;"
+  },
+  {
+    "name": "step 13 friction weight times the inverse distance",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "s / speculative_distance()",
+    "new": "s * (fix!(1.0) / speculative_distance())"
+  },
+  {
+    "name": "step 13 separations are kept after a move",
+    "file": "src/contact_solver/convex.rs",
+    "old": "!use_bias || !rows.separations_known",
+    "new": "!rows.separations_known"
+  },
+  {
+    "name": "step 13 the group does not share rolling",
+    "file": "src/contact_solver/convex.rs",
+    "old": "const CONTACTS_PER_GROUP: usize = 4;",
+    "new": "const CONTACTS_PER_GROUP: usize = 1;"
+  },
+  {
+    "name": "step 13 full inverse inertia in the convex path",
+    "file": "src/contact_solver/convex.rs",
+    "old": "body_b.inv_inertia = mirror_inverse(body_b.inv_inertia);",
+    "new": "let _ = mirror_inverse(body_b.inv_inertia);"
+  },
+  {
+    "name": "step 13 speed is stored without hit events",
+    "file": "src/contact_solver/store.rs",
+    "old": "mp.normal_velocity = if reports_hits {",
+    "new": "mp.normal_velocity = if true || reports_hits {"
+  },
+  {
+    "name": "step 13 a speculative point flags a hit",
+    "file": "src/contact_solver/store.rs",
+    "old": "mp.normal_velocity < neg_hit_threshold && mp.total_normal_impulse > fix!(0.0)",
+    "new": "mp.normal_velocity < neg_hit_threshold"
+  },
+  {
+    "name": "step 13 restitution adds more than the cap",
+    "file": "src/contact_solver/convex.rs",
+    "old": "            impulse = impulse.min(approach_impulse + allowance.max(fix!(0.0)));\n",
+    "new": "            let _ = allowance;\n"
+  },
+  {
+    "name": "step 13 mesh restitution adds more than the cap",
+    "file": "src/contact_solver/mesh.rs",
+    "old": "                impulse = impulse.min(approach_impulse + allowance.max(fix!(0.0)));\n",
+    "new": "                let _ = allowance;\n"
+  },
+  {
+    "name": "step 13 convex friction mass rounds twice",
+    "file": "src/contact_solver/convex.rs",
+    "old": "        real_from_dot_raw(a.raw() as i128 * v.x.raw() as i128 + b.raw() as i128 * v.y.raw() as i128)\n",
+    "new": "        a * v.x + b * v.y\n"
+  },
+  {
+    "name": "step 13 convex static softness needs two still bodies",
+    "file": "src/contact_solver/prepare.rs",
+    "old": "body_a.index == NULL_INDEX || body_b.index == NULL_INDEX",
+    "new": "body_a.index == NULL_INDEX && body_b.index == NULL_INDEX"
   }
 ]
