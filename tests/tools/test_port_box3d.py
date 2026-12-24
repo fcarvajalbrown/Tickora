@@ -88,6 +88,14 @@ class ConfigurationTest(unittest.TestCase):
         source = 'fn a() {\n    #[cfg(feature = "double-precision")]\n    {\n        use b::c;\n    }\n    #[cfg(not(feature = "double-precision"))]\n    {\n        d()\n    }\n}\n'
         self.assertEqual(" ".join(convert(source).split()), "fn a() { { d() } }")
 
+    def test_recording_calls_go_and_the_code_around_them_stays(self):
+        source = (
+            "fn a(w: &mut World) {\n    crate::recording::with_recording(w, |rec| {\n        rec.write(1);\n    });\n    b(w);\n"
+            "    if c {\n        crate::recording::capture::rec(w, |rec, id| rec.write(id));\n        d(w);\n    }\n"
+            "    let kept = crate::recording::other(w);\n}\n"
+        )
+        self.assertEqual(" ".join(convert(source).split()), "fn a(w: &mut World) { b(w); if c { d(w); } let kept = crate::recording::other(w); }")
+
 
 def frozen_source():
     for folder in (ROOT, *ROOT.parents):

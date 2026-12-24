@@ -191,6 +191,34 @@ def apply_configuration(tokens):
     return output
 
 
+def drop_recording(tokens):
+    output = []
+    index = 0
+    while index < len(tokens):
+        if tokens[index] == ("ident", "crate"):
+            before = previous_solid(output, len(output) - 1)
+            path = render(tokens[index:index + 7])
+            starts_statement = before >= 0 and output[before][1] in ("{", "}", ";")
+            if starts_statement and re.match(r"crate::recording::(with_recording|capture::rec)\b", path):
+                while output and output[-1][0] == "space":
+                    output.pop()
+                index = item_end_at_semicolon(tokens, index)
+                continue
+        output.append(tokens[index])
+        index += 1
+    return output
+
+
+def item_end_at_semicolon(tokens, index):
+    while index < len(tokens):
+        if tokens[index][1] in OPENERS and tokens[index][0] == "punct":
+            index = closing_index(tokens, index)
+        elif tokens[index] == ("punct", ";"):
+            return index + 1
+        index += 1
+    raise PortError("statement has no end")
+
+
 def is_comment_or_space(token):
     return token[0] == "space" or is_comment(token)
 
@@ -305,7 +333,7 @@ def add_import(text):
 
 def convert_source(text):
     warnings = []
-    tokens = apply_configuration(tokenize(DOUBLE_PRECISION_TEST.sub("false", text)))
+    tokens = drop_recording(apply_configuration(tokenize(DOUBLE_PRECISION_TEST.sub("false", text))))
     tokens = convert_numbers(tokens, warnings)
     converted = add_import(strip_comments(FLOOR_CAST.sub(".floor_to_int()", render(tokens))))
     if any(is_comment(token) for token in tokenize(converted)):
