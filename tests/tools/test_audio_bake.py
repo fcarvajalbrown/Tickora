@@ -72,6 +72,19 @@ class AudioBakeTest(unittest.TestCase):
             self.assertEqual(row["sha256"], hashlib.sha256((root / "out" / "hit_01.wav").read_bytes()).hexdigest())
             self.assertEqual(row["source"], {"manifest": "freesound.json", "id": "1", "sha256": digest})
 
+    def test_a_loop_stored_at_a_lower_rate_still_meets_itself(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            soundfile.write(str(root / "fs_1.wav"), np.cos(2 * np.pi * 5 * np.arange(48000) / 48000) * 0.2, 48000, subtype="PCM_24")
+            digest = hashlib.sha256((root / "fs_1.wav").read_bytes()).hexdigest()
+            (root / "freesound.json").write_text(json.dumps([{"id": "1", "file": "fs_1.wav", "sha256": digest}]), encoding="utf-8")
+            sound = {"source": {"manifest": "freesound.json", "id": "1", "folder": "."}, "sample_rate": 12000, "fade_in_s": 0.0, "fade_out_s": 0.0}
+            row = bake.bake("bed", sound, SPEC, PeakMeter(), root, root / "out")
+            audio, rate = soundfile.read(str(root / "out" / "bed.wav"))
+            self.assertEqual((rate, len(audio), row["sample_rate"], row["seconds"]), (12000, 12000, 12000, 1.0))
+            self.assertLess(abs(audio[0] - audio[-1]), 2 * np.max(np.abs(np.diff(audio[10:-10]))))
+            self.assertAlmostEqual(bake.peak_dbfs(audio), -18.0, places=1)
+
     def test_a_changed_manifest_source_is_refused(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
