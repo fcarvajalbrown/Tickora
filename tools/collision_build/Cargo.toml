@@ -1,0 +1,21 @@
+[package]
+name = "tickora-collision"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license = "GPL-3.0-only OR LicenseRef-Tickora-Small-Studio"
+rust-version.workspace = true
+
+[[bin]]
+name = "tickora-collision"
+path = "src/main.rs"
+
+[dependencies]
+tickora-assets = { version = "0.7.0", path = "../../crates/tickora-assets" }
+tickora-core = { version = "0.7.0", path = "../../crates/tickora-core" }
+tickora-physics = { version = "0.7.0", path = "../../crates/tickora-physics" }
+tickora-project = { version = "0.7.0", path = "../../crates/tickora-project" }
+tickora-render = { version = "0.7.0", path = "../../crates/tickora-render" }
+
+[lints]
+workspace = true

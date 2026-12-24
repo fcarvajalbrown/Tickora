@@ -3342,6 +3342,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-collision"
+version = "0.7.0"
+dependencies = [
+ "tickora-assets",
+ "tickora-core",
+ "tickora-physics",
+ "tickora-project",
+ "tickora-render",
+]
+
+[[package]]
 name = "tickora-core"
 version = "0.7.0"
 

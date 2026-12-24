@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/coal-mine", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-physics", "crates/tickora-play", "crates/tickora-project", "crates/tickora-render", "crates/tickora-solver"]
+members = ["crates/coal-mine", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-physics", "crates/tickora-play", "crates/tickora-project", "crates/tickora-render", "crates/tickora-solver", "tools/collision_build"]
 
 [workspace.package]
 version = "0.7.0"
