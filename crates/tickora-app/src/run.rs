@@ -154,10 +154,7 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
         .unwrap_or_default();
     let seed = options.seed.unwrap_or(clock.as_nanos() as u64);
     let folder = options.data.clone().unwrap_or_default();
-    let path = options
-        .record
-        .clone()
-        .unwrap_or_else(|| session::new_path(&folder.join(G::SESSIONS), clock.as_secs()));
+    let path = recorded_to(&options, &folder.join(G::SESSIONS), clock.as_secs());
     let event_loop = EventLoop::new().map_err(report::no_desktop)?;
     let mut app = window::App::<G>::new(options, seed, path, leash)?;
     let ran = event_loop.run_app(&mut app);
@@ -165,6 +162,11 @@ fn play<G: Game>(options: Options) -> Result<(), String> {
     drop(app);
     ran.map_err(|e| format!("the window system failed: {e}"))?;
     error.map_or(Ok(()), Err)
+}
+
+fn recorded_to(options: &Options, sessions: &Path, unix_seconds: u64) -> PathBuf {
+    let chosen = options.record.clone();
+    chosen.unwrap_or_else(|| session::new_path(sessions, unix_seconds))
 }
 
 fn play_unseen<G: Game>(options: &Options, ticks: u64, leash: &Leash) -> Result<Summary, String> {
@@ -255,6 +257,15 @@ mod tests {
         let (code, text) = replay::<Toy>(&path, None).unwrap();
         assert_eq!(code, DONE, "{text}");
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_session_goes_where_it_is_told_to_or_among_the_others() {
+        let sessions = Path::new("no such folder");
+        let mut options = Options::default();
+        assert_eq!(recorded_to(&options, sessions, 5), sessions.join("5.tkil"));
+        options.record = Some(PathBuf::from("a/b.tkil"));
+        assert_eq!(recorded_to(&options, sessions, 5), Path::new("a/b.tkil"));
     }
 
     #[test]

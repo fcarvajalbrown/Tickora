@@ -5,7 +5,7 @@ mod common;
 mod walker;
 
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
@@ -322,6 +322,31 @@ fn closing_the_editor_ends_the_game_and_keeps_what_was_played() {
     drop(folder);
 }
 
+fn a_stuck_game_ends_by_itself_when_its_editor_is_gone() {
+    let mut desk = Desk::new("apart-orphan", TICKS);
+    desk.move_the_start(STUCK, 0);
+    let played = desk.start();
+    let mut orphan = Command::new(std::env::current_exe().unwrap())
+        .args([AS_THE_GAME, "--headless", "--ticks", "5", "--start", "main"])
+        .args(["--until-input-ends", "--project"])
+        .arg(&played)
+        .stdin(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(orphan.try_wait().unwrap().is_none());
+    drop(orphan.stdin.take());
+    let last = Instant::now() + PATIENCE / 2;
+    while orphan.try_wait().unwrap().is_none() {
+        if Instant::now() > last {
+            orphan.kill().unwrap();
+            panic!("the game outlives its editor");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 fn a_program_that_is_not_there_is_an_error_in_words() {
     let desk = Desk::new("apart-missing", TICKS);
     let game = LinkedGame::new::<Walker>(desk.folder.path());
@@ -338,7 +363,7 @@ macro_rules! checks {
     ($($name:ident),+ $(,)?) => { [$((stringify!($name), $name as fn())),+] };
 }
 
-const CHECKS: [Check; 8] = checks![
+const CHECKS: [Check; 9] = checks![
     the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
     keys_pressed_in_the_view_give_the_same_hash_in_the_second_process,
     the_button_and_the_keys_play_apart_and_stop_ends_it,
@@ -346,6 +371,7 @@ const CHECKS: [Check; 8] = checks![
     a_game_that_breaks_says_why_and_the_editor_lives,
     a_game_that_never_returns_from_a_tick_is_ended_by_force,
     closing_the_editor_ends_the_game_and_keeps_what_was_played,
+    a_stuck_game_ends_by_itself_when_its_editor_is_gone,
     a_program_that_is_not_there_is_an_error_in_words,
 ];
 
