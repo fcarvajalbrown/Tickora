@@ -22,6 +22,7 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Two agents in the role of a publisher play both demos by hand | `work/audits/greenlight.md`, `work/audits/craft.md` | Read both, fix the demos, then Felipe picks |
 | Workflow `tickora-editor-steps-10-15`: look, content browser, games without a window, two first levels, Play; review, fix. Steps 1 to 9 and Rust 1.96 are audited and merged into `overnight/merge` (93b0ba6), not on `main` yet | `work/trees/editor`, `work/trees/editor-app` | Audit, look at the pictures, merge, then steps 16 to 18 |
 | Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
+| Workflow `tickora-engine-trial`: three harsh auditors and a judge on the engine itself | `work/audits/engine-verdict.md` | Audit the verdict, tell Felipe, put the work list into ROADMAP |
 
 ## Then
 
@@ -33,7 +34,5 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 ## For Felipe in the morning
 
 - Which demo becomes the game.
-- The look of the editor, from the pictures of step 10.
 - The Small Studio Licence, and the price of the paid one.
-- The four questions in `docs/research/bot-playtests.md`.
 - Review the README, upload the social preview picture on GitHub by hand, find someone with a GTX 1080, tags and releases.
