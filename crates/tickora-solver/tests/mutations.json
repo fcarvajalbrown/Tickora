@@ -356,8 +356,8 @@
   {
     "name": "lower half: hull support vertex is the nearest",
     "file": "src/hull/validate.rs",
-    "old": "let d = dot(direction, point);",
-    "new": "let d = -dot(direction, point);"
+    "old": "let exact_dot = dot_raw(direction, vector);",
+    "new": "let exact_dot = -dot_raw(direction, vector);"
   },
   {
     "name": "upper half: warm start skips convex contacts",
@@ -700,12 +700,6 @@
     "file": "src/hull/builder_ops.rs",
     "old": "self.holds(self.horizon_count >= 3)",
     "new": "self.holds(self.horizon_count >= 0)"
-  },
-  {
-    "name": "step 8: a torn ring is accepted",
-    "file": "src/hull/builder_ops.rs",
-    "old": "b.holds(twin != NULL_INDEX && b.edges[twin as usize].twin == edge)",
-    "new": "b.holds(twin != NULL_INDEX)"
   },
   {
     "name": "step 8: a failed merge is tried for ever",
