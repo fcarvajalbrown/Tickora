@@ -556,5 +556,155 @@
     "file": "src/joint/motor.rs",
     "old": "impulse_over_cap3(joint.linear_velocity_impulse, max_impulse)",
     "new": "crate::math_functions::length_squared(joint.linear_velocity_impulse) > max_impulse.wrapping_mul(max_impulse)"
+  },
+  {
+    "name": "step 9: empty node bounds collapse to zero",
+    "file": "src/dynamic_tree/mod.rs",
+    "old": "                x: -Real::MAX,",
+    "new": "                x: Real::MAX,"
+  },
+  {
+    "name": "step 9: a full query reads the empty node",
+    "file": "src/dynamic_tree/query.rs",
+    "old": "                if node.is_empty() {",
+    "new": "                if false {"
+  },
+  {
+    "name": "step 9: sibling cost forgets the grown ancestors",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "            inherited_cost += direct_cost - area_base;",
+    "new": "            inherited_cost += fix!(0.0);"
+  },
+  {
+    "name": "step 9: equal costs descend without the distance",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "            if lower_cost1 == lower_cost2 && !leaf1 {",
+    "new": "            if false {"
+  },
+  {
+    "name": "step 9: rotation picks the wrong grandchild",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "                best_up = i_f;",
+    "new": "                best_up = i_g;"
+  },
+  {
+    "name": "step 9: a moved proxy rotates the tree",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "        let should_rotate = false;",
+    "new": "        let should_rotate = true;"
+  },
+  {
+    "name": "step 9: an enlarged proxy leaves the root unmarked",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "            node.flag_index |= MOVED_NODE;\n            index = self.parents[index as usize];\n        }\n    }\n\n    pub fn set_category_bits",
+    "new": "            index = self.parents[index as usize];\n        }\n    }\n\n    pub fn set_category_bits"
+  },
+  {
+    "name": "step 9: the order flag survives a swap",
+    "file": "src/dynamic_tree/insert.rs",
+    "old": "        if !is_node_ordered(&self.nodes, i_down) || !is_node_ordered(&self.nodes, i_up) {",
+    "new": "        if false {"
+  },
+  {
+    "name": "step 9: a full rebuild drops the marks",
+    "file": "src/dynamic_tree/rebuild.rs",
+    "old": "                if !full_build {\n                    node.flag_index &= !MOVED_NODE;\n                }\n                self.leaf_indices[leaf_count]",
+    "new": "                node.flag_index &= !MOVED_NODE;\n                self.leaf_indices[leaf_count]"
+  },
+  {
+    "name": "step 9: the split takes boxes on the middle to the left",
+    "file": "src/dynamic_tree/rebuild.rs",
+    "old": "centers[i2 - 1].x >= pivot",
+    "new": "centers[i2 - 1].x > pivot"
+  },
+  {
+    "name": "step 9: the split ignores the longest axis",
+    "file": "src/dynamic_tree/rebuild.rs",
+    "old": "    if d.x >= d.y && d.x >= d.z {",
+    "new": "    if d.x >= d.y {"
+  },
+  {
+    "name": "step 9: a box cast ignores the size of the box",
+    "file": "src/dynamic_tree/cast.rs",
+    "old": "let lower = sub(node_aabb.lower_bound, extension);",
+    "new": "let lower = node_aabb.lower_bound;"
+  },
+  {
+    "name": "step 9: the closest query visits the far child first",
+    "file": "src/dynamic_tree/query.rs",
+    "old": "            if item2.distance_to_node_sqr < item1.distance_to_node_sqr {",
+    "new": "            if item1.distance_to_node_sqr < item2.distance_to_node_sqr {"
+  },
+  {
+    "name": "step 9: the refit skips the second sibling",
+    "file": "src/dynamic_tree/moved.rs",
+    "old": "            if refit2 {",
+    "new": "            if false {"
+  },
+  {
+    "name": "step 9: a loaded tree scales the empty node",
+    "file": "src/dynamic_tree/serialize.rs",
+    "old": "            if node.is_empty() {",
+    "new": "            if false {"
+  },
+  {
+    "name": "step 9: saved spare nodes",
+    "file": "src/dynamic_tree/serialize.rs",
+    "old": "        write_tree_header(&mut buf, self, self.node_end);",
+    "new": "        write_tree_header(&mut buf, self, self.node_capacity());"
+  },
+  {
+    "name": "step 9: byte count takes the size of the Rust struct",
+    "file": "src/dynamic_tree/validate.rs",
+    "old": "        let mut size = DYNAMIC_TREE_SIZE;",
+    "new": "        let mut size = core::mem::size_of::<DynamicTree>();"
+  },
+  {
+    "name": "step 9: new contacts keep the order of the search",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "    pair_keys.sort_unstable();\n",
+    "new": ""
+  },
+  {
+    "name": "step 9: the batch forgets which pairs exist",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "        if !bp.pair_set.contains_hashed_key(keys[i], hashes[i]) {",
+    "new": "        if keys[i] != 0 {"
+  },
+  {
+    "name": "step 9: a moved proxy skips unmarked neighbours",
+    "file": "src/broad_phase/pairs.rs",
+    "old": "((node.flag_index | proxy_mark) & MOVED_NODE)",
+    "new": "(node.flag_index & MOVED_NODE)"
+  },
+  {
+    "name": "step 9: static proxies are always marked",
+    "file": "src/broad_phase/mod.rs",
+    "old": "        let mark = proxy_type_ != BodyType::Static || force_pair_creation;",
+    "new": "        let mark = true;"
+  },
+  {
+    "name": "step 9: the perimeter rounds once",
+    "file": "src/aabb.rs",
+    "old": "    fix!(2.0) * (wx * wz + wy * wx + wz * wy)",
+    "new": "    fix!(2.0) * crate::math_functions::dot(Vec3::new(wx, wy, wz), Vec3::new(wz, wx, wy))"
+  },
+  {
+    "name": "step 9: removal leaves a gap in the set",
+    "file": "src/table.rs",
+    "old": "                if i < k && k <= j {",
+    "new": "                if k <= j {"
+  },
+  {
+    "name": "step 9: removal leaves a gap at the end of the set",
+    "file": "src/table.rs",
+    "old": "            } else if i < k || k <= j {",
+    "new": "            } else if i < k {"
+  },
+  {
+    "name": "step 9: the set grows one key late",
+    "file": "src/table.rs",
+    "old": "        if 2 * self.count >= self.cap() {",
+    "new": "        if 2 * self.count > self.cap() {"
   }
 ]
