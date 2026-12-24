@@ -1,0 +1,324 @@
+{
+ "materials": {
+  "rock": {
+   "specular": 0.03,
+   "specular_power": 0.4
+  },
+  "slate": {
+   "specular": 0.11,
+   "specular_power": 0.55
+  },
+  "timber": {
+   "specular": 0.015,
+   "specular_power": 0.3
+  }
+ },
+ "meshes": {
+  "between": {
+   "collision": "none",
+   "files": [
+    "meshes/between.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "between",
+   "piece": "between",
+   "triangles": 72
+  },
+  "crate": {
+   "collision": "none",
+   "files": [
+    "meshes/crate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "crate",
+   "piece": "crate",
+   "triangles": 12
+  },
+  "crawlway": {
+   "collision": "none",
+   "files": [
+    "meshes/crawlway.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "crawlway",
+   "piece": "crawlway",
+   "triangles": 36
+  },
+  "den_ceiling": {
+   "collision": "none",
+   "files": [
+    "meshes/den_ceiling.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "den_ceiling",
+   "piece": "den_ceiling",
+   "triangles": 12
+  },
+  "den_east": {
+   "collision": "none",
+   "files": [
+    "meshes/den_east.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "den_east",
+   "piece": "den_east",
+   "triangles": 12
+  },
+  "den_floor": {
+   "collision": "none",
+   "files": [
+    "meshes/den_floor.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "den_floor",
+   "piece": "den_floor",
+   "triangles": 12
+  },
+  "den_north": {
+   "collision": "none",
+   "files": [
+    "meshes/den_north.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "den_north",
+   "piece": "den_north",
+   "triangles": 12
+  },
+  "den_south": {
+   "collision": "none",
+   "files": [
+    "meshes/den_south.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "den_south",
+   "piece": "den_south",
+   "triangles": 12
+  },
+  "hall_ceiling": {
+   "collision": "none",
+   "files": [
+    "meshes/hall_ceiling.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "hall_ceiling",
+   "piece": "hall_ceiling",
+   "triangles": 16
+  },
+  "hall_east": {
+   "collision": "none",
+   "files": [
+    "meshes/hall_east.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "hall_east",
+   "piece": "hall_east",
+   "triangles": 12
+  },
+  "hall_floor": {
+   "collision": "none",
+   "files": [
+    "meshes/hall_floor.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "hall_floor",
+   "piece": "hall_floor",
+   "triangles": 16
+  },
+  "hall_north": {
+   "collision": "none",
+   "files": [
+    "meshes/hall_north.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "hall_north",
+   "piece": "hall_north",
+   "triangles": 12
+  },
+  "hall_south": {
+   "collision": "none",
+   "files": [
+    "meshes/hall_south.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "hall_south",
+   "piece": "hall_south",
+   "triangles": 12
+  },
+  "hall_west": {
+   "collision": "none",
+   "files": [
+    "meshes/hall_west.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "rock"
+   ],
+   "name": "hall_west",
+   "piece": "hall_west",
+   "triangles": 12
+  },
+  "ledge": {
+   "collision": "none",
+   "files": [
+    "meshes/ledge.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "ledge",
+   "piece": "ledge",
+   "triangles": 12
+  },
+  "low_crate": {
+   "collision": "none",
+   "files": [
+    "meshes/low_crate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "low_crate",
+   "piece": "low_crate",
+   "triangles": 12
+  },
+  "post": {
+   "collision": "none",
+   "files": [
+    "meshes/post.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "post",
+   "piece": "post",
+   "triangles": 12
+  },
+  "ramp": {
+   "collision": "none",
+   "files": [
+    "meshes/ramp.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "ramp",
+   "piece": "ramp",
+   "triangles": 8
+  },
+  "stair": {
+   "collision": "none",
+   "files": [
+    "meshes/stair.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate"
+   ],
+   "name": "stair",
+   "piece": "stair",
+   "triangles": 44
+  }
+ },
+ "pieces": {
+  "between": [
+   "between"
+  ],
+  "crate": [
+   "crate"
+  ],
+  "crawlway": [
+   "crawlway"
+  ],
+  "den_ceiling": [
+   "den_ceiling"
+  ],
+  "den_east": [
+   "den_east"
+  ],
+  "den_floor": [
+   "den_floor"
+  ],
+  "den_north": [
+   "den_north"
+  ],
+  "den_south": [
+   "den_south"
+  ],
+  "hall_ceiling": [
+   "hall_ceiling"
+  ],
+  "hall_east": [
+   "hall_east"
+  ],
+  "hall_floor": [
+   "hall_floor"
+  ],
+  "hall_north": [
+   "hall_north"
+  ],
+  "hall_south": [
+   "hall_south"
+  ],
+  "hall_west": [
+   "hall_west"
+  ],
+  "ledge": [
+   "ledge"
+  ],
+  "low_crate": [
+   "low_crate"
+  ],
+  "post": [
+   "post"
+  ],
+  "ramp": [
+   "ramp"
+  ],
+  "stair": [
+   "stair"
+  ]
+ }
+}

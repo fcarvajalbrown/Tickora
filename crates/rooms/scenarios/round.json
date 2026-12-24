@@ -1,0 +1,40 @@
+{
+  "name": "climb the stair, drop from the ledge and crawl back",
+  "host": "rooms",
+  "seed": 1,
+  "inputs": [
+    {"at": 0, "inputs": [{"pitch": 0, "type": "look", "yaw": 320}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 81, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 101, "inputs": [{"pitch": 0, "type": "look", "yaw": -2665}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 167, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 187, "inputs": [{"pitch": 0, "type": "look", "yaw": -721}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 269, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 319, "inputs": [{"pitch": 0, "type": "look", "yaw": -5718}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 367, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 387, "inputs": [{"pitch": 0, "type": "look", "yaw": -5048}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 418, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 438, "inputs": [{"on": true, "type": "crouch"}]},
+    {"at": 458, "inputs": [{"pitch": 0, "type": "look", "yaw": -8176}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 545, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 565, "inputs": [{"on": false, "type": "crouch"}]},
+    {"at": 595, "inputs": [{"pitch": 0, "type": "look", "yaw": 90}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 689, "inputs": [{"forward": 0, "right": 0, "type": "move"}]}
+  ],
+  "run_to": 709,
+  "expect": [
+    {"at": 187, "entity": {"index": 0, "generation": 0}, "field": "character.floor_height", "value": {"approx": 150, "tol": 0.2}},
+    {"at": 187, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": true}},
+    {"at": 230, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": true}},
+    {"at": 265, "entity": {"index": 0, "generation": 0}, "field": "character.on_ground", "value": {"eq": false}},
+    {"at": 319, "entity": {"index": 0, "generation": 0}, "field": "location.z", "value": {"approx": 0, "tol": 0.2}},
+    {"at": 458, "entity": {"index": 0, "generation": 0}, "field": "character.crouching", "value": {"eq": true}},
+    {"at": 594, "entity": {"index": 0, "generation": 0}, "field": "player.wants_to_crouch", "value": {"eq": false}},
+    {"at": 594, "entity": {"index": 0, "generation": 0}, "field": "character.crouching", "value": {"eq": true}},
+    {"at": 709, "entity": {"index": 0, "generation": 0}, "field": "character.crouching", "value": {"eq": false}},
+    {"at": 709, "entity": {"index": 0, "generation": 0}, "field": "location.x", "value": {"approx": 695, "tol": 2}},
+    {"at": 709, "audio": [0, 709], "sound": "step_walk", "starts": {"min": 10}},
+    {"at": 709, "audio": [0, 709], "sound": "step_run", "starts": {"eq": 1}},
+    {"at": 709, "state_hash": "1532727208425741941"},
+    {"at": 709, "replay_hash": "12091153676350065098"}
+  ]
+}

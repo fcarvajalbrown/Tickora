@@ -1,0 +1,33 @@
+{
+  "name": "look at the rooms",
+  "host": "rooms",
+  "seed": 1,
+  "inputs": [
+    {"at": 0, "inputs": [{"pitch": 0, "type": "look", "yaw": 320}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 81, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 101, "inputs": [{"pitch": 0, "type": "look", "yaw": -2665}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 167, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 187, "inputs": [{"pitch": 0, "type": "look", "yaw": -721}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 269, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 319, "inputs": [{"pitch": 0, "type": "look", "yaw": -5718}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 367, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 387, "inputs": [{"pitch": 0, "type": "look", "yaw": -5048}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 418, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 438, "inputs": [{"on": true, "type": "crouch"}]},
+    {"at": 458, "inputs": [{"pitch": 0, "type": "look", "yaw": -8176}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 545, "inputs": [{"forward": 0, "right": 0, "type": "move"}]},
+    {"at": 565, "inputs": [{"on": false, "type": "crouch"}]},
+    {"at": 595, "inputs": [{"pitch": 0, "type": "look", "yaw": 90}, {"forward": 1, "right": 0, "type": "move"}]},
+    {"at": 689, "inputs": [{"forward": 0, "right": 0, "type": "move"}]}
+  ],
+  "run_to": 709,
+  "expect": [
+    {"at": 0, "screenshot": "../../../work/rooms/start", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 101, "screenshot": "../../../work/rooms/stair", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 187, "screenshot": "../../../work/rooms/ledge", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 319, "screenshot": "../../../work/rooms/den", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 440, "screenshot": "../../../work/rooms/mouth", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 510, "screenshot": "../../../work/rooms/crawl", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 0, "screenshot": "../../../work/rooms/above", "width": 960, "height": 540, "viewport": "perspective", "location": [110, 300, 340], "rotation": [-24, -4, 0], "tolerance": "low"}
+  ]
+}

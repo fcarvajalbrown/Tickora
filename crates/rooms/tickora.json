@@ -1,0 +1,5 @@
+{
+  "format": "tickora-project 0",
+  "name": "Rooms",
+  "first_level": "levels/rooms.level.json"
+}

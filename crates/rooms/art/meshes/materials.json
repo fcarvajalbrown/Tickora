@@ -1,0 +1,14 @@
+{
+ "rock": {
+  "specular": 0.03,
+  "specular_power": 0.4
+ },
+ "slate": {
+  "specular": 0.11,
+  "specular_power": 0.55
+ },
+ "timber": {
+  "specular": 0.015,
+  "specular_power": 0.3
+ }
+}
