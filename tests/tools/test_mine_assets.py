@@ -105,7 +105,7 @@ class MineAssetsTest(unittest.TestCase):
             path = AUDIO / row["file"]
             self.assertEqual(digest(path), row["sha256"], name)
             info = soundfile.info(str(path))
-            self.assertEqual((info.samplerate, info.channels, info.subtype), (48000, 1, "PCM_16"), name)
+            self.assertEqual((info.samplerate, info.channels, info.subtype), (row.get("sample_rate", spec["sample_rate"]), 1, "PCM_16"), name)
             self.assertLess(row["peak_dbfs"], 0.0, name)
 
     def test_every_recorded_source_is_cc0_and_pinned(self):

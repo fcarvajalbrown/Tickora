@@ -10,7 +10,8 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mcp::{demo, lighting};
 use tickora_mine::creature::{self, Body};
-use tickora_mine::{Command, Grid, Mine, look, objects, sounds};
+use tickora_mine::power::HOIST_TUNING;
+use tickora_mine::{Command, Grid, Mine, Tile, look, objects, sounds};
 use tickora_render::{Image, Mesh, Primitive, Scene3};
 
 const FADED_TEXTURES: [&str; 4] = ["gravel", "timber", "water", "wet"];
@@ -18,7 +19,7 @@ const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
 const SLOPED_COPY: &str = "_mouth";
-const REDRESSED: [&str; 3] = ["dress_", "gallery_", "vault_"];
+const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
 const LETTERED: &str = "dress_plaque";
 const DRAPED: &str = "dress_sacking";
@@ -61,7 +62,9 @@ fn the_arena_folders_give_what_the_arena_embeds() {
     for name in [demo::SPAWN_SOUND, demo::HIT_SOUND] {
         let bank = demo::sound_bank();
         let source = &bank.get(bank.id(name).unwrap()).unwrap().source;
-        assert_eq!(sounds.recordings(name).unwrap(), takes(source), "{name}");
+        let recorded = sounds.recordings(name).unwrap();
+        let samples: Vec<Arc<[i32]>> = recorded.into_iter().map(|take| take.samples).collect();
+        assert_eq!(samples, takes(source), "{name}");
     }
 }
 
@@ -81,6 +84,9 @@ fn the_mine_folder_gives_every_sound_the_mine_embeds() {
         let recording = match name {
             sounds::WINCH_LOOP => sounds::GENERATOR_LOOP,
             sounds::WIND_RATCHET => sounds::LAMP_CLICK,
+            sounds::ROOF_GROAN => sounds::CREAK,
+            sounds::SHIFT_BELL => sounds::BELL,
+            sounds::ENTRANCE_CRACK => sounds::ROOF_CRACK,
             own => own,
         };
         let embedded = &bank.get(bank.id(name).unwrap()).unwrap().source;
@@ -104,6 +110,19 @@ fn played(steps: &[(u32, Vec<Command>)]) -> Runner<Mine> {
     runner
 }
 
+fn scenes_everywhere(mine: &Mine) -> Vec<Scene3> {
+    let grid = mine.grid();
+    let mut scenes = Vec::new();
+    for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+        for heading in 0..4 {
+            let at = (open.row.into(), open.column.into());
+            let eye = look::eye_at(grid, at, f64::from(heading) * 90.0, 0.0);
+            scenes.push(look::scene3(mine, 0, eye));
+        }
+    }
+    scenes
+}
+
 fn mine_scenes() -> Vec<Scene3> {
     let walk = |forward| Command::Move { forward, right: 0 };
     let west = Command::Look {
@@ -122,15 +141,14 @@ fn mine_scenes() -> Vec<Scene3> {
         let mine = runner.sim();
         scenes.push(look::scene3(mine, runner.tick(), look::eye(mine)));
     }
+    let roofs: Vec<Tile> = Mine::new(7).roofs().map(|roof| roof.tile).collect();
+    let fallen = roofs
+        .into_iter()
+        .fold(Mine::new(7), |mine, tile| mine.with_fallen_roof(tile, 5))
+        .with_cage_after(HOIST_TUNING.travel_ticks);
+    scenes.extend(scenes_everywhere(&fallen));
     let mine = Mine::new(7);
-    let grid = mine.grid();
-    for open in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
-        for heading in 0..4 {
-            let at = (open.row.into(), open.column.into());
-            let eye = look::eye_at(grid, at, f64::from(heading) * 90.0, 0.0);
-            scenes.push(look::scene3(&mine, 0, eye));
-        }
-    }
+    scenes.extend(scenes_everywhere(&mine));
     let body = Body::of(&mine, 0, [0.0, 0.0, 170.0]);
     if let Some(scene) = scenes.last_mut() {
         creature::appear(scene, &body);

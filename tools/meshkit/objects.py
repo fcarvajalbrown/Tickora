@@ -313,8 +313,6 @@ def cage(part):
     torus(mesh, "iron", (0.0, 0.0, 2.10), (1, 0, 0), 0.12, 0.027, 12, 4)
     lathe(mesh, "rust", (0.0, 0.0, 2.205), (0, 0, 1), ((0.0, 0.062), (0.05, 0.045)), 8)
     rod(mesh, "rust", (0.0, 0.0, 2.23), (0.0, 0.0, 2.60), 0.036, 6)
-    disc(mesh, "void", (0.0, 0.0, 2.345), (0, 0, 1), 0.34, 0.02, 10)
-    torus(mesh, "rust", (0.0, 0.0, 2.33), (0, 0, 1), 0.36, 0.04, 10, 3)
     for index in range(5):
         x = front + 0.085 + 0.032 * index
         y = -(side - 0.02 - 0.03 * (index % 2))
@@ -322,14 +320,40 @@ def cage(part):
     for z0, z1 in ((0.2, 0.75), (0.75, 1.3)):
         rod(mesh, "iron", (front + 0.075, 0.02 - side, z0), (front + 0.22, 0.05 - side, z1), 0.012, 4)
         rod(mesh, "iron", (front + 0.075, 0.052 - side, z1), (front + 0.22, 0.082 - side, z0), 0.012, 4)
+    return mesh
+
+
+def landing(part):
+    mesh = mk.Mesh()
+    front, side, roof = 1.20, 1.31, 2.5
     post = (front + 0.07, side - 0.005)
     mesh.box("timber", (0.11, 0.11, 2.14), (post[0], post[1], 1.07))
     path_rod(mesh, "iron", [(post[0] + 0.04, post[1], 2.09), (post[0] + 0.19, post[1] - 0.05, 2.12), (post[0] + 0.22, post[1] - 0.08, 2.06)], 0.018, 5)
     bell = (post[0] + 0.22, post[1] - 0.08, 1.84)
-    lathe(mesh, "brass", bell, (0, 0, 1), ((0.0, 0.115), (0.033, 0.095), (0.085, 0.078), (0.16, 0.066), (0.20, 0.032)), 10)
+    lathe(mesh, "brass", bell, (0, 0, 1), ((0.0, 0.115), (0.033, 0.095), (0.085, 0.078), (0.16, 0.066), (0.20, 0.032)), 8)
     torus(mesh, "iron", (bell[0], bell[1], 2.062), (1, 0, 0), 0.028, 0.009, 6, 3)
     path_rod(mesh, "wrap", [(bell[0], bell[1], 1.84), (bell[0] - 0.02, bell[1] + 0.02, 1.50), (post[0] + 0.07, post[1] - 0.02, 1.20)], 0.010, 4)
     lathe(mesh, "iron", (bell[0], bell[1], 1.805), (0, 0, 1), ((0.0, 0.026), (0.03, 0.022)), 6)
+    mesh.box("void", (2.62, 2.70, 0.02), (-0.04, 0.0, roof - 0.02))
+    for y in (-1.27, 1.27):
+        mesh.box("timber", (2.86, 0.17, 0.15), (-0.04, y, roof - 0.085))
+    for x in (-1.38, 1.30):
+        mesh.box("timber", (0.16, 2.36, 0.14), (x, 0.0, roof - 0.09))
+    for y in (-0.42, 0.42):
+        rod(mesh, "rust", (-1.36, y, 0.0), (-1.36, y, roof - 0.03), 0.035, 5)
+    return mesh
+
+
+def gate(part):
+    mesh = mk.Mesh()
+    x, side = 1.34, 1.18
+    for z in (0.16, 1.12):
+        mesh.box("yellow", (0.05, 2 * side, 0.09), (x, 0.0, z))
+    count = 11
+    for index in range(count):
+        y = -side + 0.05 + (2 * side - 0.1) * index / (count - 1)
+        mesh.box("rust", (0.026, 0.026, 1.2), (x + 0.04, y, 0.66))
+    rod(mesh, "iron", (x, -side + 0.1, 0.22), (x, side - 0.1, 1.06), 0.014, 4)
     return mesh
 
 
@@ -342,6 +366,8 @@ BUILDERS = {
     "status_lamp": status_lamp,
     "fuel_can": fuel_can,
     "cage": cage,
+    "landing": landing,
+    "gate": gate,
 }
 
 

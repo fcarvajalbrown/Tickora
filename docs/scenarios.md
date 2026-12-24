@@ -81,7 +81,7 @@ The host renders one block of audio per tick, offline: 800 stereo samples at 48,
 
 `"host": "mine"` runs the game of `docs/design/phase-9-playable-mine.md` through the same `tickora-mine` simulation the window runs, so a scenario is a scripted playthrough.
 
-Without `start` the player begins in the lamp room on the surface, facing its shut door, with no lamp: `lamp` and `wind` do nothing until `use` beside the racks takes one, which lights it and opens the door. The generator burns no fuel until the player reaches the foot of the stair (`player.descended`). With `"start": "underground"` the player begins at the foot of the vault with a lamp in hand and the door already open, as every run did before the surface existed. `mine-surface-win.json` plays the whole way from the lamp room to the lift; the other mine scenarios start underground.
+Without `start` the player begins in the lamp room on the surface, facing its shut door, with no lamp: `lamp` and `wind` do nothing until `use` beside the racks takes one, which lights it and opens the door. The generator burns no fuel until the player reaches the foot of the stair (`player.descended`). With `"start": "underground"` the player begins at the foot of the vault with a lamp in hand and the door already open, as every run did before the surface existed. `mine-surface-win.json` plays the whole way from the lamp room to the lift, and `mine-shut-out.json` waits in the lamp room until the way in falls; the other mine scenarios start underground. `mine-weak-roof.json` runs under a cracked roof and dies, and `mine-weak-roof-walk.json` walks under the same one.
 
 Inputs are strict: every listed key is required, any other key is rejected, and a bad input fails the whole step.
 
@@ -101,7 +101,7 @@ Entities keep these indices, all with generation 0: 0 is the player (`player`, `
 
 The mine host is in `crates/tickora-mine-mcp`, so mine scenarios run through its binary: `cargo run --release -p tickora-mine-mcp -- scenario scenarios/mine-win.json`.
 
-The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mine-mcp --example mine_bot -- scenarios`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
+The `scenarios/mine-*.json` files are written by a bot, `crates/tickora-mine-mcp/examples/mine_bot.rs`. After a rule change that moves the playthroughs, rewrite them with `cargo run --release -p tickora-mine-mcp --example mine_bot -- scenarios`, or name some of them after it, such as `win roof`; `-- balance 200` plays 200 seeds with three strategies and counts escapes and catches.
 
 ## Hosts and binaries
 

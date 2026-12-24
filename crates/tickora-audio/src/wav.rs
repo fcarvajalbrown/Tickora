@@ -1,4 +1,5 @@
 use std::io::{self, Write};
+use std::sync::Arc;
 
 use crate::format::{BITS_PER_SAMPLE, CHANNELS};
 
@@ -55,7 +56,31 @@ pub const READ_SAMPLE_RATE: u32 = 48_000;
 const PCM_FORMAT: u16 = 1;
 const READ_SHIFT: u32 = (BITS_PER_SAMPLE - 16) as u32;
 
+pub const READ_SAMPLE_RATES: [u32; 4] = [12_000, 16_000, 24_000, READ_SAMPLE_RATE];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Recording {
+    pub samples: Arc<[i32]>,
+    pub rate: u32,
+}
+
 pub fn read_mono16(bytes: &[u8]) -> Result<Vec<i32>, String> {
+    let (samples, rate) = read_samples(bytes)?;
+    if rate != READ_SAMPLE_RATE {
+        return Err(format!("expected {READ_SAMPLE_RATE} Hz, found {rate} Hz"));
+    }
+    Ok(samples)
+}
+
+pub fn read_recording(bytes: &[u8]) -> Result<Recording, String> {
+    let (samples, rate) = read_samples(bytes)?;
+    Ok(Recording {
+        samples: samples.into(),
+        rate,
+    })
+}
+
+fn read_samples(bytes: &[u8]) -> Result<(Vec<i32>, u32), String> {
     if bytes.len() < 12 || &bytes[..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
         return Err("not a RIFF/WAVE file".to_string());
     }
@@ -73,16 +98,17 @@ pub fn read_mono16(bytes: &[u8]) -> Result<Vec<i32>, String> {
         match id {
             b"fmt " => format = Some(read_format(body)?),
             b"data" => {
-                if format.is_none() {
+                let Some(rate) = format else {
                     return Err("the data chunk comes before the fmt chunk".to_string());
-                }
+                };
                 if !size.is_multiple_of(2) {
                     return Err(format!("16-bit data of {size} bytes is not whole samples"));
                 }
-                return Ok(body
+                let samples = body
                     .chunks_exact(2)
                     .map(|pair| i32::from(i16::from_le_bytes([pair[0], pair[1]])) << READ_SHIFT)
-                    .collect());
+                    .collect();
+                return Ok((samples, rate));
             }
             _ => {}
         }
@@ -91,19 +117,19 @@ pub fn read_mono16(bytes: &[u8]) -> Result<Vec<i32>, String> {
     Err("no data chunk".to_string())
 }
 
-fn read_format(body: &[u8]) -> Result<(), String> {
+fn read_format(body: &[u8]) -> Result<u32, String> {
     if body.len() < 16 {
         return Err(format!("fmt chunk of {} bytes is too short", body.len()));
     }
     let word = |at: usize| u16::from_le_bytes([body[at], body[at + 1]]);
     let (format, channels, bits) = (word(0), word(2), word(14));
     let rate = u32::from_le_bytes(body[4..8].try_into().unwrap());
-    if (format, channels, rate, bits) != (PCM_FORMAT, 1, READ_SAMPLE_RATE, 16) {
+    if (format, channels, bits) != (PCM_FORMAT, 1, 16) || !READ_SAMPLE_RATES.contains(&rate) {
         return Err(format!(
-            "expected PCM, 1 channel, {READ_SAMPLE_RATE} Hz, 16 bits; found format {format}, {channels} channels, {rate} Hz, {bits} bits"
+            "expected PCM, 1 channel, 16 bits at one of {READ_SAMPLE_RATES:?} Hz; found format {format}, {channels} channels, {rate} Hz, {bits} bits"
         ));
     }
-    Ok(())
+    Ok(rate)
 }
 
 #[cfg(test)]
@@ -151,6 +177,17 @@ mod tests {
         let whole = mono16(48_000, 1, 16, &data, b"");
         assert!(read_mono16(&whole[..whole.len() - 2]).is_err());
         assert!(read_mono16(b"RIFF\0\0\0\0WAVX").is_err());
+    }
+
+    #[test]
+    fn a_recording_keeps_the_rate_it_was_baked_at() {
+        let data = [0x01, 0x00, 0xFF, 0xFF];
+        for rate in READ_SAMPLE_RATES {
+            let read = read_recording(&mono16(rate, 1, 16, &data, b"")).unwrap();
+            assert_eq!((read.rate, &read.samples[..]), (rate, &[256, -256][..]));
+        }
+        assert!(read_mono16(&mono16(24_000, 1, 16, &data, b"")).is_err());
+        assert!(read_recording(&mono16(44_100, 1, 16, &data, b"")).is_err());
     }
 
     #[test]

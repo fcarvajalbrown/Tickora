@@ -1,0 +1,18 @@
+{
+  "name": "mine: a player who never leaves the lamp room is called twice, warned, and shut out",
+  "host": "mine",
+  "seed": 1,
+  "start": "surface",
+  "inputs": [
+
+  ],
+  "run_to": 13201,
+  "expect": [
+    {"at":5521,"audio":[5400,5521],"sound":"shift_bell","starts":{"eq":4}},
+    {"at":9001,"audio":[9000,9001],"sound":"entrance_crack","starts":{"eq":1}},
+    {"at":9301,"audio":[9000,9301],"sound":"shift_bell","starts":{"eq":4}},
+    {"at":12601,"audio":[12600,12601],"sound":"entrance_crack","starts":{"eq":1}},
+    {"at":13200,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":13201,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"shut_out"}}
+  ]
+}

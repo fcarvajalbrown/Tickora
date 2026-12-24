@@ -1,7 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::Mode;
+pub use tickora_play::{Collapse, Hoist, Mode, Timeline};
 
 use crate::grid::Tile;
 
@@ -11,6 +11,8 @@ pub enum Outcome {
     Playing,
     Escaped,
     Caught,
+    Crushed,
+    ShutOut,
 }
 
 impl Outcome {
@@ -19,6 +21,8 @@ impl Outcome {
             Outcome::Playing => "playing",
             Outcome::Escaped => "escaped",
             Outcome::Caught => "caught",
+            Outcome::Crushed => "crushed",
+            Outcome::ShutOut => "shut_out",
         }
     }
 }
@@ -72,13 +76,6 @@ pub struct Monster {
 pub struct Generator {
     pub running: bool,
     pub fuel: u32,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Winch {
-    pub running: bool,
-    pub progress: u32,
-    pub refused: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -198,24 +195,6 @@ impl Component for Generator {
         vec![
             ("running", FieldValue::Bool(self.running)),
             ("fuel", FieldValue::Int(i64::from(self.fuel))),
-        ]
-    }
-}
-
-impl Component for Winch {
-    const NAME: &'static str = "winch";
-
-    fn hash_into(&self, hasher: &mut StateHasher) {
-        hasher.write_bool(self.running);
-        hasher.write_u32(self.progress);
-        hasher.write_u32(self.refused);
-    }
-
-    fn fields(&self) -> Fields {
-        vec![
-            ("running", FieldValue::Bool(self.running)),
-            ("progress", FieldValue::Int(i64::from(self.progress))),
-            ("refused", FieldValue::Int(i64::from(self.refused))),
         ]
     }
 }

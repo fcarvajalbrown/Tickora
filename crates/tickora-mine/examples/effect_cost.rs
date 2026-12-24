@@ -1,12 +1,13 @@
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
-use tickora_mine::{Mine, Start, look};
+use tickora_mine::{Mine, Start, Tile, look};
 use tickora_render::{AdapterChoice, Display, Fog, Post, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "effect_cost [--surface] [ROUNDS [WIDTH HEIGHT]]\n\
+const USAGE: &str = "effect_cost [--surface | --events] [ROUNDS [WIDTH HEIGHT]]\n\
 Draws views of the coal mine headless with each air and film effect alone, round robin, \
-and prints the median, 99th percentile and longest frame time of each. --surface draws the yard, the shed and the stair.";
+and prints the median, 99th percentile and longest frame time of each. --surface draws the yard, the shed and the stair. \
+--events holds each of the roof falls and the lift for 60 frames a round instead.";
 
 const UNDERGROUND: [((f64, f64), f64); 4] = [
     ((20.0, 3.0), 90.0),
@@ -20,6 +21,9 @@ const SURFACE: [((f64, f64), f64); 4] = [
     ((26.6, 3.0), 180.0),
     ((20.0, 3.0), 180.0),
 ];
+
+const HELD_FRAMES: usize = 60;
+const WARMING_FRAMES: usize = 40;
 
 #[derive(Clone, Copy)]
 enum Effects {
@@ -82,6 +86,79 @@ fn views(places: [((f64, f64), f64); 4]) -> Vec<Scene3> {
         .collect()
 }
 
+fn events() -> Vec<(&'static str, Scene3)> {
+    const WEAK: Tile = Tile { row: 6, column: 10 };
+    const ARCH: Tile = Tile { row: 23, column: 3 };
+    let gallery = ((7.7, 10.0), 0.0);
+    let stair = ((20.6, 3.0), 180.0);
+    let lift = ((3.2, 23.0), 0.0);
+    let mine = || Mine::starting(1, Start::Underground);
+    let generator = Generator {
+        running: true,
+        fuel: 1_000,
+    };
+    [
+        ("roof standing", gallery, mine()),
+        ("roof in dust", gallery, mine().with_fallen_roof(WEAK, 60)),
+        ("roof settled", gallery, mine().with_fallen_roof(WEAK, 600)),
+        ("way in open", stair, mine()),
+        ("way in dust", stair, mine().with_fallen_roof(ARCH, 60)),
+        ("way in closed", stair, mine().with_fallen_roof(ARCH, 600)),
+        ("lift away", lift, mine()),
+        ("lift landed", lift, mine().with_cage_after(720)),
+    ]
+    .into_iter()
+    .map(|(name, (at, yaw), mine)| {
+        let eye = look::eye_at(mine.grid(), at, yaw, 0.0);
+        (name, look::staged(&mine, 0, eye, generator, true))
+    })
+    .collect()
+}
+
+fn time_events(renderer: &Renderer, rounds: usize, size: (u32, u32)) -> Result<(), String> {
+    let mut target = renderer.offscreen(size.0, size.1)?;
+    let scenes = events();
+    let mut times: Vec<Vec<f64>> = vec![Vec::new(); scenes.len()];
+    for _ in 0..rounds {
+        for ((_, scene), samples) in scenes.iter().zip(&mut times) {
+            for frame in 0..WARMING_FRAMES + HELD_FRAMES {
+                let start = Instant::now();
+                renderer.draw3(
+                    &mut target,
+                    scene,
+                    &scene.camera,
+                    ViewMode::Lit,
+                    &Display::default(),
+                    &[],
+                )?;
+                if frame >= WARMING_FRAMES {
+                    samples.push(start.elapsed().as_secs_f64() * 1_000.0);
+                }
+            }
+        }
+    }
+    println!(
+        "{}, {}x{}, {rounds} rounds",
+        renderer.info().name,
+        size.0,
+        size.1
+    );
+    for ((name, scene), samples) in scenes.iter().zip(&mut times) {
+        let triangles: usize = scene
+            .instances
+            .iter()
+            .map(|instance| instance.mesh.triangle_count())
+            .sum();
+        println!(
+            "{name:<14} median_ms {:7.3}  p99_ms {:7.3}  max_ms {:7.3}  triangles {triangles}",
+            median(samples),
+            samples[(samples.len() - 1) * 99 / 100],
+            samples[samples.len() - 1]
+        );
+    }
+    Ok(())
+}
+
 fn median(times: &mut [f64]) -> f64 {
     times.sort_by(f64::total_cmp);
     times[times.len() / 2]
@@ -90,7 +167,8 @@ fn median(times: &mut [f64]) -> f64 {
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let surface = args.first().is_some_and(|arg| arg == "--surface");
-    if surface {
+    let events = args.first().is_some_and(|arg| arg == "--events");
+    if surface || events {
         args.remove(0);
     }
     let numbers: Vec<u32> = args
@@ -103,6 +181,9 @@ fn main() -> Result<(), String> {
         _ => (1920, 1080),
     };
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
+    if events {
+        return time_events(&renderer, rounds as usize, size);
+    }
     let mut target = renderer.offscreen(size.0, size.1)?;
     let scenes: Vec<Vec<Scene3>> = views(if surface { SURFACE } else { UNDERGROUND })
         .iter()

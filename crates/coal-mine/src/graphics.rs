@@ -141,6 +141,7 @@ impl Graphics {
         }
         if !self.fog {
             scene.fog = Fog::default();
+            scene.fog_areas.clear();
         }
         if !self.bloom {
             scene.post.bloom = Bloom::default();

@@ -1,0 +1,7 @@
+{
+ "rubble_a": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "rubble", "seed": 5}]},
+ "rubble_b": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "rubble", "seed": 12}]},
+ "rubble_vault": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "rubble", "seed": 9, "vault": true, "peak": 2.75}]},
+ "rubble_slab": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "slab", "seed": 4}]},
+ "weak_roof": {"uv_tile": 1.6, "embed_normals": false, "parts": [{"t": "event", "kind": "weak_roof", "seed": 6}]}
+}

@@ -5,6 +5,8 @@ import numpy as np
 
 import creature
 import dressing
+
+import events
 import gallery
 import hands
 import meshkit as mk
@@ -160,6 +162,10 @@ def make_dressing(p):
     return dressing.build(p)
 
 
+def make_event(p):
+    return events.build(p)
+
+
 def make_hand(p):
     return hands.build(p)
 
@@ -175,6 +181,7 @@ BUILDERS = {
     "gallery": make_gallery,
     "dressing": make_dressing,
     "object": make_object,
+    "event": make_event,
     "box": make_box,
     "cyl": make_cyl,
     "extrude": make_extrude,

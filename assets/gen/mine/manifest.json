@@ -1331,18 +1331,47 @@
    ],
    "instance": false,
    "materials": [
-    "brass",
     "iron",
     "rust",
-    "timber",
     "tread",
-    "void",
-    "wrap",
     "yellow"
    ],
    "name": "lift",
    "piece": "lift",
-   "triangles": 1298
+   "triangles": 984
+  },
+  "lift_gate": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_gate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust",
+    "yellow"
+   ],
+   "name": "lift_gate",
+   "piece": "lift_gate",
+   "triangles": 172
+  },
+  "lift_landing": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_landing.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "iron",
+    "rust",
+    "timber",
+    "void",
+    "wrap"
+   ],
+   "name": "lift_landing",
+   "piece": "lift_landing",
+   "triangles": 298
   },
   "monster_arm": {
    "collision": "none",
@@ -1485,6 +1514,68 @@
    "piece": "monster_torso",
    "triangles": 902
   },
+  "rubble_a": {
+   "collision": "none",
+   "files": [
+    "meshes/rubble_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "rubble_a",
+   "piece": "rubble_a",
+   "triangles": 292
+  },
+  "rubble_b": {
+   "collision": "none",
+   "files": [
+    "meshes/rubble_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "rubble_b",
+   "piece": "rubble_b",
+   "triangles": 292
+  },
+  "rubble_slab": {
+   "collision": "none",
+   "files": [
+    "meshes/rubble_slab.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock"
+   ],
+   "name": "rubble_slab",
+   "piece": "rubble_slab",
+   "triangles": 36
+  },
+  "rubble_vault": {
+   "collision": "none",
+   "files": [
+    "meshes/rubble_vault.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "rubble_vault",
+   "piece": "rubble_vault",
+   "triangles": 292
+  },
   "vault_end": {
    "collision": "none",
    "files": [
@@ -1552,6 +1643,22 @@
    "name": "vault_shell",
    "piece": "vault_shell",
    "triangles": 84
+  },
+  "weak_roof": {
+   "collision": "none",
+   "files": [
+    "meshes/weak_roof.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "weak_roof",
+   "piece": "weak_roof",
+   "triangles": 212
   }
  },
  "pieces": {
@@ -1794,6 +1901,12 @@
   "lift": [
    "lift"
   ],
+  "lift_gate": [
+   "lift_gate"
+  ],
+  "lift_landing": [
+   "lift_landing"
+  ],
   "monster_arm": [
    "monster_arm"
   ],
@@ -1824,6 +1937,18 @@
   "monster_torso": [
    "monster_torso"
   ],
+  "rubble_a": [
+   "rubble_a"
+  ],
+  "rubble_b": [
+   "rubble_b"
+  ],
+  "rubble_slab": [
+   "rubble_slab"
+  ],
+  "rubble_vault": [
+   "rubble_vault"
+  ],
   "vault_end": [
    "vault_end"
   ],
@@ -1838,6 +1963,9 @@
   ],
   "vault_shell": [
    "vault_shell"
+  ],
+  "weak_roof": [
+   "weak_roof"
   ]
  }
 }

@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
-use tickora_audio::wav::read_mono16;
+use tickora_audio::wav::{Recording, read_recording};
 use tickora_audio::{
     Attenuation, AudioFormat, Block, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, Source,
     SubmixDef, Variation,
@@ -40,8 +40,18 @@ pub const SPUTTER: &str = "generator_sputter";
 pub const DRY_CLICK: &str = "dry_click";
 pub const WINCH_LOOP: &str = "winch_loop";
 pub const WIND_RATCHET: &str = "wind_ratchet";
+pub const ROOF_GROAN: &str = "roof_groan";
+pub const ROOF_CRACK: &str = "roof_crack";
+pub const ROOF_FALL: &str = "roof_fall";
+pub const BELL: &str = "bell";
+pub const SHIFT_BELL: &str = "shift_bell";
+pub const ENTRANCE_CRACK: &str = "entrance_crack";
+pub const CAGE_LANDS: &str = "cage_lands";
+pub const WIND_LOOP: &str = "wind_loop";
+pub const STOVE_LOOP: &str = "stove_loop";
+pub const DRAUGHT_LOOP: &str = "draught_loop";
 
-pub const LOOPS: [&str; 7] = [
+pub const LOOPS: [&str; 10] = [
     LAMP_LOOP,
     GENERATOR_LOOP,
     MONSTER_LOOP,
@@ -49,8 +59,11 @@ pub const LOOPS: [&str; 7] = [
     MONSTER_HUNT_LOOP,
     FUEL_TONE,
     WINCH_LOOP,
+    WIND_LOOP,
+    STOVE_LOOP,
+    DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 23] = [
+pub const ONE_SHOTS: [&str; 30] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -74,6 +87,13 @@ pub const ONE_SHOTS: [&str; 23] = [
     SPUTTER,
     DRY_CLICK,
     WIND_RATCHET,
+    ROOF_GROAN,
+    ROOF_CRACK,
+    ROOF_FALL,
+    BELL,
+    CAGE_LANDS,
+    SHIFT_BELL,
+    ENTRANCE_CRACK,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -171,6 +191,26 @@ const SPUTTER_WAVS: &[&[u8]] = &[
 const DRY_CLICK_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/dry_click.wav"
 )];
+const ROOF_CRACK_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/roof_crack_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/roof_crack_2.wav"),
+];
+const ROOF_FALL_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/roof_fall.wav"
+)];
+const BELL_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/bell.wav")];
+const CAGE_LANDS_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/cage_lands.wav"
+)];
+const WIND_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/wind_loop.wav"
+)];
+const STOVE_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/stove_loop.wav"
+)];
+const DRAUGHT_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/draught_loop.wav"
+)];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
@@ -193,7 +233,14 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         MINE_LOOP => MINE_LOOP_WAVS,
         MONSTER_HUNT_LOOP => MONSTER_HUNT_LOOP_WAVS,
         FUEL_TONE => FUEL_TONE_WAVS,
-        CREAK => CREAK_WAVS,
+        CREAK | ROOF_GROAN => CREAK_WAVS,
+        ROOF_CRACK | ENTRANCE_CRACK => ROOF_CRACK_WAVS,
+        ROOF_FALL => ROOF_FALL_WAVS,
+        BELL | SHIFT_BELL => BELL_WAVS,
+        CAGE_LANDS => CAGE_LANDS_WAVS,
+        WIND_LOOP => WIND_LOOP_WAVS,
+        STOVE_LOOP => STOVE_LOOP_WAVS,
+        DRAUGHT_LOOP => DRAUGHT_LOOP_WAVS,
         PEBBLES => PEBBLES_WAVS,
         DRIP => DRIP_WAVS,
         FAR_THUD => FAR_THUD_WAVS,
@@ -209,15 +256,16 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
 }
 
 fn source(name: &str) -> Source {
-    let takes: Vec<Arc<[i32]>> = recordings(name)
+    let read: Vec<Recording> = recordings(name)
         .iter()
-        .map(|bytes| {
-            read_mono16(bytes)
-                .unwrap_or_else(|e| panic!("embedded sound {name}: {e}"))
-                .into()
-        })
+        .map(|bytes| read_recording(bytes).unwrap_or_else(|e| panic!("embedded sound {name}: {e}")))
         .collect();
-    let rate = AudioFormat::DEFAULT.sample_rate();
+    let rate = read[0].rate;
+    assert!(
+        read.iter().all(|take| take.rate == rate),
+        "{name} has one rate"
+    );
+    let takes: Vec<Arc<[i32]>> = read.into_iter().map(|take| take.samples).collect();
     match <[Arc<[i32]>; 1]>::try_from(takes) {
         Ok([samples]) => Source::Pcm { samples, rate },
         Err(takes) => Source::Takes {
@@ -239,8 +287,15 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_GROWL => (300, 3_000),
         MONSTER_EXHALE => (200, 1_800),
         SPUTTER => (300, 3_000),
+        ROOF_CRACK => (300, 2_500),
+        ROOF_FALL => (1_000, 9_000),
+        SHIFT_BELL | ENTRANCE_CRACK => (2_500, 12_000),
+        BELL => (400, 5_000),
+        CAGE_LANDS => (300, 3_000),
+        STOVE_LOOP => (150, 1_100),
+        DRAUGHT_LOOP => (150, 1_000),
         DRY_CLICK => (300, 1_000),
-        CREAK | PEBBLES | DRIP | FAR_THUD | ROCK_SCRAPE => (200, 2_200),
+        CREAK | PEBBLES | DRIP | FAR_THUD | ROCK_SCRAPE | ROOF_GROAN => (200, 2_200),
         _ => return Attenuation::None,
     };
     Attenuation::Linear {
@@ -255,6 +310,14 @@ fn variation(name: &str) -> Variation {
         WINCH_LOOP => Variation {
             gain: (percent(100), percent(100)),
             pitch: (percent(170), percent(170)),
+        },
+        ROOF_GROAN => Variation {
+            gain: (percent(300), percent(300)),
+            pitch: (percent(65), percent(80)),
+        },
+        ROOF_CRACK => Variation {
+            gain: (percent(90), percent(100)),
+            pitch: (percent(92), percent(106)),
         },
         WIND_RATCHET => Variation {
             gain: (percent(60), percent(75)),

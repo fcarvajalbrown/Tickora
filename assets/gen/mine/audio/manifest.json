@@ -1,4 +1,21 @@
 {
+ "bell": {
+  "file": "bell.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "bell"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -1,
+  "seconds": 2.4,
+  "lufs_before": -11.63,
+  "gain_db": -7.37,
+  "lufs_after": -19.0,
+  "peak_dbfs": -8.63,
+  "sha256": "1b35baa054ed42383dc316c2d4e346bd8991b7975615b862029f28cd8986eeae"
+ },
  "breath_1": {
   "file": "breath_1.wav",
   "source": {
@@ -46,6 +63,23 @@
   "lufs_after": -32.0,
   "peak_dbfs": -20.82,
   "sha256": "85a9e04de4bc910250602356fbbc3af2179ea9027ebaf5595dc9b42ec6c0885d"
+ },
+ "cage_lands": {
+  "file": "cage_lands.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "cage_lands"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -4,
+  "seconds": 2.0,
+  "lufs_before": -12.72,
+  "gain_db": -9.28,
+  "lufs_after": -22.0,
+  "peak_dbfs": -10.34,
+  "sha256": "a459a434c342cbac16ba32adfc1e9f6c80a035e413b622bc3ee29c6f8da716c4"
  },
  "can_pickup": {
   "file": "can_pickup.wav",
@@ -127,6 +161,23 @@
   "peak_dbfs": -16.84,
   "sha256": "bee6ed51331862c095fa010d264ec75a9470b87eaea021dba2bde1ef5c53ba06"
  },
+ "draught_loop": {
+  "file": "draught_loop.wav",
+  "sample_rate": 16000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "draught_loop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -14,
+  "seconds": 8.0,
+  "lufs_before": -12.04,
+  "gain_db": -19.96,
+  "lufs_after": -32.0,
+  "peak_dbfs": -20.97,
+  "sha256": "84205c0157b41f346598ebd58f3978c8b62c07e9e34302144f35b20c46abedb2"
+ },
  "drip_1": {
   "file": "drip_1.wav",
   "source": {
@@ -193,6 +244,7 @@
  },
  "far_thud": {
   "file": "far_thud.wav",
+  "sample_rate": 12000,
   "source": {
    "synth": "specs/mine/synth.json",
    "id": "far_thud"
@@ -205,10 +257,11 @@
   "gain_db": -24.79,
   "lufs_after": -38.0,
   "peak_dbfs": -25.79,
-  "sha256": "5ec7271300e599b6fd1d2be43f9d5569907818651932ae2df8d21b0fe6e73999"
+  "sha256": "d65e19af98f20e231d02dd1cae126504c48862fc5c4875b099d73555fdccc3de"
  },
  "fuel_tone": {
   "file": "fuel_tone.wav",
+  "sample_rate": 12000,
   "source": {
    "synth": "specs/mine/synth.json",
    "id": "fuel_tone"
@@ -220,8 +273,8 @@
   "lufs_before": -7.78,
   "gain_db": -34.22,
   "lufs_after": -42.0,
-  "peak_dbfs": -35.22,
-  "sha256": "be6993df3e0288ea63d162b962d9d9563cb00fce31b9d21d61681787d9d6bf1f"
+  "peak_dbfs": -35.23,
+  "sha256": "0cfac4d38e39b1e0335e11eab1eeedc255c85cdc9e27f5a86b4b79f90a2ef97c"
  },
  "generator_loop": {
   "file": "generator_loop.wav",
@@ -353,6 +406,7 @@
  },
  "mine_loop": {
   "file": "mine_loop.wav",
+  "sample_rate": 24000,
   "source": {
    "synth": "specs/mine/synth.json",
    "id": "mine_loop"
@@ -364,8 +418,8 @@
   "lufs_before": -18.32,
   "gain_db": -16.68,
   "lufs_after": -35.0,
-  "peak_dbfs": -17.68,
-  "sha256": "6c2d7c0ec29fa20b8d64982eb4e18e44986ab4dae2d574ea76872265ffcea958"
+  "peak_dbfs": -18.17,
+  "sha256": "e168bfced210b52ea0d42cb424874e3deb8a66e9451e2dbf28e110941ea6b26e"
  },
  "monster_alert": {
   "file": "monster_alert.wav",
@@ -545,6 +599,7 @@
  },
  "rock_scrape": {
   "file": "rock_scrape.wav",
+  "sample_rate": 24000,
   "source": {
    "synth": "specs/mine/synth.json",
    "id": "rock_scrape"
@@ -557,7 +612,58 @@
   "gain_db": -16.88,
   "lufs_after": -35.0,
   "peak_dbfs": -17.88,
-  "sha256": "d8d7ea759a2e861358c876f2b758ec6703a4119748c0aad8c965e9523154235e"
+  "sha256": "e655b1243f9df1b76c32e288b75bff1f5803c13b4adfa990da41932c14dbb76c"
+ },
+ "roof_crack_1": {
+  "file": "roof_crack_1.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "roof_crack_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -2,
+  "seconds": 1.3,
+  "lufs_before": -18.75,
+  "gain_db": -1.25,
+  "lufs_after": -20.0,
+  "peak_dbfs": -3.03,
+  "sha256": "d4e55c41df069874a4202b443726c3fc846a980d70add9208574dc5cc45ab154"
+ },
+ "roof_crack_2": {
+  "file": "roof_crack_2.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "roof_crack_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -2,
+  "seconds": 1.3,
+  "lufs_before": -20.72,
+  "gain_db": 0.72,
+  "lufs_after": -20.0,
+  "peak_dbfs": -3.68,
+  "sha256": "d4ec93ca57ac46e0f9a6991806342ad87d81b1c16c910138e8abbccb1bc5c676"
+ },
+ "roof_fall": {
+  "file": "roof_fall.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "roof_fall"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": 2,
+  "seconds": 4.2,
+  "lufs_before": -13.71,
+  "gain_db": -2.29,
+  "lufs_after": -16.0,
+  "peak_dbfs": -3.32,
+  "sha256": "8b786fc8d53d675525ad5a96d586cadefaed07ef50ddc483b004e14d31743a21"
  },
  "step_run_1": {
   "file": "step_run_1.wav",
@@ -686,5 +792,39 @@
   "lufs_after": -33.0,
   "peak_dbfs": -10.46,
   "sha256": "9a2738b3f2ace53246d761a36369996e17355f8d7cb0f22de983eddac852c647"
+ },
+ "stove_loop": {
+  "file": "stove_loop.wav",
+  "sample_rate": 16000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "stove_loop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -13,
+  "seconds": 6.0,
+  "lufs_before": -24.32,
+  "gain_db": -6.68,
+  "lufs_after": -31.0,
+  "peak_dbfs": -11.16,
+  "sha256": "edceb2c13df8869303a2261e09718caf0ded0cbdf9ec5d7c8322cdc5d9154d61"
+ },
+ "wind_loop": {
+  "file": "wind_loop.wav",
+  "sample_rate": 12000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "wind_loop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -17,
+  "seconds": 12.0,
+  "lufs_before": -12.75,
+  "gain_db": -22.25,
+  "lufs_after": -35.0,
+  "peak_dbfs": -23.22,
+  "sha256": "84a1d55232324220108b7433daabccb4eb603127365e6e7f22ebb79419689bda"
  }
 }

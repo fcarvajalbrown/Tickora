@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use tickora_core::ecs::Entity;
 use tickora_core::noise::Location;
-use tickora_play::{Charge, DoorTuning, Prompt, Spot, interact, light};
+use tickora_play::{Charge, DoorTuning, HoistTuning, Prompt, Spot, interact, light};
 
-use crate::component::Generator;
+use crate::component::{Generator, Hoist};
 use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
 
 pub const START_FUEL: u32 = 1_200;
@@ -20,15 +20,15 @@ pub const DOOR_TUNING: DoorTuning = DoorTuning {
     open_cell: OPEN_DOOR,
     swing_ticks: 75,
 };
-pub const WINCH_TICKS: u32 = 1_500;
-pub const LIFT_REFUSED_TICKS: u32 = 180;
+pub const HOIST_TUNING: HoistTuning = HoistTuning {
+    strokes: &[(0, ()), (72, ()), (96, ()), (120, ())],
+    travel_ticks: 720,
+};
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;
 pub const LAMP_DIM_TICKS: u32 = 600;
 pub const LAMP_WIND_PER_TICK: u32 = 10;
 pub const FLICKER_RARE_TICKS: u32 = 1_800;
 pub const FLICKER_HEAVY_TICKS: u32 = 300;
-
-const _: () = assert!(START_FUEL < WINCH_TICKS);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -39,8 +39,9 @@ pub enum Action {
     Start,
     Stop,
     NoFuel,
-    StartWinch,
-    Winching,
+    RingBell,
+    CageComing,
+    Board,
     NoPower,
 }
 
@@ -58,8 +59,9 @@ impl Action {
             Action::Start => Prompt::offer("E  START GENERATOR"),
             Action::Stop => Prompt::offer("E  STOP GENERATOR"),
             Action::NoFuel => Prompt::notice("NO FUEL"),
-            Action::StartWinch => Prompt::offer("E  START THE WINCH"),
-            Action::Winching => Prompt::notice("STAY BY THE LIFT"),
+            Action::RingBell => Prompt::offer("E  RING FOR THE CAGE"),
+            Action::CageComing => Prompt::notice("THE CAGE IS COMING"),
+            Action::Board => Prompt::notice("STEP INTO THE CAGE"),
             Action::NoPower => Prompt::notice("THE LIFT HAS NO POWER"),
         }
     }
@@ -71,7 +73,7 @@ pub fn action(
     has_lamp: bool,
     carried: u32,
     generator: Generator,
-    winching: bool,
+    hoist: Hoist,
     cans: &[(Entity, Location)],
 ) -> Option<Action> {
     let mut cans = cans.to_vec();
@@ -92,9 +94,10 @@ pub fn action(
         Near::HandLamps => Action::TakeLamp,
         Near::Door => Action::NoLamp,
         Near::Can(entity) => Action::PickUp(entity),
+        Near::Lift if hoist.has_arrived(&HOIST_TUNING) => Action::Board,
         Near::Lift if !generator.running => Action::NoPower,
-        Near::Lift if winching => Action::Winching,
-        Near::Lift => Action::StartWinch,
+        Near::Lift if hoist.called => Action::CageComing,
+        Near::Lift => Action::RingBell,
         Near::Generator if carried > 0 && tank(generator).has_room_for(CAN_FUEL) => Action::Pour,
         Near::Generator if generator.running => Action::Stop,
         Near::Generator if generator.fuel > 0 => Action::Start,

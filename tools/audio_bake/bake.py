@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile
+from scipy.signal import resample as resample_periodic
 from scipy.signal import resample_poly
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -18,7 +19,7 @@ CLIP_DBFS = 0.0
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Bake game sounds from a JSON spec: take each source from a fetcher manifest (SHA-256 checked) or from synth.py, cut its range with short fades, fold to mono, resample, level its loudest momentary window to the reference loudness with Keel's BS.1770-4 meter, and write 16-bit WAVs plus a manifest.")
+    parser = argparse.ArgumentParser(description="Bake game sounds from a JSON spec: take each source from a fetcher manifest (SHA-256 checked) or from synth.py, cut its range with short fades, fold to mono, resample, level its loudest momentary window to the reference loudness with Keel's BS.1770-4 meter, and write 16-bit WAVs plus a manifest. A sound with its own sample_rate is levelled at the spec's rate and stored at its own.")
     parser.add_argument("--spec", type=Path, default=ROOT / "specs" / "audio" / "bake.json")
     parser.add_argument("--out", type=Path, default=ROOT / "assets" / "gen" / "audio")
     parser.add_argument("--root", type=Path, default=ROOT, help="folder the paths inside the spec start from")
@@ -90,6 +91,10 @@ def resample(mono, rate, target):
     return resample_poly(mono, target // divisor, rate // divisor)
 
 
+def resample_loop(mono, rate, target):
+    return resample_periodic(mono, len(mono) * target // rate)
+
+
 def momentary_max(meters, mono, rate, window_s, hop_s):
     window = int(window_s * rate)
     if len(mono) < window:
@@ -120,12 +125,20 @@ def bake(name, sound, spec, meters, root, out):
     audio, source_rate, record = read_source(sound["source"], root, rate)
     piece = cut(audio, source_rate, sound.get("start", 0.0), sound.get("end"))
     mono = resample(piece.mean(axis=1), source_rate, rate)
-    mono = fade(mono, rate, sound.get("fade_in_s", spec["fade_in_s"]), sound.get("fade_out_s", spec["fade_out_s"]))
+    fades = sound.get("fade_in_s", spec["fade_in_s"]), sound.get("fade_out_s", spec["fade_out_s"])
+    mono = fade(mono, rate, *fades)
     levelled, measured = level(meters, mono, rate, spec, sound.get("trim_db", 0.0))
     path = out / f"{name}.wav"
     path.parent.mkdir(parents=True, exist_ok=True)
-    soundfile.write(str(path), levelled, rate, subtype="PCM_16")
-    return {"file": path.name, "source": record, "start": sound.get("start", 0.0), "end": sound.get("end"), "trim_db": sound.get("trim_db", 0.0), "seconds": round(len(levelled) / rate, 4), **measured, "sha256": sha256(path.read_bytes())}
+    written_rate = sound.get("sample_rate", rate)
+    if written_rate != rate:
+        levelled = (resample if any(fades) else resample_loop)(levelled, rate, written_rate)
+        measured["peak_dbfs"] = round(peak_dbfs(levelled), 2)
+        if measured["peak_dbfs"] >= CLIP_DBFS:
+            raise SystemExit(f"{name} clips once stored at {written_rate} Hz; lower its trim_db")
+    soundfile.write(str(path), levelled, written_rate, subtype="PCM_16")
+    stored = {} if written_rate == rate else {"sample_rate": written_rate}
+    return {"file": path.name, **stored, "source": record, "start": sound.get("start", 0.0), "end": sound.get("end"), "trim_db": sound.get("trim_db", 0.0), "seconds": round(len(levelled) / written_rate, 4), **measured, "sha256": sha256(path.read_bytes())}
 
 
 def main(argv=None):

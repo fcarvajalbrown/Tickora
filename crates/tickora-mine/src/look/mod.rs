@@ -1,4 +1,5 @@
 mod dressing;
+mod events;
 mod gallery;
 mod surface;
 
@@ -16,7 +17,7 @@ use tickora_render::{
 use crate::component::{FuelCan, Generator, Lamp, Player};
 use crate::creature;
 use crate::gobo;
-use crate::grid::{Grid, SURFACE_CM, TILE_CM, Tile, VAULT};
+use crate::grid::{Grid, RUBBLE, SURFACE_CM, TILE_CM, Tile, VAULT};
 use crate::hands;
 use crate::objects::{self, Objects};
 use crate::power::{self, Flicker};
@@ -118,6 +119,7 @@ pub fn eye(mine: &Mine) -> Eye {
 pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
     let generator: &Generator = mine.get(mine.generator());
     let lamp: &Lamp = mine.get(mine.player());
+    let eye = events::shaken(mine, tick, eye);
     staged(mine, tick, eye, *generator, lamp.on)
 }
 
@@ -142,12 +144,14 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         if in_view {
             shown.push(tile);
         }
-        if in_view || shades(mine.grid(), &casting, tile) {
+        let rubble = mine.grid().has_mark(tile, RUBBLE);
+        if !rubble && (in_view || shades(mine.grid(), &casting, tile)) {
             frame.tunnel(tile);
             frame.dressing(tile, in_view);
         }
     }
     frame.surface(&shown);
+    frame.roofs(&seen, &shown);
     frame.torch(tick, lamp_on);
     frame.ceiling_lamps(&lamps, generator, tick);
     frame.vault(&seen, &lamps, generator, tick);
@@ -174,7 +178,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         materials: assets.materials.clone(),
         sampling: SAMPLING,
         fog: surface::fog(FOG, daylight),
-        fog_areas: Vec::new(),
+        fog_areas: events::dust(mine, &seen),
         indirect: Default::default(),
         post: POST,
         tick,
@@ -210,7 +214,8 @@ pub fn stock(scene: &mut Scene3) {
         .gallery
         .meshes()
         .chain(assets.surface.meshes())
-        .chain(assets.dressing.meshes());
+        .chain(assets.dressing.meshes())
+        .chain(assets.events.meshes());
     let meshes = mine.chain([
         &objects.generator,
         &objects.wheel,
@@ -218,6 +223,8 @@ pub fn stock(scene: &mut Scene3) {
         &objects.status_lamp,
         &objects.fuel_can,
         &objects.lift,
+        &objects.lift_landing,
+        &objects.lift_gate,
     ]);
     scene
         .instances
@@ -343,7 +350,12 @@ impl Frame<'_> {
             return;
         };
         let tiles = self.grid().marked(VAULT);
-        if !tiles.iter().any(|tile| seen.contains(tile)) {
+        if !tiles.iter().any(|tile| seen.contains(tile))
+            && !self
+                .grid()
+                .arch()
+                .is_some_and(|arch| events::beside_seen(seen, arch))
+        {
             return;
         }
         let mut run: Vec<[f64; 2]> = tiles
@@ -370,19 +382,6 @@ impl Frame<'_> {
         let (parts, panel) = self.assets.objects.generator([x, y], yaw, generator);
         self.instances.extend(parts);
         self.lights.push(panel);
-    }
-
-    fn lift(&mut self, seen: &[Tile]) {
-        let at = self.mine.location(self.mine.lift());
-        let tile = self.grid().tile_at(at.x, at.y);
-        if !seen.contains(&tile) {
-            return;
-        }
-        let [x, y] = [at.x.to_f64(), at.y.to_f64()];
-        let yaw = opening_yaw(self.grid(), tile);
-        let assets = self.assets;
-        self.place(&assets.objects.lift, [x, y, 0.0], yaw);
-        self.point([x, y, 195.0], [0.5, 0.72, 1.0], 2.2, 420.0);
     }
 
     fn cans(&mut self, seen: &[Tile]) {
@@ -686,6 +685,7 @@ struct Assets {
     gallery: gallery::Gallery,
     dressing: dressing::Dressing,
     surface: surface::Surface,
+    events: events::Events,
     objects: Objects,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
@@ -759,6 +759,7 @@ fn load_assets() -> Assets {
         dressing: dressing::load(&normals, &gallery),
         gallery,
         surface: surface::load(&normals),
+        events: events::Events::load(&normals),
         objects: objects::load(),
         textures: BTreeMap::from([texture!("paint"), texture!("rust")]),
         materials: BTreeMap::from([material("rust", 0.08, 0.55), material("paint", 0.1, 0.55)]),
@@ -794,7 +795,21 @@ mod tests {
 
     #[test]
     fn every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap() {
-        let mine = Mine::starting(7, Start::Underground);
+        stays_cheap(&Mine::starting(7, Start::Underground));
+    }
+
+    #[test]
+    fn a_mine_with_every_roof_down_and_the_cage_landed_is_as_cheap() {
+        let whole = Mine::starting(7, Start::Underground);
+        let tiles: Vec<Tile> = whole.roofs().map(|roof| roof.tile).collect();
+        let fallen = tiles
+            .into_iter()
+            .fold(whole, |mine, tile| mine.with_fallen_roof(tile, 60))
+            .with_cage_after(power::HOIST_TUNING.travel_ticks);
+        stays_cheap(&fallen);
+    }
+
+    fn stays_cheap(mine: &Mine) {
         let generator = Generator {
             running: true,
             fuel: 1_000,
@@ -822,14 +837,14 @@ mod tests {
                     pitch,
                     ..upright(grid, tile, f64::from(heading) * 45.0)
                 };
-                let mut scene = staged(&mine, 0, view, generator, true);
+                let mut scene = staged(mine, 0, view, generator, true);
                 scene
                     .instances
                     .retain(|instance| !instance.mesh.name.starts_with("monster"));
                 let triangles = count(&scene.instances) + burden;
                 most = most.max(triangles);
                 if can_show_the_monster(grid, view, generator) {
-                    creature::appear(&mut scene, &creature::Body::of(&mine, 0, view.location));
+                    creature::appear(&mut scene, &creature::Body::of(mine, 0, view.location));
                     let crowded = count(&scene.instances) + burden;
                     assert!(crowded > triangles);
                     most_with_the_monster = most_with_the_monster.max(crowded);

@@ -33,7 +33,7 @@ mod tests {
     use super::*;
     use crate::grid::Tile;
 
-    const TWO_ROADS: &str = "#########\n#S.....L#\n#######.#\n#GM.....#\n#########\n";
+    const TWO_ROADS: &str = "##########\n#S......##\n#######.##\n#GM.....L#\n##########\n";
 
     #[test]
     fn rock_between_occludes_more_the_longer_the_way_round() {

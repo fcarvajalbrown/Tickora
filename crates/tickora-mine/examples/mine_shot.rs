@@ -15,6 +15,8 @@ Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --turn renders eight frames of the monster walking round a right angle. \
 --way renders the way from the lamp room down to the vault. \
+--events renders the weak roofs, the falls, the closed way in and the lift with its cage away, coming and landed. \
+--crush renders what the player sees after a weak roof falls on them. \
 --catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
 --hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
 
@@ -127,6 +129,10 @@ fn layout_with_monster(monster: Option<Tile>) -> Result<String, String> {
 }
 
 fn scene(view: &View) -> Result<Scene3, String> {
+    staged(view, |mine| mine)
+}
+
+fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
     let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
     let new_game = view.light == "new";
     let start = if new_game {
@@ -134,7 +140,7 @@ fn scene(view: &View) -> Result<Scene3, String> {
     } else {
         Start::Underground
     };
-    let mine = Mine::with_grid_from(grid, Rng::from_seed(1), start);
+    let mine = staging(Mine::with_grid_from(grid, Rng::from_seed(1), start));
     let eye = look::eye_at(mine.grid(), view.at, view.yaw, view.pitch);
     let generator = Generator {
         running: new_game || matches!(view.light.as_str(), "lit" | "torch"),
@@ -142,6 +148,68 @@ fn scene(view: &View) -> Result<Scene3, String> {
     };
     let lamp_on = matches!(view.light.as_str(), "lamp" | "torch");
     Ok(look::staged(&mine, 0, eye, generator, lamp_on))
+}
+
+type Staging = fn(Mine) -> Mine;
+
+fn events() -> Vec<(View, Staging)> {
+    const WEAK: Tile = Tile { row: 6, column: 10 };
+    const WEAK_SIDE: Tile = Tile { row: 3, column: 15 };
+    const ARCH: Tile = Tile { row: 23, column: 3 };
+    let gallery = (7.7, 10.0);
+    let side = (3.0, 13.0);
+    let stair = (20.6, 3.0);
+    let lift = (3.2, 23.0);
+    let up = |name: &str, at: (f64, f64), yaw: f64, light: &str| View {
+        pitch: 5.0,
+        ..view(name, at, yaw, light, None)
+    };
+    let down = |name: &str, at: (f64, f64), light: &str| View {
+        pitch: -14.0,
+        ..view(name, at, 0.0, light, None)
+    };
+    vec![
+        (up("weak_standing", gallery, 0.0, "torch"), |mine| mine),
+        (up("weak_standing_side", side, 90.0, "lit"), |mine| mine),
+        (up("weak_fall_08", gallery, 0.0, "torch"), |mine| {
+            mine.with_fallen_roof(WEAK, 8)
+        }),
+        (up("weak_fall_16", gallery, 0.0, "torch"), |mine| {
+            mine.with_fallen_roof(WEAK, 16)
+        }),
+        (up("weak_fall_60", gallery, 0.0, "torch"), |mine| {
+            mine.with_fallen_roof(WEAK, 60)
+        }),
+        (up("weak_settled", gallery, 0.0, "torch"), |mine| {
+            mine.with_fallen_roof(WEAK, 600)
+        }),
+        (up("weak_settled_side", side, 90.0, "lit"), |mine| {
+            mine.with_fallen_roof(WEAK_SIDE, 600)
+        }),
+        (up("way_in_open", stair, 180.0, "lamp"), |mine| mine),
+        (up("way_in_fall_12", stair, 180.0, "lamp"), |mine| {
+            mine.with_fallen_roof(ARCH, 12)
+        }),
+        (up("way_in_dust", stair, 180.0, "lamp"), |mine| {
+            mine.with_fallen_roof(ARCH, 90)
+        }),
+        (up("way_in_closed", stair, 180.0, "lamp"), |mine| {
+            mine.with_fallen_roof(ARCH, 600)
+        }),
+        (down("way_in_from_landing", (26.6, 3.0), "torch"), |mine| {
+            mine.with_fallen_roof(ARCH, 600)
+        }),
+        (down("way_in_from_above", (25.2, 3.0), "torch"), |mine| {
+            mine.with_fallen_roof(ARCH, 600)
+        }),
+        (up("lift_away", lift, 0.0, "torch"), |mine| mine),
+        (up("lift_coming", lift, 0.0, "torch"), |mine| {
+            mine.with_cage_after(610)
+        }),
+        (up("lift_landed", lift, 0.0, "torch"), |mine| {
+            mine.with_cage_after(720)
+        }),
+    ]
 }
 
 type Act = fn(&mut creature::Body);
@@ -402,6 +470,56 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
     ))
 }
 
+const CRUSH_TICKS: [u64; 6] = [0, 8, 16, 30, 60, 600];
+const CRUSH_PATIENCE: u64 = 600;
+
+fn crushes() -> Result<Vec<(String, Scene3)>, String> {
+    let start = Tile::new(14, 2);
+    let mut rows: Vec<Vec<u8>> = LAYOUT.lines().map(|line| line.bytes().collect()).collect();
+    for cell in rows.iter_mut().flatten() {
+        if *cell == b'S' {
+            *cell = b'.';
+        }
+    }
+    rows[start.row as usize][start.column as usize] = b'S';
+    let layout: String = rows
+        .into_iter()
+        .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
+        .collect();
+    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1));
+    let mut runner = Runner::new(mine, 1);
+    let mut log = InputLog::new();
+    let ahead = |forward| Command::Move { forward, right: 0 };
+    for command in [Command::Lamp, Command::Run(true), ahead(1)] {
+        log.push(0, command);
+    }
+    let mut stopped = false;
+    while runner.sim().outcome() == Outcome::Playing {
+        if runner.tick() > CRUSH_PATIENCE {
+            return Err("no roof fell on the player".to_string());
+        }
+        if !stopped && runner.sim().roofs().any(|roof| roof.is_cracking()) {
+            log.push(runner.tick(), ahead(0));
+            stopped = true;
+        }
+        runner.step(&log);
+    }
+    if runner.sim().outcome() != Outcome::Crushed {
+        return Err("the run ended before the roof fell".to_string());
+    }
+    let ended = runner.tick();
+    let mut scenes = Vec::new();
+    for after in CRUSH_TICKS {
+        while runner.tick() < ended + after {
+            runner.step(&log);
+        }
+        let mine = runner.sim();
+        let scene = look::scene3(mine, runner.tick(), look::eye(mine));
+        scenes.push((format!("crushed_{after:03}"), scene));
+    }
+    Ok(scenes)
+}
+
 const CATCH_TICKS: [u64; 4] = [5, 15, 25, 45];
 const CATCH_PATIENCE: u64 = 3_600;
 
@@ -477,8 +595,17 @@ fn main() -> Result<(), String> {
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
         ((640, 360), catches()?)
+    } else if args.first().is_some_and(|arg| arg == "--crush") {
+        ((960, 540), crushes()?)
     } else if args.first().is_some_and(|arg| arg == "--turn") {
         ((640, 360), turning()?)
+    } else if args.first().is_some_and(|arg| arg == "--events") {
+        let scenes = events()
+            .into_iter()
+            .filter(|(view, _)| args.len() == 1 || args[1..].contains(&view.name))
+            .map(|(view, staging)| Ok((view.name.clone(), staged(&view, staging)?)))
+            .collect::<Result<Vec<_>, String>>()?;
+        ((960, 540), scenes)
     } else if monster {
         let scenes = creature_views()
             .into_iter()

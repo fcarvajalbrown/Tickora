@@ -26,8 +26,13 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Mixer options that leave existing output unchanged: gain ramps across each block, and an `Occluder` that ducks and low-passes a source over 33 ticks in and 12 out.
 - Coal-mine sound: rock muffles what is behind it, the mine creaks and drips every 8 to 25 s, heartbeat and breathing follow threat and running, the monster growls, snarls and exhales, the generator has a falling tone and sputters when nearly dry, loops fade under the end screen, and window output trims its rate, fades its edges and counts underruns and drops. `mine_bot listen` writes a lost and a won run as WAVs.
 
+- Roofs that fall in the coal mine: the way in closes behind the player, and three cracked roofs come down on anyone who runs under them. The engine side is `tickora_play::collapse`, with `hoist` for a lift called by signal and `timeline` for countdowns. Two endings, `crushed` and `shut_out`, and scenarios for both.
+- Wind, a crackling stove and shift bells on the surface, and draughts and drips at fixed places in the mine.
+- Recordings at 12, 16 and 24 kHz (`tickora_audio::wav::read_recording`), and a `sample_rate` per sound in bake specs.
+
 ### Changed
 
+- The mine's lift is called with its bell and comes down as a cage the player steps into, instead of a winch held for 25 s. State hashes changed again.
 - A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.
 - `coal-mine` runs on `tickora-app` and keeps only its screens, HUD, keys, graphics presets and settings. Its sessions, settings file, options and pictures are the same.
 - Coal-mine rules tie light, noise and fuel together: the lift needs generator power and a 25 s loud winch, the generator starts with 20 s of fuel, a powered monster keeps to unlit dead ends and ignores quiet noise, an unpowered one drifts towards the player, the hand lamp runs down and is wound with R, and cans and the lamp switch make noise. State and replay hashes changed, so older sessions no longer replay to the same hashes. `wind` is a new input and the earlier inputs are encoded as before.

@@ -24,6 +24,8 @@ pub struct Objects {
     pub status_lamp: Arc<Mesh>,
     pub fuel_can: Arc<Mesh>,
     pub lift: Arc<Mesh>,
+    pub lift_landing: Arc<Mesh>,
+    pub lift_gate: Arc<Mesh>,
 }
 
 macro_rules! object {
@@ -55,6 +57,8 @@ pub fn load() -> Objects {
         status_lamp: object!("generator_led"),
         fuel_can: object!("fuel_can"),
         lift: object!("lift"),
+        lift_landing: object!("lift_landing"),
+        lift_gate: object!("lift_gate"),
     }
 }
 

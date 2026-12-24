@@ -46,8 +46,8 @@ pub struct Play {
 }
 
 fn working(mine: &Mine) -> Option<(u32, u32)> {
-    if mine.winching() {
-        Some(mine.winch_fraction())
+    if mine.cage_is_coming() && mine.by_the_lift() {
+        Some(mine.cage_fraction())
     } else if mine.get::<Player>(mine.player()).winding {
         Some(mine.lamp_charge())
     } else {

@@ -11,5 +11,7 @@
   {"t": "object", "name": "status_lamp", "group": "led"}
  ]},
  "fuel_can": {"uv_tile": 0.45, "parts": [{"t": "object", "name": "fuel_can"}]},
- "lift": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "cage"}]}
+ "lift": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "cage"}]},
+ "lift_landing": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "landing"}]},
+ "lift_gate": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "gate"}]}
 }

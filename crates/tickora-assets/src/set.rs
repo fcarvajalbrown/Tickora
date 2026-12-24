@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use tickora_audio::wav::{READ_SAMPLE_RATE, read_mono16};
+use tickora_audio::wav::{Recording, read_recording};
 use tickora_audio::{Pick, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::{Image, Material, Mesh, MeshInstance, Rotator};
@@ -36,7 +36,7 @@ pub struct AssetSet {
     pub normal_maps: BTreeMap<String, Arc<Image>>,
     pub gobos: BTreeMap<String, Vec<Arc<Image>>>,
     pub materials: BTreeMap<String, Material>,
-    pub sounds: BTreeMap<String, Arc<[i32]>>,
+    pub sounds: BTreeMap<String, Recording>,
     pub layout: Option<Layout>,
 }
 
@@ -94,8 +94,8 @@ impl AssetSet {
         named(&self.materials, "material", name)
     }
 
-    pub fn recordings(&self, name: &str) -> Result<Vec<Arc<[i32]>>, AssetError> {
-        let mut takes: Vec<(u32, &Arc<[i32]>)> = self
+    pub fn recordings(&self, name: &str) -> Result<Vec<Recording>, AssetError> {
+        let mut takes: Vec<(u32, &Recording)> = self
             .sounds
             .iter()
             .filter_map(|(sound, samples)| match numbered(sound) {
@@ -116,8 +116,12 @@ impl AssetSet {
     }
 
     pub fn sound_source(&self, name: &str, pick: Pick) -> Result<Source, AssetError> {
-        let takes = self.recordings(name)?;
-        let rate = READ_SAMPLE_RATE;
+        let recordings = self.recordings(name)?;
+        let rate = recordings[0].rate;
+        if recordings.iter().any(|take| take.rate != rate) {
+            return Err(AssetError::malformed(name, "has takes at different rates"));
+        }
+        let takes: Vec<Arc<[i32]>> = recordings.into_iter().map(|take| take.samples).collect();
         Ok(match <[Arc<[i32]>; 1]>::try_from(takes) {
             Ok([samples]) => Source::Pcm { samples, rate },
             Err(takes) => Source::Takes {
@@ -341,7 +345,7 @@ impl Loader<'_> {
             .collect())
     }
 
-    fn sound_table(&self) -> Result<BTreeMap<String, Arc<[i32]>>, AssetError> {
+    fn sound_table(&self) -> Result<BTreeMap<String, Recording>, AssetError> {
         if self.source.list("audio")?.is_empty() {
             return Ok(BTreeMap::new());
         }
@@ -350,15 +354,15 @@ impl Loader<'_> {
         self.sounds(&Node::root(&file, &table))
     }
 
-    fn sounds(&self, table: &Node) -> Result<BTreeMap<String, Arc<[i32]>>, AssetError> {
+    fn sounds(&self, table: &Node) -> Result<BTreeMap<String, Recording>, AssetError> {
         let mut sounds = BTreeMap::new();
         for (name, entry) in table.fields()? {
             let (file, bytes) = self.named_file(&entry.need("file")?)?;
-            let samples = read_mono16(&bytes).map_err(|e| AssetError::malformed(&file, e))?;
-            if samples.is_empty() {
+            let recording = read_recording(&bytes).map_err(|e| AssetError::malformed(&file, e))?;
+            if recording.samples.is_empty() {
                 return Err(AssetError::malformed(&file, "holds no samples"));
             }
-            sounds.insert(name.to_string(), samples.into());
+            sounds.insert(name.to_string(), recording);
         }
         Ok(sounds)
     }
