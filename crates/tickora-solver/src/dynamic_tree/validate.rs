@@ -1,4 +1,4 @@
-use super::{DynamicTree, ROOT_NODE, TreeNode, TreeProxy};
+use super::{DYNAMIC_TREE_SIZE, DynamicTree, ROOT_NODE, TreeNode, TreeProxy};
 use crate::aabb::perimeter;
 use crate::core::NULL_INDEX;
 use crate::math_functions::{Aabb, VEC3_ZERO, Vec3, aabb_contains, is_valid_aabb, max_int};
@@ -128,7 +128,7 @@ impl DynamicTree {
 
     pub fn byte_count(&self) -> i32 {
         let node_capacity = self.nodes.len();
-        let mut size = core::mem::size_of::<DynamicTree>();
+        let mut size = DYNAMIC_TREE_SIZE;
         size += node_capacity * core::mem::size_of::<TreeNode>();
         size += node_capacity * core::mem::size_of::<i32>();
         size += self.proxies.len() * core::mem::size_of::<TreeProxy>();

@@ -5,10 +5,16 @@ use crate::aabb::{enlarge_aabb, perimeter};
 use crate::constants::huge;
 use crate::core::NULL_INDEX;
 use crate::math_functions::{
-    Aabb, aabb_center, aabb_contains, aabb_union, is_valid_aabb, length_squared, max_int,
-    min_float, sub,
+    Aabb, aabb_center, aabb_contains, aabb_extents, aabb_union, is_valid_aabb, length_squared,
+    max_int, min_float, sub,
 };
 use crate::real::Real;
+
+fn is_size_below_huge(aabb: Aabb) -> bool {
+    let extents = aabb_extents(aabb);
+    let half_huge = Real::from_raw(huge().raw() / 2);
+    extents.x < half_huge && extents.y < half_huge && extents.z < half_huge
+}
 
 #[inline]
 pub(crate) fn get_node_height(node: &TreeNode) -> i32 {
@@ -338,9 +344,7 @@ impl DynamicTree {
 
     pub fn move_proxy_internal(&mut self, proxy_id: i32, aabb: Aabb, mark_moved: bool) {
         debug_assert!(is_valid_aabb(aabb));
-        debug_assert!(aabb.upper_bound.x - aabb.lower_bound.x < huge());
-        debug_assert!(aabb.upper_bound.y - aabb.lower_bound.y < huge());
-        debug_assert!(aabb.upper_bound.z - aabb.lower_bound.z < huge());
+        debug_assert!(is_size_below_huge(aabb));
         debug_assert!(0 <= proxy_id && proxy_id < self.proxy_capacity());
 
         self.remove_leaf(proxy_id);
@@ -355,9 +359,7 @@ impl DynamicTree {
 
     pub fn enlarge_proxy(&mut self, proxy_id: i32, aabb: Aabb) {
         debug_assert!(is_valid_aabb(aabb));
-        debug_assert!(aabb.upper_bound.x - aabb.lower_bound.x < huge());
-        debug_assert!(aabb.upper_bound.y - aabb.lower_bound.y < huge());
-        debug_assert!(aabb.upper_bound.z - aabb.lower_bound.z < huge());
+        debug_assert!(is_size_below_huge(aabb));
         debug_assert!(0 <= proxy_id && proxy_id < self.proxy_capacity());
 
         let mut index = self.proxies[proxy_id as usize].node;
