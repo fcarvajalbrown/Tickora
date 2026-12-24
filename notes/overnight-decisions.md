@@ -245,7 +245,7 @@ Design only: `docs/design/physics.md`. No engine code, dependency or ADR. Each p
 - **The map test lets the creature start behind the door.** It asks only that the creature can reach the start once the door is open, so a sealed-off creature is still reported. Every other rule test plays on a small map of its own, not on the player's. Reverse: move the check above `set_cell` in `tests/rules.rs`.
 - **A door's square always gets the plain wall,** so no buttress or pipe stands in its frame. Reverse: `PLAIN_WALL` in `build_rooms`.
 - **The game asks cargo for its folder when it runs,** before the path fixed at build time, so a built game still finds its assets after its folder is moved or renamed. `tickora-new` finds the engine the same way. Reverse: `folder` in `src/assets.rs` and `engine_folder` in `tickora-new`.
-- **No licence is stated for the template or for games made from it.** That is open.
+- **The template is under MIT No Attribution.** Reverse: `templates/LICENSE-starter.txt`.
 
 ## Decided by Felipe, replacing entries above
 
@@ -314,7 +314,7 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 
 ## Packaging
 
-- **The licence is open, so an archive claims none for the engine, its demos or their art.** The command prints that, and leaves only our own "© Felipe Carvajal Brown. All rights reserved." line out of the packed `CREDITS.md`, saying so. Every other line stays, whoever it names. Reverse: `without_own_claim` and `OPEN_LICENCE` in `tools/package/package.py`.
+- **An archive names the engine, where its code is, and holds its licences.** Replaces the first version, which claimed no licence. Reverse: `readme` and `package` in `tools/package/package.py`.
 - **The credits screen of the mine no longer ends with "© Felipe Carvajal Brown",** for the same reason. "A game by Felipe Carvajal Brown" stays. Reverse: add the row back to `CREDITS` in `crates/coal-mine/src/screens.rs`.
 - **A release build, also one from `cargo run --release`, now saves in the player's data folder; a debug build stays in `work/`.** Sessions for `tickora_load_session` need `--data work`. Reverse: `folder` in `crates/tickora-app/src/data.rs`.
 - **The folder is `Tickora/<game>` in the local, not the roaming, application data on Windows.** Sessions add up and need not follow the player to another computer. Reverse: `user_folder` in the same file.
@@ -348,3 +348,12 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **The itch.io cover and banner carry the game's title, not the engine's,** because the page would be the coal mine's.
 - **`fonttools` 4.69.1 (MIT) is a new tool dependency.** It turns the logo's letters into outlines, so the SVG files need no font. The engine does not use it.
 - **GitHub's description, topics and social preview are proposals** in `docs/brand/README.md`. Nothing was changed on GitHub.
+
+## Licence
+
+- **Felipe chose GPL-3.0, a free licence for closed games of small studios, and a paid one for larger companies.** He wants big companies to pay and to be able to sell his patents. MPL-2.0 and MIT OR Apache-2.0 were left because they give those rights to every company for free. Versions already published under a licence keep it.
+- **The income limit is 200,000 US dollars a year,** the number he was shown. Reverse: `LICENSE-SMALL-STUDIO.md` and `LICENSING.md`.
+- **Chosen for him in the small studio licence, for his review:** income counts every connected company and the publisher; games already released stay covered after a studio grows; 90 days to arrange a paid licence; the engine cannot be offered as an engine; the credit line is required.
+- **GPL version 3 only,** so a later version applies only if he says so. Reverse: `LICENSING.md` and the crates' `license` line.
+- **The coal mine, the name and the logo are all rights reserved,** because he plans to sell a game grown from the mine. Reverse: `LICENSING.md`.
+- **The two pieces ported from Frictional's GPL code on `overnight/editor` are written again before that branch joins `main`,** because they cannot go under the small studio or paid licence: the undo list and the ray and triangle test.

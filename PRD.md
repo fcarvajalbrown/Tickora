@@ -2,7 +2,7 @@
 
 ## 1. Summary
 
-Tickora is a Rust engine for first-person horror, for people and coding agents. An agent builds and checks a game through its tools. By 1.0.0 a person can also build one by hand in the editor, and both can work on the same project at once. It has a deterministic ECS simulation core, a built-in MCP server, scenario files with assertions, and headless screenshots. Blueprints-style visual scripting comes with the editor. Claude Code is the first-class agent. The project is open source under MIT OR Apache-2.0. It has two goals of equal weight: making horror games fast, the way Corpofobia was made, with visuals like Amnesia: The Bunker, built with an agent; and GitHub stars and discoverability.
+Tickora is a Rust engine for first-person horror, for people and coding agents. An agent builds and checks a game through its tools. By 1.0.0 a person can also build one by hand in the editor, and both can work on the same project at once. It has a deterministic ECS simulation core, a built-in MCP server, scenario files with assertions, and headless screenshots. Blueprints-style visual scripting comes with the editor. Claude Code is the first-class agent. The engine is open source under GPL-3.0, with a free licence for closed games of small studios and a paid one for larger companies (`LICENSING.md`). It has two goals of equal weight: making horror games fast, the way Corpofobia was made, with visuals like Amnesia: The Bunker, built with an agent; and GitHub stars and discoverability.
 
 ## 2. Problem
 
@@ -84,7 +84,7 @@ Decisions:
 - Rust 1.96 for the whole project; the switch is step 9.4 of `ROADMAP.md`.
 - Levels: one text file for each level.
 - Play: inside the editor or in its own window.
-- License: MIT OR Apache-2.0.
+- License: the engine under GPL-3.0, free for closed games of small studios and paid for larger companies; the starter game under MIT No Attribution; the coal mine and the brand all rights reserved (`LICENSING.md`).
 - Platforms for 1.0.0: games and editor on Windows and Linux, games also on Steam Deck.
 - Minimum graphics card: NVIDIA GTX 1080. The goal is at least 30 frames a second at 1920x1080 on it. A person with a real card measures it before 0.17.0 ends.
 

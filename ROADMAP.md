@@ -12,7 +12,8 @@ Finished work: `docs/ROADMAP-HISTORY.md`. Decisions: `docs/adr/`. Releases: `CHA
 - Find a person with a GTX 1080 to measure the speed, before 0.17.0 ends.
 - Decision records for the editor, the level files and rooms that leave the tile grid. None is written.
 - Review the choices agents made alone: `notes/overnight-decisions.md`.
-- Tags and releases, and the licence.
+- Tags and releases.
+- The price of the paid licence (`LICENSING.md`).
 
 ## Rules
 

@@ -16,12 +16,11 @@ from pathlib import Path
 ENGINE = Path(__file__).resolve().parents[2]
 RELAY = "console-relay"
 LICENCE_FILE = re.compile(r"(un)?licen[sc]e|copying|copyright|notice", re.IGNORECASE)
-OWN_CLAIM = "© Felipe Carvajal Brown. All rights reserved."
 APACHE = ENGINE / "assets/fonts/special-elite/LICENSE.txt"
 FONT_NOTES = {"special-elite": "Special Elite by Brian J. Bonislawsky, Astigmatic (http://www.astigmatic.com), Apache License 2.0. The game holds it as pictures of its letters, drawn from the original file."}
 ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 WINDOWS_PROGRAM = 2
-OPEN_LICENCE = "OPEN: no licence has been chosen for the engine, its demos or their art, so the archive claims none for them. Decide before giving it to anyone."
+ENGINE_SOURCE = "https://github.com/fcarvajalbrown/Tickora"
 RULE = "\n" + "-" * 78 + "\n"
 
 
@@ -203,11 +202,6 @@ def font_notices():
     return files
 
 
-def without_own_claim(credits):
-    claim = re.compile(rf"^{re.escape(OWN_CLAIM)}$\n{{0,2}}", re.MULTILINE)
-    return claim.sub("", credits), [found.strip() for found in claim.findall(credits)]
-
-
 def readme(game, system, about, help_text):
     windows = system == "windows"
     program = f"{game['name']}.exe" if windows else f"./{game['name']}"
@@ -260,6 +254,7 @@ The server reads and writes files only inside the folder the client starts it in
 CREDITS AND NOTICES
 
 CREDITS.md names the makers of the sounds and pictures.
+Made with Tickora, copyright Felipe Carvajal Brown: {ENGINE_SOURCE}, version {game['engine']}. The engine's licences are in "licences/tickora".
 The folder "licences" has the notices of the Rust crates, the Rust standard library and the font inside the programs.
 """
 
@@ -320,13 +315,13 @@ def package(manifest, out=None, jobs=None):
     programs, help_text = built_programs(game, target, features, work / "build", jobs, manifest)
     about = {"game": game["name"], "title": game["title"], "version": game["version"], "engine": game["engine"], "revision": revision(game["folder"]), "target": target}
     about |= {"host": game["host"]} if game["host"] else {}
-    credits, removed = without_own_claim(game["credits"].read_text(encoding="utf-8"))
-    for line in removed:
-        print(f"left out of CREDITS.md: {line}")
     texts = {
         "README.txt": readme(game, system, about, help_text).encode(),
-        "CREDITS.md": credits.encode(),
+        "CREDITS.md": game["credits"].read_bytes(),
         "package.json": (json.dumps(about, indent=1, ensure_ascii=False) + "\n").encode(),
+        "licences/tickora/LICENSING.md": (ENGINE / "LICENSING.md").read_bytes(),
+        "licences/tickora/LICENSE": (ENGINE / "LICENSE").read_bytes(),
+        "licences/tickora/LICENSE-SMALL-STUDIO.md": (ENGINE / "LICENSE-SMALL-STUDIO.md").read_bytes(),
         "licences/crates.txt": crate_notices(linked_crates(metadata, [game["id"], game["server_id"]])).encode(),
     }
     texts |= {f"licences/{name}": data for name, data in (toolchain_notices(target) | font_notices()).items()}
@@ -357,7 +352,7 @@ def main(argv=None):
     except (PackageError, OSError) as error:
         print(error, file=sys.stderr)
         return 1
-    print(f"{archive}\n{len(files)} files, {archive.stat().st_size / 1e6:.1f} MB\nsha256 {digest}\n{OPEN_LICENCE}")
+    print(f"{archive}\n{len(files)} files, {archive.stat().st_size / 1e6:.1f} MB\nsha256 {digest}")
     return 0
 
 
