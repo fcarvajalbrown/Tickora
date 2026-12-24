@@ -2,7 +2,7 @@
 
 Job: bring Tickora to a real 1.0. Now: finish the physics and usability research, then build physics.
 
-Next step: rewrite `docs/design/physics.md` to follow `docs/research/physics-solver.md` and `physics-shapes.md`, then start the physics build workflow (`rooms` first; review with Felipe before the mine).
+Next step: finish the engine questions with Felipe (about 64, four at a time, answers in `docs/research/engine-1.0-answers.md`), then turn them into the ROADMAP. Physics is being built from `docs/design/physics.md`.
 
 ## Running
 
@@ -10,9 +10,8 @@ Next step: rewrite `docs/design/physics.md` to follow `docs/research/physics-sol
 | --- | --- | --- |
 | Workflow `wwqflg9li` (run wf_6fa6a207-840): mine dressing, events | `work/trees/dressing`, `work/trees/events` | Read reviews, merge, re-record mine goldens on Windows and Linux and look at them, full checks, push, `tools/build/main-when-green.sh` |
 | Workflow `wpc71r89z` (run wf_2ccd8479-05a): contact shadows, packaged builds | `work/trees/ssao`, `work/trees/package` | Same |
-| Agent: physics design | `docs/design/physics.md` | Audit, commit, start the build workflow |
+| Agent: physics steps 1 to 3 | `work/trees/solver`, branch `overnight/solver` | Independent review, fix, merge, then steps 4 to 6 one by one, then 7 to 17 in parallel |
 | Agent: brand and README | `work/trees/brand`, branch `overnight/brand` | Look at every image, show Felipe, merge |
-| Agent: usability summary | `docs/research/ue4-usability.md` | Audit, commit, use for the 1.0 talk |
 | Task `bletcnanh`: `tools/game_mode/game_mode.ps1` | `work/gpu.lock` | Stop it before the session ends |
 
 ## Research count
