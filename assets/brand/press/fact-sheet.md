@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| What it is | A game engine in Rust for first-person 3D horror games, built for coding agents |
+| What it is | A Rust engine for first-person horror, for people and coding agents |
 | Made by | Felipe Carvajal Brown, Brøwn Marcó Studios, Santiago, Chile |
 | Version | 0.7.0, in development, with a playable demo |
 | Runs on | Windows (DX12) and Linux (Vulkan) |
@@ -11,17 +11,19 @@
 
 ## In one sentence
 
-Tickora is a Rust engine for first-person horror games that lets a coding agent play, look at, listen to and test a game before a person sits down with it.
+Tickora is a Rust engine for first-person horror games, where a person makes and judges the game and a coding agent can play, look at, listen to and test it beside them.
 
 ## In one paragraph
 
-Most engines expect someone in front of an editor window. Tickora has no editor. A coding agent talks to it through a built-in MCP server: it moves the game forward tick by tick, reads the state of any creature or object, asks for the frame the player would see and gets a written description of the sound. The same seed and the same inputs always give the same game, so a run can be saved as a test and repeated. Its demo, El Chiflón del Diablo, puts the player in a coal mine with a lamp that runs down, a generator short of fuel and a creature that comes to noise.
+A person makes the game, plays it and decides whether it works. A coding agent is a tool beside them. It talks to the engine through a built-in MCP server: it moves the game forward tick by tick, reads the state of any creature or object, asks for the frame the player would see and gets a written description of the sound. The same seed and the same inputs always give the same game, so a run can be saved as a test and repeated. Its demo, El Chiflón del Diablo, puts the player in a coal mine with a lamp that runs down, a generator short of fuel and a creature that comes to noise.
 
 ## Facts to check against
 
 - The demo has a lamp room on the surface, a stair down, tunnels, a generator, a lift and one creature.
 - The renderer has HDR lighting, spot light shadows, normal maps, specular highlights, distance fog, bloom and film grain. The demo's settings switch most of them on and off.
-- The agent gets twelve MCP tools.
+- The agent gets twelve MCP tools. A game can also be made without an agent, from a text map, a file of numbers and Rust code.
+- Coding agents help build Tickora: its code, the scripts that make its assets, and its documents. Felipe Carvajal Brown decides what gets built. No AI model runs inside the engine or the demo.
+- This version has no visual editor. One is being built.
 - Tickora takes ideas from HPL3, the Frictional Games engine behind SOMA and Amnesia: The Bunker. Frictional Games has no part in it.
 - It is not on crates.io or on any store, and no frame rate has been measured on the GTX 1080 it is meant to run on.
 
