@@ -414,8 +414,6 @@ pub(crate) fn destroy_shape_internal(
     body_index: i32,
     wake_bodies: bool,
 ) {
-    let _ = wake_bodies;
-
     let (prev_shape_id, next_shape_id, sensor_index) = {
         let shape = &world.shapes[shape_index as usize];
         (shape.prev_shape_id, shape.next_shape_id, shape.sensor_index)
