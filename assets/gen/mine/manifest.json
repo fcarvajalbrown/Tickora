@@ -591,7 +591,7 @@
    ],
    "name": "dress_sacking_a",
    "piece": "dress_sacking_a",
-   "triangles": 364
+   "triangles": 284
   },
   "dress_sacking_b": {
    "collision": "none",
@@ -605,7 +605,7 @@
    ],
    "name": "dress_sacking_b",
    "piece": "dress_sacking_b",
-   "triangles": 288
+   "triangles": 264
   },
   "dress_shovel": {
    "collision": "none",

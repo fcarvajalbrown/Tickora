@@ -272,7 +272,7 @@ def sack(kit, rng, nails, length, columns, rows, torn):
     sheet = [[at(corner, False) for corner in face] for face in faces]
     sheet += [[at(corner, True) for corner in face[::-1]] for face in faces]
     kit.mesh.add("sacking", surface.oriented(np.array(sheet)))
-    for _ in range(max(3, columns // 2)):
+    for _ in range(max(2, columns // 3)):
         k = rng.randrange(columns)
         x, y, z = front[k][rows]
         end = (x + rng.uniform(-0.01, 0.01), y + rng.uniform(-0.02, 0.02), z - rng.uniform(0.05, 0.13))
