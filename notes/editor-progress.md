@@ -126,9 +126,28 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - Added beyond the step's line: icons for objects that draw nothing, because a light could not be found to click, and an orange box around what is selected. An icon behind a mesh is not drawn. Only the nearest 100 icons and 200 boxes are drawn.
 - `Project::preview` takes several edits, `Object::copied` gives an object under another id, and `tickora_level::corners` gives the box of a mesh or an area. An area now turns with its rotation, also for `Lens::from_outside`.
 - `tests/select.rs` holds the done check. Of thirteen faults put in on purpose, twelve failed a test at once; the thirteenth, a drag that outlives a closed view, failed after its test was made stricter.
-- `time_panels` on the cellar, RTX 3060, 1920x1080, other builds running, two runs: 0.20 and 0.40 ms on the processor when nothing moves, 0.58 and 1.18 ms when flying. The quieter run is close to step 7's 0.14 to 0.19 and 0.53 to 0.65; too uneven to tell what the icons cost. The icons cost one ray through the level for each one, only when the picture is drawn again; not measured in a large level.
+- `time_panels` on the cellar, RTX 3060, 1920x1080, other builds running, two runs: 0.20 and 0.40 ms on the processor when nothing moves, 0.58 and 1.18 ms when flying. The quieter run is close to step 7's 0.14 to 0.19 and 0.53 to 0.65; too uneven to tell what the icons cost.
 - The workspace tests in release on Windows and the graphics card: 1,063 passed, none failed, 1 ignored. One test and the greyed World button came after it; `tickora-editor` and `tickora-level` were run again and pass. Clippy with `-D warnings` and rustfmt are clean.
 - Not run: a real window; Linux; WARP; debug tests; a GTX 1080. The renderer did not change.
+
+## After the review of step 9
+
+All ten findings were right and are fixed, each with a test. Thirteen faults put in on purpose, the old behaviour among them, each failed its test.
+
+- **Large levels:** meshes that move go into blocks of 64 MB (`blocks.rs` in the renderer), so no buffer passes the card's limit. Above 1,024 MB of them `submit3` returns an error and the view shows it; Ctrl+Z works there. A drag that makes the level impossible to draw is dropped. Meshes that stand still are kept on the card up to 512 MB, 64 before.
+- **Selecting:** a click takes a mesh, or a mark that has its icon in the picture. With icons off, or past the nearest 100, the mark is passed over.
+- **Sizing in steps** changes the size by whole steps from what it was. A mesh of 0.1 cannot be made smaller with a step of 0.25; choose a smaller step or switch steps off.
+- **Status bar:** a refused value and a failed save come before everything but flying and dragging. A layout problem is shown when there is nothing else, and is one of the warnings otherwise.
+- **A drag ends** when the place, size or scale of the view changes. Escape drops a dragged number and a picked colour in Details.
+- **Drop to Floor:** `Source::dropped` in `tickora-level` works out the floors once. 2,000 crates that overlap, with the new picture: 2.4 to 2.7 s, against 13.4 s for the old way in the same test. 1,000 mixed objects over 30 by 30 m: 0.13 to 0.17 s without the picture. It is still work in one frame, with no message.
+- **Icons:** `LevelView::nearest_unhidden_marks` works out the bounds once and stops at the first mesh in front. 100 marks among 400 meshes: 1.9 ms, 13.1 ms before.
+- **Lit and Unlit** (Alt+4, Alt+3) and **Grid** are in the toolbar; `--unlit` for pictures, `docs/design/editor-unlit.png`. The grid is `ground.rs` in the renderer, hidden by meshes, its pipeline made only when it is first drawn. Axes stand in the corner of the view, and an empty level says that it is empty.
+- **Small windows:** the toolbar takes as many rows as it needs. In Details the numbers go under their name, or below each other, when they do not fit.
+- `cargo run --release -p tickora-editor --example cellar -- FOLDER 1000 99` writes a cellar with 1,000 more crates and 99 more lights.
+- `time_panels`, RTX 3060, 1920x1080, other builds running, until the card is done, middle of 300 frames of flying: the cellar 1.8 to 1.9 ms; 1,000 crates and 99 lights 8.1 to 8.7 ms, and 6.5 in one run with 512 MB kept; 4,000 crates and 100 lights 103 ms with 64 MB kept, 15 to 18 ms with 512 MB. The first 30 frames of a new large level, and dragging many meshes, still send them each frame and are slow.
+- Frame time of the mine at 1920x1080, six runs of 12 s each in turns, old renderer against new: middle of the medians 2.79 and 2.99 ms, best run 2.68 and 2.66, wait for the card 1.55 and 1.57. The runs differ by up to 0.8 ms among themselves because other builds ran, so a cost of 0.2 ms on the processor is not ruled out. Repeat it on a quiet PC.
+- The workspace tests in release on Windows and the graphics card: 1,082 passed, 1 ignored, and one failed, an example in the renderer's README with the old `submit3`; it was corrected and passes. `escape_drops_a_picked_colour` was in that run. Clippy with `-D warnings` on the three changed crates and rustfmt are clean.
+- Not run: a real window; Linux; WARP; debug tests; a GTX 1080; a card with too little free memory, which still stops the program.
 
 ## Open
 
@@ -139,7 +158,6 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 - **`many_renderers` in `tickora-render` sometimes crashes on the graphics card** (heap corruption, 0xc0000374 in the one run that showed its code). 2 of 40 runs with this branch, 1 of 40 with f1824b7, so step 3 did not bring it. Cause not found. Six renderers open their own device at once there; the editor shares one.
 - **Mine goldens on WARP:** `mine/monster` did not match there when last tried. On this PC's card every mine scenario passes.
 - **For step 10:** the colours and sizes are in `src/look.rs`, to be moved to a text file. The seams between panels have no name for screen readers, because egui_dock gives none; egui_kittest's check for that is off in `tests/window.rs`. Text in scripts that egui's own fonts lack, such as Chinese, needs eframe's `system_fonts`, which is off.
-- **Dark levels are hard to see in the view.** It shows a level as the game does. Unreal has an unlit mode for this; `ViewMode::Unlit` exists in the renderer, but the editor has no switch yet.
 - **Unreal's other mouse moves** (left drag, middle drag, orbiting an object, F to go to it) are not made.
 - **For a large level:** each picture while flying makes the whole scene again, 10 ms for 10,000 objects (step 4's measurement).
 - **A test that already failed before step 3, only on WARP:** `bloom_spills_light_around_a_source_above_the_threshold` in `tickora-render`. It fails the same way with the code of f1824b7.
@@ -150,7 +168,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 
 - **Not in the kinds yet:** specular colour, gobos, shadow bias, spot aspect, fog height and sky light. Add each when step 13 needs it. An added setting does not break old files.
 - **Details changes one object** when several are selected, the last one chosen, and says so. Unreal changes them together.
-- **Snapping, axes and icons** go back to their defaults when the editor starts; they are not in the layout file.
+- **Snapping, axes, icons, grid and unlit** go back to their defaults when the editor starts; they are not in the layout file.
 - **The Outliner has no eye to hide an object,** though `Source::hidden` in `tickora-level` can. Dragging an object into a folder is not possible; the folder is typed in Details.
 
 ## Next step
