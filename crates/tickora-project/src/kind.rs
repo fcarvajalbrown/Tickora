@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt::Display;
 
 use tickora_core::path::AssetPath;
 
@@ -101,11 +102,23 @@ fn lines(json: &Json) -> Option<Vec<String>> {
         .collect()
 }
 
-fn within<T: PartialOrd + std::fmt::Display>(value: T, min: T, max: T) -> Result<(), String> {
+fn outside(min: impl Display, max: impl Display, found: impl Display) -> String {
+    format!("should be from {min} to {max}, found {found}")
+}
+
+fn within<T: PartialOrd + Display>(value: T, min: T, max: T) -> Result<(), String> {
     if value >= min && value <= max {
         Ok(())
     } else {
-        Err(format!("should be from {min} to {max}, found {value}"))
+        Err(outside(min, max, value))
+    }
+}
+
+fn told(json: &Json) -> String {
+    match json {
+        Json::Number(text) if text.len() <= 40 => text.clone(),
+        Json::List(items) => format!("a list of {}", items.len()),
+        other => other.what().to_string(),
     }
 }
 
@@ -155,12 +168,23 @@ impl Type {
     }
 
     fn unsuitable(&self, json: &Json) -> String {
-        let found = match json {
-            Json::Number(text) if text.len() <= 40 => text.clone(),
-            Json::List(items) => format!("a list of {}", items.len()),
-            other => other.what().to_string(),
+        self.too_far(json)
+            .unwrap_or_else(|| format!("should be {}, found {}", self.wants(), told(json)))
+    }
+
+    fn too_far(&self, json: &Json) -> Option<String> {
+        let (min, max, numbers) = match (self, json) {
+            (Type::Fixed { min, max }, number) => (min, max, std::slice::from_ref(number)),
+            (Type::Vector { min, max }, Json::List(items)) if items.len() == 3 => {
+                (min, max, items.as_slice())
+            }
+            _ => return None,
         };
-        format!("should be {}, found {found}", self.wants())
+        if !numbers.iter().all(|item| matches!(item, Json::Number(_))) {
+            return None;
+        }
+        let far = numbers.iter().find(|number| fixed(number).is_none())?;
+        Some(outside(min, max, told(far)))
     }
 
     pub fn accept(&self, value: Value) -> Result<Value, String> {
@@ -717,6 +741,32 @@ mod tests {
         );
         let once = kind.needs("speed", range.clone(), Unit::None, "").unwrap();
         assert!(once.needs("speed", range, Unit::None, "").is_err());
+    }
+
+    #[test]
+    fn a_number_out_of_range_is_told_apart_from_no_number() {
+        let kinds = Kinds::engine();
+        let said = |kind: &str, name: &str, text: &str| {
+            let json = Json::parse(text).unwrap();
+            let kind = kinds.get(kind).unwrap();
+            kind.read(name, &json).unwrap_err()
+        };
+        let radius = |text: &str| said("point_light", "attenuation_radius", text);
+        for far in ["1000000000", "1e999"] {
+            assert_eq!(
+                radius(far),
+                format!("\"attenuation_radius\" should be from 0.01 to 10000000, found {far}")
+            );
+        }
+        assert!(radius("\"far\"").ends_with("should be a number, found text"));
+        let size = |text: &str| said("area", "size", text);
+        assert_eq!(
+            size("[1, 1000000000, 1]"),
+            "\"size\" should be from 0.01 to 10000000, found 1000000000"
+        );
+        for bad in ["[1, 2]", "[1, 1000000000, null]", "3"] {
+            assert!(size(bad).contains("three numbers"), "{bad}");
+        }
     }
 
     #[test]
