@@ -37,7 +37,7 @@ pub fn scene(rooms: &Rooms, tick: u64, eye: Eye) -> Scene3 {
         .extend(parts.meshes.iter().map(|(_, mesh)| mesh.clone()));
     scene
         .lights
-        .extend(parts.points.iter().map(|(_, light)| light.clone()));
+        .extend(parts.points.iter().map(|(_, light)| *light));
     scene
         .spots
         .extend(parts.spots.iter().map(|(_, light)| light.clone()));
