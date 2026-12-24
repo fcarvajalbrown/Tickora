@@ -9,8 +9,8 @@ use tickora_solver::distance::SimplexCache;
 use tickora_solver::fix;
 use tickora_solver::geometry::{Capsule, Sphere};
 use tickora_solver::hull::{
-    BoxHull, HullData, Point2D, get_hull_edges, get_hull_points, hull_2d, make_box_hull,
-    make_transformed_box_hull, simplify_hull_2d,
+    BoxHull, HullData, Point2D, get_hull_edges, get_hull_planes, get_hull_points, hull_2d,
+    make_box_hull, make_transformed_box_hull, simplify_hull_2d,
 };
 use tickora_solver::manifold::{
     LocalManifold, SatCache, SeparatingFeature, collide_capsule_and_sphere, collide_capsules,
@@ -837,6 +837,86 @@ fn a_capsule_driven_into_a_box_has_no_jump_at_the_surface() {
 }
 
 #[test]
+fn a_ball_counts_as_over_a_face_up_to_two_steps_past_its_side() {
+    let hull = cube(HALF);
+    for (past, is_over) in [(-1, true), (0, true), (2, true), (3, false)] {
+        let ball = Sphere {
+            center: Vec3::new(HALF + Real::from_raw(past), fix!(0.6), ZERO),
+            radius: fix!(0.2),
+        };
+        let manifold = meet_ball(&hull, &ball);
+        assert_eq!(manifold.point_count, 1);
+        assert_eq!(manifold.normal == VEC3_AXIS_Y, is_over, "{past} steps");
+    }
+}
+
+#[test]
+fn edges_cross_even_when_one_face_leans_by_a_few_steps() {
+    let short = cube(fix!(0.2));
+    let mut place = exact(VEC3_AXIS_Z, fix!(0.25) * PI, v(0.2, 0.2, 0.39));
+    for (x, y) in [(-2, 0), (2, 2)] {
+        place.q.v.x = Real::from_raw(x);
+        place.q.v.y = Real::from_raw(y);
+        let by_hand = SeparatingFeature::ManualEdgePairAxis;
+        let (manifold, _) = meet_by(by_hand, &short, &short, place);
+        assert_eq!(manifold.point_count, 1);
+        near_vec(manifold.normal, VEC3_AXIS_Z, EIGHT_STEPS);
+        near(manifold.points[0].separation, r(-0.01), EIGHT_STEPS);
+    }
+}
+
+#[test]
+fn the_angle_at_which_edges_count_as_parallel_does_not_depend_on_their_length() {
+    let own = turned(VEC3_AXIS_X, fix!(0.25) * PI);
+    let lift = Vec3::new(ZERO, fix!(0.2) * ROOT_2 + fix!(0.025), ZERO);
+    for (half_length, angle, ridges_meet) in [
+        (0.3, 0.0065, false),
+        (0.3, 0.0075, true),
+        (1.5, 0.0065, false),
+        (1.5, 0.02, true),
+    ] {
+        let roof = make_transformed_box_hull(r(half_length), fix!(0.1), fix!(0.1), own);
+        let (_, cache) = meet_anew(&roof, &roof, exact(VEC3_AXIS_Y, r(angle), lift));
+        let edge = hull_edge(&roof.base, cache.index_a, TRANSFORM_IDENTITY);
+        let by_ridge = is(&cache, SeparatingFeature::EdgePairAxis) && edge.way.y == ZERO;
+        assert_eq!(by_ridge, ridges_meet, "{half_length} {angle}");
+        if ridges_meet {
+            near(cache.separation, fix!(0.025), EIGHT_STEPS);
+        }
+    }
+}
+
+#[test]
+fn the_first_of_equally_deep_faces_and_edges_is_taken() {
+    let hull = cube(HALF);
+    for (offset, normal, faces) in [
+        (v(0.9, 0.9, 0.0), VEC3_AXIS_X, [1, 0]),
+        (v(-0.9, 0.0, -0.9), neg(VEC3_AXIS_X), [0, 1]),
+        (v(0.0, 0.9, -0.9), VEC3_AXIS_Y, [3, 2]),
+    ] {
+        let (by_a, cache_a) = meet_by(
+            SeparatingFeature::ManualFaceAxisA,
+            &hull,
+            &hull,
+            placed(offset),
+        );
+        let (by_b, cache_b) = meet_by(
+            SeparatingFeature::ManualFaceAxisB,
+            &hull,
+            &hull,
+            placed(offset),
+        );
+        assert_eq!([by_a.normal, by_b.normal], [normal; 2]);
+        assert_eq!([cache_a.index_a, cache_b.index_b], faces);
+    }
+
+    let [a, b] = crossed_edges(HALF);
+    let by_hand = SeparatingFeature::ManualEdgePairAxis;
+    let (_, cache) = meet_by(by_hand, &a, &b, TRANSFORM_IDENTITY);
+    assert_eq!([cache.index_a, cache.index_b], [6, 12]);
+}
+
+#[test]
 fn a_flat_capsule_inside_a_box_touches_the_top_with_two_points() {
     let hull = cube(HALF);
     for y in [0.1, 0.2, 0.3, 0.4, 0.45] {
@@ -1061,7 +1141,7 @@ fn the_incident_face_looks_against_the_reference_face() {
         for (corner, point) in get_hull_points(&hull).iter().enumerate() {
             if point.y > ZERO {
                 let face = find_incident_face(&hull, down, corner as i32);
-                let planes = tickora_solver::hull::get_hull_planes(&hull);
+                let planes = get_hull_planes(&hull);
                 assert_eq!(planes[face as usize].normal, VEC3_AXIS_Y);
             }
         }
@@ -1228,6 +1308,32 @@ fn every_build_gives_the_same_contacts() {
     }
     assert!(counts.iter().all(|count| *count > 2000), "{counts:?}");
     assert_eq!(hash.0, 0x38607f5a2490e0a4);
+}
+
+#[test]
+fn every_build_gives_the_same_contacts_of_capsules_along_a_face() {
+    let mut state = 77;
+    let mut hash = Hash::new();
+    for index in 0..10000 {
+        let mut random = |low, high| Real::from_raw(random_raw(&mut state, low, high));
+        let hull = turned_cube(HALF, VEC3_AXIS_Z, random(5000, 45000));
+        let normal = get_hull_planes(&hull.base)[index % 6].normal;
+        let size = random(20000, 60000);
+        let along = Vec3::new(
+            random(-1, 1) - size * normal.y,
+            size * normal.x,
+            random(-40000, 40000),
+        );
+        let middle = [0; 3].map(|_| random(-40000, 40000));
+        let middle = Vec3::new(middle[0], middle[1], middle[2]);
+        let rod = Capsule {
+            center1: sub(middle, along),
+            center2: add(middle, along),
+            radius: fix!(0.05),
+        };
+        hash_manifold(&mut hash, &meet_capsule(&hull, &rod));
+    }
+    assert_eq!(hash.0, 0x68d59c509802009d);
 }
 
 #[test]
