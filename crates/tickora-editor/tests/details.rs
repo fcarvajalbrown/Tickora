@@ -573,7 +573,7 @@ fn the_axes_cannot_be_changed_while_sizing_because_size_follows_the_object() {
 }
 
 #[test]
-fn escape_drops_a_dragged_number_and_a_picked_colour() {
+fn escape_drops_a_dragged_number() {
     let mut desk = Desk::with_lamp("escape-number");
     let before = desk.text();
     let at = desk.find(Role::SpinButton, "Location X").rect().center();
@@ -610,4 +610,23 @@ fn a_layout_problem_hides_neither_a_refused_value_nor_a_failed_save() {
     desk.press(Modifiers::COMMAND, Key::S);
     desk.window.get_by_label_contains("another program changed");
     desk.window.get_by_label_contains("1 warning");
+}
+
+#[test]
+fn escape_drops_a_picked_colour() {
+    let mut desk = Desk::with_lamp("escape-colour");
+    let before = desk.text();
+    desk.click(Role::ColorWell, "Color Picker");
+    let red = desk.find(Role::SpinButton, "R").rect();
+    let at = red.left_bottom() + vec2(40.0, 100.0);
+    for pressed in [None, Some(true), Some(false)] {
+        desk.pointer(at, pressed);
+    }
+    desk.window.run_steps(2);
+    let shown = |desk: &Desk| desk.project().source().unwrap().level.write();
+    assert_ne!(shown(&desk), before, "the picked colour is not shown");
+    desk.press(Modifiers::NONE, Key::Escape);
+    assert_eq!(shown(&desk), before);
+    assert_eq!(desk.text(), before);
+    assert!(desk.steps().is_empty());
 }

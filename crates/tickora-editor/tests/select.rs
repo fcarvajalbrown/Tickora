@@ -614,7 +614,7 @@ fn a_view_that_changes_its_size_or_scale_drops_the_drag() {
 }
 
 #[test]
-fn a_thousand_objects_are_dropped_without_a_long_wait() {
+fn two_thousand_objects_are_dropped_without_a_long_wait() {
     let mut desk = Desk::new();
     let ids = desk.add_crates(2000, 60.0);
     desk.editor.app_mut().select_all(&ids);
