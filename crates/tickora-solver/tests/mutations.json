@@ -748,5 +748,125 @@
     "file": "src/hull/queries.rs",
     "old": "            if distance < fix!(0.0) {",
     "new": "            if distance < fix!(-1000.0) {"
+  },
+  {
+    "name": "step 14: triangles without area are kept",
+    "file": "src/mesh/bvh.rs",
+    "old": ".max(Real::from_raw(1));",
+    "new": ".max(Real::from_raw(0));"
+  },
+  {
+    "name": "step 14: the report skips its last place",
+    "file": "src/mesh/bvh.rs",
+    "old": "slots.get_mut(degenerate_count as usize)",
+    "new": "slots.get_mut(degenerate_count as usize + 1)"
+  },
+  {
+    "name": "step 14: welding stops short of its tolerance",
+    "file": "src/mesh/bvh.rs",
+    "old": "if (vertex.x - other.x).abs() <= tolerance",
+    "new": "if (vertex.x - other.x).abs() < tolerance"
+  },
+  {
+    "name": "step 14: welding looks in one cell only",
+    "file": "src/mesh/bvh.rs",
+    "old": "for dx in -1..=1 {",
+    "new": "for dx in 0..=0 {"
+  },
+  {
+    "name": "step 14: clockwise input is not turned",
+    "file": "src/mesh/bvh.rs",
+    "old": "if clock_wise {",
+    "new": "if false && clock_wise {"
+  },
+  {
+    "name": "step 14: materials stay behind when sorted",
+    "file": "src/mesh/bvh.rs",
+    "old": "temp_material_indices.push(mesh.material_indices[index]);",
+    "new": "temp_material_indices.push(mesh.material_indices[temp_material_indices.len()]);"
+  },
+  {
+    "name": "step 14: a scale of three small parts is clockwise",
+    "file": "src/mesh/types.rs",
+    "old": "factors.iter().all(|&factor| factor != fix!(0.0)) && !is_scale_reflected(scale)",
+    "new": "scale.x * scale.y * scale.z > fix!(0.0)"
+  },
+  {
+    "name": "step 14: a small mirror is not seen",
+    "file": "src/mesh/types.rs",
+    "old": "    negative.count() % 2 == 1 && factors.iter().all(|&factor| factor != fix!(0.0))",
+    "new": "    negative.count() < 4 && scale.x * scale.y * scale.z < fix!(0.0)"
+  },
+  {
+    "name": "step 14: a scale of zero is mirrored",
+    "file": "src/mesh/types.rs",
+    "old": "negative.count() % 2 == 1 && factors.iter().all(|&factor| factor != fix!(0.0))",
+    "new": "negative.count() % 2 == 1"
+  },
+  {
+    "name": "step 14: mirrored edges keep their marks",
+    "file": "src/mesh/query.rs",
+    "old": "if (triangle_flags as i32) & INVERSE_CONCAVE_EDGE2 != 0 {",
+    "new": "if (triangle_flags as i32) & CONCAVE_EDGE2 != 0 {"
+  },
+  {
+    "name": "step 14: casts hit from behind",
+    "file": "src/mesh/cast.rs",
+    "old": "if signed_volume < fix!(0.0) {",
+    "new": "if signed_volume < fix!(-1000.0) {"
+  },
+  {
+    "name": "step 14: a mover is pushed from behind",
+    "file": "src/mesh/query.rs",
+    "old": "if signed_volume < fix!(0.0) {",
+    "new": "if signed_volume < fix!(-1000.0) {"
+  },
+  {
+    "name": "step 14: folds are flat up to eight degrees",
+    "file": "src/mesh/create.rs",
+    "old": "fix!(0.9962)",
+    "new": "fix!(0.99)"
+  },
+  {
+    "name": "step 14: solid and hollow folds are swapped",
+    "file": "src/mesh/create.rs",
+    "old": "if signed_vol > fix!(0.0) ||",
+    "new": "if signed_vol < fix!(0.0) ||"
+  },
+  {
+    "name": "step 14: an edge of three triangles is marked",
+    "file": "src/mesh/create.rs",
+    "old": "if edge.triangle_count != 2 {",
+    "new": "if edge.triangle_count < 2 {"
+  },
+  {
+    "name": "step 14: a node may stick out of its parent",
+    "file": "src/mesh/create.rs",
+    "old": ".is_some_and(|child| aabb_contains(node.aabb(), child.aabb()));",
+    "new": ".is_some();"
+  },
+  {
+    "name": "step 14: a corner that does not exist is accepted",
+    "file": "src/mesh/create.rs",
+    "old": "(0..vertex_count).contains(index)",
+    "new": "(0..=vertex_count).contains(index)"
+  },
+  {
+    "name": "step 14: a cast box is not widened by the scale",
+    "file": "src/mesh/cast.rs",
+    "old": "let inv_scaled_shape_extent = mul(abs_inv_scale, shape_extent);",
+    "new": "let inv_scaled_shape_extent = shape_extent;"
+  },
+  {
+    "name": "step 14: the mesh box ignores a mirror",
+    "file": "src/mesh/cast.rs",
+    "old": "lower_bound: min(scaled_lower, scaled_upper),",
+    "new": "lower_bound: scaled_lower,"
+  },
+  {
+    "name": "step 14: overlaps reach half a millimetre too far",
+    "file": "src/mesh/query.rs",
+    "old": "fix!(0.1) * linear_slop();",
+    "new": "fix!(0.2) * linear_slop();"
   }
 ]
