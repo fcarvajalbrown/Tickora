@@ -20,6 +20,7 @@ Shared by everyone who builds `docs/design/editor.md`. Current state only; the h
 | 12 | Done on Windows and the graphics card: a game runs without a window of its own, levels are named starts. Not run on Linux or WARP; the changed game window was never opened |
 | 13 | Done on Windows and the graphics card: the starter reads its cellar from a level file, and an empty room is its second level. Not run on Linux or WARP, and never in a real window |
 | 14 | Done on Windows and the graphics card: Play inside the view with its own recording, Stop, and a game that panics leaves the editor alive. Not run on Linux or WARP, and never in a real window, so the mouse and the sound during Play are untried |
+| 15 | Done on Windows and the graphics card, only with `--headless`: Play in a window of its own, `src/apart.rs`. The window itself was never opened. Not run on Linux or WARP |
 
 ## Step 1: what is there
 
@@ -238,6 +239,22 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - Not run: a real window, sound, Linux, WARP, debug tests, a GTX 1080, frame times with a game in the view, `package.py` on the starter, the new CI step.
 - Not tested: that the texture is freed, the seed from the clock in the button (only that it plays), a physical key that differs from its letter.
 
+## Step 15: what is there
+
+- `src/apart.rs`: `Apart` is the second process. It is the editor's own program with `--game` as its first word; `LinkedGame::run` then hands the other words to `tickora_app::run_from`. So every option of the game works there too.
+- `Handover::write` in `src/play.rs` writes the copy of the levels for both kinds of Play. The process gets `--project`, `--start`, `--seed`, `--record` into that folder and `--until-input-ends`. What it prints goes to `output.txt` there.
+- **Stop** closes the pipe to the game (`leash.rs` in `tickora-app`); the game leaves its loop and saves. After 3 s the editor ends it by force. If the editor itself is gone, the game ends by itself 5 s after the pipe closes, even when stuck in a tick.
+- The editor looks at the process ten times a second while it runs, and reads ticks from `session.txt` and the reason of a failure from the end of `output.txt`.
+- **No test can open a window by mistake:** `EditorApp` plays `Shown::Unseen` unless `open_window` tells it `Shown::InAWindow`.
+- `--headless --ticks N` in `tickora-app` plays without keys and prints the hashes. A panic in any game now names its line of code in the message.
+- `crates/tickora-editor/tests/apart.rs` holds the done check with the small game. It has `harness = false`, because the test program is also the second process; it takes a part of a name as filter. `templates/starter/tests/editor.rs` does the same with the real editor program of the starter, both levels.
+- Thirteen faults put in on purpose, each failed a test. Seven of them ran while a wrong seed was in the code too, committed by mistake in 0e6c87d and taken out in 552615c; each of those seven also failed a test that the wrong seed does not touch.
+- The workspace tests in release on Windows and the graphics card: 1,167 passed, none failed, 2 ignored. Clippy with `-D warnings` over the workspace and over the starter with its editor, and rustfmt, are clean. All 13 mine scenarios, `lighting` and `arena` pass, the stored pictures among them.
+- The ignored test `a_new_game_builds_plays_and_takes_a_picture` was run apart and passes, 314 s; it renames the starter and its editor program.
+- To run the starter's editor program without cargo, set `CARGO_MANIFEST_DIR` to `templates/starter`; otherwise it looks for `assets` beside itself.
+- Not tested, because it needs a window: that the loop of the game window sees the closed pipe, that `open_window` asks for a window, sound and focus of the second window.
+- On a very busy PC a healthy game may need more than 3 s to save after Stop and be ended by force; it then loses at most 10 s.
+
 ## Open
 
 - **Kinds of a game:** the tools know only the engine's kinds. The starter needs no others. A game that adds its own needs a way to hand them to `Desk::open` and `describe`, for example through `Registry`.
@@ -262,8 +279,7 @@ All ten findings were right and are fixed, each with a test. Thirteen faults put
 - **The Outliner has no eye to hide an object,** though `Source::hidden` in `tickora-level` can. Dragging an object into a folder is not possible; the folder is typed in Details.
 
 - **After step 14:** changes to the level while playing show at the next Play. The design wants looks at once and rules by replaying to the same tick; no step has that yet.
-- **A game that never returns from a tick** freezes the editor; step 15's window is the way round.
-- **For step 15:** give the second process `--project` with the folder of `Play::begin`, `--start` and `--seed`.
+- **A game that never returns from a tick** freezes the editor when it plays in the view; its own window is the way round.
 - `Game::new` cannot fail, so `sim_at` runs once before it to give an error in words. A named level is therefore built twice.
 - The tool server's games (`tickora_mcp::Playable`) start from a seed only. A scenario on a named level needs the same there.
 - A game that puts a new `Stage` in place, as the mine's `begin_at` does, loses the level's mark; the mine has none.
@@ -282,11 +298,11 @@ Finish the faults of step 11. The work stopped because C: fell to 5.9 GB free an
    - `towards_the_eye` to `1.0` in `pick.rs`. `edges.rs` sees every surface from its front. Add a surface seen from behind.
 2. Not tried yet, one at a time: no `kept` in `small.rs`, no removal of old states in `keep`, no removal of files that are gone in `look_at_what_is_kept`, the textures left out of the state in `job`, `is_unsaved` always false in `open.rs`, no `show_what_changed`, `in_browser` always false in `app.rs`, `others` not counted in `content.rs`. `-reach` to `0.0` in `placing.rs` was caught by two tests.
 3. `cargo clippy --release -j 4 --workspace --all-targets -- -D warnings`, `cargo fmt --all --check` and `cargo test --release -j 4 --workspace --no-fail-fast`. Then mark step 11 as done in the table.
-4. Step 15 of `docs/design/editor.md`: Play in a separate window. Begin with a failing test in `templates/starter/tests/editor.rs` that starts the built game as a second process, with no window, on the folder of a Play and compares its hash; see "For step 15" under "Open". `--headless` goes only with `--measure` today and prints no hash.
+4. Step 16 of `docs/design/editor.md`, after its row in the table.
 
 Decision 7, the look, waits for Felipe: `docs/design/editor-looks.png`. His choice is `DEFAULT` in `src/look.rs`.
 
-When Felipe allows a window, first Play: `cargo editor` in `templates/starter`, then Alt+P. Check that a click takes the mouse, that it turns without stopping at the edge of the screen, that Shift+F1 and Escape give it back, that there is sound and that it stops with the game.
+When Felipe allows a window, first Play: `cargo editor` in `templates/starter`, then Alt+P. Check that a click takes the mouse, that it turns without stopping at the edge of the screen, that Shift+F1 and Escape give it back, that there is sound and that it stops with the game. Then Alt+Shift+P: a second window appears with sound, Shift+Esc in the editor closes it, closing it by its own button is told in the status bar, and closing the editor closes it too.
 
 Then `cargo run --release -p tickora-editor -- work/cellar`. Check that it appears, closes and comes back in the same place, that holding the right mouse button hides the pointer, turns without stopping at the edge of the screen and puts the pointer back, that a number can be dragged and typed, that a handle can be dragged and Alt makes a copy, and that closing with a change asks first.
 
