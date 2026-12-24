@@ -124,6 +124,12 @@ impl Screenless {
         self
     }
 
+    pub fn with_system_fonts(self) -> Screenless {
+        let fonts = egui_system_font_provider::SystemFontProvider::new();
+        self.context.add_font_provider(Arc::new(fonts));
+        self
+    }
+
     pub fn app(&self) -> &EditorApp {
         &self.app
     }

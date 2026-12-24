@@ -64,7 +64,7 @@ fn record(shell: &Shell, folder: &Path, sizes: &[[usize; 2]], line: &str, to: &P
 fn main() {
     let mut words = std::env::args().skip(1);
     let (Some(folder), Some(name), Some(line)) = (words.next(), words.next(), words.next()) else {
-        eprintln!("record_terminal FOLDER NAME LINE: runs LINE in Git Bash or bash inside FOLDER");
+        eprintln!("record_terminal FOLDER NAME LINE: runs LINE in a bare bash inside FOLDER");
         std::process::exit(2);
     };
     let to = std::path::absolute("crates/tickora-editor/tests/recordings").unwrap();
@@ -73,9 +73,11 @@ fn main() {
     std::env::set_current_dir(&folder).unwrap();
     let shells = local();
     let is_bash = |shell: &&Shell| ["Git Bash", "bash"].contains(&shell.name.as_str());
-    let shell = shells.iter().find(is_bash).expect("bash is needed");
+    let found = shells.iter().find(is_bash).expect("bash is needed");
+    let mut shell = Shell::new("bare bash", &found.program, &["--norc", "--noprofile", "-i"]);
+    shell.variables = vec![("PS1".to_string(), "$ ".to_string())];
     record(
-        shell,
+        &shell,
         &folder,
         &SIZES,
         &line,
@@ -83,7 +85,7 @@ fn main() {
     );
     let last = &SIZES[SIZES.len() - 1..];
     record(
-        shell,
+        &shell,
         &folder,
         last,
         &line,

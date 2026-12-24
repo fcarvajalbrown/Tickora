@@ -1,0 +1,21 @@
+[1t[c[?1004h[?9001h[?2004h$ /usr/bin/vim -u NONE -N --cmd 'set shortmess+=F' +'set ruler laststatus=2 number' story.txt
+[?2004l[?1049h[22;0;0t[?1h=[?2004h[?1004h[1;23r[?12h[?12l[22;2t[22;1t[27m[23m[29m[m[H[2J[2;1H□[6n[2;1H  [3;1HPzz\[0m[6n[3;1H           [1;1H[6n[1;1H[>cP+q436f\P+q6b75\P+q6b64\P+q6b72\P+q6b6c\P+q2332\P+q2334\P+q2569\P+q2a37\P+q6b31\P$q q\[?12$p[6n[1;1H[?25l[1;1H[38;5;130m  1 [m1 the lamp in the mine goes out and the cart rolls on
+[38;5;130m  2 [m2 the lamp in the mine goes out and the cart rolls on[2;58H[K[3;1H[38;5;130m  3 [m3 the lamp in the mine goes out and the cart rolls on[3;58H[K[4;1H[38;5;130m  4 [m4 the lamp in the mine goes out and the cart rolls on
+[38;5;130m  5 [m5 the lamp in the mine goes out and the cart rolls on
+[38;5;130m  6 [m6 the lamp in the mine goes out and the cart rolls on
+[38;5;130m  7 [m7 the lamp in the mine goes out and the cart rolls on
+[38;5;130m  8 [m8 the lamp in the mine goes out and the cart rolls on
+[38;5;130m  9 [m9 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 10 [m10 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 11 [m11 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 12 [m12 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 13 [m13 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 14 [m14 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 15 [m15 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 16 [m16 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 17 [m17 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 18 [m18 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 19 [m19 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 20 [m20 the lamp in the mine goes out and the cart rolls on
+[38;5;130m 21 [m21 the lamp in the mine goes out and the cart rolls on
+[1m[7mstory.txt                                                                      1,1            Top[1;5H[?25h[?4m[6n[1;5H

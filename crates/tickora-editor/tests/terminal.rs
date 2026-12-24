@@ -36,6 +36,9 @@ const CTRL: Modifiers = Modifiers {
     ..Modifiers::NONE
 };
 
+const VIM: &str =
+    "vim -n -u NONE -N --cmd 'set shortmess+=F' +'set ruler laststatus=2 number' story.txt\r";
+
 type Editor = Harness<'static, EditorApp>;
 
 fn shell(name: &str) -> Option<Shell> {
@@ -57,6 +60,21 @@ fn until(what: &str, mut is_so: impl FnMut() -> bool) {
     let start = Instant::now();
     while !is_so() {
         assert!(start.elapsed() < PATIENCE, "it never came: {what}");
+        std::thread::sleep(A_LOOK);
+    }
+}
+
+fn session_shows(session: &Session, what: &str, is_so: impl Fn(&str) -> bool) {
+    let start = Instant::now();
+    loop {
+        let text = seen(session).text();
+        if is_so(&text) {
+            return;
+        }
+        assert!(
+            start.elapsed() < PATIENCE,
+            "it never came: {what}, only\n{text}"
+        );
         std::thread::sleep(A_LOOK);
     }
 }
@@ -178,8 +196,10 @@ fn every_shell_prints_a_line_and_it_is_on_the_grid() {
     for shell in local() {
         let session = started(&shell, Size::new(80, 20));
         session.write(b"echo tickora_works\r".to_vec());
-        until(&shell.name, || has_line(&seen(&session), "tickora_works"));
-        assert!(!session.runs_a_program(), "{}", shell.name);
+        session_shows(&session, &shell.name, |text| {
+            text.lines().any(|line| line == "tickora_works")
+        });
+        until(&shell.name, || !session.runs_a_program());
     }
 }
 
@@ -555,12 +575,10 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
     let last = Size::new(97, 23);
     let open = |size: Size| {
         let session = Session::start(&shell, folder.path(), size, || {}).unwrap();
-        until("a prompt", || seen(&session).text().contains('$'));
-        session.write(b"vim -u NONE -N +'set ruler laststatus=2 number' story.txt\r".to_vec());
-        until("vim", || {
-            let text = seen(&session).text();
-            text.contains("1 the lamp") && text.contains("story.txt") && text.contains("All")
-                || text.contains("Top")
+        session_shows(&session, "a prompt", |text| text.contains('$'));
+        session.write(VIM.as_bytes().to_vec());
+        session_shows(&session, "vim", |text| {
+            text.contains("1 the lamp") && text.contains("story.txt") && text.contains("Top")
         });
         session
     };

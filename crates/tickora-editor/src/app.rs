@@ -155,8 +155,12 @@ impl EditorApp {
     }
 
     pub fn with_terminals(mut self, terminals: Terminals) -> EditorApp {
-        self.terminals = terminals;
+        self.use_terminals(terminals);
         self
+    }
+
+    pub fn use_terminals(&mut self, terminals: Terminals) {
+        self.terminals = terminals;
     }
 
     pub fn terminals(&self) -> &Terminals {

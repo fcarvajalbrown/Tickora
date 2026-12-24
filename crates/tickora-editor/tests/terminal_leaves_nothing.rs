@@ -4,6 +4,8 @@ use std::os::windows::process::CommandExt;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
+use tickora_editor::terminal::palette::Palette;
+use tickora_editor::terminal::screen::Screen;
 use tickora_editor::terminal::session::{Session, Size};
 use tickora_editor::terminal::shells::local;
 
@@ -35,6 +37,12 @@ fn is_alive(process: u32) -> bool {
     String::from_utf8_lossy(&told.stdout).contains(&format!("\"{process}\""))
 }
 
+fn told(session: &Session) -> String {
+    let screen = Screen::read(&session.term().lock(), &Palette::default());
+    let (name, all) = (&session.shell().name, session.processes());
+    format!("{name} with {all:?} shows\n{}", screen.text().trim_end())
+}
+
 #[test]
 fn no_process_is_left_after_closing() {
     let folder = std::env::temp_dir();
@@ -46,7 +54,10 @@ fn no_process_is_left_after_closing() {
     }
     let start = Instant::now();
     while !sessions.iter().all(Session::runs_a_program) {
-        assert!(start.elapsed() < PATIENCE, "ping did not start");
+        let is_late = start.elapsed() > PATIENCE;
+        let late = sessions.iter().filter(|one| is_late && !one.runs_a_program());
+        let late: Vec<String> = late.map(told).collect();
+        assert!(late.is_empty(), "ping did not start: {}", late.join("\n"));
         std::thread::sleep(Duration::from_millis(50));
     }
     let processes: Vec<u32> = sessions.iter().flat_map(Session::processes).collect();
@@ -58,6 +69,6 @@ fn no_process_is_left_after_closing() {
     }
     std::thread::sleep(Duration::from_millis(500));
     let left: Vec<u32> = processes.into_iter().filter(|id| is_alive(*id)).collect();
-    assert_eq!(left, []);
+    assert!(left.is_empty(), "{left:?} still run");
     assert_eq!(below_this_test(), Vec::<String>::new());
 }
