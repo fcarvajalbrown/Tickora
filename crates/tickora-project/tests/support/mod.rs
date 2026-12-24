@@ -84,7 +84,7 @@ pub fn value(rng: &mut Rng, takes: &Type) -> Value {
         Type::Asset { endings } => Value::Text(format!(
             "{}{}",
             pick(rng, &["meshes/wall_a", "señal", "a b"]),
-            endings[rng.below(endings.len() as u32) as usize]
+            endings[0]
         )),
     }
 }

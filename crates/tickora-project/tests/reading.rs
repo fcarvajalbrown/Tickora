@@ -238,6 +238,9 @@ fn every_kind_of_bad_object_fails_with_its_id() {
             "{error}"
         );
     }
+    for own in ["\"meshes/own/stack.gltf\"", "\"meshes/STACK.GLB\""] {
+        assert!(read(&with("\"meshes/stack.glb\"", own)).is_ok(), "{own}");
+    }
     let error = read(&with("\"mesh\": \"meshes/stack.glb\"", "")).unwrap_err();
     assert_eq!(
         error,
