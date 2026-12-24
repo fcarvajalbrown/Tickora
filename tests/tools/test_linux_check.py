@@ -41,7 +41,7 @@ class LinuxCheckTest(unittest.TestCase):
             result = self.run_script(script, "HEAD", "test", "--workspace")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"HEAD is {head}", result.stdout)
-            self.assertRegex(result.stdout, rf"wsl .*/main/tools/build/linux-check.sh {head} test --workspace")
+            self.assertRegex(result.stdout, rf"wsl .*/tree/tools/build/linux-check.sh --from .*/main {head} test --workspace")
 
             result = self.run_script(script, "no-such-branch", "test")
             self.assertNotEqual(result.returncode, 0)
