@@ -163,6 +163,7 @@ pub struct Grid {
     rows: i32,
     columns: i32,
     origin_row: i32,
+    origin_column: i32,
     cells: Vec<usize>,
     changed_from: BTreeMap<Tile, usize>,
 }
@@ -204,6 +205,7 @@ impl Grid {
             rows,
             columns: columns as i32,
             origin_row: rows - 1,
+            origin_column: 0,
             cells,
             changed_from: BTreeMap::new(),
         })
@@ -216,6 +218,15 @@ impl Grid {
 
     pub fn origin_row(&self) -> i32 {
         self.origin_row
+    }
+
+    pub fn with_origin_column(mut self, column: i32) -> Grid {
+        self.origin_column = column;
+        self
+    }
+
+    pub fn origin_column(&self) -> i32 {
+        self.origin_column
     }
 
     pub fn closed_off(&self, symbol: u8, shut: impl Fn(Tile) -> bool) -> Result<Grid, String> {
@@ -331,14 +342,14 @@ impl Grid {
         let half = size / 2;
         Location::new(
             Fx::from_int((self.origin_row - tile.row) * size + half),
-            Fx::from_int(tile.column * size + half),
+            Fx::from_int((tile.column - self.origin_column) * size + half),
             Fx::ZERO,
         )
     }
 
     pub fn tile_at(&self, x: Fx, y: Fx) -> Tile {
         let index = |v: Fx| v.floor_to_int().div_euclid(i64::from(self.tile_cm())) as i32;
-        Tile::new(self.origin_row - index(x), index(y))
+        Tile::new(self.origin_row - index(x), self.origin_column + index(y))
     }
 
     pub fn floor_height(&self, x: Fx, y: Fx) -> Fx {
@@ -366,7 +377,7 @@ impl Grid {
     fn slope_height(&self, tile: Tile, x: Fx, y: Fx) -> Fx {
         let size = i128::from(self.tile_cm()) * i128::from(Fx::ONE.raw());
         let along_x = i128::from(self.origin_row - tile.row + 1) * size - i128::from(x.raw());
-        let along_y = i128::from(y.raw()) - i128::from(tile.column) * size;
+        let along_y = i128::from(y.raw()) - i128::from(tile.column - self.origin_column) * size;
         let mut only_end = None;
         for (rows, columns, into) in [(1, 0, along_x), (0, 1, along_y)] {
             let before = self.end_of_slope(tile, -rows, -columns);
@@ -412,7 +423,7 @@ impl Grid {
         let unit = i128::from(Fx::ONE.raw());
         let size = i128::from(self.tile_cm()) * unit;
         let low_x = i128::from(self.origin_row - tile.row) * size;
-        let low_y = i128::from(tile.column) * size;
+        let low_y = i128::from(tile.column - self.origin_column) * size;
         let (ax, ay) = (i128::from(a.x.raw()), i128::from(a.y.raw()));
         let (bx, by) = (i128::from(b.x.raw()), i128::from(b.y.raw()));
         if ax.max(bx) < low_x
@@ -632,6 +643,30 @@ mod tests {
             &after.centre(Tile::new(0, 2)),
             &after.centre(Tile::new(2, 2))
         ));
+    }
+
+    #[test]
+    fn columns_added_before_the_origin_column_leave_every_coordinate_alone() {
+        let before = grid("@__\n/X_\n^X_");
+        let after = grid("_X@__\n_X/X_\n_X^X_").with_origin_column(2);
+        for tile in before.tiles() {
+            let centre = before.centre(tile);
+            let moved = Tile::new(tile.row, tile.column + 2);
+            assert_eq!(after.centre(moved), centre);
+            assert_eq!(after.tile_at(centre.x, centre.y), moved);
+            assert_eq!(
+                after.floor_height(centre.x, centre.y),
+                before.floor_height(centre.x, centre.y)
+            );
+        }
+        let left = after.centre(Tile::new(0, 0));
+        assert_eq!(left.y, Fx::from_int(-300));
+        assert_eq!(after.tile_at(left.x, left.y), Tile::new(0, 0));
+        assert!(!after.line_clear(&left, &after.centre(Tile::new(0, 2))));
+        assert!(after.line_clear(&left, &after.centre(Tile::new(2, 0))));
+        let sideways = |text: &str| grid(text).with_origin_column(1);
+        let height = sideways("X@//^").floor_height(Fx::from_int(100), Fx::from_int(300));
+        assert_eq!(height.to_f64(), 75.0);
     }
 
     #[test]
