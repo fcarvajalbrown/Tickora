@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use support::{Client, Era, Folder};
+use tickora_assets::{AssetPath, AssetSet};
+use tickora_level::Lens;
+use tickora_render::{Camera, MeshInstance, Rotator};
 
 const SERVER: &str = env!("CARGO_BIN_EXE_tickora-mcp");
 const ERA: Era = Era::Modern;
@@ -135,7 +138,13 @@ fn a_lamp_shows_in_the_picture_and_undo_brings_the_first_picture_back() {
         "width": 320, "height": 180,
     });
     let before = editor.done("tickora_level_picture", shot.clone());
-    assert_eq!(before["warnings"], json!([]));
+    assert_eq!(
+        before["warnings"],
+        json!([
+            "prefab-prf7: is not drawn yet",
+            "tiles-tls8: is not drawn yet"
+        ])
+    );
     let lamp = json!({ "kind": "point_light", "at": [-100, 100, 150], "set": { "intensity": 20 } });
     editor.done("tickora_place_object", lamp);
     let lit = editor.done("tickora_level_picture", shot.clone());
@@ -175,6 +184,14 @@ fn a_change_is_one_step_and_a_refused_one_changes_nothing() {
             "strength",
         ),
         (json!({ "id": id, "at": [1, 2] }), "three numbers"),
+        (
+            json!({ "id": id, "at": [1_000_000_000, 0, 0] }),
+            "\"at\" should be from -10000000 to 10000000, found 1000000000",
+        ),
+        (
+            json!({ "id": id, "turn": [0, 100_000_000, 0] }),
+            "\"turn\" should be from -10000000 to 10000000, found 100000000",
+        ),
         (json!({ "id": id }), "nothing to change"),
         (json!({ "id": "mesh-gone", "name": "New" }), "mesh-gone"),
         (
@@ -270,4 +287,143 @@ fn a_hand_written_level_is_left_alone_and_foreign_changes_are_not_lost() {
     let again = json!({ "path": "game", "discard": true });
     let opened = editor.done("tickora_open_project", again);
     assert_eq!(opened["levels"][0]["name"], "By another program");
+}
+
+#[test]
+fn no_tool_writes_its_output_over_a_file_of_the_project() {
+    let folder = Folder::new("overwrite");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Room" }));
+    editor.done("tickora_save_project", json!({}));
+    let read = |file: &str| fs::read(folder.path().join(file)).unwrap();
+    for file in [LEVEL, "tickora.json"] {
+        let before = read(file);
+        for (tool, arguments) in [
+            (
+                "tickora_level_picture",
+                json!({ "width": 64, "height": 64, "path": file }),
+            ),
+            (
+                "tickora_screenshot",
+                json!({ "width": 64, "height": 64, "path": file }),
+            ),
+            ("tickora_listen", json!({ "path": file })),
+            ("tickora_listen", json!({ "sheet": file })),
+            ("tickora_save_log", json!({ "path": file })),
+            ("tickora_export_scenario", json!({ "path": file })),
+        ] {
+            let error = editor.refused(tool, arguments);
+            assert!(error.contains(file), "{tool}: {error}");
+            assert_eq!(read(file), before, "{tool} changed {file}");
+        }
+    }
+    let picture = json!({ "width": 64, "height": 64, "path": "shots/room.PNG" });
+    editor.done("tickora_level_picture", picture);
+    assert!(read("shots/room.PNG").starts_with(b"\x89PNG"));
+    editor.done("tickora_open_project", json!({}));
+}
+
+#[test]
+fn a_number_too_large_to_hold_stops_no_tool() {
+    let folder = Folder::new("huge");
+    let write = |file: &str, text: &str| fs::write(folder.path().join(file), text).unwrap();
+    fs::create_dir_all(folder.path().join("levels")).unwrap();
+    write("tickora.json", r#"{"format": "tickora-project 0"}"#);
+    let huge = r#"{"format": "tickora-level 0", "objects": [
+        {"id": "start-zz", "kind": "start", "at": [0, 0, 0], "set": {"later": 1e999}}]}"#;
+    write(LEVEL, huge);
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({}));
+    let listed = editor.done("tickora_list_objects", json!({}));
+    assert_eq!(listed["objects"][0]["set"], json!({ "later": "1e999" }));
+    let moved = json!({ "id": "start-zz", "at": [5, 5, 5] });
+    let moved = editor.done("tickora_set_object", moved);
+    assert_eq!(moved["object"]["at"], json!([5, 5, 5]));
+    let undone = editor.done("tickora_undo", json!({}));
+    assert_eq!(undone["unsaved"], json!([]));
+    assert_eq!(editor.done("tickora_list_objects", json!({})), listed);
+    editor.done("tickora_redo", json!({}));
+    editor.done("tickora_save_project", json!({}));
+    let saved = fs::read_to_string(folder.path().join(LEVEL)).unwrap();
+    assert!(saved.contains("\"later\": 1e999"), "{saved}");
+}
+
+fn assert_all_seen(editor: &mut Editor, points: &[[f64; 3]]) {
+    for (width, height) in [(640, 360), (1024, 256), (256, 1024), (128, 128)] {
+        for view in [
+            json!({}),
+            json!({ "fov": 30 }),
+            json!({ "fov": 150, "rotation": [10, 200, 20] }),
+        ] {
+            let mut arguments = view.clone();
+            arguments["width"] = json!(width);
+            arguments["height"] = json!(height);
+            let picture = editor.done("tickora_level_picture", arguments);
+            let camera = picture["camera"].as_str().unwrap();
+            let Camera::Perspective(camera) = camera.parse().unwrap() else {
+                panic!("{camera}");
+            };
+            let lens = Lens::new(camera, width, height);
+            for point in points {
+                let inside = lens.see(*point).is_some_and(|seen| {
+                    let [x, y] = seen.at;
+                    (0.0..=f64::from(width)).contains(&x) && (0.0..=f64::from(height)).contains(&y)
+                });
+                assert!(inside, "{point:?} at {width}x{height}, {view}: {picture}");
+            }
+        }
+    }
+}
+
+fn corners(low: [f64; 3], high: [f64; 3]) -> Vec<[f64; 3]> {
+    (0..8)
+        .map(|corner| {
+            [0, 1, 2].map(|i| {
+                if corner >> i & 1 == 0 {
+                    low[i]
+                } else {
+                    high[i]
+                }
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn the_picture_from_outside_holds_every_corner_of_a_wide_room() {
+    let folder = Folder::new("outside");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Hall" }));
+    for at in corners([0.0; 3], [1000.0, 1000.0, 300.0]) {
+        let area = json!({ "kind": "area", "at": at, "set": { "size": [200, 100, 50] } });
+        editor.done("tickora_place_object", area);
+    }
+    let far = corners([-100.0, -50.0, -25.0], [1100.0, 1050.0, 325.0]);
+    assert_all_seen(&mut editor, &far);
+}
+
+#[test]
+fn the_picture_from_outside_holds_a_large_mesh() {
+    let folder = Folder::new("large-mesh");
+    let assets = folder.path().join("assets");
+    copy_all(&repository("templates/starter/assets"), &assets);
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Wall" }));
+    let wall = json!({
+        "kind": "mesh", "at": [50, 20, 0], "turn": [0, 30, 0],
+        "set": { "mesh": "meshes/wall_a.glb", "scale": 10 },
+    });
+    editor.done("tickora_place_object", wall);
+    let set = AssetSet::from_folder(&assets).unwrap();
+    let file = AssetPath::new("meshes/wall_a.glb").unwrap();
+    let mut wall = MeshInstance::new(set.mesh_in(&file).unwrap().clone(), [50.0, 20.0, 0.0]);
+    wall.rotation = Rotator::new(0.0, 30.0, 0.0);
+    wall.scale = 10.0;
+    let (low, high) = wall.mesh.bounds().unwrap();
+    let far: Vec<[f64; 3]> = corners(low.map(f64::from), high.map(f64::from))
+        .into_iter()
+        .map(|[x, y, z]| wall.model().apply([x, y, z, 1.0]))
+        .map(|[x, y, z, _]| [x, y, z])
+        .collect();
+    assert_all_seen(&mut editor, &far);
 }

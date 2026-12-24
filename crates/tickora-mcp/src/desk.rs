@@ -7,11 +7,12 @@ use std::time::SystemTime;
 use tickora_assets::AssetSet;
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::Source;
 use tickora_project::folder::ASSET_FOLDER;
-use tickora_project::{Author, Command, Kinds, Level, Project, ProjectFolder, Step};
+use tickora_project::{Author, Command, Kinds, Level, ObjectId, Project, ProjectFolder, Step};
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
+static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 #[derive(Default)]
 pub struct Desk(Option<OpenProject>);
@@ -172,15 +173,14 @@ impl OpenProject {
         self.folder.save(&self.project)
     }
 
-    pub fn view(&mut self, file: &AssetPath, lens: Lens) -> Result<LevelView, String> {
+    pub fn source(&mut self, file: &AssetPath) -> Result<Source<'_>, String> {
         self.assets.refresh(self.folder.root());
-        let source = Source {
+        Ok(Source {
             level: self.level(file)?,
             kinds: self.project.kinds(),
             assets: &self.assets.set,
-            hidden: &BTreeSet::new(),
-        };
-        Ok(LevelView::new(source, lens))
+            hidden: &NOTHING_HIDDEN,
+        })
     }
 
     pub fn asset_problem(&self) -> Option<&str> {

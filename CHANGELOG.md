@@ -42,6 +42,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- `tickora_screenshot` writes only to a path that ends in `.png`, and `tickora_listen` only to a `.wav` and a `.png` sheet. `tickora_export_scenario` refuses `tickora.json` and level files. Before, any of them could replace a file of the project.
 - The mine's lift is called with its bell and comes down as a cage the player steps into, instead of a winch held for 25 s. State hashes changed again.
 - A release build keeps settings and sessions in the player's data folder instead of `work/` in the working directory. Files already in `work/` are still found.
 - A host registry replaces the closed list of scenario hosts: `tickora_mcp::run(registry)` gives any binary the MCP server and the scenario CLI. `tickora-mcp` no longer depends on the mine; the mine host and `mine_bot` moved to `tickora-mine-mcp`, which `.mcp.json` now registers.

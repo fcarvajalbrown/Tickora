@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
-use tickora_level::Lens;
+use tickora_level::{Lens, LevelView, Source};
 use tickora_project::{
     Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Object, ObjectId, Setting, Step,
     Type, Unit, Warning,
@@ -11,7 +11,7 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
 
 use crate::desk::{Desk, OpenProject};
-use crate::shot::{self, View};
+use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
@@ -21,7 +21,6 @@ pub type Answer = Result<(Value, Option<Value>), String>;
 
 const WORLD: &str = "world";
 const EYE_HEIGHT_CM: f64 = 170.0;
-const LEAST_DISTANCE_CM: f64 = 300.0;
 const PICTURE_KEYS: [&str; 10] = [
     "level",
     "location",
@@ -143,7 +142,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_level_picture",
-            "Draw a level of the open project as it is now, saved or not, and return it as a PNG image. Location, rotation and fov work as in tickora_screenshot. Without them the picture is taken from the level's start object at eye height, or else from outside so that every object fits. Lamps light the scene but have no shape: marks gives the pixel of each object in view that draws nothing itself, also when a wall hides it. warnings says what could not be drawn. With path, the PNG is also written there; path must be relative and stay inside the server's working directory.",
+            "Draw a level of the open project as it is now, saved or not, and return it as a PNG image. Location, rotation and fov work as in tickora_screenshot. Without them the picture is taken from the level's start object at eye height, or else from outside so that every object fits. Lamps light the scene but have no shape: marks gives the pixel of each object in view that draws nothing itself, also when a wall hides it. warnings says what could not be drawn. With path, the PNG is also written there; path must end in .png, be relative and stay inside the server's working directory.",
             json!({
                 "level": level,
                 "location": three("[x, y, z] in centimetres."),
@@ -184,8 +183,20 @@ fn to_json(value: &Value) -> Result<Json, String> {
     Json::parse(&value.to_string()).map_err(|fault| fault.reason)
 }
 
-fn from_json(json: &Json) -> Result<Value, String> {
-    serde_json::from_str(&json.print()).map_err(|error| error.to_string())
+fn from_json(json: &Json) -> Value {
+    match json {
+        Json::Null => Value::Null,
+        Json::Flag(flag) => Value::Bool(*flag),
+        Json::Number(text) => {
+            serde_json::from_str(text).unwrap_or_else(|_| Value::String(text.clone()))
+        }
+        Json::Text(text) => Value::String(text.clone()),
+        Json::List(items) => items.iter().map(from_json).collect(),
+        Json::Object(members) => members
+            .iter()
+            .map(|(name, item)| (name.clone(), from_json(item)))
+            .collect(),
+    }
 }
 
 fn place_from(args: &Args, key: &str) -> Result<Option<[Hundredths; 3]>, String> {
@@ -301,16 +312,16 @@ fn objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
                 .is_none_or(|folder| is_in(&object.folder, folder))
         })
         .collect();
-    let shown = matching
+    let shown: Vec<Value> = matching
         .iter()
         .skip(skip)
         .take(limit)
         .map(|object| from_json(&object.to_json()))
-        .collect::<Result<Vec<Value>, String>>()?;
+        .collect();
     Ok(json!({
         "level": file.as_str(),
         "name": level.name,
-        "world": from_json(&level.world().to_json())?,
+        "world": from_json(&level.world().to_json()),
         "total": matching.len(),
         "truncated": skip.saturating_add(shown.len()) < matching.len(),
         "objects": shown,
@@ -332,7 +343,7 @@ fn limits(takes: &Type) -> (Option<f64>, Option<f64>) {
     }
 }
 
-fn setting_json(setting: &Setting) -> Result<Value, String> {
+fn setting_json(setting: &Setting) -> Value {
     let mut told = json!({
         "name": setting.name,
         "takes": setting.takes.wants(),
@@ -346,7 +357,7 @@ fn setting_json(setting: &Setting) -> Result<Value, String> {
         }
     }
     if let Some(default) = &setting.default {
-        told["default"] = from_json(&default.to_json())?;
+        told["default"] = from_json(&default.to_json());
     }
     match setting.unit {
         Unit::None => {}
@@ -358,7 +369,7 @@ fn setting_json(setting: &Setting) -> Result<Value, String> {
         Type::Asset { ending } => told["ending"] = json!(ending),
         _ => {}
     }
-    Ok(told)
+    told
 }
 
 fn describe(args: &Args) -> Result<Value, String> {
@@ -376,10 +387,7 @@ fn describe(args: &Args) -> Result<Value, String> {
         kind_named(&kinds, &wanted)?
     };
     let mut told = short(kind);
-    told["settings"] = kind
-        .settings()
-        .map(setting_json)
-        .collect::<Result<_, _>>()?;
+    told["settings"] = kind.settings().map(setting_json).collect();
     Ok(json!({ "kinds": [told] }))
 }
 
@@ -388,14 +396,14 @@ fn step_result(
     file: &AssetPath,
     step: Option<&str>,
     id: Option<&ObjectId>,
-) -> Result<Value, String> {
+) -> Value {
     let object = id.and_then(|id| open.project.level(file)?.object(id));
-    Ok(json!({
+    json!({
         "step": step,
         "level": file.as_str(),
-        "object": object.map(|object| from_json(&object.to_json())).transpose()?,
+        "object": object.map(|object| from_json(&object.to_json())),
         "unsaved": unsaved(open),
-    }))
+    })
 }
 
 fn place(desk: &mut Desk, args: &Args) -> Result<Value, String> {
@@ -426,7 +434,7 @@ fn place(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     }
     let step = format!("Place {id}");
     open.run(&step, vec![Command::new(&file, Edit::Create(object))])?;
-    step_result(open, &file, Some(&step), Some(&id))
+    Ok(step_result(open, &file, Some(&step), Some(&id)))
 }
 
 fn known_object(level: &Level, args: &Args) -> Result<ObjectId, String> {
@@ -451,7 +459,12 @@ fn run_changes(
     let step = format!("Set {} of {of}", names.join(", "));
     let commands = edits.into_iter().map(|edit| Command::new(file, edit));
     let changed = open.run(&step, commands.collect())?;
-    step_result(open, file, changed.then_some(step.as_str()), id)
+    Ok(step_result(
+        open,
+        file,
+        changed.then_some(step.as_str()),
+        id,
+    ))
 }
 
 fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
@@ -514,7 +527,7 @@ fn delete(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     let id = known_object(open.level(&file)?, args)?;
     let step = format!("Delete {id}");
     open.run(&step, vec![Command::new(&file, Edit::Delete(id))])?;
-    step_result(open, &file, Some(&step), None)
+    Ok(step_result(open, &file, Some(&step), None))
 }
 
 fn again(
@@ -544,32 +557,19 @@ fn save(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     Ok(json!({ "path": open.shown, "written": written }))
 }
 
-fn viewpoint(level: &Level) -> Result<PerspectiveCamera, String> {
+fn viewpoint(source: Source, shot: &Shot) -> Result<PerspectiveCamera, String> {
     let numbers = |place: [Hundredths; 3]| place.map(Hundredths::to_f64);
-    if let Some(start) = level.objects().find(|object| object.kind() == "start") {
+    let mut objects = source.level.objects();
+    if let Some(start) = objects.find(|object| object.kind() == "start") {
         let [x, y, z] = numbers(start.at);
         let [pitch, yaw, roll] = numbers(start.turn);
         let turn = Rotator::new(pitch, yaw, roll);
         return PerspectiveCamera::new([x, y, z + EYE_HEIGHT_CM], turn, DEFAULT_FOV);
     }
-    let places: Vec<[f64; 3]> = level.objects().map(|object| numbers(object.at)).collect();
-    let edge = |i: usize, pick: fn(f64, f64) -> f64| {
-        places
-            .iter()
-            .map(|place| place[i])
-            .reduce(pick)
-            .unwrap_or(0.0)
-    };
-    let low = [0, 1, 2].map(|i| edge(i, f64::min));
-    let high = [0, 1, 2].map(|i| edge(i, f64::max));
-    let across = (0..3)
-        .map(|i| (high[i] - low[i]).powi(2))
-        .sum::<f64>()
-        .sqrt();
-    let away = across.max(LEAST_DISTANCE_CM);
-    let step = [-0.5, -0.5, 0.5f64.sqrt()];
-    let from = [0, 1, 2].map(|i| (low[i] + high[i]) / 2.0 + step[i] * away);
-    PerspectiveCamera::new(from, Rotator::new(-45.0, 45.0, 0.0), DEFAULT_FOV)
+    let corner = PerspectiveCamera::new([0.0; 3], Rotator::new(-45.0, 45.0, 0.0), DEFAULT_FOV)?;
+    let asked = shot.view.perspective(&corner)?;
+    let size = [shot.width, shot.height];
+    Lens::from_outside(source, asked.rotation, asked.fov, size).map(|lens| lens.camera)
 }
 
 fn picture(desk: &mut Desk, args: &Args) -> Answer {
@@ -578,13 +578,14 @@ fn picture(desk: &mut Desk, args: &Args) -> Answer {
     only(args, &allowed)?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
-    let (path, target): (Option<String>, Option<PathBuf>) = output_file(args, "path")?;
+    let (path, target): (Option<String>, Option<PathBuf>) = output_file(args, "path", "png")?;
     let shot = shot::from_args(args, Viewport::Perspective)?;
     if matches!(shot.view, View::Top(_)) {
         return Err("a level is drawn in perspective; give a perspective camera".to_string());
     }
-    let camera = shot.view.perspective(&viewpoint(open.level(&file)?)?)?;
-    let view = open.view(&file, Lens::new(camera, shot.width, shot.height))?;
+    let source = open.source(&file)?;
+    let camera = shot.view.perspective(&viewpoint(source, &shot)?)?;
+    let view = LevelView::new(source, Lens::new(camera, shot.width, shot.height));
     let capture = shot::capture_scene(view.scene(), &shot)?;
     let png = capture.image.to_png()?;
     if let Some(target) = &target {

@@ -96,7 +96,7 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_screenshot",
-            "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. Without viewport or camera the host's default viewport is used: perspective for a first-person 3D host such as the mine or the lighting room, top for the arena. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (the default in perspective) lights meshes with the scene's point and spot lights, \"unlit\" (the default in top) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames, fog_areas and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. With path, the PNG is also written there. path must be relative and stay inside the server's working directory.",
+            "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. Without viewport or camera the host's default viewport is used: perspective for a first-person 3D host such as the mine or the lighting room, top for the arena. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (the default in perspective) lights meshes with the scene's point and spot lights, \"unlit\" (the default in top) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames, fog_areas and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. With path, the PNG is also written there. path must end in .png, be relative and stay inside the server's working directory.",
             json!({
                 "viewport": { "type": "string", "enum": ["top", "perspective"], "default": host.default_viewport().name() },
                 "location": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3, "description": "[x, y] for top, [x, y, z] in centimetres for perspective." },
@@ -116,7 +116,7 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_listen",
-            "Measure the audio the live simulation has rendered, without stepping it. The host renders one block per tick offline: stereo, 24-bit, 48000 Hz, 800 samples per tick; the block for tick t is the sound of the step from t to t + 1. from and to are a half-open tick range, default 0 to the current tick. Returns the audio hash of the range as a decimal string, per-channel peak and RMS in dBFS (null for silence), clipped samples, the most voices active in any tick of the range, voices active in the last block and dropped voice starts. With path, the range is also written as a WAV by replaying the recorded inputs. describe (default true) replays the range once to hear it, at most 36000 ticks: sounds lists every voice start (tick, sound, take, origin, gain, pitch, distance_cm, gain_db left and right after attenuation and pan, submix), end (finished, stopped, or playing at the end of the range) and drop at the voice cap; analysis carries listen.py's measures (integrated LUFS, true peak, short-term range, clipping, DC offset, band shares, centroid, stereo, voice likeness, tones, transients with tick, timeline, loop seam); reading says it in plain words; analysis is null and the reading says why when the range is under 3 ticks; an image block shows a log-frequency spectrogram with short-term loudness and centroid strips, cyan transient marks along the top and a dashed line per sound start in the colour sheet_colours gives its name. With sheet, that PNG is also written there. path and sheet must be relative and stay inside the server's working directory.",
+            "Measure the audio the live simulation has rendered, without stepping it. The host renders one block per tick offline: stereo, 24-bit, 48000 Hz, 800 samples per tick; the block for tick t is the sound of the step from t to t + 1. from and to are a half-open tick range, default 0 to the current tick. Returns the audio hash of the range as a decimal string, per-channel peak and RMS in dBFS (null for silence), clipped samples, the most voices active in any tick of the range, voices active in the last block and dropped voice starts. With path, the range is also written as a WAV by replaying the recorded inputs. describe (default true) replays the range once to hear it, at most 36000 ticks: sounds lists every voice start (tick, sound, take, origin, gain, pitch, distance_cm, gain_db left and right after attenuation and pan, submix), end (finished, stopped, or playing at the end of the range) and drop at the voice cap; analysis carries listen.py's measures (integrated LUFS, true peak, short-term range, clipping, DC offset, band shares, centroid, stereo, voice likeness, tones, transients with tick, timeline, loop seam); reading says it in plain words; analysis is null and the reading says why when the range is under 3 ticks; an image block shows a log-frequency spectrogram with short-term loudness and centroid strips, cyan transient marks along the top and a dashed line per sound start in the colour sheet_colours gives its name. With sheet, that PNG is also written there. path must end in .wav and sheet in .png; both must be relative and stay inside the server's working directory.",
             json!({
                 "from": { "type": "integer", "minimum": 0, "default": 0 },
                 "to": { "type": "integer", "minimum": 0, "description": "Default: the current tick." },
@@ -143,7 +143,7 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_export_scenario",
-            "Write the live run as a scenario file: host, seed, every recorded input, and assertions of the state, replay and audio hashes at the current tick. Prove it with tickora_run_scenario on the same path. path must be relative and stay inside the server's working directory.",
+            "Write the live run as a scenario file: host, seed, every recorded input, and assertions of the state, replay and audio hashes at the current tick. Prove it with tickora_run_scenario on the same path. path cannot name a project or level file, and must be relative and stay inside the server's working directory.",
             json!({ "path": { "type": "string" }, "name": { "type": "string" } }),
             &["path"],
         ),
@@ -368,7 +368,7 @@ fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), St
     let mut allowed = shot::SHOT_KEYS.to_vec();
     allowed.push("path");
     only(args, &allowed)?;
-    let (path, target) = output_file(args, "path")?;
+    let (path, target) = output_file(args, "path", "png")?;
     let shot = shot::from_args(args, host.default_viewport())?;
     let capture = shot::capture(host, &shot)?;
     let png = capture.image.to_png()?;
@@ -392,9 +392,17 @@ pub(crate) fn image_block(png: &[u8]) -> Value {
 pub(crate) fn output_file(
     args: &Args,
     key: &str,
+    extension: &str,
 ) -> Result<(Option<String>, Option<PathBuf>), String> {
     let path: Option<String> = typed(args, key)?;
     let target = path.as_deref().map(paths::file).transpose()?;
+    if let (Some(path), Some(target)) = (&path, &target)
+        && !target
+            .extension()
+            .is_some_and(|found| found.eq_ignore_ascii_case(extension))
+    {
+        return Err(format!("{key} {path:?} must end in .{extension}"));
+    }
     Ok((path, target))
 }
 
@@ -402,9 +410,9 @@ fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String
     only(args, &["from", "to", "path", "describe", "sheet"])?;
     let from: u64 = typed(args, "from")?.unwrap_or(0);
     let to: u64 = typed(args, "to")?.unwrap_or(host.tick());
-    let (path, target) = output_file(args, "path")?;
+    let (path, target) = output_file(args, "path", "wav")?;
     let describe: bool = typed(args, "describe")?.unwrap_or(true);
-    let (sheet, sheet_target) = output_file(args, "sheet")?;
+    let (sheet, sheet_target) = output_file(args, "sheet", "png")?;
     if sheet.is_some() && !describe {
         return Err("sheet needs describe".to_string());
     }
