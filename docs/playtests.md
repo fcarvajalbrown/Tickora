@@ -43,3 +43,17 @@ The count `stranded without fuel` includes players who were caught after running
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
+
+## Last results
+
+2,000 seeds a bot. Before is the mine whose monster did not hear the generator; after is with hearing and new numbers for the hunt (`notes/overnight-decisions.md`).
+
+| Bot | Wins before | Wins after | Seed by seed, 95% interval | p |
+| --- | --- | --- | --- | --- |
+| `careful` | 89.6% | 94.2% | 4.5 points (2.9 to 6.2) | under 0.0001 |
+| `human` | 21.1% | 43.0% | 21.8 points (19.1 to 24.5) | under 0.0001 |
+| `hurried` | 0.9% | 0.7% | -0.2 points (-0.6 to 0.2) | 0.50 |
+| `dawdler` | 0% | 0% | | |
+| `careless`, `straight` | 0% | 0% | | |
+
+Dead ends without fuel, after: 1,219 of 2,000 for the `dawdler` and 1 for the `careful` bot (seed 409). Before, only the `dawdler` had them, 1,251.

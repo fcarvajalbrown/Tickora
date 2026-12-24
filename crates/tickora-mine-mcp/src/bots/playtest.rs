@@ -73,8 +73,6 @@ fn record(job: &Job, mut bot: Bot) -> Record {
     let cause = cause(&bot, outcome);
     bot.tally.add("stranded without fuel", i64::from(stranded));
     let last = bot.tile();
-    bot.tally.add("last row", i64::from(last.row));
-    bot.tally.add("last column", i64::from(last.column));
     bot.tally.add("fuel left in ticks", left);
     bot.tally.add("closest approach in cm", closest);
     Record {
@@ -84,6 +82,7 @@ fn record(job: &Job, mut bot: Bot) -> Record {
         won: outcome == Outcome::Escaped,
         result: result.to_string(),
         cause,
+        place: format!("row {} column {}", last.row, last.column),
         ticks: bot.tick(),
         hash: bot.runner.state_hash(),
         counts: bot

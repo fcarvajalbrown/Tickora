@@ -5,6 +5,7 @@ use crate::record::Record;
 use crate::stats::{self, Interval, Paired};
 
 const TICKS_PER_SECOND: u64 = 60;
+const MOST_PLACES: usize = 6;
 
 type Group<'a> = BTreeMap<(&'a str, &'a str), Vec<&'a Record>>;
 
@@ -56,6 +57,21 @@ pub fn summary(records: &[Record]) -> String {
                 "| {bot} | {variant} | {result} | {cause} | {count} | {share:.1}% |"
             );
         }
+    }
+    out += "\n## Where lost runs end\n\n| Bot | Tools | Places with the most runs |\n| --- | --- | --- |\n";
+    for ((bot, variant), runs) in &groups {
+        let mut places: BTreeMap<&str, u64> = BTreeMap::new();
+        for run in runs.iter().filter(|run| !run.won) {
+            *places.entry(&run.place).or_default() += 1;
+        }
+        let mut places: Vec<_> = places.into_iter().collect();
+        places.sort_by_key(|(place, count)| (std::cmp::Reverse(*count), *place));
+        let places: Vec<String> = places
+            .into_iter()
+            .take(MOST_PLACES)
+            .map(|(place, count)| format!("{place}: {count}"))
+            .collect();
+        let _ = writeln!(out, "| {bot} | {variant} | {} |", places.join(", "));
     }
     out += "\n## What happened in them\n\nMean per run, and the share of runs where it happened at all.\n\n";
     out += &counted(&groups);

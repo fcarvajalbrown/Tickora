@@ -64,7 +64,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3 plays sound through FMOD; its wiki and four web searches gave no occlusion numbers. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
 - **The new cues use their own rng stream**, so no monster or player step changed; `tests/soundscape.rs` compares trajectories with the cues on and off.
 - **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
-- **The monster hears none of the new sounds**, the generator included.
+- **The monster hears none of the new sounds**, the generator included. The generator has changed since, see the last section.
 - **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
 
 ## Rules
@@ -82,7 +82,7 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Unpowered monster:** 4 cm a tick (`PROWL_CM_PER_TICK`), waits 0.5 s, searches 1.5 s, goes to the nearest to the player of 3 random tiles (`PROWL_PICKS`).
 - **The way back from the light is my reading of the rule, to confirm.** After a loud noise or a hunt draws the monster out, it walks back through light to a random unlit dead end. Without that it stayed in whatever dark pocket the noise left it in, such as the lift's, and waited there for good. Reverse: in the `Mode::Search` arm of `monster.rs`, pick the target with `skulk` instead of `home` and leave `drawn` false.
 - **On this map a patrolling monster barely moves.** The lamps cut the dark into 21 pockets, the largest 12 tiles, so under power it paces one pocket until a loud noise moves it. A map with fewer lamps widens its rounds.
-- **The generator is still silent to the monster.** Not decided.
+- **The generator is still silent to the monster.** Replaced, see the last section.
 - **The winch and the ratchet reuse recordings:** `winch_loop` is the generator loop at 1.7 pitch, `wind_ratchet` the lamp click at about 1.6. Nobody has listened to either and they were not levelled.
 - **Balance, 200 seeds** (`mine_bot balance 200`): straight to the lift with no can 0 escaped; careless running with the lamp on 0 escaped, 200 caught; careful, knowing where the monster is, 137 escaped, 57 caught, 6 still playing at 10 minutes, 65 hunted, 152 with the monster within 15 m, mean escape 143 s. No person has played it.
 
@@ -339,3 +339,18 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **The scenes of `tickora-app`, `tickora-mcp` and `tickora-mine` now end in `..Scene3::new(camera)`,** so the next scene field does not touch them. `PointLight` has no such default, so `affected_by_ssao: false` was added to each one, also in `templates/starter`.
 - **`air_areas` times its variants in a shuffled order,** with the code `bounced_light` uses, now in `examples/common/mod.rs`. The published fog area costs were right. Reverse: not needed.
 - **No scenario shot yet.** A corner shot needs goldens from CI on both systems.
+
+## Playtest bots, and the monster hears the generator
+
+How to use the bots is in `docs/playtests.md`.
+
+- **The runner is its own crate, `tickora-playtest`,** and the bots are a library in `tickora-mine-mcp`. `mine_bot balance` is gone; `mine_bot playtest` replaces it. Reverse: revert `8d21274`.
+- **The careful bot plays on without fuel,** runs for a landed cage and runs errands when it is faster than the monster. It also loses the monster by walking once it has a lead, where it used to run in circles. These took it from 132 wins in 200 seeds to 89.6% of 2,000, under the old rules. Reverse: `can_dash`, `step_ahead_of_it` and `AT_ITS_HEELS_TILES` in `bots/navigate.rs`.
+- **The human-like bot reacts after half a second and forgets after 8 s.** These are my picks, as are how far it sees and hears (`bots/senses.rs`). It follows the chalk arrows to the lift. No person's play has been compared with it.
+- **The target is that the human-like bot wins 40% to 70%,** the range recommended in question 2 of `docs/research/bot-playtests.md`. Felipe has not answered it.
+- **Starting the generator makes a noise of 2, heard 48 m away, and the monster comes to look.** This follows Frictional: in HPL2's published code a sound is one message with a position and a volume, and an enemy that hears it well enough goes there (`BroadcastEnemySoundMessage` in `LuxMap.cpp`, `LuxEnemy_Grunt.cpp`). Nothing found says whether the Bunker's creature hears its generator. Four searches, the HPL3 wiki and a developer interview were read. Reverse: `GENERATOR_START_LOUDNESS` in `sim.rs`.
+- **The running hum never calls the monster out; it decides where it lurks.** A hum that called it would hold it beside the generator for as long as there is fuel, and light is meant to keep it away. It picks dark dead ends near the hum instead. Reverse: `HUM_PICKS` at 0 in `monster.rs`.
+- **Three numbers changed to reach the target:** it hunts at 5 cm a tick, before 6; sees a lit player at 15 m, before 24; and in the dark goes to the nearest to the player of 2 random tiles, before 3. With 1 tile the bots won more (50.8%), but in a test where the player stands still at the start the monster did not come in 60,000 steps, so 2 stayed. Reverse: `HUNT_CM_PER_TICK`, `SIGHT_LIT_CM`, `PROWL_PICKS`.
+- **Hearing the generator does not make the mine harder.** With the new numbers, 2,000 seeds each, the human-like bot wins 39.9% with a generator the monster cannot hear and 43.0% with one it can (difference 3.0 points, 95% interval 0.0 to 6.1, p = 0.05). My guess is that the noise tells the player where the monster goes. If it should cost more, raise `GENERATOR_HUM_LOUDNESS` or let the monster search longer there.
+- **Running still loses almost always:** the hurried bot wins under 1%, before and after. Not changed. A running step is heard 24 m away.
+- **Every mine hash changed,** and the scenarios were written again by the bot. Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`.

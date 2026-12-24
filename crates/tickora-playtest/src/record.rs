@@ -10,6 +10,7 @@ pub struct Record {
     pub won: bool,
     pub result: String,
     pub cause: String,
+    pub place: String,
     pub ticks: u64,
     pub hash: u64,
     pub counts: BTreeMap<String, i64>,
@@ -32,6 +33,7 @@ impl Record {
             "won": self.won,
             "result": self.result,
             "cause": self.cause,
+            "place": self.place,
             "ticks": self.ticks,
             "hash": format!("{:016x}", self.hash),
             "counts": self.counts,
@@ -49,6 +51,7 @@ impl Record {
             won: value.get("won")?.as_bool()?,
             result: text("result")?,
             cause: text("cause")?,
+            place: text("place")?,
             ticks: value.get("ticks")?.as_u64()?,
             hash: u64::from_str_radix(&text("hash")?, 16).ok()?,
             counts: value
