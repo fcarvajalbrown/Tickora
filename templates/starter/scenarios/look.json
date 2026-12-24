@@ -1,0 +1,32 @@
+{
+  "name": "look",
+  "host": "starter-game",
+  "seed": 1,
+  "inputs": [
+    {"at": 60, "inputs": [{"type": "look", "yaw": 3000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 160, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 161, "inputs": [{"type": "look", "yaw": -9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 361, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 362, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 512, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 513, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 563, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 564, "inputs": [{"type": "look", "yaw": -9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 714, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 745, "inputs": [{"type": "use"}]},
+    {"at": 791, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 941, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 942, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 1042, "inputs": [{"type": "move", "forward": 0, "right": 0}]}
+  ],
+  "run_to": 1043,
+  "expect": [
+    {"at": 30, "screenshot": "../work/look/start", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 110, "screenshot": "../work/look/room", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 400, "screenshot": "../work/look/hall", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 700, "screenshot": "../work/look/turn", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 790, "screenshot": "../work/look/door", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 855, "screenshot": "../work/look/open", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 983, "screenshot": "../work/look/exit", "width": 960, "height": 540, "tolerance": "low"}
+  ]
+}

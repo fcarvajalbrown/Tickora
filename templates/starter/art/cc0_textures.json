@@ -1,0 +1,98 @@
+[
+ {
+  "asset": "medieval_blocks_02",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/medieval_blocks_02/medieval_blocks_02_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/medieval_blocks_02",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "9637e2838e97d71dd568b060e0ca25e726101c3575bc51cd0dd2cbc3d6a09299",
+  "files": [
+   "medieval_blocks_02_1k_AmbientOcclusion.jpg",
+   "medieval_blocks_02_1k_Color.jpg",
+   "medieval_blocks_02_1k_Displacement.jpg",
+   "medieval_blocks_02_1k_NormalGL.jpg",
+   "medieval_blocks_02_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "monastery_stone_floor",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/monastery_stone_floor/monastery_stone_floor_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/monastery_stone_floor",
+  "licence": "CC0 1.0",
+  "author": "Amal Kumar",
+  "sha256": "297721798ecf23169386e4957f360d6c18422ea460b31236f2dcce5c5a394809",
+  "files": [
+   "monastery_stone_floor_1k_AmbientOcclusion.jpg",
+   "monastery_stone_floor_1k_Color.jpg",
+   "monastery_stone_floor_1k_Displacement.jpg",
+   "monastery_stone_floor_1k_NormalGL.jpg",
+   "monastery_stone_floor_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "plastered_stone_wall",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_stone_wall/plastered_stone_wall_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/plastered_stone_wall",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "4830e35f4e8576a808944084a392af6b8566a1ed7af943d6b113aa6f73b6aa8c",
+  "files": [
+   "plastered_stone_wall_1k_AmbientOcclusion.jpg",
+   "plastered_stone_wall_1k_Color.jpg",
+   "plastered_stone_wall_1k_Displacement.jpg",
+   "plastered_stone_wall_1k_NormalGL.jpg",
+   "plastered_stone_wall_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "rough_linen",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/rough_linen",
+  "licence": "CC0 1.0",
+  "author": "Rico Cilliers, colormass",
+  "sha256": "31b779cd9dc94015d82e0639978b4570f9b668f94dc64152695d8948c608ab1b",
+  "files": [
+   "rough_linen_1k_AmbientOcclusion.jpg",
+   "rough_linen_1k_Color.jpg",
+   "rough_linen_1k_Displacement.jpg",
+   "rough_linen_1k_NormalGL.jpg",
+   "rough_linen_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "rusty_metal_04",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rusty_metal_04/rusty_metal_04_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/rusty_metal_04",
+  "licence": "CC0 1.0",
+  "author": "Amal Kumar",
+  "sha256": "58220cd00ebb8bc01ff6e382726049fb298f3944846e6be79bb05558794ed804",
+  "files": [
+   "rusty_metal_04_1k_AmbientOcclusion.jpg",
+   "rusty_metal_04_1k_Color.jpg",
+   "rusty_metal_04_1k_Displacement.jpg",
+   "rusty_metal_04_1k_NormalGL.jpg",
+   "rusty_metal_04_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "weathered_brown_planks",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_brown_planks/weathered_brown_planks_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/weathered_brown_planks",
+  "licence": "CC0 1.0",
+  "author": "Dimitrios Savva, Rico Cilliers",
+  "sha256": "b7bfcb635f5d0e5609f40a61923d0158bba66d9d7f895babae5fafa995c8507f",
+  "files": [
+   "weathered_brown_planks_1k_AmbientOcclusion.jpg",
+   "weathered_brown_planks_1k_Color.jpg",
+   "weathered_brown_planks_1k_Displacement.jpg",
+   "weathered_brown_planks_1k_NormalGL.jpg",
+   "weathered_brown_planks_1k_Roughness.jpg"
+  ]
+ }
+]

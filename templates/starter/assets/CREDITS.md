@@ -1,0 +1,73 @@
+# Art and sound of this game
+
+
+
+## Sound
+
+**Step, Shoe on Stone Staircase**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/step-shoe-on-stone-staircase-s0606.html
+
+**Creaking Door #2**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/creaking-door-2-s3205.html
+
+**Apartment Door, Closing #1**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/apartment-door-closing-1-s1704.html
+
+**Wind from inside #1**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/wind-from-inside-1-s1714.html
+
+**Strangled man #1**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/strangled-man-1-s1639.html
+
+**Man Snoring**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/man-snoring-s0170.html
+
+**Heavy chain**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/heavy-chain-s0359.html
+
+**Switch #5**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/switch-5-s0321.html
+
+**Drops of water #1**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/drops-of-water-1-s1384.html
+
+**Cat roar #4**
+
+- Joseph Sardin
+- CC0 1.0
+- https://bigsoundbank.com/cat-roar-4-s1884.html
+
+## Textures
+
+**Poly Haven**
+
+- medieval_blocks_02, monastery_stone_floor, plastered_stone_wall, rough_linen, rusty_metal_04, weathered_brown_planks
+- CC0 1.0
+- https://polyhaven.com

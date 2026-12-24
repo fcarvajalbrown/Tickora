@@ -1775,6 +1775,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "starter-game"
+version = "0.1.0"
+dependencies = [
+ "tickora-app",
+ "tickora-assets",
+ "tickora-audio",
+ "tickora-core",
+ "tickora-mcp",
+ "tickora-play",
+ "tickora-render",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

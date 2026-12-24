@@ -1,0 +1,27 @@
+{
+ "sample_rate": 48000,
+ "reference_lufs": -18.0,
+ "momentary_window_s": 0.4,
+ "momentary_hop_s": 0.1,
+ "fade_in_s": 0.002,
+ "fade_out_s": 0.02,
+ "sounds": {
+  "step_walk_1": {"source": {"synth": "art/synth.json", "id": "step_walk_1"}, "trim_db": -14},
+  "step_walk_2": {"source": {"synth": "art/synth.json", "id": "step_walk_2"}, "trim_db": -14},
+  "step_walk_3": {"source": {"synth": "art/synth.json", "id": "step_walk_3"}, "trim_db": -14},
+  "step_run_1": {"source": {"synth": "art/synth.json", "id": "step_run_1"}, "trim_db": -8},
+  "step_run_2": {"source": {"synth": "art/synth.json", "id": "step_run_2"}, "trim_db": -8},
+  "step_run_3": {"source": {"synth": "art/synth.json", "id": "step_run_3"}, "trim_db": -8},
+  "creature_step_1": {"source": {"synth": "art/synth.json", "id": "creature_step_1"}, "trim_db": -4},
+  "creature_step_2": {"source": {"synth": "art/synth.json", "id": "creature_step_2"}, "trim_db": -4},
+  "creature_step_3": {"source": {"synth": "art/synth.json", "id": "creature_step_3"}, "trim_db": -4},
+  "lamp": {"source": {"synth": "art/synth.json", "id": "lamp"}, "trim_db": -14},
+  "door_open": {"source": {"synth": "art/synth.json", "id": "door_open"}, "trim_db": -4},
+  "door_close": {"source": {"synth": "art/synth.json", "id": "door_close"}, "trim_db": -4},
+  "creature_breath": {"source": {"synth": "art/synth.json", "id": "creature_breath"}, "trim_db": -6, "fade_in_s": 0.0, "fade_out_s": 0.0},
+  "creature_alert": {"source": {"synth": "art/synth.json", "id": "creature_alert"}, "trim_db": -1},
+  "caught": {"source": {"synth": "art/synth.json", "id": "caught"}, "trim_db": -1},
+  "escaped": {"source": {"synth": "art/synth.json", "id": "escaped"}, "trim_db": -2},
+  "cellar": {"source": {"synth": "art/synth.json", "id": "cellar"}, "trim_db": -19, "fade_in_s": 0.0, "fade_out_s": 0.0}
+ }
+}

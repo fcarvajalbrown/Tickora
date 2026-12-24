@@ -1,0 +1,23 @@
+{
+  "name": "run through the dark and be heard",
+  "host": "starter-game",
+  "seed": 1,
+  "inputs": [
+    {"at": 60, "inputs": [{"type": "look", "yaw": 3000, "pitch": 0}, {"type": "run", "on": true}]},
+    {"at": 61, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 111, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 112, "inputs": [{"type": "look", "yaw": -9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 212, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 213, "inputs": [{"type": "look", "yaw": 9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 313, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 314, "inputs": [{"type": "look", "yaw": -9000, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 389, "inputs": [{"type": "move", "forward": 0, "right": 0}]}
+  ],
+  "run_to": 600,
+  "expect": [
+    {"at": 200, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}},
+    {"at": 600, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "caught"}},
+    {"at": 600, "audio": [0, 600], "sound": "creature_alert", "starts": {"min": 1}},
+    {"at": 600, "audio": [0, 600], "sound": "caught", "starts": {"eq": 1}}
+  ]
+}

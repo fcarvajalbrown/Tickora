@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "starter-game": {
+      "type": "stdio",
+      "command": "cargo",
+      "args": ["run", "-q", "--release", "--target-dir", "target/mcp", "--bin", "starter-game-mcp"],
+      "env": {}
+    }
+  }
+}
