@@ -1,6 +1,6 @@
 # tickora-render
 
-Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
+Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, hemisphere light, baked light probes, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
 
 Coordinates follow Unreal: centimetres, X forward, Y right, Z up.
 
@@ -90,3 +90,29 @@ assert!((halfway - 0.4).abs() < 1e-6);
 ```
 
 Exposure areas live in `tickora_core::area`; copy the state's exposure and white point into the scene each frame. `cargo run --release -p tickora-render --example air_areas` draws both in a small building, and `--cost 2000` times the pass.
+
+## Hemisphere light and probes
+
+`Scene3::indirect` holds light that comes from every side. A `Hemisphere` blends a ground and a sky colour by where a surface faces, as HPL3 does. A `Probe` is a box with baked bounced light, and boxes that overlap blend. A frame holds up to `MAX_PROBES`, and `indirect.enabled = false` switches everything off, with the same picture as a scene without it.
+
+`bake` traces the bounced light on the processor and `ProbeField` reads and writes it as a file. The same scene gives the same bytes on Windows and Linux. A file can hold several named sets of light for the same boxes, each with its own level, so a game can fade the light of its lamps.
+
+```rust
+use tickora_render::{Irradiance, ProbeBox, ProbeField, ProbeSet};
+
+fn main() -> Result<(), String> {
+    let cellar = ProbeBox::new([0.0, 0.0, 140.0], [328.0, 278.0, 168.0], 28.0);
+    let lamps = ProbeSet {
+        name: "lamps".to_string(),
+        lights: vec![Irradiance::flat([0.5, 0.25, 0.125])],
+    };
+    let file = ProbeField::new(0, vec![cellar], vec![lamps])?.write();
+
+    let field = ProbeField::read(&file)?;
+    let half = field.probe(0, &[("lamps", 0.5)])?;
+    assert_eq!(half.light.light([0.0, 0.0, 1.0]), [0.25, 0.125, 0.0625]);
+    Ok(())
+}
+```
+
+`cargo run --release -p tickora-render --example bounced_light` bakes a lit room beside a dark one and draws both without and with probes. `--cost 1500` times the shading and `--bake-time 15` the bake.
