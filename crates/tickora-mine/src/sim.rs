@@ -45,6 +45,8 @@ pub const CLICK_LOUDNESS: Fx = Fx::from_raw(429_496_730);
 pub const PICKUP_LOUDNESS: Fx = Fx::from_raw(858_993_459);
 pub const POUR_LOUDNESS: Fx = Fx::from_raw(2_147_483_648);
 pub const WIND_LOUDNESS: Fx = Fx::from_raw(3_435_973_837);
+pub const GENERATOR_START_LOUDNESS: Fx = Fx::from_int(2);
+pub const GENERATOR_HUM_LOUDNESS: Fx = Fx::ONE;
 pub const WIND_NOISE_TICKS: u32 = 20;
 pub const SURFACE_START_YAW: i32 = 27_000;
 const EAR_HEIGHT_CM: i32 = 170;
@@ -495,6 +497,11 @@ impl Mine {
         self.edit::<Generator>(self.generator).running = true;
         self.play(sounds::GENERATOR_START, self.location(self.generator));
         self.start_loop(self.generator, sounds::GENERATOR_LOOP);
+        self.make_noise(self.beside_the_generator(), GENERATOR_START_LOUDNESS);
+    }
+
+    fn beside_the_generator(&self) -> Location {
+        self.near_side_of(self.grid.marked(GENERATOR)[0])
     }
 
     fn stop_generator_sound(&mut self) {
@@ -515,7 +522,11 @@ impl Mine {
             at: self.location(self.player),
             lit: self.player_lit(),
         };
-        let lamps = self.lamps_powered().then_some(&self.lamplight);
+        let hum = Noise::new(self.location(self.generator), GENERATOR_HUM_LOUDNESS);
+        let power = self.lamps_powered().then_some(monster::Power {
+            lamplight: &self.lamplight,
+            hum,
+        });
         let report = monster::step(
             &mut self.world,
             &self.hunting_ground,
@@ -523,7 +534,7 @@ impl Mine {
             rng,
             self.monster,
             quarry,
-            lamps,
+            power,
         );
         let at = self.location(self.monster);
         if report.alerted {

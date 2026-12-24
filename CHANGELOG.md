@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Bots play the mine over many seeds and report wins, causes of death, dead ends, noise and tool use, with confidence intervals and a seed-by-seed comparison (`docs/playtests.md`). The runner is `crates/tickora-playtest` and works for any game. New bots: one that knows only what it has seen or heard, a hurried one, and one that wastes its fuel.
+- The mine's monster hears the generator. Starting it calls the monster, and while it runs the monster lurks in the dark near it. `Senses::drone` and `StalkerTuning::drone_picks` in `tickora-play` do this for any game.
 - `tools/package/package.py` packs a game into one archive for Windows or Linux (`docs/packaging.md`): the program, its tool server, a readme with the controls, credits and the notices of every crate, the Rust standard library and the font. Linux packages have sound. `tools/package/smoke.py` unpacks an archive elsewhere and runs it without a window, and the `package` workflow does both by hand on GitHub without making a release.
 - Packaged games open no console window on Windows and come with a `.com` for the terminal. The game programs and the mine's server carry the icon.
 - `log.txt` beside the sessions, a message box when a game without a terminal cannot start, and plain words when there is no graphics driver, desktop or sound device. `--data <folder>` chooses where a game keeps its files.

@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 
 use tickora_core::noise::Noise;
 use tickora_mine::{
-    BELL_LOUDNESS, CLICK_LOUDNESS, FuelCan, Generator, LAMP_LOUDNESS, Mine, Mode, Monster,
-    PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS,
-    WIND_LOUDNESS, monster,
+    BELL_LOUDNESS, CLICK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator, LAMP_LOUDNESS,
+    Mine, Mode, Monster, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS,
+    WALK_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
 use super::ground;
@@ -119,6 +119,7 @@ fn name_of(noise: &Noise) -> &'static str {
         (POUR_LOUDNESS, "fuel poured"),
         (WIND_LOUDNESS, "winding the lamp"),
         (BELL_LOUDNESS, "the lift bell"),
+        (GENERATOR_START_LOUDNESS, "the generator starting"),
         (ROOF_LOUDNESS, "a roof fall"),
     ]
     .into_iter()

@@ -20,6 +20,8 @@
 
 `Mover`, `Stalker` and `Charge` are ECS components, so a new game can insert them as they are. The mine keeps its own `Player`, `Lamp`, `Generator` and `Monster` components, whose names, fields and hash order are fixed by its scenarios, and converts at the call.
 
+`Senses::drone` is a steady noise the stalker hears, from `stalker::hears_drone`. It never interrupts what the stalker does. When a patrol goal is due, the stalker draws `drone_picks` places it could go to and takes the one nearest the drone. With `drone_picks` at 0 it ignores drones.
+
 A stalker is shy while `Senses::shunned_light` is given and bold while it is `None`. Shy, it patrols dark dead ends, keeps out of the light and ignores quiet noise; bold, it prowls toward the quarry and answers any noise. Its hearing range is the `Hearing` component of `tickora-core`, not a tuning number.
 
 A mover may be wider than a tile and may step further than one in a tick: every tile it covers is checked, and a step longer than a tile is taken in parts.

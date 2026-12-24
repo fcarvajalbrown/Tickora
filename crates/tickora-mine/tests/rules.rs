@@ -10,9 +10,9 @@ use tickora_mine::power::{
     LAMP_WIND_PER_TICK, MAX_FUEL, START_FUEL,
 };
 use tickora_mine::{
-    BELL_LOUDNESS, CLICK_LOUDNESS, Command, Flicker, Generator, Grid, Lamp, Mine, Mode, Monster,
-    Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, Start, Tile,
-    WIND_LOUDNESS, monster, movement, power, sounds,
+    BELL_LOUDNESS, CLICK_LOUDNESS, Command, Flicker, GENERATOR_START_LOUDNESS, Generator, Grid,
+    Lamp, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS,
+    RUN_LOUDNESS, Start, Tile, WIND_LOUDNESS, monster, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -570,6 +570,21 @@ fn power_decides_whether_a_quiet_noise_draws_the_monster() {
         after_the_lamp_hiss(u64::from(START_FUEL)),
         (false, Mode::Investigate)
     );
+}
+
+#[test]
+fn starting_the_generator_draws_the_monster_to_it() {
+    const APART: &str = "#########\n#S......#\n#G###.###\n#......M#\n#####L###\n#########\n";
+    let mut game = Game::on(APART);
+    game.press(&[Command::Use]);
+    assert!(!game.mine().lamps_powered());
+    assert_eq!(game.loudest(), None);
+    game.press(&[Command::Use]);
+    assert!(game.mine().lamps_powered());
+    assert_eq!(game.loudest(), Some(GENERATOR_START_LOUDNESS));
+    let monster: Monster = *game.mine().get(game.mine().monster());
+    assert_eq!(monster.mode, Mode::Investigate);
+    assert!(monster.drawn);
 }
 
 #[test]

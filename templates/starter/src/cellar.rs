@@ -283,6 +283,7 @@ impl Cellar {
             },
             heard: Heard::this_tick(&self.world, self.creature, tick, self.player),
             shunned_light: None,
+            drone: None,
         };
         let mut stalker: Stalker = *self.creature();
         let from = *self.creature();

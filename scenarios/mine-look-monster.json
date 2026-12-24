@@ -41,8 +41,8 @@
     {"at":1343,"inputs":[{"on":false,"type":"wind"}]},
     {"at":1344,"inputs":[{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]}
   ],
-  "run_to": 1354,
+  "run_to": 1369,
   "expect": [
-    {"at":1353,"height":360,"screenshot":"goldens/mine/monster","tolerance":"low","viewport":"perspective","width":640}
+    {"at":1368,"height":360,"screenshot":"goldens/mine/monster","tolerance":"low","viewport":"perspective","width":640}
   ]
 }

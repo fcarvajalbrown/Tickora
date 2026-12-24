@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use tickora_mine::{FuelCan, Lamp, Mode, Monster, Tile, monster, power};
+use tickora_mine::{FuelCan, Lamp, Mode, Monster, TILE_CM, Tile, monster, power};
 
 use super::{Bot, Command, Nerve, Threat, Tool, engine, ground, landing, mode};
 
@@ -13,7 +13,7 @@ const MOVE_ON_TILES: u32 = 4;
 const AT_ITS_HEELS_TILES: u32 = 4;
 const ROOM_TILES: usize = 14;
 const RUN_TICKS_PER_TILE: u32 = 40;
-const HUNT_TICKS_PER_TILE: u32 = 50;
+const HUNT_TICKS_PER_TILE: u32 = (TILE_CM / monster::HUNT_CM_PER_TICK) as u32;
 
 struct Gaps<'a> {
     bot: &'a Bot,
