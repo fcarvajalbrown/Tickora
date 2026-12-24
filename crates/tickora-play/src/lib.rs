@@ -1,5 +1,6 @@
 pub mod charge;
 pub mod collapse;
+pub mod crank;
 pub mod door;
 pub mod grid;
 pub mod hoist;
@@ -12,6 +13,7 @@ pub mod timeline;
 
 pub use charge::Charge;
 pub use collapse::{Collapse, CollapseTuning};
+pub use crank::{Crank, CrankReport, CrankTuning};
 pub use door::{Door, DoorTuning};
 pub use grid::{Cell, Floor, Grid, Legend, Tile};
 pub use hoist::{Hoist, HoistReport, HoistTuning};
