@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage};
 use tickora_core::hash::StateHasher;
@@ -41,6 +42,9 @@ impl InputCodec for Does {
     }
 }
 
+pub const SLOW: i16 = 7_777;
+pub const STUCK: i16 = 6_666;
+
 pub struct Hall {
     pub at: i64,
     pub facing: i64,
@@ -51,6 +55,12 @@ impl Sim for Hall {
     type Input = Does;
 
     fn step(&mut self, _: u64, events: &[InputEvent<Does>], _: &mut Rng) {
+        while self.at == Hundredths::whole(STUCK).count() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if self.at == Hundredths::whole(SLOW).count() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
         for event in events {
             match event.input {
                 Does::Walk(way) => self.way = way,

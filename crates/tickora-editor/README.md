@@ -38,7 +38,11 @@ Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickor
 cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/play/NUMBER/session.tkil
 ```
 
-A game that panics is stopped, and the status bar shows its words and the line of code. A game that never returns from a tick freezes the editor.
+A game that panics is stopped, and the status bar shows its words and the line of code. A game that never returns from a tick freezes the editor; play such a game in its own window.
+
+Play in Window beside it, or Alt+Shift+P, plays the same copy of the level in a window of its own, with the settings and the sound of the game. It is a second process, so whatever happens to it does not touch the editor, and the level can be changed meanwhile. It ends when its window is closed, or with Shift+Esc or the Stop button in the editor, or with the editor. A game that has not ended 3 seconds after Stop is ended by force and loses what it played since the last save, at most 10 seconds. Only one game runs at a time. What the game printed is in `output.txt` beside the recording.
+
+The second process is the editor's own program with `--game` as its first word, followed by the options of the game. So `cargo editor --game --headless --ticks 600` plays 10 seconds with no window and prints the hashes.
 
 `--picture FILE --play TICKS` plays that many ticks, 60 a second, before it draws the picture. There is no sound without a window.
 

@@ -23,6 +23,7 @@ pub const UNLIT: &str = sign::SUN_DIM;
 pub const GRID: &str = sign::GRID_FOUR;
 pub const MARKS: &str = sign::MAP_PIN;
 pub const PLAY: &str = sign::PLAY;
+pub const PLAY_APART: &str = sign::APP_WINDOW;
 pub const STOP: &str = sign::STOP;
 pub const OPEN: &str = sign::CARET_DOWN;
 pub const CLOSED: &str = sign::CARET_RIGHT;

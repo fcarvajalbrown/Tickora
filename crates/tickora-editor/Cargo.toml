@@ -28,5 +28,9 @@ pollster = "1.0.1"
 [build-dependencies]
 winresource = "0.1.34"
 
+[[test]]
+name = "apart"
+harness = false
+
 [lints]
 workspace = true

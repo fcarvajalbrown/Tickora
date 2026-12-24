@@ -1,0 +1,377 @@
+#[path = "../examples/shared/cellar.rs"]
+mod cellar;
+mod common;
+#[path = "common/walker.rs"]
+mod walker;
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitCode};
+use std::sync::LazyLock;
+use std::time::{Duration, Instant};
+
+use common::Folder;
+use egui::{Event, Key, Modifiers, PointerButton};
+use tickora_app::session::{self, Summary};
+use tickora_app::{Game, Options, Running};
+use tickora_core::path::AssetPath;
+use tickora_editor::apart::AS_THE_GAME;
+use tickora_editor::game::LinkedGame;
+use tickora_editor::layout::LayoutFile;
+use tickora_editor::open::OpenProject;
+use tickora_editor::picture::Screenless;
+use tickora_editor::play::SESSION;
+use tickora_project::{Author, Edit, Field, Hundredths, ObjectId};
+use tickora_render::{AdapterChoice, GraphicsDevice};
+use walker::{Does, SLOW, STUCK, Walker};
+
+const SIZE: (u32, u32) = (960, 540);
+const TICKS: u64 = 90;
+const NEVER_DONE: u64 = 1_000_000;
+const SEED: u64 = 7;
+const PATIENCE: Duration = Duration::from_secs(30);
+const ALT_SHIFT: Modifiers = Modifiers::ALT.plus(Modifiers::SHIFT);
+
+static GRAPHICS: LazyLock<GraphicsDevice> =
+    LazyLock::new(|| GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap());
+
+struct Desk {
+    editor: Screenless,
+    folder: Folder,
+}
+
+impl Desk {
+    fn new(name: &str, ticks: u64) -> Desk {
+        let folder = Folder::new(name);
+        cellar::write(folder.path()).unwrap();
+        let project = OpenProject::open(folder.path()).unwrap();
+        let game = LinkedGame::new::<Walker>(folder.path());
+        let editor = Screenless::new(&GRAPHICS, LayoutFile::none(), Some(project), SIZE)
+            .unwrap()
+            .with_game(Some(game))
+            .with_play_apart(ticks);
+        let mut desk = Desk { editor, folder };
+        desk.idle(3);
+        desk
+    }
+
+    fn idle(&mut self, frames: usize) {
+        for _ in 0..frames {
+            self.editor.frame(Vec::new());
+        }
+    }
+
+    fn key(&mut self, key: Key, modifiers: Modifiers) {
+        self.editor.frame(vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }]);
+    }
+
+    fn click_the_button(&mut self, icon: &str) {
+        let texts = self.editor.texts();
+        let button = texts.iter().find(|text| text.text == icon).unwrap();
+        let pos = button.place.center();
+        self.editor.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.editor.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+    }
+
+    fn project(&mut self) -> &mut OpenProject {
+        self.editor.app_mut().project_mut().unwrap()
+    }
+
+    fn change(&mut self, edit: impl FnOnce(ObjectId) -> Edit) {
+        let level = self.project().level().unwrap();
+        let id = {
+            let mut starts = level.objects().filter(|object| object.kind() == "start");
+            starts.next().unwrap().id().clone()
+        };
+        let edit = edit(id);
+        let file = AssetPath::new(cellar::LEVEL).unwrap();
+        let commands = vec![tickora_project::Command::new(&file, edit)];
+        self.project()
+            .run(Author::Person, "Change the start", commands)
+            .unwrap();
+    }
+
+    fn move_the_start(&mut self, x: i16, y: i16) {
+        let at = [x, y, 0].map(Hundredths::whole);
+        self.change(|id| Edit::Change(id, Field::At(at)));
+    }
+
+    fn is_apart(&self) -> bool {
+        self.editor.app().apart().is_some()
+    }
+
+    fn played(&self) -> PathBuf {
+        self.editor.app().apart().unwrap().folder().to_path_buf()
+    }
+
+    fn start(&mut self) -> PathBuf {
+        self.editor.app_mut().play_apart_from(SEED).unwrap();
+        self.played()
+    }
+
+    fn wait_for_the_end(&mut self) {
+        let last = Instant::now() + PATIENCE;
+        while self.is_apart() {
+            assert!(Instant::now() < last, "the game does not end");
+            std::thread::sleep(Duration::from_millis(10));
+            self.idle(1);
+        }
+        self.idle(1);
+    }
+
+    fn wait_for_the_session(&self) {
+        let last = Instant::now() + PATIENCE;
+        while !session::sidecar(&self.played().join(SESSION)).exists() {
+            assert!(Instant::now() < last, "the game does not begin");
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    fn said(&self) -> String {
+        let texts = self.editor.texts().into_iter().map(|text| text.text);
+        texts.collect::<Vec<_>>().join("\n")
+    }
+
+    fn says(&self, words: &str) {
+        assert!(self.said().contains(words), "{words}: {}", self.said());
+    }
+}
+
+fn summary(folder: &Path) -> Summary {
+    let (_, summary) = session::load::<Does>(&folder.join(SESSION)).unwrap();
+    summary
+}
+
+fn played_here(project: &Path) -> Summary {
+    let options = Options {
+        seed: Some(SEED),
+        start: Some("main".to_string()),
+        project: Some(project.to_path_buf()),
+        ..Options::default()
+    };
+    let mut alone = Running::<Walker>::start(SEED, &options).unwrap();
+    for _ in 0..TICKS {
+        alone.game_mut().tick();
+    }
+    alone.game().stage().summary()
+}
+
+fn the_second_process_gets_the_unsaved_level_and_returns_the_same_hash() {
+    let mut desk = Desk::new("apart-hash", TICKS);
+    desk.move_the_start(123, 45);
+    let saved = std::fs::read(desk.folder.file(cellar::LEVEL)).unwrap();
+    let played = desk.start();
+    desk.idle(1);
+    desk.says("in its own window");
+    desk.wait_for_the_end();
+    let apart = summary(&played);
+    assert_eq!(apart, played_here(&played));
+    assert_eq!(apart.ticks, TICKS);
+    assert_ne!(apart.state_hash, played_here(desk.folder.path()).state_hash);
+    desk.says("Played for 1.5 s, kept in work/editor/play/");
+    let printed = std::fs::read_to_string(played.join("output.txt")).unwrap();
+    assert!(printed.contains(&apart.to_text()), "{printed}");
+    let after = std::fs::read(desk.folder.file(cellar::LEVEL)).unwrap();
+    assert_eq!(after, saved);
+    assert!(desk.project().has_unsaved_changes());
+}
+
+fn keys_pressed_in_the_view_give_the_same_hash_in_the_second_process() {
+    let mut desk = Desk::new("apart-keys", TICKS);
+    desk.move_the_start(5, 5);
+    desk.editor.app_mut().play_from(SEED).unwrap();
+    desk.idle(2);
+    let play = desk.editor.app().play().unwrap();
+    let (at, played) = (play.place().unwrap().center(), play.folder().to_path_buf());
+    desk.editor.frame(vec![Event::PointerMoved(at)]);
+    desk.editor.frame(vec![Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    }]);
+    desk.key(Key::W, Modifiers::NONE);
+    desk.idle(5);
+    desk.key(Key::Escape, Modifiers::SHIFT);
+    let (log, _) = session::load::<Does>(&played.join(SESSION)).unwrap();
+    assert_eq!(log.events().len(), 1);
+    let replayed = Command::new(std::env::current_exe().unwrap())
+        .args([AS_THE_GAME, "--project"])
+        .arg(&played)
+        .arg("--replay")
+        .arg(played.join(SESSION))
+        .output()
+        .unwrap();
+    let text = String::from_utf8(replayed.stdout).unwrap();
+    assert!(
+        replayed.status.success() && text.contains("match"),
+        "{text}"
+    );
+}
+
+fn the_button_and_the_keys_play_apart_and_stop_ends_it() {
+    let mut desk = Desk::new("apart-stop", NEVER_DONE);
+    desk.move_the_start(SLOW, 0);
+    for by_key in [true, false] {
+        if by_key {
+            desk.key(Key::P, ALT_SHIFT);
+        } else {
+            desk.click_the_button(egui_phosphor::regular::APP_WINDOW);
+        }
+        assert!(desk.editor.app().play().is_none());
+        let played = desk.played();
+        desk.wait_for_the_session();
+        desk.idle(1);
+        assert!(desk.is_apart());
+        if by_key {
+            desk.key(Key::Escape, Modifiers::SHIFT);
+        } else {
+            desk.click_the_button(egui_phosphor::regular::STOP);
+        }
+        desk.wait_for_the_end();
+        desk.says("Played for");
+        let ticks = summary(&played).ticks;
+        assert!((1..NEVER_DONE).contains(&ticks), "{ticks}");
+    }
+}
+
+fn the_level_can_be_changed_meanwhile_and_only_one_game_runs() {
+    let mut desk = Desk::new("apart-one", NEVER_DONE);
+    desk.move_the_start(SLOW, 0);
+    let played = desk.start();
+    let handed_over = std::fs::read(played.join(cellar::LEVEL)).unwrap();
+    for error in [
+        desk.editor.app_mut().play_from(1).unwrap_err(),
+        desk.editor.app_mut().play_apart_from(1).unwrap_err(),
+    ] {
+        assert_eq!(error, "The game is running");
+    }
+    desk.move_the_start(1, 2);
+    desk.key(Key::Z, Modifiers::COMMAND);
+    assert_eq!(desk.project().project().done().count(), 1);
+    assert!(desk.is_apart());
+    assert_eq!(
+        std::fs::read(played.join(cellar::LEVEL)).unwrap(),
+        handed_over
+    );
+    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.wait_for_the_end();
+    desk.editor.app_mut().play_from(1).unwrap();
+    let error = desk.editor.app_mut().play_apart_from(1).unwrap_err();
+    assert_eq!(error, "The game is running");
+}
+
+fn a_game_that_breaks_says_why_and_the_editor_lives() {
+    let mut desk = Desk::new("apart-breaks", TICKS);
+    desk.move_the_start(0, 9_500);
+    desk.start();
+    desk.wait_for_the_end();
+    desk.says("The game broke after 0.0 s: too far away (");
+    desk.says("walker.rs:");
+    desk.change(Edit::Delete);
+    desk.start();
+    desk.wait_for_the_end();
+    desk.says("The game broke after 0.0 s: the level has no start");
+    desk.key(Key::Z, Modifiers::COMMAND);
+    desk.key(Key::Z, Modifiers::COMMAND);
+    let played = desk.start();
+    desk.wait_for_the_end();
+    assert_eq!(summary(&played).ticks, TICKS);
+}
+
+fn a_game_that_never_returns_from_a_tick_is_ended_by_force() {
+    let mut desk = Desk::new("apart-stuck", TICKS);
+    desk.move_the_start(STUCK, 0);
+    desk.start();
+    desk.wait_for_the_session();
+    desk.idle(3);
+    assert!(desk.is_apart());
+    let asked = Instant::now();
+    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.idle(1);
+    desk.says("Ending levels/");
+    desk.wait_for_the_end();
+    assert!(asked.elapsed() < Duration::from_millis(4_500));
+    desk.says("it did not stop when asked");
+}
+
+fn closing_the_editor_ends_the_game_and_keeps_what_was_played() {
+    let mut desk = Desk::new("apart-closed", NEVER_DONE);
+    desk.move_the_start(SLOW, 0);
+    let played = desk.start();
+    desk.wait_for_the_session();
+    let Desk { editor, folder } = desk;
+    drop(editor);
+    let ticks = summary(&played).ticks;
+    assert!(ticks > 0);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(summary(&played).ticks, ticks);
+    drop(folder);
+}
+
+fn a_program_that_is_not_there_is_an_error_in_words() {
+    let desk = Desk::new("apart-missing", TICKS);
+    let game = LinkedGame::new::<Walker>(desk.folder.path());
+    let game = game.with_program(&desk.folder.file("gone"));
+    let mut editor = desk.editor.with_game(Some(game));
+    let error = editor.app_mut().play_apart_from(1).unwrap_err();
+    assert!(error.contains("gone cannot be started"), "{error}");
+    assert!(editor.app().apart().is_none());
+}
+
+type Check = (&'static str, fn());
+
+macro_rules! checks {
+    ($($name:ident),+ $(,)?) => { [$((stringify!($name), $name as fn())),+] };
+}
+
+const CHECKS: [Check; 8] = checks![
+    the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
+    keys_pressed_in_the_view_give_the_same_hash_in_the_second_process,
+    the_button_and_the_keys_play_apart_and_stop_ends_it,
+    the_level_can_be_changed_meanwhile_and_only_one_game_runs,
+    a_game_that_breaks_says_why_and_the_editor_lives,
+    a_game_that_never_returns_from_a_tick_is_ended_by_force,
+    closing_the_editor_ends_the_game_and_keeps_what_was_played,
+    a_program_that_is_not_there_is_an_error_in_words,
+];
+
+fn main() -> ExitCode {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    if words.first().is_some_and(|word| word == AS_THE_GAME) {
+        return tickora_editor::run::<Walker>(Path::new(""));
+    }
+    if words
+        .iter()
+        .any(|word| word == "--ignored" || word == "--list")
+    {
+        return ExitCode::SUCCESS;
+    }
+    let filter = words.iter().find(|word| !word.starts_with('-'));
+    let mut passed = 0;
+    let mut failed = 0;
+    for (name, check) in CHECKS {
+        if filter.is_some_and(|filter| !name.contains(filter.as_str())) {
+            continue;
+        }
+        let is_good = std::panic::catch_unwind(check).is_ok();
+        println!("test {name} ... {}", if is_good { "ok" } else { "FAILED" });
+        *(if is_good { &mut passed } else { &mut failed }) += 1;
+    }
+    let result = if failed == 0 { "ok" } else { "FAILED" };
+    println!("\ntest result: {result}. {passed} passed; {failed} failed; 0 ignored");
+    ExitCode::from(u8::from(failed > 0))
+}

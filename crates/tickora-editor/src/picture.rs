@@ -9,6 +9,7 @@ use egui::{
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
+use crate::apart::Shown;
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::fields::Target;
@@ -131,6 +132,11 @@ impl Screenless {
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> Screenless {
         self.app = self.app.with_theme(theme);
+        self
+    }
+
+    pub fn with_play_apart(mut self, ticks: u64) -> Screenless {
+        self.app = self.app.with_play_apart(Shown::Unseen { ticks });
         self
     }
 

@@ -21,7 +21,7 @@ There are two levels: the cellar, and an empty room to build something of your o
 cargo run --release -- --start empty_room
 ```
 
-`cargo editor` opens the game in the Tickora editor. Change the level there and press Play, or Alt+P, to walk in it at once; `README.md` of `crates/tickora-editor` in the engine has the keys. The first start builds the editor, which takes a while. The game itself never contains it.
+`cargo editor` opens the game in the Tickora editor. Change the level there and press Play, or Alt+P, to walk in it at once, or Alt+Shift+P to walk in it in a window of its own; `README.md` of `crates/tickora-editor` in the engine has the keys. The first start builds the editor, which takes a while. The game itself never contains it.
 
 On Linux, sound needs the ALSA headers and `--features alsa`.
 

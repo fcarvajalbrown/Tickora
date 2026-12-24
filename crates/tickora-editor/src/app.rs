@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use egui::accesskit::Role;
 use egui::{
     Align, Button, Color32, Context, Frame, Id, Key, KeyboardShortcut, Layout as Flow, MenuBar,
@@ -8,6 +10,7 @@ use tickora_app::pacing::TICK_RATE;
 use tickora_core::path::AssetPath;
 use tickora_project::{Author, Command, ObjectId};
 
+use crate::apart::{self, Apart, Shown};
 use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::deeds::{self, Deed};
@@ -39,6 +42,9 @@ const COPIED_ASIDE_CM: f64 = 10.0;
 const LIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num4);
 const UNLIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::Num3);
 const PLAY: KeyboardShortcut = KeyboardShortcut::new(Modifiers::ALT, Key::P);
+const PLAY_APART: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::ALT.plus(Modifiers::SHIFT), Key::P);
+const UNSEEN: Shown = Shown::Unseen { ticks: 60 };
 const STOP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::SHIFT, Key::Escape);
 const REDO_TOO: KeyboardShortcut = KeyboardShortcut::new(SHIFT_COMMAND, Key::Z);
 
@@ -51,6 +57,7 @@ enum Act {
     Delete,
     Drop,
     Play,
+    PlayApart,
     Stop,
 }
 
@@ -107,6 +114,8 @@ pub struct EditorApp {
     cannot_play: Option<String>,
     with_sound: bool,
     play: Option<Play>,
+    apart: Option<Apart>,
+    shown_apart: Shown,
     tray_widths: [f32; TRAYS.len()],
 }
 
@@ -137,6 +146,8 @@ impl EditorApp {
             cannot_play: None,
             with_sound: false,
             play: None,
+            apart: None,
+            shown_apart: UNSEEN,
             tray_widths: [0.0; TRAYS.len()],
         }
     }
@@ -160,6 +171,11 @@ impl EditorApp {
         self
     }
 
+    pub fn with_play_apart(mut self, shown: Shown) -> EditorApp {
+        self.shown_apart = shown;
+        self
+    }
+
     fn see_what_can_be_played(&mut self) {
         let can = match (&self.game, &self.project) {
             (_, None) => Err("No project is open".to_string()),
@@ -177,6 +193,7 @@ impl EditorApp {
 
     pub fn with_project(mut self, project: Option<OpenProject>) -> EditorApp {
         self.play = None;
+        self.apart = None;
         self.project = project;
         self.see_what_can_be_played();
         self.browser.forget_project();
@@ -195,21 +212,41 @@ impl EditorApp {
         self.play.as_ref()
     }
 
-    pub fn play_from(&mut self, seed: u64) -> Result<(), String> {
+    pub fn apart(&self) -> Option<&Apart> {
+        self.apart.as_ref()
+    }
+
+    fn is_playing(&self) -> bool {
+        self.play.is_some() || self.apart.is_some()
+    }
+
+    fn what_to_play(&mut self) -> Result<(&LinkedGame, &OpenProject), String> {
         if let Some(reason) = &self.cannot_play {
             return Err(reason.clone());
+        }
+        if self.is_playing() {
+            return Err("The game is running".to_string());
         }
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
-        if self.play.is_some() {
-            return Err("The game is running".to_string());
-        }
         if !self.details.finish(project) {
             return Err("A setting is not finished".to_string());
         }
-        let graphics = self.graphics.clone();
-        self.play = Some(Play::begin(game, project, graphics, seed, self.with_sound)?);
+        Ok((game, project))
+    }
+
+    pub fn play_from(&mut self, seed: u64) -> Result<(), String> {
+        let (graphics, with_sound) = (self.graphics.clone(), self.with_sound);
+        let (game, project) = self.what_to_play()?;
+        self.play = Some(Play::begin(game, project, graphics, seed, with_sound)?);
+        Ok(())
+    }
+
+    pub fn play_apart_from(&mut self, seed: u64) -> Result<(), String> {
+        let shown = self.shown_apart;
+        let (game, project) = self.what_to_play()?;
+        self.apart = Some(Apart::begin(game, project, seed, shown)?);
         Ok(())
     }
 
@@ -218,8 +255,25 @@ impl EditorApp {
             return;
         };
         let play = play.stop(&self.context);
-        let seconds = play.ticks() as f64 / TICK_RATE as f64;
-        let folder = play.folder().file_name().unwrap_or_default();
+        self.tell_the_end(play.ticks(), play.folder(), end);
+    }
+
+    fn watch_apart(&mut self, context: &Context) {
+        let Some(apart) = &mut self.apart else {
+            return;
+        };
+        let Some(end) = apart.step() else {
+            context.request_repaint_after(apart::LOOKED_AT_EVERY);
+            return;
+        };
+        let (ticks, folder) = (apart.ticks(), apart.folder().to_path_buf());
+        self.apart = None;
+        self.tell_the_end(ticks, &folder, end);
+    }
+
+    fn tell_the_end(&mut self, ticks: u64, folder: &Path, end: End) {
+        let seconds = ticks as f64 / TICK_RATE as f64;
+        let folder = folder.file_name().unwrap_or_default();
         let kept = format!("{}/{}", play::KEPT_IN, folder.to_string_lossy());
         self.said = Some(match end {
             End::Stopped => Said::Done(format!("Played for {seconds:.1} s, kept in {kept}")),
@@ -318,6 +372,7 @@ impl EditorApp {
 
     pub fn show(&mut self, ui: &mut Ui) {
         self.run_game(ui.ctx());
+        self.watch_apart(ui.ctx());
         let typed = self.shortcut(ui.ctx());
         let chosen = self.menus(ui);
         let pressed = self.toolbar(ui);
@@ -419,6 +474,7 @@ impl EditorApp {
             return None;
         }
         let writing = context.text_edit_focused();
+        let playing = self.is_playing();
         let in_browser = self.browser.has_keyboard();
         if !writing && !in_browser && self.project.is_some() {
             self.choose_tool(context);
@@ -426,9 +482,11 @@ impl EditorApp {
         context.input_mut(|input| {
             if input.consume_shortcut(&SAVE) {
                 Some(Act::Save)
-            } else if self.play.is_some() && input.consume_shortcut(&STOP) {
+            } else if playing && input.consume_shortcut(&STOP) {
                 Some(Act::Stop)
-            } else if self.play.is_none() && input.consume_shortcut(&PLAY) {
+            } else if !playing && input.consume_shortcut(&PLAY_APART) {
+                Some(Act::PlayApart)
+            } else if !playing && input.consume_shortcut(&PLAY) {
                 Some(Act::Play)
             } else if writing {
                 None
@@ -452,15 +510,20 @@ impl EditorApp {
 
     fn act(&mut self, act: Act) -> bool {
         match act {
-            Act::Play => {
-                self.said = self
-                    .play_from(seed_from_the_clock())
-                    .err()
-                    .map(Said::Failed);
+            Act::Play | Act::PlayApart => {
+                let seed = seed_from_the_clock();
+                let begun = match act {
+                    Act::Play => self.play_from(seed),
+                    _ => self.play_apart_from(seed),
+                };
+                self.said = begun.err().map(Said::Failed);
                 return self.said.is_none();
             }
             Act::Stop => {
                 self.stop(End::Stopped);
+                if let Some(apart) = &mut self.apart {
+                    apart.ask_to_end();
+                }
                 return true;
             }
             _ => {}
@@ -487,7 +550,7 @@ impl EditorApp {
             Act::Redo => project
                 .redo()
                 .map(|step| Said::Done(format!("Done again: {}", step.name()))),
-            Act::Play | Act::Stop => None,
+            Act::Play | Act::PlayApart | Act::Stop => None,
             Act::Copy | Act::Delete | Act::Drop => {
                 let Some(level) = project.level() else {
                     return false;
@@ -533,12 +596,16 @@ impl EditorApp {
         let project = self.project.as_ref().ok_or("No project is open")?;
         let changing = self.details.is_changing();
         match act {
-            Act::Play if self.play.is_some() => Err("The game is running"),
-            Act::Play => match &self.cannot_play {
-                None => Ok("Play the level as it is now".to_string()),
-                Some(reason) => Err(reason),
+            Act::Play | Act::PlayApart if self.is_playing() => Err("The game is running"),
+            Act::Play | Act::PlayApart => match (&self.cannot_play, act) {
+                (Some(reason), _) => Err(reason),
+                (None, Act::Play) => Ok("Play the level as it is now".to_string()),
+                (None, _) => Ok("Play the level as it is now in a window of its own".to_string()),
             },
-            Act::Stop if self.play.is_some() => Ok("Stop the game".to_string()),
+            Act::Stop if self.apart.as_ref().is_some_and(Apart::is_ending) => {
+                Err("The game is ending")
+            }
+            Act::Stop if self.is_playing() => Ok("Stop the game".to_string()),
             Act::Stop => Err("The game is not running"),
             Act::Save if changing || project.has_unsaved_changes() => Ok("Save".to_string()),
             Act::Save => Err("Everything is saved"),
@@ -570,6 +637,7 @@ impl EditorApp {
             Act::Delete => DELETE,
             Act::Drop => DROP,
             Act::Play => PLAY,
+            Act::PlayApart => PLAY_APART,
             Act::Stop => STOP,
         };
         let keys = ui.ctx().format_shortcut(&keys);
@@ -735,7 +803,7 @@ impl EditorApp {
                 self.tools.show(ui, group);
                 &[]
             }
-            Tray::Play => &[Act::Play, Act::Stop],
+            Tray::Play => &[Act::Play, Act::PlayApart, Act::Stop],
         };
         let mut pressed = None;
         for act in acts {
@@ -871,6 +939,7 @@ impl EditorApp {
         match &self.said {
             Some(Said::Failed(reason)) => Some(RichText::new(reason).color(warn)),
             _ if let Some(play) = &self.play => Some(RichText::new(playing(play)).weak()),
+            _ if let Some(apart) = &self.apart => Some(RichText::new(playing_apart(apart)).weak()),
             Some(Said::Done(what)) => says.or(Some(RichText::new(what).weak())),
             None => says,
         }
@@ -951,6 +1020,17 @@ fn playing(play: &Play) -> String {
     format!("Playing {}. {keys}", play.file())
 }
 
+fn playing_apart(apart: &Apart) -> String {
+    let file = apart.file();
+    if apart.is_ending() {
+        return format!("Ending {file}");
+    }
+    format!(
+        "Playing {file} in its own window. Shift+Esc here stops it. \
+         Changes to the level show at the next Play"
+    )
+}
+
 fn name(act: Act) -> &'static str {
     match act {
         Act::Save => "Save",
@@ -960,6 +1040,7 @@ fn name(act: Act) -> &'static str {
         Act::Delete => "Delete",
         Act::Drop => "Drop to Floor",
         Act::Play => "Play",
+        Act::PlayApart => "Play in Window",
         Act::Stop => "Stop",
     }
 }
@@ -970,6 +1051,7 @@ fn icon(act: Act) -> Option<&'static str> {
         Act::Undo => Some(icons::UNDO),
         Act::Redo => Some(icons::REDO),
         Act::Play => Some(icons::PLAY),
+        Act::PlayApart => Some(icons::PLAY_APART),
         Act::Stop => Some(icons::STOP),
         Act::Copy | Act::Delete | Act::Drop => None,
     }

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use crate::apart::AS_THE_GAME;
 use crate::content::Content;
 use crate::fields::Target;
 use crate::game::LinkedGame;
@@ -30,6 +31,9 @@ The editor of a game opens that game when PROJECT is left out.
   --size WxH       size of that picture, 1920x1080 when left out
   --scale N        points of that picture are N pixels wide, as on a display with that
                    scale, 1 when left out
+  --game OPTIONS   must come first: be the game itself instead of its editor, with the
+                   options of the game; --game --help lists them. Only in the editor of a game
+
   --version        print the version
   --help           print this text
 ";
@@ -54,10 +58,17 @@ struct Options {
 }
 
 pub fn start(game: Option<LinkedGame>) -> ExitCode {
-    let words: Vec<String> = std::env::args_os()
+    let mut words: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|word| word.to_string_lossy().into_owned())
         .collect();
+    if words.first().is_some_and(|word| word == AS_THE_GAME) {
+        let Some(game) = game else {
+            eprintln!("{AS_THE_GAME} works only in the editor of a game");
+            return ExitCode::from(2);
+        };
+        return ExitCode::from(game.run(words.split_off(1)));
+    }
     if words.iter().any(|word| word == "--help") {
         print!("{HELP}");
         return ExitCode::SUCCESS;

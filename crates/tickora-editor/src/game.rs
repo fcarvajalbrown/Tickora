@@ -77,6 +77,7 @@ impl<G: Game> Guest for Running<G> {
     }
 }
 
+type Run = fn(Vec<String>) -> u8;
 type Begin = fn(u64, &Options) -> Result<Box<dyn Guest>, String>;
 
 pub struct LinkedGame {
@@ -84,6 +85,8 @@ pub struct LinkedGame {
     home: PathBuf,
     reads_levels: bool,
     begin: Begin,
+    run: Run,
+    program: PathBuf,
 }
 
 impl LinkedGame {
@@ -93,7 +96,22 @@ impl LinkedGame {
             home: home.to_path_buf(),
             reads_levels: G::HAS_PROJECT,
             begin: |seed, options| Ok(Box::new(Running::<G>::start(seed, options)?)),
+            run: tickora_app::run_from::<G>,
+            program: std::env::current_exe().unwrap_or_default(),
         }
+    }
+
+    pub fn with_program(mut self, program: &Path) -> LinkedGame {
+        self.program = program.to_path_buf();
+        self
+    }
+
+    pub(crate) fn program(&self) -> &Path {
+        &self.program
+    }
+
+    pub(crate) fn run(&self, words: Vec<String>) -> u8 {
+        (self.run)(words)
     }
 
     pub fn home(&self) -> &Path {

@@ -87,6 +87,28 @@ fn new_folder(root: &Path) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
+pub(crate) struct Handover {
+    pub file: AssetPath,
+    pub start: String,
+    pub folder: PathBuf,
+}
+
+impl Handover {
+    pub fn write(project: &OpenProject) -> Result<Handover, String> {
+        let file = project.file().clone();
+        let start = start_name(&file)
+            .ok_or_else(|| format!("{file} is not in {LEVEL_FOLDER}, where a game looks"))?
+            .to_string();
+        let folder = new_folder(project.folder().root())?;
+        project.folder().write_copy(project.project(), &folder)?;
+        Ok(Handover {
+            file,
+            start,
+            folder,
+        })
+    }
+}
+
 impl Play {
     pub(crate) fn begin(
         game: &LinkedGame,
@@ -95,14 +117,14 @@ impl Play {
         seed: u64,
         with_sound: bool,
     ) -> Result<Play, String> {
-        let file = project.file().clone();
-        let start = start_name(&file)
-            .ok_or_else(|| format!("{file} is not in {LEVEL_FOLDER}, where a game looks"))?;
-        let folder = new_folder(project.folder().root())?;
-        project.folder().write_copy(project.project(), &folder)?;
+        let Handover {
+            file,
+            start,
+            folder,
+        } = Handover::write(project)?;
         let options = Options {
             seed: Some(seed),
-            start: Some(start.to_string()),
+            start: Some(start),
             project: Some(folder.clone()),
             ..Options::default()
         };

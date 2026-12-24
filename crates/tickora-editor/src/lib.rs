@@ -2,6 +2,7 @@
 
 pub use egui;
 
+pub mod apart;
 pub mod app;
 mod browser;
 pub mod canvas;
@@ -40,6 +41,7 @@ use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
 use tickora_app::Game;
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
+use crate::apart::Shown;
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::game::LinkedGame;
@@ -90,6 +92,7 @@ pub(crate) fn open_window(
                 .with_theme(&theme)
                 .with_game(game)
                 .with_sound()
+                .with_play_apart(Shown::InAWindow)
                 .with_project(project);
             Ok(Box::new(app))
         }),
