@@ -1,4 +1,5 @@
 pub mod bots;
+pub mod sight;
 
 use serde_json::{Map, Value, json};
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};

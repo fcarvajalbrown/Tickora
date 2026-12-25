@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Cranking the mine's lift brings the player to the winch and turns the view to it, so an arm of normal length holds the handle. Letting go of E frees the player at once. `tickora_play::station` does it for any game.
 - Timber props in the mine: carry one to a cracked roof to hold it, or knock one out to drop the roof behind you. `tickora_play::collapse` has a propped stage for any game.
 - `tickora_play::breach` breaks grid tiles by blows, `load` counts what is carried and `toss` throws things that land with a noise, for any game. The mine's pickaxe and thrown coal that used them are out again, because bots won no more with them (`docs/research/mine-tools-test.md`).
 - `tools/playtest/worth.py` compares playtests with a tool allowed, forbidden and absent, and bots can play on from a moment both with and without a tool.
@@ -65,6 +66,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- No thin dotted dark line runs along the joint of rock and plaster on the mine's walls: one wall piece had a ledge seen exactly edge-on. A test now refuses such a face.
+- The mine's picture check of the monster shows the monster, and a test fails when it is hidden or outside the picture.
 - The generated meshes of the mine, its surface and the starter game no longer have dozens of thin triangles meeting at one point: at most 11 meet where the walls had 30 and the winch 60. Hidden backs are small flat faces, and round ends and faces with openings are cut into even triangles. What the player sees keeps its shape, and `tickora-mine` finds a hidden back by its plane.
 - A screenshot of a first-person host without arguments is a perspective frame instead of a blank top view; each host declares its default viewport.
 - The mine's input schema lists `wind`.

@@ -16,13 +16,18 @@ Branch `overnight/mine-tools`, for ROADMAP 9.5, 9.1, 9.6 and 9.7. How to use the
 
 - The findings of the review of the tools are fixed, `overnight/merge` is merged in, and the tests are run on the result. The final numbers are in `docs/research/mine-tools-test.md`, the runs in `work/playtests/props-final`, `try-final`, `dry-final` and `dry-final-human` of the mine-tools worktree.
 
+- Cranking brings the player to the winch (`tickora_play::station`, `take_up_the_crank` in `sim/lift.rs`), and the arm has a normal length.
+- The monster's picture shows the monster, and `monster_picture.rs` fails when it does not (`crates/tickora-mine-mcp/src/sight.rs`).
+- The dotted line on the walls was a ledge of `gallery_wall_d` seen edge-on: `gallery.py` set its height before the next line changed it. All wall pieces are built again, and a test refuses such a face.
+- 1,000 seeds each: `human` 46.2%, `careful` 94.3%, no dead end (`docs/playtests.md`).
+
 ## Open
 
-- Goldens to record: `mine/monster` and `mine/walk-0` to `walk-4`. Every other test passes on Windows.
-- Felipe decides on the props and the other open choices in the last mine tools section of `notes/overnight-decisions.md`.
-- No person has played it, and no Linux run yet.
-- For the first playtest: does the long arm on the crank look right?
+- Felipe decides on the open choices in the mine tools section of `notes/overnight-decisions.md`.
+- No person has played it.
+- `coal-mine`'s `graphics` test fails with `TICKORA_ADAPTER=software` on Windows, because bloom draws nothing on WARP; it passes on the graphics card.
+- Why 21 of 2,000 bot runs were once missing is not known; the runner now refuses to report then.
 
 ## Next step
 
-Record the picture goldens and run the tests on Linux, then merge this branch.
+Merge this branch into `overnight/merge`. Nothing in it waits for more work.

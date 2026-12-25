@@ -1,7 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::{Collapse, Crank, Hoist, Mode, Timeline};
+pub use tickora_play::{Brace, Collapse, Crank, Hoist, Mode, Timeline};
 
 use tickora_play::Load;
 

@@ -5,10 +5,10 @@ use std::sync::{Arc, OnceLock};
 use tickora_core::fx::Fx;
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator, Scene3};
 
-use crate::component::{Lamp, Outcome, Player};
+use crate::component::{Brace, Lamp, Outcome, Player};
 use crate::grid::Grid;
 use crate::look::Eye;
-use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
+use crate::movement::{RUN_STRIDE_CM, STATION_TUNING, WALK_STRIDE_CM};
 use crate::objects::FRESH_WOOD;
 use crate::shared;
 use crate::sim::Mine;
@@ -28,10 +28,14 @@ const CAN_REST: [f64; 3] = [45.0, 15.0, -7.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
 const CAN_SET_DOWN: [f64; 3] = [0.0, 2.0, -45.0];
 const HAFT_ARM_YAW: f64 = -106.0;
-const SHOULDER: [f64; 3] = [4.0, 24.0, -34.0];
+const SHOULDER: [f64; 3] = [14.0, 24.0, -42.0];
+const HAND_AT_REST: [f64; 3] = [22.0, 26.0, -92.0];
+const ELBOW_LEANS: [f64; 3] = [-0.3, 1.0, -0.5];
 const FIST_CM: f64 = 16.0;
-const CRANK_ARM_CM: f64 = 200.0;
-const LEAST_AHEAD_CM: f64 = 40.0;
+const FOREARM_CM: f64 = 35.0;
+const UPPER_ARM_CM: f64 = 36.0;
+const ELBOW_CM: f64 = 5.0;
+pub const ARM_CM: f64 = FOREARM_CM + UPPER_ARM_CM;
 const PROP_REST: [f64; 3] = [48.0, 15.0, -12.0];
 const PROP_REACH: [f64; 3] = [2.0, -4.0, 8.0];
 const PROP_GIRTH: f64 = 0.3;
@@ -83,12 +87,8 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         / f64::from(REACH_TICKS))
     .sin();
     let reach = if player.reach == 0 { 0.0 } else { reach };
-    let at_the_crank = mine.crank().turned > 0 && mine.by_the_lift();
-    let can_reach = if at_the_crank {
-        CAN_SET_DOWN
-    } else {
-        CAN_REACH
-    };
+    let brace: &Brace = mine.get(mine.player());
+    let grasp = smooth(f64::from(brace.grasp) / f64::from(STATION_TUNING.grasp_ticks));
     let fallen = fallen(player, tick);
     let time = tick as f64;
     let swing = gait * (0.9 + 1.4 * hurry);
@@ -107,14 +107,15 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
     let left = body(-1.0);
     let right = body(1.0);
-    let carrying = (player.cans > 0 && !mine.has_prop())
-        .then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_reach[i] * reach));
+    let carrying = (player.cans > 0 && !mine.has_prop()).then(|| {
+        [0, 1, 2].map(|i| CAN_REST[i] + right[i] + CAN_REACH[i] * reach + CAN_SET_DOWN[i] * grasp)
+    });
     let propping = mine
         .has_prop()
         .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
     let busy = propping.is_none() && player.reach > 0;
-    let cranking = (busy && at_the_crank).then_some(reach);
-    let reaching = (busy && !at_the_crank && player.cans == 0).then(|| {
+    let cranking = (propping.is_none() && grasp > 0.0).then_some(grasp);
+    let reaching = (busy && cranking.is_none() && player.cans == 0).then(|| {
         [0, 1, 2].map(|i| REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i])
     });
     Pose {
@@ -127,35 +128,59 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     }
 }
 
-fn arm_at_the_crank(mine: &Mine, eye: Eye, reach: f64) -> Option<MeshInstance> {
+fn arm_at_the_crank(mine: &Mine, eye: Eye, reach: f64) -> [MeshInstance; 2] {
     let grip = crate::look::crank_grip(mine);
-    let axes = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-    let from_eye = [0, 1, 2].map(|i| grip.at[i] - eye.location[i]);
-    let seen = axes.map(|axis| dot(axis, from_eye));
-    if seen[0] < LEAST_AHEAD_CM {
-        return None;
-    }
-    let fist = [0, 1, 2].map(|i| REACH_HIDDEN[i] + (seen[i] - REACH_HIDDEN[i]) * reach);
-    let arm = unit([0, 1, 2].map(|i| fist[i] - SHOULDER[i]));
-    let forward = turned_by(axes, arm);
-    let out_of_the_fist = if assets().crank_arm.leans_back {
-        -1.0
-    } else {
-        1.0
+    let facing = mine
+        .crank_station()
+        .map_or(eye.yaw, |station| f64::from(station.yaw) / 100.0);
+    let body = Rotator::new(0.0, facing, 0.0).axes();
+    let handle = [0, 1, 2].map(|i| grip.at[i] - eye.location[i]);
+    let shoulder = turned_by(body, SHOULDER);
+    let rest = turned_by(body, HAND_AT_REST);
+    let wanted = [0, 1, 2].map(|i| rest[i] + (handle[i] - rest[i]) * reach);
+    let joints = bent_arm(shoulder, wanted, turned_by(body, ELBOW_LEANS));
+    let arm = &assets().crank_arm;
+    let out_of_the_fist = if arm.leans_back { -1.0 } else { 1.0 };
+    let along = grip.along.map(|v| v * out_of_the_fist);
+    let limb = |mesh: &Arc<Mesh>, from: [f64; 3], to: [f64; 3]| {
+        let forward = unit([0, 1, 2].map(|i| to[i] - from[i]));
+        let up = across(along, forward);
+        let right = cross(up, forward);
+        let near = [0, 1, 2].map(|i| eye.location[i] + to[i] * SCALE);
+        let mut instance = MeshInstance::new(mesh.clone(), near);
+        instance.rotation = Rotator::new(
+            forward[2].asin().to_degrees(),
+            forward[1].atan2(forward[0]).to_degrees(),
+            (-right[2]).atan2(up[2]).to_degrees(),
+        );
+        instance.scale = SCALE;
+        instance
     };
-    let up = across(grip.along.map(|v| v * out_of_the_fist), forward);
-    let right = cross(up, forward);
-    let mut instance = MeshInstance::new(
-        assets().crank_arm.mesh.clone(),
-        world(eye, fist.map(|v| v * SCALE)),
-    );
-    instance.rotation = Rotator::new(
-        forward[2].asin().to_degrees(),
-        forward[1].atan2(forward[0]).to_degrees(),
-        (-right[2]).atan2(up[2]).to_degrees(),
-    );
-    instance.scale = SCALE;
-    Some(instance)
+    [
+        limb(&arm.forearm, joints.elbow, joints.fist),
+        limb(&arm.upper, shoulder, joints.elbow),
+    ]
+}
+
+struct Joints {
+    elbow: [f64; 3],
+    fist: [f64; 3],
+}
+
+fn bent_arm(shoulder: [f64; 3], wanted: [f64; 3], leans: [f64; 3]) -> Joints {
+    let apart = [0, 1, 2].map(|i| wanted[i] - shoulder[i]);
+    let out = unit(apart);
+    let length = dot(apart, apart).sqrt().min(ARM_CM);
+    let along = (length * length + UPPER_ARM_CM * UPPER_ARM_CM - FOREARM_CM * FOREARM_CM)
+        / (2.0 * length.max(1.0));
+    let aside = (UPPER_ARM_CM * UPPER_ARM_CM - along * along)
+        .max(0.0)
+        .sqrt();
+    let bend = across(leans, out);
+    Joints {
+        elbow: [0, 1, 2].map(|i| shoulder[i] + out[i] * along + bend[i] * aside),
+        fist: [0, 1, 2].map(|i| shoulder[i] + out[i] * length),
+    }
 }
 
 fn turned_by(axes: [[f64; 3]; 3], local: [f64; 3]) -> [f64; 3] {
@@ -185,13 +210,13 @@ fn across(v: [f64; 3], forward: [f64; 3]) -> [f64; 3] {
 }
 
 struct CrankArm {
-    mesh: Arc<Mesh>,
+    forearm: Arc<Mesh>,
+    upper: Arc<Mesh>,
     leans_back: bool,
 }
 
 fn crank_arm(arm: &Mesh) -> CrankArm {
-    let mut mesh = arm.clone();
-    let sleeve: Vec<[f64; 3]> = mesh
+    let sleeve: Vec<[f64; 3]> = arm
         .primitives
         .iter()
         .filter(|primitive| primitive.material == "sleeve")
@@ -203,17 +228,31 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
     let bar = [0.0, 0.0, 1.0];
     let up = across(bar, forward);
     let axes = [forward, cross(up, forward), up];
-    let end = sleeve
-        .iter()
-        .map(|p| -dot(*p, forward))
-        .fold(FIST_CM + 1.0, f64::max);
-    let stretch = (CRANK_ARM_CM - FIST_CM) / (end - FIST_CM);
+    let behind = sleeve.iter().map(|p| -dot(*p, forward));
+    let cuff = behind.clone().fold(f64::MAX, f64::min);
+    let end = behind.fold(FIST_CM + 1.0, f64::max);
+    let shorter = (FOREARM_CM + ELBOW_CM - FIST_CM) / (end - FIST_CM);
+    let longer = (UPPER_ARM_CM + 2.0 * ELBOW_CM) / (end - cuff).max(1.0);
+    let forearm = reshaped(arm, axes, |x| {
+        x.max(-FIST_CM) + (x + FIST_CM).min(0.0) * shorter
+    });
+    let mut upper = reshaped(arm, axes, |x| ELBOW_CM + (x + cuff) * longer);
+    upper.name = format!("{}_upper", arm.name);
+    upper.primitives.retain(|part| part.material == "sleeve");
+    CrankArm {
+        forearm: Arc::new(forearm),
+        upper: Arc::new(upper),
+        leans_back: dot(bar, forward) > 0.0,
+    }
+}
+
+fn reshaped(arm: &Mesh, axes: [[f64; 3]; 3], along: impl Fn(f64) -> f64) -> Mesh {
+    let mut mesh = arm.clone();
     let aimed = |v: [f32; 3]| axes.map(|axis| dot(axis, v.map(f64::from)));
     for primitive in &mut mesh.primitives {
         for position in &mut primitive.positions {
-            let mut p = aimed(*position);
-            p[0] = p[0].max(-FIST_CM) + (p[0] + FIST_CM).min(0.0) * stretch;
-            *position = p.map(|v| v as f32);
+            let [x, y, z] = aimed(*position);
+            *position = [along(x), y, z].map(|v| v as f32);
         }
         for normal in &mut primitive.normals {
             *normal = aimed(*normal).map(|v| v as f32);
@@ -225,10 +264,7 @@ fn crank_arm(arm: &Mesh) -> CrankArm {
             }
         }
     }
-    CrankArm {
-        mesh: Arc::new(mesh),
-        leans_back: dot(bar, forward) > 0.0,
-    }
+    mesh
 }
 
 pub fn beam_origin(mine: &Mine, tick: u64, eye: Eye) -> [f64; 3] {
@@ -339,7 +375,8 @@ pub(crate) fn stock(scene: &mut Scene3) {
         &assets.can_arm,
         &assets.can,
         &assets.reach_arm,
-        &assets.crank_arm.mesh,
+        &assets.crank_arm.forearm,
+        &assets.crank_arm.upper,
         &assets.prop_arm,
         &assets.prop,
     ];
@@ -634,25 +671,35 @@ mod tests {
         )
     }
 
+    fn until_the_hand_is_on_the_handle() -> u32 {
+        (1..200)
+            .find(|ticks| cranking(*ticks).sim().crank().turning)
+            .expect("the player takes hold")
+    }
+
     #[test]
-    fn the_fist_stays_on_the_handle_all_round_and_the_can_is_set_down() {
+    fn an_arm_of_a_persons_length_keeps_the_fist_on_the_handle_all_round() {
         let turn = crate::power::CRANK_TUNING.turn_ticks;
+        let held = until_the_hand_is_on_the_handle();
         let mut heights = Vec::new();
-        for ticks in (turn..2 * turn).step_by(8) {
+        for ticks in (held..held + turn).step_by(8) {
             let runner = cranking(ticks);
             let mine = runner.sim();
             assert!(mine.crank().turning);
-            let mut eye = look::eye(mine);
+            let eye = look::eye(mine);
             let grip = look::crank_grip(mine).at;
-            for (yaw, pitch) in [(0.0, 0.0), (15.0, -25.0), (-20.0, 10.0)] {
-                let to = [0, 1, 2].map(|i| grip[i] - eye.location[i]);
-                eye.yaw = to[1].atan2(to[0]).to_degrees() + yaw;
-                eye.pitch = pitch;
-                let arm = arm_at_the_crank(mine, eye, 1.0).expect("the handle is ahead");
-                let fist = [0, 1, 2].map(|i| arm.location[i] - eye.location[i]);
-                let off = cross(unit(fist), unit(to));
-                assert!(dot(off, off).sqrt() < 1e-6, "{ticks} {yaw} {pitch}");
-            }
+            let handle = [0, 1, 2].map(|i| grip[i] - eye.location[i]);
+            let [forearm, upper] = arm_at_the_crank(mine, eye, 1.0);
+            let from_eye = |limb: &MeshInstance| {
+                [0, 1, 2].map(|i| (limb.location[i] - eye.location[i]) / SCALE)
+            };
+            let (fist, elbow) = (from_eye(&forearm), from_eye(&upper));
+            let apart = |a: [f64; 3], b: [f64; 3]| {
+                let gap = [0, 1, 2].map(|i| a[i] - b[i]);
+                dot(gap, gap).sqrt()
+            };
+            assert!(apart(fist, handle) < 0.5, "{} cm off", apart(fist, handle));
+            assert!((apart(fist, elbow) - FOREARM_CM).abs() < 1e-6);
             heights.push(grip[2]);
             let can = pose(mine, runner.tick(), false).carrying;
             assert!(can.expect("the player still has the can")[2] < CAN_REST[2] - 30.0);
@@ -660,6 +707,23 @@ mod tests {
         let spread = heights.iter().copied().fold(f64::MIN, f64::max)
             - heights.iter().copied().fold(f64::MAX, f64::min);
         assert!(spread > 45.0, "{spread}");
+    }
+
+    #[test]
+    fn the_handle_stays_in_the_picture_while_it_turns() {
+        let turn = crate::power::CRANK_TUNING.turn_ticks;
+        let held = until_the_hand_is_on_the_handle();
+        let half_width = (40.0_f64).to_radians().tan();
+        for ticks in (held..held + turn).step_by(8) {
+            let runner = cranking(ticks);
+            let eye = look::eye(runner.sim());
+            let grip = look::crank_grip(runner.sim()).at;
+            let axes = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+            let seen = axes.map(|axis| dot(axis, [0, 1, 2].map(|i| grip[i] - eye.location[i])));
+            let [across, up] = [seen[1] / seen[0], seen[2] / seen[0]];
+            assert!(across.abs() < half_width * 0.8, "{ticks}: {across}");
+            assert!(up.abs() < half_width * 9.0 / 16.0 * 0.95, "{ticks}: {up}");
+        }
     }
 
     fn rig_of(scene: &Scene3) -> Vec<&MeshInstance> {
@@ -670,7 +734,8 @@ mod tests {
             &assets.can_arm,
             &assets.can,
             &assets.reach_arm,
-            &assets.crank_arm.mesh,
+            &assets.crank_arm.forearm,
+            &assets.crank_arm.upper,
             &assets.prop_arm,
         ];
         scene
@@ -698,7 +763,7 @@ mod tests {
     fn the_arms_stay_inside_the_body_and_are_never_cut_open_by_the_near_plane() {
         let half_width = (40.0_f64).to_radians().tan();
         let half_height = half_width * 9.0 / 16.0;
-        let turned = [1, 8, 20, 44, 68, 92, 116].map(|ticks| (vec![], cranking(ticks)));
+        let turned = [1, 8, 20, 44, 60, 68, 92, 116, 140].map(|ticks| (vec![], cranking(ticks)));
         let all = scripts()
             .into_iter()
             .map(|script| (script.clone(), played(&script)))
@@ -716,7 +781,10 @@ mod tests {
                     for at in vertices(instance) {
                         let from = [0, 1, 2].map(|i| at[i] - eye.location[i]);
                         let across = from[0].hypot(from[1]);
-                        let reaches_out = Arc::ptr_eq(&instance.mesh, &assets().crank_arm.mesh);
+                        let arm = &assets().crank_arm;
+                        let reaches_out = [&arm.forearm, &arm.upper]
+                            .iter()
+                            .any(|limb| Arc::ptr_eq(&instance.mesh, limb));
                         assert!(
                             reaches_out || across < f64::from(HALF_WIDTH_CM),
                             "{across} cm, {script:?}"

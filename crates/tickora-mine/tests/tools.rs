@@ -164,7 +164,9 @@ fn working_with_both_hands_puts_the_prop_down() {
     game.wait(u64::from(START_FUEL));
     assert!(game.mine().at_the_crank() && game.mine().has_prop());
     game.press(&[Command::Hold(true)]);
-    assert!(game.mine().crank().turning && !game.mine().has_prop());
+    assert!(!game.mine().has_prop());
+    game.wait(90);
+    assert!(game.mine().crank().turning);
 }
 
 #[test]
@@ -179,7 +181,7 @@ fn a_prop_is_dropped_even_when_the_hands_were_ready_before_the_lift() {
     assert!(game.mine().has_prop() && !game.mine().crank().turning);
     game.wait(150);
     game.press(&[STOP]);
-    game.wait(2);
+    game.wait(90);
     let mine = game.mine();
     assert!(mine.crank().turning && !mine.has_prop());
     assert_eq!(mine.world().query::<Prop>().len(), 1);

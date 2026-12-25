@@ -11,6 +11,7 @@ pub mod load;
 pub mod mover;
 pub mod occlusion;
 pub mod stalker;
+pub mod station;
 pub mod timeline;
 pub mod toss;
 
@@ -26,5 +27,6 @@ pub use load::Load;
 pub use mover::{Mover, MoverTuning, Stride};
 pub use occlusion::{GridOccluder, OcclusionTuning};
 pub use stalker::{Heard, Mode, Quarry, Report, Senses, Stalker, StalkerTuning, Temper};
+pub use station::{Brace, Stance, StationTuning};
 pub use timeline::Timeline;
 pub use toss::{Toss, TossReport, TossTuning};

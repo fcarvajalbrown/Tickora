@@ -17,6 +17,7 @@ cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/play
 - **A folder holds one set of rules.** Before anything else, a few games are played and their final hashes compared with `rules.txt`. If the mine or a bot has changed, the folder is refused.
 - **`report.md`** has wins with 95% intervals (Wilson), how runs end and why, noise, hunts and tool use, and seeds worth watching.
 - **`mine_bot compare <before> <after>`** compares two folders seed by seed with McNemar's exact test.
+- **A report is only written when every run asked for is there.** Once, 21 of 2,000 runs were missing at the end and the report did not say so. The cause was not found and it did not happen again; now the command stops with an error, and the same command plays what is missing.
 - **A panic is a result:** the run is written down as `crashed` and the rest go on.
 
 ## Results
@@ -54,7 +55,9 @@ The runner, statistics and report are in `crates/tickora-playtest` and know noth
 
 The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.
 
-On the final rules, 1,500 seeds a bot: `careful` wins 93.5%, `human` 45.7% (43.2 to 48.2) and `hurried` 3.0%. With props forbidden: 93.4%, 43.6% and 0.3%.
+With the walk to the winch, 1,000 seeds a bot: `careful` wins 94.3% (92.7 to 95.6) and `human` 46.2% (43.1 to 49.3), with no dead end. With `no-cans`, where only the crank wins, 500 seeds a bot: 82.8% and 20.4%, no dead end and none out of time.
+
+Before that change, 1,500 seeds a bot: `careful` wins 93.5%, `human` 45.7% (43.2 to 48.2) and `hurried` 3.0%. With props forbidden: 93.4%, 43.6% and 0.3%.
 
 ## Results with the hand crank
 
