@@ -26,8 +26,8 @@ pub const CONTROLS: [(&str, &str); 9] = [
     ("Shift", "Run, which is loud"),
     ("F", "Lamp on or off"),
     ("E", "Take, pour, start, stop"),
-    ("Hold E", "At the lift: crank it, no power needed"),
-    ("Timber prop", "E: hold up a roof, or knock it out"),
+    ("Hold E", "Crank the dead lift, loud"),
+    ("E, prop", "Hold up a roof or drop it"),
     ("Esc", "Pause"),
     ("R", "Hold to wind the lamp, loud"),
 ];
