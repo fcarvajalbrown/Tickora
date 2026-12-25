@@ -154,10 +154,23 @@ pub fn perch(grid: &Grid, tile: Tile) -> Location {
 }
 
 pub fn draw_places(grid: &Grid, lamplight: &BTreeSet<Tile>, rng: &mut Rng) -> Vec<Tile> {
+    let mut free = where_it_may_hang(grid, lamplight);
+    let mut places = Vec::new();
+    while places.len() < PLACES && !free.is_empty() {
+        let place = free[rng.below(free.len() as u32) as usize];
+        free.retain(|tile| apart(*tile, place) >= PLACES_APART);
+        places.push(place);
+    }
+    places
+}
+
+fn apart(a: Tile, b: Tile) -> i32 {
+    (a.row - b.row).abs() + (a.column - b.column).abs()
+}
+
+pub fn where_it_may_hang(grid: &Grid, lamplight: &BTreeSet<Tile>) -> Vec<Tile> {
     let start = grid.start_tile(Start::Underground);
-    let apart = |a: Tile, b: Tile| (a.row - b.row).abs() + (a.column - b.column).abs();
-    let mut free: Vec<Tile> = grid
-        .tiles()
+    grid.tiles()
         .filter(|tile| {
             !grid.blocks_walking(*tile)
                 && !grid.on_surface(*tile)
@@ -169,14 +182,7 @@ pub fn draw_places(grid: &Grid, lamplight: &BTreeSet<Tile>, rng: &mut Rng) -> Ve
                     .all(|mark| !grid.has_mark(*tile, mark))
                 && apart(*tile, start) >= PLACE_FROM_START
         })
-        .collect();
-    let mut places = Vec::new();
-    while places.len() < PLACES && !free.is_empty() {
-        let place = free[rng.below(free.len() as u32) as usize];
-        free.retain(|tile| apart(*tile, place) >= PLACES_APART);
-        places.push(place);
-    }
-    places
+        .collect()
 }
 
 impl Hide {

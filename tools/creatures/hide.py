@@ -390,7 +390,7 @@ def poses():
 
 WINGS = {"fl": 1, "l": 1, "bl": 1, "fr": -1, "r": -1, "br": -1}
 HANGS = 1.20
-CLINGS = 0.24
+CLINGS = 0.39
 
 
 def between(a, b, along):

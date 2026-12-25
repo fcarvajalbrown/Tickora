@@ -844,7 +844,9 @@ mod tests {
         let mut most = 0;
         let mut most_outside = 0;
         let mut most_with_the_monster = 0;
+        let mut most_with_the_hide = 0;
         let grid = mine.grid();
+        let hangs = crate::hide::where_it_may_hang(grid, &power::lit_tiles(grid));
         let count = |instances: &[MeshInstance]| -> usize {
             instances
                 .iter()
@@ -876,6 +878,13 @@ mod tests {
                     assert!(crowded > triangles);
                     most_with_the_monster = most_with_the_monster.max(crowded);
                 }
+                if tiles_shown_from(grid, view)
+                    .iter()
+                    .any(|t| hangs.contains(t))
+                {
+                    let crowded = triangles + creature::hide::triangle_count();
+                    most_with_the_hide = most_with_the_hide.max(crowded);
+                }
                 scene
                     .light_bytes(&scene.camera, ShadowQuality::default())
                     .unwrap();
@@ -885,17 +894,16 @@ mod tests {
             }
         }
         println!(
-            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view"
+            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
         );
         assert!(most < 25_000, "{most} triangles");
         assert!(
             most_with_the_monster < 25_000,
             "{most_with_the_monster} triangles with the monster"
         );
-        let with_the_hide = most + creature::hide::triangle_count();
         assert!(
-            with_the_hide < 25_000,
-            "{with_the_hide} triangles with the hide"
+            (1..25_000).contains(&most_with_the_hide),
+            "{most_with_the_hide} triangles with the hide"
         );
     }
 
