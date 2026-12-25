@@ -1,18 +1,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use egui::{
-    Align2, Context, Margin, Rect, Response, Role, ScrollArea, Sense, TextEdit, TextStyle,
+    Align2, Context, Margin, Pos2, Rect, Response, Role, ScrollArea, Sense, TextEdit, TextStyle,
     TextWrapMode, Ui, WidgetInfo, WidgetText, vec2,
 };
 use tickora_project::{Kinds, Level, Object, ObjectId};
 
 use crate::fields::{Target, folder_parts, shown_name, title};
+use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
 
 const TYPE_SHARE: f32 = 0.36;
-const ARROW_SPACE: f32 = 16.0;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
@@ -30,8 +30,15 @@ pub enum Row {
         name: String,
         id: ObjectId,
         kind: String,
+        icon: &'static str,
         known: bool,
     },
+}
+
+pub(crate) enum Wish {
+    GoTo,
+    Menu(Pos2, Option<ObjectId>),
+    Eye { ids: Vec<ObjectId>, hide: bool },
 }
 
 #[derive(Default)]
@@ -47,6 +54,7 @@ pub struct Outliner {
     rows: Vec<Row>,
     made_for: Option<(u64, String)>,
     shown: Option<Target>,
+    wish: Option<Wish>,
 }
 
 impl<'a> Branch<'a> {
@@ -82,6 +90,7 @@ impl<'a> Branch<'a> {
             name: shown_name(object).to_string(),
             id: object.id().clone(),
             kind: title(object.kind()),
+            icon: icons::of_kind(object.kind()),
             known: kinds.get(object.kind()).is_some(),
         }));
     }
@@ -120,13 +129,21 @@ impl Outliner {
         *self = Outliner::default();
     }
 
+    pub(crate) fn take_wish(&mut self) -> Option<Wish> {
+        self.wish.take()
+    }
+
     pub(crate) fn show(&mut self, ui: &mut Ui, project: &OpenProject, selection: &mut Selection) {
         let Some(level) = project.level() else {
             return;
         };
+        let look = look::of(ui.ctx());
         let search = ui.add(
             TextEdit::singleline(&mut self.search)
                 .hint_text("Search")
+                .prefix(
+                    icons::text(icons::SEARCH, look.sizes.small_icon).color(look.colors.quiet_text),
+                )
                 .margin(Margin::symmetric(6, 3))
                 .desired_width(f32::INFINITY),
         );
@@ -145,6 +162,7 @@ impl Outliner {
             self.made_for = Some(wanted);
         }
         header(ui);
+        let row_height = look.sizes.row;
         let all = level.objects().len();
         let chosen = selection.objects(level).count();
         let look_for = look_for.and_then(|target| {
@@ -154,14 +172,15 @@ impl Outliner {
         let footer = ui.text_style_height(&TextStyle::Body) + ui.spacing().item_spacing.y;
         ui.spacing_mut().item_spacing.y = 0.0;
         let mut toggled = None;
+        let mut wish = None;
         ScrollArea::vertical()
             .auto_shrink(false)
             .max_height((ui.available_height() - footer).max(0.0))
-            .show_rows(ui, look::ROW_HEIGHT, self.rows.len(), |ui, seen| {
+            .show_rows(ui, row_height, self.rows.len(), |ui, seen| {
                 if let Some(row) = look_for {
-                    let below = (row as f32 - seen.start as f32) * look::ROW_HEIGHT;
+                    let below = (row as f32 - seen.start as f32) * row_height;
                     let top = ui.max_rect().left_top() + vec2(0.0, below);
-                    let size = vec2(1.0, look::ROW_HEIGHT);
+                    let size = vec2(1.0, row_height);
                     ui.scroll_to_rect(Rect::from_min_size(top, size), None);
                 }
                 for row in &self.rows[seen] {
@@ -169,7 +188,28 @@ impl Outliner {
                     let is_selected = target
                         .as_ref()
                         .is_some_and(|target| selection.contains(target));
-                    let response = show_row(ui, row, is_selected);
+                    let ids = row.ids(level);
+                    let hidden = !ids.is_empty() && ids.iter().all(|id| project.is_hidden(id));
+                    let (response, eye) = show_row(ui, row, is_selected, hidden);
+                    if eye && !ids.is_empty() {
+                        wish = Some(Wish::Eye { ids, hide: !hidden });
+                    }
+                    if response.double_clicked() && !matches!(row, Row::Folder { .. }) {
+                        wish = Some(Wish::GoTo);
+                    }
+                    if response.secondary_clicked() {
+                        let on = match (row, &target) {
+                            (Row::Object { id, .. }, Some(target)) => {
+                                if !is_selected {
+                                    *selection = Selection::only(Some(target.clone()));
+                                }
+                                Some(id.clone())
+                            }
+                            _ => None,
+                        };
+                        let at = response.interact_pointer_pos();
+                        wish = at.map(|at| Wish::Menu(at, on));
+                    }
                     if response.clicked() {
                         match (row, target) {
                             (Row::Folder { path, .. }, _) => toggled = Some(path.clone()),
@@ -179,6 +219,7 @@ impl Outliner {
                     }
                 }
             });
+        self.wish = wish;
         if let Some(path) = toggled {
             if !self.closed.remove(&path) {
                 self.closed.insert(path);
@@ -249,16 +290,38 @@ impl Row {
             Row::Object { id, .. } => Some(Target::Object(id.clone())),
         }
     }
+
+    fn ids(&self, level: &Level) -> Vec<ObjectId> {
+        match self {
+            Row::World { .. } => Vec::new(),
+            Row::Object { id, .. } => vec![id.clone()],
+            Row::Folder { path, .. } => {
+                let wanted: Vec<&str> = folder_parts(path).collect();
+                let inside = |object: &&Object| {
+                    let mut parts = folder_parts(&object.folder);
+                    wanted.iter().all(|part| parts.next() == Some(*part))
+                };
+                let objects = level.objects().filter(inside);
+                objects.map(|object| object.id().clone()).collect()
+            }
+        }
+    }
 }
 
 fn header(ui: &mut Ui) {
-    let size = vec2(ui.available_width(), look::ROW_HEIGHT);
+    let look = look::of(ui.ctx());
+    let size = vec2(ui.available_width(), look.sizes.row);
     let (place, _) = ui.allocate_exact_size(size, Sense::hover());
     ui.painter()
-        .rect_filled(place, egui::CornerRadius::ZERO, look::RAISED);
+        .rect_filled(place, egui::CornerRadius::ZERO, look.colors.heading);
     let (name, kind) = columns(place);
-    write(ui, name.shrink2(vec2(6.0, 0.0)), "Name", look::TEXT);
-    write(ui, kind, "Type", look::TEXT);
+    write(
+        ui,
+        name.shrink2(vec2(look.sizes.between_wide, 0.0)),
+        "Name",
+        look.colors.text,
+    );
+    write(ui, kind, "Type", look.colors.text);
 }
 
 fn columns(place: Rect) -> (Rect, Rect) {
@@ -276,51 +339,79 @@ fn write(ui: &Ui, place: Rect, text: &str, color: egui::Color32) {
     ui.painter().galley(at.min, text, color);
 }
 
-fn show_row(ui: &mut Ui, row: &Row, selected: bool) -> Response {
-    let size = vec2(ui.available_width(), look::ROW_HEIGHT);
+fn show_row(ui: &mut Ui, row: &Row, selected: bool, hidden: bool) -> (Response, bool) {
+    let look = look::of(ui.ctx());
+    let (colors, sizes) = (&look.colors, &look.sizes);
+    let size = vec2(ui.available_width(), sizes.row);
     let (_, place) = ui.allocate_space(size);
     let response = ui.interact(
         place,
         egui::Id::unique(("outliner", row_key(row))),
         Sense::click(),
     );
-    let (depth, name, kind, open) = match row {
-        Row::World { name } => (0, name, "World", None),
+    let (depth, name, kind, open, icon) = match row {
+        Row::World { name } => (0, name, "World", None, icons::WORLD),
         Row::Folder {
             depth, name, open, ..
-        } => (*depth, name, "Folder", Some(*open)),
+        } => {
+            let icon = if *open {
+                icons::OPEN_FOLDER
+            } else {
+                icons::FOLDER
+            };
+            (*depth, name, "Folder", Some(*open), icon)
+        }
         Row::Object {
-            depth, name, kind, ..
-        } => (*depth, name, kind.as_str(), None),
+            depth,
+            name,
+            kind,
+            icon,
+            ..
+        } => (*depth, name, kind.as_str(), None, *icon),
     };
     let square = egui::CornerRadius::ZERO;
     if selected {
-        ui.painter().rect_filled(place, square, look::ACCENT);
+        ui.painter().rect_filled(place, square, colors.chosen_row);
     } else if response.hovered() || response.has_focus() {
-        ui.painter().rect_filled(place, square, look::RAISED);
+        ui.painter().rect_filled(place, square, colors.raised);
     }
     let (left, right) = columns(place);
-    let indent = left.left() + 6.0 + depth as f32 * look::INDENT;
+    let (right, eye_place) = right.split_left_right_at_x(right.right() - sizes.row);
+    let painter = ui.painter().with_clip_rect(ui.clip_rect().intersect(left));
+    let indent = left.left() + sizes.between_wide + depth as f32 * sizes.indent;
     if let Some(open) = open {
-        look::arrow(ui, egui::pos2(indent + 4.0, place.center().y), open);
+        let arrow = if open { icons::OPEN } else { icons::CLOSED };
+        icons::draw(
+            &painter,
+            egui::pos2(indent + sizes.indent / 2.0, place.center().y),
+            sizes.small_icon - 2.0,
+            arrow,
+            colors.text,
+        );
     }
     let bright = if selected {
-        look::BRIGHT_TEXT
+        colors.on_chosen_row
     } else {
-        look::TEXT
+        colors.text
     };
     let unknown = matches!(row, Row::Object { known: false, .. });
     let quiet = match (selected, unknown) {
-        (true, _) => look::BRIGHT_TEXT,
+        (true, _) => colors.on_chosen_row,
         (false, true) => ui.visuals().warn_fg_color,
-        (false, false) => look::QUIET_TEXT,
+        (false, false) if response.hovered() || response.has_focus() => colors.text,
+        (false, false) => colors.quiet_text,
     };
-    let start = if open.is_some() {
-        indent + ARROW_SPACE
-    } else {
-        indent
-    };
-    write(ui, left.with_min_x(start), name, bright);
+    let start = indent + sizes.indent + sizes.between_high;
+    icons::draw(
+        &painter,
+        egui::pos2(start + sizes.small_icon / 2.0, place.center().y),
+        sizes.small_icon,
+        icon,
+        quiet,
+    );
+    let start = start + sizes.small_icon + sizes.between_wide;
+    let end = left.right() - sizes.between_wide;
+    write(ui, left.with_min_x(start).with_max_x(end), name, bright);
     write(ui, right, kind, quiet);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     ui.ctx().accesskit_node_builder(response.id, |node| {
@@ -331,10 +422,43 @@ fn show_row(ui: &mut Ui, row: &Row, selected: bool) -> Response {
             node.set_expanded(open);
         }
     });
-    match row {
+    let eye =
+        !matches!(row, Row::World { .. }) && show_eye(ui, eye_place, row, name, hidden, quiet);
+    let response = match row {
         Row::Object { id, .. } => response.on_hover_text(id.as_str()),
         _ => response,
-    }
+    };
+    (response, eye)
+}
+
+fn show_eye(
+    ui: &Ui,
+    place: Rect,
+    row: &Row,
+    name: &str,
+    hidden: bool,
+    color: egui::Color32,
+) -> bool {
+    let look = look::of(ui.ctx());
+    let id = egui::Id::unique(("eye", row_key(row)));
+    let eye = ui.interact(place, id, Sense::click());
+    let (sign, does, back) = if hidden {
+        (icons::HIDDEN, "Show", "")
+    } else {
+        let back = ". Undo does not bring it back, this eye does";
+        (icons::SEEN, "Hide", back)
+    };
+    let color = if eye.hovered() || eye.has_focus() {
+        look.colors.bright_text
+    } else {
+        color
+    };
+    let size = look.sizes.small_icon;
+    icons::draw(ui.painter(), place.center(), size, sign, color);
+    let label = format!("{does} {name}");
+    eye.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
+    let about = format!("{does} it in the editor; the game always has it{back}");
+    eye.on_hover_text(about).clicked()
 }
 
 fn row_key(row: &Row) -> (u8, &str) {

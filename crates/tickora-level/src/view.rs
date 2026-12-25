@@ -3,12 +3,13 @@ use std::collections::BTreeSet;
 use tickora_assets::{AssetPath, AssetSet};
 use tickora_project::{Kinds, Level, Object, ObjectId, Warning};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
-use tickora_render::{Fog, MeshInstance, PointLight, Scene3, SpotLight};
+use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
 
 use crate::lens::Lens;
 use crate::lights;
 use crate::objects::{self, Table};
-use crate::pick::{self, Hit, Mark};
+use crate::parts::Added;
+use crate::pick::{self, Hit, Mark, Surface};
 
 #[derive(Clone, Copy)]
 pub struct Source<'a> {
@@ -16,6 +17,7 @@ pub struct Source<'a> {
     pub kinds: &'a Kinds,
     pub assets: &'a AssetSet,
     pub hidden: &'a BTreeSet<ObjectId>,
+    pub added: &'a Added,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -82,71 +84,21 @@ fn cap_warning(count: usize, what: &str) -> Option<Warning> {
 
 impl LevelView {
     pub fn new(source: Source, lens: Lens) -> LevelView {
-        let mut scene = Scene3::new(lens.camera);
-        let mut warnings = Vec::new();
-        let world = Table {
-            kind: source.kinds.world(),
-            settings: source.level.world(),
-        };
-        let mut warn = |object: Option<&ObjectId>, reason: String| {
-            warnings.push(Warning {
-                object: object.map(ObjectId::to_string),
-                reason,
-            });
-        };
-        if objects::set_world(&mut scene, world).is_none() {
-            warn(None, "the world has settings that do not fit".to_string());
-        }
-        if scene.fog.end <= scene.fog.start {
-            if scene.fog.active() {
-                warn(
-                    None,
-                    "the fog is not drawn: fog_end should be beyond fog_start".to_string(),
-                );
-            }
-            scene.fog = Fog::default();
-        }
-        scene.materials = source.assets.materials.clone();
-        scene.textures = source
-            .assets
-            .textures
+        let (mut scene, mut warnings) = source.empty_scene(lens.camera);
+        let parts = source.parts();
+        warnings.extend(parts.warnings);
+        let (owners, instances) = parts.meshes.into_iter().unzip();
+        scene.instances = instances;
+        let marks = parts
+            .without_mesh
             .iter()
-            .map(|(name, texture)| (name.clone(), texture.image.clone()))
+            .filter_map(|id| source.level.object(id))
+            .filter_map(|object| {
+                Mark::new(&lens, object.id(), object.kind(), objects::place(object))
+            })
             .collect();
-        let mut owners = Vec::new();
-        let mut marks = Vec::new();
-        let (mut points, mut spots) = (Vec::new(), Vec::new());
-        for object in source.level.objects() {
-            if source.hidden.contains(object.id()) {
-                continue;
-            }
-            let part = part(object, source).unwrap_or_else(|reason| {
-                warn(Some(object.id()), reason);
-                Part::Nothing
-            });
-            match part {
-                Part::Mesh(instance) => {
-                    scene.instances.push(instance);
-                    owners.push(object.id().clone());
-                    continue;
-                }
-                Part::Point(light) => points.push(light),
-                Part::Spot(mut light) => {
-                    if light.cast_shadows && light.near_plane >= light.attenuation_radius {
-                        light.cast_shadows = false;
-                        warn(
-                            Some(object.id()),
-                            "is drawn without shadows: near_plane should be below attenuation_radius"
-                                .to_string(),
-                        );
-                    }
-                    spots.push(light);
-                }
-                Part::Nothing => {}
-            }
-            let place = objects::place(object);
-            marks.extend(Mark::new(&lens, object.id(), object.kind(), place));
-        }
+        let points = parts.points.into_iter().map(|(_, light)| light).collect();
+        let spots = parts.spots.into_iter().map(|(_, light)| light).collect();
         let points = lights::points(points, &lens);
         let (spots, without_shadows) = lights::spots(spots, &lens);
         scene.lights = points.lights;
@@ -206,6 +158,12 @@ impl LevelView {
     pub fn under(&self, pixel: [f64; 2]) -> Vec<Hit> {
         let meshes = self.owners.iter().zip(&self.scene.instances);
         pick::under(&self.lens, pixel, meshes, &self.marks)
+    }
+
+    pub fn surface_under(&self, pixel: [f64; 2], except: Option<&ObjectId>) -> Option<Surface> {
+        let meshes = self.owners.iter().zip(&self.scene.instances);
+        let others = meshes.filter(|(id, _)| Some(*id) != except);
+        pick::surface(&self.lens, pixel, others.map(|(_, instance)| instance))
     }
 
     pub fn object_at(&self, pixel: [f64; 2]) -> Option<ObjectId> {

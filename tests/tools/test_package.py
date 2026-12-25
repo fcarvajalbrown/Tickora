@@ -32,7 +32,7 @@ def windows_program(subsystem):
     return bytes(data)
 
 
-GAME = {"name": "well", "version": "1.2.0", "title": "The Well", "server": "well-mcp", "host": None, "assets": None, "engine": "0.7.0"}
+GAME = {"name": "well", "version": "1.2.0", "title": "The Well", "server": "well-mcp", "host": None, "assets": None, "project": {}, "engine": "0.7.0"}
 
 
 class PackageTests(unittest.TestCase):
@@ -93,6 +93,16 @@ class PackageTests(unittest.TestCase):
             server = json.loads(registration)["mcpServers"]["well"]
             self.assertIn("/well-1.2.0/well-mcp", server["command"])
             self.assertEqual(server["args"], [])
+
+    def test_the_levels_of_a_game_go_with_it_and_the_readme_says_so(self):
+        self.assertEqual(package.project_files(self.folder), {})
+        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/notes.txt", "work/old.level.json"):
+            self.write(name, "{}")
+        found = package.project_files(self.folder)
+        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json"])
+        readme = lambda project: package.readme(GAME | {"project": project}, "linux", {"revision": "abc"}, "")
+        self.assertIn('"levels"', readme(found))
+        self.assertNotIn('"levels"', readme({}))
 
     def test_archives_have_the_same_bytes_each_time_and_keep_what_can_run(self):
         files = {"b": (b"run", True), "a/c.txt": (b"read", False)}

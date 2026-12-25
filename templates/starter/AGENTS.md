@@ -10,7 +10,11 @@ The program `starter-game-mcp` runs the same rules as the window. `.mcp.json` re
 cargo build --release --target-dir target/mcp --bin starter-game-mcp
 ```
 
-It has its own target folder so that a running server does not lock your other builds on Windows. The server reads the code, `assets/layout.txt` and the art when it starts: restart it after changing any of them.
+It has its own target folder so that a running server does not lock your other builds on Windows. The server reads the code and the art when it starts: restart it after changing them. A level is read again at each `tickora_reset`.
+
+The game's tools play the first level, the one `tickora.json` names. To play another there, name it in `tickora.json`.
+
+To change a level, open this folder with `tickora_open_project` and use the tools that go with it, or edit the file in `levels/`. `README.md` lists what each object means in this game.
 
 1. **Step.** `tickora_reset` with a seed, then `tickora_step` with inputs. 60 ticks are one second. The same seed and inputs always give the same game.
 2. **Look.** `tickora_screenshot` draws what the player sees. Give it `location` and `rotation` to look from anywhere. Open the picture and judge it; a number about a picture is not a look.
@@ -67,6 +71,16 @@ To add a thing the player can use, follow the oil flask through the code: a char
 
 To add a sound, put a 48 kHz mono 16-bit WAV in `assets/audio/`, name it in `assets/audio/manifest.json` as `{"file": "name.wav"}`, and add a row in `src/sounds.rs`. Files `name_1`, `name_2` are takes of one sound.
 
+## What the person played
+
+Each Play in the editor (`cargo editor`) leaves a folder `work/editor/play/<number>` with the levels as they were and the recording, and `output.txt` with what the game printed when it ran in its own window. The highest number is the newest. Run it again and compare its hashes:
+
+```
+cargo run --release -- --project work/editor/play/<number> --replay work/editor/play/<number>/session.tkil
+```
+
+A game that broke saved the inputs of its last tick too, but the replay ends one tick before it.
+
 ## Before you call it done
 
 ```
@@ -74,3 +88,5 @@ cargo fmt
 cargo clippy --release --all-targets -- -D warnings
 cargo test --release
 ```
+
+`cargo test --release --features editor` also plays both levels inside the editor, with no window.

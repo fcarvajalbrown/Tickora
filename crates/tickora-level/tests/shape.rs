@@ -1,12 +1,12 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use tickora_assets::AssetSet;
 use tickora_core::rng::Rng;
-use tickora_level::{Lens, LevelView, Source, corners};
-use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, Value};
+use tickora_level::{Added, Lens, LevelView, NOTHING_ADDED, Source, corners};
+use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, Value, Warning};
 use tickora_render::{PerspectiveCamera, Rotator};
 
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
@@ -46,6 +46,7 @@ fn source(level: &Level) -> Source<'_> {
         kinds: &KINDS,
         assets: &ASSETS,
         hidden: &NOTHING,
+        added: &NOTHING_ADDED,
     }
 }
 
@@ -124,6 +125,50 @@ fn the_corners_of_an_area_turn_with_it() {
     assert!(corners(&area, source(&room)).is_some());
     let lamp = object("point_light-lamp", [0, 0, 0]);
     assert_eq!(corners(&lamp, source(&room)), None);
+}
+
+#[test]
+fn what_a_game_adds_is_drawn_found_and_stood_on_as_part_of_its_object() {
+    let floor = level([mesh("mesh-flr1", "floor", [0, 0, 0])]);
+    let floor = source(&floor).parts().meshes.remove(0).1;
+    let mut beside = floor.clone();
+    beside.location = [200.0, 0.0, 0.0];
+    let mut letters = object("tiles-room", [0, 0, 0]);
+    let rows = Value::Lines(vec!["..".to_string()]);
+    letters.set(&KINDS, "rows", rows).unwrap();
+    let room = level([letters, mesh("mesh-high", "flask", [200, 0, 300])]);
+    assert_eq!(source(&room).fall(&id("mesh-high")), None);
+    let bare = source(&room).parts();
+    assert!(bare.warnings[0].reason.contains("not drawn"));
+    let own = Warning {
+        object: None,
+        reason: "it is damp".to_string(),
+    };
+    let added = Added {
+        meshes: BTreeMap::from([(id("tiles-room"), vec![floor, beside])]),
+        warnings: vec![own.clone()],
+        ..Added::default()
+    };
+    let room = Source {
+        added: &added,
+        ..source(&room)
+    };
+    let down = Rotator::new(-90.0, 0.0, 0.0);
+    let camera = PerspectiveCamera::new([200.0, 60.0, 600.0], down, 60.0).unwrap();
+    let view = LevelView::new(room, Lens::new(camera, 200, 200));
+    assert_eq!(view.scene().instances.len(), 3);
+    assert_eq!(view.warnings(), [own]);
+    assert_eq!(view.object_at([100.0, 100.0]), Some(id("tiles-room")));
+    near(room.fall(&id("mesh-high")), 300.0);
+    let (low, high) = room.extent(&id("tiles-room")).unwrap();
+    assert_eq!([low[0], high[0]].map(f64::round), [-100.0, 300.0]);
+    let hidden = BTreeSet::from([id("tiles-room")]);
+    let hiding = Source {
+        hidden: &hidden,
+        ..room
+    };
+    assert_eq!(hiding.parts().meshes.len(), 1);
+    assert_eq!(hiding.fall(&id("mesh-high")), None);
 }
 
 fn heap(count: usize, side: u32) -> Level {

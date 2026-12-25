@@ -358,8 +358,7 @@ impl Renderer {
         display: &Display,
         ground: Option<&Ground>,
     ) -> Result<(), String> {
-        let _frame = self.graphics.lock_frame();
-        self.paint_offscreen(
+        self.submit(
             target,
             View {
                 scene,
@@ -369,7 +368,33 @@ impl Renderer {
                 overlay: &[],
                 ground,
             },
-        )?;
+        )
+    }
+
+    pub fn submit_with_overlay(
+        &self,
+        target: &mut OffscreenSurface,
+        scene: &Scene3,
+        view_mode: ViewMode,
+        display: &Display,
+        overlay: &[PixelRect],
+    ) -> Result<(), String> {
+        self.submit(
+            target,
+            View {
+                scene,
+                camera: &scene.camera,
+                view_mode,
+                display,
+                overlay,
+                ground: None,
+            },
+        )
+    }
+
+    fn submit(&self, target: &mut OffscreenSurface, view: View) -> Result<(), String> {
+        let _frame = self.graphics.lock_frame();
+        self.paint_offscreen(target, view)?;
         if self.graphics.software() {
             return self.wait_for(target);
         }

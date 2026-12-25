@@ -1,4 +1,6 @@
+use std::any::Any;
 use std::fs;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 use tickora_core::input::{InputCodec, InputLog};
@@ -12,9 +14,11 @@ pub const MAX_REPLAY_TICKS: u64 = 24 * 60 * 60 * 60;
 pub struct Summary {
     pub seed: u64,
     pub start: Option<String>,
+    pub level: Option<u64>,
     pub ticks: u64,
     pub state_hash: u64,
     pub replay_hash: u64,
+    pub broke: Option<String>,
 }
 
 impl Summary {
@@ -22,9 +26,11 @@ impl Summary {
         Summary {
             seed,
             start: start.map(str::to_string),
+            level: None,
             ticks: runner.tick(),
             state_hash: runner.state_hash(),
             replay_hash: runner.replay_hash().hash,
+            broke: None,
         }
     }
 
@@ -33,8 +39,15 @@ impl Summary {
             .start
             .as_ref()
             .map_or(String::new(), |start| format!("start={start}\n"));
+        let level = self
+            .level
+            .map_or(String::new(), |level| format!("level={level:016x}\n"));
+        let broke = self
+            .broke
+            .as_ref()
+            .map_or(String::new(), |reason| format!("broke={reason}\n"));
         format!(
-            "seed={}\n{start}ticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n",
+            "seed={}\n{start}{level}ticks={}\nstate_hash={:016x}\nreplay_hash={:016x}\n{broke}",
             self.seed, self.ticks, self.state_hash, self.replay_hash
         )
     }
@@ -54,9 +67,14 @@ impl Summary {
         Ok(Summary {
             seed: number("seed", 10)?,
             start: value("start").ok().map(str::to_string),
+            level: value("level")
+                .is_ok()
+                .then(|| number("level", 16))
+                .transpose()?,
             ticks: number("ticks", 10)?,
             state_hash: number("state_hash", 16)?,
             replay_hash: number("replay_hash", 16)?,
+            broke: value("broke").ok().map(str::to_string),
         })
     }
 }
@@ -111,6 +129,31 @@ pub fn replay<S: Sim>(sim: S, log: &InputLog<S::Input>, seed: u64, ticks: u64) -
     runner
 }
 
+pub fn replay_until_it_breaks<S: Sim>(
+    sim: S,
+    log: &InputLog<S::Input>,
+    saved: &Summary,
+) -> (Runner<S>, Option<String>) {
+    let mut runner = Runner::new(sim, saved.seed);
+    let ticks = saved.ticks + u64::from(saved.broke.is_some());
+    let ran = catch_unwind(AssertUnwindSafe(|| runner.run(log, ticks)));
+    let broke = ran.err().map(|panic| reason(&*panic));
+    (runner, broke)
+}
+
+pub(crate) fn said(panic: &(dyn Any + Send)) -> &str {
+    panic
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| panic.downcast_ref::<&str>().copied())
+        .unwrap_or_default()
+}
+
+pub(crate) fn reason(panic: &(dyn Any + Send)) -> String {
+    let words: Vec<&str> = said(panic).split_whitespace().collect();
+    words.join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -141,6 +184,14 @@ mod tests {
         assert_eq!(summary.to_text(), old);
         summary.start = Some("cellar".to_string());
         assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
+        summary.level = Some(5);
+        assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
+        summary.broke = Some("a=b, then nothing".to_string());
+        assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
+        summary.broke = Some(String::new());
+        assert_eq!(Summary::parse(&summary.to_text()).unwrap(), summary);
+        let broken = summary.to_text().replace("level=0", "level=x");
+        assert!(Summary::parse(&broken).unwrap_err().contains("level"));
     }
 
     #[test]
@@ -158,9 +209,11 @@ mod tests {
             &Summary {
                 seed: 1,
                 start: None,
+                level: None,
                 ticks: u64::MAX,
                 state_hash: 0,
                 replay_hash: 0,
+                broke: None,
             },
         )
         .unwrap();

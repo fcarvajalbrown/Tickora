@@ -12,39 +12,22 @@ use egui::{
 use tickora_project::{Author, Command, Edit, Type, Unit, Value};
 
 use crate::fields::{
-    Entry, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
+    Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
     sections, target_name, title, typed, unit_text,
 };
+use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
 
 const LABEL_SHARE: f32 = 0.36;
-const SMALLEST_LABEL: f32 = 70.0;
-const LABEL_INSET: f32 = 6.0;
-const RESET_WIDTH: f32 = 20.0;
-const SWATCH_WIDTH: f32 = 26.0;
-const MARK_WIDTH: f32 = 3.0;
-const BETWEEN: f32 = 4.0;
 const SLOWER: f64 = 0.1;
 const PICKED_DECIMALS: f64 = 10_000.0;
 
-type Part = (usize, &'static str, Color32);
-const PLACES: [Part; 3] = [
-    (0, "X", look::FIRST_AXIS),
-    (1, "Y", look::SECOND_AXIS),
-    (2, "Z", look::THIRD_AXIS),
-];
-const TURNS: [Part; 3] = [
-    (2, "Roll", look::FIRST_AXIS),
-    (0, "Pitch", look::SECOND_AXIS),
-    (1, "Yaw", look::THIRD_AXIS),
-];
-const COLORS: [Part; 3] = [
-    (0, "Red", look::FIRST_AXIS),
-    (1, "Green", look::SECOND_AXIS),
-    (2, "Blue", look::THIRD_AXIS),
-];
+type Part = (usize, &'static str);
+const PLACES: [Part; 3] = [(0, "X"), (1, "Y"), (2, "Z")];
+const TURNS: [Part; 3] = [(2, "Roll"), (0, "Pitch"), (1, "Yaw")];
+const COLORS: [Part; 3] = [(0, "Red"), (1, "Green"), (2, "Blue")];
 
 struct Typing {
     id: Id,
@@ -133,6 +116,16 @@ impl Details {
 
     pub(crate) fn forget_refusal(&mut self) {
         self.refused = None;
+    }
+
+    pub(crate) fn rename(&mut self, context: &Context, target: &Target) {
+        self.closed.remove(GENERAL);
+        let id = Id::unique(("details", target, &Slot::Name, 0_usize));
+        context.memory_mut(|memory| memory.request_focus(id));
+    }
+
+    pub(crate) fn is_in_use(&self) -> bool {
+        self.held.is_some() || self.typing.is_some()
     }
 
     pub(crate) fn is_changing(&self) -> bool {
@@ -268,22 +261,31 @@ impl Details {
     }
 
     fn section(&mut self, ui: &mut Ui, target: &Target, section: &Section) {
+        let look = look::of(ui.ctx());
+        let (colors, sizes) = (&look.colors, &look.sizes);
         let open = !self.closed.contains(&section.title);
-        let size = vec2(ui.available_width(), look::ROW_HEIGHT);
+        let size = vec2(ui.available_width(), sizes.row);
         let (place, header) = ui.allocate_exact_size(size, Sense::click());
         let fill = if header.hovered() {
-            look::HOVERED
+            colors.hovered
         } else {
-            look::RAISED
+            colors.heading
         };
-        ui.painter().rect_filled(place, look::ROUND, fill);
-        look::arrow(ui, pos2(place.left() + 10.0, place.center().y), open);
+        ui.painter().rect_filled(place, look.round(), fill);
+        let arrow = if open { icons::OPEN } else { icons::CLOSED };
+        icons::draw(
+            ui.painter(),
+            pos2(place.left() + 10.0, place.center().y),
+            sizes.small_icon - 2.0,
+            arrow,
+            colors.text,
+        );
         ui.painter().text(
             place.left_center() + vec2(20.0, 0.0),
             Align2::LEFT_CENTER,
             &section.title,
             TextStyle::Button.resolve(ui.style()),
-            look::BRIGHT_TEXT,
+            colors.bright_text,
         );
         header.widget_info(|| WidgetInfo::labeled(Role::Button, true, &section.title));
         if header.on_hover_text(&section.help).clicked() && !self.closed.remove(&section.title) {
@@ -296,24 +298,26 @@ impl Details {
             self.entry(ui, target, entry);
         }
         for (name, value) in &section.unknown {
-            let row = row(ui, name, look::FIELD_HEIGHT, 1, 0.0);
+            let row = row(ui, name, sizes.field, 1, 0.0);
             let warn = ui.visuals().warn_fg_color;
-            words(ui, row.label, name, look::TEXT);
+            words(ui, row.label, name, colors.text);
             words(ui, row.value, value, warn).on_hover_text("Not known here. It is kept as it is.");
         }
-        ui.add_space(BETWEEN);
+        ui.add_space(sizes.between_high);
     }
 
     fn entry(&mut self, ui: &mut Ui, target: &Target, entry: &Entry) {
+        let look = look::of(ui.ctx());
+        let sizes = &look.sizes;
         let height = match &entry.value {
             Value::Lines(lines) => {
                 let line = ui.text_style_height(&TextStyle::Monospace);
-                look::FIELD_HEIGHT + line * lines.len().saturating_sub(1) as f32
+                sizes.field + line * lines.len().saturating_sub(1) as f32
             }
-            _ => look::FIELD_HEIGHT,
+            _ => sizes.field,
         };
         let (numbers, before) = match entry.takes {
-            Type::Color => (3, SWATCH_WIDTH + BETWEEN),
+            Type::Color => (3, sizes.swatch + sizes.between_high),
             Type::Vector { .. } => (3, 0.0),
             _ => (1, 0.0),
         };
@@ -322,7 +326,7 @@ impl Details {
             value: place,
             end,
         } = row(ui, &entry.label, height, numbers, before);
-        words(ui, label, &entry.label, look::TEXT).on_hover_text(about(entry));
+        words(ui, label, &entry.label, look.colors.text).on_hover_text(about(entry));
         let shown = match self
             .held
             .as_ref()
@@ -337,10 +341,10 @@ impl Details {
                 self.choice(ui, place, target, shown, names, now);
             }
             (Type::Color, _) => {
-                let size = vec2(SWATCH_WIDTH, look::FIELD_HEIGHT);
+                let size = vec2(sizes.swatch, sizes.field);
                 let swatch = Rect::from_min_size(place.min, size);
                 self.swatch(ui, swatch, target, shown);
-                let rest = place.with_min_x(swatch.right() + BETWEEN);
+                let rest = place.with_min_x(swatch.right() + sizes.between_high);
                 self.parts(ui, rest, target, shown, COLORS);
             }
             (Type::Vector { .. }, _) => {
@@ -378,12 +382,14 @@ impl Details {
     fn reset(&mut self, ui: &mut Ui, place: Rect, target: &Target, entry: &Entry) {
         let label = format!("Reset {}", entry.label);
         let button = ui.interact(place, field_id(target, entry, "reset"), Sense::click());
+        let look = look::of(ui.ctx());
         let color = if button.hovered() || button.has_focus() {
-            look::BRIGHT_TEXT
+            look.colors.bright_text
         } else {
-            look::QUIET_TEXT
+            look.colors.quiet_text
         };
-        look::back_arrow(ui, place.center(), color);
+        let size = look.sizes.small_icon;
+        icons::draw(ui.painter(), place.center(), size, icons::RESET, color);
         button.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
         if button.on_hover_text("Back to the default").clicked() {
             let value = match entry.slot {
@@ -479,19 +485,21 @@ impl Details {
         entry: &Entry,
         parts: [Part; 3],
     ) {
-        let stacked = place.height() > look::FIELD_HEIGHT;
+        let look = look::of(ui.ctx());
+        let (field, between) = (look.sizes.field, look.sizes.between_high);
+        let stacked = place.height() > field;
         let width = if stacked {
             place.width()
         } else {
-            width_of_each(place.width(), parts.len())
+            width_of_each(place.width(), parts.len(), between)
         };
         let step = if stacked {
-            vec2(0.0, look::FIELD_HEIGHT + BETWEEN)
+            vec2(0.0, field + between)
         } else {
-            vec2(width + BETWEEN, 0.0)
+            vec2(width + between, 0.0)
         };
-        for (at, (part, name, color)) in parts.into_iter().enumerate() {
-            let size = vec2(width, look::FIELD_HEIGHT);
+        for (at, ((part, name), color)) in parts.into_iter().zip(look.axes()).enumerate() {
+            let size = vec2(width, field);
             let place = Rect::from_min_size(place.min + step * at as f32, size);
             let label = format!("{} {name}", entry.label);
             self.number(ui, place, target, entry, part, &label, Some(color));
@@ -509,6 +517,8 @@ impl Details {
         label: &str,
         mark: Option<Color32>,
     ) {
+        let look = look::of(ui.ctx());
+        let round = look.round();
         let id = field_id(target, entry, part);
         let mut text = part_text(&entry.value, part);
         if ui.memory(|memory| memory.has_focus(id)) {
@@ -522,24 +532,29 @@ impl Details {
             if entry.unit != Unit::None && mark.is_none() {
                 text = format!("{text} {}", unit_text(entry.unit));
             }
-            ui.painter().rect_filled(place, look::ROUND, look::RECESS);
+            ui.painter().rect_filled(place, round, look.colors.field);
             if field.hovered() || field.dragged() {
                 let line = ui.visuals().widgets.noninteractive.bg_stroke;
                 ui.painter()
-                    .rect_stroke(place, look::ROUND, line, StrokeKind::Inside);
+                    .rect_stroke(place, round, line, StrokeKind::Inside);
             }
-            words(ui, place.shrink2(vec2(6.0, 0.0)), &text, look::TEXT);
+            words(
+                ui,
+                place.shrink2(vec2(look.sizes.between_wide, 0.0)),
+                &text,
+                look.colors.text,
+            );
             if field.clicked() {
                 field.request_focus();
             }
             self.drag(ui, &field, target, entry, part);
         }
         if let Some(color) = mark {
-            let edge = place.with_max_x(place.left() + MARK_WIDTH);
+            let edge = place.with_max_x(place.left() + look.sizes.mark);
             let round = CornerRadius {
                 ne: 0,
                 se: 0,
-                ..look::ROUND
+                ..round
             };
             ui.painter().rect_filled(edge, round, color);
         }
@@ -647,51 +662,51 @@ struct Row {
     end: Rect,
 }
 
-fn width_of_each(room: f32, numbers: usize) -> f32 {
+fn width_of_each(room: f32, numbers: usize, between: f32) -> f32 {
     let numbers = numbers as f32;
-    (room - (numbers - 1.0) * BETWEEN) / numbers
+    (room - (numbers - 1.0) * between) / numbers
 }
 
 fn row(ui: &mut Ui, name: &str, height: f32, numbers: usize, before: f32) -> Row {
+    let look = look::of(ui.ctx());
+    let sizes = &look.sizes;
+    let (inset, between) = (sizes.between_wide, sizes.between_high);
     let room = ui.available_width();
-    let label_width = (room * LABEL_SHARE).max(SMALLEST_LABEL);
+    let label_width = (room * LABEL_SHARE).max(sizes.least_label);
     let font = TextStyle::Body.resolve(ui.style());
     let words = ui
         .painter()
-        .layout_no_wrap(name.to_string(), font, look::TEXT);
-    let beside = words.size().x <= label_width - LABEL_INSET - BETWEEN;
-    let fits = |room: f32| width_of_each(room - before, numbers) >= look::LEAST_NUMBER_WIDTH;
-    let whole = room - LABEL_INSET - RESET_WIDTH;
-    let short = room - label_width - RESET_WIDTH;
-    let one_fits = short - before >= look::LEAST_NUMBER_WIDTH;
+        .layout_no_wrap(name.to_string(), font, look.colors.text);
+    let beside = words.size().x <= label_width - inset - between;
+    let fits = |room: f32| width_of_each(room - before, numbers, between) >= sizes.least_number;
+    let whole = room - inset - sizes.reset;
+    let short = room - label_width - sizes.reset;
+    let one_fits = short - before >= sizes.least_number;
     let above = !beside || (!fits(short) && (fits(whole) || !one_fits));
     let stacked = !fits(if above { whole } else { short });
     let mut value_height = height;
     if stacked {
-        value_height += (numbers - 1) as f32 * (look::FIELD_HEIGHT + BETWEEN);
+        value_height += (numbers - 1) as f32 * (sizes.field + between);
     }
-    let above_height = if above { look::FIELD_HEIGHT } else { 0.0 };
+    let above_height = if above { sizes.field } else { 0.0 };
     let size = vec2(room, above_height + value_height);
     let (place, _) = ui.allocate_exact_size(size, Sense::hover());
-    let end = place.right() - RESET_WIDTH;
-    let left = place.left() + LABEL_INSET;
+    let end = place.right() - sizes.reset;
+    let left = place.left() + inset;
     let (value_left, label_right) = if above {
         (left, end)
     } else {
         let split = place.left() + label_width;
-        (split, split - BETWEEN)
+        (split, split - between)
     };
-    let label_bottom = place.top() + look::FIELD_HEIGHT;
+    let label_bottom = place.top() + sizes.field;
     Row {
         label: Rect::from_min_max(pos2(left, place.top()), pos2(label_right, label_bottom)),
         value: Rect::from_min_max(
             pos2(value_left, place.top() + above_height),
             pos2(end, place.bottom()),
         ),
-        end: Rect::from_min_size(
-            pos2(end, place.top()),
-            vec2(RESET_WIDTH, look::FIELD_HEIGHT),
-        ),
+        end: Rect::from_min_size(pos2(end, place.top()), vec2(sizes.reset, sizes.field)),
     }
 }
 

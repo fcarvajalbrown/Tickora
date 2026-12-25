@@ -1,0 +1,459 @@
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use egui::viewport::CursorGrab;
+use egui::{
+    Color32, Context, CursorIcon, Event, EventFilter, Id, Key, Mesh, Modifiers, PointerButton,
+    Pos2, Rect, Response, Role, Sense, Shape, Ui, ViewportCommand, WidgetInfo,
+};
+use tickora_app::{Action, KeyCode, KeyInput, Options};
+use tickora_core::path::AssetPath;
+use tickora_project::level_name;
+use tickora_project::project::LEVEL_FOLDER;
+
+use crate::canvas::{Canvas, Graphics};
+use crate::game::{Guest, LinkedGame, guarded};
+use crate::keys;
+use crate::open::OpenProject;
+use crate::view::{NAME, WHOLE_PICTURE, whole_pixels};
+
+pub const KEPT_IN: &str = "work/editor/play";
+pub const SESSION: &str = "session.tkil";
+pub const MOST_KEPT: usize = 20;
+const IGNORE_FILE: &str = ".gitignore";
+const IGNORE_ALL: &str = "*\n";
+const NOT_FOR_EGUI: EventFilter = EventFilter {
+    tab: true,
+    horizontal_arrows: true,
+    vertical_arrows: true,
+    escape: true,
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum End {
+    Stopped,
+    Broken(String),
+}
+
+pub struct Play {
+    guest: Option<Box<dyn Guest>>,
+    graphics: Option<Graphics>,
+    canvas: Option<Canvas>,
+    file: AssetPath,
+    folder: PathBuf,
+    seed: u64,
+    ticks: u64,
+    before: f64,
+    focused: bool,
+    attached: bool,
+    held_from: Option<Pos2>,
+    down: BTreeSet<KeyCode>,
+    place: Option<Rect>,
+    end: Option<End>,
+}
+
+pub(crate) fn seed_from_the_clock() -> u64 {
+    since_1970().as_nanos() as u64
+}
+
+fn since_1970() -> Duration {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+}
+
+fn new_folder(root: &Path) -> Result<PathBuf, String> {
+    let all = root.join(KEPT_IN);
+    let failed = |error: std::io::Error| format!("{KEPT_IN} cannot be written: {error}");
+    std::fs::create_dir_all(&all).map_err(failed)?;
+    std::fs::write(all.join(IGNORE_FILE), IGNORE_ALL).map_err(failed)?;
+    let number = |entry: std::fs::DirEntry| entry.file_name().to_str()?.parse::<u64>().ok();
+    let entries = std::fs::read_dir(&all).map_err(failed)?;
+    let mut numbers: BTreeSet<u64> = entries.flatten().filter_map(number).collect();
+    while numbers.len() >= MOST_KEPT
+        && let Some(oldest) = numbers.pop_first()
+    {
+        let _ = std::fs::remove_dir_all(all.join(oldest.to_string()));
+    }
+    let after_the_last = numbers.last().map_or(0, |last| last + 1);
+    let folder = all.join(since_1970().as_secs().max(after_the_last).to_string());
+    std::fs::create_dir(&folder).map_err(failed)?;
+    Ok(folder)
+}
+
+pub(crate) struct Handover {
+    pub file: AssetPath,
+    pub start: String,
+    pub folder: PathBuf,
+}
+
+impl Handover {
+    pub fn write(project: &OpenProject) -> Result<Handover, String> {
+        let file = project.file().clone();
+        let start = level_name(&file)
+            .ok_or_else(|| format!("{file} is not in {LEVEL_FOLDER}, where a game looks"))?
+            .to_string();
+        let folder = new_folder(project.folder().root())?;
+        project.folder().write_copy(project.project(), &folder)?;
+        Ok(Handover {
+            file,
+            start,
+            folder,
+        })
+    }
+}
+
+impl Play {
+    pub(crate) fn begin(
+        game: &LinkedGame,
+        project: &OpenProject,
+        graphics: Option<Graphics>,
+        seed: u64,
+        with_sound: bool,
+    ) -> Result<Play, String> {
+        let Handover {
+            file,
+            start,
+            folder,
+        } = Handover::write(project)?;
+        let options = Options {
+            seed: Some(seed),
+            start: Some(start),
+            project: Some(folder.clone()),
+            ..Options::default()
+        };
+        let mut guest = game.begin(seed, &options)?;
+        guest.record_to(folder.join(SESSION));
+        if with_sound {
+            guarded(|| guest.open_sound())?;
+        }
+        Ok(Play {
+            guest: Some(guest),
+            graphics,
+            canvas: None,
+            file,
+            folder,
+            seed,
+            ticks: 0,
+            before: f64::NAN,
+            focused: false,
+            attached: false,
+            held_from: None,
+            down: BTreeSet::new(),
+            place: None,
+            end: None,
+        })
+    }
+
+    pub fn file(&self) -> &AssetPath {
+        &self.file
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
+    pub fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    pub fn ticks(&self) -> u64 {
+        self.ticks
+    }
+
+    pub fn has_the_keyboard(&self) -> bool {
+        self.attached
+    }
+
+    pub fn has_the_mouse(&self) -> bool {
+        self.held_from.is_some()
+    }
+
+    pub fn place(&self) -> Option<Rect> {
+        self.place
+    }
+
+    pub(crate) fn take_end(&mut self) -> Option<End> {
+        self.end.take()
+    }
+
+    fn with<T>(&mut self, act: impl FnOnce(&mut dyn Guest) -> T) -> Option<T> {
+        let guest = self.guest.as_mut()?;
+        match guarded(|| act(guest.as_mut())) {
+            Ok(done) => Some(done),
+            Err(reason) => {
+                self.end = Some(End::Broken(reason));
+                self.drop_guest();
+                None
+            }
+        }
+    }
+
+    fn drop_guest(&mut self) {
+        if let Some(guest) = self.guest.take() {
+            let _ = guarded(|| drop(guest));
+        }
+    }
+
+    pub(crate) fn stop(mut self, context: &Context) -> Play {
+        self.give_back(context);
+        self.drop_guest();
+        self
+    }
+
+    pub(crate) fn step(&mut self, context: &Context, is_behind_a_question: bool) {
+        let (events, now, focused) =
+            context.input(|input| (input.events.clone(), input.time, input.focused));
+        let focused = focused && !is_behind_a_question;
+        if focused != self.focused {
+            self.focused = focused;
+            if !focused {
+                self.down.clear();
+                self.attached = false;
+            }
+            self.does(context, |guest| guest.focus(focused));
+        }
+        let given = events.len();
+        let mut left = Vec::with_capacity(given);
+        for event in events {
+            if !self.takes(context, &event) {
+                left.push(event);
+            }
+        }
+        if left.len() != given {
+            context.input_mut(|input| input.events = left);
+        }
+        let elapsed = Duration::try_from_secs_f64(now - self.before).unwrap_or_default();
+        self.before = now;
+        if !is_behind_a_question {
+            self.does(context, |guest| guest.frame(elapsed));
+        }
+        self.ticks = self.with(|guest| guest.ticks()).unwrap_or(self.ticks);
+        if self.has_the_mouse() {
+            context.set_cursor_icon(CursorIcon::None);
+        }
+        if self.guest.is_none() {
+            self.give_back(context);
+        }
+    }
+
+    fn does(&mut self, context: &Context, act: impl FnOnce(&mut dyn Guest) -> Action) {
+        match self.with(act) {
+            Some(Action::TakeMouse) if self.attached => self.take_mouse(context),
+            Some(Action::ReleaseMouse) => self.give_back(context),
+            Some(Action::Quit) => self.end = Some(End::Stopped),
+            Some(Action::Stay | Action::TakeMouse) | None => {}
+        }
+    }
+
+    fn takes(&mut self, context: &Context, event: &Event) -> bool {
+        if !self.attached {
+            return false;
+        }
+        match event {
+            Event::Key {
+                key,
+                physical_key,
+                pressed,
+                repeat,
+                modifiers,
+            } => {
+                let shift = modifiers.matches_exact(Modifiers::SHIFT);
+                match key {
+                    Key::F1 if shift && *pressed => self.detach(context),
+                    Key::Escape if shift && *pressed => self.end = Some(End::Stopped),
+                    _ => {
+                        if let Some(code) = keys::code(physical_key.unwrap_or(*key)) {
+                            self.press(context, code, *pressed, *repeat);
+                        }
+                    }
+                }
+                true
+            }
+            Event::Text(_) | Event::Ime(_) | Event::Copy | Event::Cut | Event::Paste(_) => true,
+            Event::MouseMoved(by) if self.has_the_mouse() => {
+                self.with(|guest| guest.mouse(by.x.into(), by.y.into()));
+                true
+            }
+            Event::PointerButton {
+                button, pressed, ..
+            } if self.has_the_mouse() => {
+                if *pressed && *button == PointerButton::Primary {
+                    self.does(context, |guest| guest.click());
+                }
+                true
+            }
+            Event::MouseWheel { .. } => self.has_the_mouse(),
+            Event::PointerMoved(at) => {
+                self.point(*at);
+                false
+            }
+            _ => false,
+        }
+    }
+
+    fn press(&mut self, context: &Context, code: KeyCode, pressed: bool, repeat: bool) {
+        if pressed {
+            self.down.insert(code);
+        } else {
+            self.down.remove(&code);
+        }
+        let input = KeyInput {
+            code,
+            pressed,
+            repeat,
+            synthetic: false,
+        };
+        self.does(context, |guest| guest.key(input));
+    }
+
+    fn point(&mut self, at: Pos2) {
+        let (Some(place), Some(canvas)) = (self.place, &self.canvas) else {
+            return;
+        };
+        let (width, height) = canvas.size();
+        let part = (at - place.min) / place.size();
+        let x = f64::from(part.x) * f64::from(width);
+        let y = f64::from(part.y) * f64::from(height);
+        self.with(|guest| guest.pointer(x, y));
+    }
+
+    fn take_mouse(&mut self, context: &Context) {
+        let from = context.input(|input| input.pointer.latest_pos());
+        self.held_from = from.or(self.place.map(|place| place.center()));
+        if self.held_from.is_none() {
+            return;
+        }
+        for grab in [CursorGrab::Confined, CursorGrab::Locked] {
+            context.send_viewport_cmd(ViewportCommand::CursorGrab(grab));
+        }
+        self.with(|guest| guest.hold_mouse(true));
+    }
+
+    fn give_back(&mut self, context: &Context) {
+        if let Some(from) = self.held_from.take() {
+            context.send_viewport_cmd(ViewportCommand::CursorGrab(CursorGrab::None));
+            context.send_viewport_cmd(ViewportCommand::CursorPosition(from));
+        }
+    }
+
+    pub(crate) fn detach(&mut self, context: &Context) {
+        if !std::mem::take(&mut self.attached) {
+            return;
+        }
+        for code in std::mem::take(&mut self.down) {
+            self.press(context, code, false, false);
+        }
+        self.with(|guest| guest.hold_mouse(false));
+        self.give_back(context);
+    }
+
+    pub(crate) fn begin_frame(&mut self) {
+        self.place = None;
+    }
+
+    pub(crate) fn end_frame(&mut self, context: &Context) {
+        if self.place.is_none() {
+            self.detach(context);
+        }
+    }
+
+    pub(crate) fn show(&mut self, ui: &mut Ui) {
+        let context = ui.ctx().clone();
+        let scale = ui.pixels_per_point();
+        let place = whole_pixels(ui.max_rect().intersect(ui.clip_rect()), scale);
+        if !place.is_positive() {
+            return;
+        }
+        self.place = Some(place);
+        let response = ui.interact(place, Id::unique(NAME), Sense::click_and_drag());
+        response.widget_info(|| WidgetInfo::labeled(Role::Image, true, NAME));
+        self.watch_the_mouse(&context, &response);
+        if self.attached {
+            context.memory_mut(|memory| memory.set_focus_lock_filter(response.id, NOT_FOR_EGUI));
+        }
+        let pixels = (place.size() * scale).round();
+        match self.draw((pixels.x as u32, pixels.y as u32)) {
+            Ok(()) => {}
+            Err(reason) => {
+                self.end = Some(End::Broken(reason));
+                return;
+            }
+        }
+        if let (Some(canvas), Some(_)) = (&self.canvas, &self.guest) {
+            let mut picture = Mesh::with_texture(canvas.texture());
+            picture.add_rect_with_uv(place, WHOLE_PICTURE, Color32::WHITE);
+            ui.painter().add(Shape::mesh(picture));
+        }
+    }
+
+    fn watch_the_mouse(&mut self, context: &Context, response: &Response) {
+        let (primary, any, at) = context.input(|input| {
+            let pointer = &input.pointer;
+            (
+                pointer.primary_pressed(),
+                pointer.any_pressed(),
+                pointer.latest_pos(),
+            )
+        });
+        if !any || self.has_the_mouse() {
+            return;
+        }
+        if !response.is_pointer_button_down_on() {
+            self.detach(context);
+        } else if primary {
+            self.attached = true;
+            response.request_focus();
+            if let Some(at) = at {
+                self.point(at);
+            }
+            self.does(context, |guest| guest.click());
+        }
+    }
+
+    fn draw(&mut self, pixels: (u32, u32)) -> Result<(), String> {
+        if self.guest.is_none() {
+            return Ok(());
+        }
+        let is_first = self.canvas.is_none();
+        let mut canvas = match self.canvas.take() {
+            Some(canvas) => canvas,
+            None => {
+                let graphics = self.graphics.as_ref().ok_or("there is no graphics card")?;
+                Canvas::new(graphics, pixels)?
+            }
+        };
+        canvas.resize(pixels)?;
+        let (width, height) = canvas.size();
+        if is_first && let Some(everything) = self.with(|guest| guest.everything(width, height)) {
+            canvas.preload(&everything)?;
+        }
+        if let Some(picture) = self.with(|guest| guest.draw(width, height)) {
+            canvas.show(&picture)?;
+        }
+        self.canvas = Some(canvas);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_newest_plays_are_kept_and_nothing_else_is_touched() {
+        let root = std::env::temp_dir().join(format!("tickora-plays-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let all = root.join(KEPT_IN);
+        std::fs::create_dir_all(all.join("mine")).unwrap();
+        let made: Vec<PathBuf> = (0..MOST_KEPT + 3)
+            .map(|_| new_folder(&root).unwrap())
+            .collect();
+        let there: Vec<bool> = made.iter().map(|folder| folder.is_dir()).collect();
+        assert_eq!(there[..3], [false; 3]);
+        assert!(there[3..].iter().all(|there| *there));
+        assert!(all.join("mine").is_dir());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+}

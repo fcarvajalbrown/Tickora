@@ -455,10 +455,10 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
 | Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
 | Panel layout | one for each person on the PC, one inside each project | one for each person, in the user's data folder: it is about the screen, not the game | `layout_path` in `crates/tickora-editor/src/lib.rs` |
-| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
+| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the 3D view at full height, as Felipe asked in `docs/research/engine-1.0-answers.md` (it was first built below the view, beside the content browser). At 1920x1080 it has at least 80 columns and the 3D view is still the largest panel; the content browser is below the view. A closed terminal opens there again. A layout that somebody saved is left alone | `Default for Layout` and the three shares at the top of `crates/tickora-editor/src/layout.rs` |
 | Flying in the 3D view | Unreal's right mouse button with W, A, S, D, E and Q, or HPL's editor keys | Unreal's. First speed 3 m/s, 0.2 degrees for each count of the mouse | The numbers at the top of `crates/tickora-editor/src/flight.rs`, the keys in `steer` in `src/view.rs` |
 | Where the 3D view starts | at the player's start, from outside with everything seen, where it was last time | at the player's start, or from outside when there is none. Remembering the last place can come later | `first_camera` in `crates/tickora-editor/src/view.rs` |
-| Buttons of later steps | shown in grey, left out | Play and Stop are grey and say "Not built yet" | `toolbar` in `crates/tickora-editor/src/app.rs` |
+| Buttons that cannot be used now | shown in grey with the reason, left out | shown in grey, and the tooltip says why. Nothing waits to be built any more | `can` in `crates/tickora-editor/src/orders.rs` |
 | Order of the rotation numbers in Details | roll, pitch, yaw as Unreal shows them; pitch, yaw, roll as in the file | roll, pitch, yaw, with the red, green and blue of their axes | `TURNS` in `crates/tickora-editor/src/details.rs` |
 | A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
 | Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
@@ -473,7 +473,98 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Narrow windows | the toolbar takes a second row and numbers go below each other, or a larger smallest window | the second row, and 640x360 stays the smallest | `tray_rows` in `crates/tickora-editor/src/app.rs`, `row` in `src/details.rs` |
 | Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
 | Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
+| The look of the editor | Canary, Ash, Iron. Picture: `docs/design/editor-looks.png` | Ash, decided by Felipe for now: the yellow of Canary gets confused with the selection box. In Ash the warning, the selection box, the held handle and the Z axis got new colours, because two pairs were too alike | `DEFAULT` in `crates/tickora-editor/src/look.rs`, the colours in `themes/ash.json` |
+| Where the colours and sizes live | JSON like the other project files, TOML, RON as Rerun | JSON, no new library. A person's own file names only what it changes | `Look::read` in `crates/tickora-editor/src/look.rs` |
+| Choosing a look inside the editor | a menu, only the file and `--theme` | in *Edit > Preferences*, kept between openings | `preferences` in `crates/tickora-editor/src/windows.rs` |
+| Icons | Phosphor, Lucide, Material, our own drawings | Phosphor, a font of thin lines for our egui version | `crates/tickora-editor/src/icons.rs` |
+| Words in the toolbar | icons with words, icons alone with the name on hovering as in UE5 | icons alone, but Lit and the steps keep their words | `button` in `crates/tickora-editor/src/icons.rs` |
+| Typeface of the editor | egui's own Ubuntu Light, Inter | Inter Medium, easier to read when small; 417 KB in the program | `TEXT_FONT_BYTES` in `crates/tickora-editor/src/look.rs` |
+| Contrast of buttons that cannot be pressed | 4.5 to 1 as all other text, no limit as the web's rules allow | 4.5 to 1 as well, so they are only a little paler | `faded` in the files of `crates/tickora-editor/themes/` |
+| What the Content Browser shows | every file, only the types the editor knows | meshes, textures, sounds and levels; the others are counted below | `Sort::of_asset` in `crates/tickora-editor/src/content.rs` |
+| Small pictures of textures | drawn on a shape by the renderer, the picture itself made smaller | made smaller by our code, as sharp as it can be. Meshes are drawn by the renderer | `texture` in `crates/tickora-editor/src/small.rs` |
+| Where small pictures are kept | in the project under `work/`, in the user's data folder | in the project, `work/editor/pictures`, as the design says for files of this PC | `KEPT_IN` in `crates/tickora-editor/src/small.rs` |
+| How a dropped mesh stands | its origin on the surface, its box touching the surface | its box touches the surface, so it does not sink into floors or walls. It is not turned towards a wall | `resting` in `crates/tickora-editor/src/placing.rs` |
+| Steps while placing | the grid on all three axes, only along the surface, none | only along the surface, so it stays on it | `on_the_grid` in `crates/tickora-editor/src/placing.rs` |
+| Opening another level with unsaved changes | ask, open at once, throw the changes away | ask. "Open Without Saving" keeps the changes in the editor, because all levels of a project stay in memory | `change_level` in `crates/tickora-editor/src/app.rs` |
+| Undo of a step in another level | show that level, change it unseen, refuse | show that level | `show_what_changed` in `crates/tickora-editor/src/open.rs` |
 | Icons for lights, areas and other objects without a model | shown, hidden until asked | shown, G hides them | `icons` in `crates/tickora-editor/src/tools.rs`, the drawings in `src/overlay.rs` |
+| Loop of a game without a window | shared with the game window, a second one for the editor | shared: the window holds a `Running` as the editor will | `crates/tickora-app/src/running.rs` and `src/window.rs` |
+| Pointer of a game inside another program | the host is told by an `Action` and answers with `hold_mouse`, the host implements a trait | told by an `Action`, as games already do | `Running::settle` in `crates/tickora-app/src/running.rs` |
+| `--start` for the mine | offered, left out | left out, so its command line stays as it was | `starts` in `crates/coal-mine/src/play.rs` |
+| A session whose level has changed | say it and compare, refuse to replay | say it and compare; the hashes decide | `replay` in `crates/tickora-app/src/run.rs` |
+| A game that lists a start and does not begin there | error, ignore it | error | `open` in `crates/tickora-app/src/starts.rs` |
+| Where the empty room lives | a second level of the starter, a template of its own | a second level: `--start empty_room`, or name it in `tickora.json` | `templates/starter/levels/empty_room.level.json` |
+| Lamps of the cellar | light objects that the creature also sees by, the letter `l` with lights beside it | light objects only, so a moved lamp takes its danger along. `l` is gone from the letters | `lamps` in `templates/starter/src/level.rs`, `LEGEND` in `src/layout.rs` |
+| Bulb and flicker | every spot light, only one that points straight down, a mesh in the level | one that points straight down hangs a bulb and flickers; others are plain lights | `light_level` in `templates/starter/src/look.rs` |
+| Walking in a level without letters, before there is physics | on floor meshes, inside areas, everywhere | on `meshes/floor.glb` at height 0, one tile each. Walls and crates placed on a floor do not stop the player until physics does | `floors` in `templates/starter/src/level.rs` |
+| Letters and a `start` object in one level | an error, one of them wins | an error in words | `Plan::new` in `templates/starter/src/level.rs` |
+| Light in the empty room | a lamp with a bulb as in the cellar, a plain light | a plain light without fog, so all walls are seen while building | the `point_light` in `empty_room.level.json` |
+| Mouse in the 3D view | Unreal's moves, Blender's, both | both, with Unreal's at the start | `Default for MouseStyle` in `crates/tickora-editor/src/moves.rs` |
+| Direction of panning | the camera goes with the mouse, the level goes with the mouse | the camera in the Unreal style, the level in the Blender style. Unreal's own default was read from forum posts, not from its documentation | `camera_goes_with_the_mouse` in `crates/tickora-editor/src/moves.rs` |
+| Going to an object (F) | turn towards it, keep the direction; glide or jump | keep the direction and jump | `frame` in `crates/tickora-editor/src/view.rs` |
+| Hiding | kept in the level as a step, only in the editor until it closes | only in the editor, not a step | `hide` in `crates/tickora-editor/src/open.rs` |
+| Rename | in the Outliner's line, in Details | in Details, whose name field is there already | `Act::Rename` in `crates/tickora-editor/src/orders.rs` |
+| Clipboard | only inside the editor, text | text, in the format of a level file | `crates/tickora-editor/src/clip.rs` |
+| Save Level As | the old file gets the changes too, only the new one | only the new one. The old level keeps its unsaved changes in the editor | `name_level` in `crates/tickora-editor/src/orders.rs` |
+| New Project | a bare folder, the starter from `tickora-new` | the starter, with the horror game or the empty room as its first level, as decided in step 13 | `crates/tickora-editor/src/making.rs` |
+| Choosing a folder | rfd, our own window | rfd: the system's own window | `choose_folder` in `crates/tickora-editor/src/app.rs` |
+| List of libraries in the About window | made while building, kept in a file and checked by a test | kept in a file; the test says how to renew it | `crates/tickora-editor/src/libraries.txt` and `tests/libraries.rs` |
+| Where a game runs when you press Play | inside the editor, always in its own process | inside, as the design recommends; the separate window is step 15 | `crates/tickora-editor/src/play.rs` |
+| How a game gets its editor | a feature `editor` with a third program, a dependency of every build, a second package | the feature, started with `cargo editor`, so building or testing the game never compiles egui | `[features]` and `[[bin]]` in `templates/starter/Cargo.toml`, `.cargo/config.toml` |
+| How Play hands over an unsaved level | a copy of the project's text in `work/editor/play/<number>` and `--project`, the text through `sim_at` | the copy: it also keeps the recording repeatable, is the backup, and serves step 15 | `Place` in `crates/tickora-app/src/game.rs` |
+| How many Plays are kept | all, 20, the last | 20, the oldest is deleted at the next Play | `MOST_KEPT` in `crates/tickora-editor/src/play.rs` |
+| Mouse when Play starts | taken at once, after a click | after a click, as the design says; the game already runs | `watch_the_mouse` in `crates/tickora-editor/src/play.rs` |
+| Key that stops Play | none, Shift+Esc | Shift+Esc, because Esc belongs to the game | `Act::Stop` in `crates/tickora-editor/src/acts.rs` and `takes` in `src/play.rs` |
+| A change to the level while playing | shown at once, at the next Play | at the next Play; showing it at once is written in the design as later work, and no step has it | `run_game` in `crates/tickora-editor/src/app.rs` |
+| A project that is not the game's own | refused with the reason, played with the game's own models | refused | `LinkedGame::plays` in `crates/tickora-editor/src/game.rs` |
+| Name of the option that makes the editor's program the game | `--play` as the design wrote, `--game` | `--game`, first word only: `--play TICKS` already belongs to `--picture` | `AS_THE_GAME` in `crates/tickora-editor/src/apart.rs` |
+| Button for the separate window | a second button beside Play, a list on the Play button as in Unreal | a second button, as the design says, with Alt+Shift+P | `Act::PlayApart` in `crates/tickora-editor/src/app.rs` |
+| How the editor stops the separate game | end it by force, close its input so it saves and ends, a network link | close its input; force after 3 seconds. The game also ends when the editor dies | `crates/tickora-app/src/leash.rs`, `ask_to_end` in `crates/tickora-editor/src/apart.rs` |
+| Closing the editor while the separate game runs | the game ends too, it goes on, ask first | it ends too and is saved, so nothing is left running | `Drop for Apart` in `crates/tickora-editor/src/apart.rs` |
+| How many games at once | one, one in the view and one in a window, any number | one | `what_to_play` in `crates/tickora-editor/src/app.rs` |
+| A tick that breaks, in a recording | keep the hashes from before it and the reason, and let the replay run that tick too; save one tick more; leave it | the first. The same words count as the same break; the line of code is shown but not compared, so moving code does not make a mismatch | `broke` in `Summary` of `crates/tickora-app/src/session.rs` |
+| A floor dropped on open ground | level with the ground when its top is at its origin, resting on its bottom as before, a mark in the mesh's file | level with the ground | `on_open_ground` in `crates/tickora-editor/src/placing.rs` |
+| Which floors the starter walks on | only at height 0, within 10 cm, at any height | within 10 cm, and a warning in words for every floor that is not walked on where it is seen | `A_STEP_CM` and `about_floors` in `templates/starter/src/level.rs` |
+| The starter's cellar in the editor | the game says which meshes its letters stand for, open the empty room first | the game says it, with a function given to `run_adding`; ceilings are left out so one can look in | `templates/starter/src/added.rs`, `Added` in `crates/tickora-level/src/parts.rs` |
+| A level too dark to edit | open it unlit when its game says so, always lit, unlit for every level | unlit when the game says so, with a line in the status bar; each level remembers lit or unlit | `too_dark_to_edit` in `templates/starter/src/added.rs` |
+| The camera when another level is opened | one for each level while the project is open, always at the start, also kept between openings | one for each level while the project is open | `change_level` in `crates/tickora-editor/src/view.rs` |
+| What `--headless` plays | a number of ticks without keys, keys from a file | `--ticks N` without keys; `--replay` already plays keys with no window | `play_unseen` in `crates/tickora-app/src/run.rs` |
+
+## Terminal panel of the editor
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Library for the terminal | egui_term, alacritty_terminal with our own drawing, vt100 with portable-pty | alacritty_terminal 0.26, which has the screen and the Windows and Linux shells. egui_term is on egui 0.31 (its main branch on 0.35), has no tabs, no Alt keys for letters and no job for the children; its key table was the start of ours | `crates/tickora-editor/src/terminal/` |
+| The console of Windows 10 | the one in Windows, Microsoft's newer one built into the editor | the newer one (`conpty.dll` and `OpenConsole.exe`, 1.2 MB, MIT), as VS Code and Zed do: the one in Windows 10 does not tell a program's wish for the mouse to the terminal. The editor writes both beside its program; where it may not, Windows' own is used | `crates/tickora-editor/src/terminal/console.rs`, `assets/conpty` |
+| The library lost a wake-up on Windows | use Windows' slow console, keep our own copy with one change, write our own reader | our own copy in `third_party`, one change of three lines: long output stopped in 7 of 8 runs without it and in none of 16 with it, and 200000 lines take about 0.1 s where Windows' console took 5 to 9 s. Not yet told to Alacritty | delete `third_party/alacritty_terminal` and `[patch.crates-io]` in `Cargo.toml` |
+| Ending the children of a shell on Windows | a job object, killing the list of processes | a job object for each terminal, through `win32job`. Windows ends everything in it when the tab closes and also when the editor crashes. A program started from the terminal ends with it too, even one with its own window | `src/terminal/family.rs` |
+| Right click in the terminal | a menu, or copy and paste at once as VS Code does on Windows | a menu: nothing is pasted by accident | `use_mouse` and `menu` in `src/terminal/tab.rs` |
+| Ctrl+C with text selected | copies on Windows, always stops the program | copies on Windows and stops the program when nothing is selected, as VS Code and Windows Terminal do | `Event::Copy` in `src/terminal/keys.rs` |
+| Shift+Enter | the same as Enter, a new line | sends Ctrl+J, a new line in Claude Code and the same as Enter in bash | `Key::Enter` in `src/terminal/keys.rs` |
+| Blinking cursor | blinks, stands still | stands still, so an idle editor is not drawn again | `cursor` in `src/terminal/drawing.rs` |
+| Panel hidden or closed | its shells end, its shells go on | they go on, as in VS Code | `end` in `src/terminal/mod.rs` |
+| Name of a tab | the shell, the title that the program gives | the title when it says more than a path or the name of the shell, such as Claude Code's; a double click gives a name of your own | `name` in `src/terminal/tab.rs` |
+| Closing a WSL terminal | always ask, never ask | always ask, because Windows cannot see the programs inside | `shows_its_programs` in `src/terminal/shells.rs` |
+| Leaving the editor while a program runs in the terminal | ask, leave at once | ask | `leave` in `src/app.rs` |
+| Font of the terminal | JetBrains Mono, Cascadia Mono, egui's Hack | JetBrains Mono without ligatures, 420 KB for two weights. Lines and blocks are drawn by our code, so they always join | `TERMINAL_FONT` in `src/look.rs`, `src/terminal/boxes.rs` |
+| Letters that no built-in font has | boxes, the fonts of the system | the fonts of the system, through eframe's `system_fonts`, in the whole editor | `system_fonts` in `Cargo.toml` |
+| Room after joining the 3D view's branch | keep 82 and 58 of 100, or give Details more | the right column from 80, the terminal from 57 and the lower row from 77 of 100: at 82 the lists in Details were cut in small windows, and the terminal keeps 80 columns | the three `_FROM` numbers in `src/layout.rs` |
+| Tests of the 3D view in small windows | make the usual layout wide enough for them, give them a layout of their own | one of their own with a wide 3D view, `tests/shared/roomy.rs` | `LayoutFile::none()` in those tests |
+| Vim from Git Bash misses some resizes until the next key, on Windows' own console too | resize twice, leave it | left as it is; the live test sends Escape after its resizes | that line in `tests/terminal.rs` |
+
+## The editor joined with its terminal
+
+All open for Felipe.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Open: opening another project while the terminal is open | its shells end and one starts in the new project, they go on in the old folder | they end, and the editor asks first while a program runs: nothing of the old project stays behind unseen | the call of `end_with_the_project` in `crates/tickora-editor/src/app.rs` |
+| Open: a question while a game plays in the view | the game is held and a click lets it go on, it goes on behind the question | held, as when the window loses the focus: nobody is caught by the creature while naming a level. A game in its own window is not held | `is_behind_a_question` in `crates/tickora-editor/src/play.rs` |
+| Open: Undo after hiding an object | hiding is not a step and the words say so, hiding is a step that Undo takes back | not a step: Undo changes the level, and hiding does not. The menu and the eye say what brings it back | the words are in `src/acts.rs` and `show_eye` in `src/outliner.rs` |
+| Open: hidden objects after another level and back | still hidden, shown again | still hidden, as each level keeps its camera and its light; forgotten when the project closes | `hidden` in `crates/tickora-editor/src/open.rs` |
+| Open: Lit, Grid and Icons while a game fills the view | grey with the reason, working unseen until the game stops | grey | `GAME_FILLS_THE_VIEW` in `crates/tickora-editor/src/orders.rs` |
+| Open: Play with the 3D view closed | the view opens, the game runs unseen | the view opens | `play_from` in `crates/tickora-editor/src/app.rs` |
+| Open: the status bar while a game plays | the last edit and then the game, only the game | both | `message` in `crates/tickora-editor/src/app.rs` |
 
 ## Physics after steps 7 to 17
 

@@ -194,8 +194,9 @@ pub fn next_steps(name: &str, folder: &Path) -> String {
         "{} is in {folder}\n\n  \
          cd \"{folder}\"\n  \
          cargo run --release                    play it\n  \
-         cargo test --release                   check its rules and play its scenarios\n\n\
-         Change assets/layout.txt and src/tuning.rs first. README.md and AGENTS.md say what \
+         cargo test --release                   check its rules and play its scenarios\n  \
+         cargo editor                           change its levels and play them\n\n\
+         Change levels/cellar.level.json and src/tuning.rs first. README.md and AGENTS.md say what \
          comes next.",
         title(name),
         folder = shown(folder),

@@ -195,6 +195,34 @@ fn half_saved(file: &AssetPath, error: &std::io::Error, written: &[AssetPath]) -
     format!("{failed}; already saved: {}", written.join(", "))
 }
 
+pub fn level_file(name: &str) -> String {
+    format!("{LEVEL_FOLDER}{name}{LEVEL_ENDING}")
+}
+
+pub fn level_name(file: &AssetPath) -> Option<&str> {
+    file.as_str()
+        .strip_prefix(LEVEL_FOLDER)?
+        .strip_suffix(LEVEL_ENDING)
+}
+
+fn level_files(root: &Path, warnings: &mut Vec<Warning>) -> Result<Vec<AssetPath>, String> {
+    let shown = LEVEL_FOLDER.trim_end_matches('/');
+    let folder = place(root, &plain(shown))?;
+    let mut files = Vec::new();
+    find_levels(&folder, shown, &mut files, warnings)?;
+    files.sort();
+    Ok(files)
+}
+
+pub fn level_names(root: &Path) -> Result<Vec<String>, String> {
+    let files = level_files(root, &mut Vec::new())?;
+    Ok(files
+        .iter()
+        .filter_map(level_name)
+        .map(str::to_string)
+        .collect())
+}
+
 impl ProjectFolder {
     pub fn open(root: &Path, kinds: Kinds) -> Result<(ProjectFolder, Project), String> {
         let file = plain(PROJECT_FILE);
@@ -226,7 +254,7 @@ impl ProjectFolder {
         let mut folder = ProjectFolder::around(root, ProjectFile::new(name), true);
         let mut project = folder.read_levels(kinds)?;
         if project.levels().len() == 0 {
-            let file = plain(&format!("{LEVEL_FOLDER}{FIRST_LEVEL}{LEVEL_ENDING}"));
+            let file = plain(&level_file(FIRST_LEVEL));
             project = Project::new(
                 project.kinds().clone(),
                 [(file, Level::new(FIRST_LEVEL_NAME))],
@@ -248,11 +276,7 @@ impl ProjectFolder {
     }
 
     fn read_levels(&mut self, kinds: Kinds) -> Result<Project, String> {
-        let shown = LEVEL_FOLDER.trim_end_matches('/');
-        let folder = place(&self.root, &plain(shown))?;
-        let mut files = Vec::new();
-        find_levels(&folder, shown, &mut files, &mut self.warnings)?;
-        files.sort();
+        let files = level_files(&self.root, &mut self.warnings)?;
         let mut faults = Vec::new();
         for file in files {
             let read = contents(&place(&self.root, &file)?, &file)?
@@ -328,9 +352,22 @@ impl ProjectFolder {
                 "nothing is saved: {file} was deleted or moved, and saving does not delete files"
             ));
         }
+        self.write_levels(project, |_| true)
+    }
+
+    pub fn save_level(&mut self, project: &Project, file: &AssetPath) -> Result<(), String> {
+        self.write_levels(project, |other| other == file)
+            .map(|_| ())
+    }
+
+    fn write_levels(
+        &mut self,
+        project: &Project,
+        is_wanted: impl Fn(&AssetPath) -> bool,
+    ) -> Result<Vec<AssetPath>, String> {
         let mut pending = Vec::new();
         for (file, level) in project.levels() {
-            if self.differs(file, level) {
+            if is_wanted(file) && self.differs(file, level) {
                 pending.push(self.pending(file.clone(), level.write(), Some(level))?);
             }
         }
@@ -355,6 +392,19 @@ impl ProjectFolder {
             written.push(file);
         }
         Ok(written)
+    }
+
+    pub fn write_copy(&self, project: &Project, root: &Path) -> Result<(), String> {
+        let about = (plain(PROJECT_FILE), self.about.write());
+        let levels = project
+            .levels()
+            .map(|(file, level)| (file.clone(), level.write()));
+        for (file, text) in std::iter::once(about).chain(levels) {
+            let path = place(root, &file)?;
+            write_whole(&path, text.as_bytes())
+                .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
+        }
+        Ok(())
     }
 
     fn pending<'a>(

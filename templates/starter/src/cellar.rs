@@ -1,3 +1,6 @@
+use std::sync::Arc;
+
+use tickora_app::Place;
 use tickora_audio::component::{self as audio, Listener};
 use tickora_audio::{Block, Mixer, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
@@ -16,7 +19,8 @@ use tickora_play::{
 use tickora_render::Scene3;
 
 use crate::command::Command;
-use crate::layout::{self, BULB, CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR, START};
+use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
+use crate::level::{self, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
 use crate::{look, sounds, tuning};
 
@@ -45,17 +49,19 @@ impl Action {
 }
 
 pub struct Cellar {
+    plan: Arc<Plan>,
     grid: Grid,
     world: World,
     player: Entity,
-    creature: Entity,
-    door: Entity,
+    creature: Option<Entity>,
+    door: Option<Entity>,
     sound_rng: Rng,
     takes: TakeHistory,
 }
 
 impl Cellar {
-    pub fn new(grid: Grid, sound_rng: Rng) -> Cellar {
+    pub fn new(plan: Arc<Plan>, sound_rng: Rng) -> Cellar {
+        let grid = plan.grid.clone();
         let mut world = World::new();
         world.register::<Player>();
         world.register::<Lamp>();
@@ -67,16 +73,19 @@ impl Cellar {
         world.register::<Stalker>();
         noise::register(&mut world);
         audio::register(&mut world);
+        let player = world.spawn();
+        put(&mut world, player, plan.start);
         let mut place = |mark: &str| {
+            let tile = grid.marked(mark).into_iter().next()?;
             let entity = world.spawn();
-            put(&mut world, entity, grid.centre(grid.marked(mark)[0]));
-            entity
+            put(&mut world, entity, grid.centre(tile));
+            Some((entity, tile))
         };
-        let [player, creature, door] = [START, CREATURE, DOOR].map(&mut place);
+        let [creature, door] = [CREATURE, DOOR].map(&mut place);
         let seconds = |count: u32| count * tuning::TICKS_PER_SECOND;
         put(&mut world, player, Player::default());
         let mut facing = Mover::default();
-        facing.turn(&tuning::WALKER, tuning::START_YAW, 0);
+        facing.turn(&tuning::WALKER, plan.facing, 0);
         put(&mut world, player, facing);
         put(&mut world, player, Lamp { on: true });
         put(
@@ -88,30 +97,46 @@ impl Cellar {
             ),
         );
         put(&mut world, player, Listener::default());
-        put(&mut world, creature, Stalker::at(grid.marked(CREATURE)[0]));
-        put(&mut world, creature, Gait::default());
-        let range = Fx::from_int(tuning::CREATURE_HEARS_CM);
-        put(&mut world, creature, Hearing { range });
-        put(&mut world, door, Door::default());
+        if let Some((creature, tile)) = creature {
+            put(&mut world, creature, Stalker::at(tile));
+            put(&mut world, creature, Gait::default());
+            let range = Fx::from_int(tuning::CREATURE_HEARS_CM);
+            put(&mut world, creature, Hearing { range });
+        }
+        if let Some((door, _)) = door {
+            put(&mut world, door, Door::default());
+        }
         for tile in grid.marked(FLASK) {
             let flask = world.spawn();
             put(&mut world, flask, grid.centre(tile));
             put(&mut world, flask, Flask);
         }
         let mut cellar = Cellar {
+            plan,
             grid,
             world,
             player,
-            creature,
-            door,
+            creature: creature.map(|(creature, _)| creature),
+            door: door.map(|(door, _)| door),
             sound_rng,
             takes: TakeHistory::new(),
         };
         let room = cellar.world.spawn();
         cellar.play_forever("cellar", room);
-        cellar.play_forever("creature_breath", creature);
+        if let Some(creature) = cellar.creature {
+            cellar.play_forever("creature_breath", creature);
+        }
         cellar.move_the_ears();
         cellar
+    }
+
+    pub fn at(seed: u64, place: Place) -> Result<Cellar, String> {
+        let plan = Arc::new(level::open(place)?);
+        Ok(Cellar::new(plan, audio::audio_rng(seed)))
+    }
+
+    pub fn plan(&self) -> &Plan {
+        &self.plan
     }
 
     pub fn grid(&self) -> &Grid {
@@ -122,12 +147,12 @@ impl Cellar {
         self.get(self.player)
     }
 
-    pub fn creature<T: Component>(&self) -> &T {
-        self.get(self.creature)
+    pub fn creature<T: Component>(&self) -> Option<&T> {
+        self.creature.map(|creature| self.get(creature))
     }
 
-    pub fn door<T: Component>(&self) -> &T {
-        self.get(self.door)
+    pub fn door<T: Component>(&self) -> Option<&T> {
+        self.door.map(|door| self.get(door))
     }
 
     pub fn flasks(&self) -> Vec<(Entity, Location)> {
@@ -152,25 +177,27 @@ impl Cellar {
             .into_iter()
             .map(|(flask, at)| Spot::item(Action::TakeFlask(flask), at, tuning::FLASK_REACH_CM));
         let tile = |mark: &str, action: Action, reach: i32| {
-            Spot::tile(action, &self.grid, self.grid.marked(mark)[0], reach)
+            let tile = self.grid.marked(mark).into_iter().next()?;
+            Some(Spot::tile(action, &self.grid, tile, reach))
         };
-        let door = match (self.door::<Door>().open, self.doorway_is_clear()) {
-            (false, _) => Action::OpenDoor,
-            (true, true) => Action::ShutDoor,
-            (true, false) => Action::DoorBlocked,
-        };
-        let fixed = [
-            tile(EXIT, Action::ClimbOut, tuning::EXIT_REACH_CM),
-            tile(DOOR, door, tuning::DOOR_REACH_CM),
-        ];
-        choose(*self.player(), flasks.chain(fixed))
+        let door = self.door::<Door>().and_then(|door| {
+            let action = match (door.open, self.doorway_is_clear()) {
+                (false, _) => Action::OpenDoor,
+                (true, true) => Action::ShutDoor,
+                (true, false) => Action::DoorBlocked,
+            };
+            tile(DOOR, action, tuning::DOOR_REACH_CM)
+        });
+        let exit = tile(EXIT, Action::ClimbOut, tuning::EXIT_REACH_CM);
+        choose(*self.player(), flasks.chain(exit).chain(door))
     }
 
     fn doorway_is_clear(&self) -> bool {
         let mut shut = self.grid.clone();
         set_door(&mut shut, false);
-        [self.player::<Location>(), self.creature()]
+        self.creature::<Location>()
             .into_iter()
+            .chain([self.player()])
             .all(|at| is_free(&shut, tuning::WALKER.half_width_cm, at.x, at.y))
     }
 
@@ -208,7 +235,7 @@ impl Cellar {
 
     fn apply(&mut self, command: Command) {
         if command == Command::Restart {
-            *self = Cellar::new(layout::layout(), self.sound_rng.clone());
+            *self = Cellar::new(self.plan.clone(), self.sound_rng.clone());
             return;
         }
         if self.outcome() != Outcome::Playing {
@@ -247,9 +274,12 @@ impl Cellar {
     }
 
     fn swing_door(&mut self, open: bool, sound: &str) {
+        let Some(door) = self.door else {
+            return;
+        };
         set_door(&mut self.grid, open);
-        self.edit::<Door>(self.door).open = open;
-        self.play(sound, *self.door());
+        self.edit::<Door>(door).open = open;
+        self.play(sound, *self.get(door));
         self.make_noise(tuning::DOOR_LOUDNESS);
     }
 
@@ -274,19 +304,24 @@ impl Cellar {
 
     fn hunt(&mut self, tick: u64, rng: &mut Rng) {
         noise::hear(&mut self.world, tick);
+        let Some(creature) = self.creature else {
+            return;
+        };
         let at: Location = *self.player();
-        let under_a_bulb = light::is_lit(&self.grid, BULB, tuning::BULB_REACH_CM, &at);
+        let mut lamps = self.plan.lamps.iter();
+        let under_a_lamp =
+            lamps.any(|lamp| light::reaches(&self.grid, lamp, tuning::BULB_REACH_CM, &at));
         let senses = Senses {
             quarry: Quarry {
                 at,
-                lit: self.lamp_shines() || under_a_bulb,
+                lit: self.lamp_shines() || under_a_lamp,
             },
-            heard: Heard::this_tick(&self.world, self.creature, tick, self.player),
+            heard: Heard::this_tick(&self.world, creature, tick, self.player),
             shunned_light: None,
             drone: None,
         };
-        let mut stalker: Stalker = *self.creature();
-        let from = *self.creature();
+        let mut stalker: Stalker = *self.get(creature);
+        let from = *self.get(creature);
         let report = stalker.step(&tuning::CREATURE, &self.grid, from, senses, rng);
         let here = self.grid.tile_at(report.to.x, report.to.y);
         let wanted = match (
@@ -298,12 +333,12 @@ impl Cellar {
             (0, ..=-1) => 27_000,
             _ => 0,
         };
-        let gait = self.edit::<Gait>(self.creature);
+        let gait = self.edit::<Gait>(creature);
         let left = (wanted - gait.yaw + 18_000).rem_euclid(36_000) - 18_000;
         gait.yaw = (gait.yaw + left.clamp(-TURN_PER_TICK, TURN_PER_TICK)).rem_euclid(36_000);
         gait.steps = gait.steps.wrapping_add(report.footfall.into());
-        *self.edit(self.creature) = stalker;
-        *self.edit(self.creature) = report.to;
+        *self.edit(creature) = stalker;
+        *self.edit(creature) = report.to;
         if report.alerted {
             self.play("creature_alert", report.to);
         }
@@ -342,12 +377,14 @@ impl Sim for Cellar {
             let player = self.edit::<Player>(self.player);
             player.ended_ticks = player.ended_ticks.saturating_add(1);
         }
-        let door = self.edit::<Door>(self.door);
-        door.swing = if door.open {
-            (door.swing + 1).min(tuning::DOOR_SWING_TICKS)
-        } else {
-            door.swing.saturating_sub(1)
-        };
+        if let Some(door) = self.door {
+            let door = self.edit::<Door>(door);
+            door.swing = if door.open {
+                (door.swing + 1).min(tuning::DOOR_SWING_TICKS)
+            } else {
+                door.swing.saturating_sub(1)
+            };
+        }
         self.move_the_ears();
     }
 
@@ -363,7 +400,7 @@ impl Sim for Cellar {
 
 impl Playable for Cellar {
     fn start(seed: u64) -> Cellar {
-        Cellar::new(layout::layout(), audio::audio_rng(seed))
+        Cellar::at(seed, Place::default()).unwrap_or_else(|error| panic!("{error}"))
     }
 
     fn world(&self) -> &World {
