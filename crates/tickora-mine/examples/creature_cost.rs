@@ -2,6 +2,7 @@ use std::time::Instant;
 
 use tickora_mine::component::Generator;
 use tickora_mine::{Dream, Mine, Start, Tile, creature, look};
+use tickora_play::hunter::Act;
 use tickora_render::{AdapterChoice, Display, OffscreenSurface, Renderer, Scene3, ViewMode};
 
 const USAGE: &str = "creature_cost [hide|dream] [FRAMES [WIDTH HEIGHT]]\n\
@@ -31,12 +32,27 @@ fn compare_the_dream(
             .dreaming(|dream| dream.standing_at(tile, yaw, 0));
         look::scene3(&asleep, 40, look::eye(&asleep))
     };
+    let with_her = |tile: Tile, hers: Tile, yaw: i32| {
+        let awake = Mine::starting(1, Start::Dream)
+            .dreaming(Dream::already_in_the_stable)
+            .dreaming(|dream| dream.standing_at(tile, yaw, 0))
+            .dreaming(|dream| dream.with_the_mare_at(hers, tile, Act::Prowl));
+        look::scene3(&awake, 40, look::eye(&awake))
+    };
     let views = [
         ("mine gallery", gallery.clone()),
         ("dream cage", view(Tile::new(70, 12), 0)),
         ("dream stable", view(Tile::new(60, 12), 0)),
         ("dream ledge", view(Tile::new(38, 12), 0)),
         ("dream gate", view(Tile::new(5, 11), 2_000)),
+        (
+            "stable, mare",
+            with_her(Tile::new(60, 12), Tile::new(57, 12), 0),
+        ),
+        (
+            "ledge, mare",
+            with_her(Tile::new(38, 12), Tile::new(36, 12), 0),
+        ),
     ];
     let mut times = views.each_ref().map(|_| Vec::new());
     for frame in 0..WARMING_FRAMES + frames {
@@ -55,9 +71,14 @@ fn compare_the_dream(
             }
         }
     }
-    for ((name, _), times) in views.iter().zip(&mut times) {
+    for ((name, scene), times) in views.iter().zip(&mut times) {
         let (median, p99) = sorted(times);
-        println!("{name:<13} median_ms {median:7.3}  p99_ms {p99:7.3}");
+        let triangles: usize = scene
+            .instances
+            .iter()
+            .map(|instance| instance.mesh.triangle_count())
+            .sum();
+        println!("{name:<13} {triangles:6} triangles  median_ms {median:7.3}  p99_ms {p99:7.3}");
     }
     Ok(())
 }

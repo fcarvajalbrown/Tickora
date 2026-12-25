@@ -324,7 +324,7 @@ impl Dreamer {
         self.go(beside)
     }
 
-    fn watch(&mut self, tile: Tile) -> Vec<Command> {
+    pub fn watch(&mut self, tile: Tile) -> Vec<Command> {
         let mut commands = self.hold(false);
         let dream = self.dream();
         let at = dream.location(dream.player());

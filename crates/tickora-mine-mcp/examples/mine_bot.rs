@@ -430,7 +430,7 @@ fn dream_until(bot: &mut Dreamer, done: impl Fn(&Dream) -> bool) {
 }
 
 fn write_dream() {
-    let seed = 1;
+    let seed = 3;
     let mut bot = Dreamer::in_the(Mine::starting(seed, Start::Dream), seed, Way::Drop);
     while bot.dream().is_arriving() {
         bot.act(Vec::new());
@@ -466,6 +466,11 @@ fn write_dream() {
     let comes = bot.tick();
     dream_until(&mut bot, Dream::beast_fell);
     let drops = bot.tick();
+    let hers = bot.dream().mare_tile().expect("she is there");
+    while bot.tick() < drops + 45 {
+        let commands = bot.watch(hers);
+        bot.act(commands);
+    }
     dream_until(&mut bot, |dream| dream.gate().wound >= 700);
     let cranks = bot.tick();
     while bot.dream().outcome() == Outcome::Playing {
@@ -497,7 +502,7 @@ fn write_dream() {
             frame(comes, "dream-mare"),
             field(drops, mare, "mare.stage", json!("fallen")),
             heard(drops - 2, drops + 1, sounds::MARE_FALLS, 1),
-            frame(drops + 12, "dream-mare-falls"),
+            frame(drops + 24, "dream-mare-falls"),
             field(cranks, gate, "gate.wound", json!(700)),
             frame(cranks, "dream-gate"),
             field(out, player, "player.outcome", json!("escaped")),

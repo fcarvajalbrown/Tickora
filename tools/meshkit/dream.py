@@ -220,7 +220,7 @@ def cliff(p):
             near = abs(y) <= half + 1.2 and foot - 1.3 <= z <= head + 1.3
             depth = 0.0 if beside else rng.uniform(-0.25, 0.05) if near else rng.uniform(-0.9, 0.1)
             edge = i in (0, len(across) - 1) or j in (0, len(heights) - 1)
-            shift = 0.0 if beside or edge else 0.3
+            shift = 0.0 if beside or edge else 0.3 if near or abs(y) <= half + 1.2 else 0.95
             line.append((depth, y + rng.uniform(-shift, shift), z + rng.uniform(-shift, shift)))
         grid.append(line)
     mesh = mk.Mesh()
@@ -229,7 +229,8 @@ def cliff(p):
         for j in range(len(heights) - 1):
             if (i, j) != hole:
                 a, b, c, d = grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]
-                material = "coal" if j == hole[1] + 1 else "slate" if (i * 3 + j) % 5 == 0 else "rock"
+                seam = j - hole[1] - (i > hole[0])
+                material = {1: "coal", -2: "slate"}.get(seam, "rock")
                 by_material.setdefault(material, []).extend([(a, b, c), (a, c, d)])
     for material, triangles in by_material.items():
         mesh.add(material, facing(triangles, (1, 0, 0)))
