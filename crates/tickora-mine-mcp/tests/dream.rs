@@ -109,9 +109,12 @@ fn the_dream_begins_a_while_after_the_win_and_not_before() {
         .expect("some seed is winnable");
     let begins = bot.player().ended + DREAM_AFTER_TICKS;
     assert_eq!(bot.mine().story(), Outcome::Playing);
-    bot.wait(begins - 1);
+    while bot.tick() < begins - 1 {
+        bot.runner.step(&bot.log);
+    }
     assert!(bot.mine().dream().is_none());
-    bot.wait(begins + 1);
+    bot.runner.step(&bot.log);
+    bot.runner.step(&bot.log);
     assert!(bot.mine().dream().is_some());
     assert_eq!(bot.mine().outcome(), Outcome::Escaped);
     assert_eq!(bot.mine().story(), Outcome::Playing);

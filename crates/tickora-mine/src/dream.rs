@@ -239,6 +239,14 @@ impl Dream {
         self.player
     }
 
+    pub fn sleep_entity(&self) -> Entity {
+        self.sleep
+    }
+
+    pub fn gate_entity(&self) -> Entity {
+        self.gate
+    }
+
     pub fn outcome(&self) -> Outcome {
         self.get::<Player>(self.player).outcome
     }

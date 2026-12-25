@@ -64,6 +64,7 @@ pub fn plans() -> Vec<Plan> {
 pub struct Dreamer {
     pub runner: Runner<Mine>,
     pub log: InputLog<Command>,
+    pub seed: u64,
     way: Way,
     plan: Plan,
     fleeing: Option<usize>,
@@ -82,6 +83,7 @@ impl Dreamer {
         Dreamer {
             runner: Runner::new(mine, seed),
             log: InputLog::new(),
+            seed,
             way,
             plan: plans()[0],
             fleeing: None,
@@ -116,6 +118,10 @@ impl Dreamer {
 
     pub fn step(&mut self) {
         let commands = self.decide();
+        self.act(commands);
+    }
+
+    pub fn act(&mut self, commands: Vec<Command>) {
         for command in commands {
             self.log.push(self.runner.tick(), command);
         }
@@ -257,7 +263,7 @@ impl Dreamer {
             .map(|(_, _, pillar)| *pillar)
     }
 
-    fn ring(&mut self, index: usize) -> Vec<Command> {
+    pub fn ring(&mut self, index: usize) -> Vec<Command> {
         let stand = self.dream().place().pillars[index].stand;
         if self.dream().player_tile() == stand
             && self.dream().line() == Some(tickora_mine::dream::words::Line::RingTheBell)
@@ -279,7 +285,7 @@ impl Dreamer {
         commands
     }
 
-    fn go(&mut self, to: Tile) -> Vec<Command> {
+    pub fn go(&mut self, to: Tile) -> Vec<Command> {
         let mut commands = self.hold(false);
         let from = self.dream().player_tile();
         if self.dream().grid().path(from, to).is_none() {

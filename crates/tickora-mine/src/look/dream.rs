@@ -583,7 +583,7 @@ impl Set<'_> {
         let place = [at.x.to_f64(), at.y.to_f64()];
         self.stand(
             &pieces.winch_board,
-            [FAR_CLIFF_CM + 9.0, place[1] + 122.0, GATE_CM],
+            [FAR_CLIFF_CM + 3.0, place[1] + 122.0, GATE_CM],
             180.0,
         );
         for mut part in assets()
