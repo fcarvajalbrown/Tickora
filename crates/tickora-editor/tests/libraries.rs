@@ -13,7 +13,7 @@ const TARGETS: [&str; 2] = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"
 fn found() -> String {
     let mut lines: BTreeSet<String> = NOT_CRATES.map(str::to_string).into();
     for target in TARGETS {
-        let words = "tree --locked -p tickora-editor -e normal --prefix none --format {p}|{l}";
+        let words = "tree --color never --locked -p tickora-editor -e normal --prefix none --format {p}|{l}";
         let output = Command::new(env!("CARGO"))
             .args(words.split(' ').chain(["--target", target]))
             .current_dir(env!("CARGO_MANIFEST_DIR"))
