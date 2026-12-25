@@ -403,6 +403,9 @@ fn text_is_typed_selected_copied_and_pasted() {
         &mut editor,
         [Event::Paste("echo from the lamp\n".to_string())],
     );
+    if cfg!(unix) {
+        give(&mut editor, key(Key::Enter, Modifiers::NONE));
+    }
     shows(&mut editor, "the pasted echo", |screen| {
         has_line(screen, "from the lamp")
     });

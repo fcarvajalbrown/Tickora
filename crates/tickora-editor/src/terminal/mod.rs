@@ -51,7 +51,7 @@ pub struct Terminals {
     wanted: Option<Option<Shell>>,
     closing: Option<u64>,
     renaming: Option<(u64, String)>,
-    in_sight: Option<(u64, usize)>,
+    in_sight: Option<(u64, usize, Vec<String>)>,
     text_size: Option<f32>,
     size: Size,
 }
@@ -349,7 +349,11 @@ impl Terminals {
     fn strip(&mut self, ui: &mut Ui) {
         let look = look::of(ui.ctx());
         let mut picked = None;
-        let in_sight = self.current().map(|tab| (tab.number(), self.tabs.len()));
+        let up_to_current = self.tabs.iter().take(self.current + 1);
+        let names = up_to_current.map(Tab::name).collect();
+        let in_sight = self
+            .current()
+            .map(|tab| (tab.number(), self.tabs.len(), names));
         let moves = self.in_sight != in_sight;
         self.in_sight = in_sight;
         let bar = Frame::new()

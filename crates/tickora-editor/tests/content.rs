@@ -433,11 +433,8 @@ fn folders_open_and_a_search_finds_files_below() {
     assert_eq!(desk.editor.app().browser().folder(), "assets/meshes");
     let field = desk.find("19 files").left_top();
     assert!(field.x > 0.0);
-    let hints = desk.editor.texts().into_iter();
-    let search = hints
-        .filter(|shown| shown.text == "Search")
-        .next_back()
-        .unwrap();
+    let mut hints = desk.editor.texts().into_iter();
+    let search = hints.rfind(|shown| shown.text == "Search").unwrap();
     desk.click(search.place.center());
     desk.editor.frame(vec![Event::Text("wall".to_string())]);
     desk.idle(3);
