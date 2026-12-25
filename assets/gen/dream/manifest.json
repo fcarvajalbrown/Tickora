@@ -198,6 +198,20 @@
    "piece": "dream_pillar_c",
    "triangles": 162
   },
+  "dream_rail_far": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_rail_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate",
+    "steel"
+   ],
+   "name": "dream_rail_far",
+   "piece": "dream_rail_far",
+   "triangles": 14
+  },
   "dream_sea": {
    "collision": "none",
    "files": [
@@ -209,7 +223,7 @@
    ],
    "name": "dream_sea",
    "piece": "dream_sea",
-   "triangles": 280
+   "triangles": 352
   },
   "dream_span_a": {
    "collision": "none",
@@ -259,6 +273,22 @@
    "piece": "dream_stall_a",
    "triangles": 352
   },
+  "dream_stall_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stall_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "dream_stall_a_far",
+   "piece": "dream_stall_a_far",
+   "triangles": 104
+  },
   "dream_stall_b": {
    "collision": "none",
    "files": [
@@ -277,6 +307,22 @@
    "piece": "dream_stall_b",
    "triangles": 352
   },
+  "dream_stall_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stall_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "dream_stall_b_far",
+   "piece": "dream_stall_b_far",
+   "triangles": 104
+  },
   "dream_stump": {
    "collision": "none",
    "files": [
@@ -291,6 +337,19 @@
    "name": "dream_stump",
    "piece": "dream_stump",
    "triangles": 93
+  },
+  "dream_track_bed": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_track_bed.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel"
+   ],
+   "name": "dream_track_bed",
+   "piece": "dream_track_bed",
+   "triangles": 30
   },
   "dream_trestle": {
    "collision": "none",
@@ -362,6 +421,9 @@
   "dream_pillar_c": [
    "dream_pillar_c"
   ],
+  "dream_rail_far": [
+   "dream_rail_far"
+  ],
   "dream_sea": [
    "dream_sea"
   ],
@@ -374,11 +436,20 @@
   "dream_stall_a": [
    "dream_stall_a"
   ],
+  "dream_stall_a_far": [
+   "dream_stall_a_far"
+  ],
   "dream_stall_b": [
    "dream_stall_b"
   ],
+  "dream_stall_b_far": [
+   "dream_stall_b_far"
+  ],
   "dream_stump": [
    "dream_stump"
+  ],
+  "dream_track_bed": [
+   "dream_track_bed"
   ],
   "dream_trestle": [
    "dream_trestle"

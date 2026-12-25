@@ -4,8 +4,7 @@ use tickora_render::scene3::MAX_LIGHTS;
 use tickora_render::{Image, Layer, MeshInstance, PointLight, Rotator, Scene3, SkinnedMesh};
 
 use super::{
-    Joint, TICKS_A_SECOND, beam_on, material, mix, put_relief, smooth, sub, towards, turn,
-    unit,
+    Joint, TICKS_A_SECOND, beam_on, material, mix, put_relief, smooth, sub, towards, turn, unit,
 };
 use crate::component::{Outcome, Player};
 use crate::dream::Dream;
@@ -17,6 +16,7 @@ use crate::shared;
 pub const MESH_NAME: &str = "mare_body";
 pub const SCALE: f64 = 1.25;
 const STANDS_BACK_CM: f64 = 45.0;
+const STRIKES_BACK_CM: f64 = 95.0;
 const TURNS_DEGREES: f64 = 5.0;
 const SNAPS_DEGREES: f64 = 20.0;
 const JUMP_CM: f64 = 60.0;
@@ -30,6 +30,8 @@ const RIM_COLOUR: [f32; 3] = [0.56, 0.68, 0.86];
 const RIM_INTENSITY: f32 = 2.4;
 const RIM_RADIUS_CM: f64 = 520.0;
 const RIM_FROM_CM: f64 = 420.0;
+const FAR_FROM_CM: f64 = 900.0;
+const FAR_SHINE: f64 = 4.5;
 const CLIPS: [&str; 6] = ["stand", "listen", "walk", "hunt", "strike", "fall"];
 const STAND: usize = 0;
 const LISTEN: usize = 1;
@@ -52,7 +54,7 @@ pub struct Body {
 
 impl Body {
     pub fn of(dream: &Dream, tick: u64, eye: [f64; 3]) -> Option<Body> {
-        let mare = dream.mare()?;
+        let mare = dream.mare().filter(|mare| mare.stage != Stage::Asleep)?;
         let at = dream.mare_location()?;
         let mut at = [at.x.to_f64(), at.y.to_f64(), at.z.to_f64()];
         let player: &Player = dream.get(dream.player());
@@ -84,7 +86,7 @@ impl Body {
             at[2] -= FALL_CM_PER_TICK / 2.0 * since * since;
             pitch = -(since * PITCHES_A_TICK).min(60.0);
         } else {
-            let stands = mare.stage == Stage::Asleep || mare.rears > 0 || mare.hunter.timer > 0;
+            let stands = mare.rears > 0 || mare.hunter.timer > 0;
             let listens = (mare.listens() || mare.rears > 0) && !under_a_roof;
             let clip = match (stands || caught, listens, mare.hunts()) {
                 (true, true, _) => LISTEN,
@@ -217,7 +219,8 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     parts.dress(scene);
     let mut root = Joint::ground([body.at[0], body.at[1]], body.heading);
     root.origin[2] = body.at[2];
-    let root = root.child([-STANDS_BACK_CM, 0.0, 0.0]);
+    let back = STANDS_BACK_CM + STRIKES_BACK_CM * body.weights[STRIKE] * body.strike;
+    let root = root.child([-back, 0.0, 0.0]);
     let skin = parts.skin.posed(&body.layers());
     let mut instance = MeshInstance::new(Arc::new(skin), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
@@ -225,13 +228,21 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     scene.instances.push(instance);
     let chest = [body.at[0], body.at[1], body.at[2] + 150.0];
     let (shine, distance) = beam_on(scene, chest);
-    let strength = shine * smooth((distance - RIM_FROM_CM) / 350.0);
+    let lit = shine * smooth((distance - RIM_FROM_CM) / 350.0);
+    let away = sub(chest, scene.camera.location);
+    let far = away[0].hypot(away[1]);
+    let across = smooth((far - FAR_FROM_CM) / 600.0);
+    let (strength, side) = if across > lit {
+        (across * FAR_SHINE, -1.0)
+    } else {
+        (lit, 1.0)
+    };
     if strength > 0.0 && scene.lights.len() < MAX_LIGHTS {
         let away = unit(sub(chest, scene.camera.location));
         scene.lights.push(PointLight {
             location: [
-                chest[0] + away[0] * 230.0,
-                chest[1] + away[1] * 230.0,
+                chest[0] + away[0] * 230.0 * side,
+                chest[1] + away[1] * 230.0 * side,
                 chest[2] + 130.0,
             ],
             color: RIM_COLOUR,

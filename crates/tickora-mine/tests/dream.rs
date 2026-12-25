@@ -1,12 +1,13 @@
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
-use tickora_mine::dream::component::Errand;
+use tickora_mine::dream::mare::{self, Stage};
 use tickora_mine::dream::place::Node;
 use tickora_mine::dream::words::Line;
 use tickora_mine::dream::{GATE_TICKS, in_the_cage};
 use tickora_mine::look;
 use tickora_mine::sim::{KNOCK_WARNING_TICKS, WEAK_WARNING_TICKS};
 use tickora_mine::{Command, Dream, Mine, Outcome, Start, Tile};
+use tickora_play::hunter::Act;
 use tickora_render::Scene3;
 
 const MOST_TRIANGLES: usize = 25_000;
@@ -122,14 +123,109 @@ fn a_bell_rings_once() {
 fn a_bell_wakes_her_and_calls_her_even_early() {
     let plain = Night::at(2, |dream| dream);
     let pillar = plain.dream().place().pillars[0];
-    let mut night = Night::at(2, |dream| {
-        dream.standing_at(pillar.stand, 0, 0).with_a_stand_in()
-    });
-    let errand = |night: &Night| night.dream().stand_in().expect("she is there").0.errand;
-    assert_eq!(errand(&night), Errand::Away);
+    let mut night = Night::at(2, |dream| dream.standing_at(pillar.stand, 0, 0));
+    assert_eq!(her(&night).stage, Stage::Asleep);
     night.go(&[Command::Use], 2);
     assert!(night.dream().sleep().woken);
-    assert_eq!(errand(&night), Errand::Bell);
+    assert_eq!(her(&night).stage, Stage::Awake);
+    assert_eq!(her(&night).hunter.act, Act::Answer);
+    assert_eq!(her(&night).hunter.target, pillar.stand);
+}
+
+fn her(night: &Night) -> mare::Mare {
+    *night.dream().mare().expect("she is there")
+}
+
+fn on_the_ledge(columns: i32) -> Night {
+    let his = Tile::new(38, 6);
+    Night::at(3, |dream| {
+        dream
+            .standing_at(his, 9_000, 0)
+            .with_the_lamp_out()
+            .with_the_mare_at(Tile::new(38, 6 + columns), his, Act::Comb)
+    })
+}
+
+#[test]
+fn she_never_sees_him_however_near_he_stands() {
+    let mut night = on_the_ledge(3);
+    let listening = her(&night).hunter;
+    for _ in 0..100 {
+        night.go(&[], 1);
+        let hunter = her(&night).hunter;
+        assert!(!hunter.sees_quarry && hunter.notice == 0);
+        assert_ne!(hunter.act.mode(), tickora_play::Mode::Hunt);
+    }
+    assert_eq!(listening.act, Act::Comb);
+    let mut lit = on_the_ledge(8);
+    lit.go(&[], 30);
+    assert_ne!(her(&lit).hunter.act.mode(), tickora_play::Mode::Hunt);
+}
+
+#[test]
+fn a_run_near_her_makes_her_scream_and_hunt_and_a_far_one_only_draws_her() {
+    let mut near = on_the_ledge(5);
+    near.go(&[AHEAD, Command::Run(true)], 45);
+    assert_eq!(her(&near).hunter.act.mode(), tickora_play::Mode::Hunt);
+    assert!(her(&near).rears > 0);
+    let mut far = on_the_ledge(14);
+    far.go(
+        &[
+            Command::Look {
+                yaw: 18_000,
+                pitch: 0,
+            },
+            AHEAD,
+            Command::Run(true),
+        ],
+        45,
+    );
+    assert_eq!(her(&far).hunter.act, Act::Answer);
+}
+
+#[test]
+fn her_touch_kills() {
+    let mut night = on_the_ledge(1);
+    night.go(&[], 2);
+    if night.dream().outcome() == Outcome::Playing {
+        night.go(&[AHEAD], 60);
+    }
+    assert_eq!(night.dream().outcome(), Outcome::Caught);
+}
+
+#[test]
+fn she_falls_with_the_gangway_she_stands_on_and_stays_down() {
+    let plain = Night::at(4, |dream| dream);
+    let (index, stand, yaw) = first_gangway(plain.dream());
+    let tiles = plain.dream().place().links[index].tiles.clone();
+    let middle = tiles[tiles.len() / 2];
+    let mut night = Night::at(4, |dream| {
+        dream
+            .standing_at(stand, yaw, 0)
+            .with_the_lamp_out()
+            .with_the_mare_at(middle, stand, Act::Comb)
+            .with_gangway_down(index, 0)
+    });
+    assert_eq!(her(&night).stage, Stage::Fallen);
+    assert!(night.dream().beast_fell());
+    let at = night.dream().mare_location();
+    night.go(&[Command::Lamp], 400);
+    assert_eq!(night.dream().mare_location(), at);
+    assert_eq!(her(&night).stage, Stage::Fallen);
+    assert_eq!(night.dream().outcome(), Outcome::Playing);
+}
+
+#[test]
+fn the_same_seed_gives_the_same_night() {
+    let hash = |seed: u64| {
+        let plain = Night::at(seed, |dream| dream);
+        let bell = plain.dream().place().pillars[0].stand;
+        let mut night = Night::at(seed, |dream| dream.standing_at(bell, 0, 0));
+        night.go(&[Command::Use], 900);
+        (night.runner.state_hash(), her(&night).hunter.target)
+    };
+    assert_eq!(hash(7), hash(7));
+    assert_ne!(hash(7).0, hash(8).0);
 }
 
 #[test]
@@ -242,9 +338,27 @@ fn no_view_of_the_dream_is_too_heavy() {
         stands.extend([Tile::new(41, 12), Tile::new(38, 12), Tile::new(38, 5)]);
         for stand in stands {
             for turn in 0..8 {
+                let step = [
+                    (-2, 0),
+                    (-1, 1),
+                    (0, 1),
+                    (1, 1),
+                    (2, 0),
+                    (1, -1),
+                    (0, -1),
+                    (-1, -1),
+                ];
+                let (down, right) = step[turn as usize];
+                let beside = Tile::new(stand.row + down, stand.column + right);
+                let hers = if plain.dream().grid().blocks_walking(beside) {
+                    stand
+                } else {
+                    beside
+                };
                 let mine = Mine::starting(seed, Start::Dream)
                     .dreaming(Dream::already_in_the_stable)
-                    .dreaming(|dream| dream.standing_at(stand, turn * 4_500, 0));
+                    .dreaming(|dream| dream.standing_at(stand, turn * 4_500, 0))
+                    .dreaming(|dream| dream.with_the_mare_at(hers, stand, Act::Comb));
                 let scene = look::scene3(&mine, 40, look::eye(&mine));
                 let triangles = triangles(&scene);
                 if triangles > heaviest.0 {

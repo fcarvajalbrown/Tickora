@@ -253,6 +253,29 @@ def sea(p):
     return mk.Mesh().add("water", facing(quads(grid), (0, 0, 1)))
 
 
+def track_bed(p):
+    rng = random.Random(int(p["seed"]))
+    alongs = [-1.5 + 0.6 * i for i in range(6)]
+    grid = []
+    for i, x in enumerate(alongs):
+        ends = i in (0, len(alongs) - 1)
+        left, right = (0.72, 0.72) if ends else (rng.uniform(0.56, 0.95), rng.uniform(0.56, 0.95))
+        grid.append([(x, -left, -0.03), (x, -0.42, 0.014), (x, 0.42, 0.014), (x, right, -0.03)])
+    return mk.Mesh().add("gravel", facing(quads(grid), (0, 0, 1)))
+
+
+def rail_far(p):
+    rng = random.Random(int(p["seed"]))
+    mesh = mk.Mesh()
+    for y in (-0.3, 0.3):
+        mesh.add("steel", facing(quads([[(-1.5, y - 0.03, 0.1), (-1.5, y + 0.03, 0.1)], [(1.5, y - 0.03, 0.1), (1.5, y + 0.03, 0.1)]]), (0, 0, 1)))
+    for index in range(5):
+        x = -1.2 + 0.6 * index + rng.uniform(-0.07, 0.07)
+        half, wide = rng.uniform(0.46, 0.55), 0.09
+        mesh.add("slate", facing(quads([[(x - wide, -half, 0.047), (x - wide, half, 0.047)], [(x + wide, -half, 0.047), (x + wide, half, 0.047)]]), (0, 0, 1)))
+    return mesh
+
+
 def stall(p):
     rng = random.Random(int(p["seed"]))
     mesh = mk.Mesh()
@@ -268,6 +291,9 @@ def stall(p):
         z = 0.14 + index * 0.31
         lost = rng.uniform(0.0, 0.18)
         mesh.box("timber", (1.32 - lost, 0.04, 0.24), (-0.78 - lost / 2, rng.uniform(-0.012, 0.012), z))
+    if p.get("far"):
+        mesh.box("timber", (0.15, 0.15, roof - 0.05), (-0.1, 0.0, roof / 2 - 0.05))
+        return mesh
     mesh.tube("timber", [(-0.1, 0.0, -0.05), (-0.1, 0.0, roof - 0.1)], [0.075, 0.07], 5)
     for middle in (-0.75, 0.75):
         mesh.box("grey_boards", (0.05, 1.2, 0.3), (-1.0, middle, 0.86))
@@ -306,6 +332,8 @@ KINDS = {
     "cliff": cliff,
     "winch_board": winch_board,
     "sea": sea,
+    "rail_far": rail_far,
+    "track_bed": track_bed,
     "stall": stall,
     "daylight": daylight,
 }

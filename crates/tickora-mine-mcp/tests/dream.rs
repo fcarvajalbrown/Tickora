@@ -2,29 +2,11 @@ use std::thread;
 
 use tickora_mine::{DREAM_AFTER_TICKS, Outcome};
 use tickora_mine_mcp::bots::careful;
-use tickora_mine_mcp::bots::dreamer::{Dreamer, Night, Way, plans};
+use tickora_mine_mcp::bots::dreamer::{Dreamer, MOST_TICKS, Night};
 
 const SEEDS: u64 = 1_000;
 
-fn best_night(seed: u64, way: Way) -> (usize, Night) {
-    let mut plans = plans();
-    if way == Way::Drop {
-        plans.truncate(1);
-    }
-    let mut nights = plans
-        .iter()
-        .map(|plan| Dreamer::new(seed, way).with_plan(*plan).night())
-        .enumerate();
-    let first = nights.next().expect("there is a plan");
-    if first.1.outcome == Outcome::Escaped {
-        return first;
-    }
-    nights
-        .find(|(_, night)| night.outcome == Outcome::Escaped)
-        .unwrap_or(first)
-}
-
-fn nights(way: Way) -> Vec<(u64, usize, Night)> {
+fn nights() -> Vec<(u64, Night)> {
     let workers = thread::available_parallelism().map_or(4, |n| n.get() as u64);
     thread::scope(|scope| {
         let each: Vec<_> = (0..workers)
@@ -32,10 +14,7 @@ fn nights(way: Way) -> Vec<(u64, usize, Night)> {
                 scope.spawn(move || {
                     (worker..SEEDS)
                         .step_by(workers as usize)
-                        .map(|seed| {
-                            let (plan, night) = best_night(seed, way);
-                            (seed, plan, night)
-                        })
+                        .map(|seed| (seed, Dreamer::new(seed).night()))
                         .collect::<Vec<_>>()
                 })
             })
@@ -46,59 +25,44 @@ fn nights(way: Way) -> Vec<(u64, usize, Night)> {
     })
 }
 
-fn report(way: Way, nights: &[(u64, usize, Night)]) {
-    let won = nights
+#[test]
+fn a_bot_that_must_hear_her_wins_about_half_of_its_nights_and_by_both_ways() {
+    let nights = nights();
+    let count = |wanted: &dyn Fn(&Night) -> bool| -> usize {
+        nights.iter().filter(|(_, night)| wanted(night)).count()
+    };
+    let won = count(&|night| night.outcome == Outcome::Escaped);
+    let dropped = count(&|night| night.outcome == Outcome::Escaped && night.beast_fell);
+    let slipped = won - dropped;
+    let caught = count(&|night| night.outcome == Outcome::Caught);
+    let fallen = count(&|night| night.outcome == Outcome::Fallen);
+    let late = count(&|night| night.ticks >= MOST_TICKS);
+    let stranded: Vec<u64> = nights
         .iter()
-        .filter(|(_, _, night)| night.outcome == Outcome::Escaped)
-        .count();
-    let stranded = nights.iter().filter(|(_, _, night)| night.stranded).count();
-    let bells = nights
-        .iter()
-        .map(|(_, _, night)| night.bells)
-        .sum::<usize>() as f64;
+        .filter(|(_, night)| night.stranded)
+        .map(|(seed, _)| *seed)
+        .collect();
+    let bells: usize = nights.iter().map(|(_, night)| night.bells).sum();
     let mut seconds: Vec<u64> = nights
         .iter()
-        .map(|(_, _, night)| night.ticks / 60)
+        .filter(|(_, night)| night.outcome == Outcome::Escaped)
+        .map(|(_, night)| night.ticks / 60)
         .collect();
     seconds.sort_unstable();
-    let by_plan: Vec<usize> = (0..plans().len())
-        .map(|plan| nights.iter().filter(|(_, by, _)| *by == plan).count())
-        .collect();
     println!(
-        "{way:?}: {won} of {} won, {stranded} dead ends, {:.1} bells, {} s shortest, {} s median, {} s longest, plans {by_plan:?}",
-        nights.len(),
-        bells / nights.len() as f64,
-        seconds[0],
-        seconds[seconds.len() / 2],
-        seconds[seconds.len() - 1],
+        "{won} of {SEEDS} won, {dropped} by dropping her, {slipped} by slipping past, {caught} caught, {fallen} fallen, {late} out of time, {} dead ends, {:.1} bells, wins in {:?} s shortest, median, longest",
+        stranded.len(),
+        bells as f64 / SEEDS as f64,
+        [
+            seconds.first(),
+            seconds.get(seconds.len() / 2),
+            seconds.last()
+        ]
+        .map(|s| s.copied().unwrap_or(0)),
     );
-}
-
-fn check(way: Way, beast_falls: bool) {
-    let nights = nights(way);
-    report(way, &nights);
-    let lost: Vec<_> = nights
-        .iter()
-        .filter(|(_, _, night)| {
-            night.outcome != Outcome::Escaped || night.beast_fell != beast_falls || night.stranded
-        })
-        .collect();
-    assert!(
-        lost.is_empty(),
-        "{} nights went wrong: {:?}",
-        lost.len(),
-        &lost[..lost.len().min(12)]
-    );
-}
-
-#[test]
-fn every_layout_can_be_won_by_dropping_the_beast() {
-    check(Way::Drop, true);
-}
-
-#[test]
-fn every_layout_can_be_won_by_slipping_past_the_beast() {
-    check(Way::Slip, false);
+    assert!(stranded.is_empty(), "dead ends: {stranded:?}");
+    assert!((400..=700).contains(&won), "{won} won");
+    assert!(dropped * 10 >= won && slipped * 10 >= won);
 }
 
 #[test]

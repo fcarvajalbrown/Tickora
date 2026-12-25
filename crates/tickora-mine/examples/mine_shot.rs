@@ -438,13 +438,22 @@ fn dream_views() -> Vec<(String, Scene3)> {
 
 fn mare_views() -> Vec<(String, Scene3)> {
     use creature::mare;
-    const HERS: Tile = Tile { row: 38, column: 16 };
+    const HERS: Tile = Tile {
+        row: 38,
+        column: 16,
+    };
     let night = |hers: Tile, his: Tile, yaw: i32, pitch: i32, lit: bool| {
         Mine::starting(1, Start::Dream)
             .dreaming(Dream::already_in_the_stable)
             .dreaming(|dream| dream.standing_at(his, yaw, pitch))
             .dreaming(|dream| dream.with_the_mare_at(hers, his, hunter::Act::Prowl))
-            .dreaming(|dream| if lit { dream } else { dream.with_the_lamp_out() })
+            .dreaming(|dream| {
+                if lit {
+                    dream
+                } else {
+                    dream.with_the_lamp_out()
+                }
+            })
     };
     let shown = |mine: &Mine, act: &dyn Fn(&mut mare::Body)| {
         let eye = look::eye(mine);
@@ -473,7 +482,12 @@ fn mare_views() -> Vec<(String, Scene3)> {
     }
     let ledge = Tile::new(38, 12);
     let far = Mine::starting(1, Start::Dream);
-    let pillars = far.dream().expect("it starts asleep").place().pillars.clone();
+    let pillars = far
+        .dream()
+        .expect("it starts asleep")
+        .place()
+        .pillars
+        .clone();
     let middle = pillars.iter().find(|p| p.rank == 2 && p.lane == 1);
     let near = pillars.iter().find(|p| p.rank == 1);
     for (name, stand) in [
@@ -484,7 +498,7 @@ fn mare_views() -> Vec<(String, Scene3)> {
         let stand = stand.expect("every layout has pillars");
         let along = f64::from(ledge.row - stand.row);
         let aside = f64::from(stand.column - ledge.column);
-        let yaw = (aside.atan2(along).to_degrees() * 100.0) as i32;
+        let yaw = (aside.atan2(along).to_degrees() * 100.0) as i32 - 1_100;
         for (pose, turned) in [("listen", 80.0), ("walk", 60.0)] {
             let mine = night(stand, ledge, yaw, 0, false);
             let act = |body: &mut mare::Body| {
@@ -501,9 +515,17 @@ fn mare_views() -> Vec<(String, Scene3)> {
     }
     let mine = night(Tile::new(54, 12), Tile::new(58, 12), 0, 0, true);
     views.push(("stable_5m".to_string(), shown(&mine, &|_| {})));
-    for (clip, frames) in [("stand", 2), ("listen", 4), ("walk", 6), ("hunt", 6), ("strike", 4), ("fall", 4)] {
+    for (clip, frames) in [
+        ("stand", 2),
+        ("listen", 4),
+        ("walk", 6),
+        ("hunt", 6),
+        ("strike", 4),
+        ("fall", 4),
+    ] {
         for frame in 0..frames {
-            let along = f64::from(frame) / f64::from(if clip == "strike" { frames - 1 } else { frames });
+            let along =
+                f64::from(frame) / f64::from(if clip == "strike" { frames - 1 } else { frames });
             let mine = night(HERS, Tile::new(38, HERS.column - 4), 9_000, -200, true);
             let act = |body: &mut mare::Body| {
                 *body = body.posed_as(clip, along);

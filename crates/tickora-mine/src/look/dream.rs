@@ -32,13 +32,20 @@ const GIANT_TILE_CM: f64 = 300.0 * GIANT;
 const EVERY_SET_CM: f64 = 1_800.0;
 const DETAIL_CM: f64 = 750.0;
 const STABLE_SEEN_CM: f64 = 4_200.0;
-const REFLECTION_SEEN_CM: f64 = 1_500.0;
+const REFLECTION_SEEN_CM: f64 = 900.0;
 const REFLECTED_HEIGHT: f32 = 1.9;
 const REFLECTION: [f32; 4] = [2.2, 2.6, 2.9, 1.0];
 const DAYLIGHT: [f32; 4] = [1.5, 1.9, 2.4, 1.0];
 const BEHIND_THE_GATE_CM: f64 = 1_300.0;
 pub(crate) const FALL_CM_PER_TICK: f64 = 0.272;
 const GATE_RISE_CM: f64 = 272.0;
+const SEA_COLOUR: [f32; 4] = [1.1, 1.35, 1.55, 1.0];
+const SEA_FLOWS: [f32; 2] = [0.045, 0.02];
+const WAVES: [[f32; 4]; 3] = [
+    [0.0061, 0.0024, 26.0, 1.15],
+    [-0.0035, 0.0088, 15.0, 1.7],
+    [0.0117, -0.0072, 8.0, 2.4],
+];
 const LEDGE_MIDDLES: [i32; 6] = [5, 8, 11, 14, 17, 20];
 const FOG: Fog = Fog {
     start: 500.0,
@@ -63,7 +70,10 @@ struct Pieces {
     far_cliff: Arc<Mesh>,
     near_cliff: Arc<Mesh>,
     sea: Arc<Mesh>,
+    track_bed: Arc<Mesh>,
     stalls: [Arc<Mesh>; 2],
+    far_stalls: [Arc<Mesh>; 2],
+    far_rail: Arc<Mesh>,
     daylight: Arc<Mesh>,
     giant_frame: Arc<Mesh>,
     giant_wall: Arc<Mesh>,
@@ -120,6 +130,7 @@ fn pieces() -> &'static Pieces {
             far_cliff: piece!(normals, "dream_far_cliff"),
             near_cliff: piece!(normals, "dream_near_cliff"),
             sea: piece!(normals, "dream_sea"),
+            track_bed: piece!(normals, "dream_track_bed"),
             daylight: piece!(normals, "dream_daylight"),
             giant_frame: piece!(normals, "dream_giant_frame"),
             giant_wall: piece!(normals, "dream_giant_wall"),
@@ -132,6 +143,11 @@ fn pieces() -> &'static Pieces {
                 banks: [0, 1].map(|i| reflected(&far.banks[i])),
                 frames: every(&far.frames),
             },
+            far_stalls: [
+                piece!(normals, "dream_stall_a_far"),
+                piece!(normals, "dream_stall_b_far"),
+            ],
+            far_rail: piece!(normals, "dream_rail_far"),
             reflected_stalls: [0, 1].map(|i| reflected(&stalls[i])),
             stalls,
         }
@@ -165,6 +181,31 @@ fn reflected(mesh: &Mesh) -> Arc<Mesh> {
     Arc::new(mesh)
 }
 
+fn rolling(sea: &Mesh, seconds: f32) -> Mesh {
+    let mut sea = sea.clone();
+    for primitive in &mut sea.primitives {
+        for ((p, n), uv) in primitive
+            .positions
+            .iter_mut()
+            .zip(&mut primitive.normals)
+            .zip(&mut primitive.uvs)
+        {
+            let mut slope = [0.0; 2];
+            for [along, aside, height, speed] in WAVES {
+                let (sin, cos) = (p[0] * along + p[1] * aside + seconds * speed).sin_cos();
+                p[2] += height * sin;
+                slope[0] += height * along * cos;
+                slope[1] += height * aside * cos;
+            }
+            let length = (1.0 + slope[0] * slope[0] + slope[1] * slope[1]).sqrt();
+            *n = [-slope[0] / length, -slope[1] / length, 1.0 / length];
+            uv[0] += seconds * SEA_FLOWS[0];
+            uv[1] += seconds * SEA_FLOWS[1];
+        }
+    }
+    sea
+}
+
 pub(super) fn stock(scene: &mut Scene3) {
     let pieces = pieces();
     let meshes = pieces
@@ -173,6 +214,7 @@ pub(super) fn stock(scene: &mut Scene3) {
         .chain(&pieces.spans)
         .chain(&pieces.gangways)
         .chain(&pieces.stalls)
+        .chain(&pieces.far_stalls)
         .chain(&pieces.reflected_stalls)
         .chain(pieces.reflected.meshes())
         .chain([
@@ -184,6 +226,8 @@ pub(super) fn stock(scene: &mut Scene3) {
             &pieces.far_cliff,
             &pieces.near_cliff,
             &pieces.sea,
+            &pieces.track_bed,
+            &pieces.far_rail,
             &pieces.daylight,
             &pieces.giant_frame,
             &pieces.giant_wall,
@@ -330,14 +374,26 @@ impl Set<'_> {
                 .color = Some(REFLECTION);
             }
             if !caged {
-                self.stand(&gallery.rail, [x, MIDDLE_CM, 1.0], 0.0);
+                let rail = if apart < DETAIL_CM {
+                    &gallery.rail
+                } else {
+                    &pieces.far_rail
+                };
+                self.stand(rail, [x, MIDDLE_CM, 1.0], 0.0);
+                let turned = if chance & 4 == 0 { 0.0 } else { 180.0 };
+                self.stand(&pieces.track_bed, [x, MIDDLE_CM, 0.0], turned);
             }
             for (side, yaw) in [(-1.0, 90.0), (1.0, 270.0)] {
                 let edge = [x, MIDDLE_CM + side * TILE, 0.0];
                 let which = noise(row, side as i32);
                 if STALL_ROWS.contains(&row) {
                     let stall = (which % 2) as usize;
-                    self.stand(&pieces.stalls[stall], edge, yaw);
+                    let stalls = if apart < DETAIL_CM {
+                        &pieces.stalls
+                    } else {
+                        &pieces.far_stalls
+                    };
+                    self.stand(&stalls[stall], edge, yaw);
                     if mirrored {
                         self.put(
                             &pieces.reflected_stalls[stall],
@@ -401,13 +457,8 @@ impl Set<'_> {
 
     fn cavern(&mut self, tick: u64) {
         let pieces = pieces();
-        let swell = 9.0 * (tick as f64 * 0.012).sin();
-        let drift = 60.0 * (tick as f64 * 0.0021).sin();
-        self.stand(
-            &pieces.sea,
-            [CHASM_CM + drift, MIDDLE_CM, SEA_CM + swell],
-            0.0,
-        );
+        let sea = Arc::new(rolling(&pieces.sea, tick as f32 / 60.0));
+        self.stand(&sea, [CHASM_CM, MIDDLE_CM, SEA_CM], 0.0).color = Some(SEA_COLOUR);
         self.stand(&pieces.near_cliff, [NEAR_CLIFF_CM, MIDDLE_CM, 0.0], 0.0);
         self.stand(&pieces.far_cliff, [FAR_CLIFF_CM, MIDDLE_CM, 0.0], 180.0);
         for half in [-0.5, 0.5] {

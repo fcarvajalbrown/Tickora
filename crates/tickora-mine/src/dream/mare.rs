@@ -5,7 +5,8 @@ use tickora_core::noise::{self, Hearing, Location};
 use tickora_core::rng::Rng;
 use tickora_play::mover::distance;
 use tickora_play::{
-    Act, Brief, Heard, Hunter, HunterTuning, Mode, Quarry, Senses, StalkerTuning, Temper, Tile, Tricks,
+    Act, Brief, Heard, Hunter, HunterTuning, Mode, Quarry, Senses, StalkerTuning, Temper, Tile,
+    Tricks,
 };
 
 use super::component::Sleep;
@@ -15,7 +16,7 @@ use crate::sim::{place as stand, put};
 use crate::sounds;
 
 pub const PROWL_CM_PER_TICK: Fx = Fx::from_int(3);
-pub const ANSWER_CM_PER_TICK: Fx = Fx::from_int(5);
+pub const ANSWER_CM_PER_TICK: Fx = Fx::from_raw(11 << 31);
 pub const HUNT_CM_PER_TICK: Fx = Fx::from_int(8);
 pub const HEARING_CM: i32 = 3_000;
 pub const HUNTS_WITHIN_CM: i32 = 900;
@@ -243,13 +244,7 @@ impl Dream {
         }
     }
 
-    fn lead_the_mare(
-        &mut self,
-        entity: Entity,
-        mare: &mut Mare,
-        tick: u64,
-        rng: &mut Rng,
-    ) {
+    fn lead_the_mare(&mut self, entity: Entity, mare: &mut Mare, tick: u64, rng: &mut Rng) {
         let from = self.location(entity);
         let senses = Senses {
             quarry: Quarry {

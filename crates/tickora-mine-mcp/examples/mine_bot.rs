@@ -6,12 +6,12 @@ use tickora_audio::wav;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Collapse;
-use tickora_mine::dream::place::Node;
+use tickora_mine::dream::place::{GANGWAY, Node};
 use tickora_mine::grid::{DOOR, HAND_LAMPS};
 use tickora_mine::{
-    Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
-    Monster, Outcome, Player, SETTLE_WARNING_TICKS, Start, Tile, hide, look, monster, power,
-    sounds,
+    Command, Dream, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS,
+    Mine, Mode, Monster, Outcome, Player, SETTLE_WARNING_TICKS, Start, Tile, hide, look, monster,
+    power, sounds,
 };
 use tickora_mine_mcp::bots::dreamer::{Dreamer, Way};
 use tickora_mine_mcp::bots::{
@@ -417,9 +417,21 @@ fn runs_onto_a_gangway(bot: &mut Dreamer) {
     }
 }
 
+fn dream_until(bot: &mut Dreamer, done: impl Fn(&Dream) -> bool) {
+    while !done(bot.dream()) {
+        assert_eq!(
+            bot.dream().outcome(),
+            Outcome::Playing,
+            "the night ended at tick {}",
+            bot.tick()
+        );
+        bot.step();
+    }
+}
+
 fn write_dream() {
     let seed = 1;
-    let mut bot = Dreamer::in_the(Mine::starting(seed, Start::Dream), seed, Way::Slip);
+    let mut bot = Dreamer::in_the(Mine::starting(seed, Start::Dream), seed, Way::Drop);
     while bot.dream().is_arriving() {
         bot.act(Vec::new());
     }
@@ -443,25 +455,25 @@ fn write_dream() {
     };
     bot.act(vec![ahead]);
     let sees = bot.tick();
-    let bell = bot.dream().place().drops()[0].0;
-    while !bot
-        .dream()
-        .bells()
-        .any(|state| state.pillar == bell && state.rung)
-    {
-        let commands = bot.ring(bell);
-        bot.act(commands);
-    }
+    dream_until(&mut bot, |dream| dream.bells().any(|bell| bell.rung));
     let rings = bot.tick();
-    while bot.dream().gate().wound < 700 {
-        bot.step();
-    }
+    dream_until(&mut bot, |dream| {
+        dream
+            .mare_tile()
+            .is_some_and(|tile| dream.grid().has_mark(tile, GANGWAY))
+    });
+    bot.step();
+    let comes = bot.tick();
+    dream_until(&mut bot, Dream::beast_fell);
+    let drops = bot.tick();
+    dream_until(&mut bot, |dream| dream.gate().wound >= 700);
     let cranks = bot.tick();
     while bot.dream().outcome() == Outcome::Playing {
         bot.step();
     }
     let out = bot.tick();
     let dream = bot.dream();
+    let mare = dream.mare_entity().expect("she is there").index();
     let (player, sleep, gate) = (
         dream.player().index(),
         dream.sleep_entity().index(),
@@ -469,7 +481,7 @@ fn write_dream() {
     );
     bot.write(
         "mine-dream.json",
-        "mine: the dream after the lift. A run brings a gangway down, he wakes in the stable, rings a bell, cranks the gate and walks into the daylight",
+        "mine: the dream after the lift. A run brings a gangway down, he wakes in the stable, rings a bell, knocks the prop out while the mare is on the gangway, cranks the gate and walks into the daylight",
         vec![
             field(opens, player, "player.outcome", json!("playing")),
             heard(0, 120, sounds::SHIFT_BELL, 1),
@@ -481,10 +493,15 @@ fn write_dream() {
             frame(sees, "dream-chasm"),
             heard(rings - 2, rings + 1, sounds::SHIFT_BELL, 1),
             field(rings, sleep, "sleep.woken", json!(true)),
+            field(comes, mare, "mare.stage", json!("awake")),
+            frame(comes, "dream-mare"),
+            field(drops, mare, "mare.stage", json!("fallen")),
+            heard(drops - 2, drops + 1, sounds::MARE_FALLS, 1),
+            frame(drops + 12, "dream-mare-falls"),
             field(cranks, gate, "gate.wound", json!(700)),
             frame(cranks, "dream-gate"),
             field(out, player, "player.outcome", json!("escaped")),
-            field(out, sleep, "sleep.beast_fell", json!(false)),
+            field(out, sleep, "sleep.beast_fell", json!(true)),
         ],
     );
 }
