@@ -137,18 +137,27 @@ def lantern(part):
 
 def flame(part):
     mesh = mk.Mesh()
-    lathe(mesh, "flame", (0, 0, 0.091), (0, 0, 1), ((0.0, 0.006), (0.010, 0.015), (0.026, 0.012), (0.044, 0.006), (0.056, 0.003)), 8)
+    lathe(mesh, "flame", (0, 0, 0.091), (0, 0, 1), ((0.0, 0.006), (0.010, 0.015), (0.026, 0.012), (0.044, 0.006), (0.056, 0.003)), 6)
     return mesh
 
 
 def shutter(part):
-    slats, radius, bottom, top = 8, 0.061, 0.065, 0.171
+    slats, bottom, top = 4, 0.065, 0.171
     turns = [math.radians(80 + 200 * index / slats) for index in range(slats + 1)]
-    ring = [(radius * math.cos(turn), radius * math.sin(turn)) for turn in turns]
+    outer, inner = ([(radius * math.cos(turn), radius * math.sin(turn)) for turn in turns] for radius in (0.0625, 0.0595))
     triangles = []
-    for (ax, ay), (bx, by) in zip(ring, ring[1:]):
-        low, beside, above, across = (ax, ay, bottom), (bx, by, bottom), (ax, ay, top), (bx, by, top)
-        triangles += [(low, beside, above), (above, beside, across)]
+
+    def flat(a, b, c, d):
+        triangles.extend([(a, b, c), (a, c, d)])
+
+    for (a, b), (c, d) in zip(zip(outer, inner), zip(outer[1:], inner[1:])):
+        flat((*a, bottom), (*c, bottom), (*c, top), (*a, top))
+        flat((*d, bottom), (*b, bottom), (*b, top), (*d, top))
+        flat((*a, top), (*c, top), (*d, top), (*b, top))
+        flat((*c, bottom), (*a, bottom), (*b, bottom), (*d, bottom))
+    first, last = (outer[0], inner[0]), (outer[-1], inner[-1])
+    flat((*first[1], bottom), (*first[0], bottom), (*first[0], top), (*first[1], top))
+    flat((*last[0], bottom), (*last[1], bottom), (*last[1], top), (*last[0], top))
     mesh = mk.Mesh()
     mesh.add("iron", triangles)
     return mesh
