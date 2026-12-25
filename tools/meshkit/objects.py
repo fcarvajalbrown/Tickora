@@ -144,7 +144,7 @@ def flame(part):
 def shutter(part):
     slats, bottom, top = 4, 0.065, 0.171
     turns = [math.radians(80 + 200 * index / slats) for index in range(slats + 1)]
-    outer, inner = ([(radius * math.cos(turn), radius * math.sin(turn)) for turn in turns] for radius in (0.0675, 0.0645))
+    outer, inner = ([(radius * math.cos(turn), radius * math.sin(turn)) for turn in turns] for radius in (0.0755, 0.0725))
     triangles = []
 
     def flat(a, b, c, d):

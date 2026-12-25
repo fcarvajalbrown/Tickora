@@ -129,7 +129,7 @@ Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks th
 **Close the checks of the shutter.** They stopped, first for a full disk and then because Felipe was playing. The crates touched are tested one by one; still to run:
 
 1. The debug tests of the whole workspace on Windows. The last run was stopped part of the way: its failures were a full disk (three in `tickora-collision`, not run again) and a mesh that is now baked.
-2. `tickora-app`, `tickora-mine`, `tickora-mine-mcp`, `tickora-assets` and `coal-mine` on Linux.
+2. On Linux, first record the goldens again (`scenario --record` with `mine-look`, `mine-look-monster`, `mine-hide` and `mine-dream`): they show the shutter before it became a closed, wider mesh. Then test `tickora-app`, `tickora-mine`, `tickora-mine-mcp`, `tickora-assets` and `coal-mine` on Linux.
 3. `effect_cost --lantern 100 1920 1080` on a quiet PC: the lantern out, its beam and its glow. Never measured.
 4. `screens 720 work/shots/endings/es es` and the same with `en`: the Spanish pictures are older than the shutter, and both show the old prints of the ending.
 5. The hoofprints could be brighter: they are wet, but still nearly black on the ground.
