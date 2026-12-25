@@ -115,19 +115,19 @@ impl Field {
         match self {
             Field::Quality => Words::new(
                 "Sets every graphics switch at once.",
-                "Cambia todas las opciones gráficas a la vez.",
+                "Cambia todos los gráficos a la vez.",
             ),
             Field::Shadows => Words::new(
                 "Shadow maps from the lantern and the nearest lamp.",
-                "Sombras de tu lámpara y de la luz más cercana.",
+                "Sombras de tu lámpara y la luz cercana.",
             ),
             Field::ShadowFilter => Words::new(
                 "How many shadow samples soften the edges.",
-                "Cuántas muestras suavizan los bordes de las sombras.",
+                "Cuán suaves son los bordes.",
             ),
             Field::ContactShadows => Words::new(
                 "Darker corners and edges where things touch.",
-                "Rincones y bordes más oscuros donde las cosas se tocan.",
+                "Más oscuro donde las cosas se tocan.",
             ),
             Field::NormalMaps => Words::new(
                 "Relief on rock, timber, gravel and metal.",
@@ -139,7 +139,7 @@ impl Field {
             ),
             Field::Filtering => Words::new(
                 "How surfaces are sampled at a slant and far off.",
-                "Cómo se ven las superficies de lado y a lo lejos.",
+                "Cómo se ven las superficies a lo lejos.",
             ),
             Field::Fog => Words::new(
                 "Distance and height fog.",
@@ -147,7 +147,7 @@ impl Field {
             ),
             Field::Haze => Words::new(
                 "Light scattered in the air inside the beams.",
-                "Luz dispersa en el aire dentro de los haces.",
+                "Luz dispersa en el aire de los haces.",
             ),
             Field::Bloom => Words::new(
                 "Glow around the brightest lamps.",
@@ -164,7 +164,7 @@ impl Field {
             ),
             Field::BeamPattern => Words::new(
                 "Rings and a ragged rim in the lantern beam.",
-                "Anillos y borde irregular en el haz de la lámpara.",
+                "Anillos y borde irregular en el haz.",
             ),
             Field::Language => {
                 Words::new("Menus, prompts and endings.", "Menús, avisos y finales.")
@@ -172,11 +172,11 @@ impl Field {
             Field::Fullscreen => Words::new("Fill the screen.", "Ocupa toda la pantalla."),
             Field::Brightness => Words::new(
                 "Left mark barely there, right mark clear.",
-                "La marca izquierda apenas se ve, la derecha se ve bien.",
+                "Izquierda apenas visible, derecha clara.",
             ),
             Field::VSync => Words::new(
                 "Wait for the screen before showing a frame.",
-                "Espera a la pantalla antes de mostrar un cuadro.",
+                "Espera a la pantalla en cada cuadro.",
             ),
             Field::FrameLimit => Words::new(
                 "Most frames drawn in a second.",
@@ -204,7 +204,7 @@ impl Field {
             ),
             Field::Stats => Words::new(
                 "Keep the engine readout on screen while you play.",
-                "Deja los datos del motor en pantalla mientras juegas.",
+                "Datos del motor en pantalla al jugar.",
             ),
         }
     }

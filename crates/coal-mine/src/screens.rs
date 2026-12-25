@@ -56,7 +56,7 @@ pub const CONTROLS: [(Words, Words); 9] = [
         Words::same("R"),
         Words::new(
             "Hold to wind the lamp, loud",
-            "Mantén para dar cuerda a la lámpara, hace ruido",
+            "Mantén para dar cuerda, hace ruido",
         ),
     ),
 ];
