@@ -108,6 +108,13 @@ fn has_the_keyboard(hands: &Hands) -> bool {
     hands.app().play().unwrap().has_the_keyboard()
 }
 
+fn types_after_escape(hands: &mut Hands) {
+    hands.does(vec![Event::Text("qqq".to_string())]);
+    until(hands, "what is typed after Escape", |hands| {
+        terminal_text(hands).contains("qq")
+    });
+}
+
 fn terminal_is_attached(hands: &mut Hands) -> bool {
     let before = terminal_text(hands);
     hands.does(vec![Event::Text("z".to_string())]);
@@ -216,6 +223,7 @@ fn a_key_goes_to_the_terminal_or_to_the_game_and_never_to_both() {
         hands.app().play().is_some(),
         "the terminal's key stopped it"
     );
+    types_after_escape(&mut hands);
 
     let at = in_the_game(&hands);
     hands.click(at);

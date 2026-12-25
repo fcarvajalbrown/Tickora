@@ -111,6 +111,7 @@ fn editor_of(size: egui::Vec2, terminals: Terminals, folder: &Path) -> Editor {
         .with_size(size)
         .with_accessibility_check(false)
         .with_step_dt(1.0 / 60.0)
+        .allow_missing_glyphs()
         .build_eframe(|creation| {
             let fonts = egui_system_font_provider::SystemFontProvider::new();
             creation.egui_ctx.add_font_provider(Arc::new(fonts));

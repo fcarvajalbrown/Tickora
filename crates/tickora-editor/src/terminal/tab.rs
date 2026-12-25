@@ -809,7 +809,7 @@ mod tests {
 
     #[test]
     fn a_title_that_only_repeats_the_program_is_not_a_name() {
-        let shell = Shell::new("Command Prompt", r"C:\Windows\System32\cmd.exe", &[]);
+        let shell = Shell::new("Command Prompt", "cmd.exe", &[]);
         for title in [
             r"C:\Windows\System32\cmd.exe",
             "MINGW64:/c/games",
