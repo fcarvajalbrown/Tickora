@@ -42,6 +42,7 @@ Read `PRD.md` first.
 - Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: always launch subagents and workflows without asking him first, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
 - Hard rule (Felipe): every choice he has not made is his, technical ones too. Do not wait for him: build the recommended option, log it in `notes/overnight-decisions.md` as open, with the options, the choice and how to undo it, and ask him about every open one through the UI when he is back. Never report such a choice as decided, and never say there are no questions while one is open.
 - Still only with Felipe: architecture decisions (his answer becomes an ADR), tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
+- Hard rule (Felipe): once he says he is out, leaving or playing, never stop for a question. No question through the UI, no reply that waits for an answer, whatever a hook asks, until he says he is back. Log the question as open in `notes/overnight-decisions.md`, take the recommended option where these rules allow it, and go on with other work. Why: a question on the screen stopped the work while he was away.
 
 ## Decision records (ADRs)
 
