@@ -1,17 +1,34 @@
 use crate::constants::NULL_NAME;
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct NameEntry {
     pub hash: u32,
     pub length: i32,
     pub name: String,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(from = "Vec<NameEntry>", into = "Vec<NameEntry>")]
 pub struct NameCache {
     pub entries: Vec<NameEntry>,
     pub map: HashMap<u32, i32>,
+}
+
+impl From<Vec<NameEntry>> for NameCache {
+    fn from(entries: Vec<NameEntry>) -> NameCache {
+        let map = (0..)
+            .zip(&entries)
+            .map(|(index, entry)| (entry.hash, index))
+            .collect();
+        NameCache { entries, map }
+    }
+}
+
+impl From<NameCache> for Vec<NameEntry> {
+    fn from(names: NameCache) -> Vec<NameEntry> {
+        names.entries
+    }
 }
 
 impl NameCache {

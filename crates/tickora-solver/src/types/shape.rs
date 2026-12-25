@@ -3,7 +3,7 @@ use crate::dynamic_tree::{DEFAULT_CATEGORY_BITS, DEFAULT_MASK_BITS};
 use crate::geometry::{SurfaceMaterial, default_surface_material};
 use crate::real::Real;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Filter {
     pub category_bits: u64,
     pub mask_bits: u64,

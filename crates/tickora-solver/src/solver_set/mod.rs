@@ -17,7 +17,7 @@ pub const DISABLED_SET: i32 = 1;
 pub const AWAKE_SET: i32 = 2;
 pub const FIRST_SLEEPING_SET: i32 = 3;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SolverSet {
     pub body_sims: Vec<BodySim>,
 

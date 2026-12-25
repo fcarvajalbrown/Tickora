@@ -7,7 +7,7 @@ use crate::math_functions::{
 use crate::real::Real;
 use crate::solver::Softness;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[repr(i32)]
 pub enum JointType {
     #[default]
@@ -21,7 +21,7 @@ pub enum JointType {
     Weld = 7,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct JointEdge {
     pub body_id: i32,
     pub prev_key: i32,
@@ -38,7 +38,7 @@ impl Default for JointEdge {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Joint {
     pub user_data: u64,
 
@@ -80,7 +80,7 @@ impl Default for Joint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct DistanceJoint {
     pub length: Real,
     pub hertz: Real,
@@ -111,7 +111,7 @@ pub struct DistanceJoint {
     pub enable_motor: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MotorJoint {
     pub linear_velocity: Vec3,
     pub angular_velocity: Vec3,
@@ -169,7 +169,7 @@ impl Default for MotorJoint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ParallelJoint {
     pub hertz: Real,
     pub damping_ratio: Real,
@@ -204,7 +204,7 @@ impl Default for ParallelJoint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PrismaticJoint {
     pub perp_impulse: Vec2,
     pub angular_impulse: Vec3,
@@ -271,7 +271,7 @@ impl Default for PrismaticJoint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RevoluteJoint {
     pub linear_impulse: Vec3,
     pub perp_impulse: Vec2,
@@ -338,7 +338,7 @@ impl Default for RevoluteJoint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SphericalJoint {
     pub linear_impulse: Vec3,
     pub spring_impulse: Vec3,
@@ -417,7 +417,7 @@ impl Default for SphericalJoint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WeldJoint {
     pub linear_hertz: Real,
     pub linear_damping_ratio: Real,
@@ -459,7 +459,7 @@ impl Default for WeldJoint {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum JointUnion {
     Distance(DistanceJoint),
     Filter,
@@ -592,7 +592,7 @@ impl JointSim {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct JointSim {
     pub joint_id: i32,
 

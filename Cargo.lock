@@ -2765,9 +2765,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "19b30a45b0cd0bcca8037f3d0dc3421eaf95327a17cad11964fb8179b4fc4832"
 
 [[package]]
+name = "rmp"
+version = "0.8.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4ba8be72d372b2c9b35542551678538b562e7cf86c3315773cae48dfbfe7790c"
+dependencies = [
+ "num-traits",
+]
+
+[[package]]
+name = "rmp-serde"
+version = "1.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72f81bee8c8ef9b577d1681a70ebbc962c232461e397b22c208c43c04b67a155"
+dependencies = [
+ "rmp",
+ "serde",
+]
+
+[[package]]
 name = "rooms"
 version = "0.7.0"
 dependencies = [
+ "serde",
  "tickora-app",
  "tickora-assets",
  "tickora-audio",
@@ -3353,6 +3373,7 @@ name = "tickora-audio"
 version = "0.7.0"
 dependencies = [
  "libm",
+ "serde",
  "symphonia",
  "tickora-core",
 ]
@@ -3371,6 +3392,10 @@ dependencies = [
 [[package]]
 name = "tickora-core"
 version = "0.7.0"
+dependencies = [
+ "rmp-serde",
+ "serde",
+]
 
 [[package]]
 name = "tickora-editor"
@@ -3423,6 +3448,7 @@ dependencies = [
 name = "tickora-mine"
 version = "0.7.0"
 dependencies = [
+ "serde",
  "tickora-assets",
  "tickora-audio",
  "tickora-core",
@@ -3451,6 +3477,7 @@ version = "0.7.0"
 name = "tickora-physics"
 version = "0.7.0"
 dependencies = [
+ "serde",
  "tickora-core",
  "tickora-solver",
 ]
@@ -3459,6 +3486,7 @@ dependencies = [
 name = "tickora-play"
 version = "0.7.0"
 dependencies = [
+ "serde",
  "tickora-audio",
  "tickora-core",
 ]
@@ -3491,6 +3519,9 @@ dependencies = [
 [[package]]
 name = "tickora-solver"
 version = "0.7.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "tiff"

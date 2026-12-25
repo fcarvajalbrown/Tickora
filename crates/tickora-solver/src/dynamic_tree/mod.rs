@@ -29,7 +29,7 @@ pub const EMPTY_NODE: u32 = NODE_INDEX_MASK | LEAF_NODE;
 
 pub const ROOT_NODE: i32 = 0;
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TreeNode {
     pub aabb: Aabb,
 
@@ -111,7 +111,7 @@ pub(crate) fn get_root_pair(nodes: &[TreeNode]) -> i32 {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct TreeProxy {
     pub user_data: u64,
 
@@ -135,7 +135,7 @@ pub struct BoxCastInput {
     pub max_fraction: Real,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct DynamicTree {
     pub(crate) version: u64,
 

@@ -45,7 +45,7 @@ impl Default for ShapeGeometry {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Shape {
     pub id: i32,
     pub body_id: i32,
@@ -71,6 +71,7 @@ pub struct Shape {
 
     pub flags: u8,
 
+    #[serde(skip)]
     pub geometry: ShapeGeometry,
 }
 

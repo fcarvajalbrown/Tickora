@@ -51,6 +51,16 @@ impl HullDatabase {
         }
     }
 
+    pub fn hulls(&self) -> &[Arc<HullData>] {
+        &self.entries
+    }
+
+    pub fn of(hulls: Vec<HullData>) -> Self {
+        Self {
+            entries: hulls.into_iter().map(Arc::new).collect(),
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }

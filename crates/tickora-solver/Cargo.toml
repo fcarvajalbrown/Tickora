@@ -19,3 +19,6 @@ if_same_then_else = "allow"
 needless_late_init = "allow"
 needless_range_loop = "allow"
 too_many_arguments = "allow"
+
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }

@@ -1,6 +1,6 @@
 use crate::core::pop_count64;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BitSet {
     pub(crate) blocks: Vec<u64>,
     pub(crate) block_count: u32,

@@ -19,7 +19,7 @@ impl Default for ShapeProxy {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct SimplexCache {
     pub metric: Real,
     pub count: u16,
@@ -55,7 +55,7 @@ pub struct DistanceOutput {
     pub simplex_count: i32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct SimplexVertex {
     pub w_a: Vec3,
     pub w_b: Vec3,
@@ -65,7 +65,7 @@ pub struct SimplexVertex {
     pub index_b: i32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Simplex {
     pub vertices: [SimplexVertex; 4],
     pub count: i32,

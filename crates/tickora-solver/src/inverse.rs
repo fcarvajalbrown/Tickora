@@ -11,17 +11,29 @@ pub const INVERSE_FRACTION_BITS: u32 = 40;
 pub const INVERSE_EXTRA_BITS: u32 = INVERSE_FRACTION_BITS - FRACTION_BITS;
 const UNIT_SHIFT: u32 = FRACTION_BITS + INVERSE_FRACTION_BITS;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Default,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Inverse(i64);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct InverseVec3 {
     pub x: Inverse,
     pub y: Inverse,
     pub z: Inverse,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct InverseMatrix3 {
     pub cx: InverseVec3,
     pub cy: InverseVec3,

@@ -7,7 +7,7 @@ use crate::math_functions::PI;
 
 pub use solve::solve;
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Softness {
     pub bias_rate: Real,
     pub mass_scale: Real,

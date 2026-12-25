@@ -1,7 +1,7 @@
 use crate::constants::{CHILD_MASK, SHAPE_MASK, SHAPE_POWER};
 use crate::core::round_up_power_of2;
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 #[repr(C)]
 pub struct SetItem {
     pub key: u64,
@@ -20,7 +20,7 @@ pub fn shape_pair_key(s1: i32, s2: i32, c: i32) -> u64 {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct HashSet {
     pub(crate) items: Vec<SetItem>,
     pub(crate) count: u32,

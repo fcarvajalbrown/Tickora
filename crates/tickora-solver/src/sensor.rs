@@ -20,7 +20,7 @@ use crate::solver_set::DISABLED_SET;
 use crate::types::BodyType;
 use crate::world::World;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SensorHit {
     pub sensor_id: i32,
     pub visitor_id: i32,
@@ -35,7 +35,7 @@ impl Default for SensorHit {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Visitor {
     pub shape_id: i32,
     pub generation: u16,
@@ -50,7 +50,7 @@ impl Default for Visitor {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Sensor {
     pub hits: Vec<Visitor>,
     pub overlaps1: Vec<Visitor>,
@@ -69,7 +69,7 @@ impl Sensor {
     }
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SensorTaskContext {
     pub event_bits: BitSet,
 }

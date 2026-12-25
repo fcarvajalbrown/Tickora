@@ -124,7 +124,7 @@ pub enum SeparatingFeature {
     ManualEdgePairAxis = 8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct SatCache {
     pub separation: Real,
     pub type_: u8,
@@ -133,7 +133,7 @@ pub struct SatCache {
     pub hit: u8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct ManifoldPoint {
     pub anchor_a: Vec3,
     pub anchor_b: Vec3,
@@ -147,7 +147,7 @@ pub struct ManifoldPoint {
     pub persisted: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Manifold {
     pub points: [ManifoldPoint; MAX_MANIFOLD_POINTS],
     pub normal: Vec3,

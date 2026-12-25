@@ -8,7 +8,7 @@ pub const OVERFLOW_INDEX: i32 = GRAPH_COLOR_COUNT - 1;
 
 pub const DYNAMIC_COLOR_COUNT: i32 = GRAPH_COLOR_COUNT - 4;
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct GraphColor {
     pub body_set: BitSet,
 
@@ -18,7 +18,7 @@ pub struct GraphColor {
     pub contacts: Vec<ContactSpec>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ConstraintGraph {
     pub colors: Vec<GraphColor>,
 }

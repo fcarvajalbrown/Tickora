@@ -22,7 +22,7 @@ pub mod contact_flags {
     pub const ENABLE_SPECULATIVE_POINTS: u32 = 0x0100_0000;
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ContactCache {
     Sat(SatCache),
     Simplex(SimplexCache),
@@ -34,7 +34,7 @@ impl Default for ContactCache {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TriangleCache {
     pub triangle_index: i32,
     pub cache: ContactCache,
@@ -49,18 +49,18 @@ impl Default for TriangleCache {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct MeshContact {
     pub triangle_cache: Vec<TriangleCache>,
     pub query_bounds: crate::math_functions::Aabb,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct ConvexContact {
     pub cache: ContactCache,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ContactGeometry {
     Convex(ConvexContact),
     Mesh(MeshContact),
@@ -72,7 +72,7 @@ impl Default for ContactGeometry {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ContactEdge {
     pub body_id: i32,
     pub prev_key: i32,
@@ -89,7 +89,7 @@ impl Default for ContactEdge {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Contact {
     pub set_index: i32,
 
@@ -165,7 +165,7 @@ impl Default for Contact {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ContactSpec {
     pub contact_id: i32,
     pub manifold_start: i32,

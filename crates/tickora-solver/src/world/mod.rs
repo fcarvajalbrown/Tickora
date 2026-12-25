@@ -1,11 +1,13 @@
 use crate::real::Real;
 mod api;
 mod query;
+mod saved;
 mod step;
 mod validate;
 
 pub use api::*;
 pub use query::*;
+pub use saved::{SavedWorld, WorldToSave};
 
 use crate::bitset::BitSet;
 use crate::body::Body;
@@ -34,7 +36,7 @@ pub type CustomFilterFcn = fn(&World, ShapeId, ShapeId, u64) -> bool;
 pub type PreSolveFcn =
     fn(ShapeId, ShapeId, crate::math_functions::Pos, crate::math_functions::Vec3, u64) -> bool;
 
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Profile {
     pub step: Real,
     pub pairs: Real,
@@ -61,7 +63,7 @@ pub struct Profile {
     pub sensors: Real,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TaskContext {
     pub sensor_hits: Vec<SensorHit>,
 
@@ -114,7 +116,7 @@ impl Default for TaskContext {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct World {
     pub broad_phase: BroadPhase,
     pub constraint_graph: ConstraintGraph,
@@ -145,6 +147,7 @@ pub struct World {
 
     pub fat_aabbs: Vec<Aabb>,
 
+    #[serde(skip)]
     pub hull_database: HullDatabase,
 
     pub names: NameCache,
@@ -180,7 +183,9 @@ pub struct World {
     pub contact_damping_ratio: Real,
     pub contact_recycle_distance: Real,
 
+    #[serde(skip)]
     pub friction_callback: Option<FrictionCallback>,
+    #[serde(skip)]
     pub restitution_callback: Option<RestitutionCallback>,
 
     pub generation: u16,
@@ -192,9 +197,11 @@ pub struct World {
 
     pub max_capacity: Capacity,
 
+    #[serde(skip)]
     pub pre_solve_fcn: Option<PreSolveFcn>,
     pub pre_solve_context: u64,
 
+    #[serde(skip)]
     pub custom_filter_fcn: Option<CustomFilterFcn>,
     pub custom_filter_context: u64,
 

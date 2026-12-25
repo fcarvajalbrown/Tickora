@@ -1,4 +1,4 @@
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct IdPool {
     pub(crate) free_array: Vec<i32>,
     pub(crate) next_index: i32,

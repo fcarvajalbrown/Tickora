@@ -2,7 +2,7 @@ use crate::core::SECRET_COOKIE;
 use crate::math_functions::{POS_ZERO, Pos, QUAT_IDENTITY, Quat, VEC3_ZERO, Vec3};
 use crate::real::Real;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[repr(i32)]
 pub enum BodyType {
     #[default]

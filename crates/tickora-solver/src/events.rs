@@ -11,13 +11,13 @@ pub struct ContactData {
     pub manifolds: Vec<Manifold>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SensorBeginTouchEvent {
     pub sensor_shape_id: ShapeId,
     pub visitor_shape_id: ShapeId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SensorEndTouchEvent {
     pub sensor_shape_id: ShapeId,
     pub visitor_shape_id: ShapeId,
@@ -29,21 +29,21 @@ pub struct SensorEvents<'a> {
     pub end_events: &'a [SensorEndTouchEvent],
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ContactBeginTouchEvent {
     pub shape_id_a: ShapeId,
     pub shape_id_b: ShapeId,
     pub contact_id: ContactId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ContactEndTouchEvent {
     pub shape_id_a: ShapeId,
     pub shape_id_b: ShapeId,
     pub contact_id: ContactId,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ContactHitEvent {
     pub shape_id_a: ShapeId,
     pub shape_id_b: ShapeId,
@@ -55,7 +55,7 @@ pub struct ContactHitEvent {
     pub user_material_id_b: u64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BodyMoveEvent {
     pub user_data: u64,
     pub transform: WorldTransform,
@@ -63,7 +63,7 @@ pub struct BodyMoveEvent {
     pub fell_asleep: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct JointEvent {
     pub joint_id: JointId,
     pub user_data: u64,

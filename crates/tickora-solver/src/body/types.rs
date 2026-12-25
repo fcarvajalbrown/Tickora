@@ -73,7 +73,7 @@ pub fn sleep_body_sim_index(encoded_body_sim_index: i32) -> i32 {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub user_data: u64,
 
@@ -144,7 +144,7 @@ impl Default for Body {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BodyState {
     pub linear_velocity: Vec3,
     pub angular_velocity: Vec3,
@@ -170,7 +170,7 @@ impl Default for BodyState {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BodySim {
     pub transform: WorldTransform,
 

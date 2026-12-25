@@ -23,7 +23,7 @@ pub fn proxy_key(id: i32, type_: BodyType) -> i32 {
     (id << 2) | (type_ as i32)
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct BroadPhase {
     pub trees: [DynamicTree; BODY_TYPE_COUNT],
 

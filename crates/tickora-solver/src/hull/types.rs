@@ -9,13 +9,13 @@ pub const HULL_BYTE_COUNT_OFFSET: usize = 216;
 
 pub const BOX_HULL_SIZE: usize = 720;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[repr(C)]
 pub struct HullVertex {
     pub edge: u8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[repr(C)]
 pub struct HullHalfEdge {
     pub next: u8,
@@ -24,13 +24,13 @@ pub struct HullHalfEdge {
     pub face: u8,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[repr(C)]
 pub struct HullFace {
     pub edge: u8,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct HullData {
     pub version: u64,
     pub hash: u64,

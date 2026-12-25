@@ -2,7 +2,7 @@ use crate::core::SECRET_COOKIE;
 use crate::math_functions::Vec3;
 use crate::real::Real;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Capacity {
     pub static_shape_count: i32,
     pub dynamic_shape_count: i32,
