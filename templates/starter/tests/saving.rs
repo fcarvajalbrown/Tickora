@@ -301,7 +301,10 @@ fn the_menu_loads_a_save_and_the_game_goes_on_from_there() {
     run(&mut game, 200);
     assert_ne!(game.stage().state_hash(), there.state_hash);
     assert_eq!(key(&mut game, KeyCode::Escape), Action::ReleaseMouse);
-    assert_eq!(game.offers(), [Pick::Continue, Pick::Load, Pick::Controls, Pick::Quit]);
+    assert_eq!(
+        game.offers(),
+        [Pick::Continue, Pick::Load, Pick::Controls, Pick::Quit]
+    );
     key(&mut game, KeyCode::ArrowDown);
     key(&mut game, KeyCode::Enter);
     assert_eq!(game.offers(), [Pick::Open(CHECKPOINT.into()), Pick::Back]);

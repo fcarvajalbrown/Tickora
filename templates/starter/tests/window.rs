@@ -65,7 +65,7 @@ fn a_paused_game_stands_still_and_says_so() {
 }
 
 #[test]
-fn the_tools_show_the_text_of_the_window_from_the_opening_to_the_ending() {
+fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_device() {
     let scenario: Value = serde_json::from_str(include_str!("../scenarios/win.json")).unwrap();
     let seed = scenario["seed"].as_u64().unwrap_or_default();
     let ticks = scenario["run_to"].as_u64().unwrap() + 60;
@@ -114,6 +114,12 @@ fn the_tools_show_the_text_of_the_window_from_the_opening_to_the_ending() {
         assert!(*tools == window, "the text differs at tick {tick}");
     }
     assert!(!shown[0].is_empty() && !shown[shown.len() - 1].is_empty());
+    let with_keys = game.draw(640, 360).overlay;
+    game.stage_mut().set_device(Device::Pad(Names::Xbox));
+    let with_a_pad = game.draw(640, 360).overlay;
+    game.stage_mut().set_device(Device::Pad(Names::PlayStation));
+    assert_ne!(with_a_pad, with_keys);
+    assert_ne!(game.draw(640, 360).overlay, with_a_pad);
 }
 
 fn plugged(data: Option<PathBuf>) -> Running<Window> {
@@ -171,11 +177,8 @@ fn a_controller_walks_at_the_speed_of_its_stick_and_the_run_replays() {
 }
 
 #[test]
-fn a_controller_looks_runs_uses_the_lamp_and_changes_the_words_on_the_screen() {
+fn a_controller_looks_runs_and_uses_the_lamp() {
     let mut running = plugged(None);
-    let with_keys = running.draw(640, 360).overlay;
-    tap(&mut running, PadButton::North);
-    assert_ne!(running.draw(640, 360).overlay, with_keys);
     let yaw = mover(&running).yaw;
     running.pad(0, PadEvent::Axis(Axis::LookRight, 1.0));
     frames(&mut running, 20);

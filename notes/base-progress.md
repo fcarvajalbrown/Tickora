@@ -191,4 +191,8 @@ Open:
 - A controller works only the menus of the coal mine and of `rooms`. No vibration.
 - The reading on a GTX 1080: run the second command above there with a saved session of the mine.
 - Linux: not run, so `--features controllers` was never built there.
-- CHECKS_HERE
+- `python tools/package/package.py` was not run after it learned about controllers.
+
+Checked on Windows: the whole workspace in release, 1,962 passed, none failed, two ignored; the starter's 53 tests in a copy; clippy and fmt clean on both. No golden, scenario or pinned hash changed. Without the release on unplugging, two tests fail.
+
+Next step: Felipe plays the starter with a real controller and says whether the dead zone (20%) and the look speed (180 degrees a second) feel right. Then give the coal mine named actions, `KEYS` and `key` in `crates/coal-mine/src/play.rs`, as `templates/starter/src/game.rs` does.
