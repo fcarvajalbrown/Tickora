@@ -16,10 +16,12 @@ Not built yet, though the design puts it near: `tickora_read_script` and `tickor
 
 | Check | Result |
 | --- | --- |
-| `cargo clippy --workspace --all-targets -- -D warnings` | Passes, before the last edit of `crates/tickora-editor/tests/menus.rs` |
-| Debug tests of the workspace on Windows | Not finished: stopped in `tests/playtest.rs` because the disk was full. 1,066 passed, 1 failed |
-| The one that failed | `real_results_match_the_output_schemas` of `tickora-mine-mcp`: "no reply from the server: timed out", while another build ran and the disk filled up. Not repeated alone yet, so the cause is not known |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Passed before the last edit of `crates/tickora-editor/tests/menus.rs`. Repeated at 9022cc9: not finished, the disk was full |
+| Debug tests of the workspace on Windows | Not finished. First run, on the code of step 5: stopped in `tests/playtest.rs` because the disk was full, 1,066 passed, 1 failed. Second run, at 9022cc9: the disk was full while linking, no test ran |
+| The one that failed | `real_results_match_the_output_schemas` of `tickora-mine-mcp`: "no reply from the server: timed out". Its test file repeated at 9022cc9: 3 passed, the same one failed with "the server did not stop", 132 s, while other builds ran. The cause is not known; it may be ours, because step 3 to 5 changed the MCP server and added three calls to `crates/tickora-mcp/tests/support/schema.rs` |
 | `tests/tools/test_package.py` | 10 pass |
-| `cargo fmt --check`, release tests of `tickora-new`, the starter's editor test, Linux | Not run |
+| `cargo fmt --check` | Passes at 9022cc9 |
+| `cargo clippy -p starter-game --all-targets --features editor -- -D warnings` | Passes at 9022cc9 |
+| Release editor test of the starter, release tests of `tickora-new`, Linux | Not run |
 
-Next step: with room on the disk, repeat that one test alone, run the workspace tests from the start, then every check in the last row of the table (Linux: `tickora-project`, `tickora-script`, `tickora-level`, `tickora-mcp`, `tickora-editor`, with `TICKORA_LINUX_TREE` set). Then step 6, `crates/tickora-script/src/check.rs`.
+Next step: checks wait until Felipe has stopped playing. Then, with 8 GB free, run `cargo test -p tickora-mine-mcp --test hardening` alone on an idle PC and time it here and at 0a3ce06, mend it if it is ours, then run every check above that is not marked as passing at the last commit (Linux: `tickora-project`, `tickora-script`, `tickora-level`, `tickora-mcp`, `tickora-editor`, with `TICKORA_LINUX_TREE` set). Then step 6, `crates/tickora-script/src/check.rs`.
