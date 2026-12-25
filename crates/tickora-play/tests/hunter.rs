@@ -85,6 +85,7 @@ const PLAN: DirectorTuning = DirectorTuning {
 };
 
 struct Halls {
+    tuning: HunterTuning,
     grid: Grid,
     hunter: Hunter,
     director: Director,
@@ -102,6 +103,7 @@ impl Halls {
         let legend = Legend::new(&CELLS, b'#', 200).unwrap();
         let grid = Grid::parse(legend, HALLS).unwrap();
         Halls {
+            tuning: TUNING,
             hunter: Hunter::at(hunter),
             director: Director::default(),
             at: grid.centre(hunter),
@@ -156,9 +158,14 @@ impl Halls {
             tricks,
             clear: &[LIFT],
         };
-        let (report, lesson) =
-            self.hunter
-                .step(&TUNING, &self.grid, self.at, senses, brief, &mut self.rng);
+        let (report, lesson) = self.hunter.step(
+            &self.tuning,
+            &self.grid,
+            self.at,
+            senses,
+            brief,
+            &mut self.rng,
+        );
         self.director.learn(&PLAN, lesson);
         self.at = report.to;
         report.caught
@@ -192,6 +199,22 @@ fn the_same_seed_gives_the_same_hunt() {
             .collect::<Vec<_>>()
     };
     assert_eq!(play(), play());
+}
+
+#[test]
+fn an_ear_that_hunts_chases_a_near_noise_and_only_answers_a_far_one() {
+    let act = |ear_hunts_cm: i32, noise: Tile| {
+        let mut halls = Halls::new(Tile::new(1, 1), FAR);
+        halls.tuning.ear_hunts_cm = ear_hunts_cm;
+        halls.noise = noise_at(&halls.grid, noise, 1);
+        halls.follow(None, Tricks::NONE);
+        assert!(!halls.hunter.sees_quarry);
+        (halls.hunter.mode(), halls.hunter.target)
+    };
+    let (near, far) = (Tile::new(1, 4), Tile::new(1, 12));
+    assert_eq!(act(900, near), (Mode::Hunt, near));
+    assert_ne!(act(900, far).0, Mode::Hunt);
+    assert_ne!(act(0, near).0, Mode::Hunt);
 }
 
 #[test]

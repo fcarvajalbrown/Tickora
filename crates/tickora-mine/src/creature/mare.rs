@@ -321,3 +321,74 @@ fn parts() -> &'static Parts {
         }
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dream::mare::{HUNT_CYCLE_CM, WALK_CYCLE_CM};
+    use crate::{Mine, Start, Tile};
+    use tickora_play::hunter::Act;
+
+    fn asleep() -> Mine {
+        Mine::starting(1, Start::Dream).dreaming(Dream::already_in_the_stable)
+    }
+
+    fn body() -> Body {
+        let (hers, his) = (Tile::new(38, 12), Tile::new(38, 6));
+        let mine = asleep().dreaming(|dream| dream.with_the_mare_at(hers, his, Act::Prowl));
+        Body::of(mine.dream().unwrap(), 0, [0.0, 0.0, 170.0]).unwrap()
+    }
+
+    #[test]
+    fn she_is_drawn_only_once_she_is_awake() {
+        assert_eq!(Body::of(asleep().dream().unwrap(), 0, [0.0; 3]), None);
+        let mut scene = Scene3::new(crate::look::eye(&asleep()).camera());
+        appear(&mut scene, &body());
+        repose(&mut scene, Some(&body()));
+        assert_eq!(scene.instances.len(), 1);
+        repose(&mut scene, None);
+        assert!(scene.instances.is_empty());
+    }
+
+    #[test]
+    fn she_stands_as_high_as_a_horse_and_is_light_to_draw() {
+        let mesh = parts().skin.posed(&body().posed_as("stand", 0.0).layers());
+        let (low, high) = mesh.bounds().unwrap();
+        let [low, high] = [low, high].map(|corner| corner.map(|part| f64::from(part) * SCALE));
+        assert!((190.0..260.0).contains(&high[2]), "{high:?}");
+        assert!(low[2].abs() < 6.0, "{low:?}");
+        assert!(high[0] - low[0] > 1.5 * (high[1] - low[1]));
+        assert!(mesh.triangle_count() <= 6_000, "{}", mesh.triangle_count());
+    }
+
+    #[test]
+    fn a_hoof_on_the_ground_stays_put_while_she_passes_over_it() {
+        let parts = parts();
+        for (clip, cycle) in [("walk", WALK_CYCLE_CM), ("hunt", HUNT_CYCLE_CM)] {
+            for hoof in ["pastern_l", "pastern_r", "hpastern_l", "hpastern_r"] {
+                let bone = parts.skin.bone(hoof).unwrap();
+                let places: Vec<[f64; 2]> = (0..48)
+                    .map(|part| {
+                        let along = f64::from(part) / 24.0;
+                        let layers = body().posed_as(clip, along).layers();
+                        let at = parts.skin.bone_at(&layers, bone);
+                        let ahead = f64::from(at[0]) * SCALE + along * f64::from(cycle);
+                        [ahead, f64::from(at[2]) * SCALE]
+                    })
+                    .collect();
+                let low = places.iter().map(|at| at[1]).fold(f64::MAX, f64::min);
+                let slides = places
+                    .windows(2)
+                    .filter(|pair| pair.iter().all(|at| at[1] < low + 1.0))
+                    .map(|pair| (pair[1][0] - pair[0][0]).abs());
+                let (steps, most) =
+                    slides.fold((0, 0.0f64), |(n, most), slid| (n + 1, most.max(slid)));
+                println!("{clip} {hoof}: {steps} steps down, slides {most:.1} cm at most");
+                assert!(
+                    steps >= 4 && most < f64::from(cycle) / 24.0 * 0.5,
+                    "{clip} {hoof} {most}"
+                );
+            }
+        }
+    }
+}
