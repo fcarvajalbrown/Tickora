@@ -3,6 +3,7 @@
 pub mod events;
 mod exit;
 mod functions;
+mod hand;
 mod lamp;
 mod plan;
 mod stages;
@@ -18,6 +19,7 @@ pub use lamp::LampState;
 pub use plan::{MOST_WORKING_OBJECTS, Placed, Switched};
 pub use stages::{Ending, Functions, Objects, Room, Seen};
 pub use table::{LONGEST_TEXT, MOST_ENTRIES};
+pub use tickora_play::Prompt;
 pub use tickora_script::{Hands, Kept, Thing};
 pub use trace::{Entry, MOST_KEPT};
 pub use trigger::TriggerState;

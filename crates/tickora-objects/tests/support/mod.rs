@@ -8,7 +8,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Functions, Objects, Room, Seen, Thing};
+use tickora_objects::{Functions, Objects, Prompt, Room, Seen, Thing};
 use tickora_project::{Kinds, Level};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
@@ -54,6 +54,7 @@ pub struct Game<F> {
     pub creatures: Vec<(String, Location)>,
     pub gaze: Location,
     pub is_dark: bool,
+    pub wall: Option<i32>,
 }
 
 pub fn at(x: i32, y: i32, z: i32) -> Location {
@@ -68,6 +69,26 @@ pub fn level_with(more: &str, objects: &[&str]) -> Level {
     let objects = objects.join(",");
     let text = format!(r#"{{"format": "tickora-level 0"{more}, "objects": [{objects}]}}"#);
     Level::read(&Kinds::engine(), text.as_bytes()).unwrap()
+}
+
+fn look<T>(
+    feet: Location,
+    gaze: Location,
+    creatures: &[(String, Location)],
+    (is_dark, wall): (bool, Option<i32>),
+    then: impl FnOnce(&Seen) -> T,
+) -> T {
+    let is_clear = |from: Location, to: Location| {
+        let is_before = |at: Location| wall.is_none_or(|x| at.x < Fx::from_int(x));
+        !is_dark && is_before(from) == is_before(to)
+    };
+    then(&Seen {
+        feet,
+        eye: Location::new(feet.x, feet.y, feet.z + Fx::from_int(170)),
+        gaze,
+        creatures,
+        is_clear: &is_clear,
+    })
 }
 
 impl<F: Functions> Game<F> {
@@ -89,26 +110,46 @@ impl<F: Functions> Game<F> {
             creatures: Vec::new(),
             gaze: at(1, 0, 0),
             is_dark: false,
+            wall: None,
         }
     }
 
     pub fn step(&mut self, feet: Location, used: Option<&str>) {
+        self.begin(used);
+        self.go_on(feet);
+    }
+
+    pub fn press(&mut self, feet: Location) -> Option<String> {
+        self.begin(None);
+        let sight = (self.is_dark, self.wall);
+        let used = look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.use_looked_at(&mut self.world, seen)
+        });
+        self.go_on(feet);
+        used
+    }
+
+    pub fn prompt(&self, feet: Location) -> Option<(String, Prompt)> {
+        let sight = (self.is_dark, self.wall);
+        look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.in_hand(&self.world, seen)
+        })
+    }
+
+    fn begin(&mut self, used: Option<&str>) {
         self.objects.begin_tick(self.tick);
         if let Some(id) = used {
             self.objects.use_object(&mut self.world, id);
         }
+    }
+
+    fn go_on(&mut self, feet: Location) {
         self.objects
             .run_functions(&mut self.world, &mut self.rng, &mut self.functions);
-        let is_dark = self.is_dark;
-        let eye = Location::new(feet.x, feet.y, feet.z + Fx::from_int(170));
-        let seen = Seen {
-            feet,
-            eye,
-            gaze: self.gaze,
-            creatures: &self.creatures,
-            is_clear: &|_, _| !is_dark,
-        };
-        self.objects.look_around(&mut self.world, &seen);
+        let sight = (self.is_dark, self.wall);
+        look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.look_around(&mut self.world, seen);
+        });
         self.tick += 1;
     }
 

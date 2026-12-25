@@ -1,9 +1,11 @@
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, FieldValue, Fields, World};
 use tickora_core::hash::StateHasher;
+use tickora_play::Prompt;
 use tickora_project::Object;
 use tickora_script::Thing;
 
+use crate::hand::Offer;
 use crate::plan::Row;
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
@@ -18,6 +20,7 @@ pub struct ExitState {
 pub(crate) struct ExitPlan {
     volume: Volume,
     by_walking_in: bool,
+    prompt: String,
     locked_text: String,
     ending: String,
     sound: String,
@@ -53,6 +56,7 @@ impl ExitPlan {
         ExitPlan {
             volume: Volume::new(object, row.size()),
             by_walking_in: row.text("leave_by") == "walking_in",
+            prompt: row.text("prompt"),
             locked_text: row.text("locked_text"),
             ending: row.text("ending"),
             sound: row.text("sound"),
@@ -73,6 +77,13 @@ fn try_it(objects: &mut Objects, row: &Row, plan: &ExitPlan, locked: bool) {
         objects.sound(&plan.sound);
         objects.end(true, &plan.ending);
     }
+}
+
+pub(crate) fn offer(plan: &ExitPlan) -> Option<Offer> {
+    (!plan.by_walking_in).then(|| Offer {
+        prompt: Prompt::offer(plan.prompt.clone()),
+        volumes: vec![plan.volume.clone()],
+    })
 }
 
 pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, plan: &ExitPlan) {

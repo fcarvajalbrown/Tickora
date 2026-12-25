@@ -6,9 +6,11 @@ A game calls the stages in this order, once a tick:
 
 | Call | Stage of the design |
 | --- | --- |
-| `Objects::begin_tick`, then `use_object` when the player used something | 1 |
+| `Objects::begin_tick`, then `use_looked_at` when the player pressed Use | 1 |
 | `Objects::run_functions` | 2 |
 | `Objects::look_around`, after everybody has moved | 8 |
+
+`Objects::in_hand` gives the object that Use would reach now, with its prompt, for the screen. `use_object` uses an object by its id, wherever the player looks.
 
 `Objects::open` makes one entity for each working object, in the order of the ids, with `placed`, `switched` and the state of its kind as components of the `World`. The rest of the state, such as events, waiting calls and the table, is hashed by `Objects::hash_into` and saved by `Objects::save`. To load, open the level, load the `World`, then call `Objects::load`; it refuses a save whose working objects are not those of the level and names the one that differs.
 

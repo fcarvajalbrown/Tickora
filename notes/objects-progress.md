@@ -13,6 +13,7 @@ Branch `overnight/objects`, plan in `docs/design/objects.md`.
 | 7 | Done | `crates/tickora-project/tests/kinds.rs`, `crates/tickora-editor/tests/kinds.rs`, `crates/tickora-mcp/tests/editing.rs`, `templates/starter/tests/levels.rs`: `iron_door` is found by the editor, the agent and the game; without its file, open and save leave the same bytes |
 | 8 | Done | `crates/tickora-objects/tests/order.rs`: 10,000 ticks with a fixed list, the same pinned hashes in debug and release, any order of the file, a load on every tick |
 | 9 | Done | `crates/tickora-objects/tests/scripts.rs`: the lamp out 1 tick after entering, `door_slams` 90 ticks later, both limits, `once` after a load, a load on every tick, a pinned hash in debug and release |
+| 10 | Written, not compiled | `looked_at` in `crates/tickora-play/src/interact.rs`, `crates/tickora-objects/tests/hand.rs`. The recordings of the mine still have to be run; its code did not change |
 
 What steps 8 and 9 leave open: no game calls `tickora-objects` yet, the starter does so in step 17. The fingerprint of a recording holds the kind files but not yet the scripts, which belongs there too. Doors, keys, notes, sounds and creatures are placed and can be switched, and their other actions only leave a line in the trace.
 

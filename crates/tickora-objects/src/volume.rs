@@ -4,6 +4,9 @@ use tickora_core::noise::Location;
 use tickora_physics::Axes;
 use tickora_project::{Hundredths, Object};
 
+const STEP_CM: i32 = 30;
+const STEPS: i32 = 10;
+
 #[derive(Clone, Debug)]
 pub(crate) struct Volume {
     middle: Location,
@@ -13,6 +16,14 @@ pub(crate) struct Volume {
 
 fn minus(a: Location, b: Location) -> Location {
     Location::new(a.x - b.x, a.y - b.y, a.z - b.z)
+}
+
+fn plus(a: Location, b: Location) -> Location {
+    Location::new(a.x + b.x, a.y + b.y, a.z + b.z)
+}
+
+fn times(way: Location, share: Fx) -> Location {
+    Location::new(way.x * share, way.y * share, way.z * share)
 }
 
 fn dot(a: Location, b: Location) -> Fx {
@@ -65,13 +76,30 @@ impl Volume {
             near = near.max(a.min(b));
             far = far.min(a.max(b));
         }
-        (near <= far).then(|| {
-            Location::new(
-                eye.x + gaze.x * near,
-                eye.y + gaze.y * near,
-                eye.z + gaze.z * near,
-            )
-        })
+        (near <= far).then(|| plus(eye, times(gaze, near)))
+    }
+
+    fn nearest(&self, at: Location) -> Location {
+        let from = self.inward(minus(at, self.middle));
+        let (low, high) = (self.space.min, self.space.max);
+        let held = Location::new(
+            from.x.max(low.x).min(high.x),
+            from.y.max(low.y).min(high.y),
+            from.z.max(low.z).min(high.z),
+        );
+        plus(self.middle, self.axes.turn(held))
+    }
+
+    pub fn points_in_view(&self, eye: Location, gaze: Location) -> Vec<Location> {
+        if self.contains(eye) {
+            return vec![eye];
+        }
+        let met = self.met_by(eye, gaze, Fx::from_int(STEP_CM * STEPS));
+        let beside = (0..=STEPS).map(|step| {
+            let far = Fx::from_int(STEP_CM * step);
+            self.nearest(plus(eye, times(gaze, far)))
+        });
+        met.into_iter().chain(beside).collect()
     }
 }
 
@@ -120,5 +148,17 @@ mod tests {
         let beside = at(-100, 30, 0);
         assert_eq!(long_box(0).met_by(beside, forward, Fx::MAX), None);
         assert_eq!(long_box(0).met_by(eye, at(-1, 0, 0), Fx::MAX), None);
+    }
+
+    #[test]
+    fn the_points_in_view_lie_on_the_box_or_are_the_eye_inside_it() {
+        let forward = at(1, 0, 0);
+        let points = long_box(0).points_in_view(at(-100, 50, 0), forward);
+        assert!(points.contains(&at(0, 20, 0)) && points.contains(&at(200, 20, 0)));
+        assert!(points.iter().all(|point| point.y == Fx::from_int(20)));
+        let met = long_box(0).points_in_view(at(-100, 0, 0), forward);
+        assert_eq!(met[0], at(0, 0, 0));
+        let inside = at(100, 0, 0);
+        assert_eq!(long_box(0).points_in_view(inside, forward), [inside]);
     }
 }

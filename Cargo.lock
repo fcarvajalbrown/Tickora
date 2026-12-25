@@ -4146,6 +4146,7 @@ dependencies = [
  "serde",
  "tickora-core",
  "tickora-physics",
+ "tickora-play",
  "tickora-project",
  "tickora-script",
 ]
