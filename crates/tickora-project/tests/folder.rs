@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Project, ProjectFile,
-    ProjectFolder, Saving, level_file, level_name,
+    ProjectFolder, Saving, WhileReading, level_file, level_name,
 };
 
 const HAND_WRITTEN: &str = r#"{"objects": [
@@ -267,6 +267,26 @@ fn a_project_says_how_the_game_is_saved_and_a_wrong_word_is_refused() {
     let error = read(r#", "saving": "always""#).unwrap_err().to_string();
     assert!(
         error.contains("automatic") && error.contains("always"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_project_says_whether_the_world_stops_while_a_note_is_read() {
+    let read = |rest: &str| {
+        let text = format!(r#"{{"format": "tickora-project 0", "name": "Mine"{rest}}}"#);
+        ProjectFile::read(text.as_bytes())
+    };
+    assert_eq!(read("").unwrap().reading, None);
+    assert_eq!(WhileReading::default(), WhileReading::Stops);
+    for way in WhileReading::ALL {
+        let about = read(&format!(r#", "reading": "{}""#, way.name())).unwrap();
+        assert_eq!(about.reading, Some(way));
+        assert_eq!(ProjectFile::read(about.write().as_bytes()), Ok(about));
+    }
+    let error = read(r#", "reading": "waits""#).unwrap_err().to_string();
+    assert!(
+        error.contains("goes_on") && error.contains("waits"),
         "{error}"
     );
 }

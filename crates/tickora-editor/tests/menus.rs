@@ -265,7 +265,8 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
         let name = tickora_editor::fields::title(kind.name());
-        assert!(hands.shows(&name), "{name}");
+        let plays = !tickora_editor::fields::NOT_PLAYED_YET.contains(&kind.name());
+        assert_eq!(hands.shows(&name), plays, "{name}");
     }
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::NONE, Key::Escape);

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use tickora_core::rng::Rng;
 
-use crate::error::{LevelError, Warning};
+use crate::error::LevelError;
 use crate::id::ObjectId;
 use crate::json::Json;
 use crate::kind::{Kinds, Value};
@@ -173,36 +173,5 @@ impl Level {
 
     pub fn objects(&self) -> impl ExactSizeIterator<Item = &Object> {
         self.objects.values()
-    }
-
-    pub fn warnings(&self, kinds: &Kinds) -> Vec<Warning> {
-        let mut warnings = Vec::new();
-        let mut warn = |object: Option<&ObjectId>, reason: String| {
-            warnings.push(Warning {
-                object: object.map(ObjectId::to_string),
-                reason,
-            });
-        };
-        for name in self.extra.keys() {
-            warn(None, format!("the level holds an unknown {name:?}"));
-        }
-        for name in self.world.unknown(kinds.world()) {
-            warn(None, format!("the world has an unknown setting {name:?}"));
-        }
-        for object in self.objects() {
-            let id = Some(object.id());
-            for name in object.extra.keys() {
-                warn(id, format!("holds an unknown {name:?}"));
-            }
-            match kinds.get(object.kind()) {
-                None => warn(id, format!("is of the unknown kind {:?}", object.kind())),
-                Some(kind) => {
-                    for name in object.settings.unknown(kind) {
-                        warn(id, format!("has an unknown setting {name:?}"));
-                    }
-                }
-            }
-        }
-        warnings
     }
 }

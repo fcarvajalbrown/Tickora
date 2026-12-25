@@ -3,6 +3,7 @@ use std::fmt::Display;
 
 use tickora_core::path::AssetPath;
 
+use crate::engine_kinds;
 use crate::id::ObjectId;
 use crate::json::Json;
 use crate::number::Hundredths;
@@ -611,7 +612,7 @@ impl Kinds {
     }
 
     pub fn engine() -> Kinds {
-        engine_kinds().expect("the engine's own kinds are valid")
+        engine_kinds::all().expect("the engine's own kinds are valid")
     }
 
     pub fn add(&mut self, kind: Kind) -> Result<(), String> {
@@ -649,344 +650,6 @@ impl Kinds {
 pub const COLLISIONS: [&str; 5] = ["auto", "triangles", "convex", "box", "none"];
 pub const COLLISION_PROFILES: [&str; 3] = ["block_all", "characters_only", "see_through"];
 pub const PHYSICAL_MATERIALS: [&str; 5] = ["default", "wood", "stone", "metal", "flesh"];
-const SMALLEST_REAL: f64 = 0.001;
-const BIGGEST_REAL: f64 = 1_000_000.0;
-
-fn above_zero() -> Type {
-    Type::Real {
-        min: SMALLEST_REAL,
-        max: BIGGEST_REAL,
-    }
-}
-
-fn at_least_zero() -> Type {
-    Type::Real {
-        min: 0.0,
-        max: BIGGEST_REAL,
-    }
-}
-
-fn share(max: f64) -> Type {
-    Type::Real { min: 0.0, max }
-}
-
-fn length() -> Type {
-    Type::Fixed {
-        min: Hundredths::SMALLEST,
-        max: Hundredths::MAX,
-    }
-}
-
-fn anywhere() -> Type {
-    Type::Fixed {
-        min: Hundredths::MIN,
-        max: Hundredths::MAX,
-    }
-}
-
-fn cm(value: i16) -> Value {
-    Value::Fixed(Hundredths::whole(value))
-}
-
-fn world() -> Result<Kind, String> {
-    let black = Value::Color([0.0; 3]);
-    let white = Value::Color([1.0; 3]);
-    Kind::new("world", "What holds everywhere in the level")
-        .has(
-            "ambient",
-            Type::Color,
-            Unit::None,
-            black.clone(),
-            "Light that reaches every surface",
-        )?
-        .has(
-            "exposure",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How bright the picture is",
-        )?
-        .has(
-            "white_point",
-            above_zero(),
-            Unit::None,
-            Value::Real(11.2),
-            "The light that is drawn as pure white",
-        )?
-        .has(
-            "fog_color",
-            Type::Color,
-            Unit::None,
-            black,
-            "Colour of the fog",
-        )?
-        .has(
-            "fog_density",
-            share(1.0),
-            Unit::None,
-            Value::Real(0.0),
-            "How much the fog hides at its end; 0 switches it off",
-        )?
-        .has(
-            "fog_start",
-            anywhere(),
-            Unit::Centimetres,
-            cm(0),
-            "Distance at which the fog starts",
-        )?
-        .has(
-            "fog_end",
-            length(),
-            Unit::Centimetres,
-            cm(1_000),
-            "Distance at which the fog is thickest",
-        )?
-        .has(
-            "fog_falloff",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How the fog grows between start and end; 1 is even",
-        )?
-        .has(
-            "bloom_strength",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(0.0),
-            "Glow around bright places; 0 switches it off",
-        )?
-        .has(
-            "bloom_threshold",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(11.2),
-            "Light above which a place glows",
-        )?
-        .has(
-            "bloom_width",
-            Type::Real {
-                min: 0.25,
-                max: 8.0,
-            },
-            Unit::None,
-            Value::Real(1.0),
-            "How far the glow reaches",
-        )?
-        .has(
-            "bloom_tint",
-            Type::Color,
-            Unit::None,
-            white,
-            "Colour of the glow",
-        )?
-        .has(
-            "grain",
-            share(1.0),
-            Unit::None,
-            Value::Real(0.0),
-            "Film grain",
-        )?
-        .has(
-            "vignette",
-            share(1.0),
-            Unit::None,
-            Value::Real(0.0),
-            "Darker corners",
-        )?
-        .has(
-            "saturation",
-            share(4.0),
-            Unit::None,
-            Value::Real(1.0),
-            "Strength of the colours; 0 is grey",
-        )
-}
-
-fn light(name: &str, help: &str) -> Result<Kind, String> {
-    Kind::new(name, help)
-        .has(
-            "color",
-            Type::Color,
-            Unit::None,
-            Value::Color([1.0; 3]),
-            "Colour of the light",
-        )?
-        .has(
-            "intensity",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "Strength of the light",
-        )?
-        .has(
-            "attenuation_radius",
-            length(),
-            Unit::Centimetres,
-            cm(500),
-            "Distance at which the light ends",
-        )?
-        .has(
-            "falloff_pow",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How the light weakens with distance; 1 is even",
-        )?
-        .has(
-            "cast_specular",
-            Type::Flag,
-            Unit::None,
-            Value::Flag(true),
-            "Whether the light makes highlights",
-        )
-}
-
-fn spot_light() -> Result<Kind, String> {
-    let angle = Type::Fixed {
-        min: Hundredths::whole(1),
-        max: Hundredths::whole(179),
-    };
-    let sharpness = Type::choice(&["low", "medium", "high"]);
-    light("spot_light", "A light that shines in a cone")?
-        .has("fov", angle, Unit::Degrees, cm(60), "Width of the cone")?
-        .has(
-            "near_plane",
-            length(),
-            Unit::Centimetres,
-            cm(10),
-            "Distance at which the beam and its shadows start",
-        )?
-        .has(
-            "spot_falloff_pow",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How the light weakens towards the edge of the cone",
-        )?
-        .has(
-            "cast_shadows",
-            Type::Flag,
-            Unit::None,
-            Value::Flag(false),
-            "Whether objects block the light",
-        )?
-        .has(
-            "shadow_resolution",
-            sharpness,
-            Unit::None,
-            Value::Text("high".to_string()),
-            "How sharp the shadows are",
-        )?
-        .has(
-            "haze",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(0.0),
-            "How much of the beam shows in the air",
-        )
-}
-
-fn engine_kinds() -> Result<Kinds, String> {
-    let mut kinds = Kinds::new(world()?);
-    let size = Type::Vector {
-        min: Hundredths::SMALLEST,
-        max: Hundredths::MAX,
-    };
-    let scale = Type::Fixed {
-        min: Hundredths::SMALLEST,
-        max: Hundredths::whole(1_000),
-    };
-    let tile = Type::Whole {
-        min: 1,
-        max: 10_000,
-    };
-    for kind in [
-        Kind::new("mesh", "A 3D model")
-            .needs(
-                "mesh",
-                Type::asset(&[".glb", ".gltf"]),
-                Unit::None,
-                "The model, as a path inside the assets folder",
-            )?
-            .has(
-                "scale",
-                scale,
-                Unit::None,
-                cm(1),
-                "Size compared with the model as it was made",
-            )?
-            .has(
-                "collision",
-                Type::choice(&COLLISIONS),
-                Unit::None,
-                Value::Text(COLLISIONS[0].to_string()),
-                "What makes it solid: auto uses the shapes named UBX_, USP_, UCP_ or UCX_ in the model, or else its triangles",
-            )?
-            .has(
-                "collision_profile",
-                Type::choice(&COLLISION_PROFILES),
-                Unit::None,
-                Value::Text(COLLISION_PROFILES[0].to_string()),
-                "What it stops: everything, characters only, or everything but sight and sound",
-            )?
-            .has(
-                "physical_material",
-                Type::choice(&PHYSICAL_MATERIALS),
-                Unit::None,
-                Value::Text(PHYSICAL_MATERIALS[0].to_string()),
-                "What it is made of, for grip, bounce and sound",
-            )?,
-        light("point_light", "A light that shines in every direction")?,
-        spot_light()?,
-        Kind::new("area", "A box that a game can ask about").has(
-            "size",
-            size.clone(),
-            Unit::Centimetres,
-            Value::Vector([Hundredths::whole(100); 3]),
-            "Full size of the box, around its place",
-        )?,
-        Kind::new("start", "Where the player starts"),
-        Kind::new("save_place", "Where the player can save the game"),
-        Kind::new(
-            "checkpoint",
-            "A box that saves the game by itself, the first time the player walks in",
-        )
-        .has(
-            "size",
-            size,
-            Unit::Centimetres,
-            Value::Vector([Hundredths::whole(300); 3]),
-            "Full size of the box, around its place",
-        )?,
-        Kind::new(
-            "tiles",
-            "Rooms drawn with letters, one letter for each tile",
-        )
-        .needs(
-            "rows",
-            Type::Lines { most: None },
-            Unit::None,
-            "The rows; the game says what each letter means",
-        )?
-        .has(
-            "tile",
-            tile,
-            Unit::Centimetres,
-            Value::Whole(200),
-            "Width of one tile",
-        )?,
-        Kind::new("prefab", "A ready-made group of objects").needs(
-            "file",
-            Type::asset(&[".prefab.json"]),
-            Unit::None,
-            "The group, as a path inside the prefabs folder",
-        )?,
-    ] {
-        kinds.add(kind)?;
-    }
-    Ok(kinds)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1000,13 +663,21 @@ mod tests {
             [
                 "area",
                 "checkpoint",
+                "creature",
+                "door",
+                "exit",
+                "key",
+                "lamp_oil",
                 "mesh",
+                "note",
                 "point_light",
                 "prefab",
                 "save_place",
+                "sound",
                 "spot_light",
                 "start",
-                "tiles"
+                "tiles",
+                "trigger"
             ]
         );
         for kind in kinds.iter().chain([kinds.world()]) {
@@ -1022,7 +693,7 @@ mod tests {
         let mut kinds = Kinds::engine();
         assert!(kinds.add(Kind::new("mesh", "again")).is_err());
         assert!(kinds.add(Kind::new("Big Monster", "bad name")).is_err());
-        assert!(kinds.add(Kind::new("creature", "It hunts")).is_ok());
+        assert!(kinds.add(Kind::new("ghost", "It hunts")).is_ok());
         let range = Type::Whole { min: 1, max: 5 };
         let low = Value::Whole(0);
         let kind = Kind::new("door", "A door");
@@ -1130,7 +801,8 @@ mod tests {
 
     #[test]
     fn a_value_that_is_not_a_number_is_refused() {
-        assert!(at_least_zero().accept(Value::Real(f64::NAN)).is_err());
+        let light = Type::Real { min: 0.0, max: 1.0 };
+        assert!(light.accept(Value::Real(f64::NAN)).is_err());
         assert!(Type::Color.accept(Value::Color([0.0, -1.0, 0.0])).is_err());
     }
 }

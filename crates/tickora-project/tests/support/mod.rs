@@ -1,8 +1,29 @@
 use tickora_core::rng::Rng;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, Setting, Type, Unit, Value};
 
-const NEWER_THAN_THE_PINNED_BYTES: [&str; 3] =
-    ["collision", "collision_profile", "physical_material"];
+const NEWER_THAN_THE_PINNED_BYTES: [&str; 12] = [
+    "collision",
+    "collision_profile",
+    "physical_material",
+    "enabled",
+    "lit",
+    "fade",
+    "flicker",
+    "model",
+    "glow",
+    "by_hand",
+    "light_sound",
+    "out_sound",
+];
+const KINDS_OF_THE_PINNED_BYTES: [&str; 7] = [
+    "area",
+    "mesh",
+    "point_light",
+    "prefab",
+    "spot_light",
+    "start",
+    "tiles",
+];
 pub const NAMES: [&str; 8] = [
     "",
     "Lamp by the stairs",
@@ -16,8 +37,17 @@ pub const NAMES: [&str; 8] = [
 pub const FOLDERS: [&str; 4] = ["", "Lights", "Lights/Upstairs", "Props"];
 const FAR_CM: i64 = 1_000_000_000;
 
+pub fn kinds_without_a_creature() -> Kinds {
+    let engine = Kinds::engine();
+    let mut kinds = Kinds::new(engine.world().clone());
+    for kind in engine.iter().filter(|kind| kind.name() != "creature") {
+        kinds.add(kind.clone()).unwrap();
+    }
+    kinds
+}
+
 pub fn kinds() -> Kinds {
-    let mut kinds = Kinds::engine();
+    let mut kinds = kinds_without_a_creature();
     let moods = Type::choice(&["calm", "angry"]);
     let steps = Type::Whole {
         min: -1_000_000_000_000,
@@ -105,7 +135,8 @@ pub fn fill(kinds: &Kinds, kind: &Kind, rng: &mut Rng, object: &mut Object) {
         object.turn = place(rng);
     }
     let pinned = |setting: &&Setting| !NEWER_THAN_THE_PINNED_BYTES.contains(&&*setting.name);
-    for setting in kind.settings().filter(pinned) {
+    let is_needed = |setting: &&Setting| setting.default.is_none();
+    for setting in kind.settings().filter(|it| is_needed(it) || pinned(it)) {
         if setting.default.is_none() || rng.chance(1, 2) {
             let value = value(rng, &setting.takes);
             object.set(kinds, &setting.name, value).unwrap();
@@ -121,10 +152,11 @@ pub fn random_level(kinds: &Kinds, rng: &mut Rng, most_objects: u32) -> Level {
             level.set_world(kinds, &setting.name, value).unwrap();
         }
     }
-    let since_the_stored_bytes = ["checkpoint", "save_place"];
     let all: Vec<&Kind> = kinds
         .iter()
-        .filter(|kind| !since_the_stored_bytes.contains(&kind.name()))
+        .filter(|kind| {
+            kind.name() == "creature" || KINDS_OF_THE_PINNED_BYTES.contains(&kind.name())
+        })
         .collect();
     for _ in 0..rng.below(most_objects + 1) {
         let kind = all[rng.below(all.len() as u32) as usize];

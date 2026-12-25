@@ -49,11 +49,38 @@ impl Saving {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WhileReading {
+    #[default]
+    Stops,
+    GoesOn,
+}
+
+impl WhileReading {
+    pub const ALL: [WhileReading; 2] = [WhileReading::Stops, WhileReading::GoesOn];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            WhileReading::Stops => "stops",
+            WhileReading::GoesOn => "goes_on",
+        }
+    }
+
+    fn read(text: &str) -> Result<WhileReading, String> {
+        let known = WhileReading::ALL.into_iter();
+        let mut known = known.filter(|way| way.name() == text);
+        known
+            .next()
+            .ok_or_else(|| format!("\"reading\" is \"stops\" or \"goes_on\", found {text:?}"))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProjectFile {
     pub name: String,
     pub first_level: Option<AssetPath>,
     pub saving: Option<Saving>,
+    pub reading: Option<WhileReading>,
     extra: BTreeMap<String, Json>,
 }
 
@@ -110,10 +137,15 @@ impl ProjectFile {
             "" => None,
             text => Some(Saving::read(text)?),
         };
+        let reading = match members.text("reading")? {
+            "" => None,
+            text => Some(WhileReading::read(text)?),
+        };
         Ok(ProjectFile {
             name,
             first_level,
             saving,
+            reading,
             extra: members.rest(),
         })
     }
@@ -127,6 +159,9 @@ impl ProjectFile {
         }
         if let Some(saving) = self.saving {
             members.add_text("saving", saving.name());
+        }
+        if let Some(reading) = self.reading {
+            members.add_text("reading", reading.name());
         }
         members.finish(&self.extra).print()
     }

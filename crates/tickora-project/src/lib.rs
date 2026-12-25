@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod command;
+mod engine_kinds;
 pub mod error;
 pub mod folder;
 pub mod id;
@@ -11,11 +12,15 @@ pub mod number;
 pub mod project;
 mod read;
 pub mod settings;
+mod warnings;
 mod write;
 
 pub use command::{Command, Edit, Field, Refusal};
+pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
-pub use folder::{ProjectFile, ProjectFolder, Saving, level_file, level_name, level_names};
+pub use folder::{
+    ProjectFile, ProjectFolder, Saving, WhileReading, level_file, level_name, level_names,
+};
 pub use id::ObjectId;
 pub use json::Json;
 pub use kind::{

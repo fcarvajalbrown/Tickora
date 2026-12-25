@@ -1,0 +1,146 @@
+use crate::error::Warning;
+use crate::id::ObjectId;
+use crate::kind::{Kind, Kinds, Type, Value};
+use crate::level::{Level, Object};
+use crate::number::Hundredths;
+
+const WALKING_PLAYER: Hundredths = Hundredths::whole(240);
+
+struct Told<'a> {
+    level: &'a Level,
+    kinds: &'a Kinds,
+    warnings: Vec<Warning>,
+}
+
+pub(crate) fn a(noun: &str) -> String {
+    let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
+        "an"
+    } else {
+        "a"
+    };
+    format!("{article} {noun}")
+}
+
+pub(crate) fn listed(names: &[&str], last: &str) -> String {
+    match names {
+        [] => "nothing".to_string(),
+        [one] => one.to_string(),
+        [rest @ .., end] => format!("{} {last} {end}", rest.join(", ")),
+    }
+}
+
+impl Told<'_> {
+    fn warn(&mut self, object: Option<&ObjectId>, reason: String) {
+        self.warnings.push(Warning {
+            object: object.map(ObjectId::to_string),
+            reason,
+        });
+    }
+
+    fn flag(&self, object: &Object, name: &str) -> bool {
+        object.get(self.kinds, name) == Some(&Value::Flag(true))
+    }
+
+    fn text<'b>(&'b self, object: &'b Object, name: &str) -> &'b str {
+        match object.get(self.kinds, name) {
+            Some(Value::Text(text)) => text,
+            _ => "",
+        }
+    }
+
+    fn check_reference(&mut self, object: &Object, name: &str, id: &str, wanted: &[String]) {
+        let there = ObjectId::new(id).ok().and_then(|id| self.level.object(&id));
+        let is = match there {
+            None => "which is not in this level".to_string(),
+            Some(there) if wanted.iter().any(|kind| kind == there.kind()) => return,
+            Some(there) => {
+                let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
+                format!(
+                    "which is {}; {} takes {}",
+                    a(there.kind()),
+                    a(object.kind()),
+                    a(&listed(&wanted, "or"))
+                )
+            }
+        };
+        self.warn(Some(object.id()), format!("its {name} is {id:?}, {is}"));
+    }
+
+    fn check_settings(&mut self, object: &Object, kind: &Kind) {
+        for name in object.settings().unknown(kind) {
+            self.warn(
+                Some(object.id()),
+                format!("has an unknown setting {name:?}"),
+            );
+        }
+        for setting in kind.settings() {
+            if let Type::Object { kinds, .. } = &setting.takes {
+                let id = self.text(object, &setting.name).to_string();
+                if !id.is_empty() {
+                    self.check_reference(object, &setting.name, &id, kinds);
+                }
+            }
+        }
+    }
+
+    fn check_sense(&mut self, object: &Object) {
+        let level = self.level;
+        let mut others = level.objects();
+        let reason = match object.kind() {
+            "door" if !self.text(object, "key").is_empty() && !self.flag(object, "locked") => {
+                "has a key but is not locked"
+            }
+            "key"
+                if !others.any(|door| {
+                    door.kind() == "door" && self.text(door, "key") == object.id().as_str()
+                }) =>
+            {
+                "no door uses this key"
+            }
+            "trigger"
+                if self.text(object, "who") == "creature"
+                    && !others.any(|other| other.kind() == "creature") =>
+            {
+                "waits for a creature, but this level has none"
+            }
+            "creature" => match object.get(self.kinds, "hunt_speed") {
+                Some(Value::Fixed(speed)) if *speed < WALKING_PLAYER => {
+                    "is slower than a walking player and will not catch anyone"
+                }
+                _ => return,
+            },
+            _ => return,
+        };
+        self.warn(Some(object.id()), reason.to_string());
+    }
+}
+
+impl Level {
+    pub fn warnings(&self, kinds: &Kinds) -> Vec<Warning> {
+        let mut told = Told {
+            level: self,
+            kinds,
+            warnings: Vec::new(),
+        };
+        for name in self.extra.keys() {
+            told.warn(None, format!("the level holds an unknown {name:?}"));
+        }
+        for name in self.world.unknown(kinds.world()) {
+            told.warn(None, format!("the world has an unknown setting {name:?}"));
+        }
+        for object in self.objects() {
+            let id = Some(object.id());
+            for name in object.extra.keys() {
+                told.warn(id, format!("holds an unknown {name:?}"));
+            }
+            match kinds.get(object.kind()) {
+                None => told.warn(id, format!("is of the unknown kind {:?}", object.kind())),
+                Some(kind) => {
+                    told.check_settings(object, kind);
+                    told.check_sense(object);
+                }
+            }
+        }
+        told.warnings
+    }
+}

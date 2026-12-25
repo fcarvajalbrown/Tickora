@@ -333,7 +333,7 @@ fn a_refused_command_changes_nothing_and_says_why() {
         (intensity(-1.0), "lamp-1: \"intensity\" should be from 0"),
         (intensity(f64::NAN), "found NaN"),
         (set("color", Some(Value::Real(1.0))), "should be a colour"),
-        (set("glow", None), "has no setting \"glow\""),
+        (set("smoke", None), "has no setting \"smoke\""),
     ] {
         for edits in [
             vec![edit.clone()],
@@ -498,7 +498,7 @@ fn what_this_version_does_not_know_survives_delete_and_undo() {
 
 #[test]
 fn objects_made_with_other_kinds_are_checked_again() {
-    let mut other = Kinds::engine();
+    let mut other = support::kinds_without_a_creature();
     let range = Type::Whole { min: 0, max: 9 };
     let creature = Kind::new("creature", "Another game's")
         .has("mood", range, Unit::None, Value::Whole(1), "A number here")

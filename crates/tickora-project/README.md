@@ -60,14 +60,14 @@ Each `Step` has its name, who made it, and for every change the command and the 
 
 ## Kinds
 
-`Kinds::engine()` holds `mesh`, `point_light`, `spot_light`, `area`, `start`, `tiles`, `prefab` and the settings of the world. A game adds its own:
+`Kinds::engine()` holds the kinds of `docs/design/objects.md`, such as `mesh`, `door`, `trigger` and `point_light`, and the settings of the world. A kind that does something also lists its events, actions and readings; those of the level itself are on `Kinds::world`. A game adds its own:
 
 ```rust
 use tickora_project::{Kind, Kinds, Type, Unit, Value};
 
 let mut kinds = Kinds::engine();
-let creature = Kind::new("creature", "It hunts by sound")
+let bat = Kind::new("bat", "It hunts by sound")
     .has("hearing", Type::Real { min: 0.0, max: 10.0 }, Unit::None, Value::Real(1.0), "How well it hears")
     .unwrap();
-kinds.add(creature).unwrap();
+kinds.add(bat).unwrap();
 ```
