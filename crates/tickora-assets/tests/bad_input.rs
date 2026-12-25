@@ -564,3 +564,42 @@ fn a_changed_model_is_used_even_when_the_list_describes_the_old_one() {
     told(&set.dropped, &["meshes/cube.glb", "lists 13"]);
     assert_eq!(set.mesh("cube").unwrap().triangle_count(), 12);
 }
+
+fn dressed(picture: &str) -> Vec<u8> {
+    format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+        "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0,"TEXCOORD_0":1}},"material":0}}]}}],
+        "materials":[{{"name":"Material","pbrMetallicRoughness":{{"baseColorTexture":{{"index":0}}}}}}],
+        "textures":[{{"source":0}}],"images":[{{"uri":"{picture}"}}],
+        "buffers":[{{"uri":"triangle.bin","byteLength":60}}],
+        "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":36}},{{"buffer":0,"byteOffset":36,"byteLength":24}}],
+        "accessors":[{{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}},
+        {{"bufferView":1,"componentType":5126,"count":3,"type":"VEC2"}}]}}"#
+    )
+    .into_bytes()
+}
+
+#[test]
+fn two_models_with_a_material_of_one_name_keep_their_own_pictures() {
+    let corners: [f32; 15] = [
+        0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0,
+    ];
+    let set = forgiven("same_name", |files| {
+        let bytes = corners.into_iter().flat_map(f32::to_le_bytes).collect();
+        files.insert(path("meshes/triangle.bin"), bytes);
+        for (model, picture) in [
+            ("one", "render_fixtures/textures/checker.png"),
+            ("two", "lighting/gobos/flicker_0.png"),
+        ] {
+            let name = format!("{model}.png");
+            files.insert(path(&format!("meshes/{model}.gltf")), dressed(&name));
+            files.insert(path(&format!("meshes/{name}")), generated(picture));
+        }
+    });
+    let picture = |model: &str| {
+        let mesh = set.mesh(model).unwrap();
+        set.texture(&mesh.primitives[0].material).unwrap().image.clone()
+    };
+    assert_eq!(set.faults, []);
+    assert_ne!(picture("one"), picture("two"));
+}

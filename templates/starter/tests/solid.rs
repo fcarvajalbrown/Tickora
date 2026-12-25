@@ -4,7 +4,7 @@ use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::level::Plan;
 use starter_game::parts::Outcome;
-use starter_game::solid::Muffling;
+use starter_game::solid::{Around, Muffling};
 use starter_game::tuning;
 use tickora_audio::Occluder;
 use tickora_audio::component::audio_rng;
@@ -13,7 +13,7 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
 use tickora_physics::{Channel, CharacterMovement, CharacterTuning, QueryParams};
-use tickora_play::{Mode, Mover, Stalker};
+use tickora_play::{Mode, Mover, Place, Stalker};
 
 const AHEAD: Command = Command::Move {
     forward: 1,
@@ -345,4 +345,60 @@ fn a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good() {
         }
         assert!(travelled > 300.0, "seed {seed}: {travelled}");
     }
+}
+
+#[test]
+fn the_creature_climbs_a_low_step_and_comes_down_again() {
+    let slabs: Vec<String> = [500, 700, 900, 1_100]
+        .into_iter()
+        .flat_map(|x| [900, 1_100].map(|y| (x, y)))
+        .map(|(x, y)| mesh(&format!("slab{x}{y}"), "floor", [x, y, 25], 0, ""))
+        .collect();
+    let mut play = Play::new(&hall(&slabs));
+    let (mut on_top, mut beyond) = (0, false);
+    for tick in 0..3_000 {
+        if tick % 60 == 0 {
+            play.say(Command::Lamp);
+        }
+        play.wait(1);
+        let at: Location = *play.cellar().creature().unwrap();
+        let (y, z) = (at.y.to_f64(), at.z.to_f64());
+        if (830.0..1_170.0).contains(&y) {
+            assert!((z - 25.0).abs() < 1.0, "tick {tick}: {at:?}");
+            on_top += 1;
+        } else if !(750.0..1_250.0).contains(&y) {
+            assert!(z.abs() < 1.0, "tick {tick}: {at:?}");
+            beyond |= y < 750.0;
+        }
+        if play.cellar().outcome() == Outcome::Caught {
+            break;
+        }
+    }
+    assert!(on_top > 30 && beyond, "{on_top} {beyond}");
+}
+
+#[test]
+fn the_creature_does_not_catch_a_player_who_stands_well_above_it() {
+    let play = Play::new(&hall(&[mesh("bit", "flask", [500, 1_700, 0], 0, "")]));
+    let cellar = play.cellar();
+    let creature: Location = *cellar.creature().unwrap();
+    let solids = cellar.plan().solids.as_ref();
+    let caught = |height: i32| {
+        let player = Location {
+            y: creature.y - Fx::from_int(60),
+            z: creature.z + Fx::from_int(height),
+            ..creature
+        };
+        let around = Around {
+            physics: cellar.physics().unwrap(),
+            nodes: solids.unwrap().nodes(true).unwrap(),
+            creature,
+            player,
+        };
+        assert!(around.clear(&creature, &player), "{height}");
+        around.within_arms(&creature, &player)
+    };
+    let arms = tuning::CREATURE_ARMS_CM;
+    assert!(caught(0) && caught(arms) && caught(-arms));
+    assert!(!caught(arms + 1) && !caught(arms + 40));
 }
