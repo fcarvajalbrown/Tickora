@@ -70,7 +70,7 @@ pub fn text(icon: &str, size: f32) -> RichText {
 }
 
 pub fn draw(painter: &Painter, centre: Pos2, size: f32, icon: &str, color: Color32) -> Rect {
-    let font = FontId::new(size, family());
+    let font = FontId::new(size.max(1.0), family());
     painter.text(centre, Align2::CENTER_CENTER, icon, font, color)
 }
 
