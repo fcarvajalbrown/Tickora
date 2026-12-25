@@ -978,3 +978,8 @@ The cause is in msys, see `docs/research/terminal-resize.md`.
 | What the editor does about it | leave it, the next resize repairs it; send one more real resize, a line more and back, when a pull ends | left: it needs a busy PC or a program that just starts, every Windows terminal has it, and the extra resize makes every program draw twice | Nothing to undo |
 | How the live test meets it | prove that only vim missed the size, resize once more, ask for the same picture; run vim from another system; skip | the first: it hides no fault of ours | `only_vim_missed_the_last_size` in `tests/terminal.rs` |
 | Whether to tell msys or Cygwin | tell them, with `tools/terminal_resize/signals.pl` as proof; leave it | nothing sent. Recommended: tell Cygwin, whose code it is | Nothing to undo |
+
+## The README says what the engine does now (open, for Felipe)
+
+- **What changed:** facts only. It said there was no editor, no physics, no saving and no skeletons; all are there now. What games do not use yet is named under "Limits".
+- **Open: how the new lines are worded.** Options: keep them plain as written (taken); `humanizer` over them; `humanizer`, then `voz-de-felipe`. Undo: revert the commit.
