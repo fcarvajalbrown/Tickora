@@ -97,6 +97,7 @@ def wall(p):
     thickness = band_thickness(rng, columns, int(p.get("thin", 1)))
     band = "olive" if p.get("olive") else "pale"
     lines = []
+    ledges = []
     for i in range(columns + 1):
         edge = i in (0, columns)
         y = -HALF + 2 * HALF * i / columns
@@ -111,13 +112,15 @@ def wall(p):
             heights[4] = heights[3] + (WALL_ROWS[4] - WALL_ROWS[3]) * thickness[i] + rng.uniform(-0.015, 0.02)
             depths[3] = 0.03 + (depths[3] - 0.03) * thickness[i]
             depths[4] = 0.02 + (depths[4] - 0.02) * thickness[i]
-            heights[5] = heights[4] + rng.uniform(0.05, 0.12)
+            ledges.append(rng.uniform(0.05, 0.12))
             heights[6] += rng.uniform(-0.15, 0.15)
         lines.append((y, depths, heights))
     for row in BAND_ROWS:
         for part in (1, 2):
             for line, value in zip(lines, eased([line[part][row] for line in lines])):
                 line[part][row] = value
+    for (_, _, heights), ledge in zip(lines[1:-1], ledges):
+        heights[5] = heights[4] + ledge
     grid = [[(round(x, 3), round(y, 3), round(z, 3)) for x, z in zip(depths, heights)] for y, depths, heights in lines]
 
     kept = range(len(WALL_ROWS))
