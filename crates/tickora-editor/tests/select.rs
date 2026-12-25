@@ -1,6 +1,8 @@
 #[path = "../examples/shared/cellar.rs"]
 mod cellar;
 mod common;
+#[path = "shared/roomy.rs"]
+mod roomy;
 
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
@@ -9,7 +11,6 @@ use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
 use tickora_editor::fields::Target;
 use tickora_editor::handles::{Grip, Handle};
-use tickora_editor::layout::LayoutFile;
 use tickora_editor::look::Look;
 use tickora_editor::open::OpenProject;
 use tickora_editor::panel::Panel;
@@ -54,7 +55,7 @@ impl Desk {
 
     fn sized(size: (u32, u32)) -> Desk {
         let project = OpenProject::open(CELLAR.path()).unwrap();
-        let layout = LayoutFile::none();
+        let layout = roomy::layout();
         let mut editor = Screenless::new(&GRAPHICS, layout, Some(project), size).unwrap();
         let turn = Rotator::new(-16.0, -39.0, 0.0);
         let camera = PerspectiveCamera::new([-420.0, 330.0, 230.0], turn, DEFAULT_FOV).unwrap();
@@ -620,6 +621,16 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
     let ids = desk.add_crates(2000, 60.0);
     desk.editor.app_mut().select_all(&ids);
     desk.idle(1);
+    let slow_build = cfg!(debug_assertions);
+    let start = Instant::now();
+    let dropped = desk.project().source().unwrap().dropped(&ids).len();
+    let alone = start.elapsed();
+    println!("{dropped} crates were dropped in {alone:?}");
+    let limit = if slow_build { 20 } else { 2 };
+    assert!(
+        alone < Duration::from_secs(limit),
+        "the drop took {alone:?}"
+    );
     let start = Instant::now();
     desk.press(Modifiers::NONE, Key::End);
     let took = start.elapsed();
@@ -628,7 +639,13 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
         desk.steps().last().unwrap(),
         "Drop 2000 objects to the floor"
     );
-    assert!(took < Duration::from_secs(6), "it took {took:?}");
+    let drawn_by_the_processor = matches!(AdapterChoice::from_env(), Ok(AdapterChoice::Software));
+    let limit = if slow_build || drawn_by_the_processor {
+        60
+    } else {
+        6
+    };
+    assert!(took < Duration::from_secs(limit), "it took {took:?}");
 }
 
 #[test]

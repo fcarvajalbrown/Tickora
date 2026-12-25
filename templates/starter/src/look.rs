@@ -52,6 +52,12 @@ static BLACK: LazyLock<Arc<Image>> = LazyLock::new(|| {
     })
 });
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Roof {
+    On,
+    Off,
+}
+
 pub struct Eye {
     pub at: [f64; 3],
     pub yaw: f64,
@@ -94,16 +100,9 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     scene.tick = tick;
     scene.textures.insert("void".to_string(), BLACK.clone());
     if plan.has_letters {
-        build_rooms(&mut scene, assets, cellar.grid());
+        build_rooms(&mut scene, assets, cellar.grid(), Roof::On);
     }
-    hang_door(&mut scene, assets, cellar);
-    for (_, at) in cellar.flasks() {
-        let [x, y] = flat(&at);
-        put(&mut scene, assets, "flask", [x, y, 0.0], 30.0);
-    }
-    if let Some(creature) = eye.creature {
-        pose_creature(&mut scene, assets, cellar, creature, tick);
-    }
+    furnish(&mut scene, assets, cellar, eye.creature, tick);
     let meshes = plan.parts().meshes.iter();
     scene.instances.extend(meshes.map(|(_, mesh)| mesh.clone()));
     light_lamp(&mut scene, cellar, tick);
@@ -112,7 +111,32 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     scene
 }
 
-fn build_rooms(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
+pub fn without_the_roof(cellar: &Cellar, assets: &AssetSet) -> Vec<MeshInstance> {
+    let camera = PerspectiveCamera::new([0.0; 3], Rotator::default(), FIELD_OF_VIEW);
+    let mut scene = Scene3::new(camera.expect("the place is finite"));
+    build_rooms(&mut scene, assets, cellar.grid(), Roof::Off);
+    furnish(&mut scene, assets, cellar, eye(cellar).creature, 0);
+    scene.instances
+}
+
+fn furnish(
+    scene: &mut Scene3,
+    assets: &AssetSet,
+    cellar: &Cellar,
+    creature: Option<[f64; 3]>,
+    tick: u64,
+) {
+    hang_door(scene, assets, cellar);
+    for (_, at) in cellar.flasks() {
+        let [x, y] = flat(&at);
+        put(scene, assets, "flask", [x, y, 0.0], 30.0);
+    }
+    if let Some(creature) = creature {
+        pose_creature(scene, assets, cellar, creature, tick);
+    }
+}
+
+fn build_rooms(scene: &mut Scene3, assets: &AssetSet, grid: &Grid, roof: Roof) {
     let half = f64::from(grid.tile_cm()) / 2.0;
     let is_rock = |tile: Tile| grid.cell(tile) == b'#';
     for tile in grid.tiles().filter(|tile| !is_rock(*tile)) {
@@ -125,7 +149,9 @@ fn build_rooms(scene: &mut Scene3, assets: &AssetSet, grid: &Grid) {
         } else {
             "ceiling"
         };
-        put(scene, assets, above, [x, y, 0.0], 0.0);
+        if roof == Roof::On {
+            put(scene, assets, above, [x, y, 0.0], 0.0);
+        }
         for (side, neighbour) in tile.neighbours().into_iter().enumerate() {
             if !is_rock(neighbour) {
                 continue;

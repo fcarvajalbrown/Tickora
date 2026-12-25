@@ -70,7 +70,7 @@ fn choose_in_window_menu(harness: &mut Harness<'static, EditorApp>, name: &str, 
 }
 
 #[test]
-fn every_panel_is_found_by_name_in_its_ue4_place() {
+fn every_panel_is_found_by_name_in_its_place() {
     let harness = window(LayoutFile::none());
     for panel in Panel::ALL {
         assert!(tab(&harness, panel).is_positive(), "{}", panel.name());
@@ -84,7 +84,18 @@ fn every_panel_is_found_by_name_in_its_ue4_place() {
     assert!(view.left() < 10.0 && outliner.left() > 1920.0 * 0.75);
     assert!(details.top() > outliner.bottom() && details.left() == outliner.left());
     assert!(files.top() > 1080.0 * 0.6 && files.left() < 10.0);
-    assert!(terminal.top() == files.top() && terminal.left() > files.right());
+    assert!(terminal.top() == view.top() && terminal.left() > files.right());
+}
+
+#[test]
+fn a_panel_that_was_closed_comes_back_to_its_place() {
+    let mut harness = window(LayoutFile::none());
+    for panel in [Panel::Terminal, Panel::ContentBrowser] {
+        choose_in_window_menu(&mut harness, panel.name(), Role::CheckBox);
+        assert_ne!(harness.state().layout(), Layout::default());
+        choose_in_window_menu(&mut harness, panel.name(), Role::CheckBox);
+        assert_eq!(harness.state().layout(), Layout::default());
+    }
 }
 
 #[test]
@@ -188,9 +199,13 @@ fn a_panel_pulled_out_and_moved_by_hand_is_found_there_again() {
     first.run_steps(30);
     let before = tab(&first, Panel::Terminal);
     let grip = before.right_center() + vec2(60.0, 0.0);
-    drag(&mut first, grip, grip + vec2(-150.0, -220.0));
+    drag(&mut first, grip, grip + vec2(-150.0, 120.0));
     let after = tab(&first, Panel::Terminal);
-    assert!((after.min - before.min - vec2(-150.0, -220.0)).length() < 8.0);
+    let moved = after.min - before.min;
+    assert!(
+        (moved - vec2(-150.0, 120.0)).length() < 8.0,
+        "{before:?} {after:?}"
+    );
     assert_eq!(first.state().layout().floating.len(), 1);
     first.run_steps(LONG_ENOUGH_TO_SAVE);
     let second = opened(&file);

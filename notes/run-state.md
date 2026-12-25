@@ -1,40 +1,43 @@
 # Run state (read after any compaction)
 
-Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game worth 5 USD. Felipe's answers are in `docs/research/engine-1.0-answers.md`, the choices made for him in `notes/overnight-decisions.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
+Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game worth 5 USD. Felipe's answers are in `docs/research/engine-1.0-answers.md` and `notes/open-questions.md`, the choices made for him in `notes/overnight-decisions.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
 
-Felipe is asleep and wants the work to go on ("Wrong stop, I meant"). He allows pushing and merging without asking.
+Felipe is away and wants the work to go on; he talks more when he is at the PC. Merging and pushing to `main` are allowed when the checks are green. No windows on his PC. Hitman is off.
 
-Next step: task `bj22comsr` moves `main` to e08131b (editor steps 1 to 5) when CI is green. Then wait for a workflow below, audit it, merge it. The worktrees `dressing`, `events`, `package`, `ssao` and `brand` are merged; look through their ignored `work/` and `target/` before removing them.
+Next step: read `work/checks/*.log` in `work/trees/merge` (Windows and Linux checks). If green, publish that commit. Then audit whichever agent reports.
 
-Disk: C: had 6 GB free, now 20 GB after deleting compiled output of finished work. Check `df -h /c` before starting builds; delete only compiled output.
-
-Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above (`LICENSING.md`). Chosen by Felipe.
+Disk: 24 GB free after emptying `target/merge`. Agents stop below 6 GB. Delete only compiled output of finished work.
 
 ## Running
 
-| Workflow | Where | When it ends |
+| Work | Where | When it ends |
 | --- | --- | --- |
-| `wj993nbb8` (wf_cb9386b9-f2e): mine bots, generator noise, crank, pickaxe, props, throwing, keep-or-remove test | `work/trees/mine-tools` | Audit, look at pictures, merge, goldens on both systems |
-| FINISHED, audited, figures of the lighthouse repaired: both pitch demos, ready in `C:/Projects/Tickora/play/` with a `PITCH.html` each | branches `overnight/pitch-mine`, `overnight/pitch-lighthouse` | Felipe plays both, then ask through the UI which one becomes the game. Neither has been played by hand, heard, or measured on a quiet computer |
-| Physics steps 1 to 18: audited and merged into `overnight/merge` (59d3ea5). Felipe: go on with our port | `work/trees/solver` | Steps 19 to 21, then 22 on; Linux check |
-| Agent: mouse in the 3D view, right-click menus, About, every dead control (Felipe's list) | `work/trees/editor-view` | Audit, merge into `overnight/editor` once steps 10 to 15 end |
-| Agent: terminal panel, step 17 | `work/trees/editor-terminal` | The same |
-| Two agents in the role of a publisher play both demos by hand | `work/audits/greenlight.md`, `work/audits/craft.md` | Read both, fix the demos, then Felipe picks |
-| Workflow `tickora-editor-steps-10-15`: look, content browser, games without a window, two first levels, Play; review, fix. Steps 1 to 9 and Rust 1.96 are audited and merged into `overnight/merge` (93b0ba6), not on `main` yet | `work/trees/editor`, `work/trees/editor-app` | Audit, look at the pictures, merge, then steps 16 to 18 |
-| Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
-| Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
-| Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
-| Agent: mesh fans and needles, and a check that fails on them | `work/trees/topology` | Audit pictures, merge, carry over to both demos after the publisher audits |
+| Publishing f30cc96: red on Linux, repaired in 5258587. `screen` was offered as a shell, and a test did not expect a wrapped line | `overnight/merge` | Publish the repaired commit |
+| Memory corruption when several renderers start at once: cause found (Windows debug layer), avoided with a lock, merged. Left: software drawing crashes in debug on this PC with 0xc0000005 | `docs/research/renderer-heap-corruption.md` | An agent looks for that cause when nothing larger waits |
+| Workflow `tickora-engine-base`: own files, physics, saving at places, input, tests that see; then review and fix | `work/trees/base` | Audit, merge, then step 2 of `docs/design/objects.md` |
+
+## Merged, not on `main` yet
+
+- The Rhai proof (`docs/research/rhai-proof.md`, ADR 0015).
+- The Stooper as the mine's hunter, with a director and a behaviour tree (`docs/design/creatures.md`). Code, tests and pictures were read; nobody has played it or heard it. The Hide and the Mare are still poses: next step in `notes/creatures.md`, one agent each, once the disk has room.
+
+## Waiting for Felipe
+
+- May old build folders in `C:/Projects/Tickora/target` and finished worktrees be deleted (about 5 GB, each checked first).
+- May Rhai be offered the repair of the lost error line, once its contribution rules are read.
+- Play both demos in `C:/Projects/Tickora/play` with headphones and choose the game; try the editor in `work/trees/editor-terminal/work/editor-try/` (do not publish that exe); install Amnesia: The Bunker, whose research has to be redone because `research-private/` was lost.
+- The open questions in `notes/open-questions.md`, four at a time, saying what Amnesia does.
+- README review, social preview picture, a GTX 1080 owner, price of the paid licence, tags and releases.
 
 ## Then
 
-1. When every branch has the Rust 1.96 change merged, delete old compiled output: the disk is 97% full.
-2. Editor steps 10 to 18.
-3. ROADMAP steps 8.2 to 8.4 and 10.x; measure frame times on a quiet computer.
-4. Session end: ROADMAP, CHANGELOG, session notes, script index, `tasklist`.
+1. Controllers: `gilrs`, controls page like Amnesia's, layouts and every button changeable, any walking speed on the stick, names that follow the last device.
+2. Mine: lantern shutter, menus in English and Spanish, rerun of the mine tools' playtest.
+3. Editor steps 16 and 18; physics steps 19 to 21; ROADMAP 8.2 to 8.4, 9.4 and 10.x; frame times on a quiet computer; `.mcp.json` does not connect.
+4. Session end: ROADMAP, CHANGELOG, session notes, script index, agents and `tasklist`.
 
-## For Felipe in the morning
+## Kept in mind
 
-- Which demo becomes the game.
-- The Small Studio Licence, and the price of the paid one.
-- Review the README, upload the social preview picture on GitHub by hand, find someone with a GTX 1080, tags and releases.
+- One build folder for each worktree: merge uses `target/merge`, base uses `target/verify`. A shared one compiles against another worktree's crates.
+- Goldens on Windows are recorded on the graphics card.
+- Tests that press Ctrl+C run through `tools/build/with_ctrl_c.py`.

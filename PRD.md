@@ -54,7 +54,7 @@ Goals for 1.0.0:
 Non-goals:
 - Third person, 2D or top-down games. Tickora is first person only, for good.
 - Hardware ray tracing, mesh shaders, DLSS or anything else a GTX 1080 lacks, as a requirement.
-- Before 2.0.0: multiplayer, cloth, full destruction, a script language and a material graph.
+- Before 2.0.0: multiplayer, cloth, full destruction and a material graph.
 - VR in 1.0.0; it may come in a later version.
 
 ## 5. Scope and Features
@@ -80,7 +80,7 @@ Decisions:
 - Dependencies: own core, reuse small libraries (math, image, windowing). Felipe approves each dependency before it is added.
 - Screenshots: wgpu offscreen. Pixel output may vary across GPUs.
 - Agent connection: MCP over stdio.
-- Game logic: Rust crates today; Blueprints-style graphs from 0.20.0.
+- Game logic: Rust crates today; scripts on objects from 0.18.0 and Blueprints-style graphs from 0.20.0.
 - Rust 1.96 for the whole project; the switch is step 9.4 of `ROADMAP.md`.
 - Levels: one text file for each level.
 - Play: inside the editor or in its own window.

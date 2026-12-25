@@ -25,6 +25,8 @@ There are two levels: the cellar, and an empty room to build something of your o
 cargo run --release -- --start empty_room
 ```
 
+`cargo editor` opens the game in the Tickora editor. Change the level there and press Play, or Alt+P, to walk in it at once, or Alt+Shift+P to walk in it in a window of its own; `README.md` of `crates/tickora-editor` in the engine has the keys. The first start builds the editor, which takes a while. The game itself never contains it.
+
 On Linux, sound needs the ALSA headers and `--features alsa`, and controllers need the headers of `libudev` and `--features controllers`.
 
 A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Tickora\starter-game` on Windows and `~/.local/share/tickora/starter-game` on Linux; `--data <folder>` changes that. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
@@ -54,13 +56,13 @@ The lamps are the other objects, of the kind `spot_light`, and `world` holds the
 
 ## Levels
 
-Every file `levels/<name>.level.json` is a level, and `--start <name>` begins there. `tickora.json` names the one the game begins with. The Tickora editor opens this folder too. It does not draw the `rows` of the cellar yet, only its lamps; the empty room it shows whole.
+Every file `levels/<name>.level.json` is a level, and `--start <name>` begins there. One in a subfolder has the folder in its name: `--start deep/pit` is `levels/deep/pit.level.json`. `tickora.json` names the one the game begins with. `cargo editor` shows the rooms, the door, the oil and the creature that the `rows` of the cellar stand for, without ceilings so you can look in, and opens it without its lights because it is dark; Alt+4 shows them. That comes from `src/added.rs`. `tickora-editor` alone does not know this game and shows only the lamps.
 
 | Object | In this game |
 | --- | --- |
 | `tiles` | The map in letters, one for each level. It stays at 0, 0, 0 |
 | `start` | Where the player starts, in a level without letters |
-| `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape |
+| `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape. The editor warns about a `meshes/floor.glb` that nobody can walk on because its `collision` is `none` |
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
 | `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
 | `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |
@@ -103,6 +105,8 @@ The creature sees you from far when you stand near any light of the level. A cre
 | `src/look.rs` | Meshes, lights and the creature's pose |
 | `src/sounds.rs` | Which sounds there are and how far they carry |
 | `src/game.rs` | Keys, text on the screen, pause |
+| `src/added.rs` | What the editor shows of a level beside its objects |
+| `src/bin/starter-game-editor.rs` | The editor with this game in it |
 | `src/bin/starter-game-mcp.rs` | The tool server and the scenario runner |
 | `levels/`, `tickora.json` | The levels, and which one comes first |
 | `assets/` | Meshes, textures and sounds, ready to load |

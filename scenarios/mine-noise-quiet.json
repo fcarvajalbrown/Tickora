@@ -1,33 +1,33 @@
 {
   "name": "mine: the same seed and route at a walk leaves the monster on patrol",
   "host": "mine",
-  "seed": 0,
+  "seed": 1,
   "start": "underground",
   "inputs": [
-    {"at":1800,"inputs":[{"on":false,"type":"run"},{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1200,"inputs":[{"on":false,"type":"run"},{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1275,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1350,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1425,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1500,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1575,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1650,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1725,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1800,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":-18000},{"forward":1,"right":0,"type":"move"}]},
     {"at":1875,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":1950,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":2025,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":2100,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
     {"at":2175,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":2250,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2325,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2400,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":-18000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":2475,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2550,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2625,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2700,"inputs":[{"forward":0,"right":0,"type":"move"},{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":2775,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2850,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":2925,"inputs":[{"forward":1,"right":0,"type":"move"}]}
+    {"at":2325,"inputs":[{"forward":1,"right":0,"type":"move"}]}
   ],
-  "run_to": 3000,
+  "run_to": 2400,
   "expect": [
-    {"at":1800,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
-    {"at":3000,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
-    {"at":3000,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
-    {"at":3000,"audio":[2700,3000],"sound":"step_walk","starts":{"eq":8}},
-    {"at":3000,"audio":[2700,3000],"sound":"monster_alert","starts":{"eq":0}},
-    {"at":3000,"audio":[2700,3000],"sound":"monster_growl","starts":{"eq":0}}
+    {"at":1200,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
+    {"at":2400,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
+    {"at":2400,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":2400,"audio":[2100,2400],"sound":"step_walk","starts":{"eq":8}},
+    {"at":2400,"audio":[2100,2400],"sound":"monster_alert","starts":{"eq":0}},
+    {"at":2400,"audio":[2100,2400],"sound":"monster_growl","starts":{"eq":0}}
   ]
 }

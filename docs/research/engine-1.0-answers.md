@@ -18,7 +18,7 @@
 
 - As powerful as UE4's: whole objects and logic, a full game without Rust.
 - In 1.0: live debugging, construction scripts, reusable functions and macros, menu and HUD graphs.
-- A script language comes after 1.0.
+- A script language comes after 1.0. **Changed by ADR 0015:** scripts on objects come before 1.0, in 0.18.0.
 - A graph is saved as a text file that is the graph itself, with box positions in their own section. No translation to code.
 
 ## From Frictional's engine, all in 1.0

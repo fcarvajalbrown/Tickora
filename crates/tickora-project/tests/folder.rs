@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Project, ProjectFile,
-    ProjectFolder, Saving,
+    ProjectFolder, Saving, level_file, level_name,
 };
 
 const HAND_WRITTEN: &str = r#"{"objects": [
@@ -269,4 +269,13 @@ fn a_project_says_how_the_game_is_saved_and_a_wrong_word_is_refused() {
         error.contains("automatic") && error.contains("always"),
         "{error}"
     );
+}
+
+#[test]
+fn a_level_is_named_by_its_file_with_its_subfolder() {
+    let name = |file: &str| level_name(&AssetPath::new(file).unwrap()).map(str::to_string);
+    assert_eq!(name("levels/hall.level.json").as_deref(), Some("hall"));
+    assert_eq!(name("levels/a/hall.level.json").as_deref(), Some("a/hall"));
+    assert_eq!(name("rooms/hall.level.json"), None);
+    assert_eq!(level_file("a/hall"), "levels/a/hall.level.json");
 }

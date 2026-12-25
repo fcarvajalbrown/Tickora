@@ -64,7 +64,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3 plays sound through FMOD; its wiki and four web searches gave no occlusion numbers. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
 - **The new cues use their own rng stream**, so no monster or player step changed; `tests/soundscape.rs` compares trajectories with the cues on and off.
 - **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
-- **The monster hears none of the new sounds**, the generator included.
+- **The monster hears none of the new sounds**, the generator included. The generator has changed since, see the last section.
 - **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
 
 ## Rules
@@ -82,7 +82,7 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Unpowered monster:** 4 cm a tick (`PROWL_CM_PER_TICK`), waits 0.5 s, searches 1.5 s, goes to the nearest to the player of 3 random tiles (`PROWL_PICKS`).
 - **The way back from the light is my reading of the rule, to confirm.** After a loud noise or a hunt draws the monster out, it walks back through light to a random unlit dead end. Without that it stayed in whatever dark pocket the noise left it in, such as the lift's, and waited there for good. Reverse: in the `Mode::Search` arm of `monster.rs`, pick the target with `skulk` instead of `home` and leave `drawn` false.
 - **On this map a patrolling monster barely moves.** The lamps cut the dark into 21 pockets, the largest 12 tiles, so under power it paces one pocket until a loud noise moves it. A map with fewer lamps widens its rounds.
-- **The generator is still silent to the monster.** Not decided.
+- **The generator is still silent to the monster.** Replaced, see the last section.
 - **The winch and the ratchet reuse recordings:** `winch_loop` is the generator loop at 1.7 pitch, `wind_ratchet` the lamp click at about 1.6. Nobody has listened to either and they were not levelled.
 - **Balance, 200 seeds** (`mine_bot balance 200`): straight to the lift with no can 0 escaped; careless running with the lamp on 0 escaped, 200 caught; careful, knowing where the monster is, 137 escaped, 57 caught, 6 still playing at 10 minutes, 65 hunted, 152 with the monster within 15 m, mean escape 143 s. No person has played it.
 
@@ -341,6 +341,84 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **`air_areas` times its variants in a shuffled order,** with the code `bounced_light` uses, now in `examples/common/mod.rs`. The published fog area costs were right. Reverse: not needed.
 - **No scenario shot yet.** A corner shot needs goldens from CI on both systems.
 
+## Playtest bots, and the monster hears the generator
+
+How to use the bots is in `docs/playtests.md`.
+
+- **The runner is its own crate, `tickora-playtest`,** and the bots are a library in `tickora-mine-mcp`. `mine_bot balance` is gone; `mine_bot playtest` replaces it. Reverse: revert `8d21274`.
+- **The careful bot plays on without fuel,** runs for a landed cage and runs errands when it is faster than the monster. It also loses the monster by walking once it has a lead, where it used to run in circles. These took it from 132 wins in 200 seeds to 89.6% of 2,000, under the old rules. Reverse: `can_dash`, `step_ahead_of_it` and `AT_ITS_HEELS_TILES` in `bots/navigate.rs`.
+- **The human-like bot reacts after half a second and forgets after 8 s.** These are my picks, as are how far it sees and hears (`bots/senses.rs`). It follows the chalk arrows to the lift. No person's play has been compared with it.
+- **The target is that the human-like bot wins 40% to 70%,** the range recommended in question 2 of `docs/research/bot-playtests.md`. Felipe has not answered it.
+- **Starting the generator makes a noise of 2, heard 48 m away, and the monster comes to look.** This follows Frictional: in HPL2's published code a sound is one message with a position and a volume, and an enemy that hears it well enough goes there (`BroadcastEnemySoundMessage` in `LuxMap.cpp`, `LuxEnemy_Grunt.cpp`). Nothing found says whether the Bunker's creature hears its generator. Four searches, the HPL3 wiki and a developer interview were read. Reverse: `GENERATOR_START_LOUDNESS` in `sim.rs`.
+- **The running hum never calls the monster out; it decides where it lurks.** A hum that called it would hold it beside the generator for as long as there is fuel, and light is meant to keep it away. It picks dark dead ends near the hum instead. Reverse: `HUM_PICKS` at 0 in `monster.rs`.
+- **Three numbers changed to reach the target:** it hunts at 5 cm a tick, before 6; sees a lit player at 15 m, before 24; and in the dark goes to the nearest to the player of 2 random tiles, before 3. With 1 tile the bots won more (50.8%), but in the coal-mine test that switches the lamp and holds run and forward from the start (`the_end_screen_waits_for_its_fade_and_restarts_or_leaves`) the monster did not catch the player in 60,000 steps, so 2 stayed. Reverse: `HUNT_CM_PER_TICK`, `SIGHT_LIT_CM`, `PROWL_PICKS`.
+- **Hearing the generator does not make the mine harder.** With the new numbers, 2,000 seeds each, the human-like bot wins 39.9% with a generator the monster cannot hear and 43.0% with one it can (difference 3.0 points, 95% interval 0.0 to 6.1, p = 0.05). My guess is that the noise tells the player where the monster goes. If it should cost more, raise `GENERATOR_HUM_LOUDNESS` or let the monster search longer there.
+- **Running still loses almost always:** the hurried bot wins under 1%, before and after. Not changed. A running step is heard 24 m away.
+- **Every mine hash changed,** and the scenarios were written again by the bot. Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`.
+
+## Hand crank on the lift
+
+- **Holding E turns it, through a new input `Hold`.** The app sends it with every press of the use key, so a later tool can use it too. The other choice was R, the key that winds the lamp, which would have done two things at the same place. Reverse: revert `49d0b77`; tag 7 of the input log is then free again.
+- **What was cranked is kept when the player lets go.** Slipping back slowly was the other choice. Kept, because the noise already makes the player leave, a cage that slips could take a cautious player round for ever, and a hand winch has a ratchet. Reverse: call `haul` with less in `turn_the_crank`, in `crates/tickora-mine/src/sim/lift.rs`.
+- **It takes 36 s of cranking, where power takes 14 s with the bell.** At 48 s the human-like bot won 15% of 150 seeds without any fuel, at 36 s 23%. Reverse: `CRANK_TUNING.pull_ticks` in `power.rs`, 4 for 48 s.
+- **Each half turn makes a noise of 1.25, heard 30 m away:** louder than running, quieter than the bell. Reverse: `CRANK_LOUDNESS` in `sim/lift.rs`.
+- **It does nothing while the generator runs,** and no bell rings for it. A cage left halfway can be finished by the motor, which still needs the bell.
+- **The prompt says why:** "Hold E, no power, crank it by hand". It replaces "The lift has no power" and its dry click.
+- **The hand was not fixed to the handle at first.** It is now: see the last section on the mine tools.
+- **A run now lasts longer once the fuel is gone** (30 minutes more), and the `dawdler` gets 20 minutes to waste its fuel. Within 10 minutes it was still burning cans. Reverse: `DRY_LIMIT` and `patience` in `bots`.
+
+## Pickaxe
+
+- **It hangs on the belt and takes no slot,** so lamp and can work as before. The other choice was to carry it instead of the can, which would have made the store pointless without two trips. Reverse: `Belt` in `component.rs` and `Item::Pickaxe` in `power.rs`.
+- **Digging holds E,** the same `Hold` input as the crank. No new key.
+- **Five blows of 0.8 s, loudness 1.375 a blow and 1.75 when the wall falls.** They began at 1.75 and 2.5 and were lowered while the bots were tuned, together with the move of the pickaxe, so no run shows what the lower noise did alone. Reverse: `BREACH_TUNING` in `power.rs`, `STRIKE_LOUDNESS` and `WALL_LOUDNESS` in `sim/tools.rs`.
+- **Two weak walls:** a store with two cans at row 13, column 12, and a shortcut at row 14, column 10. The prompt at the store says there is fuel behind it. The pickaxe is at row 20, column 5, on the way from the start; at its first place, row 17, column 10, 20% of the human-like bot's runs took it. Reverse: the letters `W`, `s` and `p` in `specs/mine/layout.txt`.
+- **Allowed, forbidden or absent:** a bot's variant `no-pickaxe` forbids it, and `without-pickaxe` builds the mine without it through `Mine::supplied` and `Tools`. There is no menu switch, and recorded sessions do not store the setting.
+- **A bot digs only when that saves the digging time and 8 more tiles** (`NOISE_IS_WORTH_TILES` in `bots/dig.rs`). My pick, set after seeing results on the same 300 seeds.
+- **It has not earned its place yet:** no bot wins more with it (`docs/playtests.md`). It stays in for the keep-or-remove test.
+- **A bot makes at most 4 digging trips** (`DIG_TRIPS`), and a run counts as out of fuel when no can is in reach without digging.
+- **The shovel moved** from row 11, column 12 to row 11, column 13, because the weak wall is there.
+
+## Timber props
+
+- **One prop at a time, in the right hand; no running with it.** Pressing run, digging or cranking drops it with a noise, so it never blocks the crank. The other choice was to refuse to run, which would trap a hunted player. Reverse: `drop_the_prop_to_run` and `free_the_hands` in `sim/props.rs`.
+- **Setting a prop stops a roof that is already coming down.** Reverse: `Stage::Cracking` in `Collapse::prop`.
+- **A knocked-out prop is lost, and the roof falls 1 s later.** The weak roofs warn for 1.5 s. Reverse: `KNOCK_WARNING_TICKS`.
+- **Setting, dropping and knocking out all make a noise of 1.19,** and the fall itself 3 as before. It must differ from the crank's 1.25, because the report names a noise by its loudness; a test now checks that every named loudness is its own. It was 1.25 by mistake between `3afa3e6` and `8cf6d39`. Reverse: `PROP_LOUDNESS`.
+- **Two more weak roofs, already propped,** at row 5, column 20 and row 6, column 16, and two loose props. Reverse: the letters `P` and `T` in `specs/mine/layout.txt`.
+- **Props are drawn in lighter wood than the old timbers,** so they can be told apart. Reverse: `FRESH_WOOD` in `objects.rs`.
+- **Bots knock a prop out only when hunted,** when it makes the monster's way at least 6 tiles longer and their own way to the lift at most 4. Only the careful and human-like kinds carry props, and only 2 tiles; the running bots would drop them at once.
+- **No bot wins more with them** (`docs/playtests.md`). They stay in for the keep-or-remove test.
+
+## Coal lumps
+
+- **A new input, `Throw`, on G.** Tag 8 of the input log, `throw` in the scenarios. The left mouse button was the other choice; the app sends no mouse button to the game yet. Reverse: `Key::Throw` in `crates/coal-mine/src/input.rs`.
+- **Three lumps at most, from piles that never run out.** They sit in the pockets, beside lamp, can and pickaxe; only a prop in the hand stops a throw. Reverse: `LUMP_LIMIT` in `sim/coal.rs`.
+- **Landing makes a noise of 1.44, heard 34 m away.** Throwing makes none, and a wall only a sound. Reverse: `LUMP_LOUDNESS`.
+- **A lump lies for 10 s and goes.** It cannot be picked up again. Reverse: `rest_ticks`.
+- **The monster no longer turns on a player next to it because of a noise made elsewhere.** Before, any noise it answered sent it to the player when they were a tile apart, so a lump thrown past it would have failed. Reverse: `knows` in `crates/tickora-play/src/stalker.rs`.
+- **Bots throw when it hunts or comes to look,** 4 to 12 tiles away, without a clear view of them, away from the lift, at most every 4 s. My numbers, in `bots/bait.rs`.
+- **The three tools together cost the human-like bot 8.3 points of 600 seeds,** and it falls below the 40% to 70% target. I did not make the monster weaker for it, because tools are kept or removed first. `Tools` in `grid.rs` leaves any of them out.
+
+## The keep-or-remove test of the mine tools
+
+Numbers: `docs/research/mine-tools-test.md`. Written before the test, the sections above on the pickaxe and the coal describe things that are gone.
+
+- **The pickaxe, its walls and its store are removed.** Reverse: `git revert eafda72`.
+- **The thrown coal is removed.** Reverse: `git revert 3afa3e6`, after the pickaxe's revert.
+- **Open: do the timber props stay?** On the shipped map they miss the 3-point rule: +2.1 points for the human-like bot (-0.6 to +4.7) and +2.7 for the hurried one (+1.8 to +3.5), and the try-both bot loses 10.9. They do cut the time hunted, by 12% and 10%. Options: keep them for the shorter chases alone, or remove them as the rule says. In for now, because a tool that cuts chases stays until he has seen the numbers. To remove: `Tools` in `grid.rs` leaves them out at once; the full removal is a job like `eafda72`.
+- **Open: the human-like bot now knows only what it has seen or heard,** as its description said. Before, it searched paths over the whole true map, saw every cracking roof and knew the exact place of the generator from its hum. On 300 seeds it won 135 before and 163 after, together with the other fixes; no single limit explains the rise. My picks: a crack is noticed within 12 m, and an unknown way to the lift counts as 20 tiles. Reverse: `CRACK_CM` in `bots/senses.rs`, `UNKNOWN_WAY_TILES` in `bots/plan.rs`.
+- **Open: cranking brings the player to the winch.** Holding E at the lift walks the player to one place beside the winch and turns the view to it, in under a second, then the handle turns. Letting go of E frees the player at once. It joins two things HPL2 does: the ladder brings and turns the player, the wheel holds them until the key is let go. The other choices were the old sleeve stretched to 2 m, or no arm at all. Reverse: `take_up_the_crank` in `sim/lift.rs`.
+- **Open: the player can look 35 degrees to either side while cranking,** to see the monster come. HPL2 holds the view still on a wheel. Reverse: `glance` in `STATION_TUNING`, `movement.rs`.
+- **Open: the place and view at the winch** are my picks by eye from pictures: `CRANK_STAND_CM`, `CRANK_GAZE_ASIDE` and `CRANK_GAZE_DOWN` in `power.rs`.
+- **Open: the monster's test picture is taken at 3.7 m,** on a seed with no fuel can in hand. Nearer than 3 m only its back is in view. Options: this, or nearer and lower. Reverse: `FACED_AT_CM` in `mine_bot.rs`.
+- **Open: the prop is dropped when the walk to the winch starts,** because both hands are needed. The other choice was to drop it when the handle first turns. Reverse: `take_up_the_crank` in `sim/lift.rs`.
+- **`Runner::roll_other_dice` is now `reseed_and_give_up_replay`,** because a log of such a run cannot be replayed. The other choice was to have the runner refuse a hash afterwards. Reverse: rename it.
+- **`templates/starter`, `tools/console_relay` and `tools/tolerance_table` are back in the workspace list,** which had lost them in `59d3ea5` on `overnight/merge`. Reverse: `members` in `Cargo.toml`.
+- **`breach`, `load` and `toss` stay in `tickora-play`,** with their tests, for other games. No game here uses `breach` or `toss` now. Reverse: delete the modules.
+- **The human-like bot played 4,604 seeds, not 10,000,** because the machine was busy.
+- **Commit `442ae77` mixes two changes:** the faster grid search and the first part of the try-both bots. It was already pushed, so it stays.
+
 ## Brand kit and README
 
 - **The wordmark is Barlow Condensed ExtraBold** (SIL Open Font License 1.1), compared with Archivo Black, League Spartan, Saira Stencil One, Rubik, Alfa Slab One, Lilita One and Special Elite. It is the closest to the painted sign in the mine and stays readable at 92 px. Reverse: change the font in `assets/brand/src/` and run `tools/brand/brand_kit.py build`.
@@ -377,10 +455,10 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | A file another program changed, before step 18 | the save refuses, the save overwrites | the save refuses and writes nothing | `ProjectFolder::pending` in `crates/tickora-project/src/folder.rs` |
 | Steps kept for undo | 50 as in HPL2, more, no limit | 1,000, because an agent can make 50 steps in a minute and push yours out | `STEPS_KEPT` in `crates/tickora-project/src/project.rs` |
 | Panel layout | one for each person on the PC, one inside each project | one for each person, in the user's data folder: it is about the screen, not the game | `layout_path` in `crates/tickora-editor/src/lib.rs` |
-| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the content browser, so both are seen; the right column runs to the bottom as in UE4. Picture: `docs/design/editor-window.png` | `Default for Layout` in `crates/tickora-editor/src/layout.rs` |
+| Places of the panels | terminal beside the content browser, as a tab behind it, beside the 3D view | beside the 3D view at full height, as Felipe asked in `docs/research/engine-1.0-answers.md` (it was first built below the view, beside the content browser). At 1920x1080 it has at least 80 columns and the 3D view is still the largest panel; the content browser is below the view. A closed terminal opens there again. A layout that somebody saved is left alone | `Default for Layout` and the three shares at the top of `crates/tickora-editor/src/layout.rs` |
 | Flying in the 3D view | Unreal's right mouse button with W, A, S, D, E and Q, or HPL's editor keys | Unreal's. First speed 3 m/s, 0.2 degrees for each count of the mouse | The numbers at the top of `crates/tickora-editor/src/flight.rs`, the keys in `steer` in `src/view.rs` |
 | Where the 3D view starts | at the player's start, from outside with everything seen, where it was last time | at the player's start, or from outside when there is none. Remembering the last place can come later | `first_camera` in `crates/tickora-editor/src/view.rs` |
-| Buttons of later steps | shown in grey, left out | Play and Stop are grey and say "Not built yet" | `toolbar` in `crates/tickora-editor/src/app.rs` |
+| Buttons that cannot be used now | shown in grey with the reason, left out | shown in grey, and the tooltip says why. Nothing waits to be built any more | `can` in `crates/tickora-editor/src/orders.rs` |
 | Order of the rotation numbers in Details | roll, pitch, yaw as Unreal shows them; pitch, yaw, roll as in the file | roll, pitch, yaw, with the red, green and blue of their axes | `TURNS` in `crates/tickora-editor/src/details.rs` |
 | A number outside its limits | refused with the limits shown, or set to the nearest limit as Unreal does | a typed one is refused and the status bar gives the limits; a dragged one stops at the limit | `typed` in `crates/tickora-editor/src/fields.rs` |
 | Settings of the level (fog, ambient light) | the first line of the Outliner, or a World Settings panel as in Unreal | the first line of the Outliner, so there is no sixth panel | `Row::World` in `crates/tickora-editor/src/outliner.rs` |
@@ -395,9 +473,9 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Narrow windows | the toolbar takes a second row and numbers go below each other, or a larger smallest window | the second row, and 640x360 stays the smallest | `tray_rows` in `crates/tickora-editor/src/app.rs`, `row` in `src/details.rs` |
 | Memory for meshes that stand still | 64 MB, 512 MB | up to 512 MB, taken only when a scene has that much: 4,000 crates went from 103 to about 16 ms a frame | `BUDGET_BYTES` in `crates/tickora-render/src/renderer/pages.rs` |
 | Meshes that one picture can hold besides those | no limit, a limit | 1,024 MB, then the view says why it cannot draw instead of crashing | `MOST_MOVING_BYTES` in `crates/tickora-render/src/renderer/geometry.rs` |
-| The look of the editor | Canary (Tickora's coal and yellow), Ash (grey and blue, nearest to UE5), Iron (lighter blue-grey, square and tight). Picture: `docs/design/editor-looks.png` | Canary: the darkest panels for judging dark rooms, and a picture of it is recognised as Tickora | `DEFAULT` in `crates/tickora-editor/src/look.rs`; to try one, `--theme ash` |
+| The look of the editor | Canary, Ash, Iron. Picture: `docs/design/editor-looks.png` | Ash, decided by Felipe for now: the yellow of Canary gets confused with the selection box. In Ash the warning, the selection box, the held handle and the Z axis got new colours, because two pairs were too alike | `DEFAULT` in `crates/tickora-editor/src/look.rs`, the colours in `themes/ash.json` |
 | Where the colours and sizes live | JSON like the other project files, TOML, RON as Rerun | JSON, no new library. A person's own file names only what it changes | `Look::read` in `crates/tickora-editor/src/look.rs` |
-| Choosing a look inside the editor | a menu, only the file and `--theme` | only the file and `--theme`, until one look is picked | `theme_path` in `crates/tickora-editor/src/lib.rs` |
+| Choosing a look inside the editor | a menu, only the file and `--theme` | in *Edit > Preferences*, kept between openings | `preferences` in `crates/tickora-editor/src/windows.rs` |
 | Icons | Phosphor, Lucide, Material, our own drawings | Phosphor, a font of thin lines for our egui version | `crates/tickora-editor/src/icons.rs` |
 | Words in the toolbar | icons with words, icons alone with the name on hovering as in UE5 | icons alone, but Lit and the steps keep their words | `button` in `crates/tickora-editor/src/icons.rs` |
 | Typeface of the editor | egui's own Ubuntu Light, Inter | Inter Medium, easier to read when small; 417 KB in the program | `TEXT_FONT_BYTES` in `crates/tickora-editor/src/look.rs` |
@@ -421,6 +499,72 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Walking in a level without letters, before there is physics | on floor meshes, inside areas, everywhere | on `meshes/floor.glb` at height 0, one tile each. Walls and crates placed on a floor do not stop the player until physics does | `floors` in `templates/starter/src/level.rs` |
 | Letters and a `start` object in one level | an error, one of them wins | an error in words | `Plan::new` in `templates/starter/src/level.rs` |
 | Light in the empty room | a lamp with a bulb as in the cellar, a plain light | a plain light without fog, so all walls are seen while building | the `point_light` in `empty_room.level.json` |
+| Mouse in the 3D view | Unreal's moves, Blender's, both | both, with Unreal's at the start | `Default for MouseStyle` in `crates/tickora-editor/src/moves.rs` |
+| Direction of panning | the camera goes with the mouse, the level goes with the mouse | the camera in the Unreal style, the level in the Blender style. Unreal's own default was read from forum posts, not from its documentation | `camera_goes_with_the_mouse` in `crates/tickora-editor/src/moves.rs` |
+| Going to an object (F) | turn towards it, keep the direction; glide or jump | keep the direction and jump | `frame` in `crates/tickora-editor/src/view.rs` |
+| Hiding | kept in the level as a step, only in the editor until it closes | only in the editor, not a step | `hide` in `crates/tickora-editor/src/open.rs` |
+| Rename | in the Outliner's line, in Details | in Details, whose name field is there already | `Act::Rename` in `crates/tickora-editor/src/orders.rs` |
+| Clipboard | only inside the editor, text | text, in the format of a level file | `crates/tickora-editor/src/clip.rs` |
+| Save Level As | the old file gets the changes too, only the new one | only the new one. The old level keeps its unsaved changes in the editor | `name_level` in `crates/tickora-editor/src/orders.rs` |
+| New Project | a bare folder, the starter from `tickora-new` | the starter, with the horror game or the empty room as its first level, as decided in step 13 | `crates/tickora-editor/src/making.rs` |
+| Choosing a folder | rfd, our own window | rfd: the system's own window | `choose_folder` in `crates/tickora-editor/src/app.rs` |
+| List of libraries in the About window | made while building, kept in a file and checked by a test | kept in a file; the test says how to renew it | `crates/tickora-editor/src/libraries.txt` and `tests/libraries.rs` |
+| Where a game runs when you press Play | inside the editor, always in its own process | inside, as the design recommends; the separate window is step 15 | `crates/tickora-editor/src/play.rs` |
+| How a game gets its editor | a feature `editor` with a third program, a dependency of every build, a second package | the feature, started with `cargo editor`, so building or testing the game never compiles egui | `[features]` and `[[bin]]` in `templates/starter/Cargo.toml`, `.cargo/config.toml` |
+| How Play hands over an unsaved level | a copy of the project's text in `work/editor/play/<number>` and `--project`, the text through `sim_at` | the copy: it also keeps the recording repeatable, is the backup, and serves step 15 | `Place` in `crates/tickora-app/src/game.rs` |
+| How many Plays are kept | all, 20, the last | 20, the oldest is deleted at the next Play | `MOST_KEPT` in `crates/tickora-editor/src/play.rs` |
+| Mouse when Play starts | taken at once, after a click | after a click, as the design says; the game already runs | `watch_the_mouse` in `crates/tickora-editor/src/play.rs` |
+| Key that stops Play | none, Shift+Esc | Shift+Esc, because Esc belongs to the game | `Act::Stop` in `crates/tickora-editor/src/acts.rs` and `takes` in `src/play.rs` |
+| A change to the level while playing | shown at once, at the next Play | at the next Play; showing it at once is written in the design as later work, and no step has it | `run_game` in `crates/tickora-editor/src/app.rs` |
+| A project that is not the game's own | refused with the reason, played with the game's own models | refused | `LinkedGame::plays` in `crates/tickora-editor/src/game.rs` |
+| Name of the option that makes the editor's program the game | `--play` as the design wrote, `--game` | `--game`, first word only: `--play TICKS` already belongs to `--picture` | `AS_THE_GAME` in `crates/tickora-editor/src/apart.rs` |
+| Button for the separate window | a second button beside Play, a list on the Play button as in Unreal | a second button, as the design says, with Alt+Shift+P | `Act::PlayApart` in `crates/tickora-editor/src/app.rs` |
+| How the editor stops the separate game | end it by force, close its input so it saves and ends, a network link | close its input; force after 3 seconds. The game also ends when the editor dies | `crates/tickora-app/src/leash.rs`, `ask_to_end` in `crates/tickora-editor/src/apart.rs` |
+| Closing the editor while the separate game runs | the game ends too, it goes on, ask first | it ends too and is saved, so nothing is left running | `Drop for Apart` in `crates/tickora-editor/src/apart.rs` |
+| How many games at once | one, one in the view and one in a window, any number | one | `what_to_play` in `crates/tickora-editor/src/app.rs` |
+| A tick that breaks, in a recording | keep the hashes from before it and the reason, and let the replay run that tick too; save one tick more; leave it | the first. The same words count as the same break; the line of code is shown but not compared, so moving code does not make a mismatch | `broke` in `Summary` of `crates/tickora-app/src/session.rs` |
+| A floor dropped on open ground | level with the ground when its top is at its origin, resting on its bottom as before, a mark in the mesh's file | level with the ground | `on_open_ground` in `crates/tickora-editor/src/placing.rs` |
+| Which floors the starter walks on | only at height 0, within 10 cm, at any height | within 10 cm, and a warning in words for every floor that is not walked on where it is seen | `A_STEP_CM` and `about_floors` in `templates/starter/src/level.rs` |
+| The starter's cellar in the editor | the game says which meshes its letters stand for, open the empty room first | the game says it, with a function given to `run_adding`; ceilings are left out so one can look in | `templates/starter/src/added.rs`, `Added` in `crates/tickora-level/src/parts.rs` |
+| A level too dark to edit | open it unlit when its game says so, always lit, unlit for every level | unlit when the game says so, with a line in the status bar; each level remembers lit or unlit | `too_dark_to_edit` in `templates/starter/src/added.rs` |
+| The camera when another level is opened | one for each level while the project is open, always at the start, also kept between openings | one for each level while the project is open | `change_level` in `crates/tickora-editor/src/view.rs` |
+| What `--headless` plays | a number of ticks without keys, keys from a file | `--ticks N` without keys; `--replay` already plays keys with no window | `play_unseen` in `crates/tickora-app/src/run.rs` |
+
+## Terminal panel of the editor
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Library for the terminal | egui_term, alacritty_terminal with our own drawing, vt100 with portable-pty | alacritty_terminal 0.26, which has the screen and the Windows and Linux shells. egui_term is on egui 0.31 (its main branch on 0.35), has no tabs, no Alt keys for letters and no job for the children; its key table was the start of ours | `crates/tickora-editor/src/terminal/` |
+| The console of Windows 10 | the one in Windows, Microsoft's newer one built into the editor | the newer one (`conpty.dll` and `OpenConsole.exe`, 1.2 MB, MIT), as VS Code and Zed do: the one in Windows 10 does not tell a program's wish for the mouse to the terminal. The editor writes both beside its program; where it may not, Windows' own is used | `crates/tickora-editor/src/terminal/console.rs`, `assets/conpty` |
+| The library lost a wake-up on Windows | use Windows' slow console, keep our own copy with one change, write our own reader | our own copy in `third_party`, one change of three lines: long output stopped in 7 of 8 runs without it and in none of 16 with it, and 200000 lines take about 0.1 s where Windows' console took 5 to 9 s. Not yet told to Alacritty | delete `third_party/alacritty_terminal` and `[patch.crates-io]` in `Cargo.toml` |
+| Ending the children of a shell on Windows | a job object, killing the list of processes | a job object for each terminal, through `win32job`. Windows ends everything in it when the tab closes and also when the editor crashes. A program started from the terminal ends with it too, even one with its own window | `src/terminal/family.rs` |
+| Right click in the terminal | a menu, or copy and paste at once as VS Code does on Windows | a menu: nothing is pasted by accident | `use_mouse` and `menu` in `src/terminal/tab.rs` |
+| Ctrl+C with text selected | copies on Windows, always stops the program | copies on Windows and stops the program when nothing is selected, as VS Code and Windows Terminal do | `Event::Copy` in `src/terminal/keys.rs` |
+| Shift+Enter | the same as Enter, a new line | sends Ctrl+J, a new line in Claude Code and the same as Enter in bash | `Key::Enter` in `src/terminal/keys.rs` |
+| Blinking cursor | blinks, stands still | stands still, so an idle editor is not drawn again | `cursor` in `src/terminal/drawing.rs` |
+| Panel hidden or closed | its shells end, its shells go on | they go on, as in VS Code | `end` in `src/terminal/mod.rs` |
+| Name of a tab | the shell, the title that the program gives | the title when it says more than a path or the name of the shell, such as Claude Code's; a double click gives a name of your own | `name` in `src/terminal/tab.rs` |
+| Closing a WSL terminal | always ask, never ask | always ask, because Windows cannot see the programs inside | `shows_its_programs` in `src/terminal/shells.rs` |
+| Leaving the editor while a program runs in the terminal | ask, leave at once | ask | `leave` in `src/app.rs` |
+| Font of the terminal | JetBrains Mono, Cascadia Mono, egui's Hack | JetBrains Mono without ligatures, 420 KB for two weights. Lines and blocks are drawn by our code, so they always join | `TERMINAL_FONT` in `src/look.rs`, `src/terminal/boxes.rs` |
+| Letters that no built-in font has | boxes, the fonts of the system | the fonts of the system, through eframe's `system_fonts`, in the whole editor | `system_fonts` in `Cargo.toml` |
+| Room after joining the 3D view's branch | keep 82 and 58 of 100, or give Details more | the right column from 80, the terminal from 57 and the lower row from 77 of 100: at 82 the lists in Details were cut in small windows, and the terminal keeps 80 columns | the three `_FROM` numbers in `src/layout.rs` |
+| Tests of the 3D view in small windows | make the usual layout wide enough for them, give them a layout of their own | one of their own with a wide 3D view, `tests/shared/roomy.rs` | `LayoutFile::none()` in those tests |
+| Vim from Git Bash misses some resizes until the next key, on Windows' own console too | resize twice, leave it | left as it is; the live test sends Escape after its resizes | that line in `tests/terminal.rs` |
+
+## The editor joined with its terminal
+
+All open for Felipe.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Open: opening another project while the terminal is open | its shells end and one starts in the new project, they go on in the old folder | they end, and the editor asks first while a program runs: nothing of the old project stays behind unseen | the call of `end_with_the_project` in `crates/tickora-editor/src/app.rs` |
+| Open: a question while a game plays in the view | the game is held and a click lets it go on, it goes on behind the question | held, as when the window loses the focus: nobody is caught by the creature while naming a level. A game in its own window is not held | `is_behind_a_question` in `crates/tickora-editor/src/play.rs` |
+| Open: Undo after hiding an object | hiding is not a step and the words say so, hiding is a step that Undo takes back | not a step: Undo changes the level, and hiding does not. The menu and the eye say what brings it back | the words are in `src/acts.rs` and `show_eye` in `src/outliner.rs` |
+| Open: hidden objects after another level and back | still hidden, shown again | still hidden, as each level keeps its camera and its light; forgotten when the project closes | `hidden` in `crates/tickora-editor/src/open.rs` |
+| Open: Lit, Grid and Icons while a game fills the view | grey with the reason, working unseen until the game stops | grey | `GAME_FILLS_THE_VIEW` in `crates/tickora-editor/src/orders.rs` |
+| Open: Play with the 3D view closed | the view opens, the game runs unseen | the view opens | `play_from` in `crates/tickora-editor/src/app.rs` |
+| Open: the status bar while a game plays | the last edit and then the game, only the game | both | `message` in `crates/tickora-editor/src/app.rs` |
 
 ## Physics after steps 7 to 17
 
@@ -429,6 +573,16 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Too many functions rewritten: 84 of the 199 in steps 7 and 8, over the third at which the plan says to stop and ask after step 18 | build step 18 and judge by comparing with the C, stop and port everything from the C | step 18 is built, straight from the C. The review ran the C beside the port and found the same results everywhere it compared except in contacts, which are step 18 | Nothing to undo before step 19. The plan's question goes to Felipe with step 18's numbers |
 | Small props: a cube of 4 cm or less gets no hull and one of 10 cm no inertia, as in the C | keep the solver equal to the C and work out small props in `tickora-physics`, more exact sums inside the solver | keep it equal to the C | Step 22 is not built; change the sums in `hull/` |
 | Comparing with the C | a kept tool, a comparison thrown away after each review | a kept tool, `tools/compare_box3d`, outside CI | Delete the folder |
+
+## Mesh topology
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How flat faces and hidden backs are cut into triangles | poly2tri, CDT, earcut, Triangle, our own | our own, `tools/meshkit/fill.py`. The first two follow Delaunay's rule, which has no answer for points on a circle and no limit on triangles at one point, earcut ignores shape, and Triangle is not free for commercial use. It adds no dependency and gives the same bytes again | Return `meshkit.py` to its own ear cutter and delete `fill.py` |
+| Hidden backs of walls, roofs, floors and alcoves | one point behind the middle, a flat back behind the whole outline, a smaller flat back | a smaller flat back of 2 to 6 points, because a full one adds more than 10% triangles | `sheet` in `tools/meshkit/gallery.py` and `Back` in `crates/tickora-mine/src/look/gallery.rs`, together |
+| Depth of the alcoves' hidden back | 2.6 m, 1.2 m | 1.2 m, 20 cm behind the alcove, so its sides are not long and thin. The game never draws it | `ALCOVE_BEHIND` in `tools/meshkit/dressing.py` and `BEHIND_AN_ALCOVE` in `crates/tickora-mine/src/look/dressing.rs` |
+| Limits of the mesh gate | none, or what the clean meshes reach | 12 triangles at one point, 4 needles and 7.5% needles, with `facade` and the starter's `creature_body` as named exceptions | `tools/mesh_gate/limits.json` |
+| Triangle budget of the facade | 260, 280 | 280: it has 272, up 10%, and lost 10 of its 16 needles. The surface scene stays under its limit | `specs/mine/surface/kit/pieces.json` |
 
 ## Felipe's answers after playing with the editor
 
@@ -700,3 +854,65 @@ All open, nobody was asked:
 | Vibration | later | now | not built |
 | The coal mine and `rooms` | a controller works their menus only | played with one too | not built |
 | Linux builds | need `--features controllers`, as sound needs `alsa`; packages have it | always on, which needs the headers of `libudev` for every build | `Cargo.toml` of `tickora-app` |
+
+## Felipe's answers on the mine as a download
+
+- **Lantern: both lights.** A shutter, worked by the player, opens to a round glow or closes to a beam. Needs a control and new balance runs.
+- **Menus in English and Spanish,** picked by the player. Signs stay in Spanish.
+- **No saves in the demo.** The state can still be written for tools and tests.
+- **The creature gets a new idea.** Agents make three different ones and he picks from pictures.
+
+## The script language, step 1 of placed objects
+
+Open until Felipe answers. The numbers are in `docs/research/rhai-proof.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How deep functions may run each other | 8, 16 as designed, 16 with a larger stack made by the `stacker` library | 8. At 16 the worst script needs up to 1 MB of stack, which is all that the main thread of a Windows program often has, and the game would crash. `stacker` took 0.25 ms for each call here and needs a C compiler | `DEPTH` in `crates/tickora-script/src/language.rs`; the test on a 1 MB stack has to pass |
+| Debug builds of Rhai | optimised in the workspace, not optimised | optimised, as for the solver, because unoptimised it overflows a 1 MB stack. New projects need the same lines before they run scripts, by step 9 | The `rhai` lines at the end of the root `Cargo.toml` |
+| Words left out besides the design's list | leave out `try`, `catch`, `throw`, `**`, `type_of`, `this`, function values and text minus text; keep some | all left out. `**` with a fraction is a root, text minus text froze the game for 18 ms, and the rest is not needed. A word can be added later but not taken away | `LEFT_OUT`, and for text minus text `set_fast_operators(true)`, in `language.rs` |
+| What `run` costs | 1 operation, 10 | 10, so that an endless loop of `run` stops within 1 ms as others do | `OPERATIONS_OF_RUN` in `language.rs` |
+| Rhai loses the line of a stopped function | offer the repair to its project, keep a changed copy, live without | live without for now; nothing was sent | Nothing to undo |
+
+## Creatures to pick from (open)
+
+What they are, their sources and how to build them: `notes/creatures.md`.
+
+- **Answered: which creature the mine gets.** Felipe chose all three, one purpose each; see the next section.
+- **Open: how the three are switched on.** Chosen: a build feature, `creature-ideas`, plus the environment variable `TICKORA_CREATURE` set to `stooper`, `hide` or `mare`. Without the feature the files are not in the game at all. Other options: always built in with a menu entry, which makes the download larger, or a separate branch, which goes stale. Undo: delete `crates/tickora-mine/src/creature/ideas.rs`, `assets/gen/creatures`, `tools/creatures` and the two `[features]` lines.
+- **Open: how they move before the engine has skeletons.** Chosen: five still poses each, with the walking pose swapped for its mirror image every 75 cm, so they jerk. Other options: more poses for each step, or wait for skeletons. Undo: `STEP_CM` in `ideas.rs`.
+- **Open: the pose for avoiding light is only in the pictures.** The rules make the creature keep away from the ceiling lamps but give the drawing no sign of it. Options: leave it, or add that sign when a creature is picked, which changes no rule.
+
+## Three creatures, one purpose each
+
+Felipe chose all three. The design is `docs/design/creatures.md`; its open choices, with what an agent took meanwhile:
+
+- **Open: how the Stooper finds light without eyes.** Options: it feels light on its skin; it only hears, so the lantern's light is harmless; it gets eyes. Taken: it feels light. Undo: `SIGHT_LIT_CM` in `monster.rs`.
+- **Open: how often the Hide comes.** Options: at most three times a game, once, no limit. Taken: three. Not built.
+- **Open: what the Hide costs.** Options: noise and the lantern out, noise only, the fright alone. Taken: noise and the lantern out. Not built.
+- **Open: the Hide's size.** Options: half the gallery's width, a bat's size, as wide as the gallery. Taken: half. Not built.
+- **Open: is the Mare met before the dream.** Options: only heard, seen once far off, hunts in the mine too. Taken: only heard. Not built.
+- **Open: the last picture.** Options: his lantern lit on its hook at dawn, the cage opening back into the mine, waking in the lamp room. Taken: the lantern. Not built.
+- **Open: where a death in the dream starts again.** Options: the stable, the mine. Taken: the stable. Not built.
+
+Building the Stooper left these open too:
+
+- **Open: a director and a small behaviour tree of our own in `tickora-play`.** Options: write them; port the behaviour tree of a Rust crate; port HPL2's enemy states. Taken: write them, for hashed state and fixed-point numbers; the comparison is in the design. Undo: go back to `Stalker`, which is still there and unchanged.
+- **Open: how hard the director pushes.** Numbers in `DIRECTOR` in `monster.rs`: called off after about 33 seconds of menace, 30 seconds of rest. Taken by bots alone. Undo: change them there and run the playtest again.
+- **Open: half a second of noticing before a hunt, during which it stops and stares.** Options: that, or a hunt at first sight as before. Undo: `NOTICE_TICKS`.
+- **Open: moving bones on the processor.** Options: on the processor, as HPL2; on the graphics card. Taken: the processor, 0.2 ms a creature, with no change to the renderer. Undo: `skin.rs`.
+- **Open: it crawls on both hands under low roofs.** Options: crawl, or only bend lower. Undo: `stepping` in `tools/creatures/stooper.py`.
+- **Open: the knocking of its knuckles is heard only while it looks for a lost player.** Options: at each stop as well. Undo: `monster_taps`.
+- **Open: the old monster's meshes are deleted.** Options: keep them unused. Undo: `git revert`, or take them from history.
+- **Open: nobody has listened to its voice.** The sounds are synthesised and levelled with Keel. Options: keep, change, or record.
+
+## Shells offered on Linux
+
+- **Open: `screen` and `tmux` are left out of the terminal's list of shells.** `/etc/shells` names them, but they hold other shells: closing the tab leaves their session running, and what is typed while `screen` starts is lost. Options: leave them out; offer them with a note. Taken: leave them out; `$SHELL` is still offered whatever it names. Undo: `HOLD_OTHER_SHELLS` in `shells.rs`.
+
+## The memory corruption in the renderer (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How to stop it, as the faults are in Windows and wgpu 30 | one lock in the process around opening devices and building pipelines; no names on pipeline layouts, which leaves wgpu's fault; our own copy of wgpu 30 with the repair of 31, which leaves Windows' fault | the lock: it covers both, is small and costs no frame time | Remove `lock_building` in `crates/tickora-render/src/renderer/device.rs` and its uses |
+| Whether to offer wgpu a lock around naming pipeline layouts, as wgpu 31.0.1 still names them unprotected | offer it, with `tools/d3d12_name_race` as proof; leave it | nothing sent. Recommended: offer it, after reading wgpu's rules on contributions and on AI help | Nothing to undo |

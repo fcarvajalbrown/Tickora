@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use tickora_app::Place;
 use tickora_app::canvas::Canvas;
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener};
@@ -184,8 +185,8 @@ impl Cellar {
         Location::new(feet.x, feet.y, Fx::from_int(tuning::EYES_CM))
     }
 
-    pub fn at(seed: u64, level: Option<&str>) -> Result<Cellar, String> {
-        let plan = Arc::new(level::open(level)?);
+    pub fn at(seed: u64, place: Place) -> Result<Cellar, String> {
+        let plan = Arc::new(level::open(place)?);
         Ok(Cellar::new(plan, audio::audio_rng(seed)))
     }
 
@@ -444,6 +445,7 @@ impl Cellar {
             },
             heard: Heard::this_tick(&self.world, creature, tick, self.player),
             shunned_light: None,
+            drone: None,
         };
         let mut stalker: Stalker = *self.get(creature);
         let from = *self.get(creature);
@@ -595,7 +597,7 @@ impl Sim for Cellar {
 
 impl Playable for Cellar {
     fn start(seed: u64) -> Cellar {
-        Cellar::at(seed, None).unwrap_or_else(|error| panic!("{error}"))
+        Cellar::at(seed, Place::default()).unwrap_or_else(|error| panic!("{error}"))
     }
 
     fn world(&self) -> &World {

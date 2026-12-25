@@ -1,13 +1,16 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use egui::viewport::CursorGrab;
 use egui::{
     Align2, Color32, Context, CursorIcon, Id, Key, Mesh, PointerButton, Pos2, Rect, Response, Role,
-    Sense, Shape, TextStyle, Ui, ViewportCommand, WidgetInfo, pos2,
+    Sense, Shape, TextStyle, Ui, Vec2, ViewportCommand, WidgetInfo, pos2,
 };
-use tickora_level::{Lens, LevelView, start_camera};
+use tickora_core::path::AssetPath;
+use tickora_level::{Lens, LevelView, Source, Surface, along, corners, start_camera};
 use tickora_project::{Edit, Object, ObjectId, Warning};
 use tickora_render::camera::DEFAULT_FOV;
+use tickora_render::math::Vec3;
 use tickora_render::{Ground, PerspectiveCamera, Rotator, ViewMode};
 
 use crate::canvas::{Canvas, Graphics};
@@ -16,21 +19,42 @@ use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
 use crate::handles::{Grip, Handle, Motion, can_be_sized};
 use crate::look;
+use crate::moves::{Buttons, Way};
 use crate::open::OpenProject;
 use crate::overlay::{self, Icon};
-use crate::placing::{Carried, Placing};
+use crate::placing::{Carried, Placing, open_air};
 use crate::selection::Selection;
 use crate::sight::Sight;
 use crate::tools::{Tool, Tools};
 
 pub const NAME: &str = "3D view";
+pub const MORE: [(&str, &str); 9] = [
+    ("Click", "Select; Ctrl and Shift select more"),
+    ("Right click", "Menu of what is there"),
+    ("Wheel", "Go forward and back"),
+    ("Wheel, right button held", "Fly faster or slower"),
+    ("Drag a handle", "Move, turn or size what is selected"),
+    ("Alt + drag a handle", "Move a copy"),
+    ("Drag a mesh file", "Add it to the level"),
+    ("Double click in the Outliner", "Go to that object"),
+    ("Escape", "Give up a drag"),
+];
 const FROM_A_CORNER: Rotator = Rotator {
     pitch: -45.0,
     yaw: 45.0,
     roll: 0.0,
 };
+const TREMOR_POINTS: f32 = 4.0;
+const USUAL_DISTANCE_CM: f64 = 500.0;
+const NEAREST_CM: f64 = 50.0;
+const FARTHEST_CM: f64 = 10_000.0;
+const NEAREST_FOR_THE_WHEEL_CM: f64 = 150.0;
+const WALK_FASTER_THAN_THE_PICTURE: f64 = 2.0;
+const CLOSEST_TO_A_SHAPE_CM: f64 = 60.0;
+const CLOSEST_TO_A_PLACE_CM: f64 = 200.0;
+const CLOSEST_TO_A_LEVEL_CM: f64 = 300.0;
 const LONGEST_STEP_SECONDS: f32 = 0.1;
-const WHOLE_PICTURE: Rect = Rect {
+pub(crate) const WHOLE_PICTURE: Rect = Rect {
     min: pos2(0.0, 0.0),
     max: pos2(1.0, 1.0),
 };
@@ -58,6 +82,23 @@ struct Drag {
     before: Selection,
 }
 
+struct Hold {
+    way: Way,
+    buttons: Buttons,
+    ever: Buttons,
+    from: Pos2,
+    moved: Vec2,
+    started: bool,
+    pivot: Vec3,
+    centimetres_a_point: f64,
+}
+
+pub(crate) struct Asked {
+    pub at: Pos2,
+    pub surface: Surface,
+    pub on: Option<ObjectId>,
+}
+
 pub(crate) struct Desk<'a> {
     pub project: &'a OpenProject,
     pub selection: &'a mut Selection,
@@ -69,7 +110,11 @@ pub struct View {
     graphics: Option<Graphics>,
     canvas: Option<Canvas>,
     fly: Option<FlyCamera>,
-    flying_from: Option<Pos2>,
+    left_at: BTreeMap<AssetPath, FlyCamera>,
+    hold: Option<Hold>,
+    strayed: bool,
+    asked: Option<Asked>,
+    asked_at: Option<Pos2>,
     looked: Option<Looked>,
     problem: Option<String>,
     level: Option<LevelView>,
@@ -131,7 +176,54 @@ impl View {
     }
 
     pub fn flying_speed(&self) -> Option<f64> {
-        self.flying_from.and(self.fly).map(|fly| fly.speed)
+        let looks = self.hold.as_ref().filter(|hold| hold.way == Way::Look);
+        looks.and(self.fly).map(|fly| fly.speed)
+    }
+
+    pub fn is_steering(&self) -> bool {
+        self.hold.is_some()
+    }
+
+    fn is_moving(&self) -> bool {
+        self.hold.as_ref().is_some_and(|hold| hold.started)
+    }
+
+    pub(crate) fn surface_ahead(&self) -> Option<Surface> {
+        let sight = self.sight()?;
+        let pixel = sight.pixel(sight.place.center());
+        let surface = self.level.as_ref()?.surface_under(pixel, None);
+        Some(surface.unwrap_or_else(|| open_air(&sight, pixel)))
+    }
+
+    pub(crate) fn take_question(&mut self) -> Option<Asked> {
+        self.asked.take()
+    }
+
+    pub(crate) fn frame(&mut self, project: &OpenProject, ids: &[ObjectId]) {
+        let (Some(source), Some(fly)) = (project.source(), &mut self.fly) else {
+            return;
+        };
+        let size = match &self.level {
+            Some(level) => [level.lens().width, level.lens().height],
+            None => return,
+        };
+        let others = source.level.objects().map(Object::id);
+        let others = others.filter(|id| !ids.contains(id)).cloned().collect();
+        let mut wanted = source;
+        let mut closest = CLOSEST_TO_A_LEVEL_CM;
+        if !ids.is_empty() {
+            wanted.hidden = &others;
+            let mut objects = ids.iter().filter_map(|id| source.level.object(id));
+            closest = if objects.any(|object| corners(object, source).is_some()) {
+                CLOSEST_TO_A_SHAPE_CM
+            } else {
+                CLOSEST_TO_A_PLACE_CM
+            };
+        }
+        let camera = fly.camera;
+        if let Ok(lens) = Lens::framing(wanted, camera.rotation, camera.fov, size, closest) {
+            fly.camera = lens.camera;
+        }
     }
 
     pub fn pictures(&self) -> u64 {
@@ -180,8 +272,25 @@ impl View {
         self.deed.take()
     }
 
-    pub(crate) fn forget_level(&mut self) {
+    pub(crate) fn look_again(&mut self) {
+        self.looked = None;
+    }
+
+    pub(crate) fn forget_project(&mut self) {
+        self.forget_level();
         self.fly = None;
+        self.left_at.clear();
+    }
+
+    pub(crate) fn change_level(&mut self, from: AssetPath, to: &AssetPath) {
+        self.forget_level();
+        if let Some(fly) = self.fly.take() {
+            self.left_at.insert(from, fly);
+        }
+        self.fly = self.left_at.get(to).copied();
+    }
+
+    fn forget_level(&mut self) {
         self.looked = None;
         self.problem = None;
         self.level = None;
@@ -189,6 +298,7 @@ impl View {
         self.drag = None;
         self.placing = None;
         self.deed = None;
+        self.asked = None;
     }
 
     pub(crate) fn begin(&mut self) {
@@ -198,7 +308,7 @@ impl View {
 
     pub(crate) fn end(&mut self, context: &Context, selection: &mut Selection) {
         if self.place.is_none() {
-            self.land(context);
+            self.land(context, false);
             self.placing = None;
             self.let_go(selection);
         }
@@ -219,7 +329,7 @@ impl View {
         if self.fly.is_none() {
             self.fly = first_camera(project, pixels).map(FlyCamera::new);
         }
-        self.steer(ui, &response);
+        self.steer(ui, &response, desk);
         let ground = desk.tools.grid.then(|| look::of(ui.ctx()).ground());
         self.look(project, desk.tools, pixels, ground);
         match (&self.problem, &self.canvas) {
@@ -292,54 +402,170 @@ impl View {
         Ok(())
     }
 
-    fn steer(&mut self, ui: &Ui, response: &Response) {
+    fn looked_at(&self, desk: &Desk, at: Pos2) -> Option<(Vec3, f64)> {
+        let (sight, camera) = (self.sight()?, self.camera()?);
+        let level = self.level.as_ref()?;
+        let depth_of = |pixel| {
+            level
+                .surface_under(pixel, None)
+                .map(|surface| surface.depth)
+        };
+        let middle = sight.pixel(sight.place.center());
+        let in_front = depth_of(middle);
+        let [forward, _, _] = camera.rotation.axes();
+        let away = in_front.unwrap_or(USUAL_DISTANCE_CM);
+        let away = away.clamp(NEAREST_CM, FARTHEST_CM);
+        let chosen = middle_of(desk.project.source()?, desk.selection);
+        let pivot = chosen.unwrap_or_else(|| along(camera.location, forward, away));
+        let depth = depth_of(sight.pixel(at)).or(in_front);
+        let depth = depth.unwrap_or(USUAL_DISTANCE_CM);
+        Some((pivot, depth.clamp(NEAREST_CM, FARTHEST_CM)))
+    }
+
+    fn take_hold(&self, desk: &Desk, way: Way, buttons: Buttons, from: Pos2) -> Option<Hold> {
+        let (pivot, depth) = self.looked_at(desk, from)?;
+        let sight = self.sight()?;
+        let points_a_pixel = f64::from(sight.place.width()) / f64::from(sight.lens.width);
+        Some(Hold {
+            way,
+            buttons,
+            ever: buttons,
+            from,
+            moved: Vec2::ZERO,
+            started: false,
+            pivot,
+            centimetres_a_point: sight.lens.centimetres_per_pixel(depth) / points_a_pixel,
+        })
+    }
+
+    fn is_on_a_handle(&self, ui: &Ui, desk: &Desk, at: Pos2) -> bool {
+        let (Some(sight), Some(level)) = (self.sight(), desk.project.level()) else {
+            return false;
+        };
+        let kinds = desk.project.project().kinds();
+        let objects: Vec<&Object> = desk.selection.objects(level).collect();
+        Handle::of(&objects, desk.tools, kinds, look::of(ui.ctx()).handles)
+            .is_some_and(|handle| handle.grip_at(&sight, at).is_some())
+    }
+
+    fn steer(&mut self, ui: &Ui, response: &Response, desk: &mut Desk) {
         let context = ui.ctx();
-        let (pressed, held) = context.input(|input| {
+        self.strayed = false;
+        let style = desk.tools.mouse;
+        let (pressed, down, modifiers, at, focused) = context.input(|input| {
             let pointer = &input.pointer;
             (
-                pointer.button_pressed(PointerButton::Secondary),
-                pointer.button_down(PointerButton::Secondary) && input.focused,
+                Buttons::pressed(pointer),
+                Buttons::down(pointer),
+                input.modifiers,
+                pointer.latest_pos(),
+                input.focused,
             )
         });
-        if self.flying_from.is_some() && !held {
-            self.land(context);
-        } else if self.flying_from.is_none()
-            && self.drag.is_none()
-            && held
-            && pressed
-            && response.is_pointer_button_down_on()
-        {
-            self.take_off(context);
+        let down = if focused { down } else { Buttons::default() };
+        let can_begin = self.hold.is_none() && !self.is_dragging() && self.problem.is_none();
+        if can_begin && response.is_pointer_button_down_on() && pressed.any() {
             response.request_focus();
+            let from = at.filter(|at| !pressed.left || !self.is_on_a_handle(ui, desk, *at));
+            if let (Some(from), Some(way)) = (from, style.way(down, modifiers)) {
+                self.hold = self.take_hold(desk, way, down, from);
+            }
         }
-        let Some(fly) = &mut self.fly else {
+        if let Some(hold) = &self.hold
+            && hold.buttons != down
+            && let Some(way) = style.way(down, modifiers)
+        {
+            let next = self.take_hold(desk, way, down, hold.from);
+            if let (Some(hold), Some(next)) = (&mut self.hold, next) {
+                *hold = Hold {
+                    ever: hold.ever.and(down),
+                    started: hold.started,
+                    moved: hold.moved,
+                    ..next
+                };
+            }
+        }
+        let wheel = context.input(|input| f64::from(input.smooth_scroll_delta().y));
+        if self.hold.is_none() && wheel != 0.0 && !self.is_dragging() && response.contains_pointer()
+        {
+            let depth = at.and_then(|at| self.looked_at(desk, at));
+            let depth = depth.map_or(USUAL_DISTANCE_CM, |(_, depth)| depth);
+            if let Some(fly) = &mut self.fly {
+                fly.roll_wheel(wheel, depth.max(NEAREST_FOR_THE_WHEEL_CM));
+            }
+        }
+        self.keep_steering(context, wheel, style.camera_goes_with_the_mouse());
+        if self.hold.is_some() && !down.any() {
+            self.land(context, focused);
+        } else if self.hold.is_none() && !self.strayed && response.secondary_clicked() {
+            self.asked_at = response.interact_pointer_pos();
+        }
+    }
+
+    fn keep_steering(&mut self, context: &Context, wheel: f64, with_the_mouse: bool) {
+        let (Some(hold), Some(fly)) = (&mut self.hold, &mut self.fly) else {
             return;
         };
-        let wheel = context.input(|input| f64::from(input.smooth_scroll_delta().y));
-        if self.flying_from.is_none() {
-            if wheel != 0.0 && self.drag.is_none() && response.contains_pointer() {
-                fly.roll_wheel(wheel);
-            }
-            return;
-        }
-        context.set_cursor_icon(CursorIcon::None);
-        let (moved, push, seconds) = context.input(|input| {
+        let (mut moved, push, seconds) = context.input(|input| {
             let pointer = &input.pointer;
-            let key = |key| f64::from(u8::from(input.key_down(key)));
-            let push = Push {
-                forward: key(Key::W) - key(Key::S),
-                right: key(Key::D) - key(Key::A),
-                up: key(Key::E) - key(Key::Q),
-            };
+            let push = Push::held(|key| input.key_down(key));
             let moved = pointer.motion().unwrap_or_else(|| pointer.delta());
             (moved, push, input.stable_dt.min(LONGEST_STEP_SECONDS))
         });
-        fly.change_speed(wheel);
-        fly.turn([f64::from(moved.x), f64::from(moved.y)]);
-        if push != Push::default() {
-            fly.fly(push, f64::from(seconds));
-            context.request_repaint();
+        let looks = hold.way == Way::Look;
+        let flies = looks && push != Push::default();
+        if !hold.started {
+            hold.moved += moved;
+            let turned_the_wheel = looks && wheel != 0.0;
+            if hold.moved.length() <= TREMOR_POINTS && !flies && !turned_the_wheel {
+                return;
+            }
+            moved = hold.moved;
+            hold.started = true;
+            for grab in [CursorGrab::Confined, CursorGrab::Locked] {
+                context.send_viewport_cmd(ViewportCommand::CursorGrab(grab));
+            }
         }
+        context.set_cursor_icon(CursorIcon::None);
+        let across = [f64::from(moved.x), f64::from(moved.y)];
+        let centimetres = hold.centimetres_a_point;
+        match hold.way {
+            Way::Look => {
+                fly.change_speed(wheel);
+                fly.turn(across);
+                if flies {
+                    fly.fly(push, f64::from(seconds));
+                    context.request_repaint();
+                }
+            }
+            Way::Walk => fly.walk(across, centimetres * WALK_FASTER_THAN_THE_PICTURE),
+            Way::Pan if with_the_mouse => fly.pan(across, centimetres),
+            Way::Pan => fly.pan(across.map(|part| -part), centimetres),
+            Way::Orbit => fly.orbit(across, hold.pivot),
+            Way::Dolly => fly.dolly(across, hold.pivot),
+        }
+    }
+
+    fn answer(&mut self, desk: &mut Desk) {
+        let (Some(at), Some(sight)) = (self.asked_at.take(), self.sight()) else {
+            return;
+        };
+        let Some(level) = &self.level else {
+            return;
+        };
+        let pixel = sight.pixel(at);
+        let surface = level.surface_under(pixel, None);
+        let on = self.shown_at(pixel, desk.tools);
+        if let Some(target) = on.clone().map(Target::Object)
+            && !desk.selection.contains(&target)
+        {
+            *desk.selection = Selection::only(Some(target));
+        }
+        self.asked = Some(Asked {
+            at,
+            surface: surface.unwrap_or_else(|| open_air(&sight, pixel)),
+            on,
+        });
     }
 
     fn handle(&mut self, ui: &Ui, response: &Response, desk: &mut Desk) {
@@ -349,10 +575,11 @@ impl View {
         };
         let look = look::of(ui.ctx());
         let kinds = project.project().kinds();
+        self.answer(desk);
         self.keep_dragging(ui, &sight, desk);
-        self.hold(ui, response, &sight, desk);
+        self.carry(ui, response, &sight, desk);
         let mut hot = self.drag.as_ref().map(|drag| drag.grip);
-        if !self.is_dragging() && self.flying_from.is_none() {
+        if !self.is_dragging() && !self.is_moving() {
             hot = self.press(ui, response, &sight, desk);
         }
         let objects: Vec<&Object> = desk.selection.objects(source.level).collect();
@@ -402,7 +629,7 @@ impl View {
         }
     }
 
-    fn hold(&mut self, ui: &Ui, response: &Response, sight: &Sight, desk: &mut Desk) {
+    fn carry(&mut self, ui: &Ui, response: &Response, sight: &Sight, desk: &mut Desk) {
         let carried = response.dnd_hover_payload::<Carried>();
         let at = ui.input(|input| input.pointer.latest_pos().filter(|_| input.focused));
         let (Some(carried), Some(at), Some(level)) = (carried, at, &self.level) else {
@@ -526,7 +753,7 @@ impl View {
         }
         let at = response.interact_pointer_pos().or(response.hover_pos())?;
         let hot = grip_at(at).map(|(_, grip)| grip);
-        if hot.is_none() && response.clicked_by(PointerButton::Primary) {
+        if hot.is_none() && !self.strayed && response.clicked_by(PointerButton::Primary) {
             let target = self
                 .shown_at(sight.pixel(at), desk.tools)
                 .map(Target::Object);
@@ -556,22 +783,36 @@ impl View {
         }
     }
 
-    fn take_off(&mut self, context: &Context) {
-        self.flying_from = context.input(|input| input.pointer.latest_pos());
-        for grab in [CursorGrab::Confined, CursorGrab::Locked] {
-            context.send_viewport_cmd(ViewportCommand::CursorGrab(grab));
-        }
-    }
-
-    fn land(&mut self, context: &Context) {
-        if let Some(from) = self.flying_from.take() {
+    fn land(&mut self, context: &Context, may_ask: bool) {
+        let Some(hold) = self.hold.take() else {
+            return;
+        };
+        self.strayed = hold.started;
+        if hold.started {
             context.send_viewport_cmd(ViewportCommand::CursorGrab(CursorGrab::None));
-            context.send_viewport_cmd(ViewportCommand::CursorPosition(from));
+            context.send_viewport_cmd(ViewportCommand::CursorPosition(hold.from));
+        } else if may_ask && hold.ever.is_only_right() {
+            self.asked_at = Some(hold.from);
         }
     }
 }
 
-fn whole_pixels(place: Rect, scale: f32) -> Rect {
+fn middle_of(source: Source, selection: &Selection) -> Option<Vec3> {
+    let mut extents = selection
+        .objects(source.level)
+        .filter_map(|object| source.extent(object.id()));
+    let first = extents.next()?;
+    let (low, high) = extents.fold(first, |(low, high), (lower, higher)| {
+        let part = [0, 1, 2];
+        (
+            part.map(|axis| low[axis].min(lower[axis])),
+            part.map(|axis| high[axis].max(higher[axis])),
+        )
+    });
+    Some([0, 1, 2].map(|axis| f64::midpoint(low[axis], high[axis])))
+}
+
+pub(crate) fn whole_pixels(place: Rect, scale: f32) -> Rect {
     let nearly = 1.0 / 64.0;
     let up = |side: f32| (side * scale - nearly).ceil() / scale;
     let down = |side: f32| (side * scale + nearly).floor() / scale;

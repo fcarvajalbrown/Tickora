@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -370,8 +370,16 @@ impl Grid {
     }
 
     pub fn marked(&self, mark: &str) -> Vec<Tile> {
-        self.tiles()
-            .filter(|tile| self.has_mark(*tile, mark))
+        let wanted: Vec<bool> = self
+            .legend
+            .cells
+            .iter()
+            .map(|cell| cell.has_mark(mark))
+            .collect();
+        (0..)
+            .zip(&self.cells)
+            .filter(|(_, cell)| wanted[**cell])
+            .map(|(index, _)| Tile::new(index / self.columns, index % self.columns))
             .collect()
     }
 
@@ -495,12 +503,21 @@ impl Grid {
             return distances;
         }
         distances[self.index(to)] = Some(0);
-        let mut queue = VecDeque::from([(to, 0_u32)]);
-        while let Some((tile, distance)) = queue.pop_front() {
+        let mut reached = Vec::with_capacity(self.cells.len());
+        reached.push((to, 0_u32));
+        let mut done = 0;
+        while let Some((tile, distance)) = reached.get(done).copied() {
+            done += 1;
             for next in tile.neighbours() {
-                if self.can_stand(next) && passable(next) && distances[self.index(next)].is_none() {
-                    distances[self.index(next)] = Some(distance + 1);
-                    queue.push_back((next, distance + 1));
+                if !self.contains(next) {
+                    continue;
+                }
+                let index = self.index(next);
+                let new = distances[index].is_none()
+                    && !self.legend.cells[self.cells[index]].blocks_walking;
+                if new && passable(next) {
+                    distances[index] = Some(distance + 1);
+                    reached.push((next, distance + 1));
                 }
             }
         }

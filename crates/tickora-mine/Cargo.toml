@@ -5,6 +5,9 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 
+[features]
+creature-ideas = []
+
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 tickora-assets = { version = "0.7.0", path = "../tickora-assets" }

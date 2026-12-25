@@ -1,10 +1,12 @@
 use std::sync::Arc;
 
+use tickora_core::path::AssetPath;
 use tickora_level::{LevelView, Source, Surface, along, corners, dot};
 use tickora_project::{Edit, Hundredths, Object, ObjectId, Value};
 
 use crate::content::{ContentFile, Sort};
 use crate::deeds::{self, Deed};
+use crate::fields::title;
 use crate::open::OpenProject;
 use crate::sight::Sight;
 use crate::tools::Snap;
@@ -14,6 +16,9 @@ const UP: [f64; 3] = [0.0, 0.0, 1.0];
 const FARTHEST_GROUND_CM: f64 = 5000.0;
 const IN_THE_AIR_CM: f64 = 300.0;
 const FLAT: f64 = 1e-6;
+const LIGHT_AWAY_CM: f64 = 100.0;
+const FIRST_TILES: &str = "#";
+const LEVEL_WITH_ITS_ORIGIN_CM: f64 = 0.5;
 
 pub(crate) struct Carried {
     pub file: ContentFile,
@@ -75,10 +80,10 @@ impl Placing {
         object
             .set(source.kinds, "mesh", mesh)
             .map_err(|error| error.to_string())?;
-        let surface = view
-            .surface_under(pixel, Some(&self.id))
-            .unwrap_or_else(|| open_air(sight, pixel));
-        let place = resting(&object, source, surface, snap);
+        let place = match view.surface_under(pixel, Some(&self.id)) {
+            Some(surface) => resting(&object, source, surface, snap),
+            None => on_open_ground(&object, source, open_air(sight, pixel), snap),
+        };
         for (part, wanted) in object.at.iter_mut().zip(place) {
             *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
         }
@@ -108,7 +113,7 @@ impl Placing {
     }
 }
 
-fn open_air(sight: &Sight, pixel: [f64; 2]) -> Surface {
+pub(crate) fn open_air(sight: &Sight, pixel: [f64; 2]) -> Surface {
     let ray = sight.lens.ray(pixel);
     let ground = ray.meets_plane([0.0; 3], UP).filter(|point| {
         let there = [0, 1, 2].map(|axis| point[axis] - ray.from[axis]);
@@ -120,6 +125,80 @@ fn open_air(sight: &Sight, pixel: [f64; 2]) -> Surface {
         point: ground.unwrap_or_else(|| ray.at(IN_THE_AIR_CM / length)),
         normal: UP,
     }
+}
+
+pub(crate) fn onto(
+    objects: &[Object],
+    project: &OpenProject,
+    surface: Surface,
+    snap: Snap,
+) -> Result<[f64; 3], String> {
+    let source = project.source().ok_or("No level is open")?;
+    let place = |object: &Object| object.at.map(Hundredths::to_f64);
+    let main = objects
+        .last()
+        .map(place)
+        .ok_or("There is nothing to place")?;
+    let reach = objects
+        .iter()
+        .flat_map(|object| match corners(object, source) {
+            Some(corners) => corners.to_vec(),
+            None => vec![place(object)],
+        })
+        .map(|corner| {
+            dot(
+                [0, 1, 2].map(|axis| corner[axis] - main[axis]),
+                surface.normal,
+            )
+        })
+        .reduce(f64::min)
+        .unwrap_or(0.0);
+    let to = along(on_the_grid(surface, snap), surface.normal, -reach);
+    Ok([0, 1, 2].map(|axis| to[axis] - main[axis]))
+}
+
+pub(crate) fn add(
+    kind: &str,
+    file: Option<&AssetPath>,
+    project: &OpenProject,
+    surface: Surface,
+    snap: Snap,
+) -> Result<(Deed, ObjectId), String> {
+    let level = project.level().ok_or("No level is open")?;
+    let kinds = project.project().kinds();
+    let id = deeds::fresh_id(kind, level);
+    let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
+    let mut set = |name: &str, value: Value| {
+        object
+            .set(kinds, name, value)
+            .map_err(|error| error.to_string())
+    };
+    if let Some(file) = file {
+        let setting = if kind == KIND { "mesh" } else { "file" };
+        set(setting, Value::Text(file.as_str().to_string()))?;
+        let name = file.file_name();
+        object.name = name.split('.').next().unwrap_or(name).to_string();
+    } else if kind == "tiles" {
+        set("rows", Value::Lines(vec![FIRST_TILES.to_string()]))?;
+    }
+    if kind == "spot_light" {
+        object.turn[0] = Hundredths::whole(-90);
+    }
+    let mut objects = [object];
+    let mut to = onto(&objects, project, surface, snap)?;
+    if kind.ends_with("_light") {
+        to = along(to, surface.normal, LIGHT_AWAY_CM);
+    }
+    for (part, wanted) in objects[0].at.iter_mut().zip(to) {
+        *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
+    }
+    let what = match file {
+        Some(_) => objects[0].name.clone(),
+        None => title(kind),
+    };
+    let edits = objects.into_iter().map(Edit::Create).collect();
+    let name = format!("Add {what}");
+    Ok((Deed { name, edits }, id))
 }
 
 fn on_the_grid(surface: Surface, snap: Snap) -> [f64; 3] {
@@ -148,6 +227,19 @@ fn resting(object: &Object, source: Source, surface: Surface, snap: Snap) -> [f6
         .reduce(f64::min)
         .unwrap_or(0.0);
     along(on_the_grid(surface, snap), surface.normal, -reach)
+}
+
+fn on_open_ground(object: &Object, source: Source, ground: Surface, snap: Snap) -> [f64; 3] {
+    let top = corners(object, source)
+        .into_iter()
+        .flatten()
+        .map(|corner| corner[2])
+        .reduce(f64::max);
+    if top.is_some_and(|top| top.abs() < LEVEL_WITH_ITS_ORIGIN_CM) {
+        on_the_grid(ground, snap)
+    } else {
+        resting(object, source, ground, snap)
+    }
 }
 
 #[cfg(test)]

@@ -22,7 +22,11 @@ pub const LIT: &str = sign::SUN;
 pub const UNLIT: &str = sign::SUN_DIM;
 pub const GRID: &str = sign::GRID_FOUR;
 pub const MARKS: &str = sign::MAP_PIN;
+pub const REMOVE: &str = sign::X;
+pub const SEEN: &str = sign::EYE;
+pub const HIDDEN: &str = sign::EYE_CLOSED;
 pub const PLAY: &str = sign::PLAY;
+pub const PLAY_APART: &str = sign::APP_WINDOW;
 pub const STOP: &str = sign::STOP;
 pub const OPEN: &str = sign::CARET_DOWN;
 pub const CLOSED: &str = sign::CARET_RIGHT;
@@ -31,6 +35,9 @@ pub const SEARCH: &str = sign::MAGNIFYING_GLASS;
 pub const WARNING: &str = sign::WARNING;
 pub const FOLDER: &str = sign::FOLDER;
 pub const OPEN_FOLDER: &str = sign::FOLDER_OPEN;
+pub const TERMINAL: &str = sign::TERMINAL;
+pub const ADD: &str = sign::PLUS;
+pub const CLOSE: &str = sign::X;
 
 pub fn of_kind(kind: &str) -> &'static str {
     match kind {
@@ -65,7 +72,7 @@ pub fn text(icon: &str, size: f32) -> RichText {
 }
 
 pub fn draw(painter: &Painter, centre: Pos2, size: f32, icon: &str, color: Color32) -> Rect {
-    let font = FontId::new(size, family());
+    let font = FontId::new(size.max(1.0), family());
     painter.text(centre, Align2::CENTER_CENTER, icon, font, color)
 }
 

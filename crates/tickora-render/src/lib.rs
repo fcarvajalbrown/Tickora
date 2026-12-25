@@ -16,6 +16,7 @@ pub mod probes;
 pub mod renderer;
 pub mod scene;
 pub mod scene3;
+pub mod skin;
 pub mod texture;
 pub mod tone;
 
@@ -36,6 +37,7 @@ pub use renderer::{
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
 pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};
+pub use skin::{Layer, SkinnedMesh};
 pub use texture::Sampling;
 pub use tone::Display;
 

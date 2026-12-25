@@ -20,12 +20,14 @@ const BAR_CELLS: i32 = 10;
 pub const DARK_MARK: f64 = 0.002;
 pub const LIGHT_MARK: f64 = 0.025;
 
-pub const CONTROLS: [(&str, &str); 7] = [
+pub const CONTROLS: [(&str, &str); 9] = [
     ("W A S D", "Walk"),
     ("Mouse", "Look"),
     ("Shift", "Run, which is loud"),
     ("F", "Lamp on or off"),
     ("E", "Take, pour, start, stop"),
+    ("Hold E", "Crank the dead lift, loud"),
+    ("E, prop", "Hold up a roof or drop it"),
     ("Esc", "Pause"),
     ("R", "Hold to wind the lamp, loud"),
 ];
@@ -498,7 +500,7 @@ fn controls(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
     if info.settings.run_toggle {
         rows[2].1 = "Run on and off, loud";
     }
-    let step = face.size as i32 * 17 / 10;
+    let step = (face.size as i32 * 17 / 10).min(height * 40 / 100 / rows.len() as i32);
     let end = table(canvas, metrics, &rows, height * 23 / 100, step);
     for (index, line) in RULES.iter().enumerate() {
         let y = end + face.size as i32 + index as i32 * face.size as i32 * 3 / 2;

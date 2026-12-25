@@ -32,7 +32,7 @@ fn the_program_draws_the_same_picture_twice_and_opens_no_window() {
     assert!(one == std::fs::read(folder.file("two.png")).unwrap());
     let image = Image::from_png(&one).unwrap();
     assert_eq!((image.width, image.height), (1920, 1080));
-    assert_eq!(pixel(&image, 700, 200), Look::default().colors.panel);
+    assert_eq!(pixel(&image, 100, 200), Look::default().colors.panel);
     assert_eq!(pixel(&image, 1700, 10), Look::default().colors.bar);
     let white = |x: std::ops::Range<u32>, y: std::ops::Range<u32>| {
         x.flat_map(|x| y.clone().map(move |y| (x, y)))
@@ -77,6 +77,11 @@ fn wrong_words_are_refused_before_a_window_could_open() {
         &["--picture", "a.png", "--theme", "rust"],
         &["--picture", "a.png", "--size", "10"],
         &["cellar", "--select", "world"],
+        &["--picture", "a.png", "--terminal", "no such shell"],
+        &["--picture", "a.png", "--line", "echo coal"],
+        &["--picture", "a.png", "--menu"],
+        &["--picture", "a.png", "--menu", "--select", "world"],
+        &["--menu", "--select", "mesh-head"],
         &["--picture", "a.png", "--select", "Not An Id"],
         &["--picture", "a.png", "--size", "10x-1"],
     ] {
@@ -132,4 +137,37 @@ fn the_program_draws_a_project_and_refuses_a_folder_without_one() {
         "{said}"
     );
     assert!(!folder.file("b.png").exists());
+}
+
+#[test]
+fn a_picture_shows_a_terminal_and_the_menu_of_an_object() {
+    let folder = Folder::new("busy");
+    cellar::write(&folder.file("cellar")).unwrap();
+    let shells = tickora_editor::terminal::shells::local();
+    let plain = ["Command Prompt", "bash", "sh"];
+    let shell = shells
+        .iter()
+        .find(|shell| plain.contains(&shell.name.as_str()))
+        .unwrap();
+    let given = "cellar --from -420,330,230,-16,-39 --select mesh-head --picture";
+    let given: Vec<&str> = given.split(' ').collect();
+    let draw = |name: &str, more: &[&str]| {
+        let words = [&given[..], &[name], more].concat();
+        let done = editor(&words, &folder);
+        assert!(done.status.success(), "{done:?}");
+        Image::from_png(&std::fs::read(folder.file(name)).unwrap()).unwrap()
+    };
+    let bare = draw("bare.png", &[]);
+    let menu = draw("menu.png", &["--menu"]);
+    let words = ["--terminal", &shell.name, "--line", "echo coal"];
+    let terminal = draw("terminal.png", &words);
+    let changed = |other: &Image, across: std::ops::Range<u32>| {
+        let pixels = across.flat_map(|x| (100..800).map(move |y| (x, y)));
+        pixels
+            .filter(|(x, y)| bare.pixel(*x, *y) != other.pixel(*x, *y))
+            .count()
+    };
+    assert!(changed(&menu, 0..870) > 20_000);
+    assert_eq!(changed(&terminal, 0..870), 0);
+    assert!(changed(&terminal, 880..1530) > 300);
 }

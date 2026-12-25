@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-pub(crate) const NOT_BUILT: &str = "Not built yet";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Panel {
@@ -43,11 +41,9 @@ impl Panel {
 
     pub(crate) fn neighbour(self) -> Option<Panel> {
         match self {
-            Panel::Viewport => None,
+            Panel::Viewport | Panel::ContentBrowser | Panel::Terminal => None,
             Panel::Outliner => Some(Panel::Details),
             Panel::Details => Some(Panel::Outliner),
-            Panel::ContentBrowser => Some(Panel::Terminal),
-            Panel::Terminal => Some(Panel::ContentBrowser),
         }
     }
 }

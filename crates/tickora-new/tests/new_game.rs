@@ -118,6 +118,9 @@ fn the_name_is_replaced_everywhere_and_nothing_extra_is_copied() {
     assert!(manifest.contains("name = \"drowned-chapel\""));
     assert!(manifest.ends_with("\n[workspace]\n") && !manifest.contains("../"));
     assert!(game.join("src/bin/drowned-chapel-mcp.rs").is_file());
+    assert!(game.join("src/bin/drowned-chapel-editor.rs").is_file());
+    let alias = fs::read_to_string(game.join(".cargo/config.toml")).unwrap();
+    assert!(alias.contains("\"drowned-chapel-editor\""), "{alias}");
     let project = fs::read_to_string(game.join("tickora.json")).unwrap();
     assert!(
         project.contains("\"name\": \"Drowned Chapel\""),
@@ -138,6 +141,8 @@ fn a_game_can_take_the_engine_from_git() {
     };
     let game = create(&engine_folder(), &order).unwrap();
     let manifest = fs::read_to_string(game.join("Cargo.toml")).unwrap();
+    let editor = "tickora-editor = { git = \"https://example.org/engine\", rev = \"abc123\", optional = true }\n";
+    assert!(manifest.contains(editor), "{manifest}");
     let wanted = "tickora-play = { git = \"https://example.org/engine\", rev = \"abc123\" }\n";
     assert!(manifest.contains(wanted), "{manifest}");
     assert!(!manifest.contains("path = "));
@@ -162,6 +167,19 @@ fn a_new_game_builds_plays_and_takes_a_picture() {
         run
     };
     cargo(&["test", "--release", "--offline", "-j", "4"]);
+    let editor = [
+        "test",
+        "--release",
+        "--offline",
+        "-j",
+        "4",
+        "--features",
+        "editor",
+        "--test",
+        "editor",
+        "--bins",
+    ];
+    cargo(&editor);
     let server = [
         "run",
         "--release",

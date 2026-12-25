@@ -9,7 +9,7 @@ use starter_game::game::Window;
 use starter_game::level::{self, Plan};
 use starter_game::pause::{BY_HAND, CHECKPOINT, Pick};
 use starter_game::tuning::SAVE_REACH_CM;
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Saves, advance};
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Place, Saves, advance};
 use tickora_audio::component::audio_rng;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
@@ -80,7 +80,7 @@ struct Play {
 impl Play {
     fn cellar(seed: u64) -> Cellar {
         match seed % 3 {
-            0 => Cellar::at(seed, None).unwrap(),
+            0 => Cellar::at(seed, Place::default()).unwrap(),
             other => {
                 let plan = hall(other == 1, Saving::Places);
                 Cellar::new(Arc::new(plan), audio_rng(seed))
@@ -185,7 +185,7 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
         let other = Cellar::new(Arc::new(to), audio_rng(1));
         Runner::load(other, &save).err().unwrap().to_string()
     };
-    let cellar = || level::open(None).unwrap();
+    let cellar = || level::open(Place::default()).unwrap();
     let map = refused(cellar(), hall(false, Saving::Places));
     assert!(map.contains("the map has changed"), "{map}");
     let solids = refused(hall(false, Saving::Places), hall(true, Saving::Places));
@@ -194,7 +194,7 @@ fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
 
 #[test]
 fn the_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
-    let plan = level::open(None).unwrap();
+    let plan = level::open(Place::default()).unwrap();
     assert_eq!(plan.saving, Saving::Places);
     assert_eq!((plan.save_places.len(), plan.checkpoints.len()), (1, 1));
     let free: Vec<Location> = plan
@@ -393,7 +393,11 @@ fn using_the_save_place_writes_a_file_that_loads_back() {
     assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
     assert!(game.draw(640, 360).overlay.len() > quiet);
     let save = saves.read(BY_HAND).unwrap();
-    let cellar = Cellar::at(save.seed, save.start.as_deref()).unwrap();
+    let place = Place {
+        start: save.start.as_deref(),
+        ..Place::default()
+    };
+    let cellar = Cellar::at(save.seed, place).unwrap();
     let (runner, _) = Runner::load(cellar, &save).unwrap();
     assert_eq!(runner.state_hash(), save.state_hash);
 }

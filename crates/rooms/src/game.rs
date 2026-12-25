@@ -1,7 +1,7 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
 use tickora_app::paint::{Metrics, TEXT, centred, faded};
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Sound, Stage, font};
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage, font};
 use tickora_mcp::Playable;
 
 use crate::command::Command;
@@ -65,7 +65,7 @@ impl Game for Window {
         Rooms::start(seed)
     }
 
-    fn level(_start: Option<&str>) -> Option<Vec<u8>> {
+    fn level(_place: Place) -> Option<Vec<u8>> {
         level::bytes().ok()
     }
 

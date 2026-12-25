@@ -9,6 +9,15 @@ default-run = "starter-game"
 [features]
 alsa = ["tickora-app/alsa"]
 controllers = ["tickora-app/controllers"]
+editor = ["dep:tickora-editor"]
+
+[[bin]]
+name = "starter-game-editor"
+required-features = ["editor"]
+
+[[test]]
+name = "editor"
+required-features = ["editor"]
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
@@ -17,6 +26,7 @@ tickora-assets = { path = "../../crates/tickora-assets" }
 tickora-audio = { path = "../../crates/tickora-audio" }
 tickora-collision = { path = "../../crates/tickora-collision" }
 tickora-core = { path = "../../crates/tickora-core" }
+tickora-editor = { path = "../../crates/tickora-editor", optional = true }
 tickora-level = { path = "../../crates/tickora-level" }
 tickora-mcp = { path = "../../crates/tickora-mcp" }
 tickora-physics = { path = "../../crates/tickora-physics" }

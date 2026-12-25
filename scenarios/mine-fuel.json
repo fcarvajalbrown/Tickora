@@ -1,7 +1,7 @@
 {
   "name": "mine: the generator runs dry after 20 s, a carried can starts it again and the lamps with it",
   "host": "mine",
-  "seed": 1,
+  "seed": 3,
   "start": "underground",
   "inputs": [
     {"at":0,"inputs":[{"forward":1,"right":0,"type":"move"}]},

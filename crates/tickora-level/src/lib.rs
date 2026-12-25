@@ -14,7 +14,7 @@ pub mod view;
 pub use assets::{AssetFile, ProjectAssets};
 pub use lens::Lens;
 pub use outside::start_camera;
-pub use parts::Parts;
+pub use parts::{Added, NOTHING_ADDED, Parts};
 pub use pick::{Hit, Mark, Surface};
 pub use ray::{Ray, along, dot};
 pub use shape::corners;

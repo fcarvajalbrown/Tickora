@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::path::Path;
 
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
@@ -8,7 +9,7 @@ use tickora_core::sim::Sim;
 use tickora_render::{PerspectiveCamera, Rotator, Scene3};
 use winit::event::MouseScrollDelta;
 
-use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, menu_key};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, Place, menu_key};
 use crate::input::WheelSteps;
 use crate::options::Options;
 use crate::pad::PadInput;
@@ -71,27 +72,29 @@ impl Game for Toy {
         Steps(0)
     }
 
-    fn sim_at(_: u64, start: Option<&str>) -> Result<Steps, String> {
-        match start {
+    fn sim_at(_: u64, place: Place) -> Result<Steps, String> {
+        match place.start {
             None | Some("deaf") => Ok(Steps(0)),
             Some("cellar") => Ok(Steps(CELLAR.with_borrow(String::len))),
             Some(other) => Err(format!("{other} is broken")),
         }
     }
 
-    fn starts() -> Vec<String> {
+    fn starts(_: Option<&Path>) -> Vec<String> {
         ["cellar", "deaf", "torn", " odd"]
             .map(str::to_string)
             .to_vec()
     }
 
-    fn level(start: Option<&str>) -> Option<Vec<u8>> {
-        start.map(|_| CELLAR.with_borrow(|text| text.as_bytes().to_vec()))
+    fn level(place: Place) -> Option<Vec<u8>> {
+        place
+            .start
+            .map(|_| CELLAR.with_borrow(|text| text.as_bytes().to_vec()))
     }
 
     fn new(seed: u64, options: &Options) -> Self {
         let start = options.start.as_deref();
-        let mut stage = Stage::new(Self::sim_at(seed, start).unwrap(), seed);
+        let mut stage = Stage::new(Self::sim_at(seed, options.place()).unwrap(), seed);
         if start == Some("cellar") {
             stage = stage.started_at("cellar");
         }

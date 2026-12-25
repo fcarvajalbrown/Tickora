@@ -16,7 +16,7 @@
    ],
    "name": "dress_alcove_a",
    "piece": "dress_alcove_a",
-   "triangles": 160
+   "triangles": 170
   },
   "dress_alcove_b": {
    "collision": "none",
@@ -34,7 +34,7 @@
    ],
    "name": "dress_alcove_b",
    "piece": "dress_alcove_b",
-   "triangles": 160
+   "triangles": 170
   },
   "dress_barricade": {
    "collision": "none",
@@ -367,7 +367,7 @@
    ],
    "name": "dress_coal_face",
    "piece": "dress_coal_face",
-   "triangles": 98
+   "triangles": 104
   },
   "dress_logs": {
    "collision": "none",
@@ -520,7 +520,7 @@
    ],
    "name": "dress_puddle_a",
    "piece": "dress_puddle_a",
-   "triangles": 44
+   "triangles": 48
   },
   "dress_puddle_b": {
    "collision": "none",
@@ -534,7 +534,7 @@
    ],
    "name": "dress_puddle_b",
    "piece": "dress_puddle_b",
-   "triangles": 66
+   "triangles": 72
   },
   "dress_rubble_a": {
    "collision": "none",
@@ -701,7 +701,7 @@
    ],
    "name": "gallery_floor_a",
    "piece": "gallery_floor_a",
-   "triangles": 42
+   "triangles": 44
   },
   "gallery_floor_a_far": {
    "collision": "none",
@@ -727,7 +727,7 @@
    ],
    "name": "gallery_floor_b",
    "piece": "gallery_floor_b",
-   "triangles": 42
+   "triangles": 44
   },
   "gallery_floor_b_far": {
    "collision": "none",
@@ -910,7 +910,7 @@
    ],
    "name": "gallery_roof_a",
    "piece": "gallery_roof_a",
-   "triangles": 78
+   "triangles": 84
   },
   "gallery_roof_a_far": {
    "collision": "none",
@@ -925,7 +925,7 @@
    ],
    "name": "gallery_roof_a_far",
    "piece": "gallery_roof_a",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_roof_b": {
    "collision": "none",
@@ -940,7 +940,7 @@
    ],
    "name": "gallery_roof_b",
    "piece": "gallery_roof_b",
-   "triangles": 78
+   "triangles": 84
   },
   "gallery_roof_b_far": {
    "collision": "none",
@@ -955,7 +955,7 @@
    ],
    "name": "gallery_roof_b_far",
    "piece": "gallery_roof_b",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_roof_c": {
    "collision": "none",
@@ -970,7 +970,7 @@
    ],
    "name": "gallery_roof_c",
    "piece": "gallery_roof_c",
-   "triangles": 78
+   "triangles": 84
   },
   "gallery_roof_c_far": {
    "collision": "none",
@@ -985,7 +985,7 @@
    ],
    "name": "gallery_roof_c_far",
    "piece": "gallery_roof_c",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_roof_sag": {
    "collision": "none",
@@ -1000,7 +1000,7 @@
    ],
    "name": "gallery_roof_sag",
    "piece": "gallery_roof_sag",
-   "triangles": 78
+   "triangles": 84
   },
   "gallery_roof_sag_far": {
    "collision": "none",
@@ -1015,7 +1015,7 @@
    ],
    "name": "gallery_roof_sag_far",
    "piece": "gallery_roof_sag",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_step": {
    "collision": "none",
@@ -1045,7 +1045,7 @@
    ],
    "name": "gallery_wall_a",
    "piece": "gallery_wall_a",
-   "triangles": 142
+   "triangles": 152
   },
   "gallery_wall_a_far": {
    "collision": "none",
@@ -1062,7 +1062,7 @@
    ],
    "name": "gallery_wall_a_far",
    "piece": "gallery_wall_a",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_wall_b": {
    "collision": "none",
@@ -1079,7 +1079,7 @@
    ],
    "name": "gallery_wall_b",
    "piece": "gallery_wall_b",
-   "triangles": 142
+   "triangles": 152
   },
   "gallery_wall_b_far": {
    "collision": "none",
@@ -1096,7 +1096,7 @@
    ],
    "name": "gallery_wall_b_far",
    "piece": "gallery_wall_b",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_wall_c": {
    "collision": "none",
@@ -1113,7 +1113,7 @@
    ],
    "name": "gallery_wall_c",
    "piece": "gallery_wall_c",
-   "triangles": 142
+   "triangles": 152
   },
   "gallery_wall_c_far": {
    "collision": "none",
@@ -1130,7 +1130,7 @@
    ],
    "name": "gallery_wall_c_far",
    "piece": "gallery_wall_c",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_wall_d": {
    "collision": "none",
@@ -1147,7 +1147,7 @@
    ],
    "name": "gallery_wall_d",
    "piece": "gallery_wall_d",
-   "triangles": 142
+   "triangles": 152
   },
   "gallery_wall_d_far": {
    "collision": "none",
@@ -1164,7 +1164,7 @@
    ],
    "name": "gallery_wall_d_far",
    "piece": "gallery_wall_d",
-   "triangles": 58
+   "triangles": 62
   },
   "gallery_wall_e": {
    "collision": "none",
@@ -1181,7 +1181,7 @@
    ],
    "name": "gallery_wall_e",
    "piece": "gallery_wall_e",
-   "triangles": 142
+   "triangles": 152
   },
   "gallery_wall_e_far": {
    "collision": "none",
@@ -1198,7 +1198,7 @@
    ],
    "name": "gallery_wall_e_far",
    "piece": "gallery_wall_e",
-   "triangles": 58
+   "triangles": 62
   },
   "generator": {
    "collision": "none",
@@ -1340,6 +1340,34 @@
    "piece": "lift",
    "triangles": 984
   },
+  "lift_crank": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_crank.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "lift_crank",
+   "piece": "lift_crank",
+   "triangles": 162
+  },
+  "lift_crank_handle": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_crank_handle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "lift_crank_handle",
+   "piece": "lift_crank",
+   "triangles": 284
+  },
   "lift_gate": {
    "collision": "none",
    "files": [
@@ -1373,146 +1401,31 @@
    "piece": "lift_landing",
    "triangles": 298
   },
-  "monster_arm": {
+  "prop": {
    "collision": "none",
    "files": [
-    "meshes/monster_arm.glb"
+    "meshes/prop.glb"
    ],
    "instance": false,
    "materials": [
-    "hide"
-   ],
-   "name": "monster_arm",
-   "piece": "monster_arm",
-   "triangles": 264
-  },
-  "monster_eye": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_eye.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "eye"
-   ],
-   "name": "monster_eye",
-   "piece": "monster_eye",
-   "triangles": 36
-  },
-  "monster_foot": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_foot.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "fang",
-    "hide"
-   ],
-   "name": "monster_foot",
-   "piece": "monster_foot",
-   "triangles": 178
-  },
-  "monster_forearm": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_forearm.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "hide"
-   ],
-   "name": "monster_forearm",
-   "piece": "monster_forearm",
-   "triangles": 264
-  },
-  "monster_hand": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_hand.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "fang",
-    "hide"
-   ],
-   "name": "monster_hand",
-   "piece": "monster_hand",
-   "triangles": 178
-  },
-  "monster_head": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_head.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "bone",
-    "fang",
-    "gullet",
-    "hide",
-    "maw"
-   ],
-   "name": "monster_head",
-   "piece": "monster_head",
-   "triangles": 444
-  },
-  "monster_jaw": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_jaw.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "bone",
-    "fang",
-    "gullet",
-    "hide"
-   ],
-   "name": "monster_jaw",
-   "piece": "monster_jaw",
-   "triangles": 190
-  },
-  "monster_shin": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_shin.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "hide"
-   ],
-   "name": "monster_shin",
-   "piece": "monster_shin",
-   "triangles": 202
-  },
-  "monster_thigh": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_thigh.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "hide"
-   ],
-   "name": "monster_thigh",
-   "piece": "monster_thigh",
-   "triangles": 210
-  },
-  "monster_torso": {
-   "collision": "none",
-   "files": [
-    "meshes/monster_torso.glb"
-   ],
-   "instance": false,
-   "materials": [
-    "hide",
-    "slate",
     "timber"
    ],
-   "name": "monster_torso",
-   "piece": "monster_torso",
-   "triangles": 902
+   "name": "prop",
+   "piece": "prop",
+   "triangles": 60
+  },
+  "prop_set": {
+   "collision": "none",
+   "files": [
+    "meshes/prop_set.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "prop_set",
+   "piece": "prop_set",
+   "triangles": 172
   },
   "rubble_a": {
    "collision": "none",
@@ -1528,7 +1441,7 @@
    ],
    "name": "rubble_a",
    "piece": "rubble_a",
-   "triangles": 292
+   "triangles": 298
   },
   "rubble_b": {
    "collision": "none",
@@ -1544,7 +1457,7 @@
    ],
    "name": "rubble_b",
    "piece": "rubble_b",
-   "triangles": 292
+   "triangles": 298
   },
   "rubble_slab": {
    "collision": "none",
@@ -1574,7 +1487,7 @@
    ],
    "name": "rubble_vault",
    "piece": "rubble_vault",
-   "triangles": 292
+   "triangles": 298
   },
   "vault_end": {
    "collision": "none",
@@ -1616,7 +1529,7 @@
    ],
    "name": "vault_floor",
    "piece": "vault_floor",
-   "triangles": 50
+   "triangles": 52
   },
   "vault_lintel": {
    "collision": "none",
@@ -1658,7 +1571,7 @@
    ],
    "name": "weak_roof",
    "piece": "weak_roof",
-   "triangles": 212
+   "triangles": 218
   }
  },
  "pieces": {
@@ -1901,41 +1814,21 @@
   "lift": [
    "lift"
   ],
+  "lift_crank": [
+   "lift_crank_handle",
+   "lift_crank"
+  ],
   "lift_gate": [
    "lift_gate"
   ],
   "lift_landing": [
    "lift_landing"
   ],
-  "monster_arm": [
-   "monster_arm"
+  "prop": [
+   "prop"
   ],
-  "monster_eye": [
-   "monster_eye"
-  ],
-  "monster_foot": [
-   "monster_foot"
-  ],
-  "monster_forearm": [
-   "monster_forearm"
-  ],
-  "monster_hand": [
-   "monster_hand"
-  ],
-  "monster_head": [
-   "monster_head"
-  ],
-  "monster_jaw": [
-   "monster_jaw"
-  ],
-  "monster_shin": [
-   "monster_shin"
-  ],
-  "monster_thigh": [
-   "monster_thigh"
-  ],
-  "monster_torso": [
-   "monster_torso"
+  "prop_set": [
+   "prop_set"
   ],
   "rubble_a": [
    "rubble_a"

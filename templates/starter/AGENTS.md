@@ -73,6 +73,16 @@ To add a thing the player can use, follow the oil flask through the code: a char
 
 To add a sound, put a WAV, OGG, MP3 or FLAC in `assets/audio/` and add a row in `src/sounds.rs`. To add a model, put a GLB or glTF in `assets/meshes/` and place it in a level. No list needs editing. The doctor names files that cannot be used. Files `name_1`, `name_2` are takes of one sound.
 
+## What the person played
+
+Each Play in the editor (`cargo editor`) leaves a folder `work/editor/play/<number>` with the levels as they were and the recording, and `output.txt` with what the game printed when it ran in its own window. The highest number is the newest. Run it again and compare its hashes:
+
+```
+cargo run --release -- --project work/editor/play/<number> --replay work/editor/play/<number>/session.tkil
+```
+
+A game that broke saved the inputs of its last tick too, but the replay ends one tick before it.
+
 ## Before you call it done
 
 ```
@@ -80,3 +90,5 @@ cargo fmt
 cargo clippy --release --all-targets -- -D warnings
 cargo test --release
 ```
+
+`cargo test --release --features editor` also plays both levels inside the editor, with no window.

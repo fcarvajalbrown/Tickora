@@ -2,7 +2,9 @@ mod dressing;
 mod events;
 mod gallery;
 mod surface;
+mod tools;
 
+pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -162,6 +164,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.generator(&seen, generator);
     frame.lift(&seen);
     frame.cans(&seen);
+    frame.tools(&seen);
     let sight = frame.sight;
     let daylight = surface::daylight(eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
@@ -229,6 +232,10 @@ pub fn stock(scene: &mut Scene3) {
         &objects.lift,
         &objects.lift_landing,
         &objects.lift_gate,
+        &objects.crank,
+        &objects.crank_handle,
+        &objects.prop,
+        &objects.prop_set,
     ]);
     scene
         .instances
@@ -618,6 +625,13 @@ fn straight(grid: &Grid, tile: Tile) -> bool {
         open_sides(grid, tile),
         [true, false, true, false] | [false, true, false, true]
     )
+}
+
+pub(crate) fn crank_grip(mine: &Mine) -> objects::Grip {
+    let at = mine.location(mine.lift());
+    let yaw = opening_yaw(mine.grid(), mine.grid().tile_at(at.x, at.y));
+    let place = [at.x.to_f64(), at.y.to_f64()];
+    objects::crank_grip(place, yaw, *mine.crank())
 }
 
 fn opening_yaw(grid: &Grid, tile: Tile) -> f64 {

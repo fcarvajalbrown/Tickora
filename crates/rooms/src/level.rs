@@ -5,7 +5,7 @@ use std::sync::{LazyLock, OnceLock};
 use tickora_assets::Folder;
 use tickora_collision::ENDING;
 use tickora_core::noise::Location;
-use tickora_level::{Parts, Source};
+use tickora_level::{NOTHING_ADDED, Parts, Source};
 use tickora_physics::{CollisionLevel, PhysicsWorld};
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::{Kinds, Level, Object, ObjectId};
@@ -87,6 +87,7 @@ impl Plan {
             kinds: &KINDS,
             assets: &ASSETS,
             hidden: &NOTHING_HIDDEN,
+            added: &NOTHING_ADDED,
         }
     }
 }

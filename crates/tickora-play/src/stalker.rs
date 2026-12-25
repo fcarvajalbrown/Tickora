@@ -3,9 +3,10 @@ use std::collections::BTreeSet;
 use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::noise::{HeardNoise, Location};
+use tickora_core::noise::{self, HeardNoise, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 
+use crate::director::pick;
 use crate::grid::{Grid, Tile};
 use crate::mover::{approach, distance, footfall};
 use crate::place::{Place, advance_through};
@@ -52,6 +53,7 @@ pub struct StalkerTuning {
     pub loud: Fx,
     pub turn_ticks: u32,
     pub prowl_picks: u32,
+    pub drone_picks: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -94,11 +96,18 @@ impl Heard {
     }
 }
 
+pub fn hears_drone(world: &World, listener: Entity, noise: Noise) -> Option<Location> {
+    let at = world.get::<Location>(listener)?;
+    let hearing = world.get::<Hearing>(listener)?;
+    noise::hears(at, hearing, &noise).then_some(noise.location)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Senses<'a> {
     pub quarry: Quarry,
     pub heard: Option<Heard>,
     pub shunned_light: Option<&'a BTreeSet<Tile>>,
+    pub drone: Option<Location>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -136,6 +145,7 @@ impl Stalker {
             quarry,
             heard,
             shunned_light,
+            drone,
         } = senses;
         let before = self.mode;
         let mut alerted = false;
@@ -151,6 +161,10 @@ impl Stalker {
         let dark = |tile: Tile| !lit(tile);
 
         self.sees_quarry = sees(place, tuning, self.facing, from, quarry);
+        let lure = drone.filter(|_| tuning.drone_picks > 0).map(|at| Lure {
+            at,
+            picks: tuning.drone_picks,
+        });
         let mut answered = false;
         if self.sees_quarry && reachable(there) {
             alerted = self.mode != Mode::Hunt;
@@ -178,7 +192,7 @@ impl Stalker {
             self.target = here;
         }
         if self.mode == Mode::Patrol && !self.drawn && lit(here) {
-            self.target = home(grid, here, &dark, rng);
+            self.target = home(grid, here, &dark, lure, rng);
             self.timer = 0;
             self.drawn = true;
         }
@@ -188,7 +202,7 @@ impl Stalker {
                 .distance_in(&grid.walking_distances_through(here, dark), self.target)
                 .is_none()
         {
-            self.target = skulk(grid, here, &dark, rng);
+            self.target = skulk(grid, here, &dark, lure, rng);
         }
         let cut_off = self.target != here && !reachable(self.target);
         match self.mode {
@@ -196,9 +210,9 @@ impl Stalker {
                 self.mode = Mode::Search;
                 self.timer = temper.search_ticks;
             }
-            Mode::Patrol if cut_off && shy => self.target = home(grid, here, &dark, rng),
+            Mode::Patrol if cut_off && shy => self.target = home(grid, here, &dark, lure, rng),
             Mode::Patrol if cut_off => {
-                self.target = prowl(grid, here, there, tuning.prowl_picks, rng);
+                self.target = prowl(grid, here, there, tuning.prowl_picks, lure, rng);
             }
             _ => {}
         }
@@ -210,7 +224,7 @@ impl Stalker {
             Mode::Hunt => tuning.hunt_cm_per_tick,
             Mode::Search => Fx::ZERO,
         };
-        let knows = self.sees_quarry || answered;
+        let knows = self.sees_quarry || answered && self.target == there;
         let to = if speed == Fx::ZERO {
             from
         } else if knows && place.within_reach(from, quarry.at) {
@@ -234,9 +248,9 @@ impl Stalker {
                     self.mode = Mode::Patrol;
                     self.drawn = shy;
                     self.target = if shy {
-                        home(grid, here, &dark, rng)
+                        home(grid, here, &dark, lure, rng)
                     } else {
-                        prowl(grid, here, there, tuning.prowl_picks, rng)
+                        prowl(grid, here, there, tuning.prowl_picks, lure, rng)
                     };
                 } else if self.timer.is_multiple_of(tuning.turn_ticks) {
                     self.facing = turned(stands, self.facing);
@@ -249,9 +263,9 @@ impl Stalker {
                 }
                 if self.timer == 0 {
                     self.target = if shy {
-                        skulk(grid, here, &dark, rng)
+                        skulk(grid, here, &dark, lure, rng)
                     } else {
-                        prowl(grid, here, there, tuning.prowl_picks, rng)
+                        prowl(grid, here, there, tuning.prowl_picks, lure, rng)
                     };
                 }
             }
@@ -337,12 +351,24 @@ pub fn sees(
     inside_cone && place.clear(&from, &quarry.at)
 }
 
-fn turned(here: Tile, facing: Tile) -> Tile {
+pub(crate) fn turned(here: Tile, facing: Tile) -> Tile {
     let (row, column) = (facing.row - here.row, facing.column - here.column);
     Tile::new(here.row + column, here.column - row)
 }
 
-fn skulk(grid: &Grid, here: Tile, dark: &impl Fn(Tile) -> bool, rng: &mut Rng) -> Tile {
+#[derive(Clone, Copy)]
+pub(crate) struct Lure {
+    pub at: Location,
+    pub picks: u32,
+}
+
+fn skulk(
+    grid: &Grid,
+    here: Tile,
+    dark: &impl Fn(Tile) -> bool,
+    lure: Option<Lure>,
+    rng: &mut Rng,
+) -> Tile {
     let distances = grid.walking_distances_through(here, dark);
     let reachable = |tile: &Tile| *tile != here && grid.distance_in(&distances, *tile).is_some();
     let mut choices: Vec<Tile> = grid
@@ -352,35 +378,58 @@ fn skulk(grid: &Grid, here: Tile, dark: &impl Fn(Tile) -> bool, rng: &mut Rng) -
     if choices.is_empty() {
         choices = grid.tiles().filter(reachable).collect();
     }
-    pick(&choices, rng).unwrap_or(here)
+    pick_near(grid, &choices, lure, rng).unwrap_or(here)
 }
 
-fn home(grid: &Grid, here: Tile, dark: &impl Fn(Tile) -> bool, rng: &mut Rng) -> Tile {
+fn home(
+    grid: &Grid,
+    here: Tile,
+    dark: &impl Fn(Tile) -> bool,
+    lure: Option<Lure>,
+    rng: &mut Rng,
+) -> Tile {
     let distances = grid.walking_distances(here);
     let choices: Vec<Tile> = grid
         .tiles()
         .filter(|tile| *tile != here && dark(*tile) && grid.is_dead_end(*tile))
         .filter(|tile| grid.distance_in(&distances, *tile).is_some())
         .collect();
-    pick(&choices, rng).unwrap_or_else(|| skulk(grid, here, dark, rng))
+    pick_near(grid, &choices, lure, rng).unwrap_or_else(|| skulk(grid, here, dark, lure, rng))
 }
 
-fn prowl(grid: &Grid, here: Tile, quarry: Tile, picks: u32, rng: &mut Rng) -> Tile {
+pub(crate) fn pick_near(
+    grid: &Grid,
+    choices: &[Tile],
+    lure: Option<Lure>,
+    rng: &mut Rng,
+) -> Option<Tile> {
+    let Some(lure) = lure else {
+        return pick(choices, rng);
+    };
+    (0..lure.picks)
+        .filter_map(|_| pick(choices, rng))
+        .min_by_key(|tile| distance(grid.centre(*tile), lure.at))
+}
+
+fn prowl(
+    grid: &Grid,
+    here: Tile,
+    quarry: Tile,
+    picks: u32,
+    lure: Option<Lure>,
+    rng: &mut Rng,
+) -> Tile {
     let from_here = grid.walking_distances(here);
-    let from_quarry = grid.walking_distances(quarry);
     let choices: Vec<Tile> = grid
         .tiles()
         .filter(|tile| *tile != here && grid.distance_in(&from_here, *tile).is_some())
         .collect();
+    if lure.is_some() {
+        return pick_near(grid, &choices, lure, rng).unwrap_or(here);
+    }
+    let from_quarry = grid.walking_distances(quarry);
     (0..picks)
         .filter_map(|_| pick(&choices, rng))
         .min_by_key(|tile| grid.distance_in(&from_quarry, *tile).unwrap_or(u32::MAX))
         .unwrap_or(here)
-}
-
-fn pick(choices: &[Tile], rng: &mut Rng) -> Option<Tile> {
-    match choices.len() {
-        0 => None,
-        count => Some(choices[rng.below(count as u32) as usize]),
-    }
 }

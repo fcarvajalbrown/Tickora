@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use tickora_render::{AdapterChoice, AdapterInfo, Effect, FrameCost, Renderer};
 
-use crate::game::{Game, advance};
+use crate::game::{Game, Place, advance};
 use crate::options::Options;
 use crate::report::no_graphics;
 use crate::session::{self, Summary};
@@ -208,7 +208,11 @@ pub struct Measured {
 
 fn follow<G: Game>(path: &Path, options: &Options) -> Result<(G, Summary), String> {
     let (log, saved) = session::load(path)?;
-    let sim = G::sim_at(saved.seed, saved.start.as_deref())?;
+    let place = Place {
+        project: options.project.as_deref(),
+        start: saved.start.as_deref(),
+    };
+    let sim = G::sim_at(saved.seed, place)?;
     let options = Options {
         start: None,
         data: None,

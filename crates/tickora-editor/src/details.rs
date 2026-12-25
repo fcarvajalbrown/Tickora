@@ -12,7 +12,7 @@ use egui::{
 use tickora_project::{Author, Command, Edit, Type, Unit, Value};
 
 use crate::fields::{
-    Entry, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
+    Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
     sections, target_name, title, typed, unit_text,
 };
 use crate::icons;
@@ -116,6 +116,16 @@ impl Details {
 
     pub(crate) fn forget_refusal(&mut self) {
         self.refused = None;
+    }
+
+    pub(crate) fn rename(&mut self, context: &Context, target: &Target) {
+        self.closed.remove(GENERAL);
+        let id = Id::unique(("details", target, &Slot::Name, 0_usize));
+        context.memory_mut(|memory| memory.request_focus(id));
+    }
+
+    pub(crate) fn is_in_use(&self) -> bool {
+        self.held.is_some() || self.typing.is_some()
     }
 
     pub(crate) fn is_changing(&self) -> bool {

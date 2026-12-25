@@ -2,13 +2,15 @@ use std::sync::Arc;
 
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator};
 
-use crate::component::Generator;
+use crate::component::{Crank, Generator};
 use crate::look::{load_mesh, load_texture, material};
-use crate::power::MAX_FUEL;
+use crate::power::{CRANK_TUNING, MAX_FUEL};
 
 const WHEEL_CM: [f64; 3] = [70.0, -36.0, 52.0];
 const GAUGE_CM: [f64; 3] = [-36.0, -30.0, 98.0];
 const STATUS_LAMP_CM: [f64; 3] = [-58.0, -30.0, 98.0];
+const CRANK_AXLE_CM: [f64; 3] = [147.0, -122.0, 94.0];
+const CRANK_GRIP_CM: [f64; 3] = [15.0, 0.0, 24.0];
 const DIAL_SWEEP: f64 = 60.0;
 const WHEEL_DEGREES_PER_TICK: u32 = 7;
 const RUNNING_LAMP: [f32; 4] = [0.2, 7.0, 0.9, 1.0];
@@ -16,6 +18,8 @@ const STOPPED_LAMP: [f32; 4] = [5.0, 0.18, 0.12, 1.0];
 const PANEL_LIGHT_AHEAD_CM: f64 = 80.0;
 const PANEL_LIGHT_HEIGHT_CM: f64 = 140.0;
 const PANEL_LIGHT_RADIUS_CM: f64 = 240.0;
+
+pub const FRESH_WOOD: [f32; 4] = [2.1, 1.75, 1.25, 1.0];
 
 pub struct Objects {
     pub generator: Arc<Mesh>,
@@ -26,6 +30,10 @@ pub struct Objects {
     pub lift: Arc<Mesh>,
     pub lift_landing: Arc<Mesh>,
     pub lift_gate: Arc<Mesh>,
+    pub crank: Arc<Mesh>,
+    pub crank_handle: Arc<Mesh>,
+    pub prop: Arc<Mesh>,
+    pub prop_set: Arc<Mesh>,
 }
 
 macro_rules! object {
@@ -59,6 +67,10 @@ pub fn load() -> Objects {
         lift: object!("lift"),
         lift_landing: object!("lift_landing"),
         lift_gate: object!("lift_gate"),
+        crank: object!("lift_crank"),
+        crank_handle: object!("lift_crank_handle"),
+        prop: object!("prop"),
+        prop_set: object!("prop_set"),
     }
 }
 
@@ -97,6 +109,11 @@ pub fn wheel_pitch(fuel: u32) -> f64 {
     -f64::from((fuel % 360) * WHEEL_DEGREES_PER_TICK % 360)
 }
 
+pub fn crank_roll(crank: Crank) -> f64 {
+    let (done, turn) = crank.part_of_a_turn(&CRANK_TUNING);
+    360.0 * f64::from(done) / f64::from(turn)
+}
+
 fn placed(mesh: &Arc<Mesh>, location: [f64; 3], yaw: f64, pitch: f64) -> MeshInstance {
     let mut instance = MeshInstance::new(mesh.clone(), location);
     instance.rotation = Rotator::new(pitch, yaw, 0.0);
@@ -112,7 +129,32 @@ fn offset(at: [f64; 2], yaw: f64, local: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+pub struct Grip {
+    pub at: [f64; 3],
+    pub along: [f64; 3],
+}
+
+pub fn crank_grip(at: [f64; 2], yaw: f64, crank: Crank) -> Grip {
+    let axle = offset(at, yaw, CRANK_AXLE_CM);
+    let axes = Rotator::new(0.0, yaw, crank_roll(crank)).axes();
+    let out = |i: usize| {
+        (0..3)
+            .map(|axis| axes[axis][i] * CRANK_GRIP_CM[axis])
+            .sum::<f64>()
+    };
+    Grip {
+        at: [0, 1, 2].map(|i| axle[i] + out(i)),
+        along: axes[0],
+    }
+}
+
 impl Objects {
+    pub fn hand_winch(&self, at: [f64; 2], yaw: f64, crank: Crank) -> [MeshInstance; 2] {
+        let mut handle = placed(&self.crank_handle, offset(at, yaw, CRANK_AXLE_CM), yaw, 0.0);
+        handle.rotation.roll = crank_roll(crank);
+        [placed(&self.crank, [at[0], at[1], 0.0], yaw, 0.0), handle]
+    }
+
     pub fn generator(
         &self,
         at: [f64; 2],

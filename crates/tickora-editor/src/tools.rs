@@ -1,5 +1,7 @@
-use egui::{Button, ComboBox, Key, Response, Ui};
+use egui::{Button, ComboBox, Response, Ui};
 
+use crate::acts::Act;
+use crate::moves::MouseStyle;
 use crate::{icons, look};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +33,7 @@ pub struct Tools {
     pub icons: bool,
     pub unlit: bool,
     pub grid: bool,
+    pub mouse: MouseStyle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,6 +61,7 @@ impl Default for Tools {
             icons: true,
             unlit: false,
             grid: true,
+            mouse: MouseStyle::default(),
         }
     }
 }
@@ -100,11 +104,11 @@ impl Tool {
         }
     }
 
-    pub fn key(self) -> Key {
+    pub fn act(self) -> Act {
         match self {
-            Tool::Move => Key::W,
-            Tool::Turn => Key::E,
-            Tool::Size => Key::R,
+            Tool::Move => Act::MoveTool,
+            Tool::Turn => Act::TurnTool,
+            Tool::Size => Act::SizeTool,
         }
     }
 }
@@ -171,7 +175,8 @@ impl Tools {
             let button = icons::button(ui, tool.icon()).selected(self.tool == tool);
             let button = ui.add(button.frame_when_inactive(self.tool == tool));
             icons::name(ui, &button, tool.name());
-            let about = format!("{} ({})", tool.name(), tool.key().name());
+            let known = tool.act().known();
+            let about = format!("{} ({})", known.about, known.keys_text(ui.ctx()));
             if button.on_hover_text(about).clicked() {
                 self.tool = tool;
             }
@@ -189,13 +194,13 @@ impl Tools {
                 icons::WORLD,
                 "World",
                 Axes::Object,
-                "The handles follow the axes of the world",
+                "The handles follow the axes of the world. Click for those of the object",
             ),
             Axes::Object => (
                 icons::OBJECT,
                 "Object",
                 Axes::World,
-                "The handles follow the axes of the object",
+                "The handles follow the axes of the object. Click for those of the world",
             ),
         };
         let button = ui.add_enabled(self.tool != Tool::Size, icons::button(ui, icon));
@@ -224,7 +229,8 @@ fn toggle(ui: &mut Ui, on: &mut bool, icon: &str, name: &str) -> Response {
 }
 
 fn steps(ui: &mut Ui, (icon, name): (&str, &str), unit: &str, choices: &[f64], snap: &mut Snap) {
-    toggle(ui, &mut snap.on, icon, name).on_hover_text(name);
+    let switch = format!("{name}: switch the steps on or off");
+    toggle(ui, &mut snap.on, icon, name).on_hover_text(switch);
     let text = |step: f64| {
         if unit == "\u{d7}" {
             format!("{unit}{step}")
@@ -240,5 +246,7 @@ fn steps(ui: &mut Ui, (icon, name): (&str, &str), unit: &str, choices: &[f64], s
             ui.selectable_value(&mut snap.step, *step, text(*step));
         }
     });
-    shown.response.on_hover_text(name);
+    shown
+        .response
+        .on_hover_text(format!("{name}: how long a step is"));
 }

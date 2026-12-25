@@ -12,6 +12,7 @@ use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
 use crate::controllers::Controllers;
 use crate::game::{Action, ButtonInput, Game, KeyInput};
+use crate::leash::Leash;
 use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
@@ -57,12 +58,13 @@ pub struct App<G: Game> {
     measure: Measure,
     limiter: Limiter,
     controllers: Controllers,
+    leash: Leash,
     graphics: Option<Graphics>,
     pub error: Option<String>,
 }
 
 impl<G: Game> App<G> {
-    pub fn new(options: Options, seed: u64, path: PathBuf) -> Result<Self, String> {
+    pub fn new(options: Options, seed: u64, path: PathBuf, leash: Leash) -> Result<Self, String> {
         let mut running = Running::<G>::start(seed, &options)?;
         println!("session {}", path.display());
         note(format!("session {}", path.display()));
@@ -75,6 +77,7 @@ impl<G: Game> App<G> {
             measure: Measure::default(),
             limiter: Limiter::default(),
             controllers: Controllers::open(),
+            leash,
             graphics: None,
             error: None,
         })
@@ -394,6 +397,10 @@ impl<G: Game> ApplicationHandler for App<G> {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.leash.is_let_go() {
+            event_loop.exit();
+            return;
+        }
         self.running
             .game_mut()
             .stage_mut()

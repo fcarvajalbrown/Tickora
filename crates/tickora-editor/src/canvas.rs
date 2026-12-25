@@ -1,5 +1,6 @@
 use egui::TextureId;
 use egui_wgpu::{RenderState, wgpu};
+use tickora_app::Picture;
 use tickora_level::{Lens, LevelView, Source};
 use tickora_render::{
     Display, GraphicsDevice, Ground, OffscreenSurface, PerspectiveCamera, Renderer, ViewMode,
@@ -76,6 +77,26 @@ impl Canvas {
         Ok(())
     }
 
+    pub fn size(&self) -> (u32, u32) {
+        self.surface.size()
+    }
+
+    pub fn preload(&mut self, everything: &Picture) -> Result<(), String> {
+        let Picture { scene, display, .. } = everything;
+        self.renderer
+            .preload_offscreen(&mut self.surface, scene, display)
+    }
+
+    pub fn show(&mut self, picture: &Picture) -> Result<(), String> {
+        self.renderer.submit_with_overlay(
+            &mut self.surface,
+            &picture.scene,
+            picture.view,
+            &picture.display,
+            &picture.overlay,
+        )
+    }
+
     pub fn draw(
         &mut self,
         source: Source,
@@ -94,5 +115,11 @@ impl Canvas {
             ground,
         )?;
         Ok(level)
+    }
+}
+
+impl Drop for Canvas {
+    fn drop(&mut self) {
+        self.panels.renderer.write().free_texture(&self.texture);
     }
 }

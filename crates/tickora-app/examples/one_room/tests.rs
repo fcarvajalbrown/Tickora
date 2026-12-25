@@ -106,8 +106,8 @@ fn the_command_line_offers_only_what_the_game_has() {
     assert_eq!(run("--start attic"), 2);
     let help = tickora_app::options::help(
         OneRoom::NAME,
-        OneRoom::HAS_MENU,
-        &OneRoom::starts(),
+        tickora_app::options::Offers::default(),
+        &OneRoom::starts(None),
         OneRoom::HELP,
     );
     assert!(

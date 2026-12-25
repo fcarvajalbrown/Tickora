@@ -10,9 +10,10 @@
 | [0006](0006-one-text-file-per-level.md) | One file for each level | Accepted |
 | [0007](0007-own-fixed-point-physics-solver.md) | Our own physics solver, in whole numbers | Accepted |
 | [0008](0008-rust-1-96-for-the-whole-project.md) | Rust 1.96 for the whole project | Accepted |
-| [0009](0009-blueprints-as-text-graphs.md) | Blueprints are a text file that is the graph itself | Accepted |
+| [0009](0009-blueprints-as-text-graphs.md) | Blueprints are a text file that is the graph itself | Accepted, its point on the script language superseded by 0015 |
 | [0010](0010-separate-levels-one-at-a-time.md) | Separate levels, loaded one at a time | Accepted |
 | [0011](0011-metal-and-roughness-materials.md) | Materials with metal and roughness | Accepted |
 | [0012](0012-behaviour-trees-for-creatures.md) | Creature behaviour in behaviour trees | Accepted |
 | [0013](0013-placed-objects-solid-through-physics.md) | Placed objects become solid through the physics solver | Accepted |
 | [0014](0014-saving-at-places-with-autosave.md) | Saving at places in the level, with autosave | Accepted |
+| [0015](0015-scripts-and-graphs-on-objects.md) | Objects run functions, written as scripts or drawn as graphs | Accepted |

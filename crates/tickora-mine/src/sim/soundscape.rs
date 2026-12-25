@@ -197,6 +197,14 @@ impl Mine {
         }
     }
 
+    pub(super) fn monster_taps(&mut self) {
+        let monster: &Monster = self.get(self.monster);
+        if self.scape.on && monster.mode == Mode::Search && monster.listens() {
+            let at = self.location(self.monster);
+            self.cue(sounds::MONSTER_LISTEN, at, Fx::ONE);
+        }
+    }
+
     fn loop_of(&mut self, sound: &str) -> SoundEmitter {
         let bank = sounds::sound_bank();
         let sound = bank.id(sound).expect("the mine bank has its sounds");
@@ -407,8 +415,10 @@ impl Mine {
         let player: Player = *self.get(self.player);
         let monster: Monster = *self.get(self.monster);
         let at = self.location(self.player);
-        let apart = Rock::new(&self.grid).walking_tiles(at, self.location(self.monster));
         let hunted = monster.mode == Mode::Hunt;
+        let apart = (hunted || self.scape.breath_in == 0)
+            .then(|| Rock::new(&self.grid).walking_tiles(at, self.location(self.monster)))
+            .flatten();
         match apart {
             Some(tiles) if hunted && tiles <= HUNTED_TILES => {
                 self.scape.fear = self.scape.fear.max(FEAR_MOST - tiles * 40);

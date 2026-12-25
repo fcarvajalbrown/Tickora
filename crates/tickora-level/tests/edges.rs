@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{Lens, LevelView, NOTHING_ADDED, Source};
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, ObjectId, Type, Value};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
 use tickora_render::{
@@ -33,6 +33,7 @@ fn view(level: &Level) -> LevelView {
         kinds: &KINDS,
         assets: &ASSETS,
         hidden: &BTreeSet::new(),
+        added: &NOTHING_ADDED,
     };
     LevelView::new(source, lens())
 }
@@ -257,4 +258,12 @@ fn the_nearest_surface_faces_the_eye_and_one_object_can_be_passed_over() {
         assert!((length - 1.0).abs() < 1e-9 && surface.normal[0] < 0.0);
     }
     assert_eq!(view.surface_under([1.0, 1.0], None), None);
+}
+
+#[test]
+fn a_surface_seen_from_inside_its_mesh_faces_the_eye_too() {
+    let view = view(&level([mesh("slab", "floor", [0, 0, 5])]));
+    let surface = view.surface_under([32.0, 32.0], None).unwrap();
+    assert!((90.0..110.0).contains(&surface.depth), "{surface:?}");
+    assert!(surface.normal[0] < -0.9, "{surface:?}");
 }

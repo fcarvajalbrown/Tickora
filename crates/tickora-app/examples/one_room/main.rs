@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, LazyLock};
 
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
 use tickora_app::paint::{Metrics, TEXT, centred};
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Sound, Stage, font};
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage, font};
 use tickora_audio::component::{self, Listener};
 use tickora_audio::{
     Attenuation, AudioFormat, Envelope, MixGraph, Mixer, SoundBank, SoundDef, SoundId, Source,
@@ -230,22 +231,22 @@ impl Game for OneRoom {
         Room::new(seed, LEVELS[0].1)
     }
 
-    fn starts() -> Vec<String> {
+    fn starts(_: Option<&Path>) -> Vec<String> {
         LEVELS.map(|(name, _)| name.to_string()).to_vec()
     }
 
-    fn level(start: Option<&str>) -> Option<Vec<u8>> {
-        map(start).map(|map| map.as_bytes().to_vec())
+    fn level(place: Place) -> Option<Vec<u8>> {
+        map(place.start).map(|map| map.as_bytes().to_vec())
     }
 
-    fn sim_at(seed: u64, start: Option<&str>) -> Result<Room, String> {
-        let map = map(start).ok_or_else(|| format!("there is no level {start:?}"))?;
+    fn sim_at(seed: u64, place: Place) -> Result<Room, String> {
+        let map = map(place.start).ok_or_else(|| format!("there is no level {:?}", place.start))?;
         Ok(Room::new(seed, map))
     }
 
     fn new(seed: u64, options: &Options) -> Self {
         let start = options.start.as_deref();
-        let room = Self::sim_at(seed, start).expect("run checks the start first");
+        let room = Self::sim_at(seed, options.place()).expect("run checks the start first");
         let mut stage = Stage::new(room, seed);
         if let Some(start) = start {
             stage = stage.started_at(start);

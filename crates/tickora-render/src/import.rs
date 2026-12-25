@@ -23,7 +23,7 @@ use crate::mesh::{
 };
 use crate::texture::Content;
 
-type Matrix = [[f32; 4]; 4];
+pub(crate) type Matrix = [[f32; 4]; 4];
 
 pub type Fetch<'a> = &'a dyn Fn(&str) -> Result<Vec<u8>, String>;
 
@@ -37,7 +37,7 @@ const USED_EXTENSIONS: [&str; 2] = [
     "KHR_texture_transform",
 ];
 const SMALLEST_DIFFERENCE: f32 = 1e-4;
-const IDENTITY: Matrix = [
+pub(crate) const IDENTITY: Matrix = [
     [1.0, 0.0, 0.0, 0.0],
     [0.0, 1.0, 0.0, 0.0],
     [0.0, 0.0, 1.0, 0.0],
@@ -154,7 +154,7 @@ fn linked(uri: &str, fetch: Fetch) -> Result<Vec<u8>, String> {
     fetch(file.strip_prefix("./").unwrap_or(&file))
 }
 
-fn multiply(a: &Matrix, b: &Matrix) -> Matrix {
+pub(crate) fn multiply(a: &Matrix, b: &Matrix) -> Matrix {
     let mut out = [[0.0; 4]; 4];
     for (column, out_column) in out.iter_mut().enumerate() {
         for (row, cell) in out_column.iter_mut().enumerate() {

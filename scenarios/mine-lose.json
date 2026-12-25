@@ -38,19 +38,17 @@
     {"at":1162,"inputs":[{"pitch":0,"type":"look","yaw":-27000},{"forward":1,"right":0,"type":"move"}]},
     {"at":1202,"inputs":[{"forward":0,"right":0,"type":"move"},{"type":"use"}]},
     {"at":1203,"inputs":[{"forward":0,"right":0,"type":"move"},{"on":true,"type":"wind"}]},
-    {"at":1343,"inputs":[{"on":false,"type":"wind"}]},
-    {"at":1344,"inputs":[{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":1368,"inputs":[{"forward":0,"right":0,"type":"move"},{"forward":0,"right":0,"type":"move"},{"type":"restart"}]}
+    {"at":1234,"inputs":[{"on":false,"type":"wind"},{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"},{"forward":0,"right":0,"type":"move"},{"forward":0,"right":0,"type":"move"},{"type":"restart"}]}
   ],
-  "run_to": 1369,
+  "run_to": 1235,
   "expect": [
-    {"at":1216,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"hunt"}},
-    {"at":1368,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"caught"}},
-    {"at":1216,"audio":[1215,1216],"sound":"monster_alert","starts":{"eq":1}},
-    {"at":1368,"audio":[1338,1368],"sound":"caught","starts":{"eq":1}},
-    {"at":1368,"audio":[1338,1368],"sound":"heartbeat","starts":{"eq":1}},
-    {"at":1369,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
-    {"at":1369,"entity":{"generation":0,"index":0},"field":"player.forward","value":{"eq":0}},
-    {"at":1369,"entity":{"generation":0,"index":0},"field":"player.run","value":{"eq":false}}
+    {"at":1141,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"hunt"}},
+    {"at":1234,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"caught"}},
+    {"at":1141,"audio":[1140,1141],"sound":"monster_alert","starts":{"eq":1}},
+    {"at":1234,"audio":[1204,1234],"sound":"caught","starts":{"eq":1}},
+    {"at":1234,"audio":[1204,1234],"sound":"heartbeat","starts":{"eq":1}},
+    {"at":1235,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}},
+    {"at":1235,"entity":{"generation":0,"index":0},"field":"player.forward","value":{"eq":0}},
+    {"at":1235,"entity":{"generation":0,"index":0},"field":"player.run","value":{"eq":false}}
   ]
 }

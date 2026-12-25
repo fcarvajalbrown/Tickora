@@ -1,3 +1,4 @@
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -21,6 +22,7 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     start: Option<String>,
     level: Option<u64>,
     runner: Runner<S>,
+    broke: Option<String>,
     log: InputLog<S::Input>,
     encoded: Vec<u8>,
     pacer: Pacer,
@@ -46,6 +48,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             start: None,
             level: None,
             runner: Runner::new(sim, seed),
+            broke: None,
             log: InputLog::new(),
             encoded: Vec::new(),
             pacer: Pacer::default(),
@@ -101,6 +104,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     pub fn summary(&self) -> Summary {
         Summary {
             level: self.level,
+            broke: self.broke.clone(),
             ..Summary::of(&self.runner, self.seed, self.start())
         }
     }
@@ -119,6 +123,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         let (runner, log) = Runner::load(sim, save)?;
         self.save();
         self.runner = runner;
+        self.broke = None;
         self.take_log(log);
         self.seed = save.seed;
         if self.start != save.start {
@@ -167,7 +172,11 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             }
             self.log.encode_from(first, &mut self.encoded);
         }
-        self.runner.step(&self.log);
+        let stepped = catch_unwind(AssertUnwindSafe(|| self.runner.step(&self.log)));
+        if let Err(panic) = stepped {
+            self.broke = Some(session::reason(&*panic));
+            resume_unwind(panic);
+        }
     }
 
     pub fn ticks_due(&mut self, elapsed: Duration) -> u32 {

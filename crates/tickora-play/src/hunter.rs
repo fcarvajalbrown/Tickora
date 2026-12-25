@@ -1,0 +1,556 @@
+use std::collections::BTreeSet;
+
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
+use tickora_core::rng::Rng;
+
+use crate::director::{Lesson, Order, Trick, Tricks, near_any, pick, steps};
+use crate::grid::{Grid, Tile};
+use crate::mover::{approach, distance, footfall};
+use crate::place::{Place, advance_through};
+use crate::stalker::{Lure, Mode, Report, Senses, StalkerTuning, pick_near, sees, turned};
+use crate::tree::Node;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HunterTuning {
+    pub body: StalkerTuning,
+    pub notice_full: u32,
+    pub notice_near_cm: i32,
+    pub notice_fades: u32,
+    pub search_spots: u32,
+    pub comb_tiles: u32,
+    pub listen_ticks: u32,
+    pub sweep_spots: u32,
+    pub lurk_ticks: u32,
+    pub stay_tiles: u32,
+    pub stay_ticks: u32,
+    pub leave_tiles: u32,
+    pub clear_tiles: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Act {
+    #[default]
+    Prowl,
+    Sweep,
+    Lurk,
+    Withdraw,
+    Leave,
+    Answer,
+    Comb,
+    Track,
+    Chase,
+}
+
+impl Act {
+    pub fn name(self) -> &'static str {
+        match self {
+            Act::Prowl => "prowl",
+            Act::Sweep => "sweep",
+            Act::Lurk => "lurk",
+            Act::Withdraw => "withdraw",
+            Act::Leave => "leave",
+            Act::Answer => "answer",
+            Act::Comb => "comb",
+            Act::Track => "track",
+            Act::Chase => "chase",
+        }
+    }
+
+    pub fn mode(self) -> Mode {
+        match self {
+            Act::Prowl | Act::Sweep | Act::Lurk | Act::Withdraw | Act::Leave => Mode::Patrol,
+            Act::Answer => Mode::Investigate,
+            Act::Comb => Mode::Search,
+            Act::Track | Act::Chase => Mode::Hunt,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fact {
+    Notices,
+    OnItsTrail,
+    HasHeard,
+    CalledOff,
+    HasLostIt,
+    StayedTooLong,
+    Sent,
+    LiesInWait,
+}
+
+pub const HUNTER_TREE: Node<Fact, Act> = Node::First(&[
+    Node::When(Fact::Notices, &Node::Do(Act::Chase)),
+    Node::When(Fact::OnItsTrail, &Node::Do(Act::Track)),
+    Node::When(Fact::HasHeard, &Node::Do(Act::Answer)),
+    Node::When(Fact::StayedTooLong, &Node::Do(Act::Leave)),
+    Node::When(Fact::CalledOff, &Node::Do(Act::Withdraw)),
+    Node::When(Fact::HasLostIt, &Node::Do(Act::Comb)),
+    Node::When(
+        Fact::Sent,
+        &Node::First(&[
+            Node::When(Fact::LiesInWait, &Node::Do(Act::Lurk)),
+            Node::Do(Act::Sweep),
+        ]),
+    ),
+    Node::Do(Act::Prowl),
+]);
+
+#[derive(Clone, Copy, Debug)]
+pub struct Brief<'a> {
+    pub order: Option<Order>,
+    pub tricks: Tricks,
+    pub clear: &'a [Tile],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Hunter {
+    pub act: Act,
+    pub target: Tile,
+    pub facing: Tile,
+    pub timer: u32,
+    pub stride: Fx,
+    pub sees_quarry: bool,
+    pub drawn: bool,
+    pub notice: u32,
+    pub spots: u32,
+    pub lost_at: Tile,
+    pub post: Tile,
+    pub stayed: u32,
+    pub leaving: bool,
+    pub waits: bool,
+    pub sent: Option<Order>,
+}
+
+struct Ground<'a> {
+    grid: &'a Grid,
+    here: Tile,
+    distances: Vec<Option<u32>>,
+    light: Option<&'a BTreeSet<Tile>>,
+    lure: Option<Lure>,
+    brief: Brief<'a>,
+    clear_tiles: u32,
+}
+
+impl Ground<'_> {
+    fn reaches(&self, tile: Tile) -> bool {
+        self.steps_to(tile).is_some()
+    }
+
+    fn steps_to(&self, tile: Tile) -> Option<u32> {
+        self.grid.distance_in(&self.distances, tile)
+    }
+
+    fn dark(&self, tile: Tile) -> bool {
+        !self.light.is_some_and(|light| light.contains(&tile))
+    }
+
+    fn choices(&self, wanted: impl Fn(Tile) -> bool) -> Vec<Tile> {
+        self.grid
+            .tiles()
+            .filter(|tile| *tile != self.here && self.reaches(*tile) && wanted(*tile))
+            .collect()
+    }
+
+    fn is_clear(&self, tile: Tile) -> bool {
+        !near_any(tile, self.brief.clear, self.clear_tiles)
+    }
+
+    fn hides(&self, tile: Tile) -> bool {
+        self.grid.is_dead_end(tile)
+    }
+}
+
+impl Hunter {
+    pub fn at(tile: Tile) -> Hunter {
+        Hunter {
+            act: Act::Prowl,
+            target: tile,
+            facing: Tile::new(tile.row + 1, tile.column),
+            timer: 0,
+            stride: Fx::ZERO,
+            sees_quarry: false,
+            drawn: false,
+            notice: 0,
+            spots: 0,
+            lost_at: tile,
+            post: tile,
+            stayed: 0,
+            leaving: false,
+            waits: false,
+            sent: None,
+        }
+    }
+
+    pub fn mode(&self) -> Mode {
+        self.act.mode()
+    }
+
+    pub fn step(
+        &mut self,
+        tuning: &HunterTuning,
+        place: &impl Place,
+        from: Location,
+        senses: Senses,
+        brief: Brief,
+        rng: &mut Rng,
+    ) -> (Report, Lesson) {
+        let body = &tuning.body;
+        let quarry = senses.quarry;
+        let grid = place.grid();
+        let here = place.tile_of(from);
+        let there = place.tile_of(quarry.at);
+        let lure = senses
+            .drone
+            .filter(|_| body.drone_picks > 0)
+            .map(|at| Lure {
+                at,
+                picks: body.drone_picks,
+            });
+        let ground = Ground {
+            grid,
+            here,
+            distances: grid.walking_distances(here),
+            light: senses.shunned_light,
+            lure,
+            brief,
+            clear_tiles: tuning.clear_tiles,
+        };
+        let shy = senses.shunned_light.is_some();
+        let temper = if shy { body.shy } else { body.bold };
+        let before = self.act;
+        let mut lesson = Lesson::default();
+
+        let in_sight = sees(place, body, self.facing, from, quarry);
+        self.notice = noticed(tuning, self.notice, in_sight, from, quarry.at);
+        let notices = in_sight && self.notice >= tuning.notice_full && ground.reaches(there);
+        self.sees_quarry = notices;
+
+        let heard = senses
+            .heard
+            .filter(|noise| self.heeds(noise.loudness >= body.loud, shy, brief.order))
+            .map(|noise| place.tile_of(noise.at))
+            .filter(|tile| ground.reaches(*tile));
+        self.count_the_stay(tuning, here, notices);
+        self.take_the_order(brief, rng);
+
+        let answered = heard.is_some() && !notices;
+        if notices {
+            self.target = there;
+            self.leaving = false;
+        } else if let Some(tile) = heard {
+            self.target = tile;
+        }
+        let walks_on = self.target != here && ground.reaches(self.target);
+        let mode = before.mode();
+        let holds = |fact: Fact| match fact {
+            Fact::Notices => notices,
+            Fact::OnItsTrail => mode == Mode::Hunt && walks_on,
+            Fact::HasHeard => answered || before == Act::Answer && walks_on,
+            Fact::StayedTooLong => self.leaving,
+            Fact::CalledOff => matches!(brief.order, Some(Order::Withdraw(_))),
+            Fact::HasLostIt => {
+                matches!(mode, Mode::Hunt | Mode::Investigate)
+                    || before == Act::Comb && (self.timer > 0 || self.spots > 0 || walks_on)
+            }
+            Fact::Sent => matches!(brief.order, Some(Order::Sweep(_))),
+            Fact::LiesInWait => self.waits,
+        };
+        let act = HUNTER_TREE
+            .choose(&holds)
+            .expect("the hunter's tree ends in a leaf without a condition");
+        if before.mode() == Mode::Hunt && act.mode() != Mode::Hunt {
+            lesson.shaken_at = Some(here);
+        }
+        if act != before {
+            self.begin(tuning, act, before, &ground, rng);
+        } else if self.timer == 0 && !walks_on {
+            lesson.order_done = self.carry_on(tuning, act, &ground, rng);
+        }
+
+        let stands = self.timer > 0;
+        let kept_out = shy && self.act == Act::Prowl && !self.drawn;
+        if kept_out && !ground.dark(here) && !stands {
+            self.target = home(&ground, rng);
+            self.drawn = true;
+        }
+        let kept_out = kept_out && !self.drawn;
+        if kept_out && !stands && !within_the_dark(&ground, self.target) {
+            self.target = skulk(&ground, rng);
+        }
+        let stares = in_sight && !notices && self.act.mode() != Mode::Hunt;
+        let speed = match self.act {
+            _ if stands || stares => Fx::ZERO,
+            Act::Chase | Act::Track => body.hunt_cm_per_tick,
+            Act::Answer | Act::Comb => body.investigate_cm_per_tick,
+            _ => temper.patrol_cm_per_tick,
+        };
+        let knows = notices || answered && self.target == there;
+        let to = if speed == Fx::ZERO {
+            from
+        } else if knows && place.within_reach(from, quarry.at) {
+            approach(from, quarry.at, speed)
+        } else if kept_out {
+            advance_through(grid, from, self.target, speed, |tile| ground.dark(tile))
+        } else {
+            place.step_towards(from, self.target, speed)
+        };
+        if to != from {
+            self.facing = place.ahead(from, to);
+        }
+        if stands && !stares {
+            self.timer -= 1;
+            if self.timer.is_multiple_of(body.turn_ticks) && self.act != Act::Lurk {
+                self.facing = turned(grid.tile_at(from.x, from.y), self.facing);
+            }
+        }
+        let report = Report {
+            to,
+            before: before.mode(),
+            after: self.act.mode(),
+            alerted: before != Act::Chase && self.act == Act::Chase && before != Act::Track,
+            footfall: footfall(&mut self.stride, distance(from, to), body.stride_cm),
+            caught: distance(to, quarry.at) <= Fx::from_int(body.catch_cm)
+                && place.within_arms(&to, &quarry.at),
+        };
+        (report, lesson)
+    }
+
+    fn heeds(&self, loud: bool, shy: bool, order: Option<Order>) -> bool {
+        let called_off = matches!(order, Some(Order::Withdraw(_)));
+        loud || self.act.mode() == Mode::Hunt || !shy && !called_off
+    }
+
+    fn count_the_stay(&mut self, tuning: &HunterTuning, here: Tile, notices: bool) {
+        if steps(here, self.post) > tuning.stay_tiles || notices {
+            self.post = here;
+            self.stayed = 0;
+        } else {
+            self.stayed += 1;
+        }
+        if self.stayed >= tuning.stay_ticks {
+            self.leaving = true;
+        }
+    }
+
+    fn take_the_order(&mut self, brief: Brief, rng: &mut Rng) {
+        if self.sent == brief.order {
+            return;
+        }
+        self.sent = brief.order;
+        self.waits = matches!(brief.order, Some(Order::Sweep(_)))
+            && brief.tricks.has(Trick::Lurk)
+            && rng.below(2) == 0;
+    }
+
+    fn begin(
+        &mut self,
+        tuning: &HunterTuning,
+        act: Act,
+        before: Act,
+        ground: &Ground,
+        rng: &mut Rng,
+    ) {
+        let shy = ground.light.is_some();
+        let temper = if shy {
+            tuning.body.shy
+        } else {
+            tuning.body.bold
+        };
+        self.act = act;
+        self.timer = 0;
+        self.drawn = shy;
+        match act {
+            Act::Chase | Act::Track | Act::Answer => self.spots = 0,
+            Act::Comb => {
+                self.lost_at = ground.here;
+                self.target = ground.here;
+                self.timer = temper.search_ticks;
+                let combs = before.mode() == Mode::Hunt && ground.brief.tricks.has(Trick::Comb);
+                self.spots = if combs { tuning.search_spots + 1 } else { 0 };
+            }
+            Act::Sweep => {
+                self.spots = tuning.sweep_spots;
+                self.target = self.spot_in_the_area(ground, rng);
+            }
+            Act::Lurk => {
+                self.spots = 1;
+                self.target = self.hiding_place(ground, rng);
+            }
+            Act::Withdraw => {
+                self.target = match ground.brief.order {
+                    Some(Order::Withdraw(tile)) if ground.reaches(tile) => tile,
+                    _ => home(ground, rng),
+                };
+            }
+            Act::Leave => self.target = far_from_the_post(tuning, ground, rng),
+            Act::Prowl if shy && !ground.dark(ground.here) => {
+                self.target = home(ground, rng);
+            }
+            Act::Prowl => self.target = next_prowl(ground, shy, rng),
+        }
+    }
+
+    fn carry_on(
+        &mut self,
+        tuning: &HunterTuning,
+        act: Act,
+        ground: &Ground,
+        rng: &mut Rng,
+    ) -> bool {
+        let shy = ground.light.is_some();
+        let temper = if shy {
+            tuning.body.shy
+        } else {
+            tuning.body.bold
+        };
+        let arrived = ground.here == self.target;
+        match act {
+            Act::Chase | Act::Track | Act::Answer => {}
+            Act::Comb => {
+                let begins = ground.here == self.lost_at;
+                self.timer = if begins { 0 } else { tuning.listen_ticks };
+                self.spots = self.spots.saturating_sub(1);
+                if self.spots > 0 {
+                    self.target = combed(tuning, ground, self.lost_at, rng);
+                }
+            }
+            Act::Sweep | Act::Lurk if self.spots == 0 => return true,
+            Act::Sweep => {
+                self.spots -= 1;
+                self.timer = tuning.listen_ticks;
+                if self.spots > 0 {
+                    self.target = self.spot_in_the_area(ground, rng);
+                }
+            }
+            Act::Lurk => {
+                self.spots = 0;
+                self.timer = tuning.lurk_ticks;
+            }
+            Act::Withdraw => {
+                self.timer = tuning.listen_ticks;
+                if !arrived
+                    || matches!(ground.brief.order, Some(Order::Withdraw(to)) if to != self.target)
+                {
+                    self.target = home(ground, rng);
+                }
+            }
+            Act::Leave => {
+                self.leaving = false;
+                self.stayed = 0;
+                self.post = ground.here;
+            }
+            Act::Prowl => {
+                self.drawn = false;
+                self.timer = if arrived { temper.wait_ticks } else { 0 };
+                self.target = next_prowl(ground, shy, rng);
+            }
+        }
+        false
+    }
+
+    fn spot_in_the_area(&self, ground: &Ground, rng: &mut Rng) -> Tile {
+        let Some(Order::Sweep(area)) = self.sent else {
+            return ground.here;
+        };
+        let inside = |tile: Tile| steps(tile, area.centre) <= area.tiles && ground.is_clear(tile);
+        let dark = ground.choices(|tile| inside(tile) && ground.dark(tile));
+        pick(&dark, rng)
+            .or_else(|| pick(&ground.choices(inside), rng))
+            .unwrap_or(ground.here)
+    }
+
+    fn hiding_place(&self, ground: &Ground, rng: &mut Rng) -> Tile {
+        let Some(Order::Sweep(area)) = self.sent else {
+            return ground.here;
+        };
+        let beside = |tile: Tile| {
+            let near = steps(tile, area.centre) <= area.tiles * 2;
+            near && ground.dark(tile) && ground.is_clear(tile)
+        };
+        pick(&ground.choices(|t| beside(t) && ground.hides(t)), rng)
+            .or_else(|| pick(&ground.choices(beside), rng))
+            .unwrap_or(ground.here)
+    }
+
+    pub fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_len_prefixed(self.act.name().as_bytes());
+        for tile in [self.target, self.facing, self.lost_at, self.post] {
+            hasher.write_i32(tile.row);
+            hasher.write_i32(tile.column);
+        }
+        for count in [self.timer, self.notice, self.spots, self.stayed] {
+            hasher.write_u32(count);
+        }
+        self.stride.hash_into(hasher);
+        for flag in [self.sees_quarry, self.drawn, self.leaving, self.waits] {
+            hasher.write_bool(flag);
+        }
+        hasher.write_len_prefixed(self.sent.map_or("none", Order::name).as_bytes());
+    }
+}
+
+fn noticed(tuning: &HunterTuning, notice: u32, seen: bool, from: Location, at: Location) -> u32 {
+    if !seen {
+        return notice.saturating_sub(tuning.notice_fades);
+    }
+    if distance(from, at) <= Fx::from_int(tuning.notice_near_cm) {
+        return tuning.notice_full;
+    }
+    (notice + 1).min(tuning.notice_full)
+}
+
+fn within_the_dark(ground: &Ground, target: Tile) -> bool {
+    let through = ground
+        .grid
+        .walking_distances_through(ground.here, |tile| ground.dark(tile));
+    ground.grid.distance_in(&through, target).is_some()
+}
+
+fn skulk(ground: &Ground, rng: &mut Rng) -> Tile {
+    let through = ground
+        .grid
+        .walking_distances_through(ground.here, |tile| ground.dark(tile));
+    let near = |tile: Tile| ground.grid.distance_in(&through, tile).is_some();
+    let ends = ground.choices(|tile| near(tile) && ground.hides(tile));
+    pick_near(ground.grid, &ends, ground.lure, rng)
+        .or_else(|| pick_near(ground.grid, &ground.choices(near), ground.lure, rng))
+        .unwrap_or(ground.here)
+}
+
+fn home(ground: &Ground, rng: &mut Rng) -> Tile {
+    let ends = ground.choices(|tile| ground.dark(tile) && ground.hides(tile));
+    pick_near(ground.grid, &ends, ground.lure, rng).unwrap_or_else(|| skulk(ground, rng))
+}
+
+fn next_prowl(ground: &Ground, shy: bool, rng: &mut Rng) -> Tile {
+    if shy {
+        return skulk(ground, rng);
+    }
+    pick_near(ground.grid, &ground.choices(|_| true), ground.lure, rng).unwrap_or(ground.here)
+}
+
+fn combed(tuning: &HunterTuning, ground: &Ground, lost_at: Tile, rng: &mut Rng) -> Tile {
+    let near = |tile: Tile| steps(tile, lost_at) <= tuning.comb_tiles;
+    pick(&ground.choices(|t| near(t) && ground.hides(t)), rng)
+        .filter(|_| rng.below(3) > 0)
+        .or_else(|| pick(&ground.choices(near), rng))
+        .unwrap_or(ground.here)
+}
+
+fn far_from_the_post(tuning: &HunterTuning, ground: &Ground, rng: &mut Rng) -> Tile {
+    let far = ground.choices(|tile| {
+        ground
+            .steps_to(tile)
+            .is_some_and(|tiles| tiles >= tuning.leave_tiles)
+    });
+    pick(&far, rng)
+        .or_else(|| {
+            ground
+                .choices(|_| true)
+                .into_iter()
+                .max_by_key(|tile| ground.steps_to(*tile))
+        })
+        .unwrap_or(ground.here)
+}

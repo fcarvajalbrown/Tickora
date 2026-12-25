@@ -1,7 +1,7 @@
 use coal_mine::graphics::{Flattened, Graphics, Preset};
 use coal_mine::settings::{Field, Settings};
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, Start, Tile, look};
+use tickora_mine::{Eye, Mine, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
 const SIZE: (u32, u32) = (640, 360);
@@ -157,4 +157,21 @@ fn flattened_meshes_are_built_once_each() {
     }
     assert!(after_first > 0);
     assert_eq!(flattened.len(), after_first);
+}
+
+#[test]
+fn a_creature_in_a_new_pose_every_frame_leaves_nothing_behind() {
+    let mut flattened = Flattened::default();
+    let mine = Mine::starting(1, Start::Underground);
+    let mut body = creature::Body::of(&mine, 0, [0.0, 0.0, look::EYE_HEIGHT_CM]);
+    let scene = views().remove(0);
+    let mut kept = Vec::new();
+    for frame in 0..20 {
+        let mut walking = scene.clone();
+        body.stride(f64::from(frame) * 5.0);
+        creature::appear(&mut walking, &body);
+        Preset::Low.graphics().apply(&mut walking, &mut flattened);
+        kept.push(flattened.len());
+    }
+    assert_eq!(kept[1], kept[19], "{kept:?}");
 }

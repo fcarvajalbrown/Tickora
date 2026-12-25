@@ -10,7 +10,8 @@ use tickora_app::bindings::Press;
 use tickora_app::pad::Axis;
 use tickora_app::session::{self, Summary};
 use tickora_app::{
-    Action, Device, Game, KeyCode, KeyInput, Names, Options, PadButton, PadEvent, Running, advance,
+    Action, Device, Game, KeyCode, KeyInput, Names, Options, PadButton, PadEvent, Place, Running,
+    advance,
 };
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
@@ -100,12 +101,13 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
     let summary = Summary {
         seed,
         start: None,
+        broke: None,
         level: None,
         ticks,
         state_hash: host.state_hash(),
         replay_hash: host.replay_hash(),
     };
-    let sim = Cellar::at(seed, None).unwrap();
+    let sim = Cellar::at(seed, Place::default()).unwrap();
     game.stage_mut().follow_recording(sim, log, &summary);
     game.stage_mut().never_pause();
     for (tick, tools) in shown.iter().enumerate() {
@@ -164,7 +166,12 @@ fn a_controller_walks_at_the_speed_of_its_stick_and_the_run_replays() {
         frames(&mut running, 30);
         let stage = running.game().stage();
         let to: Location = *stage.sim().player();
-        let again = session::replay(Cellar::at(3, None).unwrap(), stage.log(), 3, stage.ticks());
+        let again = session::replay(
+            Cellar::at(3, Place::default()).unwrap(),
+            stage.log(),
+            3,
+            stage.ticks(),
+        );
         assert_eq!(again.replay_hash().hash, stage.summary().replay_hash);
         distance(from, to).to_f64()
     };

@@ -71,6 +71,7 @@ const WARDEN: StalkerTuning = StalkerTuning {
     loud: Fx::from_int(2),
     turn_ticks: 10,
     prowl_picks: 1,
+    drone_picks: 0,
 };
 const HEDGES: OcclusionTuning = OcclusionTuning {
     blocked_at_least: UNITY / 4,
@@ -264,6 +265,7 @@ impl Sim for Garden {
             quarry: Quarry { at: stride.to, lit },
             heard: Heard::this_tick(&self.world, self.warden, tick, self.walker),
             shunned_light: self.lanterns.as_ref(),
+            drone: None,
         };
         let from = self.at(self.warden);
         let warden = self.world.get_mut::<Stalker>(self.warden).unwrap();
@@ -425,6 +427,7 @@ fn a_warden_cut_off_from_its_target_gives_up_and_walks_on() {
                 },
                 heard: None,
                 shunned_light,
+                drone: None,
             };
             for _ in 0..10 {
                 at = warden.step(&WARDEN, &grid, at, senses, &mut rng).to;
@@ -514,4 +517,68 @@ fn a_replay_matches_tick_by_tick_and_an_opened_gate_changes_the_hash() {
     let mut hasher = StateHasher::new();
     garden.hash_state(&mut hasher);
     assert_ne!(hasher.finish(), shut);
+}
+
+const COMB: &str = "\
+HHHHHHHHHHH
+H_________H
+H_H_H_H_H_H
+H_H_H_H_H_H
+HHHHHHHHHHH
+";
+
+#[test]
+fn a_steady_drone_keeps_the_warden_nearer_to_it_and_none_changes_nothing() {
+    let far_from = |corner: Tile, picks: u32, hears_it: bool, unlit: Option<&BTreeSet<Tile>>| {
+        let legend = Legend::new(&[Cell::wall(b'H'), Cell::open(b'_')], b'H', TILE_CM).unwrap();
+        let grid = Grid::parse(legend, COMB).unwrap();
+        let tuning = StalkerTuning {
+            drone_picks: picks,
+            ..WARDEN
+        };
+        let source = grid.centre(corner);
+        let mut rng = Rng::from_seed(8);
+        let start = Tile::new(3, 9);
+        let mut at = grid.centre(start);
+        let mut warden = Stalker::at(start);
+        let senses = Senses {
+            quarry: Quarry {
+                at: grid.centre(Tile::new(0, 0)),
+                lit: false,
+            },
+            heard: None,
+            shunned_light: unlit,
+            drone: hears_it.then_some(source),
+        };
+        let mut far = Fx::ZERO;
+        for _ in 0..20_000 {
+            at = warden.step(&tuning, &grid, at, senses, &mut rng).to;
+            far += tickora_play::mover::distance(at, source) * Fx::from_ratio(1, 20_000);
+        }
+        far
+    };
+    let corner = Tile::new(3, 9);
+    let unlit = BTreeSet::new();
+    for shunned in [None, Some(&unlit)] {
+        let deaf = far_from(corner, 4, false, shunned);
+        assert!(far_from(corner, 4, true, shunned) < deaf);
+        assert_eq!(far_from(corner, 0, true, shunned), deaf);
+    }
+}
+
+#[test]
+fn a_drone_is_heard_as_far_as_its_loudness_carries() {
+    let mut world = World::new();
+    noise::register(&mut world);
+    let warden = world.spawn();
+    world.insert(warden, Location::default()).unwrap();
+    let range = Fx::from_int(1_000);
+    world.insert(warden, Hearing { range }).unwrap();
+    let hum = |x: i32| {
+        let at = Location::new(Fx::from_int(x), Fx::ZERO, Fx::ZERO);
+        Noise::new(at, Fx::from_ratio(1, 2))
+    };
+    let heard = |x: i32| tickora_play::stalker::hears_drone(&world, warden, hum(x));
+    assert_eq!(heard(500), Some(hum(500).location));
+    assert_eq!(heard(501), None);
 }

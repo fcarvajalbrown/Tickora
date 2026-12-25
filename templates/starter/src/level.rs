@@ -2,17 +2,21 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, OnceLock};
 
+use tickora_app::Place;
 use tickora_assets::Folder;
 use tickora_collision::ENDING;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_level::{Parts, Source};
+use tickora_level::{NOTHING_ADDED, Parts, Source};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
 use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
-use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value};
+use tickora_project::{
+    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value, Warning, level_file,
+    level_names,
+};
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
@@ -21,6 +25,7 @@ use crate::solid::Solids;
 use crate::tuning::{START_YAW, TILE_CM, WALKER};
 
 const FLOOR: &str = "meshes/floor.glb";
+const A_STEP_CM: i64 = 10;
 
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -41,6 +46,7 @@ pub struct Plan {
     pub saving: Saving,
     pub save_places: Vec<Location>,
     pub checkpoints: Vec<Checkpoint>,
+    pub warnings: Vec<Warning>,
     level: Level,
     parts: OnceLock<Parts>,
 }
@@ -52,6 +58,10 @@ impl Plan {
 
     fn kept_in(bytes: &[u8], solids: Option<&Path>) -> Result<Plan, String> {
         let level = Level::read(&KINDS, bytes).map_err(|error| error.to_string())?;
+        Plan::of(level, solids)
+    }
+
+    pub fn of(level: Level, solids: Option<&Path>) -> Result<Plan, String> {
         if !tickora_collision::has_solids(&level, &KINDS) {
             return Plan::new(level, None);
         }
@@ -107,6 +117,7 @@ impl Plan {
         Ok(Plan {
             lamps: lights.map(place).collect(),
             has_letters,
+            warnings: about_floors(&level, only(&level, "tiles")?, solids.is_some()),
             solids,
             saving: Saving::default(),
             save_places: of_kind(&level, "save_place").map(place).collect(),
@@ -127,6 +138,7 @@ impl Plan {
             parts
                 .warnings
                 .retain(|warning| tiles.is_none() || warning.object != tiles);
+            parts.warnings.extend(self.warnings.iter().cloned());
             for warning in &parts.warnings {
                 eprintln!("{}: {warning}", self.level.name);
             }
@@ -144,6 +156,7 @@ impl Plan {
             kinds: &KINDS,
             assets: &ASSETS,
             hidden: &NOTHING_HIDDEN,
+            added: &NOTHING_ADDED,
         }
     }
 }
@@ -209,14 +222,61 @@ fn drawn_with_letters(tiles: &Object) -> Result<Grid, String> {
     layout::parse(&rows.join("\n")).map_err(|error| format!("{id}: {error}"))
 }
 
-fn floors(level: &Level) -> Vec<[i64; 2]> {
+fn floor_meshes(level: &Level) -> impl Iterator<Item = &Object> {
     let floor = Value::Text(FLOOR.to_string());
-    level
-        .objects()
-        .filter(|object| object.get(&KINDS, "mesh") == Some(&floor))
-        .filter(|object| object.at[2] == Hundredths::ZERO)
-        .map(|object| [object.at[0], object.at[1]].map(|part| part.to_fx().floor_to_int()))
+    let objects = level.objects();
+    objects.filter(move |object| object.get(&KINDS, "mesh") == Some(&floor))
+}
+
+fn is_at_the_height_of_the_ground(floor: &Object) -> bool {
+    floor.at[2].count().abs() <= A_STEP_CM * Hundredths::whole(1).count()
+}
+
+fn floors(level: &Level) -> Vec<[i64; 2]> {
+    floor_meshes(level)
+        .filter(|floor| is_at_the_height_of_the_ground(floor))
+        .map(|floor| [floor.at[0], floor.at[1]].map(|part| part.to_fx().floor_to_int()))
         .collect()
+}
+
+fn about_floors(level: &Level, letters: Option<&Object>, by_shape: bool) -> Vec<Warning> {
+    let tile = i64::from(TILE_CM) * Hundredths::whole(1).count();
+    let reason = |floor: &Object| {
+        if by_shape {
+            let no_shape = !tickora_collision::is_solid(floor, &KINDS);
+            return no_shape.then(|| {
+                "is a floor nobody can walk on: its \"collision\" is \"none\"".to_string()
+            });
+        }
+        if let Some(letters) = letters {
+            return Some(format!(
+                "is only seen: the letters of {} say where one can walk",
+                letters.id()
+            ));
+        }
+        let [x, y, z] = floor.at;
+        if !is_at_the_height_of_the_ground(floor) {
+            return Some(format!(
+                "is a floor nobody can walk on: it lies at height {z} cm, and this game walks at 0"
+            ));
+        }
+        let middle = [x, y].map(|at| at.count().div_euclid(tile) * tile + tile / 2);
+        if middle == [x.count(), y.count()] {
+            return None;
+        }
+        let [x, y] = middle.map(|at| at / Hundredths::whole(1).count());
+        Some(format!(
+            "is not walked on where it is seen: this game walks on squares of {TILE_CM} cm, \
+             and this floor opens the one with its middle at {x}, {y}"
+        ))
+    };
+    let warnings = floor_meshes(level).filter_map(|floor| {
+        Some(Warning {
+            object: Some(floor.id().to_string()),
+            reason: reason(floor)?,
+        })
+    });
+    warnings.collect()
 }
 
 fn place(object: &Object) -> Location {
@@ -228,14 +288,10 @@ fn yaw(object: &Object) -> i32 {
     object.turn[1].count().rem_euclid(36_000) as i32
 }
 
-fn project() -> PathBuf {
+pub fn home() -> PathBuf {
     assets::find()
         .and_then(|assets| assets.parent().map(Path::to_path_buf))
         .unwrap_or_default()
-}
-
-fn file(name: &str) -> String {
-    format!("{LEVEL_FOLDER}{name}{LEVEL_ENDING}")
 }
 
 fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
@@ -243,7 +299,9 @@ fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
     let Some(wanted) = about.first_level else {
         return Ok(names.first().cloned());
     };
-    let found = names.iter().find(|name| file(name) == wanted.as_str());
+    let found = names
+        .iter()
+        .find(|name| level_file(name) == wanted.as_str());
     match found {
         Some(name) => Ok(Some(name.clone())),
         None => Err(format!(
@@ -252,41 +310,36 @@ fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
     }
 }
 
-fn saving() -> Result<Saving, String> {
-    let about = ProjectFile::read(&read(PROJECT_FILE)?);
+fn folder(project: Option<&Path>) -> PathBuf {
+    project.map_or_else(home, Path::to_path_buf)
+}
+
+fn saving(project: Option<&Path>) -> Result<Saving, String> {
+    let about = ProjectFile::read(&read(project, PROJECT_FILE)?);
     let about = about.map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
     Ok(about.saving.unwrap_or_default())
 }
 
-fn read(inside: &str) -> Result<Vec<u8>, String> {
-    let path = project().join(inside);
+fn read(project: Option<&Path>, inside: &str) -> Result<Vec<u8>, String> {
+    let path = folder(project).join(inside);
     std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-pub fn names() -> Vec<String> {
-    let entries = std::fs::read_dir(project().join(LEVEL_FOLDER));
-    let mut names: Vec<String> = entries
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| name.strip_suffix(LEVEL_ENDING).map(str::to_string))
-        .collect();
-    names.sort();
-    names
+pub fn names(project: Option<&Path>) -> Vec<String> {
+    level_names(&folder(project)).unwrap_or_default()
 }
 
-pub fn bytes(name: Option<&str>) -> Result<(String, Vec<u8>), String> {
-    let names = names();
-    let name = match name {
+pub fn bytes(place: Place) -> Result<(String, Vec<u8>), String> {
+    let names = names(place.project);
+    let name = match place.start {
         Some(name) => names.iter().find(|known| *known == name).cloned(),
-        None => first(&read(PROJECT_FILE)?, &names)?,
+        None => first(&read(place.project, PROJECT_FILE)?, &names)?,
     };
-    let file = file(&name.ok_or_else(|| {
+    let file = level_file(&name.ok_or_else(|| {
         let known = names.join(", ");
         format!("there is no such level in {LEVEL_FOLDER}; there is {known}")
     })?);
-    read(&file).map(|bytes| (file, bytes))
+    read(place.project, &file).map(|bytes| (file, bytes))
 }
 
 fn solid_file(level: &str) -> String {
@@ -294,21 +347,21 @@ fn solid_file(level: &str) -> String {
     format!("{stem}{ENDING}")
 }
 
-pub fn saved_with(name: Option<&str>) -> Option<Vec<u8>> {
-    let (file, mut bytes) = bytes(name).ok()?;
+pub fn saved_with(place: Place) -> Option<Vec<u8>> {
+    let (file, mut bytes) = bytes(place).ok()?;
     let level = Level::read(&KINDS, &bytes).ok()?;
     if tickora_collision::has_solids(&level, &KINDS) {
-        bytes.extend(read(&solid_file(&file)).unwrap_or_default());
+        bytes.extend(read(place.project, &solid_file(&file)).unwrap_or_default());
     }
     Some(bytes)
 }
 
-pub fn open(name: Option<&str>) -> Result<Plan, String> {
-    let (file, bytes) = bytes(name)?;
-    let solids = project().join(solid_file(&file));
+pub fn open(place: Place) -> Result<Plan, String> {
+    let (file, bytes) = bytes(place)?;
+    let solids = folder(place.project).join(solid_file(&file));
     let plan = Plan::kept_in(&bytes, Some(&solids)).map_err(|error| format!("{file}: {error}"))?;
     Ok(Plan {
-        saving: saving()?,
+        saving: saving(place.project)?,
         ..plan
     })
 }

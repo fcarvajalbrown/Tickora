@@ -36,6 +36,7 @@ pub const HEARTBEAT: &str = "heartbeat";
 pub const BREATH: &str = "breath";
 pub const MONSTER_GROWL: &str = "monster_growl";
 pub const MONSTER_EXHALE: &str = "monster_exhale";
+pub const MONSTER_LISTEN: &str = "monster_listen";
 pub const SPUTTER: &str = "generator_sputter";
 pub const DRY_CLICK: &str = "dry_click";
 pub const WINCH_LOOP: &str = "winch_loop";
@@ -47,6 +48,11 @@ pub const BELL: &str = "bell";
 pub const SHIFT_BELL: &str = "shift_bell";
 pub const ENTRANCE_CRACK: &str = "entrance_crack";
 pub const CAGE_LANDS: &str = "cage_lands";
+pub const CRANK: &str = "crank";
+pub const PROP_TAKE: &str = "prop_take";
+pub const PROP_SET: &str = "prop_set";
+pub const PROP_KNOCK: &str = "prop_knock";
+pub const PROP_DROP: &str = "prop_drop";
 pub const WIND_LOOP: &str = "wind_loop";
 pub const STOVE_LOOP: &str = "stove_loop";
 pub const DRAUGHT_LOOP: &str = "draught_loop";
@@ -63,7 +69,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 30] = [
+pub const ONE_SHOTS: [&str; 36] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -84,6 +90,7 @@ pub const ONE_SHOTS: [&str; 30] = [
     BREATH,
     MONSTER_GROWL,
     MONSTER_EXHALE,
+    MONSTER_LISTEN,
     SPUTTER,
     DRY_CLICK,
     WIND_RATCHET,
@@ -94,6 +101,11 @@ pub const ONE_SHOTS: [&str; 30] = [
     CAGE_LANDS,
     SHIFT_BELL,
     ENTRANCE_CRACK,
+    CRANK,
+    PROP_TAKE,
+    PROP_SET,
+    PROP_KNOCK,
+    PROP_DROP,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -184,6 +196,9 @@ const MONSTER_GROWL_WAVS: &[&[u8]] = &[include_bytes!(
 const MONSTER_EXHALE_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/monster_exhale.wav"
 )];
+const MONSTER_LISTEN_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_listen.wav"
+)];
 const SPUTTER_WAVS: &[&[u8]] = &[
     include_bytes!("../../../assets/gen/mine/audio/generator_sputter_1.wav"),
     include_bytes!("../../../assets/gen/mine/audio/generator_sputter_2.wav"),
@@ -210,6 +225,19 @@ const STOVE_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
 )];
 const DRAUGHT_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/draught_loop.wav"
+)];
+const CRANK_WAVS: &[&[u8]] = &[include_bytes!("../../../assets/gen/mine/audio/crank.wav")];
+const PROP_TAKE_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/prop_take.wav"
+)];
+const PROP_SET_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/prop_set.wav"
+)];
+const PROP_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/prop_knock.wav"
+)];
+const PROP_DROP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/prop_drop.wav"
 )];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
@@ -238,6 +266,11 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         ROOF_FALL => ROOF_FALL_WAVS,
         BELL | SHIFT_BELL => BELL_WAVS,
         CAGE_LANDS => CAGE_LANDS_WAVS,
+        CRANK => CRANK_WAVS,
+        PROP_TAKE => PROP_TAKE_WAVS,
+        PROP_SET => PROP_SET_WAVS,
+        PROP_KNOCK => PROP_KNOCK_WAVS,
+        PROP_DROP => PROP_DROP_WAVS,
         WIND_LOOP => WIND_LOOP_WAVS,
         STOVE_LOOP => STOVE_LOOP_WAVS,
         DRAUGHT_LOOP => DRAUGHT_LOOP_WAVS,
@@ -249,6 +282,7 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         BREATH => BREATH_WAVS,
         MONSTER_GROWL => MONSTER_GROWL_WAVS,
         MONSTER_EXHALE => MONSTER_EXHALE_WAVS,
+        MONSTER_LISTEN => MONSTER_LISTEN_WAVS,
         SPUTTER => SPUTTER_WAVS,
         DRY_CLICK => DRY_CLICK_WAVS,
         _ => &[],
@@ -286,12 +320,13 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_HUNT_LOOP => (150, 1_800),
         MONSTER_GROWL => (300, 3_000),
         MONSTER_EXHALE => (200, 1_800),
+        MONSTER_LISTEN => (200, 1_800),
         SPUTTER => (300, 3_000),
         ROOF_CRACK => (300, 2_500),
         ROOF_FALL => (1_000, 9_000),
         SHIFT_BELL | ENTRANCE_CRACK => (2_500, 12_000),
         BELL => (400, 5_000),
-        CAGE_LANDS => (300, 3_000),
+        CAGE_LANDS | CRANK | PROP_SET | PROP_KNOCK | PROP_DROP => (300, 3_000),
         STOVE_LOOP => (150, 1_100),
         DRAUGHT_LOOP => (150, 1_000),
         DRY_CLICK => (300, 1_000),
@@ -331,7 +366,7 @@ fn variation(name: &str) -> Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(90), percent(108)),
         },
-        CAN_PICKUP | LAMP_CLICK => Variation {
+        CAN_PICKUP | PROP_TAKE | LAMP_CLICK => Variation {
             gain: (percent(90), percent(100)),
             pitch: (percent(96), percent(104)),
         },
@@ -342,6 +377,10 @@ fn variation(name: &str) -> Variation {
         BREATH => Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(96), percent(104)),
+        },
+        CRANK => Variation {
+            gain: (percent(85), percent(100)),
+            pitch: (percent(94), percent(106)),
         },
         SPUTTER => Variation {
             gain: (percent(80), percent(100)),
@@ -490,7 +529,12 @@ mod tests {
     #[test]
     fn the_monster_voice_is_heard_over_the_mine_at_ten_metres() {
         let bed = loudest_window_dbfs(MINE_LOOP) - 6.02;
-        for name in [MONSTER_GROWL, MONSTER_HUNT_LOOP, MONSTER_EXHALE] {
+        for name in [
+            MONSTER_GROWL,
+            MONSTER_HUNT_LOOP,
+            MONSTER_EXHALE,
+            MONSTER_LISTEN,
+        ] {
             let heard = heard_at(name, 10);
             assert!(heard > bed + 3.0, "{name} {heard:.1}, bed {bed:.1}");
         }

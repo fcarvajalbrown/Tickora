@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use tickora_project::{ObjectId, Warning};
 use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
 
@@ -11,6 +13,25 @@ pub struct Parts {
     pub spots: Vec<(ObjectId, SpotLight)>,
     pub without_mesh: Vec<ObjectId>,
     pub warnings: Vec<Warning>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Added {
+    pub meshes: BTreeMap<ObjectId, Vec<MeshInstance>>,
+    pub too_dark_to_edit: bool,
+    pub warnings: Vec<Warning>,
+}
+
+pub static NOTHING_ADDED: Added = Added {
+    meshes: BTreeMap::new(),
+    too_dark_to_edit: false,
+    warnings: Vec::new(),
+};
+
+impl Added {
+    pub(crate) fn meshes_of(&self, id: &ObjectId) -> &[MeshInstance] {
+        self.meshes.get(id).map_or(&[], Vec::as_slice)
+    }
 }
 
 fn about(object: Option<&ObjectId>, reason: impl Into<String>) -> Warning {
@@ -28,6 +49,12 @@ impl Source<'_> {
                 continue;
             }
             let id = object.id();
+            let added = self.added.meshes_of(id);
+            if !added.is_empty() {
+                let added = added.iter().map(|instance| (id.clone(), instance.clone()));
+                parts.meshes.extend(added);
+                continue;
+            }
             let part = part(object, self).unwrap_or_else(|reason| {
                 parts.warnings.push(about(Some(id), reason));
                 Part::Nothing
@@ -57,6 +84,7 @@ impl Source<'_> {
             }
             parts.without_mesh.push(id.clone());
         }
+        parts.warnings.extend(self.added.warnings.iter().cloned());
         parts
     }
 

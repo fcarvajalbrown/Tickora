@@ -128,7 +128,8 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 | --- | --- |
 | W A S D, mouse | Walk, look |
 | Shift | Run, which is loud |
-| E | Take, pour, start, stop, ring |
+| E | Take, pour, start, stop, ring, set a prop or knock it out |
+| Hold E | Crank the lift when there is no power |
 | F | Lamp on or off |
 | R, held | Wind the lamp |
 | Esc | Pause |
@@ -160,6 +161,7 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 | `crates/tickora-core`, `-audio`, `-render`, `-assets` | Simulation, sound, drawing, and loading a game's files |
 | `crates/tickora-app`, `-play` | Window and menus; grid movement, creature senses, doors and prompts |
 | `crates/tickora-project`, `-level` | Level files with undo, and a level as a 3D scene, for the coming editor |
+| `crates/tickora-script` | The script language for objects; no game uses it yet |
 | `crates/tickora-editor` | The editor's window; its panels are still empty |
 | `crates/tickora-mcp`, `-new` | Tool server and scenario runner; the new-game command |
 | `crates/tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: rules and look, tool server, screens |

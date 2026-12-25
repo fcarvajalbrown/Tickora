@@ -34,6 +34,7 @@ pub struct Runner<S: Sim> {
     sim: S,
     rng: Rng,
     tick: u64,
+    state_hash: u64,
     chain: StateHasher,
 }
 
@@ -43,9 +44,10 @@ impl<S: Sim> Runner<S> {
             sim,
             rng: Rng::from_seed(seed),
             tick: 0,
+            state_hash: 0,
             chain: StateHasher::new(),
         };
-        runner.record_tick_hash();
+        runner.finish_tick(0);
         runner
     }
 
@@ -97,23 +99,29 @@ impl<S: Sim> Runner<S> {
         let rng = parts.take(DICE)?;
         sim.load_state(&mut parts)?;
         parts.finish()?;
-        let runner = Self {
+        let mut runner = Self {
             sim,
             rng,
             tick: save.tick,
+            state_hash: 0,
             chain: StateHasher::resume(save.replay_hash),
         };
+        runner.state_hash = runner.snapshot_hasher().finish();
         Ok((runner, log))
     }
 
     pub fn state_hash(&self) -> u64 {
-        self.snapshot_hasher().finish()
+        self.state_hash
+    }
+
+    pub fn reseed_and_give_up_replay(&mut self, seed: u64) {
+        self.rng = Rng::from_seed(seed);
+        self.state_hash = self.snapshot_hasher().finish();
     }
 
     pub fn step(&mut self, log: &InputLog<S::Input>) -> u64 {
         self.sim.step(self.tick, log.at(self.tick), &mut self.rng);
-        self.tick += 1;
-        self.record_tick_hash()
+        self.finish_tick(self.tick + 1)
     }
 
     pub fn run(&mut self, log: &InputLog<S::Input>, ticks: u64) -> ReplayHash {
@@ -142,9 +150,11 @@ impl<S: Sim> Runner<S> {
         hasher
     }
 
-    fn record_tick_hash(&mut self) -> u64 {
+    fn finish_tick(&mut self, tick: u64) -> u64 {
         let state_hash = self.snapshot_hasher().finish();
-        self.chain.write_u64(self.tick);
+        self.tick = tick;
+        self.state_hash = state_hash;
+        self.chain.write_u64(tick);
         self.chain.write_u64(state_hash);
         state_hash
     }
@@ -160,6 +170,77 @@ pub fn first_divergence(a: &[u64], b: &[u64]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Glass {
+        filled: u64,
+        breaks_when_hashed: bool,
+    }
+
+    impl Sim for Glass {
+        type Input = u8;
+
+        fn step(&mut self, _: u64, inputs: &[InputEvent<u8>], _: &mut Rng) {
+            self.filled += 1;
+            assert!(!inputs.iter().any(|event| event.input > 0), "it broke");
+        }
+
+        fn hash_state(&self, hasher: &mut StateHasher) {
+            assert!(!self.breaks_when_hashed || self.filled < 4, "it broke");
+            hasher.write_u64(self.filled);
+        }
+
+        fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+            parts.put("filled", &self.filled)
+        }
+
+        fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+            self.filled = parts.take("filled")?;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_tick_that_breaks_leaves_the_hashes_of_the_last_whole_one() {
+        for breaks_when_hashed in [false, true] {
+            let glass = Glass {
+                filled: 0,
+                breaks_when_hashed,
+            };
+            let mut runner = Runner::new(glass, 1);
+            let mut log = InputLog::new();
+            log.push(3, u8::from(!breaks_when_hashed));
+            runner.run(&log, 3);
+            let before = (runner.replay_hash(), runner.state_hash());
+            let step = std::panic::AssertUnwindSafe(|| runner.step(&log));
+            assert!(std::panic::catch_unwind(step).is_err());
+            assert_eq!((runner.replay_hash(), runner.state_hash()), before);
+            assert_eq!((runner.tick(), runner.sim().filled), (3, 4));
+        }
+    }
+
+    #[test]
+    fn a_loaded_or_reseeded_game_has_the_hash_of_the_state_it_holds() {
+        let glass = |filled| Glass {
+            filled,
+            breaks_when_hashed: false,
+        };
+        let mut runner = Runner::new(glass(0), 1);
+        let log = InputLog::new();
+        runner.run(&log, 3);
+        let origin = |seed| Origin {
+            game: "glass",
+            start: None,
+            seed,
+        };
+        let same = |runner: &Runner<Glass>, seed| {
+            let save = runner.save(origin(seed), &log).unwrap();
+            let (loaded, _) = Runner::load(glass(9), &save).unwrap();
+            assert_eq!(loaded.state_hash(), runner.state_hash());
+        };
+        same(&runner, 1);
+        runner.reseed_and_give_up_replay(2);
+        same(&runner, 2);
+    }
 
     #[test]
     fn first_divergence_finds_index_and_length_mismatch() {

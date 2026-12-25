@@ -9,6 +9,7 @@ mod device;
 pub mod font;
 pub mod game;
 pub mod input;
+mod leash;
 pub mod measure;
 pub mod menu;
 pub mod options;
@@ -32,7 +33,7 @@ mod window;
 
 pub use bindings::Controls;
 pub use controls_page::ControlsPage;
-pub use game::{Action, ButtonInput, Game, KeyInput, Picture, Preferences, advance};
+pub use game::{Action, ButtonInput, Game, KeyInput, Picture, Place, Preferences, advance};
 pub use options::Options;
 pub use pad::{Device, Names, PadButton, PadEvent, PadInput};
 pub use run::{run, run_from};

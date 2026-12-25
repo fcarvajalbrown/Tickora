@@ -280,162 +280,290 @@
    ]
   },
   "monster_step_1": {
-   "seconds": 0.6,
+   "seconds": 0.7,
    "mix_filter": {
     "highpass": 30
    },
    "room": {
-    "decay_s": 0.5,
-    "wet_db": -10,
+    "decay_s": 0.55,
+    "wet_db": -9,
     "seed": 1
    },
    "layers": [
     {
-     "type": "sample",
-     "source": "gravel",
-     "start": 4.41,
-     "pitch": 0.55,
-     "gain_db": -4,
-     "hold": 0.4,
-     "release": 0.15
-    },
-    {
      "type": "noise",
-     "colour": "brown",
-     "lowpass": 130,
-     "poles": 2,
-     "decay": 0.09,
-     "attack": 0.004
+     "colour": "pink",
+     "lowpass": 1500,
+     "highpass": 180,
+     "attack": 0.002,
+     "decay": 0.022,
+     "gain_db": -9
     },
     {
      "type": "tone",
      "freq": [
-      95,
-      45
+      205,
+      168.1
      ],
-     "gain_db": -8,
-     "attack": 0.003,
-     "decay": 0.08
+     "harmonics": [
+      [
+       2.7,
+       0.35
+      ],
+      [
+       4.6,
+       0.12
+      ]
+     ],
+     "attack": 0.002,
+     "decay": 0.045,
+     "gain_db": -9
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 170,
+     "poles": 2,
+     "at": 0.1,
+     "attack": 0.006,
+     "decay": 0.09
+    },
+    {
+     "type": "tone",
+     "freq": [
+      88,
+      44
+     ],
+     "at": 0.1,
+     "attack": 0.004,
+     "decay": 0.08,
+     "gain_db": -7
+    },
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 4.41,
+     "pitch": 0.5,
+     "at": 0.1,
+     "gain_db": -10,
+     "hold": 0.3,
+     "release": 0.15
     }
    ]
   },
   "monster_step_2": {
-   "seconds": 0.6,
+   "seconds": 0.7,
    "mix_filter": {
     "highpass": 30
    },
    "room": {
-    "decay_s": 0.5,
-    "wet_db": -10,
+    "decay_s": 0.55,
+    "wet_db": -9,
     "seed": 2
    },
    "layers": [
     {
-     "type": "sample",
-     "source": "gravel",
-     "start": 9.28,
-     "pitch": 0.6,
-     "gain_db": -4,
-     "hold": 0.4,
-     "release": 0.15
-    },
-    {
      "type": "noise",
-     "colour": "brown",
-     "lowpass": 130,
-     "poles": 2,
-     "decay": 0.09,
-     "attack": 0.004
+     "colour": "pink",
+     "lowpass": 1500,
+     "highpass": 180,
+     "attack": 0.002,
+     "decay": 0.022,
+     "gain_db": -9
     },
     {
      "type": "tone",
      "freq": [
-      95,
-      45
+      180,
+      147.6
      ],
-     "gain_db": -8,
-     "attack": 0.003,
-     "decay": 0.08
+     "harmonics": [
+      [
+       2.7,
+       0.35
+      ],
+      [
+       4.6,
+       0.12
+      ]
+     ],
+     "attack": 0.002,
+     "decay": 0.045,
+     "gain_db": -9
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 170,
+     "poles": 2,
+     "at": 0.12,
+     "attack": 0.006,
+     "decay": 0.09
+    },
+    {
+     "type": "tone",
+     "freq": [
+      88,
+      44
+     ],
+     "at": 0.12,
+     "attack": 0.004,
+     "decay": 0.08,
+     "gain_db": -7
+    },
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 9.28,
+     "pitch": 0.5,
+     "at": 0.12,
+     "gain_db": -10,
+     "hold": 0.3,
+     "release": 0.15
     }
    ]
   },
   "monster_step_3": {
-   "seconds": 0.6,
+   "seconds": 0.7,
    "mix_filter": {
     "highpass": 30
    },
    "room": {
-    "decay_s": 0.5,
-    "wet_db": -10,
+    "decay_s": 0.55,
+    "wet_db": -9,
     "seed": 3
    },
    "layers": [
     {
-     "type": "sample",
-     "source": "gravel",
-     "start": 14.12,
-     "pitch": 0.52,
-     "gain_db": -4,
-     "hold": 0.4,
-     "release": 0.15
-    },
-    {
      "type": "noise",
-     "colour": "brown",
-     "lowpass": 130,
-     "poles": 2,
-     "decay": 0.09,
-     "attack": 0.004
+     "colour": "pink",
+     "lowpass": 1500,
+     "highpass": 180,
+     "attack": 0.002,
+     "decay": 0.022,
+     "gain_db": -9
     },
     {
      "type": "tone",
      "freq": [
-      95,
-      45
+      222,
+      182.04
      ],
-     "gain_db": -8,
-     "attack": 0.003,
-     "decay": 0.08
+     "harmonics": [
+      [
+       2.7,
+       0.35
+      ],
+      [
+       4.6,
+       0.12
+      ]
+     ],
+     "attack": 0.002,
+     "decay": 0.045,
+     "gain_db": -9
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 170,
+     "poles": 2,
+     "at": 0.09,
+     "attack": 0.006,
+     "decay": 0.09
+    },
+    {
+     "type": "tone",
+     "freq": [
+      88,
+      44
+     ],
+     "at": 0.09,
+     "attack": 0.004,
+     "decay": 0.08,
+     "gain_db": -7
+    },
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 14.12,
+     "pitch": 0.5,
+     "at": 0.09,
+     "gain_db": -10,
+     "hold": 0.3,
+     "release": 0.15
     }
    ]
   },
   "monster_step_4": {
-   "seconds": 0.6,
+   "seconds": 0.7,
    "mix_filter": {
     "highpass": 30
    },
    "room": {
-    "decay_s": 0.5,
-    "wet_db": -10,
+    "decay_s": 0.55,
+    "wet_db": -9,
     "seed": 4
    },
    "layers": [
     {
-     "type": "sample",
-     "source": "gravel",
-     "start": 6.535,
-     "pitch": 0.58,
-     "gain_db": -4,
-     "hold": 0.4,
-     "release": 0.15
-    },
-    {
      "type": "noise",
-     "colour": "brown",
-     "lowpass": 130,
-     "poles": 2,
-     "decay": 0.09,
-     "attack": 0.004
+     "colour": "pink",
+     "lowpass": 1500,
+     "highpass": 180,
+     "attack": 0.002,
+     "decay": 0.022,
+     "gain_db": -9
     },
     {
      "type": "tone",
      "freq": [
-      95,
-      45
+      192,
+      157.44
      ],
-     "gain_db": -8,
-     "attack": 0.003,
-     "decay": 0.08
+     "harmonics": [
+      [
+       2.7,
+       0.35
+      ],
+      [
+       4.6,
+       0.12
+      ]
+     ],
+     "attack": 0.002,
+     "decay": 0.045,
+     "gain_db": -9
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "lowpass": 170,
+     "poles": 2,
+     "at": 0.13,
+     "attack": 0.006,
+     "decay": 0.09
+    },
+    {
+     "type": "tone",
+     "freq": [
+      88,
+      44
+     ],
+     "at": 0.13,
+     "attack": 0.004,
+     "decay": 0.08,
+     "gain_db": -7
+    },
+    {
+     "type": "sample",
+     "source": "gravel",
+     "start": 6.535,
+     "pitch": 0.5,
+     "at": 0.13,
+     "gain_db": -10,
+     "hold": 0.3,
+     "release": 0.15
     }
    ]
   },
@@ -643,30 +771,34 @@
      "type": "sample",
      "source": "breath",
      "start": 8.0,
-     "pitch": 0.68,
+     "pitch": 0.55,
      "envelope": false
     },
     {
-     "type": "sample",
-     "source": "zombie_b",
-     "start": 0.2,
-     "pitch": 0.5,
-     "at": 2.6,
-     "gain_db": -12,
-     "attack": 0.3,
-     "hold": 1.6,
-     "release": 0.6
+     "type": "clicks",
+     "rate": 17,
+     "jitter": 0.35,
+     "click_s": 0.006,
+     "lowpass": 1700,
+     "highpass": 300,
+     "at": 2.4,
+     "attack": 0.25,
+     "hold": 0.9,
+     "release": 0.5,
+     "gain_db": -13
     },
     {
-     "type": "sample",
-     "source": "zombie_a",
-     "start": 8.0,
-     "pitch": 0.45,
-     "at": 6.4,
-     "gain_db": -14,
-     "attack": 0.3,
-     "hold": 1.4,
-     "release": 0.6
+     "type": "clicks",
+     "rate": 11,
+     "jitter": 0.45,
+     "click_s": 0.008,
+     "lowpass": 1300,
+     "highpass": 250,
+     "at": 6.6,
+     "attack": 0.2,
+     "hold": 1.2,
+     "release": 0.6,
+     "gain_db": -14
     }
    ]
   },
@@ -679,27 +811,64 @@
    "layers": [
     {
      "type": "sample",
-     "source": "zombie_b",
-     "start": 0.0,
-     "pitch": 0.72,
-     "hold": 1.8,
+     "source": "breath",
+     "start": 4.0,
+     "pitch": 1.35,
+     "attack": 0.05,
+     "hold": 0.45,
+     "release": 0.15,
+     "gain_db": -4
+    },
+    {
+     "type": "tone",
+     "wave": "saw",
+     "freq": [
+      310,
+      150
+     ],
+     "harmonics": [
+      [
+       1.51,
+       0.6
+      ],
+      [
+       2.03,
+       0.35
+      ]
+     ],
+     "vibrato": [
+      0.07,
+      27
+     ],
+     "lowpass": 1900,
+     "highpass": 160,
+     "at": 0.4,
+     "attack": 0.06,
+     "hold": 1.1,
      "release": 0.5
     },
     {
-     "type": "sample",
-     "source": "zombie_c",
-     "start": 0.0,
-     "pitch": 0.55,
-     "gain_db": -3,
-     "hold": 1.6,
-     "release": 0.5
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 2600,
+     "highpass": 500,
+     "tremolo": [
+      0.85,
+      41
+     ],
+     "at": 0.4,
+     "attack": 0.05,
+     "hold": 0.9,
+     "release": 0.5,
+     "gain_db": -7
     },
     {
      "type": "noise",
      "colour": "brown",
      "lowpass": 160,
-     "gain_db": -12,
-     "decay": 0.4
+     "at": 0.4,
+     "decay": 0.5,
+     "gain_db": -10
     }
    ]
   },
@@ -1137,27 +1306,47 @@
    },
    "layers": [
     {
-     "type": "sample",
-     "source": "zombie_a",
-     "start": 4.75,
-     "pitch": 0.55,
-     "attack": 0.12,
-     "hold": 1.4,
+     "type": "clicks",
+     "rate": 24,
+     "jitter": 0.25,
+     "click_s": 0.012,
+     "lowpass": 1200,
+     "highpass": 120,
+     "attack": 0.2,
+     "hold": 1.2,
      "release": 0.5
+    },
+    {
+     "type": "tone",
+     "wave": "saw",
+     "freq": [
+      58,
+      46
+     ],
+     "vibrato": [
+      0.06,
+      8
+     ],
+     "lowpass": 380,
+     "poles": 2,
+     "attack": 0.3,
+     "hold": 1.1,
+     "release": 0.6,
+     "gain_db": -5
     },
     {
      "type": "noise",
      "colour": "brown",
-     "lowpass": 190,
+     "lowpass": 240,
      "poles": 2,
      "tremolo": [
       0.8,
-      23
+      24
      ],
-     "gain_db": -10,
      "attack": 0.25,
      "hold": 1.1,
-     "release": 0.6
+     "release": 0.6,
+     "gain_db": -9
     }
    ]
   },
@@ -1179,15 +1368,27 @@
      "release": 0.7
     },
     {
-     "type": "sample",
-     "source": "zombie_c",
-     "start": 0.3,
-     "pitch": 0.4,
-     "gain_db": -14,
-     "at": 0.2,
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 900,
+     "highpass": 200,
      "attack": 0.3,
-     "hold": 1.0,
-     "release": 0.6
+     "hold": 1.2,
+     "release": 0.8,
+     "gain_db": -13
+    },
+    {
+     "type": "clicks",
+     "rate": 9,
+     "jitter": 0.4,
+     "click_s": 0.008,
+     "lowpass": 1400,
+     "highpass": 250,
+     "at": 1.5,
+     "attack": 0.1,
+     "hold": 0.6,
+     "release": 0.3,
+     "gain_db": -12
     }
    ]
   },
@@ -1200,39 +1401,52 @@
      "type": "sample",
      "source": "breath",
      "start": 16.9,
-     "pitch": 1.15,
+     "pitch": 0.95,
      "envelope": false
     },
     {
-     "type": "sample",
-     "source": "zombie_b",
-     "start": 4.75,
-     "pitch": 0.62,
-     "gain_db": -7,
-     "at": 0.5,
-     "attack": 0.15,
-     "hold": 1.2,
-     "release": 0.4
+     "type": "clicks",
+     "rate": 31,
+     "jitter": 0.3,
+     "click_s": 0.007,
+     "lowpass": 2100,
+     "highpass": 260,
+     "envelope": false,
+     "tremolo": [
+      0.9,
+      1.6
+     ],
+     "gain_db": -7
     },
     {
-     "type": "sample",
-     "source": "zombie_a",
-     "start": 4.75,
-     "pitch": 0.7,
-     "gain_db": -8,
-     "at": 2.7,
-     "attack": 0.15,
-     "hold": 1.3,
-     "release": 0.4
+     "type": "tone",
+     "wave": "saw",
+     "freq": [
+      71,
+      64
+     ],
+     "vibrato": [
+      0.05,
+      6.5
+     ],
+     "lowpass": 420,
+     "poles": 2,
+     "envelope": false,
+     "tremolo": [
+      0.95,
+      0.8
+     ],
+     "gain_db": -12
     },
     {
      "type": "noise",
      "colour": "brown",
      "lowpass": 220,
      "poles": 2,
+     "envelope": false,
      "tremolo": [
       0.9,
-      19
+      23
      ],
      "gain_db": -15
     }
@@ -1772,6 +1986,587 @@
       0.6,
       0.25
      ]
+    }
+   ]
+  },
+  "crank": {
+   "seconds": 0.85,
+   "seed": 41,
+   "mix_filter": {
+    "highpass": 60
+   },
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 41
+   },
+   "layers": [
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 120,
+     "lowpass": 900,
+     "poles": 2,
+     "attack": 0.08,
+     "hold": 0.45,
+     "release": 0.25,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      168,
+      151
+     ],
+     "harmonics": [
+      [
+       2.37,
+       0.5
+      ],
+      [
+       3.9,
+       0.3
+      ],
+      [
+       5.6,
+       0.18
+      ]
+     ],
+     "attack": 0.06,
+     "hold": 0.4,
+     "release": 0.25,
+     "gain_db": -17
+    },
+    {
+     "type": "tone",
+     "freq": [
+      613,
+      601
+     ],
+     "harmonics": [
+      [
+       1.52,
+       0.6
+      ],
+      [
+       2.61,
+       0.4
+      ],
+      [
+       4.13,
+       0.25
+      ]
+     ],
+     "decay": 0.055,
+     "gain_db": -7,
+     "repeat": {
+      "count": 4,
+      "every_s": 0.17
+     }
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 1400,
+     "lowpass": 6000,
+     "decay": 0.012,
+     "gain_db": -6,
+     "repeat": {
+      "count": 4,
+      "every_s": 0.17
+     }
+    },
+    {
+     "type": "tone",
+     "freq": [
+      210,
+      118
+     ],
+     "decay": 0.07,
+     "at": 0.0,
+     "gain_db": -3
+    }
+   ]
+  },
+  "prop_take": {
+   "seconds": 0.6,
+   "seed": 61,
+   "mix_filter": {
+    "highpass": 50
+   },
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 61
+   },
+   "layers": [
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 300,
+     "lowpass": 2200,
+     "poles": 2,
+     "attack": 0.04,
+     "hold": 0.12,
+     "release": 0.12,
+     "at": 0.0,
+     "gain_db": -6
+    },
+    {
+     "type": "tone",
+     "freq": [
+      210,
+      126.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.05,
+     "at": 0.18,
+     "gain_db": -6
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 500,
+     "lowpass": 3500,
+     "decay": 0.02,
+     "at": 0.18,
+     "gain_db": -14
+    }
+   ]
+  },
+  "prop_set": {
+   "seconds": 0.9,
+   "seed": 62,
+   "mix_filter": {
+    "highpass": 50
+   },
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 62
+   },
+   "layers": [
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 300,
+     "lowpass": 2200,
+     "poles": 2,
+     "attack": 0.03,
+     "hold": 0.1,
+     "release": 0.12,
+     "at": 0.0,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      170,
+      102.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.08,
+     "at": 0.16,
+     "gain_db": -2
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 500,
+     "lowpass": 4000,
+     "decay": 0.02,
+     "at": 0.16,
+     "gain_db": -7
+    },
+    {
+     "type": "tone",
+     "freq": [
+      190,
+      114.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.08,
+     "at": 0.42,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 500,
+     "lowpass": 4000,
+     "decay": 0.02,
+     "at": 0.42,
+     "gain_db": -8
+    }
+   ]
+  },
+  "prop_knock": {
+   "seconds": 0.9,
+   "seed": 63,
+   "mix_filter": {
+    "highpass": 50
+   },
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 63
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      240,
+      144.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.08,
+     "at": 0.0,
+     "gain_db": -1
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 500,
+     "lowpass": 6000,
+     "decay": 0.02,
+     "at": 0.0,
+     "gain_db": -4
+    },
+    {
+     "type": "tone",
+     "freq": [
+      130,
+      78.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.1,
+     "at": 0.3,
+     "gain_db": -4
+    },
+    {
+     "type": "noise",
+     "colour": "brown",
+     "highpass": 300,
+     "lowpass": 2200,
+     "poles": 2,
+     "attack": 0.02,
+     "hold": 0.1,
+     "release": 0.12,
+     "at": 0.28,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      150,
+      90.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.06,
+     "at": 0.46,
+     "gain_db": -9
+    }
+   ]
+  },
+  "prop_drop": {
+   "seconds": 0.8,
+   "seed": 64,
+   "mix_filter": {
+    "highpass": 50
+   },
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -13,
+    "seed": 64
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      120,
+      72.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.1,
+     "at": 0.0,
+     "gain_db": -1
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "highpass": 500,
+     "lowpass": 3000,
+     "decay": 0.02,
+     "at": 0.0,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      150,
+      90.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.06,
+     "at": 0.17,
+     "gain_db": -7
+    },
+    {
+     "type": "tone",
+     "freq": [
+      165,
+      99.0
+     ],
+     "harmonics": [
+      [
+       2.4,
+       0.4
+      ],
+      [
+       3.9,
+       0.2
+      ]
+     ],
+     "decay": 0.05,
+     "at": 0.29,
+     "gain_db": -13
+    }
+   ]
+  },
+  "monster_listen": {
+   "seconds": 2.2,
+   "room": {
+    "decay_s": 0.7,
+    "wet_db": -9,
+    "seed": 23
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "freq": [
+      240,
+      216.0
+     ],
+     "harmonics": [
+      [
+       2.7,
+       0.4
+      ],
+      [
+       5.1,
+       0.15
+      ]
+     ],
+     "at": 0.0,
+     "attack": 0.001,
+     "decay": 0.035,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 2400,
+     "highpass": 300,
+     "at": 0.0,
+     "attack": 0.001,
+     "decay": 0.012,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      232,
+      208.8
+     ],
+     "harmonics": [
+      [
+       2.7,
+       0.4
+      ],
+      [
+       5.1,
+       0.15
+      ]
+     ],
+     "at": 0.22,
+     "attack": 0.001,
+     "decay": 0.035,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 2400,
+     "highpass": 300,
+     "at": 0.22,
+     "attack": 0.001,
+     "decay": 0.012,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      246,
+      221.4
+     ],
+     "harmonics": [
+      [
+       2.7,
+       0.4
+      ],
+      [
+       5.1,
+       0.15
+      ]
+     ],
+     "at": 0.43,
+     "attack": 0.001,
+     "decay": 0.035,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 2400,
+     "highpass": 300,
+     "at": 0.43,
+     "attack": 0.001,
+     "decay": 0.012,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      228,
+      205.20000000000002
+     ],
+     "harmonics": [
+      [
+       2.7,
+       0.4
+      ],
+      [
+       5.1,
+       0.15
+      ]
+     ],
+     "at": 1.25,
+     "attack": 0.001,
+     "decay": 0.035,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 2400,
+     "highpass": 300,
+     "at": 1.25,
+     "attack": 0.001,
+     "decay": 0.012,
+     "gain_db": -10
+    },
+    {
+     "type": "tone",
+     "freq": [
+      238,
+      214.20000000000002
+     ],
+     "harmonics": [
+      [
+       2.7,
+       0.4
+      ],
+      [
+       5.1,
+       0.15
+      ]
+     ],
+     "at": 1.46,
+     "attack": 0.001,
+     "decay": 0.035,
+     "gain_db": -3
+    },
+    {
+     "type": "noise",
+     "colour": "pink",
+     "lowpass": 2400,
+     "highpass": 300,
+     "at": 1.46,
+     "attack": 0.001,
+     "decay": 0.012,
+     "gain_db": -10
     }
    ]
   }

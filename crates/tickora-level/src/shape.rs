@@ -57,9 +57,15 @@ pub fn corners(object: &Object, source: Source) -> Option<[Vec3; 8]> {
             })
         }));
     }
-    let Ok(Part::Mesh(instance)) = part(object, source) else {
-        return None;
-    };
+    if let Ok(Part::Mesh(instance)) = part(object, source) {
+        return corners_of(&instance);
+    }
+    let added = source.added.meshes_of(object.id());
+    let around: Vec<Vec3> = added.iter().filter_map(corners_of).flatten().collect();
+    extent(&around).map(|(low, high)| box_corners(low, high))
+}
+
+fn corners_of(instance: &MeshInstance) -> Option<[Vec3; 8]> {
     let (low, high) = instance.mesh.bounds()?;
     let around = box_corners(low.map(f64::from), high.map(f64::from));
     let model = instance.model();
@@ -164,10 +170,16 @@ impl<'a> Source<'a> {
         self.level
             .objects()
             .filter(|object| !self.hidden.contains(object.id()))
-            .filter_map(|object| {
-                let Ok(Part::Mesh(instance)) = part(object, *self) else {
-                    return None;
+            .flat_map(|object| {
+                let own = match part(object, *self) {
+                    Ok(Part::Mesh(instance)) => Some(instance),
+                    _ => None,
                 };
+                let added = self.added.meshes_of(object.id()).iter().cloned();
+                let all = own.into_iter().chain(added);
+                all.map(|instance| (object.id(), instance))
+            })
+            .filter_map(|(id, instance)| {
                 let bounds = *known
                     .entry(Arc::as_ptr(&instance.mesh))
                     .or_insert_with(|| instance.mesh.bounds());
@@ -176,7 +188,7 @@ impl<'a> Source<'a> {
                 let corners = box_corners(bounds.0.map(f64::from), bounds.1.map(f64::from));
                 let (low, high) = extent(&corners.map(|corner| placed(&model, corner)))?;
                 Some(Floor {
-                    id: object.id(),
+                    id,
                     instance,
                     bounds,
                     low,

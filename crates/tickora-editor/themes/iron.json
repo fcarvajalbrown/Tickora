@@ -73,5 +73,27 @@
     "tip": 13,
     "middle": 7,
     "reach": 7
+  },
+  "terminal": {
+    "background": "#212225",
+    "text": "#DADADA",
+    "cursor": "#DADADA",
+    "selected": "#3D5A78",
+    "black": "#474A50",
+    "red": "#F2695E",
+    "green": "#8FC64B",
+    "yellow": "#E8B93C",
+    "blue": "#6FA3F5",
+    "magenta": "#D08AE0",
+    "cyan": "#4FC4C4",
+    "white": "#DADADA",
+    "bright_black": "#8F8F8F",
+    "bright_red": "#FF8F85",
+    "bright_green": "#B0E070",
+    "bright_yellow": "#FFD970",
+    "bright_blue": "#9CC2FF",
+    "bright_magenta": "#E6B0F2",
+    "bright_cyan": "#80E0DE",
+    "bright_white": "#FFFFFF"
   }
 }

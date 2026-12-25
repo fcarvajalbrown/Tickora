@@ -10,11 +10,13 @@ use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
-use tickora_play::{Charge, Collapse, Door, Hoist, Stalker, Stride, Timeline};
+use tickora_play::{
+    Brace, Charge, Collapse, Crank, Director, Door, Hoist, Hunter, Stance, Stride, Timeline,
+};
 
 use crate::command::Command;
-use crate::component::{FuelCan, Generator, Lamp, Monster, Outcome, Player};
-use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile};
+use crate::component::{Belt, FuelCan, Generator, Lamp, Monster, Outcome, Player, Prop};
+use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{
     self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, MAX_FUEL,
@@ -23,10 +25,13 @@ use crate::power::{
 use crate::{monster, movement, sounds};
 
 mod lift;
+mod props;
 mod roof;
 mod soundscape;
 mod summons;
-pub use lift::BELL_LOUDNESS;
+mod tools;
+pub use lift::{BELL_LOUDNESS, CRANK_LOUDNESS};
+pub use props::{KNOCK_WARNING_TICKS, PROP_LOUDNESS};
 pub use roof::{
     ENTRANCE_WARNING_TICKS, LAST_WARNING_TICKS, ROOF_LOUDNESS, SETTLE_TICKS, WEAK_ROOF_NOTICE_CM,
     WEAK_WARNING_TICKS,
@@ -46,6 +51,8 @@ pub const CLICK_LOUDNESS: Fx = Fx::from_raw(429_496_730);
 pub const PICKUP_LOUDNESS: Fx = Fx::from_raw(858_993_459);
 pub const POUR_LOUDNESS: Fx = Fx::from_raw(2_147_483_648);
 pub const WIND_LOUDNESS: Fx = Fx::from_raw(3_435_973_837);
+pub const GENERATOR_START_LOUDNESS: Fx = Fx::from_int(2);
+pub const GENERATOR_HUM_LOUDNESS: Fx = Fx::ONE;
 pub const WIND_NOISE_TICKS: u32 = 20;
 pub const SURFACE_START_YAW: i32 = 27_000;
 const EAR_HEIGHT_CM: i32 = 170;
@@ -74,7 +81,11 @@ impl Mine {
     }
 
     pub fn starting(seed: u64, start: Start) -> Self {
-        Mine::with_grid_from(Grid::mine(), audio_rng(seed), start)
+        Mine::supplied(seed, start, Tools::ALL)
+    }
+
+    pub fn supplied(seed: u64, start: Start, tools: Tools) -> Self {
+        Mine::with_grid_from(Grid::mine_with(tools), audio_rng(seed), start)
     }
 
     pub fn with_lamp_charge(mut self, charge: u32) -> Self {
@@ -93,12 +104,17 @@ impl Mine {
         world.register::<Player>();
         world.register::<Lamp>();
         world.register::<Monster>();
+        world.register::<Director>();
         world.register::<Generator>();
         world.register::<FuelCan>();
         world.register::<Hoist>();
+        world.register::<Crank>();
+        world.register::<Brace>();
         world.register::<Door>();
         world.register::<Collapse>();
         world.register::<Timeline>();
+        world.register::<Belt>();
+        world.register::<Prop>();
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -124,8 +140,11 @@ impl Mine {
             },
         );
         put(&mut world, player, Listener::default());
+        put(&mut world, player, Belt::default());
+        put(&mut world, player, Brace::default());
         let monster = place(&mut world, grid.centre(at(MONSTER)));
-        put(&mut world, monster, Monster::from(Stalker::at(at(MONSTER))));
+        put(&mut world, monster, Monster::from(Hunter::at(at(MONSTER))));
+        put(&mut world, monster, Director::default());
         put(
             &mut world,
             monster,
@@ -144,6 +163,7 @@ impl Mine {
         );
         let lift = place(&mut world, grid.centre(at(LIFT)));
         put(&mut world, lift, Hoist::default());
+        put(&mut world, lift, Crank::default());
         for tile in grid.marked(FUEL_CAN) {
             let can = place(&mut world, grid.centre(tile));
             put(&mut world, can, FuelCan { ticks: CAN_FUEL });
@@ -165,6 +185,7 @@ impl Mine {
         let gate = grid.centre(grid.arch().unwrap_or(grid.marked(LIFT)[0]));
         let summons = place(&mut world, grounded(&grid, gate));
         put(&mut world, summons, Timeline::default());
+        tools::lay_out(&mut world, &grid);
         let lamplight = power::lit_tiles(&grid);
         let mut mine = Mine {
             lamplight,
@@ -255,7 +276,8 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
-        self.danger()
+        self.saving_the_roof()
+            .or_else(|| self.danger())
             .or_else(|| self.action().map(Action::prompt))
             .or_else(|| self.bad_roof())
             .or_else(|| self.called_down())
@@ -293,20 +315,19 @@ impl Mine {
         if player.outcome != Outcome::Playing {
             return None;
         }
-        let cans: Vec<(Entity, Location)> = self
-            .world
-            .query2::<FuelCan, Location>()
-            .into_iter()
-            .map(|(entity, _, at)| (entity, *at))
-            .collect();
+        let carrier = power::Carrier {
+            at: self.location(self.player),
+            has_lamp: self.has_lamp(),
+            cans: player.cans,
+            belt: *self.belt(),
+        };
         power::action(
             &self.grid,
-            self.location(self.player),
-            self.has_lamp(),
-            player.cans,
+            carrier,
             *self.get(self.generator),
             *self.hoist(),
-            &cans,
+            &self.items(),
+            &self.weak_roofs(),
         )
     }
 
@@ -353,7 +374,7 @@ impl Mine {
     }
 
     fn refresh_hunting_ground(&mut self) {
-        self.hunting_ground = if self.hoist().called {
+        self.hunting_ground = if self.shaft_in_use() {
             self.grid.hunting_ground_with_the_shaft_shut()
         } else {
             self.grid.hunting_ground()
@@ -431,7 +452,8 @@ impl Mine {
         let generator = self.location(self.generator);
         let here = self.location(self.player);
         let action = self.action();
-        if action.is_some_and(|action| action.offer().usable) {
+        let reaches = |action: Action| action.offer().usable && action != Action::Crank;
+        if action.is_some_and(reaches) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
         }
         match action {
@@ -462,12 +484,11 @@ impl Mine {
                 self.stop_generator_sound();
             }
             Some(Action::NoFuel) => self.dry_click(generator),
-            Some(Action::NoPower) => {
-                let lift = self.location(self.lift);
-                self.dry_click(lift);
-            }
             Some(Action::RingBell) => self.ring_for_the_cage(),
-            Some(Action::NoLamp | Action::CageComing | Action::Board) | None => {}
+            Some(Action::TakeProp(prop)) => self.take_the_prop(prop),
+            Some(Action::SetProp(roof)) => self.set_the_prop(roof),
+            Some(Action::KnockOut(roof)) => self.knock_the_prop_out(roof),
+            Some(Action::NoLamp | Action::CageComing | Action::Board | Action::Crank) | None => {}
         }
     }
 
@@ -496,6 +517,11 @@ impl Mine {
         self.edit::<Generator>(self.generator).running = true;
         self.play(sounds::GENERATOR_START, self.location(self.generator));
         self.start_loop(self.generator, sounds::GENERATOR_LOOP);
+        self.make_noise(self.beside_the_generator(), GENERATOR_START_LOUDNESS);
+    }
+
+    fn beside_the_generator(&self) -> Location {
+        self.near_side_of(self.grid.marked(GENERATOR)[0])
     }
 
     fn stop_generator_sound(&mut self) {
@@ -516,15 +542,27 @@ impl Mine {
             at: self.location(self.player),
             lit: self.player_lit(),
         };
-        let lamps = self.lamps_powered().then_some(&self.lamplight);
+        let hum = Noise::new(self.location(self.generator), GENERATOR_HUM_LOUDNESS);
+        let power = self.lamps_powered().then_some(monster::Power {
+            lamplight: &self.lamplight,
+            hum,
+        });
+        let shaft = [self.lift_tile()];
+        let told = monster::Told {
+            quarry,
+            power,
+            in_view: self.shows_the_monster(quarry.lit),
+            milestone: self.get::<Hoist>(self.lift).called || self.crank().turning,
+            clear: &shaft,
+        };
+        let listened = self.get::<Monster>(self.monster).listens();
         let report = monster::step(
             &mut self.world,
             &self.hunting_ground,
             tick,
             rng,
             self.monster,
-            quarry,
-            lamps,
+            told,
         );
         let at = self.location(self.monster);
         if report.alerted {
@@ -534,10 +572,19 @@ impl Mine {
             self.play(sounds::MONSTER_STEP, at);
         }
         self.monster_voice(report.before, report.after);
+        if !listened {
+            self.monster_taps();
+        }
         if report.caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry.at);
         }
+    }
+
+    fn shows_the_monster(&self, lit: bool) -> bool {
+        let (eye, at) = (self.location(self.player), self.location(self.monster));
+        let apart = movement::distance(eye, at);
+        lit && apart <= Fx::from_int(monster::SIGHT_LIT_CM) && self.grid.line_clear(&eye, &at)
     }
 
     fn restart(&mut self) {
@@ -561,9 +608,10 @@ impl Mine {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
+        let coming = self.brace().is_coming();
         let player: &mut Player = self.edit(self.player);
         player.reach = player.reach.saturating_sub(1);
-        let moving = player.forward != 0 || player.right != 0;
+        let moving = coming || !player.standing();
         let sprinting = player.sprinting();
         let ramp = |value: u32, up: bool| {
             if up {
@@ -598,16 +646,27 @@ impl Mine {
             Command::Run(on) => player.run = on,
             Command::Look { yaw, pitch } => movement::turn(player, yaw, pitch),
             Command::Wind(on) => player.winding = on,
+            Command::Hold(on) => player.holding = on,
             Command::Lamp => self.toggle_lamp(),
             Command::Use => self.use_nearby(),
             Command::Restart => {}
         }
     }
 
+    fn stance(&self) -> Stance {
+        movement::stance(self.get(self.player), self.location(self.player))
+    }
+
     fn walk(&mut self) {
+        self.drop_the_prop_to_run();
         let from = self.location(self.player);
         let mut player: Player = *self.get(self.player);
-        let Stride { to, footfall } = movement::walk(&mut player, &self.grid, from);
+        let stride = movement::walk(&mut player, &self.grid, from);
+        self.arrive(player, stride);
+    }
+
+    fn arrive(&mut self, mut player: Player, stride: Stride) {
+        let Stride { to, footfall } = stride;
         let to = grounded(&self.grid, to);
         let tile = self.grid.tile_at(to.x, to.y);
         player.descended |= !self.grid.on_surface(tile) || self.grid.way_down() == Some(tile);
@@ -659,11 +718,14 @@ impl Sim for Mine {
     fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
+        let before = self.stance();
         for event in inputs {
             self.apply(event.input);
         }
         if self.outcome() == Outcome::Playing {
-            self.walk();
+            if !self.take_up_the_crank(before) {
+                self.walk();
+            }
             self.work_roofs();
         } else {
             self.settle_roofs();
@@ -675,6 +737,7 @@ impl Sim for Mine {
             self.burn_lamp();
             self.burn_fuel();
             self.run_hoist();
+            self.turn_the_crank();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

@@ -1,8 +1,9 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use tickora_core::path::AssetPath;
-use tickora_level::{ProjectAssets, Source};
+use tickora_level::{Added, ProjectAssets, Source};
+use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
     Step,
@@ -19,6 +20,9 @@ pub struct OpenProject {
     preview: Option<Level>,
     previews: u64,
     unsaved_files: Vec<AssetPath>,
+    hidden: BTreeMap<AssetPath, BTreeSet<ObjectId>>,
+    added: Added,
+    added_at: Option<(u64, u64)>,
 }
 
 impl OpenProject {
@@ -41,6 +45,9 @@ impl OpenProject {
             preview: None,
             previews: 0,
             unsaved_files,
+            hidden: BTreeMap::new(),
+            added: Added::default(),
+            added_at: None,
         })
     }
 
@@ -72,6 +79,21 @@ impl OpenProject {
         &self.assets
     }
 
+    pub fn files_to_add(&self, ending: &str) -> Vec<AssetPath> {
+        let root = self.folder.root().join(ASSET_FOLDER);
+        let inside = |path: &Path| {
+            let path = path.strip_prefix(&root).ok()?;
+            let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
+            AssetPath::new(&parts?.join("/")).ok()
+        };
+        let files = self.assets.files().iter();
+        let files = files.filter_map(|file| inside(&file.path));
+        files
+            .filter(|file| file.as_str().ends_with(ending))
+            .filter(|file| ending != ".glb" || self.assets.set().mesh_in(file).is_ok())
+            .collect()
+    }
+
     pub fn is_unsaved(&self, file: &AssetPath) -> bool {
         self.unsaved_files.contains(file)
     }
@@ -93,9 +115,41 @@ impl OpenProject {
         if files.contains(&self.file) && there(&self.file) {
             return;
         }
-        if let Some(file) = files.into_iter().find(there) {
+        let next = files.into_iter().find(there);
+        let any = || self.folder.first_level(&self.project).cloned();
+        if let Some(file) = next.or_else(any) {
             self.file = file;
         }
+    }
+
+    fn hidden_here(&self) -> &BTreeSet<ObjectId> {
+        self.hidden.get(&self.file).unwrap_or(&NOTHING_HIDDEN)
+    }
+
+    pub fn is_hidden(&self, id: &ObjectId) -> bool {
+        self.hidden_here().contains(id)
+    }
+
+    pub fn hides_something(&self) -> bool {
+        !self.hidden_here().is_empty()
+    }
+
+    pub fn hide(&mut self, ids: impl IntoIterator<Item = ObjectId>) {
+        let hidden = self.hidden.entry(self.file.clone()).or_default();
+        hidden.extend(ids);
+        self.previews += 1;
+    }
+
+    pub fn show(&mut self, ids: &[ObjectId]) {
+        if let Some(hidden) = self.hidden.get_mut(&self.file) {
+            hidden.retain(|id| !ids.contains(id));
+        }
+        self.previews += 1;
+    }
+
+    pub fn show_everything(&mut self) {
+        self.hidden.remove(&self.file);
+        self.previews += 1;
     }
 
     pub fn level(&self) -> Option<&Level> {
@@ -107,8 +161,28 @@ impl OpenProject {
             level: self.preview.as_ref().or_else(|| self.level())?,
             kinds: self.project.kinds(),
             assets: self.assets.set(),
-            hidden: &NOTHING_HIDDEN,
+            hidden: self.hidden_here(),
+            added: &self.added,
         })
+    }
+
+    pub(crate) fn is_too_dark(&self) -> bool {
+        self.added.too_dark_to_edit
+    }
+
+    pub(crate) fn forget_what_is_added(&mut self) {
+        self.added = Added::default();
+        self.added_at = None;
+    }
+
+    pub(crate) fn add(&mut self, adds: impl FnOnce(Source) -> Added) {
+        let now = (self.revision, self.previews);
+        if self.added_at == Some(now) {
+            return;
+        }
+        self.added = Added::default();
+        self.added = self.source().map(adds).unwrap_or_default();
+        self.added_at = Some(now);
     }
 
     pub fn warnings(&self) -> impl Iterator<Item = String> {
@@ -175,6 +249,12 @@ impl OpenProject {
 
     pub fn save(&mut self) -> Result<Vec<AssetPath>, String> {
         let saved = self.folder.save(&self.project);
+        self.unsaved_files = self.folder.unsaved(&self.project);
+        saved
+    }
+
+    pub fn save_level(&mut self, file: &AssetPath) -> Result<(), String> {
+        let saved = self.folder.save_level(&self.project, file);
         self.unsaved_files = self.folder.unsaved(&self.project);
         saved
     }

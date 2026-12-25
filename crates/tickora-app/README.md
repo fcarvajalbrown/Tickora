@@ -193,13 +193,15 @@ fn main() -> ExitCode {
 
 Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
 
-The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
+The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU`, `HAS_PROJECT` and `SESSIONS`.
 
 Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
 
 ## Levels to start at
 
-A game with more than one place to begin gives their names in `starts`. `sim_at(seed, start)` builds the simulation of one, `new` reads `options.start` and tells its stage with `started_at`, and a saved session keeps the name. `level(start)` may give the bytes the place is built from. The session then keeps a short mark of them, and `--replay` says when the level has changed since. `examples/one_room` has two levels.
+A game with more than one place to begin gives their names in `starts`. `sim_at(seed, place)` builds the simulation of the one in `place.start`, `new` reads `options.start` and tells its stage with `started_at`, and a saved session keeps the name. `level(place)` may give the bytes the place is built from. The session then keeps a short mark of them, and `--replay` says when the level has changed since. `examples/one_room` has two levels.
+
+A game that reads its levels from files can set `HAS_PROJECT`. `--project FOLDER` then says where `tickora.json` and `levels/` are, and `starts`, `sim_at` and `level` get that folder in `Place::project`. The editor uses it to play a level that is not saved. The starter does it in `src/level.rs`.
 
 ## A game without a window of its own
 
@@ -219,19 +221,25 @@ The same keys and frame times give the same hashes in a window and here.
 | --- | --- |
 | `--seed N` | Seed of the run |
 | `--start NAME` | Where to begin; `--help` lists the names of a game that has `starts` |
+| `--project FOLDER` | Read `tickora.json` and the levels from this folder; only for a game with `HAS_PROJECT` |
 | `--skip-menu` | Start playing at once; only for a game with `HAS_MENU` |
 | `--sensitivity F` | Mouse sensitivity multiplier, for the game to use |
 | `--windowed-size WxH` | Size of the window |
 | `--mute` | Start silent, whatever `preferences` says, until the volume it gives changes |
 | `--measure SECONDS` | Run without vsync, print frame times and exit |
-| `--headless` | With `--measure`: draw offscreen, with no window and no sound, and time each effect on the graphics card |
+| `--headless` | No window and no sound: with `--measure` draw offscreen and time each effect on the graphics card, with `--ticks` play without drawing |
 | `--measure SECONDS --headless --replay PATH` | Time a saved session as it plays, until SECONDS or its end, whichever comes first. The report says how many ticks were played and whether the hashes match; a mismatch exits 1. It uses the settings of a new player and writes no saves |
+| `--ticks N` | With `--headless`: play N ticks, 60 a second, with no keys, and print the seed, ticks and hashes. Nothing is saved without `--record` |
+| `--record PATH` | Save the session to this `.tkil` file, not among the others |
+| `--until-input-ends` | End the game and save it when its standard input is closed. The editor starts a game this way, so the game never outlives it. A game that has not ended 5 seconds later is ended by force |
 | `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read. A name alone is looked for among the saved sessions |
 | `--data FOLDER` | Keep settings, sessions and the log in this folder |
 
 Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` inside the data folder. That is `work/` in a debug build. In a release build it is `%LOCALAPPDATA%\Tickora\<NAME>` on Windows and `~/.local/share/tickora/<NAME>` on Linux. `run` puts the folder in `Options::data`; when a test builds a game itself it is `None`, and nothing should be saved. `data::existing` finds a file there or in the old `work/`.
 
 `Saves` keeps saved games in `saves/` of the data folder: `Stage::to_save` makes one, `Saves::write_behind` keeps it without stopping the game and `written` says when it is on the disk or why it is not, `read_the_newest` waits for it and reads it, and `Stage::load` goes on from it, as a new session. Which saves there are and what the menu offers is the game's; `templates/starter/src/pause.rs` is one way.
+
+When a tick panics, the session keeps the hashes of the last whole tick and the reason, as `broke=` in the `.txt`. `--replay` then runs that tick too and prints `broke in tick N: reason`. It is a match when the same reason comes back. What the simulation looks like halfway through that tick is not compared, and `replay_lines` is left out.
 
 `report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none.
 

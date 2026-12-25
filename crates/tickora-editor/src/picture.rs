@@ -1,23 +1,33 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use egui::epaint::ClippedShape;
 use egui::mutex::RwLock;
 use egui::{
-    Color32, Context, Event, FontId, Pos2, RawInput, Rect, Shape, Vec2, ViewportEvent, ViewportId,
-    ViewportOutput,
+    Color32, Context, Event, FontId, Modifiers, OutputCommand, PointerButton, Pos2, RawInput, Rect,
+    Shape, Vec2, ViewportEvent, ViewportId, ViewportOutput,
 };
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
+use crate::apart::Shown;
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::fields::Target;
+use crate::game::LinkedGame;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
+use crate::settings::SettingsFile;
+use crate::terminal::Terminals;
+use crate::terminal::shells::{Shell, Shells};
 use crate::tools::Tools;
 
 const FRAMES: u32 = 8;
+const LONGEST_WAIT_FOR_A_SHELL: Duration = Duration::from_secs(30);
+const QUIET_SHELL: Duration = Duration::from_millis(700);
+const BETWEEN_LOOKS: Duration = Duration::from_millis(20);
+const PICTURE_SEED: u64 = 1;
 pub const FRAME_SECONDS: f64 = 0.1;
 const BYTES_A_PIXEL: u32 = 4;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -27,20 +37,29 @@ pub struct Screenless {
     app: EditorApp,
     graphics: Graphics,
     size: (u32, u32),
-    frames: u32,
+    time: f64,
+    frame_seconds: f64,
     closing: bool,
     shapes: Vec<ClippedShape>,
     waits: bool,
+    copied: Option<String>,
+    visited: Option<String>,
 }
 
 pub struct Wanted {
     pub layout: LayoutFile,
     pub theme: ThemeFile,
     pub project: Option<OpenProject>,
+    pub game: Option<LinkedGame>,
+    pub play: Option<u64>,
     pub camera: Option<PerspectiveCamera>,
     pub selected: Option<Target>,
     pub folder: Option<String>,
     pub tools: Tools,
+    pub unlit: Option<bool>,
+    pub shell: Option<Shell>,
+    pub lines: Vec<String>,
+    pub menu: bool,
     pub size: (u32, u32),
     pub scale: f32,
 }
@@ -55,7 +74,8 @@ pub struct ShownText {
 
 pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, String> {
     let mut screenless = Screenless::new(graphics, wanted.layout, wanted.project, wanted.size)?
-        .with_theme(&wanted.theme);
+        .with_theme(&wanted.theme)
+        .with_game(wanted.game);
     screenless.set_scale(wanted.scale);
     screenless.app_mut().select(wanted.selected);
     *screenless.app_mut().tools_mut() = wanted.tools;
@@ -67,6 +87,19 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
     }
     for _ in 0..FRAMES {
         screenless.frame(Vec::new());
+        if let Some(unlit) = wanted.unlit {
+            screenless.app_mut().tools_mut().unlit = unlit;
+        }
+    }
+    if let Some(shell) = wanted.shell {
+        screenless = screenless.with_system_fonts();
+        screenless.use_a_terminal(shell, &wanted.lines)?;
+    }
+    if let Some(ticks) = wanted.play {
+        screenless.play(ticks)?;
+    }
+    if wanted.menu {
+        screenless.right_click_the_selected()?;
     }
     screenless.picture()
 }
@@ -112,16 +145,117 @@ impl Screenless {
             app,
             graphics,
             size,
-            frames: 0,
+            time: 0.0,
+            frame_seconds: FRAME_SECONDS,
             closing: false,
             shapes: Vec::new(),
             waits: true,
+            copied: None,
+            visited: None,
         })
+    }
+
+    pub fn with_settings(mut self, settings: SettingsFile) -> Screenless {
+        self.app = self.app.with_settings(settings);
+        let folder = self.app.project().map(|project| project.folder().root());
+        if let Some(folder) = folder.map(std::path::Path::to_path_buf) {
+            self.app.remember(&folder);
+        }
+        self
     }
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> Screenless {
         self.app = self.app.with_theme(theme);
         self
+    }
+
+    pub fn with_system_fonts(self) -> Screenless {
+        let fonts = egui_system_font_provider::SystemFontProvider::new();
+        self.context.add_font_provider(Arc::new(fonts));
+        self
+    }
+
+    pub fn with_play_apart(mut self, ticks: u64) -> Screenless {
+        self.app = self.app.with_play_apart(Shown::Unseen { ticks });
+        self
+    }
+
+    pub fn with_game(mut self, game: Option<LinkedGame>) -> Screenless {
+        self.app = self.app.with_game(game);
+        self
+    }
+
+    fn use_a_terminal(&mut self, shell: Shell, lines: &[String]) -> Result<(), String> {
+        let name = shell.name.clone();
+        self.app
+            .use_terminals(Terminals::with_shells(Shells::of(vec![shell])));
+        self.wait_for_the_shell(&name)?;
+        for line in lines {
+            let current = self.app.terminals().current();
+            let session = current.and_then(|tab| tab.session());
+            let session = session.ok_or(format!("{name} did not start"))?;
+            session.write(format!("{line}\r").into_bytes());
+            self.wait_for_the_shell(&name)?;
+        }
+        Ok(())
+    }
+
+    fn wait_for_the_shell(&mut self, name: &str) -> Result<(), String> {
+        let text = |app: &EditorApp| {
+            let current = app.terminals().current();
+            current.map_or_else(String::new, |tab| tab.screen().text())
+        };
+        let start = Instant::now();
+        let (mut before, mut quiet_since) = (text(&self.app), start);
+        while start.elapsed() < LONGEST_WAIT_FOR_A_SHELL {
+            self.frame(Vec::new());
+            std::thread::sleep(BETWEEN_LOOKS);
+            let now = text(&self.app);
+            if now != before {
+                (before, quiet_since) = (now, Instant::now());
+            } else if !now.trim().is_empty() && quiet_since.elapsed() > QUIET_SHELL {
+                return Ok(());
+            }
+        }
+        Err(format!("{name} never stopped writing, or wrote nothing"))
+    }
+
+    fn right_click_the_selected(&mut self) -> Result<(), String> {
+        let place = || {
+            let Some(Target::Object(id)) = self.app.selected() else {
+                return None;
+            };
+            let (low, high) = self.app.project()?.source()?.extent(id)?;
+            let middle = [0, 1, 2].map(|axis| f64::midpoint(low[axis], high[axis]));
+            let sight = self.app.view().sight()?;
+            sight.point(middle).filter(|at| sight.place.contains(*at))
+        };
+        let pos = place().ok_or("the selected object is not in the 3D view")?;
+        self.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        for _ in 0..FRAMES {
+            self.frame(Vec::new());
+        }
+        Ok(())
+    }
+
+    fn play(&mut self, ticks: u64) -> Result<(), String> {
+        self.app.play_from(PICTURE_SEED)?;
+        for _ in 0..ticks + u64::from(FRAMES) {
+            self.frame(Vec::new());
+            let play = self.app.play().ok_or("the game stopped by itself")?;
+            if play.ticks() >= ticks {
+                return Ok(());
+            }
+        }
+        Err(format!("the game did not reach tick {ticks}"))
     }
 
     pub fn app(&self) -> &EditorApp {
@@ -144,8 +278,20 @@ impl Screenless {
         self.context.set_pixels_per_point(pixels_per_point);
     }
 
+    pub fn set_frame_seconds(&mut self, seconds: f64) {
+        self.frame_seconds = seconds;
+    }
+
     pub fn do_not_wait_for_small_pictures(&mut self) {
         self.waits = false;
+    }
+
+    pub fn copied(&self) -> Option<&str> {
+        self.copied.as_deref()
+    }
+
+    pub fn visited(&self) -> Option<&str> {
+        self.visited.as_deref()
     }
 
     pub fn frame(&mut self, events: Vec<Event>) -> ViewportOutput {
@@ -160,7 +306,7 @@ impl Screenless {
                 Vec2::new(width as f32, height as f32) / scale,
             )),
             max_texture_side: Some(largest_side(&self.graphics.device) as usize),
-            time: Some(f64::from(self.frames) * FRAME_SECONDS),
+            time: Some(self.time),
             focused: !events.contains(&Event::WindowFocused(false)),
             events,
             ..RawInput::default()
@@ -169,7 +315,7 @@ impl Screenless {
             let window = input.viewports.entry(ViewportId::ROOT).or_default();
             window.events.push(ViewportEvent::Close);
         }
-        self.frames += 1;
+        self.time += self.frame_seconds;
         let app = &mut self.app;
         let mut output = self.context.run_ui(input, |ui| app.show(ui));
         let panels = &self.graphics.panels;
@@ -181,6 +327,13 @@ impl Screenless {
         }
         for id in output.textures_delta.free.drain() {
             renderer.free_texture(&id);
+        }
+        for command in &output.platform_output.commands {
+            match command {
+                OutputCommand::CopyText(text) => self.copied = Some(text.clone()),
+                OutputCommand::OpenUrl(address) => self.visited = Some(address.url.clone()),
+                _ => {}
+            }
         }
         self.shapes = output.shapes;
         output
@@ -350,4 +503,23 @@ fn read_back(graphics: &GraphicsDevice, texture: &wgpu::Texture) -> Result<Image
         .copied()
         .collect();
     Image::new(size.width, size.height, pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::canvas::Canvas;
+    use tickora_render::AdapterChoice;
+
+    #[test]
+    fn a_canvas_that_is_gone_leaves_no_texture_behind() {
+        let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let screenless = Screenless::new(&graphics, LayoutFile::none(), None, (640, 360)).unwrap();
+        let panels = &screenless.graphics.panels;
+        let canvas = Canvas::new(&screenless.graphics, (64, 64)).unwrap();
+        let texture = canvas.texture();
+        assert!(panels.renderer.read().texture(&texture).is_some());
+        drop(canvas);
+        assert!(panels.renderer.read().texture(&texture).is_none());
+    }
 }

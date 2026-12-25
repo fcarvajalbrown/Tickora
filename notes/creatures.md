@@ -1,0 +1,100 @@
+# Three creatures for the mine
+
+Felipe turned down the four-legged mass of coal and shale, saw these three and chose them all, each for its own purpose: `docs/design/creatures.md`. All three are fiction: none is presented as part of the history of Lota or of the mine, and none shows a miner or a victim.
+
+## The three ideas
+
+### The Stooper
+
+Something far too tall for the galleries lives in them folded over, holding itself up by the roof timbers with very long hands. It has no eyes, only skin where they should be.
+
+- **Seen first:** pale fingers hooked over a beam, before the head hanging below them.
+- **Searching:** both palms go to the timbers and its ear turns to the rock, mouth open.
+- **Hunting:** the back flattens, the head comes up and it hauls itself forward along the roof and floor.
+- **Avoiding light:** it folds small and puts its hands between the light and its face.
+
+### The Hide
+
+A flayed skin that is alive: a wet sheet as wide as the gallery, with claws along its hem and a round mouth in the middle of its pale side. It crawls on the roof and hangs across the way like something left there to dry.
+
+- **Seen first:** a wet shine where the gallery should go on.
+- **Searching:** it hangs from the roof and lifts its lower hem to feel the air in front of it.
+- **Hunting:** it runs along the roof, reaching from beam to beam.
+- **Avoiding light:** it pulls its hem in under itself and shrinks against the roof.
+
+### The Blind Mare
+
+A pit horse that was never brought up, starved and blind, with a pale face, a neck that is too long and hooves split into horn fingers. From afar it is only a horse; closer, the parts are wrong.
+
+- **Seen first:** a long pale face near the floor and one white eye.
+- **Searching:** it lifts a foreleg, stretches its neck to one side and tastes the air with its jaw open.
+- **Hunting:** its head goes down and forward and it stalks like a cat.
+- **Avoiding light:** it turns its face back against its own flank.
+
+## What the research says, and what was taken from it
+
+| Finding | Source | Used for |
+| --- | --- | --- |
+| Take something normal and add a disturbing twist; the face disturbs most; a body that looks forced out of shape | [1] | The mare is a horse first; the stooper is a person first |
+| Monsters should relate to the theme; the player should be able to form a model of them without it becoming mechanical | [2] | Each pose says one thing: rest, search, hunt, avoid |
+| Much of the fear of the Bunker's beast is how little of it is seen, and the claw that comes out of a tunnel first | [3] | Each creature has one part that is seen before the rest |
+| A silhouette should rest on one or two ideas and still read when filled with black or partly hidden; a pale figure reads better in the dark | [4] | One dominant idea each: too tall, a sheet, a horse |
+| El Cuero, a living hide of southern Chilean folklore that wraps its prey; popular retellings give it claws along its edge | [5], [6] | The hide |
+| Oreste Plath's book on the folklore of coal has a section on the horses inside the mine | [7] | The mare. Only the contents were read: the pages refused automated reading |
+
+The three are not taken from any one game. The hide's legend belongs to rivers and lakes, not to mines; moving it into an undersea mine is ours. The horse as a monster is ours too: no source found tells such a legend at Lota.
+
+1. Thomas Grip on the first Amnesia's monster: <https://gamedeveloper.com/art/amnesia-the-dark-descent-birth-of-a-monster-part-1->
+2. Thomas Grip on SOMA's monsters: <https://gamedeveloper.com/design/the-tricky-design-problem-of-i-soma-i-s-memorable-monsters>
+3. Dread Central on the Bunker's beast, read as a search summary: <https://www.dreadcentral.com/editorials/492723/monster-mania-the-beast-is-frictionals-best-creation-yet/>
+4. GameTyrant on silhouettes, read as a search summary: <https://gametyrant.com/news/why-great-video-game-monsters-are-recognizable-at-a-glance>
+5. Cuero: <https://en.wikipedia.org/wiki/Cuero_(legendary_creature)>, read as a search summary
+6. Chilevision, legends retold, read as a search summary: <https://www.chilevision.cl/noticias/tendencias/de-la-rubia-de-kennedy-a-el-caleuche-cinco-historias-de-terror-chilenas-para-recordar-en-halloween/>
+7. Oreste Plath, Folclor del carbon, contents as shown by the search: <https://uchile.cl/cultura/oplath/antologia/notasfolkcarbon.html>
+
+## How they are made
+
+`tools/creatures/build.sh NAME` runs Blender without a window. Each creature is one Python file: a skeleton, a sculpture built from distance fields (the hide is a folded sheet), its colours and its poses. The script then lowers the sculpture to even triangles (`remesh.py`), bakes colour and relief at 1024, binds it to the skeleton and writes one GLB for each pose to `assets/gen/creatures`. The Blender file with the rig goes to `work/creatures/NAME/NAME.blend`, which is not in git and comes back by running the script.
+
+- The skin texture and relief start from Poly Haven's `leather_white`, CC0, <https://polyhaven.com/a/leather_white>. Colour, wear and all other relief are generated.
+- `check.py` reads the GLBs and fails on an open edge, a crowded edge, a flipped triangle or more than 6,000 triangles.
+- `sheet.py` lays out the contact sheet.
+
+## The Stooper is in the game
+
+- `bash tools/creatures/build.sh stooper` makes the body, `bash tools/creatures/animate.sh stooper` records the clips of `clips()` in `stooper.py` and writes `stooper.glb` with skeleton, weights and clips. The build also writes five still poses, which the game no longer uses.
+- `mine_shot --creature` and `mine_shot --walk` draw it; `creature_cost` measures it.
+- Not played or heard by a person yet.
+
+## Next step
+
+**The Hide**, step 6 of `docs/design/creatures.md`. In this order:
+
+1. Give `tools/creatures/hide.py` a `clips()` with a crawl, a hang and a drop, using the hinge of `rig.py`'s `limb` for its joints, and run `animate.sh hide`.
+2. Read it with `SkinnedMesh`, as `body_parts` does for the Stooper in `creature.rs`. Names must begin with `monster_`, or `vanish` leaves it in the picture.
+3. Write its rules as a new component beside `Monster`: it never kills, never comes during a hunt, at most three times a game. Its noise goes to the Stooper as any other noise does.
+4. Run 1,000 seeds of `careful` and `human`; the human-like bot must stay at 40 to 70%.
+
+**The Blind Mare**, steps 7 to 9, after it: the dream's place first, without her, then a second `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought.
+
+## How to see the other two
+
+- Pictures: `mine_shot --idea NAME [VIEW...]`, built with `--features creature-ideas`. `NAME` is `hide`, `mare`, or `now` for the Stooper.
+- In the game: build `coal-mine` with `--features creature-ideas` and set `TICKORA_CREATURE` to a name. Not played by anybody yet.
+
+## What each still needs
+
+- **Hide and Mare:** clips, rules and sounds. They swap still poses.
+- **Stooper:** a person to play against it and listen. Its feet slide a little when it turns.
+- **Hide:** seen from the side it is thin, and while it crawls it can read as a bat.
+- **Mare:** it is low and carries its head down, so from the front at 5 to 10 m it is only a pale face; in side view it nearly fills the width of a gallery.
+
+## Counts
+
+| Creature | Triangles | Textures | Poses |
+| --- | --- | --- | --- |
+| Stooper | 5,960 | colour and relief, 1024 | 7 clips |
+| Hide | 5,716 | colour and relief, 1024 | 5 |
+| Mare | 5,918 | colour and relief, 1024 | 5 |
+
+`check.py` finds every pose closed, with no crowded edge and no flipped triangle. Thin triangles (quality below 0.2) remain: 28 to 30 on the stooper, 16 to 71 on the hide, 82 to 97 on the mare. The largest fan is 12 triangles.

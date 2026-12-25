@@ -43,6 +43,7 @@ pub struct Controls {
     sent_move: (i8, i8),
     sent_run: bool,
     sent_wind: bool,
+    sent_hold: bool,
     queue: Vec<Command>,
 }
 
@@ -56,6 +57,7 @@ impl Controls {
             sent_move: (0, 0),
             sent_run: false,
             sent_wind: false,
+            sent_hold: false,
             queue: Vec::new(),
         }
     }
@@ -79,12 +81,16 @@ impl Controls {
         }
         match key {
             Key::Lamp => self.queue.push(Command::Lamp),
-            Key::Use => self.queue.push(Command::Use),
+            Key::Use => {
+                self.queue.push(Command::Use);
+                self.sync();
+            }
             Key::Restart => {
                 self.queue.push(Command::Restart);
                 self.sent_move = (0, 0);
                 self.sent_run = false;
                 self.sent_wind = false;
+                self.sent_hold = false;
                 self.look.clear();
                 self.sync();
             }
@@ -146,6 +152,11 @@ impl Controls {
         if wind != self.sent_wind {
             self.sent_wind = wind;
             self.queue.push(Command::Wind(wind));
+        }
+        let hold = held(Key::Use);
+        if hold != self.sent_hold {
+            self.sent_hold = hold;
+            self.queue.push(Command::Hold(hold));
         }
     }
 }

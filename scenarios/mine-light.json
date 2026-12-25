@@ -1,22 +1,24 @@
 {
   "name": "mine: the monster sees a player who lights the lamp down its gallery",
   "host": "mine",
-  "seed": 1,
+  "seed": 0,
   "start": "underground",
   "inputs": [
     {"at":0,"inputs":[{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
     {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":150,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":225,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":300,"inputs":[{"forward":0,"right":0,"type":"move"}]},
-    {"at":1738,"inputs":[{"type":"lamp"}]}
+    {"at":300,"inputs":[{"pitch":0,"type":"look","yaw":-9000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":375,"inputs":[{"forward":0,"right":0,"type":"move"}]},
+    {"at":1953,"inputs":[{"type":"lamp"}]}
   ],
-  "run_to": 1740,
+  "run_to": 1984,
   "expect": [
-    {"at":1738,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
-    {"at":1739,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":true}},
-    {"at":1739,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":true}},
-    {"at":1739,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"hunt"}},
-    {"at":1740,"audio":[1738,1740],"sound":"monster_alert","starts":{"eq":1}}
+    {"at":1953,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":1954,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":true}},
+    {"at":1982,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":1983,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":true}},
+    {"at":1983,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"hunt"}},
+    {"at":1984,"audio":[1953,1984],"sound":"monster_alert","starts":{"eq":1}}
   ]
 }

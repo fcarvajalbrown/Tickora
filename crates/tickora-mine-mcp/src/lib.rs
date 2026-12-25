@@ -1,3 +1,6 @@
+pub mod bots;
+pub mod sight;
+
 use coal_mine::seen::Seen;
 use serde_json::{Map, Value, json};
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};
@@ -15,7 +18,7 @@ use tickora_render::{PixelRect, Scene3, Viewport};
 pub fn registry() -> Registry {
     Registry::builtin().with(
         "mine",
-        "the coal-mine game, with move, run, look, lamp, wind, use and restart inputs",
+        "the coal-mine game, with move, run, look, lamp, wind, use, hold and restart inputs",
         MineHost::new,
     )
 }
@@ -32,11 +35,11 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "move" => &["forward", "right"],
         "run" => &["on"],
         "look" => &["yaw", "pitch"],
-        "wind" => &["on"],
+        "wind" | "hold" => &["on"],
         "lamp" | "use" | "restart" => &[],
         other => {
             return Err(format!(
-                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\", \"restart\" or \"wind\""
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\", \"restart\", \"wind\" or \"hold\""
             ));
         }
     };
@@ -69,6 +72,12 @@ pub fn command(value: &Value) -> Result<Command, String> {
                 .and_then(Value::as_bool)
                 .ok_or_else(|| format!("wind input {value} needs a boolean \"on\""))?,
         ),
+        "hold" => Command::Hold(
+            input
+                .get("on")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| format!("hold input {value} needs a boolean \"on\""))?,
+        ),
         "lamp" => Command::Lamp,
         "use" => Command::Use,
         _ => Command::Restart,
@@ -99,6 +108,7 @@ pub fn to_json(command: Command) -> Value {
         Command::Use => json!({ "type": "use" }),
         Command::Restart => json!({ "type": "restart" }),
         Command::Wind(on) => json!({ "type": "wind", "on": on }),
+        Command::Hold(on) => json!({ "type": "hold", "on": on }),
     }
 }
 
@@ -175,6 +185,7 @@ impl Host for MineHost {
             plain("use"),
             plain("restart"),
             with("wind", json!({ "on": { "type": "boolean" } })),
+            with("hold", json!({ "on": { "type": "boolean" } })),
         ] })
     }
 
@@ -320,6 +331,7 @@ mod tests {
             Command::Use,
             Command::Restart,
             Command::Wind(true),
+            Command::Hold(true),
         ] {
             assert_eq!(command(&to_json(input)), Ok(input));
         }
@@ -382,6 +394,8 @@ mod tests {
             Command::Restart,
             Command::Wind(true),
             Command::Wind(false),
+            Command::Hold(true),
+            Command::Hold(false),
         ];
         for forward in -1..=1 {
             for right in -1..=1 {
@@ -407,6 +421,7 @@ mod tests {
                 Command::Use => "use",
                 Command::Restart => "restart",
                 Command::Wind(_) => "wind",
+                Command::Hold(_) => "hold",
             });
         }
         assert_eq!(kinds.len(), schema["oneOf"].as_array().unwrap().len());

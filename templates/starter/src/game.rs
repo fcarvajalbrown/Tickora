@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tickora_app::bindings::{Act, FILE, Layout, Press};
@@ -11,7 +11,7 @@ use tickora_app::report::note;
 use tickora_app::saves::Kept;
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
-    Options, PadButton, PadInput, Picture, Saves, Sound, Stage, font, store,
+    Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font, store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
@@ -140,10 +140,11 @@ impl Default for Hints {
     }
 }
 
-type Places = ([f64; 3], Option<[f64; 3]>);
+type Positions = ([f64; 3], Option<[f64; 3]>);
 
 pub struct Window {
     stage: Stage<Cellar>,
+    project: Option<PathBuf>,
     held: Held<Press>,
     controls: Controls<Key>,
     controls_file: Option<PathBuf>,
@@ -154,7 +155,7 @@ pub struct Window {
     running: bool,
     sprinting: bool,
     pressed: Vec<Command>,
-    before: Places,
+    before: Positions,
     began: u64,
     saves: Option<Saves>,
     pause: Pause,
@@ -168,27 +169,28 @@ impl Game for Window {
 
     const NAME: &'static str = "starter-game";
     const TITLE: &'static str = "Starter Game";
+    const HAS_PROJECT: bool = true;
     const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E use, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
 
     fn sim(seed: u64) -> Cellar {
         Cellar::start(seed)
     }
 
-    fn starts() -> Vec<String> {
-        level::names()
+    fn starts(project: Option<&Path>) -> Vec<String> {
+        level::names(project)
     }
 
-    fn level(start: Option<&str>) -> Option<Vec<u8>> {
-        level::saved_with(start)
+    fn level(place: Place) -> Option<Vec<u8>> {
+        level::saved_with(place)
     }
 
-    fn sim_at(seed: u64, start: Option<&str>) -> Result<Cellar, String> {
-        Cellar::at(seed, start)
+    fn sim_at(seed: u64, place: Place) -> Result<Cellar, String> {
+        Cellar::at(seed, place)
     }
 
     fn new(seed: u64, options: &Options) -> Self {
         let start = options.start.as_deref();
-        let cellar = Cellar::at(seed, start).unwrap_or_else(|error| panic!("{error}"));
+        let cellar = Cellar::at(seed, options.place()).unwrap_or_else(|error| panic!("{error}"));
         let mut stage = Stage::new(cellar, seed);
         if let Some(start) = start {
             stage = stage.started_at(start);
@@ -202,6 +204,7 @@ impl Game for Window {
         Window {
             before: places(stage.sim()),
             stage,
+            project: options.project.clone(),
             held: Held::default(),
             controls,
             controls_file,
@@ -569,7 +572,11 @@ impl Window {
             .as_mut()
             .ok_or("There is no folder with saves.")?;
         let save = saves.read_the_newest(name)?;
-        let cellar = Cellar::at(save.seed, save.start.as_deref())?;
+        let place = Place {
+            project: self.project.as_deref(),
+            start: save.start.as_deref(),
+        };
+        let cellar = Cellar::at(save.seed, place)?;
         let loaded = self.stage.load(cellar, &save);
         loaded.map_err(|error| format!("{name}: {error}"))?;
         let cellar = self.stage.sim();
@@ -671,7 +678,7 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
     }
 }
 
-fn places(cellar: &Cellar) -> Places {
+fn places(cellar: &Cellar) -> Positions {
     (
         look::place(&cellar.eye()),
         cellar.creature().map(look::place),

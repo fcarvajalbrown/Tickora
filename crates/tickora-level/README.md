@@ -6,7 +6,7 @@ Turns a level from `tickora-project` into a `Scene3` for `tickora-render`, and f
 use std::collections::BTreeSet;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{NOTHING_ADDED, Lens, LevelView, Source};
 use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId};
 use tickora_render::{PerspectiveCamera, Rotator};
 
@@ -22,6 +22,7 @@ let source = Source {
     kinds: &kinds,
     assets: &AssetSet::default(),
     hidden: &BTreeSet::new(),
+    added: &NOTHING_ADDED,
 };
 let view = LevelView::new(source, Lens::new(camera, 640, 360));
 
@@ -40,6 +41,10 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 ## In a game
 
 A game that draws its own scene takes a level apart with the same `Source`. `Source::parts` gives the meshes, point lights and spot lights with the id of each, in the order of the ids, and warnings in words. `Source::empty_scene` gives a scene with the settings of the world, the materials and the textures. The game in `templates/starter` does this in `src/level.rs` and `src/look.rs`.
+
+## What a game adds
+
+`Source::added` holds what only the game knows: `Added::meshes` are drawn as part of the object they are listed under, found by a click as that object, and count for `corners`, `extent` and `fall`. An object with such meshes gives no warning that it is not drawn. `Added::warnings` join those of the level. `NOTHING_ADDED` is for a level without a game, and the agent's tools use it, so their pictures do not show the rooms of a map in letters.
 
 ## What is found
 

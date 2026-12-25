@@ -13,5 +13,11 @@
  "fuel_can": {"uv_tile": 0.45, "parts": [{"t": "object", "name": "fuel_can"}]},
  "lift": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "cage"}]},
  "lift_landing": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "landing"}]},
- "lift_gate": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "gate"}]}
+ "lift_gate": {"uv_tile": 0.8, "parts": [{"t": "object", "name": "gate"}]},
+ "lift_crank": {"uv_tile": 0.8, "parts": [
+  {"t": "object", "name": "crank"},
+  {"t": "object", "name": "crank_handle", "group": "handle"}
+ ]},
+ "prop": {"uv_tile": 0.6, "parts": [{"t": "object", "name": "prop"}]},
+ "prop_set": {"uv_tile": 0.6, "parts": [{"t": "object", "name": "prop_set"}]}
 }

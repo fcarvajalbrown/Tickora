@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tickora_level::{Lens, LevelView, ProjectAssets, Source};
+use tickora_level::{Lens, LevelView, NOTHING_ADDED, ProjectAssets, Source};
 use tickora_project::{Kinds, Level};
 use tickora_render::{PerspectiveCamera, Rotator};
 
@@ -46,6 +46,7 @@ fn one_broken_model_leaves_the_others_in_view_and_a_placeholder_in_its_place() {
         kinds: &kinds,
         assets: assets.set(),
         hidden: &hidden,
+        added: &NOTHING_ADDED,
     };
     let camera = PerspectiveCamera::new([0.0, 0.0, 100.0], Rotator::default(), 90.0).unwrap();
     let view = LevelView::new(source, Lens::new(camera, 320, 180));
