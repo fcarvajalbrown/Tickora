@@ -8,10 +8,10 @@ Bots played the mine with each tool allowed, forbidden, and absent from the map.
 | --- | --- | --- |
 | Pickaxe | **Removed** | Helps nobody win. The human-like bot gains nothing, and the careful bot, the digging expert and the try-both bot all lose |
 | Coal lumps | **Removed** | The human-like bot wins slightly less with them. Only the expert built to throw gains, which is not enough |
-| Timber props | **Kept for now, Felipe decides** | A quarter less time hunted, and far fewer runs out of time. They do not raise the human-like bot's wins, and roofs crush bots that use them |
+| Timber props | **Open, Felipe decides.** They stay in until he answers | On the shipped map they miss the 3 points the rule asks for, for every bot. What speaks for them is 10% to 12% less time hunted |
 | Hand crank | Not on trial | It always stays |
 
-The props are kept on two written rules: the hurried bot gains 3.3 points, just over the 3 needed, and a tool that clearly cuts chases stays until Felipe has seen the numbers. They fail a third: the try-both bot loses 7.4 points, and no bot should lose more than 1.
+The props fail two of the written rules on the shipped map ("The props again, on the shipped map" below): no bot gains 3 points, and the try-both bot loses 10.9 where no bot should lose more than 1. Only the rule that a tool which cuts chases stays until Felipe has seen the numbers keeps them. The +3.3 points for the hurried bot further down came from the old map, which still had the pickaxe and the coal.
 
 ## How it was run
 
@@ -91,7 +91,24 @@ The best single wall anywhere on the map saves 10 of 30 tiles on the way to the 
 
 ## After the removal
 
-The mine keeps the crank, the props and four propped roofs. On 1,000 fresh seeds (300000 to 300999) the human-like bot wins 44.7% (41.6 to 47.8), inside the 40% to 70% target. The careful bot wins 95.2% and the hurried one 2.6%.
+The mine keeps the crank, the props and four propped roofs. The numbers are in the next section.
+
+## The props again, on the shipped map
+
+1,500 fresh seeds (500000 to 501499) a bot and version, on the final rules, with a human-like bot that no longer knows more than it has seen and heard (`docs/playtests.md`).
+
+| Bot | Allowed | Forbidden | Difference in points | Seconds hunted a run | Difference in seconds |
+| --- | --- | --- | --- | --- | --- |
+| human | 45.7% | 43.6% | +2.1 (-0.6 to +4.7) | 34.2 and 38.8 | -4.7 (-6.8 to -2.6) |
+| hurried | 3.0% | 0.3% | +2.7 (+1.8 to +3.5) | 111.7 and 123.5 | -11.8 (-19.5 to -4.1) |
+| careful | 93.5% | 93.4% | +0.1 (-0.5 to +0.8) | 7.6 and 9.1 | -1.5 (-1.8 to -1.2) |
+
+- **Try both, 300 seeds, 264 with a chance:** 38.8% of futures won with the props and 49.5% without, -10.9 points (-14.8 to -7.0).
+- **Roofs no longer crush the human-like bot:** 1 of 1,500 runs, 0 with props forbidden. For the hurried bot 25 and 9.
+- **Caught:** the human-like bot 769 times with props, 806 without.
+- **No dead end** in these 9,000 runs, in 1,000 of the `dawdler` (80.5% won) or in 500 of the human-like bot without cans (19.0% won).
+- An independent check on the shipped map before the last fixes (1,500 other seeds) found +0.5 (-2.4 to +3.3) for the human-like bot and +1.6 (+0.9 to +2.3) for the hurried one, also under 3.
+- **To run it again:** `mine_bot playtest <folder> --bots careful,human,hurried --tools all,no-props --seeds 500000..501500`, the same with `--bots try-props --tools all --seeds 500000..500300`, then `tools/playtest/worth.py <folder>`.
 
 ## Limits
 

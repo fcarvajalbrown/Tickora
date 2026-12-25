@@ -38,7 +38,7 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 | `straight` | The map | Runs to the lift without fuel. It must never win |
 | `careless` | The map | Runs with the lamp lit |
 | `careful` | Everything, and where the monster is | Keeps its distance and stays out of view. When out of fuel it cranks the lift, leaves when the monster is within 10 tiles, and comes back |
-| `human` | Tiles it has seen, cans it has seen, the way to the lift from the chalk arrows, and the monster only when seen or heard, half a second late and forgotten after 8 s. A sound through rock is placed up to one tile wrong | As careful as it can be |
+| `human` | Tiles, cans and props it has seen, the way to the lift from the chalk arrows when it makes for it, and the monster only when seen or heard, half a second late and forgotten after 8 s. It notices a cracking roof it can see or within 12 m. A sound through rock, the generator's hum too, is placed up to one tile wrong | As careful as it can be |
 | `hurried` | As `human` | Runs whenever it believes the monster is not near, hides late, winds the lamp only when it is dark |
 | `dawdler` | Everything | Burns every can before it goes to the lift. Then it cranks. It is there to find dead ends |
 | `try-props` | As `human` | At its first two chances to use a prop, plays 4 futures with it and 4 without, and takes the better |
@@ -46,11 +46,15 @@ The count `ran out of all fuel` includes players who were caught afterwards, `ti
 
 Bots decide once a tile, which adds up to 1.25 s at a walk to the reaction time.
 
+What the human-like bots still know without seeing it: that a known tile has been closed by a roof fall, which is heard all over the mine, how far the cage has come, and whether the tank is empty while the lamps are dark. Until they have seen the way to the lift, they reckon it 20 tiles long.
+
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
 
 ## Results with the tools
 
-The pickaxe and the thrown coal were removed after this test, and the props are kept for now: `docs/research/mine-tools-test.md`.
+The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.
+
+On the final rules, 1,500 seeds a bot: `careful` wins 93.5%, `human` 45.7% (43.2 to 48.2) and `hurried` 3.0%. With props forbidden: 93.4%, 43.6% and 0.3%.
 
 ## Results with the hand crank
 

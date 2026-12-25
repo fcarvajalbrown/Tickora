@@ -70,7 +70,7 @@ New sounds, all made by `tools/sfx_synth` from noise, tones and the CC0 recordin
 
 ## Arms
 
-`crates/tickora-mine/src/hands.rs` draws the arms from the rules state and the tick. The meshes come from `tools/meshkit/hands.py`, modelled around the eye at viewing distance and drawn at 0.34 of that size, which looks the same on screen and keeps every vertex within 35 cm of the eye. The player and lamp carry `gait`, `hurry`, `reach`, `ended` and `easing` for their motion. At the crank the right hand goes round with the handle, and a carried can sinks out of view. The beam starts at the lamp, pulls back when rock is close, and has a 30 cm shadow near plane so the arms cast nothing into it.
+`crates/tickora-mine/src/hands.rs` draws the arms from the rules state and the tick. The meshes come from `tools/meshkit/hands.py`, modelled around the eye at viewing distance and drawn at 0.34 of that size, which looks the same on screen and keeps every vertex within 35 cm of the eye. Only the arm at the hand crank reaches further, because its fist is drawn on the handle wherever that is. The player and lamp carry `gait`, `hurry`, `reach`, `ended` and `easing` for their motion. At the crank the right hand goes round with the handle, and a carried can sinks out of view. The beam starts at the lamp, pulls back when rock is close, and has a 30 cm shadow near plane so the arms cast nothing into it.
 
 ## Who owns which files
 

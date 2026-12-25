@@ -364,7 +364,7 @@ How to use the bots is in `docs/playtests.md`.
 - **Each half turn makes a noise of 1.25, heard 30 m away:** louder than running, quieter than the bell. Reverse: `CRANK_LOUDNESS` in `sim/lift.rs`.
 - **It does nothing while the generator runs,** and no bell rings for it. A cage left halfway can be finished by the motor, which still needs the bell.
 - **The prompt says why:** "Hold E, no power, crank it by hand". It replaces "The lift has no power" and its dry click.
-- **The hand is not fixed to the handle.** It goes round in step with it in front of the player, wherever they look, because no prompt in the mine asks where the player looks.
+- **The hand was not fixed to the handle at first.** It is now: see the last section on the mine tools.
 - **A run now lasts longer once the fuel is gone** (30 minutes more), and the `dawdler` gets 20 minutes to waste its fuel. Within 10 minutes it was still burning cans. Reverse: `DRY_LIMIT` and `patience` in `bots`.
 
 ## Pickaxe
@@ -384,7 +384,7 @@ How to use the bots is in `docs/playtests.md`.
 - **One prop at a time, in the right hand; no running with it.** Pressing run, digging or cranking drops it with a noise, so it never blocks the crank. The other choice was to refuse to run, which would trap a hunted player. Reverse: `drop_the_prop_to_run` and `free_the_hands` in `sim/props.rs`.
 - **Setting a prop stops a roof that is already coming down.** Reverse: `Stage::Cracking` in `Collapse::prop`.
 - **A knocked-out prop is lost, and the roof falls 1 s later.** The weak roofs warn for 1.5 s. Reverse: `KNOCK_WARNING_TICKS`.
-- **Setting, dropping and knocking out all make a noise of 1.19,** and the fall itself 3 as before. It was 1.25 at first, the same as the crank, and the report names a noise by its loudness. Reverse: `PROP_LOUDNESS`.
+- **Setting, dropping and knocking out all make a noise of 1.19,** and the fall itself 3 as before. It must differ from the crank's 1.25, because the report names a noise by its loudness; a test now checks that every named loudness is its own. It was 1.25 by mistake between `3afa3e6` and `8cf6d39`. Reverse: `PROP_LOUDNESS`.
 - **Two more weak roofs, already propped,** at row 5, column 20 and row 6, column 16, and two loose props. Reverse: the letters `P` and `T` in `specs/mine/layout.txt`.
 - **Props are drawn in lighter wood than the old timbers,** so they can be told apart. Reverse: `FRESH_WOOD` in `objects.rs`.
 - **Bots knock a prop out only when hunted,** when it makes the monster's way at least 6 tiles longer and their own way to the lift at most 4. Only the careful and human-like kinds carry props, and only 2 tiles; the running bots would drop them at once.
@@ -406,7 +406,12 @@ Numbers: `docs/research/mine-tools-test.md`. Written before the test, the sectio
 
 - **The pickaxe, its walls and its store are removed.** Reverse: `git revert eafda72`.
 - **The thrown coal is removed.** Reverse: `git revert 3afa3e6`, after the pickaxe's revert.
-- **The props stay until Felipe has seen the numbers.** They cut the time hunted by a quarter and help the hurried bot by 3.3 points, but the human-like bot wins no more, 93 of its 4,604 runs end crushed, and the try-both bot loses 7.4 points. The other choice is to remove them too.
+- **Open: do the timber props stay?** On the shipped map they miss the 3-point rule: +2.1 points for the human-like bot (-0.6 to +4.7) and +2.7 for the hurried one (+1.8 to +3.5), and the try-both bot loses 10.9. They do cut the time hunted, by 12% and 10%. Options: keep them for the shorter chases alone, or remove them as the rule says. In for now, because a tool that cuts chases stays until he has seen the numbers. To remove: `Tools` in `grid.rs` leaves them out at once; the full removal is a job like `eafda72`.
+- **Open: the human-like bot now knows only what it has seen or heard,** as its description said. Before, it searched paths over the whole true map, saw every cracking roof and knew the exact place of the generator from its hum. On 300 seeds it won 135 before and 163 after, together with the other fixes; no single limit explains the rise. My picks: a crack is noticed within 12 m, and an unknown way to the lift counts as 20 tiles. Reverse: `CRACK_CM` in `bots/senses.rs`, `UNKNOWN_WAY_TILES` in `bots/plan.rs`.
+- **Open: the cranking hand is drawn on the handle itself,** with a closed fist and a sleeve stretched to 2 m, because the player can stand that far from the winch. The other choice was to turn the view towards the winch. When the handle is out of view, no hand is drawn. Reverse: `arm_at_the_crank` in `hands.rs`.
+- **The prop is dropped when the crank starts to turn,** not when E is pressed, so holding E on the way to the lift no longer cranks with a prop in hand. Reverse: `turn_the_crank` in `sim/lift.rs`.
+- **`Runner::roll_other_dice` is now `reseed_and_give_up_replay`,** because a log of such a run cannot be replayed. The other choice was to have the runner refuse a hash afterwards. Reverse: rename it.
+- **`templates/starter`, `tools/console_relay` and `tools/tolerance_table` are back in the workspace list,** which had lost them in `59d3ea5` on `overnight/merge`. Reverse: `members` in `Cargo.toml`.
 - **`breach`, `load` and `toss` stay in `tickora-play`,** with their tests, for other games. No game here uses `breach` or `toss` now. Reverse: delete the modules.
 - **The human-like bot played 4,604 seeds, not 10,000,** because the machine was busy.
 - **Commit `442ae77` mixes two changes:** the faster grid search and the first part of the try-both bots. It was already pushed, so it stays.
