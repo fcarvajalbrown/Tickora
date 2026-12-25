@@ -533,11 +533,17 @@ Already decided by you or overtaken by later work, so not asked. One line each, 
 
 Its choices are in `notes/overnight-decisions.md` on `overnight/pitch-lighthouse`, in its sections on The Relief, each marked open with its options. Ask them only if Felipe picks the lighthouse. First the ones a player feels most: what being caught costs, when he turns merciful, who comes on the last night, how the rail is taught, hints before or after the first time caught.
 
+## 6b. Controllers
+
+**Answered by Felipe:** on a controller the player chooses among fixed layouts. Keys and mouse buttons can all be changed. The other rows on controllers are in `notes/overnight-decisions.md` on `overnight/base`, "Controllers and changing keys", and are still open.
+
 ## 7a. Objects that do something
 
 From `docs/design/objects.md`. Nothing is built.
 
 ### 7.0 How does a maker make one object act on another without code?
+
+**Not decided yet.** Felipe: "Hybrid of 2 and 3", that is Blueprints together with scripts on objects, after 16 or more web searches, and then he wants a solution offered. Research goes to `docs/research/object-scripts.md` on `overnight/object-scripts`. No decision record and no building before he answers.
 
 An architecture answer: it gets a decision record.
 
@@ -547,11 +553,15 @@ An architecture answer: it gets a decision record.
 
 ### 7.1 How does the player open a door?
 
+**Answered by Felipe:** "Depends on the game design. Some might need keys, others don't." So the engine does not choose: how a door opens, and whether it needs a key, are settings the maker gives each door.
+
 - **A key press first, dragging by hand once doors have real hinges (recommended).** You get doors that work soon. Later the player pulls them with the mouse as in Amnesia, and your levels stay the same.
 - **Only ever a key press.** Less to build, but one of the things people know Amnesia for is missing.
 - **Dragging from the start.** Nothing is done twice, but no level can use a door until physics step 31.
 
 ### 7.2 What does the creature do at a locked door?
+
+**Answered by Felipe:** it stops, unless the maker sets that door to break.
 
 - **It stops, unless the maker sets that door to break (recommended).** A locked door is safe by default, and you choose the doors that are not. Player guides describe both kinds in The Bunker.
 - **It always breaks doors in the end.** More fear, but no safe room anywhere.
