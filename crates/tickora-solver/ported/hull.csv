@@ -88,9 +88,11 @@ hull/create::update_hull_bulk_properties,b3UpdateHullBulkProperties,,rewritten
 hull/database::HullDatabase::add,b3AddHullToDatabase,tests/hull.rs,same
 hull/database::HullDatabase::add_owned,b3AddOwnedHullToDatabase,tests/hull.rs,same
 hull/database::HullDatabase::find,,,same
+hull/database::HullDatabase::hulls,,,rewritten
 hull/database::HullDatabase::is_empty,,tests/hull.rs,same
 hull/database::HullDatabase::len,,tests/hull.rs,same
 hull/database::HullDatabase::new,,tests/hull.rs,same
+hull/database::HullDatabase::of,,,rewritten
 hull/database::HullDatabase::release,b3RemoveHullFromDatabase,tests/hull.rs,same
 hull/hull2d::HullExtrema2D::contains,,,rewritten
 hull/hull2d::cross_2d,b3Cross2D,,rewritten

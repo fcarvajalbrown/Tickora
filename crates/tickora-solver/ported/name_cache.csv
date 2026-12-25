@@ -2,5 +2,7 @@ function,c_function,test,status
 name_cache::NameCache::add_name,b3AddName,,unchecked
 name_cache::NameCache::find_name,b3FindName,,unchecked
 name_cache::NameCache::find_name_with_default,b3FindNameWithDefault,,unchecked
+name_cache::NameCache::from,,,rewritten
 name_cache::NameCache::hash32,b3Hash32,,unchecked
 name_cache::NameCache::new,b3CreateNameCache,,unchecked
+name_cache::Vec::from,,,rewritten

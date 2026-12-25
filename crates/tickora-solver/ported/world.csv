@@ -54,6 +54,9 @@ world/query::world_cast_shape,b3World_CastShape,tests/query.rs,rewritten
 world/query::world_collide_mover,b3World_CollideMover,tests/query.rs,rewritten
 world/query::world_overlap_aabb,b3World_OverlapAABB,tests/query.rs,rewritten
 world/query::world_overlap_shape,b3World_OverlapShape,tests/query.rs,rewritten
+world/saved::World::load,,,rewritten
+world/saved::World::mesh,,,rewritten
+world/saved::World::to_save,,,rewritten
 world/step::World::step,b3World_Step,tests/world.rs,rewritten
 world/validate::World::count_dynamic_bodies,,,rewritten
 world/validate::World::validate_connectivity,b3ValidateConnectivity,tests/world.rs,rewritten

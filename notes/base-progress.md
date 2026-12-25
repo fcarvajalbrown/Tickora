@@ -217,3 +217,19 @@ Open:
 - `Hunter` on the points of physics has no test and no game that uses it.
 - `--features controllers` was never built on Linux: `libudev-dev` is missing in the WSL here.
 - egui names five mouse buttons, so further ones reach a game only in its own window.
+
+Checked at d241217; after it only the notes and eight rows in the solver's tables changed.
+
+| Check | Windows | Linux |
+| --- | --- | --- |
+| Whole workspace, debug | 2,256 passed, none failed, 4 ignored | 2,261 passed, 1 failed, 4 ignored |
+| Whole workspace, release | 2,262 passed, 1 failed, 4 ignored | 2,260 passed, none failed, 4 ignored |
+| New game built, played and drawn (ignored test) | passed | not run |
+| The starter's editor test | 5 passed | not run |
+| Python tools | 258 run, 3 skipped, none failed | not run |
+
+- Windows release: `a_full_screen_program_resized_ten_times_looks_like_a_fresh_one` in the editor's terminal failed once, with other builds running. It passed in 4 later runs of that file. vi missed the last change of size; the cause was not looked for.
+- Linux debug: `two_thousand_objects_are_dropped_without_a_long_wait` took 33.6 s where 20 are allowed, during a Windows run. It passed alone.
+- An earlier Linux pass was thrown away: another check had switched the shared folder, and the log came from the branch of the dream. Send a log through `| cat` too, since `wsl.exe` writes both outputs over each other in a file.
+
+Next step: merge `overnight/merge` again. After 2f417fe it got the dream and the Blind Mare, which are not in here. Her components need `Serialize` and `Deserialize`, what the dream adds to `Mine` has to go into `save_state` and `load_state`, and her scenarios into the list in `crates/tickora-mine-mcp/tests/saving.rs`; the number of pictures in `crates/tickora-render/tests/dark.rs` grows.

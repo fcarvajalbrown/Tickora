@@ -53,6 +53,7 @@ shape/lifecycle::create_mesh_shape,b3CreateMeshShape,tests/shape.rs,rewritten
 shape/lifecycle::create_shape,b3CreateShape,,rewritten
 shape/lifecycle::create_shape_internal,b3CreateShapeInternal,,rewritten
 shape/lifecycle::create_shared_hull_shape,,,rewritten
+shape/lifecycle::create_shared_mesh_shape,,,rewritten
 shape/lifecycle::create_sphere_shape,b3CreateSphereShape,tests/shape.rs,rewritten
 shape/lifecycle::create_transformed_hull_shape,b3CreateTransformedHullShape,tests/shape.rs,rewritten
 shape/lifecycle::destroy_shape,b3DestroyShape,tests/shape.rs,retyped
