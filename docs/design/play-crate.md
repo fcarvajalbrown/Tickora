@@ -17,6 +17,9 @@
 | `timeline` | `Timeline`: a clock over a list of ticks and cues, for countdowns and warnings |
 | `mover` | `Mover` with yaw, pitch and held movement; collision that slides along walls; footfalls. Numbers in `MoverTuning` |
 | `stalker` | `Stalker`: patrol, investigate, hunt, search. Numbers in `StalkerTuning` |
+| `tree` | `Node`: a behaviour tree of facts and acts. `choose` gives the first act whose facts hold |
+| `hunter` | `Hunter`: what a creature does by `HUNTER_TREE`, from its own senses and the director's orders. Numbers in `HunterTuning` |
+| `director` | `Director`: counts menace, sends the hunter to an area or calls it off, and opens tricks. Numbers in `DirectorTuning`. It knows where the player is; the hunter never does |
 | `light` | Which tiles a marked lamp cell lights |
 | `charge` | `Charge`: something that drains and is refilled, with stages for warnings |
 | `interact` | `Spot`s within reach, the choice between them, and `Prompt` text with whether Use does anything |

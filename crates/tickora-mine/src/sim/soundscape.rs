@@ -197,6 +197,14 @@ impl Mine {
         }
     }
 
+    pub(super) fn monster_taps(&mut self) {
+        let monster: &Monster = self.get(self.monster);
+        if self.scape.on && monster.mode == Mode::Search && monster.listens() {
+            let at = self.location(self.monster);
+            self.cue(sounds::MONSTER_LISTEN, at, Fx::ONE);
+        }
+    }
+
     fn loop_of(&mut self, sound: &str) -> SoundEmitter {
         let bank = sounds::sound_bank();
         let sound = bank.id(sound).expect("the mine bank has its sounds");

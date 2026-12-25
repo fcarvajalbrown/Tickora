@@ -121,6 +121,7 @@ impl Graphics {
 
     pub fn apply(&self, scene: &mut Scene3, flattened: &mut Flattened) {
         let epic = Graphics::default();
+        flattened.forget_the_dropped();
         if !self.normal_maps {
             for instance in &mut scene.instances {
                 instance.mesh = flattened.of(&instance.mesh);
@@ -176,6 +177,10 @@ impl Flattened {
 
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    fn forget_the_dropped(&mut self) {
+        self.0.retain(|_, (from, _)| Arc::strong_count(from) > 1);
     }
 
     fn of(&mut self, mesh: &Arc<Mesh>) -> Arc<Mesh> {

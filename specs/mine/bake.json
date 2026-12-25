@@ -432,6 +432,13 @@
    },
    "trim_db": -3,
    "sample_rate": 24000
+  },
+  "monster_listen": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_listen"
+   },
+   "trim_db": -4
   }
  }
 }

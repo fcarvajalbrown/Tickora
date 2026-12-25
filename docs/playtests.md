@@ -90,3 +90,20 @@ Before that change, 1,500 seeds a bot: `careful` wins 93.5%, `human` 45.7% (43.2
 | `careless`, `straight` | 0% | 0% | | |
 
 Dead ends without fuel, after: 1,219 of 2,000 for the `dawdler` and 1 for the `careful` bot (seed 409). Before, only the `dawdler` had them, 1,251.
+
+## The Stooper against the old monster
+
+The same 1,000 seeds, before and after the director and hunter took the old monster's place. The careful bot plays well; the human-like bot is the one the 40 to 70% goal is about.
+
+| Measure, per run | Careful, before | Careful, after | Human-like, before | Human-like, after |
+| --- | --- | --- | --- | --- |
+| Wins | 94.3% | 94.1% | 46.2% | 47.7% |
+| Out of time | 4 | 2 | 21 | 13 |
+| Dead ends | 0 | 0 | 0 | 0 |
+| Encounters | 1.80 | 1.57 | 3.51 | 4.01 |
+| Hunts | 0.48 | 0.33 | 1.82 | 1.94 |
+| Seconds hunted | 7.8 | 4.0 | 30.4 | 22.2 |
+| Longest quiet stretch, seconds | 82 | 75 | 59 | 58 |
+| Seconds with it near or hunting | 14.4 | 9.4 | 47.0 | 42.5 |
+
+It comes to look more often and holds on for less time. Over the human-like bot's runs it was sent to an area 5.1 times, called off 0.95 times, and lay in wait 0.35 times.

@@ -432,6 +432,10 @@ pub fn roof_cm(grid: &Grid, tile: Tile) -> f64 {
     }
 }
 
+pub(crate) fn sags(grid: &Grid, tile: Tile) -> bool {
+    straight(grid, tile) && grid.cell(tile) != b'o' && (hash(tile, 0) >> 11).is_multiple_of(4)
+}
+
 pub(super) fn pick<T>(choices: &[T], value: u64) -> &T {
     &choices[(value % choices.len() as u64) as usize]
 }
@@ -505,8 +509,7 @@ impl Frame<'_> {
         let flip = if noise & 2 == 0 { 0.0 } else { 180.0 };
         let spin = along.map_or_else(|| quarter(noise >> 3), |yaw| yaw + flip);
         self.place(pick(&detail.floors, noise >> 5), [x, y, 0.0], spin);
-        let sags = straight && !lamp && (noise >> 11).is_multiple_of(4);
-        let ceiling = if sags {
+        let ceiling = if sags(self.grid(), tile) {
             &detail.sagging_roof
         } else {
             pick(&detail.roofs, noise >> 7)

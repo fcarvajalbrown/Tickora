@@ -15,7 +15,9 @@ pub mod sim;
 pub mod sounds;
 
 pub use command::Command;
-pub use component::{Belt, FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player};
+pub use component::{
+    Act, Belt, Director, FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player,
+};
 pub use grid::{Grid, Start, TILE_CM, Tile, Tools};
 pub use look::Eye;
 pub use power::Flicker;

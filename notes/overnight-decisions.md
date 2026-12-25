@@ -619,3 +619,35 @@ Open until Felipe answers. The numbers are in `docs/research/rhai-proof.md`.
 | Words left out besides the design's list | leave out `try`, `catch`, `throw`, `**`, `type_of`, `this`, function values and text minus text; keep some | all left out. `**` with a fraction is a root, text minus text froze the game for 18 ms, and the rest is not needed. A word can be added later but not taken away | `LEFT_OUT`, and for text minus text `set_fast_operators(true)`, in `language.rs` |
 | What `run` costs | 1 operation, 10 | 10, so that an endless loop of `run` stops within 1 ms as others do | `OPERATIONS_OF_RUN` in `language.rs` |
 | Rhai loses the line of a stopped function | offer the repair to its project, keep a changed copy, live without | live without for now; nothing was sent | Nothing to undo |
+
+## Creatures to pick from (open)
+
+What they are, their sources and how to build them: `notes/creatures.md`.
+
+- **Answered: which creature the mine gets.** Felipe chose all three, one purpose each; see the next section.
+- **Open: how the three are switched on.** Chosen: a build feature, `creature-ideas`, plus the environment variable `TICKORA_CREATURE` set to `stooper`, `hide` or `mare`. Without the feature the files are not in the game at all. Other options: always built in with a menu entry, which makes the download larger, or a separate branch, which goes stale. Undo: delete `crates/tickora-mine/src/creature/ideas.rs`, `assets/gen/creatures`, `tools/creatures` and the two `[features]` lines.
+- **Open: how they move before the engine has skeletons.** Chosen: five still poses each, with the walking pose swapped for its mirror image every 75 cm, so they jerk. Other options: more poses for each step, or wait for skeletons. Undo: `STEP_CM` in `ideas.rs`.
+- **Open: the pose for avoiding light is only in the pictures.** The rules make the creature keep away from the ceiling lamps but give the drawing no sign of it. Options: leave it, or add that sign when a creature is picked, which changes no rule.
+
+## Three creatures, one purpose each
+
+Felipe chose all three. The design is `docs/design/creatures.md`; its open choices, with what an agent took meanwhile:
+
+- **Open: how the Stooper finds light without eyes.** Options: it feels light on its skin; it only hears, so the lantern's light is harmless; it gets eyes. Taken: it feels light. Undo: `SIGHT_LIT_CM` in `monster.rs`.
+- **Open: how often the Hide comes.** Options: at most three times a game, once, no limit. Taken: three. Not built.
+- **Open: what the Hide costs.** Options: noise and the lantern out, noise only, the fright alone. Taken: noise and the lantern out. Not built.
+- **Open: the Hide's size.** Options: half the gallery's width, a bat's size, as wide as the gallery. Taken: half. Not built.
+- **Open: is the Mare met before the dream.** Options: only heard, seen once far off, hunts in the mine too. Taken: only heard. Not built.
+- **Open: the last picture.** Options: his lantern lit on its hook at dawn, the cage opening back into the mine, waking in the lamp room. Taken: the lantern. Not built.
+- **Open: where a death in the dream starts again.** Options: the stable, the mine. Taken: the stable. Not built.
+
+Building the Stooper left these open too:
+
+- **Open: a director and a small behaviour tree of our own in `tickora-play`.** Options: write them; port the behaviour tree of a Rust crate; port HPL2's enemy states. Taken: write them, for hashed state and fixed-point numbers; the comparison is in the design. Undo: go back to `Stalker`, which is still there and unchanged.
+- **Open: how hard the director pushes.** Numbers in `DIRECTOR` in `monster.rs`: called off after about 33 seconds of menace, 30 seconds of rest. Taken by bots alone. Undo: change them there and run the playtest again.
+- **Open: half a second of noticing before a hunt, during which it stops and stares.** Options: that, or a hunt at first sight as before. Undo: `NOTICE_TICKS`.
+- **Open: moving bones on the processor.** Options: on the processor, as HPL2; on the graphics card. Taken: the processor, 0.2 ms a creature, with no change to the renderer. Undo: `skin.rs`.
+- **Open: it crawls on both hands under low roofs.** Options: crawl, or only bend lower. Undo: `stepping` in `tools/creatures/stooper.py`.
+- **Open: the knocking of its knuckles is heard only while it looks for a lost player.** Options: at each stop as well. Undo: `monster_taps`.
+- **Open: the old monster's meshes are deleted.** Options: keep them unused. Undo: `git revert`, or take them from history.
+- **Open: nobody has listened to its voice.** The sounds are synthesised and levelled with Keel. Options: keep, change, or record.

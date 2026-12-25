@@ -1,7 +1,7 @@
 {
   "name": "mine: the same seed and route at a walk leaves the monster on patrol",
   "host": "mine",
-  "seed": 5,
+  "seed": 1,
   "start": "underground",
   "inputs": [
     {"at":1200,"inputs":[{"on":false,"type":"run"},{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},

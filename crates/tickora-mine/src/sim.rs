@@ -10,7 +10,7 @@ use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
 use tickora_play::{
-    Brace, Charge, Collapse, Crank, Door, Hoist, Stalker, Stance, Stride, Timeline,
+    Brace, Charge, Collapse, Crank, Director, Door, Hoist, Hunter, Stance, Stride, Timeline,
 };
 
 use crate::command::Command;
@@ -103,6 +103,7 @@ impl Mine {
         world.register::<Player>();
         world.register::<Lamp>();
         world.register::<Monster>();
+        world.register::<Director>();
         world.register::<Generator>();
         world.register::<FuelCan>();
         world.register::<Hoist>();
@@ -141,7 +142,8 @@ impl Mine {
         put(&mut world, player, Belt::default());
         put(&mut world, player, Brace::default());
         let monster = place(&mut world, grid.centre(at(MONSTER)));
-        put(&mut world, monster, Monster::from(Stalker::at(at(MONSTER))));
+        put(&mut world, monster, Monster::from(Hunter::at(at(MONSTER))));
+        put(&mut world, monster, Director::default());
         put(
             &mut world,
             monster,
@@ -544,14 +546,22 @@ impl Mine {
             lamplight: &self.lamplight,
             hum,
         });
+        let shaft = [self.lift_tile()];
+        let told = monster::Told {
+            quarry,
+            power,
+            in_view: self.shows_the_monster(quarry.lit),
+            milestone: self.get::<Hoist>(self.lift).called || self.crank().turning,
+            clear: &shaft,
+        };
+        let listened = self.get::<Monster>(self.monster).listens();
         let report = monster::step(
             &mut self.world,
             &self.hunting_ground,
             tick,
             rng,
             self.monster,
-            quarry,
-            power,
+            told,
         );
         let at = self.location(self.monster);
         if report.alerted {
@@ -561,10 +571,19 @@ impl Mine {
             self.play(sounds::MONSTER_STEP, at);
         }
         self.monster_voice(report.before, report.after);
+        if !listened {
+            self.monster_taps();
+        }
         if report.caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry.at);
         }
+    }
+
+    fn shows_the_monster(&self, lit: bool) -> bool {
+        let (eye, at) = (self.location(self.player), self.location(self.monster));
+        let apart = movement::distance(eye, at);
+        lit && apart <= Fx::from_int(monster::SIGHT_LIT_CM) && self.grid.line_clear(&eye, &at)
     }
 
     fn restart(&mut self) {
