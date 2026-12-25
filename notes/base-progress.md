@@ -232,4 +232,33 @@ Checked at d241217; after it only the notes and eight rows in the solver's table
 - Linux debug: `two_thousand_objects_are_dropped_without_a_long_wait` took 33.6 s where 20 are allowed, during a Windows run. It passed alone.
 - An earlier Linux pass was thrown away: another check had switched the shared folder, and the log came from the branch of the dream. Send a log through `| cat` too, since `wsl.exe` writes both outputs over each other in a file.
 
-Next step: merge `overnight/merge` again. After 2f417fe it got the dream and the Blind Mare, which are not in here. Her components need `Serialize` and `Deserialize`, what the dream adds to `Mine` has to go into `save_state` and `load_state`, and her scenarios into the list in `crates/tickora-mine-mcp/tests/saving.rs`; the number of pictures in `crates/tickora-render/tests/dark.rs` grows.
+Done in item 10: the dream and the Mare.
+
+## Item 10: joined with the dream and the Mare
+
+`overnight/merge` is merged up to d871d0d.
+
+| What | Result |
+| --- | --- |
+| Saves | hold the dream as one part inside the mine's save: the number its layout is drawn from, the lamp's charge, its world, map and sounds. `saving.rs` has `mine-dream` in its list, and saves at every change of state: in the cage, while she sleeps, walks, rears, hunts, after she falls, with the gate open and after he wakes, and while he falls asleep after `mine-win` |
+| The demo's menu | has no Save or Load, as Felipe chose |
+| The agent's screenshots with text | drew the end screen over the whole dream, because they took the win of the mine for the end. They now match the window, which `overlay.rs` compares |
+| `Hunter` | the ear that hunts at once, on any `Place` |
+| Pipelines outside the lock | one, in the test `shared_device.rs`, now under `GraphicsDevice::build`. The engine had none |
+| Controllers on Linux | a step in the debug job of `ci.yml`, not proven until GitHub runs it. GitHub runs only `main`, `overnight/playable-mine` and pull requests |
+
+No hash and no golden changed in the join. The pairs of pictures in `dark.rs` went from 44 to 50, for the six of the dream.
+
+Checked at 97ed9af; after it only notes changed. No test failed, so none was repeated.
+
+| Check | Windows | Linux |
+| --- | --- | --- |
+| Whole workspace, debug | 2,293 passed, none failed, 4 ignored | 2,289 passed, none failed, 4 ignored |
+| Whole workspace, release | 2,291 passed, none failed, 4 ignored | not run |
+| New game built, played and drawn (ignored test) | passed | not run |
+| The starter's editor test | 5 passed | not run |
+| Python tools | 260 run, 3 skipped, none failed | not run |
+
+In history, 64d7ec0 holds empty copies of `ci.yml` and `shared_device.rs` by a mistake in how the join was split into commits; 56e748f and 97ed9af put them back whole. When bisecting, skip 64d7ec0 and f1c1ffc.
+
+Next step: none for the join. When GitHub runs `ci.yml`, read the step "Lint and test the controllers on Linux".
