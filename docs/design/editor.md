@@ -216,7 +216,7 @@ Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.co
 
 Nothing of this part is ported from HPL2.
 
-Pictures: [the menu of an object](editor-menu.png), [Keys and Mouse](editor-keys.png), [About](editor-about.png).
+Pictures: [the start](editor-joined-start.png), [the cellar and a live terminal](editor-joined-cellar.png), [the menu of a lamp](editor-joined-menu.png), [a game playing in the view](editor-joined-play.png), [the menu of an object](editor-menu.png), [Keys and Mouse](editor-keys.png), [About](editor-about.png).
 
 ## Steps
 

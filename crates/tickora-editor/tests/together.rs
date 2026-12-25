@@ -485,7 +485,12 @@ fn play_opens_the_viewport_when_it_is_closed_or_behind() {
 #[test]
 fn what_the_view_shows_cannot_be_switched_while_a_game_fills_it() {
     let (_folder, mut hands) = room("together-switches");
+    let first = hands.app().project().unwrap().file().clone();
+    hands.editor.app_mut().show_level(&first);
+    hands.idle(1);
+    assert!(says(&hands, "Opened levels/"));
     start(&mut hands);
+    assert!(!says(&hands, "Opened levels/"), "old words beside the game");
     let before = *hands.app().tools();
     let try_all = |hands: &mut Hands| {
         for sign in [

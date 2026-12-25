@@ -352,6 +352,7 @@ impl EditorApp {
         let (graphics, with_sound) = (self.graphics.clone(), self.with_sound);
         let (game, project) = self.what_to_play()?;
         self.play = Some(Play::begin(game, project, graphics, seed, with_sound)?);
+        self.said = None;
         self.open(Panel::Viewport);
         self.bring_forward(Panel::Viewport);
         Ok(())
@@ -361,6 +362,7 @@ impl EditorApp {
         let shown = self.shown_apart;
         let (game, project) = self.what_to_play()?;
         self.apart = Some(Apart::begin(game, project, seed, shown)?);
+        self.said = None;
         Ok(())
     }
 
