@@ -8,7 +8,7 @@ use tickora_mine::component::Collapse;
 use tickora_mine::grid::{DOOR, HAND_LAMPS};
 use tickora_mine::{
     Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
-    Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, look, monster, power, sounds,
+    Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, hide, look, monster, power, sounds,
 };
 use tickora_mine_mcp::bots::{
     self, Bot, LIMIT, Nerve, Persona, careful, careless, fingerprint, ground, kit_of, mode,
@@ -307,6 +307,49 @@ fn write_monster() {
         "mine-look-monster.json",
         "mine: the monster just before it catches the player, who has turned to it",
         vec![frame(at, "monster")],
+    );
+}
+
+fn startled(seed: u64) -> Option<(Bot, u64)> {
+    let first = careful(seed);
+    let at = first.first(sounds::HIDE_SCREAM)?;
+    let mut bot = Bot::new(seed);
+    for event in first
+        .log
+        .events()
+        .iter()
+        .take_while(|event| event.tick < at)
+    {
+        bot.log.push(event.tick, event.input);
+    }
+    bot.wait(at + 1);
+    let lit = bot.mine().lamp_shining();
+    bot.wait(u64::from(hide::BURST_TICKS) + 60);
+    let left_dark = lit && !bot.mine().lamp_shining();
+    (left_dark && bot.playing()).then_some((bot, at))
+}
+
+fn write_hide() {
+    let (bot, at) = (0..2_000)
+        .find_map(startled)
+        .expect("the hide startles some careful player who carries a lit lamp");
+    let index = bot.mine().hide_entity().index();
+    let gone = at + u64::from(hide::BURST_TICKS) + 30;
+    bot.write_until(
+        gone + 1,
+        "mine-hide.json",
+        "mine: the hide drops from the roof into the player's face, screams, puts the lamp out and leaves him alive",
+        vec![
+            field(at - 20, index, "hide.stage", json!("hanging")),
+            frame(at - 20, "hide-hangs"),
+            field(at + 1, index, "hide.stage", json!("bursting")),
+            field(at + 1, 0, "lamp.on", json!(true)),
+            heard(at, at + 2, sounds::HIDE_SCREAM, 1),
+            frame(at + 8, "hide-bursts"),
+            field(gone, index, "hide.comings", json!(1)),
+            field(gone, 0, "lamp.on", json!(false)),
+            field(gone, 0, "player.outcome", json!("playing")),
+        ],
     );
 }
 
@@ -952,7 +995,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 11] = [
+            let writers: [(&str, fn()); 12] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -964,6 +1007,7 @@ fn main() {
                 ("crank", write_crank),
                 ("monster", write_monster),
                 ("prop", write_prop),
+                ("hide", write_hide),
             ];
             for (name, write) in writers {
                 if args.len() == 1 || args[1..].iter().any(|wanted| wanted == name) {
@@ -978,7 +1022,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }

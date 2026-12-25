@@ -12,7 +12,7 @@ use crate::hands::LAMP_EASE_TICKS;
 use crate::hide::{Cue, Felt, draw_places, perch};
 use crate::sounds;
 
-pub const SCREAM_LOUDNESS: Fx = Fx::from_raw(5 << 31);
+pub const SCREAM_LOUDNESS: Fx = Fx::from_raw(11 << 29);
 const STREAM: u64 = 0x6869_6465;
 
 pub(super) fn stand_by(
@@ -31,6 +31,10 @@ pub(super) fn stand_by(
 impl Mine {
     pub fn hide(&self) -> &Hide {
         self.get(self.hide)
+    }
+
+    pub fn hide_entity(&self) -> Entity {
+        self.hide
     }
 
     pub fn hide_location(&self) -> Location {
