@@ -10,3 +10,7 @@ Research in progress. Findings so far; the offer comes last.
 - O3DE turns Script Canvas graphs into Lua, and both hear the same Script Events: https://docs.o3de.org/docs/user-guide/scripting/
 - Hazelight: "Avoid Blueprint Spaghetti"; whatever Blueprint can use, the script can use: https://angelscript.hazelight.se/
 - Godot: a connection made in the editor breaks without a message when the function is renamed: https://www.godotengine.org/asset-library/asset/5122
+- HPL3 waits inside a script by running the whole function once for each step, with the step kept in a saved object: https://oldwiki.frictionalgames.com/hpl3/game/scripting/function_reference/helper_sequences
+- Epic says Unreal 6 comes without Blueprints: https://www.kitguru.net/gaming/matthew-wilson/unreal-engine-6-drops-blueprints-as-epic-doubles-down-on-ai-assisted-development/
+- Agents finish the same Unreal gameplay task more often in C++ than in Blueprint, by 30.0 and 42.9 points: https://arxiv.org/pdf/2609.23142
+- Rhai 1.27.0 is pure Rust, can drop floats, keeps object maps sorted, limits operations and swaps a script while running: https://rhai.rs/book/
