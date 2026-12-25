@@ -15,7 +15,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 | Publishing the merge with the Hide. 3640acf had no failure, but Windows ran into the 90 minute limit; debug and release are separate jobs now | background task "Run GitHub's tests" | Green: `git -C C:/Projects/Tickora pull --ff-only`. Red: `gh run view --log-failed` |
 | Memory corruption when several renderers start at once: cause found (Windows debug layer), avoided with a lock, merged. Left: software drawing crashes in debug on this PC with 0xc0000005 | `docs/research/renderer-heap-corruption.md` | An agent looks for that cause when nothing larger waits |
 | Agent: joins `overnight/base` (own files, physics, saving, controllers, tests that see; reviewed, 1,962 tests passed) with `overnight/merge`, first Linux run | `work/trees/base` | Audit, merge, then step 2 of `docs/design/objects.md` |
-| Agent: the Mare in the dream (step 8 of `docs/design/creatures.md`), and repairs to the place. The dream (6597297) was looked at and stays off `overnight/merge` until she is in it | `work/trees/creatures` | Audit the pictures, merge, then step 9: both endings and the words |
+| The Mare and her dream (b893042) are read, looked at and merged. Left: step 9, last pictures and words for both endings, together with the language setting | `overnight/merge` | An agent, after `overnight/base` is joined, because both change the settings |
 
 ## Merged, not on `main` yet
 
