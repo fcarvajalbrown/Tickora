@@ -157,12 +157,27 @@ fn linux_shells(program: &Path, listed: &[u8]) -> Vec<Shell> {
 }
 
 #[cfg(not(windows))]
+fn listed_shells(listed: &str) -> impl Iterator<Item = PathBuf> {
+    const HOLD_OTHER_SHELLS: [&str; 2] = ["screen", "tmux"];
+    listed
+        .lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with('/'))
+        .map(PathBuf::from)
+        .filter(|program| {
+            let name = program.file_name();
+            !HOLD_OTHER_SHELLS
+                .iter()
+                .any(|other| name == Some(OsStr::new(other)))
+        })
+}
+
+#[cfg(not(windows))]
 pub fn local() -> Vec<Shell> {
     let listed = std::fs::read_to_string("/etc/shells").unwrap_or_default();
     let own = std::env::var_os("SHELL").map(PathBuf::from);
-    let listed = listed.lines().filter(|line| line.starts_with('/'));
     let mut shells: Vec<Shell> = Vec::new();
-    for program in own.into_iter().chain(listed.map(PathBuf::from)) {
+    for program in own.into_iter().chain(listed_shells(&listed)) {
         let Some(name) = program.file_name().map(OsStr::to_string_lossy) else {
             continue;
         };
@@ -194,5 +209,17 @@ mod tests {
             assert_eq!(names, ["WSL: kali-linux", "WSL: Debian"]);
             assert_eq!(shells[0].arguments, ["-d", "kali-linux"]);
         }
+    }
+}
+
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn programs_that_hold_other_shells_are_not_offered() {
+        let listed = "# valid shells\n/bin/bash\n/usr/bin/screen\n/usr/bin/tmux\n/bin/sh\n";
+        let programs: Vec<PathBuf> = listed_shells(listed).collect();
+        assert_eq!(programs, ["/bin/bash", "/bin/sh"].map(PathBuf::from));
     }
 }

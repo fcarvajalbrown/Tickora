@@ -651,3 +651,7 @@ Building the Stooper left these open too:
 - **Open: the knocking of its knuckles is heard only while it looks for a lost player.** Options: at each stop as well. Undo: `monster_taps`.
 - **Open: the old monster's meshes are deleted.** Options: keep them unused. Undo: `git revert`, or take them from history.
 - **Open: nobody has listened to its voice.** The sounds are synthesised and levelled with Keel. Options: keep, change, or record.
+
+## Shells offered on Linux
+
+- **Open: `screen` and `tmux` are left out of the terminal's list of shells.** `/etc/shells` names them, but they hold other shells: closing the tab leaves their session running, and what is typed while `screen` starts is lost. Options: leave them out; offer them with a note. Taken: leave them out; `$SHELL` is still offered whatever it names. Undo: `HOLD_OTHER_SHELLS` in `shells.rs`.

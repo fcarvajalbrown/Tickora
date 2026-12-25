@@ -80,6 +80,10 @@ fn terminal_text(hands: &Hands) -> String {
     current.map_or_else(String::new, |tab| tab.screen().text())
 }
 
+fn terminal_holds(hands: &Hands, words: &str) -> bool {
+    terminal_text(hands).replace('\n', "").contains(words)
+}
+
 fn send(hands: &Hands, line: &str) {
     let tab = hands.app().terminals().current().unwrap();
     tab.session().unwrap().write(line.as_bytes().to_vec());
@@ -111,7 +115,7 @@ fn has_the_keyboard(hands: &Hands) -> bool {
 fn types_after_escape(hands: &mut Hands) {
     hands.does(vec![Event::Text("qqq".to_string())]);
     until(hands, "what is typed after Escape", |hands| {
-        terminal_text(hands).contains("qq")
+        terminal_holds(hands, "qq")
     });
 }
 
@@ -216,7 +220,7 @@ fn a_key_goes_to_the_terminal_or_to_the_game_and_never_to_both() {
         types(&mut hands, Key::W, "w");
     }
     until(&mut hands, "what was typed", |hands| {
-        terminal_text(hands).contains("wwww")
+        terminal_holds(hands, "wwww")
     });
     hands.key(Modifiers::SHIFT, Key::Escape);
     assert!(
@@ -429,7 +433,7 @@ fn a_terminal_ends_with_its_project_and_asks_when_a_program_runs() {
     let name = name.into_owned();
     send_where(&mut hands);
     until(&mut hands, "a shell in the new project", |hands| {
-        terminal_text(hands).replace('\n', "").contains(&name)
+        terminal_holds(hands, &name)
     });
     let next = runs_a_long_program(&mut hands);
     drop(hands);
