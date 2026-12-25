@@ -8,6 +8,8 @@ use tickora_core::rng::Rng;
 
 use crate::grid::{Grid, Tile};
 use crate::mover::{approach, distance, footfall};
+use crate::place::{Place, advance_through};
+pub use crate::place::{advance, within_reach};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
@@ -125,7 +127,7 @@ impl Stalker {
     pub fn step(
         &mut self,
         tuning: &StalkerTuning,
-        grid: &Grid,
+        place: &impl Place,
         from: Location,
         senses: Senses,
         rng: &mut Rng,
@@ -137,8 +139,10 @@ impl Stalker {
         } = senses;
         let before = self.mode;
         let mut alerted = false;
-        let here = grid.tile_at(from.x, from.y);
-        let there = grid.tile_at(quarry.at.x, quarry.at.y);
+        let grid = place.grid();
+        let here = place.tile_of(from);
+        let there = place.tile_of(quarry.at);
+        let stands = grid.tile_at(from.x, from.y);
         let distances = grid.walking_distances(here);
         let reachable = |tile: Tile| grid.distance_in(&distances, tile).is_some();
         let shy = shunned_light.is_some();
@@ -146,7 +150,7 @@ impl Stalker {
         let lit = |tile: Tile| shunned_light.is_some_and(|light| light.contains(&tile));
         let dark = |tile: Tile| !lit(tile);
 
-        self.sees_quarry = sees(grid, tuning, self.facing, from, quarry);
+        self.sees_quarry = sees(place, tuning, self.facing, from, quarry);
         let mut answered = false;
         if self.sees_quarry && reachable(there) {
             alerted = self.mode != Mode::Hunt;
@@ -156,7 +160,7 @@ impl Stalker {
             self.drawn = false;
         } else if let Some(noise) = heard {
             let loud = noise.loudness >= tuning.loud;
-            let tile = grid.tile_at(noise.at.x, noise.at.y);
+            let tile = place.tile_of(noise.at);
             let ignored = shy && !loud && self.mode != Mode::Hunt;
             if !ignored && reachable(tile) {
                 if self.mode != Mode::Hunt {
@@ -209,19 +213,19 @@ impl Stalker {
         let knows = self.sees_quarry || answered;
         let to = if speed == Fx::ZERO {
             from
-        } else if knows && within_reach(grid, here, there) {
+        } else if knows && place.within_reach(from, quarry.at) {
             approach(from, quarry.at, speed)
         } else if kept_out {
             advance_through(grid, from, self.target, speed, dark)
         } else {
-            advance(grid, from, self.target, speed)
+            place.step_towards(from, self.target, speed)
         };
         if to != from {
-            self.facing = ahead(grid, from, to);
+            self.facing = place.ahead(from, to);
         }
         let footfall = footfall(&mut self.stride, distance(from, to), tuning.stride_cm);
         let caught = distance(to, quarry.at) <= Fx::from_int(tuning.catch_cm)
-            && grid.line_clear(&to, &quarry.at);
+            && place.within_arms(&to, &quarry.at);
 
         match self.mode {
             Mode::Search => {
@@ -235,13 +239,13 @@ impl Stalker {
                         prowl(grid, here, there, tuning.prowl_picks, rng)
                     };
                 } else if self.timer.is_multiple_of(tuning.turn_ticks) {
-                    self.facing = turned(here, self.facing);
+                    self.facing = turned(stands, self.facing);
                 }
             }
             Mode::Patrol if self.timer > 0 => {
                 self.timer -= 1;
                 if self.timer.is_multiple_of(tuning.turn_ticks) {
-                    self.facing = turned(here, self.facing);
+                    self.facing = turned(stands, self.facing);
                 }
                 if self.timer == 0 {
                     self.target = if shy {
@@ -251,7 +255,7 @@ impl Stalker {
                     };
                 }
             }
-            _ if to == grid.centre(self.target) && !self.sees_quarry => {
+            _ if to == place.centre(self.target) && !self.sees_quarry => {
                 if self.mode == Mode::Patrol {
                     self.drawn = false;
                     self.timer = temper.wait_ticks;
@@ -306,7 +310,7 @@ impl Component for Stalker {
 }
 
 pub fn sees(
-    grid: &Grid,
+    place: &impl Place,
     tuning: &StalkerTuning,
     facing: Tile,
     from: Location,
@@ -320,7 +324,7 @@ pub fn sees(
     if distance(from, quarry.at) > Fx::from_int(range) {
         return false;
     }
-    let here = grid.tile_at(from.x, from.y);
+    let here = place.grid().tile_at(from.x, from.y);
     let ahead_x = i128::from(here.row - facing.row);
     let ahead_y = i128::from(facing.column - here.column);
     let x = i128::from(quarry.at.x.raw()) - i128::from(from.x.raw());
@@ -330,50 +334,7 @@ pub fn sees(
     let (part, whole) = (i128::from(part), i128::from(whole));
     let inside_cone = dot >= 0
         && whole * dot * dot >= part * (ahead_x * ahead_x + ahead_y * ahead_y) * (x * x + y * y);
-    inside_cone && grid.line_clear(&from, &quarry.at)
-}
-
-pub fn within_reach(grid: &Grid, here: Tile, there: Tile) -> bool {
-    let near = (here.row - there.row).abs() <= 1 && (here.column - there.column).abs() <= 1;
-    near && [here.row, there.row].into_iter().all(|row| {
-        [here.column, there.column]
-            .into_iter()
-            .all(|column| !grid.blocks_walking(Tile::new(row, column)))
-    })
-}
-
-pub fn advance(grid: &Grid, from: Location, target: Tile, speed: Fx) -> Location {
-    advance_through(grid, from, target, speed, |_| true)
-}
-
-fn advance_through(
-    grid: &Grid,
-    from: Location,
-    target: Tile,
-    speed: Fx,
-    passable: impl Fn(Tile) -> bool,
-) -> Location {
-    let here = grid.tile_at(from.x, from.y);
-    let next = if here == target {
-        target
-    } else {
-        match grid.next_step_through(here, target, passable) {
-            Some(next) => next,
-            None => return from,
-        }
-    };
-    approach(from, grid.centre(next), speed)
-}
-
-fn ahead(grid: &Grid, from: Location, to: Location) -> Tile {
-    let here = grid.tile_at(to.x, to.y);
-    let x = (to.x - from.x).raw();
-    let y = (to.y - from.y).raw();
-    if x.unsigned_abs() >= y.unsigned_abs() {
-        Tile::new(here.row - x.signum() as i32, here.column)
-    } else {
-        Tile::new(here.row, here.column + y.signum() as i32)
-    }
+    inside_cone && place.clear(&from, &quarry.at)
 }
 
 fn turned(here: Tile, facing: Tile) -> Tile {

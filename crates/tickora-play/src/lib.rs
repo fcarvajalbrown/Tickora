@@ -6,7 +6,9 @@ pub mod hoist;
 pub mod interact;
 pub mod light;
 pub mod mover;
+pub mod nav;
 pub mod occlusion;
+pub mod place;
 pub mod stalker;
 pub mod timeline;
 
@@ -17,6 +19,8 @@ pub use grid::{Cell, Floor, Grid, Legend, Tile};
 pub use hoist::{Hoist, HoistReport, HoistTuning};
 pub use interact::{Prompt, Spot};
 pub use mover::{Mover, MoverTuning, Stride};
+pub use nav::Nodes;
 pub use occlusion::{GridOccluder, OcclusionTuning};
+pub use place::Place;
 pub use stalker::{Heard, Mode, Quarry, Report, Senses, Stalker, StalkerTuning, Temper};
 pub use timeline::Timeline;

@@ -1,5 +1,6 @@
 mod ground;
 mod motion;
+mod walkable;
 
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
@@ -10,6 +11,7 @@ use tickora_solver::math_functions::Vec3;
 use tickora_solver::real::Real;
 
 pub use ground::Floor;
+pub use walkable::Walkable;
 
 use crate::query::{QueryParams, Struck};
 use crate::turn::sin_cos;

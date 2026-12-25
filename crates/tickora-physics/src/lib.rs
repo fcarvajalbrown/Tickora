@@ -14,7 +14,7 @@ pub mod world;
 
 pub use body::{Body, BodySetup, Mobility};
 pub use character::{
-    CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size,
+    CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size, Walkable,
 };
 pub use error::PhysicsError;
 pub use level::{Built, CollisionLevel, Form, LevelPart};
