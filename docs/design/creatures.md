@@ -162,7 +162,7 @@ The knocking is heard only while it looks for a player it has lost.
 - **What the player can do.** Stop and hold the lantern on it for 1.5 seconds within 6 m: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
 - **By ear.** A wet drip that does not echo, then a small tapping of claws. **By sight.** A dark bundle with a wet shine under a beam.
 - **Falls.** If the roof under its place falls, it crawls off. It does not scream, because the fall is louder. The first design had it scream.
-- **Size.** 75 cm from claw to claw when open, a large bat's size, about 45 cm hanging. Felipe said "SMALL ENEMY LIKE A BAT", so the first design's half a gallery was dropped. The exact size is **Open 4.**
+- **Size.** 75 cm from claw to claw when open, a large bat's size. Felipe said "SMALL ENEMY LIKE A BAT", so the first design's half a gallery was dropped. The exact size is **Open 4.**
 
 | Clip | When |
 | --- | --- |

@@ -85,6 +85,8 @@ Playtest, 1,000 seeds each, wins before and after it:
 - A scream heard 60 m away took the human-like bot to 39.3%, and 42 m to 40.2%. At 27 m it won 47.4% but the Stooper almost never came. 33 m is between.
 - The bots do not look up, wait, or hold the lantern on it, so a person has it easier.
 
+The heaviest view it can be in has 24,980 triangles with a can in hand, 20 under the limit of 25,000 that `look` tests: whatever is added next to the galleries must be paid for.
+
 What the pictures show: hanging it reads as a bat at 2 and 5 m in the lantern's light, and in the face it fills the view. At 10 m, or with no lantern, it can hardly be seen. While it crawls it is seen edge on and reads as a scrap of cloth.
 
 ## Next step
