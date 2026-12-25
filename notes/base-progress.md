@@ -196,3 +196,24 @@ Open:
 Checked on Windows: the whole workspace in release, 1,962 passed, none failed, two ignored; the starter's 53 tests in a copy; clippy and fmt clean on both. No golden, scenario or pinned hash changed. Without the release on unplugging, two tests fail.
 
 Next step: Felipe plays the starter with a real controller and says whether the dead zone (20%) and the look speed (180 degrees a second) feel right. Then give the coal mine named actions, `KEYS` and `key` in `crates/coal-mine/src/play.rs`, as `templates/starter/src/game.rs` does.
+
+## Item 9: joined with the editor and the mine
+
+`overnight/merge` is merged up to 2f417fe. Choices: "The engine base joined with the editor" in `notes/overnight-decisions.md`.
+
+| What | Result |
+| --- | --- |
+| Play in the editor's view | hears every mouse button, the wheel and controllers. Tests hold the same hash in the view, in its own window and in the replay |
+| A floor dragged beside the starter's room | the walls are solid now, so he stops at them (770). With two walls taken out he walks onto the new floor and falls off its end |
+| `Hunter` | walks any `Place`. The mine hands over its tiles, as before |
+| Saves | hold the hunter, the director, the Hide, props, crank and belt; `crates/tickora-mine-mcp/tests/saving.rs` saves and loads eight scenarios at 24 ticks each |
+| A level changed in the editor | its solids are built again on each change. In the starter's empty room, in release, the frame after a change took 12 to 19 ms with everything in it |
+
+Changed pins: only the solid file and fingerprint of the starter's empty room, because `overnight/merge` generates the walls and barrels with other triangles. No scenario hash changed. `crates/tickora-render/tests/pictures/creature_in_the_dark` keeps the old picture of the monster, on which the test of the dark was measured; the new monster stands in the light.
+
+Open:
+
+- The solid build of a large level at each change in the editor was not measured, only the starter's.
+- `Hunter` on the points of physics has no test and no game that uses it.
+- `--features controllers` was never built on Linux: `libudev-dev` is missing in the WSL here.
+- egui names five mouse buttons, so further ones reach a game only in its own window.
