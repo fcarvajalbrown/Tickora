@@ -537,6 +537,10 @@ Its choices are in `notes/overnight-decisions.md` on `overnight/pitch-lighthouse
 
 **Answered by Felipe:** on a controller the player chooses among fixed layouts. Keys and mouse buttons can all be changed. The other rows on controllers are in `notes/overnight-decisions.md` on `overnight/base`, "Controllers and changing keys", and are still open.
 
+More answers: the stick walks at any speed; the page to change controls is part of the engine and every game gets it; button names follow the device last touched; `gilrs` reads the controllers, and what we improve in it goes back to its project.
+
+Found afterwards in Amnesia's source (`docs/research/amnesia-controls.md`): The Dark Descent lets the player change controller buttons too. The question on fixed layouts named only The Bunker, so it is asked again.
+
 ## 7a. Objects that do something
 
 From `docs/design/objects.md`. Nothing is built.

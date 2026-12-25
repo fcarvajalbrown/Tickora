@@ -20,11 +20,18 @@ Read `PRD.md` first.
 
 - Hard rule: HPL3, the engine behind Amnesia: The Bunker that Tickora reverse-engineers, comes first. Wherever its choices are known (Frictional's tech posts, `docs/research/bunker-look.md`, `research-private/bunker/NOTES.md`), follow HPL3, because that keeps the engine simpler to code.
 - Hard rule: when something about HPL3 is not found, run four times as many web searches before reporting it as unknown or asking Felipe to choose without it.
+- Hard rule (Felipe): before suggesting any choice to him, read what the reverse engineering research on Amnesia says about it (`research-private/`, `docs/research/`, Frictional's public HPL2 and Amnesia source). When nothing covers it, do a small piece of that research first. Unreal comes second. Say in the question what Amnesia does.
 - Unreal is a would-like, mainly for Blueprints-style scripting and mesh modification, and the reference where HPL3 is silent. Features already built from Unreal (camera, viewports, screenshots, automation tests, naming) stay as they are.
 
 ## Reuse before writing
 
 - Hard rule (Felipe): before building any engine system, find what is already written, in this order: any language first (C++ such as Bullet, C, C#), then Rust frameworks. Compare them, then decide in writing: use it, adapt or port it to Rust, or write our own. Writing our own needs the reason the others do not serve. Why: it saves time.
+
+## Giving improvements back
+
+- Hard rule (Felipe): when we improve a library, crate or tool we use, Rust itself included, the improvement is offered as a pull request to that project's GitHub in the name of the Tickora engine, to help its community.
+- First read the project's contribution rules and look for the same fix there. Then propose the pull request to Felipe, with its text, and send it after his yes.
+- Where a project refuses work made with AI, nothing made by an agent is sent, and Felipe is told so. Our fix stays in our copy, with the reason in its `README.md`. Where it asks that AI help be named, ask Felipe before sending.
 
 ## Taking from Frictional's engine
 
