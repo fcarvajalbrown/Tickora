@@ -387,7 +387,7 @@ impl Dream {
                     .map(|tile| Spot::tile(Action::KnockOut(*entity), grid, tile, PROP_REACH_CM))
             });
         let crank = Spot::item(Action::Crank, self.crank_station().at, CRANK_REACH_CM);
-        let crank = Some(crank).filter(|_| !self.gate_is_open());
+        let crank = (!self.gate_is_open()).then_some(crank);
         tickora_play::interact::choose(at, bells.chain(props).chain(crank))
     }
 

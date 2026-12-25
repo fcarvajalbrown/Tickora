@@ -29,8 +29,8 @@ const GANGWAY_CELL: u8 = b'-';
 const WATER_CELL: u8 = b'w';
 const CAGE_CELL: u8 = b'C';
 const DAYLIGHT_CELL: u8 = b'D';
-const GROUND: [u8; 6] = [b'0', b'1', b'2', b'3', b'4', b'5'];
-const STUMP: [u8; 6] = [b'a', b'b', b'c', b'd', b'f', b'h'];
+const GROUND: [u8; 6] = *b"012345";
+const STUMP: [u8; 6] = *b"abcdfh";
 
 const COLUMNS: i32 = 26;
 const PITCH: i32 = 7;
