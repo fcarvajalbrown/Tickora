@@ -94,6 +94,15 @@ impl Campaign {
         drop(file);
         let records = self.records()?;
         self.store(&records)?;
+        let known: BTreeSet<Job> = records.iter().map(job_of).collect();
+        let missing = jobs.iter().filter(|job| !known.contains(job)).count();
+        if missing > 0 {
+            return Err(format!(
+                "{} lacks {missing} of {} runs; the same command plays them",
+                path.display(),
+                jobs.len()
+            ));
+        }
         Ok(records)
     }
 
@@ -214,6 +223,24 @@ mod tests {
         assert_eq!(records.len(), 30);
         assert_eq!(records[13].result, CRASHED);
         assert!(Campaign::open(&folder, "b").is_err());
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_campaign_that_lost_runs_reports_nothing_until_they_are_played() {
+        let folder = folder("lost");
+        let campaign = Campaign::open(&folder, "a").unwrap();
+        let path = folder.join(RUNS);
+        let error = campaign
+            .run(&jobs(10), 1, |job| {
+                if job.seed == 6 {
+                    fs::write(&path, "").unwrap();
+                }
+                toss(job)
+            })
+            .unwrap_err();
+        assert!(error.contains("lacks 6 of 10 runs"), "{error}");
+        assert_eq!(campaign.run(&jobs(10), 1, toss).unwrap().len(), 10);
         fs::remove_dir_all(folder).unwrap();
     }
 }
