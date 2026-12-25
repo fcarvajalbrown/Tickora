@@ -132,14 +132,14 @@ Done: every mouse button down and up, and the wheel, reach a game through `Game:
 
 Open:
 
-- Controllers, changing keys and prompts by device: not started, on purpose. Felipe objected to guesses, and these are choices he was never asked about.
+- Controllers, changing keys and prompts by device: built later, in item 8.
 - No shipped game uses `button` or `wheel` yet, so no recording of the starter or the mine holds them.
 - The editor's Play sends only `click` (`crates/tickora-editor/src/game.rs` on `overnight/editor` and `overnight/editor-view`). To hear every button there it must call `Running::button` in place of `click`, and `Running::wheel`.
 - Linux: not run. No real mouse was tried, since no window was opened.
 
 Checked on Windows: the whole workspace in release, 1,923 passed, none failed, one ignored; the starter's 45 tests in a copy; clippy and fmt clean. No hash and no golden changed.
 
-Next step: put the questions to Felipe, library first. Then named actions and their keys in `crates/tickora-app/src/input.rs`, since a controller needs them.
+Next step: see item 8.
 
 ## Item 7: tests that can see (charges 10, 11, 12)
 
@@ -165,4 +165,30 @@ Open:
 
 Checked on Windows: the whole workspace in release, 1,934 passed, none failed, one ignored; the starter's 45 tests in a copy; clippy and fmt clean on both. No golden, scenario or pinned hash changed. At the starter's door the agent's picture shows "E open the door".
 
-Next step: put the questions of items 6 and 7 to Felipe, the controller library first. Controllers and changing keys (item 6) still wait for him. If they wait longer, look for the missing glow on the software adapter: `TICKORA_ADAPTER=software`, test `bloom_spills_light_around_a_source_above_the_threshold` in `crates/tickora-render/tests/atmosphere.rs`, code in `crates/tickora-render/src/renderer/post.rs`.
+Next step: see item 8. Also open: look for the missing glow on the software adapter: `TICKORA_ADAPTER=software`, test `bloom_spills_light_around_a_source_above_the_threshold` in `crates/tickora-render/tests/atmosphere.rs`, code in `crates/tickora-render/src/renderer/post.rs`.
+
+## Item 8: the second list of findings
+
+What it does: `docs/design/saving.md`, `docs/design/physics.md`, `docs/design/app-crate.md` ("Controllers and named actions"). Choices: three headings with "(base item 8)" in `notes/overnight-decisions.md`.
+
+```
+bash tools/build/gnu-env.sh cargo test --release -j 3 -p tickora-app -p tickora-play -p tickora-physics -p tickora-collision
+coal-mine --measure 600 --headless --windowed-size 1920x1080 --replay PATH
+```
+
+| Finding | Result |
+| --- | --- |
+| The game stands still while it writes the recording | right, repaired. At two hours of play the tick spends 0.03 ms on it, 0.08 at worst, where waiting for the disk took 31.6 ms and 5.5 s at worst |
+| A flat wall is solid from one side | right, repaired. The player stops on both sides, with `auto`, `box` and `convex`; a start inside a closed model is refused by name |
+| Detailed models placed several times | right, repaired in part. Twelve statues of 180,000 triangles open in 1.2 s, against 71.8 s in the audit, with a different statue. Walking against one still takes 15 to 16 ms a tick, so the build warns above 20,000 triangles |
+| No controllers | right, built. The answers came through the coordinating session and were not checked with Felipe |
+| No reading on a GTX 1080 | right, blocked: there is no such card here |
+| Four faults no test caught | right. With all four put back, the four new tests fail |
+
+Open:
+
+- No real controller was tried, and no window was opened. The dead zone and the look speed of the stick were never felt by hand.
+- A controller works only the menus of the coal mine and of `rooms`. No vibration.
+- The reading on a GTX 1080: run the second command above there with a saved session of the mine.
+- Linux: not run, so `--features controllers` was never built there.
+- CHECKS_HERE

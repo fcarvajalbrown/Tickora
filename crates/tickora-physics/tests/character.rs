@@ -419,6 +419,7 @@ fn random_walking_never_leaves_the_room_and_is_the_same_each_time() {
                 input = CharacterInput {
                     forward: rng.below(3) as i8 - 1,
                     right: rng.below(3) as i8 - 1,
+                    lean: None,
                     yaw: cm(rng.below(360) as i32),
                     running: rng.below(2) == 0,
                     crouching: rng.below(3) == 0,

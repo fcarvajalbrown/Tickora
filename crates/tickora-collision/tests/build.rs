@@ -623,7 +623,7 @@ fn a_detailed_model_is_stored_once_and_every_copy_lies_where_its_own_triangles_w
     let mut world = PhysicsWorld::new();
     world.set_level(Some(kept)).unwrap();
     let mut hits = 0;
-    for index in 0..12 {
+    for (index, id) in ids.iter().enumerate() {
         let (middle, turn, set) = place(index);
         let mut one = Room::new();
         one.put("meshes/hills.gltf", middle, turn, &set);
@@ -648,7 +648,7 @@ fn a_detailed_model_is_stored_once_and_every_copy_lies_where_its_own_triangles_w
             assert!(apart < 0.2, "{copy:?} {own:?}");
             assert_eq!(copy.material, own.material);
             let name = world.part_name(copy.part.unwrap()).unwrap();
-            assert_eq!(name, format!("{} (Thing)", ids[index]));
+            assert_eq!(name, format!("{id} (Thing)"));
             hits += 1;
         }
     }
