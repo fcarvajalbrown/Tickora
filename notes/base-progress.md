@@ -162,3 +162,7 @@ Open:
 - On the software adapter of this PC the glow around lamps is missing, so `mine-look` and `mine-look-monster` fail there. They fail the old comparison too, and the bloom test already failed there before this branch. Cause not found.
 - Subtitles do not exist in the engine. The pause menu, settings and title are not in the agent's picture.
 - Linux: not run. Its goldens were only compared with the Windows ones.
+
+Checked on Windows: the whole workspace in release, 1,934 passed, none failed, one ignored; the starter's 45 tests in a copy; clippy and fmt clean on both. No golden, scenario or pinned hash changed. At the starter's door the agent's picture shows "E open the door".
+
+Next step: put the questions of items 6 and 7 to Felipe, the controller library first. Controllers and changing keys (item 6) still wait for him. If they wait longer, look for the missing glow on the software adapter: `TICKORA_ADAPTER=software`, test `bloom_spills_light_around_a_source_above_the_threshold` in `crates/tickora-render/tests/atmosphere.rs`, code in `crates/tickora-render/src/renderer/post.rs`.
