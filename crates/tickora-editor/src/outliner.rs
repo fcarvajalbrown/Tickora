@@ -410,7 +410,8 @@ fn show_row(ui: &mut Ui, row: &Row, selected: bool, hidden: bool) -> (Response, 
         quiet,
     );
     let start = start + sizes.small_icon + sizes.between_wide;
-    write(ui, left.with_min_x(start), name, bright);
+    let end = left.right() - sizes.between_wide;
+    write(ui, left.with_min_x(start).with_max_x(end), name, bright);
     write(ui, right, kind, quiet);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
     ui.ctx().accesskit_node_builder(response.id, |node| {
@@ -441,10 +442,11 @@ fn show_eye(
     let look = look::of(ui.ctx());
     let id = egui::Id::unique(("eye", row_key(row)));
     let eye = ui.interact(place, id, Sense::click());
-    let (sign, does) = if hidden {
-        (icons::HIDDEN, "Show")
+    let (sign, does, back) = if hidden {
+        (icons::HIDDEN, "Show", "")
     } else {
-        (icons::SEEN, "Hide")
+        let back = ". Undo does not bring it back, this eye does";
+        (icons::SEEN, "Hide", back)
     };
     let color = if eye.hovered() || eye.has_focus() {
         look.colors.bright_text
@@ -455,7 +457,7 @@ fn show_eye(
     icons::draw(ui.painter(), place.center(), size, sign, color);
     let label = format!("{does} {name}");
     eye.widget_info(|| WidgetInfo::labeled(Role::Button, true, &label));
-    let about = format!("{does} it in the editor; the game always has it");
+    let about = format!("{does} it in the editor; the game always has it{back}");
     eye.on_hover_text(about).clicked()
 }
 

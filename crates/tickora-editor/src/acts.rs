@@ -304,7 +304,7 @@ pub const ACTS: [Known; 40] = {
             View,
             Objects,
             "Hide",
-            "Hide it in the editor only; the game still has it",
+            "Hide it in the editor only; the game still has it. Undo does not bring it back, Show All does",
         )
         .on(PLAIN, Key::H),
         known(

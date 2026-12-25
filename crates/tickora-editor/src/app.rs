@@ -30,7 +30,7 @@ use crate::making::Making;
 use crate::menus::OpenMenu;
 use crate::naming::Naming;
 use crate::open::OpenProject;
-use crate::orders::{FolderFor, Order};
+use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
 use crate::outliner::Outliner;
 use crate::outliner::Wish;
 use crate::panel::Panel;
@@ -45,6 +45,7 @@ use crate::view::View;
 use crate::windows::{Window, modal};
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
+const STILL_RUNS: &str = "A program still runs in the terminal and will be stopped.";
 const UNSEEN: Shown = Shown::Unseen { ticks: 60 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -253,6 +254,9 @@ impl EditorApp {
         }
         self.stop(End::Stopped);
         self.apart = None;
+        if self.project.is_some() {
+            self.terminals.end_with_the_project();
+        }
         self.project = project;
         self.see_what_can_be_played();
         self.browser.forget_project();
@@ -348,6 +352,8 @@ impl EditorApp {
         let (graphics, with_sound) = (self.graphics.clone(), self.with_sound);
         let (game, project) = self.what_to_play()?;
         self.play = Some(Play::begin(game, project, graphics, seed, with_sound)?);
+        self.open(Panel::Viewport);
+        self.bring_forward(Panel::Viewport);
         Ok(())
     }
 
@@ -415,14 +421,15 @@ impl EditorApp {
     }
 
     fn run_game(&mut self, context: &Context) {
-        let asks = self.is_asking() || self.menu.is_some();
+        let is_behind_a_question = self.is_asking();
+        let has_a_menu = self.menu.is_some();
         let Some(play) = &mut self.play else {
             return;
         };
-        if asks {
+        if is_behind_a_question || has_a_menu {
             play.detach(context);
         }
-        play.step(context);
+        play.step(context, is_behind_a_question);
         if let Some(end) = play.take_end() {
             self.stop(end);
         }
@@ -601,10 +608,14 @@ impl EditorApp {
         let before = (project.revision(), project.previews());
         self.details.end(context, project);
         if project.revision() != before.0 {
-            self.said = None;
+            let step = project.project().done().next_back();
+            self.said = step.map(|step| Said::Done(step.name().to_string()));
         }
         if let Some(deed) = self.view.take_deed() {
-            self.said = run(project, deed).err().map(Said::Failed);
+            self.said = match run(project, deed) {
+                Ok(done) => done.map(Said::Done),
+                Err(reason) => Some(Said::Failed(reason)),
+            };
         }
         if let Some(reason) = self.view.take_refusal() {
             self.said = Some(Said::Failed(reason));
@@ -739,17 +750,16 @@ impl EditorApp {
             Some(project) => !self.details.finish(project) || project.has_unsaved_changes(),
             None => false,
         };
+        let busy = self.project.is_some() && self.terminals.is_busy();
+        let name = root.file_name().unwrap_or(root.as_os_str());
+        let name = name.to_string_lossy();
         let answer = if unsaved {
-            let name = root.file_name().unwrap_or(root.as_os_str());
-            question(
-                context,
-                &format!(
-                    "Save the changes before opening {}?",
-                    name.to_string_lossy()
-                ),
-                "Without saving, they are lost.",
-                ["Save and Open", "Open Without Saving", "Stay"],
-            )
+            let asks = format!("Save the changes before opening {name}?");
+            let answers = ["Save and Open", "Open Without Saving", "Stay"];
+            question(context, &asks, &what_is_lost(busy), answers)
+        } else if busy {
+            let asks = format!("Open {name}?");
+            question(context, &asks, STILL_RUNS, ["", "Open", "Stay"])
         } else {
             Some(Answer::GoOn)
         };
@@ -837,17 +847,13 @@ impl EditorApp {
         if self.leaving != Leaving::Asking {
             return;
         }
-        let stopped = "A program still runs in the terminal and will be stopped.";
-        let lost = "Without saving, they are lost.";
         let answer = if unsaved {
-            let about = match busy {
-                true => format!("{lost} {stopped}"),
-                false => lost.to_string(),
-            };
+            let about = what_is_lost(busy);
             let answers = ["Save and Leave", "Leave Without Saving", "Stay"];
             question(context, "Save the changes before leaving?", &about, answers)
         } else {
-            question(context, "Leave the editor?", stopped, ["", "Leave", "Stay"])
+            let answers = ["", "Leave", "Stay"];
+            question(context, "Leave the editor?", STILL_RUNS, answers)
         };
         let next = match answer {
             None => Leaving::Asking,
@@ -932,7 +938,9 @@ impl EditorApp {
             Tray::File => &[(Act::Save, icons::SAVE)],
             Tray::History => &[(Act::Undo, icons::UNDO), (Act::Redo, icons::REDO)],
             Tray::Tools(group) => {
-                self.tools.show(ui, group);
+                let fills = group == Group::Shown && self.play.is_some();
+                let shown = ui.add_enabled_ui(!fills, |ui| self.tools.show(ui, group));
+                shown.response.on_disabled_hover_text(GAME_FILLS_THE_VIEW);
                 &[]
             }
             Tray::Play => &[
@@ -1082,12 +1090,16 @@ impl EditorApp {
         if let Some(reason) = self.details.refused() {
             return Some(RichText::new(format!("Not changed: {reason}")).color(warn));
         }
-        match &self.said {
-            Some(Said::Failed(reason)) => Some(RichText::new(reason).color(warn)),
-            _ if let Some(play) = &self.play => Some(RichText::new(playing(play)).weak()),
-            _ if let Some(apart) = &self.apart => Some(RichText::new(playing_apart(apart)).weak()),
-            Some(Said::Done(what)) => says.or(Some(RichText::new(what).weak())),
-            None => says,
+        let in_view = self.play.as_ref().map(playing);
+        let game = in_view.or_else(|| self.apart.as_ref().map(playing_apart));
+        match (&self.said, game) {
+            (Some(Said::Failed(reason)), _) => Some(RichText::new(reason).color(warn)),
+            (Some(Said::Done(what)), Some(game)) => {
+                Some(RichText::new(format!("{what}. {game}")).weak())
+            }
+            (None, Some(game)) => Some(RichText::new(game).weak()),
+            (Some(Said::Done(what)), None) => says.or(Some(RichText::new(what).weak())),
+            (None, None) => says,
         }
     }
 
@@ -1184,6 +1196,15 @@ enum Answer {
     Save,
     GoOn,
     Stay,
+}
+
+fn what_is_lost(with_a_program: bool) -> String {
+    let lost = "Without saving, they are lost.";
+    if with_a_program {
+        format!("{lost} {STILL_RUNS}")
+    } else {
+        lost.to_string()
+    }
 }
 
 fn question(context: &Context, asks: &str, about: &str, answers: [&str; 3]) -> Option<Answer> {

@@ -202,9 +202,10 @@ impl Play {
         self
     }
 
-    pub(crate) fn step(&mut self, context: &Context) {
+    pub(crate) fn step(&mut self, context: &Context, is_behind_a_question: bool) {
         let (events, now, focused) =
             context.input(|input| (input.events.clone(), input.time, input.focused));
+        let focused = focused && !is_behind_a_question;
         if focused != self.focused {
             self.focused = focused;
             if !focused {
@@ -225,7 +226,9 @@ impl Play {
         }
         let elapsed = Duration::try_from_secs_f64(now - self.before).unwrap_or_default();
         self.before = now;
-        self.does(context, |guest| guest.frame(elapsed));
+        if !is_behind_a_question {
+            self.does(context, |guest| guest.frame(elapsed));
+        }
         self.ticks = self.with(|guest| guest.ticks()).unwrap_or(self.ticks);
         if self.has_the_mouse() {
             context.set_cursor_icon(CursorIcon::None);

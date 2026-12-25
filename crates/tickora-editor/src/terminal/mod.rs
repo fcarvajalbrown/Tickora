@@ -176,6 +176,14 @@ impl Terminals {
         }
     }
 
+    pub fn end_with_the_project(&mut self) {
+        self.end_all();
+        self.closing = None;
+        self.renaming = None;
+        self.current = 0;
+        self.is_shown = false;
+    }
+
     fn open(&mut self, shell: Option<Shell>, folder: &Path, context: &Context) {
         let Some(shell) = shell.or_else(|| self.shells.first()) else {
             return;

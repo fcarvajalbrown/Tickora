@@ -22,6 +22,7 @@ use crate::windows::Window;
 const COPIED_ASIDE_CM: f64 = 10.0;
 const FRAMES_A_PASTE_MAY_TAKE: u64 = 30;
 const NO_PROJECT: &str = "No project is open";
+pub(crate) const GAME_FILLS_THE_VIEW: &str = "The game fills the view until it stops";
 const NOTHING_SELECTED: &str = "Nothing is selected";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -422,6 +423,9 @@ impl EditorApp {
             Act::Stop if self.is_ending_apart() => return Err("The game is ending"),
             Act::Stop if !self.is_playing() => return Err("The game is not running"),
             Act::Stop => return fine,
+            Act::Lit | Act::Unlit | Act::Grid | Act::Icons if self.play.is_some() => {
+                return Err(GAME_FILLS_THE_VIEW);
+            }
             _ => {}
         }
         let level = project.level().ok_or("No level is open")?;

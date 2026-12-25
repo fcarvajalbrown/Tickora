@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use common::Folder;
-use egui::{Event, Key, Modifiers, PointerButton};
+use egui::{Event, Key, Modifiers, PointerButton, pos2};
 use tickora_app::session::{self, Summary};
 use tickora_app::{Game, Options, Running};
 use tickora_core::path::AssetPath;
@@ -21,6 +21,8 @@ use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
+use tickora_editor::terminal::Terminals;
+use tickora_editor::terminal::shells::{Shells, local};
 use tickora_project::{Author, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 use walker::{ASKED_FOR_SOUND, CRUMBLES, CRUMBLES_AT_TICK, Does, SLOW, STUCK, Walker};
@@ -74,7 +76,10 @@ impl Desk {
     fn click_the_button(&mut self, icon: &str) {
         let texts = self.editor.texts();
         let button = texts.iter().find(|text| text.text == icon).unwrap();
-        let pos = button.place.center();
+        self.click(button.place.center());
+    }
+
+    fn click(&mut self, pos: egui::Pos2) {
         self.editor.frame(vec![Event::PointerMoved(pos)]);
         for pressed in [true, false] {
             self.editor.frame(vec![Event::PointerButton {
@@ -334,6 +339,53 @@ fn the_level_can_be_changed_meanwhile_and_only_one_game_runs() {
     assert_eq!(error, "The game is running");
 }
 
+fn a_game_apart_goes_on_while_the_terminal_and_the_editor_are_used() {
+    let mut desk = Desk::new("apart-terminal", NEVER_DONE);
+    desk.move_the_start(SLOW, 0);
+    let mut shells = local();
+    shells.retain(|shell| ["Command Prompt", "bash", "sh"].contains(&shell.name.as_str()));
+    shells.truncate(1);
+    let terminals = Terminals::with_shells(Shells::of(shells));
+    desk.editor.app_mut().use_terminals(terminals);
+    let text = |desk: &Desk| {
+        let tab = desk.editor.app().terminals().current();
+        tab.map_or_else(String::new, |tab| tab.screen().text())
+    };
+    let wait = |desk: &mut Desk, what: &str| {
+        let last = Instant::now() + PATIENCE;
+        while !text(desk).contains(what) {
+            assert!(Instant::now() < last, "no {what:?} in {}", text(desk));
+            std::thread::sleep(Duration::from_millis(10));
+            desk.idle(1);
+        }
+    };
+    while text(&desk).trim().is_empty() {
+        std::thread::sleep(Duration::from_millis(10));
+        desk.idle(1);
+    }
+    let played = desk.start();
+    desk.wait_for_the_session();
+    let place = pos2(SIZE.0 as f32 * 0.7, SIZE.1 as f32 * 0.5);
+    desk.click(place);
+    desk.editor
+        .frame(vec![Event::Text("echo coal_and_shale".to_string())]);
+    desk.key(Key::Enter, Modifiers::NONE);
+    wait(&mut desk, "\ncoal_and_shale");
+    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.idle(2);
+    let apart = desk.editor.app().apart().unwrap();
+    assert!(!apart.is_ending(), "a key of the terminal ended the game");
+    let view = desk.editor.app().view().place().unwrap();
+    desk.click(view.left_top() + egui::vec2(8.0, 8.0));
+    desk.move_the_start(9, 9);
+    desk.key(Key::Z, Modifiers::COMMAND);
+    desk.says("Undone: Change the start. Playing");
+    assert!(desk.is_apart());
+    desk.key(Key::Escape, Modifiers::SHIFT);
+    desk.wait_for_the_end();
+    assert!(summary(&played).ticks > 0);
+}
+
 fn a_game_that_breaks_says_why_and_the_editor_lives() {
     let mut desk = Desk::new("apart-breaks", TICKS);
     desk.move_the_start(0, 9_500);
@@ -444,13 +496,14 @@ macro_rules! checks {
     ($($name:ident),+ $(,)?) => { [$((stringify!($name), $name as fn())),+] };
 }
 
-const CHECKS: [Check; 13] = checks![
+const CHECKS: [Check; 14] = checks![
     the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
     keys_pressed_in_the_view_give_the_same_hash_in_the_second_process,
     a_game_that_broke_in_the_view_breaks_again_when_replayed,
     a_game_that_broke_in_the_second_process_breaks_again_when_replayed,
     the_button_and_the_keys_play_apart_and_stop_ends_it,
     the_level_can_be_changed_meanwhile_and_only_one_game_runs,
+    a_game_apart_goes_on_while_the_terminal_and_the_editor_are_used,
     a_game_that_breaks_says_why_and_the_editor_lives,
     a_game_that_never_returns_from_a_tick_is_ended_by_force,
     closing_the_editor_ends_the_game_and_keeps_what_was_played,

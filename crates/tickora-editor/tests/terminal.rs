@@ -641,13 +641,13 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
     resized.resize(last);
     let fresh = open(last);
     let a_key_so_vim_reads_its_new_size = b"\x1b";
-    std::thread::sleep(Duration::from_millis(500));
-    for session in [&resized, &fresh] {
-        session.write(a_key_so_vim_reads_its_new_size.to_vec());
-    }
     let start = Instant::now();
     while seen(&resized) != seen(&fresh) && start.elapsed() < PATIENCE {
-        std::thread::sleep(A_LOOK);
+        std::thread::sleep(Duration::from_millis(500));
+        for session in [&resized, &fresh] {
+            session.write(a_key_so_vim_reads_its_new_size.to_vec());
+        }
+        std::thread::sleep(Duration::from_millis(500));
     }
     let (resized, fresh) = (seen(&resized), seen(&fresh));
     assert_eq!(resized.text(), fresh.text());
