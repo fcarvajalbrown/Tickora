@@ -9,6 +9,7 @@ use tickora_core::path::AssetPath;
 use crate::error::{LevelError, Warning};
 use crate::json::Json;
 use crate::kind::Kinds;
+use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::level::Level;
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project};
 use crate::read;
@@ -104,8 +105,11 @@ pub struct ProjectFolder {
     about_is_new: bool,
     saved: BTreeMap<AssetPath, Saved>,
     scripts: BTreeMap<AssetPath, SavedScript>,
+    kind_files: KindFiles,
     warnings: Vec<Warning>,
 }
+
+type KindFiles = BTreeMap<AssetPath, Vec<u8>>;
 
 enum Content<'a> {
     About(String),
@@ -313,6 +317,46 @@ fn files_in(
     Ok(files)
 }
 
+fn kinds_in(root: &Path, engine: Kinds) -> (Kinds, KindFiles, Vec<Warning>) {
+    let mut warnings = Vec::new();
+    let mut files = KindFiles::new();
+    let mut kinds = engine.clone();
+    let warning = |reason: String| Warning {
+        object: None,
+        reason,
+    };
+    let found = files_in(root, KIND_FOLDER, &[KIND_ENDING], &mut warnings);
+    let found = found.unwrap_or_else(|reason| {
+        warnings.push(warning(reason));
+        Vec::new()
+    });
+    for file in found {
+        let bytes = place(root, &file).and_then(|path| contents(&path, &file));
+        let bytes = match bytes {
+            Ok(bytes) => bytes.unwrap_or_default(),
+            Err(reason) => {
+                warnings.push(warning(reason));
+                continue;
+            }
+        };
+        let added = kind_file::read(&engine, &file, &bytes).and_then(|(kind, told)| {
+            kinds.add(kind)?;
+            Ok(told)
+        });
+        match added {
+            Ok(told) => warnings.extend(told),
+            Err(reason) => warnings.push(warning(format!("{file} is not read: {reason}"))),
+        }
+        files.insert(file, bytes);
+    }
+    (kinds, files, warnings)
+}
+
+pub fn project_kinds(root: &Path, engine: Kinds) -> (Kinds, Vec<Warning>) {
+    let (kinds, _, warnings) = kinds_in(root, engine);
+    (kinds, warnings)
+}
+
 pub fn level_names(root: &Path) -> Result<Vec<String>, String> {
     let files = files_in(root, LEVEL_FOLDER, &[LEVEL_ENDING], &mut Vec::new())?;
     Ok(files
@@ -371,11 +415,13 @@ impl ProjectFolder {
             about_is_new,
             saved: BTreeMap::new(),
             scripts: BTreeMap::new(),
+            kind_files: KindFiles::new(),
             warnings: Vec::new(),
         }
     }
 
     fn read_levels(&mut self, kinds: Kinds) -> Result<Project, String> {
+        let kinds = self.read_kinds(kinds);
         let endings = [LEVEL_ENDING, SCRIPT_ENDING];
         let files = files_in(&self.root, LEVEL_FOLDER, &endings, &mut self.warnings)?;
         let (mut scripts, files): (Vec<AssetPath>, Vec<AssetPath>) = files
@@ -426,6 +472,13 @@ impl ProjectFolder {
         project
             .with_scripts(texts)
             .map_err(|refusal| refusal.to_string())
+    }
+
+    fn read_kinds(&mut self, kinds: Kinds) -> Kinds {
+        let (kinds, files, warnings) = kinds_in(&self.root, kinds);
+        self.kind_files = files;
+        self.warnings.extend(warnings);
+        kinds
     }
 
     fn warn(&mut self, reason: String) {
@@ -605,9 +658,13 @@ impl ProjectFolder {
         let scripts = project
             .scripts()
             .map(|(file, text)| (file.clone(), text.to_string()));
-        for (file, text) in std::iter::once(about).chain(levels).chain(scripts) {
+        let texts = std::iter::once(about).chain(levels).chain(scripts);
+        let texts = texts.map(|(file, text)| (file, text.into_bytes()));
+        let kinds = self.kind_files.iter();
+        let kinds = kinds.map(|(file, bytes)| (file.clone(), bytes.clone()));
+        for (file, bytes) in texts.chain(kinds) {
             let path = place(root, &file)?;
-            write_whole(&path, text.as_bytes())
+            write_whole(&path, &bytes)
                 .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
         }
         Ok(())

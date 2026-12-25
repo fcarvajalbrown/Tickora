@@ -195,7 +195,7 @@ fn the_pixels_in_the_panel_are_the_renderers_own() {
     desk.check_pixels(1.0);
     let start = {
         let source = desk.editor.app().project().unwrap().source().unwrap();
-        start_camera(source.level)
+        start_camera(source.level, source.kinds)
     };
     assert_eq!(desk.editor.app().view().camera(), start);
     for scale in [1.25, 1.5, 1.75, 2.0] {

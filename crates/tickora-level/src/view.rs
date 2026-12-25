@@ -71,7 +71,7 @@ pub(crate) fn part(object: &Object, source: Source) -> Result<Part, String> {
         settings: object.settings(),
     };
     let unfit = "has settings that do not fit its kind";
-    match object.kind() {
+    match kind.base() {
         "mesh" => mesh(object, table, source.assets),
         "point_light" => objects::point_light(object, table)
             .map(Part::Point)
@@ -103,7 +103,8 @@ impl LevelView {
             .iter()
             .filter_map(|id| source.level.object(id))
             .filter_map(|object| {
-                Mark::new(&lens, object.id(), object.kind(), objects::place(object))
+                let kind = object.base_kind(source.kinds);
+                Mark::new(&lens, object, kind, objects::place(object))
             })
             .collect();
         let points = parts.points.into_iter().map(|(_, light)| light).collect();

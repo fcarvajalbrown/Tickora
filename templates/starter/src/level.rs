@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::{LazyLock, OnceLock};
+use std::sync::OnceLock;
 
 use tickora_app::Place;
 use tickora_assets::Folder;
@@ -14,8 +14,8 @@ use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::{
-    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value, Warning, level_file,
-    level_names,
+    Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value, Warning, kind_file,
+    level_file, level_names, project_kinds,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
@@ -27,7 +27,6 @@ use crate::tuning::{START_YAW, TILE_CM, WALKER};
 const FLOOR: &str = "meshes/floor.glb";
 const A_STEP_CM: i64 = 10;
 
-static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
 pub struct Checkpoint {
@@ -48,41 +47,42 @@ pub struct Plan {
     pub checkpoints: Vec<Checkpoint>,
     pub warnings: Vec<Warning>,
     level: Level,
+    kinds: Kinds,
     parts: OnceLock<Parts>,
 }
 
 impl Plan {
     pub fn read(bytes: &[u8]) -> Result<Plan, String> {
-        Plan::kept_in(bytes, None)
+        Plan::kept_in(bytes, Kinds::engine(), None)
     }
 
-    fn kept_in(bytes: &[u8], solids: Option<&Path>) -> Result<Plan, String> {
-        let level = Level::read(&KINDS, bytes).map_err(|error| error.to_string())?;
-        Plan::of(level, solids)
+    fn kept_in(bytes: &[u8], kinds: Kinds, solids: Option<&Path>) -> Result<Plan, String> {
+        let level = Level::read(&kinds, bytes).map_err(|error| error.to_string())?;
+        Plan::of(level, kinds, solids)
     }
 
-    pub fn of(level: Level, solids: Option<&Path>) -> Result<Plan, String> {
-        if !tickora_collision::has_solids(&level, &KINDS) {
-            return Plan::new(level, None);
+    pub fn of(level: Level, kinds: Kinds, solids: Option<&Path>) -> Result<Plan, String> {
+        if !tickora_collision::has_solids(&level, &kinds) {
+            return Plan::new(level, kinds, None);
         }
         let folder = Folder::open(assets::folder()).map_err(|error| error.to_string())?;
-        let opened = tickora_collision::open(solids, &level, &KINDS, &folder);
+        let opened = tickora_collision::open(solids, &level, &kinds, &folder);
         for note in &opened.notes {
             eprintln!("{}: {note}", level.name);
         }
-        Plan::new(level, Some(opened.level))
+        Plan::new(level, kinds, Some(opened.level))
     }
 
-    fn new(level: Level, solid: Option<CollisionLevel>) -> Result<Plan, String> {
+    fn new(level: Level, kinds: Kinds, solid: Option<CollisionLevel>) -> Result<Plan, String> {
         let start = only(&level, "start")?;
         let (grid, start, facing) = match (only(&level, "tiles")?, start) {
             (Some(tiles), None) => {
-                let grid = drawn_with_letters(tiles)?;
+                let grid = drawn_with_letters(tiles, &kinds)?;
                 let start = grid.centre(grid.marked(START)[0]);
                 (grid, start, START_YAW)
             }
             (None, Some(start)) => {
-                let floors = floors(&level);
+                let floors = floors(&level, &kinds);
                 let grid = if floors.is_empty() && solid.is_some() {
                     layout::nothing()?
                 } else {
@@ -113,19 +113,20 @@ impl Plan {
         };
         let lights = level
             .objects()
-            .filter(|object| matches!(object.kind(), "point_light" | "spot_light"));
+            .filter(|object| matches!(object.base_kind(&kinds), "point_light" | "spot_light"));
         Ok(Plan {
             lamps: lights.map(place).collect(),
             has_letters,
-            warnings: about_floors(&level, only(&level, "tiles")?, solids.is_some()),
+            warnings: about_floors(&level, &kinds, only(&level, "tiles")?, solids.is_some()),
             solids,
             saving: Saving::default(),
-            save_places: of_kind(&level, "save_place").map(place).collect(),
-            checkpoints: checkpoints(&level)?,
+            save_places: of_base(&level, &kinds, "save_place").map(place).collect(),
+            checkpoints: checkpoints(&level, &kinds)?,
             grid,
             start,
             facing,
             level,
+            kinds,
             parts: OnceLock::new(),
         })
     }
@@ -153,7 +154,7 @@ impl Plan {
     fn source(&self) -> Source<'_> {
         Source {
             level: &self.level,
-            kinds: &KINDS,
+            kinds: &self.kinds,
             assets: &ASSETS,
             hidden: &NOTHING_HIDDEN,
             added: &NOTHING_ADDED,
@@ -178,13 +179,23 @@ fn of_kind<'a>(level: &'a Level, kind: &'a str) -> impl Iterator<Item = &'a Obje
     level.objects().filter(move |object| object.kind() == kind)
 }
 
-fn checkpoints(level: &Level) -> Result<Vec<Checkpoint>, String> {
+fn of_base<'a>(
+    level: &'a Level,
+    kinds: &'a Kinds,
+    base: &'a str,
+) -> impl Iterator<Item = &'a Object> {
+    level
+        .objects()
+        .filter(move |object| object.base_kind(kinds) == base)
+}
+
+fn checkpoints(level: &Level, kinds: &Kinds) -> Result<Vec<Checkpoint>, String> {
     let read = |object: &Object| {
         let id = object.id();
         if object.turn != [Hundredths::ZERO; 3] {
             return Err(format!("{id}: a checkpoint cannot be turned in this game"));
         }
-        let Some(Value::Vector(size)) = object.get(&KINDS, "size") else {
+        let Some(Value::Vector(size)) = object.get(kinds, "size") else {
             return Err(format!("{id} has no size"));
         };
         Ok(Checkpoint {
@@ -193,7 +204,7 @@ fn checkpoints(level: &Level) -> Result<Vec<Checkpoint>, String> {
             half: size.map(|side| side.to_fx() / Fx::from_int(2)),
         })
     };
-    of_kind(level, "checkpoint").map(read).collect()
+    of_base(level, kinds, "checkpoint").map(read).collect()
 }
 
 fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, String> {
@@ -208,42 +219,47 @@ fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, Strin
     }
 }
 
-fn drawn_with_letters(tiles: &Object) -> Result<Grid, String> {
+fn drawn_with_letters(tiles: &Object, kinds: &Kinds) -> Result<Grid, String> {
     let id = tiles.id();
     if tiles.at != [Hundredths::ZERO; 3] || tiles.turn != [Hundredths::ZERO; 3] {
         return Err(format!("{id} should stay at 0, 0, 0 and not be turned"));
     }
-    if tiles.get(&KINDS, "tile") != Some(&Value::Whole(TILE_CM.into())) {
+    if tiles.get(kinds, "tile") != Some(&Value::Whole(TILE_CM.into())) {
         return Err(format!("{id}: this game's tiles are {TILE_CM} cm wide"));
     }
-    let Some(Value::Lines(rows)) = tiles.get(&KINDS, "rows") else {
+    let Some(Value::Lines(rows)) = tiles.get(kinds, "rows") else {
         return Err(format!("{id} has no rows"));
     };
     layout::parse(&rows.join("\n")).map_err(|error| format!("{id}: {error}"))
 }
 
-fn floor_meshes(level: &Level) -> impl Iterator<Item = &Object> {
+fn floor_meshes<'a>(level: &'a Level, kinds: &'a Kinds) -> impl Iterator<Item = &'a Object> {
     let floor = Value::Text(FLOOR.to_string());
     let objects = level.objects();
-    objects.filter(move |object| object.get(&KINDS, "mesh") == Some(&floor))
+    objects.filter(move |object| object.get(kinds, "mesh") == Some(&floor))
 }
 
 fn is_at_the_height_of_the_ground(floor: &Object) -> bool {
     floor.at[2].count().abs() <= A_STEP_CM * Hundredths::whole(1).count()
 }
 
-fn floors(level: &Level) -> Vec<[i64; 2]> {
-    floor_meshes(level)
+fn floors(level: &Level, kinds: &Kinds) -> Vec<[i64; 2]> {
+    floor_meshes(level, kinds)
         .filter(|floor| is_at_the_height_of_the_ground(floor))
         .map(|floor| [floor.at[0], floor.at[1]].map(|part| part.to_fx().floor_to_int()))
         .collect()
 }
 
-fn about_floors(level: &Level, letters: Option<&Object>, by_shape: bool) -> Vec<Warning> {
+fn about_floors(
+    level: &Level,
+    kinds: &Kinds,
+    letters: Option<&Object>,
+    by_shape: bool,
+) -> Vec<Warning> {
     let tile = i64::from(TILE_CM) * Hundredths::whole(1).count();
     let reason = |floor: &Object| {
         if by_shape {
-            let no_shape = !tickora_collision::is_solid(floor, &KINDS);
+            let no_shape = !tickora_collision::is_solid(floor, kinds);
             return no_shape.then(|| {
                 "is a floor nobody can walk on: its \"collision\" is \"none\"".to_string()
             });
@@ -270,7 +286,7 @@ fn about_floors(level: &Level, letters: Option<&Object>, by_shape: bool) -> Vec<
              and this floor opens the one with its middle at {x}, {y}"
         ))
     };
-    let warnings = floor_meshes(level).filter_map(|floor| {
+    let warnings = floor_meshes(level, kinds).filter_map(|floor| {
         Some(Warning {
             object: Some(floor.id().to_string()),
             reason: reason(floor)?,
@@ -349,9 +365,15 @@ fn solid_file(level: &str) -> String {
 
 pub fn saved_with(place: Place) -> Option<Vec<u8>> {
     let (file, mut bytes) = bytes(place).ok()?;
-    let level = Level::read(&KINDS, &bytes).ok()?;
-    if tickora_collision::has_solids(&level, &KINDS) {
+    let engine = Kinds::engine();
+    let (kinds, _) = project_kinds(&folder(place.project), engine.clone());
+    let level = Level::read(&kinds, &bytes).ok()?;
+    if tickora_collision::has_solids(&level, &kinds) {
         bytes.extend(read(place.project, &solid_file(&file)).unwrap_or_default());
+    }
+    let used: BTreeSet<&str> = level.objects().map(Object::kind).collect();
+    for kind in used.into_iter().filter(|kind| engine.get(kind).is_none()) {
+        bytes.extend(read(place.project, &kind_file(kind)).unwrap_or_default());
     }
     Some(bytes)
 }
@@ -359,7 +381,10 @@ pub fn saved_with(place: Place) -> Option<Vec<u8>> {
 pub fn open(place: Place) -> Result<Plan, String> {
     let (file, bytes) = bytes(place)?;
     let solids = folder(place.project).join(solid_file(&file));
-    let plan = Plan::kept_in(&bytes, Some(&solids)).map_err(|error| format!("{file}: {error}"))?;
+    let (kinds, told) = project_kinds(&folder(place.project), Kinds::engine());
+    let plan = Plan::kept_in(&bytes, kinds, Some(&solids));
+    let mut plan = plan.map_err(|error| format!("{file}: {error}"))?;
+    plan.warnings.extend(told);
     Ok(Plan {
         saving: saving(place.project)?,
         ..plan

@@ -21,7 +21,10 @@ const LEAST_FALL_CM: f64 = 0.005;
 const FLOOR_SLACK_CM: f64 = 0.001;
 
 fn area_size(object: &Object, source: Source) -> Option<Vec3> {
-    if !matches!(object.kind(), "area" | "checkpoint" | "exit" | "trigger") {
+    if !matches!(
+        object.base_kind(source.kinds),
+        "area" | "checkpoint" | "exit" | "trigger"
+    ) {
         return None;
     }
     match object.get(source.kinds, "size")? {

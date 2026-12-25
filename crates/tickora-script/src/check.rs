@@ -3,7 +3,8 @@ use std::fmt;
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Type, Value, a, listed, script_of,
+    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Type, Value, a, kind_file,
+    listed, script_of,
 };
 
 use crate::Language;
@@ -257,12 +258,19 @@ impl<'a> Check<'a> {
 
     fn check_lines(&mut self) {
         let level = self.level;
+        let kinds = self.kinds;
         let level_lines = level.on().iter().map(|line| (None, line));
         let lines = level.objects().flat_map(|object| {
-            let lines = object.on().iter();
+            let lines = object.lines(kinds);
             lines.map(move |line| (Some(object), line))
         });
         for (object, line) in level_lines.chain(lines) {
+            let kind = object.and_then(|object| kinds.get(object.kind()));
+            if let Some(kind) = kind.filter(|kind| kind.on().contains(line)) {
+                let id = object.map(Object::id);
+                self.check_line_of_a_kind(kind.name(), line.run(), id);
+                continue;
+            }
             let owner = object.map_or("the level".to_string(), full_name);
             match self.find(line.run()) {
                 Ok(at) => {
@@ -272,6 +280,22 @@ impl<'a> Check<'a> {
                 Err(Some(reason)) => self.tell_owner(Some(owner), reason),
                 Err(None) => {}
             }
+        }
+    }
+
+    fn check_line_of_a_kind(&mut self, kind: &str, run: &str, id: Option<&ObjectId>) {
+        let file = kind_file(kind);
+        match self.find(run) {
+            Ok(at) if Some(&self.functions[at].file) == self.own_script.as_ref() => {
+                let script = &self.functions[at].file;
+                let reason = format!(
+                    "runs {run:?}, which is in {script}; a function of a kind goes in {SCRIPT_FOLDER}"
+                );
+                self.tell(&file, None, reason);
+            }
+            Ok(at) => self.callers[at].extend(id.cloned().map(Caller::Object)),
+            Err(Some(reason)) => self.tell(&file, None, reason),
+            Err(None) => {}
         }
     }
 
@@ -422,7 +446,7 @@ impl<'a> Check<'a> {
     fn lacking_everywhere(&self, thing: &Thing, word: &str, is_action: bool) -> Option<String> {
         let all = || self.kinds.iter().chain([self.kinds.world()]);
         if *thing == Thing::Who {
-            let mut creatures = all().filter(|kind| kind.name() == "creature");
+            let mut creatures = all().filter(|kind| kind.base() == "creature");
             if creatures.any(|kind| has(kind, word, is_action)) {
                 return None;
             }
@@ -626,15 +650,22 @@ impl<'a> Check<'a> {
         let mut objects = self.level.objects();
         let is_working = |object: &Object| {
             let kind = self.kinds.get(object.kind());
-            kind.is_some_and(Kind::is_working) && !PLAYS_WITHOUT_AN_END.contains(&object.kind())
+            kind.is_some_and(Kind::is_working)
+                && !PLAYS_WITHOUT_AN_END.contains(&object.base_kind(self.kinds))
         };
-        let mut exits = self.level.objects().filter(|it| it.kind() == "exit");
-        if objects.any(is_working) && exits.next().is_none() && !self.may_do("win", &Caller::Level)
+        let (level, kinds) = (self.level, self.kinds);
+        let of_base = |base: &'static str| {
+            let objects = level.objects();
+            objects.filter(move |it| it.base_kind(kinds) == base)
+        };
+        if objects.any(is_working)
+            && of_base("exit").next().is_none()
+            && !self.may_do("win", &Caller::Level)
         {
             let reason = "This level cannot be won. Place an exit.".to_string();
             reasons.push((None, reason));
         }
-        for door in self.level.objects().filter(|it| it.kind() == "door") {
+        for door in of_base("door") {
             let is_locked = door.get(self.kinds, "locked") == Some(&Value::Flag(true));
             let has_a_key = door.get(self.kinds, "key") != Some(&Value::Text(String::new()));
             if is_locked && !has_a_key && !self.may_do("unlock", &Caller::Object(door.id().clone()))
@@ -649,7 +680,7 @@ impl<'a> Check<'a> {
     }
 }
 
-pub(crate) fn scripts_of<'a>(
+pub fn scripts_of<'a>(
     project: &'a Project,
     level: &AssetPath,
 ) -> impl Iterator<Item = (&'a str, &'a str)> {

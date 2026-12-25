@@ -183,7 +183,7 @@ pub fn call(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
     Some(match name {
         "tickora_open_project" => open(desk, args).map(plain),
         "tickora_list_objects" => objects(desk, args).map(plain),
-        "tickora_describe_kind" => describe(args).map(plain),
+        "tickora_describe_kind" => describe(desk, args).map(plain),
         "tickora_place_object" => place(desk, args).map(plain),
         "tickora_set_object" => set_object(desk, args).map(plain),
         "tickora_set_level" => set_level(desk, args).map(plain),
@@ -384,13 +384,8 @@ fn setting_json(setting: &Setting) -> Value {
     if let Some(default) = &setting.default {
         told["default"] = from_json(&default.to_json());
     }
-    match setting.unit {
-        Unit::None => {}
-        Unit::Centimetres => told["unit"] = json!("centimetres"),
-        Unit::CentimetresASecond => told["unit"] = json!("centimetres a second"),
-        Unit::Degrees => told["unit"] = json!("degrees"),
-        Unit::Seconds => told["unit"] = json!("seconds"),
-        Unit::Percent => told["unit"] = json!("percent"),
+    if setting.unit != Unit::None {
+        told["unit"] = json!(setting.unit.name());
     }
     match &setting.takes {
         Type::Choice(names) => told["choices"] = json!(names),
@@ -410,9 +405,10 @@ fn reading_json(reading: &Reading) -> Value {
     json!({ "name": reading.name, "answers": answers, "help": reading.help })
 }
 
-fn describe(args: &Args) -> Result<Value, String> {
+fn describe(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(args, &["kind"])?;
-    let kinds = Kinds::engine();
+    let open = desk.project().ok();
+    let kinds = open.map_or_else(Kinds::engine, |open| open.project.kinds().clone());
     let short = |kind: &Kind| json!({ "name": kind.name(), "help": kind.help() });
     let wanted: Option<String> = typed(args, "kind")?;
     let Some(wanted) = wanted else {
@@ -425,6 +421,13 @@ fn describe(args: &Args) -> Result<Value, String> {
         kind_named(&kinds, &wanted)?
     };
     let mut told = short(kind);
+    if kind.base() != kind.name() {
+        told["from"] = json!(kind.base());
+    }
+    if !kind.on().is_empty() {
+        let lines = kind.on().iter();
+        told["on"] = lines.map(|line| from_json(&line.to_json())).collect();
+    }
     told["settings"] = kind.settings().map(setting_json).collect();
     let words = |words: &[Word]| -> Value {
         let words = words.iter();
@@ -624,7 +627,7 @@ fn save(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 }
 
 fn viewpoint(source: Source, shot: &Shot) -> Result<PerspectiveCamera, String> {
-    if let Some(camera) = start_camera(source.level) {
+    if let Some(camera) = start_camera(source.level, source.kinds) {
         return Ok(camera);
     }
     let corner = PerspectiveCamera::new([0.0; 3], Rotator::new(-45.0, 45.0, 0.0), DEFAULT_FOV)?;

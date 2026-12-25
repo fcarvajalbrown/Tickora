@@ -166,6 +166,7 @@ pub(crate) fn add(
 ) -> Result<(Deed, ObjectId), String> {
     let level = project.level().ok_or("No level is open")?;
     let kinds = project.project().kinds();
+    let base = kinds.base_of(kind);
     let id = deeds::fresh_id(kind, level);
     let mut object = Object::new(id.clone(), kind, [Hundredths::ZERO; 3]);
     let mut set = |name: &str, value: Value| {
@@ -174,19 +175,19 @@ pub(crate) fn add(
             .map_err(|error| error.to_string())
     };
     if let Some(file) = file {
-        let setting = if kind == KIND { "mesh" } else { "file" };
+        let setting = if base == KIND { "mesh" } else { "file" };
         set(setting, Value::Text(file.as_str().to_string()))?;
         let name = file.file_name();
         object.name = name.split('.').next().unwrap_or(name).to_string();
-    } else if kind == "tiles" {
+    } else if base == "tiles" {
         set("rows", Value::Lines(vec![FIRST_TILES.to_string()]))?;
     }
-    if kind == "spot_light" {
+    if base == "spot_light" {
         object.turn[0] = Hundredths::whole(-90);
     }
     let mut objects = [object];
     let mut to = onto(&objects, project, surface, snap)?;
-    if kind.ends_with("_light") {
+    if base.ends_with("_light") {
         to = along(to, surface.normal, LIGHT_AWAY_CM);
     }
     for (part, wanted) in objects[0].at.iter_mut().zip(to) {

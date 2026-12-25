@@ -824,7 +824,7 @@ pub(crate) fn whole_pixels(place: Rect, scale: f32) -> Rect {
 
 fn first_camera(project: &OpenProject, (width, height): (u32, u32)) -> Option<PerspectiveCamera> {
     let source = project.source()?;
-    start_camera(source.level).or_else(|| {
+    start_camera(source.level, source.kinds).or_else(|| {
         Lens::from_outside(source, FROM_A_CORNER, DEFAULT_FOV, [width, height])
             .ok()
             .map(|lens| lens.camera)

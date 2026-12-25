@@ -33,6 +33,10 @@ impl<'a> Members<'a> {
             .ok_or_else(|| format!("has no {name:?}"))
     }
 
+    pub(crate) fn take(&mut self, name: &str) -> Option<&'a Json> {
+        self.0.remove(name)
+    }
+
     pub(crate) fn text(&mut self, name: &str) -> Result<&'a str, String> {
         match self.0.remove(name) {
             None => Ok(""),

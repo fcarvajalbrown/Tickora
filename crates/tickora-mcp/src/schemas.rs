@@ -560,12 +560,14 @@ fn kinds() -> Value {
         json!({
             "name": text(),
             "help": text(),
+            "from": text(),
+            "on": list(line()),
             "settings": list(setting),
             "events": list(word.clone()),
             "actions": list(word),
             "readings": list(reading),
         }),
-        &["settings", "events", "actions", "readings"],
+        &["from", "on", "settings", "events", "actions", "readings"],
     );
     object(json!({ "kinds": list(kind) }), &[])
 }

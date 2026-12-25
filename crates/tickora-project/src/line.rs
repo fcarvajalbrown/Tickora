@@ -44,6 +44,10 @@ impl Line {
         &self.run
     }
 
+    pub(crate) fn is_same(&self, other: &Line) -> bool {
+        (&self.when, &self.run) == (&other.when, &other.run)
+    }
+
     pub fn once(&self) -> bool {
         self.once
     }
@@ -140,10 +144,7 @@ pub(crate) fn check_new(
     new: &[Line],
 ) -> Result<(), String> {
     check(new)?;
-    let is_old = |line: &Line| {
-        let same = |it: &Line| (&it.when, &it.run) == (&line.when, &line.run);
-        old.iter().any(same)
-    };
+    let is_old = |line: &Line| old.iter().any(|it| it.is_same(line));
     for line in new.iter().filter(|line| !is_old(line)) {
         let kind = kind.ok_or_else(|| format!("the kind {name:?} is not known here"))?;
         if let Some(reason) = no_such_event(kind, name, line) {

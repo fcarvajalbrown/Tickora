@@ -175,15 +175,16 @@ impl EditorApp {
         };
         let mut chosen = None;
         let kinds = project.project().kinds().iter();
-        for kind in kinds.filter(|kind| !NOT_PLAYED_YET.contains(&kind.name())) {
+        for kind in kinds.filter(|kind| !NOT_PLAYED_YET.contains(&kind.base())) {
             let name = title(kind.name());
             let add = |file: Option<AssetPath>| Order::Add {
                 kind: kind.name().to_string(),
                 file,
             };
-            let ending = match kind.name() {
-                "mesh" => ".glb",
-                "prefab" => ".prefab.json",
+            let needs = |name: &str| kind.setting(name).is_some_and(|it| it.default.is_none());
+            let ending = match kind.base() {
+                "mesh" if needs("mesh") => ".glb",
+                "prefab" if needs("file") => ".prefab.json",
                 _ => {
                     if ui.button(name).on_hover_text(kind.help()).clicked() {
                         chosen = Some(add(None));

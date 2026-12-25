@@ -144,7 +144,7 @@ pub fn build_telling(
             part: title(object),
             reason,
         };
-        match object.kind() {
+        match object.base_kind(kinds) {
             "mesh" => {
                 match parts_of(object, kinds, source, &mut models, &uses, &mut slow) {
                     Ok(found) => parts.extend(found),

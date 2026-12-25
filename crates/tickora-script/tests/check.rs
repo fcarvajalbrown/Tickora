@@ -325,3 +325,52 @@ fn a_level_nobody_can_win_and_a_door_nobody_can_open_are_told() {
         {"id": "save_place-a2b3", "kind": "save_place", "at": [0, 0, 0]}]}"#;
     assert_eq!(checked(lamps, &[]).found, []);
 }
+
+#[test]
+fn a_kind_runs_functions_of_the_shared_scripts_only() {
+    let folder = std::env::temp_dir().join(format!("tickora-check-{}", std::process::id()));
+    let write = |file: &str, text: &str| {
+        let path = folder.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let objects = r#"{"id": "door-a", "kind": "iron_door", "name": "Gate", "at": [0, 0, 0]},
+        {"id": "exit-a", "kind": "exit", "at": [0, 0, 0]}"#;
+    write(
+        "tickora.json",
+        r#"{"format": "tickora-project 0", "name": "Mine"}"#,
+    );
+    write(
+        LEVEL,
+        &format!(r#"{{"format": "tickora-level 0", "objects": [{objects}]}}"#),
+    );
+    write(
+        "kinds/iron_door.kind.json",
+        r#"{"format": "tickora-kind 0", "name": "iron_door", "from": "door", "set": {"model": "a.glb"},
+            "on": [{"when": "opened", "run": "rattle"}, {"when": "shut", "run": "creak"}]}"#,
+    );
+    write(SCRIPT, "fn creak(me, who) {}");
+    let messages = |shared: &str| -> Vec<String> {
+        write(SHARED, shared);
+        let kinds = Kinds::engine();
+        let (_, project) = tickora_project::ProjectFolder::open(&folder, kinds).unwrap();
+        let found = check(&project, &path(LEVEL)).found;
+        found.iter().map(ToString::to_string).collect()
+    };
+    let creak = "kinds/iron_door.kind.json: runs \"creak\", which is in levels/cellar.rhai; a function of a kind goes in scripts/";
+    assert_eq!(
+        messages(""),
+        [
+            creak,
+            "kinds/iron_door.kind.json: runs \"rattle\", which is in no script"
+        ]
+    );
+    assert_eq!(messages("fn rattle(me, who) { me.shut(); }"), [creak]);
+    assert_eq!(
+        messages("fn rattle(me, who) { me.light(); }")[1..],
+        [
+            "scripts/doors.rhai line 1: \"rattle\" is run by \"Gate\", an iron_door, which cannot \"light\""
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&folder);
+}

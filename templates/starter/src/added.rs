@@ -11,7 +11,7 @@ use crate::look;
 const SEED: u64 = 1;
 
 pub fn to_the_level(source: Source) -> Added {
-    let plan = match Plan::of(source.level.clone(), None) {
+    let plan = match Plan::of(source.level.clone(), source.kinds.clone(), None) {
         Ok(plan) => plan,
         Err(reason) => {
             return Added {

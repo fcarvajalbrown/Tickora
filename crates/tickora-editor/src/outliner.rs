@@ -90,7 +90,7 @@ impl<'a> Branch<'a> {
             name: shown_name(object).to_string(),
             id: object.id().clone(),
             kind: title(object.kind()),
-            icon: icons::of_kind(object.kind()),
+            icon: icons::of_kind(object.base_kind(kinds)),
             known: kinds.get(object.kind()).is_some(),
         }));
     }

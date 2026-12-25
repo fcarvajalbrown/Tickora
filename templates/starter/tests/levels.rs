@@ -409,3 +409,54 @@ fn letters_with_nothing_solid_among_them_play_as_they_always_have() {
     runner.run(&log, tick + 300);
     assert_eq!(runner.state_hash(), HASH_ON_TILES);
 }
+
+#[test]
+fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
+    let root = std::env::temp_dir().join(format!("tickora-starter-kinds-{}", std::process::id()));
+    let write = |file: &str, text: &str| {
+        let path = root.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    let objects = [
+        floor_without_a_shape("mesh-a", [100, 100, 0]),
+        start("start-a", 100, 100),
+        r#"{"id": "door-a", "kind": "iron_door", "at": [900, 0, 0]}"#.to_string(),
+        r#"{"id": "checkpoint-a", "kind": "shrine", "at": [100, 100, 0]}"#.to_string(),
+    ];
+    let objects = objects.join(",");
+    write(
+        "tickora.json",
+        r#"{"format": "tickora-project 0", "name": "Mine"}"#,
+    );
+    write(
+        "levels/hall.level.json",
+        &format!(r#"{{"format": "tickora-level 0", "objects": [{objects}]}}"#),
+    );
+    write(
+        "kinds/iron_door.kind.json",
+        r#"{"format": "tickora-kind 0", "name": "iron_door", "from": "door", "set": {"model": "a.glb"}}"#,
+    );
+    let shrine = |size: u32| {
+        write(
+            "kinds/shrine.kind.json",
+            &format!(
+                r#"{{"format": "tickora-kind 0", "name": "shrine", "from": "checkpoint", "set": {{"size": [{size}, {size}, {size}]}}}}"#
+            ),
+        );
+    };
+    shrine(100);
+    let place = Place {
+        project: Some(&root),
+        start: None,
+    };
+    let there = Location::new(Fx::from_int(180), Fx::from_int(100), Fx::ZERO);
+    let small = open(place).unwrap();
+    let print = starter_game::level::saved_with(place);
+    assert_eq!(small.warnings, []);
+    assert!(!small.checkpoints[0].holds(there));
+    shrine(300);
+    assert!(open(place).unwrap().checkpoints[0].holds(there));
+    assert_ne!(starter_game::level::saved_with(place), print);
+    let _ = std::fs::remove_dir_all(&root);
+}

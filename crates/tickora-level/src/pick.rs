@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use tickora_project::ObjectId;
+use tickora_project::{Object, ObjectId};
 use tickora_render::camera::NEAR_PLANE;
 use tickora_render::math::Vec3;
 use tickora_render::{Mesh, MeshInstance};
@@ -19,6 +19,7 @@ type Corners = ([f32; 3], [f32; 3]);
 pub struct Mark {
     pub id: ObjectId,
     pub kind: String,
+    pub base: String,
     pub centre: [f64; 2],
     pub side: f64,
     pub depth: f64,
@@ -39,13 +40,14 @@ pub struct Surface {
 }
 
 impl Mark {
-    pub(crate) fn new(lens: &Lens, id: &ObjectId, kind: &str, place: Vec3) -> Option<Mark> {
+    pub(crate) fn new(lens: &Lens, object: &Object, base: &str, place: Vec3) -> Option<Mark> {
         let seen = lens.see(place)?;
         let side = (f64::from(lens.width) * MARK_SHARE_OF_WIDTH).max(LEAST_MARK_PIXELS);
         let on_picture = |at: f64, size: u32| at > -side / 2.0 && at < f64::from(size) + side / 2.0;
         (on_picture(seen.at[0], lens.width) && on_picture(seen.at[1], lens.height)).then(|| Mark {
-            id: id.clone(),
-            kind: kind.to_string(),
+            id: object.id().clone(),
+            kind: object.kind().to_string(),
+            base: base.to_string(),
             centre: seen.at,
             side,
             depth: seen.depth,
