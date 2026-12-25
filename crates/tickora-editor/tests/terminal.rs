@@ -29,6 +29,7 @@ use tickora_editor::terminal::shells::{Shell, Shells, local};
 use tickora_editor::tools::Tool;
 
 const PATIENCE: Duration = Duration::from_secs(60);
+const PATIENCE_WITH_VIM: Duration = Duration::from_secs(15);
 const A_LOOK: Duration = Duration::from_millis(15);
 const LEAST_CONTRAST: f64 = 4.5;
 const CTRL: Modifiers = Modifiers {
@@ -36,6 +37,19 @@ const CTRL: Modifiers = Modifiers {
     command: true,
     ..Modifiers::NONE
 };
+
+const SIZES: [(usize, usize); 10] = [
+    (120, 40),
+    (40, 10),
+    (100, 30),
+    (99, 31),
+    (60, 12),
+    (150, 45),
+    (30, 8),
+    (81, 24),
+    (110, 20),
+    (97, 23),
+];
 
 const VIM: &str =
     "vim -n -u NONE -N --cmd 'set shortmess+=F' +'set ruler laststatus=2 number' story.txt\r";
@@ -607,6 +621,41 @@ fn the_mouse_and_brackets_reach_a_program_that_asked_for_them() {
     });
 }
 
+fn look_alike(resized: &Session, fresh: &Session, patience: Duration) -> bool {
+    let a_key_so_vim_reads_its_new_size = b"\x1b";
+    let start = Instant::now();
+    while seen(resized) != seen(fresh) {
+        if start.elapsed() > patience {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        for session in [resized, fresh] {
+            session.write(a_key_so_vim_reads_its_new_size.to_vec());
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    true
+}
+
+fn only_vim_missed_the_last_size(session: &Session, folder: &Path, last: Size) {
+    let shown = seen(session);
+    assert_eq!((shown.columns, shown.lines), (last.columns, last.lines));
+    let answer = folder.join("sizes.txt");
+    let ask = "\x1b\x1b:call writefile([&lines.' '.&columns, \
+        trim(system('stty size </dev/tty'))], 'sizes.txt')\r";
+    session.write(ask.as_bytes().to_vec());
+    let sizes = || std::fs::read_to_string(&answer).unwrap_or_default();
+    until("vim's answer about its size", || {
+        sizes().lines().count() == 2 && sizes().ends_with('\n')
+    });
+    let sizes = sizes();
+    let (vim, console) = sizes.split_once('\n').unwrap();
+    let right = format!("{} {}", last.lines, last.columns);
+    assert_eq!(console.trim(), right, "the console has another size");
+    assert_ne!(vim, right, "vim knows its size and shows another picture");
+    eprintln!("msys never told vim about the last size: vim {vim}, console {right}");
+}
+
 #[test]
 fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
     let Some(shell) = shell("Git Bash").or_else(|| shell("bash")) else {
@@ -617,7 +666,8 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
         .map(|line| format!("{line} the lamp in the mine goes out and the cart rolls on\n"))
         .collect();
     std::fs::write(folder.file("story.txt"), lines).unwrap();
-    let last = Size::new(97, 23);
+    let (columns, lines) = SIZES[SIZES.len() - 1];
+    let last = Size::new(columns, lines);
     let open = |size: Size| {
         let session = Session::start(&shell, folder.path(), size, || {}).unwrap();
         session_shows(&session, "a prompt", |text| text.contains('$'));
@@ -628,35 +678,54 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
         session
     };
     let resized = open(Size::new(80, 24));
-    for (columns, lines) in [
-        (120, 40),
-        (40, 10),
-        (100, 30),
-        (99, 31),
-        (60, 12),
-        (150, 45),
-        (30, 8),
-        (81, 24),
-        (110, 20),
-    ] {
+    for (columns, lines) in SIZES {
         resized.resize(Size::new(columns, lines));
         std::thread::sleep(Duration::from_millis(40));
     }
-    resized.resize(last);
     let fresh = open(last);
-    let a_key_so_vim_reads_its_new_size = b"\x1b";
-    let start = Instant::now();
-    while seen(&resized) != seen(&fresh) && start.elapsed() < PATIENCE {
-        std::thread::sleep(Duration::from_millis(500));
-        for session in [&resized, &fresh] {
-            session.write(a_key_so_vim_reads_its_new_size.to_vec());
-        }
-        std::thread::sleep(Duration::from_millis(500));
+    let mut are_equal = look_alike(&resized, &fresh, PATIENCE_WITH_VIM);
+    if cfg!(windows) && !are_equal {
+        only_vim_missed_the_last_size(&resized, folder.path(), last);
+        resized.resize(Size::new(last.columns, last.lines + 1));
+        std::thread::sleep(Duration::from_secs(1));
+        resized.resize(last);
+        are_equal = look_alike(&resized, &fresh, PATIENCE);
     }
+    eprintln!("the pictures are equal: {are_equal}");
     let (resized, fresh) = (seen(&resized), seen(&fresh));
     assert_eq!(resized.text(), fresh.text());
     assert_eq!(resized.cells, fresh.cells);
     assert_eq!(resized.cursor, fresh.cursor);
+}
+
+#[cfg(windows)]
+#[test]
+fn a_windows_program_is_told_the_last_of_ten_sizes() {
+    let python = std::process::Command::new("python")
+        .arg("--version")
+        .output();
+    if !python.is_ok_and(|said| said.status.success()) {
+        eprintln!("skipped: python is not on this computer");
+        return;
+    }
+    let folder = Folder::new("terminal-events");
+    let script = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tools/terminal_resize/console_events.py")
+        .display()
+        .to_string();
+    let shell = Shell::new("events", "python", &[&script, "log.txt"]);
+    let session = Session::start(&shell, folder.path(), Size::new(80, 24), || {}).unwrap();
+    session_shows(&session, "the listener", |text| text.contains("ready"));
+    for (columns, lines) in SIZES {
+        std::thread::sleep(Duration::from_millis(40));
+        session.resize(Size::new(columns, lines));
+    }
+    let (columns, lines) = SIZES[SIZES.len() - 1];
+    let last = format!("signal {columns}x{lines} event {columns}x{lines}");
+    until("the event of the last size", || {
+        let log = std::fs::read_to_string(folder.file("log.txt")).unwrap_or_default();
+        log.lines().last() == Some(&last)
+    });
 }
 
 fn played(name: &str) -> Screen {
