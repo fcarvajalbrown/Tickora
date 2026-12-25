@@ -116,7 +116,7 @@ pub fn step(
         .get_mut::<Monster>(entity)
         .expect("the monster entity has its component");
     let mut stalker = Stalker::from(*monster);
-    let report = stalker.step(&TUNING, grid, from, senses, rng);
+    let report = stalker.step(&TUNING, &**grid, from, senses, rng);
     *monster = stalker.into();
     *world
         .get_mut::<Location>(entity)
@@ -125,5 +125,5 @@ pub fn step(
 }
 
 pub fn sees(grid: &Grid, monster: &Monster, from: Location, quarry: Quarry) -> bool {
-    stalker::sees(grid, &TUNING, monster.facing, from, quarry.sensed())
+    stalker::sees(&**grid, &TUNING, monster.facing, from, quarry.sensed())
 }
