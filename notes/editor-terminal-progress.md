@@ -14,13 +14,21 @@ Everything in `crates/tickora-editor/src/terminal/`; what it does for a user is 
 
 - After a resize, Git Bash's vim sometimes keeps the old size until the next key: 12 of 40 single resizes, and 9 of 22 on Windows' own console, so neither our code nor the built-in console causes it. The console has the right size. The live test in `tests/terminal.rs` therefore sends Escape after its resizes.
 
-## Joined with the 3D view's branch
+## The joined editor
 
-`origin/overnight/editor-view` is merged in. Tests cover: keys of the terminal and the editor do not mix, right click has the terminal's own menu, a closed panel comes back from the Window menu, and an empty one offers a start. The tests of the 3D view, content browser, look and selection use `tests/shared/roomy.rs`, a layout with a wide 3D view, because the usual one leaves too little room in their small windows.
+`overnight/editor-view`, `overnight/editor` and `overnight/merge` are merged in here. The parts work together as follows; the choices are open in `notes/overnight-decisions.md` under "The editor joined with its terminal".
+
+- `tests/together.rs` and `a_game_apart_goes_on_while_the_terminal_and_the_editor_are_used` in `tests/apart.rs` hold the behaviour across the parts. Fifteen faults put in on purpose, each failed at least one of them.
+- A question holds the game in the view: `Play::step` gets no time and the game loses the focus, so a click lets it go on.
+- `Terminals::end_with_the_project` ends the shells when another project opens. A program that runs is asked about first.
+- `OpenProject` keeps what is hidden for each level.
+- `--terminal`, `--line` and `--menu` go with `--picture`; `docs/design/editor-joined-*.png` were made with them.
+- Two tests have other names than before: `every_panel_is_found_by_name_in_its_ue4_place` is `every_panel_is_found_by_name_in_its_place`, and `a_level_is_named_by_its_file` is `a_level_is_named_by_its_file_with_its_subfolder` in `crates/tickora-project/tests/folder.rs`.
+- The live vim test sends Escape again every second: on a busy PC one was not always enough.
 
 ## Not built
 
-Find in the terminal, links that open, a warning before pasting several lines, the kitty keyboard protocol. The Linux part has not been compiled or run.
+Find in the terminal, links that open, a warning before pasting several lines, the kitty keyboard protocol.
 
 ## Checks on the joined branch
 

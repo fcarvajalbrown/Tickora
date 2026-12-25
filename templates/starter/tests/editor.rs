@@ -276,7 +276,7 @@ fn drop_a_floor(editor: &mut Screenless, at: [f64; 3]) {
 #[test]
 fn a_floor_dragged_beside_the_room_is_walked_on() {
     let mut editor = editor("empty_room");
-    editor.resize((1920, 1080));
+    editor.resize((2560, 1440));
     let above = Rotator::new(-90.0, 0.0, 0.0);
     let camera = PerspectiveCamera::new([900.0, 500.0, 1200.0], above, DEFAULT_FOV).unwrap();
     editor.app_mut().view_mut().stand_at(camera);
