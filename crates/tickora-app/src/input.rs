@@ -1,3 +1,4 @@
+use winit::event::MouseScrollDelta;
 use winit::keyboard::KeyCode;
 
 pub const HUNDREDTHS_PER_COUNT: f64 = 5.0;
@@ -22,6 +23,10 @@ impl<K> Default for Held<K> {
 impl<K: Copy + PartialEq> Held<K> {
     pub fn is_down(&self, key: K) -> bool {
         self.0.contains(&key)
+    }
+
+    pub fn last(&self) -> Option<K> {
+        self.0.last().copied()
     }
 
     pub fn press(&mut self, key: K) {
@@ -98,9 +103,68 @@ impl MouseLook {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct WheelSteps {
+    pixels_per_step: f64,
+    right: f64,
+    up: f64,
+}
+
+impl WheelSteps {
+    pub fn new(pixels_per_step: f64) -> Self {
+        WheelSteps {
+            pixels_per_step,
+            right: 0.0,
+            up: 0.0,
+        }
+    }
+
+    pub fn turned(&mut self, turn: MouseScrollDelta) {
+        let (right, up) = match turn {
+            MouseScrollDelta::LineDelta(right, up) => (f64::from(right), f64::from(up)),
+            MouseScrollDelta::PixelDelta(by) => {
+                (by.x / self.pixels_per_step, by.y / self.pixels_per_step)
+            }
+        };
+        self.right += right;
+        self.up += up;
+    }
+
+    pub fn take(&mut self) -> Option<(i32, i32)> {
+        let (right, up) = (self.right.trunc() as i32, self.up.trunc() as i32);
+        self.right -= f64::from(right);
+        self.up -= f64::from(up);
+        ((right, up) != (0, 0)).then_some((right, up))
+    }
+
+    pub fn clear(&mut self) {
+        self.right = 0.0;
+        self.up = 0.0;
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use winit::dpi::PhysicalPosition;
+
     use super::*;
+
+    #[test]
+    fn a_fine_wheel_adds_up_to_whole_steps_and_keeps_the_rest() {
+        let mut wheel = WheelSteps::new(20.0);
+        wheel.turned(MouseScrollDelta::LineDelta(0.0, 0.75));
+        assert_eq!(wheel.take(), None);
+        wheel.turned(MouseScrollDelta::LineDelta(-2.0, 0.75));
+        assert_eq!(wheel.take(), Some((-2, 1)));
+        wheel.turned(MouseScrollDelta::PixelDelta(PhysicalPosition::new(
+            0.0, 10.0,
+        )));
+        assert_eq!(wheel.take(), Some((0, 1)));
+        wheel.turned(MouseScrollDelta::LineDelta(0.0, 0.5));
+        wheel.clear();
+        wheel.turned(MouseScrollDelta::LineDelta(0.0, 0.5));
+        assert_eq!(wheel.take(), None);
+    }
 
     #[test]
     fn held_keys_make_an_axis_and_pressing_twice_needs_one_release() {

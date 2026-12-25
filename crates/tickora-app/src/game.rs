@@ -3,6 +3,7 @@ use std::time::Duration;
 use tickora_core::input::InputCodec;
 use tickora_core::sim::Sim;
 use tickora_render::{Display, PixelRect, Scene3, ViewMode};
+use winit::event::{MouseButton, MouseScrollDelta};
 use winit::keyboard::KeyCode;
 
 use crate::options::Options;
@@ -29,6 +30,12 @@ impl KeyInput {
     pub fn is_fresh(&self) -> bool {
         !self.repeat && !self.synthetic
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ButtonInput {
+    pub button: MouseButton,
+    pub pressed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -117,6 +124,16 @@ pub trait Game: Sized {
         }
         Action::TakeMouse
     }
+
+    fn button(&mut self, input: ButtonInput) -> Action {
+        if input.pressed && input.button == MouseButton::Left {
+            self.click()
+        } else {
+            Action::Stay
+        }
+    }
+
+    fn wheel(&mut self, _turn: MouseScrollDelta) {}
 
     fn focus(&mut self, focused: bool) -> bool {
         self.stage_mut().focus(focused)

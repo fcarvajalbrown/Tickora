@@ -6,8 +6,10 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_render::{PerspectiveCamera, Rotator, Scene3};
+use winit::event::MouseScrollDelta;
 
-use crate::game::{Action, Game, KeyInput, Picture};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture};
+use crate::input::WheelSteps;
 use crate::options::Options;
 use crate::stage::Stage;
 
@@ -53,6 +55,8 @@ pub struct Toy {
     pub stage: Stage<Steps>,
     pub turned: f64,
     pub pauses_itself: bool,
+    pub buttons: Vec<ButtonInput>,
+    pub wheel: WheelSteps,
 }
 
 impl Game for Toy {
@@ -93,6 +97,8 @@ impl Game for Toy {
             stage,
             turned: 0.0,
             pauses_itself: false,
+            buttons: Vec::new(),
+            wheel: WheelSteps::new(20.0),
         }
     }
 
@@ -106,6 +112,19 @@ impl Game for Toy {
 
     fn key(&mut self, input: KeyInput) -> Action {
         self.stage.escape(input).unwrap_or(Action::Quit)
+    }
+
+    fn button(&mut self, input: ButtonInput) -> Action {
+        self.buttons.push(input);
+        if input.pressed {
+            self.click()
+        } else {
+            Action::Stay
+        }
+    }
+
+    fn wheel(&mut self, turn: MouseScrollDelta) {
+        self.wheel.turned(turn);
     }
 
     fn mouse(&mut self, dx: f64, _: f64) {

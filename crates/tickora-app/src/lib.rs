@@ -24,11 +24,12 @@ pub mod store;
 mod toy;
 mod window;
 
-pub use game::{Action, Game, KeyInput, Picture, Preferences, advance};
+pub use game::{Action, ButtonInput, Game, KeyInput, Picture, Preferences, advance};
 pub use options::Options;
 pub use run::{run, run_from};
 pub use running::Running;
 pub use saves::Saves;
 pub use sound::Sound;
 pub use stage::Stage;
+pub use winit::event::{MouseButton, MouseScrollDelta};
 pub use winit::keyboard::KeyCode;

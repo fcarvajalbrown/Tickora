@@ -1,7 +1,10 @@
 use std::time::{Duration, Instant};
 
+use winit::event::{MouseButton, MouseScrollDelta};
+
 use crate::device::Audio;
-use crate::game::{Action, Game, KeyInput, Picture, advance};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, advance};
+use crate::input::Held;
 use crate::options::Options;
 use crate::sound::Mute;
 use crate::starts;
@@ -13,6 +16,7 @@ pub struct Running<G: Game> {
     muted: bool,
     measuring: bool,
     mouse_held: bool,
+    buttons: Held<MouseButton>,
 }
 
 impl<G: Game> Running<G> {
@@ -27,6 +31,7 @@ impl<G: Game> Running<G> {
             muted: options.mute,
             measuring: options.measure.is_some(),
             mouse_held: false,
+            buttons: Held::default(),
             game,
         })
     }
@@ -56,6 +61,21 @@ impl<G: Game> Running<G> {
         self.settle(action)
     }
 
+    pub fn button(&mut self, input: ButtonInput) -> Action {
+        if !input.pressed && !self.buttons.is_down(input.button) {
+            return Action::Stay;
+        }
+        self.buttons.set(input.button, input.pressed);
+        let action = self.game.button(input);
+        self.settle(action)
+    }
+
+    pub fn wheel(&mut self, turn: MouseScrollDelta) {
+        if self.game.stage().focused() {
+            self.game.wheel(turn);
+        }
+    }
+
     pub fn pointer(&mut self, x: f64, y: f64) {
         self.game.pointer(x, y);
     }
@@ -69,6 +89,7 @@ impl<G: Game> Running<G> {
     pub fn focus(&mut self, focused: bool) -> Action {
         if !focused {
             self.hold_mouse(false);
+            self.let_buttons_go();
         }
         let first = self.game.focus(focused);
         self.settle(match (focused, first) {
@@ -76,6 +97,16 @@ impl<G: Game> Running<G> {
             (true, true) => Action::TakeMouse,
             (true, false) => Action::Stay,
         })
+    }
+
+    fn let_buttons_go(&mut self) {
+        while let Some(button) = self.buttons.last() {
+            self.buttons.release(button);
+            self.game.button(ButtonInput {
+                button,
+                pressed: false,
+            });
+        }
     }
 
     pub fn hold_mouse(&mut self, held: bool) {

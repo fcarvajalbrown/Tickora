@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 use tickora_render::{AdapterChoice, Presented, Renderer, WindowSurface};
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
-use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, MouseButton, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, ElementState, KeyEvent, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
-use crate::game::{Action, Game, KeyInput};
+use crate::game::{Action, ButtonInput, Game, KeyInput};
 use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
@@ -311,6 +311,20 @@ impl<G: Game> App<G> {
     }
 }
 
+fn heard_from_the_mouse<G: Game>(running: &mut Running<G>, event: &WindowEvent) -> Option<Action> {
+    match *event {
+        WindowEvent::MouseInput { state, button, .. } => Some(running.button(ButtonInput {
+            button,
+            pressed: state == ElementState::Pressed,
+        })),
+        WindowEvent::MouseWheel { delta, .. } => {
+            running.wheel(delta);
+            None
+        }
+        _ => None,
+    }
+}
+
 impl<G: Game> ApplicationHandler for App<G> {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.graphics.is_some() {
@@ -354,16 +368,12 @@ impl<G: Game> ApplicationHandler for App<G> {
                 ..
             } => self.keyboard(event_loop, event, is_synthetic),
             WindowEvent::CursorMoved { position, .. } => self.pointer(position.x, position.y),
-            WindowEvent::MouseInput {
-                state: ElementState::Pressed,
-                button: MouseButton::Left,
-                ..
-            } => {
-                let action = self.running.click();
-                self.act(event_loop, action);
-            }
             WindowEvent::RedrawRequested => self.frame(event_loop),
-            _ => {}
+            other => {
+                if let Some(action) = heard_from_the_mouse(&mut self.running, &other) {
+                    self.act(event_loop, action);
+                }
+            }
         }
     }
 
@@ -400,5 +410,56 @@ impl<G: Game> ApplicationHandler for App<G> {
             event_loop.set_control_flow(ControlFlow::Poll);
             graphics.window.request_redraw();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use winit::event::{MouseButton, MouseScrollDelta, TouchPhase};
+
+    use super::*;
+    use crate::toy::Toy;
+
+    fn turn(delta: MouseScrollDelta) -> WindowEvent {
+        WindowEvent::MouseWheel {
+            device_id: DeviceId::dummy(),
+            delta,
+            phase: TouchPhase::Moved,
+        }
+    }
+
+    #[test]
+    fn the_window_hands_on_every_button_both_ways_and_the_wheel() {
+        let mut running = Running::<Toy>::start(1, &Options::default()).unwrap();
+        running.focus(true);
+        let mut sent = Vec::new();
+        for button in [
+            MouseButton::Left,
+            MouseButton::Right,
+            MouseButton::Middle,
+            MouseButton::Back,
+            MouseButton::Forward,
+            MouseButton::Other(9),
+        ] {
+            for state in [ElementState::Pressed, ElementState::Released] {
+                let event = WindowEvent::MouseInput {
+                    device_id: DeviceId::dummy(),
+                    state,
+                    button,
+                };
+                assert!(heard_from_the_mouse(&mut running, &event).is_some());
+                sent.push(ButtonInput {
+                    button,
+                    pressed: state == ElementState::Pressed,
+                });
+            }
+        }
+        assert_eq!(running.game().buttons, sent);
+        let event = turn(MouseScrollDelta::LineDelta(1.0, -2.0));
+        assert_eq!(heard_from_the_mouse(&mut running, &event), None);
+        assert_eq!(running.game_mut().wheel.take(), Some((1, -2)));
+        running.focus(false);
+        heard_from_the_mouse(&mut running, &event);
+        assert_eq!(running.game_mut().wheel.take(), None);
     }
 }

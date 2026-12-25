@@ -193,7 +193,7 @@ fn main() -> ExitCode {
 
 Required: `Sim`, `NAME`, `TITLE`, `sim`, `new`, `stage`, `stage_mut`, `key`, `tick` and `draw`. `sim(seed)` must depend on the seed alone, because a replay starts from it. `tick` steps the stage once and returns `true` when the run started again, which also starts the sound afresh.
 
-The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer` and `click`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
+The rest has defaults: `starts`, `sim_at` and `level` for named levels, `mouse`, `pointer`, `click`, `button` and `wheel`, `focus`, `running` and `wants_mouse` for a game with its own menus, `preferences` (fullscreen, vsync, frame limit, volume), `sound`, `preload`, `elapsed`, `replay_lines`, `HELP`, `HAS_MENU` and `SESSIONS`.
 
 Only commands given to `Stage::step` reach the simulation. They go into the saved session, so anything else a game changes there is lost on replay.
 
@@ -206,7 +206,7 @@ A game with more than one place to begin gives their names in `starts`. `sim_at(
 `Running<G>` is the game that `run` puts in a window: its loop, sound, mouse, pause and saved session. A program with its own window, such as the editor, can hold one instead.
 
 - `Running::start(seed, &options)` makes it. It is silent until `open_sound`.
-- `key`, `click`, `focus` and `frame(elapsed)` answer with an `Action`. On `TakeMouse` take the pointer and call `hold_mouse(true)`; on `ReleaseMouse` give it back. `mouse` turns the game only while the pointer is held.
+- `key`, `click`, `button`, `focus` and `frame(elapsed)` answer with an `Action`. On `TakeMouse` take the pointer and call `hold_mouse(true)`; on `ReleaseMouse` give it back. `mouse` turns the game only while the pointer is held. Send `button` for every mouse button, down and up, or `click` for the left one alone, not both. `wheel` is heard while the game has the focus.
 - Nothing moves until `focus(true)`.
 - `draw(width, height)` gives the picture. `everything` gives the first one, with all the game will need, to load before the game begins.
 - `game_mut().stage_mut().record_to(path)` saves the session, every 10 seconds and when the game is dropped.

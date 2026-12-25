@@ -6,12 +6,12 @@
 
 | Module | What it gives |
 | --- | --- |
-| `game` | The `Game` trait, `Picture`, `KeyInput`, `Action`, `Preferences` and `advance`, which runs the ticks a frame owes |
+| `game` | The `Game` trait, `Picture`, `KeyInput`, `ButtonInput`, `Action`, `Preferences` and `advance`, which runs the ticks a frame owes |
 | `stage` | `Stage<S>`: the running simulation, its input log, the pacer, focus, pause and mouse state, frame times and the saved session. Every game holds one |
 | `running` | `Running<G>`: a game that runs without owning a window. The window of `run` and the Play of the editor both hold one and supply time, keys, focus and mouse |
 | private `starts` | Building a game at a named start, and the errors in words |
 | `pacing` | `Pacer` (fixed 60 Hz ticks, at most 5 a frame) and `Limiter` (frame limit) |
-| `input` | `bound` (key tables), `Held` (which keys are down) and `MouseLook` (mouse counts to whole hundredths of a degree, the rest carried over) |
+| `input` | `bound` (key tables), `Held` (which keys are down) and `MouseLook` (mouse counts to whole hundredths of a degree, the rest carried over) and `WheelSteps` (wheel turns to whole steps, the rest carried over) |
 | `session` | `.tkil` files with their `.txt` hashes: save, load, replay |
 | `store` | `key=value` settings files: the `Stored` trait, load, save and value readers |
 | `options` | The common command line and its help |
@@ -39,6 +39,14 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 `examples/one_room` is a whole game on it: one room, walk and look, a footstep, a saved session. Its tests run it with no window.
 
 `examples/look_around.rs` is the smallest one and the first code in the README. `tests/readme.rs` checks that the two are the same text and that turning the mouse changes the picture.
+
+## The mouse
+
+- `button` hears every mouse button go down and up. Its default calls `click` when the left one goes down, so a game that only has `click` works as before.
+- `wheel` hears every turn of the wheel while the game has the focus, in lines or pixels as the system gives it. `WheelSteps` makes whole steps of them.
+- `mouse` and `pointer` hear movement, as before.
+- When the game loses the focus, `Running` first sends a release for every button still down, so nothing stays held. A release whose press the game never heard is dropped.
+- A game turns what it hears into its own commands in `tick`. Only commands are recorded, so the format of recordings is the same and old ones still replay. `tests/mouse.rs` holds, drags and lets go of a door, saves the session and replays it to the same hashes.
 
 ## What stays in coal-mine
 
