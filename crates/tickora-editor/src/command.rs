@@ -10,6 +10,7 @@ use crate::look::ThemeFile;
 use crate::open::OpenProject;
 use crate::picture::{Wanted, picture};
 use crate::settings::SettingsFile;
+use crate::terminal::shells::{Shell, local};
 use crate::tools::{Tool, Tools};
 use tickora_project::ObjectId;
 use tickora_render::camera::DEFAULT_FOV;
@@ -27,6 +28,9 @@ The editor of a game opens that game when PROJECT is left out.
   --select ID      the object that is selected in that picture, or world
   --folder PATH    the folder the Content Browser shows in that picture
   --tool NAME      the handles in that picture: move, turn or size
+  --terminal NAME  the shell in the terminal of that picture, by its name in the editor
+  --line TEXT      a line that shell runs before that picture, once for each line
+  --menu           the menu of a right click on the selected object in that picture
   --play TICKS     play the level that many ticks, 60 a second, before that picture
   --unlit, --lit   draw the level in that picture without its lights or with them
   --size WxH       size of that picture, 1920x1080 when left out
@@ -56,6 +60,9 @@ struct Options {
     play: Option<u64>,
     size: Option<(u32, u32)>,
     scale: Option<f32>,
+    shell: Option<Shell>,
+    lines: Vec<String>,
+    menu: bool,
 }
 
 pub fn start(game: Option<LinkedGame>) -> ExitCode {
@@ -107,6 +114,9 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
             "--folder" => options.folder = Some(value()?),
             "--tool" => options.tool = Some(read_tool(&value()?)?),
             "--play" => options.play = Some(read_ticks(&value()?)?),
+            "--terminal" => options.shell = Some(read_shell(&value()?)?),
+            "--line" => options.lines.push(value()?),
+            "--menu" => options.menu = true,
             "--unlit" => options.unlit = Some(true),
             "--lit" => options.unlit = Some(false),
             "--scale" => options.scale = Some(read_scale(&value()?)?),
@@ -124,11 +134,21 @@ fn read_options(words: Vec<String>) -> Result<Options, String> {
         || options.folder.is_some()
         || options.tool.is_some()
         || options.play.is_some()
+        || options.shell.is_some()
+        || !options.lines.is_empty()
+        || options.menu
         || options.unlit.is_some();
     if of_a_picture && options.picture.is_none() {
-        let words =
-            "--size, --scale, --from, --select, --folder, --tool, --play, --unlit and --lit";
+        let words = "--size, --scale, --from, --select, --folder, --tool, --terminal, --line, \
+                     --menu, --play, --unlit and --lit";
         return Err(format!("{words} go with --picture"));
+    }
+    if options.shell.is_none() && !options.lines.is_empty() {
+        return Err("--line needs --terminal".to_string());
+    }
+    let on_an_object = matches!(options.select, Some(Target::Object(_)));
+    if options.menu && (!on_an_object || options.play.is_some()) {
+        return Err("--menu needs --select with an object, and no --play".to_string());
     }
     Ok(options)
 }
@@ -153,6 +173,18 @@ fn read_tool(text: &str) -> Result<Tool, String> {
         .into_iter()
         .find(|tool| tool.name().eq_ignore_ascii_case(text))
         .ok_or(format!("{text:?} is not move, turn or size"))
+}
+
+fn read_shell(text: &str) -> Result<Shell, String> {
+    let mut shells = local();
+    let names: Vec<String> = shells.iter().map(|shell| shell.name.clone()).collect();
+    match names
+        .iter()
+        .position(|name| name.eq_ignore_ascii_case(text))
+    {
+        Some(at) => Ok(shells.swap_remove(at)),
+        None => Err(format!("{text:?} is not one of {}", names.join(", "))),
+    }
 }
 
 fn check_target(target: &Target, project: Option<&OpenProject>) -> Result<(), String> {
@@ -248,6 +280,9 @@ fn open(options: Options, game: Option<LinkedGame>) -> Result<(), String> {
             folder: options.folder,
             tools,
             unlit: options.unlit,
+            shell: options.shell,
+            lines: options.lines,
+            menu: options.menu,
             size: options.size.unwrap_or(PICTURE_SIZE),
             scale: options.scale.unwrap_or(1.0),
         },

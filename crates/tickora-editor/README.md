@@ -4,7 +4,7 @@ The Tickora editor's window: menus, a toolbar and five panels that can be moved,
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out. Then it shows the last projects, and buttons to make or open one.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
-- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` and `--lit` draw the level without its lights or with them and `--folder assets/meshes` opens that folder in the Content Browser.
+- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` and `--lit` draw the level without its lights or with them and `--folder assets/meshes` opens that folder in the Content Browser, `--terminal "Command Prompt" --line "cargo test"` shows that shell after that line, and `--menu` opens the menu of the selected object.
 
 The mouse in the 3D view works as in Unreal:
 

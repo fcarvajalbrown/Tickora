@@ -1,10 +1,11 @@
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use egui::epaint::ClippedShape;
 use egui::mutex::RwLock;
 use egui::{
-    Color32, Context, Event, FontId, OutputCommand, Pos2, RawInput, Rect, Shape, Vec2,
-    ViewportEvent, ViewportId, ViewportOutput,
+    Color32, Context, Event, FontId, Modifiers, OutputCommand, PointerButton, Pos2, RawInput, Rect,
+    Shape, Vec2, ViewportEvent, ViewportId, ViewportOutput,
 };
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
@@ -18,9 +19,14 @@ use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
 use crate::open::OpenProject;
 use crate::settings::SettingsFile;
+use crate::terminal::Terminals;
+use crate::terminal::shells::{Shell, Shells};
 use crate::tools::Tools;
 
 const FRAMES: u32 = 8;
+const LONGEST_WAIT_FOR_A_SHELL: Duration = Duration::from_secs(30);
+const QUIET_SHELL: Duration = Duration::from_millis(700);
+const BETWEEN_LOOKS: Duration = Duration::from_millis(20);
 const PICTURE_SEED: u64 = 1;
 pub const FRAME_SECONDS: f64 = 0.1;
 const BYTES_A_PIXEL: u32 = 4;
@@ -51,6 +57,9 @@ pub struct Wanted {
     pub folder: Option<String>,
     pub tools: Tools,
     pub unlit: Option<bool>,
+    pub shell: Option<Shell>,
+    pub lines: Vec<String>,
+    pub menu: bool,
     pub size: (u32, u32),
     pub scale: f32,
 }
@@ -82,8 +91,15 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
             screenless.app_mut().tools_mut().unlit = unlit;
         }
     }
+    if let Some(shell) = wanted.shell {
+        screenless = screenless.with_system_fonts();
+        screenless.use_a_terminal(shell, &wanted.lines)?;
+    }
     if let Some(ticks) = wanted.play {
         screenless.play(ticks)?;
+    }
+    if wanted.menu {
+        screenless.right_click_the_selected()?;
     }
     screenless.picture()
 }
@@ -167,6 +183,67 @@ impl Screenless {
     pub fn with_game(mut self, game: Option<LinkedGame>) -> Screenless {
         self.app = self.app.with_game(game);
         self
+    }
+
+    fn use_a_terminal(&mut self, shell: Shell, lines: &[String]) -> Result<(), String> {
+        let name = shell.name.clone();
+        self.app
+            .use_terminals(Terminals::with_shells(Shells::of(vec![shell])));
+        self.wait_for_the_shell(&name)?;
+        for line in lines {
+            let current = self.app.terminals().current();
+            let session = current.and_then(|tab| tab.session());
+            let session = session.ok_or(format!("{name} did not start"))?;
+            session.write(format!("{line}\r").into_bytes());
+            self.wait_for_the_shell(&name)?;
+        }
+        Ok(())
+    }
+
+    fn wait_for_the_shell(&mut self, name: &str) -> Result<(), String> {
+        let text = |app: &EditorApp| {
+            let current = app.terminals().current();
+            current.map_or_else(String::new, |tab| tab.screen().text())
+        };
+        let start = Instant::now();
+        let (mut before, mut quiet_since) = (text(&self.app), start);
+        while start.elapsed() < LONGEST_WAIT_FOR_A_SHELL {
+            self.frame(Vec::new());
+            std::thread::sleep(BETWEEN_LOOKS);
+            let now = text(&self.app);
+            if now != before {
+                (before, quiet_since) = (now, Instant::now());
+            } else if !now.trim().is_empty() && quiet_since.elapsed() > QUIET_SHELL {
+                return Ok(());
+            }
+        }
+        Err(format!("{name} never stopped writing, or wrote nothing"))
+    }
+
+    fn right_click_the_selected(&mut self) -> Result<(), String> {
+        let place = || {
+            let Some(Target::Object(id)) = self.app.selected() else {
+                return None;
+            };
+            let (low, high) = self.app.project()?.source()?.extent(id)?;
+            let middle = [0, 1, 2].map(|axis| f64::midpoint(low[axis], high[axis]));
+            let sight = self.app.view().sight()?;
+            sight.point(middle).filter(|at| sight.place.contains(*at))
+        };
+        let pos = place().ok_or("the selected object is not in the 3D view")?;
+        self.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.frame(vec![Event::PointerButton {
+                pos,
+                button: PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }]);
+        }
+        for _ in 0..FRAMES {
+            self.frame(Vec::new());
+        }
+        Ok(())
     }
 
     fn play(&mut self, ticks: u64) -> Result<(), String> {
