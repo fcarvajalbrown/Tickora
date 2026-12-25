@@ -1,0 +1,471 @@
+use serde::{Deserialize, Serialize};
+use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
+use tickora_physics::{
+    Axes, BodySetup, Channel, Mobility, PhysicsError, PhysicsWorld, Placed, Placement, QueryParams,
+    Rotation, Shape, Struck,
+};
+use tickora_play::Prompt;
+use tickora_project::Object;
+use tickora_script::Thing;
+
+use crate::hand::Offer;
+use crate::key;
+use crate::plan::{Body, Plan, Row};
+use crate::stages::Objects;
+use crate::volume::Volume;
+use crate::waiting::ticks;
+
+const THICKNESS_CM: i32 = 6;
+const LARGEST_TURN_AT_ONCE: Fx = Fx::from_int(2);
+const TOUCHING: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
+const TICKS_BETWEEN_LOCKED_SOUNDS: u32 = 30;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoorState {
+    pub locked: bool,
+    pub opening: bool,
+    pub swing: u32,
+    pub waits: bool,
+    pub ticks_struck: u32,
+    pub broken: bool,
+    pub ticks_until_locked_sound: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Standing {
+    pub feet: Location,
+    pub radius: Fx,
+    pub height: Fx,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct DoorPlan {
+    at: Location,
+    yaw: Fx,
+    half_width: Fx,
+    leaf_half: Location,
+    sides: &'static [i32],
+    opens_to: Fx,
+    swing_ticks: u32,
+    by_hand: bool,
+    key: String,
+    locked_text: String,
+    loudness: Fx,
+    open_sound: String,
+    shut_sound: String,
+    locked_sound: String,
+    unlock_sound: String,
+}
+
+struct Leaf {
+    middle: Location,
+    yaw: Fx,
+    axes: Axes,
+    half: Location,
+}
+
+impl Component for DoorState {
+    const NAME: &'static str = "placed_door";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_bool(self.locked);
+        hasher.write_bool(self.opening);
+        hasher.write_u32(self.swing);
+        hasher.write_bool(self.waits);
+        hasher.write_u32(self.ticks_struck);
+        hasher.write_bool(self.broken);
+        hasher.write_u32(self.ticks_until_locked_sound);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![
+            ("locked", FieldValue::Bool(self.locked)),
+            ("opening", FieldValue::Bool(self.opening)),
+            ("swing", FieldValue::Int(self.swing.into())),
+            ("waits", FieldValue::Bool(self.waits)),
+            ("ticks_struck", FieldValue::Int(self.ticks_struck.into())),
+            ("broken", FieldValue::Bool(self.broken)),
+            (
+                "ticks_until_locked_sound",
+                FieldValue::Int(self.ticks_until_locked_sound.into()),
+            ),
+        ]
+    }
+}
+
+impl DoorState {
+    pub fn is_open(&self) -> bool {
+        self.opening || self.swing > 0
+    }
+
+    fn is_locked_shut(&self) -> bool {
+        self.locked && !self.is_open()
+    }
+
+    pub(crate) fn answer(&self, reading: &str) -> bool {
+        match reading {
+            "is_open" => self.is_open(),
+            "is_locked" => self.locked,
+            _ => self.broken,
+        }
+    }
+}
+
+impl Leaf {
+    fn shape(&self, thinner_by: Fx) -> Shape {
+        Shape::Box {
+            half: Location::new(
+                self.half.x - thinner_by,
+                self.half.y - thinner_by,
+                self.half.z - thinner_by,
+            ),
+        }
+    }
+
+    fn placement(&self, from: Location) -> Placement {
+        Placement {
+            at: Location::new(
+                self.middle.x - from.x,
+                self.middle.y - from.y,
+                self.middle.z - from.z,
+            ),
+            turn: Rotation::from_degrees(Fx::ZERO, self.yaw, Fx::ZERO),
+        }
+    }
+
+    fn meets(&self, one: &Standing) -> bool {
+        let low = self.middle.z - self.half.z;
+        let high = self.middle.z + self.half.z;
+        if one.feet.z >= high || one.feet.z + one.height <= low {
+            return false;
+        }
+        let x = one.feet.x - self.middle.x;
+        let y = one.feet.y - self.middle.y;
+        let beyond = |axis: Location, half: Fx| {
+            let along = x * axis.x + y * axis.y;
+            (along.abs() - half).max(Fx::ZERO)
+        };
+        let across = beyond(self.axes.forward, self.half.x);
+        let along = beyond(self.axes.right, self.half.y);
+        let radius = one.radius - TOUCHING;
+        across * across + along * along < radius * radius
+    }
+
+    fn meets_a_loose_thing(
+        &self,
+        physics: &PhysicsWorld,
+        door: Entity,
+    ) -> Result<bool, PhysicsError> {
+        let ignore = [door];
+        let params = QueryParams {
+            channel: Channel::Bodies,
+            ignore: &ignore,
+        };
+        let place = self.placement(Location::default());
+        let struck = physics.overlap(&self.shape(TOUCHING), place, &params)?;
+        Ok(struck.iter().any(|it| match it {
+            Struck::Level => false,
+            Struck::Body(body) => physics
+                .setup(*body)
+                .is_some_and(|setup| setup.mobility == Mobility::Dynamic),
+        }))
+    }
+}
+
+impl DoorPlan {
+    pub fn new(object: &Object, row: &Row) -> DoorPlan {
+        let two = Fx::from_int(2);
+        let sides: &[i32] = match row.text("leaves").as_str() {
+            "right" => &[1],
+            "both" => &[-1, 1],
+            _ => &[-1],
+        };
+        let width = row.number("width").to_fx();
+        let leaf_width = width / Fx::from_int(sides.len() as i32);
+        DoorPlan {
+            at: Volume::place_of(object),
+            yaw: object.turn[1].to_fx(),
+            half_width: width / two,
+            leaf_half: Location::new(
+                Fx::from_int(THICKNESS_CM) / two,
+                leaf_width / two,
+                row.number("height").to_fx() / two,
+            ),
+            sides,
+            opens_to: row.number("opens_to").to_fx(),
+            swing_ticks: ticks(row.number("swing_time")).max(1),
+            by_hand: row.text("opens_by") == "hand",
+            key: row.text("key"),
+            locked_text: row.text("locked_text"),
+            loudness: row.share("loudness"),
+            open_sound: row.text("open_sound"),
+            shut_sound: row.text("shut_sound"),
+            locked_sound: row.text("locked_sound"),
+            unlock_sound: row.text("unlock_sound"),
+        }
+    }
+
+    pub fn at_start(&self, row: &Row) -> DoorState {
+        let opening = row.flag("starts_open");
+        DoorState {
+            locked: row.flag("locked"),
+            opening,
+            swing: if opening { self.swing_ticks } else { 0 },
+            ..DoorState::default()
+        }
+    }
+
+    fn degrees(&self, swing: u32) -> Fx {
+        let share = Fx::from_ratio(swing.into(), self.swing_ticks.into()).min(Fx::ONE);
+        let slow_at_both_ends = share * share * (Fx::from_int(3) - share * Fx::from_int(2));
+        self.opens_to * slow_at_both_ends
+    }
+
+    fn leaves(&self, degrees: Fx) -> impl Iterator<Item = Leaf> {
+        let doorway = Axes::from_degrees(Fx::ZERO, self.yaw, Fx::ZERO).right;
+        self.sides.iter().map(move |side| {
+            let side = Fx::from_int(*side);
+            let yaw = self.yaw + side * degrees;
+            let axes = Axes::from_degrees(Fx::ZERO, yaw, Fx::ZERO);
+            let to_hinge = -(side * self.half_width);
+            let to_middle = side * self.leaf_half.y;
+            Leaf {
+                middle: Location::new(
+                    self.at.x + doorway.x * to_hinge + axes.right.x * to_middle,
+                    self.at.y + doorway.y * to_hinge + axes.right.y * to_middle,
+                    self.at.z + self.leaf_half.z,
+                ),
+                yaw,
+                axes,
+                half: self.leaf_half,
+            }
+        })
+    }
+
+    fn is_free_between(
+        &self,
+        (from, to): (u32, u32),
+        door: Entity,
+        physics: &PhysicsWorld,
+        standing: &[Standing],
+    ) -> Result<bool, PhysicsError> {
+        let (from, to) = (self.degrees(from), self.degrees(to));
+        let turns = ((to - from).abs() / LARGEST_TURN_AT_ONCE).floor_to_int() + 1;
+        for turn in 1..=turns {
+            let degrees = from + (to - from) * Fx::from_ratio(turn, turns);
+            for leaf in self.leaves(degrees) {
+                if standing.iter().any(|one| leaf.meets(one))
+                    || leaf.meets_a_loose_thing(physics, door)?
+                {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    fn solid(&self, state: &DoorState) -> Option<BodySetup> {
+        let leaves = self.leaves(self.degrees(state.swing));
+        let shapes = leaves.map(|leaf| Placed {
+            shape: leaf.shape(Fx::ZERO),
+            place: leaf.placement(self.at),
+        });
+        (!state.broken).then(|| BodySetup::fixed(shapes.collect()))
+    }
+}
+
+fn state<'a>(world: &'a mut World, row: &Row) -> Option<&'a mut DoorState> {
+    world.get_mut(row.entity?)
+}
+
+pub(crate) fn offer(world: &World, plan: &Plan, row: &Row, door: &DoorPlan) -> Option<Offer> {
+    let state = world.get::<DoorState>(row.entity?)?;
+    if !door.by_hand || state.broken {
+        return None;
+    }
+    let has_the_key = || {
+        let key = plan.row(&door.key);
+        key.is_some_and(|key| key::is_carried(world, key))
+    };
+    let prompt = if state.waits {
+        Prompt::notice("something is in the doorway")
+    } else if state.is_locked_shut() && has_the_key() {
+        Prompt::offer("unlock the door")
+    } else if state.is_locked_shut() {
+        Prompt::notice("locked")
+    } else if state.opening {
+        Prompt::offer("shut the door")
+    } else {
+        Prompt::offer("open the door")
+    };
+    let leaves = door.leaves(door.degrees(state.swing));
+    let volumes = leaves.map(|leaf| Volume::around(leaf.middle, leaf.axes, leaf.half));
+    Some(Offer {
+        prompt,
+        volumes: volumes.collect(),
+    })
+}
+
+fn swing_to(
+    objects: &mut Objects,
+    row: &Row,
+    door: &DoorPlan,
+    state: &mut DoorState,
+    opening: bool,
+    who: Option<Thing>,
+) {
+    state.opening = opening;
+    state.waits = false;
+    if opening {
+        objects.raise(row, "opened", who);
+        objects.sound(&door.open_sound);
+        objects.noise(door.at, door.loudness);
+    } else if state.swing == 0 {
+        objects.raise(row, "shut", who);
+    }
+}
+
+fn unlock(
+    objects: &mut Objects,
+    row: &Row,
+    door: &DoorPlan,
+    state: &mut DoorState,
+    who: Option<Thing>,
+) {
+    state.locked = false;
+    objects.raise(row, "unlocked", who);
+    objects.sound(&door.unlock_sound);
+}
+
+pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door: &DoorPlan) {
+    let Some(before) = state(world, row).map(|state| *state) else {
+        return;
+    };
+    let why_not = [
+        (!door.by_hand, "cannot be used: only events move it"),
+        (before.broken, "cannot be used: it is broken"),
+        (before.waits, "cannot be used: something is in the doorway"),
+    ];
+    if let Some((_, why)) = why_not.iter().find(|(is_so, _)| *is_so) {
+        objects.note(row, None, why);
+        return;
+    }
+    let who = Some(Thing::Player);
+    if before.is_locked_shut() {
+        let plan = objects.plan();
+        let key = plan.row(&door.key).filter(|key| key::is_carried(world, key));
+        if let Some(key) = key
+            && let Body::Key(key_plan) = &key.body
+        {
+            key::unlocked_a_door(objects, world, key, key_plan, who.clone());
+        } else {
+            objects.raise(row, "tried_locked", who);
+            objects.say(&door.locked_text);
+            if let Some(state) = state(world, row)
+                && state.ticks_until_locked_sound == 0
+            {
+                state.ticks_until_locked_sound = TICKS_BETWEEN_LOCKED_SOUNDS;
+                objects.sound(&door.locked_sound);
+            }
+            return;
+        }
+    }
+    let Some(state) = state(world, row) else {
+        return;
+    };
+    if before.is_locked_shut() {
+        unlock(objects, row, door, state, who.clone());
+    }
+    swing_to(objects, row, door, state, !before.opening, who);
+}
+
+pub(crate) fn act(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    door: &DoorPlan,
+    action: &str,
+    who: Option<Thing>,
+) -> Result<bool, &'static str> {
+    let Some(state) = state(world, row) else {
+        return Ok(false);
+    };
+    if state.broken {
+        return Err("it is broken");
+    }
+    let opening = match action {
+        "lock" => return Ok(!std::mem::replace(&mut state.locked, true)),
+        "unlock" if !state.locked => return Ok(false),
+        "unlock" => {
+            unlock(objects, row, door, state, who);
+            return Ok(true);
+        }
+        "open" => true,
+        "shut" => false,
+        _ => !state.opening,
+    };
+    if opening == state.opening {
+        return Ok(false);
+    }
+    if state.is_locked_shut() {
+        return Err("it is locked");
+    }
+    swing_to(objects, row, door, state, opening, who);
+    Ok(true)
+}
+
+pub(crate) fn step(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    door: &DoorPlan,
+    physics: &PhysicsWorld,
+    standing: &[Standing],
+) -> Result<(), PhysicsError> {
+    let (Some(entity), Some(state)) = (row.entity, state(world, row)) else {
+        return Ok(());
+    };
+    state.ticks_until_locked_sound = state.ticks_until_locked_sound.saturating_sub(1);
+    let swing = state.swing;
+    let goal = if state.opening { door.swing_ticks } else { 0 };
+    if state.broken || swing == goal {
+        state.waits = false;
+        return Ok(());
+    }
+    let next = if swing < goal { swing + 1 } else { swing - 1 };
+    state.waits = !door.is_free_between((swing, next), entity, physics, standing)?;
+    if state.waits {
+        return Ok(());
+    }
+    state.swing = next;
+    if next == 0 {
+        objects.raise(row, "shut", None);
+        objects.sound(&door.shut_sound);
+        objects.noise(door.at, door.loudness);
+    }
+    Ok(())
+}
+
+pub(crate) fn stand(
+    world: &World,
+    row: &Row,
+    door: &DoorPlan,
+    physics: &mut PhysicsWorld,
+) -> Result<(), PhysicsError> {
+    let Some(entity) = row.entity else {
+        return Ok(());
+    };
+    let state = world.get::<DoorState>(entity);
+    let solid = state.and_then(|state| door.solid(state));
+    if physics.setup(entity) == solid.as_ref() {
+        return Ok(());
+    }
+    physics.remove_body(entity);
+    match solid {
+        Some(solid) => physics.spawn_body(entity, solid, Placement::at(door.at)),
+        None => Ok(()),
+    }
+}

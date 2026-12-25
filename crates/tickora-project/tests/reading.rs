@@ -403,16 +403,18 @@ fn a_creature_that_makes_no_sense_is_a_warning_and_a_ninth_is_refused() {
 }
 
 #[test]
-fn a_trigger_turns_around_its_upright_axis_only() {
-    let turned = |turn: &str| {
-        read(&room(&format!(
-            r#"{{"id": "trigger-a", "kind": "trigger", "at": [0, 0, 0], "turn": {turn}}}"#
-        )))
-    };
-    assert!(turned("[0, 45, 0]").is_ok());
-    for tilted in ["[10, 0, 0]", "[0, 45, 0.01]"] {
-        let said = turned(tilted).unwrap_err();
-        assert!(said.contains("stands upright"), "{said}");
+fn a_trigger_and_a_door_turn_around_their_upright_axis_only() {
+    for (kind, set) in [("trigger", "{}"), ("door", r#"{"model": "a.glb"}"#)] {
+        let turned = |turn: &str| {
+            read(&room(&format!(
+                r#"{{"id": "{kind}-a", "kind": "{kind}", "at": [0, 0, 0], "turn": {turn}, "set": {set}}}"#
+            )))
+        };
+        assert!(turned("[0, 45, 0]").is_ok());
+        for tilted in ["[10, 0, 0]", "[0, 45, 0.01]"] {
+            let said = turned(tilted).unwrap_err();
+            assert!(said.contains("stands upright"), "{said}");
+        }
     }
 }
 

@@ -492,6 +492,7 @@ fn door() -> Result<Kind, String> {
         80.0,
         "How loud opening and shutting is to the creature",
     )
+    .map(Kind::upright)
 }
 
 fn key() -> Result<Kind, String> {

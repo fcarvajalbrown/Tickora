@@ -3,22 +3,26 @@ use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::World;
+use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::noise::Location;
+use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
+use tickora_physics::{PhysicsError, PhysicsWorld};
 use tickora_project::{Hundredths, Kinds, Level};
 use tickora_script::{Hands, Kept, Thing};
 
+use crate::door::{DoorState, Standing};
 use crate::events::{Event, hash_text};
 use crate::exit::ExitState;
+use crate::key::KeyState;
 use crate::lamp::LampState;
 use crate::plan::{Body, Plan, Row, Switched};
 use crate::table::{self, Table};
 use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
 use crate::waiting::{Call, CalledBy, MOST_WAITING, ticks};
-use crate::{exit, lamp, trigger};
+use crate::{door, exit, key, lamp, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
@@ -70,6 +74,7 @@ struct Told {
     trace: Trace,
     said: Option<String>,
     sounds: Vec<String>,
+    noises: Vec<Noise>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -124,6 +129,7 @@ impl Objects {
         self.tick = tick;
         self.told.said = None;
         self.told.sounds.clear();
+        self.told.noises.clear();
     }
 
     pub fn use_object(&mut self, world: &mut World, id: &str) {
@@ -138,6 +144,8 @@ impl Objects {
         match &row.body {
             Body::Trigger(plan) => trigger::act_used(self, row, plan),
             Body::Exit(plan) => exit::act_used(self, world, row, plan),
+            Body::Door(plan) => door::act_used(self, world, row, plan),
+            Body::Key(plan) => key::act_used(self, world, row, plan),
             Body::Lamp | Body::Other => self.note(row, None, "cannot be used"),
         }
     }
@@ -163,6 +171,36 @@ impl Objects {
         *rng = room.rng;
     }
 
+    pub fn move_things(
+        &mut self,
+        world: &mut World,
+        physics: &mut PhysicsWorld,
+        standing: &[Standing],
+    ) -> Result<(), PhysicsError> {
+        let plan = Rc::clone(&self.plan);
+        for row in &plan.rows {
+            if let Body::Door(plan) = &row.body {
+                if row.is_on(world) {
+                    door::step(self, world, row, plan, physics, standing)?;
+                }
+            }
+        }
+        self.place_solids(world, physics)
+    }
+
+    pub fn place_solids(
+        &self,
+        world: &World,
+        physics: &mut PhysicsWorld,
+    ) -> Result<(), PhysicsError> {
+        for row in &self.plan.rows {
+            if let Body::Door(plan) = &row.body {
+                door::stand(world, row, plan, physics)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn look_around(&mut self, world: &mut World, seen: &Seen) {
         let plan = Rc::clone(&self.plan);
         for row in &plan.rows {
@@ -172,7 +210,7 @@ impl Objects {
             match &row.body {
                 Body::Trigger(plan) => trigger::look(self, world, row, plan, seen),
                 Body::Exit(plan) => exit::look(self, world, row, plan, seen),
-                Body::Lamp | Body::Other => {}
+                Body::Door(_) | Body::Key(_) | Body::Lamp | Body::Other => {}
             }
         }
     }
@@ -191,6 +229,10 @@ impl Objects {
 
     pub fn sounds(&self) -> &[String] {
         &self.told.sounds
+    }
+
+    pub fn noises(&self) -> &[Noise] {
+        &self.told.noises
     }
 
     pub fn trace(&self) -> impl Iterator<Item = &Entry> {
@@ -293,6 +335,12 @@ impl Objects {
         }
     }
 
+    pub(crate) fn noise(&mut self, at: Location, loudness: Fx) {
+        if loudness > Fx::ZERO {
+            self.told.noises.push(Noise::new(at, loudness));
+        }
+    }
+
     pub(crate) fn end(&mut self, won: bool, text: &str) {
         if self.has_ended() {
             let what = "nothing changes: the game has ended already";
@@ -336,7 +384,19 @@ impl Objects {
             self.note(row, None, &what);
             return Ok(());
         }
+        let who = self.caller.as_ref().and_then(|(_, who)| who.clone());
         match &row.body {
+            Body::Door(plan) => match door::act(self, world, row, plan, action, who) {
+                Ok(changed) => self.note_action(row, action, changed),
+                Err(why) => {
+                    let what = format!("{action}: nothing happens, {why}");
+                    self.note(row, None, &what);
+                }
+            },
+            Body::Key(plan) => {
+                let changed = key::take(self, world, row, plan, who);
+                self.note_action(row, action, changed);
+            }
             Body::Exit(_) => {
                 let changed = exit::act(world, row, action);
                 self.note_action(row, action, changed);
@@ -345,7 +405,6 @@ impl Objects {
                 let event = lamp::act(world, row, action);
                 self.note_action(row, action, event.is_some());
                 if let Some(event) = event {
-                    let who = self.caller.as_ref().and_then(|(_, who)| who.clone());
                     self.raise(row, event, who);
                 }
             }
@@ -383,6 +442,12 @@ impl Objects {
                 .get::<TriggerState>(entity)
                 .map(TriggerState::is_occupied),
             ("is_locked", Body::Exit(_)) => world.get::<ExitState>(entity).map(|it| it.locked),
+            ("is_open" | "is_locked" | "is_broken", Body::Door(_)) => {
+                world.get::<DoorState>(entity).map(|it| it.answer(reading))
+            }
+            ("is_carried" | "is_taken", Body::Key(_)) => {
+                world.get::<KeyState>(entity).map(|it| it.answer(reading))
+            }
             ("is_lit", _) => world.get::<LampState>(entity).map(|it| it.lit),
             _ => None,
         };

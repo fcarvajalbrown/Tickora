@@ -181,6 +181,8 @@ An exit wins the game. Whether it can lead to another level in this work or late
 
 How a door opens and whether it needs a key are the maker's choice for each door. The engine has no rule of its own.
 
+The place of a door is the middle of its doorway, on the floor. Its front is the side its forward arrow points to, and it swings away from the front. It may be turned around its upright axis; a tilt is refused.
+
 | Setting | Takes | Default | Meaning |
 | --- | --- | --- | --- |
 | `model` | model file | needed | One leaf. Its origin is at the hinge, on the floor |
@@ -202,11 +204,13 @@ How a door opens and whether it needs a key are the maker's choice for each door
 
 | | |
 | --- | --- |
-| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a solid thing, it waits and tries again next tick |
+| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a loose thing, it waits and tries again next tick. The level itself does not stop it, or a frame that is a little too narrow would jam it. A quick door is checked every 2 degrees on its way, so it cannot jump over anybody. Both leaves of a double door wait together |
 | Events | `opened` (starts to open), `shut` (fully closed), `unlocked`, `tried_locked`, `broken` |
 | Actions | `open`, `shut`, `toggle`, `lock`, `unlock`, common. `open` on a locked door does nothing and says so in `tickora_object_events`. `lock` on an open door locks it once it has shut |
 | Readings | `is_open` (not fully shut), `is_locked`, `is_broken` |
-| State | locked, goal, ticks of swing, ticks it has been struck, broken, ticks until the locked sound may play again |
+| State | locked, goal, ticks of swing, whether it waits for something in the way, ticks it has been struck, broken, ticks until the locked sound may play again |
+| Solid | Each leaf is a box as wide and high as the opening asks and 6 cm thick, whatever the model looks like |
+| Sounds | `open_sound` and its noise when it starts to open, `shut_sound` and its noise when it is fully shut |
 | Seen and heard | The leaf swings, slow at both ends. A locked try plays its sound at most twice a second |
 | Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not, "something is in the doorway". None with `events` |
 | Using it with the key | With the key in the pocket the first use unlocks and opens in one go. The player picks nothing from a list |
@@ -236,9 +240,11 @@ In the first build the leaf moves on a set path and is solid. With physics step 
 | Actions | `take` (gives it to the player from anywhere), common |
 | Readings | `is_carried`, `is_taken` (carried or used up) |
 | State | `lying`, `carried` or `gone` |
-| Seen and heard | It leaves the world. A line of text, "You have the cellar key", for 3 seconds |
+| Seen and heard | It leaves the world. A line of text, "You have the cellar key", for 4 seconds like every other |
 | Prompt | "take the cellar key" |
 | Creature | Hears it being taken, never touches it |
+| Reach | A box of 10 cm at its place, whatever the model looks like |
+| Switched off | It cannot be taken, and one that is carried unlocks nothing |
 | Without a model | The stand-in, 10 cm wide, so it can still be taken |
 | Editor | Key icon. The Details panel lists the doors that name it |
 | Messages | "no door uses this key" (warning) |
@@ -899,7 +905,7 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`, `plan.rs`, `volume.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
 | 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs`, and in `lamp.rs` a lamp that is lit or out, which its example needs; step 12 gives it a reach and a picture | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
 | 10 | 8 | **Use and prompts.** `crates/tickora-play/src/interact.rs` (text no longer fixed; `looked_at` chooses by the middle of the view) and `crates/tickora-objects/src/hand.rs`. The mine and the starter keep `choose`, by rank and distance, so `power.rs` does not change | Of two things in reach the one looked at wins; none through a wall. The replay fingerprint of the mine is unchanged |
-| 11 | 10 | **Door and key.** `crates/tickora-objects/src/door.rs`, `key.rs` | Locked, tried, key taken, unlocked, opened: the events in that order. A door with `events` ignores Use. A door never overlaps the player in 100,000 random ticks |
+| 11 | 10 | **Door and key.** `crates/tickora-objects/src/door.rs`, `key.rs`. What a creature does with a door is step 15; its state is there already | Locked, tried, key taken, unlocked, opened: the events in that order. A door with `events` ignores Use. A door never overlaps the player in 100,000 random ticks |
 | 12 | 8 | **Lights and sounds.** `lamp.rs`, `sound.rs` in the same crate | A lamp put out by a function no longer lights the player for the creature. A missing sound still finishes |
 | 13 | 10 | **Notes and lamp oil.** `note.rs`, `oil.rs` in the same crate | Each test runs with `stops` and with `goes_on`. With `stops`, 600 ticks of an open note change nothing but the tick count, and a waiting call has as many ticks left as before |
 | 14 | 11 | **Points without letters.** `Solids`, `Paths` and `Around` move from the starter's `solid.rs` to `crates/tickora-objects/src/way.rs`; `crates/tickora-play/src/nav.rs`: each door knows the points it closes | Points start from the placed creature. Of three doors, locking one closes only its own points. The letter cellar keeps its hashes. Two floors above each other give the warning |

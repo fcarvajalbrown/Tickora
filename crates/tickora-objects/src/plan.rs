@@ -3,12 +3,15 @@ use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
 use tickora_core::ecs::{Component, EcsError, Entity, FieldValue, Fields, World};
+use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::save::SaveError;
 use tickora_project::{Hundredths, Kind, Kinds, Level, Line, Object, Type, Value};
 use tickora_script::{Kept, Thing};
 
+use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
+use crate::key::{KeyPlan, KeyState};
 use crate::lamp::LampState;
 use crate::trigger::{TriggerPlan, TriggerState};
 
@@ -38,6 +41,8 @@ pub(crate) struct Run {
 pub(crate) enum Body {
     Trigger(TriggerPlan),
     Exit(ExitPlan),
+    Door(DoorPlan),
+    Key(KeyPlan),
     Lamp,
     Other,
 }
@@ -135,6 +140,8 @@ impl Row {
         row.body = match kind.base() {
             "trigger" => Body::Trigger(TriggerPlan::new(object, &row)),
             "exit" => Body::Exit(ExitPlan::new(object, &row)),
+            "door" => Body::Door(DoorPlan::new(object, &row)),
+            "key" => Body::Key(KeyPlan::new(object, &row)),
             "point_light" | "spot_light" => Body::Lamp,
             _ => Body::Other,
         };
@@ -151,6 +158,8 @@ impl Row {
         match &self.body {
             Body::Trigger(_) => drop(world.insert(entity, TriggerState::default())?),
             Body::Exit(_) => drop(world.insert(entity, ExitState::new(self.flag("locked")))?),
+            Body::Door(door) => drop(world.insert(entity, door.at_start(self))?),
+            Body::Key(_) => drop(world.insert(entity, KeyState::default())?),
             Body::Lamp => drop(world.insert(entity, LampState::new(self.flag("lit")))?),
             Body::Other => {}
         }
@@ -174,6 +183,10 @@ impl Row {
             Some(Value::Fixed(number)) => *number,
             _ => Hundredths::ZERO,
         }
+    }
+
+    pub fn share(&self, name: &str) -> Fx {
+        self.number(name).to_fx() / Fx::from_int(100)
     }
 
     pub fn size(&self) -> [Hundredths; 3] {
@@ -205,6 +218,8 @@ impl Plan {
         world.register::<TriggerState>();
         world.register::<ExitState>();
         world.register::<LampState>();
+        world.register::<DoorState>();
+        world.register::<KeyState>();
         let mut known: BTreeMap<&str, Rc<Kind>> = BTreeMap::new();
         let mut rows = Vec::with_capacity(level.objects().len());
         for object in level.objects() {

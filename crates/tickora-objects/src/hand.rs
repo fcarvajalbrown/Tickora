@@ -1,23 +1,25 @@
 use tickora_core::ecs::World;
 use tickora_play::interact::{Prompt, View, looked_at};
 
-use crate::plan::{Body, Row};
+use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
-use crate::{exit, trigger};
+use crate::{door, exit, key, trigger};
 
 pub(crate) struct Offer {
     pub prompt: Prompt,
     pub volumes: Vec<Volume>,
 }
 
-fn offer(world: &World, row: &Row) -> Option<Offer> {
+fn offer(world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
     if !row.is_on(world) {
         return None;
     }
     match &row.body {
-        Body::Trigger(plan) => trigger::offer(plan),
-        Body::Exit(plan) => exit::offer(plan),
+        Body::Trigger(trigger) => trigger::offer(trigger),
+        Body::Exit(exit) => exit::offer(exit),
+        Body::Door(door) => door::offer(world, plan, row, door),
+        Body::Key(key) => key::offer(world, row, key),
         Body::Lamp | Body::Other => None,
     }
 }
@@ -31,7 +33,7 @@ impl Objects {
         let offers: Vec<(&Row, Offer)> = plan
             .rows
             .iter()
-            .filter_map(|row| Some((row, offer(world, row)?)))
+            .filter_map(|row| Some((row, offer(world, &plan, row)?)))
             .collect();
         let (eye, gaze) = (seen.eye, seen.gaze);
         let points = offers.iter().enumerate().flat_map(|(index, (_, offer))| {

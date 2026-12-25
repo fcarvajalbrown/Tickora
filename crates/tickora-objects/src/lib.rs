@@ -1,9 +1,11 @@
 #![doc = include_str!("../README.md")]
 
+mod door;
 pub mod events;
 mod exit;
 mod functions;
 mod hand;
+mod key;
 mod lamp;
 mod plan;
 mod stages;
@@ -13,8 +15,10 @@ mod trigger;
 mod volume;
 pub mod waiting;
 
+pub use door::{DoorState, Standing};
 pub use exit::ExitState;
 pub use functions::Scripts;
+pub use key::KeyState;
 pub use lamp::LampState;
 pub use plan::{MOST_WORKING_OBJECTS, Placed, Switched};
 pub use stages::{Ending, Functions, Objects, Room, Seen};

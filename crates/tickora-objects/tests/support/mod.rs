@@ -8,7 +8,8 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Functions, Objects, Prompt, Room, Seen, Thing};
+use tickora_objects::{Functions, Objects, Prompt, Room, Seen, Standing, Thing};
+use tickora_physics::PhysicsWorld;
 use tickora_project::{Kinds, Level};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
@@ -48,6 +49,7 @@ pub struct Game<F> {
     kinds: Kinds,
     pub world: World,
     pub objects: Objects,
+    pub physics: PhysicsWorld,
     pub rng: Rng,
     pub functions: F,
     pub tick: u64,
@@ -69,6 +71,14 @@ pub fn level_with(more: &str, objects: &[&str]) -> Level {
     let objects = objects.join(",");
     let text = format!(r#"{{"format": "tickora-level 0"{more}, "objects": [{objects}]}}"#);
     Level::read(&Kinds::engine(), text.as_bytes()).unwrap()
+}
+
+pub fn stands(feet: Location) -> Standing {
+    Standing {
+        feet,
+        radius: Fx::from_int(35),
+        height: Fx::from_int(190),
+    }
 }
 
 fn look<T>(
@@ -99,11 +109,14 @@ impl<F: Functions> Game<F> {
     pub fn with_kinds(level: Level, kinds: Kinds, functions: F) -> Game<F> {
         let mut world = World::new();
         let objects = Objects::open(&level, &kinds, &mut world).unwrap();
+        let mut physics = PhysicsWorld::new();
+        objects.place_solids(&world, &mut physics).unwrap();
         Game {
             level,
             kinds,
             world,
             objects,
+            physics,
             rng: Rng::from_seed(7),
             functions,
             tick: 0,
@@ -146,6 +159,11 @@ impl<F: Functions> Game<F> {
     fn go_on(&mut self, feet: Location) {
         self.objects
             .run_functions(&mut self.world, &mut self.rng, &mut self.functions);
+        let others = self.creatures.iter().map(|(_, at)| *at);
+        let standing: Vec<Standing> = [feet].into_iter().chain(others).map(stands).collect();
+        self.objects
+            .move_things(&mut self.world, &mut self.physics, &standing)
+            .unwrap();
         let sight = (self.is_dark, self.wall);
         look(feet, self.gaze, &self.creatures, sight, |seen| {
             self.objects.look_around(&mut self.world, seen);
@@ -179,8 +197,12 @@ impl<F: Functions> Game<F> {
     pub fn load(&mut self, mut parts: Parts) -> Result<(), SaveError> {
         self.world = World::new();
         self.objects = Objects::open(&self.level, &self.kinds, &mut self.world).unwrap();
+        self.physics = PhysicsWorld::new();
         self.world.load(&mut parts)?;
         self.objects.load(&mut parts, &self.world)?;
+        self.objects
+            .place_solids(&self.world, &mut self.physics)
+            .unwrap();
         parts.finish()
     }
 

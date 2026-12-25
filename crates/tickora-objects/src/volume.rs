@@ -32,17 +32,26 @@ fn dot(a: Location, b: Location) -> Fx {
 
 impl Volume {
     pub fn new(object: &Object, size: [Hundredths; 3]) -> Volume {
-        let [x, y, z] = object.at.map(Hundredths::to_fx);
         let [pitch, yaw, roll] = object.turn.map(Hundredths::to_fx);
-        let half = size.map(|side| side.to_fx() / Fx::from_int(2));
+        let [x, y, z] = size.map(|side| side.to_fx() / Fx::from_int(2));
+        Volume::around(
+            Volume::place_of(object),
+            Axes::from_degrees(pitch, yaw, roll),
+            Location::new(x, y, z),
+        )
+    }
+
+    pub fn around(middle: Location, axes: Axes, half: Location) -> Volume {
         Volume {
-            middle: Location::new(x, y, z),
-            axes: Axes::from_degrees(pitch, yaw, roll),
-            space: AreaBox::new(
-                Location::new(-half[0], -half[1], -half[2]),
-                Location::new(half[0], half[1], half[2]),
-            ),
+            middle,
+            axes,
+            space: AreaBox::new(Location::new(-half.x, -half.y, -half.z), half),
         }
+    }
+
+    pub fn place_of(object: &Object) -> Location {
+        let [x, y, z] = object.at.map(Hundredths::to_fx);
+        Location::new(x, y, z)
     }
 
     fn inward(&self, away: Location) -> Location {
