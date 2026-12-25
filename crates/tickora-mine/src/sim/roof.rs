@@ -8,6 +8,7 @@ use tickora_play::{Collapse, CollapseTuning, Spot};
 use super::{Mine, grounded, place, put};
 use crate::component::{Outcome, Player};
 use crate::grid::{FALLEN_ARCH, FALLEN_ROOF, Grid, PROPPED_ROOF, Tile, WEAK_ROOF};
+use crate::words::Words;
 use crate::{movement, power, sounds};
 
 pub const ROOF_LOUDNESS: Fx = Fx::from_int(3);
@@ -235,7 +236,7 @@ impl Mine {
         self.distant_growl(at);
     }
 
-    pub(super) fn danger(&self) -> Option<&'static str> {
+    pub(super) fn danger(&self) -> Option<Words> {
         let near = |roof: &Collapse| {
             Spot::tile((), &self.grid, roof.tile, WEAK_ROOF_NOTICE_CM)
                 .in_reach(self.location(self.player))
@@ -244,16 +245,22 @@ impl Mine {
         self.roofs()
             .filter(|roof| descended || Some(roof.tile) != self.grid.arch())
             .any(|roof| roof.is_cracking() && near(roof))
-            .then_some("THE ROOF IS COMING DOWN")
+            .then_some(Words::new(
+                "THE ROOF IS COMING DOWN",
+                "EL TECHO SE VIENE ABAJO",
+            ))
     }
 
-    pub(super) fn bad_roof(&self) -> Option<&'static str> {
+    pub(super) fn bad_roof(&self) -> Option<Words> {
         self.roofs()
             .filter(|roof| self.grid.has_mark(roof.tile, WEAK_ROOF) && !roof.is_propped())
             .any(|roof| {
                 Spot::tile((), &self.grid, roof.tile, WEAK_ROOF_NOTICE_CM)
                     .in_reach(self.location(self.player))
             })
-            .then_some("CRACKED ROOF, DO NOT RUN")
+            .then_some(Words::new(
+                "CRACKED ROOF, DO NOT RUN",
+                "TECHO AGRIETADO, NO CORRAS",
+            ))
     }
 }

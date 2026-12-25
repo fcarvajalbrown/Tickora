@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
 use tickora_app::{Options, Preferences, data, report};
+use tickora_mine::{Language, Words};
 use tickora_render::{ShadowQuality, ViewMode, tone};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
@@ -38,6 +39,7 @@ pub enum Field {
     Vignette,
     ColourGrade,
     BeamPattern,
+    Language,
     Fullscreen,
     Brightness,
     VSync,
@@ -51,7 +53,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 24] = [
+    pub const ALL: [Field; 25] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
@@ -66,6 +68,7 @@ impl Field {
         Field::Vignette,
         Field::ColourGrade,
         Field::BeamPattern,
+        Field::Language,
         Field::Fullscreen,
         Field::Brightness,
         Field::VSync,
@@ -78,61 +81,131 @@ impl Field {
         Field::Stats,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> Words {
         match self {
-            Field::Quality => "Quality",
-            Field::Shadows => "Shadows",
-            Field::ShadowFilter => "Shadow edges",
-            Field::ContactShadows => "Contact shadows",
-            Field::NormalMaps => "Normal maps",
-            Field::Specular => "Specular",
-            Field::Filtering => "Texture filtering",
-            Field::Fog => "Fog",
-            Field::Haze => "Light haze",
-            Field::Bloom => "Bloom",
-            Field::Grain => "Film grain",
-            Field::Vignette => "Vignette",
-            Field::ColourGrade => "Colour grade",
-            Field::BeamPattern => "Beam pattern",
-            Field::Fullscreen => "Fullscreen",
-            Field::Brightness => "Brightness",
-            Field::VSync => "VSync",
-            Field::FrameLimit => "Frame limit",
-            Field::Volume => "Volume",
-            Field::Sensitivity => "Mouse sensitivity",
-            Field::InvertY => "Invert Y",
-            Field::Run => "Run",
-            Field::View => "View",
-            Field::Stats => "Stats overlay",
+            Field::Quality => Words::new("Quality", "Calidad"),
+            Field::Shadows => Words::new("Shadows", "Sombras"),
+            Field::ShadowFilter => Words::new("Shadow edges", "Bordes de sombra"),
+            Field::ContactShadows => Words::new("Contact shadows", "Sombras de contacto"),
+            Field::NormalMaps => Words::new("Normal maps", "Mapas de normales"),
+            Field::Specular => Words::new("Specular", "Reflejos"),
+            Field::Filtering => Words::new("Texture filtering", "Filtro de texturas"),
+            Field::Fog => Words::new("Fog", "Niebla"),
+            Field::Haze => Words::new("Light haze", "Bruma de luz"),
+            Field::Bloom => Words::new("Bloom", "Resplandor"),
+            Field::Grain => Words::new("Film grain", "Grano de película"),
+            Field::Vignette => Words::new("Vignette", "Viñeta"),
+            Field::ColourGrade => Words::new("Colour grade", "Tono de color"),
+            Field::BeamPattern => Words::new("Beam pattern", "Dibujo del haz"),
+            Field::Language => Words::new("Language", "Idioma"),
+            Field::Fullscreen => Words::new("Fullscreen", "Pantalla completa"),
+            Field::Brightness => Words::new("Brightness", "Brillo"),
+            Field::VSync => Words::same("VSync"),
+            Field::FrameLimit => Words::new("Frame limit", "Límite de cuadros"),
+            Field::Volume => Words::new("Volume", "Volumen"),
+            Field::Sensitivity => Words::new("Mouse sensitivity", "Sensibilidad"),
+            Field::InvertY => Words::new("Invert Y", "Invertir Y"),
+            Field::Run => Words::new("Run", "Correr"),
+            Field::View => Words::new("View", "Vista"),
+            Field::Stats => Words::new("Stats overlay", "Datos en pantalla"),
         }
     }
 
-    pub fn help(self) -> &'static str {
+    pub fn help(self) -> Words {
         match self {
-            Field::Quality => "Sets every graphics switch at once.",
-            Field::Shadows => "Shadow maps from the lantern and the nearest lamp.",
-            Field::ShadowFilter => "How many shadow samples soften the edges.",
-            Field::ContactShadows => "Darker corners and edges where things touch.",
-            Field::NormalMaps => "Relief on rock, timber, gravel and metal.",
-            Field::Specular => "Shine where light glances off a surface.",
-            Field::Filtering => "How surfaces are sampled at a slant and far off.",
-            Field::Fog => "Distance and height fog.",
-            Field::Haze => "Light scattered in the air inside the beams.",
-            Field::Bloom => "Glow around the brightest lamps.",
-            Field::Grain => "Noise that changes every tick.",
-            Field::Vignette => "Darker corners.",
-            Field::ColourGrade => "Takes some of the colour out.",
-            Field::BeamPattern => "Rings and a ragged rim in the lantern beam.",
-            Field::Fullscreen => "Fill the screen.",
-            Field::Brightness => "Left mark barely there, right mark clear.",
-            Field::VSync => "Wait for the screen before showing a frame.",
-            Field::FrameLimit => "Most frames drawn in a second.",
-            Field::Volume => "Listen for it. It listens for you.",
-            Field::Sensitivity => "How far the view turns with the mouse.",
-            Field::InvertY => "Push the mouse away to look down.",
-            Field::Run => "Hold Shift, or press it to switch.",
-            Field::View => "Lit, unlit or wireframe.",
-            Field::Stats => "Keep the engine readout on screen while you play.",
+            Field::Quality => Words::new(
+                "Sets every graphics switch at once.",
+                "Cambia todos los gráficos a la vez.",
+            ),
+            Field::Shadows => Words::new(
+                "Shadow maps from the lantern and the nearest lamp.",
+                "Sombras de tu lámpara y la luz cercana.",
+            ),
+            Field::ShadowFilter => Words::new(
+                "How many shadow samples soften the edges.",
+                "Cuán suaves son los bordes.",
+            ),
+            Field::ContactShadows => Words::new(
+                "Darker corners and edges where things touch.",
+                "Más oscuro donde las cosas se tocan.",
+            ),
+            Field::NormalMaps => Words::new(
+                "Relief on rock, timber, gravel and metal.",
+                "Relieve en roca, madera, grava y metal.",
+            ),
+            Field::Specular => Words::new(
+                "Shine where light glances off a surface.",
+                "Brillo donde la luz roza una superficie.",
+            ),
+            Field::Filtering => Words::new(
+                "How surfaces are sampled at a slant and far off.",
+                "Cómo se ven las superficies a lo lejos.",
+            ),
+            Field::Fog => Words::new(
+                "Distance and height fog.",
+                "Niebla según la distancia y la altura.",
+            ),
+            Field::Haze => Words::new(
+                "Light scattered in the air inside the beams.",
+                "Luz dispersa en el aire de los haces.",
+            ),
+            Field::Bloom => Words::new(
+                "Glow around the brightest lamps.",
+                "Halo alrededor de las luces más fuertes.",
+            ),
+            Field::Grain => Words::new(
+                "Noise that changes every tick.",
+                "Ruido que cambia en cada instante.",
+            ),
+            Field::Vignette => Words::new("Darker corners.", "Esquinas más oscuras."),
+            Field::ColourGrade => Words::new(
+                "Takes some of the colour out.",
+                "Le quita algo de color a la imagen.",
+            ),
+            Field::BeamPattern => Words::new(
+                "Rings and a ragged rim in the lantern beam.",
+                "Anillos y borde irregular en el haz.",
+            ),
+            Field::Language => {
+                Words::new("Menus, prompts and endings.", "Menús, avisos y finales.")
+            }
+            Field::Fullscreen => Words::new("Fill the screen.", "Ocupa toda la pantalla."),
+            Field::Brightness => Words::new(
+                "Left mark barely there, right mark clear.",
+                "Izquierda apenas visible, derecha clara.",
+            ),
+            Field::VSync => Words::new(
+                "Wait for the screen before showing a frame.",
+                "Espera a la pantalla en cada cuadro.",
+            ),
+            Field::FrameLimit => Words::new(
+                "Most frames drawn in a second.",
+                "Máximo de cuadros dibujados por segundo.",
+            ),
+            Field::Volume => Words::new(
+                "Listen for it. It listens for you.",
+                "Escúchalo. Él te escucha a ti.",
+            ),
+            Field::Sensitivity => Words::new(
+                "How far the view turns with the mouse.",
+                "Cuánto gira la vista con el mouse.",
+            ),
+            Field::InvertY => Words::new(
+                "Push the mouse away to look down.",
+                "Aleja el mouse para mirar hacia abajo.",
+            ),
+            Field::Run => Words::new(
+                "Hold Shift, or press it to switch.",
+                "Mantén Shift, o presiónalo para alternar.",
+            ),
+            Field::View => Words::new(
+                "Lit, unlit or wireframe.",
+                "Con luz, sin luz o solo alambre.",
+            ),
+            Field::Stats => Words::new(
+                "Keep the engine readout on screen while you play.",
+                "Datos del motor en pantalla al jugar.",
+            ),
         }
     }
 
@@ -141,16 +214,17 @@ impl Field {
     }
 }
 
-fn view_name(view: ViewMode) -> &'static str {
+fn view_name(view: ViewMode) -> Words {
     match view {
-        ViewMode::Lit => "Lit",
-        ViewMode::Unlit => "Unlit",
-        ViewMode::Wireframe => "Wireframe",
+        ViewMode::Lit => Words::new("Lit", "Con luz"),
+        ViewMode::Unlit => Words::new("Unlit", "Sin luz"),
+        ViewMode::Wireframe => Words::new("Wireframe", "Alambre"),
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
+    pub language: Language,
     pub brightness: i32,
     pub volume: u32,
     pub sensitivity: f64,
@@ -168,6 +242,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            language: Language::English,
             brightness: 0,
             volume: VOLUME_STEPS,
             sensitivity: 1.0,
@@ -225,6 +300,9 @@ impl Settings {
             }
             Field::InvertY => self.invert_y = !self.invert_y,
             Field::Run => self.run_toggle = !self.run_toggle,
+            Field::Language => {
+                self.language = turned(&Language::ALL, self.language, direction);
+            }
             Field::Fullscreen => self.fullscreen = !self.fullscreen,
             Field::VSync => self.vsync = !self.vsync,
             Field::FrameLimit => {
@@ -264,32 +342,36 @@ impl Settings {
     }
 
     pub fn value_text(&self, field: Field) -> String {
-        let switch = |on: bool| if on { "On" } else { "Off" }.to_string();
+        let say = |words: Words| words.within(self.language).to_string();
+        let off = Words::new("Off", "No");
+        let switch = |on: bool| say(if on { Words::new("On", "Sí") } else { off });
         match field {
             Field::Brightness => format!("{:+}", self.brightness).replace("+0", "0"),
             Field::Volume => self.volume.to_string(),
             Field::Sensitivity => format!("{:.1}", self.sensitivity),
             Field::InvertY => switch(self.invert_y),
-            Field::Run => if self.run_toggle { "Toggle" } else { "Hold" }.to_string(),
+            Field::Run => say(if self.run_toggle {
+                Words::new("Toggle", "Alternar")
+            } else {
+                Words::new("Hold", "Mantener")
+            }),
+            Field::Language => self.language.name().to_string(),
             Field::Fullscreen => switch(self.fullscreen),
             Field::VSync => switch(self.vsync),
             Field::FrameLimit => match self.frame_limit {
-                0 => "Off".to_string(),
+                0 => say(off),
                 limit => limit.to_string(),
             },
-            Field::Quality => self
-                .graphics
-                .preset()
-                .map_or("Custom", Preset::name)
-                .to_string(),
-            Field::Shadows => switch(self.graphics.shadows),
-            Field::ShadowFilter => {
-                graphics::shadow_filter_name(self.graphics.shadow_filter).to_string()
+            Field::Quality => {
+                let preset = self.graphics.preset();
+                say(preset.map_or(Words::new("Custom", "Propia"), Preset::words))
             }
+            Field::Shadows => switch(self.graphics.shadows),
+            Field::ShadowFilter => say(graphics::shadow_filter_name(self.graphics.shadow_filter)),
             Field::ContactShadows => switch(self.graphics.contact_shadows),
             Field::NormalMaps => switch(self.graphics.normal_maps),
             Field::Specular => switch(self.graphics.specular),
-            Field::Filtering => graphics::filtering_name(self.graphics.filtering),
+            Field::Filtering => graphics::filtering_name(self.graphics.filtering, self.language),
             Field::Fog => switch(self.graphics.fog),
             Field::Haze => switch(self.graphics.haze),
             Field::Bloom => switch(self.graphics.bloom),
@@ -297,7 +379,7 @@ impl Settings {
             Field::Vignette => switch(self.graphics.vignette),
             Field::ColourGrade => switch(self.graphics.colour_grade),
             Field::BeamPattern => switch(self.graphics.beam_pattern),
-            Field::View => view_name(self.view).to_string(),
+            Field::View => say(view_name(self.view)),
             Field::Stats => switch(self.stats),
         }
     }
@@ -322,7 +404,8 @@ impl Stored for Settings {
         let mut text = String::new();
         let _ = write!(
             text,
-            "brightness={}\nvolume={}\nsensitivity={}\ninvert_y={}\nrun_toggle={}\nhead_bob={}\nfullscreen={}\n",
+            "language={}\nbrightness={}\nvolume={}\nsensitivity={}\ninvert_y={}\nrun_toggle={}\nhead_bob={}\nfullscreen={}\n",
+            self.language.code(),
             self.brightness,
             self.volume,
             self.sensitivity,
@@ -357,6 +440,9 @@ impl Stored for Settings {
 
     fn read(&mut self, name: &str, value: &str) -> bool {
         match name {
+            "language" => Language::from_code(value)
+                .map(|language| self.language = language)
+                .is_some(),
             "brightness" => within(value, BRIGHTNESS.0, BRIGHTNESS.1, &mut self.brightness),
             "volume" => within(value, 0, VOLUME_STEPS, &mut self.volume),
             "sensitivity" => within(value, f64::MIN_POSITIVE, 86_400.0, &mut self.sensitivity),
@@ -502,6 +588,7 @@ mod tests {
 
     fn changed() -> Settings {
         Settings {
+            language: Language::Spanish,
             brightness: -3,
             volume: 4,
             sensitivity: 1.7,

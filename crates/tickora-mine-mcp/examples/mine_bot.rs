@@ -8,6 +8,7 @@ use tickora_core::sim::Runner;
 use tickora_mine::component::Collapse;
 use tickora_mine::dream::place::{GANGWAY, Node};
 use tickora_mine::grid::{DOOR, HAND_LAMPS};
+use tickora_mine::lantern::Light;
 use tickora_mine::{
     Command, Dream, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS,
     Mine, Mode, Monster, Outcome, Player, SETTLE_WARNING_TICKS, Start, Tile, hide, look, monster,
@@ -714,11 +715,14 @@ fn sighting(seed: u64, stand: Tile) -> Option<u64> {
     None
 }
 
-fn stand_and_look(seed: u64, stand: Tile, at: u64, lamp: bool) -> Bot {
+fn stand_and_look(seed: u64, stand: Tile, at: u64, light: Option<Light>) -> Bot {
     let mut bot = Bot::new(seed);
     bot.follow(stand);
     bot.wait(at - bot.tick());
-    if lamp {
+    if light == Some(Light::Glow) {
+        bot.press(Command::Shutter);
+    }
+    if light.is_some() {
         bot.press(Command::Lamp);
     }
     bot.wait(u64::from(monster::NOTICE_TICKS) + 1);
@@ -731,28 +735,37 @@ fn write_light() {
         .flat_map(|seed| stands.map(|stand| (seed, stand)))
         .find_map(|(seed, stand)| {
             let at = sighting(seed, stand)?;
-            let lit = stand_and_look(seed, stand, at, true);
-            let dark = stand_and_look(seed, stand, at, false);
+            let lit = stand_and_look(seed, stand, at, Some(Light::Glow));
+            let beam = stand_and_look(seed, stand, at, Some(Light::Beam));
+            let dark = stand_and_look(seed, stand, at, None);
             (lit.playing()
                 && mode(&lit) == Mode::Hunt
+                && beam.playing()
+                && mode(&beam) == Mode::Patrol
                 && dark.playing()
                 && mode(&dark) == Mode::Patrol)
                 .then_some((seed, stand, at))
         })
         .expect("some seed shows the player to the monster");
-    for (lamp, file, name) in [
+    for (light, file, name) in [
         (
-            true,
+            Some(Light::Glow),
             "mine-light.json",
-            "mine: the monster sees a player who lights the lamp down its gallery",
+            "mine: the monster sees a player whose open lamp glows down its gallery",
         ),
         (
-            false,
+            Some(Light::Beam),
+            "mine-light-beam.json",
+            "mine: the same place and tick with the shutter closed and the beam turned away, and the monster does not see the player",
+        ),
+        (
+            None,
             "mine-light-dark.json",
             "mine: the same place and tick in the dark, and the monster does not see the player",
         ),
     ] {
-        let bot = stand_and_look(seed, stand, at, lamp);
+        let bot = stand_and_look(seed, stand, at, light);
+        let (lamp, seen) = (light.is_some(), light == Some(Light::Glow));
         let end = bot.tick();
         let noticed = at + u64::from(monster::NOTICE_TICKS);
         bot.write(
@@ -761,15 +774,16 @@ fn write_light() {
             vec![
                 field(at, 1, "monster.sees_player", json!(false)),
                 field(at + 1, 0, "lamp.on", json!(lamp)),
+                field(at + 1, 0, "lamp.shut", json!(!seen)),
                 field(noticed - 1, 1, "monster.sees_player", json!(false)),
-                field(noticed, 1, "monster.sees_player", json!(lamp)),
+                field(noticed, 1, "monster.sees_player", json!(seen)),
                 field(
                     noticed,
                     1,
                     "monster.mode",
-                    json!(if lamp { "hunt" } else { "patrol" }),
+                    json!(if seen { "hunt" } else { "patrol" }),
                 ),
-                heard(at, end, sounds::MONSTER_ALERT, usize::from(lamp)),
+                heard(at, end, sounds::MONSTER_ALERT, usize::from(seen)),
             ],
         );
     }
@@ -825,7 +839,7 @@ fn write_fuel() {
 }
 
 fn write_crank() {
-    let (bot, [from, held, to], second) = (0..2_000)
+    let (bot, [from, held, to], second) = (0..20_000)
         .find_map(cranked_out)
         .expect("some seed lets the player crank the cage down in two goes");
     let end = bot.tick();

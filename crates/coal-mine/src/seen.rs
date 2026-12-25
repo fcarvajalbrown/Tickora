@@ -1,5 +1,6 @@
+use tickora_app::Device;
 use tickora_app::canvas::Canvas;
-use tickora_mine::{Mine, Outcome};
+use tickora_mine::{Dream, Language, Mine, Outcome};
 use tickora_render::PixelRect;
 
 use crate::game::remaining_cans;
@@ -31,7 +32,7 @@ impl Seen {
     pub fn resumed(self, mine: &Mine, tick: u64, began: u64) -> Self {
         let over = mine.story() != Outcome::Playing;
         Seen {
-            hud: Hud::of(mine),
+            hud: Hud::of(mine, Language::English),
             began,
             ended: over.then(|| tick.saturating_sub(END_DELAY_TICKS + BLACKOUT_TICKS)),
             ..self
@@ -48,7 +49,7 @@ impl Seen {
             self.began = tick;
             self.hud = Hud::default();
         }
-        self.hud.follow(mine);
+        self.hud.follow(mine, Language::English);
     }
 
     pub fn overlay(&self, mine: &Mine, tick: u64, (width, height): (u32, u32)) -> Vec<PixelRect> {
@@ -74,6 +75,8 @@ impl Seen {
                     seed: self.seed,
                 },
                 end_age: since_end - END_DELAY_TICKS,
+                ending: mine.dream().and_then(Dream::ending),
+                device: Device::Keys,
                 readout: None,
             };
             screens::draw(&mut canvas, &info);

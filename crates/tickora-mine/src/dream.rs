@@ -14,12 +14,13 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_play::mover::{self, clear_of};
 use tickora_play::{
-    Brace, Collapse, CollapseTuning, Crank, Grid, Mover, Prompt, Spot, Stance, Stride, Tile,
+    Brace, Collapse, CollapseTuning, Crank, Grid, Mover, Spot, Stance, Stride, Tile,
 };
 
 use crate::command::Command;
 use crate::component::{Lamp, Outcome, Player};
 use crate::hands::REACH_TICKS;
+use crate::lantern::SHUTTER_TICKS;
 use crate::movement::{self, HALF_WIDTH_CM, STATION_TUNING, TUNING};
 use crate::power::{CRANK_GAZE_ASIDE, CRANK_GAZE_DOWN, CRANK_STAND_CM, CRANK_TUNING};
 use crate::sim::{
@@ -28,6 +29,7 @@ use crate::sim::{
     WEAK_WARNING_TICKS, WIND_LOUDNESS, WIND_NOISE_TICKS, place, put,
 };
 use crate::sounds;
+use crate::words::Ending;
 use component::{Bell, Gangway, Gate, Sleep};
 use mare::Mare;
 use place::{CAGE, DAYLIGHT, Node, Place, RAISED_GATE, TILE_CM, VOID, VOID_CELL, WATER};
@@ -47,6 +49,12 @@ pub const CRANK_FROM_GATE_CM: f64 = 110.0;
 const CRANK_BEHIND_THE_WALL_CM: i32 = 150;
 pub const SHIFT_BELL_LOUDNESS: Fx = Fx::from_int(4);
 pub const WATER_LOUDNESS: Fx = Fx::from_raw(3 << 31);
+pub const LAST_PICTURE_TICKS: u64 = 110;
+const SHE_WALKS_OFF: u64 = 90;
+const HER_STEPS: [u64; 12] = [0, 26, 60, 78, 112, 138, 172, 190, 224, 250, 284, 302];
+const SHE_SNORTS: u64 = 380;
+const SHE_STANDS_CM: i32 = 500;
+const HER_STEP_CM: i32 = 70;
 const COUNTED_TICKS: u32 = 100_000;
 const GANGWAY: CollapseTuning = CollapseTuning {
     fallen_cell: VOID_CELL,
@@ -71,6 +79,7 @@ pub struct Dream {
     mare: Option<Entity>,
     seed: u64,
     charge: u32,
+    shut: bool,
     audio_rng: Rng,
     takes: TakeHistory,
 }
@@ -79,16 +88,17 @@ pub struct Dream {
 pub struct SavedDream {
     seed: u64,
     charge: u32,
+    shut: bool,
     parts: Parts,
 }
 
 impl Dream {
-    pub fn new(seed: u64, charge: u32) -> Self {
+    pub fn new(seed: u64, charge: u32, shut: bool) -> Self {
         let place = Place::drawn(&mut Rng::new(seed, STREAM));
-        Dream::standing(place, seed, charge, Sleep::default())
+        Dream::standing(place, seed, (charge, shut), Sleep::default())
     }
 
-    fn standing(ground: Place, seed: u64, charge: u32, sleep: Sleep) -> Self {
+    fn standing(ground: Place, seed: u64, (charge, shut): (u32, bool), sleep: Sleep) -> Self {
         let mut world = World::new();
         world.register::<Player>();
         world.register::<Lamp>();
@@ -120,6 +130,8 @@ impl Dream {
             charge,
             held: true,
             on: charge > 0,
+            shut,
+            shutter: if shut { SHUTTER_TICKS } else { 0 },
             ..Lamp::default()
         };
         put(&mut world, player, lamp);
@@ -164,6 +176,7 @@ impl Dream {
             mare: None,
             seed,
             charge,
+            shut,
             audio_rng: audio_rng(seed ^ u64::from(sleep.deaths)),
             takes: TakeHistory::new(),
         };
@@ -187,7 +200,7 @@ impl Dream {
         };
         let mut place = self.place.clone();
         place.grid.undo_changes();
-        *self = Dream::standing(place, self.seed, self.charge, sleep);
+        *self = Dream::standing(place, self.seed, (self.charge, self.shut), sleep);
     }
 
     pub fn already_in_the_stable(mut self) -> Self {
@@ -208,6 +221,21 @@ impl Dream {
         player.yaw = yaw;
         player.pitch = pitch;
         self.follow_with_listener();
+        self
+    }
+
+    pub fn won(mut self, beast_fell: bool) -> Self {
+        self.edit::<Sleep>(self.sleep).beast_fell = beast_fell;
+        let player: &mut Player = self.edit(self.player);
+        player.outcome = Outcome::Escaped;
+        player.ended = 1;
+        self
+    }
+
+    pub fn with_the_shutter(mut self, shut: bool) -> Self {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.shut = shut;
+        lamp.shutter = if shut { SHUTTER_TICKS } else { 0 };
         self
     }
 
@@ -267,6 +295,18 @@ impl Dream {
 
     pub fn beast_fell(&self) -> bool {
         self.sleep().beast_fell
+    }
+
+    pub fn ending(&self) -> Option<Ending> {
+        (self.outcome() == Outcome::Escaped).then(|| Ending::of(self.beast_fell()))
+    }
+
+    pub fn shows_the_last_picture(&self, tick: u64) -> Option<u64> {
+        let player: &Player = self.get(self.player);
+        if player.outcome != Outcome::Escaped || player.ended == 0 {
+            return None;
+        }
+        (tick + 1).checked_sub(player.ended + LAST_PICTURE_TICKS)
     }
 
     pub fn gate(&self) -> &Gate {
@@ -371,10 +411,6 @@ impl Dream {
         (self.gate_is_open() && on_top).then_some(Line::GoUp)
     }
 
-    pub fn prompt(&self) -> Option<&'static str> {
-        self.line().map(|line| Prompt::offer(line.english()).text)
-    }
-
     fn action(&self) -> Option<Action> {
         let at = self.location(self.player);
         let grid = &self.place.grid;
@@ -449,6 +485,14 @@ impl Dream {
         }
     }
 
+    fn turn_the_shutter(&mut self) {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.shut = !lamp.shut;
+        let at = self.location(self.player);
+        self.play(sounds::LAMP_SHUTTER, at);
+        self.make_noise(at, CLICK_LOUDNESS);
+    }
+
     fn work_the_lamp(&mut self) {
         let winding = self.get::<Player>(self.player).winding;
         let at = self.location(self.player);
@@ -471,6 +515,7 @@ impl Dream {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
+        lamp.move_the_shutter();
     }
 
     fn arrive(&mut self) {
@@ -520,7 +565,8 @@ impl Dream {
             Command::Hold(on) => player.holding = on,
             Command::Lamp if !arriving => self.toggle_lamp(),
             Command::Use if !arriving => self.use_nearby(),
-            Command::Lamp | Command::Use | Command::Restart => {}
+            Command::Shutter if !arriving => self.turn_the_shutter(),
+            Command::Lamp | Command::Shutter | Command::Use | Command::Restart => {}
         }
     }
 
@@ -724,6 +770,33 @@ impl Dream {
         }
     }
 
+    fn be_heard_in_the_last_picture(&mut self, tick: u64) {
+        let Some(since) = self.shows_the_last_picture(tick) else {
+            return;
+        };
+        if since == 0 {
+            for entity in [Some(self.player), Some(self.sleep), self.mare] {
+                entity.into_iter().for_each(|entity| self.stop_loop(entity));
+            }
+        }
+        let Some(walked) = since
+            .checked_sub(SHE_WALKS_OFF)
+            .filter(|_| !self.beast_fell())
+        else {
+            return;
+        };
+        let away = |steps: usize| SHE_STANDS_CM + HER_STEP_CM * steps as i32;
+        let heard = match HER_STEPS.iter().position(|at| *at == walked) {
+            Some(steps) => Some((sounds::MARE_STEP, away(steps))),
+            None => (walked == SHE_SNORTS).then(|| (sounds::MARE_SNORT, away(HER_STEPS.len()))),
+        };
+        if let Some((sound, away)) = heard {
+            let mut at = self.location(self.player);
+            at.x -= Fx::from_int(away);
+            self.play(sound, at);
+        }
+    }
+
     fn follow_with_listener(&mut self) {
         let mut location = self.location(self.player);
         location.z += Fx::from_int(EAR_HEIGHT_CM);
@@ -754,6 +827,7 @@ impl Dream {
         }
         self.count_her_fall();
         self.settle_the_hands(tick);
+        self.be_heard_in_the_last_picture(tick);
         self.follow_with_listener();
     }
 
@@ -776,6 +850,7 @@ impl Dream {
         Ok(SavedDream {
             seed: self.seed,
             charge: self.charge,
+            shut: self.shut,
             parts,
         })
     }
@@ -784,9 +859,10 @@ impl Dream {
         let SavedDream {
             seed,
             charge,
+            shut,
             mut parts,
         } = saved;
-        let mut dream = Dream::new(seed, charge);
+        let mut dream = Dream::new(seed, charge, shut);
         dream.world.load(&mut parts)?;
         dream.place.grid.load(&mut parts)?;
         (dream.takes, dream.audio_rng) = parts.take("sound")?;

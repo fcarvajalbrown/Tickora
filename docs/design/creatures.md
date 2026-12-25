@@ -82,7 +82,7 @@ A game gives numbers and gets a hunter. ADR 0012 wants the tree as text and as a
 ### What it senses
 
 - **Sound.** Every noise the player makes, as today: steps, the lantern's hiss, winding, cans, the bell, the crank, props, falls. With the lamps on, only loud ones draw it.
-- **Light on its skin.** It has no eyes. A lit lantern, or a ceiling lamp over the player, is felt up to 15 m ahead of it. In the dark it finds the player at 2.4 m. **Open 1.**
+- **Light on its skin.** It has no eyes. A lantern with its shutter open, or a ceiling lamp over the player, is felt up to 15 m ahead of it. With the shutter closed only a beam that falls on it is felt. In the dark it finds the player at 2.4 m. **Open 1.**
 - **Noticing takes time.** A glimpse is not a hunt. Close by it is nearly at once, far away about half a second.
 - **It does not know the rest.** Not the player's place, not his goal.
 
@@ -135,7 +135,7 @@ The knocking is heard only while it looks for a player it has lost.
 
 | Thing | Use against it |
 | --- | --- |
-| Lantern | Off hides him beyond 2.4 m. On shows the way and draws it |
+| Lantern | Off hides him beyond 2.4 m. Open, it glows 8 m all round and shows him to the Stooper from any side. Closed, its beam lights 15 m ahead and is felt only by what it falls on |
 | Generator | Its light keeps the Stooper in the dark galleries. Starting it is loud. Its hum hides nothing, but gathers the Stooper near it |
 | Props | A prop knocked out drops the roof between them. The noise also calls it |
 | Falling roofs | Close its way. The mine stays joined whatever falls, so nothing locks it in or him out |
@@ -159,7 +159,7 @@ The knocking is heard only while it looks for a player it has lost.
 - **Limits.** It comes at most three times a game, with 90 seconds of rest between. It lets go only with 14 tiles (42 m) of walking or more between it and the Stooper, and never during a hunt. A hunt that begins while it drops turns it away. **Open 2.**
 - **What it senses.** A player within 1.5 m of it, and a lantern held on it.
 - **What it does.** Lets go of the roof and is in his face in a quarter of a second, opens and screams there for about half a second, then flaps away along the gallery until he cannot see it. The scream is heard 33 m away in a straight line, so the Stooper comes to look when it is that near. The lantern goes out and must be lit again. **Open 3.**
-- **What the player can do.** Stop and hold the lantern on it for 1.5 seconds within 6 m: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
+- **What the player can do.** Stop within 6 m with the light on it for 1.5 seconds, the beam held on it or the open glow round it: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
 - **By ear.** A wet drip that does not echo, then a small tapping of claws. **By sight.** A dark bundle with a wet shine under a beam.
 - **Falls.** If the roof under its place falls, it crawls off. It does not scream, because the fall is louder. The first design had it scream.
 - **Size.** 75 cm from claw to claw when open, a large bat's size. Felipe said "SMALL ENEMY LIKE A BAT", so the first design's half a gallery was dropped. The exact size is **Open 4.**
@@ -225,6 +225,15 @@ The knocking is heard only while it looks for a player it has lost.
 
 The bot hears her sounds only, within 36 m, 15 ticks late, and misplaces them by up to an eighth of their distance; it knocks up to 50 ticks late. It does know the map. Each seed tries one way first, and goes over to slipping past if the trap fails. `Place` still draws a layout again until both ways are open in it, but no test now plays both ways to a win on every layout, as the bot that knew where she was did.
 
+### The endings as built
+
+The way out of the dream is the end of the game. The picture goes black, and 110 ticks after the win the yard at dawn stands there, drawn by `look/ending.rs` with the mine's own surface: the cage in the shed with its gate open, the lamp room open, his lantern lit on its hook. It is seen alone for two seconds, then come a title and two lines, and nine seconds after the black the time, the cans and the choices.
+
+- **She fell.** Nothing on the ground and no sound at all. "The morning is yours."
+- **She did not.** A halter on the ground, hoof marks from the cage out of the picture, twelve of her steps going away and one snort. "She came up with you."
+
+The words are in `words.rs`, in English and Spanish. The sounds are played by the rules, so they are hashed; everything before the win keeps its hash.
+
 What it takes from The Bunker: falling deeper instead of getting out, the place seen before the beast, breakable and solid bridges that change, bait, two ways to win, an ending that does not explain. What it does better, going by the complaints: it uses only what the mine taught, there is no gun, and it says more at the end.
 
 ## What it costs
@@ -258,7 +267,7 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 | 6 | The Hide. Done | It never kills, never comes in a hunt, at most three times; human-like bot still at 40 to 70% |
 | 7 | The dream's place and its rules, without the Mare. Done | A bot can walk it; every random layout can be won in both ways |
 | 8 | The Mare in the dream. Built; the Linux pictures and tests are listed in `notes/creatures.md` | A bot wins 40 to 70% of tries, by each way at least once in ten wins |
-| 9 | Both endings, words in English and Spanish | Played by hand from start to finish |
+| 9 | Both endings, words in English and Spanish. Built, not played by a person | Played by hand from start to finish |
 
 ## Open choices
 

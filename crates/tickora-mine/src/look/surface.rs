@@ -4,7 +4,7 @@ use tickora_assets::{AssetSet, Embedded};
 use tickora_render::{Fog, Image, Mesh, MeshInstance, PointLight, Rotator};
 
 use super::gallery::{Normals, VAULT_CROWN_CM};
-use super::{Eye, Frame, tile_under};
+use super::{Eye, Frame, blend, tile_under};
 use crate::grid::{DOOR, Grid, Tile};
 use crate::power::DOOR_TUNING;
 
@@ -28,7 +28,7 @@ const LANDING_CM: f64 = 500.0;
 const NEARBY_CM: f64 = 130.0;
 const TAKEN_LAMP: &str = "lamp_pickup";
 const EMBER_GLOW: [f32; 4] = [6.0, 4.4, 3.2, 1.0];
-const LIT_LANTERN: [f32; 4] = [2.2, 1.7, 1.1, 1.0];
+pub(super) const LIT_LANTERN: [f32; 4] = [2.2, 1.7, 1.1, 1.0];
 const LANTERN_LIGHT_AT: [f64; 3] = [-45.0, 0.0, 20.0];
 const LEAVES: [(&str, &str); 2] = [
     ("door_leaf_south", "door_south_open"),
@@ -300,10 +300,6 @@ pub(super) fn fog(underground: Fog, daylight: f32) -> Fog {
         height_falloff: mix(underground.height_falloff, DUSK_FOG.height_falloff),
         color: blend(underground.color, DUSK_FOG.color, daylight),
     }
-}
-
-fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
-    [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
 }
 
 impl Frame<'_> {

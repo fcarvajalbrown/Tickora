@@ -7,6 +7,7 @@ use crate::component::{Belt, Collapse, Player, Prop};
 use crate::grid::{Tile, WEAK_ROOF};
 use crate::power::Action;
 use crate::sounds;
+use crate::words::Words;
 
 pub const KNOCK_WARNING_TICKS: u32 = 60;
 pub const PROP_LOUDNESS: Fx = Fx::from_raw(19 << 28);
@@ -45,10 +46,10 @@ impl Mine {
             .find(|roof| self.get::<Collapse>(*roof).tile == tile)
     }
 
-    pub(super) fn saving_the_roof(&self) -> Option<&'static str> {
+    pub(super) fn saving_the_roof(&self) -> Option<Words> {
         self.action()
             .filter(|action| matches!(action, Action::SetProp(_)))
-            .map(Action::prompt)
+            .map(Action::words)
     }
 
     pub(super) fn take_the_prop(&mut self, prop: Entity) {

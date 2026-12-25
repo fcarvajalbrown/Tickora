@@ -15,7 +15,7 @@ const ALARM_TICKS: u64 = 300;
 const LOOK_EVERY_TICKS: u64 = 10;
 const BREATHING_EVERY_TICKS: u64 = 60;
 const LIT_VIEW_CM: i32 = 2_400;
-const LAMP_VIEW_CM: i32 = 1_200;
+const LOOKS_AT_CM: i32 = 100;
 const DARK_VIEW_CM: i32 = 450;
 const HUM_CM: i32 = 2_000;
 const CRACK_CM: i32 = 1_200;
@@ -234,7 +234,7 @@ impl Senses {
 
 fn visible(mine: &Mine, grid: &Grid, eye: Location, at: Location) -> bool {
     near(eye, at, DARK_VIEW_CM)
-        || mine.lamp_shining() && near(eye, at, LAMP_VIEW_CM)
+        || mine.lantern().lights(grid, at, LOOKS_AT_CM)
         || mine.lamps_powered() && near(eye, at, LIT_VIEW_CM) && power::is_lit(grid, &at)
 }
 

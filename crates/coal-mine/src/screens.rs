@@ -1,8 +1,10 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::font::{self, Face};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
-use tickora_app::readout::Readout;
-use tickora_mine::Outcome;
+use tickora_app::readout::{Readout, ReadoutWords};
+use tickora_app::{Device, Names, PadButton};
+use tickora_mine::words::Ending;
+use tickora_mine::{Language, Outcome, Words};
 use tickora_render::{ViewMode, tone};
 
 use crate::hud;
@@ -16,38 +18,147 @@ const RULE: [u8; 4] = [92, 86, 76, 255];
 pub const BLACKOUT_TICKS: u64 = 60;
 pub const END_TEXT_TICKS: u64 = 45;
 const END_FADE_TICKS: u64 = 30;
+const DAWN_TICKS: u64 = 90;
+const TITLE_AT: u64 = 180;
+const LINES_AT: [u64; 2] = [270, 390];
+const SUMMARY_AT: u64 = 540;
 const BAR_CELLS: i32 = 10;
 pub const DARK_MARK: f64 = 0.002;
 pub const LIGHT_MARK: f64 = 0.025;
 
-pub const CONTROLS: [(&str, &str); 9] = [
-    ("W A S D", "Walk"),
-    ("Mouse", "Look"),
-    ("Shift", "Run, which is loud"),
-    ("F", "Lamp on or off"),
-    ("E", "Take, pour, start, stop"),
-    ("Hold E", "Crank the dead lift, loud"),
-    ("E, prop", "Hold up a roof or drop it"),
-    ("Esc", "Pause"),
-    ("R", "Hold to wind the lamp, loud"),
+pub const CONTROLS: [(Words, Words); 10] = [
+    (Words::same("W A S D"), Words::new("Walk", "Caminar")),
+    (Words::same("Mouse"), Words::new("Look", "Mirar")),
+    (
+        Words::same("Shift"),
+        Words::new("Run, which is loud", "Correr, hace ruido"),
+    ),
+    (
+        Words::same("F"),
+        Words::new("Lamp on or off", "Encender o apagar la lámpara"),
+    ),
+    (
+        Words::new("Q, right mouse", "Q, clic der."),
+        Words::new("Shutter: glow or beam", "Pantalla: halo o haz"),
+    ),
+    (
+        Words::same("E"),
+        Words::new("Take, pour, start, stop", "Tomar, echar, encender, apagar"),
+    ),
+    (
+        Words::new("Hold E", "Mantén E"),
+        Words::new(
+            "Crank the dead lift, loud",
+            "Subir la jaula a mano, ruidoso",
+        ),
+    ),
+    (
+        Words::new("E, prop", "E, puntal"),
+        Words::new("Hold up a roof or drop it", "Sostener un techo o botarlo"),
+    ),
+    (Words::same("Esc"), Words::new("Pause", "Pausa")),
+    (
+        Words::same("R"),
+        Words::new(
+            "Hold to wind the lamp, loud",
+            "Mantén para dar cuerda, ruidoso",
+        ),
+    ),
 ];
-pub const RULES: [&str; 3] = [
-    "It comes to noise.",
-    "The lamp makes you easy to see.",
-    "In the dark it sees you only up close.",
+const PAD_NAMES: [PadName; 10] = [
+    PadName::Stick(Words::new("Left stick", "Palanca izq.")),
+    PadName::Stick(Words::new("Right stick", "Palanca der.")),
+    PadName::Button(PadButton::LeftTrigger),
+    PadName::Button(PadButton::West),
+    PadName::Button(PadButton::LeftShoulder),
+    PadName::Button(PadButton::RightShoulder),
+    PadName::Held(PadButton::RightShoulder),
+    PadName::Prop(PadButton::RightShoulder),
+    PadName::Button(PadButton::Start),
+    PadName::Button(PadButton::North),
 ];
-pub const CREDITS: [(&str, &str); 10] = [
-    ("A game by", "Felipe Carvajal Brown"),
-    ("", "Br\u{f8}wn Marc\u{f3} Studios"),
-    ("Engine", "Tickora"),
-    ("Sound", "Joseph Sardin, BigSoundBank"),
-    ("Textures", "Rob Tuytel, Rico Cilliers"),
-    ("", "Dario Barresi, colormass"),
-    ("", "Poly Haven"),
-    ("Typeface", "Special Elite, Astigmatic"),
-    ("", "Apache License 2.0"),
-    ("Mixing", "Keel"),
+const HOLD: Words = Words::new("Hold", "Mantén");
+const PROP: Words = Words::new("prop", "puntal");
+
+#[derive(Clone, Copy, Debug)]
+enum PadName {
+    Stick(Words),
+    Button(PadButton),
+    Held(PadButton),
+    Prop(PadButton),
+}
+
+impl PadName {
+    fn shown(self, names: Names, language: Language) -> String {
+        match self {
+            PadName::Stick(words) => words.within(language).to_string(),
+            PadName::Button(button) => button.shown(names).to_string(),
+            PadName::Held(button) => {
+                format!("{} {}", HOLD.within(language), button.shown(names))
+            }
+            PadName::Prop(button) => {
+                format!("{}, {}", button.shown(names), PROP.within(language))
+            }
+        }
+    }
+}
+
+const RUN_SWITCHES: Words = Words::new("Run on and off, loud", "Alternar correr, hace ruido");
+pub const RULES: [Words; 3] = [
+    Words::new("It comes to noise.", "Viene hacia el ruido."),
+    Words::new(
+        "The glow shows you to it from every side.",
+        "El halo te muestra por todos lados.",
+    ),
+    Words::new(
+        "The beam shows you only to what it lights.",
+        "El haz te muestra solo a lo que alumbra.",
+    ),
 ];
+pub const CREDITS: [(Words, &str); 10] = [
+    (
+        Words::new("A game by", "Un juego de"),
+        "Felipe Carvajal Brown",
+    ),
+    (Words::same(""), "Br\u{f8}wn Marc\u{f3} Studios"),
+    (Words::new("Engine", "Motor"), "Tickora"),
+    (Words::new("Sound", "Sonido"), "Joseph Sardin, BigSoundBank"),
+    (
+        Words::new("Textures", "Texturas"),
+        "Rob Tuytel, Rico Cilliers",
+    ),
+    (Words::same(""), "Dario Barresi, colormass"),
+    (Words::same(""), "Poly Haven"),
+    (
+        Words::new("Typeface", "Tipografía"),
+        "Special Elite, Astigmatic",
+    ),
+    (Words::same(""), "Apache License 2.0"),
+    (Words::new("Mixing", "Mezcla"), "Keel"),
+];
+const PAUSED: Words = Words::new("PAUSED", "EN PAUSA");
+const MARKS: [Words; 2] = [Words::new("faint", "tenue"), Words::new("clear", "clara")];
+const LOST: Words = Words::new("This run will be lost.", "Vas a perder esta partida.");
+const SPANISH_READOUT: ReadoutWords = ReadoutWords {
+    names: [
+        "Tiempo por cuadro",
+        "Triángulos",
+        "Luces",
+        "Tick",
+        "Hash del estado",
+        "Tarjeta gráfica",
+    ],
+    not_measured: "sin medir",
+    worst: "peor",
+    with_shadows: "con sombras",
+};
+
+pub fn readout_words(language: Language) -> ReadoutWords {
+    match language {
+        Language::English => ReadoutWords::default(),
+        Language::Spanish => SPANISH_READOUT,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Hit {
@@ -56,6 +167,12 @@ pub struct Hit {
     pub index: usize,
     pub step: Option<i32>,
     pub tab: Option<Tab>,
+}
+
+impl Info<'_> {
+    fn say(&self, words: Words) -> &'static str {
+        words.within(self.settings.language)
+    }
 }
 
 impl Hit {
@@ -83,6 +200,8 @@ pub struct Info<'a> {
     pub settings: &'a Settings,
     pub summary: Summary,
     pub end_age: u64,
+    pub ending: Option<Ending>,
+    pub device: Device,
     pub readout: Option<&'a Readout>,
 }
 
@@ -118,7 +237,10 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
                 Page::Confirm(ask) => confirm(canvas, info, &metrics, ask, &mut hits),
             }
         }
-        View::End(outcome) => end(canvas, info, &metrics, outcome, &mut hits),
+        View::End(outcome) => match info.ending {
+            Some(ending) => last_picture(canvas, info, &metrics, ending, &mut hits),
+            None => end(canvas, info, &metrics, outcome, &mut hits),
+        },
     }
     hits
 }
@@ -144,7 +266,7 @@ fn column(
     let step = (face.size * 7 / 4) as i32;
     let widest = items
         .iter()
-        .map(|item| face.width(item.label(), tracking))
+        .map(|item| face.width(info.say(item.label()), tracking))
         .max()
         .unwrap_or(0) as i32;
     let x = metrics.margin;
@@ -156,7 +278,14 @@ fn column(
             marker(canvas, metrics, (x, y), face.cap);
         }
         let color = if chosen { AMBER } else { TEXT };
-        shadowed(canvas, face, item.label(), (x, y), tracking, color);
+        shadowed(
+            canvas,
+            face,
+            info.say(item.label()),
+            (x, y),
+            tracking,
+            color,
+        );
         let above = (step - face.cap as i32) / 2;
         hits.push(Hit {
             from: (x - pad, y - above),
@@ -218,7 +347,7 @@ fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
     canvas.veil([0, 0, 0, 85]);
     canvas.shade_left(0.65, 200.0);
     let height = canvas.height as i32;
-    heading(canvas, metrics, "PAUSED", height * 19 / 100);
+    heading(canvas, metrics, info.say(PAUSED), height * 19 / 100);
     column(
         canvas,
         info,
@@ -227,7 +356,7 @@ fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
         height * 35 / 100,
         hits,
     );
-    hud::hint_lines(canvas, metrics, DIM);
+    hud::hint_lines(canvas, metrics, (info.settings.language, info.device), DIM);
 }
 
 fn heading(canvas: &mut Canvas, metrics: &Metrics, text: &str, y: i32) {
@@ -255,11 +384,18 @@ fn back(canvas: &mut Canvas, info: &Info, metrics: &Metrics, y: i32, hits: &mut 
     }
 }
 
-fn tabs(canvas: &mut Canvas, metrics: &Metrics, open: Tab, y: i32, hits: &mut Vec<Hit>) {
+fn tabs(
+    canvas: &mut Canvas,
+    info: &Info,
+    metrics: &Metrics,
+    open: Tab,
+    y: i32,
+    hits: &mut Vec<Hit>,
+) {
     let words = |face: &Face| -> u32 {
         Tab::ALL
             .iter()
-            .map(|tab| tab.label())
+            .map(|tab| info.say(tab.label()))
             .chain(["Q", "E"])
             .map(|word| face.width(word, 0))
             .sum()
@@ -278,10 +414,10 @@ fn tabs(canvas: &mut Canvas, metrics: &Metrics, open: Tab, y: i32, hits: &mut Ve
     face.draw(canvas, "Q", (x, y), 0, DIM);
     x += face.width("Q", 0) as i32 + gap;
     for tab in Tab::ALL {
-        let width = face.width(tab.label(), 0) as i32;
+        let width = face.width(info.say(tab.label()), 0) as i32;
         let chosen = tab == open;
         let color = if chosen { AMBER } else { TEXT };
-        shadowed(canvas, face, tab.label(), (x, y), 0, color);
+        shadowed(canvas, face, info.say(tab.label()), (x, y), 0, color);
         if chosen {
             let under = y + face.cap as i32 + above;
             canvas.fill((x, under), (x + width, under + line), AMBER);
@@ -304,7 +440,7 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
     let body = face.size as i32;
     let widest = Field::ALL
         .iter()
-        .map(|field| face.width(field.label(), 0))
+        .map(|field| face.width(info.say(field.label()), 0))
         .max()
         .unwrap_or(0) as i32;
     let label_x = metrics.margin;
@@ -314,8 +450,13 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
         canvas.shade_left(0.8, 230.0);
         canvas.outlined = true;
     }
-    heading(canvas, metrics, "SETTINGS", height * 7 / 100);
-    tabs(canvas, metrics, tab, height * 18 / 100, hits);
+    heading(
+        canvas,
+        metrics,
+        info.say(Item::Settings.label()),
+        height * 7 / 100,
+    );
+    tabs(canvas, info, metrics, tab, height * 18 / 100, hits);
     let fields: Vec<Field> = info
         .view
         .items()
@@ -336,7 +477,14 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
         if chosen {
             marker(canvas, metrics, (label_x, y), face.cap);
         }
-        shadowed(canvas, face, field.label(), (label_x, y), 0, color);
+        shadowed(
+            canvas,
+            face,
+            info.say(field.label()),
+            (label_x, y),
+            0,
+            color,
+        );
         face.draw(canvas, "<", (value_x, y), 0, soft);
         let close = value_x + group - face.width(">", 0) as i32;
         face.draw(canvas, ">", (close, y), 0, soft);
@@ -370,10 +518,13 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
             back_y = rows_end + box_height + step / 3;
             (value_x, rows_end, group, box_height)
         };
-        calibration_panel(canvas, info.settings.gamma(), metrics, panel);
+        calibration_panel(canvas, info, metrics, panel);
     }
     if tab == Tab::Engine {
-        let rows = info.readout.map(Readout::rows).unwrap_or_default();
+        let rows = info
+            .readout
+            .map(|readout| readout.rows(&readout_words(info.settings.language)))
+            .unwrap_or_default();
         let line = body * 3 / 2;
         for (index, (name, shown)) in rows.iter().enumerate() {
             let y = rows_end + step / 2 + index as i32 * line;
@@ -394,9 +545,9 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
     back(canvas, info, metrics, back_y, hits);
     if let Some(field) = fields.get(info.selected) {
         let room = canvas.width - 2 * metrics.margin as u32;
-        let line = font::fitted(metrics.small, field.help(), 0, room);
+        let line = font::fitted(metrics.small, info.say(field.help()), 0, room);
         let y = height - line.line as i32 - line.size as i32 / 4;
-        shadowed(canvas, line, field.help(), (label_x, y), 0, DIM);
+        shadowed(canvas, line, info.say(field.help()), (label_x, y), 0, DIM);
     }
 }
 
@@ -440,7 +591,7 @@ fn value(
 
 fn calibration_panel(
     canvas: &mut Canvas,
-    gamma: f32,
+    info: &Info,
     metrics: &Metrics,
     (x, y, width, height): (i32, i32, i32, i32),
 ) {
@@ -452,9 +603,9 @@ fn calibration_panel(
     );
     canvas.fill((x, y), (x + width, y + height), [0, 0, 0, 255]);
     let side = height * 34 / 100;
-    for (index, (byte, caption)) in calibration(gamma)
+    for (index, (byte, caption)) in calibration(info.settings.gamma())
         .into_iter()
-        .zip(["faint", "clear"])
+        .zip(MARKS.map(|mark| info.say(mark)))
         .enumerate()
     {
         let centre = x + width * (2 * index as i32 + 1) / 4 + width / 24 * (1 - 2 * index as i32);
@@ -494,15 +645,27 @@ fn table(
 
 fn controls(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
     let height = canvas.height as i32;
-    heading(canvas, metrics, "CONTROLS", height * 10 / 100);
+    heading(
+        canvas,
+        metrics,
+        info.say(Item::Controls.label()),
+        height * 10 / 100,
+    );
     let face = font::face(metrics.small);
     let mut rows = CONTROLS;
     if info.settings.run_toggle {
-        rows[2].1 = "Run on and off, loud";
+        rows[2].1 = RUN_SWITCHES;
     }
+    let mut keys = rows.map(|(key, _)| info.say(key).to_string());
+    if let Device::Pad(names) = info.device {
+        keys = PAD_NAMES.map(|name| name.shown(names, info.settings.language));
+    }
+    let rows: [(&str, &str); CONTROLS.len()] =
+        std::array::from_fn(|row| (keys[row].as_str(), info.say(rows[row].1)));
     let step = (face.size as i32 * 17 / 10).min(height * 40 / 100 / rows.len() as i32);
     let end = table(canvas, metrics, &rows, height * 23 / 100, step);
     for (index, line) in RULES.iter().enumerate() {
+        let line = info.say(*line);
         let y = end + face.size as i32 + index as i32 * face.size as i32 * 3 / 2;
         shadowed(canvas, face, line, (metrics.margin, y), 0, DIM);
     }
@@ -511,31 +674,30 @@ fn controls(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
 
 fn credits(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
     let height = canvas.height as i32;
-    heading(canvas, metrics, "CREDITS", height * 10 / 100);
+    heading(
+        canvas,
+        metrics,
+        info.say(Item::Credits.label()),
+        height * 10 / 100,
+    );
     let face = font::face(metrics.small);
     let step = (face.size as i32 * 3 / 2).min(height * 60 / 100 / CREDITS.len() as i32);
-    table(canvas, metrics, &CREDITS, height * 23 / 100, step);
+    let rows = CREDITS.map(|(what, who)| (info.say(what), who));
+    table(canvas, metrics, &rows, height * 23 / 100, step);
     back(canvas, info, metrics, height * 90 / 100, hits);
 }
 
 fn confirm(canvas: &mut Canvas, info: &Info, metrics: &Metrics, ask: Ask, hits: &mut Vec<Hit>) {
     let height = canvas.height as i32;
     let question = match ask {
-        Ask::Restart => "RESTART THIS RUN?",
-        Ask::Leave => "LEAVE FOR THE MENU?",
-        Ask::Quit => "QUIT THE GAME?",
+        Ask::Restart => Words::new("RESTART THIS RUN?", "¿REINICIAR LA PARTIDA?"),
+        Ask::Leave => Words::new("LEAVE FOR THE MENU?", "¿VOLVER AL MENÚ?"),
+        Ask::Quit => Words::new("QUIT THE GAME?", "¿SALIR DEL JUEGO?"),
     };
-    heading(canvas, metrics, question, height * 32 / 100);
+    heading(canvas, metrics, info.say(question), height * 32 / 100);
     let face = font::face(metrics.small);
     let y = height * 43 / 100;
-    shadowed(
-        canvas,
-        face,
-        "This run will be lost.",
-        (metrics.margin, y),
-        0,
-        DIM,
-    );
+    shadowed(canvas, face, info.say(LOST), (metrics.margin, y), 0, DIM);
     column(
         canvas,
         info,
@@ -550,19 +712,144 @@ pub fn clock(seconds: u64) -> String {
     format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
-pub fn ending(outcome: Outcome) -> (&'static str, &'static str) {
+pub fn ending(outcome: Outcome) -> (Words, Words) {
     match outcome {
-        Outcome::Caught => ("IT FOUND YOU", "You did not leave the mine."),
-        Outcome::Crushed => ("THE ROOF CAME DOWN", "Cracked roof does not hold a run."),
-        Outcome::Fallen => ("THE GANGWAY GAVE WAY", "The black water closed over you."),
-        Outcome::ShutOut => (
-            "THE WAY IN IS GONE",
-            "The bell called and you did not go down in time.",
+        Outcome::Caught => (
+            Words::new("IT FOUND YOU", "TE ENCONTRÓ"),
+            Words::new("You did not leave the mine.", "No saliste de la mina."),
         ),
-        Outcome::Escaped | Outcome::Playing => {
-            ("YOU MADE IT OUT", "The lift took you up into the air.")
+        Outcome::Crushed => (
+            Words::new("THE ROOF CAME DOWN", "EL TECHO SE VINO ABAJO"),
+            Words::new(
+                "Cracked roof does not hold a run.",
+                "Un techo agrietado no aguanta que corras.",
+            ),
+        ),
+        Outcome::Fallen => (
+            Words::new("THE GANGWAY GAVE WAY", "LA PASARELA CEDIÓ"),
+            Words::new(
+                "The black water closed over you.",
+                "El agua negra se cerró sobre ti.",
+            ),
+        ),
+        Outcome::ShutOut => (
+            Words::new("THE WAY IN IS GONE", "YA NO HAY ENTRADA"),
+            Words::new(
+                "The bell called and you did not go down in time.",
+                "La campana llamó y no bajaste a tiempo.",
+            ),
+        ),
+        Outcome::Escaped | Outcome::Playing => (
+            Words::new("YOU MADE IT OUT", "LOGRASTE SALIR"),
+            Words::new(
+                "The lift took you up into the air.",
+                "La jaula te subió al aire libre.",
+            ),
+        ),
+    }
+}
+
+pub fn choices_at(ending: Option<Ending>) -> u64 {
+    ending.map_or(BLACKOUT_TICKS, |_| SUMMARY_AT)
+}
+
+fn last_picture(
+    canvas: &mut Canvas,
+    info: &Info,
+    metrics: &Metrics,
+    ending: Ending,
+    hits: &mut Vec<Hit>,
+) {
+    let (age, height) = (info.end_age, canvas.height as i32);
+    let since = |at: u64, length: u64| (age.saturating_sub(at) as f64 / length as f64).min(1.0);
+    let dark = since(0, BLACKOUT_TICKS) - since(BLACKOUT_TICKS, DAWN_TICKS);
+    canvas.veil(faded([0, 0, 0, 255], dark));
+    let shade = since(TITLE_AT, DAWN_TICKS);
+    if shade <= 0.0 {
+        return;
+    }
+    let choosing = age >= SUMMARY_AT;
+    let (width, depth) = if choosing {
+        (0.72, 235.0)
+    } else {
+        (0.9, 200.0)
+    };
+    canvas.shade_left(width, depth * shade);
+    let language = info.settings.language;
+    let room = canvas.width - 2 * metrics.margin as u32;
+    let title = ending.title.within(language);
+    let wanted = metrics.title * 6 / 10;
+    let face = font::fitted(wanted, title, wanted / 12, room);
+    let top = height * 11 / 100;
+    shadowed(
+        canvas,
+        face,
+        title,
+        (metrics.margin, top),
+        face.size / 12,
+        faded(TEXT, shade),
+    );
+    let small = font::face(metrics.small);
+    let mut y = top + face.size as i32 * 3 / 2;
+    for (line, at) in ending.lines.iter().zip(LINES_AT) {
+        let color = faded(TEXT, since(at, DAWN_TICKS));
+        for part in wrapped(small, line.within(language), room) {
+            shadowed(canvas, small, &part, (metrics.margin, y), 0, color);
+            y += small.size as i32 * 17 / 10;
         }
     }
+    if !choosing {
+        return;
+    }
+    let rows = summary_rows(info);
+    let rows = rows.each_ref().map(|(name, value)| (*name, value.as_str()));
+    let step = font::face(metrics.small).size as i32 * 17 / 10;
+    table(canvas, metrics, &rows, height * 44 / 100, step);
+    column(
+        canvas,
+        info,
+        metrics,
+        info.view.items(),
+        height * 70 / 100,
+        hits,
+    );
+}
+
+fn wrapped(face: &Face, text: &str, room: u32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split(' ') {
+        match lines.last_mut() {
+            Some(line) if face.width(&format!("{line} {word}"), 0) <= room => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.to_string()),
+        }
+    }
+    lines
+}
+
+fn summary_rows(info: &Info) -> [(&'static str, String); 3] {
+    let summary = info.summary;
+    [
+        (
+            info.say(Words::new("Time", "Tiempo")),
+            clock(summary.seconds),
+        ),
+        (
+            info.say(Words::new("Fuel cans", "Bidones")),
+            format!(
+                "{} {} {}",
+                summary.found,
+                info.say(Words::new("of", "de")),
+                summary.total
+            ),
+        ),
+        (
+            info.say(Words::new("Seed", "Semilla")),
+            summary.seed.to_string(),
+        ),
+    ]
 }
 
 fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hits: &mut Vec<Hit>) {
@@ -574,6 +861,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
     }
     let (width, height) = (canvas.width as i32, canvas.height as i32);
     let (title, line) = ending(outcome);
+    let (title, line) = (info.say(title), info.say(line));
     let color = if matches!(
         outcome,
         Outcome::Caught | Outcome::Crushed | Outcome::Fallen
@@ -595,15 +883,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
     );
     let small = font::fitted(metrics.small, line, 0, canvas.width * 9 / 10);
     centred(canvas, small, line, height * 37 / 100, 0, faded(DIM, alpha));
-    let summary = info.summary;
-    let rows = [
-        ("Time", clock(summary.seconds)),
-        (
-            "Fuel cans",
-            format!("{} of {}", summary.found, summary.total),
-        ),
-        ("Seed", summary.seed.to_string()),
-    ];
+    let rows = summary_rows(info);
     let face = font::face(metrics.small);
     let gap = face.size as i32;
     for (index, (name, value)) in rows.iter().enumerate() {
@@ -624,7 +904,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
     let step = (face.size * 7 / 4) as i32;
     for (index, item) in info.view.items().iter().enumerate() {
         let y = height * 72 / 100 + index as i32 * step;
-        let text_width = face.width(item.label(), tracking) as i32;
+        let text_width = face.width(info.say(item.label()), tracking) as i32;
         let x = (width - text_width) / 2;
         let chosen = index == info.selected;
         if chosen {
@@ -634,7 +914,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
         shadowed(
             canvas,
             face,
-            item.label(),
+            info.say(item.label()),
             (x, y),
             tracking,
             faded(color, alpha),
@@ -654,6 +934,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
 mod tests {
     use super::*;
     use crate::settings::BRIGHTNESS;
+    use tickora_mine::words::{SHE_FELL, SHE_FOLLOWED};
 
     #[test]
     fn calibration_rises_with_brightness_and_the_marks_stay_apart() {
@@ -716,6 +997,12 @@ mod tests {
 
     #[test]
     fn every_screen_stays_inside_every_frame_with_separate_targets() {
+        for language in Language::ALL {
+            stays_inside(language);
+        }
+    }
+
+    fn stays_inside(language: Language) {
         let readout = Readout {
             frame_ms: 999.9,
             worst_ms: 999.9,
@@ -727,6 +1014,7 @@ mod tests {
             state_hash: u64::MAX,
         };
         let settings = Settings {
+            language,
             graphics: crate::graphics::Graphics {
                 filtering: 16,
                 ..Default::default()
@@ -738,8 +1026,27 @@ mod tests {
             fullscreen: true,
             ..Settings::default()
         };
-        for (width, height) in SIZES {
-            for view in views() {
+        let devices = [
+            Device::Keys,
+            Device::Pad(Names::Xbox),
+            Device::Pad(Names::PlayStation),
+        ];
+        for ((width, height), device) in SIZES
+            .into_iter()
+            .flat_map(|size| devices.map(|device| (size, device)))
+        {
+            let endings = [None, Some(SHE_FELL), Some(SHE_FOLLOWED)];
+            for (view, ending) in views().into_iter().flat_map(|view| {
+                let shown = if view == View::End(Outcome::Escaped) {
+                    3
+                } else {
+                    1
+                };
+                endings
+                    .into_iter()
+                    .take(shown)
+                    .map(move |ending| (view, ending))
+            }) {
                 for selected in 0..view.items().len() {
                     let mut canvas = Canvas::new(width, height);
                     let info = Info {
@@ -754,6 +1061,8 @@ mod tests {
                             seed: u64::MAX,
                         },
                         end_age: 1_000,
+                        ending,
+                        device,
                         readout: Some(&readout),
                     };
                     let hits = draw(&mut canvas, &info);
@@ -781,6 +1090,88 @@ mod tests {
                     assert!(dry.rects.is_empty());
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_last_picture_is_seen_alone_before_words_and_choices() {
+        let settings = Settings::default();
+        let drawn = |end_age| {
+            let mut canvas = Canvas::new(1280, 720);
+            let info = Info {
+                view: View::End(Outcome::Escaped),
+                selected: 0,
+                in_run: true,
+                settings: &settings,
+                summary: Summary {
+                    seconds: 60,
+                    found: 1,
+                    total: 4,
+                    seed: 1,
+                },
+                end_age,
+                ending: Some(SHE_FELL),
+                device: Device::Keys,
+                readout: None,
+            };
+            let hits = draw(&mut canvas, &info);
+            let dark = canvas.rects.first().map_or(0, |rect| rect.color[3]);
+            (dark, canvas.rects.len(), hits.len())
+        };
+        assert_eq!(drawn(BLACKOUT_TICKS).0, 255);
+        let (_, rects, hits) = drawn(BLACKOUT_TICKS + DAWN_TICKS);
+        assert!(rects <= 1 && hits == 0, "{rects}");
+        assert_eq!(drawn(SUMMARY_AT - 1).2, 0);
+        assert_eq!(drawn(choices_at(Some(SHE_FELL))).2, 2);
+    }
+
+    fn every_word() -> Vec<Words> {
+        let items = views().into_iter().flat_map(|view| view.items().to_vec());
+        let outcomes = [
+            Outcome::Caught,
+            Outcome::Crushed,
+            Outcome::Fallen,
+            Outcome::ShutOut,
+            Outcome::Escaped,
+        ];
+        let lines = tickora_mine::dream::words::Line::ALL;
+        items
+            .map(|item| item.label())
+            .chain(Tab::ALL.map(Tab::label))
+            .chain(Field::ALL.map(Field::label))
+            .chain(Field::ALL.map(Field::help))
+            .chain(CONTROLS.into_iter().flat_map(|(key, does)| [key, does]))
+            .chain(CREDITS.map(|(what, who)| if who.is_empty() { PAUSED } else { what }))
+            .chain(RULES)
+            .chain(MARKS)
+            .chain(hud::GOAL)
+            .chain(hud::KEY_HINTS)
+            .chain([RUN_SWITCHES, PAUSED, LOST])
+            .chain(outcomes.map(ending).into_iter().flat_map(|(a, b)| [a, b]))
+            .chain(lines.map(|line| line.words()))
+            .chain([SHE_FELL, SHE_FOLLOWED].into_iter().flat_map(|ending| {
+                let [first, second] = ending.lines;
+                [ending.title, first, second]
+            }))
+            .collect()
+    }
+
+    #[test]
+    fn the_typeface_has_every_letter_of_both_languages() {
+        for size in [11, 24, 100] {
+            let face = font::face(size);
+            for words in every_word() {
+                for language in Language::ALL {
+                    for letter in words.within(language).chars() {
+                        for shown in letter.to_lowercase().chain(letter.to_uppercase()) {
+                            assert!(face.has(shown), "{shown} in {words:?}");
+                        }
+                    }
+                }
+            }
+        }
+        for name in SPANISH_READOUT.names {
+            assert!(name.chars().all(|letter| font::face(24).has(letter)));
         }
     }
 

@@ -59,7 +59,7 @@ fn variants() -> Vec<(String, Settings)> {
             graphics: preset.graphics(),
             ..Settings::default()
         };
-        (preset.name().to_lowercase(), settings)
+        (preset.words().english.to_lowercase(), settings)
     });
     let switches = SWITCHES.into_iter().map(|field| {
         let mut settings = Settings::default();

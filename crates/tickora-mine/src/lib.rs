@@ -6,6 +6,7 @@ pub mod gobo;
 pub mod grid;
 pub mod hands;
 pub mod hide;
+pub mod lantern;
 pub mod look;
 pub mod monster;
 pub mod movement;
@@ -15,6 +16,7 @@ pub mod power;
 mod shared;
 pub mod sim;
 pub mod sounds;
+pub mod words;
 
 pub use command::Command;
 pub use component::{
@@ -38,3 +40,4 @@ pub use sim::{
     ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, LAST_WARNING_TICKS, SETTLE_TICKS,
     SETTLE_WARNING_TICKS, SUMMONS, Summons, WEAK_ROOF_NOTICE_CM, WEAK_WARNING_TICKS,
 };
+pub use words::{Language, Words};

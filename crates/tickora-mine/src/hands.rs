@@ -58,6 +58,8 @@ const REACH_YAW: f64 = 22.0;
 const CAN_SCALE: f64 = 0.8;
 const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
 const CREASE_COSINE: f32 = 0.25;
+const SHUTTER_SLIDES_CM: f64 = 9.0;
+const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
 const FALL_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -400,6 +402,9 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
     if held {
         place(&assets.lamp_arm, pose.lamp, None);
         place(&assets.flame, pose.lamp, Some(flame));
+        let open = SHUTTER_SLIDES_CM * (1.0 - smooth(mine.lamp().shut_part()));
+        let at = [pose.lamp[0], pose.lamp[1], pose.lamp[2] - open];
+        place(&assets.shutter, at, Some(SHUTTER_METAL));
     }
     if let Some(offset) = pose.carrying {
         for mesh in carried_can() {
@@ -441,6 +446,7 @@ pub(crate) fn stock(scene: &mut Scene3) {
     let meshes = [
         &assets.lamp_arm,
         &assets.flame,
+        &assets.shutter,
         &assets.can_arm,
         &assets.can,
         &assets.reach_arm,
@@ -489,6 +495,7 @@ fn tilted(p: [f64; 3]) -> [f64; 3] {
 struct Assets {
     lamp_arm: Arc<Mesh>,
     flame: Arc<Mesh>,
+    shutter: Arc<Mesh>,
     can_arm: Arc<Mesh>,
     can: Arc<Mesh>,
     reach_arm: Arc<Mesh>,
@@ -632,6 +639,7 @@ fn assets() -> &'static Assets {
     ASSETS.get_or_init(|| Assets {
         lamp_arm: rig!("hand_lamp", upright),
         flame: rig!("hand_lamp_flame", upright),
+        shutter: rig!("hand_lamp_shutter", upright),
         can_arm: rig!("hand_can", gripping_the_handle),
         can: rig!("fuel_can", hanging_can),
         reach_arm: rig!("hand_reach", open_palm),

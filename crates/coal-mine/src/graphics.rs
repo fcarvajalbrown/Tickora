@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use tickora_mine::{Language, Words};
 use tickora_render::{Bloom, Fog, Mesh, Sampling, Scene3, ShadowQuality, Ssao};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,12 +15,12 @@ pub enum Preset {
 impl Preset {
     pub const ALL: [Preset; 4] = [Preset::Low, Preset::Medium, Preset::High, Preset::Epic];
 
-    pub fn name(self) -> &'static str {
+    pub fn words(self) -> Words {
         match self {
-            Preset::Low => "Low",
-            Preset::Medium => "Medium",
-            Preset::High => "High",
-            Preset::Epic => "Epic",
+            Preset::Low => Words::new("Low", "Baja"),
+            Preset::Medium => Words::new("Medium", "Media"),
+            Preset::High => Words::new("High", "Alta"),
+            Preset::Epic => Words::new("Epic", "Épica"),
         }
     }
 
@@ -59,19 +60,23 @@ impl Preset {
 
 pub const FILTERING: [u16; 6] = [0, 1, 2, 4, 8, 16];
 
-pub fn filtering_name(filtering: u16) -> String {
+pub fn filtering_name(filtering: u16, language: Language) -> String {
     match filtering {
-        0 => "Nearest".to_string(),
-        1 => "Trilinear".to_string(),
+        0 => Words::new("Nearest", "Cercano")
+            .within(language)
+            .to_string(),
+        1 => Words::new("Trilinear", "Trilineal")
+            .within(language)
+            .to_string(),
         samples => format!("Aniso {samples}x"),
     }
 }
 
-pub fn shadow_filter_name(filter: ShadowQuality) -> &'static str {
+pub fn shadow_filter_name(filter: ShadowQuality) -> Words {
     match filter {
-        ShadowQuality::Low => "Sharp",
-        ShadowQuality::Medium => "Soft",
-        ShadowQuality::High => "Softer",
+        ShadowQuality::Low => Words::new("Sharp", "Duros"),
+        ShadowQuality::Medium => Words::new("Soft", "Suaves"),
+        ShadowQuality::High => Words::new("Softer", "Muy suaves"),
     }
 }
 

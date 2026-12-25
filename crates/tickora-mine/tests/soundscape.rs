@@ -152,7 +152,7 @@ fn the_mine_sounds_every_8_to_25_seconds_near_but_not_on_the_player() {
 fn being_hunted_starts_a_heartbeat_that_quickens_and_a_harsher_monster() {
     let mut game = Game::on(GALLERY);
     assert!(game.looping(sounds::MONSTER_LOOP).is_some());
-    game.press(&[Command::Lamp]);
+    game.press(&[Command::Shutter, Command::Lamp]);
     let mut beats = Vec::new();
     let mut breathed = false;
     for tick in 1..1_000u64 {

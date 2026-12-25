@@ -567,6 +567,50 @@
     }
    ]
   },
+  "lamp_shutter": {
+   "seconds": 0.42,
+   "layers": [
+    {
+     "type": "sample",
+     "source": "switch",
+     "start": 0.255,
+     "pitch": 1.35,
+     "hold": 0.05,
+     "release": 0.04,
+     "gain_db": -7
+    },
+    {
+     "type": "noise",
+     "colour": "white",
+     "lowpass": 5200,
+     "highpass": 1700,
+     "at": 0.03,
+     "attack": 0.05,
+     "decay": 0.07,
+     "gain_db": -9
+    },
+    {
+     "type": "tone",
+     "freq": [
+      2150,
+      2050
+     ],
+     "at": 0.03,
+     "decay": 0.05,
+     "gain_db": -24
+    },
+    {
+     "type": "sample",
+     "source": "tin",
+     "start": 0.0,
+     "pitch": 1.7,
+     "at": 0.17,
+     "hold": 0.08,
+     "release": 0.1,
+     "gain_db": -3
+    }
+   ]
+  },
   "lamp_click": {
    "seconds": 0.18,
    "layers": [

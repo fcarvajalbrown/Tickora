@@ -1010,3 +1010,44 @@ What Frictional did, with sources in section 5 of that page: a small tech demo o
 | Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Not built | `starts` in `crates/coal-mine/src/play.rs` |
 
 Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
+
+## The two endings (open, for Felipe)
+
+Amnesia: The Bunker lets the player win by dropping the beast with a bridge or by getting past it, and shows one last picture, a crater with the enemy's lights coming nearer (`docs/design/creatures.md`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Words when she fell | "The morning is yours. She went down with the gangway, into the black water. Your lantern hangs on its hook. You did not hang it there."; only the title; no words | the first | `SHE_FELL` in `crates/tickora-mine/src/words.rs` |
+| Words when she did not | "She came up with you. You left her below, listening. The halter is empty, and the tracks are still wet."; only the title; no words | the first | `SHE_FOLLOWED` in the same file |
+| Where the cage stands | in the shed beside the lamp room, where no shaft is, so it still feels like a dream; at the landing, far from the lantern | the shed: cage, lantern, halter and tracks fit in one picture | `CAGE` in `look/ending.rs` |
+| The prints when she followed | horseshoes of 13 cm that walk from the cage round to the lamp room; the marks of her split hooves, which read as leaves | the horseshoes, though her own hooves are split into fingers | `TRACKS` in the same file, `hoof_mark` in `tools/meshkit/dream.py` |
+| How the picture moves | a slow step towards the lantern; still | the slow step | `APPROACH_CM` in the same file |
+| When the choices appear | 9 s after the black, or at once with R; at once | after 9 s | `SUMMARY_AT` in `crates/coal-mine/src/screens.rs` |
+| What is heard | nothing if she fell; twelve steps going away and a snort if not; music | the first two, with sounds the game already has | `be_heard_in_the_last_picture` in `dream.rs` |
+
+## English and Spanish (open, for Felipe)
+
+He asked for both, chosen in the settings. Frictional's public HPL2 source reads its texts from one file for each language, chosen in the options menu. Here both languages stand side by side in the code, so a missing one does not build.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The language of a first start | English; the one Windows uses | English, as before. The setting is the first line of the Display page and is kept in `settings.txt` | `Settings::default` in `crates/coal-mine/src/settings.rs` |
+| Who the Spanish speaks to | "tú", as in Chile between two people; "usted" | "tú" | the words in `settings.rs`, `menu.rs`, `screens.rs`, `hud.rs` and `words.rs` |
+| Words of the mine in Spanish | jaula, puntal, pasarela, reja, bidones, lámpara; more formal ones such as ascensor | the first | the same files |
+| What a creature is called | "it" is "él" and the Mare is "ella"; no pronoun | the first | the same files |
+| What the agent reads | always English, so its scripts do not depend on the player's setting | that | `Mine::prompt` in `sim.rs` |
+
+## The lantern's shutter (open, for Felipe)
+
+He asked for a round glow and a beam, switched by the player. In Amnesia: The Bunker the lamp is a flashlight wound by hand: one dim, narrow, uneven beam, loud to wind (`docs/research/bunker-look.md`). It has no second light. On Amnesia's controller X is the lantern and the right shoulder interacts (`docs/research/amnesia-controls.md`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Key for the shutter | Q and the right mouse button; only one of them; the wheel | both, one press for each change | `KEYS` in `crates/coal-mine/src/input.rs` and `Play::button` |
+| Controller | left shoulder; Y; the direction pad | left shoulder. The mine had no controls for a controller outside its menus, so it got all of them: sticks, LT run, X lamp, LB shutter, Y wind, A or RB use, Menu pause | `PAD` in the same file |
+| Walking with the stick | eight directions at the speed of the keys; a speed for each push, as the starter game has | eight directions: the mine's inputs carry no slower walk | `pushed` in the same file |
+| How a new game starts | with the beam, as The Bunker and as the mine looked; with the glow | the beam | `shut: true` in `Mine::with_grid_from`, `sim.rs` |
+| The two shapes | the glow reaches 8 m all round and is soft and warm; the beam reaches 15 m ahead, has hard shadows, rings and a rough edge | that | `OPEN_*`, `ROUND_*` and `TORCH_*` in `look/mod.rs`, `GLOW_REACH_CM` and `BEAM_REACH_CM` in `lantern.rs` |
+| What the Stooper feels | the glow gives him away 15 m off from any side, the beam only when it falls on the Stooper; both the same | the first | `Mine::hunt` in `sim.rs` |
+| What the Hide shrinks from | whichever light really falls on it within 6 m; only the beam | the first | `shines_on` in `hide.rs` |
+| Winding time and charge | the same for both; the glow burns faster | the same | nothing to undo |

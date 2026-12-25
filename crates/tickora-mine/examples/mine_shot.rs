@@ -9,9 +9,9 @@ use tickora_play::hunter;
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
-lit is the generator running, lamp is the player's lamp with the generator off, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
@@ -158,7 +158,8 @@ fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
         running: new_game || matches!(view.light.as_str(), "lit" | "torch"),
         fuel: 1_000,
     };
-    let lamp_on = matches!(view.light.as_str(), "lamp" | "torch");
+    let mine = mine.with_the_shutter(view.light != "glow");
+    let lamp_on = matches!(view.light.as_str(), "lamp" | "glow" | "torch");
     Ok(look::staged(&mine, 0, eye, generator, lamp_on))
 }
 
@@ -436,6 +437,13 @@ fn dream_views() -> Vec<(String, Scene3)> {
     for tick in [0, 60, 120] {
         let scene = look::scene3(&over_the_sea, tick, look::eye(&over_the_sea));
         views.push((format!("sea-{tick:03}"), scene));
+    }
+    for (name, beast_fell) in [("ending-fell", true), ("ending-followed", false)] {
+        let mine = stable(1).dreaming(|dream| dream.won(beast_fell));
+        for tick in [200, 1_200] {
+            let scene = look::scene3(&mine, tick, look::eye(&mine));
+            views.push((format!("{name}-{tick}"), scene));
+        }
     }
     views.push(("gangway-falls".to_string(), shown(&falling)));
     views

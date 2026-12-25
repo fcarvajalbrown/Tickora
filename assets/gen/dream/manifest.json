@@ -29,6 +29,20 @@
    "piece": "dream_daylight",
    "triangles": 2
   },
+  "dream_dropped_halter": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_dropped_halter.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "cable"
+   ],
+   "name": "dream_dropped_halter",
+   "piece": "dream_dropped_halter",
+   "triangles": 802
+  },
   "dream_far_cliff": {
    "collision": "none",
    "files": [
@@ -131,6 +145,19 @@
    "name": "dream_giant_wall",
    "piece": "dream_giant_wall",
    "triangles": 152
+  },
+  "dream_hoof_mark": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_hoof_mark.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "water"
+   ],
+   "name": "dream_hoof_mark",
+   "piece": "dream_hoof_mark",
+   "triangles": 56
   },
   "dream_near_cliff": {
    "collision": "none",
@@ -388,6 +415,9 @@
   "dream_daylight": [
    "dream_daylight"
   ],
+  "dream_dropped_halter": [
+   "dream_dropped_halter"
+  ],
   "dream_far_cliff": [
    "dream_far_cliff"
   ],
@@ -408,6 +438,9 @@
   ],
   "dream_giant_wall": [
    "dream_giant_wall"
+  ],
+  "dream_hoof_mark": [
+   "dream_hoof_mark"
   ],
   "dream_near_cliff": [
    "dream_near_cliff"

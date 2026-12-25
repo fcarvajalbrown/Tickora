@@ -312,6 +312,42 @@ def halter(mesh, rng, y):
     mesh.tube("cable", [(hook[0], hook[1] - 0.12, low + 0.14), (hook[0], hook[1] + 0.12, low + 0.14)], [0.014, 0.014], 4)
 
 
+def dropped_halter(p):
+    rng = random.Random(p["seed"])
+    mesh = mk.Mesh()
+    noseband = [(math.cos(a) * 0.13, math.sin(a) * 0.17, 0.02 + 0.05 * max(0.0, math.sin(a))) for a in (2 * math.pi * k / 18 for k in range(19))]
+    mesh.tube("cable", noseband, [0.017] * len(noseband), 5)
+    cheek = [(-0.12 - math.sin(a) * 0.34, -0.05 + math.cos(a) * 0.15, 0.02 + 0.03 * math.sin(a)) for a in (math.pi * k / 9 for k in range(10))]
+    mesh.tube("cable", cheek, [0.016] * len(cheek), 5)
+    mesh.tube("cable", [(-0.3, -0.17, 0.035), (-0.34, 0.0, 0.05), (-0.3, 0.08, 0.035)], [0.015] * 3, 5)
+    ring = [(0.17 + math.cos(a) * 0.035, math.sin(a) * 0.035, 0.03) for a in (2 * math.pi * k / 8 for k in range(9))]
+    mesh.tube("brass", ring, [0.008] * len(ring), 4)
+    mesh.tube("cable", fallen_rope(rng), [0.016] * 41, 5)
+    return mesh
+
+
+def fallen_rope(rng):
+    step, straight, crosses = 0.045, 0.95, 1.62
+    x, y, points = 0.2, 0.0, []
+    for k in range(41):
+        along = step * k
+        points.append((x, y, 0.02 + 0.03 * min(1.0, max(0.0, (along - crosses) / 0.1))))
+        heading = 0.95 * math.sin(3.6 * along) + 6.4 * max(0.0, along - straight) + rng.uniform(-0.05, 0.05)
+        x, y = x + step * math.cos(heading), y + step * math.sin(heading)
+    return points
+
+
+def hoof_mark(p):
+    length, width, web, gap = p["length"], p["width"], p["web"], math.radians(p["open"])
+    steps = 14
+    rails = [[], [], []]
+    for step in range(steps + 1):
+        angle = -math.pi + gap / 2 + (2 * math.pi - gap) * step / steps
+        for rail, inset, height in zip(rails, (0.0, web / 2, web), (0.0, 0.004, 0.0)):
+            rail.append((math.cos(angle) * (length / 2 - inset), math.sin(angle) * (width / 2 - inset), height))
+    return mk.Mesh().add("water", facing(quads(rails), (0.0, 0.0, -1.0)))
+
+
 def roof_beam():
     return 1.84
 
@@ -337,6 +373,8 @@ KINDS = {
     "track_bed": track_bed,
     "stall": stall,
     "daylight": daylight,
+    "dropped_halter": dropped_halter,
+    "hoof_mark": hoof_mark,
 }
 
 

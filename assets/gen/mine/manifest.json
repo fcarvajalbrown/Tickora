@@ -1306,7 +1306,20 @@
    ],
    "name": "hand_lamp_flame",
    "piece": "hand_lamp_flame",
-   "triangles": 76
+   "triangles": 56
+  },
+  "hand_lamp_shutter": {
+   "collision": "none",
+   "files": [
+    "meshes/hand_lamp_shutter.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "hand_lamp_shutter",
+   "piece": "hand_lamp_shutter",
+   "triangles": 36
   },
   "hand_reach": {
    "collision": "none",
@@ -1807,6 +1820,9 @@
   ],
   "hand_lamp_flame": [
    "hand_lamp_flame"
+  ],
+  "hand_lamp_shutter": [
+   "hand_lamp_shutter"
   ],
   "hand_reach": [
    "hand_reach"

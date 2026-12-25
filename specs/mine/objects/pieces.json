@@ -4,6 +4,7 @@
   {"t": "object", "name": "lantern", "at": [0.25, 0.0, -0.125]}
  ]},
  "hand_lamp_flame": {"uv_tile": 0.14, "parts": [{"t": "object", "name": "flame", "at": [0.25, 0.0, -0.125]}]},
+ "hand_lamp_shutter": {"uv_tile": 0.14, "parts": [{"t": "object", "name": "shutter", "at": [0.25, 0.0, -0.125]}]},
  "generator": {"uv_tile": 0.9, "parts": [
   {"t": "object", "name": "generator"},
   {"t": "object", "name": "flywheel", "group": "wheel"},

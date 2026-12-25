@@ -5,6 +5,7 @@ use tickora_core::noise::Noise;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::grid::{LIFT, MONSTER, TILE_CM};
+use tickora_mine::lantern::{Lantern, Light, SHUTTER_TICKS};
 use tickora_mine::power::{
     CAN_FUEL, CRANK_TUNING, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, HOIST_TUNING,
     LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, MAX_FUEL, START_FUEL,
@@ -738,4 +739,54 @@ fn the_tank_is_read_as_a_fraction_and_a_flicker_stage() {
     let game = Game::on(SEALED);
     assert_eq!(game.mine().fuel_fraction(), (START_FUEL, MAX_FUEL));
     assert_eq!(game.mine().flicker_stage(), Flicker::Rare);
+}
+
+const DEAD_END: &str = "\
+#########
+#S......#
+#.......#
+#.F...M.#
+#.G...L.#
+#########
+";
+
+#[test]
+fn the_glow_gives_the_bearer_away_and_the_beam_only_what_it_falls_on() {
+    let grid = Grid::parse(DEAD_END).unwrap();
+    let lantern = |light, yaw| Lantern {
+        light,
+        at: grid.centre(Tile::new(1, 1)),
+        yaw,
+        pitch: 0,
+    };
+    let east = grid.centre(Tile::new(1, 1 + 600 / TILE_CM));
+    let away = [0, 9_000, 18_000, 27_000];
+    let lit = |light, height| away.map(|yaw| lantern(light, yaw).lights(&grid, east, height));
+    assert_eq!(lit(None, 100), [false; 4]);
+    assert_eq!(lit(Some(Light::Glow), 100), [true; 4]);
+    let beam = lit(Some(Light::Beam), 100);
+    assert_eq!(beam.iter().filter(|lit| **lit).count(), 1);
+    assert_eq!(beam, away.map(|yaw| yaw == 9_000));
+    assert!(lantern(Some(Light::Glow), 0).lights_its_bearer());
+    assert!(!lantern(Some(Light::Beam), 0).lights_its_bearer());
+}
+
+#[test]
+fn the_shutter_turns_with_a_click_and_moves_over_a_quarter_of_a_second() {
+    let mut game = Game::on(SEALED);
+    assert!(game.mine().get::<Lamp>(game.mine().player()).shut);
+    let before = game.runner.state_hash();
+    game.press(&[Command::Shutter]);
+    assert_ne!(before, game.runner.state_hash());
+    assert!(game.heard().contains(&sounds::LAMP_SHUTTER));
+    let part = |game: &Game| game.mine().get::<Lamp>(game.mine().player()).shut_part();
+    assert!(part(&game) > 0.5);
+    game.wait(u64::from(SHUTTER_TICKS));
+    assert_eq!(part(&game), 0.0);
+    assert!(!game.mine().player_lit());
+    game.press(&[Command::Lamp]);
+    assert!(game.mine().player_lit());
+    game.press(&[Command::Shutter]);
+    assert!(!game.mine().player_lit());
+    assert!(game.mine().lamp_shining());
 }

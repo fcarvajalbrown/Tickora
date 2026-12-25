@@ -1,23 +1,23 @@
 {
   "name": "mine: the same place and tick in the dark, and the monster does not see the player",
   "host": "mine",
-  "seed": 0,
+  "seed": 1,
   "start": "underground",
   "inputs": [
     {"at":0,"inputs":[{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
     {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":150,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":225,"inputs":[{"forward":1,"right":0,"type":"move"}]},
-    {"at":300,"inputs":[{"pitch":0,"type":"look","yaw":-9000},{"forward":1,"right":0,"type":"move"}]},
-    {"at":375,"inputs":[{"forward":0,"right":0,"type":"move"}]}
+    {"at":300,"inputs":[{"forward":0,"right":0,"type":"move"}]}
   ],
-  "run_to": 1984,
+  "run_to": 1980,
   "expect": [
-    {"at":1953,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
-    {"at":1954,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":false}},
-    {"at":1982,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
-    {"at":1983,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
-    {"at":1983,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
-    {"at":1984,"audio":[1953,1984],"sound":"monster_alert","starts":{"eq":0}}
+    {"at":1949,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":1950,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":false}},
+    {"at":1950,"entity":{"generation":0,"index":0},"field":"lamp.shut","value":{"eq":true}},
+    {"at":1978,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":1979,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":1979,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
+    {"at":1980,"audio":[1949,1980],"sound":"monster_alert","starts":{"eq":0}}
   ]
 }

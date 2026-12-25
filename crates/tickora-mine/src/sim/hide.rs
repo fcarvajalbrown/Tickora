@@ -57,8 +57,7 @@ impl Mine {
         let felt = Felt {
             player: self.location(self.player),
             yaw: player.yaw,
-            pitch: player.pitch,
-            held_beam: self.lamp_shining() && player.standing(),
+            lantern: player.standing().then(|| self.lantern()),
             below: player.descended && !self.on_surface(),
             hunter: self.location(self.monster),
             hunting: self.get::<Monster>(self.monster).mode == Mode::Hunt,

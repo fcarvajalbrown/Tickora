@@ -1,5 +1,5 @@
 use tickora_app::menu::{self, Book};
-use tickora_mine::Outcome;
+use tickora_mine::{Outcome, Words};
 
 use crate::settings::Field;
 
@@ -28,13 +28,13 @@ impl Tab {
         Tab::Engine,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> Words {
         match self {
-            Tab::Graphics => "GRAPHICS",
-            Tab::Display => "DISPLAY",
-            Tab::Audio => "AUDIO",
-            Tab::Controls => "CONTROLS",
-            Tab::Engine => "ENGINE",
+            Tab::Graphics => Words::new("GRAPHICS", "GRÁFICOS"),
+            Tab::Display => Words::new("DISPLAY", "PANTALLA"),
+            Tab::Audio => Words::same("AUDIO"),
+            Tab::Controls => Words::new("CONTROLS", "CONTROLES"),
+            Tab::Engine => Words::new("ENGINE", "MOTOR"),
         }
     }
 
@@ -85,20 +85,20 @@ pub enum Item {
 }
 
 impl Item {
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> Words {
         match self {
-            Item::Start => "START",
-            Item::Resume => "RESUME",
-            Item::Restart => "RESTART",
-            Item::Settings => "SETTINGS",
-            Item::Controls => "CONTROLS",
-            Item::Credits => "CREDITS",
-            Item::MainMenu => "MAIN MENU",
-            Item::Quit => "QUIT",
+            Item::Start => Words::new("START", "EMPEZAR"),
+            Item::Resume => Words::new("RESUME", "SEGUIR"),
+            Item::Restart => Words::new("RESTART", "REINICIAR"),
+            Item::Settings => Words::new("SETTINGS", "AJUSTES"),
+            Item::Controls => Words::new("CONTROLS", "CONTROLES"),
+            Item::Credits => Words::new("CREDITS", "CRÉDITOS"),
+            Item::MainMenu => Words::new("MAIN MENU", "MENÚ PRINCIPAL"),
+            Item::Quit => Words::new("QUIT", "SALIR"),
             Item::Set(field) => field.label(),
-            Item::Back => "BACK",
-            Item::No => "NO",
-            Item::Yes => "YES",
+            Item::Back => Words::new("BACK", "VOLVER"),
+            Item::No => Words::same("NO"),
+            Item::Yes => Words::new("YES", "SÍ"),
         }
     }
 }
@@ -135,7 +135,8 @@ const GRAPHICS: [Item; 15] = [
     Item::Set(Field::BeamPattern),
     Item::Back,
 ];
-const DISPLAY: [Item; 5] = [
+const DISPLAY: [Item; 6] = [
+    Item::Set(Field::Language),
     Item::Set(Field::Fullscreen),
     Item::Set(Field::Brightness),
     Item::Set(Field::VSync),

@@ -143,6 +143,13 @@ impl Bot {
         }
     }
 
+    fn shutter(&mut self, shut: bool) {
+        if self.mine().get::<Lamp>(self.mine().player()).shut != shut {
+            self.press(Command::Shutter);
+            self.wait(1);
+        }
+    }
+
     fn wind(&mut self) {
         if self.forbidden.contains(&Tool::Wind) {
             return;
@@ -164,7 +171,12 @@ impl Bot {
     pub(super) fn tend_lamp(&mut self) {
         if self.nerve == Nerve::Careful {
             let safe = !self.hunted() && self.gap(self.tile()) > CALM_TILES;
-            self.lamp(safe && !self.mine().lamps_powered());
+            let near = !self.coming() && self.gap(self.tile()) > ALARM_TILES;
+            let shuts = !self.forbidden.contains(&Tool::Shutter);
+            self.lamp((safe || near && shuts) && !self.mine().lamps_powered());
+            if shuts && self.mine().lamp_shining() {
+                self.shutter(!safe);
+            }
         } else {
             self.lamp(true);
         }

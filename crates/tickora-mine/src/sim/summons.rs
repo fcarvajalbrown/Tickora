@@ -4,6 +4,7 @@ use super::Mine;
 use super::roof::LAST_WARNING_TICKS;
 use crate::component::Player;
 use crate::sounds;
+use crate::words::Words;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Summons {
@@ -72,7 +73,7 @@ impl Mine {
         self.play(sounds::ROOF_GROAN, at);
     }
 
-    pub(super) fn called_down(&self) -> Option<&'static str> {
+    pub(super) fn called_down(&self) -> Option<Words> {
         if self.get::<Player>(self.player).descended {
             return None;
         }
@@ -80,14 +81,26 @@ impl Mine {
         let shown = |at: u32| line.since(at).is_some_and(|age| age < NOTICE_TICKS);
         if shown(SETTLE_WARNING_TICKS) || line.since(GIVE_WAY_TICKS).is_some() {
             Some(if self.has_lamp() {
-                "THE WAY IN WILL NOT HOLD, GO DOWN"
+                Words::new(
+                    "THE WAY IN WILL NOT HOLD, GO DOWN",
+                    "LA ENTRADA NO VA A AGUANTAR, BAJA",
+                )
             } else {
-                "THE WAY IN WILL NOT HOLD, TAKE A LAMP"
+                Words::new(
+                    "THE WAY IN WILL NOT HOLD, TAKE A LAMP",
+                    "LA ENTRADA NO VA A AGUANTAR, TOMA UNA LÁMPARA",
+                )
             })
         } else if shown(FIRST_BELL_TICKS) && self.has_lamp() {
-            Some("THE SHIFT BELL, GO DOWN")
+            Some(Words::new(
+                "THE SHIFT BELL, GO DOWN",
+                "LA CAMPANA DEL TURNO, BAJA",
+            ))
         } else if shown(FIRST_BELL_TICKS) {
-            Some("THE SHIFT BELL, TAKE A LAMP")
+            Some(Words::new(
+                "THE SHIFT BELL, TAKE A LAMP",
+                "LA CAMPANA DEL TURNO, TOMA UNA LÁMPARA",
+            ))
         } else {
             None
         }

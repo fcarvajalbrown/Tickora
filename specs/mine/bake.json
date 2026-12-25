@@ -90,6 +90,13 @@
    },
    "trim_db": -5
   },
+  "lamp_shutter": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "lamp_shutter"
+   },
+   "trim_db": -11
+  },
   "lamp_click": {
    "source": {
     "synth": "specs/mine/synth.json",
