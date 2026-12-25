@@ -13,7 +13,7 @@ struct Told<'a> {
     warnings: Vec<Warning>,
 }
 
-pub(crate) fn a(noun: &str) -> String {
+pub fn a(noun: &str) -> String {
     let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
         "an"
     } else {
@@ -22,7 +22,7 @@ pub(crate) fn a(noun: &str) -> String {
     format!("{article} {noun}")
 }
 
-pub(crate) fn listed(names: &[&str], last: &str) -> String {
+pub fn listed(names: &[&str], last: &str) -> String {
     match names {
         [] => "nothing".to_string(),
         [one] => one.to_string(),

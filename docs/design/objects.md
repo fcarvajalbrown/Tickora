@@ -737,6 +737,13 @@ On loading, the level opens, the line or call does nothing, and the message name
 | Action on `me` that not every caller has | levels/cellar.rhai line 9: "lights_out" is also run by "Half way", a trigger, which cannot "open" |
 | `on` that is not written as one | Refused like any wrong value today |
 
+As built, `tickora_script::check(project, level)` gives all of this together with the warnings of the level, and for each function who runs it.
+
+- Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
+- `me` is followed through `after`, `run` and a direct call. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
+- It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
+- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
+
 While running:
 
 | Mistake | Message |
@@ -882,7 +889,7 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 3 | 2 | **The kinds of this design.** `crates/tickora-project/src/engine_kinds.rs` (new, taken out of `kind.rs`), `folder.rs` for `reading` | Every default is an allowed value. The table of events, actions and readings here is compared with the code word for word. A door whose key is a note gives the message above. The starter's `save_place` and `checkpoint` open unchanged |
 | 4 | 3 | **`on` in the file.** `crates/tickora-project/src/line.rs` (new), `level.rs`, `read.rs`, `write.rs`, `command.rs` | Write and read back 1,000 random levels with lines. Undo restores them exactly. An older reader's rule holds: unknown members are kept |
 | 5 | 4 | **Script files in a project.** `crates/tickora-project/src/script.rs` (new), `project.rs`, `folder.rs`, `command.rs`: found, read, written, changed by commands | A new line and its new function are one step; undo takes back both, and the files on disk are byte for byte as before. A script changed by another program is not overwritten |
-| 6 | 1, 5 | **Checks before play.** `crates/tickora-script/src/check.rs` (new), over the parsed script | Each mistake of the first table gives its message with the right line, and the level opens. The two examples here give none |
+| 6 | 1, 5 | **Checks before play.** `crates/tickora-script/src/check.rs` (new), over what `uses.rs` (new) finds in the parsed script | Each mistake of the first table gives its message with the right line, and the level opens. The two examples here give none |
 | 7 | 4 | **A project's own kinds.** `crates/tickora-project/src/kind_file.rs` (new), `folder.rs`; the callers of `Kinds::engine()`: `crates/tickora-editor/src/open.rs`, `crates/tickora-mcp/src/desk.rs`, the starter's `level.rs` | `iron_door` is found by editor, agent and game. With its file deleted, open and save leave the level byte for byte the same |
 | 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
 | 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs` | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
@@ -935,7 +942,7 @@ The shortest way to a level that can be won and lost is 1 to 6, 8 to 17.
 | --- | --- |
 | Rhai does not give the same result on both systems | Step 1 finds out before anything rests on it. Its book promises nothing |
 | A new version of Rhai counts operations differently | The exact version is pinned. Changing it runs step 1 again and marks old recordings |
-| `internals` of Rhai, used for the checks, may change in any version | The same pin. Only `check.rs` and `rows.rs` touch it |
+| `internals` of Rhai, used for the checks, may change in any version | The same pin. Only `language.rs`, `uses.rs` and `rows.rs` touch it |
 | Physics, saving and this work change the same starter files | Steps 1 to 13 stay out of the starter, but for one line in step 7 |
 | The names of events, actions and readings cannot change later | They are few, and Felipe can read them all in one table above before step 3 |
 | The rows of the editor grow into a language of their own | They show only what the list above says. Anything more is text or a graph |

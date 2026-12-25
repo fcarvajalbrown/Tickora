@@ -100,7 +100,11 @@ impl Language {
         Language { engine, running }
     }
 
-    pub fn read(&mut self, file: &str, text: &str) -> Result<Vec<String>, Mistake> {
+    pub(crate) fn engine(&self) -> &Engine {
+        &self.engine
+    }
+
+    pub(crate) fn parse(&self, file: &str, text: &str) -> Result<AST, Mistake> {
         let refused = |line, reason: String| Mistake {
             file: file.to_string(),
             line,
@@ -116,6 +120,11 @@ impl Language {
             return Err(refused(line, "only functions may stand here".to_string()));
         }
         read.set_source(file);
+        Ok(read)
+    }
+
+    pub fn read(&mut self, file: &str, text: &str) -> Result<Vec<String>, Mistake> {
+        let read = self.parse(file, text)?;
         let read = Rc::new(read);
         let mut names: Vec<String> = read
             .iter_functions()
