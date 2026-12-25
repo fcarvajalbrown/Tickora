@@ -74,6 +74,6 @@ fn a_file_without_a_skin_is_refused_and_a_plain_mesh_still_refuses_one() {
     let error = SkinnedMesh::from_glb("still", STILL).unwrap_err();
     assert!(error.contains("no skinned mesh"), "{error}");
     let error = Mesh::from_glb("stooper", STOOPER).unwrap_err();
-    assert!(error.contains("skinned"), "{error}");
+    assert!(error.contains("has a skeleton"), "{error}");
     assert!(SkinnedMesh::from_glb("cut", &STOOPER[..STOOPER.len() / 2]).is_err());
 }

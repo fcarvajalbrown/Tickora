@@ -11,6 +11,10 @@ fn goldens() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scenarios/goldens")
 }
 
+fn creature_in_the_dark() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/pictures/creature_in_the_dark")
+}
+
 fn picture(path: &Path) -> Image {
     Image::from_png(&fs::read(path).unwrap()).unwrap()
 }
@@ -39,7 +43,7 @@ fn painted_black(image: &Image, below: u8) -> (Image, f64) {
 
 #[test]
 fn a_creature_painted_over_in_the_dark_is_seen_at_every_strength() {
-    let golden = picture(&goldens().join("mine/monster/windows_dx12.png"));
+    let golden = picture(&creature_in_the_dark().join("windows_dx12.png"));
     let (painted, share) = painted_black(&golden, PAINTED_BELOW);
     assert!((share - 0.632).abs() < 0.001, "{share}");
     for tolerance in PRESETS {
@@ -52,7 +56,7 @@ fn a_creature_painted_over_in_the_dark_is_seen_at_every_strength() {
 
 #[test]
 fn a_picture_check_fails_on_a_creature_painted_over_in_the_dark() {
-    let folder = goldens().join("mine/monster");
+    let folder = creature_in_the_dark();
     let golden = picture(&folder.join("windows_dx12.png"));
     let (painted, _) = painted_black(&golden, PAINTED_BELOW);
     for tolerance in PRESETS {

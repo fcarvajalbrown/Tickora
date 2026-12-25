@@ -15,7 +15,7 @@ use tickora_project::{
 };
 use tickora_render::MeshInstance;
 
-const STARTER_ROOM: u64 = 414_817_642_754_801_946;
+const STARTER_ROOM: u64 = 8_553_292_427_740_841_037;
 
 fn repository() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
