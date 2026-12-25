@@ -6,6 +6,7 @@ use crate::error::LevelError;
 use crate::id::ObjectId;
 use crate::kind::Value;
 use crate::level::{Level, Object};
+use crate::line::Line;
 use crate::number::Hundredths;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -21,6 +22,7 @@ pub enum Edit {
     MoveFile(AssetPath),
     NameLevel(String),
     World(String, Option<Value>),
+    On(Vec<Line>),
     Create(Object),
     Delete(ObjectId),
     Change(ObjectId, Field),
@@ -33,6 +35,7 @@ pub enum Field {
     At([Hundredths; 3]),
     Turn([Hundredths; 3]),
     Setting(String, Option<Value>),
+    On(Vec<Line>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,6 +69,7 @@ impl Object {
             Field::Folder(folder) => Field::Folder(std::mem::replace(&mut self.folder, folder)),
             Field::At(at) => Field::At(std::mem::replace(&mut self.at, at)),
             Field::Turn(turn) => Field::Turn(std::mem::replace(&mut self.turn, turn)),
+            Field::On(lines) => Field::On(std::mem::replace(&mut self.on, lines)),
             Field::Setting(name, value) => {
                 let old = self.settings.swap(&name, value);
                 Field::Setting(name, old)
@@ -82,6 +86,7 @@ impl Level {
                 let old = self.world.swap(&name, value);
                 Edit::World(name, old)
             }
+            Edit::On(lines) => Edit::On(std::mem::replace(&mut self.on, lines)),
             Edit::Create(object) => {
                 let id = object.id().clone();
                 self.objects.insert(id.clone(), object);

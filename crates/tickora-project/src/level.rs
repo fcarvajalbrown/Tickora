@@ -6,6 +6,7 @@ use crate::error::LevelError;
 use crate::id::ObjectId;
 use crate::json::Json;
 use crate::kind::{Kinds, Value};
+use crate::line::{self, Line, MOST_LINES_IN_LEVEL};
 use crate::number::Hundredths;
 use crate::settings::Settings;
 
@@ -18,6 +19,7 @@ pub struct Object {
     pub at: [Hundredths; 3],
     pub turn: [Hundredths; 3],
     pub(crate) settings: Settings,
+    pub(crate) on: Vec<Line>,
     pub(crate) extra: BTreeMap<String, Json>,
 }
 
@@ -31,6 +33,7 @@ impl Object {
             at,
             turn: [Hundredths::ZERO; 3],
             settings: Settings::default(),
+            on: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -45,6 +48,16 @@ impl Object {
 
     pub fn kind(&self) -> &str {
         &self.kind
+    }
+
+    pub fn on(&self) -> &[Line] {
+        &self.on
+    }
+
+    pub fn set_on(&mut self, lines: Vec<Line>) -> Result<(), LevelError> {
+        line::check(&lines).map_err(|reason| LevelError::about(&self.id, reason))?;
+        self.on = lines;
+        Ok(())
     }
 
     pub fn settings(&self) -> &Settings {
@@ -101,6 +114,7 @@ impl Object {
 pub struct Level {
     pub name: String,
     pub(crate) world: Settings,
+    pub(crate) on: Vec<Line>,
     pub(crate) objects: BTreeMap<ObjectId, Object>,
     pub(crate) extra: BTreeMap<String, Json>,
 }
@@ -115,6 +129,30 @@ impl Level {
 
     pub fn world(&self) -> &Settings {
         &self.world
+    }
+
+    pub fn on(&self) -> &[Line] {
+        &self.on
+    }
+
+    pub fn set_on(&mut self, lines: Vec<Line>) -> Result<(), LevelError> {
+        line::check(&lines).map_err(|reason| LevelError::about("the level", reason))?;
+        self.on = lines;
+        Ok(())
+    }
+
+    pub(crate) fn check_lines(&self, more: usize, less: usize) -> Result<(), LevelError> {
+        if more == 0 {
+            return Ok(());
+        }
+        let there = self.on.len() + self.objects().map(|it| it.on.len()).sum::<usize>();
+        let all = there + more - less;
+        if all > MOST_LINES_IN_LEVEL {
+            return Err(LevelError::new(format!(
+                "the level would hold {all} lines under \"on\"; it holds up to {MOST_LINES_IN_LEVEL}"
+            )));
+        }
+        Ok(())
     }
 
     pub fn set_world(&mut self, kinds: &Kinds, name: &str, value: Value) -> Result<(), LevelError> {
@@ -152,6 +190,7 @@ impl Level {
     pub fn insert(&mut self, kinds: &Kinds, object: Object) -> Result<(), LevelError> {
         object.check(kinds)?;
         self.check_room(kinds, &object)?;
+        self.check_lines(object.on.len(), 0)?;
         if self.objects.contains_key(&object.id) {
             return Err(LevelError::about(&object.id, "is there twice"));
         }

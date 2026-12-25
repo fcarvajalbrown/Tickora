@@ -403,7 +403,7 @@ pub(crate) fn vector_json(parts: &[Hundredths; 3]) -> Json {
     )
 }
 
-fn is_plain_name(name: &str) -> bool {
+pub(crate) fn is_plain_name(name: &str) -> bool {
     name.starts_with(|c: char| c.is_ascii_lowercase())
         && name.len() <= 40
         && name

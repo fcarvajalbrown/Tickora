@@ -4,8 +4,8 @@ use serde_json::{Map, Value, json};
 use tickora_core::path::AssetPath;
 use tickora_level::{Lens, LevelView, Source, start_camera};
 use tickora_project::{
-    Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Object, ObjectId, Setting, Step,
-    Type, Unit, Warning,
+    Answers, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line, Object, ObjectId,
+    Reading, Setting, Step, Type, Unit, Warning, Word,
 };
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
@@ -46,6 +46,21 @@ pub fn definitions() -> Vec<Value> {
     );
     let at = three("Place [x, y, z] in centimetres: X forward, Y right, Z up.");
     let turn = three("[pitch, yaw, roll] in degrees.");
+    let on = |of: &str| {
+        json!({
+            "type": "array",
+            "description": format!("What runs when something happens, from top to bottom, instead of what was there. tickora_describe_kind lists the events of {of}. [] clears it."),
+            "items": {
+                "type": "object",
+                "properties": {
+                    "when": { "type": "string", "description": "An event, such as \"entered\"." },
+                    "run": { "type": "string", "description": "The name of a function: small letters, digits and _." },
+                    "once": { "type": "boolean", "default": false, "description": "Only the first time." },
+                },
+                "required": ["when", "run"],
+            },
+        })
+    };
     let id = text("The id of an object, as tickora_list_objects gives it.");
     let size = json!({ "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE });
     vec![
@@ -61,7 +76,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_list_objects",
-            "List the objects of a level as its file holds them, sorted by id, with the settings of its world. A setting that is not shown has its default, which tickora_describe_kind tells. kind and folder keep only the objects that match. Skip the first ones with skip when truncated is true.",
+            "List the objects of a level as its file holds them, sorted by id, with the settings of its world. on is what an object or the level runs when something happens. A setting that is not shown has its default, which tickora_describe_kind tells. kind and folder keep only the objects that match. Skip the first ones with skip when truncated is true.",
             json!({
                 "level": level,
                 "kind": text("Only objects of this kind."),
@@ -73,7 +88,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_describe_kind",
-            "Say what a kind of object can be set to: each setting with what it takes, its unit, limits, default and one line of help. \"world\" is what holds everywhere in a level. Without kind, list the kinds.",
+            "Say what a kind of object can be set to: each setting with what it takes, its unit, limits, default and one line of help, and the events, actions and readings it has for functions. \"world\" is what holds everywhere in a level. Without kind, list the kinds.",
             json!({ "kind": text("Such as \"point_light\", \"mesh\" or \"world\".") }),
             &[],
         ),
@@ -88,12 +103,13 @@ pub fn definitions() -> Vec<Value> {
                 "name": text("Free text for people."),
                 "folder": text("Where it is in the list of objects, such as \"Lights/Upstairs\"."),
                 "set": { "type": "object", "description": "Settings of its kind by name, such as {\"intensity\": 4}." },
+                "on": on("the kind"),
             }),
             &["kind", "at"],
         ),
         tool(
             "tickora_set_object",
-            "Change an object: its name, folder, place, turn or settings. Everything in one call is one step; if one part is refused, nothing changes. A setting given as null goes back to its default.",
+            "Change an object: its name, folder, place, turn, settings or what it runs. Everything in one call is one step; if one part is refused, nothing changes. A setting given as null goes back to its default.",
             json!({
                 "level": level,
                 "id": id,
@@ -102,16 +118,18 @@ pub fn definitions() -> Vec<Value> {
                 "name": { "type": "string" },
                 "folder": { "type": "string" },
                 "set": { "type": "object", "description": "Settings of its kind by name." },
+                "on": on("the kind"),
             }),
             &["id"],
         ),
         tool(
             "tickora_set_level",
-            "Change the name of a level or the settings of its world, such as fog, ambient light and exposure, as one step. A setting given as null goes back to its default.",
+            "Change the name of a level, the settings of its world, such as fog, ambient light and exposure, or what the level itself runs, as one step. A setting given as null goes back to its default.",
             json!({
                 "level": level,
                 "name": { "type": "string" },
                 "set": { "type": "object", "description": "Settings of the kind \"world\" by name." },
+                "on": on("the kind \"world\""),
             }),
             &[],
         ),
@@ -227,6 +245,13 @@ fn settings_from(
         .collect()
 }
 
+fn lines_from(args: &Args) -> Result<Option<Vec<Line>>, String> {
+    let Some(value) = args.get("on") else {
+        return Ok(None);
+    };
+    Line::read_list(&to_json(value)?).map(Some)
+}
+
 fn kind_named<'a>(kinds: &'a Kinds, name: &str) -> Result<&'a Kind, String> {
     kinds.get(name).ok_or_else(|| {
         let known: Vec<&str> = kinds.iter().map(Kind::name).collect();
@@ -321,6 +346,7 @@ fn objects(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         "level": file.as_str(),
         "name": level.name,
         "world": from_json(&level.world().to_json()),
+        "on": level.on().iter().map(|line| from_json(&line.to_json())).collect::<Vec<Value>>(),
         "total": matching.len(),
         "truncated": skip.saturating_add(shown.len()) < matching.len(),
         "objects": shown,
@@ -376,6 +402,14 @@ fn setting_json(setting: &Setting) -> Value {
     told
 }
 
+fn reading_json(reading: &Reading) -> Value {
+    let answers = match reading.answers {
+        Answers::YesOrNo => "true or false",
+        Answers::Number => "a whole number",
+    };
+    json!({ "name": reading.name, "answers": answers, "help": reading.help })
+}
+
 fn describe(args: &Args) -> Result<Value, String> {
     only(args, &["kind"])?;
     let kinds = Kinds::engine();
@@ -392,6 +426,18 @@ fn describe(args: &Args) -> Result<Value, String> {
     };
     let mut told = short(kind);
     told["settings"] = kind.settings().map(setting_json).collect();
+    let words = |words: &[Word]| -> Value {
+        let words = words.iter();
+        words
+            .map(|word| json!({ "name": word.name, "help": word.help }))
+            .collect()
+    };
+    if kind.is_working() {
+        told["events"] = words(kind.events());
+        told["actions"] = words(kind.actions());
+        let readings = kind.readings().iter();
+        told["readings"] = readings.map(reading_json).collect();
+    }
     Ok(json!({ "kinds": [told] }))
 }
 
@@ -413,7 +459,7 @@ fn step_result(
 fn place(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(
         args,
-        &["level", "kind", "at", "turn", "name", "folder", "set"],
+        &["level", "kind", "at", "turn", "name", "folder", "set", "on"],
     )?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
@@ -437,7 +483,12 @@ fn place(desk: &mut Desk, args: &Args) -> Result<Value, String> {
         }
     }
     let step = format!("Place {id}");
-    open.run(&step, vec![Command::new(&file, Edit::Create(object))])?;
+    let mut commands = vec![Command::new(&file, Edit::Create(object))];
+    if let Some(lines) = lines_from(args)? {
+        let on = Edit::Change(id.clone(), Field::On(lines));
+        commands.push(Command::new(&file, on));
+    }
+    open.run(&step, commands)?;
     Ok(step_result(open, &file, Some(&step), Some(&id)))
 }
 
@@ -474,7 +525,7 @@ fn run_changes(
 fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     only(
         args,
-        &["level", "id", "at", "turn", "name", "folder", "set"],
+        &["level", "id", "at", "turn", "name", "folder", "set", "on"],
     )?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
@@ -502,6 +553,9 @@ fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
                 .map(|(name, value)| (name.clone(), Field::Setting(name, value))),
         );
     }
+    if let Some(lines) = lines_from(args)? {
+        fields.push(("on".to_string(), Field::On(lines)));
+    }
     let changes = fields
         .into_iter()
         .map(|(name, field)| (name, Edit::Change(id.clone(), field)))
@@ -510,7 +564,7 @@ fn set_object(desk: &mut Desk, args: &Args) -> Result<Value, String> {
 }
 
 fn set_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
-    only(args, &["level", "name", "set"])?;
+    only(args, &["level", "name", "set", "on"])?;
     let open = desk.project()?;
     let file = chosen(open, args)?;
     let mut changes: Vec<(String, Edit)> = Vec::new();
@@ -519,6 +573,9 @@ fn set_level(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     }
     for (name, value) in settings_from(args, open.project.kinds().world())? {
         changes.push((name.clone(), Edit::World(name, value)));
+    }
+    if let Some(lines) = lines_from(args)? {
+        changes.push(("on".to_string(), Edit::On(lines)));
     }
     let of = file.to_string();
     run_changes(open, &file, &of, changes, None)

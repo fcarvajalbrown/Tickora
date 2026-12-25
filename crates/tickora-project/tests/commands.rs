@@ -1,11 +1,13 @@
+#[path = "support/lines.rs"]
+mod lines;
 mod support;
 
 use tickora_core::hash::StateHasher;
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_project::{
-    Author, Command, Edit, Field, Hundredths, Kind, Kinds, Level, Object, ObjectId, Project,
-    Refusal, Type, Unit, Value,
+    Author, Command, Edit, Field, Hundredths, Kind, Kinds, Level, Line, MOST_LINES,
+    MOST_LINES_IN_LEVEL, Object, ObjectId, Project, Refusal, Type, Unit, Value,
 };
 
 const COMMANDS: usize = 10_000;
@@ -93,6 +95,14 @@ fn random_setting(rng: &mut Rng, kind: &Kind) -> (String, Option<Value>) {
     (setting.name.clone(), value)
 }
 
+fn random_lines(rng: &mut Rng, kind: &Kind) -> Vec<Line> {
+    let mut lines = lines::lines(rng, kind);
+    if rng.chance(1, 12) {
+        lines.push(Line::new("no_such_event", "f", false).unwrap());
+    }
+    lines
+}
+
 fn random_object(rng: &mut Rng, project: &Project, file: &AssetPath) -> Object {
     let kinds = project.kinds();
     let kind = any(rng, &kinds.iter().collect::<Vec<_>>())
@@ -107,6 +117,7 @@ fn random_object(rng: &mut Rng, project: &Project, file: &AssetPath) -> Object {
     let mut object = Object::new(fresh, kind.name(), at);
     if !rng.chance(1, 12) {
         support::fill(kinds, kind, rng, &mut object);
+        object.set_on(lines::lines(rng, kind)).unwrap();
     }
     object
 }
@@ -116,7 +127,11 @@ fn random_change(rng: &mut Rng, project: &Project, level: &Level) -> Edit {
     let Some(object) = any(rng, &objects).copied() else {
         return Edit::Delete(id("nobody"));
     };
-    let field = match rng.below(8) {
+    let field = match rng.below(9) {
+        8 => Field::On(random_lines(
+            rng,
+            project.kinds().get(object.kind()).unwrap(),
+        )),
         0 => Field::Name(support::pick(rng, &support::NAMES).to_string()),
         1 => Field::Folder(support::pick(rng, &support::FOLDERS).to_string()),
         2 => Field::At(support::place(rng)),
@@ -153,7 +168,8 @@ fn random_command(rng: &mut Rng, project: &Project) -> Command {
         3 => Edit::DeleteFile,
         4..=7 => Edit::MoveFile(path(support::pick(rng, &FILES))),
         8..=10 => Edit::NameLevel(support::pick(rng, &support::NAMES).to_string()),
-        11..=20 => {
+        11..=13 => Edit::On(random_lines(rng, project.kinds().world())),
+        14..=20 => {
             let (name, value) = random_setting(rng, project.kinds().world());
             Edit::World(name, value)
         }
@@ -233,11 +249,12 @@ fn ten_thousand_random_commands_undone_give_the_first_bytes_and_redone_the_last(
         .flat_map(|step| step.changes())
         .map(|change| match &change.done().edit {
             Edit::Change(_, field) => format!("{field:?}"),
+            Edit::On(_) => "On the level".to_string(),
             edit => format!("{edit:?}"),
         })
         .map(|text| text.split('(').next().unwrap().to_string())
         .collect();
-    assert_eq!(kinds.len(), 12, "{kinds:?}");
+    assert_eq!(kinds.len(), 14, "{kinds:?}");
 
     for state in states.iter().rev().skip(1) {
         assert!(project.undo().is_some());
@@ -517,4 +534,64 @@ fn objects_made_with_other_kinds_are_checked_again() {
     assert!(project.run(Author::Person, "Paste", vec![command]).is_err());
     let said = Project::new(support::kinds(), [(well, level)]).unwrap_err();
     assert!(said.to_string().contains("creature-1"), "{said}");
+}
+
+#[test]
+fn an_edit_refuses_an_event_the_kind_lacks_but_leaves_an_old_line_alone() {
+    let mut project = project();
+    let before = text(&project);
+    let line = |when: &str, run: &str| Line::new(when, run, true).unwrap();
+    let on = |lines: Vec<Line>| Edit::Change(id("lamp-1"), Field::On(lines));
+    let said = run(&mut project, vec![on(vec![line("opened", "f")])]).unwrap_err();
+    assert_eq!(
+        said.to_string(),
+        "levels/cellar.level.json: lamp-1: waits for \"opened\", which a point_light does not have; it has lit and put_out"
+    );
+    let twice = vec![line("lit", "f"), Line::new("lit", "f", false).unwrap()];
+    let said = run(&mut project, vec![on(twice)]).unwrap_err();
+    assert!(said.to_string().contains("runs \"f\" twice when \"lit\""));
+    let said = run(&mut project, vec![Edit::On(vec![line("ended", "f")])]).unwrap_err();
+    assert!(said.to_string().contains("the level: waits for \"ended\""));
+    let many = (0..=MOST_LINES).map(|number| line("lit", &format!("f{number}")));
+    let said = run(&mut project, vec![on(many.collect())]).unwrap_err();
+    assert!(said.to_string().contains("holds up to 64"), "{said}");
+    assert_eq!(text(&project), before);
+
+    let mut odd = lamp("lamp-2");
+    odd.set_on(vec![line("opened", "f")]).unwrap();
+    run(&mut project, vec![Edit::Create(odd)]).unwrap();
+    let both = vec![line("lit", "g"), line("opened", "f")];
+    let more = Edit::Change(id("lamp-2"), Field::On(both.clone()));
+    assert_eq!(run(&mut project, vec![more]), Ok(true));
+    let level = project.level(&cellar()).unwrap();
+    assert_eq!(level.object(&id("lamp-2")).unwrap().on(), both);
+
+    let start = Edit::On(vec![line("started", "f")]);
+    assert_eq!(run(&mut project, vec![start]), Ok(true));
+    let after = text(&project);
+    while project.undo().is_some() {}
+    assert_eq!(text(&project), before);
+    while project.redo().is_some() {}
+    assert_eq!(text(&project), after);
+}
+
+#[test]
+fn a_level_holds_only_so_many_lines() {
+    let mut project = project();
+    let lines = |count: usize| -> Vec<Line> {
+        let line = |number| Line::new("lit", &format!("f{number}"), false).unwrap();
+        (0..count).map(line).collect()
+    };
+    let full = MOST_LINES_IN_LEVEL / MOST_LINES;
+    let lamps = (0..full).map(|number| {
+        let mut lamp = lamp(&format!("full-{number}"));
+        lamp.set_on(lines(MOST_LINES)).unwrap();
+        Edit::Create(lamp)
+    });
+    run(&mut project, lamps.collect()).unwrap();
+    let one = Edit::Change(id("lamp-1"), Field::On(lines(1)));
+    let said = run(&mut project, vec![one.clone()]).unwrap_err();
+    assert!(said.to_string().contains("up to 4096"), "{said}");
+    let fewer = Edit::Change(id("full-0"), Field::On(lines(MOST_LINES - 1)));
+    assert_eq!(run(&mut project, vec![fewer, one]), Ok(true));
 }

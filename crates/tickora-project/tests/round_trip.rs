@@ -1,9 +1,11 @@
+#[path = "support/lines.rs"]
+mod lines;
 mod support;
 
 use tickora_core::hash::StateHasher;
 use tickora_core::rng::Rng;
 use tickora_project::{
-    COLLISION_PROFILES, COLLISIONS, Json, Kinds, Level, PHYSICAL_MATERIALS, Value,
+    COLLISION_PROFILES, COLLISIONS, Json, Kinds, Level, Object, PHYSICAL_MATERIALS, Value,
 };
 
 const SEED: u64 = 20;
@@ -45,7 +47,11 @@ fn untidy(json: &Json, rng: &mut Rng, out: &mut String) {
         Json::Text(text) if rng.chance(1, 4) => out.push_str(&escaped(text)),
         Json::List(items) => {
             let mut items: Vec<&Json> = items.iter().collect();
-            if items.iter().any(|item| matches!(item, Json::Object(_))) {
+            let has_an_id = |item: &&Json| match item {
+                Json::Object(members) => members.iter().any(|(name, _)| name == "id"),
+                _ => false,
+            };
+            if items.iter().any(has_an_id) {
                 shuffle(rng, &mut items);
             }
             out.push('[');
@@ -151,4 +157,34 @@ fn what_makes_a_mesh_solid_is_written_only_when_it_is_not_the_default() {
         let odd = Value::Text("jelly".to_string());
         assert!(object.set(&kinds, name, odd).is_err());
     }
+}
+
+#[test]
+fn a_thousand_levels_with_lines_come_back_with_the_same_bytes() {
+    let kinds = Kinds::engine();
+    let mut rng = Rng::from_seed(4);
+    let mut lines = 0;
+    for _ in 0..1_000 {
+        let mut level = Level::new(support::pick(&mut rng, &support::NAMES));
+        let on = lines::lines(&mut rng, kinds.world());
+        level.set_on(on).unwrap();
+        for kind in kinds.iter() {
+            let id = level.fresh_id(kind.name(), &mut rng);
+            let mut object = Object::new(id, kind.name(), support::place(&mut rng));
+            support::fill(&kinds, kind, &mut rng, &mut object);
+            if kind.name() == "trigger" {
+                object.turn = Default::default();
+            }
+            object.set_on(lines::lines(&mut rng, kind)).unwrap();
+            lines += object.on().len();
+            level.insert(&kinds, object).unwrap();
+        }
+        let text = level.write();
+        assert_eq!(Level::read(&kinds, text.as_bytes()).as_ref(), Ok(&level));
+        let mut untidied = String::new();
+        untidy(&Json::parse(&text).unwrap(), &mut rng, &mut untidied);
+        let read = Level::read(&kinds, untidied.as_bytes()).unwrap();
+        assert_eq!(read.write(), text);
+    }
+    assert!(lines > 5_000, "{lines}");
 }

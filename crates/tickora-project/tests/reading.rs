@@ -443,3 +443,111 @@ fn a_save_place_and_a_checkpoint_from_before_open_unchanged() {
     assert_eq!(set, [true, false]);
     assert_eq!(read(&level.write()), Ok(level));
 }
+
+fn trigger(rest: &str) -> String {
+    format!(r#"{{"id": "trigger-m4kd", "kind": "trigger", "at": [0, 0, 0]{rest}}}"#)
+}
+
+#[test]
+fn the_lines_of_an_object_stand_beside_its_settings_and_unknown_members_are_kept() {
+    let text = r#"{
+  "format": "tickora-level 0",
+  "name": "Room",
+  "on": [
+    {
+      "when": "started",
+      "run": "wake_up"
+    }
+  ],
+  "objects": [
+    {
+      "id": "trigger-m4kd",
+      "kind": "trigger",
+      "at": [0, 0, 0],
+      "set": {
+        "message": "Hello"
+      },
+      "on": [
+        {
+          "when": "entered",
+          "run": "lights_out",
+          "once": true,
+          "after": 1.50
+        },
+        {
+          "when": "entered",
+          "run": "a_second_one"
+        }
+      ]
+    }
+  ]
+}
+"#;
+    let level = read(text).unwrap();
+    assert_eq!(level.write(), text);
+    assert_eq!(level.on()[0].run(), "wake_up");
+    let trigger = level.objects().next().unwrap();
+    let known: Vec<_> = trigger
+        .on()
+        .iter()
+        .map(|it| (it.run(), it.once()))
+        .collect();
+    assert_eq!(known, [("lights_out", true), ("a_second_one", false)]);
+    let warnings = level.warnings(&Kinds::engine());
+    let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        warnings,
+        [r#"trigger-m4kd: holds an unknown "after" under "on""#]
+    );
+}
+
+#[test]
+fn lines_that_make_no_sense_are_told_and_the_level_opens() {
+    let does_nothing = "trigger-m4kd: runs no function and has no message, so it does nothing";
+    assert_eq!(told(&trigger("")), [does_nothing]);
+    let wrong = trigger(r#", "on": [{"when": "opened", "run": "f"}]"#);
+    assert_eq!(
+        told(&wrong),
+        [
+            r#"trigger-m4kd: waits for "opened", which a trigger does not have; it has entered, left, looked_at and used"#
+        ]
+    );
+    let song = r#"{"id": "sound-a", "kind": "sound", "at": [0, 0, 0], "set": {"sound": "a.ogg", "loop": true}, "on": [{"when": "finished", "run": "next_song"}]}"#;
+    assert_eq!(
+        told(song),
+        [r#"sound-a: loops, so "finished" never happens, but "next_song" waits for it"#]
+    );
+    let start = r#"{"id": "start-a", "kind": "start", "at": [0, 0, 0], "on": [{"when": "used", "run": "f"}]}"#;
+    assert_eq!(
+        told(start),
+        [r#"start-a: waits for "used", but a start has no events"#]
+    );
+}
+
+#[test]
+fn lines_that_are_not_written_as_lines_are_refused_with_the_object() {
+    for (on, reason) in [
+        ("{}", "\"on\" should be a list"),
+        ("[7]", "line 1: should be an object"),
+        (r#"[{"run": "f"}]"#, "line 1: has no \"when\""),
+        (r#"[{"when": "entered"}]"#, "line 1: has no \"run\""),
+        (
+            r#"[{"when": "entered", "run": "f"}, {"when": "left", "run": "Lights out"}]"#,
+            "line 2: \"run\" should be a name of small letters",
+        ),
+        (
+            r#"[{"when": "entered", "run": "f", "once": 1}]"#,
+            "\"once\" should be true or false",
+        ),
+        (
+            r#"[{"when": "entered", "run": "f"}, {"when": "entered", "run": "f", "once": true}]"#,
+            "runs \"f\" twice when \"entered\"",
+        ),
+    ] {
+        let said = read(&room(&trigger(&format!(r#", "on": {on}"#)))).unwrap_err();
+        assert!(said.starts_with("trigger-m4kd: "), "{said}");
+        assert!(said.contains(reason), "{said}");
+    }
+    let level = trigger("").replace("trigger-m4kd", "level");
+    assert!(read(&room(&level)).unwrap_err().contains("means the level"));
+}

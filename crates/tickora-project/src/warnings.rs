@@ -1,7 +1,8 @@
 use crate::error::Warning;
-use crate::id::ObjectId;
+use crate::id::{LEVEL, ObjectId};
 use crate::kind::{Kind, Kinds, Type, Value};
 use crate::level::{Level, Object};
+use crate::line::{Line, no_such_event};
 use crate::number::Hundredths;
 
 const WALKING_PLAYER: Hundredths = Hundredths::whole(240);
@@ -83,6 +84,43 @@ impl Told<'_> {
         }
     }
 
+    fn check_on(&mut self, id: Option<&ObjectId>, kind: &Kind, name: &str, lines: &[Line]) {
+        let who = if id.is_none() { "the level " } else { "" };
+        for line in lines {
+            for unknown in line.unknown() {
+                self.warn(
+                    id,
+                    format!("{who}holds an unknown {unknown:?} under \"on\""),
+                );
+            }
+            if let Some(reason) = no_such_event(kind, name, line) {
+                self.warn(id, format!("{who}{reason}"));
+            }
+        }
+    }
+
+    fn check_what_it_runs(&mut self, object: &Object) {
+        let id = Some(object.id());
+        if object.kind() == "trigger"
+            && object.on().is_empty()
+            && self.text(object, "message").is_empty()
+        {
+            let reason = "runs no function and has no message, so it does nothing";
+            self.warn(id, reason.to_string());
+        }
+        if object.kind() == "sound" && self.flag(object, "loop") {
+            for line in object.on().iter().filter(|line| line.when() == "finished") {
+                self.warn(
+                    id,
+                    format!(
+                        "loops, so \"finished\" never happens, but {:?} waits for it",
+                        line.run()
+                    ),
+                );
+            }
+        }
+    }
+
     fn check_sense(&mut self, object: &Object) {
         let level = self.level;
         let mut others = level.objects();
@@ -128,6 +166,7 @@ impl Level {
         for name in self.world.unknown(kinds.world()) {
             told.warn(None, format!("the world has an unknown setting {name:?}"));
         }
+        told.check_on(None, kinds.world(), LEVEL, &self.on);
         for object in self.objects() {
             let id = Some(object.id());
             for name in object.extra.keys() {
@@ -137,6 +176,8 @@ impl Level {
                 None => told.warn(id, format!("is of the unknown kind {:?}", object.kind())),
                 Some(kind) => {
                     told.check_settings(object, kind);
+                    told.check_on(id, kind, kind.name(), object.on());
+                    told.check_what_it_runs(object);
                     told.check_sense(object);
                 }
             }

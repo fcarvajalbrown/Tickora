@@ -469,6 +469,8 @@ A new member of an object, beside `set`, and of the level itself, beside `object
 - The same `when` and `run` twice on one object is a mistake, because `once` is remembered by those two names.
 - A kind file may have `on` too. It then holds for every placed object of that kind and runs before the object's own lines.
 - The id `level` is reserved, and an object may not have it.
+- A line for an event that the kind does not have is a warning on reading, and an edit that adds one is refused, as with an unknown setting. A line that was there already stays.
+- A member of a line that this version does not know is kept and named in the warnings.
 
 ### Where functions live
 
@@ -699,10 +701,10 @@ The game's `-mcp` program and the open editor offer the same tools.
 
 | Tool | New or changed |
 | --- | --- |
-| `tickora_describe_kind` | Also events, actions and readings, each with one line of help, and one example function. Without `kind`, also the words of the table above |
-| `tickora_place_object`, `tickora_set_object` | Take `on` |
-| `tickora_set_level` | Takes `on` for the level's own lines |
-| `tickora_list_objects` | Shows `on` |
+| `tickora_describe_kind` | Events, actions and readings, each with one line of help, came with step 4. Later one example function and, without `kind`, the words of the table above |
+| `tickora_place_object`, `tickora_set_object` | Take `on`, since step 4 |
+| `tickora_set_level` | Takes `on` for the level's own lines, since step 4 |
+| `tickora_list_objects` | Shows `on`, since step 4 |
 | `tickora_read_script` | New. A script file, or one function of it |
 | `tickora_write_script` | New. Replaces one function or a whole file, as one step that can be undone. Text with a mistake is refused with file, line and reason. The same call may be given a line for an object, so function and line are one step |
 | `tickora_check` | New. Checks a level without playing it: every message below, and for each function which objects run it |
@@ -749,7 +751,7 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 | Limit | Value | What happens past it |
 | --- | --- | --- |
 | Working objects in a level | 1,000 | Play is refused, with the count, from step 8. The file still opens: lights are working objects too, and a level made before may hold more |
-| Lines on one object, in a level | 64, 4,096 | Refused |
+| Lines on one object, in a level | 64, 4,096 | Refused, in a file and in an edit |
 | Functions in one script file | 500 | A mistake in that file |
 | Operations of one function, with all it runs | 10,000 | It is stopped |
 | Operations of all functions in one tick | 50,000 | No further function begins in this tick. The rest runs first in the next one, in the same order, and `tickora_object_events` says so |

@@ -8,6 +8,7 @@ pub mod id;
 pub mod json;
 pub mod kind;
 pub mod level;
+pub mod line;
 pub mod number;
 pub mod project;
 mod read;
@@ -28,6 +29,7 @@ pub use kind::{
     Reading, Setting, Type, Unit, Value, Word,
 };
 pub use level::{Level, Object};
+pub use line::{Line, MOST_LINES, MOST_LINES_IN_LEVEL};
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};
 pub use settings::Settings;

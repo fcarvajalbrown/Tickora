@@ -4,8 +4,10 @@ use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit, Field, Refusal, no_object};
 use crate::error::LevelError;
+use crate::id::LEVEL;
 use crate::kind::Kinds;
 use crate::level::Level;
+use crate::line;
 
 pub const LEVEL_FOLDER: &str = "levels/";
 pub const LEVEL_ENDING: &str = ".level.json";
@@ -260,6 +262,7 @@ impl Project {
                     .known(object.kind())
                     .map_err(|reason| LevelError::about(id, reason))?;
                 self.need(&file)?.check_room(&self.kinds, &object)?;
+                self.need(&file)?.check_lines(object.on().len(), 0)?;
                 Edit::Create(object.settled(&self.kinds)?)
             }
             Edit::Change(id, Field::Setting(name, value)) => {
@@ -269,6 +272,22 @@ impl Project {
                     .ok_or_else(|| no_object(&id))?
                     .settle_setting(&self.kinds, &name, value)?;
                 Edit::Change(id, Field::Setting(name, value))
+            }
+            Edit::On(lines) => {
+                let level = self.need(&file)?;
+                line::check_new(Some(self.kinds.world()), LEVEL, level.on(), &lines)
+                    .map_err(|reason| LevelError::about("the level", reason))?;
+                level.check_lines(lines.len(), level.on().len())?;
+                Edit::On(lines)
+            }
+            Edit::Change(id, Field::On(lines)) => {
+                let level = self.need(&file)?;
+                let object = level.object(&id).ok_or_else(|| no_object(&id))?;
+                let kind = self.kinds.get(object.kind());
+                line::check_new(kind, object.kind(), object.on(), &lines)
+                    .map_err(|reason| LevelError::about(&id, reason))?;
+                level.check_lines(lines.len(), object.on().len())?;
+                Edit::Change(id, Field::On(lines))
             }
             Edit::Change(id, Field::Turn(turn)) => {
                 let level = self.need(&file)?;
