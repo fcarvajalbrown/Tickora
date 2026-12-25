@@ -548,3 +548,46 @@ All open. `docs/design/physics.md`, "As built in the starter", describes the res
 | What muffles a sound | what stands higher than about a metre between ear and source / everything | the first; a barrel does not | `LOWEST_SOUND_CM` |
 | Creature's hearing | through walls as before, by distance only / weaker behind walls | as before; the mine shares that rule | `noise::hear` in `tickora-core` |
 | Taking and opening through a placed wall | still possible within reach, as nothing checks it / blocked | not changed; the design has it in step 27 | a trace in `Cellar::action` |
+
+## Saving and loading, for Felipe to confirm
+
+Decided by you in ADR 0014: a place in the level plus checkpoints in the starter, a project setting for menu or automatic, Load and Quit in the menu, Save there only with the setting. Everything below was not, and is open. `docs/design/saving.md` describes the result.
+
+What a player notices:
+
+| Question | Options | Taken | To undo |
+| --- | --- | --- | --- |
+| How many saves | one by hand and one from checkpoints / several slots / a single one for both | two, each overwritten by the next | `SAVES` in `src/pause.rs` of the starter |
+| Where the starter saves by hand | at the crates in the first room / at a new lantern or other thing of its own / elsewhere | the crates. Nothing but the text "save the game" marks them, as a new lamp would change the cellar's hashes | object `save_place-h8tw` in `cellar.level.json` |
+| Where the checkpoint is | at the oil flask at the far end of the row / at the door / several | the oil, 4 by 4 m | object `checkpoint-m3kd` |
+| How often a place can be used | without limit / a number of times / it costs something | without limit | `use_nearby` in `cellar.rs` |
+| Saving while the creature hunts you | allowed, by hand and at checkpoints / refused while hunted | allowed, so a save can be made in a bad moment | a test in `use_nearby` and `pass_checkpoints` |
+| How often a checkpoint saves | the first time only / at every visit | the first time in each run | `pass_checkpoints` |
+| Checkpoints when the setting is `menu` | still save / do not | still save | the same function |
+| After dying | R starts again and Esc opens the menu with Load, as before / the last save loads by itself | the first; nothing about R changed | `game.rs` of the starter |
+| The menu | also has Continue, and works with arrows and mouse. A click outside the items used to go on and now does nothing / only Load and Quit | the first | `src/pause.rs` |
+| A damaged save | shown as "cannot be loaded", with the reason when chosen / hidden | shown; the file is left alone | `described` in `pause.rs` |
+| Quit | at once, unsaved play is lost / asks first | at once | `Pick::Quit` |
+| Name of the setting | `saving`: `places`, `menu`, `automatic`; anything else is an error / other words | those | `Saving` in `crates/tickora-project` |
+
+What a game maker or an agent notices:
+
+| Question | Options | Taken | To undo |
+| --- | --- | --- | --- |
+| Saves after the map or a solid thing changed | refused with the reason / loaded anyway, with the player perhaps in a wall | refused | `Grid::load` and `PhysicsWorld::load` |
+| Saves after the code changed | loaded if the parts fit, and the tool says `matches_saved: false` / refused | loaded; the game window does not tell the player | compare the hashes in `Window::load` |
+| A part missing or unknown | refused, the part named / filled with the default | refused; a new value in a component can have a default | `Parts::finish` |
+| Must every game be able to save | yes, or it does not compile / optional | yes; every component and `Sim` of an existing game needs a few lines | defaults in the `Sim` trait |
+| Inputs from the start inside the save | yes, so replays and exported scenarios work after a load / only the state, smaller | yes; the file grows with play | `inputs` in `Save` |
+| After a load, the session log | a new file / the old one goes on | a new one, so the old run is kept | `Stage::load` |
+| Sound after a load | begins afresh; a long sound that was playing does not come back in its middle / rebuilt | afresh | `loaded` in `game.rs` |
+| Names of the tools | `tickora_save_game`, `tickora_load_game` / others | those | `tools.rs` in `crates/tickora-mcp` |
+
+Technical:
+
+| Question | Options | Taken | To undo |
+| --- | --- | --- | --- |
+| How values are written | MessagePack through `serde` and `rmp-serde` (both MIT) / postcard or bincode, smaller but tied to the order of fields / JSON, large | MessagePack with field names | `save/mod.rs` in `crates/tickora-core` |
+| Saving the solver | derive it on our types / port the snapshot of `box3d-rust`, about 2,000 lines | derived | `world/saved.rs` in `crates/tickora-solver` |
+| Height fields | refused with the reason / saved | refused, no game uses one | the same file |
+| Ending and check | `.tksave` with an 8-byte check that finds damage and not cheating / a signature | the first | `save/mod.rs` |

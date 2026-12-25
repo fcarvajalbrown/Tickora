@@ -137,4 +137,4 @@ The first command writes one archive for the system you are on, with the game, i
 
 The rules are one type, `Cellar`, with two traits. `Sim` steps it and hashes its state. `Playable` says how to start, draw and hear it, and with that `GameHost` serves it to the tools. `Game`, in `src/game.rs`, puts it in a window.
 
-What the template does not have: a menu, saving in the middle of a game, slopes and stairs, more than one door, and moving meshes other than stiff parts.
+What the template does not have: a title menu, slopes and stairs, more than one door, and moving meshes other than stiff parts.

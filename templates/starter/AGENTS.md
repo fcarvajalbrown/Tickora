@@ -19,7 +19,7 @@ To change a level, open this folder with `tickora_open_project` and use the tool
 1. **Step.** `tickora_reset` with a seed, then `tickora_step` with inputs. 60 ticks are one second. The same seed and inputs always give the same game.
 2. **Look.** `tickora_screenshot` draws what the player sees. Give it `location` and `rotation` to look from anywhere. Open the picture and judge it; a number about a picture is not a look.
 3. **Listen.** `tickora_listen` describes the sound of the ticks so far in words and lists each sound with its distance and level.
-4. **Prove.** `tickora_export_scenario` saves what you just did as a file in `scenarios/`. Add what must be true to its `expect` list, then `tickora_run_scenario`.
+4. **Prove.** `tickora_export_scenario` saves what you just did as a file in `scenarios/`. Add what must be true to its `expect` list, then `tickora_run_scenario`. To come back to a moment without replaying, `tickora_save_game` and `tickora_load_game`.
 
 Without MCP the same program does it from files:
 

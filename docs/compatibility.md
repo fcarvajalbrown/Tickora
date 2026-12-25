@@ -19,6 +19,8 @@ These twelve names stay, with their arguments and the meaning of the keys they r
 
 `tickora_step`, `tickora_state_hash`, `tickora_list_components`, `tickora_query`, `tickora_get_entity`, `tickora_reset`, `tickora_run_scenario`, `tickora_screenshot`, `tickora_listen`, `tickora_save_log`, `tickora_load_session`, `tickora_export_scenario`
 
+`tickora_save_game` and `tickora_load_game` are newer and not on this list yet.
+
 The tools that edit levels (`tickora_open_project`, `tickora_level_picture` and the nine beside them) are not on this list yet, because the level file is still format 0.
 
 - New tools, new optional arguments and new keys in a result can be added.
@@ -32,6 +34,11 @@ The tools that edit levels (`tickora_open_project`, `tickora_level_picture` and 
 - A saved session is two files: the `.tkil` and a text sidecar beside it with the same name ending in `.txt`. Loading needs both, because the seed and the length of the run are only in the sidecar.
 - The sidecar has one `key=value` per line, in any order: `seed` and `ticks` in decimal, `state_hash` and `replay_hash` in hexadecimal, and an optional `host`. Every 1.x reads a sidecar with these keys and keeps their meaning. New keys can be added if they are optional, and a reader ignores keys it does not know.
 - A log that still loads can end in a different state, for the reasons under state hashes.
+
+### Saved games
+
+- A `.tksave` file starts with `TKSV` and a format version, today 1. A file of a newer format, a damaged one and one from another game are refused with the reason, and stay on disk.
+- Nothing more is proposed yet. Whether a game saved before an update must load after it is for Felipe to decide; today it loads if the parts still fit. `docs/design/saving.md` has the rules.
 
 ### Public Rust API
 

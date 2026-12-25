@@ -95,3 +95,27 @@ Open:
 Checked on Windows: the audit repeated in the starter's empty room, a 1 m cube at x 500 and 150 ticks from x 150: he stops at 420, and with `collision` `none` he reaches 750. The whole workspace in release, 1,901 passed, none failed, one ignored; the starter's 32 tests in a copy; clippy and fmt clean on both.
 
 Next step: physics step 26, `crates/tickora-physics/src/character/climb.rs`. For the starter first: step 27, a trace in `Cellar::action`, so that nothing is taken through a wall.
+
+## Item 5: saving and loading
+
+What it does: `docs/design/saving.md` and ADR 0014. Choices for Felipe, all open: `notes/overnight-decisions.md`, "Saving and loading".
+
+```
+bash tools/build/gnu-env.sh cargo test --release -j 3 -p tickora-core -p tickora-physics -p tickora-mine -p tickora-app -p tickora-mcp
+```
+
+The starter's tests run in a copy, as in item 4; `tests/saving.rs` there has the saves.
+
+Open:
+
+- Linux: not run. Whether a save made on Windows goes on the same there is not known.
+- Nobody has played it in a window or heard the sound after a load. The menu was driven by tests and drawn without a window.
+- The time to write a save, and the size of one after hours of play, were not measured. The window writes it between two ticks.
+- The coal mine's state can be saved and loaded, in tests and by an agent, but its own menu has no Save or Load yet. The same goes for `rooms`.
+- Nothing in the cellar shows where to save except the text.
+- How HPL3 writes its save files was not looked up.
+- The editor and level pictures draw a checkpoint as a box and a save place as an icon.
+
+Checked on Windows: the audit's charge repeated, in the starter through its tool server: saved at tick 300, loaded in a new process, 600 ticks on, the same state and replay hash; a damaged copy refused by name and the running game untouched. In fresh processes, 600 ticks after a load at a random tick: 40 seeds in the core, 40 in the mine, 24 in the starter, with and without physics. No golden and no pinned hash changed. The whole workspace in release: 1,918 passed, one failed, one ignored. The failure was a count of the objects in the sample level, which has two more now; after the fix all editor tests pass, and the other packages were not run again. The starter's 44 tests, clippy and fmt pass.
+
+Next step: the coal mine's menu. Put `Saves` and `Stage::load` behind Load in `crates/coal-mine`, as `templates/starter/src/game.rs` does, once Felipe has answered how the mine should save.

@@ -109,7 +109,7 @@ Found after nine more searches, and by reading the source of tools that write th
 
 ### Kinds
 
-A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `tiles` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
+A kind is a table: name, settings, and for each setting its type, unit, limits, default and one line of help. The engine brings `mesh`, `point_light`, `spot_light`, `area`, `start`, `save_place`, `checkpoint`, `tiles` and `prefab`. A game adds its own from Rust, such as `creature`. The same table draws the Details panel, checks files, and tells the agent what it may set.
 
 ### How it maps onto the Rust games we have
 

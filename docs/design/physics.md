@@ -257,7 +257,7 @@ Traces and overlaps give their results in a fixed order: distance, then entity i
 - **Hash.** All state that affects a later tick is hashed: places, turns and speeds as `Fx`, sleep timers, contact and joint impulses, what is held, instigators. Values cross to `Fx` without loss, so two different states never look the same because of rounding.
 - **Replay stays the first save.** `.tkil` files keep their format. New inputs (crouch, jump, use pressed and released, throw, turn, scroll) are new tags in games that want them; no old tag is reused.
 - **Physics makes loading slower.** At the 1.0 ms median below, an hour of play would add about 3.6 minutes. So `PhysicsWorld::save` and `load` write the whole solver: bodies, shapes, contacts with impulses, joints, sleep state, id lists and trees. Without the impulses a pile moves on load. `box3d-rust` has this as `recording/snapshot`, about 2,000 lines without `unsafe`.
-- A complete saved game also needs every other component to be read back. That is an open choice in `docs/research/ue4-usability-shipping.md`; physics is ready for either answer.
+- **As built.** `crates/tickora-physics/src/saving.rs` and `crates/tickora-solver/src/world/saved.rs`. The solver's types are written with serde instead of a port of the snapshot, meshes come from the level again, and height fields are refused. The other components are read back too: `docs/design/saving.md`.
 - Tile games and their sessions do not change. When the mine takes physics up, old mine sessions load but end differently, as `docs/compatibility.md` says.
 
 ## Time limits
