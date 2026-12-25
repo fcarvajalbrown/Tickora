@@ -1,5 +1,6 @@
 use super::{Component, Fields};
 use crate::hash::StateHasher;
+use crate::save::{Parts, SaveError};
 use core::any::Any;
 
 const ABSENT: u32 = u32::MAX;
@@ -12,11 +13,13 @@ pub trait ErasedStore: Any {
     fn indices(&self) -> Vec<u32>;
     fn fields_of(&self, index: u32) -> Option<Fields>;
     fn hash_into(&self, hasher: &mut StateHasher);
+    fn save(&self, part: &str, parts: &mut Parts) -> Result<(), SaveError>;
+    fn load(&mut self, part: &str, parts: &mut Parts) -> Result<(), SaveError>;
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SparseSet<T> {
     sparse: Vec<u32>,
     entities: Vec<u32>,
@@ -134,6 +137,22 @@ impl<T: Component> ErasedStore for SparseSet<T> {
             hasher.write_u32(index);
             value.hash_into(hasher);
         }
+    }
+
+    fn save(&self, part: &str, parts: &mut Parts) -> Result<(), SaveError> {
+        let rows: Vec<(u32, &T)> = self.iter().collect();
+        parts.put(part, &rows)
+    }
+
+    fn load(&mut self, part: &str, parts: &mut Parts) -> Result<(), SaveError> {
+        let rows: Vec<(u32, T)> = parts.take(part)?;
+        *self = Self::default();
+        for (index, value) in rows {
+            if self.insert(index, value).is_some() {
+                return Err(SaveError::misfit(part, "one thing has it twice"));
+            }
+        }
+        Ok(())
     }
 
     fn as_any(&self) -> &dyn Any {

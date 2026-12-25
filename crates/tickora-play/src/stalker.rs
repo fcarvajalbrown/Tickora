@@ -11,7 +11,7 @@ use crate::mover::{approach, distance, footfall};
 use crate::place::{Place, advance_through};
 pub use crate::place::{advance, within_reach};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
     #[default]
     Patrol,
@@ -54,7 +54,7 @@ pub struct StalkerTuning {
     pub prowl_picks: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Stalker {
     pub mode: Mode,
     pub target: Tile,

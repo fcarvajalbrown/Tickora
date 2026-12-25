@@ -9,13 +9,13 @@ use crate::take::TakeHistory;
 
 pub const AUDIO_STREAM: u64 = 0x0061_7564_696f;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Listener {
     pub location: Location,
     pub yaw: Fx,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlaySound {
     pub location: Location,
     pub sound: SoundId,
@@ -25,7 +25,7 @@ pub struct PlaySound {
     pub take: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SoundEmitter {
     pub sound: SoundId,
     pub gain: Fx,

@@ -1,6 +1,9 @@
 use crate::hash::StateHasher;
-use crate::input::{InputEvent, InputLog};
+use crate::input::{InputCodec, InputEvent, InputLog};
 use crate::rng::Rng;
+use crate::save::{Parts, Save, SaveError};
+
+const DICE: &str = "dice";
 
 pub trait Sim {
     type Input;
@@ -8,12 +11,23 @@ pub trait Sim {
     fn step(&mut self, tick: u64, inputs: &[InputEvent<Self::Input>], rng: &mut Rng);
 
     fn hash_state(&self, hasher: &mut StateHasher);
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError>;
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReplayHash {
     pub ticks: u64,
     pub hash: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Origin<'a> {
+    pub game: &'a str,
+    pub start: Option<&'a str>,
+    pub seed: u64,
 }
 
 pub struct Runner<S: Sim> {
@@ -48,6 +62,44 @@ impl<S: Sim> Runner<S> {
             ticks: self.tick,
             hash: self.chain.finish(),
         }
+    }
+
+    pub fn save(&self, origin: Origin<'_>, log: &InputLog<S::Input>) -> Result<Save, SaveError>
+    where
+        S::Input: InputCodec,
+    {
+        let mut parts = Parts::default();
+        parts.put(DICE, &self.rng)?;
+        self.sim.save_state(&mut parts)?;
+        Ok(Save {
+            game: origin.game.to_string(),
+            start: origin.start.map(str::to_string),
+            seed: origin.seed,
+            tick: self.tick,
+            state_hash: self.state_hash(),
+            replay_hash: self.chain.finish(),
+            inputs: log.to_bytes(),
+            parts,
+        })
+    }
+
+    pub fn load(mut sim: S, save: &Save) -> Result<(Self, InputLog<S::Input>), SaveError>
+    where
+        S::Input: InputCodec,
+    {
+        let inputs = |error| SaveError::misfit("inputs", error);
+        let log = InputLog::from_bytes(&save.inputs).map_err(inputs)?;
+        let mut parts = save.parts.clone();
+        let rng = parts.take(DICE)?;
+        sim.load_state(&mut parts)?;
+        parts.finish()?;
+        let runner = Self {
+            sim,
+            rng,
+            tick: save.tick,
+            chain: StateHasher::resume(save.replay_hash),
+        };
+        Ok((runner, log))
     }
 
     pub fn state_hash(&self) -> u64 {

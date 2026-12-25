@@ -4,6 +4,8 @@ use serde_json::Value;
 use tickora_audio::{Block, Capture, Mixer, wav};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
+use tickora_core::save::Save;
+use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_render::{Scene, Scene3, ViewMode, Viewport};
 
 use crate::demo::BACKGROUND;
@@ -29,6 +31,14 @@ pub trait Host {
     }
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String>;
+
+    fn save(&self, _game: &str) -> Result<Save, String> {
+        Err("this host has no saved games".to_string())
+    }
+
+    fn load(&mut self, _save: &Save) -> Result<(), String> {
+        Err("this host has no saved games".to_string())
+    }
 
     fn seed(&self) -> u64;
 
@@ -73,6 +83,27 @@ pub trait Host {
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String>;
+}
+
+pub fn saved<S: Sim<Input: InputCodec>>(
+    runner: &Runner<S>,
+    log: &InputLog<S::Input>,
+    origin: Origin<'_>,
+) -> Result<Save, String> {
+    runner.save(origin, log).map_err(|error| error.to_string())
+}
+
+pub fn first_tick<S: Sim<Input: InputCodec>>(
+    sim: S,
+    seed: u64,
+    loaded: Option<&Save>,
+) -> Result<Runner<S>, String> {
+    match loaded {
+        None => Ok(Runner::new(sim, seed)),
+        Some(save) => Runner::load(sim, save)
+            .map(|(runner, _)| runner)
+            .map_err(|error| error.to_string()),
+    }
 }
 
 pub fn batches<I: InputCodec>(

@@ -1,7 +1,7 @@
 const MULTIPLIER: u64 = 6_364_136_223_846_793_005;
 pub const DEFAULT_STREAM: u64 = 54;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Rng {
     state: u64,
     increment: u64,

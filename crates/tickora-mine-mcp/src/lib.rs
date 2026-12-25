@@ -2,7 +2,8 @@ use serde_json::{Map, Value, json};
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::InputLog;
-use tickora_core::sim::Runner;
+use tickora_core::save::Save;
+use tickora_core::sim::{Origin, Runner};
 use tickora_mcp::host;
 use tickora_mcp::scenario::Batch;
 use tickora_mcp::{Host, Registry};
@@ -107,6 +108,7 @@ pub struct MineHost {
     log: InputLog<Command>,
     mixer: Mixer,
     capture: Capture,
+    loaded: Option<Save>,
 }
 
 impl MineHost {
@@ -122,6 +124,7 @@ impl MineHost {
             log: InputLog::new(),
             mixer: sounds::mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
+            loaded: None,
         }
     }
 
@@ -202,6 +205,25 @@ impl Host for MineHost {
         Ok(())
     }
 
+    fn save(&self, game: &str) -> Result<Save, String> {
+        let origin = Origin {
+            game,
+            start: Some(self.start.name()),
+            seed: self.seed,
+        };
+        host::saved(&self.runner, &self.log, origin)
+    }
+
+    fn load(&mut self, save: &Save) -> Result<(), String> {
+        let loaded = Runner::load(Mine::starting(save.seed, self.start), save);
+        (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
+        self.seed = save.seed;
+        self.mixer = sounds::mixer();
+        self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
+        self.loaded = Some(save.clone());
+        Ok(())
+    }
+
     fn seed(&self) -> u64 {
         self.seed
     }
@@ -248,10 +270,11 @@ impl Host for MineHost {
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
-        self.capture.range(0, to)?;
-        let mut runner = Runner::new(Mine::starting(self.seed, self.start), self.seed);
+        self.capture.range(self.capture.first(), to)?;
+        let sim = Mine::starting(self.seed, self.start);
+        let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = sounds::mixer();
-        for tick in 0..to {
+        for tick in self.capture.first()..to {
             runner.step(&self.log);
             let block = sounds::render(&mut mixer, runner.sim());
             sink(tick, &block, &mixer)?;

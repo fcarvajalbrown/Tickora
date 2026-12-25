@@ -3,7 +3,7 @@ use tickora_core::rng::Rng;
 
 use crate::bank::{Pick, SoundId};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TakeHistory {
     sounds: Vec<(SoundId, Vec<u32>)>,
 }

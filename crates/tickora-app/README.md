@@ -16,6 +16,7 @@ use tickora_app::{Action, Game, KeyInput, Options, Picture, Stage};
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_render::{
     Mesh, MeshInstance, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
@@ -49,6 +50,15 @@ impl Sim for Head {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         hasher.write_i32(self.yaw);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put("yaw", &self.yaw)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.yaw = parts.take("yaw")?;
+        Ok(())
     }
 }
 
@@ -219,6 +229,8 @@ The same keys and frame times give the same hashes in a window and here.
 | `--data FOLDER` | Keep settings, sessions and the log in this folder |
 
 Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` inside the data folder. That is `work/` in a debug build. In a release build it is `%LOCALAPPDATA%\Tickora\<NAME>` on Windows and `~/.local/share/tickora/<NAME>` on Linux. `run` puts the folder in `Options::data`; when a test builds a game itself it is `None`, and nothing should be saved. `data::existing` finds a file there or in the old `work/`.
+
+`Saves` keeps saved games in `saves/` of the data folder: `Stage::to_save` makes one, `Saves::write` and `read` keep it, and `Stage::load` goes on from it, as a new session. Which saves there are and what the menu offers is the game's; `templates/starter/src/pause.rs` is one way.
 
 `report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none.
 

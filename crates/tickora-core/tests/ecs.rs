@@ -4,21 +4,22 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::{Runner, Sim, first_divergence};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Position {
     x: Fx,
     y: Fx,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Velocity {
     x: Fx,
     y: Fx,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Health(i32);
 
 impl Component for Position {
@@ -154,6 +155,14 @@ impl Sim for Arena {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.world.hash_into(hasher);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)
     }
 }
 

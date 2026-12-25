@@ -1,6 +1,6 @@
 # tickora-core
 
-The deterministic part of Tickora: fixed-point numbers, a seeded PCG32 generator, an FNV-1a state hasher, an input log, a tick runner, a small ECS, Unreal-style noise events, exposure areas and the rules for an asset path. It has no dependencies, no clock and no I/O.
+The deterministic part of Tickora: fixed-point numbers, a seeded PCG32 generator, an FNV-1a state hasher, an input log, a tick runner, a small ECS, Unreal-style noise events, exposure areas and the rules for an asset path. It writes saved games with serde and rmp-serde and has no other dependencies, no clock, and touches the disk only in `save::file`.
 
 ## Sim, Runner and replay
 
@@ -10,7 +10,8 @@ A game implements `Sim`. `Runner` owns it with the generator and the tick counte
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::rng::Rng;
-use tickora_core::sim::{Runner, Sim};
+use tickora_core::save::{Parts, Save, SaveError};
+use tickora_core::sim::{Origin, Runner, Sim};
 
 struct Push(u8);
 
@@ -44,6 +45,15 @@ impl Sim for Cart {
     fn hash_state(&self, hasher: &mut StateHasher) {
         hasher.write_u64(self.position);
     }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put("position", &self.position)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.position = parts.take("position")?;
+        Ok(())
+    }
 }
 
 let mut log = InputLog::new();
@@ -57,19 +67,31 @@ let restored = InputLog::<Push>::from_bytes(&log.to_bytes()).unwrap();
 let mut replay = Runner::new(Cart::default(), 42);
 assert_eq!(replay.run(&restored, 60), first);
 assert_eq!(replay.state_hash(), live.state_hash());
+
+let origin = Origin { game: "cart", seed: 42, ..Origin::default() };
+let file = live.save(origin, &log).unwrap().to_bytes().unwrap();
+let save = Save::from_bytes(&file).unwrap();
+let (loaded, _) = Runner::load(Cart::default(), &save).unwrap();
+assert_eq!(loaded.state_hash(), live.state_hash());
 ```
 
 `replay_hash` chains the state hash of every tick, so two runs that diverge and meet again still differ.
 
+## Saved games
+
+`Sim::save_state` and `load_state` write and read named parts. `World::save` and `World::load` do it for every component, so a game adds only what it keeps beside its world. `Runner::load` takes a fresh simulation of the same start and level and puts the saved state over it. Loading a part that is missing, unknown or of another shape is an error that names the part.
+
+`Save::from_bytes` refuses a file that is no save, is damaged or was made by a newer version. Every format ends with the same eight-byte check, so a damaged file is never called a newer one. A new field in a component needs `#[serde(default)]` to keep older saves readable.
+
 ## World and Component
 
-Entities are index and generation pairs. A component names itself, hashes itself and lists its fields, which is what lets a tool read the state of any game.
+Entities are index and generation pairs. A component names itself, hashes itself and lists its fields, which is what lets a tool read the state of any game. It derives serde's `Serialize` and `Deserialize`, so it is saved with the rest.
 
 ```rust
 use tickora_core::ecs::{Component, FieldValue, Fields, World};
 use tickora_core::hash::StateHasher;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Fuel {
     seconds: u32,
 }

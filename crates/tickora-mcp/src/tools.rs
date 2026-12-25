@@ -116,9 +116,9 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_listen",
-            "Measure the audio the live simulation has rendered, without stepping it. The host renders one block per tick offline: stereo, 24-bit, 48000 Hz, 800 samples per tick; the block for tick t is the sound of the step from t to t + 1. from and to are a half-open tick range, default 0 to the current tick. Returns the audio hash of the range as a decimal string, per-channel peak and RMS in dBFS (null for silence), clipped samples, the most voices active in any tick of the range, voices active in the last block and dropped voice starts. With path, the range is also written as a WAV by replaying the recorded inputs. describe (default true) replays the range once to hear it, at most 36000 ticks: sounds lists every voice start (tick, sound, take, origin, gain, pitch, distance_cm, gain_db left and right after attenuation and pan, submix), end (finished, stopped, or playing at the end of the range) and drop at the voice cap; analysis carries listen.py's measures (integrated LUFS, true peak, short-term range, clipping, DC offset, band shares, centroid, stereo, voice likeness, tones, transients with tick, timeline, loop seam); reading says it in plain words; analysis is null and the reading says why when the range is under 3 ticks; an image block shows a log-frequency spectrogram with short-term loudness and centroid strips, cyan transient marks along the top and a dashed line per sound start in the colour sheet_colours gives its name. With sheet, that PNG is also written there. path must end in .wav and sheet in .png; both must be relative and stay inside the server's working directory.",
+            "Measure the audio the live simulation has rendered, without stepping it. The host renders one block per tick offline: stereo, 24-bit, 48000 Hz, 800 samples per tick; the block for tick t is the sound of the step from t to t + 1. from and to are a half-open tick range, default everything this run has sounded, up to the current tick; a loaded game has sound from its loaded tick on. Returns the audio hash of the range as a decimal string, per-channel peak and RMS in dBFS (null for silence), clipped samples, the most voices active in any tick of the range, voices active in the last block and dropped voice starts. With path, the range is also written as a WAV by replaying the recorded inputs. describe (default true) replays the range once to hear it, at most 36000 ticks: sounds lists every voice start (tick, sound, take, origin, gain, pitch, distance_cm, gain_db left and right after attenuation and pan, submix), end (finished, stopped, or playing at the end of the range) and drop at the voice cap; analysis carries listen.py's measures (integrated LUFS, true peak, short-term range, clipping, DC offset, band shares, centroid, stereo, voice likeness, tones, transients with tick, timeline, loop seam); reading says it in plain words; analysis is null and the reading says why when the range is under 3 ticks; an image block shows a log-frequency spectrogram with short-term loudness and centroid strips, cyan transient marks along the top and a dashed line per sound start in the colour sheet_colours gives its name. With sheet, that PNG is also written there. path must end in .wav and sheet in .png; both must be relative and stay inside the server's working directory.",
             json!({
-                "from": { "type": "integer", "minimum": 0, "default": 0 },
+                "from": { "type": "integer", "minimum": 0, "description": "Default: 0, or the loaded tick after tickora_load_game." },
                 "to": { "type": "integer", "minimum": 0, "description": "Default: the current tick." },
                 "path": { "type": "string" },
                 "describe": { "type": "boolean", "default": true },
@@ -139,6 +139,18 @@ fn described(session: &Session) -> Value {
                 "path": { "type": "string" },
                 "tick": { "type": "integer", "minimum": 0, "maximum": scenario::MAX_RUN_TICKS },
             }),
+            &["path"],
+        ),
+        tool(
+            "tickora_save_game",
+            "Save the live run as a saved game, the way a player's save is made: the whole state at the current tick, so loading does not replay. Without stepping. An older save at path stays until the new one is written. path must end in .tksave, be relative and stay inside the server's working directory.",
+            json!({ "path": { "type": "string" } }),
+            &["path"],
+        ),
+        tool(
+            "tickora_load_game",
+            "Replace the live simulation with a saved game from tickora_save_game or from a game window. matches_saved says whether the loaded state has the hash it was saved with; false means that the game's code has changed since. A save that is damaged, newer, from another game or from a level whose walls have changed is refused with the reason, and the live simulation stays as it was. tickora_listen hears from the loaded tick on. path must end in .tksave, be relative and stay inside the server's working directory.",
+            json!({ "path": { "type": "string" } }),
             &["path"],
         ),
         tool(
@@ -176,6 +188,8 @@ pub fn call(session: &mut Session, params: &Map<String, Value>) -> Result<Value,
         "tickora_listen" => listen(session.host(), args),
         "tickora_save_log" => save_log(session, args).map(plain),
         "tickora_load_session" => load_session(session, args).map(plain),
+        "tickora_save_game" => save_game(session, args).map(plain),
+        "tickora_load_game" => load_game(session, args).map(plain),
         "tickora_export_scenario" => export_scenario(session, args).map(plain),
         _ => editing::call(session.desk_mut(), name, args)
             .ok_or_else(|| RpcError::invalid_params(format!("unknown tool {name}")))?,
@@ -408,7 +422,7 @@ pub(crate) fn output_file(
 
 fn listen(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     only(args, &["from", "to", "path", "describe", "sheet"])?;
-    let from: u64 = typed(args, "from")?.unwrap_or(0);
+    let from: u64 = typed(args, "from")?.unwrap_or(host.audio().first());
     let to: u64 = typed(args, "to")?.unwrap_or(host.tick());
     let (path, target) = output_file(args, "path", "wav")?;
     let describe: bool = typed(args, "describe")?.unwrap_or(true);
@@ -487,6 +501,18 @@ fn load_session(session: &mut Session, args: &Args) -> Result<Value, String> {
     only(args, &["path", "tick"])?;
     let path: String = required(args, "path")?;
     saved::load_session(session, &path, typed(args, "tick")?)
+}
+
+fn save_game(session: &Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path"])?;
+    let path: String = required(args, "path")?;
+    saved::save_game(session, &path)
+}
+
+fn load_game(session: &mut Session, args: &Args) -> Result<Value, String> {
+    only(args, &["path"])?;
+    let path: String = required(args, "path")?;
+    saved::load_game(session, &path)
 }
 
 fn export_scenario(session: &Session, args: &Args) -> Result<Value, String> {

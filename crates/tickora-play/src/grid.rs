@@ -3,8 +3,13 @@ use std::collections::{BTreeMap, VecDeque};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
+use tickora_core::save::{Parts, SaveError};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+const PART: &str = "map";
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct Tile {
     pub row: i32,
     pub column: i32,
@@ -298,6 +303,39 @@ impl Grid {
             let index = self.index(tile);
             self.cells[index] = original;
         }
+    }
+
+    fn print_as_drawn(&self) -> u64 {
+        let mut hasher = StateHasher::new();
+        for size in [self.rows, self.columns, self.origin_row, self.origin_column] {
+            hasher.write_i32(size);
+        }
+        let mut cells = self.cells.clone();
+        for (tile, original) in &self.changed_from {
+            cells[self.index(*tile)] = *original;
+        }
+        for cell in cells {
+            hasher.write_u8(self.legend.cells[cell].symbol);
+        }
+        hasher.finish()
+    }
+
+    pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        let changed: Vec<(Tile, u8)> = self.changed().collect();
+        parts.put(PART, &(self.print_as_drawn(), changed))
+    }
+
+    pub fn load(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        let (drawn, changed): (u64, Vec<(Tile, u8)>) = parts.take(PART)?;
+        if drawn != self.print_as_drawn() {
+            return Err(SaveError::misfit(PART, "the map has changed since"));
+        }
+        self.undo_changes();
+        for (tile, symbol) in changed {
+            self.set_cell(tile, symbol)
+                .map_err(|reason| SaveError::misfit(PART, reason))?;
+        }
+        Ok(())
     }
 
     pub fn hash_changes(&self, hasher: &mut StateHasher) {

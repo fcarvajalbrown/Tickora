@@ -13,7 +13,8 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
-use tickora_core::sim::{Runner, Sim};
+use tickora_core::save::{Parts, Save, SaveError};
+use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::tone;
 use tickora_render::{
@@ -54,19 +55,19 @@ const HIT_WAVS: [&[u8]; 3] = [
     include_bytes!("../../../assets/gen/audio/hit_03.wav"),
 ];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Position {
     pub x: Fx,
     pub y: Fx,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Velocity {
     pub x: Fx,
     pub y: Fx,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Health(pub i32);
 
 impl Component for Position {
@@ -490,6 +491,17 @@ impl Sim for Arena {
         hasher.write_u64(increment);
         self.takes.hash_into(hasher);
     }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        parts.put("sound", &(&self.takes, &self.audio_rng))
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        (self.takes, self.audio_rng) = parts.take("sound")?;
+        Ok(())
+    }
 }
 
 pub struct ArenaHost {
@@ -498,6 +510,7 @@ pub struct ArenaHost {
     log: InputLog<Command>,
     mixer: Mixer,
     capture: Capture,
+    loaded: Option<Save>,
 }
 
 impl ArenaHost {
@@ -508,6 +521,7 @@ impl ArenaHost {
             log: InputLog::new(),
             mixer: arena_mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
+            loaded: None,
         }
     }
 
@@ -558,6 +572,25 @@ impl Host for ArenaHost {
         Ok(())
     }
 
+    fn save(&self, game: &str) -> Result<Save, String> {
+        let origin = Origin {
+            game,
+            start: None,
+            seed: self.seed,
+        };
+        host::saved(&self.runner, &self.log, origin)
+    }
+
+    fn load(&mut self, save: &Save) -> Result<(), String> {
+        let loaded = Runner::load(Arena::new(save.seed), save);
+        (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
+        self.seed = save.seed;
+        self.mixer = arena_mixer();
+        self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
+        self.loaded = Some(save.clone());
+        Ok(())
+    }
+
     fn seed(&self) -> u64 {
         self.seed
     }
@@ -605,10 +638,11 @@ impl Host for ArenaHost {
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
-        self.capture.range(0, to)?;
-        let mut runner = Runner::new(Arena::new(self.seed), self.seed);
+        self.capture.range(self.capture.first(), to)?;
+        let sim = Arena::new(self.seed);
+        let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = arena_mixer();
-        for tick in 0..to {
+        for tick in self.capture.first()..to {
             runner.step(&self.log);
             let block = mixer.render(runner.sim().world());
             sink(tick, &block, &mixer)?;

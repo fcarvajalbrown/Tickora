@@ -4,11 +4,12 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::{self, HeardNoise, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::{Runner, Sim};
 
 const PINNED_REPLAY_HASH: u64 = 1636647955146064675;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Gait {
     Still,
     Walk,
@@ -109,6 +110,17 @@ impl Sim for Mine {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.world.hash_into(hasher);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        parts.put("gait", &self.gait)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        self.gait = parts.take("gait")?;
+        Ok(())
     }
 }
 

@@ -6,6 +6,9 @@ pub use entity::{Entity, EntityAllocator};
 pub use store::SparseSet;
 pub use world::{EcsError, World};
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 use crate::fx::Fx;
 use crate::hash::StateHasher;
 
@@ -19,7 +22,7 @@ pub enum FieldValue {
 
 pub type Fields = Vec<(&'static str, FieldValue)>;
 
-pub trait Component: 'static {
+pub trait Component: Serialize + DeserializeOwned + 'static {
     const NAME: &'static str;
 
     fn hash_into(&self, hasher: &mut StateHasher);

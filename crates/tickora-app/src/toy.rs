@@ -3,6 +3,7 @@ use std::cell::RefCell;
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_render::{PerspectiveCamera, Rotator, Scene3};
 
@@ -36,6 +37,15 @@ impl Sim for Steps {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         hasher.write_u64(self.0 as u64);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put("steps", &(self.0 as u64))
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.0 = parts.take::<u64>("steps")? as usize;
+        Ok(())
     }
 }
 

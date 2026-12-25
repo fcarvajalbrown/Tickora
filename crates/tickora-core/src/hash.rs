@@ -19,6 +19,10 @@ impl StateHasher {
         }
     }
 
+    pub fn resume(value: u64) -> Self {
+        Self { value }
+    }
+
     pub fn finish(&self) -> u64 {
         self.value
     }

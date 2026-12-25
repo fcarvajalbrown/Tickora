@@ -198,6 +198,8 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             json!({ "path": "a.tkil", "tick": 3 }),
         ),
         ("tickora_load_session", json!({ "path": "a.tkil" })),
+        ("tickora_save_game", json!({ "path": "a.tksave" })),
+        ("tickora_load_game", json!({ "path": "a.tksave" })),
         (
             "tickora_export_scenario",
             json!({ "path": "a.json", "name": "a" }),

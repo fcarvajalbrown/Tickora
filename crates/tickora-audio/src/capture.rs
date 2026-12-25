@@ -28,13 +28,19 @@ pub struct Meters {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
     format: AudioFormat,
+    first: u64,
     blocks: Vec<BlockSummary>,
 }
 
 impl Capture {
     pub fn new(format: AudioFormat) -> Self {
+        Capture::starting_at(format, 0)
+    }
+
+    pub fn starting_at(format: AudioFormat, first: u64) -> Self {
         Capture {
             format,
+            first,
             blocks: Vec::new(),
         }
     }
@@ -47,8 +53,12 @@ impl Capture {
         self.blocks.push(summary);
     }
 
+    pub fn first(&self) -> u64 {
+        self.first
+    }
+
     pub fn ticks(&self) -> u64 {
-        self.blocks.len() as u64
+        self.first + self.blocks.len() as u64
     }
 
     pub fn blocks(&self) -> &[BlockSummary] {
@@ -63,13 +73,20 @@ impl Capture {
         if from > to {
             return Err(format!("audio range [{from}, {to}) runs backwards"));
         }
+        if from < self.first {
+            return Err(format!(
+                "audio range [{from}, {to}) starts before tick {}, where this run was loaded",
+                self.first
+            ));
+        }
         if to > self.ticks() {
             return Err(format!(
                 "audio range [{from}, {to}) ends past the {} rendered ticks",
                 self.ticks()
             ));
         }
-        Ok(&self.blocks[from as usize..to as usize])
+        let at = |tick: u64| (tick - self.first) as usize;
+        Ok(&self.blocks[at(from)..at(to)])
     }
 
     pub fn hash(&self, from: u64, to: u64) -> Result<u64, String> {
@@ -142,6 +159,16 @@ mod tests {
         assert_eq!(rms_dbfs(0, 10), None);
         let full = u128::from(1u32 << 23).pow(2);
         assert_eq!(rms_dbfs(full * 4, 4), Some(0.0));
+    }
+
+    #[test]
+    fn a_capture_that_starts_late_counts_from_its_first_tick() {
+        let mut capture = Capture::starting_at(AudioFormat::DEFAULT, 10);
+        capture.push(block(1, 5, 1));
+        capture.push(block(2, 9, 1));
+        assert_eq!((capture.first(), capture.ticks()), (10, 12));
+        assert_eq!(capture.range(11, 12).unwrap()[0].hash, 2);
+        assert!(capture.range(9, 12).unwrap_err().contains("tick 10"));
     }
 
     #[test]

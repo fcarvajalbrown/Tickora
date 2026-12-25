@@ -2,9 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use tickora_core::input::{InputCodec, InputLog};
+use tickora_core::save::file::write_beside;
 use tickora_core::sim::{Runner, Sim};
-
-use crate::files::write_atomic;
 
 pub const MAX_REPLAY_TICKS: u64 = 24 * 60 * 60 * 60;
 
@@ -94,8 +93,8 @@ pub fn save<I: InputCodec>(
         fs::create_dir_all(directory)
             .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
     }
-    write_atomic(path, &log.to_bytes())?;
-    write_atomic(&sidecar(path), summary.to_text().as_bytes())
+    write_beside(path, &log.to_bytes())?;
+    write_beside(&sidecar(path), summary.to_text().as_bytes())
 }
 
 pub fn load<I: InputCodec>(path: &Path) -> Result<(InputLog<I>, Summary), String> {

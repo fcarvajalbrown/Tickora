@@ -1,8 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use tickora_core::input::{InputCodec, InputLog};
-use tickora_core::sim::{Runner, Sim};
+use tickora_core::save::{Save, SaveError};
+use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_render::Scene3;
 use winit::keyboard::KeyCode;
 
@@ -99,6 +100,33 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             level: self.level,
             ..Summary::of(&self.runner, self.seed, self.start())
         }
+    }
+
+    pub fn to_save(&self, game: &str) -> Result<Save, SaveError> {
+        let origin = Origin {
+            game,
+            start: self.start(),
+            seed: self.seed,
+        };
+        self.runner.save(origin, &self.log)
+    }
+
+    pub fn load(&mut self, sim: S, save: &Save) -> Result<(), SaveError> {
+        let (runner, log) = Runner::load(sim, save)?;
+        self.save();
+        (self.runner, self.log) = (runner, log);
+        self.seed = save.seed;
+        if self.start != save.start {
+            self.start.clone_from(&save.start);
+            self.level = None;
+        }
+        let number = |path: &Path| path.file_stem()?.to_str()?.parse().ok();
+        if let Some(record) = &mut self.record {
+            let folder = record.path.parent().unwrap_or(Path::new(""));
+            record.path = session::new_path(folder, number(&record.path).unwrap_or_default());
+        }
+        self.restart_clock();
+        Ok(())
     }
 
     pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
@@ -263,5 +291,38 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
 impl<S: Sim<Input: InputCodec>> Drop for Stage<S> {
     fn drop(&mut self) {
         self.save();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::toy::{Push, Steps};
+
+    #[test]
+    fn a_loaded_game_is_recorded_as_a_session_of_its_own() {
+        let folder = std::env::temp_dir().join(format!("tickora-stage-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let mut stage = Stage::new(Steps(0), 5);
+        stage.record_to(folder.join("7.tkil"));
+        for _ in 0..10 {
+            stage.step([Push]);
+        }
+        let save = stage.to_save("toy").unwrap();
+        for _ in 0..30 {
+            stage.step([Push]);
+        }
+        stage.load(Steps(0), &save).unwrap();
+        assert_eq!((stage.ticks(), stage.log().len()), (10, 10));
+        stage.step([Push]);
+        let wanted = stage.summary();
+        drop(stage);
+        let ticks = |name: &str| session::load::<Push>(&folder.join(name)).unwrap();
+        assert_eq!(ticks("7.tkil").1.ticks, 40);
+        let (log, summary) = ticks("8.tkil");
+        assert_eq!(summary, wanted);
+        let again = session::replay(Steps(0), &log, summary.seed, summary.ticks);
+        assert_eq!(again.replay_hash().hash, summary.replay_hash);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

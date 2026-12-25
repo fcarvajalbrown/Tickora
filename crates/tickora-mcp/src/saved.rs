@@ -3,6 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
+use tickora_core::save::{ENDING, Save, file};
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::LEVEL_ENDING;
 
@@ -170,6 +171,61 @@ pub fn load_session(session: &mut Session, path: &str, tick: Option<u64>) -> Res
     }))
 }
 
+fn save_file(path: &str) -> Result<PathBuf, String> {
+    let target = paths::file(path)?;
+    if target.extension().is_none_or(|ending| ending != ENDING) {
+        return Err(format!("path {path:?} must end in .{ENDING}"));
+    }
+    Ok(target)
+}
+
+pub fn save_game(session: &Session, path: &str) -> Result<Value, String> {
+    let target = save_file(path)?;
+    let host = session.host();
+    let bytes = host.save(session.name())?.to_bytes();
+    let bytes = bytes.map_err(|error| error.to_string())?;
+    file::write_beside(&target, &bytes)?;
+    Ok(json!({
+        "host": session.name(),
+        "path": path,
+        "seed": host.seed().to_string(),
+        "tick": host.tick(),
+        "bytes": bytes.len(),
+        "state_hash": host.state_hash().to_string(),
+        "replay_hash": host.replay_hash().to_string(),
+    }))
+}
+
+pub fn load_game(session: &mut Session, path: &str) -> Result<Value, String> {
+    let refused = |error: String| format!("{path}: {error}");
+    let bytes = read(&save_file(path)?)?;
+    let save = Save::from_bytes(&bytes).map_err(|error| refused(error.to_string()))?;
+    if save.game != session.name() {
+        return Err(refused(format!(
+            "this save is from {:?}, and the live host is {:?}",
+            save.game,
+            session.name()
+        )));
+    }
+    let mut host = session.registry().create(session.name(), save.seed)?;
+    if let Some(start) = &save.start {
+        host.start_at(start).map_err(refused)?;
+    }
+    host.load(&save).map_err(refused)?;
+    let matches = host.state_hash() == save.state_hash;
+    session.replace_host(host);
+    let host = session.host();
+    Ok(json!({
+        "host": session.name(),
+        "path": path,
+        "seed": host.seed().to_string(),
+        "tick": host.tick(),
+        "state_hash": host.state_hash().to_string(),
+        "replay_hash": host.replay_hash().to_string(),
+        "matches_saved": matches,
+    }))
+}
+
 fn replay(host: &mut dyn Host, batches: &[Batch], to: u64) -> Result<(), String> {
     let mut batches = batches.iter().peekable();
     while host.tick() < to {
@@ -216,7 +272,9 @@ pub fn export_scenario(session: &Session, path: &str, name: Option<&str>) -> Res
         .collect();
     let state_hash = host.state_hash().to_string();
     let replay_hash = host.replay_hash().to_string();
-    let audio_hash = host.audio().meters(0, tick)?.hash.to_string();
+    let heard_all = host.audio().first() == 0;
+    let audio_hash = host.audio().meters(host.audio().first(), tick)?.hash;
+    let audio_hash = heard_all.then(|| audio_hash.to_string());
     let mut scenario = json!({
         "host": session.name(),
         "seed": host.seed().to_string(),
@@ -225,9 +283,11 @@ pub fn export_scenario(session: &Session, path: &str, name: Option<&str>) -> Res
         "expect": [
             { "at": tick, "state_hash": state_hash },
             { "at": tick, "replay_hash": replay_hash },
-            { "at": tick, "audio": [0, tick], "hash": audio_hash },
         ],
     });
+    if let (Some(hash), Some(expect)) = (&audio_hash, scenario["expect"].as_array_mut()) {
+        expect.push(json!({ "at": tick, "audio": [0, tick], "hash": hash }));
+    }
     if let Some(start) = host.start() {
         scenario["start"] = json!(start);
     }

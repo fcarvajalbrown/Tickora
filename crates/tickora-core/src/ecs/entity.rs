@@ -1,6 +1,8 @@
 use crate::hash::StateHasher;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct Entity {
     index: u32,
     generation: u32,
@@ -20,7 +22,7 @@ impl Entity {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct EntityAllocator {
     generations: Vec<u32>,
     alive: Vec<bool>,
@@ -87,6 +89,20 @@ impl EntityAllocator {
 
     pub fn iter(&self) -> impl Iterator<Item = Entity> + '_ {
         (0..self.generations.len() as u32).filter_map(|index| self.live_at(index))
+    }
+
+    pub(crate) fn is_sound(&self) -> bool {
+        let alive = self.alive.iter().filter(|alive| **alive).count();
+        let mut free = self.free.clone();
+        free.sort_unstable();
+        free.dedup();
+        self.alive.len() == self.generations.len()
+            && self.alive_count == alive
+            && free.len() == self.free.len()
+            && free.len() + alive == self.alive.len()
+            && free
+                .iter()
+                .all(|index| self.alive.get(*index as usize) == Some(&false))
     }
 
     pub fn hash_into(&self, hasher: &mut StateHasher) {

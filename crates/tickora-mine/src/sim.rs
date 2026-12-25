@@ -8,6 +8,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_play::{Charge, Collapse, Door, Hoist, Stalker, Stride, Timeline};
 
@@ -692,5 +693,21 @@ impl Sim for Mine {
         hasher.write_u64(increment);
         self.takes.hash_into(hasher);
         self.scape.hash_into(hasher);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        self.grid.save(parts)?;
+        parts.put("sound", &(&self.takes, &self.audio_rng))?;
+        parts.put("soundscape", &self.scape)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        self.grid.load(parts)?;
+        (self.takes, self.audio_rng) = parts.take("sound")?;
+        self.scape = parts.take("soundscape")?;
+        self.refresh_hunting_ground();
+        Ok(())
     }
 }

@@ -280,6 +280,8 @@ fn tools_list_exposes_every_tool_with_object_schemas() {
             "tickora_listen",
             "tickora_save_log",
             "tickora_load_session",
+            "tickora_save_game",
+            "tickora_load_game",
             "tickora_export_scenario",
             "tickora_open_project",
             "tickora_list_objects",
@@ -695,4 +697,50 @@ fn bad_screenshot_arguments_are_tool_errors() {
     assert!(tool_error(&replies[6]).contains("perspective viewport"));
     assert!(tool_error(&replies[7]).contains("shadow_quality"));
     assert!(tool_error(&replies[8]).contains("perspective viewport"));
+}
+
+#[test]
+fn an_agent_saves_goes_on_and_loads_back_to_the_same_run() {
+    let folder = Folder::new("save-game");
+    let path = json!({ "path": "saves/one.tksave" });
+    let mut client = Client::start(env!("CARGO_BIN_EXE_tickora-mcp"), &[], &folder.path());
+    let era = support::Era::Modern;
+    client.open(era);
+    let mut call = |tool: &str, arguments: Value| client.call(era, tool, arguments);
+    let spawn = json!({ "ticks": 40, "inputs": [{ "type": "spawn" }] });
+    call("tickora_step", spawn.clone());
+    let saved = call("tickora_save_game", path.clone());
+    let on = json!({ "ticks": 600, "inputs": [{ "type": "damage", "amount": 7 }] });
+    let first = call("tickora_step", on.clone());
+    let loaded = call("tickora_load_game", path.clone());
+    let content = &loaded["structuredContent"];
+    assert_eq!(content["matches_saved"], true, "{loaded}");
+    assert_eq!(content["tick"], 40);
+    assert_eq!(
+        content["state_hash"],
+        saved["structuredContent"]["state_hash"]
+    );
+    let again = call("tickora_step", on);
+    assert_eq!(again["structuredContent"], first["structuredContent"]);
+    let heard = call("tickora_listen", json!({ "describe": true }));
+    assert_eq!(heard["structuredContent"]["from"], 40, "{heard}");
+    assert_eq!(heard["structuredContent"]["to"], 640);
+    call("tickora_export_scenario", json!({ "path": "run.json" }));
+    let proved = call("tickora_run_scenario", json!({ "path": "run.json" }));
+    assert_eq!(proved["structuredContent"]["passed"], true, "{proved}");
+
+    let file = folder.path().join("saves/one.tksave");
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes[20] ^= 1;
+    std::fs::write(&file, bytes).unwrap();
+    let before = call("tickora_state_hash", json!({}));
+    let refused = call("tickora_load_game", path);
+    assert_eq!(refused["isError"], true);
+    let text = refused["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains("one.tksave") && text.contains("damaged"),
+        "{text}"
+    );
+    assert_eq!(call("tickora_state_hash", json!({})), before);
+    assert!(client.finish().success());
 }

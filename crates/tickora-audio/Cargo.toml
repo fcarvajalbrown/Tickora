@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 libm = "0.2.16"
+serde = { version = "1.0.229", features = ["derive"] }
 symphonia = { version = "0.6.1", default-features = false, features = ["flac", "mp3", "ogg", "pcm", "vorbis", "wav"] }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 

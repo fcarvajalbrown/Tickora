@@ -20,7 +20,7 @@ pub struct MoverTuning {
     pub run_stride_cm: i32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Mover {
     pub yaw: i32,
     pub pitch: i32,

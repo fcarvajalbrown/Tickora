@@ -7,6 +7,7 @@ use tickora_app::{Action, Game, KeyInput, Options, Picture, Stage};
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_render::{
     Mesh, MeshInstance, PerspectiveCamera, PointLight, Primitive, Rotator, Scene3,
@@ -40,6 +41,15 @@ impl Sim for Head {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         hasher.write_i32(self.yaw);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put("yaw", &self.yaw)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.yaw = parts.take("yaw")?;
+        Ok(())
     }
 }
 

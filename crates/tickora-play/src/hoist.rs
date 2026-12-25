@@ -9,7 +9,7 @@ pub struct HoistTuning {
     pub travel_ticks: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hoist {
     pub called: bool,
     pub signal: Timeline,

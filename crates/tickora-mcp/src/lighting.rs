@@ -10,6 +10,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::{Runner, Sim};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{
@@ -116,6 +117,15 @@ impl Sim for Lighting {
 
     fn hash_state(&self, hasher: &mut StateHasher) {
         hasher.write_u64(self.ticks);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put("ticks", &self.ticks)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.ticks = parts.take("ticks")?;
+        Ok(())
     }
 }
 

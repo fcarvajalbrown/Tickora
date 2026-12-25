@@ -5,7 +5,7 @@ pub use tickora_play::{Collapse, Hoist, Mode, Timeline};
 
 use crate::grid::Tile;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Outcome {
     #[default]
     Playing,
@@ -27,7 +27,7 @@ impl Outcome {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Player {
     pub yaw: i32,
     pub pitch: i32,
@@ -51,7 +51,7 @@ impl Player {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Lamp {
     pub on: bool,
     pub ticks_on: u32,
@@ -61,7 +61,7 @@ pub struct Lamp {
     pub held: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Monster {
     pub mode: Mode,
     pub target: Tile,
@@ -72,13 +72,13 @@ pub struct Monster {
     pub drawn: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Generator {
     pub running: bool,
     pub fuel: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FuelCan {
     pub ticks: u32,
 }

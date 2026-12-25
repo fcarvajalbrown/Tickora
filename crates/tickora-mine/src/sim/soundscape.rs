@@ -47,7 +47,7 @@ const AMBIENT: [(&str, i32); 5] = [
     (sounds::ROCK_SCRAPE, 120),
 ];
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Soundscape {
     on: bool,
     rng: Rng,

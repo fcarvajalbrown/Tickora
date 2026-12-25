@@ -12,6 +12,8 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_listen" => listen(),
         "tickora_save_log" => saved_log(),
         "tickora_load_session" => loaded_session(),
+        "tickora_save_game" => saved_game(),
+        "tickora_load_game" => loaded_game(),
         "tickora_export_scenario" => exported_scenario(),
         "tickora_open_project" => opened_project(),
         "tickora_list_objects" => level_objects(),
@@ -81,6 +83,38 @@ fn hashes() -> Value {
         }),
         &[],
     )
+}
+
+fn saved_game() -> Value {
+    let mut schema = hashes();
+    schema["properties"]["path"] = text();
+    schema["properties"]["bytes"] = count();
+    schema["required"] = json!([
+        "host",
+        "path",
+        "seed",
+        "tick",
+        "bytes",
+        "state_hash",
+        "replay_hash"
+    ]);
+    schema
+}
+
+fn loaded_game() -> Value {
+    let mut schema = hashes();
+    schema["properties"]["path"] = text();
+    schema["properties"]["matches_saved"] = flag();
+    schema["required"] = json!([
+        "host",
+        "path",
+        "seed",
+        "tick",
+        "state_hash",
+        "replay_hash",
+        "matches_saved"
+    ]);
+    schema
 }
 
 fn components() -> Value {
@@ -411,7 +445,7 @@ fn exported_scenario() -> Value {
             "input_ticks": count(),
             "state_hash": decimal(),
             "replay_hash": decimal(),
-            "audio_hash": decimal(),
+            "audio_hash": nullable(decimal()),
         }),
         &[],
     )

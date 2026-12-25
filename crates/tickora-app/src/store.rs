@@ -3,7 +3,7 @@ use std::io::ErrorKind;
 use std::path::Path;
 use std::str::FromStr;
 
-use crate::files::write_atomic;
+use tickora_core::save::file::write_beside;
 
 pub trait Stored: Default {
     fn to_text(&self) -> String;
@@ -46,7 +46,7 @@ pub fn save(path: &Path, settings: &impl Stored) -> Result<(), String> {
     path.parent()
         .map_or(Ok(()), fs::create_dir_all)
         .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
-    write_atomic(path, settings.to_text().as_bytes())
+    write_beside(path, settings.to_text().as_bytes())
 }
 
 pub fn within<T: FromStr + PartialOrd>(text: &str, low: T, high: T, into: &mut T) -> bool {

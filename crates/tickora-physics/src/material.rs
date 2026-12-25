@@ -3,7 +3,7 @@ use tickora_core::hash::StateHasher;
 
 const PER_WHOLE: i64 = 100;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PhysicalMaterial {
     pub name: String,
     pub friction: Fx,
@@ -65,7 +65,9 @@ impl Default for PhysicalMaterial {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub struct CollisionProfile {
     pub bodies: bool,
     pub characters: bool,

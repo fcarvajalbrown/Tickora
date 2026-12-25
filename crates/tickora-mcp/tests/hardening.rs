@@ -68,6 +68,8 @@ fn every_file_argument_is_kept_inside_the_working_directory() {
         ("tickora_listen", json!({ "sheet": absolute("a.png") })),
         ("tickora_save_log", json!({ "path": "../a.tkil" })),
         ("tickora_load_session", json!({ "path": "../a.tkil" })),
+        ("tickora_save_game", json!({ "path": "../a.tksave" })),
+        ("tickora_load_game", json!({ "path": "../a.tksave" })),
         ("tickora_export_scenario", json!({ "path": "../a.json" })),
         (
             "tickora_open_project",

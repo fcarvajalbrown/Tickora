@@ -3,7 +3,8 @@ use tickora_assets::AssetSet;
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
-use tickora_core::sim::{Runner, Sim};
+use tickora_core::save::Save;
+use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_render::{Scene3, Viewport};
 
 use crate::host::{self, Host};
@@ -186,6 +187,7 @@ pub struct GameHost<P: Playable> {
     log: InputLog<P::Input>,
     mixer: Mixer,
     capture: Capture,
+    loaded: Option<Save>,
 }
 
 impl<P: Playable> GameHost<P> {
@@ -196,6 +198,7 @@ impl<P: Playable> GameHost<P> {
             log: InputLog::new(),
             mixer: P::mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
+            loaded: None,
         }
     }
 
@@ -235,6 +238,25 @@ impl<P: Playable> Host for GameHost<P> {
     fn asset_notes(&self) -> Vec<String> {
         let notes = P::assets().into_iter().flat_map(|assets| &assets.dropped);
         notes.map(ToString::to_string).collect()
+    }
+
+    fn save(&self, game: &str) -> Result<Save, String> {
+        let origin = Origin {
+            game,
+            start: None,
+            seed: self.seed,
+        };
+        host::saved(&self.runner, &self.log, origin)
+    }
+
+    fn load(&mut self, save: &Save) -> Result<(), String> {
+        let loaded = Runner::load(P::start(save.seed), save);
+        (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
+        self.seed = save.seed;
+        self.mixer = P::mixer();
+        self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
+        self.loaded = Some(save.clone());
+        Ok(())
     }
 
     fn seed(&self) -> u64 {
@@ -282,10 +304,11 @@ impl<P: Playable> Host for GameHost<P> {
         to: u64,
         sink: &mut dyn FnMut(u64, &Block, &Mixer) -> Result<(), String>,
     ) -> Result<(), String> {
-        self.capture.range(0, to)?;
-        let mut runner = Runner::new(P::start(self.seed), self.seed);
+        self.capture.range(self.capture.first(), to)?;
+        let sim = P::start(self.seed);
+        let mut runner = host::first_tick(sim, self.seed, self.loaded.as_ref())?;
         let mut mixer = P::mixer();
-        for tick in 0..to {
+        for tick in self.capture.first()..to {
             runner.step(&self.log);
             let block = P::sound(&mut mixer, runner.sim());
             sink(tick, &block, &mixer)?;

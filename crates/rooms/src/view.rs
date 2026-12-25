@@ -6,7 +6,7 @@ use tickora_physics::CharacterInput;
 pub const FULL_TURN: i32 = 36_000;
 pub const MOST_PITCH: i32 = 8_000;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Player {
     pub yaw: i32,
     pub pitch: i32,

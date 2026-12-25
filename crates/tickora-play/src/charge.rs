@@ -1,7 +1,7 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::hash::StateHasher;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Charge {
     pub left: u32,
     pub most: u32,

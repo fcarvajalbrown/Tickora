@@ -35,14 +35,14 @@ const GRAVITY_CM: i32 = 981;
 const TOP_SPEED: Real = Real::from_int(50);
 pub(crate) const QUERY_BIT: u64 = 1 << 63;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Entry {
     pub id: BodyId,
     pub setup: BodySetup,
     pub print: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) enum LevelPiece {
     Mesh(usize),
     Solid(u32),

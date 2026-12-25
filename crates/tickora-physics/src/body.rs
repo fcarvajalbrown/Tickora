@@ -15,7 +15,7 @@ const HEAVIEST: i32 = 1_000;
 const THINNEST_CM: i32 = 1;
 const THINNEST_WALL_CM: i32 = 3;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mobility {
     #[default]
     Static,
@@ -23,7 +23,7 @@ pub enum Mobility {
     Dynamic,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BodySetup {
     pub shapes: Vec<Placed>,
     pub mass: Fx,
@@ -32,7 +32,7 @@ pub struct BodySetup {
     pub profile: CollisionProfile,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub place: Placement,
     pub velocity: Location,

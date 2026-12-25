@@ -27,13 +27,13 @@ const FURTHEST_CM: i32 = 10_000_000;
 const LONGEST_CM: i32 = 100_000;
 const SMALLEST: Fx = Fx::from_raw(Fx::ONE.raw() / 20);
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Placement {
     pub at: Location,
     pub turn: Rotation,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Shape {
     Sphere { radius: Fx },
     Capsule { radius: Fx, half_height: Fx },
@@ -42,7 +42,7 @@ pub enum Shape {
     Cylinder { radius: Fx, half_height: Fx },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Placed {
     pub shape: Shape,
     pub place: Placement,

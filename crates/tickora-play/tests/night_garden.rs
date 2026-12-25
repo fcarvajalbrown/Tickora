@@ -8,6 +8,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::{Runner, Sim};
 use tickora_play::{
     Cell, Charge, Grid, GridOccluder, Heard, Legend, Mode, Mover, MoverTuning, OcclusionTuning,
@@ -115,7 +116,7 @@ enum Near {
     Exit,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Ending {
     None,
     Left,
@@ -278,6 +279,19 @@ impl Sim for Garden {
         self.grid.hash_changes(hasher);
         hasher.write_bool(self.has_key);
         hasher.write_u8(self.ending as u8);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        self.grid.save(parts)?;
+        parts.put("garden", &(self.has_key, self.ending))
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        self.grid.load(parts)?;
+        (self.has_key, self.ending) = parts.take("garden")?;
+        Ok(())
     }
 }
 

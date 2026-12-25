@@ -1,6 +1,7 @@
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent, InputLog};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::{ReplayHash, Runner, Sim, first_divergence};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,7 +37,7 @@ impl InputCodec for Command {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Body {
     x: i64,
     y: i64,
@@ -90,6 +91,15 @@ impl Sim for World {
             hasher.write_i32(body.vx);
             hasher.write_i32(body.vy);
         }
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put("bodies", &(&self.bodies, self.score))
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        (self.bodies, self.score) = parts.take("bodies")?;
+        Ok(())
     }
 }
 

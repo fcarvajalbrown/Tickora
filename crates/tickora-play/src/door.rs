@@ -9,7 +9,7 @@ pub struct DoorTuning {
     pub swing_ticks: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Door {
     pub tile: Tile,
     pub open: bool,

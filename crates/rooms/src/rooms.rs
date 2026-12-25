@@ -9,6 +9,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Location};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 use tickora_physics::{
@@ -188,6 +189,19 @@ impl Sim for Rooms {
         let (state, stream) = self.sound_rng.raw_parts();
         hasher.write_u64(state);
         hasher.write_u64(stream);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        self.physics.save(parts)?;
+        parts.put("sound", &(&self.takes, &self.sound_rng))
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        self.physics.load(parts)?;
+        (self.takes, self.sound_rng) = parts.take("sound")?;
+        Ok(())
     }
 }
 

@@ -17,6 +17,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_play::{Cell, Grid, Legend, Mover, MoverTuning};
 use tickora_render::{Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3};
@@ -177,6 +178,19 @@ impl Sim for Room {
         Component::hash_into(&self.at, hasher);
         self.mover.hash_into(hasher);
         self.world.hash_into(hasher);
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        parts.put("walk", &(self.at, self.mover))?;
+        parts.put("sound", &(&self.takes, &self.sound_rng))
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        (self.at, self.mover) = parts.take("walk")?;
+        (self.takes, self.sound_rng) = parts.take("sound")?;
+        Ok(())
     }
 }
 

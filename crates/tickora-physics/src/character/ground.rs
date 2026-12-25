@@ -12,7 +12,7 @@ const FIT_INSET: Fx = Fx::ONE;
 const FLAT_ENOUGH: Fx = Fx::from_raw(Fx::ONE.raw() / 500);
 const NUDGES: [(i32, i32); 5] = [(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Floor {
     pub height: Fx,
     pub normal: Location,

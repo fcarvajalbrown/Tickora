@@ -6,7 +6,9 @@ use tickora_core::rng::Rng;
 use crate::format::{FULL_SCALE, MAX_SAMPLE};
 use crate::graph::SubmixId;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct SoundId(pub u32);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2,14 +2,14 @@ use crate::ecs::{Component, Entity, FieldValue, Fields, World};
 use crate::fx::Fx;
 use crate::hash::StateHasher;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Location {
     pub x: Fx,
     pub y: Fx,
     pub z: Fx,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Noise {
     pub location: Location,
     pub loudness: Fx,
@@ -17,12 +17,12 @@ pub struct Noise {
     pub instigator: Option<Entity>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Hearing {
     pub range: Fx,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct HeardNoise {
     pub location: Location,
     pub loudness: Fx,

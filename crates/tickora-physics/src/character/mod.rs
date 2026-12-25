@@ -30,7 +30,7 @@ const STILL: Fx = Fx::from_raw(Fx::ONE.raw() / 20);
 const TOE: Fx = Fx::from_int(10);
 const WEDGED_TICKS: u32 = 3;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Size {
     #[default]
     Standing,
@@ -86,7 +86,7 @@ pub struct CharacterInput {
     pub jumping: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CharacterMovement {
     pub velocity: Location,
     pub size: Size,

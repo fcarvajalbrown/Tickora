@@ -30,7 +30,9 @@ pub struct QueryParams<'a> {
     pub ignore: &'a [Entity],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Struck {
     Level,
     Body(Entity),

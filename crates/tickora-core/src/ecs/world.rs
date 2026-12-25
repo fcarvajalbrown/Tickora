@@ -2,6 +2,7 @@ use super::entity::{Entity, EntityAllocator};
 use super::store::{ErasedStore, SparseSet};
 use super::{Component, Fields};
 use crate::hash::StateHasher;
+use crate::save::{Parts, SaveError};
 use core::any::TypeId;
 use core::fmt;
 
@@ -38,6 +39,12 @@ struct Registered {
 pub struct World {
     entities: EntityAllocator,
     stores: Vec<Registered>,
+}
+
+const ENTITIES: &str = "entities";
+
+fn part_of(store: &dyn ErasedStore) -> String {
+    format!("component {}", store.name())
 }
 
 impl World {
@@ -216,6 +223,33 @@ impl World {
         }
     }
 
+    pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        parts.put(ENTITIES, &self.entities)?;
+        for registered in &self.stores {
+            let store = registered.store.as_ref();
+            store.save(&part_of(store), parts)?;
+        }
+        Ok(())
+    }
+
+    pub fn load(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        let entities: EntityAllocator = parts.take(ENTITIES)?;
+        if !entities.is_sound() {
+            return Err(SaveError::misfit(ENTITIES, "its counts do not agree"));
+        }
+        self.entities = entities;
+        for registered in &mut self.stores {
+            let store = registered.store.as_mut();
+            let part = part_of(store);
+            store.load(&part, parts)?;
+            let alive = |index: &u32| self.entities.live_at(*index).is_some();
+            if !store.indices().iter().all(alive) {
+                return Err(SaveError::misfit(&part, "it belongs to something gone"));
+            }
+        }
+        Ok(())
+    }
+
     pub fn state_hash(&self) -> u64 {
         let mut hasher = StateHasher::new();
         self.hash_into(&mut hasher);
@@ -244,7 +278,7 @@ mod tests {
     use crate::ecs::FieldValue;
     use crate::fx::Fx;
 
-    #[derive(Clone, Debug, PartialEq)]
+    #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
     struct Position {
         x: Fx,
         y: Fx,
@@ -263,7 +297,7 @@ mod tests {
         }
     }
 
-    #[derive(Clone, Debug, PartialEq)]
+    #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
     struct Health(i32);
 
     impl Component for Health {

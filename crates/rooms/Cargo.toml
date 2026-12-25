@@ -11,6 +11,7 @@ default-run = "rooms"
 alsa = ["tickora-app/alsa"]
 
 [dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
 tickora-app = { version = "0.7.0", path = "../tickora-app" }
 tickora-assets = { version = "0.7.0", path = "../tickora-assets" }
 tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
