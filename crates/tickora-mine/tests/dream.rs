@@ -1,12 +1,13 @@
+use tickora_audio::component::PlaySound;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::dream::mare::{self, Stage};
 use tickora_mine::dream::place::Node;
 use tickora_mine::dream::words::Line;
 use tickora_mine::dream::{GATE_TICKS, in_the_cage};
-use tickora_mine::look;
 use tickora_mine::sim::{KNOCK_WARNING_TICKS, WEAK_WARNING_TICKS};
 use tickora_mine::{Command, Dream, Mine, Outcome, Start, Tile};
+use tickora_mine::{look, sounds};
 use tickora_play::hunter::Act;
 use tickora_render::Scene3;
 
@@ -34,6 +35,15 @@ impl Night {
 
     fn dream(&self) -> &Dream {
         self.runner.sim().dream().expect("the night is a dream")
+    }
+
+    fn heard(&self) -> Vec<String> {
+        let played = self.dream().world().query::<PlaySound>();
+        let name = |sound| sounds::sound_bank().name(sound).unwrap().to_string();
+        played
+            .into_iter()
+            .map(|(_, played)| name(played.sound))
+            .collect()
     }
 
     fn go(&mut self, commands: &[Command], ticks: u32) {
@@ -369,4 +379,49 @@ fn no_view_of_the_dream_is_too_heavy() {
     }
     println!("heaviest view: {heaviest:?}");
     assert!(heaviest.0 < MOST_TRIANGLES, "{heaviest:?}");
+}
+
+#[test]
+fn each_way_of_winning_has_its_own_words_picture_and_sounds() {
+    use tickora_mine::dream::LAST_PICTURE_TICKS;
+    use tickora_mine::words::{SHE_FELL, SHE_FOLLOWED};
+    use tickora_mine::{Mine, Start, look};
+
+    let ended = |beast_fell: bool| {
+        let mine = Mine::starting(3, Start::Dream).dreaming(|dream| dream.won(beast_fell));
+        let ending = mine.dream().expect("he dreams").ending();
+        let shown = |tick: u64| {
+            let scene = look::scene3(&mine, tick, look::eye(&mine));
+            let count = |name: &str| {
+                let named = |instance: &&tickora_render::MeshInstance| instance.mesh.name == name;
+                scene.instances.iter().filter(named).count()
+            };
+            [
+                count("dream_dropped_halter"),
+                count("dream_hoof_mark"),
+                count("rack_lantern"),
+            ]
+        };
+        let before = shown(LAST_PICTURE_TICKS - 1);
+        let after = shown(LAST_PICTURE_TICKS);
+        let mut night = Night::of(mine);
+        let mut heard = Vec::new();
+        for _ in 0..900 {
+            night.go(&[], 1);
+            heard.extend(night.heard());
+        }
+        (ending, before, after, heard)
+    };
+    let (words, before, after, heard) = ended(true);
+    assert_eq!(words, Some(SHE_FELL));
+    assert_eq!(before, [0, 0, 0]);
+    assert_eq!(after[..2], [0, 0]);
+    assert!(after[2] > 0);
+    assert!(heard.is_empty(), "{heard:?}");
+    let (words, before, after, heard) = ended(false);
+    assert_eq!(words, Some(SHE_FOLLOWED));
+    assert_eq!(before, [0, 0, 0]);
+    assert!(after[0] == 1 && after[1] > 4 && after[2] > 0, "{after:?}");
+    assert_eq!(heard.iter().filter(|name| *name == "mare_step").count(), 12);
+    assert_eq!(heard.last().map(String::as_str), Some("mare_snort"));
 }

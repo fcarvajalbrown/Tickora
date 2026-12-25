@@ -1,5 +1,5 @@
 use tickora_app::canvas::Canvas;
-use tickora_mine::{Mine, Outcome};
+use tickora_mine::{Dream, Mine, Outcome};
 use tickora_render::PixelRect;
 
 use crate::game::remaining_cans;
@@ -74,6 +74,7 @@ impl Seen {
                     seed: self.seed,
                 },
                 end_age: since_end - END_DELAY_TICKS,
+                ending: mine.dream().and_then(Dream::ending),
                 readout: None,
             };
             screens::draw(&mut canvas, &info);

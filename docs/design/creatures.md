@@ -225,6 +225,15 @@ The knocking is heard only while it looks for a player it has lost.
 
 The bot hears her sounds only, within 36 m, 15 ticks late, and misplaces them by up to an eighth of their distance; it knocks up to 50 ticks late. It does know the map. Each seed tries one way first, and goes over to slipping past if the trap fails. `Place` still draws a layout again until both ways are open in it, but no test now plays both ways to a win on every layout, as the bot that knew where she was did.
 
+### The endings as built
+
+The way out of the dream is the end of the game. The picture goes black, and 110 ticks after the win the yard at dawn stands there, drawn by `look/ending.rs` with the mine's own surface: the cage in the shed with its gate open, the lamp room open, his lantern lit on its hook. It is seen alone for two seconds, then come a title and two lines, and nine seconds after the black the time, the cans and the choices.
+
+- **She fell.** Nothing on the ground and no sound at all. "The morning is yours."
+- **She did not.** A halter on the ground, hoof marks from the cage out of the picture, twelve of her steps going away and one snort. "She came up with you."
+
+The words are in `words.rs`, in English and Spanish. The sounds are played by the rules, so they are hashed; everything before the win keeps its hash.
+
 What it takes from The Bunker: falling deeper instead of getting out, the place seen before the beast, breakable and solid bridges that change, bait, two ways to win, an ending that does not explain. What it does better, going by the complaints: it uses only what the mine taught, there is no gun, and it says more at the end.
 
 ## What it costs
@@ -258,7 +267,7 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 | 6 | The Hide. Done | It never kills, never comes in a hunt, at most three times; human-like bot still at 40 to 70% |
 | 7 | The dream's place and its rules, without the Mare. Done | A bot can walk it; every random layout can be won in both ways |
 | 8 | The Mare in the dream. Built; the Linux pictures and tests are listed in `notes/creatures.md` | A bot wins 40 to 70% of tries, by each way at least once in ten wins |
-| 9 | Both endings, words in English and Spanish | Played by hand from start to finish |
+| 9 | Both endings, words in English and Spanish. Built, not played by a person | Played by hand from start to finish |
 
 ## Open choices
 

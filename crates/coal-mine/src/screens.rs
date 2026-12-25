@@ -2,7 +2,8 @@ use tickora_app::canvas::Canvas;
 use tickora_app::font::{self, Face};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
 use tickora_app::readout::Readout;
-use tickora_mine::Outcome;
+use tickora_mine::words::Ending;
+use tickora_mine::{Language, Outcome};
 use tickora_render::{ViewMode, tone};
 
 use crate::hud;
@@ -16,6 +17,10 @@ const RULE: [u8; 4] = [92, 86, 76, 255];
 pub const BLACKOUT_TICKS: u64 = 60;
 pub const END_TEXT_TICKS: u64 = 45;
 const END_FADE_TICKS: u64 = 30;
+const DAWN_TICKS: u64 = 90;
+const TITLE_AT: u64 = 180;
+const LINES_AT: [u64; 2] = [270, 390];
+const SUMMARY_AT: u64 = 540;
 const BAR_CELLS: i32 = 10;
 pub const DARK_MARK: f64 = 0.002;
 pub const LIGHT_MARK: f64 = 0.025;
@@ -83,6 +88,7 @@ pub struct Info<'a> {
     pub settings: &'a Settings,
     pub summary: Summary,
     pub end_age: u64,
+    pub ending: Option<Ending>,
     pub readout: Option<&'a Readout>,
 }
 
@@ -118,7 +124,10 @@ pub fn draw(canvas: &mut Canvas, info: &Info) -> Vec<Hit> {
                 Page::Confirm(ask) => confirm(canvas, info, &metrics, ask, &mut hits),
             }
         }
-        View::End(outcome) => end(canvas, info, &metrics, outcome, &mut hits),
+        View::End(outcome) => match info.ending {
+            Some(ending) => last_picture(canvas, info, &metrics, ending, &mut hits),
+            None => end(canvas, info, &metrics, outcome, &mut hits),
+        },
     }
     hits
 }
@@ -565,6 +574,98 @@ pub fn ending(outcome: Outcome) -> (&'static str, &'static str) {
     }
 }
 
+pub fn choices_at(ending: Option<Ending>) -> u64 {
+    ending.map_or(BLACKOUT_TICKS, |_| SUMMARY_AT)
+}
+
+fn last_picture(
+    canvas: &mut Canvas,
+    info: &Info,
+    metrics: &Metrics,
+    ending: Ending,
+    hits: &mut Vec<Hit>,
+) {
+    let (age, height) = (info.end_age, canvas.height as i32);
+    let since = |at: u64, length: u64| (age.saturating_sub(at) as f64 / length as f64).min(1.0);
+    let dark = since(0, BLACKOUT_TICKS) - since(BLACKOUT_TICKS, DAWN_TICKS);
+    canvas.veil(faded([0, 0, 0, 255], dark));
+    let shade = since(TITLE_AT, DAWN_TICKS);
+    if shade <= 0.0 {
+        return;
+    }
+    let choosing = age >= SUMMARY_AT;
+    let (width, depth) = if choosing {
+        (0.72, 235.0)
+    } else {
+        (0.9, 200.0)
+    };
+    canvas.shade_left(width, depth * shade);
+    let language = Language::English;
+    let room = canvas.width - 2 * metrics.margin as u32;
+    let title = ending.title.within(language);
+    let wanted = metrics.title * 6 / 10;
+    let face = font::fitted(wanted, title, wanted / 12, room);
+    let top = height * 11 / 100;
+    shadowed(
+        canvas,
+        face,
+        title,
+        (metrics.margin, top),
+        face.size / 12,
+        faded(TEXT, shade),
+    );
+    let small = font::face(metrics.small);
+    let mut y = top + face.size as i32 * 3 / 2;
+    for (line, at) in ending.lines.iter().zip(LINES_AT) {
+        let color = faded(TEXT, since(at, DAWN_TICKS));
+        for part in wrapped(small, line.within(language), room) {
+            shadowed(canvas, small, &part, (metrics.margin, y), 0, color);
+            y += small.size as i32 * 17 / 10;
+        }
+    }
+    if !choosing {
+        return;
+    }
+    let rows = summary_rows(info);
+    let rows = rows.each_ref().map(|(name, value)| (*name, value.as_str()));
+    let step = font::face(metrics.small).size as i32 * 17 / 10;
+    table(canvas, metrics, &rows, height * 44 / 100, step);
+    column(
+        canvas,
+        info,
+        metrics,
+        info.view.items(),
+        height * 70 / 100,
+        hits,
+    );
+}
+
+fn wrapped(face: &Face, text: &str, room: u32) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split(' ') {
+        match lines.last_mut() {
+            Some(line) if face.width(&format!("{line} {word}"), 0) <= room => {
+                line.push(' ');
+                line.push_str(word);
+            }
+            _ => lines.push(word.to_string()),
+        }
+    }
+    lines
+}
+
+fn summary_rows(info: &Info) -> [(&'static str, String); 3] {
+    let summary = info.summary;
+    [
+        ("Time", clock(summary.seconds)),
+        (
+            "Fuel cans",
+            format!("{} of {}", summary.found, summary.total),
+        ),
+        ("Seed", summary.seed.to_string()),
+    ]
+}
+
 fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hits: &mut Vec<Hit>) {
     let dark = info.end_age as f64 / BLACKOUT_TICKS as f64;
     canvas.veil(faded([0, 0, 0, 255], dark));
@@ -595,15 +696,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
     );
     let small = font::fitted(metrics.small, line, 0, canvas.width * 9 / 10);
     centred(canvas, small, line, height * 37 / 100, 0, faded(DIM, alpha));
-    let summary = info.summary;
-    let rows = [
-        ("Time", clock(summary.seconds)),
-        (
-            "Fuel cans",
-            format!("{} of {}", summary.found, summary.total),
-        ),
-        ("Seed", summary.seed.to_string()),
-    ];
+    let rows = summary_rows(info);
     let face = font::face(metrics.small);
     let gap = face.size as i32;
     for (index, (name, value)) in rows.iter().enumerate() {
@@ -654,6 +747,7 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
 mod tests {
     use super::*;
     use crate::settings::BRIGHTNESS;
+    use tickora_mine::words::{SHE_FELL, SHE_FOLLOWED};
 
     #[test]
     fn calibration_rises_with_brightness_and_the_marks_stay_apart() {
@@ -739,7 +833,18 @@ mod tests {
             ..Settings::default()
         };
         for (width, height) in SIZES {
-            for view in views() {
+            let endings = [None, Some(SHE_FELL), Some(SHE_FOLLOWED)];
+            for (view, ending) in views().into_iter().flat_map(|view| {
+                let shown = if view == View::End(Outcome::Escaped) {
+                    3
+                } else {
+                    1
+                };
+                endings
+                    .into_iter()
+                    .take(shown)
+                    .map(move |ending| (view, ending))
+            }) {
                 for selected in 0..view.items().len() {
                     let mut canvas = Canvas::new(width, height);
                     let info = Info {
@@ -754,6 +859,7 @@ mod tests {
                             seed: u64::MAX,
                         },
                         end_age: 1_000,
+                        ending,
                         readout: Some(&readout),
                     };
                     let hits = draw(&mut canvas, &info);
@@ -782,6 +888,37 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_last_picture_is_seen_alone_before_words_and_choices() {
+        let settings = Settings::default();
+        let drawn = |end_age| {
+            let mut canvas = Canvas::new(1280, 720);
+            let info = Info {
+                view: View::End(Outcome::Escaped),
+                selected: 0,
+                in_run: true,
+                settings: &settings,
+                summary: Summary {
+                    seconds: 60,
+                    found: 1,
+                    total: 4,
+                    seed: 1,
+                },
+                end_age,
+                ending: Some(SHE_FELL),
+                readout: None,
+            };
+            let hits = draw(&mut canvas, &info);
+            let dark = canvas.rects.first().map_or(0, |rect| rect.color[3]);
+            (dark, canvas.rects.len(), hits.len())
+        };
+        assert_eq!(drawn(BLACKOUT_TICKS).0, 255);
+        let (_, rects, hits) = drawn(BLACKOUT_TICKS + DAWN_TICKS);
+        assert!(rects <= 1 && hits == 0, "{rects}");
+        assert_eq!(drawn(SUMMARY_AT - 1).2, 0);
+        assert_eq!(drawn(choices_at(Some(SHE_FELL))).2, 2);
     }
 
     #[test]

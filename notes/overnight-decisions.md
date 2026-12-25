@@ -978,3 +978,16 @@ The cause is in msys, see `docs/research/terminal-resize.md`.
 | What the editor does about it | leave it, the next resize repairs it; send one more real resize, a line more and back, when a pull ends | left: it needs a busy PC or a program that just starts, every Windows terminal has it, and the extra resize makes every program draw twice | Nothing to undo |
 | How the live test meets it | prove that only vim missed the size, resize once more, ask for the same picture; run vim from another system; skip | the first: it hides no fault of ours | `only_vim_missed_the_last_size` in `tests/terminal.rs` |
 | Whether to tell msys or Cygwin | tell them, with `tools/terminal_resize/signals.pl` as proof; leave it | nothing sent. Recommended: tell Cygwin, whose code it is | Nothing to undo |
+
+## The two endings (open, for Felipe)
+
+Amnesia: The Bunker ends with the player out of the bunker or fallen deeper, and explains neither. Its endings are told apart by what the player did to the beast.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Words when she fell | "The morning is yours. She went down with the gangway, into the black water. Your lantern hangs on its hook. You did not hang it there."; only the title; no words | the first | `SHE_FELL` in `crates/tickora-mine/src/words.rs` |
+| Words when she did not | "She came up with you. You left her below, listening. The halter is empty, and the tracks are still wet."; only the title; no words | the first | `SHE_FOLLOWED` in the same file |
+| Where the cage stands | in the shed beside the lamp room, where no shaft is, so it still feels like a dream; at the landing, far from the lantern | the shed: cage, lantern, halter and tracks fit in one picture | `CAGE` in `look/ending.rs` |
+| How the picture moves | a slow step towards the lantern; still | the slow step | `APPROACH_CM` in the same file |
+| When the choices appear | 9 s after the black, or at once with R; at once | after 9 s | `SUMMARY_AT` in `crates/coal-mine/src/screens.rs` |
+| What is heard | nothing if she fell; twelve steps going away and a snort if not; music | the first two, with sounds the game already has | `be_heard_in_the_last_picture` in `dream.rs` |

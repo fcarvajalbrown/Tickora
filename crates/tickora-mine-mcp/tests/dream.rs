@@ -1,5 +1,6 @@
 use std::thread;
 
+use tickora_mine::dream::LAST_PICTURE_TICKS;
 use tickora_mine::{DREAM_AFTER_TICKS, Outcome};
 use tickora_mine_mcp::bots::careful;
 use tickora_mine_mcp::bots::dreamer::{Dreamer, MOST_TICKS, Night};
@@ -82,4 +83,41 @@ fn the_dream_begins_a_while_after_the_win_and_not_before() {
     assert!(bot.mine().dream().is_some());
     assert_eq!(bot.mine().outcome(), Outcome::Escaped);
     assert_eq!(bot.mine().story(), Outcome::Playing);
+}
+
+#[test]
+fn both_endings_are_reached_from_the_first_step_in_the_mine_to_the_last_picture() {
+    let whole = |seed: u64| {
+        let mut bot = careful(seed);
+        if bot.mine().outcome() != Outcome::Escaped {
+            return None;
+        }
+        while bot.mine().dream().is_none() {
+            bot.runner.step(&bot.log);
+        }
+        let mut dreamer = Dreamer::new(seed);
+        (dreamer.runner, dreamer.log) = (bot.runner, bot.log);
+        while dreamer.dream().outcome() == Outcome::Playing {
+            dreamer.step();
+        }
+        let ending = dreamer.dream().ending()?;
+        for _ in 0..=LAST_PICTURE_TICKS {
+            dreamer.runner.step(&dreamer.log);
+        }
+        let shown = dreamer
+            .dream()
+            .shows_the_last_picture(dreamer.runner.tick());
+        assert!(shown.is_some(), "{seed}");
+        Some(ending)
+    };
+    let mut reached = Vec::new();
+    for ending in (0..60).filter_map(whole) {
+        if !reached.contains(&ending) {
+            reached.push(ending);
+        }
+        if reached.len() == 2 {
+            return;
+        }
+    }
+    panic!("only {reached:?}");
 }

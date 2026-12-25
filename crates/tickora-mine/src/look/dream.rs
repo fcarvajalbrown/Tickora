@@ -67,6 +67,8 @@ struct Pieces {
     bell: Arc<Mesh>,
     gate: Arc<Mesh>,
     winch_board: Arc<Mesh>,
+    halter: Arc<Mesh>,
+    hoof_mark: Arc<Mesh>,
     far_cliff: Arc<Mesh>,
     near_cliff: Arc<Mesh>,
     sea: Arc<Mesh>,
@@ -127,6 +129,8 @@ fn pieces() -> &'static Pieces {
             bell: piece!(normals, "dream_bell"),
             gate: piece!(normals, "dream_gate"),
             winch_board: piece!(normals, "dream_winch_board"),
+            halter: piece!(normals, "dream_dropped_halter"),
+            hoof_mark: piece!(normals, "dream_hoof_mark"),
             far_cliff: piece!(normals, "dream_far_cliff"),
             near_cliff: piece!(normals, "dream_near_cliff"),
             sea: piece!(normals, "dream_sea"),
@@ -206,6 +210,11 @@ fn rolling(sea: &Mesh, seconds: f32) -> Mesh {
     sea
 }
 
+pub(super) fn ending_pieces() -> [Arc<Mesh>; 2] {
+    let pieces = pieces();
+    [pieces.halter.clone(), pieces.hoof_mark.clone()]
+}
+
 pub(super) fn stock(scene: &mut Scene3) {
     let pieces = pieces();
     let meshes = pieces
@@ -223,6 +232,8 @@ pub(super) fn stock(scene: &mut Scene3) {
             &pieces.bell,
             &pieces.gate,
             &pieces.winch_board,
+            &pieces.halter,
+            &pieces.hoof_mark,
             &pieces.far_cliff,
             &pieces.near_cliff,
             &pieces.sea,
@@ -716,6 +727,9 @@ fn murk() -> FogArea {
 }
 
 pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
+    if let Some(since) = dream.shows_the_last_picture(tick) {
+        return super::ending::scene(dream.beast_fell(), since, tick);
+    }
     let eye = moved(dream, tick, eye);
     let mut set = Set {
         dream,

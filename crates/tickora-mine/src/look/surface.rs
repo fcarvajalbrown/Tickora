@@ -28,7 +28,7 @@ const LANDING_CM: f64 = 500.0;
 const NEARBY_CM: f64 = 130.0;
 const TAKEN_LAMP: &str = "lamp_pickup";
 const EMBER_GLOW: [f32; 4] = [6.0, 4.4, 3.2, 1.0];
-const LIT_LANTERN: [f32; 4] = [2.2, 1.7, 1.1, 1.0];
+pub(super) const LIT_LANTERN: [f32; 4] = [2.2, 1.7, 1.1, 1.0];
 const LANTERN_LIGHT_AT: [f64; 3] = [-45.0, 0.0, 20.0];
 const LEAVES: [(&str, &str); 2] = [
     ("door_leaf_south", "door_south_open"),

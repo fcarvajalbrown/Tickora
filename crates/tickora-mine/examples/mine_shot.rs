@@ -437,6 +437,13 @@ fn dream_views() -> Vec<(String, Scene3)> {
         let scene = look::scene3(&over_the_sea, tick, look::eye(&over_the_sea));
         views.push((format!("sea-{tick:03}"), scene));
     }
+    for (name, beast_fell) in [("ending-fell", true), ("ending-followed", false)] {
+        let mine = stable(1).dreaming(|dream| dream.won(beast_fell));
+        for tick in [200, 1_200] {
+            let scene = look::scene3(&mine, tick, look::eye(&mine));
+            views.push((format!("{name}-{tick}"), scene));
+        }
+    }
     views.push(("gangway-falls".to_string(), shown(&falling)));
     views
 }

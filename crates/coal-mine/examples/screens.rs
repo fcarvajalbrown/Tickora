@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use coal_mine::hud::{self, Hud};
 use coal_mine::menu::View;
-use coal_mine::play::Play;
+use coal_mine::play::{END_DELAY_TICKS, Play};
 use coal_mine::screens::{self, Info, Summary};
 use tickora_app::canvas::Canvas;
 use tickora_app::{Game as _, KeyCode, KeyInput, advance};
 use tickora_mine::component::Generator;
-use tickora_mine::{Eye, Mine, Outcome, Start, Tile, look};
+use tickora_mine::{Dream, Eye, Mine, Outcome, Start, Tile, look};
 use tickora_render::{
     AdapterChoice, Display, OffscreenSurface, PixelRect, Renderer, Scene3, ViewMode,
 };
@@ -183,31 +183,39 @@ fn composed_screens(booth: &mut Booth) {
             ViewMode::Lit,
         );
     }
+}
+
+fn ending_screens(booth: &mut Booth) {
     let settings = Play::new(1, 1.0).settings();
-    let mut canvas = Canvas::new(width, height);
-    screens::draw(
-        &mut canvas,
-        &Info {
-            view: View::End(Outcome::Escaped),
-            selected: 0,
-            in_run: true,
-            settings: &settings,
-            summary: Summary {
-                seconds: 252,
-                found: 3,
-                total: 5,
-                seed: 1,
-            },
-            end_age: 1_000,
-            readout: None,
-        },
-    );
-    booth.shoot(
-        "16-end-escaped",
-        (staged(3.0, 23.0, 0.0, true), canvas.rects),
-        Display::default(),
-        ViewMode::Lit,
-    );
+    for (name, beast_fell) in [("fell", true), ("followed", false)] {
+        let mine = Mine::starting(1, Start::Dream).dreaming(|dream| dream.won(beast_fell));
+        for (part, end_age) in [("picture", 175), ("words", 500), ("choices", 900)] {
+            let mut canvas = Canvas::new(booth.size.0, booth.size.1);
+            let info = Info {
+                view: View::End(Outcome::Escaped),
+                selected: 0,
+                in_run: true,
+                settings: &settings,
+                summary: Summary {
+                    seconds: 754,
+                    found: 3,
+                    total: 4,
+                    seed: 1,
+                },
+                end_age,
+                ending: mine.dream().and_then(Dream::ending),
+                readout: None,
+            };
+            screens::draw(&mut canvas, &info);
+            let scene = look::scene3(&mine, END_DELAY_TICKS + end_age, look::eye(&mine));
+            booth.shoot(
+                &format!("26-ending-{name}-{part}"),
+                (scene, canvas.rects),
+                Display::default(),
+                ViewMode::Lit,
+            );
+        }
+    }
 }
 
 fn settings_screens(booth: &mut Booth) {
@@ -249,9 +257,10 @@ fn settings_screens(booth: &mut Booth) {
 }
 
 fn main() {
-    let folder = PathBuf::from("target/audit");
-    fs::create_dir_all(&folder).expect("target/ is writable");
     let only = std::env::args().nth(1);
+    let folder = std::env::args().nth(2);
+    let folder = folder.map_or(PathBuf::from("target/audit"), PathBuf::from);
+    fs::create_dir_all(&folder).expect("the folder can be made");
     let wanted = |size: &(u32, u32)| only.as_ref().is_none_or(|h| *h == size.1.to_string());
     for size in SIZES.into_iter().filter(wanted) {
         let renderer = Renderer::new(AdapterChoice::Auto).expect("a graphics adapter");
@@ -266,5 +275,6 @@ fn main() {
         caught_screens(&mut booth);
         composed_screens(&mut booth);
         settings_screens(&mut booth);
+        ending_screens(&mut booth);
     }
 }

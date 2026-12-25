@@ -312,6 +312,38 @@ def halter(mesh, rng, y):
     mesh.tube("cable", [(hook[0], hook[1] - 0.12, low + 0.14), (hook[0], hook[1] + 0.12, low + 0.14)], [0.014, 0.014], 4)
 
 
+def dropped_halter(p):
+    rng = random.Random(p["seed"])
+    mesh = mk.Mesh()
+    noseband = [(math.cos(a) * 0.13, math.sin(a) * 0.17, 0.02 + 0.05 * max(0.0, math.sin(a))) for a in (2 * math.pi * k / 18 for k in range(19))]
+    mesh.tube("cable", noseband, [0.017] * len(noseband), 5)
+    cheek = [(-0.12 - math.sin(a) * 0.34, -0.05 + math.cos(a) * 0.15, 0.02 + 0.03 * math.sin(a)) for a in (math.pi * k / 9 for k in range(10))]
+    mesh.tube("cable", cheek, [0.016] * len(cheek), 5)
+    mesh.tube("cable", [(-0.3, -0.17, 0.035), (-0.34, 0.0, 0.05), (-0.3, 0.08, 0.035)], [0.015] * 3, 5)
+    ring = [(0.17 + math.cos(a) * 0.035, math.sin(a) * 0.035, 0.03) for a in (2 * math.pi * k / 8 for k in range(9))]
+    mesh.tube("brass", ring, [0.008] * len(ring), 4)
+    rope = [(0.2 + 0.045 * k, (0.12 + 0.004 * k) * math.sin(k * 0.34) + rng.uniform(-0.006, 0.006), 0.02) for k in range(32)]
+    mesh.tube("cable", rope, [0.016] * len(rope), 5)
+    return mesh
+
+
+def hoof_mark(p):
+    mesh = mk.Mesh()
+    for lean, reach, wide in p["fingers"]:
+        turn = math.radians(lean)
+        along, across = (math.cos(turn), math.sin(turn)), (-math.sin(turn), math.cos(turn))
+        middle = (along[0] * reach * 0.6, along[1] * reach * 0.6)
+        rim = []
+        for step in range(10):
+            angle = 2 * math.pi * step / 10
+            u = math.cos(angle) * reach * 0.52
+            v = math.sin(angle) * wide * (1.0 - 0.45 * math.cos(angle))
+            rim.append((middle[0] + along[0] * u + across[0] * v, middle[1] + along[1] * u + across[1] * v, 0.0))
+        centre = (middle[0], middle[1], 0.004)
+        mesh.add("coal", facing([(centre, rim[k], rim[(k + 1) % 10]) for k in range(10)], (middle[0], middle[1], -1.0)))
+    return mesh
+
+
 def roof_beam():
     return 1.84
 
@@ -337,6 +369,8 @@ KINDS = {
     "track_bed": track_bed,
     "stall": stall,
     "daylight": daylight,
+    "dropped_halter": dropped_halter,
+    "hoof_mark": hoof_mark,
 }
 
 

@@ -5,7 +5,8 @@ use tickora_app::canvas::Canvas;
 use tickora_app::input::bound;
 use tickora_app::readout::Readout;
 use tickora_app::{Action, KeyCode, KeyInput, Options, Picture, Preferences, Sound, Stage};
-use tickora_mine::{Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
+use tickora_mine::words::Ending;
+use tickora_mine::{Dream, Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3, ViewMode};
 
@@ -14,7 +15,7 @@ use crate::graphics::Flattened;
 use crate::hud::Hud;
 use crate::input::{Controls, KEYS, Key};
 use crate::menu::{Ask, Item, Menu, Page, Tab, View};
-use crate::screens::{self, BLACKOUT_TICKS, Hit, Info, Summary};
+use crate::screens::{self, Hit, Info, Summary};
 use crate::settings::{Config, Field, Overrides, Settings};
 
 pub const END_DELAY_TICKS: u64 = 50;
@@ -170,8 +171,13 @@ impl Play {
         self.open_menu();
     }
 
+    fn ending(&self) -> Option<Ending> {
+        self.game.mine().dream().and_then(Dream::ending)
+    }
+
     fn end_ready(&self) -> bool {
-        self.game.ticks_since_end() >= END_DELAY_TICKS + BLACKOUT_TICKS
+        let ready = screens::choices_at(self.ending());
+        self.game.ticks_since_end() >= END_DELAY_TICKS + ready
     }
 
     fn activate(&mut self, item: Item) {
@@ -303,6 +309,7 @@ impl Play {
                 seed: self.game.seed(),
             },
             end_age: self.game.ticks_since_end().saturating_sub(END_DELAY_TICKS),
+            ending: self.ending(),
             readout: None,
         }
     }

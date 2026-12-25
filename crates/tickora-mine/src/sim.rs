@@ -97,6 +97,15 @@ impl Mine {
         }
     }
 
+    pub(crate) fn with_the_lamp_room_open() -> Self {
+        let mut mine = Mine::starting(0, Start::Surface);
+        mine.open_door();
+        if let Some(door) = mine.door {
+            mine.edit::<Door>(door).finish(&DOOR_TUNING);
+        }
+        mine
+    }
+
     fn asleep(mut self) -> Self {
         self.edit::<Player>(self.player).outcome = Outcome::Escaped;
         self.fall_asleep();

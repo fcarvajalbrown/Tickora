@@ -1,5 +1,6 @@
 pub mod dream;
 mod dressing;
+mod ending;
 mod events;
 mod gallery;
 mod surface;

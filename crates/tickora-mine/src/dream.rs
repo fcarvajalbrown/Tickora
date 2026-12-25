@@ -28,6 +28,7 @@ use crate::sim::{
     WEAK_WARNING_TICKS, WIND_LOUDNESS, WIND_NOISE_TICKS, place, put,
 };
 use crate::sounds;
+use crate::words::Ending;
 use component::{Bell, Gangway, Gate, Sleep};
 use mare::Mare;
 use place::{CAGE, DAYLIGHT, Node, Place, RAISED_GATE, TILE_CM, VOID, VOID_CELL, WATER};
@@ -47,6 +48,12 @@ pub const CRANK_FROM_GATE_CM: f64 = 110.0;
 const CRANK_BEHIND_THE_WALL_CM: i32 = 150;
 pub const SHIFT_BELL_LOUDNESS: Fx = Fx::from_int(4);
 pub const WATER_LOUDNESS: Fx = Fx::from_raw(3 << 31);
+pub const LAST_PICTURE_TICKS: u64 = 110;
+const SHE_WALKS_OFF: u64 = 90;
+const HER_STEPS: [u64; 12] = [0, 26, 60, 78, 112, 138, 172, 190, 224, 250, 284, 302];
+const SHE_SNORTS: u64 = 380;
+const SHE_STANDS_CM: i32 = 500;
+const HER_STEP_CM: i32 = 70;
 const COUNTED_TICKS: u32 = 100_000;
 const GANGWAY: CollapseTuning = CollapseTuning {
     fallen_cell: VOID_CELL,
@@ -211,6 +218,14 @@ impl Dream {
         self
     }
 
+    pub fn won(mut self, beast_fell: bool) -> Self {
+        self.edit::<Sleep>(self.sleep).beast_fell = beast_fell;
+        let player: &mut Player = self.edit(self.player);
+        player.outcome = Outcome::Escaped;
+        player.ended = 1;
+        self
+    }
+
     pub fn with_the_lamp_out(mut self) -> Self {
         self.edit::<Lamp>(self.player).on = false;
         self
@@ -267,6 +282,18 @@ impl Dream {
 
     pub fn beast_fell(&self) -> bool {
         self.sleep().beast_fell
+    }
+
+    pub fn ending(&self) -> Option<Ending> {
+        (self.outcome() == Outcome::Escaped).then(|| Ending::of(self.beast_fell()))
+    }
+
+    pub fn shows_the_last_picture(&self, tick: u64) -> Option<u64> {
+        let player: &Player = self.get(self.player);
+        if player.outcome != Outcome::Escaped || player.ended == 0 {
+            return None;
+        }
+        (tick + 1).checked_sub(player.ended + LAST_PICTURE_TICKS)
     }
 
     pub fn gate(&self) -> &Gate {
@@ -724,6 +751,33 @@ impl Dream {
         }
     }
 
+    fn be_heard_in_the_last_picture(&mut self, tick: u64) {
+        let Some(since) = self.shows_the_last_picture(tick) else {
+            return;
+        };
+        if since == 0 {
+            for entity in [Some(self.player), Some(self.sleep), self.mare] {
+                entity.into_iter().for_each(|entity| self.stop_loop(entity));
+            }
+        }
+        let Some(walked) = since
+            .checked_sub(SHE_WALKS_OFF)
+            .filter(|_| !self.beast_fell())
+        else {
+            return;
+        };
+        let away = |steps: usize| SHE_STANDS_CM + HER_STEP_CM * steps as i32;
+        let heard = match HER_STEPS.iter().position(|at| *at == walked) {
+            Some(steps) => Some((sounds::MARE_STEP, away(steps))),
+            None => (walked == SHE_SNORTS).then(|| (sounds::MARE_SNORT, away(HER_STEPS.len()))),
+        };
+        if let Some((sound, away)) = heard {
+            let mut at = self.location(self.player);
+            at.x -= Fx::from_int(away);
+            self.play(sound, at);
+        }
+    }
+
     fn follow_with_listener(&mut self) {
         let mut location = self.location(self.player);
         location.z += Fx::from_int(EAR_HEIGHT_CM);
@@ -754,6 +808,7 @@ impl Dream {
         }
         self.count_her_fall();
         self.settle_the_hands(tick);
+        self.be_heard_in_the_last_picture(tick);
         self.follow_with_listener();
     }
 
