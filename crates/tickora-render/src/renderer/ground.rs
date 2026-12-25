@@ -181,6 +181,7 @@ impl GroundPipeline {
         frame: GroundFrame<'_>,
     ) {
         let built = self.built.get_or_init(|| {
+            let _building = super::device::lock_building();
             cost.pipelines_created += 1;
             build(device)
         });

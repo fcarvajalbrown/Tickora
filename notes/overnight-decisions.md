@@ -655,3 +655,10 @@ Building the Stooper left these open too:
 ## Shells offered on Linux
 
 - **Open: `screen` and `tmux` are left out of the terminal's list of shells.** `/etc/shells` names them, but they hold other shells: closing the tab leaves their session running, and what is typed while `screen` starts is lost. Options: leave them out; offer them with a note. Taken: leave them out; `$SHELL` is still offered whatever it names. Undo: `HOLD_OTHER_SHELLS` in `shells.rs`.
+
+## The memory corruption in the renderer (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How to stop it, as the faults are in Windows and wgpu 30 | one lock in the process around opening devices and building pipelines; no names on pipeline layouts, which leaves wgpu's fault; our own copy of wgpu 30 with the repair of 31, which leaves Windows' fault | the lock: it covers both, is small and costs no frame time | Remove `lock_building` in `crates/tickora-render/src/renderer/device.rs` and its uses |
+| Whether to offer wgpu a lock around naming pipeline layouts, as wgpu 31.0.1 still names them unprotected | offer it, with `tools/d3d12_name_race` as proof; leave it | nothing sent. Recommended: offer it, after reading wgpu's rules on contributions and on AI help | Nothing to undo |

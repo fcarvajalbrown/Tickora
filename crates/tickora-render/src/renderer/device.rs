@@ -3,6 +3,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use super::{AdapterChoice, AdapterInfo, choose_adapter, device_type, new_instance};
 
 static ONE_SOFTWARE_DEVICE_AT_A_TIME: Mutex<()> = Mutex::new(());
+static ONE_BUILD_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug)]
 pub struct GraphicsDevice {
@@ -39,6 +40,7 @@ impl GraphicsDevice {
         };
         let software = raw.device_type == wgpu::DeviceType::Cpu;
         let _loading = software.then(|| unpoisoned(&ONE_SOFTWARE_DEVICE_AT_A_TIME));
+        let _building = lock_building();
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("tickora"),
             required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
@@ -88,6 +90,10 @@ impl GraphicsDevice {
             _own: unpoisoned(&self.one_frame_at_a_time),
         }
     }
+}
+
+pub(super) fn lock_building() -> MutexGuard<'static, ()> {
+    unpoisoned(&ONE_BUILD_AT_A_TIME)
 }
 
 fn unpoisoned(lock: &Mutex<()>) -> MutexGuard<'_, ()> {

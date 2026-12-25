@@ -569,6 +569,7 @@ impl MeshPipelines {
     ) -> (&LitPipelines, &ssao::SsaoPipelines) {
         let openness_layout = &self.occluded.openness_layout;
         let built = self.occluded.built.get_or_init(|| {
+            let _building = device::lock_building();
             let start = Instant::now();
             let module = mesh_module(device, true);
             let plain = [&self.frame_layout, &self.texture_layout, openness_layout];
@@ -609,6 +610,7 @@ impl ShadowPipelines {
         by_bias
             .entry((bias.constant, bias.slope_scale.to_bits()))
             .or_insert_with(|| {
+                let _building = device::lock_building();
                 let start = Instant::now();
                 let pipeline = shadow_pipeline(device, &self.module, &self.layout, bias);
                 cost.pipelines_ms += cost::milliseconds(start);
@@ -707,6 +709,7 @@ impl Renderer {
 
     pub fn on_device(graphics: &GraphicsDevice) -> Self {
         let _loading = graphics.lock_frame();
+        let _building = device::lock_building();
         let device = graphics.device().clone();
         let mesh = mesh_pipelines(&device);
         Renderer {

@@ -4,16 +4,16 @@ Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game wort
 
 Felipe is away and wants the work to go on; he talks more when he is at the PC. Merging and pushing to `main` are allowed when the checks are green. No windows on his PC. Hitman is off.
 
-Next step: read `work/checks/*.log` in `work/trees/merge` (Windows and Linux checks of 5258587). If green, publish that commit. Then audit whichever agent reports.
+Next step: read `work/checks/*.log` in `work/trees/merge` (Windows and Linux checks). If green, publish that commit. Then audit whichever agent reports.
 
-Disk: about 9 GB free. Agents stop below 6 GB. Delete only compiled output of finished work.
+Disk: 24 GB free after emptying `target/merge`. Agents stop below 6 GB. Delete only compiled output of finished work.
 
 ## Running
 
 | Work | Where | When it ends |
 | --- | --- | --- |
 | Publishing f30cc96: red on Linux, repaired in 5258587. `screen` was offered as a shell, and a test did not expect a wrapped line | `overnight/merge` | Publish the repaired commit |
-| Agent: memory corruption when several renderers start at once (0xc0000374; tests `many_renderers` and `shared_device`) | `work/trees/render-crash`, `docs/research/renderer-heap-corruption.md` | Audit, merge |
+| Memory corruption when several renderers start at once: cause found (Windows debug layer), avoided with a lock, merged. Left: software drawing crashes in debug on this PC with 0xc0000005 | `docs/research/renderer-heap-corruption.md` | An agent looks for that cause when nothing larger waits |
 | Workflow `tickora-engine-base`: own files, physics, saving at places, input, tests that see; then review and fix | `work/trees/base` | Audit, merge, then step 2 of `docs/design/objects.md` |
 
 ## Merged, not on `main` yet

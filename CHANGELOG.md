@@ -78,6 +78,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- Several renderers built at the same moment in one process no longer corrupt its memory. Windows' debug layer for Direct3D 12 and wgpu 30 each have a fault that this set off; Tickora now opens devices and builds pipelines one at a time.
 - No thin dotted dark line runs along the joint of rock and plaster on the mine's walls: one wall piece had a ledge seen exactly edge-on. A test now refuses such a face.
 - The mine's picture check of the monster shows the monster, and a test fails when it is hidden or outside the picture.
 - The generated meshes of the mine, its surface and the starter game no longer have dozens of thin triangles meeting at one point: at most 11 meet where the walls had 30 and the winch 60. Hidden backs are small flat faces, and round ends and faces with openings are cut into even triangles. What the player sees keeps its shape, and `tickora-mine` finds a hidden back by its plane.
