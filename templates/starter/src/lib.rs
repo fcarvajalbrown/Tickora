@@ -6,6 +6,7 @@ pub mod layout;
 pub mod level;
 pub mod look;
 pub mod parts;
+pub mod pause;
 pub mod solid;
 pub mod sounds;
 pub mod tuning;

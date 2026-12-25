@@ -74,6 +74,7 @@ pub const DOOR_SWING_TICKS: u32 = 40;
 pub const DOOR_REACH_CM: i32 = 130;
 pub const FLASK_REACH_CM: i32 = 130;
 pub const EXIT_REACH_CM: i32 = 20;
+pub const SAVE_REACH_CM: i32 = 170;
 
 pub const WALLS_MUFFLE: OcclusionTuning = OcclusionTuning {
     blocked_at_least: UNITY * 2 / 5,

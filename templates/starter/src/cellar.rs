@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use tickora_assets::AssetSet;
@@ -9,6 +10,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 use tickora_physics::{
@@ -19,6 +21,7 @@ use tickora_play::mover::{footfall, is_free};
 use tickora_play::{
     Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride, light,
 };
+use tickora_project::Saving;
 use tickora_render::Scene3;
 
 use crate::assets::ASSETS;
@@ -38,6 +41,13 @@ pub enum Action {
     ShutDoor,
     DoorBlocked,
     ClimbOut,
+    Save,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    ByHand,
+    Checkpoint,
 }
 
 impl Action {
@@ -48,6 +58,7 @@ impl Action {
             Action::ShutDoor => Prompt::offer("shut the door"),
             Action::DoorBlocked => Prompt::notice("something is in the doorway"),
             Action::ClimbOut => Prompt::offer("climb out"),
+            Action::Save => Prompt::offer("save the game"),
         }
     }
 }
@@ -62,6 +73,8 @@ pub struct Cellar {
     door: Option<Entity>,
     sound_rng: Rng,
     takes: TakeHistory,
+    passed: BTreeSet<String>,
+    wanted: Vec<Wanted>,
 }
 
 impl Cellar {
@@ -126,6 +139,8 @@ impl Cellar {
             door: door.map(|(door, _)| door),
             sound_rng,
             takes: TakeHistory::new(),
+            passed: BTreeSet::new(),
+            wanted: Vec::new(),
         };
         let room = cellar.world.spawn();
         cellar.play_forever("cellar", room);
@@ -174,6 +189,10 @@ impl Cellar {
 
     pub fn plan(&self) -> &Plan {
         &self.plan
+    }
+
+    pub fn wanted_saves(&self) -> &[Wanted] {
+        &self.wanted
     }
 
     pub fn grid(&self) -> &Grid {
@@ -230,7 +249,14 @@ impl Cellar {
             tile(DOOR, action, tuning::DOOR_REACH_CM)
         });
         let exit = tile(EXIT, Action::ClimbOut, tuning::EXIT_REACH_CM);
-        choose(*self.player(), flasks.chain(exit).chain(door))
+        let places = match self.plan.saving {
+            Saving::Places => self.plan.save_places.as_slice(),
+            Saving::Menu | Saving::Automatic => &[],
+        };
+        let places = places
+            .iter()
+            .map(|at| Spot::item(Action::Save, *at, tuning::SAVE_REACH_CM));
+        choose(*self.player(), flasks.chain(exit).chain(door).chain(places))
     }
 
     fn doorway_is_clear(&self) -> bool {
@@ -310,6 +336,7 @@ impl Cellar {
             Some(Action::OpenDoor) => self.swing_door(true, "door_open"),
             Some(Action::ShutDoor) => self.swing_door(false, "door_close"),
             Some(Action::ClimbOut) => self.end(Outcome::Escaped, "escaped"),
+            Some(Action::Save) => self.wanted.push(Wanted::ByHand),
             Some(Action::DoorBlocked) | None => {}
         }
     }
@@ -467,6 +494,16 @@ impl Cellar {
         left.clamp(-TURN_PER_TICK, TURN_PER_TICK)
     }
 
+    fn pass_checkpoints(&mut self) {
+        let at: Location = *self.player();
+        let plan = self.plan.clone();
+        for checkpoint in plan.checkpoints.iter().filter(|one| one.holds(at)) {
+            if self.passed.insert(checkpoint.id.clone()) {
+                self.wanted.push(Wanted::Checkpoint);
+            }
+        }
+    }
+
     fn move_the_ears(&mut self) {
         let location = self.eye();
         let yaw = Fx::from_ratio(self.player::<Mover>().yaw.into(), 100);
@@ -478,6 +515,7 @@ impl Sim for Cellar {
     type Input = Command;
 
     fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
+        self.wanted.clear();
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
         for event in inputs {
@@ -489,6 +527,11 @@ impl Sim for Cellar {
                 self.edit::<Charge>(self.player).drain(1);
             }
             self.hunt(tick, rng);
+            if self.outcome() == Outcome::Playing {
+                self.pass_checkpoints();
+            } else {
+                self.wanted.clear();
+            }
         } else {
             let player = self.edit::<Player>(self.player);
             player.ended_ticks = player.ended_ticks.saturating_add(1);
@@ -514,6 +557,31 @@ impl Sim for Cellar {
         let (state, stream) = self.sound_rng.raw_parts();
         hasher.write_u64(state);
         hasher.write_u64(stream);
+        for passed in &self.passed {
+            hasher.write_len_prefixed(passed.as_bytes());
+        }
+    }
+
+    fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.save(parts)?;
+        self.grid.save(parts)?;
+        if let Some(physics) = &self.physics {
+            physics.save(parts)?;
+        }
+        parts.put("sound", &(&self.takes, &self.sound_rng))?;
+        parts.put("checkpoints", &self.passed)
+    }
+
+    fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
+        self.world.load(parts)?;
+        self.grid.load(parts)?;
+        if let Some(physics) = &mut self.physics {
+            physics.load(parts)?;
+        }
+        (self.takes, self.sound_rng) = parts.take("sound")?;
+        self.passed = parts.take("checkpoints")?;
+        self.wanted.clear();
+        Ok(())
     }
 }
 

@@ -10,6 +10,7 @@ default-run = "starter-game"
 alsa = ["tickora-app/alsa"]
 
 [dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
 tickora-app = { path = "../../crates/tickora-app" }
 tickora-assets = { path = "../../crates/tickora-assets" }
 tickora-audio = { path = "../../crates/tickora-audio" }

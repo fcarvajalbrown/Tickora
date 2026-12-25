@@ -15,6 +15,23 @@
   },
   "objects": [
     {
+      "id": "checkpoint-m3kd",
+      "kind": "checkpoint",
+      "name": "By the oil",
+      "folder": "Saving",
+      "at": [2000, 2800, 100],
+      "set": {
+        "size": [400, 400, 300]
+      }
+    },
+    {
+      "id": "save_place-h8tw",
+      "kind": "save_place",
+      "name": "On the crates",
+      "folder": "Saving",
+      "at": [1900, 300, 0]
+    },
+    {
       "id": "spot_light-7p9q",
       "kind": "spot_light",
       "name": "Lamp in the hall",

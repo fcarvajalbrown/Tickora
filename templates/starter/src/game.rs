@@ -1,19 +1,25 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Sound, Stage, font};
+use tickora_app::saves::Kept;
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Saves, Sound, Stage, font};
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
+use tickora_play::Mover;
+use tickora_project::Saving;
 
-use crate::cellar::Cellar;
+use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
 use crate::layout::EXIT;
 use crate::parts::{Outcome, Player};
+use crate::pause::{BY_HAND, CHECKPOINT, Pause, Pick, SAVES};
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
 use crate::{level, look};
 
 const A_WAY_OUT: &str = "Get out through the hatch.";
 const A_CREATURE: &str = "It can hear you.";
+const SAVED: &str = "Saved.";
+const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -50,6 +56,11 @@ pub struct Window {
     pressed: Vec<Command>,
     before: Places,
     began: u64,
+    saves: Option<Saves>,
+    pause: Pause,
+    pointer: f64,
+    notice: Option<(String, u64)>,
+    loaded: bool,
 }
 
 impl Game for Window {
@@ -92,7 +103,16 @@ impl Game for Window {
             running: false,
             pressed: Vec::new(),
             began: 0,
+            saves: options
+                .data
+                .as_deref()
+                .map(|data| Saves::new(data, Self::NAME)),
+            pause: Pause::default(),
+            pointer: 0.0,
+            notice: None,
+            loaded: false,
         }
+        .with_saves()
     }
 
     fn stage(&self) -> &Stage<Cellar> {
@@ -104,8 +124,20 @@ impl Game for Window {
     }
 
     fn key(&mut self, input: KeyInput) -> Action {
+        if input.code == KeyCode::Escape && self.stage.paused() {
+            if input.pressed && input.is_fresh() && !self.pause.back() {
+                return self.go_on();
+            }
+            return Action::Stay;
+        }
         if let Some(action) = self.stage.escape(input) {
+            self.pause.open(self.kept());
             return action;
+        }
+        if self.stage.paused() && input.pressed {
+            let (saving, playing) = self.menu();
+            let pick = self.pause.key(input.code, saving, playing);
+            return pick.map_or(Action::Stay, |pick| self.picked(pick));
         }
         let Some(key) = bound(&KEYS, input.code) else {
             return Action::Stay;
@@ -122,12 +154,33 @@ impl Game for Window {
         Action::Stay
     }
 
+    fn pointer(&mut self, _x: f64, y: f64) {
+        self.pointer = y;
+        if self.stage.paused() {
+            let (saving, playing) = self.menu();
+            self.pause.point(y, self.stage.size(), saving, playing);
+        }
+    }
+
+    fn click(&mut self) -> Action {
+        if !self.stage.paused() {
+            return Action::TakeMouse;
+        }
+        let (saving, playing) = self.menu();
+        let size = self.stage.size();
+        let pick = self.pause.click(self.pointer, size, saving, playing);
+        pick.map_or(Action::Stay, |pick| self.picked(pick))
+    }
+
     fn mouse(&mut self, dx: f64, dy: f64) {
         self.look.moved(dx, dy);
     }
 
     fn focus(&mut self, focused: bool) -> bool {
         self.held.release_all();
+        if !focused && !self.stage.paused() {
+            self.pause.open(self.kept());
+        }
         self.stage.focus(focused)
     }
 
@@ -160,7 +213,8 @@ impl Game for Window {
         if restarted {
             self.before = places(self.stage.sim());
         }
-        restarted
+        self.save_what_is_wanted();
+        std::mem::take(&mut self.loaded) || restarted
     }
 
     fn draw(&self, width: u32, height: u32) -> Picture {
@@ -191,6 +245,99 @@ impl Game for Window {
 }
 
 impl Window {
+    fn with_saves(mut self) -> Self {
+        self.pause.open(self.kept());
+        self
+    }
+
+    fn kept(&self) -> Vec<Kept> {
+        let saves = self.saves.as_ref();
+        saves.map_or(Vec::new(), |saves| saves.kept(&SAVES))
+    }
+
+    fn menu(&self) -> (Saving, bool) {
+        let cellar = self.stage.sim();
+        let playing = cellar.outcome() == Outcome::Playing;
+        (cellar.plan().saving, playing)
+    }
+
+    pub fn offers(&self) -> Vec<Pick> {
+        let (saving, playing) = self.menu();
+        self.pause.offers(saving, playing)
+    }
+
+    fn go_on(&mut self) -> Action {
+        self.stage.resume();
+        Action::TakeMouse
+    }
+
+    fn picked(&mut self, pick: Pick) -> Action {
+        match pick {
+            Pick::Continue => return self.go_on(),
+            Pick::Quit => return Action::Quit,
+            Pick::Load => self.pause.show_saves(),
+            Pick::Back => {
+                self.pause.back();
+            }
+            Pick::Save => {
+                let said = self.save(BY_HAND).err();
+                self.pause.keep(self.kept());
+                self.pause.notice = Some(said.unwrap_or(SAVED.to_string()));
+            }
+            Pick::Open(name) => match self.load(&name) {
+                Ok(()) => return self.go_on(),
+                Err(reason) => self.pause.notice = Some(reason),
+            },
+        }
+        Action::Stay
+    }
+
+    fn save(&self, name: &str) -> Result<(), String> {
+        let saves = self
+            .saves
+            .as_ref()
+            .ok_or("There is no folder to save in.")?;
+        let save = self.stage.to_save(Self::NAME);
+        saves.write(name, &save.map_err(|error| error.to_string())?)
+    }
+
+    fn save_what_is_wanted(&mut self) {
+        let names = self.stage.sim().wanted_saves().iter();
+        let names = names.map(|wanted| match wanted {
+            Wanted::ByHand => BY_HAND,
+            Wanted::Checkpoint => CHECKPOINT,
+        });
+        let written: Result<Vec<()>, String> = names.map(|name| self.save(name)).collect();
+        let said = match written {
+            Ok(saves) if saves.is_empty() => return,
+            Ok(_) => SAVED.to_string(),
+            Err(reason) => format!("Not saved: {reason}"),
+        };
+        self.notice = Some((said, self.stage.ticks()));
+    }
+
+    fn load(&mut self, name: &str) -> Result<(), String> {
+        let saves = self
+            .saves
+            .as_ref()
+            .ok_or("There is no folder with saves.")?;
+        let save = saves.read(name)?;
+        let cellar = Cellar::at(save.seed, save.start.as_deref())?;
+        let loaded = self.stage.load(cellar, &save);
+        loaded.map_err(|error| format!("{name}: {error}"))?;
+        let cellar = self.stage.sim();
+        let mover = cellar.player::<Mover>();
+        (self.walking, self.running) = ((mover.forward, mover.right), mover.running);
+        self.before = places(cellar);
+        self.held.release_all();
+        self.look.take();
+        self.pressed.clear();
+        self.notice = None;
+        self.began = 0;
+        self.loaded = true;
+        Ok(())
+    }
+
     fn write(&self, canvas: &mut Canvas) {
         let cellar = self.stage.sim();
         let metrics = Metrics::new(canvas.width, canvas.height);
@@ -198,8 +345,8 @@ impl Window {
         let height = canvas.height as i32;
         let line = body.line as i32;
         if !self.running() {
-            canvas.veil([0, 0, 0, 120]);
-            centred(canvas, heading, "PAUSED", height / 2, 0, TEXT);
+            let (saving, playing) = self.menu();
+            self.pause.draw(canvas, saving, playing);
             return;
         }
         let ended = cellar.player::<Player>();
@@ -221,6 +368,15 @@ impl Window {
             );
             let again = "R to start again";
             centred(canvas, body, again, height * 3 / 5, 0, faded(DIM, shown));
+            let menu = "Esc for the menu";
+            centred(
+                canvas,
+                body,
+                menu,
+                height * 3 / 5 + line,
+                0,
+                faded(DIM, shown),
+            );
             return;
         }
         if let Some(action) = cellar.action() {
@@ -231,6 +387,13 @@ impl Window {
                 (prompt.text.to_string(), DIM)
             };
             centred(canvas, body, &text, height * 3 / 5, 0, color);
+        }
+        if let Some((said, at)) = &self.notice {
+            let since = self.stage.ticks().saturating_sub(*at);
+            if since < NOTICE_TICKS {
+                let left = (NOTICE_TICKS - since) as f64 / f64::from(TICKS_PER_SECOND);
+                centred(canvas, body, said, height / 10, 0, faded(TEXT, left));
+            }
         }
         let since = self.stage.ticks().saturating_sub(self.began);
         if since < OPENING_TICKS {

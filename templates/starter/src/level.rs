@@ -12,7 +12,7 @@ use tickora_play::Grid;
 use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
-use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Value};
+use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value};
 use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
@@ -25,6 +25,12 @@ const FLOOR: &str = "meshes/floor.glb";
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
+pub struct Checkpoint {
+    pub id: String,
+    middle: Location,
+    half: [Fx; 3],
+}
+
 pub struct Plan {
     pub grid: Grid,
     pub start: Location,
@@ -32,6 +38,9 @@ pub struct Plan {
     pub lamps: Vec<Location>,
     pub has_letters: bool,
     pub solids: Option<Solids>,
+    pub saving: Saving,
+    pub save_places: Vec<Location>,
+    pub checkpoints: Vec<Checkpoint>,
     level: Level,
     parts: OnceLock<Parts>,
 }
@@ -99,6 +108,9 @@ impl Plan {
             lamps: lights.map(place).collect(),
             has_letters,
             solids,
+            saving: Saving::default(),
+            save_places: of_kind(&level, "save_place").map(place).collect(),
+            checkpoints: checkpoints(&level)?,
             grid,
             start,
             facing,
@@ -136,8 +148,43 @@ impl Plan {
     }
 }
 
-fn only<'a>(level: &'a Level, kind: &str) -> Result<Option<&'a Object>, String> {
-    let mut found = level.objects().filter(|object| object.kind() == kind);
+impl Checkpoint {
+    pub fn holds(&self, at: Location) -> bool {
+        let away = [
+            at.x - self.middle.x,
+            at.y - self.middle.y,
+            at.z - self.middle.z,
+        ];
+        away.iter()
+            .zip(self.half)
+            .all(|(away, half)| away.abs() <= half)
+    }
+}
+
+fn of_kind<'a>(level: &'a Level, kind: &'a str) -> impl Iterator<Item = &'a Object> {
+    level.objects().filter(move |object| object.kind() == kind)
+}
+
+fn checkpoints(level: &Level) -> Result<Vec<Checkpoint>, String> {
+    let read = |object: &Object| {
+        let id = object.id();
+        if object.turn != [Hundredths::ZERO; 3] {
+            return Err(format!("{id}: a checkpoint cannot be turned in this game"));
+        }
+        let Some(Value::Vector(size)) = object.get(&KINDS, "size") else {
+            return Err(format!("{id} has no size"));
+        };
+        Ok(Checkpoint {
+            id: id.to_string(),
+            middle: place(object),
+            half: size.map(|side| side.to_fx() / Fx::from_int(2)),
+        })
+    };
+    of_kind(level, "checkpoint").map(read).collect()
+}
+
+fn only<'a>(level: &'a Level, kind: &'a str) -> Result<Option<&'a Object>, String> {
+    let mut found = of_kind(level, kind);
     let first = found.next();
     match found.next() {
         None => Ok(first),
@@ -205,6 +252,12 @@ fn first(project: &[u8], names: &[String]) -> Result<Option<String>, String> {
     }
 }
 
+fn saving() -> Result<Saving, String> {
+    let about = ProjectFile::read(&read(PROJECT_FILE)?);
+    let about = about.map_err(|error| format!("{PROJECT_FILE}: {error}"))?;
+    Ok(about.saving.unwrap_or_default())
+}
+
 fn read(inside: &str) -> Result<Vec<u8>, String> {
     let path = project().join(inside);
     std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
@@ -253,7 +306,11 @@ pub fn saved_with(name: Option<&str>) -> Option<Vec<u8>> {
 pub fn open(name: Option<&str>) -> Result<Plan, String> {
     let (file, bytes) = bytes(name)?;
     let solids = project().join(solid_file(&file));
-    Plan::kept_in(&bytes, Some(&solids)).map_err(|error| format!("{file}: {error}"))
+    let plan = Plan::kept_in(&bytes, Some(&solids)).map_err(|error| format!("{file}: {error}"))?;
+    Ok(Plan {
+        saving: saving()?,
+        ..plan
+    })
 }
 
 #[cfg(test)]

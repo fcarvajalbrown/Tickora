@@ -1,0 +1,380 @@
+use std::path::{Path, PathBuf};
+use std::process::Command as Process;
+use std::sync::Arc;
+use std::time::Duration;
+
+use starter_game::cellar::{Action as Near, Cellar, Wanted};
+use starter_game::command::Command;
+use starter_game::game::Window;
+use starter_game::level::{self, Plan};
+use starter_game::pause::{BY_HAND, CHECKPOINT, Pick};
+use starter_game::tuning::SAVE_REACH_CM;
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Saves, advance};
+use tickora_audio::component::audio_rng;
+use tickora_core::input::InputLog;
+use tickora_core::noise::Location;
+use tickora_core::rng::Rng;
+use tickora_core::save::Save;
+use tickora_core::sim::{Origin, Runner};
+use tickora_play::Spot;
+use tickora_project::Saving;
+
+const SEEDS: u64 = 24;
+const LONGEST: u32 = 3_000;
+const TICKS_AFTER: u64 = 600;
+const CHILD: &str = "STARTER_SAVE_CHILD";
+const HALL: [&str; 7] = [
+    "##########",
+    "#S.....oM#",
+    "#........#",
+    "#...o....#",
+    "#........#",
+    "########D#",
+    "#######E.#",
+];
+
+fn hall(solid: bool, saving: Saving) -> Plan {
+    let mut objects = vec![
+        format!(r#"{{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": {HALL:?}}}}}"#),
+        r#"{"id": "save_place-a", "kind": "save_place", "at": [1100, 300, 0]}"#.to_string(),
+        r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [1100, 500, 0], "set": {"size": [400, 100, 400]}}"#.to_string(),
+    ];
+    if solid {
+        objects.push(r#"{"id": "mesh-a", "kind": "mesh", "at": [700, 900, 0], "set": {"mesh": "meshes/crates.glb"}}"#.to_string());
+    }
+    let objects = objects.join(",");
+    let text =
+        format!(r#"{{"format": "tickora-level 0", "name": "Hall", "objects": [{objects}]}}"#);
+    let mut plan = Plan::read(text.as_bytes()).unwrap();
+    plan.saving = saving;
+    plan
+}
+
+fn pressed(seed: u64, tick: u64) -> Option<Command> {
+    let mut rng = Rng::new(seed.wrapping_mul(7_919) ^ tick, 21);
+    if !rng.chance(1, 25) {
+        return None;
+    }
+    Some(match rng.below(24) {
+        0..=8 => Command::Move {
+            forward: 1,
+            right: rng.below(3) as i8 - 1,
+        },
+        9..=15 => Command::Look {
+            yaw: rng.below(18_000) as i32 - 9_000,
+            pitch: 0,
+        },
+        16 => Command::Run(rng.chance(1, 2)),
+        17 => Command::Lamp,
+        18 => Command::Restart,
+        _ => Command::Use,
+    })
+}
+
+struct Play {
+    seed: u64,
+    runner: Runner<Cellar>,
+    log: InputLog<Command>,
+}
+
+impl Play {
+    fn cellar(seed: u64) -> Cellar {
+        match seed % 3 {
+            0 => Cellar::at(seed, None).unwrap(),
+            other => {
+                let plan = hall(other == 1, Saving::Places);
+                Cellar::new(Arc::new(plan), audio_rng(seed))
+            }
+        }
+    }
+
+    fn new(seed: u64) -> Play {
+        let ticks = u64::from(Rng::new(seed, 4).below(LONGEST));
+        let mut play = Play {
+            seed,
+            runner: Runner::new(Play::cellar(seed), seed),
+            log: InputLog::new(),
+        };
+        play.go_on(ticks);
+        play
+    }
+
+    fn loaded(bytes: &[u8]) -> Play {
+        let save = Save::from_bytes(bytes).unwrap();
+        let (runner, log) = Runner::load(Play::cellar(save.seed), &save).unwrap();
+        assert_eq!(runner.state_hash(), save.state_hash, "seed {}", save.seed);
+        Play {
+            seed: save.seed,
+            runner,
+            log,
+        }
+    }
+
+    fn saved(&self) -> Save {
+        let origin = Origin {
+            game: "test",
+            start: None,
+            seed: self.seed,
+        };
+        self.runner.save(origin, &self.log).unwrap()
+    }
+
+    fn go_on(&mut self, ticks: u64) {
+        for _ in 0..ticks {
+            if let Some(command) = pressed(self.seed, self.runner.tick()) {
+                self.log.push(self.runner.tick(), command);
+            }
+            self.runner.step(&self.log);
+        }
+    }
+
+    fn end(mut self) -> String {
+        self.go_on(TICKS_AFTER);
+        let (hash, state) = (self.runner.replay_hash(), self.runner.state_hash());
+        format!("{} {hash:?} {state:016x}\n", self.seed)
+    }
+}
+
+fn folder(name: &str) -> PathBuf {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+#[test]
+fn a_game_saved_at_any_tick_goes_on_the_same_in_a_fresh_process() {
+    if std::env::var_os(CHILD).is_some() {
+        return;
+    }
+    let folder = folder("random_saves");
+    let mut wanted = String::new();
+    for seed in 0..SEEDS {
+        let play = Play::new(seed);
+        let bytes = play.saved().to_bytes().unwrap();
+        std::fs::write(folder.join(format!("{seed}.tksave")), bytes).unwrap();
+        wanted += &play.end();
+    }
+    let child = Process::new(std::env::current_exe().unwrap())
+        .args(["--exact", "the_other_process_goes_on"])
+        .env(CHILD, &folder)
+        .output()
+        .unwrap();
+    assert!(child.status.success(), "{child:?}");
+    let found = std::fs::read_to_string(folder.join("ends.txt")).unwrap();
+    assert_eq!(found, wanted);
+}
+
+#[test]
+fn the_other_process_goes_on() {
+    let Some(folder) = std::env::var_os(CHILD).map(PathBuf::from) else {
+        return;
+    };
+    let ends: String = (0..SEEDS)
+        .map(|seed| std::fs::read(folder.join(format!("{seed}.tksave"))).unwrap())
+        .map(|bytes| Play::loaded(&bytes).end())
+        .collect();
+    std::fs::write(folder.join("ends.txt"), ends).unwrap();
+}
+
+#[test]
+fn a_level_whose_walls_or_solid_things_changed_refuses_the_save() {
+    let refused = |from: Plan, to: Plan| {
+        let runner = Runner::new(Cellar::new(Arc::new(from), audio_rng(1)), 1);
+        let save = runner.save(Origin::default(), &InputLog::new()).unwrap();
+        let other = Cellar::new(Arc::new(to), audio_rng(1));
+        Runner::load(other, &save).err().unwrap().to_string()
+    };
+    let cellar = || level::open(None).unwrap();
+    let map = refused(cellar(), hall(false, Saving::Places));
+    assert!(map.contains("the map has changed"), "{map}");
+    let solids = refused(hall(false, Saving::Places), hall(true, Saving::Places));
+    assert!(solids.contains("component character"), "{solids}");
+}
+
+#[test]
+fn the_cellar_has_a_save_place_and_a_checkpoint_on_open_floor() {
+    let plan = level::open(None).unwrap();
+    assert_eq!(plan.saving, Saving::Places);
+    assert_eq!((plan.save_places.len(), plan.checkpoints.len()), (1, 1));
+    let free: Vec<Location> = plan
+        .grid
+        .tiles()
+        .filter(|tile| !plan.grid.blocks_walking(*tile))
+        .map(|tile| plan.grid.centre(tile))
+        .collect();
+    let spot = Spot {
+        half_width_cm: plan.grid.tile_cm() / 2,
+        ..Spot::item((), plan.save_places[0], SAVE_REACH_CM)
+    };
+    let near = |at: &Location| spot.in_reach(*at);
+    assert!(free.iter().any(near));
+    assert!(free.iter().any(|at| plan.checkpoints[0].holds(*at)));
+}
+
+#[test]
+fn a_checkpoint_saves_once_and_a_save_place_each_time_it_is_used() {
+    for saving in Saving::ALL {
+        let cellar = Cellar::new(Arc::new(hall(false, saving)), audio_rng(1));
+        let (mut runner, mut log) = (Runner::new(cellar, 1), InputLog::new());
+        let mut wanted = Vec::new();
+        let mut near_the_place = false;
+        let start: Location = *runner.sim().player();
+        for tick in 0..60 {
+            let facing = runner.sim().player::<tickora_play::Mover>().yaw;
+            if tick == 0 {
+                log.push(
+                    0,
+                    Command::Look {
+                        yaw: 9_000 - facing,
+                        pitch: 0,
+                    },
+                );
+                log.push(
+                    0,
+                    Command::Move {
+                        forward: 1,
+                        right: 0,
+                    },
+                );
+            }
+            if runner.sim().action() == Some(Near::Save) {
+                near_the_place = true;
+                log.push(tick, Command::Use);
+            }
+            runner.step(&log);
+            wanted.extend_from_slice(runner.sim().wanted_saves());
+        }
+        assert_ne!(start, *runner.sim().player::<Location>());
+        let by_itself = wanted.iter().filter(|one| **one == Wanted::Checkpoint);
+        assert_eq!(by_itself.count(), 1, "{saving:?}");
+        assert_eq!(near_the_place, saving == Saving::Places);
+        assert_eq!(wanted.contains(&Wanted::ByHand), saving == Saving::Places);
+    }
+}
+
+fn key(game: &mut Window, code: KeyCode) -> Action {
+    let mut last = Action::Stay;
+    for pressed in [true, false] {
+        let action = game.key(KeyInput {
+            code,
+            pressed,
+            repeat: false,
+            synthetic: false,
+        });
+        if pressed {
+            last = action;
+        }
+    }
+    last
+}
+
+fn run(game: &mut Window, frames: u32) -> usize {
+    let mut restarts = 0;
+    for _ in 0..frames {
+        advance(game, Duration::from_millis(17), |_, restarted| {
+            restarts += usize::from(restarted);
+        });
+    }
+    restarts
+}
+
+fn window(data: &Path) -> Window {
+    let options = Options {
+        data: Some(data.to_path_buf()),
+        ..Options::default()
+    };
+    let mut game = Window::new(3, &options);
+    game.focus(true);
+    game
+}
+
+#[test]
+fn the_menu_loads_a_save_and_the_game_goes_on_from_there() {
+    let data = folder("window");
+    let mut game = window(&data);
+    run(&mut game, 50);
+    let saves = Saves::new(&data, Window::NAME);
+    let there = game.stage().to_save(Window::NAME).unwrap();
+    saves.write(CHECKPOINT, &there).unwrap();
+    key(&mut game, KeyCode::KeyF);
+    run(&mut game, 200);
+    assert_ne!(game.stage().state_hash(), there.state_hash);
+    assert_eq!(key(&mut game, KeyCode::Escape), Action::ReleaseMouse);
+    assert_eq!(game.offers(), [Pick::Continue, Pick::Load, Pick::Quit]);
+    key(&mut game, KeyCode::ArrowDown);
+    key(&mut game, KeyCode::Enter);
+    assert_eq!(game.offers(), [Pick::Open(CHECKPOINT.into()), Pick::Back]);
+    assert_eq!(key(&mut game, KeyCode::Enter), Action::TakeMouse);
+    assert_eq!(game.stage().state_hash(), there.state_hash);
+    assert_eq!(game.stage().ticks(), there.tick);
+    assert_eq!(run(&mut game, 20), 1);
+    assert!(game.stage().ticks() > there.tick);
+}
+
+#[test]
+fn a_damaged_save_is_refused_by_name_and_the_game_is_untouched() {
+    let data = folder("damaged");
+    let mut game = window(&data);
+    run(&mut game, 50);
+    let saves = Saves::new(&data, Window::NAME);
+    let there = game.stage().to_save(Window::NAME).unwrap();
+    saves.write(BY_HAND, &there).unwrap();
+    let mut bytes = std::fs::read(saves.path(BY_HAND)).unwrap();
+    let middle = bytes.len() / 2;
+    bytes[middle] ^= 1;
+    std::fs::write(saves.path(BY_HAND), &bytes).unwrap();
+    run(&mut game, 50);
+    let before = game.stage().state_hash();
+    key(&mut game, KeyCode::Escape);
+    let quiet = game.draw(640, 360).overlay.len();
+    for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
+        assert_eq!(key(&mut game, code), Action::Stay);
+    }
+    assert!(game.draw(640, 360).overlay.len() > quiet);
+    assert_eq!(game.stage().state_hash(), before);
+    assert!(game.stage().paused());
+    assert_eq!(std::fs::read(saves.path(BY_HAND)).unwrap(), bytes);
+}
+
+#[test]
+fn the_menu_quits() {
+    let mut game = window(&folder("quit"));
+    run(&mut game, 5);
+    key(&mut game, KeyCode::Escape);
+    key(&mut game, KeyCode::ArrowUp);
+    assert_eq!(key(&mut game, KeyCode::Enter), Action::Quit);
+}
+
+#[test]
+fn using_the_save_place_writes_a_file_that_loads_back() {
+    let data = folder("by_hand");
+    let mut game = window(&data);
+    let saves = Saves::new(&data, Window::NAME);
+    let facing = Command::Look {
+        yaw: 3_000,
+        pitch: 0,
+    };
+    game.stage_mut().step([facing]);
+    let press = |game: &mut Window, code, pressed| {
+        game.key(KeyInput {
+            code,
+            pressed,
+            repeat: false,
+            synthetic: false,
+        })
+    };
+    press(&mut game, KeyCode::KeyW, true);
+    run(&mut game, 130);
+    press(&mut game, KeyCode::KeyW, false);
+    assert_eq!(game.stage().sim().action(), Some(Near::Save));
+    assert!(!saves.path(BY_HAND).exists());
+    let quiet = game.draw(640, 360).overlay.len();
+    press(&mut game, KeyCode::KeyE, true);
+    run(&mut game, 2);
+    assert!(game.draw(640, 360).overlay.len() > quiet);
+    let save = saves.read(BY_HAND).unwrap();
+    let cellar = Cellar::at(save.seed, save.start.as_deref()).unwrap();
+    let (runner, _) = Runner::load(cellar, &save).unwrap();
+    assert_eq!(runner.state_hash(), save.state_hash);
+}

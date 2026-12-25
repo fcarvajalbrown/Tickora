@@ -10,10 +10,12 @@ cargo run --release
 | --- | --- |
 | W A S D, mouse | Walk, look |
 | Shift | Run, loudly |
-| E | Open or shut the door, take the lamp oil, climb out |
+| E | Open or shut the door, take the lamp oil, save, climb out |
 | F | Lamp on or off |
 | R | Start again |
-| Esc | Pause |
+| Esc | Menu: go on, load, quit. Arrows and Enter, or the mouse |
+
+You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
 There are two levels: the cellar, and an empty room to build something of your own in. Nothing hunts you there.
 
@@ -58,6 +60,8 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | `start` | Where the player starts, in a level without letters |
 | `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape |
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
+| `save_place` | Where the player can save with E, within 1.7 m. It shows nothing itself, so put it at something he can see |
+| `checkpoint` | A box, not turned, that saves the first time the player walks in. `size` is the whole box, around its middle |
 | `point_light` | A light with nothing to be seen around it |
 
 You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
@@ -67,6 +71,16 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 | `collision` | `auto`, `triangles`, `convex`, `box`, or `none` to walk through it |
 | `collision_profile` | `block_all`, or `see_through` for a fence or a window: it stops bodies and not sight or sound |
 | `physical_material` | What it is made of. Nothing in this game uses it yet |
+
+`"saving"` in `tickora.json` chooses how the game is saved:
+
+| Value | The player saves |
+| --- | --- |
+| `"places"`, or nothing | at a `save_place` |
+| `"menu"` | from the menu, at any time while he lives |
+| `"automatic"` | never himself |
+
+Checkpoints save in all three. A game saved before you changed the map or a solid thing in the level does not load, and the menu says why. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
 The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it. The crates, barrels and walls that come from letters stop you by whole squares, as before. A level with letters and no solid `mesh` uses only those squares.
 
