@@ -1,0 +1,991 @@
+use crate::kind::{
+    Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Type, Unit, Value,
+};
+use crate::number::Hundredths;
+
+pub const MODELS: [&str; 2] = [".glb", ".gltf"];
+pub const SOUNDS: [&str; 5] = [".wav", ".ogg", ".oga", ".mp3", ".flac"];
+pub const MOST_CREATURES: usize = 8;
+pub const LONGEST_NOTE: usize = 4_000;
+const SMALLEST_REAL: f64 = 0.001;
+const BIGGEST_REAL: f64 = 1_000_000.0;
+
+fn above_zero() -> Type {
+    Type::Real {
+        min: SMALLEST_REAL,
+        max: BIGGEST_REAL,
+    }
+}
+
+fn at_least_zero() -> Type {
+    Type::Real {
+        min: 0.0,
+        max: BIGGEST_REAL,
+    }
+}
+
+fn share(max: f64) -> Type {
+    Type::Real { min: 0.0, max }
+}
+
+fn length() -> Type {
+    Type::Fixed {
+        min: Hundredths::SMALLEST,
+        max: Hundredths::MAX,
+    }
+}
+
+fn anywhere() -> Type {
+    Type::Fixed {
+        min: Hundredths::MIN,
+        max: Hundredths::MAX,
+    }
+}
+
+fn cm(value: i16) -> Value {
+    Value::Fixed(Hundredths::whole(value))
+}
+
+fn world() -> Result<Kind, String> {
+    let black = Value::Color([0.0; 3]);
+    let white = Value::Color([1.0; 3]);
+    Kind::new("world", "What holds everywhere in the level")
+        .has(
+            "ambient",
+            Type::Color,
+            Unit::None,
+            black.clone(),
+            "Light that reaches every surface",
+        )?
+        .has(
+            "exposure",
+            above_zero(),
+            Unit::None,
+            Value::Real(1.0),
+            "How bright the picture is",
+        )?
+        .has(
+            "white_point",
+            above_zero(),
+            Unit::None,
+            Value::Real(11.2),
+            "The light that is drawn as pure white",
+        )?
+        .has(
+            "fog_color",
+            Type::Color,
+            Unit::None,
+            black,
+            "Colour of the fog",
+        )?
+        .has(
+            "fog_density",
+            share(1.0),
+            Unit::None,
+            Value::Real(0.0),
+            "How much the fog hides at its end; 0 switches it off",
+        )?
+        .has(
+            "fog_start",
+            anywhere(),
+            Unit::Centimetres,
+            cm(0),
+            "Distance at which the fog starts",
+        )?
+        .has(
+            "fog_end",
+            length(),
+            Unit::Centimetres,
+            cm(1_000),
+            "Distance at which the fog is thickest",
+        )?
+        .has(
+            "fog_falloff",
+            above_zero(),
+            Unit::None,
+            Value::Real(1.0),
+            "How the fog grows between start and end; 1 is even",
+        )?
+        .has(
+            "bloom_strength",
+            at_least_zero(),
+            Unit::None,
+            Value::Real(0.0),
+            "Glow around bright places; 0 switches it off",
+        )?
+        .has(
+            "bloom_threshold",
+            at_least_zero(),
+            Unit::None,
+            Value::Real(11.2),
+            "Light above which a place glows",
+        )?
+        .has(
+            "bloom_width",
+            Type::Real {
+                min: 0.25,
+                max: 8.0,
+            },
+            Unit::None,
+            Value::Real(1.0),
+            "How far the glow reaches",
+        )?
+        .has(
+            "bloom_tint",
+            Type::Color,
+            Unit::None,
+            white,
+            "Colour of the glow",
+        )?
+        .has(
+            "grain",
+            share(1.0),
+            Unit::None,
+            Value::Real(0.0),
+            "Film grain",
+        )?
+        .has(
+            "vignette",
+            share(1.0),
+            Unit::None,
+            Value::Real(0.0),
+            "Darker corners",
+        )?
+        .has(
+            "saturation",
+            share(4.0),
+            Unit::None,
+            Value::Real(1.0),
+            "Strength of the colours; 0 is grey",
+        )?
+        .event(
+            "started",
+            "A new game began in this level; never after a load",
+        )?
+        .action("win", "Ends the game: the player got out")?
+        .action("lose", "Ends the game: the player was caught")
+}
+
+fn light(name: &str, help: &str) -> Result<Kind, String> {
+    let by_hand = Type::choice(&["nobody", "light_it", "both"]);
+    working(name, help)?
+        .has(
+            "color",
+            Type::Color,
+            Unit::None,
+            Value::Color([1.0; 3]),
+            "Colour of the light",
+        )?
+        .has(
+            "intensity",
+            at_least_zero(),
+            Unit::None,
+            Value::Real(1.0),
+            "Strength of the light",
+        )?
+        .has(
+            "attenuation_radius",
+            length(),
+            Unit::Centimetres,
+            cm(500),
+            "Distance at which the light ends",
+        )?
+        .has(
+            "falloff_pow",
+            above_zero(),
+            Unit::None,
+            Value::Real(1.0),
+            "How the light weakens with distance; 1 is even",
+        )?
+        .has(
+            "cast_specular",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(true),
+            "Whether the light makes highlights",
+        )?
+        .has(
+            "lit",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(true),
+            "Whether it is lit at the start",
+        )?
+        .has(
+            "fade",
+            between(0.0, 60.0),
+            Unit::Seconds,
+            amount(0.0),
+            "Time to come on or go out",
+        )?
+        .has(
+            "flicker",
+            percent(100.0),
+            Unit::Percent,
+            amount(0.0),
+            "How much it wavers",
+        )?
+        .has(
+            "model",
+            model_or_none(),
+            Unit::None,
+            nothing(),
+            "The lamp itself, its origin where the light is",
+        )?
+        .has(
+            "glow",
+            model_or_none(),
+            Unit::None,
+            nothing(),
+            "Drawn bright, and only while the lamp is lit",
+        )?
+        .has(
+            "by_hand",
+            by_hand,
+            Unit::None,
+            word("nobody"),
+            "What the player may do: nobody, light it, or both light it and put it out",
+        )?
+        .has(
+            "light_sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played when it is lit",
+        )?
+        .has(
+            "out_sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played when it goes out",
+        )?
+        .event("lit", "It was lit")?
+        .event("put_out", "It was put out")?
+        .action("light", "Lights it")?
+        .action("put_out", "Puts it out")?
+        .action("toggle", "Lights it, or puts it out when it is lit")?
+        .reading("is_lit", Answers::YesOrNo, "Whether it is lit")
+}
+
+fn spot_light() -> Result<Kind, String> {
+    let angle = Type::Fixed {
+        min: Hundredths::whole(1),
+        max: Hundredths::whole(179),
+    };
+    let sharpness = Type::choice(&["low", "medium", "high"]);
+    light("spot_light", "A light that shines in a cone")?
+        .has("fov", angle, Unit::Degrees, cm(60), "Width of the cone")?
+        .has(
+            "near_plane",
+            length(),
+            Unit::Centimetres,
+            cm(10),
+            "Distance at which the beam and its shadows start",
+        )?
+        .has(
+            "spot_falloff_pow",
+            above_zero(),
+            Unit::None,
+            Value::Real(1.0),
+            "How the light weakens towards the edge of the cone",
+        )?
+        .has(
+            "cast_shadows",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether objects block the light",
+        )?
+        .has(
+            "shadow_resolution",
+            sharpness,
+            Unit::None,
+            Value::Text("high".to_string()),
+            "How sharp the shadows are",
+        )?
+        .has(
+            "haze",
+            at_least_zero(),
+            Unit::None,
+            Value::Real(0.0),
+            "How much of the beam shows in the air",
+        )
+}
+
+fn amount(value: f64) -> Value {
+    Value::Fixed(hundredths(value))
+}
+
+fn hundredths(value: f64) -> Hundredths {
+    Hundredths::nearest(value).expect("the engine's own numbers fit")
+}
+
+fn between(min: f64, max: f64) -> Type {
+    Type::Fixed {
+        min: hundredths(min),
+        max: hundredths(max),
+    }
+}
+
+fn percent(max: f64) -> Type {
+    between(0.0, max)
+}
+
+fn word(text: &str) -> Value {
+    Value::Text(text.to_string())
+}
+
+fn nothing() -> Value {
+    word("")
+}
+
+fn model_or_none() -> Type {
+    Type::asset_or_none(&MODELS)
+}
+
+fn sound_or_none() -> Type {
+    Type::asset_or_none(&SOUNDS)
+}
+
+fn box_size() -> Type {
+    Type::Vector {
+        min: Hundredths::SMALLEST,
+        max: Hundredths::MAX,
+    }
+}
+
+fn box_of(width: i16, depth: i16, height: i16) -> Value {
+    Value::Vector([width, depth, height].map(Hundredths::whole))
+}
+
+fn working(name: &str, help: &str) -> Result<Kind, String> {
+    Kind::new(name, help)
+        .has(
+            "enabled",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(true),
+            "An object that is off does nothing and cannot be used, but is still drawn",
+        )?
+        .action("switch_on", "Switches the object on")?
+        .action(
+            "switch_off",
+            "Switches the object off, so it does nothing and cannot be used",
+        )?
+        .reading(
+            "is_on",
+            Answers::YesOrNo,
+            "Whether the object is switched on",
+        )
+}
+
+fn loudness(kind: Kind, default: f64, help: &str) -> Result<Kind, String> {
+    kind.has(
+        "loudness",
+        percent(100.0),
+        Unit::Percent,
+        amount(default),
+        help,
+    )
+}
+
+fn exit() -> Result<Kind, String> {
+    let leave_by = Type::choice(&["use", "walking_in"]);
+    working("exit", "Where the player gets out and wins")?
+        .has(
+            "size",
+            box_size(),
+            Unit::Centimetres,
+            box_of(100, 100, 200),
+            "Full size of the way out, around its place",
+        )?
+        .has(
+            "leave_by",
+            leave_by,
+            Unit::None,
+            word("use"),
+            "How the player leaves",
+        )?
+        .has(
+            "prompt",
+            Type::Text,
+            Unit::None,
+            word("climb out"),
+            "What the player reads when it can be used",
+        )?
+        .has(
+            "locked",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "A locked exit cannot be used until a function unlocks it",
+        )?
+        .has(
+            "locked_text",
+            Type::Text,
+            Unit::None,
+            word("It will not open."),
+            "What the player reads when it is tried while locked",
+        )?
+        .has(
+            "ending",
+            Type::Text,
+            Unit::None,
+            word("You are out."),
+            "What the end screen says",
+        )?
+        .has(
+            "sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played on leaving",
+        )?
+        .event("used", "The player left through it")?
+        .event("tried_locked", "The player tried it while it was locked")?
+        .action("lock", "Locks it")?
+        .action("unlock", "Unlocks it")?
+        .reading("is_locked", Answers::YesOrNo, "Whether it is locked")
+}
+
+fn door() -> Result<Kind, String> {
+    let opening = || between(20.0, 400.0);
+    let leaves = Type::choice(&["left", "right", "both"]);
+    let opens_by = Type::choice(&["hand", "events"]);
+    let creature = Type::choice(&["opens", "breaks", "stops"]);
+    let door = working("door", "A door that can be opened, shut, locked and broken")?
+        .needs("model", Type::asset(&MODELS), Unit::None, "One leaf, its origin at the hinge on the floor")?
+        .has("frame", model_or_none(), Unit::None, nothing(), "The part that does not move, its origin in the middle of the doorway")?
+        .has("leaves", leaves, Unit::None, word("left"), "Which side the hinge is on, seen from the front; both is a double door")?
+        .has("width", opening(), Unit::Centimetres, amount(130.0), "Width of the opening")?
+        .has("height", opening(), Unit::Centimetres, amount(245.0), "Height of the opening")?
+        .has("opens_to", between(5.0, 170.0), Unit::Degrees, amount(96.0), "How far it swings")?
+        .has("swing_time", between(0.05, 60.0), Unit::Seconds, amount(0.67), "Time from shut to open")?
+        .has("starts_open", Type::Flag, Unit::None, Value::Flag(false), "Whether it is open at the start")?
+        .has("opens_by", opens_by, Unit::None, word("hand"), "hand: the player opens and shuts it. events: only a function or the creature moves it")?
+        .has("locked", Type::Flag, Unit::None, Value::Flag(false), "Whether it is locked at the start")?
+        .has("key", Type::object_or_none(&["key"]), Unit::None, nothing(), "The key of this level that unlocks it; without one only a function can")?
+        .has("locked_text", Type::Text, Unit::None, word("It is locked."), "What the player reads when it is tried without the key")?
+        .has("creature", creature, Unit::None, word("opens"), "What the creature does with it: opens it when it is not locked, breaks it even when it is, or stops at it")?
+        .has("holds_for", between(0.5, 600.0), Unit::Seconds, amount(8.0), "How long it stands against a creature that breaks it")?
+        .has("open_sound", sound_or_none(), Unit::None, nothing(), "Played when it opens")?
+        .has("shut_sound", sound_or_none(), Unit::None, nothing(), "Played when it shuts")?
+        .has("locked_sound", sound_or_none(), Unit::None, nothing(), "Played when it is tried while locked")?
+        .has("unlock_sound", sound_or_none(), Unit::None, nothing(), "Played when it is unlocked")?
+        .has("break_sound", sound_or_none(), Unit::None, nothing(), "Played when it breaks")?
+        .event("opened", "It started to open")?
+        .event("shut", "It is fully shut")?
+        .event("unlocked", "It was unlocked")?
+        .event("tried_locked", "The player tried it while it was locked")?
+        .event("broken", "The creature broke it")?
+        .action("open", "Opens it, unless it is locked")?
+        .action("shut", "Shuts it")?
+        .action("toggle", "Opens it, or shuts it when it is open")?
+        .action("lock", "Locks it, once it is shut")?
+        .action("unlock", "Unlocks it")?
+        .reading("is_open", Answers::YesOrNo, "Whether it is not fully shut")?
+        .reading("is_locked", Answers::YesOrNo, "Whether it is locked")?
+        .reading("is_broken", Answers::YesOrNo, "Whether it is broken")?;
+    loudness(
+        door,
+        80.0,
+        "How loud opening and shutting is to the creature",
+    )
+}
+
+fn key() -> Result<Kind, String> {
+    let key = working(
+        "key",
+        "A key that the player can take and that unlocks doors",
+    )?
+    .needs("model", Type::asset(&MODELS), Unit::None, "How it looks")?
+    .has(
+        "label",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "What the player reads, such as cellar key; empty uses the name of the object",
+    )?
+    .has(
+        "used_up",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(false),
+        "Gone after it has unlocked one door",
+    )?
+    .has(
+        "sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played when it is taken",
+    )?
+    .event("taken", "The player took it")?
+    .event("used", "It unlocked a door")?
+    .action("take", "Gives it to the player from anywhere")?
+    .reading(
+        "is_carried",
+        Answers::YesOrNo,
+        "Whether the player carries it",
+    )?
+    .reading(
+        "is_taken",
+        Answers::YesOrNo,
+        "Whether it was taken, carried or used up",
+    )?;
+    loudness(key, 5.0, "How loud taking it is to the creature")
+}
+
+fn note() -> Result<Kind, String> {
+    let text = Type::Lines {
+        most: Some(LONGEST_NOTE),
+    };
+    working("note", "A page that the player can read")?
+        .needs("model", Type::asset(&MODELS), Unit::None, "How it looks")?
+        .has(
+            "title",
+            Type::Text,
+            Unit::None,
+            nothing(),
+            "Above the text; empty uses the name of the object",
+        )?
+        .needs(
+            "text",
+            text,
+            Unit::None,
+            "What it says, up to 4,000 letters",
+        )?
+        .has(
+            "voice",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Read aloud while it is open",
+        )?
+        .has("sound", sound_or_none(), Unit::None, nothing(), "The paper")?
+        .has(
+            "stays",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(true),
+            "Whether it is still there after it was read",
+        )?
+        .event("read", "The player opened it")?
+        .event("closed", "The player closed it")?
+        .action("show", "Opens it for the player")?
+        .reading("is_read", Answers::YesOrNo, "Whether it was read")
+}
+
+fn sound() -> Result<Kind, String> {
+    let sound = working("sound", "A sound with a place, that the creature may hear")?
+        .needs("sound", Type::asset(&SOUNDS), Unit::None, "What is played")?
+        .has(
+            "volume",
+            percent(200.0),
+            Unit::Percent,
+            amount(100.0),
+            "How loud it is to the player",
+        )?
+        .has(
+            "reach",
+            between(0.0, 100_000.0),
+            Unit::Centimetres,
+            amount(1_000.0),
+            "Where it can no longer be heard; 0 is the same everywhere",
+        )?
+        .has(
+            "loop",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether it starts again when it ends",
+        )?
+        .has(
+            "starts_playing",
+            Type::Flag,
+            Unit::None,
+            Value::Flag(false),
+            "Whether it plays from the start",
+        )?
+        .event("started", "It began to play")?
+        .event("finished", "It played to its end; never for a loop")?
+        .action("play", "Plays it from its start")?
+        .action("stop", "Stops it")?
+        .reading("is_playing", Answers::YesOrNo, "Whether it is playing")?;
+    loudness(sound, 0.0, "How loud it is to the creature; 0 is not heard")
+}
+
+fn trigger() -> Result<Kind, String> {
+    let who = Type::choice(&["player", "creature", "anyone"]);
+    working(
+        "trigger",
+        "A box nobody sees that notices who enters, looks at or uses it",
+    )?
+    .has(
+        "size",
+        box_size(),
+        Unit::Centimetres,
+        box_of(200, 200, 200),
+        "Full size of the box, around its place",
+    )?
+    .has(
+        "who",
+        who,
+        Unit::None,
+        word("player"),
+        "Who counts for entering and leaving",
+    )?
+    .has(
+        "look_distance",
+        between(0.0, 10_000.0),
+        Unit::Centimetres,
+        amount(0.0),
+        "Above 0 it also notices being looked at from this near",
+    )?
+    .has(
+        "look_time",
+        between(0.0, 60.0),
+        Unit::Seconds,
+        amount(0.3),
+        "How long the look has to last",
+    )?
+    .has(
+        "prompt",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Not empty: the player can use it and reads this",
+    )?
+    .has(
+        "message",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "Shown for 4 seconds when the player enters or uses it",
+    )?
+    .event("entered", "The first one came in")?
+    .event("left", "The last one went out")?
+    .event("looked_at", "The player looked at it for long enough")?
+    .event("used", "The player used it")?
+    .reading(
+        "is_occupied",
+        Answers::YesOrNo,
+        "Whether somebody who counts is inside",
+    )
+    .map(Kind::upright)
+}
+
+fn creature() -> Result<Kind, String> {
+    let speed = || between(0.0, 2_000.0);
+    let far = || between(0.0, 100_000.0);
+    working(
+        "creature",
+        "A hunter that hears, sees and catches the player",
+    )?
+    .has(
+        "asleep",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(false),
+        "Stands still, sees and hears nothing until it is woken",
+    )?
+    .has(
+        "prowl_speed",
+        speed(),
+        Unit::CentimetresASecond,
+        amount(132.0),
+        "How fast it walks around",
+    )?
+    .has(
+        "search_speed",
+        speed(),
+        Unit::CentimetresASecond,
+        amount(240.0),
+        "How fast it goes to look at a noise; the player walks at 240",
+    )?
+    .has(
+        "hunt_speed",
+        speed(),
+        Unit::CentimetresASecond,
+        amount(390.0),
+        "How fast it hunts; the player runs at 480",
+    )?
+    .has(
+        "hears_to",
+        far(),
+        Unit::Centimetres,
+        amount(1_800.0),
+        "How far it hears the loudest noise",
+    )?
+    .has(
+        "sees_lit_to",
+        far(),
+        Unit::Centimetres,
+        amount(1_400.0),
+        "How far it sees a player in the light",
+    )?
+    .has(
+        "sees_dark_to",
+        far(),
+        Unit::Centimetres,
+        amount(220.0),
+        "How far it sees a player in the dark",
+    )?
+    .has(
+        "sees_wide",
+        between(10.0, 180.0),
+        Unit::Degrees,
+        amount(120.0),
+        "How wide it sees",
+    )?
+    .has(
+        "gives_up_after",
+        between(0.0, 600.0),
+        Unit::Seconds,
+        amount(4.0),
+        "How long it searches before it walks around again",
+    )?
+    .has(
+        "catches_at",
+        between(20.0, 500.0),
+        Unit::Centimetres,
+        amount(95.0),
+        "How near it has to be to catch the player",
+    )?
+    .has(
+        "ending",
+        Type::Text,
+        Unit::None,
+        word("It found you."),
+        "What the end screen says when it caught the player",
+    )?
+    .has(
+        "alert_sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played when it begins to hunt",
+    )?
+    .has(
+        "breath_sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Its breath",
+    )?
+    .has(
+        "caught_sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Played when it catches the player",
+    )?
+    .has(
+        "step_sound",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "One of its steps",
+    )?
+    .has(
+        "step_sound_2",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "Another of its steps",
+    )?
+    .has(
+        "step_sound_3",
+        sound_or_none(),
+        Unit::None,
+        nothing(),
+        "A third of its steps",
+    )?
+    .event("noticed", "It began to hunt")?
+    .event("lost", "It gave up the hunt")?
+    .event("caught", "It caught the player")?
+    .event("woke", "It woke up")?
+    .action("wake", "Wakes it")?
+    .action("sleep", "Puts it to sleep")?
+    .reading("is_awake", Answers::YesOrNo, "Whether it is awake")?
+    .reading(
+        "is_hunting",
+        Answers::YesOrNo,
+        "Whether it hunts the player",
+    )
+    .map(|kind| kind.at_most(MOST_CREATURES))
+}
+
+fn lamp_oil() -> Result<Kind, String> {
+    let oil = working("lamp_oil", "Oil that fills the player's lamp")?
+        .needs("model", Type::asset(&MODELS), Unit::None, "How it looks")?
+        .has(
+            "seconds",
+            between(1.0, 36_000.0),
+            Unit::Seconds,
+            amount(60.0),
+            "How long it gives light",
+        )?
+        .has(
+            "sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played when it is taken",
+        )?
+        .event("taken", "The player took it")?
+        .reading("is_taken", Answers::YesOrNo, "Whether it was taken")?;
+    loudness(oil, 15.0, "How loud taking it is to the creature")
+}
+
+fn save_place() -> Result<Kind, String> {
+    let times = Type::Whole { min: 0, max: 999 };
+    working("save_place", "Where the player can save the game")?
+        .has(
+            "model",
+            model_or_none(),
+            Unit::None,
+            nothing(),
+            "How it looks",
+        )?
+        .has(
+            "times",
+            times,
+            Unit::None,
+            Value::Whole(0),
+            "How often it can be used; 0 is no limit",
+        )?
+        .has(
+            "sound",
+            sound_or_none(),
+            Unit::None,
+            nothing(),
+            "Played on saving",
+        )?
+        .event("saved", "The player saved here")?
+        .reading("times_used", Answers::Number, "How often it was used")
+}
+
+fn checkpoint() -> Result<Kind, String> {
+    working(
+        "checkpoint",
+        "A box that saves the game by itself when the player walks in",
+    )?
+    .has(
+        "size",
+        box_size(),
+        Unit::Centimetres,
+        box_of(300, 300, 300),
+        "Full size of the box, around its place",
+    )?
+    .has(
+        "once",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(true),
+        "Only at the first visit, or else at every one",
+    )?
+    .event("reached", "The player walked in and the game was saved")?
+    .action("save_now", "Saves the game now")?
+    .reading(
+        "is_reached",
+        Answers::YesOrNo,
+        "Whether the player was here",
+    )
+}
+
+pub(crate) fn all() -> Result<Kinds, String> {
+    let mut kinds = Kinds::new(world()?);
+    let scale = Type::Fixed {
+        min: Hundredths::SMALLEST,
+        max: Hundredths::whole(1_000),
+    };
+    let tile = Type::Whole {
+        min: 1,
+        max: 10_000,
+    };
+    for kind in [
+        Kind::new("mesh", "A 3D model")
+            .needs(
+                "mesh",
+                Type::asset(&MODELS),
+                Unit::None,
+                "The model, as a path inside the assets folder",
+            )?
+            .has(
+                "scale",
+                scale,
+                Unit::None,
+                cm(1),
+                "Size compared with the model as it was made",
+            )?
+            .has(
+                "collision",
+                Type::choice(&COLLISIONS),
+                Unit::None,
+                Value::Text(COLLISIONS[0].to_string()),
+                "What makes it solid: auto uses the shapes named UBX_, USP_, UCP_ or UCX_ in the model, or else its triangles",
+            )?
+            .has(
+                "collision_profile",
+                Type::choice(&COLLISION_PROFILES),
+                Unit::None,
+                Value::Text(COLLISION_PROFILES[0].to_string()),
+                "What it stops: everything, characters only, or everything but sight and sound",
+            )?
+            .has(
+                "physical_material",
+                Type::choice(&PHYSICAL_MATERIALS),
+                Unit::None,
+                Value::Text(PHYSICAL_MATERIALS[0].to_string()),
+                "What it is made of, for grip, bounce and sound",
+            )?,
+        light("point_light", "A light that shines in every direction")?,
+        spot_light()?,
+        Kind::new("area", "A box that a game can ask about").has(
+            "size",
+            box_size(),
+            Unit::Centimetres,
+            box_of(100, 100, 100),
+            "Full size of the box, around its place",
+        )?,
+        Kind::new("start", "Where the player starts"),
+        save_place()?,
+        checkpoint()?,
+        exit()?,
+        door()?,
+        key()?,
+        note()?,
+        sound()?,
+        trigger()?,
+        creature()?,
+        lamp_oil()?,
+        Kind::new(
+            "tiles",
+            "Rooms drawn with letters, one letter for each tile",
+        )
+        .needs(
+            "rows",
+            Type::Lines { most: None },
+            Unit::None,
+            "The rows; the game says what each letter means",
+        )?
+        .has(
+            "tile",
+            tile,
+            Unit::Centimetres,
+            Value::Whole(200),
+            "Width of one tile",
+        )?,
+        Kind::new("prefab", "A ready-made group of objects").needs(
+            "file",
+            Type::asset(&[".prefab.json"]),
+            Unit::None,
+            "The group, as a path inside the prefabs folder",
+        )?,
+    ] {
+        kinds.add(kind)?;
+    }
+    Ok(kinds)
+}

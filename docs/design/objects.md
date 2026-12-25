@@ -1,6 +1,6 @@
 # Objects that do something
 
-Design only. Nothing here is built. It answers charges 1, 8 and 16 of `docs/research/engine-verdict.md`: in the editor a person can place models and lights, but nothing that works, so a level can be neither won nor lost.
+Being built, step by step; `notes/objects-progress.md` says how far. It answers charges 1, 8 and 16 of `docs/research/engine-verdict.md`: in the editor a person can place models and lights, but nothing that works, so a level can be neither won nor lost.
 
 Decided by Felipe and fixed here: ADR 0014 (saving), ADR 0015 (functions on objects), and the answers in section 7a of `notes/open-questions.md` on doors, keys, locked doors, notes, save places and letter maps. What he has not decided is in the last section and nowhere stated as decided.
 
@@ -129,7 +129,7 @@ These hold for every kind below, so the kinds only state what differs.
 
 **Use.** The player can use an object that is on, within 130 cm, no more than 30 degrees from the middle of the view, with nothing solid between. When several qualify, the one nearest the middle of the view wins, then the nearest, then the lowest id. One button, one prompt.
 
-**Prompts.** Every prompt below is a default. A `prompt` setting replaces it, for another language or another word.
+**Prompts.** An `exit` and a `trigger` have a `prompt` setting. The prompts of the other kinds are fixed words of the engine for now: a door alone has five, and another language is the work of the language files of 0.16.0.
 
 **State, hash and save.** State lives in components of the `World`. Entities are made in the order of the ids, and each carries a component `placed` with its id. Each tick hashes the state, never the settings: the level has its own fingerprint in the recording. `World::save` writes the components as it does today.
 
@@ -173,7 +173,7 @@ Where the player gets out.
 | Seen and heard | The end screen. The exit draws nothing: the hatch or ladder is a mesh the maker places |
 | Creature | Ignores it |
 | Editor | A green outline and a door-with-arrow icon |
-| Messages | Warning when a level has working objects but no exit and no function calls `win`: "This level cannot be won. Place an exit." |
+| Messages | Warning when a level has working objects other than lights, save places and checkpoints but no exit and no function calls `win`: "This level cannot be won. Place an exit." With step 6, which reads the functions. Lights alone do not count, or every level from before would warn |
 
 An exit wins the game. Whether it can lead to another level in this work or later is open question 1. A setting for it would be empty by default, so levels made before it keep their meaning.
 
@@ -428,7 +428,7 @@ Where the player saves by hand (ADR 0014). The kind exists without settings; eve
 | When | As built: the simulation only says that a save is wanted, and the window writes it after the tick. So the save holds a finished tick. A function on `saved` runs in the next tick, and so it also runs right after that save is loaded: at the moment it holds, the function had not run yet |
 | Creature | Does not stop the player from saving. Saving while hunted is allowed, as built |
 | Seen and heard | "Saved" for 2 seconds. If the file cannot be written, the reason. The use stays counted, because a full disk must not change a recording |
-| Messages | "this project saves from the menu, so this place does nothing" (warning) |
+| Messages | "this project saves from the menu, so this place does nothing" (warning, with step 16: it needs the project file beside the level) |
 
 ### Checkpoint
 
@@ -469,6 +469,8 @@ A new member of an object, beside `set`, and of the level itself, beside `object
 - The same `when` and `run` twice on one object is a mistake, because `once` is remembered by those two names.
 - A kind file may have `on` too. It then holds for every placed object of that kind and runs before the object's own lines.
 - The id `level` is reserved, and an object may not have it.
+- A line for an event that the kind does not have is a warning on reading, and an edit that adds one is refused, as with an unknown setting. A line that was there already stays.
+- A member of a line that this version does not know is kept and named in the warnings.
 
 ### Where functions live
 
@@ -480,6 +482,10 @@ A new member of an object, beside `set`, and of the level itself, beside `object
 | `graphs/<any name>.graph.json`, 0.20.0 | Graph functions for every level and for kind files | No |
 
 A level sees its own functions and all shared ones as one list of names. Two with the same name are a mistake. A graph file whose name is that of a level belongs to that level.
+
+A script whose bytes are not text, or one in `levels/` without a level of its name, is a warning and the project opens. A copy of a level made in the editor takes its script along, in the same step.
+
+**On disk.** Saving writes the scripts that changed, and refuses when another program changed one of them. It never deletes a script that was there when the project was opened. One that this project saved first, and that was undone since, is taken away again, so undo leaves the folder as it was.
 
 ### Example: a lamp and a door
 
@@ -699,10 +705,10 @@ The game's `-mcp` program and the open editor offer the same tools.
 
 | Tool | New or changed |
 | --- | --- |
-| `tickora_describe_kind` | Also events, actions and readings, each with one line of help, and one example function. Without `kind`, also the words of the table above |
-| `tickora_place_object`, `tickora_set_object` | Take `on` |
-| `tickora_set_level` | Takes `on` for the level's own lines |
-| `tickora_list_objects` | Shows `on` |
+| `tickora_describe_kind` | Events, actions and readings, each with one line of help, came with step 4. Later one example function and, without `kind`, the words of the table above |
+| `tickora_place_object`, `tickora_set_object` | Take `on`, since step 4 |
+| `tickora_set_level` | Takes `on` for the level's own lines, since step 4 |
+| `tickora_list_objects` | Shows `on`, since step 4 |
 | `tickora_read_script` | New. A script file, or one function of it |
 | `tickora_write_script` | New. Replaces one function or a whole file, as one step that can be undone. Text with a mistake is refused with file, line and reason. The same call may be given a line for an object, so function and line are one step |
 | `tickora_check` | New. Checks a level without playing it: every message below, and for each function which objects run it |
@@ -748,8 +754,8 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 
 | Limit | Value | What happens past it |
 | --- | --- | --- |
-| Working objects in a level | 1,000 | Refused, with the count |
-| Lines on one object, in a level | 64, 4,096 | Refused |
+| Working objects in a level | 1,000 | Play is refused, with the count, from step 8. The file still opens: lights are working objects too, and a level made before may hold more |
+| Lines on one object, in a level | 64, 4,096 | Refused, in a file and in an edit |
 | Functions in one script file | 500 | A mistake in that file |
 | Operations of one function, with all it runs | 10,000 | It is stopped |
 | Operations of all functions in one tick | 50,000 | No further function begins in this tick. The rest runs first in the next one, in the same order, and `tickora_object_events` says so |
@@ -759,7 +765,7 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 | Text inside a script | 4,000 bytes; ñ takes two | It is stopped |
 | Waiting calls | 256 | `after` is a mistake while running |
 | Entries in the table | 256, a text up to 200 letters | `set` is a mistake while running |
-| Creatures | 8 | Refused |
+| Creatures | 8 | The ninth is refused, in a file and in the editor |
 | Text of a note | 4,000 letters | Refused |
 | Keys carried | no limit | |
 | Lights drawn at once | as now: the 12 nearest of each kind, two with shadows | The far ones are not drawn. Their state still counts |

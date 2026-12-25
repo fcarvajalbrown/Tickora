@@ -3,8 +3,72 @@ use std::fmt::Display;
 
 use tickora_core::path::AssetPath;
 
+use crate::engine_kinds;
+use crate::id::ObjectId;
 use crate::json::Json;
 use crate::number::Hundredths;
+
+pub const RESERVED_WORDS: [&str; 59] = [
+    "as",
+    "async",
+    "await",
+    "break",
+    "call",
+    "case",
+    "catch",
+    "const",
+    "continue",
+    "curry",
+    "debug",
+    "default",
+    "do",
+    "else",
+    "eval",
+    "export",
+    "false",
+    "fn",
+    "for",
+    "go",
+    "goto",
+    "if",
+    "import",
+    "in",
+    "is",
+    "is_def_fn",
+    "is_def_var",
+    "let",
+    "loop",
+    "match",
+    "module",
+    "new",
+    "nil",
+    "null",
+    "package",
+    "print",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "shared",
+    "spawn",
+    "static",
+    "super",
+    "switch",
+    "sync",
+    "this",
+    "thread",
+    "throw",
+    "true",
+    "try",
+    "type_of",
+    "until",
+    "use",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -22,22 +86,46 @@ pub enum Value {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Type {
     Flag,
-    Whole { min: i64, max: i64 },
-    Fixed { min: Hundredths, max: Hundredths },
-    Real { min: f64, max: f64 },
+    Whole {
+        min: i64,
+        max: i64,
+    },
+    Fixed {
+        min: Hundredths,
+        max: Hundredths,
+    },
+    Real {
+        min: f64,
+        max: f64,
+    },
     Color,
-    Vector { min: Hundredths, max: Hundredths },
+    Vector {
+        min: Hundredths,
+        max: Hundredths,
+    },
     Text,
-    Lines,
+    Lines {
+        most: Option<usize>,
+    },
     Choice(Vec<String>),
-    Asset { endings: Vec<String> },
+    Asset {
+        endings: Vec<String>,
+        optional: bool,
+    },
+    Object {
+        kinds: Vec<String>,
+        optional: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
     None,
     Centimetres,
+    CentimetresASecond,
     Degrees,
+    Seconds,
+    Percent,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,11 +137,35 @@ pub struct Setting {
     pub help: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Word {
+    pub name: String,
+    pub help: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answers {
+    YesOrNo,
+    Number,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reading {
+    pub name: String,
+    pub answers: Answers,
+    pub help: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kind {
     name: String,
     help: String,
     settings: BTreeMap<String, Setting>,
+    events: Vec<Word>,
+    actions: Vec<Word>,
+    readings: Vec<Reading>,
+    at_most: Option<usize>,
+    stands_upright: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +242,21 @@ impl Type {
     pub fn asset(endings: &[&str]) -> Type {
         Type::Asset {
             endings: endings.iter().map(|ending| ending.to_string()).collect(),
+            optional: false,
+        }
+    }
+
+    pub fn asset_or_none(endings: &[&str]) -> Type {
+        Type::Asset {
+            endings: endings.iter().map(|ending| ending.to_string()).collect(),
+            optional: true,
+        }
+    }
+
+    pub fn object_or_none(kinds: &[&str]) -> Type {
+        Type::Object {
+            kinds: kinds.iter().map(|kind| kind.to_string()).collect(),
+            optional: true,
         }
     }
 
@@ -141,9 +268,10 @@ impl Type {
             Type::Color => "a colour: three numbers for red, green and blue",
             Type::Vector { .. } => "three numbers for x, y and z",
             Type::Text => "text",
-            Type::Lines => "a list of texts",
+            Type::Lines { .. } => "a list of texts",
             Type::Choice(_) => "the name of a choice",
             Type::Asset { .. } => "the path of a file",
+            Type::Object { .. } => "the id of an object",
         }
     }
 
@@ -158,10 +286,10 @@ impl Type {
             Type::Real { .. } => json.number().map(Value::Real),
             Type::Color => three(json, Json::number).map(Value::Color),
             Type::Vector { .. } => vector(json).map(Value::Vector),
-            Type::Text | Type::Choice(_) | Type::Asset { .. } => {
+            Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } => {
                 json.text().map(|text| Value::Text(text.to_string()))
             }
-            Type::Lines => lines(json).map(Value::Lines),
+            Type::Lines { .. } => lines(json).map(Value::Lines),
         };
         let value = value.ok_or_else(|| self.unsuitable(json))?;
         self.accept(value)
@@ -189,9 +317,21 @@ impl Type {
 
     pub fn accept(&self, value: Value) -> Result<Value, String> {
         match (self, &value) {
-            (Type::Flag, Value::Flag(_))
-            | (Type::Text, Value::Text(_))
-            | (Type::Lines, Value::Lines(_)) => {}
+            (Type::Flag, Value::Flag(_)) | (Type::Text, Value::Text(_)) => {}
+            (
+                Type::Asset { optional: true, .. } | Type::Object { optional: true, .. },
+                Value::Text(text),
+            ) if text.is_empty() => {}
+            (Type::Lines { most }, Value::Lines(lines)) => {
+                let breaks = lines.len().saturating_sub(1);
+                let letters = breaks + lines.iter().map(|line| line.chars().count()).sum::<usize>();
+                if let Some(most) = most.filter(|most| letters > *most) {
+                    return Err(format!("is longer than {most} letters, found {letters}"));
+                }
+            }
+            (Type::Object { .. }, Value::Text(text)) => {
+                ObjectId::new(text)?;
+            }
             (Type::Whole { min, max }, Value::Whole(number)) => within(*number, *min, *max)?,
             (Type::Fixed { min, max }, Value::Fixed(number)) => within(*number, *min, *max)?,
             (Type::Real { min, max }, Value::Real(number)) => within(*number, *min, *max)?,
@@ -213,7 +353,7 @@ impl Type {
                     ));
                 }
             }
-            (Type::Asset { endings }, Value::Text(text)) => {
+            (Type::Asset { endings, .. }, Value::Text(text)) => {
                 AssetPath::new(text)?;
                 let lower = text.to_ascii_lowercase();
                 if !endings.iter().any(|ending| lower.ends_with(ending)) {
@@ -263,7 +403,7 @@ pub(crate) fn vector_json(parts: &[Hundredths; 3]) -> Json {
     )
 }
 
-fn is_plain_name(name: &str) -> bool {
+pub(crate) fn is_plain_name(name: &str) -> bool {
     name.starts_with(|c: char| c.is_ascii_lowercase())
         && name.len() <= 40
         && name
@@ -277,6 +417,11 @@ impl Kind {
             name: name.to_string(),
             help: help.to_string(),
             settings: BTreeMap::new(),
+            events: Vec::new(),
+            actions: Vec::new(),
+            readings: Vec::new(),
+            at_most: None,
+            stands_upright: false,
         }
     }
 
@@ -325,6 +470,101 @@ impl Kind {
         Ok(self)
     }
 
+    fn check_word<'a>(
+        &self,
+        what: &str,
+        name: &str,
+        mut taken: impl Iterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        let place = format!("the {what} {name:?} of the kind {:?}", self.name);
+        if !is_plain_name(name) {
+            return Err(format!("{place} should be small letters, digits and _"));
+        }
+        if RESERVED_WORDS.contains(&name) {
+            return Err(format!("{place} is a reserved word of the script language"));
+        }
+        if taken.any(|other| other == name) {
+            return Err(format!("{place} is there twice"));
+        }
+        Ok(())
+    }
+
+    pub fn event(mut self, name: &str, help: &str) -> Result<Kind, String> {
+        self.check_word("event", name, self.events.iter().map(|it| it.name.as_str()))?;
+        self.events.push(Word::new(name, help));
+        Ok(self)
+    }
+
+    pub fn action(mut self, name: &str, help: &str) -> Result<Kind, String> {
+        self.check_word(
+            "action",
+            name,
+            self.actions.iter().map(|it| it.name.as_str()),
+        )?;
+        self.actions.push(Word::new(name, help));
+        Ok(self)
+    }
+
+    pub fn reading(mut self, name: &str, answers: Answers, help: &str) -> Result<Kind, String> {
+        self.check_word(
+            "reading",
+            name,
+            self.readings.iter().map(|it| it.name.as_str()),
+        )?;
+        self.readings.push(Reading {
+            name: name.to_string(),
+            answers,
+            help: help.to_string(),
+        });
+        Ok(self)
+    }
+
+    pub fn at_most(mut self, count: usize) -> Kind {
+        self.at_most = Some(count);
+        self
+    }
+
+    pub fn upright(mut self) -> Kind {
+        self.stands_upright = true;
+        self
+    }
+
+    pub fn events(&self) -> &[Word] {
+        &self.events
+    }
+
+    pub fn actions(&self) -> &[Word] {
+        &self.actions
+    }
+
+    pub fn readings(&self) -> &[Reading] {
+        &self.readings
+    }
+
+    pub fn is_working(&self) -> bool {
+        !(self.events.is_empty() && self.actions.is_empty() && self.readings.is_empty())
+    }
+
+    pub(crate) fn check_turn(&self, turn: &[Hundredths; 3]) -> Result<(), String> {
+        let [pitch, _, roll] = turn;
+        if self.stands_upright && (*pitch, *roll) != (Hundredths::ZERO, Hundredths::ZERO) {
+            return Err(format!(
+                "stands upright and turns around its upright axis only, found pitch {pitch} and roll {roll}"
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_room(&self, there: impl FnOnce() -> usize) -> Result<(), String> {
+        match self.at_most {
+            Some(most) if there() >= most => Err(format!(
+                "is one too many: a level holds up to {most} of the kind {:?}",
+                self.name
+            )),
+            _ => Ok(()),
+        }
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -354,9 +594,25 @@ impl Kind {
     }
 }
 
+impl Word {
+    fn new(name: &str, help: &str) -> Word {
+        Word {
+            name: name.to_string(),
+            help: help.to_string(),
+        }
+    }
+}
+
 impl Kinds {
+    pub fn new(world: Kind) -> Kinds {
+        Kinds {
+            world,
+            kinds: BTreeMap::new(),
+        }
+    }
+
     pub fn engine() -> Kinds {
-        engine_kinds().expect("the engine's own kinds are valid")
+        engine_kinds::all().expect("the engine's own kinds are valid")
     }
 
     pub fn add(&mut self, kind: Kind) -> Result<(), String> {
@@ -394,347 +650,6 @@ impl Kinds {
 pub const COLLISIONS: [&str; 5] = ["auto", "triangles", "convex", "box", "none"];
 pub const COLLISION_PROFILES: [&str; 3] = ["block_all", "characters_only", "see_through"];
 pub const PHYSICAL_MATERIALS: [&str; 5] = ["default", "wood", "stone", "metal", "flesh"];
-const SMALLEST_REAL: f64 = 0.001;
-const BIGGEST_REAL: f64 = 1_000_000.0;
-
-fn above_zero() -> Type {
-    Type::Real {
-        min: SMALLEST_REAL,
-        max: BIGGEST_REAL,
-    }
-}
-
-fn at_least_zero() -> Type {
-    Type::Real {
-        min: 0.0,
-        max: BIGGEST_REAL,
-    }
-}
-
-fn share(max: f64) -> Type {
-    Type::Real { min: 0.0, max }
-}
-
-fn length() -> Type {
-    Type::Fixed {
-        min: Hundredths::SMALLEST,
-        max: Hundredths::MAX,
-    }
-}
-
-fn anywhere() -> Type {
-    Type::Fixed {
-        min: Hundredths::MIN,
-        max: Hundredths::MAX,
-    }
-}
-
-fn cm(value: i16) -> Value {
-    Value::Fixed(Hundredths::whole(value))
-}
-
-fn world() -> Result<Kind, String> {
-    let black = Value::Color([0.0; 3]);
-    let white = Value::Color([1.0; 3]);
-    Kind::new("world", "What holds everywhere in the level")
-        .has(
-            "ambient",
-            Type::Color,
-            Unit::None,
-            black.clone(),
-            "Light that reaches every surface",
-        )?
-        .has(
-            "exposure",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How bright the picture is",
-        )?
-        .has(
-            "white_point",
-            above_zero(),
-            Unit::None,
-            Value::Real(11.2),
-            "The light that is drawn as pure white",
-        )?
-        .has(
-            "fog_color",
-            Type::Color,
-            Unit::None,
-            black,
-            "Colour of the fog",
-        )?
-        .has(
-            "fog_density",
-            share(1.0),
-            Unit::None,
-            Value::Real(0.0),
-            "How much the fog hides at its end; 0 switches it off",
-        )?
-        .has(
-            "fog_start",
-            anywhere(),
-            Unit::Centimetres,
-            cm(0),
-            "Distance at which the fog starts",
-        )?
-        .has(
-            "fog_end",
-            length(),
-            Unit::Centimetres,
-            cm(1_000),
-            "Distance at which the fog is thickest",
-        )?
-        .has(
-            "fog_falloff",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How the fog grows between start and end; 1 is even",
-        )?
-        .has(
-            "bloom_strength",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(0.0),
-            "Glow around bright places; 0 switches it off",
-        )?
-        .has(
-            "bloom_threshold",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(11.2),
-            "Light above which a place glows",
-        )?
-        .has(
-            "bloom_width",
-            Type::Real {
-                min: 0.25,
-                max: 8.0,
-            },
-            Unit::None,
-            Value::Real(1.0),
-            "How far the glow reaches",
-        )?
-        .has(
-            "bloom_tint",
-            Type::Color,
-            Unit::None,
-            white,
-            "Colour of the glow",
-        )?
-        .has(
-            "grain",
-            share(1.0),
-            Unit::None,
-            Value::Real(0.0),
-            "Film grain",
-        )?
-        .has(
-            "vignette",
-            share(1.0),
-            Unit::None,
-            Value::Real(0.0),
-            "Darker corners",
-        )?
-        .has(
-            "saturation",
-            share(4.0),
-            Unit::None,
-            Value::Real(1.0),
-            "Strength of the colours; 0 is grey",
-        )
-}
-
-fn light(name: &str, help: &str) -> Result<Kind, String> {
-    Kind::new(name, help)
-        .has(
-            "color",
-            Type::Color,
-            Unit::None,
-            Value::Color([1.0; 3]),
-            "Colour of the light",
-        )?
-        .has(
-            "intensity",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "Strength of the light",
-        )?
-        .has(
-            "attenuation_radius",
-            length(),
-            Unit::Centimetres,
-            cm(500),
-            "Distance at which the light ends",
-        )?
-        .has(
-            "falloff_pow",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How the light weakens with distance; 1 is even",
-        )?
-        .has(
-            "cast_specular",
-            Type::Flag,
-            Unit::None,
-            Value::Flag(true),
-            "Whether the light makes highlights",
-        )
-}
-
-fn spot_light() -> Result<Kind, String> {
-    let angle = Type::Fixed {
-        min: Hundredths::whole(1),
-        max: Hundredths::whole(179),
-    };
-    let sharpness = Type::choice(&["low", "medium", "high"]);
-    light("spot_light", "A light that shines in a cone")?
-        .has("fov", angle, Unit::Degrees, cm(60), "Width of the cone")?
-        .has(
-            "near_plane",
-            length(),
-            Unit::Centimetres,
-            cm(10),
-            "Distance at which the beam and its shadows start",
-        )?
-        .has(
-            "spot_falloff_pow",
-            above_zero(),
-            Unit::None,
-            Value::Real(1.0),
-            "How the light weakens towards the edge of the cone",
-        )?
-        .has(
-            "cast_shadows",
-            Type::Flag,
-            Unit::None,
-            Value::Flag(false),
-            "Whether objects block the light",
-        )?
-        .has(
-            "shadow_resolution",
-            sharpness,
-            Unit::None,
-            Value::Text("high".to_string()),
-            "How sharp the shadows are",
-        )?
-        .has(
-            "haze",
-            at_least_zero(),
-            Unit::None,
-            Value::Real(0.0),
-            "How much of the beam shows in the air",
-        )
-}
-
-fn engine_kinds() -> Result<Kinds, String> {
-    let mut kinds = Kinds {
-        world: world()?,
-        kinds: BTreeMap::new(),
-    };
-    let size = Type::Vector {
-        min: Hundredths::SMALLEST,
-        max: Hundredths::MAX,
-    };
-    let scale = Type::Fixed {
-        min: Hundredths::SMALLEST,
-        max: Hundredths::whole(1_000),
-    };
-    let tile = Type::Whole {
-        min: 1,
-        max: 10_000,
-    };
-    for kind in [
-        Kind::new("mesh", "A 3D model")
-            .needs(
-                "mesh",
-                Type::asset(&[".glb", ".gltf"]),
-                Unit::None,
-                "The model, as a path inside the assets folder",
-            )?
-            .has(
-                "scale",
-                scale,
-                Unit::None,
-                cm(1),
-                "Size compared with the model as it was made",
-            )?
-            .has(
-                "collision",
-                Type::choice(&COLLISIONS),
-                Unit::None,
-                Value::Text(COLLISIONS[0].to_string()),
-                "What makes it solid: auto uses the shapes named UBX_, USP_, UCP_ or UCX_ in the model, or else its triangles",
-            )?
-            .has(
-                "collision_profile",
-                Type::choice(&COLLISION_PROFILES),
-                Unit::None,
-                Value::Text(COLLISION_PROFILES[0].to_string()),
-                "What it stops: everything, characters only, or everything but sight and sound",
-            )?
-            .has(
-                "physical_material",
-                Type::choice(&PHYSICAL_MATERIALS),
-                Unit::None,
-                Value::Text(PHYSICAL_MATERIALS[0].to_string()),
-                "What it is made of, for grip, bounce and sound",
-            )?,
-        light("point_light", "A light that shines in every direction")?,
-        spot_light()?,
-        Kind::new("area", "A box that a game can ask about").has(
-            "size",
-            size.clone(),
-            Unit::Centimetres,
-            Value::Vector([Hundredths::whole(100); 3]),
-            "Full size of the box, around its place",
-        )?,
-        Kind::new("start", "Where the player starts"),
-        Kind::new("save_place", "Where the player can save the game"),
-        Kind::new(
-            "checkpoint",
-            "A box that saves the game by itself, the first time the player walks in",
-        )
-        .has(
-            "size",
-            size,
-            Unit::Centimetres,
-            Value::Vector([Hundredths::whole(300); 3]),
-            "Full size of the box, around its place",
-        )?,
-        Kind::new(
-            "tiles",
-            "Rooms drawn with letters, one letter for each tile",
-        )
-        .needs(
-            "rows",
-            Type::Lines,
-            Unit::None,
-            "The rows; the game says what each letter means",
-        )?
-        .has(
-            "tile",
-            tile,
-            Unit::Centimetres,
-            Value::Whole(200),
-            "Width of one tile",
-        )?,
-        Kind::new("prefab", "A ready-made group of objects").needs(
-            "file",
-            Type::asset(&[".prefab.json"]),
-            Unit::None,
-            "The group, as a path inside the prefabs folder",
-        )?,
-    ] {
-        kinds.add(kind)?;
-    }
-    Ok(kinds)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -748,13 +663,21 @@ mod tests {
             [
                 "area",
                 "checkpoint",
+                "creature",
+                "door",
+                "exit",
+                "key",
+                "lamp_oil",
                 "mesh",
+                "note",
                 "point_light",
                 "prefab",
                 "save_place",
+                "sound",
                 "spot_light",
                 "start",
-                "tiles"
+                "tiles",
+                "trigger"
             ]
         );
         for kind in kinds.iter().chain([kinds.world()]) {
@@ -770,7 +693,7 @@ mod tests {
         let mut kinds = Kinds::engine();
         assert!(kinds.add(Kind::new("mesh", "again")).is_err());
         assert!(kinds.add(Kind::new("Big Monster", "bad name")).is_err());
-        assert!(kinds.add(Kind::new("creature", "It hunts")).is_ok());
+        assert!(kinds.add(Kind::new("ghost", "It hunts")).is_ok());
         let range = Type::Whole { min: 1, max: 5 };
         let low = Value::Whole(0);
         let kind = Kind::new("door", "A door");
@@ -781,6 +704,63 @@ mod tests {
         );
         let once = kind.needs("speed", range.clone(), Unit::None, "").unwrap();
         assert!(once.needs("speed", range, Unit::None, "").is_err());
+    }
+
+    #[test]
+    fn a_kind_refuses_a_word_twice_and_a_word_of_the_script_language() {
+        let door = Kind::new("door", "A door")
+            .event("opened", "")
+            .and_then(|kind| kind.action("open", ""))
+            .and_then(|kind| kind.reading("is_open", Answers::YesOrNo, ""))
+            .unwrap();
+        assert!(door.is_working() && !Kind::new("wall", "").is_working());
+        let again = [
+            door.clone().event("opened", ""),
+            door.clone().action("open", ""),
+            door.clone().reading("is_open", Answers::Number, ""),
+        ];
+        for refused in again {
+            assert!(refused.unwrap_err().ends_with("is there twice"));
+        }
+        assert!(door.clone().action("opened", "").is_ok());
+        for word in RESERVED_WORDS {
+            let said = door.clone().action(word, "").unwrap_err();
+            assert!(said.ends_with("is a reserved word of the script language"));
+            assert!(door.clone().event(word, "").is_err());
+            assert!(door.clone().reading(word, Answers::YesOrNo, "").is_err());
+        }
+        assert!(door.action("Slam it", "").is_err());
+    }
+
+    #[test]
+    fn a_setting_can_name_an_object_a_file_or_nothing() {
+        let key = Type::object_or_none(&["key"]);
+        let sound = Type::asset_or_none(&[".wav"]);
+        let read = |takes: &Type, text: &str| takes.read(&Json::Text(text.to_string()));
+        for (takes, good, bad) in [(&key, "key-x7mp", "The key"), (&sound, "a.wav", "a.txt")] {
+            assert_eq!(read(takes, good), Ok(Value::Text(good.to_string())));
+            assert_eq!(read(takes, ""), Ok(Value::Text(String::new())));
+            assert!(read(takes, bad).is_err());
+        }
+        assert!(read(&Type::asset(&[".wav"]), "").is_err());
+        assert!(
+            key.read(&Json::Null)
+                .unwrap_err()
+                .contains("the id of an object")
+        );
+    }
+
+    #[test]
+    fn lines_can_have_a_longest_length_counted_in_letters() {
+        let takes = Type::Lines { most: Some(5) };
+        let lines = |texts: &[&str]| Value::Lines(texts.iter().map(|it| it.to_string()).collect());
+        for good in [lines(&[]), lines(&["ñandú"]), lines(&["ab", "cd"])] {
+            assert!(takes.accept(good).is_ok());
+        }
+        assert_eq!(
+            takes.accept(lines(&["abc", "de"])).unwrap_err(),
+            "is longer than 5 letters, found 6"
+        );
     }
 
     #[test]
@@ -821,7 +801,8 @@ mod tests {
 
     #[test]
     fn a_value_that_is_not_a_number_is_refused() {
-        assert!(at_least_zero().accept(Value::Real(f64::NAN)).is_err());
+        let light = Type::Real { min: 0.0, max: 1.0 };
+        assert!(light.accept(Value::Real(f64::NAN)).is_err());
         assert!(Type::Color.accept(Value::Color([0.0, -1.0, 0.0])).is_err());
     }
 }

@@ -427,3 +427,53 @@ fn the_picture_from_outside_holds_a_large_mesh() {
         .collect();
     assert_all_seen(&mut editor, &far);
 }
+
+#[test]
+fn an_agent_gives_an_object_and_the_level_lines_and_takes_them_back() {
+    let folder = Folder::new("lines");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    editor.done("tickora_save_project", json!({}));
+    let file = folder.path().join(LEVEL);
+    let before = fs::read(&file).unwrap();
+    let line = |when: &str| json!([{ "when": when, "run": "lights_out", "once": true }]);
+    let trigger = json!({ "kind": "trigger", "at": [0, 0, 0], "on": line("entered") });
+    let id = editor.id_of("tickora_place_object", trigger);
+    let listed = editor.done("tickora_list_objects", json!({}));
+    assert_eq!(listed["objects"][0]["on"], line("entered"));
+    editor.done(
+        "tickora_set_object",
+        json!({ "id": id, "on": line("left") }),
+    );
+    editor.done("tickora_set_level", json!({ "on": line("started") }));
+    let said = editor.refused(
+        "tickora_set_object",
+        json!({ "id": id, "on": line("opened") }),
+    );
+    assert!(said.contains("it has entered, left, looked_at and used"));
+    editor.done("tickora_save_project", json!({}));
+    let after = fs::read_to_string(&file).unwrap();
+    assert!(after.contains("\"started\"") && after.contains("\"left\""));
+    for _ in 0..3 {
+        editor.done("tickora_undo", json!({}));
+    }
+    editor.done("tickora_save_project", json!({}));
+    assert_eq!(fs::read(&file).unwrap(), before);
+    for _ in 0..3 {
+        editor.done("tickora_redo", json!({}));
+    }
+    editor.done("tickora_save_project", json!({}));
+    assert_eq!(fs::read_to_string(&file).unwrap(), after);
+
+    let door = editor.done("tickora_describe_kind", json!({ "kind": "door" }));
+    let door = &door["kinds"][0];
+    assert_eq!(door["events"][0]["name"], "opened");
+    assert_eq!(door["actions"].as_array().unwrap().len(), 7);
+    assert_eq!(door["readings"][1]["answers"], "true or false");
+    let settings = door["settings"].as_array().unwrap();
+    let key = settings.iter().find(|it| it["name"] == "key").unwrap();
+    assert_eq!(key["kinds"], json!(["key"]));
+    let world = editor.done("tickora_describe_kind", json!({ "kind": "world" }));
+    assert_eq!(world["kinds"][0]["events"][0]["name"], "started");
+    assert!(editor.0.finish().success());
+}

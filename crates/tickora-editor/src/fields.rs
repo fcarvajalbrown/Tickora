@@ -8,6 +8,34 @@ const DRAGGED_DECIMALS: f64 = 10_000.0;
 
 pub const GENERAL: &str = "General";
 
+pub const NOT_PLAYED_YET: [&str; 8] = [
+    "creature", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
+];
+
+const SETTINGS_NOT_PLAYED_YET: [(&str, &[&str]); 4] = [
+    ("point_light", &NEW_ON_LIGHTS),
+    ("spot_light", &NEW_ON_LIGHTS),
+    ("save_place", &["enabled", "model", "sound", "times"]),
+    ("checkpoint", &["enabled", "once"]),
+];
+const NEW_ON_LIGHTS: [&str; 9] = [
+    "by_hand",
+    "enabled",
+    "fade",
+    "flicker",
+    "glow",
+    "light_sound",
+    "lit",
+    "model",
+    "out_sound",
+];
+
+pub fn plays(kind: &str, setting: &str) -> bool {
+    !SETTINGS_NOT_PLAYED_YET
+        .iter()
+        .any(|(name, settings)| *name == kind && settings.contains(&setting))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Target {
     World,
@@ -160,7 +188,9 @@ fn transform(object: &Object) -> Section {
 
 fn settings(kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
     let known = kind.iter().flat_map(|kind| kind.settings());
-    let entries = known.filter_map(|setting| {
+    let is_written = |name: &str| held.written().any(|(written, _)| written == name);
+    let shown = known.filter(|it| plays(kind_name, &it.name) || is_written(&it.name));
+    let entries = shown.filter_map(|setting| {
         Some(Entry {
             slot: Slot::Setting(setting.name.clone()),
             label: title(&setting.name),
@@ -241,7 +271,10 @@ pub fn unit_text(unit: Unit) -> &'static str {
     match unit {
         Unit::None => "",
         Unit::Centimetres => "cm",
+        Unit::CentimetresASecond => "cm/s",
         Unit::Degrees => "\u{b0}",
+        Unit::Seconds => "s",
+        Unit::Percent => "%",
     }
 }
 
@@ -251,7 +284,12 @@ pub fn bounds(takes: &Type) -> Option<(f64, f64)> {
         Type::Fixed { min, max } | Type::Vector { min, max } => Some((min.to_f64(), max.to_f64())),
         Type::Real { min, max } => Some((*min, *max)),
         Type::Color => Some((0.0, f64::from(f32::MAX))),
-        Type::Flag | Type::Text | Type::Lines | Type::Choice(_) | Type::Asset { .. } => None,
+        Type::Flag
+        | Type::Text
+        | Type::Lines { .. }
+        | Type::Choice(_)
+        | Type::Asset { .. }
+        | Type::Object { .. } => None,
     }
 }
 
@@ -282,12 +320,12 @@ fn with_number(takes: &Type, value: &Value, part: usize, number: f64) -> Result<
 
 pub fn typed(entry: &Entry, part: usize, text: &str) -> Result<Value, String> {
     match entry.takes {
-        Type::Lines if text.is_empty() => Ok(Value::Lines(Vec::new())),
-        Type::Lines => {
+        Type::Lines { .. } if text.is_empty() => Ok(Value::Lines(Vec::new())),
+        Type::Lines { .. } => {
             let lines = text.split('\n').map(str::to_string).collect();
             entry.takes.accept(Value::Lines(lines))
         }
-        Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Flag => {
+        Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } | Type::Flag => {
             entry.takes.accept(Value::Text(text.to_string()))
         }
         _ => {
@@ -317,8 +355,9 @@ pub fn dragged(takes: &Type, value: &Value, part: usize, number: f64) -> Option<
 pub fn per_point(takes: &Type, unit: Unit, start: f64) -> f64 {
     match (takes, unit) {
         (Type::Real { .. } | Type::Color, _) => (start.abs() * 0.01).max(0.001),
-        (_, Unit::Centimetres) => 1.0,
+        (_, Unit::Centimetres | Unit::CentimetresASecond | Unit::Percent) => 1.0,
         (_, Unit::Degrees) => 0.5,
+        (_, Unit::Seconds) => 0.05,
         (Type::Whole { .. }, Unit::None) => 0.2,
         (_, Unit::None) => 0.01,
     }
@@ -335,13 +374,23 @@ pub fn about(entry: &Entry) -> String {
         (_, Some((min, max))) if entry.slot != Slot::Location && entry.slot != Slot::Rotation => {
             lines.push(format!("From {min} to {max}{unit}"));
         }
-        (Type::Asset { endings }, _) => {
+        (Type::Asset { endings, .. }, _) => {
             lines.push(format!("A file that ends with {}", endings.join(" or ")));
+        }
+        (Type::Object { kinds, .. }, _) => {
+            lines.push(format!(
+                "The id of an object of the kind {}",
+                kinds.join(" or ")
+            ));
         }
         _ => {}
     }
     if let (Slot::Setting(_), Some(default)) = (&entry.slot, &entry.default) {
-        lines.push(format!("Default: {}{unit}", plain(&default.to_json())));
+        let shown = match plain(&default.to_json()) {
+            text if text.is_empty() => "none".to_string(),
+            text => format!("{text}{unit}"),
+        };
+        lines.push(format!("Default: {shown}"));
     }
     lines.join("\n")
 }
@@ -412,6 +461,23 @@ mod tests {
     }
 
     #[test]
+    fn a_setting_that_does_not_play_yet_shows_once_a_level_has_it() {
+        let kinds = Kinds::engine();
+        let id = ObjectId::new("point_light-aaaa").unwrap();
+        let mut lamp = Object::new(id.clone(), "point_light", [Hundredths::ZERO; 3]);
+        let shows = |lamp: &Object| {
+            let mut level = Level::new("Room");
+            level.insert(&kinds, lamp.clone()).unwrap();
+            let shown = sections(&level, &kinds, &Target::Object(id.clone())).unwrap();
+            let own = &shown.last().unwrap().entries;
+            own.iter().any(|entry| entry.label == "Lit")
+        };
+        assert!(!shows(&lamp));
+        lamp.set(&kinds, "lit", Value::Flag(false)).unwrap();
+        assert!(shows(&lamp));
+    }
+
+    #[test]
     fn every_setting_of_every_kind_reads_back_what_it_shows() {
         let kinds = Kinds::engine();
         for kind in kinds.iter().chain([kinds.world()]) {
@@ -423,8 +489,8 @@ mod tests {
                 let mut object = Object::new(id.clone(), kind.name(), [Hundredths::ZERO; 3]);
                 for needed in kind.settings().filter(|setting| setting.default.is_none()) {
                     let value = match &needed.takes {
-                        Type::Asset { endings } => Value::Text(format!("a{}", endings[0])),
-                        Type::Lines => Value::Lines(vec!["#.#".to_string(), String::new()]),
+                        Type::Asset { endings, .. } => Value::Text(format!("a{}", endings[0])),
+                        Type::Lines { .. } => Value::Lines(vec!["#.#".to_string(), String::new()]),
                         other => panic!("{other:?}"),
                     };
                     object.set(&kinds, &needed.name, value).unwrap();
@@ -435,7 +501,8 @@ mod tests {
             let shown = sections(&level, &kinds, &target).unwrap();
             let own = shown.last().unwrap();
             assert_eq!(own.title, title(kind.name()));
-            assert_eq!(own.entries.len(), kind.settings().count());
+            let played = kind.settings().filter(|it| plays(kind.name(), &it.name));
+            assert_eq!(own.entries.len(), played.count());
             for entry in shown.iter().flat_map(|section| &section.entries) {
                 let text = match &entry.value {
                     Value::Lines(lines) => lines.join("\n"),

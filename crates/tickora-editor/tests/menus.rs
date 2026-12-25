@@ -265,7 +265,8 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     hands.keep_picture("ground-menu");
     for kind in Kinds::engine().iter() {
         let name = tickora_editor::fields::title(kind.name());
-        assert!(hands.shows(&name), "{name}");
+        let plays = !tickora_editor::fields::NOT_PLAYED_YET.contains(&kind.name());
+        assert_eq!(hands.shows(&name), plays, "{name}");
     }
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::NONE, Key::Escape);
@@ -542,6 +543,8 @@ fn opening_another_project_asks_about_changes_first() {
 fn new_level_and_save_as_write_what_they_say() {
     let folder = Folder::new("menus-levels");
     cellar::write(folder.path()).unwrap();
+    let script = cellar::LEVEL.replace(".level.json", ".rhai");
+    std::fs::write(folder.file(&script), "fn f(me, who) {}").unwrap();
     let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
     let first = std::fs::read(folder.file(cellar::LEVEL)).unwrap();
     hands.editor.app_mut().select(Some(target(HEAD)));
@@ -553,6 +556,8 @@ fn new_level_and_save_as_write_what_they_say() {
     hands.writes("Second Try");
     hands.key(Modifiers::NONE, Key::Enter);
     assert!(folder.file("levels/second_try.level.json").exists());
+    let copy = std::fs::read_to_string(folder.file("levels/second_try.rhai")).unwrap();
+    assert_eq!(copy, "fn f(me, who) {}");
     assert_eq!(hands.objects().len(), count);
     assert_eq!(std::fs::read(folder.file(cellar::LEVEL)).unwrap(), first);
 

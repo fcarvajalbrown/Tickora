@@ -90,7 +90,8 @@ def describe(manifest, metadata):
 
 
 def project_files(folder):
-    files = [folder / "tickora.json", *sorted((folder / "levels").rglob("*.level.json")), *sorted((folder / "levels").rglob("*.tkc"))]
+    kept = [("levels", "*.level.json"), ("levels", "*.tkc"), ("levels", "*.rhai"), ("scripts", "*.rhai")]
+    files = [folder / "tickora.json", *(file for inside, names in kept for file in sorted((folder / inside).rglob(names)))]
     return {p.relative_to(folder).as_posix(): p for p in files if p.is_file()}
 
 
@@ -220,7 +221,8 @@ def readme(game, system, about, help_text):
     terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
     which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
-    beside = "\nKeep the folders \"assets\" and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
+    scripts = ", \"scripts\"" if any(name.startswith("scripts/") for name in game["project"] or {}) else ""
+    beside = f"\nKeep the folders \"assets\"{scripts} and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
 
 Version {game['version']}, made with Tickora {game['engine']}, revision {about['revision']}.

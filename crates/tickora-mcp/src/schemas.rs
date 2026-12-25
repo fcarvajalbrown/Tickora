@@ -471,11 +471,21 @@ fn level_object() -> Value {
             "at": three(),
             "turn": three(),
             "set": settings(),
+            "on": list(line()),
         }),
-        &["name", "folder", "turn", "set"],
+        &["name", "folder", "turn", "set", "on"],
     );
     schema["additionalProperties"] = json!({ "description": "A part this version does not know." });
     schema
+}
+
+fn line() -> Value {
+    let mut line = object(
+        json!({ "when": text(), "run": text(), "once": flag() }),
+        &["once"],
+    );
+    line["additionalProperties"] = json!({ "description": "A part this version does not know." });
+    line
 }
 
 fn opened_project() -> Value {
@@ -502,6 +512,7 @@ fn level_objects() -> Value {
             "level": text(),
             "name": text(),
             "world": settings(),
+            "on": list(line()),
             "total": count(),
             "truncated": flag(),
             "objects": list(level_object()),
@@ -523,15 +534,38 @@ fn kinds() -> Value {
             "default": { "description": "What it is when nothing is set." },
             "min": number(),
             "max": number(),
-            "unit": { "type": "string", "enum": ["centimetres", "degrees"] },
+            "unit": { "type": "string", "enum": ["centimetres", "centimetres a second", "degrees", "seconds", "percent"] },
             "choices": list(text()),
             "endings": list(text()),
+            "kinds": list(text()),
+            "most_letters": count(),
         }),
-        &["default", "min", "max", "unit", "choices", "endings"],
+        &[
+            "default",
+            "min",
+            "max",
+            "unit",
+            "choices",
+            "endings",
+            "kinds",
+            "most_letters",
+        ],
+    );
+    let word = object(json!({ "name": text(), "help": text() }), &[]);
+    let reading = object(
+        json!({ "name": text(), "answers": text(), "help": text() }),
+        &[],
     );
     let kind = object(
-        json!({ "name": text(), "help": text(), "settings": list(setting) }),
-        &["settings"],
+        json!({
+            "name": text(),
+            "help": text(),
+            "settings": list(setting),
+            "events": list(word.clone()),
+            "actions": list(word),
+            "readings": list(reading),
+        }),
+        &["settings", "events", "actions", "readings"],
     );
     object(json!({ "kinds": list(kind) }), &[])
 }
@@ -557,6 +591,7 @@ fn taken_step() -> Value {
         json!({
             "step": text(),
             "levels": list(text()),
+            "scripts": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),

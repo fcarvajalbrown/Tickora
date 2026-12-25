@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 
 use tickora_core::rng::Rng;
 
-use crate::error::{LevelError, Warning};
+use crate::error::LevelError;
 use crate::id::ObjectId;
 use crate::json::Json;
 use crate::kind::{Kinds, Value};
+use crate::line::{self, Line, MOST_LINES_IN_LEVEL};
 use crate::number::Hundredths;
 use crate::settings::Settings;
 
@@ -18,6 +19,7 @@ pub struct Object {
     pub at: [Hundredths; 3],
     pub turn: [Hundredths; 3],
     pub(crate) settings: Settings,
+    pub(crate) on: Vec<Line>,
     pub(crate) extra: BTreeMap<String, Json>,
 }
 
@@ -31,6 +33,7 @@ impl Object {
             at,
             turn: [Hundredths::ZERO; 3],
             settings: Settings::default(),
+            on: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -45,6 +48,16 @@ impl Object {
 
     pub fn kind(&self) -> &str {
         &self.kind
+    }
+
+    pub fn on(&self) -> &[Line] {
+        &self.on
+    }
+
+    pub fn set_on(&mut self, lines: Vec<Line>) -> Result<(), LevelError> {
+        line::check(&lines).map_err(|reason| LevelError::about(&self.id, reason))?;
+        self.on = lines;
+        Ok(())
     }
 
     pub fn settings(&self) -> &Settings {
@@ -79,6 +92,7 @@ impl Object {
             self.settings = self
                 .settings
                 .settled(kind)
+                .and_then(|settings| kind.check_turn(&self.turn).map(|()| settings))
                 .map_err(|reason| LevelError::about(&self.id, reason))?;
         }
         Ok(self)
@@ -87,7 +101,11 @@ impl Object {
     pub(crate) fn check(&self, kinds: &Kinds) -> Result<(), LevelError> {
         kinds
             .get(&self.kind)
-            .map_or(Ok(()), |kind| self.settings.check_complete(kind))
+            .map_or(Ok(()), |kind| {
+                self.settings
+                    .check_complete(kind)
+                    .and_then(|()| kind.check_turn(&self.turn))
+            })
             .map_err(|reason| LevelError::about(&self.id, reason))
     }
 }
@@ -96,6 +114,7 @@ impl Object {
 pub struct Level {
     pub name: String,
     pub(crate) world: Settings,
+    pub(crate) on: Vec<Line>,
     pub(crate) objects: BTreeMap<ObjectId, Object>,
     pub(crate) extra: BTreeMap<String, Json>,
 }
@@ -110,6 +129,30 @@ impl Level {
 
     pub fn world(&self) -> &Settings {
         &self.world
+    }
+
+    pub fn on(&self) -> &[Line] {
+        &self.on
+    }
+
+    pub fn set_on(&mut self, lines: Vec<Line>) -> Result<(), LevelError> {
+        line::check(&lines).map_err(|reason| LevelError::about("the level", reason))?;
+        self.on = lines;
+        Ok(())
+    }
+
+    pub(crate) fn check_lines(&self, more: usize, less: usize) -> Result<(), LevelError> {
+        if more == 0 {
+            return Ok(());
+        }
+        let there = self.on.len() + self.objects().map(|it| it.on.len()).sum::<usize>();
+        let all = there + more - less;
+        if all > MOST_LINES_IN_LEVEL {
+            return Err(LevelError::new(format!(
+                "the level would hold {all} lines under \"on\"; it holds up to {MOST_LINES_IN_LEVEL}"
+            )));
+        }
+        Ok(())
     }
 
     pub fn set_world(&mut self, kinds: &Kinds, name: &str, value: Value) -> Result<(), LevelError> {
@@ -135,8 +178,19 @@ impl Level {
         ObjectId::fresh(kind, rng, |id| self.objects.contains_key(id))
     }
 
+    pub(crate) fn check_room(&self, kinds: &Kinds, object: &Object) -> Result<(), LevelError> {
+        let Some(kind) = kinds.get(&object.kind) else {
+            return Ok(());
+        };
+        let there = || self.objects().filter(|it| it.kind == object.kind).count();
+        kind.check_room(there)
+            .map_err(|reason| LevelError::about(&object.id, reason))
+    }
+
     pub fn insert(&mut self, kinds: &Kinds, object: Object) -> Result<(), LevelError> {
         object.check(kinds)?;
+        self.check_room(kinds, &object)?;
+        self.check_lines(object.on.len(), 0)?;
         if self.objects.contains_key(&object.id) {
             return Err(LevelError::about(&object.id, "is there twice"));
         }
@@ -158,36 +212,5 @@ impl Level {
 
     pub fn objects(&self) -> impl ExactSizeIterator<Item = &Object> {
         self.objects.values()
-    }
-
-    pub fn warnings(&self, kinds: &Kinds) -> Vec<Warning> {
-        let mut warnings = Vec::new();
-        let mut warn = |object: Option<&ObjectId>, reason: String| {
-            warnings.push(Warning {
-                object: object.map(ObjectId::to_string),
-                reason,
-            });
-        };
-        for name in self.extra.keys() {
-            warn(None, format!("the level holds an unknown {name:?}"));
-        }
-        for name in self.world.unknown(kinds.world()) {
-            warn(None, format!("the world has an unknown setting {name:?}"));
-        }
-        for object in self.objects() {
-            let id = Some(object.id());
-            for name in object.extra.keys() {
-                warn(id, format!("holds an unknown {name:?}"));
-            }
-            match kinds.get(object.kind()) {
-                None => warn(id, format!("is of the unknown kind {:?}", object.kind())),
-                Some(kind) => {
-                    for name in object.settings.unknown(kind) {
-                        warn(id, format!("has an unknown setting {name:?}"));
-                    }
-                }
-            }
-        }
-        warnings
     }
 }

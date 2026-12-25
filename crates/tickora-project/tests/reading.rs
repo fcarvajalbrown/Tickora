@@ -337,3 +337,217 @@ fn random_damage_never_panics() {
         }
     }
 }
+
+fn room(objects: &str) -> String {
+    format!(r#"{{"format": "tickora-level 0", "name": "Room", "objects": [{objects}]}}"#)
+}
+
+fn told(objects: &str) -> Vec<String> {
+    let level = read(&room(objects)).unwrap();
+    let warnings = level.warnings(&Kinds::engine());
+    warnings.iter().map(ToString::to_string).collect()
+}
+
+fn door(set: &str) -> String {
+    format!(
+        r#"{{"id": "door-a", "kind": "door", "at": [0, 0, 0], "set": {{"model": "d.glb", {set}}}}}"#
+    )
+}
+
+const KEY: &str = r#", {"id": "key-a", "kind": "key", "at": [0, 0, 0], "set": {"model": "k.glb"}}"#;
+const NOTE: &str = r#", {"id": "note-42aa", "kind": "note", "at": [0, 0, 0], "set": {"model": "n.glb", "text": ["Hello"]}}"#;
+
+#[test]
+fn a_door_says_what_is_wrong_with_its_key_and_the_level_still_opens() {
+    let good = door(r#""locked": true, "key": "key-a""#) + KEY;
+    assert_eq!(told(&good), Vec::<String>::new());
+    let gone = door(r#""locked": true, "key": "key-x7mp""#);
+    assert_eq!(
+        told(&gone),
+        [r#"door-a: its key is "key-x7mp", which is not in this level"#]
+    );
+    let wrong = door(r#""locked": true, "key": "note-42aa""#) + NOTE;
+    assert_eq!(
+        told(&wrong),
+        [r#"door-a: its key is "note-42aa", which is a note; a door takes a key"#]
+    );
+    let open = door(r#""key": "key-a""#) + KEY;
+    assert_eq!(told(&open), ["door-a: has a key but is not locked"]);
+    let unused = door(r#""locked": false"#) + KEY;
+    assert_eq!(told(&unused), ["key-a: no door uses this key"]);
+}
+
+#[test]
+fn a_creature_that_makes_no_sense_is_a_warning_and_a_ninth_is_refused() {
+    let creature = |number: usize, set: &str| {
+        format!(r#"{{"id": "creature-{number}", "kind": "creature", "at": [0, 0, 0]{set}}}"#)
+    };
+    let slow = creature(1, r#", "set": {"hunt_speed": 239.99}"#);
+    assert_eq!(
+        told(&slow),
+        ["creature-1: is slower than a walking player and will not catch anyone"]
+    );
+    let waits =
+        r#"{"id": "trigger-a", "kind": "trigger", "at": [0, 0, 0], "set": {"who": "creature"}}"#;
+    let nobody = "trigger-a: waits for a creature, but this level has none";
+    assert!(told(waits).contains(&nobody.to_string()));
+    let both = format!("{waits}, {}", creature(1, ""));
+    assert!(!told(&both).contains(&nobody.to_string()));
+    let many = |count: usize| {
+        let all: Vec<String> = (0..count).map(|number| creature(number, "")).collect();
+        read(&room(&all.join(", ")))
+    };
+    assert_eq!(many(8).unwrap().objects().len(), 8);
+    let said = many(9).unwrap_err();
+    assert!(said.contains("up to 8 of the kind \"creature\""), "{said}");
+}
+
+#[test]
+fn a_trigger_turns_around_its_upright_axis_only() {
+    let turned = |turn: &str| {
+        read(&room(&format!(
+            r#"{{"id": "trigger-a", "kind": "trigger", "at": [0, 0, 0], "turn": {turn}}}"#
+        )))
+    };
+    assert!(turned("[0, 45, 0]").is_ok());
+    for tilted in ["[10, 0, 0]", "[0, 45, 0.01]"] {
+        let said = turned(tilted).unwrap_err();
+        assert!(said.contains("stands upright"), "{said}");
+    }
+}
+
+#[test]
+fn the_text_of_a_note_has_a_longest_length() {
+    let long = NOTE
+        .trim_start_matches(", ")
+        .replace("Hello", &"a".repeat(4_001));
+    let said = read(&room(&long)).unwrap_err();
+    assert_eq!(
+        said,
+        "note-42aa: \"text\" is longer than 4000 letters, found 4001"
+    );
+}
+
+#[test]
+fn a_save_place_and_a_checkpoint_from_before_open_unchanged() {
+    let old = room(
+        r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [1100, 500, 0], "set": {"size": [400, 100, 400]}},
+        {"id": "save_place-h8tw", "kind": "save_place", "at": [1100, 300, 0]}"#,
+    );
+    let level = read(&old).unwrap();
+    assert_eq!(level.warnings(&Kinds::engine()), []);
+    let set: Vec<bool> = level
+        .objects()
+        .map(|object| object.settings().written().count() == 1)
+        .collect();
+    assert_eq!(set, [true, false]);
+    assert_eq!(read(&level.write()), Ok(level));
+}
+
+fn trigger(rest: &str) -> String {
+    format!(r#"{{"id": "trigger-m4kd", "kind": "trigger", "at": [0, 0, 0]{rest}}}"#)
+}
+
+#[test]
+fn the_lines_of_an_object_stand_beside_its_settings_and_unknown_members_are_kept() {
+    let text = r#"{
+  "format": "tickora-level 0",
+  "name": "Room",
+  "on": [
+    {
+      "when": "started",
+      "run": "wake_up"
+    }
+  ],
+  "objects": [
+    {
+      "id": "trigger-m4kd",
+      "kind": "trigger",
+      "at": [0, 0, 0],
+      "set": {
+        "message": "Hello"
+      },
+      "on": [
+        {
+          "when": "entered",
+          "run": "lights_out",
+          "once": true,
+          "after": 1.50
+        },
+        {
+          "when": "entered",
+          "run": "a_second_one"
+        }
+      ]
+    }
+  ]
+}
+"#;
+    let level = read(text).unwrap();
+    assert_eq!(level.write(), text);
+    assert_eq!(level.on()[0].run(), "wake_up");
+    let trigger = level.objects().next().unwrap();
+    let known: Vec<_> = trigger
+        .on()
+        .iter()
+        .map(|it| (it.run(), it.once()))
+        .collect();
+    assert_eq!(known, [("lights_out", true), ("a_second_one", false)]);
+    let warnings = level.warnings(&Kinds::engine());
+    let warnings: Vec<String> = warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(
+        warnings,
+        [r#"trigger-m4kd: holds an unknown "after" under "on""#]
+    );
+}
+
+#[test]
+fn lines_that_make_no_sense_are_told_and_the_level_opens() {
+    let does_nothing = "trigger-m4kd: runs no function and has no message, so it does nothing";
+    assert_eq!(told(&trigger("")), [does_nothing]);
+    let wrong = trigger(r#", "on": [{"when": "opened", "run": "f"}]"#);
+    assert_eq!(
+        told(&wrong),
+        [
+            r#"trigger-m4kd: waits for "opened", which a trigger does not have; it has entered, left, looked_at and used"#
+        ]
+    );
+    let song = r#"{"id": "sound-a", "kind": "sound", "at": [0, 0, 0], "set": {"sound": "a.ogg", "loop": true}, "on": [{"when": "finished", "run": "next_song"}]}"#;
+    assert_eq!(
+        told(song),
+        [r#"sound-a: loops, so "finished" never happens, but "next_song" waits for it"#]
+    );
+    let start = r#"{"id": "start-a", "kind": "start", "at": [0, 0, 0], "on": [{"when": "used", "run": "f"}]}"#;
+    assert_eq!(
+        told(start),
+        [r#"start-a: waits for "used", but a start has no events"#]
+    );
+}
+
+#[test]
+fn lines_that_are_not_written_as_lines_are_refused_with_the_object() {
+    for (on, reason) in [
+        ("{}", "\"on\" should be a list"),
+        ("[7]", "line 1: should be an object"),
+        (r#"[{"run": "f"}]"#, "line 1: has no \"when\""),
+        (r#"[{"when": "entered"}]"#, "line 1: has no \"run\""),
+        (
+            r#"[{"when": "entered", "run": "f"}, {"when": "left", "run": "Lights out"}]"#,
+            "line 2: \"run\" should be a name of small letters",
+        ),
+        (
+            r#"[{"when": "entered", "run": "f", "once": 1}]"#,
+            "\"once\" should be true or false",
+        ),
+        (
+            r#"[{"when": "entered", "run": "f"}, {"when": "entered", "run": "f", "once": true}]"#,
+            "runs \"f\" twice when \"entered\"",
+        ),
+    ] {
+        let said = read(&room(&trigger(&format!(r#", "on": {on}"#)))).unwrap_err();
+        assert!(said.starts_with("trigger-m4kd: "), "{said}");
+        assert!(said.contains(reason), "{said}");
+    }
+    let level = trigger("").replace("trigger-m4kd", "level");
+    assert!(read(&room(&level)).unwrap_err().contains("means the level"));
+}

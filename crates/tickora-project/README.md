@@ -52,22 +52,22 @@ Each `Step` has its name, who made it, and for every change the command and the 
 
 ## A project folder
 
-`ProjectFolder::open` reads `tickora.json` and every `levels/**/*.level.json` of a folder; `create` starts one where there is no `tickora.json` yet and writes nothing. `save` writes only the levels that differ from what was read, each through a second file that is then renamed, so a crash leaves the old one whole.
+`ProjectFolder::open` reads `tickora.json`, every `levels/**/*.level.json` of a folder and its scripts, `levels/**/*.rhai` beside the level of the same name and `scripts/**/*.rhai` for all levels; `create` starts one where there is no `tickora.json` yet and writes nothing. `save` writes only the levels and scripts that differ from what was read, each through a second file that is then renamed, so a crash leaves the old one whole.
 
 - It saves nothing when another program changed one of those files in the meantime.
-- It never deletes a file: a level that was deleted or moved makes it refuse.
+- It never deletes a file that was there when the project was opened: a level or script that was deleted or moved makes it refuse. A script that this project saved first, and that was undone since, is taken away again.
 - Links that leave the folder are not followed. `warnings` lists the ones it skipped.
 
 ## Kinds
 
-`Kinds::engine()` holds `mesh`, `point_light`, `spot_light`, `area`, `start`, `tiles`, `prefab` and the settings of the world. A game adds its own:
+`Kinds::engine()` holds the kinds of `docs/design/objects.md`, such as `mesh`, `door`, `trigger` and `point_light`, and the settings of the world. A kind that does something also lists its events, actions and readings; those of the level itself are on `Kinds::world`. A game adds its own:
 
 ```rust
 use tickora_project::{Kind, Kinds, Type, Unit, Value};
 
 let mut kinds = Kinds::engine();
-let creature = Kind::new("creature", "It hunts by sound")
+let bat = Kind::new("bat", "It hunts by sound")
     .has("hearing", Type::Real { min: 0.0, max: 10.0 }, Unit::None, Value::Real(1.0), "How well it hears")
     .unwrap();
-kinds.add(creature).unwrap();
+kinds.add(bat).unwrap();
 ```

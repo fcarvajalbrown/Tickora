@@ -492,7 +492,7 @@ mod tests {
                 "Lights//Upstairs/",
             ),
             ("point_light-bbbb", "point_light", "Alarm", "Lights"),
-            ("creature-aaaa", "creature", "Listener", ""),
+            ("ghost-aaaa", "ghost", "Listener", ""),
         ] {
             let at = [Hundredths::ZERO; 3];
             let mut object = Object::new(ObjectId::new(id).unwrap(), kind, at);
@@ -533,7 +533,7 @@ mod tests {
                 "1 Room/",
                 "2 mesh-aaaa",
                 "2 mesh-bbbb",
-                "1 creature-aaaa",
+                "1 ghost-aaaa",
                 "1 start-aaaa",
             ]
         );
@@ -548,7 +548,7 @@ mod tests {
                 "Room",
                 "1 Lights/",
                 "1 Room/",
-                "1 creature-aaaa",
+                "1 ghost-aaaa",
                 "1 start-aaaa"
             ]
         );

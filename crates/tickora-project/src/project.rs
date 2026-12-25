@@ -4,8 +4,10 @@ use tickora_core::path::AssetPath;
 
 use crate::command::{Command, Edit, Field, Refusal, no_object};
 use crate::error::LevelError;
+use crate::id::LEVEL;
 use crate::kind::Kinds;
 use crate::level::Level;
+use crate::{line, script};
 
 pub const LEVEL_FOLDER: &str = "levels/";
 pub const LEVEL_ENDING: &str = ".level.json";
@@ -36,6 +38,7 @@ pub struct Step {
 pub struct Project {
     kinds: Kinds,
     levels: BTreeMap<AssetPath, Level>,
+    scripts: BTreeMap<AssetPath, String>,
     timeline: VecDeque<Step>,
     now: usize,
     steps_kept: usize,
@@ -90,6 +93,7 @@ impl Project {
         let mut project = Project {
             kinds,
             levels: BTreeMap::new(),
+            scripts: BTreeMap::new(),
             timeline: VecDeque::new(),
             now: 0,
             steps_kept: STEPS_KEPT,
@@ -103,6 +107,31 @@ impl Project {
             })?;
         }
         Ok(project)
+    }
+
+    pub fn with_scripts(
+        mut self,
+        scripts: impl IntoIterator<Item = (AssetPath, String)>,
+    ) -> Result<Project, Refusal> {
+        for (position, (file, text)) in scripts.into_iter().enumerate() {
+            let command = Command::new(&file, Edit::Script(Some(text)));
+            self.change(command).map_err(|error| Refusal {
+                position,
+                file,
+                error,
+            })?;
+        }
+        Ok(self)
+    }
+
+    pub fn script(&self, file: &AssetPath) -> Option<&str> {
+        self.scripts.get(file).map(String::as_str)
+    }
+
+    pub fn scripts(&self) -> impl ExactSizeIterator<Item = (&AssetPath, &str)> {
+        self.scripts
+            .iter()
+            .map(|(file, text)| (file, text.as_str()))
     }
 
     pub fn kinds(&self) -> &Kinds {
@@ -177,6 +206,7 @@ impl Project {
         let mut aside = Project {
             kinds: self.kinds.clone(),
             levels: BTreeMap::from([(file.clone(), level)]),
+            scripts: BTreeMap::new(),
             timeline: VecDeque::new(),
             now: 0,
             steps_kept: 0,
@@ -244,6 +274,13 @@ impl Project {
                 self.check_free(&to, Some(&file))?;
                 Edit::MoveFile(to)
             }
+            Edit::Script(text) => {
+                script::check_name(&file).map_err(LevelError::new)?;
+                if text.is_some() && !self.scripts.contains_key(&file) {
+                    check_not_taken(&file, self.scripts.keys())?;
+                }
+                Edit::Script(text)
+            }
             Edit::World(name, value) => {
                 let world = self.need(&file)?.world();
                 let value = world
@@ -259,6 +296,8 @@ impl Project {
                 self.kinds
                     .known(object.kind())
                     .map_err(|reason| LevelError::about(id, reason))?;
+                self.need(&file)?.check_room(&self.kinds, &object)?;
+                self.need(&file)?.check_lines(object.on().len(), 0)?;
                 Edit::Create(object.settled(&self.kinds)?)
             }
             Edit::Change(id, Field::Setting(name, value)) => {
@@ -268,6 +307,31 @@ impl Project {
                     .ok_or_else(|| no_object(&id))?
                     .settle_setting(&self.kinds, &name, value)?;
                 Edit::Change(id, Field::Setting(name, value))
+            }
+            Edit::On(lines) => {
+                let level = self.need(&file)?;
+                line::check_new(Some(self.kinds.world()), LEVEL, level.on(), &lines)
+                    .map_err(|reason| LevelError::about("the level", reason))?;
+                level.check_lines(lines.len(), level.on().len())?;
+                Edit::On(lines)
+            }
+            Edit::Change(id, Field::On(lines)) => {
+                let level = self.need(&file)?;
+                let object = level.object(&id).ok_or_else(|| no_object(&id))?;
+                let kind = self.kinds.get(object.kind());
+                line::check_new(kind, object.kind(), object.on(), &lines)
+                    .map_err(|reason| LevelError::about(&id, reason))?;
+                level.check_lines(lines.len(), object.on().len())?;
+                Edit::Change(id, Field::On(lines))
+            }
+            Edit::Change(id, Field::Turn(turn)) => {
+                let level = self.need(&file)?;
+                let object = level.object(&id).ok_or_else(|| no_object(&id))?;
+                if let Some(kind) = self.kinds.get(object.kind()) {
+                    kind.check_turn(&turn)
+                        .map_err(|reason| LevelError::about(&id, reason))?;
+                }
+                Edit::Change(id, Field::Turn(turn))
             }
             other => other,
         };
@@ -280,20 +344,8 @@ impl Project {
 
     fn check_free(&self, file: &AssetPath, moving: Option<&AssetPath>) -> Result<(), LevelError> {
         check_name(file).map_err(LevelError::new)?;
-        let wanted = file.as_str().to_lowercase();
-        let taken = self
-            .levels
-            .keys()
-            .filter(|other| Some(*other) != moving)
-            .find(|other| other.as_str().to_lowercase() == wanted);
-        match taken {
-            Some(other) => Err(LevelError::new(format!(
-                "the name {:?} is taken by {:?}",
-                file.as_str(),
-                other.as_str()
-            ))),
-            None => Ok(()),
-        }
+        let others = self.levels.keys();
+        check_not_taken(file, others.filter(|other| Some(*other) != moving))
     }
 
     fn swap(&mut self, command: Command) -> Result<Command, LevelError> {
@@ -312,6 +364,10 @@ impl Project {
                     edit: Edit::MoveFile(file),
                 });
             }
+            Edit::Script(text) => Edit::Script(match text {
+                Some(text) => self.scripts.insert(file.clone(), text),
+                None => self.scripts.remove(&file),
+            }),
             inside => self
                 .levels
                 .get_mut(&file)
@@ -319,6 +375,21 @@ impl Project {
                 .swap(inside)?,
         };
         Ok(Command { file, edit: back })
+    }
+}
+
+fn check_not_taken<'a>(
+    file: &AssetPath,
+    mut others: impl Iterator<Item = &'a AssetPath>,
+) -> Result<(), LevelError> {
+    let wanted = file.as_str().to_lowercase();
+    match others.find(|other| other.as_str().to_lowercase() == wanted) {
+        Some(other) => Err(LevelError::new(format!(
+            "the name {:?} is taken by {:?}",
+            file.as_str(),
+            other.as_str()
+        ))),
+        None => Ok(()),
     }
 }
 

@@ -6,7 +6,7 @@ use tickora_level::{Added, ProjectAssets, Source};
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
-    Step,
+    SCRIPT_ENDING, Step, level_of,
 };
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -112,7 +112,13 @@ impl OpenProject {
 
     fn show_what_changed(&mut self, files: Vec<AssetPath>) {
         let there = |file: &AssetPath| self.project.level(file).is_some();
-        if files.contains(&self.file) && there(&self.file) {
+        let of_scripts: Vec<AssetPath> = files.iter().filter_map(level_of).collect();
+        let only_scripts = files
+            .iter()
+            .all(|file| file.as_str().ends_with(SCRIPT_ENDING));
+        let files = [files, of_scripts].concat();
+        let stays = files.contains(&self.file) || (only_scripts && !files.iter().any(there));
+        if stays && there(&self.file) {
             return;
         }
         let next = files.into_iter().find(there);

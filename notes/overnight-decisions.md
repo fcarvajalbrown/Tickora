@@ -1051,3 +1051,17 @@ He asked for a round glow and a beam, switched by the player. In Amnesia: The Bu
 | What the Stooper feels | the glow gives him away 15 m off from any side, the beam only when it falls on the Stooper; both the same | the first | `Mine::hunt` in `sim.rs` |
 | What the Hide shrinks from | whichever light really falls on it within 6 m; only the beam | the first | `shines_on` in `hide.rs` |
 | Winding time and charge | the same for both; the glow burns faster | the same | nothing to undo |
+
+## Objects that do something, steps 2 to 5 (open, for Felipe)
+
+Plan in `docs/design/objects.md`. The first two are questions 1 and 5 of its last section.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| When an exit can lead to another level | later, with the work on several levels; in this work | a door to another map is its own kind of object and names the map and the place of arrival | later: an exit wins the game. A setting can be added then without changing a level | a setting on `exit` in `crates/tickora-project/src/engine_kinds.rs` |
+| Whether the world stops while a note is read, when the project does not say | it stops; it goes on | it switches to the journal and pauses the voices | it stops. `"reading"` in `tickora.json` takes `stops` or `goes_on` | `#[default]` of `WhileReading` in `crates/tickora-project/src/folder.rs` |
+| What the creature does with a door when its maker sets nothing | opens it unless it is locked; stops at every shut door. This is question 2, needed only before step 15, but the setting has to have a default | an enemy goes over to breaking a door in its way, locked or not, if it can break | `opens` | the default of `creature` in `door()`, same file |
+| What saving does with a script file that this project wrote and that was undone since | take it away again; leave it and refuse to save, as with levels | does not apply | taken away, when nobody else changed it, so undo leaves the folder as it was. A script from before is never deleted | `NoScript` in `crates/tickora-project/src/folder.rs` |
+| Whether Save As in the editor copies the script of a level | with it, in the same step; the level alone, whose lines then name functions it does not have | maps and scripts are copied by hand | with it | `name_level` in `crates/tickora-editor/src/orders.rs` |
+| Which objects have a `prompt` setting | exit and trigger only, as in the tables of the design; all that can be used, as one sentence of it said | fixed words from its language files | exit and trigger; the sentence was mended. A setting can be added later | `engine_kinds.rs` |
+| Whether the Add menu of the editor offers the new kinds before they work in a game | not until they play; at once, though they do nothing | does not apply | not until they play. The same for the new settings of lights, save places and checkpoints, unless a level already sets one. An agent can place and set all of them, and a level that has them opens | `NOT_PLAYED_YET` and `SETTINGS_NOT_PLAYED_YET` in `crates/tickora-editor/src/fields.rs` |

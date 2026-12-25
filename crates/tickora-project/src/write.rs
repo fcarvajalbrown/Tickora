@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use crate::json::Json;
 use crate::kind::vector_json;
 use crate::level::{Level, Object};
+use crate::line::list_json;
 use crate::number::Hundredths;
 
 pub const FORMAT: &str = "tickora-level";
@@ -46,6 +47,9 @@ impl Object {
         if !self.settings.is_empty() {
             members.add("set", self.settings.to_json());
         }
+        if !self.on.is_empty() {
+            members.add("on", list_json(&self.on));
+        }
         members.finish(&self.extra)
     }
 }
@@ -57,6 +61,9 @@ impl Level {
         members.add("name", Json::Text(self.name.clone()));
         if !self.world.is_empty() {
             members.add("world", self.world.to_json());
+        }
+        if !self.on.is_empty() {
+            members.add("on", list_json(&self.on));
         }
         let objects = self.objects().map(Object::to_json).collect();
         members.add("objects", Json::List(objects));

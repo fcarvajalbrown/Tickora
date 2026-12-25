@@ -134,7 +134,12 @@ fn the_sample_is_written_the_way_the_editor_writes_it() {
     ];
     assert_eq!(warnings, undrawn);
     let kinds: BTreeSet<&str> = level.objects().map(|object| object.kind()).collect();
-    assert_eq!(kinds.len(), KINDS.iter().count(), "{kinds:?}");
+    let missing = KINDS.iter().map(|kind| kind.name());
+    let missing: Vec<&str> = missing.filter(|kind| !kinds.contains(kind)).collect();
+    let not_shown_yet = [
+        "creature", "door", "exit", "key", "lamp_oil", "note", "sound", "trigger",
+    ];
+    assert_eq!(missing, not_shown_yet);
 }
 
 #[test]

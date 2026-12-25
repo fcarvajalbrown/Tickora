@@ -5,6 +5,7 @@ use crate::id::ObjectId;
 use crate::json::{Fault, Json};
 use crate::kind::{Kinds, vector};
 use crate::level::{Level, Object};
+use crate::line::Line;
 use crate::settings::Settings;
 use crate::write::{FORMAT, VERSION};
 
@@ -37,6 +38,21 @@ impl<'a> Members<'a> {
             None => Ok(""),
             Some(json) => as_text(name, json),
         }
+    }
+
+    pub(crate) fn flag(&mut self, name: &str) -> Result<bool, String> {
+        match self.0.remove(name) {
+            None => Ok(false),
+            Some(Json::Flag(flag)) => Ok(*flag),
+            Some(json) => Err(format!(
+                "{name:?} should be true or false, found {}",
+                json.what()
+            )),
+        }
+    }
+
+    fn lines(&mut self) -> Result<Vec<Line>, String> {
+        self.0.remove("on").map_or(Ok(Vec::new()), Line::read_list)
     }
 
     pub(crate) fn rest(self) -> BTreeMap<String, Json> {
@@ -141,6 +157,7 @@ fn read_object(kinds: &Kinds, id: ObjectId, json: &Json) -> Result<Object, Strin
     let none = Json::Object(Vec::new());
     let set = members.0.remove("set").unwrap_or(&none);
     object.settings = Settings::read(kinds.get(kind), set)?;
+    object.on = members.lines()?;
     object.extra = members.rest();
     Ok(object)
 }
@@ -173,6 +190,8 @@ impl Level {
         };
 
         let mut level = Level::new(members.text("name").map_err(LevelError::new)?);
+        let on = members.lines();
+        level.on = on.map_err(|reason| LevelError::about("the level", reason))?;
         for (position, item) in items.iter().enumerate() {
             let id = read_id(item)
                 .map_err(|reason| LevelError::about(describe(position, item), reason))?;

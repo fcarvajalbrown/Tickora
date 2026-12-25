@@ -6,12 +6,18 @@ const RANDOM_CHARACTERS: &[u8] = b"23456789abcdefghjkmnpqrstuvwxyz";
 const RANDOM_LENGTH: usize = 4;
 const TRIES_BEFORE_LONGER: usize = 16;
 const LONGEST: usize = 80;
+pub const LEVEL: &str = "level";
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ObjectId(String);
 
 impl ObjectId {
     pub fn new(text: &str) -> Result<ObjectId, String> {
+        if text == LEVEL {
+            return Err(format!(
+                "{text:?} is not an id for an object: it means the level"
+            ));
+        }
         let known = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "_-".contains(c);
         let starts_well = text.starts_with(|c: char| c.is_ascii_lowercase());
         if starts_well && text.len() <= LONGEST && text.chars().all(known) {
@@ -84,6 +90,7 @@ mod tests {
             "-lamp",
             "9lamp",
             "lámpara",
+            LEVEL,
             &long,
         ] {
             assert!(ObjectId::new(bad).is_err(), "{bad:?}");
