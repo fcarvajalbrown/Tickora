@@ -7,7 +7,7 @@ use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::home;
-use starter_game::look::flat;
+use starter_game::look::{flat, place};
 use tickora_app::session::{self, Summary};
 use tickora_app::{Game, KeyCode, KeyInput, Options, Place, Running};
 use tickora_core::input::InputLog;
@@ -21,7 +21,7 @@ use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
-use tickora_project::{Author, Edit, Kinds, Level};
+use tickora_project::{Author, Edit, Kinds, Level, ObjectId};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
 
@@ -273,8 +273,35 @@ fn drop_a_floor(editor: &mut Screenless, at: [f64; 3]) {
     editor.frame(Vec::new());
 }
 
+fn farthest_east_on_a_floor(editor: &mut Screenless) -> f64 {
+    editor.app_mut().play_from(SEED).unwrap();
+    let folder = editor.app().play().unwrap().folder().to_path_buf();
+    let begins = Place {
+        project: Some(&folder),
+        start: Some("empty_room"),
+    };
+    let mut runner = Runner::new(Cellar::at(1, begins).unwrap(), 1);
+    let mut log = InputLog::new();
+    let forward = Command::Move {
+        forward: 1,
+        right: 0,
+    };
+    log.push(0, forward);
+    let mut farthest: f64 = 0.0;
+    for _ in 0..600 {
+        runner.run(&log, 1);
+        let [x, _, height] = place(runner.sim().player());
+        if height > -5.0 {
+            farthest = farthest.max(x);
+        }
+    }
+    editor.frame(vec![key(Key::Escape, true, Modifiers::SHIFT)]);
+    std::fs::remove_dir_all(folder).unwrap();
+    farthest
+}
+
 #[test]
-fn a_floor_dragged_beside_the_room_is_walked_on() {
+fn a_floor_dragged_beside_the_room_is_walked_on_once_the_wall_is_gone() {
     let mut editor = editor("empty_room");
     editor.resize((2560, 1440));
     let above = Rotator::new(-90.0, 0.0, 0.0);
@@ -302,35 +329,27 @@ fn a_floor_dragged_beside_the_room_is_walked_on() {
     assert_eq!(new, beside.map(|middle| [900.0, middle, 0.0]));
     assert_eq!(editor.app().view().warnings(), []);
 
-    editor.app_mut().play_from(SEED).unwrap();
-    let folder = editor.app().play().unwrap().folder().to_path_buf();
-    let place = Place {
-        project: Some(&folder),
-        start: Some("empty_room"),
-    };
-    let mut runner = Runner::new(Cellar::at(1, place).unwrap(), 1);
-    let mut log = InputLog::new();
-    log.push(
-        0,
-        Command::Move {
-            forward: 1,
-            right: 0,
-        },
+    let at_the_wall = farthest_east_on_a_floor(&mut editor);
+    assert!((760.0..800.0).contains(&at_the_wall), "{at_the_wall}");
+
+    let project = editor.app_mut().project_mut().unwrap();
+    let file = project.file().clone();
+    let walls = ["mesh-smc7", "mesh-pnku"].map(|id| {
+        let edit = Edit::Delete(ObjectId::new(id).unwrap());
+        tickora_project::Command::new(&file, edit)
+    });
+    project
+        .run(Author::Person, "Delete two walls", walls.to_vec())
+        .unwrap();
+    editor.frame(Vec::new());
+    let past_the_wall = farthest_east_on_a_floor(&mut editor);
+    assert!(
+        (1_000.0..1_100.0).contains(&past_the_wall),
+        "{past_the_wall}"
     );
-    runner.run(&log, 600);
-    let [x, _] = flat(runner.sim().player());
-    assert_eq!(x.floor(), 970.0);
-    editor.frame(vec![key(Key::Escape, true, Modifiers::SHIFT)]);
-    std::fs::remove_dir_all(folder).unwrap();
 
     drop_a_floor(&mut editor, [1130.0, y, 0.0]);
-    let warnings = editor.app().view().warnings();
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(
-        warnings[0]
-            .reason
-            .contains("is not walked on where it is seen")
-    );
+    assert_eq!(editor.app().view().warnings(), []);
 }
 
 #[test]

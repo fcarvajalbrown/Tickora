@@ -134,7 +134,7 @@ Open:
 
 - Controllers, changing keys and prompts by device: built later, in item 8.
 - No shipped game uses `button` or `wheel` yet, so no recording of the starter or the mine holds them.
-- The editor's Play sends only `click` (`crates/tickora-editor/src/game.rs` on `overnight/editor` and `overnight/editor-view`). To hear every button there it must call `Running::button` in place of `click`, and `Running::wheel`.
+- Closed in item 9: the editor's Play hears every button and the wheel.
 - Linux: not run. No real mouse was tried, since no window was opened.
 
 Checked on Windows: the whole workspace in release, 1,923 passed, none failed, one ignored; the starter's 45 tests in a copy; clippy and fmt clean. No hash and no golden changed.
