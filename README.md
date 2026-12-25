@@ -20,7 +20,7 @@ A visual editor comes with it. Open a project, place objects in the 3D view, cha
 
 | | |
 | --- | --- |
-| ![The mouth of the mine, with a painted sign of two miners pushing coal carts](assets/brand/press/screens/mine-mouth.jpg) | ![A creature made of coal and broken timber, close up, with its mouth open](assets/brand/press/screens/creature.jpg) |
+| ![The mouth of the mine, with a painted sign of two miners pushing coal carts](assets/brand/press/screens/mine-mouth.jpg) | ![A lit lantern held up to a generator with a fuel gauge, at the end of a tunnel](assets/brand/press/screens/generator.jpg) |
 | ![The lamp room, a timber cabin with a lit stove](assets/brand/press/screens/lamp-room.jpg) | ![The game's engine settings over a wireframe view of the tunnel](assets/brand/press/screens/engine-wireframe.jpg) |
 
 These are frames from the coal mine demo, rendered by the engine without opening a window.
