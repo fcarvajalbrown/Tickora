@@ -1144,7 +1144,9 @@ mod tests {
                 start: Some(name.clone()),
                 ..Options::default()
             };
-            let play = <Play as Game>::new(1, &options);
+            let mut play = <Play as Game>::new(1, &options);
+            assert_ne!(play.view(), View::Title);
+            play.focus(true);
             assert_eq!(play.view(), View::Playing);
             assert_eq!(play.stage().start(), Some(name.as_str()));
             assert_eq!(play.game().mine().dream().is_some(), name == "dream");
