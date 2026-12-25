@@ -43,3 +43,4 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 - One build folder for each worktree: merge uses `target/merge`, base uses `target/verify`. A shared one compiles against another worktree's crates.
 - Goldens on Windows are recorded on the graphics card.
 - Tests that press Ctrl+C run through `tools/build/with_ctrl_c.py`.
+- Format with `cargo fmt --check`, as GitHub does, not `--all`: that one also takes the terminal library in `third_party` and stops.
