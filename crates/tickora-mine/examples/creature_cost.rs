@@ -1,14 +1,16 @@
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
-use tickora_mine::{Mine, Start, creature, look};
+use tickora_mine::{Mine, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "creature_cost [FRAMES [WIDTH HEIGHT]]\n\
+const USAGE: &str = "creature_cost [hide] [FRAMES [WIDTH HEIGHT]]\n\
 Draws one gallery headless, in turn without the hunter, with it held still and with it walking in a new pose every frame, \
-at two distances, and prints the median and 99th percentile frame time of each and of posing alone.";
+at two distances, and prints the median and 99th percentile frame time of each and of posing alone. With hide it measures the hide instead: hanging held still, and flapping.";
 const EYE: (f64, f64) = (13.0, 7.0);
 const AWAY_CM: [f64; 2] = [250.0, 800.0];
+const HIDE_AWAY_CM: [f64; 2] = [66.0, 250.0];
+const HIDE_FLAP_FRAMES: f64 = 15.0;
 const WARMING_FRAMES: usize = 60;
 const STEP_CM: f64 = 5.0;
 
@@ -18,8 +20,9 @@ fn sorted(times: &mut [f64]) -> (f64, f64) {
 }
 
 fn main() -> Result<(), String> {
+    let of_the_hide = std::env::args().nth(1).as_deref() == Some("hide");
     let numbers: Vec<u32> = std::env::args()
-        .skip(1)
+        .skip(if of_the_hide { 2 } else { 1 })
         .map(|arg| arg.parse().map_err(|_| USAGE.to_string()))
         .collect::<Result<_, _>>()?;
     let frames = numbers.first().copied().unwrap_or(600).max(1) as usize;
@@ -43,7 +46,9 @@ fn main() -> Result<(), String> {
     let info = renderer.info();
     println!("{} ({}), {}x{}", info.name, info.backend, size.0, size.1);
     let ahead = eye.yaw.to_radians();
-    for away in AWAY_CM {
+    let hanging = Mine::starting(1, Start::Underground).with_the_hide_at(Tile::new(9, 7));
+    let small = creature::hide::Body::of(&hanging, 0, eye.location).ok_or("the hide hangs")?;
+    for away in if of_the_hide { HIDE_AWAY_CM } else { AWAY_CM } {
         let mut body = creature::Body::of(&mine, 0, eye.location);
         body.at = [
             eye.location[0] + ahead.cos() * away,
@@ -51,13 +56,25 @@ fn main() -> Result<(), String> {
         ];
         body.heading = eye.yaw + 180.0;
         let mut held = empty.clone();
-        creature::appear(&mut held, &body);
+        let show = |scene: &mut Scene3, body: &creature::Body, frame: Option<usize>| {
+            if of_the_hide {
+                let mut small = match frame {
+                    Some(frame) => small.posed_as("fly", frame as f64 / HIDE_FLAP_FRAMES),
+                    None => small,
+                };
+                small.at = [body.at[0], body.at[1], eye.location[2]];
+                creature::hide::appear(scene, &small);
+            } else {
+                creature::appear(scene, body);
+            }
+        };
+        show(&mut held, &body, None);
         let mut times = [const { Vec::new() }; 4];
         for frame in 0..WARMING_FRAMES + frames {
             let mut walking = empty.clone();
             body.stride(frame as f64 * STEP_CM);
             let start = Instant::now();
-            creature::appear(&mut walking, &body);
+            show(&mut walking, &body, Some(frame));
             let posing = start.elapsed();
             let mut draw = |scene: &Scene3| -> Result<f64, String> {
                 let start = Instant::now();
@@ -80,7 +97,7 @@ fn main() -> Result<(), String> {
             }
         }
         println!("{away} cm away, {frames} frames of each");
-        for (name, times) in ["without it", "held still", "walking", "posing alone"]
+        for (name, times) in ["without it", "held still", "moving", "posing alone"]
             .iter()
             .zip(&mut times)
         {

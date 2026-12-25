@@ -37,6 +37,9 @@ pub const BREATH: &str = "breath";
 pub const MONSTER_GROWL: &str = "monster_growl";
 pub const MONSTER_EXHALE: &str = "monster_exhale";
 pub const MONSTER_LISTEN: &str = "monster_listen";
+pub const HIDE_TAP: &str = "hide_tap";
+pub const HIDE_FLAP: &str = "hide_flap";
+pub const HIDE_SCREAM: &str = "hide_scream";
 pub const SPUTTER: &str = "generator_sputter";
 pub const DRY_CLICK: &str = "dry_click";
 pub const WINCH_LOOP: &str = "winch_loop";
@@ -69,7 +72,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 36] = [
+pub const ONE_SHOTS: [&str; 39] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -106,6 +109,9 @@ pub const ONE_SHOTS: [&str; 36] = [
     PROP_SET,
     PROP_KNOCK,
     PROP_DROP,
+    HIDE_TAP,
+    HIDE_FLAP,
+    HIDE_SCREAM,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -239,6 +245,15 @@ const PROP_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
 const PROP_DROP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/prop_drop.wav"
 )];
+const HIDE_TAP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/hide_tap.wav"
+)];
+const HIDE_FLAP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/hide_flap.wav"
+)];
+const HIDE_SCREAM_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/hide_scream.wav"
+)];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
@@ -283,6 +298,9 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         MONSTER_GROWL => MONSTER_GROWL_WAVS,
         MONSTER_EXHALE => MONSTER_EXHALE_WAVS,
         MONSTER_LISTEN => MONSTER_LISTEN_WAVS,
+        HIDE_TAP => HIDE_TAP_WAVS,
+        HIDE_FLAP => HIDE_FLAP_WAVS,
+        HIDE_SCREAM => HIDE_SCREAM_WAVS,
         SPUTTER => SPUTTER_WAVS,
         DRY_CLICK => DRY_CLICK_WAVS,
         _ => &[],
@@ -319,6 +337,9 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_ALERT => (300, 4_000),
         MONSTER_HUNT_LOOP => (150, 1_800),
         MONSTER_GROWL => (300, 3_000),
+        HIDE_TAP => (100, 1_100),
+        HIDE_FLAP => (150, 1_500),
+        HIDE_SCREAM => (300, 6_000),
         MONSTER_EXHALE => (200, 1_800),
         MONSTER_LISTEN => (200, 1_800),
         SPUTTER => (300, 3_000),
@@ -365,6 +386,10 @@ fn variation(name: &str) -> Variation {
         MONSTER_STEP => Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(90), percent(108)),
+        },
+        HIDE_TAP | HIDE_FLAP => Variation {
+            gain: (percent(80), percent(100)),
+            pitch: (percent(90), percent(110)),
         },
         CAN_PICKUP | PROP_TAKE | LAMP_CLICK => Variation {
             gain: (percent(90), percent(100)),

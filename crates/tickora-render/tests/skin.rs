@@ -1,7 +1,7 @@
 use tickora_render::{Layer, Mesh, SkinnedMesh};
 
 const STOOPER: &[u8] = include_bytes!("../../../assets/gen/creatures/stooper.glb");
-const STILL: &[u8] = include_bytes!("../../../assets/gen/creatures/hide_stand.glb");
+const STILL: &[u8] = include_bytes!("../../../assets/gen/creatures/mare_stand.glb");
 
 fn stooper() -> SkinnedMesh {
     SkinnedMesh::from_glb("stooper", STOOPER).unwrap()

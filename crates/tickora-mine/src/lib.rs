@@ -4,6 +4,7 @@ pub mod creature;
 pub mod gobo;
 pub mod grid;
 pub mod hands;
+pub mod hide;
 pub mod look;
 pub mod monster;
 pub mod movement;
@@ -16,7 +17,7 @@ pub mod sounds;
 
 pub use command::Command;
 pub use component::{
-    Act, Belt, Director, FuelCan, Generator, Lamp, Mode, Monster, Outcome, Player,
+    Act, Belt, Director, FuelCan, Generator, Hide, Lamp, Mode, Monster, Outcome, Player,
 };
 pub use grid::{Grid, Start, TILE_CM, Tile, Tools};
 pub use look::Eye;
@@ -29,7 +30,7 @@ pub use sim::{
 pub use sim::{
     BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, GENERATOR_HUM_LOUDNESS,
     GENERATOR_START_LOUDNESS, KNOCK_WARNING_TICKS, LAMP_LOUDNESS, PICKUP_LOUDNESS, POUR_LOUDNESS,
-    PROP_LOUDNESS, ROOF_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS,
+    PROP_LOUDNESS, ROOF_LOUDNESS, RUN_LOUDNESS, SCREAM_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS,
 };
 pub use sim::{
     ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, LAST_WARNING_TICKS, SETTLE_TICKS,

@@ -171,6 +171,12 @@ impl Mine {
         }
     }
 
+    pub(super) fn quiet_cue(&mut self, sound: &str, at: Location) {
+        if self.scape.on {
+            self.cue(sound, at, Fx::ONE);
+        }
+    }
+
     pub(super) fn monster_voice(&mut self, from: Mode, to: Mode) {
         if !self.scape.on {
             return;

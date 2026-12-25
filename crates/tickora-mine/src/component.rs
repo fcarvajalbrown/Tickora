@@ -6,6 +6,7 @@ pub use tickora_play::{Act, Brace, Collapse, Crank, Director, Hoist, Mode, Timel
 use tickora_play::{Hunter, Load};
 
 use crate::grid::Tile;
+use crate::hide::Stage;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Outcome {
@@ -78,6 +79,17 @@ pub struct Monster {
     pub sees_player: bool,
     pub drawn: bool,
     pub hunter: Hunter,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Hide {
+    pub stage: Stage,
+    pub timer: u32,
+    pub comings: u32,
+    pub lit: u32,
+    pub tile: Tile,
+    pub next: Tile,
+    pub places: Vec<Tile>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -222,6 +234,32 @@ impl Component for Monster {
             ("drawn", FieldValue::Bool(self.drawn)),
             ("act", FieldValue::Text(self.hunter.act.name().to_string())),
             ("notice", FieldValue::Int(i64::from(self.hunter.notice))),
+        ]
+    }
+}
+
+impl Component for Hide {
+    const NAME: &'static str = "hide";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_len_prefixed(self.stage.name().as_bytes());
+        for count in [self.timer, self.comings, self.lit, self.places.len() as u32] {
+            hasher.write_u32(count);
+        }
+        for tile in [self.tile, self.next].iter().chain(&self.places) {
+            hasher.write_i32(tile.row);
+            hasher.write_i32(tile.column);
+        }
+    }
+
+    fn fields(&self) -> Fields {
+        vec![
+            ("stage", FieldValue::Text(self.stage.name().to_string())),
+            ("timer", FieldValue::Int(i64::from(self.timer))),
+            ("comings", FieldValue::Int(i64::from(self.comings))),
+            ("lit", FieldValue::Int(i64::from(self.lit))),
+            ("row", FieldValue::Int(i64::from(self.tile.row))),
+            ("column", FieldValue::Int(i64::from(self.tile.column))),
         ]
     }
 }

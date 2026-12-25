@@ -439,6 +439,27 @@
     "id": "monster_listen"
    },
    "trim_db": -4
+  },
+  "hide_tap": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "hide_tap"
+   },
+   "trim_db": -13
+  },
+  "hide_flap": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "hide_flap"
+   },
+   "trim_db": -8
+  },
+  "hide_scream": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "hide_scream"
+   },
+   "trim_db": 2
   }
  }
 }
