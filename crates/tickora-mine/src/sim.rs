@@ -9,7 +9,9 @@ use tickora_core::input::InputEvent;
 use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
-use tickora_play::{Charge, Collapse, Crank, Door, Hoist, Stalker, Stride, Timeline};
+use tickora_play::{
+    Brace, Charge, Collapse, Crank, Door, Hoist, Stalker, Stance, Stride, Timeline,
+};
 
 use crate::command::Command;
 use crate::component::{Belt, FuelCan, Generator, Lamp, Monster, Outcome, Player, Prop};
@@ -105,6 +107,7 @@ impl Mine {
         world.register::<FuelCan>();
         world.register::<Hoist>();
         world.register::<Crank>();
+        world.register::<Brace>();
         world.register::<Door>();
         world.register::<Collapse>();
         world.register::<Timeline>();
@@ -136,6 +139,7 @@ impl Mine {
         );
         put(&mut world, player, Listener::default());
         put(&mut world, player, Belt::default());
+        put(&mut world, player, Brace::default());
         let monster = place(&mut world, grid.centre(at(MONSTER)));
         put(&mut world, monster, Monster::from(Stalker::at(at(MONSTER))));
         put(
@@ -445,7 +449,8 @@ impl Mine {
         let generator = self.location(self.generator);
         let here = self.location(self.player);
         let action = self.action();
-        if action.is_some_and(|action| action.offer().usable) {
+        let reaches = |action: Action| action.offer().usable && action != Action::Crank;
+        if action.is_some_and(reaches) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
         }
         match action {
@@ -583,14 +588,10 @@ impl Mine {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
-        let cranking = self.crank().turning;
+        let coming = self.brace().is_coming();
         let player: &mut Player = self.edit(self.player);
-        player.reach = match player.reach {
-            0 if cranking => REACH_TICKS,
-            reach if cranking => (reach - 1).max(REACH_TICKS / 2),
-            reach => reach.saturating_sub(1),
-        };
-        let moving = !player.standing();
+        player.reach = player.reach.saturating_sub(1);
+        let moving = coming || !player.standing();
         let sprinting = player.sprinting();
         let ramp = |value: u32, up: bool| {
             if up {
@@ -632,11 +633,20 @@ impl Mine {
         }
     }
 
+    fn stance(&self) -> Stance {
+        movement::stance(self.get(self.player), self.location(self.player))
+    }
+
     fn walk(&mut self) {
         self.drop_the_prop_to_run();
         let from = self.location(self.player);
         let mut player: Player = *self.get(self.player);
-        let Stride { to, footfall } = movement::walk(&mut player, &self.grid, from);
+        let stride = movement::walk(&mut player, &self.grid, from);
+        self.arrive(player, stride);
+    }
+
+    fn arrive(&mut self, mut player: Player, stride: Stride) {
+        let Stride { to, footfall } = stride;
         let to = grounded(&self.grid, to);
         let tile = self.grid.tile_at(to.x, to.y);
         player.descended |= !self.grid.on_surface(tile) || self.grid.way_down() == Some(tile);
@@ -688,11 +698,14 @@ impl Sim for Mine {
     fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
+        let before = self.stance();
         for event in inputs {
             self.apply(event.input);
         }
         if self.outcome() == Outcome::Playing {
-            self.walk();
+            if !self.take_up_the_crank(before) {
+                self.walk();
+            }
             self.work_roofs();
         } else {
             self.settle_roofs();

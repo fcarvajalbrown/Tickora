@@ -1,11 +1,15 @@
 use std::collections::BTreeSet;
 
 use tickora_core::ecs::Entity;
+use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_play::{Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, interact, light};
+use tickora_play::{
+    Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, Stance, interact, light,
+};
 
 use crate::component::{Belt, Collapse, Generator, Hoist};
 use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
+use crate::movement;
 use tickora_play::collapse::Stage;
 
 pub const START_FUEL: u32 = 1_200;
@@ -30,6 +34,9 @@ pub const CRANK_TUNING: CrankTuning = CrankTuning {
     clank_ticks: 48,
     pull_ticks: 3,
 };
+pub const CRANK_STAND_CM: [i32; 2] = [212, -100];
+pub const CRANK_GAZE_ASIDE: i32 = 800;
+pub const CRANK_GAZE_DOWN: i32 = -4_600;
 pub const ROOF_REACH_CM: i32 = 170;
 pub const LAMP_CHARGE_TICKS: u32 = 2_400;
 pub const LAMP_DIM_TICKS: u32 = 600;
@@ -155,6 +162,32 @@ pub fn action(
 
 pub fn by_lift(grid: &Grid, at: Location) -> bool {
     machine(grid, LIFT, Near::Lift, LIFT_REACH_CM).is_some_and(|lift| lift.in_reach(at))
+}
+
+pub fn crank_station(grid: &Grid) -> Option<Stance> {
+    let lift = *grid.marked(LIFT).first()?;
+    let opening = lift
+        .neighbours()
+        .into_iter()
+        .find(|next| !grid.blocks_walking(*next))?;
+    let (from, to) = (grid.centre(lift), grid.centre(opening));
+    let out = [to.x - from.x, to.y - from.y].map(|way| way.raw().signum() as i32);
+    let facing = match out {
+        [1, _] => 18_000,
+        [-1, _] => 0,
+        [_, 1] => 27_000,
+        _ => 9_000,
+    };
+    let [ahead, aside] = CRANK_STAND_CM;
+    let mut at = from;
+    at.x += Fx::from_int(out[0] * ahead - out[1] * aside);
+    at.y += Fx::from_int(out[1] * ahead + out[0] * aside);
+    at.z = grid.floor_height(at.x, at.y);
+    movement::free(grid, at.x, at.y).then_some(Stance {
+        at,
+        yaw: facing + CRANK_GAZE_ASIDE,
+        pitch: CRANK_GAZE_DOWN,
+    })
 }
 
 #[derive(Clone, Copy)]

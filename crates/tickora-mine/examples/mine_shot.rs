@@ -18,7 +18,7 @@ Without a view it renders the standard set. \
 --events renders the weak roofs, the falls, the closed way in and the lift with its cage away, coming and landed. \
 --crush renders what the player sees after a weak roof falls on them. \
 --catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
---hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
+--hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick the poses that begin with them.";
 
 struct View {
     name: String,
@@ -339,7 +339,7 @@ fn turning() -> Result<Vec<(String, Scene3)>, String> {
 }
 
 struct Pose {
-    name: &'static str,
+    name: String,
     start: (i32, i32),
     yaw: i32,
     pitch: i32,
@@ -348,14 +348,16 @@ struct Pose {
     belt: Belt,
 }
 
+const CRANK_SHOT_TICKS: [u32; 12] = [6, 14, 24, 40, 64, 76, 88, 100, 112, 124, 136, 148];
+
 fn poses() -> Vec<Pose> {
     let walk = Command::Move {
         forward: 1,
         right: 0,
     };
     let lit = |ticks: u32| vec![(ticks, vec![Command::Lamp])];
-    let pose = |name, start, yaw, pitch, power, steps| Pose {
-        name,
+    let pose = |name: &str, start, yaw, pitch, power, steps| Pose {
+        name: name.to_string(),
         start,
         yaw,
         pitch,
@@ -421,23 +423,34 @@ fn poses() -> Vec<Pose> {
             vec![(20, vec![Command::Lamp]), (15, vec![Command::Use])],
         ),
     ];
-    let by_lift = (2, 23);
-    for (name, ticks) in [
-        ("hands_crank0", 24),
-        ("hands_crank1", 48),
-        ("hands_crank2", 72),
-        ("hands_crank3", 96),
-        ("hands_crank_start", 6),
+    for (place, yaw, pitch, aside) in [
+        ("middle", 3_800, -2_200, 0),
+        ("left", -6_000, 500, -1),
+        ("right", 15_000, -400, 1),
     ] {
-        let turn = vec![Command::Lamp, Command::Use, Command::Hold(true)];
-        all.push(pose(
-            name,
-            by_lift,
-            3_800,
-            -2_200,
-            false,
-            vec![(1_200, vec![]), (ticks, turn)],
-        ));
+        for ticks in CRANK_SHOT_TICKS {
+            let stop = Command::Move {
+                forward: 0,
+                right: 0,
+            };
+            let go = |forward, right| vec![Command::Move { forward, right }];
+            let face = Command::Look { yaw, pitch };
+            let turn = vec![Command::Lamp, Command::Use, Command::Hold(true)];
+            let far = 12 * u32::from(aside != 0);
+            all.push(pose(
+                &format!("hands_crank_{place}_{ticks:03}"),
+                (2, 23),
+                0,
+                0,
+                false,
+                vec![
+                    (far, go(-1, 0)),
+                    (25, go(0, aside)),
+                    (1_200, vec![stop, face]),
+                    (ticks, turn),
+                ],
+            ));
+        }
     }
     let mut laden = Belt::default();
     laden.prop.take(1, 1);
@@ -688,8 +701,10 @@ fn main() -> Result<(), String> {
         let wanted = &args[1..];
         let scenes = poses()
             .iter()
-            .filter(|pose| wanted.is_empty() || wanted.iter().any(|name| name == pose.name))
-            .map(|pose| Ok((pose.name.to_string(), posed(pose)?)))
+            .filter(|pose| {
+                wanted.is_empty() || wanted.iter().any(|name| pose.name.starts_with(name))
+            })
+            .map(|pose| Ok((pose.name.clone(), posed(pose)?)))
             .collect::<Result<Vec<_>, String>>()?;
         ((1_280, 720), scenes)
     } else {

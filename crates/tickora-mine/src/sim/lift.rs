@@ -2,10 +2,12 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 
 use super::Mine;
-use crate::component::{Crank, Hoist, Outcome, Player, Timeline};
+use crate::component::{Brace, Crank, Hoist, Outcome, Player, Timeline};
 use crate::grid::LANDED_CAGE;
+use crate::movement::{self, STATION_TUNING};
 use crate::power::{self, Action, CRANK_TUNING, HOIST_TUNING};
 use crate::sounds;
+use tickora_play::Stance;
 
 pub const BELL_LOUDNESS: Fx = Fx::from_raw(3 << 31);
 pub const CRANK_LOUDNESS: Fx = Fx::from_raw(5 << 30);
@@ -45,7 +47,15 @@ impl Mine {
     }
 
     pub fn at_the_crank(&self) -> bool {
-        self.action() == Some(Action::Crank)
+        self.action() == Some(Action::Crank) || self.keeps_to_the_crank()
+    }
+
+    fn keeps_to_the_crank(&self) -> bool {
+        self.brace().is_engaged()
+            && self.outcome() == Outcome::Playing
+            && self.by_the_lift()
+            && !self.lamps_powered()
+            && !self.cage_is_here()
     }
 
     pub fn cage_is_here(&self) -> bool {
@@ -73,10 +83,7 @@ impl Mine {
     }
 
     pub(super) fn turn_the_crank(&mut self) {
-        let turning = self.works_with_both_hands() && self.at_the_crank();
-        if turning {
-            self.drop_the_prop();
-        }
+        let turning = self.brace().has_hold(&STATION_TUNING) && self.at_the_crank();
         let report = self.edit::<Crank>(self.lift).step(&CRANK_TUNING, turning);
         if report.clank {
             self.play(sounds::CRANK, self.location(self.lift));
@@ -95,6 +102,31 @@ impl Mine {
         if hauled.arrived {
             self.land_the_cage();
         }
+    }
+
+    pub fn brace(&self) -> &Brace {
+        self.get(self.player)
+    }
+
+    pub fn crank_station(&self) -> Option<Stance> {
+        power::crank_station(&self.grid)
+    }
+
+    pub(super) fn take_up_the_crank(&mut self, before: Stance) -> bool {
+        if !(self.works_with_both_hands() && self.at_the_crank()) {
+            self.edit::<Brace>(self.player).let_go();
+            return false;
+        }
+        self.drop_the_prop();
+        let mut player: Player = *self.get(self.player);
+        let wanted = movement::stance(&player, before.at);
+        let station = self.crank_station().unwrap_or(wanted);
+        let mut brace = *self.brace();
+        let to = brace.take_up(&STATION_TUNING, &self.grid, before, wanted, station);
+        let stride = movement::take_stance(&mut player, before.at, to);
+        *self.edit(self.player) = brace;
+        self.arrive(player, stride);
+        true
     }
 
     pub(super) fn works_with_both_hands(&self) -> bool {

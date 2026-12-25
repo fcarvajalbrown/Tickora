@@ -419,6 +419,11 @@ const BACK: Command = Command::Move {
     right: 0,
 };
 
+const ASIDE: Command = Command::Move {
+    forward: 0,
+    right: -1,
+};
+
 impl Game {
     fn fuelled_by_the_lift() -> Game {
         let mut game = Game::on(ENGINE_BESIDE_LIFT);
@@ -447,6 +452,17 @@ impl Game {
         game.wait(u64::from(START_FUEL) - game.runner.tick());
         assert!(!game.mine().lamps_powered());
         game
+    }
+
+    fn take_the_crank(&mut self) {
+        self.press(&[HOLD]);
+        for _ in 0..400 {
+            if self.mine().crank().turning {
+                return;
+            }
+            self.wait(1);
+        }
+        panic!("the player never took hold of the crank");
     }
 
     fn loudest(&self) -> Option<Fx> {
@@ -542,7 +558,7 @@ const LET_GO: Command = Command::Hold(false);
 #[test]
 fn the_crank_brings_the_cage_with_no_fuel_loudly_and_slower_than_the_motor() {
     let mut game = Game::out_of_fuel_by_the_lift();
-    game.press(&[HOLD]);
+    game.take_the_crank();
     assert_eq!(game.heard(), [sounds::CRANK]);
     assert_eq!(game.loudest(), Some(CRANK_LOUDNESS));
     assert!(CRANK_LOUDNESS > RUN_LOUDNESS && CRANK_LOUDNESS >= monster::LOUD);
@@ -557,7 +573,7 @@ fn the_crank_brings_the_cage_with_no_fuel_loudly_and_slower_than_the_motor() {
     assert!(!game.mine().hoist().called);
     game.wait(1);
     assert!(!game.mine().crank().turning);
-    game.press(&[LET_GO, BACK]);
+    game.press(&[LET_GO, AHEAD]);
     game.wait(60);
     assert_eq!(game.mine().outcome(), Outcome::Escaped);
 }
@@ -565,19 +581,17 @@ fn the_crank_brings_the_cage_with_no_fuel_loudly_and_slower_than_the_motor() {
 #[test]
 fn letting_go_of_the_crank_or_stepping_away_keeps_what_was_done() {
     let mut game = Game::out_of_fuel_by_the_lift();
-    game.press(&[HOLD]);
+    game.take_the_crank();
     game.wait(299);
     assert_eq!(game.mine().cage_fraction().0, 100);
     assert!(game.mine().cage_is_coming());
-    game.press(&[AHEAD]);
+    game.press(&[ASIDE]);
     assert!(!game.mine().crank().turning);
-    game.wait(300);
-    game.press(&[LET_GO, BACK]);
-    game.wait(300);
-    game.press(&[STOP]);
+    game.wait(20);
+    game.press(&[LET_GO, STOP]);
     game.wait(300);
     assert_eq!(game.mine().cage_fraction().0, 100);
-    game.press(&[HOLD]);
+    game.take_the_crank();
     game.wait(29);
     assert_eq!(game.mine().cage_fraction().0, 110);
 }
@@ -601,7 +615,7 @@ fn turning_the_crank_draws_the_monster_and_shuts_it_out_of_the_shaft() {
     assert!(!game.mine().lamps_powered() && game.mine().at_the_crank());
     let shaft = game.mine().grid().marked(LIFT)[0];
     assert!(!game.mine().hunting_ground().blocks_walking(shaft));
-    game.press(&[HOLD]);
+    game.take_the_crank();
     let monster: Monster = *game.mine().get(game.mine().monster());
     assert_eq!(monster.mode, Mode::Investigate);
     game.wait(4);

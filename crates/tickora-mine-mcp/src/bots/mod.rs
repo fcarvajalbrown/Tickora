@@ -13,6 +13,7 @@ use tickora_audio::component::PlaySound;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::grid::{GENERATOR, LIFT};
+use tickora_mine::movement::{RUN_CM_PER_TICK, WALK_CM_PER_TICK};
 use tickora_mine::{
     Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Start, Tile, Tools,
 };
@@ -27,6 +28,7 @@ use trial::Trial;
 pub const LIMIT: u64 = 36_000;
 const DRY_LIMIT: u64 = 3 * LIMIT;
 const DIARY_EVERY_TICKS: u64 = 60;
+const OFF_THE_MIDDLE_CM: f64 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Tool {
@@ -83,7 +85,6 @@ pub struct Bot {
     pub nerve: Nerve,
     pub patience: u64,
     pub forbidden: BTreeSet<Tool>,
-    yaw: i32,
     run: bool,
     by_the_chalk: bool,
     prop_trips: u32,
@@ -104,7 +105,6 @@ impl Bot {
 
     pub fn supplied(seed: u64, start: Start, tools: Tools) -> Self {
         let mine = Mine::supplied(seed, start, tools);
-        let yaw = mine.get::<Player>(mine.player()).yaw.rem_euclid(36_000);
         Bot {
             runner: Runner::new(mine, seed),
             log: InputLog::new(),
@@ -115,7 +115,6 @@ impl Bot {
             nerve: Nerve::Careful,
             patience: LIMIT,
             forbidden: BTreeSet::new(),
-            yaw,
             run: false,
             by_the_chalk: false,
             prop_trips: 0,
@@ -217,28 +216,48 @@ impl Bot {
 
     pub fn step_to(&mut self, next: Tile) {
         let here = self.tile();
-        let yaw = match (next.row - here.row, next.column - here.column) {
+        let straight = match (next.row - here.row, next.column - here.column) {
             (-1, 0) => 0,
             (0, 1) => 9_000,
             (1, 0) => 18_000,
             _ => 27_000,
         };
-        if yaw != self.yaw {
+        let (at, to) = (
+            self.mine().location(self.mine().player()),
+            self.grid().centre(next),
+        );
+        let [along, across] = [(to.x - at.x).to_f64(), (to.y - at.y).to_f64()];
+        let off_the_middle = along.abs().min(across.abs()) > OFF_THE_MIDDLE_CM;
+        let yaw = if off_the_middle {
+            (across.atan2(along).to_degrees().round() as i32 * 100).rem_euclid(36_000)
+        } else {
+            straight
+        };
+        let facing = self.player();
+        if yaw != facing.yaw || facing.pitch != 0 {
             self.press(Command::Look {
-                yaw: yaw - self.yaw,
-                pitch: 0,
+                yaw: yaw - facing.yaw,
+                pitch: -facing.pitch,
             });
-            self.yaw = yaw;
         }
         self.press(Command::Move {
             forward: 1,
             right: 0,
         });
-        self.wait(if self.run { 40 } else { 75 });
+        let (tile_ticks, speed) = if self.run {
+            (40, RUN_CM_PER_TICK.to_f64())
+        } else {
+            (75, f64::from(WALK_CM_PER_TICK))
+        };
+        self.wait(if off_the_middle {
+            (along.hypot(across) / speed).round() as u64
+        } else {
+            tile_ticks
+        });
     }
 
     pub fn facing_yaw(&self) -> i32 {
-        self.yaw
+        self.player().yaw
     }
 
     pub fn halt(&mut self) {

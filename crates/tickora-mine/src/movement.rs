@@ -1,7 +1,7 @@
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 pub use tickora_play::mover::distance;
-use tickora_play::{Mover, MoverTuning, Stride, mover};
+use tickora_play::{Mover, MoverTuning, Stance, StationTuning, Stride, mover};
 
 use crate::component::Player;
 use crate::grid::Grid;
@@ -21,6 +21,34 @@ pub const TUNING: MoverTuning = MoverTuning {
     walk_stride_cm: WALK_STRIDE_CM,
     run_stride_cm: RUN_STRIDE_CM,
 };
+
+pub const STATION_TUNING: StationTuning = StationTuning {
+    half_width_cm: HALF_WIDTH_CM,
+    cm_per_tick: Fx::from_int(WALK_CM_PER_TICK),
+    turn_per_tick: 450,
+    gather_ticks: 8,
+    grasp_ticks: 14,
+    grasp_from_cm: 12,
+    glance: 3_500,
+};
+
+pub fn stance(player: &Player, at: Location) -> Stance {
+    Stance {
+        at,
+        yaw: player.yaw,
+        pitch: player.pitch,
+    }
+}
+
+pub fn take_stance(player: &mut Player, from: Location, to: Stance) -> Stride {
+    player.yaw = to.yaw;
+    player.pitch = to.pitch;
+    let travelled = distance(from, to.at);
+    Stride {
+        to: to.at,
+        footfall: mover::footfall(&mut player.stride, travelled, WALK_STRIDE_CM),
+    }
+}
 
 pub fn turn(player: &mut Player, yaw: i32, pitch: i32) {
     let mut mover = mover_of(player);
