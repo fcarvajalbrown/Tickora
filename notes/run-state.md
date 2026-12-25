@@ -16,6 +16,8 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 | Vim after a resize: msys does not always tell it, not our fault; test repaired. The memory corruption came back once through egui; the lock covers it now (21 of 96 bad before, 0 of 72 after) | merged | |
 | Memory corruption when several renderers start at once: cause found (Windows debug layer), avoided with a lock, merged. Left: software drawing crashes in debug on this PC with 0xc0000005 | `docs/research/renderer-heap-corruption.md` | An agent looks for that cause when nothing larger waits |
 | Engine base (own files, solid objects, saving, controllers) joined with the dream and the Mare, audited, merged at 38278b9. Debug 2,293 on Windows and 2,289 on Linux, release 2,291, none failed | merged | Publishing: `main-when-green.sh`; the controllers step in `ci.yml` runs there for the first time. Then step 2 of `docs/design/objects.md` and step 9 of `docs/design/creatures.md` |
+| Agent: steps 2 to 5 of `docs/design/objects.md` | `work/trees/base`, branch `overnight/objects`, `notes/objects-progress.md` | Audit, merge, then step 6 on |
+| Agent: both endings, menus in two languages, the lantern's shutter | `work/trees/creatures`, branch `overnight/creatures`, `notes/creatures.md` | Audit, look at `work/shots/endings`, merge, then the playtest of the mine's tools again |
 | The Mare and her dream (b893042) are read, looked at and merged. Left: step 9, last pictures and words for both endings, together with the language setting | `overnight/merge` | An agent, after `overnight/base` is joined, because both change the settings |
 
 ## Merged; the Mare is not on `main` yet
