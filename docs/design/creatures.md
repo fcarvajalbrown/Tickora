@@ -194,6 +194,28 @@ The knocking is heard only while it looks for a player it has lost.
 9. **Losing.** Caught by her, or fallen with a gangway. Either starts again at the stable, not in the mine, so a death costs a minute or two.
 10. **The last picture.** **Open 6.** The cage stands at the surface in the early morning, its gate open, and the lamp room door open. His lantern hangs on its hook, lit. If she fell, there is silence. If she did not, there is a halter on the ground and wet hoof marks leading out of the cage.
 
+### The dream as built, without her
+
+`crates/tickora-mine/src/dream.rs` is a set of rules of its own, with its own world and its own tiles of 150 cm. The mine keeps its tiles and its hashes: the dream is hashed only once it has begun, 180 ticks after the win. `"start": "dream"` begins in it.
+
+- **The way there.** The picture fades for three seconds, then the cage of the dream. Its bell rings by itself at 1 s, it stops and goes dark at 4 s, the light is back at 7 s and it opens at 8 s.
+- **The layout.** Up to twelve pillars in three lanes and four ranks. Bridges of rock join all of them, so no fall of a gangway ever cuts the player off. Five to eight more links are gangways on props. A layout is drawn again until the way over rock crosses at least six links, some gangway can drop her, and two bells can be reached from the crank without crossing her way.
+- **Gangways.** A prop knocked out brings one down after 1 s. A run cracks it and it falls 1.5 s later. A walk is safe. Whoever stands on it falls.
+- **Bells** work once. A bell always wakes her, even before the player is half way.
+- **The gate** takes 1,200 ticks at the crank, in as many visits as he likes.
+- **Death** starts again in the stable of the same layout. Restarting after a win starts the mine again.
+- **The look.** The chasm is the mine's own gallery twelve times as large: the same timber sets, coal seams and roof, 36 m wide, with the sea on its floor and the bars of the gate thrown over the pillars by one light with shadows. The stable's water is a second, stretched gallery drawn upside down under the floor, since the renderer has no reflections.
+- **The stand-in.** She is not in the game yet. Tests and bots use `Dream::with_a_stand_in`, a point that walks to the last bell or to the crank, listens for 5 s, catches at 110 cm and falls with a gangway.
+
+1,000 layouts, seeds 0 to 999, `cargo test --release -p tickora-mine-mcp --test dream -- --nocapture`:
+
+| Way | Won | Dead ends | Bells rung | Time, shortest, median and longest |
+| --- | --- | --- | --- | --- |
+| Drop her | 1,000 | 0 | 1.0 | 65, 77 and 97 s |
+| Slip past | 1,000 | 0 | 1.9 | 55, 84 and 136 s |
+
+The bot knows where she is. It dropped her at the first try everywhere. To slip past it tries up to 60 plans a layout and the first plan won 678 of them, so this says each layout can be won, not how hard it is.
+
 What it takes from The Bunker: falling deeper instead of getting out, the place seen before the beast, breakable and solid bridges that change, bait, two ways to win, an ending that does not explain. What it does better, going by the complaints: it uses only what the mine taught, there is no gun, and it says more at the end.
 
 ## What it costs
@@ -205,11 +227,13 @@ Budget at 1920x1080 on a GTX 1080: 33 ms a frame. That card is not here. The num
 | Stooper, moved by bones | 5,960 | 3.5 ms at 2.5 m, 2.7 ms at 8 m. Posing it is 0.2 ms of that, on the processor |
 | Hide | 2,416 | 0.8 to 1.0 ms while it is in view, with 0.08 ms to pose it |
 | Mare | 5,918 | As the Stooper. The dream holds no other creature |
-| Dream place | At most the mine's own 25,000 in view | As a gallery with one spot light |
+| Dream place | 21,287 in the heaviest view | 15.4 ms in the cage, 10.2 in the stable, 8.8 on the ledge and 5.3 at the gate, against 12.6 in a gallery of the mine |
 
 Measured with `creature_cost` on an RTX 3060 (DirectX 12), 300 frames of each, median: 6.8 ms without it and 10.3 ms with it walking at 2.5 m, 5.8 ms and 8.5 ms at 8 m. Other builds were using more than half of the processor meanwhile, so the real numbers are a little lower. The GTX 1080 itself has not been measured.
 
 The Hide, `creature_cost hide 300` on the same card with no other build running, median: 4.96 ms without it and 5.75 ms with it flapping in the face, 4.87 and 5.68 ms at 2.5 m; hanging still 5.94 and 5.79 ms.
+
+The dream, `creature_cost dream 600` on the same card, median, each view drawn in turn with the mine's gallery. Other builds were running, so compare the numbers with each other only.
 
 Mind: one hunter and one director should stay under 0.1 ms a tick.
 
@@ -223,7 +247,7 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 | 4 | Skeleton and clips in `tickora-render`, the Stooper's walk, listening and attack | Pictures at 2, 5 and 10 m and twelve frames of the walk; mesh gate; frame time |
 | 5 | Its own sounds | Levels measured with Keel; a person still has to listen |
 | 6 | The Hide. Done | It never kills, never comes in a hunt, at most three times; human-like bot still at 40 to 70% |
-| 7 | The dream's place and its rules, without the Mare | A bot can walk it; every random layout can be won in both ways |
+| 7 | The dream's place and its rules, without the Mare. Done | A bot can walk it; every random layout can be won in both ways |
 | 8 | The Mare in the dream | A bot wins 40 to 70% of tries, by each way at least once in ten wins |
 | 9 | Both endings, words in English and Spanish | Played by hand from start to finish |
 

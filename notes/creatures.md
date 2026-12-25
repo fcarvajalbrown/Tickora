@@ -89,9 +89,15 @@ The heaviest view it can be in has 24,980 triangles with a can in hand, 20 under
 
 What the pictures show: hanging it reads as a bat at 2 and 5 m in the lantern's light, and in the face it fills the view. At 10 m, or with no lantern, it can hardly be seen. While it crawls it is seen edge on and reads as a scrap of cloth.
 
+## The dream, step 7
+
+Built as `docs/design/creatures.md` says under "The dream as built". `mine_shot --dream [NAME...]` draws it, `creature_cost dream` measures it, `mine_bot scenarios dream` writes `scenarios/mine-dream.json`, and `bots::dreamer` plays it both ways.
+
+What the pictures show: from the ledge the chasm reads as his own gallery grown giant, with the barred daylight at its end. Weak: the rock texture repeats on the far wall, seen when looking back; the sea is dark and hardly seen to move; the water of the stable reads as a pit with a gallery below it more than as water; the bells are faceted from near. Nobody has played it or listened to it.
+
 ## Next step
 
-**The Blind Mare**, steps 7 to 9 of the design: the dream's place first, without her, then a second `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought. Not started.
+**Step 8, the Blind Mare in the dream.** Replace `StandIn` in `crates/tickora-mine/src/dream/stand_in.rs` by a `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought. Every bell, clank, step, lamp click and fall already calls `noise::emit` with the player as its instigator. `Place::lair` is where she waits, `Sleep::woken` when she may come, `Dream::beast_fell` what tells the endings apart. `drop_the_stand_in` is the fall. She needs her clips, sounds, a body in `look/dream.rs`, and a bot that does not know where she is. The heaviest view leaves her 3,713 triangles under 25,000 and she has 5,918: cut the cage's view first. Step 9 then adds the words of both endings; `dream/words.rs` holds English and Spanish, and the game shows English only.
 
 ## How to see the Mare
 

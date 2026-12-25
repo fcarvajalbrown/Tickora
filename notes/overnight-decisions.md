@@ -671,3 +671,21 @@ Building the Hide left these open too:
 | --- | --- | --- | --- |
 | How to stop it, as the faults are in Windows and wgpu 30 | one lock in the process around opening devices and building pipelines; no names on pipeline layouts, which leaves wgpu's fault; our own copy of wgpu 30 with the repair of 31, which leaves Windows' fault | the lock: it covers both, is small and costs no frame time | Remove `lock_building` in `crates/tickora-render/src/renderer/device.rs` and its uses |
 | Whether to offer wgpu a lock around naming pipeline layouts, as wgpu 31.0.1 still names them unprotected | offer it, with `tools/d3d12_name_race` as proof; leave it | nothing sent. Recommended: offer it, after reading wgpu's rules on contributions and on AI help | Nothing to undo |
+
+## The dream, step 7 (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What the chasm looks like | the mine's own gallery twelve times as large; a natural sea cave | the giant gallery: it belongs to this mine and costs few triangles | `Set::cavern` in `look/dream.rs` |
+| How the player gets there | 3 s of fade after today's win; at once; a key press | the fade | `DREAM_AFTER_TICKS` in `sim.rs` |
+| Whether he can walk off an edge | no, he falls only with a gangway; yes | no: a slip in the dark would feel unfair | `free` in `dream.rs` |
+| What a run does to a gangway | cracks it, as with weak roofs; nothing | cracks it: the mine taught it | `WEAK_WARNING_TICKS` in `dream.rs` |
+| Whether falls can cut him off | never, rock joins every pillar; yes, with a restart | never | `spanning_tree` in `dream/place.rs` |
+| The layout after a death | the same; a new one | the same: he uses what he learned | `start_again` in `dream.rs` |
+| A bell before half way | wakes her; is wasted | wakes her | `use_nearby` in `dream.rs` |
+| After dropping her | the gate must still be cranked; it opens | cranked, in silence | `gate_is_open` in `dream.rs` |
+| The lantern's charge | kept from the mine; full | kept | `fall_asleep` in `sim.rs` |
+| The water of the stable | a gallery drawn upside down; a dark floor; real reflections in the renderer | drawn upside down: it shows the higher roof and needs nothing new | `REFLECTION` in `look/dream.rs` |
+| Its sounds | keep the baked ones; change; record | kept, levelled with Keel's meter, heard by nobody | `specs/mine/synth.json` |
+| Its meshes outside the mesh gate | allow open sheets nobody sees behind; close them | open, in `assets/gen/dream` | Close them in `tools/meshkit/dream.py` |
+| The win without her, until step 8 | the dream is already in the game; hide it until she is there | in the game, on this branch | `fall_asleep` in `sim.rs` |
