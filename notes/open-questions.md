@@ -606,3 +606,7 @@ An architecture answer: it gets a decision record.
 
 - **Later, with the work on several levels (recommended).** The exit wins the game now and gains a "next level" setting then. No level has to change.
 - **In this work.** Games of several levels sooner, but remembering every level needs saving finished first, and it delays the doors and keys.
+
+## 8. Placed objects after ADR 0015
+
+Eight questions, with options, a recommendation and what Amnesia does, are in `docs/design/objects.md`, "Open questions for Felipe". None is answered. The first needed are 1 and 5 (before step 3), then 2 (step 15), 6 and 7 (step 16).
