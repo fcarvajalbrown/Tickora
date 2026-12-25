@@ -983,3 +983,30 @@ The cause is in msys, see `docs/research/terminal-resize.md`.
 
 - **What changed:** facts only. It said there was no editor, no physics, no saving and no skeletons; all are there now. What games do not use yet is named under "Limits".
 - **Open: how the new lines are worded.** Options: keep them plain as written (taken); `humanizer` over them; `humanizer`, then `voz-de-felipe`. Undo: revert the commit.
+
+## The mine's first download (open, for Felipe)
+
+The papers are in `docs/release/mine-0.10.0.md`. Nothing was tagged, uploaded or published. All rows are open; the first option is the recommended one and the papers assume it.
+
+What Frictional did, with sources in section 5 of that page: a small tech demo of its engine on its own site in 2006, a demo of The Dark Descent five days before the game, and a demo of The Bunker on Steam two weeks before the game. Where a row does not name Amnesia, nothing was found or it does not apply.
+
+| Question | Options | Taken on paper, and why | Undo |
+| --- | --- | --- | --- |
+| Where the mine goes | itch.io, with the same zip on GitHub Releases; GitHub alone; Steam | itch.io and GitHub: a page for players, no fee, updates from the command line. The Bunker's demo was on Steam, but a Steam demo needs a base game, which does not exist yet | Section 5, and steps 16 to 19 of section 2 |
+| What 0.10.0 must contain | only packages built on GitHub (10.1), with 10.2 to 10.5 moved to later versions; all five steps, as ROADMAP line 67 says | only 10.1. ROADMAP line 28 says the mine goes out soon, and a player notices nothing of pack files, encryption or a copied engine. A crash leaves `log.txt` today, without PC details | Move the steps back in `ROADMAP.md` |
+| The number after 0.7.0 | 0.10.0 at once, 0.8.0 and 0.9.0 left out; tag 0.8.0 and 0.9.0 first; call it 0.8.0, the next free number | 0.10.0, as ROADMAP names it. The open steps of 0.8.0 and 0.9.0 move to later versions | The number in 18 `Cargo.toml` files, before the tag |
+| Systems | Windows first, Linux when a person has played it there; both at once | Windows. No person has run the Linux package in a window, and itch.io asks to mark only tested systems. The Dark Descent and The Bunker demos found were for PC | Upload the `.tar.gz` as a second file |
+| Strangers | five play the zip before it is public; publish and learn from comments | before. A first page is judged by its first players. Proposed limit: all five start it, nobody crashes or gets stuck, three find out how to call the lift | Step 6 of section 2 |
+| GTX 1080 | publish and say that nobody has tried it; wait for a measurement | publish. ROADMAP asks for the measurement before 0.17.0 ends | One line of the page |
+| Payments | no payments; the player may donate; a price | no payments: one click to the file, and no promise for a demo that nobody has timed | "Pricing" on the page |
+| itch.io's question whether the project contains generative AI output | yes, with the kinds that apply; no; leave it empty | yes. The README already says that agents help build the code and the scripts that make the assets. The page's text names no tool, as he wants. Only he can answer the form | The same field on the page |
+| Page languages | one page, English first and Spanish below; two pages; English only | one page: one address and one place for comments | Cut the page's text in two |
+| Which writing pass goes over the page | `humanizer`; `humanizer`, then `voz-de-felipe` with a register; none | none was run. Recommended: `humanizer`, because the text speaks for the game and not for him | Text of section 3 |
+| Do the pictures and the clip show the Mare or an ending | no; the Mare from far away; both | no, so the end stays a surprise. The hunter is shown once, from far | Section 4 |
+| Who makes the clip | he records his own play; a new tool draws a saved session frame by frame | he records, since he has to play it anyway. The tool is worth building when a second clip is needed | Section 4 |
+| The unsigned program | publish unsigned and explain Windows' warning; sign it first | unsigned. ROADMAP puts signed programs in 0.31.0. Some Windows 11 PCs may refuse it | Sign the `.exe` before packing |
+| The tool server inside the player's zip | keep it; leave it out of the zip for players | keep it for now: `smoke.py` uses it to check the archive, and `README.txt` explains it. It is one more program that a player does not need | A setting in `tools/package/package.py` |
+| Two games called El Chiflón del Diablo | this one keeps the title and the pitch is renamed if it becomes the game; this one gets another title | this one keeps it, because cover, menu and banner carry it | `TITLE` in `crates/coal-mine/src/play.rs`, `title` in its `Cargo.toml`, cover and banner |
+| Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Not built | `starts` in `crates/coal-mine/src/play.rs` |
+
+Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
