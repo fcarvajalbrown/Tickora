@@ -152,13 +152,18 @@ pub fn replace(file: &Path, bytes: &[u8]) -> Result<(), String> {
         })
 }
 
-pub fn open(file: &Path, level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Opened {
+pub fn open(
+    file: Option<&Path>,
+    level: &Level,
+    kinds: &Kinds,
+    source: &dyn AssetSource,
+) -> Opened {
     if !has_solids(level, kinds) {
         return Opened::default();
     }
     let stamp = stamp(level, kinds, source);
-    let kept = fs::read(file)
-        .ok()
+    let kept = file
+        .and_then(|file| fs::read(file).ok())
         .and_then(|bytes| SolidFile::from_bytes(&bytes).ok())
         .filter(|kept| kept.stamp == stamp);
     if let Some(kept) = kept {
@@ -177,7 +182,7 @@ pub fn open(file: &Path, level: &Level, kinds: &Kinds, source: &dyn AssetSource)
         stamp,
         level: built.level,
     };
-    if notes.is_empty() {
+    if let Some(file) = file.filter(|_| notes.is_empty()) {
         notes.extend(replace(file, &solid.to_bytes()).err());
     }
     Opened {

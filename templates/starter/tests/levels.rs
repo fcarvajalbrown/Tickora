@@ -7,6 +7,7 @@ use starter_game::level::{Plan, names, open};
 use starter_game::look;
 use tickora_app::{Game, Options};
 use tickora_audio::component::audio_rng;
+use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::sim::Runner;
@@ -98,16 +99,18 @@ fn a_game_with_no_level_named_starts_in_the_first_one() {
 fn the_player_walks_in_the_empty_room_and_its_walls_stop_him() {
     let from = walked(ROOM, 0, &[]);
     let near = walked(ROOM, 30, &[AHEAD]);
-    assert_eq!((near.x - from.x).floor_to_int(), 120);
-    assert_eq!(near.y, from.y);
+    let is_about = |value: Fx, cm: i32| (value - Fx::from_int(cm)).abs() <= Fx::ONE;
+    assert!(is_about(near.x - from.x, 120), "{near:?}");
+    assert!(is_about(near.y, from.y.floor_to_int() as i32), "{near:?}");
     let far = walked(ROOM, 600, &[AHEAD]);
-    assert_eq!(far.x.floor_to_int(), 800 - 30);
+    assert!(is_about(far.x, 800 - 30), "{far:?}");
     let sideways = Command::Look {
         yaw: 9_000,
         pitch: 0,
     };
     let right = walked(ROOM, 600, &[sideways, AHEAD]);
-    assert_eq!(right.y.floor_to_int(), 800 - 30);
+    let bulges = Fx::from_int(800 - 30 - 20)..=Fx::from_int(800 - 29);
+    assert!(bulges.contains(&right.y), "{right:?}");
 }
 
 #[test]
@@ -163,8 +166,8 @@ fn a_level_that_cannot_be_played_is_refused_in_words() {
         (String::new(), "no start"),
         (begin.clone(), "no floor to walk on"),
         (
-            format!("{ground}, {}", start("start-a", 180, 100)),
-            "inside a wall",
+            format!("{ground}, {}", start("start-a", 260, 100)),
+            "no floor under him",
         ),
         (
             format!("{ground}, {begin}, {}", start("start-b", 100, 100)),
@@ -215,7 +218,7 @@ fn what_is_put_into_a_level_is_drawn_up_to_what_a_picture_can_hold() {
     let mut objects = vec![
         floor("mesh-a", [100, 100, 0]),
         start("start-a", 100, 100),
-        r#"{"id": "mesh-b", "kind": "mesh", "at": [150, 60, 0], "set": {"mesh": "meshes/crates.glb"}}"#
+        r#"{"id": "mesh-b", "kind": "mesh", "at": [150, 60, 0], "set": {"mesh": "meshes/crates.glb", "collision": "none"}}"#
             .to_string(),
     ];
     for number in 0..14 {

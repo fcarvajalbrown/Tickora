@@ -35,6 +35,10 @@ pub fn parse(text: &str) -> Result<Grid, String> {
     }
 }
 
+pub fn nothing() -> Result<Grid, String> {
+    Grid::parse(Legend::new(&PLAIN, ROCK, TILE_CM)?, "#")
+}
+
 pub fn around(floors: &[[i64; 2]]) -> Result<Grid, String> {
     let tile = |place: i64| place.div_euclid(TILE_CM.into());
     let tiles: Vec<[i64; 2]> = floors.iter().map(|at| at.map(tile)).collect();

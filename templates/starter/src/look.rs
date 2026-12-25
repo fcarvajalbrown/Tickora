@@ -16,7 +16,6 @@ use crate::level::Plan;
 use crate::parts::{Door, Gait, Outcome, Player};
 use crate::tuning;
 
-const EYE_CM: f64 = 165.0;
 const HEAD_CM: f64 = 172.0;
 const FIELD_OF_VIEW: f64 = 78.0;
 const BACKGROUND: [u8; 4] = [1, 1, 2, 255];
@@ -54,33 +53,33 @@ static BLACK: LazyLock<Arc<Image>> = LazyLock::new(|| {
 });
 
 pub struct Eye {
-    pub at: [f64; 2],
+    pub at: [f64; 3],
     pub yaw: f64,
     pub pitch: f64,
-    pub creature: Option<[f64; 2]>,
+    pub creature: Option<[f64; 3]>,
 }
 
 pub fn eye(cellar: &Cellar) -> Eye {
     let mover: &Mover = cellar.player();
     Eye {
-        at: flat(cellar.player()),
+        at: place(&cellar.eye()),
         yaw: degrees(mover.yaw),
         pitch: degrees(mover.pitch),
-        creature: cellar.creature().map(flat),
+        creature: cellar.creature().map(place),
     }
 }
 
 pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
     let assets = &*ASSETS;
     let ended = cellar.player::<Player>();
-    let mut at = [eye.at[0], eye.at[1], EYE_CM];
+    let mut at = eye.at;
     let mut facing = Rotator::new(eye.pitch, eye.yaw, 0.0);
     if let (Outcome::Caught, Some(creature)) = (ended.outcome, eye.creature) {
         let fallen = (f64::from(ended.ended_ticks) / 50.0).min(1.0).powi(2);
         let to = [creature[0] - at[0], creature[1] - at[1]];
         at[2] -= 95.0 * fallen;
         facing = Rotator::new(
-            (HEAD_CM - at[2]).atan2(to[0].hypot(to[1])).to_degrees() * fallen,
+            (creature[2] + HEAD_CM - at[2]).atan2(to[0].hypot(to[1])).to_degrees() * fallen,
             to[1].atan2(to[0]).to_degrees(),
             24.0 * fallen,
         );
@@ -193,7 +192,7 @@ fn pose_creature(
     scene: &mut Scene3,
     assets: &AssetSet,
     cellar: &Cellar,
-    [x, y]: [f64; 2],
+    [x, y, z]: [f64; 3],
     tick: u64,
 ) {
     let (Some(gait), Some(stalker)) = (cellar.creature::<Gait>(), cellar.creature::<Stalker>())
@@ -213,7 +212,7 @@ fn pose_creature(
         let at = [
             x + cos * ahead - sin * right,
             y + sin * ahead + cos * right,
-            up + bob,
+            z + up + bob,
         ];
         let turn = Rotator::new(pitch, yaw, roll);
         add(scene, assets, mesh, at, turn);
@@ -371,9 +370,12 @@ pub fn flat(at: &Location) -> [f64; 2] {
     [at.x.to_f64(), at.y.to_f64()]
 }
 
-pub fn between(from: &Location, to: &Location, part: f64) -> [f64; 2] {
-    let mix = |a: Fx, b: Fx| a.to_f64() + (b - a).to_f64() * part;
-    [mix(from.x, to.x), mix(from.y, to.y)]
+pub fn place(at: &Location) -> [f64; 3] {
+    [at.x, at.y, at.z].map(Fx::to_f64)
+}
+
+pub fn between(from: [f64; 3], to: [f64; 3], part: f64) -> [f64; 3] {
+    [0, 1, 2].map(|axis| from[axis] + (to[axis] - from[axis]) * part)
 }
 
 pub fn degrees(hundredths: i32) -> f64 {

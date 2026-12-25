@@ -12,9 +12,12 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 use tickora_play::interact::choose;
-use tickora_play::mover::is_free;
+use tickora_play::mover::{footfall, is_free};
 use tickora_play::{
-    Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, light,
+    Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride, light,
+};
+use tickora_physics::{
+    Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
 use tickora_render::Scene3;
 
@@ -23,9 +26,9 @@ use crate::command::Command;
 use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
+use crate::solid::{Around, Muffling, Solids};
 use crate::{look, sounds, tuning};
 
-const EARS_CM: i32 = 165;
 const TURN_PER_TICK: i32 = 500;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +55,7 @@ impl Action {
 pub struct Cellar {
     plan: Arc<Plan>,
     grid: Grid,
+    physics: Option<PhysicsWorld>,
     world: World,
     player: Entity,
     creature: Option<Entity>,
@@ -115,6 +119,7 @@ impl Cellar {
         let mut cellar = Cellar {
             plan,
             grid,
+            physics: None,
             world,
             player,
             creature: creature.map(|(creature, _)| creature),
@@ -127,8 +132,39 @@ impl Cellar {
         if let Some(creature) = cellar.creature {
             cellar.play_forever("creature_breath", creature);
         }
+        cellar.make_solid();
         cellar.move_the_ears();
         cellar
+    }
+
+    fn make_solid(&mut self) {
+        let plan = self.plan.clone();
+        let Some(solids) = &plan.solids else {
+            return;
+        };
+        self.world.register::<CharacterMovement>();
+        let movement = CharacterMovement::standing(&tuning::body(), plan.start);
+        put(&mut self.world, self.player, movement);
+        self.physics = Some(solids.physics());
+        self.hang_the_door();
+    }
+
+    fn hang_the_door(&mut self) {
+        let shut = self.door::<Door>().is_some_and(|door| !door.open);
+        if let Some((physics, door)) = self.physics.as_mut().zip(self.door) {
+            physics.remove_body(door);
+            if shut {
+                Solids::shut_door(physics, door, &self.grid);
+            }
+        }
+    }
+
+    pub fn eye(&self) -> Location {
+        let feet: Location = *self.player();
+        if self.physics.is_some() {
+            return self.player::<CharacterMovement>().eye(feet);
+        }
+        Location::new(feet.x, feet.y, Fx::from_int(tuning::EYES_CM))
     }
 
     pub fn at(seed: u64, level: Option<&str>) -> Result<Cellar, String> {
@@ -142,6 +178,10 @@ impl Cellar {
 
     pub fn grid(&self) -> &Grid {
         &self.grid
+    }
+
+    pub fn physics(&self) -> Option<&PhysicsWorld> {
+        self.physics.as_ref()
     }
 
     pub fn player<T: Component>(&self) -> &T {
@@ -280,6 +320,7 @@ impl Cellar {
         };
         set_door(&mut self.grid, open);
         self.edit::<Door>(door).open = open;
+        self.hang_the_door();
         self.play(sound, *self.get(door));
         self.make_noise(tuning::DOOR_LOUDNESS);
     }
@@ -291,7 +332,11 @@ impl Cellar {
 
     fn walk(&mut self) {
         let mut mover: Mover = *self.player();
-        let stride = mover.step(&tuning::WALKER, &self.grid, *self.player());
+        let stride = if self.physics.is_some() {
+            self.walk_among_solids(&mut mover)
+        } else {
+            mover.step(&tuning::WALKER, &self.grid, *self.player())
+        };
         *self.edit(self.player) = mover;
         *self.edit(self.player) = stride.to;
         if stride.footfall && mover.running {
@@ -303,15 +348,57 @@ impl Cellar {
         }
     }
 
+    fn walk_among_solids(&mut self, mover: &mut Mover) -> Stride {
+        let mut movement: CharacterMovement = *self.player();
+        let mut feet: Location = *self.player();
+        let body: CharacterTuning = tuning::body();
+        let input = CharacterInput {
+            forward: mover.forward,
+            right: mover.right,
+            yaw: Fx::from_ratio(mover.yaw.into(), 100),
+            running: mover.running,
+            ..CharacterInput::default()
+        };
+        let physics = self.physics.as_mut().expect("the level has solid things");
+        physics.step();
+        let on = QueryParams::on(Channel::Characters);
+        let step = movement.step(physics, &body, &mut feet, &input, &on);
+        if movement.fall_speed >= body.fastest_fall {
+            feet = self.plan.start;
+            movement = CharacterMovement::standing(&body, feet);
+        }
+        let walked = if movement.on_ground() {
+            step.travelled
+        } else {
+            Fx::ZERO
+        };
+        *self.edit(self.player) = movement;
+        if step.landed_at.is_some_and(|speed| speed >= tuning::HARD_LANDING) {
+            self.play("step_run", feet);
+            self.make_noise(tuning::RUN_LOUDNESS);
+        }
+        let length = if mover.running {
+            tuning::WALKER.run_stride_cm
+        } else {
+            tuning::WALKER.walk_stride_cm
+        };
+        Stride {
+            to: feet,
+            footfall: footfall(&mut mover.stride, walked, length),
+        }
+    }
+
     fn hunt(&mut self, tick: u64, rng: &mut Rng) {
         noise::hear(&mut self.world, tick);
         let Some(creature) = self.creature else {
             return;
         };
         let at: Location = *self.player();
-        let mut lamps = self.plan.lamps.iter();
-        let under_a_lamp =
-            lamps.any(|lamp| light::reaches(&self.grid, lamp, tuning::BULB_REACH_CM, &at));
+        let around = self.around();
+        let under_a_lamp = self.plan.lamps.iter().any(|lamp| match &around {
+            Some(around) => around.lights_up(lamp, tuning::BULB_REACH_CM),
+            None => light::reaches(&self.grid, lamp, tuning::BULB_REACH_CM, &at),
+        });
         let senses = Senses {
             quarry: Quarry {
                 at,
@@ -322,20 +409,21 @@ impl Cellar {
         };
         let mut stalker: Stalker = *self.get(creature);
         let from = *self.get(creature);
-        let report = stalker.step(&tuning::CREATURE, &self.grid, from, senses, rng);
-        let here = self.grid.tile_at(report.to.x, report.to.y);
-        let wanted = match (
-            here.row - stalker.facing.row,
-            stalker.facing.column - here.column,
-        ) {
-            (0, 1..) => 9_000,
-            (..=-1, _) => 18_000,
-            (0, ..=-1) => 27_000,
-            _ => 0,
+        let yaw = self.get::<Gait>(creature).yaw;
+        let (report, turn) = match &around {
+            Some(around) => {
+                let mut report = stalker.step(&tuning::CREATURE, around, from, senses, rng);
+                report.to = around.on_the_floor(report.to);
+                let turn = around.turn(&stalker, report.to, yaw, TURN_PER_TICK);
+                (report, turn)
+            }
+            None => {
+                let report = stalker.step(&tuning::CREATURE, &self.grid, from, senses, rng);
+                (report, self.turn_on_tiles(&stalker, report.to, yaw))
+            }
         };
         let gait = self.edit::<Gait>(creature);
-        let left = (wanted - gait.yaw + 18_000).rem_euclid(36_000) - 18_000;
-        gait.yaw = (gait.yaw + left.clamp(-TURN_PER_TICK, TURN_PER_TICK)).rem_euclid(36_000);
+        gait.yaw = (gait.yaw + turn).rem_euclid(36_000);
         gait.steps = gait.steps.wrapping_add(report.footfall.into());
         *self.edit(creature) = stalker;
         *self.edit(creature) = report.to;
@@ -350,9 +438,34 @@ impl Cellar {
         }
     }
 
+    fn around(&self) -> Option<Around<'_>> {
+        let solids = self.plan.solids.as_ref()?;
+        let shut = self.door::<Door>().is_some_and(|door| !door.open);
+        Some(Around {
+            physics: self.physics.as_ref()?,
+            nodes: solids.nodes(shut)?,
+            creature: *self.creature()?,
+            player: *self.player(),
+        })
+    }
+
+    fn turn_on_tiles(&self, stalker: &Stalker, at: Location, yaw: i32) -> i32 {
+        let here = self.grid.tile_at(at.x, at.y);
+        let wanted = match (
+            here.row - stalker.facing.row,
+            stalker.facing.column - here.column,
+        ) {
+            (0, 1..) => 9_000,
+            (..=-1, _) => 18_000,
+            (0, ..=-1) => 27_000,
+            _ => 0,
+        };
+        let left = (wanted - yaw + 18_000).rem_euclid(36_000) - 18_000;
+        left.clamp(-TURN_PER_TICK, TURN_PER_TICK)
+    }
+
     fn move_the_ears(&mut self) {
-        let mut location: Location = *self.player();
-        location.z = Fx::from_int(EARS_CM);
+        let location = self.eye();
         let yaw = Fx::from_ratio(self.player::<Mover>().yaw.into(), 100);
         *self.edit(self.player) = Listener { location, yaw };
     }
@@ -391,6 +504,9 @@ impl Sim for Cellar {
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.world.hash_into(hasher);
         self.grid.hash_changes(hasher);
+        if let Some(physics) = &self.physics {
+            physics.hash_into(hasher);
+        }
         self.takes.hash_into(hasher);
         let (state, stream) = self.sound_rng.raw_parts();
         hasher.write_u64(state);
@@ -420,6 +536,11 @@ impl Playable for Cellar {
     }
 
     fn sound(mixer: &mut Mixer, cellar: &Cellar) -> Block {
+        if let (Some(physics), Some(solids)) = (&cellar.physics, &cellar.plan.solids) {
+            let shut = cellar.door::<Door>().is_some_and(|door| !door.open);
+            let muffling = Muffling::new(physics, solids.nodes(shut));
+            return mixer.render_occluded(&cellar.world, &muffling);
+        }
         let walls = GridOccluder::new(&cellar.grid, tuning::WALLS_MUFFLE);
         mixer.render_occluded(&cellar.world, &walls)
     }

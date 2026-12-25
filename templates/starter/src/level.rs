@@ -2,9 +2,12 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, OnceLock};
 
+use tickora_assets::Folder;
+use tickora_collision::ENDING;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_level::{Parts, Source};
+use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
 use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
@@ -14,6 +17,7 @@ use tickora_render::{PerspectiveCamera, Scene3};
 
 use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
+use crate::solid::Solids;
 use crate::tuning::{START_YAW, TILE_CM, WALKER};
 
 const FLOOR: &str = "meshes/floor.glb";
@@ -27,17 +31,30 @@ pub struct Plan {
     pub facing: i32,
     pub lamps: Vec<Location>,
     pub has_letters: bool,
+    pub solids: Option<Solids>,
     level: Level,
     parts: OnceLock<Parts>,
 }
 
 impl Plan {
     pub fn read(bytes: &[u8]) -> Result<Plan, String> {
-        let level = Level::read(&KINDS, bytes).map_err(|error| error.to_string())?;
-        Plan::new(level)
+        Plan::kept_in(bytes, None)
     }
 
-    pub fn new(level: Level) -> Result<Plan, String> {
+    fn kept_in(bytes: &[u8], solids: Option<&Path>) -> Result<Plan, String> {
+        let level = Level::read(&KINDS, bytes).map_err(|error| error.to_string())?;
+        if !tickora_collision::has_solids(&level, &KINDS) {
+            return Plan::new(level, None);
+        }
+        let folder = Folder::open(assets::folder()).map_err(|error| error.to_string())?;
+        let opened = tickora_collision::open(solids, &level, &KINDS, &folder);
+        for note in &opened.notes {
+            eprintln!("{}: {note}", level.name);
+        }
+        Plan::new(level, Some(opened.level))
+    }
+
+    fn new(level: Level, solid: Option<CollisionLevel>) -> Result<Plan, String> {
         let start = only(&level, "start")?;
         let (grid, start, facing) = match (only(&level, "tiles")?, start) {
             (Some(tiles), None) => {
@@ -46,8 +63,13 @@ impl Plan {
                 (grid, start, START_YAW)
             }
             (None, Some(start)) => {
-                let grid = layout::around(&floors(&level))?;
-                (grid, on_the_ground(start), yaw(start))
+                let floors = floors(&level);
+                let grid = if floors.is_empty() && solid.is_some() {
+                    layout::nothing()?
+                } else {
+                    layout::around(&floors)?
+                };
+                (grid, place(start), yaw(start))
             }
             (Some(_), Some(start)) => {
                 return Err(format!(
@@ -57,15 +79,26 @@ impl Plan {
             }
             (None, None) => return Err("the level has no start".to_string()),
         };
-        if !is_free(&grid, WALKER.half_width_cm, start.x, start.y) {
-            return Err("the player starts inside a wall or beside the floor".to_string());
-        }
+        let has_letters = only(&level, "tiles")?.is_some();
+        let (start, solids) = match solid {
+            Some(solid) => {
+                let (solids, start) = Solids::new(solid, has_letters.then_some(&grid), start)?;
+                (start, Some(solids))
+            }
+            None if is_free(&grid, WALKER.half_width_cm, start.x, start.y) => {
+                (Location::new(start.x, start.y, Fx::ZERO), None)
+            }
+            None => {
+                return Err("the player starts inside a wall or beside the floor".to_string());
+            }
+        };
         let lights = level
             .objects()
             .filter(|object| matches!(object.kind(), "point_light" | "spot_light"));
         Ok(Plan {
-            lamps: lights.map(on_the_ground).collect(),
-            has_letters: only(&level, "tiles")?.is_some(),
+            lamps: lights.map(place).collect(),
+            has_letters,
+            solids,
             grid,
             start,
             facing,
@@ -139,9 +172,9 @@ fn floors(level: &Level) -> Vec<[i64; 2]> {
         .collect()
 }
 
-fn on_the_ground(object: &Object) -> Location {
-    let [x, y, _] = object.at.map(Hundredths::to_fx);
-    Location::new(x, y, Fx::ZERO)
+fn place(object: &Object) -> Location {
+    let [x, y, z] = object.at.map(Hundredths::to_fx);
+    Location::new(x, y, z)
 }
 
 fn yaw(object: &Object) -> i32 {
@@ -203,9 +236,24 @@ pub fn bytes(name: Option<&str>) -> Result<(String, Vec<u8>), String> {
     read(&file).map(|bytes| (file, bytes))
 }
 
+fn solid_file(level: &str) -> String {
+    let stem = level.strip_suffix(LEVEL_ENDING).unwrap_or(level);
+    format!("{stem}{ENDING}")
+}
+
+pub fn saved_with(name: Option<&str>) -> Option<Vec<u8>> {
+    let (file, mut bytes) = bytes(name).ok()?;
+    let level = Level::read(&KINDS, &bytes).ok()?;
+    if tickora_collision::has_solids(&level, &KINDS) {
+        bytes.extend(read(&solid_file(&file)).unwrap_or_default());
+    }
+    Some(bytes)
+}
+
 pub fn open(name: Option<&str>) -> Result<Plan, String> {
     let (file, bytes) = bytes(name)?;
-    Plan::read(&bytes).map_err(|error| format!("{file}: {error}"))
+    let solids = project().join(solid_file(&file));
+    Plan::kept_in(&bytes, Some(&solids)).map_err(|error| format!("{file}: {error}"))
 }
 
 #[cfg(test)]

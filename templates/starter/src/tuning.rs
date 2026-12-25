@@ -1,5 +1,6 @@
 use tickora_audio::mixer::UNITY;
 use tickora_core::fx::Fx;
+use tickora_physics::CharacterTuning;
 use tickora_play::{MoverTuning, OcclusionTuning, StalkerTuning, Temper};
 
 pub const TICKS_PER_SECOND: u32 = 60;
@@ -13,6 +14,28 @@ pub const WALKER: MoverTuning = MoverTuning {
     walk_stride_cm: 85,
     run_stride_cm: 150,
 };
+
+pub const EYES_CM: i32 = 165;
+pub const CHEST_CM: i32 = 100;
+
+pub fn body() -> CharacterTuning {
+    let per_second = |per_tick: Fx| per_tick * Fx::from_int(TICKS_PER_SECOND as i32);
+    let run = per_second(WALKER.run_cm_per_tick);
+    CharacterTuning {
+        radius: Fx::from_int(WALKER.half_width_cm),
+        eye_below_top: Fx::from_int(190 - EYES_CM),
+        walk_speed: per_second(WALKER.walk_cm_per_tick),
+        run_speed: run,
+        acceleration: per_second(run),
+        jump_z_velocity: Fx::ZERO,
+        ..CharacterTuning::default()
+    }
+}
+
+pub const HARD_LANDING: Fx = Fx::from_int(150);
+pub const NODE_CM: i32 = 40;
+pub const MOST_NODES: usize = 60_000;
+pub const CREATURE_ARMS_CM: i32 = 150;
 
 pub const START_YAW: i32 = 15_000;
 pub const LAMP_SECONDS: u32 = 60;

@@ -76,18 +76,30 @@ impl Nodes {
         if self.points.get(&own).is_some_and(level) {
             return Some(own);
         }
+        self.near(at, within_cm, rise_cm)
+            .map(|(tile, point)| (distance(at, point), tile))
+            .min()
+            .map(|(_, tile)| tile)
+    }
+
+    pub fn near(
+        &self,
+        at: Location,
+        within_cm: i32,
+        rise_cm: i32,
+    ) -> impl Iterator<Item = (Tile, Location)> {
+        let own = self.grid.tile_at(at.x, at.y);
+        let (within, rise) = (Fx::from_int(within_cm), Fx::from_int(rise_cm));
         let reach = within_cm / self.grid.tile_cm() + 1;
         (own.row - reach..=own.row + reach)
-            .flat_map(|row| {
+            .flat_map(move |row| {
                 let low = Tile::new(row, own.column - reach);
                 let high = Tile::new(row, own.column + reach);
                 self.points.range(low..=high)
             })
-            .filter(|(_, point)| level(point))
-            .map(|(tile, point)| (distance(at, *point), *tile))
-            .filter(|(away, _)| *away <= Fx::from_int(within_cm))
-            .min()
-            .map(|(_, tile)| tile)
+            .map(|(tile, point)| (*tile, *point))
+            .filter(move |(_, point)| (point.z - at.z).abs() <= rise)
+            .filter(move |(_, point)| distance(at, *point) <= within)
     }
 
     pub fn route(&self, from: Tile, to: Tile, most: usize) -> Vec<Location> {

@@ -52,7 +52,7 @@ impl Plan {
         let level = Level::read(&KINDS, &read(&file)?)
             .map_err(|error| format!("{}: {error}", file.display()))?;
         let folder = Folder::open(assets::folder()).map_err(|error| error.to_string())?;
-        let opened = tickora_collision::open(&path(ENDING), &level, &KINDS, &folder);
+        let opened = tickora_collision::open(Some(&path(ENDING)), &level, &KINDS, &folder);
         for note in &opened.notes {
             eprintln!("{NAME}: {note}");
         }

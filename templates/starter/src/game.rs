@@ -39,7 +39,7 @@ const KEYS: [(KeyCode, Key); 8] = [
     (KeyCode::KeyR, Key::Restart),
 ];
 
-type Places = (Location, Option<Location>);
+type Places = ([f64; 3], Option<[f64; 3]>);
 
 pub struct Window {
     stage: Stage<Cellar>,
@@ -69,7 +69,7 @@ impl Game for Window {
     }
 
     fn level(start: Option<&str>) -> Option<Vec<u8>> {
-        level::bytes(start).ok().map(|(_, bytes)| bytes)
+        level::saved_with(start)
     }
 
     fn sim_at(seed: u64, start: Option<&str>) -> Result<Cellar, String> {
@@ -168,9 +168,9 @@ impl Game for Window {
         let (player, creature) = places(cellar);
         let part = self.stage.alpha();
         let mut eye = look::eye(cellar);
-        eye.at = look::between(&self.before.0, &player, part);
+        eye.at = look::between(self.before.0, player, part);
         let creature = self.before.1.zip(creature);
-        eye.creature = creature.map(|(before, now)| look::between(&before, &now, part));
+        eye.creature = creature.map(|(before, now)| look::between(before, now, part));
         if cellar.outcome() == Outcome::Playing {
             let (yaw, pitch) = self.look.pending();
             let most = look::degrees(WALKER.max_pitch);
@@ -246,5 +246,5 @@ impl Window {
 }
 
 fn places(cellar: &Cellar) -> Places {
-    (*cellar.player(), cellar.creature().copied())
+    (look::place(&cellar.eye()), cellar.creature().map(look::place))
 }
