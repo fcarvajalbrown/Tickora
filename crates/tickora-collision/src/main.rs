@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use tickora_assets::Folder;
-use tickora_collision::{ENDING, LEVEL_ENDING, SolidFile, build, has_solids, replace, stamp};
+use tickora_collision::{
+    ENDING, LEVEL_ENDING, SolidFile, build_telling, has_solids, replace, stamp,
+};
 use tickora_project::folder::{ASSET_FOLDER, ProjectFolder};
 use tickora_project::{Kinds, Level};
 
@@ -38,14 +40,16 @@ fn one(level: &Level, kinds: &Kinds, assets: &Folder, file: &Path, wish: &Wish) 
         println!("  no placed model is solid, so it needs no file");
         return true;
     }
-    let built = build(level, kinds, assets);
-    for warning in &built.warnings {
+    let built = build_telling(level, kinds, assets, &mut |about| println!("  {about}"));
+    for warning in built.warnings.iter().chain(&built.slow) {
         println!("  warning: {warning}");
     }
     for fault in &built.faults {
         println!("  fault: {fault}");
     }
-    if !built.faults.is_empty() || (wish.strict && !built.warnings.is_empty()) {
+    if !built.faults.is_empty()
+        || (wish.strict && !(built.warnings.is_empty() && built.slow.is_empty()))
+    {
         println!("  not written");
         return false;
     }

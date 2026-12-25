@@ -18,7 +18,7 @@ pub use character::{
     CharacterInput, CharacterMovement, CharacterStep, CharacterTuning, Floor, Size, Walkable,
 };
 pub use error::PhysicsError;
-pub use level::{Built, CollisionLevel, Form, LevelPart};
+pub use level::{Built, CollisionLevel, Form, LevelPart, Model, Triangle};
 pub use material::{CollisionProfile, PhysicalMaterial};
 pub use query::{Channel, Hit, QueryParams, Struck};
 pub use shape::{Placed, Placement, Shape};

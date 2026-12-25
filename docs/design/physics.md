@@ -133,9 +133,14 @@ Always checked besides: the same hashes on Windows and Linux, in debug and relea
 - **Edges are always marked** (`identify_edges`), or sliding boxes trip on seams.
 - **Faults, which stop the file from being written:** a missing or broken model, a part with no triangle that has an area, a flat or slanted shape, a sphere or capsule scaled unevenly, a corner more than 100 km away. Every fault is listed with its part.
 - **Warnings, which fail only with `--strict`:** some triangles with no area, places thinner than 5 cm, too many triangles, tile maps and prefabs. The walls of the starter give the thin warning, so a hard failure would refuse it.
-- **Not checked:** open edges in a floor, and gaps narrower than the player.
+- **Not checked:** gaps narrower than the player.
 - **Precision.** Corners lie within 0.005 cm of where the renderer draws them. A trace against a triangle can be up to 0.16 cm off, measured on 1,440 triangle hits per distance; it is largest on small triangles, and the solver's 16 fraction bits are the likely cause.
-- Triangles stop things from one side only. The builder owns the winding, because Tickora's axes are left-handed; a test drops a ball on a floor from above and from below.
+- **Both sides.** The renderer draws every triangle from both sides, and the solver stops things on the front only. So a model with an open edge, or with a material marked `doubleSided`, gets every triangle twice, once for each side, with corners of its own so that the edge marks still work. This is Unreal's default for complex collision; HPL2 adds each triangle once. A closed model keeps one side.
+- **Inside a closed model.** `CollisionLevel::inside` names the closed model a place lies in. The starter refuses a level whose player starts in one, as it does with a box, and says to mark the material double sided if it is meant as a room.
+- **Flat models** asked for as `box` or `convex` become 5 cm thick. A flat shape named `UBX_` or `UCX_` is still a fault.
+- **Copies.** A model of 1,000 triangles or more that is placed at least twice is stored once, and each copy is a place, a turn and a size. Smaller ones are joined into the level's mesh, because only there are the seams between floor parts marked.
+- **Slow models.** Over 20,000 triangles the game and the program say so and name `UCX_` shapes, `box` and `convex`. Touching costs the same with copies as without.
+- In one part, triangles stop things from one side only. The builder owns the winding, because Tickora's axes are left-handed; a test drops a ball on a floor from above and from below.
 
 ## The player and creatures
 

@@ -1,12 +1,15 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_solver::geometry::RayCastInput;
 use tickora_solver::math_functions::{Vec3, cross, distance, length, normalize};
-use tickora_solver::mesh::{Mesh, MeshData, MeshDef, create_mesh, is_valid_mesh, ray_cast_mesh};
+use tickora_solver::mesh::{
+    Mesh, MeshData, MeshDef, MeshTriangle, create_mesh, is_valid_mesh, ray_cast_mesh,
+};
 use tickora_solver::real::Real;
 
 use crate::error::PhysicsError;
@@ -23,12 +26,25 @@ const SKIN: Real = Real::from_raw(200);
 const MOST_MATERIALS: usize = 256;
 const MANY_TRIANGLES: usize = 30_000;
 const FURTHEST_CM: i32 = 10_000_000;
+const FAR: &str = "has a corner more than 100 km away";
 
 pub type Triangle = [Location; 3];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Model {
+    pub triangles: Vec<Triangle>,
+    pub both_sides: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Form {
     Triangles(Vec<Triangle>),
+    BothSides(Vec<Triangle>),
+    Copy {
+        of: Arc<Model>,
+        place: Placement,
+        scale: Fx,
+    },
     Solid(Shape, Placement),
 }
 
@@ -62,12 +78,24 @@ pub(crate) struct LevelSolid {
     pub place: Placement,
 }
 
+#[derive(Clone, Debug)]
+pub(crate) struct LevelCopy {
+    pub part: u32,
+    pub material: u8,
+    pub profile: CollisionProfile,
+    pub model: u32,
+    pub place: Placement,
+    pub scale: Fx,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct CollisionLevel {
     pub(crate) parts: Vec<String>,
     pub(crate) materials: Vec<PhysicalMaterial>,
     pub(crate) meshes: Vec<LevelMesh>,
     pub(crate) solids: Vec<LevelSolid>,
+    pub(crate) models: Vec<Arc<MeshData>>,
+    pub(crate) copies: Vec<LevelCopy>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -83,10 +111,16 @@ impl fmt::Display for LevelWarning {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Side {
+    Front,
+    Back,
+}
+
 #[derive(Default)]
 struct Corners {
     points: Vec<Vec3>,
-    cells: BTreeMap<[i64; 3], Vec<i32>>,
+    cells: BTreeMap<(Side, [i64; 3]), Vec<i32>>,
 }
 
 impl Corners {
@@ -94,24 +128,24 @@ impl Corners {
         [point.x, point.y, point.z].map(|part| part.raw().div_euclid(WELD.raw()))
     }
 
-    fn near(&self, point: Vec3) -> Option<i32> {
+    fn near(&self, side: Side, point: Vec3) -> Option<i32> {
         let [x, y, z] = Corners::cell(point);
         let around =
             (-1..=1).flat_map(|i| (-1..=1).flat_map(move |j| (-1..=1).map(move |k| (i, j, k))));
         around
-            .filter_map(|(i, j, k)| self.cells.get(&[x + i, y + j, z + k]))
+            .filter_map(|(i, j, k)| self.cells.get(&(side, [x + i, y + j, z + k])))
             .flatten()
             .copied()
             .filter(|index| distance(self.points[*index as usize], point) <= WELD)
             .min()
     }
 
-    fn index(&mut self, point: Vec3) -> i32 {
-        self.near(point).unwrap_or_else(|| {
+    fn index(&mut self, side: Side, point: Vec3) -> i32 {
+        self.near(side, point).unwrap_or_else(|| {
             let index = self.points.len() as i32;
             self.points.push(point);
             self.cells
-                .entry(Corners::cell(point))
+                .entry((side, Corners::cell(point)))
                 .or_default()
                 .push(index);
             index
@@ -128,9 +162,28 @@ struct Gathered {
 }
 
 impl Gathered {
-    fn add(&mut self, triangle: &Triangle, part: u32, material: u8) -> bool {
+    fn add_all(
+        &mut self,
+        triangles: &[Triangle],
+        both_sides: bool,
+        part: u32,
+        material: u8,
+    ) -> usize {
+        let mut lost = 0;
+        for triangle in triangles {
+            if !self.add(Side::Front, triangle, part, material) {
+                lost += 1;
+            } else if both_sides {
+                let [a, b, c] = *triangle;
+                self.add(Side::Back, &[a, c, b], part, material);
+            }
+        }
+        lost
+    }
+
+    fn add(&mut self, side: Side, triangle: &Triangle, part: u32, material: u8) -> bool {
         let points = triangle.map(metres);
-        let kept = points.map(|point| self.corners.index(point));
+        let kept = points.map(|point| self.corners.index(side, point));
         let [a, b, c] = kept.map(|index| self.corners.points[index as usize]);
         if length(cross(b - a, c - a)) < SMALLEST_DOUBLE_AREA {
             return false;
@@ -177,9 +230,9 @@ impl Gathered {
 }
 
 impl LevelMesh {
-    fn thin_places(&self) -> BTreeMap<u32, usize> {
+    fn thin_places(&self, depth: Fx) -> BTreeMap<u32, usize> {
         let mesh = Mesh::with_unit_scale(&self.data);
-        let depth = to_metres(Fx::from_int(THIN_WALL_CM));
+        let depth = to_metres(depth);
         let mut thin = BTreeMap::new();
         for (triangle, part) in self.data.triangles.iter().zip(&self.parts) {
             let [a, b, c] = [triangle.index1, triangle.index2, triangle.index3]
@@ -210,6 +263,73 @@ impl LevelMesh {
     }
 }
 
+#[derive(Default)]
+struct Models {
+    known: Vec<(Arc<Model>, u32)>,
+    thin: Vec<(u32, usize)>,
+}
+
+impl Models {
+    fn index(
+        &mut self,
+        model: &Arc<Model>,
+        part: u32,
+        scale: Fx,
+        built: &mut Vec<Arc<MeshData>>,
+    ) -> Result<(u32, usize), String> {
+        let known = self.known.iter().find(|(one, _)| Arc::ptr_eq(one, model));
+        if let Some((_, index)) = known {
+            return Ok((*index, 0));
+        }
+        let mut gathered = Gathered::default();
+        let lost = gathered.add_all(&model.triangles, model.both_sides, 0, 0);
+        let mesh = gathered
+            .build(CollisionProfile::BLOCK_ALL)
+            .ok_or("has no triangle with an area, so nothing can touch it")?;
+        let depth = Fx::from_int(THIN_WALL_CM) / scale;
+        let thin = mesh.thin_places(depth);
+        self.thin
+            .extend(thin.into_values().map(|places| (part, places)));
+        let index = u32::try_from(built.len()).map_err(|_| "is one model too many")?;
+        built.push(Arc::new(mesh.data));
+        self.known.push((Arc::clone(model), index));
+        Ok((index, lost))
+    }
+}
+
+fn layer(mesh: &MeshData, triangle: &MeshTriangle, at: Vec3) -> i32 {
+    let corners = [triangle.index1, triangle.index2, triangle.index3].map(|index| {
+        let corner = mesh.vertices[index as usize] - at;
+        [corner.x, corner.y, corner.z].map(|part| i128::from(part.raw()))
+    });
+    let [a, b, c] = corners;
+    let over = [(a, b), (b, c), (c, a)].into_iter().filter(|(from, to)| {
+        let (low, high) = if from[1] <= to[1] {
+            (from, to)
+        } else {
+            (to, from)
+        };
+        low[1] <= 0 && high[1] > 0 && low[0] * high[1] - low[1] * high[0] > 0
+    });
+    if over.count() % 2 == 0 {
+        return 0;
+    }
+    let edge = |to: [i128; 3]| [0, 1, 2].map(|axis| to[axis] - a[axis]);
+    let (e, f) = (edge(b), edge(c));
+    let normal = [
+        e[1] * f[2] - e[2] * f[1],
+        e[2] * f[0] - e[0] * f[2],
+        e[0] * f[1] - e[1] * f[0],
+    ];
+    let away: i128 = (0..3).map(|axis| normal[axis] * a[axis]).sum();
+    let up = normal[2].signum();
+    if away.signum() * up > 0 { up as i32 } else { 0 }
+}
+
+fn larger(at: &Location, scale: Fx) -> Location {
+    Location::new(at.x * scale, at.y * scale, at.z * scale)
+}
+
 fn has_area(triangle: &Triangle) -> bool {
     let [a, b, c] = triangle.map(metres);
     length(cross(b - a, c - a)) >= SMALLEST_DOUBLE_AREA
@@ -224,9 +344,10 @@ impl CollisionLevel {
     pub fn build(parts: &[LevelPart]) -> Built {
         let mut built = Built::default();
         let mut gathered: BTreeMap<CollisionProfile, Gathered> = BTreeMap::new();
+        let mut models = Models::default();
         for part in parts {
             let index = built.level.parts.len();
-            match built.level.add(part, &mut gathered) {
+            match built.level.add(part, &mut gathered, &mut models) {
                 Ok(0) => {}
                 Ok(lost) => built.warnings.push(LevelWarning {
                     part: part.name.clone(),
@@ -245,7 +366,9 @@ impl CollisionLevel {
             part: "the level".to_string(),
             reason,
         };
+        let copied = |copy: &LevelCopy| built.level.models[copy.model as usize].triangles.len();
         let count: usize = gathered.values().map(|mesh| mesh.parts.len()).sum();
+        let count = count + built.level.copies.iter().map(copied).sum::<usize>();
         if count > MANY_TRIANGLES {
             built.warnings.push(whole(format!(
                 "has {count} collision triangles; over {MANY_TRIANGLES} a game may slow down"
@@ -260,23 +383,31 @@ impl CollisionLevel {
                 built.faults.push(whole(reason));
                 continue;
             };
-            for (part, places) in mesh.thin_places() {
-                built.warnings.push(LevelWarning {
-                    part: built.level.parts[part as usize].clone(),
-                    reason: format!(
-                        "is thinner than {THIN_WALL_CM} cm in {places} places; fast things may pass through"
-                    ),
-                });
+            for (part, places) in mesh.thin_places(Fx::from_int(THIN_WALL_CM)) {
+                built.warnings.push(built.level.thin(part, places));
             }
             built.level.meshes.push(mesh);
         }
+        for (part, places) in models.thin {
+            built.warnings.push(built.level.thin(part, places));
+        }
         built
+    }
+
+    fn thin(&self, part: u32, places: usize) -> LevelWarning {
+        LevelWarning {
+            part: self.parts[part as usize].clone(),
+            reason: format!(
+                "is thinner than {THIN_WALL_CM} cm in {places} places; fast things may pass through"
+            ),
+        }
     }
 
     fn add(
         &mut self,
         part: &LevelPart,
         gathered: &mut BTreeMap<CollisionProfile, Gathered>,
+        models: &mut Models,
     ) -> Result<usize, String> {
         if let Some(reason) = part.material.fault() {
             return Err(reason.to_string());
@@ -292,15 +423,37 @@ impl CollisionLevel {
                     return Err("has a shape without a volume".to_string());
                 }
             }
-            Form::Triangles(triangles) => {
+            Form::Triangles(triangles) | Form::BothSides(triangles) => {
                 if triangles.iter().flatten().any(is_far) {
-                    return Err("has a corner more than 100 km away".to_string());
+                    return Err(FAR.to_string());
                 }
                 if !triangles.iter().any(has_area) {
                     return Err("has no triangle with an area, so nothing can touch it".to_string());
                 }
             }
+            Form::Copy { of, place, scale } => {
+                if *scale <= Fx::ZERO {
+                    return Err("has no size".to_string());
+                }
+                if let Some(reason) = place.fault() {
+                    return Err(reason.to_string());
+                }
+                if of
+                    .triangles
+                    .iter()
+                    .flatten()
+                    .any(|at| is_far(&larger(at, *scale)))
+                {
+                    return Err(FAR.to_string());
+                }
+            }
         }
+        let copied = match &part.form {
+            Form::Copy { of, scale, .. } => {
+                Some(models.index(of, index, *scale, &mut self.models)?)
+            }
+            _ => None,
+        };
         let material = self
             .material(&part.material)
             .ok_or("needs one material too many; a level holds at most 256 different ones")?;
@@ -316,12 +469,22 @@ impl CollisionLevel {
                 });
                 0
             }
-            Form::Triangles(triangles) => {
+            Form::Triangles(triangles) | Form::BothSides(triangles) => {
+                let both = matches!(part.form, Form::BothSides(_));
                 let mesh = gathered.entry(part.profile).or_default();
-                let lost = triangles
-                    .iter()
-                    .filter(|triangle| !mesh.add(triangle, index, material));
-                lost.count()
+                mesh.add_all(triangles, both, index, material)
+            }
+            Form::Copy { place, scale, .. } => {
+                let (model, lost) = copied.unwrap_or_default();
+                self.copies.push(LevelCopy {
+                    part: index,
+                    material,
+                    profile: part.profile,
+                    model,
+                    place: *place,
+                    scale: *scale,
+                });
+                lost
             }
         })
     }
@@ -338,12 +501,39 @@ impl CollisionLevel {
         u8::try_from(index).ok()
     }
 
+    pub fn inside(&self, at: Location) -> Option<&str> {
+        let mut layers: BTreeMap<u32, i32> = BTreeMap::new();
+        for mesh in &self.meshes {
+            for (triangle, part) in mesh.data.triangles.iter().zip(&mesh.parts) {
+                *layers.entry(*part).or_default() += layer(&mesh.data, triangle, metres(at));
+            }
+        }
+        for copy in &self.copies {
+            let away = Location::new(
+                at.x - copy.place.at.x,
+                at.y - copy.place.at.y,
+                at.z - copy.place.at.z,
+            );
+            let axes = copy.place.turn.axes();
+            let along =
+                |axis: Location| (away.x * axis.x + away.y * axis.y + away.z * axis.z) / copy.scale;
+            let near = Location::new(along(axes.forward), along(axes.right), along(axes.up));
+            let model = &self.models[copy.model as usize];
+            let over = |triangle| layer(model, triangle, metres(near));
+            *layers.entry(copy.part).or_default() += model.triangles.iter().map(over).sum::<i32>();
+        }
+        let (part, _) = layers.into_iter().find(|(_, layers)| *layers > 0)?;
+        self.parts.get(part as usize).map(String::as_str)
+    }
+
     pub fn part_names(&self) -> &[String] {
         &self.parts
     }
 
     pub fn triangle_count(&self) -> usize {
-        self.meshes.iter().map(|mesh| mesh.parts.len()).sum()
+        let meshes = self.meshes.iter().map(|mesh| mesh.parts.len());
+        let models = self.models.iter().map(|model| model.triangles.len());
+        meshes.chain(models).sum()
     }
 
     pub fn solid_count(&self) -> usize {
@@ -380,10 +570,21 @@ impl CollisionLevel {
             out.bytes.push(solid.material);
             out.bytes.push(solid.profile.bits());
             out.shape(&solid.shape);
-            out.location(solid.place.at);
-            let turn = solid.place.turn;
-            for value in [turn.x, turn.y, turn.z, turn.w] {
-                out.fx(value);
+            out.place(&solid.place);
+        }
+        if !self.copies.is_empty() {
+            out.count(self.models.len());
+            for model in &self.models {
+                out.block(&model.to_bytes());
+            }
+            out.count(self.copies.len());
+            for copy in &self.copies {
+                out.bytes.extend(copy.part.to_le_bytes());
+                out.bytes.push(copy.material);
+                out.bytes.push(copy.profile.bits());
+                out.bytes.extend(copy.model.to_le_bytes());
+                out.fx(copy.scale);
+                out.place(&copy.place);
             }
         }
         let sum = checksum(&out.bytes);
@@ -429,6 +630,18 @@ impl CollisionLevel {
                     && Placed::from(solid.shape.clone()).fault().is_none()
                     && solid.place.fault().is_none()
             })
+            && self.models.iter().all(|model| {
+                !model.nodes.is_empty()
+                    && is_valid_mesh(Some(model))
+                    && model.material_indices.iter().all(|index| *index == 0)
+            })
+            && self.copies.iter().all(|copy| {
+                is_part(&copy.part)
+                    && is_material(&copy.material)
+                    && (copy.model as usize) < self.models.len()
+                    && copy.scale > Fx::ZERO
+                    && copy.place.fault().is_none()
+            })
     }
 
     pub fn fingerprint(&self) -> u64 {
@@ -467,6 +680,14 @@ impl Writer {
 
     fn location(&mut self, at: Location) {
         for value in [at.x, at.y, at.z] {
+            self.fx(value);
+        }
+    }
+
+    fn place(&mut self, place: &Placement) {
+        self.location(place.at);
+        let turn = place.turn;
+        for value in [turn.x, turn.y, turn.z, turn.w] {
             self.fx(value);
         }
     }
@@ -600,24 +821,49 @@ impl<'a> Reader<'a> {
             material: self.byte()?,
             profile: CollisionProfile::from_bits(self.byte()?)?,
             shape: self.shape()?,
-            place: Placement {
-                at: self.location()?,
-                turn: Rotation {
-                    x: self.fx()?,
-                    y: self.fx()?,
-                    z: self.fx()?,
-                    w: self.fx()?,
-                },
+            place: self.place()?,
+        })
+    }
+
+    fn place(&mut self) -> Option<Placement> {
+        Some(Placement {
+            at: self.location()?,
+            turn: Rotation {
+                x: self.fx()?,
+                y: self.fx()?,
+                z: self.fx()?,
+                w: self.fx()?,
             },
         })
     }
 
+    fn model(&mut self) -> Option<Arc<MeshData>> {
+        MeshData::from_bytes(self.block()?).map(Arc::new)
+    }
+
+    fn copy(&mut self) -> Option<LevelCopy> {
+        Some(LevelCopy {
+            part: self.word()?,
+            material: self.byte()?,
+            profile: CollisionProfile::from_bits(self.byte()?)?,
+            model: self.word()?,
+            scale: self.fx()?,
+            place: self.place()?,
+        })
+    }
+
     fn level(&mut self) -> Option<CollisionLevel> {
-        Some(CollisionLevel {
+        let mut level = CollisionLevel {
             parts: self.many(Reader::text)?,
             materials: self.many(Reader::material)?,
             meshes: self.many(Reader::mesh)?,
             solids: self.many(Reader::solid)?,
-        })
+            ..CollisionLevel::default()
+        };
+        if !self.rest.is_empty() {
+            level.models = self.many(Reader::model)?;
+            level.copies = self.many(Reader::copy)?;
+        }
+        Some(level)
     }
 }

@@ -321,6 +321,16 @@ pub fn create_mesh_shape(
     mesh: &MeshData,
     scale: Vec3,
 ) -> ShapeId {
+    create_shared_mesh_shape(world, body_id, def, &Arc::new(mesh.clone()), scale)
+}
+
+pub fn create_shared_mesh_shape(
+    world: &mut World,
+    body_id: crate::id::BodyId,
+    def: &ShapeDef,
+    mesh: &Arc<MeshData>,
+    scale: Vec3,
+) -> ShapeId {
     debug_assert!(mesh.version == MESH_VERSION);
     debug_assert!(mesh.hash != 0);
     if mesh.version != MESH_VERSION || mesh.hash == 0 {
@@ -334,7 +344,7 @@ pub fn create_mesh_shape(
         body_id,
         def,
         ShapeGeometry::Mesh {
-            data: Arc::new(mesh.clone()),
+            data: Arc::clone(mesh),
             scale: safe_scale(scale),
         },
     )

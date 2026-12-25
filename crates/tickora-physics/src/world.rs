@@ -15,7 +15,8 @@ use tickora_solver::id::{BodyId, ShapeId};
 use tickora_solver::math_functions::{VEC3_ONE, Vec3};
 use tickora_solver::real::Real;
 use tickora_solver::shape::{
-    create_capsule_shape, create_hull_shape, create_mesh_shape, create_sphere_shape,
+    create_capsule_shape, create_hull_shape, create_mesh_shape, create_shared_mesh_shape,
+    create_sphere_shape,
 };
 use tickora_solver::types::{BodyDef, Filter, ShapeDef, WorldDef};
 use tickora_solver::world::World;
@@ -249,6 +250,33 @@ impl PhysicsWorld {
             self.level_bodies.push(id);
             self.level_pieces
                 .insert(shape.index1 - 1, LevelPiece::Solid(solid.part));
+        }
+        for copy in &level.copies {
+            let at = copy.place.to_solver();
+            let id = create_body(
+                &mut self.solver,
+                &BodyDef {
+                    position: at.p,
+                    rotation: at.q,
+                    ..BodyDef::default()
+                },
+            );
+            let def = ShapeDef {
+                materials: vec![surfaces[usize::from(copy.material)]],
+                filter: filter(&copy.profile),
+                ..ShapeDef::default()
+            };
+            let model = &level.models[copy.model as usize];
+            let size = to_real(copy.scale);
+            let scale = Vec3 {
+                x: size,
+                y: size,
+                z: size,
+            };
+            let shape = create_shared_mesh_shape(&mut self.solver, id, &def, model, scale);
+            self.level_bodies.push(id);
+            self.level_pieces
+                .insert(shape.index1 - 1, LevelPiece::Solid(copy.part));
         }
         self.level_print = level.fingerprint();
         self.level = Some(level);

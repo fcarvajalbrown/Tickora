@@ -51,6 +51,7 @@ pub struct Imported {
     pub faults: Vec<String>,
     pub dropped: Vec<String>,
     pub collision: Vec<CollisionPiece>,
+    pub both_sides: bool,
 }
 
 pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String> {
@@ -75,6 +76,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         faults: Vec::new(),
         dropped: Vec::new(),
         collision: Vec::new(),
+        both_sides: false,
     };
     let primitives = reader.scene(&document)?;
     reader.look_for_the_rest(&document);
@@ -99,6 +101,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         faults: reader.faults,
         dropped: reader.dropped,
         collision: reader.collision,
+        both_sides: reader.both_sides,
     })
 }
 
@@ -307,6 +310,7 @@ struct Reader<'a> {
     faults: Vec<String>,
     dropped: Vec<String>,
     collision: Vec<CollisionPiece>,
+    both_sides: bool,
 }
 
 fn note(notes: &mut Vec<String>, text: impl Into<String>) {
@@ -453,6 +457,7 @@ impl<'a> Reader<'a> {
         let Some(shape) = self.shape(primitive, place, bones, &label)? else {
             return Ok(None);
         };
+        self.both_sides |= material.double_sided();
         self.look_for_what_is_not_drawn(&material, &label);
         let gloss = material.pbr_specular_glossiness();
         let metal = material.pbr_metallic_roughness();

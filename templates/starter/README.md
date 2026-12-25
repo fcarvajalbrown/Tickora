@@ -68,7 +68,7 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 
 | Setting | Values |
 | --- | --- |
-| `collision` | `auto`, `triangles`, `convex`, `box`, or `none` to walk through it |
+| `collision` | `auto`, `triangles`, `convex`, `box`, or `none` to walk through it. A flat or open model stops you from both sides; a closed one from outside only, unless its material is double sided. For a model of many thousand triangles take `box` or `convex` |
 | `collision_profile` | `block_all`, or `see_through` for a fence or a window: it stops bodies and not sight or sound |
 | `physical_material` | What it is made of. Nothing in this game uses it yet |
 

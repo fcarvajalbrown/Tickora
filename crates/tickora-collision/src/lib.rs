@@ -4,26 +4,33 @@ mod file;
 mod model;
 
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use tickora_assets::{AssetPath, AssetSource, read_model};
 use tickora_core::noise::Location;
 use tickora_physics::level::LevelWarning;
-use tickora_physics::{Axes, CollisionLevel, CollisionProfile, LevelPart, PhysicalMaterial};
+use tickora_physics::{Axes, CollisionLevel, CollisionProfile, Form, LevelPart, PhysicalMaterial};
 use tickora_project::{Kinds, Level, Object, Value};
 use tickora_render::Imported;
 
-pub use file::{ENDING, LEVEL_ENDING, Opened, SolidFile, has_solids, open, replace, stamp};
+pub use file::{
+    ENDING, LEVEL_ENDING, Opened, SolidFile, has_solids, is_solid, open, replace, stamp,
+};
 
-use model::Placing;
+use model::{Loaded, MANY_TRIANGLES, Placing};
 
 #[derive(Clone, Debug, Default)]
 pub struct Built {
     pub level: CollisionLevel,
     pub faults: Vec<LevelWarning>,
     pub warnings: Vec<LevelWarning>,
+    pub slow: Vec<LevelWarning>,
 }
 
-type Models = BTreeMap<String, Result<Imported, String>>;
+type Models = BTreeMap<String, Result<Loaded, String>>;
+
+const TELL_EVERY: Duration = Duration::from_secs(1);
+const TELL_FROM_TRIANGLES: usize = 30_000;
 
 fn title(object: &Object) -> String {
     match object.name.as_str() {
@@ -51,6 +58,8 @@ fn parts_of(
     kinds: &Kinds,
     source: &dyn AssetSource,
     models: &mut Models,
+    uses: &BTreeMap<&str, usize>,
+    slow: &mut Vec<LevelWarning>,
 ) -> Result<Vec<LevelPart>, String> {
     let way = text(object, kinds, "collision")?;
     if way == "none" {
@@ -68,9 +77,12 @@ fn parts_of(
     let file = text(object, kinds, "mesh")?;
     let model = models
         .entry(file.to_string())
-        .or_insert_with(|| load(source, file))
-        .as_ref()
-        .map_err(String::clone)?;
+        .or_insert_with(|| {
+            let placed = uses.get(file).copied().unwrap_or(1);
+            Ok(Loaded::new(load(source, file)?, placed))
+        })
+        .as_mut()
+        .map_err(|reason| reason.clone())?;
     let [x, y, z] = object.at.map(|part| part.to_fx());
     let [pitch, yaw, roll] = object.turn.map(|part| part.to_fx());
     let placing = Placing {
@@ -80,6 +92,19 @@ fn parts_of(
     };
     let title = title(object);
     let forms = model::forms(model, way, &placing)?;
+    let count = model.triangle_count();
+    let by_triangles = forms
+        .iter()
+        .any(|(_, form)| !matches!(form, Form::Solid(..)));
+    if by_triangles && count > MANY_TRIANGLES && !slow.iter().any(|one| one.part == file) {
+        slow.push(LevelWarning {
+            part: file.to_string(),
+            reason: format!(
+                "has {count} triangles, and each one near the player costs time; add simple shapes \
+                 named UCX_ to the model, or set collision to box or convex"
+            ),
+        });
+    }
     Ok(forms
         .into_iter()
         .map(|(piece, form)| LevelPart {
@@ -92,6 +117,24 @@ fn parts_of(
 }
 
 pub fn build(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Built {
+    build_telling(level, kinds, source, &mut |_| {})
+}
+
+pub fn build_telling(
+    level: &Level,
+    kinds: &Kinds,
+    source: &dyn AssetSource,
+    tell: &mut dyn FnMut(String),
+) -> Built {
+    let solid = level.objects().filter(|object| is_solid(object, kinds));
+    let mut uses: BTreeMap<&str, usize> = BTreeMap::new();
+    for file in solid.filter_map(|object| text(object, kinds, "mesh").ok()) {
+        *uses.entry(file).or_default() += 1;
+    }
+    let all: usize = uses.values().sum();
+    let mut done = 0;
+    let mut told = Instant::now();
+    let mut slow = Vec::new();
     let mut models = Models::new();
     let mut parts = Vec::new();
     let mut faults = Vec::new();
@@ -102,10 +145,17 @@ pub fn build(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Built {
             reason,
         };
         match object.kind() {
-            "mesh" => match parts_of(object, kinds, source, &mut models) {
-                Ok(found) => parts.extend(found),
-                Err(reason) => faults.push(about(reason)),
-            },
+            "mesh" => {
+                match parts_of(object, kinds, source, &mut models, &uses, &mut slow) {
+                    Ok(found) => parts.extend(found),
+                    Err(reason) => faults.push(about(reason)),
+                }
+                done += usize::from(is_solid(object, kinds));
+                if told.elapsed() >= TELL_EVERY {
+                    told = Instant::now();
+                    tell(format!("{done} of {all} things read"));
+                }
+            }
             "tiles" => warnings.push(about(
                 "is a tile map, which is not in the collision file yet".to_string(),
             )),
@@ -115,6 +165,10 @@ pub fn build(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Built {
             _ => {}
         }
     }
+    let count: usize = parts.iter().map(|part| triangles_to_sort(&part.form)).sum();
+    if count > TELL_FROM_TRIANGLES {
+        tell(format!("sorting {count} triangles, which can take a while"));
+    }
     let built = CollisionLevel::build(&parts);
     faults.extend(built.faults);
     warnings.extend(built.warnings);
@@ -122,5 +176,13 @@ pub fn build(level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Built {
         level: built.level,
         faults,
         warnings,
+        slow,
+    }
+}
+
+fn triangles_to_sort(form: &Form) -> usize {
+    match form {
+        Form::Triangles(triangles) | Form::BothSides(triangles) => triangles.len(),
+        Form::Copy { .. } | Form::Solid(..) => 0,
     }
 }

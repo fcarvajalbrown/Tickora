@@ -9,13 +9,13 @@ use tickora_core::hash::StateHasher;
 use tickora_physics::CollisionLevel;
 use tickora_project::{Kinds, Level, Object, Value};
 
-use crate::{build, text};
+use crate::{build_telling, text};
 
 pub const LEVEL_ENDING: &str = ".level.json";
 pub const ENDING: &str = ".tkc";
 
 const MAGIC: &[u8; 4] = b"TKS0";
-const BUILDER: u32 = 1;
+const BUILDER: u32 = 2;
 const HEAD: usize = MAGIC.len() + size_of::<u64>();
 const SETTINGS: [&str; 4] = [
     "mesh",
@@ -85,7 +85,7 @@ impl SolidFile {
     }
 }
 
-fn is_solid(object: &Object, kinds: &Kinds) -> bool {
+pub fn is_solid(object: &Object, kinds: &Kinds) -> bool {
     object.kind() == "mesh" && text(object, kinds, "collision").is_ok_and(|way| way != "none")
 }
 
@@ -167,7 +167,9 @@ pub fn open(file: Option<&Path>, level: &Level, kinds: &Kinds, source: &dyn Asse
             ..Opened::default()
         };
     }
-    let built = build(level, kinds, source);
+    let built = build_telling(level, kinds, source, &mut |about| {
+        eprintln!("making the level solid, once for each change: {about}");
+    });
     let mut notes: Vec<String> = built
         .faults
         .iter()
@@ -180,6 +182,7 @@ pub fn open(file: Option<&Path>, level: &Level, kinds: &Kinds, source: &dyn Asse
     if let Some(file) = file.filter(|_| notes.is_empty()) {
         notes.extend(replace(file, &solid.to_bytes()).err());
     }
+    notes.extend(built.slow.iter().map(|one| format!("slow: {one}")));
     Opened {
         level: solid.level,
         notes,

@@ -135,6 +135,11 @@ impl Solids {
         let start = tuning::body()
             .stand(&physics, start, drop, &on(Channel::Characters))
             .ok_or("the player starts inside something solid or with no floor under him")?;
+        if let Some(thing) = solids.level.inside(above(start, tuning::CHEST_CM)) {
+            return Err(format!(
+                "the player starts inside {thing}; if it is meant as a room, make its material double sided"
+            ));
+        }
         if let Some(grid) = letters {
             solids.paths = Some(Paths::new(&physics, grid)?);
         }

@@ -657,3 +657,15 @@ All open.
 | A power cut while playing | can lose the recording of that session, never a saved game | recordings wait for the disk too, on their own thread | `Recorder::new` in `crates/tickora-app/src/recorder.rs` |
 | Several saves with one name waiting | only the last is written | every one | `write_the_last_of_each_name` in `crates/tickora-app/src/saves.rs` |
 | Closing the game during a save | the program waits until it is written | it closes and the save is lost | `Drop` in `behind.rs` |
+
+## Flat walls and detailed models (base item 8), for Felipe to confirm
+
+All open.
+
+| Question | Taken | Others | To undo |
+| --- | --- | --- | --- |
+| Which models stop from both sides | those with an open edge or a double sided material | all, as Unreal does: twice the triangles, slower, and new hashes for the starter and `rooms`; only those marked double sided | `both_sides` in `crates/tickora-collision/src/model.rs` |
+| A player who starts inside a closed model | refused by name, with the way to make it a room | allowed, and he walks out through it | `inside` in `templates/starter/src/solid.rs` |
+| A flat model with `box` or `convex` | becomes 5 cm thick | refused, as before | `HALF_A_SHEET_CM` in `model.rs` |
+| When a model is stored once | from 1,000 triangles, placed twice or more | always: floors made of many parts would catch sliding things at the seams | `STORED_ONCE_FROM` in `model.rs` |
+| When a model is called slow | over 20,000 triangles, as a warning | a lower number; a refusal | `MANY_TRIANGLES` in `model.rs` |

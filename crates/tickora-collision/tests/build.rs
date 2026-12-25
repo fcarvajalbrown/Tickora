@@ -465,3 +465,192 @@ fn a_changed_level_or_model_renews_the_file_and_an_unchanged_one_does_not() {
     let broken = opened(&room);
     assert!(broken.notes[0].contains(id.as_str()), "{:?}", broken.notes);
 }
+
+fn one_side(nodes: &str) -> String {
+    model(nodes).replace(r#""count":36"#, r#""count":6"#)
+}
+
+fn ahead_from(world: &PhysicsWorld, from: f64) -> Option<f64> {
+    let body = Shape::Capsule {
+        radius: cm(35.0),
+        half_height: cm(80.0),
+    };
+    let start = Placement::at(at(from, 0.0, 0.0));
+    let hit = world.sweep(&body, start, at(-from, 0.0, 0.0), &on(Channel::Characters));
+    let hit = hit.unwrap()?;
+    assert!(hit.part.is_some());
+    Some(from - hit.distance.to_f64() * from.signum())
+}
+
+#[test]
+fn a_flat_wall_stops_a_body_from_both_sides_whatever_its_collision() {
+    let shelf = Shelf::new(
+        "flat",
+        &[("wall.gltf", &one_side(r#"{"mesh":0,"scale":[1,4,4]}"#))],
+    );
+    let stops = |way: &str, turn: f64, from: f64| {
+        let mut room = Room::new();
+        let set = [("collision", word(way))];
+        room.put("meshes/wall.gltf", [0.0; 3], [0.0, turn, 0.0], &set);
+        ahead_from(&room.world(&shelf.open()), from)
+    };
+    for way in ["auto", "triangles", "box", "convex"] {
+        for turn in [0.0, 180.0] {
+            for from in [300.0, -300.0] {
+                let wall = if turn == 0.0 { -50.0 } else { 50.0 };
+                let x = stops(way, turn, from).unwrap_or_else(|| panic!("{way} {turn} {from}"));
+                let away = (x - wall).abs();
+                assert!((34.0..38.0).contains(&away), "{way} {turn} {from}: {x}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_closed_model_is_told_from_one_that_is_open_or_drawn_from_both_sides() {
+    let closed = model(r#"{"mesh":0,"scale":[4,4,4]}"#);
+    let drawn_twice = closed
+        .replace(r#""indices":1"#, r#""indices":1,"material":0"#)
+        .replace(
+            r#""meshes""#,
+            r#""materials":[{"doubleSided":true}],"meshes""#,
+        );
+    let shelf = Shelf::new(
+        "closed",
+        &[("thing.gltf", &closed), ("room.gltf", &drawn_twice)],
+    );
+    let built = |file: &str| {
+        let mut room = Room::new();
+        let id = room.put(
+            &format!("meshes/{file}.gltf"),
+            [0.0; 3],
+            [0.0, 30.0, 0.0],
+            &[],
+        );
+        let built = room.build(&shelf.open());
+        assert_eq!(built.faults, []);
+        (format!("{id} (Thing)"), built.level)
+    };
+    let (name, thing) = built("thing");
+    assert_eq!(thing.triangle_count(), 12);
+    assert_eq!(thing.inside(at(0.0, 0.0, 10.0)), Some(name.as_str()));
+    for outside in [
+        at(0.0, 0.0, 201.0),
+        at(0.0, 0.0, -201.0),
+        at(290.0, 0.0, 0.0),
+    ] {
+        assert_eq!(thing.inside(outside), None);
+    }
+    let (_, room) = built("room");
+    assert_eq!(room.triangle_count(), 24);
+    assert_eq!(room.inside(at(0.0, 0.0, 10.0)), None);
+    let mut world = PhysicsWorld::new();
+    world.set_level(Some(room)).unwrap();
+    let wall = world.line_trace(at(0.0, 0.0, 0.0), at(900.0, 0.0, 0.0), &on(Channel::Sight));
+    assert!(wall.is_some());
+}
+
+const HILLS: usize = 40;
+
+fn hills() -> (String, Vec<u8>) {
+    let side = HILLS + 1;
+    let corners = (0..side * side).flat_map(|at| {
+        let (x, z) = (at % side, at / side);
+        let y = ((x * 7 + z * 13) % 11) as f32 / 160.0;
+        [x as f32 / 2.5 - 8.0, y, z as f32 / 2.5 - 8.0]
+    });
+    let indices = (0..HILLS * HILLS).flat_map(|at| {
+        let a = (at / HILLS * side + at % HILLS) as u16;
+        let (b, c, d) = (a + 1, a + side as u16, a + side as u16 + 1);
+        [a, c, b, b, c, d]
+    });
+    let bytes: Vec<u8> = corners
+        .flat_map(f32::to_le_bytes)
+        .chain(indices.flat_map(u16::to_le_bytes))
+        .collect();
+    let (points, whole) = (side * side * 12, bytes.len());
+    let text = format!(
+        r#"{{"asset":{{"version":"2.0"}},"scene":0,"scenes":[{{"nodes":[0]}}],"nodes":[{{"mesh":0}}],
+        "meshes":[{{"primitives":[{{"attributes":{{"POSITION":0}},"indices":1}}]}}],
+        "buffers":[{{"uri":"hills.bin","byteLength":{whole}}}],
+        "bufferViews":[{{"buffer":0,"byteOffset":0,"byteLength":{points}}},{{"buffer":0,"byteOffset":{points},"byteLength":{rest}}}],
+        "accessors":[{{"bufferView":0,"componentType":5126,"count":{count},"type":"VEC3","min":[-8,0,-8],"max":[8,0.0625,8]}},
+        {{"bufferView":1,"componentType":5123,"count":{indices},"type":"SCALAR"}}]}}"#,
+        rest = whole - points,
+        count = side * side,
+        indices = HILLS * HILLS * 6,
+    );
+    (text, bytes)
+}
+
+#[test]
+fn a_detailed_model_is_stored_once_and_every_copy_lies_where_its_own_triangles_would() {
+    let (text, bytes) = hills();
+    let shelf = Shelf::new("copies", &[("hills.gltf", &text)]);
+    fs::write(shelf.0.join("meshes/hills.bin"), bytes).unwrap();
+    let assets = shelf.open();
+    let place = |index: usize| {
+        let turn = index as f64;
+        let set = [
+            (
+                "scale",
+                Value::Fixed(Hundredths::nearest(0.5 + turn / 5.0).unwrap()),
+            ),
+            ("physical_material", word(["wood", "stone"][index % 2])),
+        ];
+        (
+            [index as f64 * 6_000.0, 40.0, 30.0],
+            [turn * 7.0, turn * 31.0, turn * 3.0],
+            set,
+        )
+    };
+    let mut many = Room::new();
+    let ids: Vec<ObjectId> = (0..12)
+        .map(|index| {
+            let (at, turn, set) = place(index);
+            many.put("meshes/hills.gltf", at, turn, &set)
+        })
+        .collect();
+    let built = many.build(&assets);
+    assert_eq!(built.faults, []);
+    let mut one = Room::new();
+    one.put("meshes/hills.gltf", [0.0; 3], [0.0; 3], &[]);
+    let alone = one.build(&assets).level;
+    assert_eq!(built.level.triangle_count(), alone.triangle_count());
+    assert!(built.level.to_bytes().len() < alone.to_bytes().len() * 11 / 10);
+    let kept = tickora_physics::CollisionLevel::from_bytes(&built.level.to_bytes()).unwrap();
+    assert_eq!(kept.to_bytes(), built.level.to_bytes());
+    let mut world = PhysicsWorld::new();
+    world.set_level(Some(kept)).unwrap();
+    let mut hits = 0;
+    for index in 0..12 {
+        let (middle, turn, set) = place(index);
+        let mut one = Room::new();
+        one.put("meshes/hills.gltf", middle, turn, &set);
+        let alone = one.world(&assets);
+        for ray in 0..60 {
+            let x = middle[0] + f64::from(ray % 10) * 17.31 - 79.0;
+            let y = middle[1] + f64::from(ray / 10) * 23.13 - 59.0;
+            let (from, to) = if ray % 2 == 0 {
+                (400.0, -400.0)
+            } else {
+                (-400.0, 400.0)
+            };
+            let look = |world: &PhysicsWorld| {
+                world.line_trace(at(x, y, from), at(x, y, to), &on(Channel::Sight))
+            };
+            let (copy, own) = (look(&world), look(&alone));
+            assert_eq!(copy.is_some(), own.is_some(), "{index} {ray}");
+            let Some((copy, own)) = copy.zip(own) else {
+                continue;
+            };
+            let apart = (copy.at.z.to_f64() - own.at.z.to_f64()).abs();
+            assert!(apart < 0.2, "{copy:?} {own:?}");
+            assert_eq!(copy.material, own.material);
+            let name = world.part_name(copy.part.unwrap()).unwrap();
+            assert_eq!(name, format!("{} (Thing)", ids[index]));
+            hits += 1;
+        }
+    }
+    assert!(hits > 500, "{hits}");
+}

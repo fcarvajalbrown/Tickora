@@ -1,12 +1,19 @@
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
 use tickora_core::fx::{FRAC_BITS, Fx};
 use tickora_core::noise::Location;
-use tickora_physics::{Axes, Form, Placement, Rotation, Shape};
+use tickora_physics::{Axes, Form, Model, Placement, Rotation, Shape, Triangle};
 use tickora_render::{CollisionKind, CollisionPiece, Imported};
 
 const FURTHEST_CM: f64 = 10_000_000.0;
 const UNEVEN: f64 = 0.01;
 const CROOKED: f64 = 0.01;
 const SMALLEST_CM: f64 = 0.05;
+const SAME_CORNER_CM: f64 = 0.05;
+const HALF_A_SHEET_CM: f64 = 2.5;
+pub const MANY_TRIANGLES: usize = 20_000;
+const STORED_ONCE_FROM: usize = 1_000;
 
 type Forms = Vec<(Option<String>, Form)>;
 
@@ -14,6 +21,80 @@ pub struct Placing {
     pub at: Location,
     pub axes: Axes,
     pub scale: Fx,
+}
+
+pub struct Loaded {
+    pub model: Imported,
+    pub placed: usize,
+    both_sides: bool,
+    stored: Option<Arc<Model>>,
+}
+
+impl Loaded {
+    pub fn new(model: Imported, placed: usize) -> Loaded {
+        Loaded {
+            both_sides: model.both_sides || has_open_edges(&model),
+            stored: None,
+            model,
+            placed,
+        }
+    }
+
+    pub fn triangle_count(&self) -> usize {
+        let parts = self.model.mesh.primitives.iter();
+        parts.map(|part| part.indices.len() / 3).sum()
+    }
+
+    fn stored(&mut self) -> Result<Arc<Model>, String> {
+        if let Some(stored) = &self.stored {
+            return Ok(Arc::clone(stored));
+        }
+        let stored = Arc::new(Model {
+            triangles: triangles(&self.model, |point| location(point.map(f64::from)))?,
+            both_sides: self.both_sides,
+        });
+        self.stored = Some(Arc::clone(&stored));
+        Ok(stored)
+    }
+
+    fn touched(&mut self, placing: &Placing) -> Result<Form, String> {
+        if self.placed > 1 && self.triangle_count() >= STORED_ONCE_FROM {
+            return Ok(Form::Copy {
+                of: self.stored()?,
+                place: Placement {
+                    at: placing.at,
+                    turn: Rotation::from_axes(&placing.axes),
+                },
+                scale: placing.scale,
+            });
+        }
+        let triangles = triangles(&self.model, |point| placing.point(point))?;
+        Ok(if self.both_sides {
+            Form::BothSides(triangles)
+        } else {
+            Form::Triangles(triangles)
+        })
+    }
+}
+
+fn has_open_edges(model: &Imported) -> bool {
+    let mut edges: BTreeMap<[[i64; 3]; 2], i64> = BTreeMap::new();
+    for part in &model.mesh.primitives {
+        for corners in part.indices.chunks_exact(3) {
+            let [a, b, c] = [0, 1, 2].map(|at| {
+                part.positions[corners[at] as usize]
+                    .map(|value| (f64::from(value) / SAME_CORNER_CM).round() as i64)
+            });
+            for (from, to) in [(a, b), (b, c), (c, a)] {
+                if from < to {
+                    *edges.entry([from, to]).or_default() += 1;
+                } else if to < from {
+                    *edges.entry([to, from]).or_default() -= 1;
+                }
+            }
+        }
+    }
+    edges.values().any(|count| *count != 0)
 }
 
 impl Placing {
@@ -157,15 +238,18 @@ fn convex(points: &[[f32; 3]], placing: &Placing) -> Result<Form, String> {
     ))
 }
 
-fn triangles(model: &Imported, placing: &Placing) -> Result<Form, String> {
+fn triangles(
+    model: &Imported,
+    place: impl Fn([f32; 3]) -> Result<Location, String>,
+) -> Result<Vec<Triangle>, String> {
     let mut triangles = Vec::new();
     for primitive in &model.mesh.primitives {
         for corners in primitive.indices.chunks_exact(3) {
-            let corner = |at: usize| placing.point(primitive.positions[corners[at] as usize]);
+            let corner = |at: usize| place(primitive.positions[corners[at] as usize]);
             triangles.push([corner(0)?, corner(1)?, corner(2)?]);
         }
     }
-    Ok(Form::Triangles(triangles))
+    Ok(triangles)
 }
 
 fn all_points(model: &Imported) -> Vec<[f32; 3]> {
@@ -175,21 +259,64 @@ fn all_points(model: &Imported) -> Vec<[f32; 3]> {
         .collect()
 }
 
+fn sheet(placing: &Placing) -> f32 {
+    (HALF_A_SHEET_CM / placing.scale.to_f64()) as f32
+}
+
+fn thickened(points: Vec<[f32; 3]>, thickness: f32) -> Vec<[f32; 3]> {
+    let wide = |point: &[f32; 3]| point.map(f64::from);
+    let Some(first) = points.first().map(wide) else {
+        return points;
+    };
+    let from_first = |point: &[f32; 3]| {
+        let point = wide(point);
+        [0, 1, 2].map(|axis| point[axis] - first[axis])
+    };
+    let furthest = |ways: &mut dyn Iterator<Item = [f64; 3]>| {
+        ways.max_by(|a, b| dot(*a, *a).total_cmp(&dot(*b, *b)))
+            .unwrap_or_default()
+    };
+    let along = furthest(&mut points.iter().map(from_first));
+    let normal = furthest(&mut points.iter().map(|point| cross(along, from_first(point))));
+    let length = dot(normal, normal).sqrt();
+    if length < SMALLEST_CM {
+        return points;
+    }
+    let normal = normal.map(|part| part / length);
+    let is_flat = |point| dot(normal, from_first(point)).abs() < SMALLEST_CM;
+    if !points.iter().all(is_flat) {
+        return points;
+    }
+    let moved =
+        |point: &[f32; 3], by: f32| [0, 1, 2].map(|axis| point[axis] + normal[axis] as f32 * by);
+    points
+        .iter()
+        .flat_map(|point| [moved(point, thickness), moved(point, -thickness)])
+        .collect()
+}
+
 fn whole_box(model: &Imported, placing: &Placing) -> Result<Form, String> {
     let (low, high) = model.mesh.bounds().ok_or("has no triangles")?;
+    let middle = [0, 1, 2].map(|axis| (high[axis] + low[axis]) / 2.0);
     let half = [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0);
+    let is_flat = |half: &f32| f64::from(*half) < SMALLEST_CM;
+    let half = match half.iter().filter(|half| is_flat(half)).count() {
+        1 => half.map(|half| if is_flat(&half) { sheet(placing) } else { half }),
+        _ => half,
+    };
     let edge = |axis: usize| [0, 1, 2].map(|part| if part == axis { half[axis] } else { 0.0 });
     let piece = CollisionPiece {
         name: String::new(),
         kind: CollisionKind::Box,
-        center: [0, 1, 2].map(|axis| low[axis] + half[axis]),
+        center: middle,
         half_edges: [edge(0), edge(1), edge(2)],
         points: Vec::new(),
     };
     solid(&piece, placing)
 }
 
-pub fn forms(model: &Imported, way: &str, placing: &Placing) -> Result<Forms, String> {
+pub fn forms(loaded: &mut Loaded, way: &str, placing: &Placing) -> Result<Forms, String> {
+    let model = &loaded.model;
     if way == "auto" && !model.collision.is_empty() {
         return model
             .collision
@@ -202,8 +329,8 @@ pub fn forms(model: &Imported, way: &str, placing: &Placing) -> Result<Forms, St
             .collect();
     }
     let form = match way {
-        "auto" | "triangles" => triangles(model, placing)?,
-        "convex" => convex(&all_points(model), placing)?,
+        "auto" | "triangles" => loaded.touched(placing)?,
+        "convex" => convex(&thickened(all_points(model), sheet(placing)), placing)?,
         "box" => whole_box(model, placing)?,
         _ => return Err(format!("has the unknown collision {way:?}")),
     };
