@@ -6,6 +6,12 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Both endings of the mine, each with its last picture, words and sounds.
+- The mine in English and Spanish, chosen under Settings, Display. Prompts and endings follow it.
+- The mine's lantern has a shutter: a round glow or a beam. Creatures see each by what it really lights.
+- The mine is played with a controller. No real one was tried yet.
+- `coal-mine --start dream` opens the dream at once, and `surface` and `underground` the other beginnings.
+- Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). No game runs them yet.
 - Three creatures in the mine, made for it (`docs/design/creatures.md`). The Stooper hunts, comes to noise and learns what you get away with. The Hide, small and hung from the roof, startles you, puts your lantern out and calls the Stooper; it cannot kill. The Blind Mare hunts by ear in the dream.
 - The dream after the lift: a last part drawn anew for each seed, with two ways past the Mare.
 - Models with a skeleton, weights and clips are drawn and move, in the mine and in any game.

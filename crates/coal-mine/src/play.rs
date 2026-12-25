@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::path::Path;
 use std::time::Duration;
 
 use tickora_app::canvas::Canvas;
@@ -427,8 +428,15 @@ impl tickora_app::Game for Play {
         Ok(Mine::starting(seed, start))
     }
 
+    fn starts(_project: Option<&Path>) -> Vec<String> {
+        Start::ALL.map(|start| start.name().to_string()).to_vec()
+    }
+
     fn new(seed: u64, options: &Options) -> Self {
         let mut play = Play::with_config(seed, Config::open(options));
+        if let Some(start) = options.start.as_deref().and_then(Start::from_name) {
+            play.begin_at(start);
+        }
         if options.measure.is_some() {
             play.never_pause();
         }
@@ -1125,6 +1133,22 @@ mod tests {
         assert_eq!(start(None), Ok(Start::Underground));
         assert_eq!(start(Some("surface")), Ok(Start::Surface));
         assert!(start(Some("cellar")).is_err());
+    }
+
+    #[test]
+    fn every_start_can_be_chosen_when_the_game_is_opened() {
+        use tickora_app::Game;
+        assert_eq!(Play::starts(None), ["surface", "underground", "dream"]);
+        for name in Play::starts(None) {
+            let options = Options {
+                start: Some(name.clone()),
+                ..Options::default()
+            };
+            let play = <Play as Game>::new(1, &options);
+            assert_eq!(play.view(), View::Playing);
+            assert_eq!(play.stage().start(), Some(name.as_str()));
+            assert_eq!(play.game().mine().dream().is_some(), name == "dream");
+        }
     }
 
     #[test]
