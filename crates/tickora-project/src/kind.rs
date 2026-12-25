@@ -3,8 +3,71 @@ use std::fmt::Display;
 
 use tickora_core::path::AssetPath;
 
+use crate::id::ObjectId;
 use crate::json::Json;
 use crate::number::Hundredths;
+
+pub const RESERVED_WORDS: [&str; 59] = [
+    "as",
+    "async",
+    "await",
+    "break",
+    "call",
+    "case",
+    "catch",
+    "const",
+    "continue",
+    "curry",
+    "debug",
+    "default",
+    "do",
+    "else",
+    "eval",
+    "export",
+    "false",
+    "fn",
+    "for",
+    "go",
+    "goto",
+    "if",
+    "import",
+    "in",
+    "is",
+    "is_def_fn",
+    "is_def_var",
+    "let",
+    "loop",
+    "match",
+    "module",
+    "new",
+    "nil",
+    "null",
+    "package",
+    "print",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "shared",
+    "spawn",
+    "static",
+    "super",
+    "switch",
+    "sync",
+    "this",
+    "thread",
+    "throw",
+    "true",
+    "try",
+    "type_of",
+    "until",
+    "use",
+    "var",
+    "void",
+    "while",
+    "with",
+    "yield",
+];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -22,22 +85,46 @@ pub enum Value {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Type {
     Flag,
-    Whole { min: i64, max: i64 },
-    Fixed { min: Hundredths, max: Hundredths },
-    Real { min: f64, max: f64 },
+    Whole {
+        min: i64,
+        max: i64,
+    },
+    Fixed {
+        min: Hundredths,
+        max: Hundredths,
+    },
+    Real {
+        min: f64,
+        max: f64,
+    },
     Color,
-    Vector { min: Hundredths, max: Hundredths },
+    Vector {
+        min: Hundredths,
+        max: Hundredths,
+    },
     Text,
-    Lines,
+    Lines {
+        most: Option<usize>,
+    },
     Choice(Vec<String>),
-    Asset { endings: Vec<String> },
+    Asset {
+        endings: Vec<String>,
+        optional: bool,
+    },
+    Object {
+        kinds: Vec<String>,
+        optional: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
     None,
     Centimetres,
+    CentimetresASecond,
     Degrees,
+    Seconds,
+    Percent,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -49,11 +136,35 @@ pub struct Setting {
     pub help: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Word {
+    pub name: String,
+    pub help: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Answers {
+    YesOrNo,
+    Number,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reading {
+    pub name: String,
+    pub answers: Answers,
+    pub help: String,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Kind {
     name: String,
     help: String,
     settings: BTreeMap<String, Setting>,
+    events: Vec<Word>,
+    actions: Vec<Word>,
+    readings: Vec<Reading>,
+    at_most: Option<usize>,
+    stands_upright: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -130,6 +241,21 @@ impl Type {
     pub fn asset(endings: &[&str]) -> Type {
         Type::Asset {
             endings: endings.iter().map(|ending| ending.to_string()).collect(),
+            optional: false,
+        }
+    }
+
+    pub fn asset_or_none(endings: &[&str]) -> Type {
+        Type::Asset {
+            endings: endings.iter().map(|ending| ending.to_string()).collect(),
+            optional: true,
+        }
+    }
+
+    pub fn object_or_none(kinds: &[&str]) -> Type {
+        Type::Object {
+            kinds: kinds.iter().map(|kind| kind.to_string()).collect(),
+            optional: true,
         }
     }
 
@@ -141,9 +267,10 @@ impl Type {
             Type::Color => "a colour: three numbers for red, green and blue",
             Type::Vector { .. } => "three numbers for x, y and z",
             Type::Text => "text",
-            Type::Lines => "a list of texts",
+            Type::Lines { .. } => "a list of texts",
             Type::Choice(_) => "the name of a choice",
             Type::Asset { .. } => "the path of a file",
+            Type::Object { .. } => "the id of an object",
         }
     }
 
@@ -158,10 +285,10 @@ impl Type {
             Type::Real { .. } => json.number().map(Value::Real),
             Type::Color => three(json, Json::number).map(Value::Color),
             Type::Vector { .. } => vector(json).map(Value::Vector),
-            Type::Text | Type::Choice(_) | Type::Asset { .. } => {
+            Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } => {
                 json.text().map(|text| Value::Text(text.to_string()))
             }
-            Type::Lines => lines(json).map(Value::Lines),
+            Type::Lines { .. } => lines(json).map(Value::Lines),
         };
         let value = value.ok_or_else(|| self.unsuitable(json))?;
         self.accept(value)
@@ -189,9 +316,21 @@ impl Type {
 
     pub fn accept(&self, value: Value) -> Result<Value, String> {
         match (self, &value) {
-            (Type::Flag, Value::Flag(_))
-            | (Type::Text, Value::Text(_))
-            | (Type::Lines, Value::Lines(_)) => {}
+            (Type::Flag, Value::Flag(_)) | (Type::Text, Value::Text(_)) => {}
+            (
+                Type::Asset { optional: true, .. } | Type::Object { optional: true, .. },
+                Value::Text(text),
+            ) if text.is_empty() => {}
+            (Type::Lines { most }, Value::Lines(lines)) => {
+                let breaks = lines.len().saturating_sub(1);
+                let letters = breaks + lines.iter().map(|line| line.chars().count()).sum::<usize>();
+                if let Some(most) = most.filter(|most| letters > *most) {
+                    return Err(format!("is longer than {most} letters, found {letters}"));
+                }
+            }
+            (Type::Object { .. }, Value::Text(text)) => {
+                ObjectId::new(text)?;
+            }
             (Type::Whole { min, max }, Value::Whole(number)) => within(*number, *min, *max)?,
             (Type::Fixed { min, max }, Value::Fixed(number)) => within(*number, *min, *max)?,
             (Type::Real { min, max }, Value::Real(number)) => within(*number, *min, *max)?,
@@ -213,7 +352,7 @@ impl Type {
                     ));
                 }
             }
-            (Type::Asset { endings }, Value::Text(text)) => {
+            (Type::Asset { endings, .. }, Value::Text(text)) => {
                 AssetPath::new(text)?;
                 let lower = text.to_ascii_lowercase();
                 if !endings.iter().any(|ending| lower.ends_with(ending)) {
@@ -277,6 +416,11 @@ impl Kind {
             name: name.to_string(),
             help: help.to_string(),
             settings: BTreeMap::new(),
+            events: Vec::new(),
+            actions: Vec::new(),
+            readings: Vec::new(),
+            at_most: None,
+            stands_upright: false,
         }
     }
 
@@ -325,6 +469,101 @@ impl Kind {
         Ok(self)
     }
 
+    fn check_word<'a>(
+        &self,
+        what: &str,
+        name: &str,
+        mut taken: impl Iterator<Item = &'a str>,
+    ) -> Result<(), String> {
+        let place = format!("the {what} {name:?} of the kind {:?}", self.name);
+        if !is_plain_name(name) {
+            return Err(format!("{place} should be small letters, digits and _"));
+        }
+        if RESERVED_WORDS.contains(&name) {
+            return Err(format!("{place} is a reserved word of the script language"));
+        }
+        if taken.any(|other| other == name) {
+            return Err(format!("{place} is there twice"));
+        }
+        Ok(())
+    }
+
+    pub fn event(mut self, name: &str, help: &str) -> Result<Kind, String> {
+        self.check_word("event", name, self.events.iter().map(|it| it.name.as_str()))?;
+        self.events.push(Word::new(name, help));
+        Ok(self)
+    }
+
+    pub fn action(mut self, name: &str, help: &str) -> Result<Kind, String> {
+        self.check_word(
+            "action",
+            name,
+            self.actions.iter().map(|it| it.name.as_str()),
+        )?;
+        self.actions.push(Word::new(name, help));
+        Ok(self)
+    }
+
+    pub fn reading(mut self, name: &str, answers: Answers, help: &str) -> Result<Kind, String> {
+        self.check_word(
+            "reading",
+            name,
+            self.readings.iter().map(|it| it.name.as_str()),
+        )?;
+        self.readings.push(Reading {
+            name: name.to_string(),
+            answers,
+            help: help.to_string(),
+        });
+        Ok(self)
+    }
+
+    pub fn at_most(mut self, count: usize) -> Kind {
+        self.at_most = Some(count);
+        self
+    }
+
+    pub fn upright(mut self) -> Kind {
+        self.stands_upright = true;
+        self
+    }
+
+    pub fn events(&self) -> &[Word] {
+        &self.events
+    }
+
+    pub fn actions(&self) -> &[Word] {
+        &self.actions
+    }
+
+    pub fn readings(&self) -> &[Reading] {
+        &self.readings
+    }
+
+    pub fn is_working(&self) -> bool {
+        !(self.events.is_empty() && self.actions.is_empty() && self.readings.is_empty())
+    }
+
+    pub(crate) fn check_turn(&self, turn: &[Hundredths; 3]) -> Result<(), String> {
+        let [pitch, _, roll] = turn;
+        if self.stands_upright && (*pitch, *roll) != (Hundredths::ZERO, Hundredths::ZERO) {
+            return Err(format!(
+                "stands upright and turns around its upright axis only, found pitch {pitch} and roll {roll}"
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn check_room(&self, there: impl FnOnce() -> usize) -> Result<(), String> {
+        match self.at_most {
+            Some(most) if there() >= most => Err(format!(
+                "is one too many: a level holds up to {most} of the kind {:?}",
+                self.name
+            )),
+            _ => Ok(()),
+        }
+    }
+
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -354,7 +593,23 @@ impl Kind {
     }
 }
 
+impl Word {
+    fn new(name: &str, help: &str) -> Word {
+        Word {
+            name: name.to_string(),
+            help: help.to_string(),
+        }
+    }
+}
+
 impl Kinds {
+    pub fn new(world: Kind) -> Kinds {
+        Kinds {
+            world,
+            kinds: BTreeMap::new(),
+        }
+    }
+
     pub fn engine() -> Kinds {
         engine_kinds().expect("the engine's own kinds are valid")
     }
@@ -632,10 +887,7 @@ fn spot_light() -> Result<Kind, String> {
 }
 
 fn engine_kinds() -> Result<Kinds, String> {
-    let mut kinds = Kinds {
-        world: world()?,
-        kinds: BTreeMap::new(),
-    };
+    let mut kinds = Kinds::new(world()?);
     let size = Type::Vector {
         min: Hundredths::SMALLEST,
         max: Hundredths::MAX,
@@ -712,7 +964,7 @@ fn engine_kinds() -> Result<Kinds, String> {
         )
         .needs(
             "rows",
-            Type::Lines,
+            Type::Lines { most: None },
             Unit::None,
             "The rows; the game says what each letter means",
         )?
@@ -781,6 +1033,63 @@ mod tests {
         );
         let once = kind.needs("speed", range.clone(), Unit::None, "").unwrap();
         assert!(once.needs("speed", range, Unit::None, "").is_err());
+    }
+
+    #[test]
+    fn a_kind_refuses_a_word_twice_and_a_word_of_the_script_language() {
+        let door = Kind::new("door", "A door")
+            .event("opened", "")
+            .and_then(|kind| kind.action("open", ""))
+            .and_then(|kind| kind.reading("is_open", Answers::YesOrNo, ""))
+            .unwrap();
+        assert!(door.is_working() && !Kind::new("wall", "").is_working());
+        let again = [
+            door.clone().event("opened", ""),
+            door.clone().action("open", ""),
+            door.clone().reading("is_open", Answers::Number, ""),
+        ];
+        for refused in again {
+            assert!(refused.unwrap_err().ends_with("is there twice"));
+        }
+        assert!(door.clone().action("opened", "").is_ok());
+        for word in RESERVED_WORDS {
+            let said = door.clone().action(word, "").unwrap_err();
+            assert!(said.ends_with("is a reserved word of the script language"));
+            assert!(door.clone().event(word, "").is_err());
+            assert!(door.clone().reading(word, Answers::YesOrNo, "").is_err());
+        }
+        assert!(door.action("Slam it", "").is_err());
+    }
+
+    #[test]
+    fn a_setting_can_name_an_object_a_file_or_nothing() {
+        let key = Type::object_or_none(&["key"]);
+        let sound = Type::asset_or_none(&[".wav"]);
+        let read = |takes: &Type, text: &str| takes.read(&Json::Text(text.to_string()));
+        for (takes, good, bad) in [(&key, "key-x7mp", "The key"), (&sound, "a.wav", "a.txt")] {
+            assert_eq!(read(takes, good), Ok(Value::Text(good.to_string())));
+            assert_eq!(read(takes, ""), Ok(Value::Text(String::new())));
+            assert!(read(takes, bad).is_err());
+        }
+        assert!(read(&Type::asset(&[".wav"]), "").is_err());
+        assert!(
+            key.read(&Json::Null)
+                .unwrap_err()
+                .contains("the id of an object")
+        );
+    }
+
+    #[test]
+    fn lines_can_have_a_longest_length_counted_in_letters() {
+        let takes = Type::Lines { most: Some(5) };
+        let lines = |texts: &[&str]| Value::Lines(texts.iter().map(|it| it.to_string()).collect());
+        for good in [lines(&[]), lines(&["ñandú"]), lines(&["ab", "cd"])] {
+            assert!(takes.accept(good).is_ok());
+        }
+        assert_eq!(
+            takes.accept(lines(&["abc", "de"])).unwrap_err(),
+            "is longer than 5 letters, found 6"
+        );
     }
 
     #[test]

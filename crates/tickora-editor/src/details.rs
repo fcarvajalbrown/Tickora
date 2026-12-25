@@ -626,7 +626,7 @@ impl Details {
             None => &mut idle,
         };
         let field = match entry.takes {
-            Type::Lines => TextEdit::multiline(buffer).font(TextStyle::Monospace),
+            Type::Lines { .. } => TextEdit::multiline(buffer).font(TextStyle::Monospace),
             _ => TextEdit::singleline(buffer),
         };
         let rows = place.height() / ui.text_style_height(&TextStyle::Monospace);

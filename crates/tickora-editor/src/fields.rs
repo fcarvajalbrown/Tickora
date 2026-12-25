@@ -241,7 +241,10 @@ pub fn unit_text(unit: Unit) -> &'static str {
     match unit {
         Unit::None => "",
         Unit::Centimetres => "cm",
+        Unit::CentimetresASecond => "cm/s",
         Unit::Degrees => "\u{b0}",
+        Unit::Seconds => "s",
+        Unit::Percent => "%",
     }
 }
 
@@ -251,7 +254,12 @@ pub fn bounds(takes: &Type) -> Option<(f64, f64)> {
         Type::Fixed { min, max } | Type::Vector { min, max } => Some((min.to_f64(), max.to_f64())),
         Type::Real { min, max } => Some((*min, *max)),
         Type::Color => Some((0.0, f64::from(f32::MAX))),
-        Type::Flag | Type::Text | Type::Lines | Type::Choice(_) | Type::Asset { .. } => None,
+        Type::Flag
+        | Type::Text
+        | Type::Lines { .. }
+        | Type::Choice(_)
+        | Type::Asset { .. }
+        | Type::Object { .. } => None,
     }
 }
 
@@ -282,12 +290,12 @@ fn with_number(takes: &Type, value: &Value, part: usize, number: f64) -> Result<
 
 pub fn typed(entry: &Entry, part: usize, text: &str) -> Result<Value, String> {
     match entry.takes {
-        Type::Lines if text.is_empty() => Ok(Value::Lines(Vec::new())),
-        Type::Lines => {
+        Type::Lines { .. } if text.is_empty() => Ok(Value::Lines(Vec::new())),
+        Type::Lines { .. } => {
             let lines = text.split('\n').map(str::to_string).collect();
             entry.takes.accept(Value::Lines(lines))
         }
-        Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Flag => {
+        Type::Text | Type::Choice(_) | Type::Asset { .. } | Type::Object { .. } | Type::Flag => {
             entry.takes.accept(Value::Text(text.to_string()))
         }
         _ => {
@@ -317,8 +325,9 @@ pub fn dragged(takes: &Type, value: &Value, part: usize, number: f64) -> Option<
 pub fn per_point(takes: &Type, unit: Unit, start: f64) -> f64 {
     match (takes, unit) {
         (Type::Real { .. } | Type::Color, _) => (start.abs() * 0.01).max(0.001),
-        (_, Unit::Centimetres) => 1.0,
+        (_, Unit::Centimetres | Unit::CentimetresASecond | Unit::Percent) => 1.0,
         (_, Unit::Degrees) => 0.5,
+        (_, Unit::Seconds) => 0.05,
         (Type::Whole { .. }, Unit::None) => 0.2,
         (_, Unit::None) => 0.01,
     }
@@ -335,13 +344,23 @@ pub fn about(entry: &Entry) -> String {
         (_, Some((min, max))) if entry.slot != Slot::Location && entry.slot != Slot::Rotation => {
             lines.push(format!("From {min} to {max}{unit}"));
         }
-        (Type::Asset { endings }, _) => {
+        (Type::Asset { endings, .. }, _) => {
             lines.push(format!("A file that ends with {}", endings.join(" or ")));
+        }
+        (Type::Object { kinds, .. }, _) => {
+            lines.push(format!(
+                "The id of an object of the kind {}",
+                kinds.join(" or ")
+            ));
         }
         _ => {}
     }
     if let (Slot::Setting(_), Some(default)) = (&entry.slot, &entry.default) {
-        lines.push(format!("Default: {}{unit}", plain(&default.to_json())));
+        let shown = match plain(&default.to_json()) {
+            text if text.is_empty() => "none".to_string(),
+            text => format!("{text}{unit}"),
+        };
+        lines.push(format!("Default: {shown}"));
     }
     lines.join("\n")
 }
@@ -423,8 +442,8 @@ mod tests {
                 let mut object = Object::new(id.clone(), kind.name(), [Hundredths::ZERO; 3]);
                 for needed in kind.settings().filter(|setting| setting.default.is_none()) {
                     let value = match &needed.takes {
-                        Type::Asset { endings } => Value::Text(format!("a{}", endings[0])),
-                        Type::Lines => Value::Lines(vec!["#.#".to_string(), String::new()]),
+                        Type::Asset { endings, .. } => Value::Text(format!("a{}", endings[0])),
+                        Type::Lines { .. } => Value::Lines(vec!["#.#".to_string(), String::new()]),
                         other => panic!("{other:?}"),
                     };
                     object.set(&kinds, &needed.name, value).unwrap();

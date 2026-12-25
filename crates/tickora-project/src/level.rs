@@ -79,6 +79,7 @@ impl Object {
             self.settings = self
                 .settings
                 .settled(kind)
+                .and_then(|settings| kind.check_turn(&self.turn).map(|()| settings))
                 .map_err(|reason| LevelError::about(&self.id, reason))?;
         }
         Ok(self)
@@ -87,7 +88,11 @@ impl Object {
     pub(crate) fn check(&self, kinds: &Kinds) -> Result<(), LevelError> {
         kinds
             .get(&self.kind)
-            .map_or(Ok(()), |kind| self.settings.check_complete(kind))
+            .map_or(Ok(()), |kind| {
+                self.settings
+                    .check_complete(kind)
+                    .and_then(|()| kind.check_turn(&self.turn))
+            })
             .map_err(|reason| LevelError::about(&self.id, reason))
     }
 }
@@ -135,8 +140,18 @@ impl Level {
         ObjectId::fresh(kind, rng, |id| self.objects.contains_key(id))
     }
 
+    pub(crate) fn check_room(&self, kinds: &Kinds, object: &Object) -> Result<(), LevelError> {
+        let Some(kind) = kinds.get(&object.kind) else {
+            return Ok(());
+        };
+        let there = || self.objects().filter(|it| it.kind == object.kind).count();
+        kind.check_room(there)
+            .map_err(|reason| LevelError::about(&object.id, reason))
+    }
+
     pub fn insert(&mut self, kinds: &Kinds, object: Object) -> Result<(), LevelError> {
         object.check(kinds)?;
+        self.check_room(kinds, &object)?;
         if self.objects.contains_key(&object.id) {
             return Err(LevelError::about(&object.id, "is there twice"));
         }

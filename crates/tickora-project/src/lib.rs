@@ -19,7 +19,8 @@ pub use folder::{ProjectFile, ProjectFolder, Saving, level_file, level_name, lev
 pub use id::ObjectId;
 pub use json::Json;
 pub use kind::{
-    COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, Setting, Type, Unit, Value,
+    Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, RESERVED_WORDS,
+    Reading, Setting, Type, Unit, Value, Word,
 };
 pub use level::{Level, Object};
 pub use number::Hundredths;

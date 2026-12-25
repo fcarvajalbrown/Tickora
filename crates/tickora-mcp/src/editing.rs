@@ -361,11 +361,16 @@ fn setting_json(setting: &Setting) -> Value {
     match setting.unit {
         Unit::None => {}
         Unit::Centimetres => told["unit"] = json!("centimetres"),
+        Unit::CentimetresASecond => told["unit"] = json!("centimetres a second"),
         Unit::Degrees => told["unit"] = json!("degrees"),
+        Unit::Seconds => told["unit"] = json!("seconds"),
+        Unit::Percent => told["unit"] = json!("percent"),
     }
     match &setting.takes {
         Type::Choice(names) => told["choices"] = json!(names),
-        Type::Asset { endings } => told["endings"] = json!(endings),
+        Type::Asset { endings, .. } => told["endings"] = json!(endings),
+        Type::Object { kinds, .. } => told["kinds"] = json!(kinds),
+        Type::Lines { most: Some(most) } => told["most_letters"] = json!(most),
         _ => {}
     }
     told

@@ -74,7 +74,7 @@ pub fn value(rng: &mut Rng, takes: &Type) -> Value {
         Type::Color => Value::Color([0; 3].map(|_| real(rng, 0.0, 4.0))),
         Type::Vector { min, max } => Value::Vector([0; 3].map(|_| fixed(rng, *min, *max))),
         Type::Text => Value::Text(pick(rng, &NAMES).to_string()),
-        Type::Lines => {
+        Type::Lines { .. } => {
             let rows = rng.below(5);
             Value::Lines(
                 (0..rows)
@@ -83,11 +83,12 @@ pub fn value(rng: &mut Rng, takes: &Type) -> Value {
             )
         }
         Type::Choice(names) => Value::Text(names[rng.below(names.len() as u32) as usize].clone()),
-        Type::Asset { endings } => Value::Text(format!(
+        Type::Asset { endings, .. } => Value::Text(format!(
             "{}{}",
             pick(rng, &["meshes/wall_a", "señal", "a b"]),
             endings[0]
         )),
+        Type::Object { kinds, .. } => Value::Text(format!("{}-{}", kinds[0], rng.below(100))),
     }
 }
 

@@ -259,6 +259,7 @@ impl Project {
                 self.kinds
                     .known(object.kind())
                     .map_err(|reason| LevelError::about(id, reason))?;
+                self.need(&file)?.check_room(&self.kinds, &object)?;
                 Edit::Create(object.settled(&self.kinds)?)
             }
             Edit::Change(id, Field::Setting(name, value)) => {
@@ -268,6 +269,15 @@ impl Project {
                     .ok_or_else(|| no_object(&id))?
                     .settle_setting(&self.kinds, &name, value)?;
                 Edit::Change(id, Field::Setting(name, value))
+            }
+            Edit::Change(id, Field::Turn(turn)) => {
+                let level = self.need(&file)?;
+                let object = level.object(&id).ok_or_else(|| no_object(&id))?;
+                if let Some(kind) = self.kinds.get(object.kind()) {
+                    kind.check_turn(&turn)
+                        .map_err(|reason| LevelError::about(&id, reason))?;
+                }
+                Edit::Change(id, Field::Turn(turn))
             }
             other => other,
         };
