@@ -470,7 +470,8 @@ pub fn sound_bank() -> &'static Arc<SoundBank> {
     BANK.get_or_init(|| {
         let submix = mix_graph().id("sfx").expect("the mine graph has sfx");
         let mut bank = SoundBank::new();
-        for name in LOOPS.into_iter().chain(ONE_SHOTS) {
+        let older_loops = LOOPS.into_iter().filter(|name| *name != SEA_LOOP);
+        for name in older_loops.chain(ONE_SHOTS).chain([SEA_LOOP]) {
             let envelope = if LOOPS.contains(&name) {
                 Envelope {
                     attack: LOOP_ATTACK,

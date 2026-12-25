@@ -1136,4 +1136,30 @@ mod tests {
         assert_ne!(before.camera, after.camera);
         assert!(!hint.is_empty());
     }
+
+    #[test]
+    fn the_dream_plays_and_restarting_in_it_wakes_in_the_stable() {
+        let mut play = Play::new(1, 1.0);
+        play.begin_at(Start::Dream);
+        play.focus(true);
+        run(&mut play, 900);
+        assert_eq!(play.view(), View::Playing);
+        let dream = play.game().mine().dream().expect("it starts asleep");
+        assert!(!dream.is_arriving());
+        let (_, total) = play.game().cans_found();
+        assert_eq!(play.game().cans_found(), (0, total));
+        play.key(key(KeyCode::KeyW, true));
+        play.key(key(KeyCode::ShiftLeft, true));
+        for _ in 0..1_500 {
+            run(&mut play, 1);
+        }
+        let eye = play.game().eye(0.5, (0, 0));
+        let scene = look::scene3(play.game().mine(), play.game().ticks(), eye);
+        assert!(!scene.instances.is_empty());
+        play.key(key(KeyCode::KeyW, false));
+        play.restart();
+        run(&mut play, 5);
+        assert_eq!(play.view(), View::Playing);
+        assert!(play.game().mine().dream().is_some());
+    }
 }
