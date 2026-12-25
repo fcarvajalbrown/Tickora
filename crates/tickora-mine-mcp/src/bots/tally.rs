@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use tickora_core::fx::Fx;
 use tickora_core::noise::Noise;
 use tickora_mine::{
-    BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS, Generator,
-    LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, PROP_LOUDNESS,
-    Player, ROOF_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS, monster,
+    Act, BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS,
+    Generator, LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS,
+    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS, monster,
 };
 
 use tickora_mine::grid::LIFT;
@@ -49,6 +49,7 @@ pub(super) struct Tally {
     pub dry_at: Option<u64>,
     pub stranded: bool,
     before: Mode,
+    acted: Act,
     winding: bool,
     called: bool,
     landed: bool,
@@ -136,6 +137,13 @@ impl Tally {
         let mode = mine.get::<Monster>(mine.monster()).mode;
         if mode == Mode::Hunt {
             self.add("hunted ticks", 1);
+        }
+        let act = mine.get::<Monster>(mine.monster()).hunter.act;
+        if act != self.acted {
+            if let Some(name) = noted(act) {
+                self.add(name, 1);
+            }
+            self.acted = act;
         }
         if mode != self.before {
             match mode {
@@ -266,6 +274,16 @@ const NAMED_NOISES: [(Fx, &str); 12] = [
     (ROOF_LOUDNESS, "a roof fall"),
     (PROP_LOUDNESS, "a prop"),
 ];
+
+fn noted(act: Act) -> Option<&'static str> {
+    match act {
+        Act::Sweep => Some("times it was sent to an area"),
+        Act::Lurk => Some("times it lay in wait"),
+        Act::Withdraw => Some("times it was called off"),
+        Act::Leave => Some("times it had stayed too long"),
+        _ => None,
+    }
+}
 
 fn name_of(noise: &Noise) -> &'static str {
     NAMED_NOISES

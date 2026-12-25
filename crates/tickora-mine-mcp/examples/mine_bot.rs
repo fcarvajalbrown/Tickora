@@ -522,7 +522,7 @@ fn stand_and_look(seed: u64, stand: Tile, at: u64, lamp: bool) -> Bot {
     if lamp {
         bot.press(Command::Lamp);
     }
-    bot.wait(2);
+    bot.wait(u64::from(monster::NOTICE_TICKS) + 1);
     bot
 }
 
@@ -555,15 +555,17 @@ fn write_light() {
     ] {
         let bot = stand_and_look(seed, stand, at, lamp);
         let end = bot.tick();
+        let noticed = at + u64::from(monster::NOTICE_TICKS);
         bot.write(
             file,
             name,
             vec![
                 field(at, 1, "monster.sees_player", json!(false)),
                 field(at + 1, 0, "lamp.on", json!(lamp)),
-                field(at + 1, 1, "monster.sees_player", json!(lamp)),
+                field(noticed - 1, 1, "monster.sees_player", json!(false)),
+                field(noticed, 1, "monster.sees_player", json!(lamp)),
                 field(
-                    at + 1,
+                    noticed,
                     1,
                     "monster.mode",
                     json!(if lamp { "hunt" } else { "patrol" }),

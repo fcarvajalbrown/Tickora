@@ -1,9 +1,9 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::{Brace, Collapse, Crank, Hoist, Mode, Timeline};
+pub use tickora_play::{Act, Brace, Collapse, Crank, Director, Hoist, Mode, Timeline};
 
-use tickora_play::Load;
+use tickora_play::{Hunter, Load};
 
 use crate::grid::Tile;
 
@@ -77,6 +77,7 @@ pub struct Monster {
     pub stride: Fx,
     pub sees_player: bool,
     pub drawn: bool,
+    pub hunter: Hunter,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -199,6 +200,7 @@ impl Component for Monster {
         self.stride.hash_into(hasher);
         hasher.write_bool(self.sees_player);
         hasher.write_bool(self.drawn);
+        self.hunter.hash_into(hasher);
     }
 
     fn fields(&self) -> Fields {
@@ -218,6 +220,8 @@ impl Component for Monster {
             ("stride", FieldValue::Fx(self.stride)),
             ("sees_player", FieldValue::Bool(self.sees_player)),
             ("drawn", FieldValue::Bool(self.drawn)),
+            ("act", FieldValue::Text(self.hunter.act.name().to_string())),
+            ("notice", FieldValue::Int(i64::from(self.hunter.notice))),
         ]
     }
 }

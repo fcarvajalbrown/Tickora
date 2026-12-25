@@ -1,0 +1,404 @@
+use std::collections::BTreeSet;
+
+use tickora_core::ecs::Component;
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
+use tickora_core::rng::Rng;
+use tickora_play::{
+    Act, Area, Brief, Cell, Director, DirectorTuning, Grid, Heard, Hunter, HunterTuning, Legend,
+    Lesson, Mode, Order, Pace, Quarry, Scene, Senses, StalkerTuning, Temper, Tile, Trick, Tricks,
+};
+
+const CELLS: [Cell; 2] = [Cell::wall(b'#'), Cell::open(b'.')];
+const HALLS: &str = "\
+#################
+#...............#
+#.###.#####.###.#
+#.###.#####.###.#
+#...............#
+#.###.#####.###.#
+#.#...#.........#
+#.#.###.###.#####
+#...............#
+#################
+";
+const LOFT: Tile = Tile::new(6, 3);
+const FAR: Tile = Tile::new(1, 15);
+const LIFT: Tile = Tile::new(8, 15);
+
+const TEMPER: Temper = Temper {
+    patrol_cm_per_tick: Fx::from_int(4),
+    wait_ticks: 30,
+    search_ticks: 60,
+};
+const TUNING: HunterTuning = HunterTuning {
+    body: StalkerTuning {
+        shy: TEMPER,
+        bold: TEMPER,
+        investigate_cm_per_tick: Fx::from_int(5),
+        hunt_cm_per_tick: Fx::from_int(6),
+        stride_cm: 100,
+        catch_cm: 60,
+        sight_lit_cm: 1_500,
+        sight_dark_cm: 150,
+        sight_cosine_squared: (1, 4),
+        loud: Fx::from_int(2),
+        turn_ticks: 20,
+        prowl_picks: 1,
+        drone_picks: 0,
+    },
+    notice_full: 20,
+    notice_near_cm: 200,
+    notice_fades: 2,
+    search_spots: 2,
+    comb_tiles: 5,
+    listen_ticks: 40,
+    sweep_spots: 2,
+    lurk_ticks: 200,
+    stay_tiles: 2,
+    stay_ticks: 600,
+    leave_tiles: 6,
+    clear_tiles: 2,
+};
+const PACE: Pace = Pace {
+    quiet_ticks: 300,
+    again_ticks: 100,
+};
+const PLAN: DirectorTuning = DirectorTuning {
+    menace_most: 400,
+    hunted_per_tick: 4,
+    felt_per_tick: 1,
+    eased_per_tick: 1,
+    felt_tiles: 3,
+    relax_ticks: 500,
+    away_tiles: 8,
+    shy: PACE,
+    bold: PACE,
+    ring_tiles: (3, 7),
+    area_tiles: 2,
+    clear_tiles: 2,
+    shakes_to_comb: 1,
+    shakes_to_turn_back: 2,
+    turn_back_ticks: 100,
+};
+
+struct Halls {
+    grid: Grid,
+    hunter: Hunter,
+    director: Director,
+    at: Location,
+    quarry: Location,
+    lit: bool,
+    noise: Option<Heard>,
+    lamplight: Option<BTreeSet<Tile>>,
+    milestone: bool,
+    rng: Rng,
+}
+
+impl Halls {
+    fn new(hunter: Tile, quarry: Tile) -> Halls {
+        let legend = Legend::new(&CELLS, b'#', 200).unwrap();
+        let grid = Grid::parse(legend, HALLS).unwrap();
+        Halls {
+            hunter: Hunter::at(hunter),
+            director: Director::default(),
+            at: grid.centre(hunter),
+            quarry: grid.centre(quarry),
+            grid,
+            lit: false,
+            noise: None,
+            lamplight: None,
+            milestone: false,
+            rng: Rng::from_seed(5),
+        }
+    }
+
+    fn tile(&self) -> Tile {
+        self.grid.tile_at(self.at.x, self.at.y)
+    }
+
+    fn quarry_tile(&self) -> Tile {
+        self.grid.tile_at(self.quarry.x, self.quarry.y)
+    }
+
+    fn step(&mut self) -> bool {
+        let order = self.director.direct(
+            &PLAN,
+            &self.grid,
+            Scene {
+                hunter: self.tile(),
+                quarry: self.quarry_tile(),
+                hunting: self.hunter.mode() == Mode::Hunt,
+                in_view: false,
+                shy: self.lamplight.is_some(),
+                milestone: self.milestone,
+                clear: &[LIFT],
+            },
+            &mut self.rng,
+        );
+        self.follow(order, self.director.tricks)
+    }
+
+    fn follow(&mut self, order: Option<Order>, tricks: Tricks) -> bool {
+        let senses = Senses {
+            quarry: Quarry {
+                at: self.quarry,
+                lit: self.lit,
+            },
+            heard: self.noise.take(),
+            shunned_light: self.lamplight.as_ref(),
+            drone: None,
+        };
+        let brief = Brief {
+            order,
+            tricks,
+            clear: &[LIFT],
+        };
+        let (report, lesson) =
+            self.hunter
+                .step(&TUNING, &self.grid, self.at, senses, brief, &mut self.rng);
+        self.director.learn(&PLAN, lesson);
+        self.at = report.to;
+        report.caught
+    }
+
+    fn hash(&self) -> u64 {
+        let mut hasher = StateHasher::new();
+        self.hunter.hash_into(&mut hasher);
+        self.director.hash_into(&mut hasher);
+        hasher.finish()
+    }
+}
+
+fn noise_at(grid: &Grid, tile: Tile, loudness: i32) -> Option<Heard> {
+    Some(Heard {
+        at: grid.centre(tile),
+        loudness: Fx::from_int(loudness),
+    })
+}
+
+#[test]
+fn the_same_seed_gives_the_same_hunt() {
+    let play = || {
+        let mut halls = Halls::new(FAR, LOFT);
+        (0..4_000)
+            .map(|tick| {
+                halls.lit = tick % 900 > 500;
+                halls.step();
+                halls.hash()
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(play(), play());
+}
+
+#[test]
+fn a_glimpse_is_not_a_hunt_and_a_long_look_is() {
+    let mut halls = Halls::new(Tile::new(1, 1), Tile::new(1, 7));
+    halls.hunter.facing = Tile::new(1, 2);
+    halls.lit = true;
+    for _ in 0..TUNING.notice_full - 1 {
+        halls.follow(None, Tricks::NONE);
+        halls.hunter.facing = Tile::new(1, 2);
+        assert_ne!(halls.hunter.mode(), Mode::Hunt);
+    }
+    halls.follow(None, Tricks::NONE);
+    assert_eq!(halls.hunter.act, Act::Chase);
+}
+
+#[test]
+fn it_goes_where_it_was_sent_and_never_learns_where_the_quarry_is() {
+    let order = Some(Order::Sweep(Area {
+        centre: Tile::new(8, 5),
+        tiles: 2,
+    }));
+    let track = |quarry: Tile| {
+        let mut halls = Halls::new(FAR, quarry);
+        let mut way = Vec::new();
+        while way.len() < 2_000 {
+            halls.follow(order, Tricks::NONE);
+            if halls.hunter.notice > 0 {
+                break;
+            }
+            way.push(halls.at);
+        }
+        way
+    };
+    let ways = [LOFT, Tile::new(1, 1), Tile::new(3, 1)].map(track);
+    for way in &ways {
+        let shared = way.len().min(ways[0].len());
+        assert!(shared > 500, "it met the quarry after {shared} ticks");
+        assert!(way[..shared] == ways[0][..shared]);
+    }
+    let grid = Halls::new(FAR, LOFT).grid;
+    let nearest = ways[0]
+        .iter()
+        .map(|at| grid.tile_at(at.x, at.y))
+        .map(|tile| tile.row.abs_diff(8) + tile.column.abs_diff(5))
+        .min();
+    assert!(nearest.unwrap() <= 2);
+}
+
+#[test]
+fn an_area_leaves_out_what_is_near_the_quarry_and_what_is_near_the_lift() {
+    for seed in 0..60 {
+        let mut halls = Halls::new(FAR, Tile::new(8, 9));
+        halls.rng = Rng::from_seed(seed);
+        let quarry = halls.quarry_tile();
+        let scene = Scene {
+            hunter: FAR,
+            quarry,
+            hunting: false,
+            in_view: false,
+            shy: false,
+            milestone: false,
+            clear: &[LIFT],
+        };
+        let order = (0..=PACE.quiet_ticks)
+            .find_map(|_| {
+                halls
+                    .director
+                    .direct(&PLAN, &halls.grid, scene, &mut halls.rng)
+            })
+            .expect("quiet for long enough");
+        let Order::Sweep(area) = order else {
+            panic!("{order:?}");
+        };
+        let tiles = halls
+            .grid
+            .distance_in(&halls.grid.walking_distances(quarry), area.centre);
+        assert!(tiles.is_some_and(|tiles| (3..=7).contains(&tiles)));
+        assert!(area.centre.row.abs_diff(8) + area.centre.column.abs_diff(15) > 2);
+    }
+}
+
+#[test]
+fn enough_menace_calls_it_off_but_never_during_a_hunt() {
+    let mut halls = Halls::new(Tile::new(1, 1), Tile::new(1, 2));
+    let scene = |hunting| Scene {
+        hunter: Tile::new(1, 1),
+        quarry: Tile::new(1, 2),
+        hunting,
+        in_view: true,
+        shy: false,
+        milestone: false,
+        clear: &[],
+    };
+    for _ in 0..1_000 {
+        let order = halls
+            .director
+            .direct(&PLAN, &halls.grid, scene(true), &mut halls.rng);
+        assert_eq!(order, None);
+    }
+    let order = halls
+        .director
+        .direct(&PLAN, &halls.grid, scene(false), &mut halls.rng);
+    let Some(Order::Withdraw(tile)) = order else {
+        panic!("{order:?}");
+    };
+    let from = halls.grid.walking_distances(Tile::new(1, 2));
+    assert!(halls.grid.distance_in(&from, tile).unwrap() >= PLAN.away_tiles);
+}
+
+#[test]
+fn tricks_come_from_being_shaken_off_and_from_milestones() {
+    let mut director = Director::default();
+    let shaken = Lesson {
+        shaken_at: Some(LOFT),
+        order_done: false,
+    };
+    director.learn(&PLAN, Lesson::default());
+    assert_eq!(director.tricks, Tricks::NONE);
+    director.learn(&PLAN, shaken);
+    assert_eq!(director.tricks, Tricks::NONE.with(Trick::Comb));
+    assert_eq!(director.back_to, None);
+    director.learn(&PLAN, shaken);
+    assert!(director.tricks.has(Trick::TurnBack) && !director.tricks.has(Trick::Lurk));
+    assert_eq!(director.back_to, Some(LOFT));
+    let mut halls = Halls::new(FAR, LOFT);
+    halls.milestone = true;
+    halls.step();
+    assert!(halls.director.tricks.has(Trick::Lurk));
+}
+
+#[test]
+fn it_combs_only_once_it_has_learned_to() {
+    let spots = |tricks: Tricks| {
+        let mut halls = Halls::new(Tile::new(1, 1), Tile::new(1, 7));
+        halls.hunter.facing = Tile::new(1, 2);
+        halls.lit = true;
+        while halls.hunter.mode() != Mode::Hunt {
+            halls.follow(None, tricks);
+            halls.hunter.facing = Tile::new(1, 2);
+        }
+        halls.quarry = halls.grid.centre(LIFT);
+        halls.lit = false;
+        let mut ticks = 0;
+        for _ in 0..4_000 {
+            halls.follow(None, tricks);
+            ticks += u32::from(halls.hunter.act == Act::Comb);
+        }
+        ticks
+    };
+    let (simple, learned) = (spots(Tricks::NONE), spots(Tricks::NONE.with(Trick::Comb)));
+    assert!(simple >= 59 && learned > simple * 2, "{simple} {learned}");
+}
+
+#[test]
+fn it_leaves_every_place_in_time_unless_it_senses_the_quarry() {
+    let all = Trick::ALL.into_iter().fold(Tricks::NONE, Tricks::with);
+    for seed in 0..40 {
+        let mut halls = Halls::new(FAR, LOFT);
+        halls.rng = Rng::from_seed(seed);
+        halls.director.tricks = all;
+        let (mut post, mut stayed) = (halls.tile(), 0);
+        for tick in 0..12_000 {
+            if tick % 700 == 0 {
+                halls.noise = noise_at(&halls.grid, Tile::new(8, 8), 3);
+            }
+            halls.step();
+            let here = halls.tile();
+            if here.row.abs_diff(post.row) + here.column.abs_diff(post.column) > TUNING.stay_tiles
+                || halls.hunter.mode() == Mode::Hunt
+            {
+                (post, stayed) = (here, 0);
+            }
+            stayed += 1;
+            let most = TUNING.stay_ticks + TUNING.lurk_ticks + 400;
+            assert!(stayed <= most, "seed {seed} tick {tick} at {here:?}");
+        }
+    }
+}
+
+#[test]
+fn it_moves_only_by_walking() {
+    let mut halls = Halls::new(FAR, LOFT);
+    let most = TUNING.body.hunt_cm_per_tick.to_f64() + 1e-6;
+    for tick in 0..20_000 {
+        halls.lit = tick % 1_500 > 900;
+        let before = halls.at;
+        halls.step();
+        let moved = (halls.at.x - before.x)
+            .to_f64()
+            .hypot((halls.at.y - before.y).to_f64());
+        assert!(moved <= most, "{moved} at {tick}");
+        assert!(!halls.grid.blocks_walking(halls.tile()));
+    }
+}
+
+#[test]
+fn in_lamplight_quiet_noise_is_ignored_and_prowling_keeps_to_the_dark() {
+    let mut halls = Halls::new(Tile::new(8, 1), Tile::new(1, 8));
+    let light: BTreeSet<Tile> = (3..=9).map(|column| Tile::new(4, column)).collect();
+    halls.lamplight = Some(light.clone());
+    for _ in 0..3_000 {
+        halls.noise = noise_at(&halls.grid, Tile::new(1, 8), 1);
+        halls.follow(None, Tricks::NONE);
+        assert_eq!(halls.hunter.act, Act::Prowl);
+        assert!(halls.hunter.drawn || !light.contains(&halls.tile()));
+    }
+    halls.noise = noise_at(&halls.grid, Tile::new(1, 8), 2);
+    halls.follow(None, Tricks::NONE);
+    assert_eq!(halls.hunter.act, Act::Answer);
+}

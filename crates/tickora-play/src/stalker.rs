@@ -6,6 +6,7 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::{self, HeardNoise, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 
+use crate::director::pick;
 use crate::grid::{Grid, Tile};
 use crate::mover::{approach, distance, footfall};
 
@@ -359,7 +360,7 @@ pub fn advance(grid: &Grid, from: Location, target: Tile, speed: Fx) -> Location
     advance_through(grid, from, target, speed, |_| true)
 }
 
-fn advance_through(
+pub(crate) fn advance_through(
     grid: &Grid,
     from: Location,
     target: Tile,
@@ -378,7 +379,7 @@ fn advance_through(
     approach(from, grid.centre(next), speed)
 }
 
-fn ahead(grid: &Grid, from: Location, to: Location) -> Tile {
+pub(crate) fn ahead(grid: &Grid, from: Location, to: Location) -> Tile {
     let here = grid.tile_at(to.x, to.y);
     let x = (to.x - from.x).raw();
     let y = (to.y - from.y).raw();
@@ -389,15 +390,15 @@ fn ahead(grid: &Grid, from: Location, to: Location) -> Tile {
     }
 }
 
-fn turned(here: Tile, facing: Tile) -> Tile {
+pub(crate) fn turned(here: Tile, facing: Tile) -> Tile {
     let (row, column) = (facing.row - here.row, facing.column - here.column);
     Tile::new(here.row + column, here.column - row)
 }
 
 #[derive(Clone, Copy)]
-struct Lure {
-    at: Location,
-    picks: u32,
+pub(crate) struct Lure {
+    pub at: Location,
+    pub picks: u32,
 }
 
 fn skulk(
@@ -435,7 +436,12 @@ fn home(
     pick_near(grid, &choices, lure, rng).unwrap_or_else(|| skulk(grid, here, dark, lure, rng))
 }
 
-fn pick_near(grid: &Grid, choices: &[Tile], lure: Option<Lure>, rng: &mut Rng) -> Option<Tile> {
+pub(crate) fn pick_near(
+    grid: &Grid,
+    choices: &[Tile],
+    lure: Option<Lure>,
+    rng: &mut Rng,
+) -> Option<Tile> {
     let Some(lure) = lure else {
         return pick(choices, rng);
     };
@@ -465,11 +471,4 @@ fn prowl(
         .filter_map(|_| pick(&choices, rng))
         .min_by_key(|tile| grid.distance_in(&from_quarry, *tile).unwrap_or(u32::MAX))
         .unwrap_or(here)
-}
-
-fn pick(choices: &[Tile], rng: &mut Rng) -> Option<Tile> {
-    match choices.len() {
-        0 => None,
-        count => Some(choices[rng.below(count as u32) as usize]),
-    }
 }
