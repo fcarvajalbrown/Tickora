@@ -64,4 +64,6 @@ Open:
 - Changing a level needs a run of `tickora-collision`. The game does not notice an old file, only the test does.
 - `README.md` still says that there are no slopes and no jumping. Left for Felipe's writing pass.
 
+Checked on Windows: the whole workspace in release, 1,893 passed, none failed, one ignored; `character.rs` in debug with 20,000 random ticks; the four wrong changes to `mover.rs` in `mutations.json` are caught; clippy and fmt clean.
+
 Next step: physics step 26, `crates/tickora-physics/src/character/climb.rs`, starting with the tests in its row. Step 28 does not depend on it.
