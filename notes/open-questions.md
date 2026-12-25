@@ -523,6 +523,10 @@ Already decided by you or overtaken by later work, so not asked. One line each, 
 - **Other branches have choices of their own:** `overnight/mine-tools` (generator noise, crank, pickaxe, props, coal lumps) and `overnight/pitch-mine` (12 entries). They were outside the sources for this list.
 - **These wait for pictures or for you to play:** brightness and fog of each room in the mine, bounced light in the mine, and how walking, doors and holding things feel.
 
+## 6a. The Relief, only if it becomes the game
+
+Its choices are in `notes/overnight-decisions.md` on `overnight/pitch-lighthouse`, in its sections on The Relief, each marked open with its options. Ask them only if Felipe picks the lighthouse. First the ones a player feels most: what being caught costs, when he turns merciful, who comes on the last night, how the rail is taught, hints before or after the first time caught.
+
 ## 7a. Objects that do something
 
 From `docs/design/objects.md`. Nothing is built.
