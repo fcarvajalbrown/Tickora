@@ -8,6 +8,7 @@ use egui::{
     UiBuilder, ViewportCommand, pos2, vec2,
 };
 use egui_dock::{DockArea, DockState};
+use tickora_app::PadEvent;
 use tickora_app::pacing::TICK_RATE;
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
@@ -34,7 +35,7 @@ use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
 use crate::outliner::Outliner;
 use crate::outliner::Wish;
 use crate::panel::Panel;
-use crate::play::{self, End, Play, seed_from_the_clock};
+use crate::play::{self, Devices, End, Play, seed_from_the_clock};
 use crate::selection::Selection;
 use crate::settings::SettingsFile;
 use crate::small::SmallPictures;
@@ -113,7 +114,7 @@ pub struct EditorApp {
     graphics: Option<Graphics>,
     game: Option<LinkedGame>,
     pub(crate) cannot_play: Option<String>,
-    with_sound: bool,
+    devices: Devices,
     pub(crate) play: Option<Play>,
     apart: Option<Apart>,
     shown_apart: Shown,
@@ -159,7 +160,7 @@ impl EditorApp {
             graphics: None,
             game: None,
             cannot_play: None,
-            with_sound: false,
+            devices: Devices::default(),
             play: None,
             apart: None,
             shown_apart: UNSEEN,
@@ -183,7 +184,17 @@ impl EditorApp {
     }
 
     pub fn play_with_sound(&mut self) {
-        self.with_sound = true;
+        self.devices.sound = true;
+    }
+
+    pub fn play_with_controllers(&mut self) {
+        self.devices.controllers = true;
+    }
+
+    pub fn hear_controller(&mut self, id: usize, event: PadEvent) {
+        if let Some(play) = &mut self.play {
+            play.hear_controller(id, event);
+        }
     }
 
     pub fn with_play_apart(mut self, shown: Shown) -> EditorApp {
@@ -349,9 +360,9 @@ impl EditorApp {
     }
 
     pub fn play_from(&mut self, seed: u64) -> Result<(), String> {
-        let (graphics, with_sound) = (self.graphics.clone(), self.with_sound);
+        let (graphics, devices) = (self.graphics.clone(), self.devices);
         let (game, project) = self.what_to_play()?;
-        self.play = Some(Play::begin(game, project, graphics, seed, with_sound)?);
+        self.play = Some(Play::begin(game, project, graphics, seed, devices)?);
         self.said = None;
         self.open(Panel::Viewport);
         self.bring_forward(Panel::Viewport);

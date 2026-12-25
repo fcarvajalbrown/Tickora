@@ -826,18 +826,17 @@ All open.
 
 ## Controllers and named actions (base item 8), for Felipe to confirm
 
-Four answers reached this work as notes copied from the coordinating session. Who wrote them there is not established and they were not checked with Felipe here, so he should confirm them too:
+Answered by Felipe himself through the UI, recorded in `notes/open-questions.md`, section 6b:
 
-| Question | Answer as passed on |
+| Question | His answer |
 | --- | --- |
 | Walking with the stick | any speed |
-| Library | `gilrs`; what we improve in it is offered to its GitHub in the engine's name. Nothing in it was changed |
-| What can be changed | both: every button one by one, and fixed layouts |
-| Names on the prompts | follow the device |
+| The page to change controls | part of the engine; every game gets it |
+| Names on the prompts | follow the device last touched |
+| Library | `gilrs`; what we improve in it goes back to its project. Nothing in it was changed |
+| What can be changed | ready-made layouts to start from, and every button one by one |
 
-Where the player changes them was answered "Option 1", read here as a page in the engine that every game gets.
-
-All open, nobody was asked:
+Still open, nobody was asked:
 
 | Question | Taken | Others | To undo |
 | --- | --- | --- | --- |
@@ -916,3 +915,13 @@ Building the Stooper left these open too:
 | --- | --- | --- | --- |
 | How to stop it, as the faults are in Windows and wgpu 30 | one lock in the process around opening devices and building pipelines; no names on pipeline layouts, which leaves wgpu's fault; our own copy of wgpu 30 with the repair of 31, which leaves Windows' fault | the lock: it covers both, is small and costs no frame time | Remove `lock_building` in `crates/tickora-render/src/renderer/device.rs` and its uses |
 | Whether to offer wgpu a lock around naming pipeline layouts, as wgpu 31.0.1 still names them unprotected | offer it, with `tools/d3d12_name_race` as proof; leave it | nothing sent. Recommended: offer it, after reading wgpu's rules on contributions and on AI help | Nothing to undo |
+
+## The engine base joined with the editor (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Where a game played in the editor keeps its saves and changed keys | in the folder of that Play; in the player's own folder, where the window of its own wrote before; nowhere, as the view did | the folder of that Play, in the view and in its own window, so a test never touches real saves. A player's changed keys do not reach the editor's Play | `data` in `Play::begin`, `--data` in `apart.rs`, both in `crates/tickora-editor/src` |
+| When a controller plays in the view | as soon as the game runs; only after a click in the view, as with the keys | as soon as it runs, since the editor uses no controller | `step` in `crates/tickora-editor/src/play.rs` |
+| The wheel after Esc has given the mouse back | to the game while the pointer is over the view; to nobody | to the game, for menus that scroll | `Event::MouseWheel` in the same file |
+| Which floors of the starter the editor warns about | floors with `collision` `none`, now that solid ones are walked on where they are seen; the old warnings on height and squares | the first. The old warnings stay for levels where nothing is solid | `about_floors` in `templates/starter/src/level.rs` |
+| What the new hunter walks on | any `Place`, tiles or the points of physics; tiles only | any `Place`. The mine stays on tiles until Felipe decides | `step` in `crates/tickora-play/src/hunter.rs` |

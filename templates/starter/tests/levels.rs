@@ -33,6 +33,10 @@ fn floor(id: &str, at: [i32; 3]) -> String {
     )
 }
 
+fn floor_without_a_shape(id: &str, at: [i32; 3]) -> String {
+    floor(id, at).replace(".glb\"", ".glb\", \"collision\": \"none\"")
+}
+
 fn start(id: &str, x: i32, y: i32) -> String {
     format!(r#"{{"id": "{id}", "kind": "start", "at": [{x}, {y}, 0], "turn": [0, -90, 0]}}"#)
 }
@@ -162,9 +166,9 @@ fn nothing_hunts_and_nothing_ends_in_the_empty_room() {
 #[test]
 fn a_floor_opens_the_ground_under_it_wherever_it_lies() {
     let floors = [
-        floor("mesh-a", [-300, -500, 0]),
-        floor("mesh-b", [-90, -510, 0]),
-        floor("mesh-c", [100, -500, 40]),
+        floor_without_a_shape("mesh-a", [-300, -500, 0]),
+        floor_without_a_shape("mesh-b", [-90, -510, 0]),
+        floor_without_a_shape("mesh-c", [100, -500, 40]),
     ];
     let plan = level(&format!(
         "{}, {}",
@@ -192,8 +196,8 @@ fn a_floor_opens_the_ground_under_it_wherever_it_lies() {
 fn a_floor_a_little_above_or_below_the_ground_can_be_walked_on() {
     let plan = |z: i32| {
         let floors = [
-            floor("mesh-a", [100, 100, 0]),
-            floor("mesh-b", [300, 100, z]),
+            floor_without_a_shape("mesh-a", [100, 100, 0]),
+            floor_without_a_shape("mesh-b", [300, 100, z]),
         ];
         level(&format!(
             "{}, {}",
@@ -213,12 +217,42 @@ fn a_floor_a_little_above_or_below_the_ground_can_be_walked_on() {
         );
     }
     let rooms = tiles(&["#####", "SMDE#"], 0, "");
-    let plan = level(&format!("{rooms}, {}", floor("mesh-b", [100, 100, 0]))).unwrap();
+    let ghost = floor_without_a_shape("mesh-b", [100, 100, 0]);
+    let plan = level(&format!("{rooms}, {ghost}")).unwrap();
     assert!(
         plan.warnings[0]
             .to_string()
             .contains("the letters of tiles-a")
     );
+}
+
+#[test]
+fn a_solid_floor_is_walked_on_where_it_is_seen_and_one_without_a_shape_is_named() {
+    let ground = floor("mesh-a", [100, 100, 0]);
+    let begin = start("start-a", 100, 100);
+    let beside = floor("mesh-b", [90, -95, 15]);
+    let plan = level(&format!("{ground}, {beside}, {begin}")).unwrap();
+    assert_eq!(plan.warnings, []);
+    let mut runner = Runner::new(Cellar::new(Arc::new(plan), audio_rng(1)), 1);
+    let mut log = InputLog::new();
+    let forward = Command::Move {
+        forward: 1,
+        right: 0,
+    };
+    log.push(0, forward);
+    runner.run(&log, 45);
+    let at: &Location = runner.sim().player();
+    assert!(look::flat(at)[1] < -10.0, "{at:?}");
+    assert_eq!(look::place(at)[2].round(), 15.0);
+
+    let rooms = tiles(&["#####", "SMDE#"], 0, "");
+    let plan = level(&format!("{rooms}, {ground}")).unwrap();
+    assert_eq!(plan.warnings, []);
+    let ghost = floor_without_a_shape("mesh-b", [300, 100, 0]);
+    let plan = level(&format!("{ground}, {ghost}, {begin}")).unwrap();
+    let warnings: Vec<String> = plan.warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("mesh-b") && warnings[0].contains("collision"));
 }
 
 #[test]

@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::time::Duration;
 
-use tickora_app::{Action, Game, KeyInput, Options, Picture, Running};
+use tickora_app::{
+    Action, ButtonInput, Game, KeyInput, MouseScrollDelta, Options, PadEvent, Picture, Running,
+};
 use tickora_level::{Added, Source};
 use tickora_project::Warning;
 
@@ -16,7 +18,9 @@ static WATCH: Once = Once::new();
 
 pub trait Guest {
     fn key(&mut self, input: KeyInput) -> Action;
-    fn click(&mut self) -> Action;
+    fn button(&mut self, input: ButtonInput) -> Action;
+    fn wheel(&mut self, turn: MouseScrollDelta);
+    fn pad(&mut self, id: usize, event: PadEvent) -> Action;
     fn pointer(&mut self, x: f64, y: f64);
     fn mouse(&mut self, dx: f64, dy: f64);
     fn focus(&mut self, focused: bool) -> Action;
@@ -34,8 +38,16 @@ impl<G: Game> Guest for Running<G> {
         Running::key(self, input)
     }
 
-    fn click(&mut self) -> Action {
-        Running::click(self)
+    fn button(&mut self, input: ButtonInput) -> Action {
+        Running::button(self, input)
+    }
+
+    fn wheel(&mut self, turn: MouseScrollDelta) {
+        Running::wheel(self, turn);
+    }
+
+    fn pad(&mut self, id: usize, event: PadEvent) -> Action {
+        Running::pad(self, id, event)
     }
 
     fn pointer(&mut self, x: f64, y: f64) {

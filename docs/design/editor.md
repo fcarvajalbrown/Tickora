@@ -178,7 +178,7 @@ wgpu 31 is out, but [egui-wgpu 0.38.1](https://crates.io/crates/egui-wgpu/0.38.1
 - **A Rust change** builds a new editor program under another file name, because Windows locks a running one. The editor saves its undo list, panel layout and session, starts the new program, and that one replays to the same tick.
 - **Separate window:** the same program started again with `--game`, the folder of that Play, the level and the seed. It is a process of its own, so a crash there does not touch the editor. It ends when the editor closes the pipe to it, so it never outlives the editor. Godot runs [every game this way](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html) for that reason.
 - **A panic inside the editor's Play** is caught, shows its message and stops Play. The copy of the levels is the backup of unsaved work.
-- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back, Shift+Esc stops. Esc still belongs to the game, since our games pause with it.
+- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back, Shift+Esc stops. Esc still belongs to the game, since our games pause with it. Every button and the wheel go to `Running::button` and `Running::wheel`, as in a window; the events of controllers go to `Running::pad` before each frame, with or without a click.
 - **When nothing moves, nothing is drawn.** The view is redrawn only after a change, so the editor leaves the card free.
 
 ## What we reuse

@@ -37,6 +37,8 @@ fn command(program: &Path, handover: &Handover, seed: u64, shown: Shown) -> Comm
         .arg(AS_THE_GAME)
         .arg("--project")
         .arg(&handover.folder)
+        .arg("--data")
+        .arg(&handover.folder)
         .arg("--start")
         .arg(&handover.start)
         .arg("--seed")
@@ -188,6 +190,8 @@ mod tests {
         let expected = [
             "--game",
             "--project",
+            "a b",
+            "--data",
             "a b",
             "--start",
             "hall",

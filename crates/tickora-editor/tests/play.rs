@@ -13,10 +13,15 @@ use std::time::Duration;
 use common::Folder;
 use egui::viewport::CursorGrab;
 use egui::{
-    Event, Key, Modifiers, PointerButton, Pos2, ViewportCommand, ViewportOutput, pos2, vec2,
+    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, Pos2, TouchPhase,
+    ViewportCommand, ViewportOutput, pos2, vec2,
 };
+use tickora_app::pad::Axis;
 use tickora_app::session::{self, Summary};
-use tickora_app::{Game, KeyCode, KeyInput, Options, Running};
+use tickora_app::{
+    ButtonInput, Game, KeyCode, KeyInput, MouseButton, MouseScrollDelta, Names, Options, PadButton,
+    PadEvent, Running,
+};
 use tickora_core::path::AssetPath;
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
@@ -26,7 +31,7 @@ use tickora_editor::picture::Screenless;
 use tickora_editor::play::{Play, SESSION};
 use tickora_project::{Author, Command, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
-use walker::{ASKED_FOR_SOUND, Does, Walker, points_at};
+use walker::{ASKED_FOR_SOUND, Does, NOTCH, RIGHT_DOWN, RIGHT_UP, Walker, points_at};
 
 const SIZE: (u32, u32) = (960, 540);
 const FRAME: Duration = Duration::from_millis(25);
@@ -100,6 +105,30 @@ impl Desk {
     fn click_the_view(&mut self) -> Vec<ViewportCommand> {
         let at = self.play().place().unwrap().center();
         self.click(at)
+    }
+
+    fn right_button(&mut self, pressed: bool) {
+        self.does(Event::PointerButton {
+            pos: self.play().place().unwrap().center(),
+            button: PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
+
+    fn turn_the_wheel(&mut self, up: f32) {
+        self.does(Event::MouseWheel {
+            unit: MouseWheelUnit::Line,
+            delta: vec2(0.0, up),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+    }
+
+    fn controller(&mut self, event: PadEvent) {
+        self.editor.app_mut().hear_controller(0, event);
+        self.idle(1);
     }
 
     fn click_the_button(&mut self, icon: &str) {
@@ -237,6 +266,99 @@ fn the_same_keys_give_the_same_hash_in_the_editor_and_with_no_window() {
     assert_eq!(desk.project().level().unwrap().write(), level);
     assert!(desk.project().has_unsaved_changes());
     assert_eq!(ASKED_FOR_SOUND.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn every_button_the_wheel_and_a_controller_reach_the_game_as_in_its_own_window() {
+    let mut desk = Desk::new("play-devices");
+    let played = desk.start();
+    let pad = [
+        PadEvent::PluggedIn(Names::PlayStation),
+        PadEvent::Button(PadButton::South, true),
+        PadEvent::Button(PadButton::South, false),
+        PadEvent::Axis(Axis::MoveUp, 0.9),
+        PadEvent::Axis(Axis::MoveUp, 0.0),
+    ];
+    desk.click_the_view();
+    desk.right_button(true);
+    desk.idle(1);
+    desk.right_button(false);
+    desk.turn_the_wheel(2.0);
+    for event in pad {
+        desk.controller(event);
+    }
+    desk.idle(1);
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+
+    let options = Options {
+        seed: Some(7),
+        start: Some("main".to_string()),
+        project: Some(played.clone()),
+        ..Options::default()
+    };
+    let mut alone = Running::<Walker>::start(7, &options).unwrap();
+    let press = |alone: &mut Running<Walker>, button, pressed| {
+        alone.button(ButtonInput { button, pressed });
+    };
+    alone.focus(true);
+    alone.frame(Duration::ZERO);
+    wait(&mut alone, 2);
+    press(&mut alone, MouseButton::Left, true);
+    alone.hold_mouse(true);
+    press(&mut alone, MouseButton::Left, false);
+    wait(&mut alone, 1);
+    press(&mut alone, MouseButton::Right, true);
+    wait(&mut alone, 2);
+    press(&mut alone, MouseButton::Right, false);
+    wait(&mut alone, 1);
+    alone.wheel(MouseScrollDelta::LineDelta(0.0, 2.0));
+    wait(&mut alone, 1);
+    for event in pad {
+        alone.pad(0, event);
+        wait(&mut alone, 1);
+    }
+    wait(&mut alone, 2);
+    assert_eq!(summary(&played), alone.game().stage().summary());
+    let wanted = [
+        RIGHT_DOWN,
+        RIGHT_UP,
+        Does::Turn(2 * NOTCH),
+        Does::Walk(1),
+        Does::Walk(0),
+        Does::Walk(2),
+        Does::Walk(0),
+    ];
+    assert_eq!(done(&played), wanted);
+}
+
+#[test]
+fn a_held_button_is_let_go_and_the_wheel_stays_with_the_editor_once_the_mouse_is_back() {
+    let mut desk = Desk::new("play-lets-go");
+    let played = desk.start();
+    desk.right_button(true);
+    desk.right_button(false);
+    desk.click_the_view();
+    desk.right_button(true);
+    desk.key(Key::F1, true, Modifiers::SHIFT);
+    desk.right_button(false);
+    desk.turn_the_wheel(1.0);
+    desk.idle(1);
+    drop(desk.editor);
+    assert_eq!(done(&played), [RIGHT_DOWN, RIGHT_UP]);
+}
+
+#[test]
+fn a_controller_plays_without_a_click_and_a_question_stops_it() {
+    let mut desk = Desk::new("play-controller");
+    desk.move_the_start(5, 5);
+    let played = desk.start();
+    desk.controller(PadEvent::Button(PadButton::South, true));
+    desk.editor.ask_to_close();
+    desk.idle(2);
+    desk.controller(PadEvent::Button(PadButton::South, false));
+    desk.controller(PadEvent::Button(PadButton::South, true));
+    drop(desk.editor);
+    assert_eq!(done(&played), [Does::Walk(1)]);
 }
 
 #[test]

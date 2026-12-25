@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Play in the editor's 3D view hears every mouse button, the wheel and controllers, as the game's own window does. Saves and changed keys of a Play in the editor stay in the folder of that Play.
+- `Hunter` walks any `Place`, so the points found by physics as well as tiles, and it can be saved with its `Director`.
 - Controllers, read with `gilrs` (`docs/design/app-crate.md`): menus of every game work with one, and one that is unplugged lets go of its buttons and pauses the game. On Linux they need `--features controllers`; packages have it.
 - Named actions in `tickora-app`: `Controls` and `ControlsPage`, a page on which the player changes every key, mouse button and controller button or picks a ready layout.
 - The starter is played with a controller: the left stick walks at any speed, and prompts name the keys or buttons of what was touched last. Its menu has the "Controls" page.

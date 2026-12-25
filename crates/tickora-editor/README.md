@@ -57,11 +57,11 @@ tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_
 
 The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
 
-Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was. Play opens the 3D view when it was closed.
+Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. While the game has the mouse it hears every mouse button and the wheel, as in its own window; a controller plays as soon as the game runs. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was. Play opens the 3D view when it was closed.
 
 While a game plays, the rest of the editor works: the level can be changed, saved and undone, another level opened or made, and the terminal used. A question, such as the name of a new level, holds the game in the view, and a click in the view lets it go on; a game in its own window is not held. Opening another project ends the game. The game fills the view, so Lit, Grid and Icons wait until it stops.
 
-Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
+Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. Saved games and changed keys of that Play stay there too, so a test never touches those of a player. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
 
 ```text
 cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/play/NUMBER/session.tkil

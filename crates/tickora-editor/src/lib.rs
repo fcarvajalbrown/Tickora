@@ -116,6 +116,7 @@ pub(crate) fn open_window(
                 .with_game(game)
                 .with_play_apart(Shown::InAWindow);
             app.play_with_sound();
+            app.play_with_controllers();
             let app = match &theme {
                 Some(theme) => app.with_theme(theme),
                 None => app,

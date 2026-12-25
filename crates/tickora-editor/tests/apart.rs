@@ -11,9 +11,12 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use common::Folder;
-use egui::{Event, Key, Modifiers, PointerButton, pos2};
+use egui::{
+    Event, Key, Modifiers, MouseWheelSource, MouseWheelUnit, PointerButton, TouchPhase, pos2,
+};
+use tickora_app::pad::Axis;
 use tickora_app::session::{self, Summary};
-use tickora_app::{Game, Options, Running};
+use tickora_app::{Game, Options, PadEvent, Running};
 use tickora_core::path::AssetPath;
 use tickora_editor::apart::{AS_THE_GAME, LOOKED_AT_EVERY};
 use tickora_editor::game::LinkedGame;
@@ -25,7 +28,9 @@ use tickora_editor::terminal::Terminals;
 use tickora_editor::terminal::shells::{Shells, local};
 use tickora_project::{Author, Edit, Field, Hundredths, ObjectId};
 use tickora_render::{AdapterChoice, GraphicsDevice};
-use walker::{ASKED_FOR_SOUND, CRUMBLES, CRUMBLES_AT_TICK, Does, SLOW, STUCK, Walker};
+use walker::{
+    ASKED_FOR_SOUND, CRUMBLES, CRUMBLES_AT_TICK, Does, NOTCH, RIGHT_DOWN, SLOW, STUCK, Walker,
+};
 
 const SIZE: (u32, u32) = (960, 540);
 const TICKS: u64 = 90;
@@ -271,7 +276,7 @@ fn a_game_that_broke_in_the_second_process_breaks_again_when_replayed() {
     assert!(!is_good && broke, "{text}");
 }
 
-fn keys_pressed_in_the_view_give_the_same_hash_in_the_second_process() {
+fn keys_buttons_the_wheel_and_a_controller_in_the_view_give_the_same_hash_in_the_second_process() {
     let mut desk = Desk::new("apart-keys", TICKS);
     desk.move_the_start(5, 5);
     desk.editor.app_mut().play_from(SEED).unwrap();
@@ -280,9 +285,28 @@ fn keys_pressed_in_the_view_give_the_same_hash_in_the_second_process() {
     click_the_view(&mut desk);
     desk.key(Key::W, Modifiers::NONE);
     desk.idle(5);
+    let pos = desk.editor.app().play().unwrap().place().unwrap().center();
+    desk.editor.frame(vec![Event::PointerButton {
+        pos,
+        button: PointerButton::Secondary,
+        pressed: true,
+        modifiers: Modifiers::NONE,
+    }]);
+    desk.editor.frame(vec![Event::MouseWheel {
+        unit: MouseWheelUnit::Line,
+        delta: egui::vec2(0.0, 1.0),
+        phase: TouchPhase::Move,
+        source: MouseWheelSource::Wheel,
+        modifiers: Modifiers::NONE,
+    }]);
+    let push = PadEvent::Axis(Axis::MoveUp, 1.0);
+    desk.editor.app_mut().hear_controller(0, push);
+    desk.idle(2);
     desk.key(Key::Escape, Modifiers::SHIFT);
     let (log, _) = session::load::<Does>(&played.join(SESSION)).unwrap();
-    assert_eq!(log.events().len(), 1);
+    let does: Vec<Does> = log.events().iter().map(|event| event.input).collect();
+    let wanted = [Does::Walk(1), RIGHT_DOWN, Does::Turn(NOTCH), Does::Walk(2)];
+    assert_eq!(does, wanted);
     let (is_good, text) = replayed(&played);
     assert!(is_good && text.contains("match"), "{text}");
 }
@@ -498,7 +522,7 @@ macro_rules! checks {
 
 const CHECKS: [Check; 14] = checks![
     the_second_process_gets_the_unsaved_level_and_returns_the_same_hash,
-    keys_pressed_in_the_view_give_the_same_hash_in_the_second_process,
+    keys_buttons_the_wheel_and_a_controller_in_the_view_give_the_same_hash_in_the_second_process,
     a_game_that_broke_in_the_view_breaks_again_when_replayed,
     a_game_that_broke_in_the_second_process_breaks_again_when_replayed,
     the_button_and_the_keys_play_apart_and_stop_ends_it,

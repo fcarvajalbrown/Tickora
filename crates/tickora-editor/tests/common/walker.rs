@@ -2,7 +2,10 @@ use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage};
+use tickora_app::{
+    Action, ButtonInput, Game, KeyCode, KeyInput, MouseButton, MouseScrollDelta, Options,
+    PadButton, PadInput, Picture, Place, Sound, Stage,
+};
 use tickora_core::hash::StateHasher;
 use tickora_core::input::{InputCodec, InputEvent};
 use tickora_core::rng::Rng;
@@ -97,6 +100,7 @@ impl Sim for Hall {
 
 pub struct Walker {
     stage: Stage<Hall>,
+    pushed: bool,
     next: Vec<Does>,
     pointer: (f64, f64),
 }
@@ -104,6 +108,10 @@ pub struct Walker {
 pub fn points_at((x, y): (f64, f64)) -> Does {
     Does::Turn(x as i32 * 10_000 + y as i32)
 }
+
+pub const RIGHT_DOWN: Does = Does::Turn(100);
+pub const RIGHT_UP: Does = Does::Turn(-30);
+pub const NOTCH: i32 = 1_000;
 
 fn file(place: Place) -> Option<Vec<u8>> {
     let file = tickora_project::level_file(place.start?);
@@ -151,6 +159,7 @@ impl Game for Walker {
                 Some(start) => stage.started_at(start),
                 None => stage,
             },
+            pushed: false,
             next: Vec::new(),
             pointer: (0.0, 0.0),
         }
@@ -187,7 +196,35 @@ impl Game for Walker {
         self.next.push(Does::Turn(dx as i32));
     }
 
+    fn button(&mut self, input: ButtonInput) -> Action {
+        match (input.button, input.pressed) {
+            (MouseButton::Left, true) => return self.click(),
+            (MouseButton::Right, true) => self.next.push(RIGHT_DOWN),
+            (MouseButton::Right, false) => self.next.push(RIGHT_UP),
+            _ => {}
+        }
+        Action::Stay
+    }
+
+    fn wheel(&mut self, turn: MouseScrollDelta) {
+        if let MouseScrollDelta::LineDelta(_, up) = turn {
+            self.next.push(Does::Turn(up as i32 * NOTCH));
+        }
+    }
+
+    fn pad(&mut self, input: PadInput) -> Action {
+        if input.button == PadButton::South {
+            self.next.push(Does::Walk(input.pressed.into()));
+        }
+        Action::Stay
+    }
+
     fn tick(&mut self) -> bool {
+        let pushed = self.stage.sticks().walk.up > 0.5;
+        if pushed != self.pushed {
+            self.pushed = pushed;
+            self.next.push(Does::Walk(if pushed { 2 } else { 0 }));
+        }
         self.stage.step(std::mem::take(&mut self.next));
         false
     }
