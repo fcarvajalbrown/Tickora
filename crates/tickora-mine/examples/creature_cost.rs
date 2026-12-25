@@ -37,6 +37,9 @@ fn main() -> Result<(), String> {
     creature::vanish(&mut empty);
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(size.0, size.1)?;
+    let mut everything = empty.clone();
+    look::stock(&mut everything);
+    renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
     let info = renderer.info();
     println!("{} ({}), {}x{}", info.name, info.backend, size.0, size.1);
     let ahead = eye.yaw.to_radians();
