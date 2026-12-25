@@ -15,7 +15,9 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 | Vim after a resize: msys does not always tell it, not our fault; test repaired. The memory corruption came back once through egui; the lock covers it now (21 of 96 bad before, 0 of 72 after) | merged | |
 | Memory corruption when several renderers start at once: cause found (Windows debug layer), avoided with a lock, merged. Left: software drawing crashes in debug on this PC with 0xc0000005 | `docs/research/renderer-heap-corruption.md` | An agent looks for that cause when nothing larger waits |
 | `main` is 0a3ce06: engine base (own files, solid objects, saving, controllers) joined with the dream and the Mare; all four jobs passed, the controllers on Linux too | | |
-| Agent: steps 2 to 5 of `docs/design/objects.md` | `work/trees/base`, branch `overnight/objects`, `notes/objects-progress.md` | Audit, merge, then step 6 on |
+| Steps 2 to 5 of `docs/design/objects.md` built at 9022cc9; the agent was woken to finish the full checks (fmt, workspace, new game, starter, Linux) | `work/trees/base`, branch `overnight/objects`, `notes/objects-progress.md` | Audit, merge, then step 6 on |
+| The Windows debug job on GitHub took 84 of its 90 minutes. Trying `opt-level = 2` with all checks for core, play and mine | `work/trees/merge`, `Cargo.toml` not committed | Compare times, check hashes, commit |
+| Disk: two agents building at once ran C: down to 1.4 GB. One profile per folder at a time; the Linux folders also grow the disk file of WSL | | Clear `~/tickora-check/target` in WSL when it is idle |
 | Agent: both endings, menus in two languages, the lantern's shutter | `work/trees/creatures`, branch `overnight/creatures`, `notes/creatures.md` | Audit, look at `work/shots/endings`, merge, then the playtest of the mine's tools again |
 | The Mare and her dream (b893042) are read, looked at and merged. Left: step 9, last pictures and words for both endings, together with the language setting | `overnight/merge` | An agent, after `overnight/base` is joined, because both change the settings |
 
