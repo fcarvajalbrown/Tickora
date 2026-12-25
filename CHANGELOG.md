@@ -6,6 +6,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- The editor has a terminal (`docs/design/editor.md`, step 17) beside the 3D view, with tabs and every shell of the computer. It goes on while a game plays, and its shells end with the project or the editor.
+- The editor has all moves of Unreal's mouse or Blender's, menus on a right click, New Project, Open Project and New Level, cut, copy and paste as text, and windows for its keys, preferences and version.
+- What is hidden in the editor stays hidden for each level while the project is open.
 - The editor plays a level in a window of its own (`docs/design/editor.md`, step 15), as a second process that cannot harm the editor: Play in Window, or Alt+Shift+P.
 - `--headless --ticks N` plays a game with no window and prints its hashes, `--record PATH` chooses the session's file, and `--until-input-ends` ends a game with the program that started it.
 - The starter game reads its levels from files (`docs/design/editor.md`, step 13): `levels/cellar.level.json` holds the map, lamps and fog, and `levels/empty_room.level.json` is an empty room to build in, started with `--start empty_room`. `tickora.json` makes the game a project the editor and the tools can open. `assets/layout.txt` is gone.

@@ -474,6 +474,20 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Tests of the 3D view in small windows | make the usual layout wide enough for them, give them a layout of their own | one of their own with a wide 3D view, `tests/shared/roomy.rs` | `LayoutFile::none()` in those tests |
 | Vim from Git Bash misses some resizes until the next key, on Windows' own console too | resize twice, leave it | left as it is; the live test sends Escape after its resizes | that line in `tests/terminal.rs` |
 
+## The editor joined with its terminal
+
+All open for Felipe.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Open: opening another project while the terminal is open | its shells end and one starts in the new project, they go on in the old folder | they end, and the editor asks first while a program runs: nothing of the old project stays behind unseen | the call of `end_with_the_project` in `crates/tickora-editor/src/app.rs` |
+| Open: a question while a game plays in the view | the game is held and a click lets it go on, it goes on behind the question | held, as when the window loses the focus: nobody is caught by the creature while naming a level. A game in its own window is not held | `is_behind_a_question` in `crates/tickora-editor/src/play.rs` |
+| Open: Undo after hiding an object | hiding is not a step and the words say so, hiding is a step that Undo takes back | not a step: Undo changes the level, and hiding does not. The menu and the eye say what brings it back | the words are in `src/acts.rs` and `show_eye` in `src/outliner.rs` |
+| Open: hidden objects after another level and back | still hidden, shown again | still hidden, as each level keeps its camera and its light; forgotten when the project closes | `hidden` in `crates/tickora-editor/src/open.rs` |
+| Open: Lit, Grid and Icons while a game fills the view | grey with the reason, working unseen until the game stops | grey | `GAME_FILLS_THE_VIEW` in `crates/tickora-editor/src/orders.rs` |
+| Open: Play with the 3D view closed | the view opens, the game runs unseen | the view opens | `play_from` in `crates/tickora-editor/src/app.rs` |
+| Open: the status bar while a game plays | the last edit and then the game, only the game | both | `message` in `crates/tickora-editor/src/app.rs` |
+
 ## Physics after steps 7 to 17
 
 | Question | Options | Taken | Undo |

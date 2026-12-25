@@ -21,7 +21,7 @@ The mouse in the 3D view works as in Unreal:
 
 *Edit > Mouse > Blender* gives the middle button to orbiting, with Shift to panning and with Ctrl to zooming. *Help > Keys and Mouse*, or F1, lists every key and every move of the mouse, from the tables the editor itself uses (`src/acts.rs`, `src/moves.rs`, `src/flight.rs`).
 
-A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes. Copied objects are text on the clipboard, so they can go to another project, or into a message.
+A right click that does not drag opens a menu: on an object to go to it, copy, rename, hide or drop it, elsewhere to add an object there. The Outliner has the same menu, an eye to hide and show, and a double click goes to the object. What is hidden is hidden only in the editor and only until it closes, in each level apart; Undo does not bring it back, the eye or *View > Show All* does. Copied objects are text on the clipboard, so they can go to another project, or into a message.
 
 The view is drawn again only when the level, the camera or its size changed.
 
@@ -35,7 +35,7 @@ Drag a mesh into the 3D view to add it. It rests on the surface under the mouse,
 
 A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed. Each level keeps its own camera, and whether it is lit, while the project is open.
 
-The Terminal opens a shell in the project's folder the first time it is shown. The plus sign, *Terminal > New Terminal* and Ctrl+Shift+` open more, the arrow beside the plus sign has every shell the computer has: PowerShell 7, Windows PowerShell, the command prompt, Git Bash and the WSL systems, or `$SHELL` and `/etc/shells` on Linux. On a keyboard without that key, Ctrl+Shift and the key right of L do the same. A double click on a name changes it, the cross or a click with the middle button closes it, and the editor asks first while a program still runs. Ctrl+` shows the panel, and hides it again; its shells go on.
+The Terminal opens a shell in the project's folder the first time it is shown. The plus sign, *Terminal > New Terminal* and Ctrl+Shift+` open more, the arrow beside the plus sign has every shell the computer has: PowerShell 7, Windows PowerShell, the command prompt, Git Bash and the WSL systems, or `$SHELL` and `/etc/shells` on Linux. On a keyboard without that key, Ctrl+Shift and the key right of L do the same. A double click on a name changes it, the cross or a click with the middle button closes it, and the editor asks first while a program still runs. Ctrl+` shows the panel, and hides it again; its shells go on. Opening another project ends them, and leaving the editor does too; both ask first while a program runs.
 
 While the terminal has the keyboard, every key goes to it, Ctrl+S and Tab too; a click elsewhere gives the keys back to the editor. Ctrl+Shift+C and Ctrl+Shift+V copy and paste. On Windows Ctrl+C also copies when something is selected, and Ctrl+V pastes. Double and triple clicks take a word and a line, Alt takes a rectangle, and Shift selects in a program that uses the mouse itself. The wheel, Shift+Page Up and Shift+Home go back over the last 10,000 lines. Ctrl with plus, minus and 0 changes the size of the text. Shift+Enter begins a new line in programs that know it, such as Claude Code.
 
@@ -57,7 +57,9 @@ tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_
 
 The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
 
-Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was.
+Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was. Play opens the 3D view when it was closed.
+
+While a game plays, the rest of the editor works: the level can be changed, saved and undone, another level opened or made, and the terminal used. A question, such as the name of a new level, holds the game in the view, and a click in the view lets it go on; a game in its own window is not held. Opening another project ends the game. The game fills the view, so Lit, Grid and Icons wait until it stops.
 
 Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
 
