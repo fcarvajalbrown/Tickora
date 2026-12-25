@@ -118,15 +118,22 @@ Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks th
 
 | Bot | Seeds | With the shutter | Never touching it |
 | --- | --- | --- | --- |
-| `human` | 0 to 999 | 38.8% | 45.1% |
-| `human` | 1000 to 1999 | 41.5% | 45.4% |
+| `human` | 0 to 999 | 40.9% | 45.2% |
+| `human` | 1000 to 1999 | 42.3% | 45.8% |
 
-- All 2,000 seeds: 40.2% (38.0 to 42.3) with it, 45.2% (43.1 to 47.4) without. Before the shutter: 45.0% and 43.2%. Nothing was retuned.
+- All 2,000 seeds: 41.6% (39.5 to 43.8) with it, 45.5% (43.3 to 47.7) without. `careful` wins 93.4% of seeds 0 to 999. Before the shutter: 45.0% and 43.2%, `careful` 93.9%. Nothing was retuned.
 - For this bot the glow costs more than it finds: it cannot feel lost or look round a room, which is what the glow is for. Only a person can say whether it earns its place.
 
 ## Next step
 
-**A person plays the mine from start to finish, with the shutter and a controller, in both languages,** and listens to the Mare, the shutter and the endings.
+**Build again and close the checks of the shutter.** They stopped because the disk was full. In this order:
+
+1. `cargo test -p coal-mine`: on Linux `every_screen_stays_inside_every_frame_with_separate_targets` failed at `Pause 0 320x240`. The hints in `hud.rs` and three lines in `screens.rs` were shortened for it and have not been built or tested since. It stops at the first spill, so more may follow, the controller's names included.
+2. The debug tests of the workspace on Windows, never run with the shutter, and the four changed crates on Linux. There only `coal-mine` had finished, with that one failure; `tickora-app` was running.
+3. `effect_cost --lantern 100 1920 1080` on a quiet PC: the lantern out, its beam and its glow. Not measured.
+4. `screens 720 work/shots/endings/es es` and the same with `en`: the Spanish pictures there are older than the shutter.
+
+Then a person plays the mine from start to finish, with the shutter and a controller, in both languages, and listens to the Mare, the shutter and the endings.
 
 ## How to see the Mare
 

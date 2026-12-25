@@ -23,8 +23,8 @@ pub const KEY_HINTS: [Words; 2] = [
         "WASD andar    Shift correr    Mouse mirar    E usar    Esc pausa",
     ),
     Words::new(
-        "F lamp    Q glow or beam    Hold R to wind    Hold E to crank the lift",
-        "F lámpara    Q halo o haz    Mantén R, cuerda    Mantén E, jaula",
+        "F lamp    Q glow or beam    Hold R to wind    Hold E to crank",
+        "F luz    Q halo o haz    Mantén R, cuerda    Mantén E, jaula",
     ),
 ];
 pub const PAD_HINTS: [Words; 2] = [
@@ -33,8 +33,8 @@ pub const PAD_HINTS: [Words; 2] = [
         "Palanca izq. andar    {LT} correr    {RB} usar    {Menu} pausa",
     ),
     Words::new(
-        "{X} lamp    {LB} glow or beam    Hold {Y} to wind    Hold {RB} to crank the lift",
-        "{X} lámpara    {LB} halo o haz    Mantén {Y}, cuerda    Mantén {RB}, jaula",
+        "{X} lamp    {LB} shutter    Hold {Y} wind, {RB} crank",
+        "{X} luz    {LB} haz    Mantén {Y} cuerda, {RB} jaula",
     ),
 ];
 const PROMPT_KEY: &str = "E";

@@ -38,7 +38,7 @@ pub const CONTROLS: [(Words, Words); 10] = [
         Words::new("Lamp on or off", "Encender o apagar la lámpara"),
     ),
     (
-        Words::new("Q, right mouse", "Q, clic derecho"),
+        Words::new("Q, right mouse", "Q, clic der."),
         Words::new("Shutter: glow or beam", "Pantalla: halo o haz"),
     ),
     (
@@ -49,7 +49,7 @@ pub const CONTROLS: [(Words, Words); 10] = [
         Words::new("Hold E", "Mantén E"),
         Words::new(
             "Crank the dead lift, loud",
-            "Subir la jaula a mano, hace ruido",
+            "Subir la jaula a mano, ruidoso",
         ),
     ),
     (
@@ -61,7 +61,7 @@ pub const CONTROLS: [(Words, Words); 10] = [
         Words::same("R"),
         Words::new(
             "Hold to wind the lamp, loud",
-            "Mantén para dar cuerda, hace ruido",
+            "Mantén para dar cuerda, ruidoso",
         ),
     ),
 ];
