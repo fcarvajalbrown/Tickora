@@ -2,6 +2,7 @@
 
 pub mod events;
 mod exit;
+mod functions;
 mod lamp;
 mod plan;
 mod stages;
@@ -12,6 +13,7 @@ mod volume;
 pub mod waiting;
 
 pub use exit::ExitState;
+pub use functions::Scripts;
 pub use lamp::LampState;
 pub use plan::{MOST_WORKING_OBJECTS, Placed, Switched};
 pub use stages::{Ending, Functions, Objects, Room, Seen};
