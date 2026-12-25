@@ -1,3 +1,4 @@
+pub mod dream;
 mod dressing;
 mod events;
 mod gallery;
@@ -113,6 +114,9 @@ pub fn eye_at(grid: &Grid, (row, column): (f64, f64), yaw: f64, pitch: f64) -> E
 }
 
 pub fn eye(mine: &Mine) -> Eye {
+    if let Some(asleep) = mine.dream() {
+        return dream::eye(asleep);
+    }
     let at = mine.location(mine.player());
     let player: &Player = mine.get(mine.player());
     Eye {
@@ -123,6 +127,9 @@ pub fn eye(mine: &Mine) -> Eye {
 }
 
 pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
+    if let Some(asleep) = mine.dream() {
+        return dream::scene(asleep, tick, eye);
+    }
     let generator: &Generator = mine.get(mine.generator());
     let lamp: &Lamp = mine.get(mine.player());
     let eye = events::shaken(mine, tick, eye);
@@ -249,6 +256,7 @@ pub fn stock(scene: &mut Scene3) {
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
     creature::stock(scene);
     creature::hide::stock(scene);
+    dream::stock(scene);
     hands::stock(scene);
 }
 
@@ -300,26 +308,9 @@ impl Frame<'_> {
         if !on || charge <= 0.0 {
             return;
         }
-        let location = hands::beam_origin(self.mine, tick, eye);
-        let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
-        let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
-        let aim = Rotator::new(
-            to[2].atan2(to[0].hypot(to[1])).to_degrees(),
-            to[1].atan2(to[0]).to_degrees(),
-            0.0,
-        );
-        let mut beam = SpotLight::new(location, aim);
-        beam.color = TORCH_COLOUR;
-        beam.intensity = TORCH_INTENSITY * charge;
-        beam.attenuation_radius = TORCH_RADIUS_CM;
-        beam.fov = TORCH_FOV;
-        beam.gobo = Some(GoboRef::still(TORCH_GOBO));
-        beam.cast_shadows = true;
-        beam.near_plane = hands::BEAM_NEAR_CM;
-        beam.shadow_resolution = ShadowResolution::Medium;
-        beam.haze = TORCH_HAZE;
+        let (beam, glow) = beam(self.mine, tick, eye, charge);
         self.spots.push(beam);
-        self.point(eye.location, TORCH_COLOUR, 0.14 * charge, 420.0);
+        self.lights.push(glow);
     }
 
     fn ceiling_lamps(&mut self, lamps: &[Tile], generator: Generator, tick: u64) {
@@ -423,6 +414,38 @@ impl Frame<'_> {
             }
         }
     }
+}
+
+fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotLight, PointLight) {
+    let location = hands::beam_origin(bearer, tick, eye);
+    let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
+    let aim = Rotator::new(
+        to[2].atan2(to[0].hypot(to[1])).to_degrees(),
+        to[1].atan2(to[0]).to_degrees(),
+        0.0,
+    );
+    let mut beam = SpotLight::new(location, aim);
+    beam.color = TORCH_COLOUR;
+    beam.intensity = TORCH_INTENSITY * charge;
+    beam.attenuation_radius = TORCH_RADIUS_CM;
+    beam.fov = TORCH_FOV;
+    beam.gobo = Some(GoboRef::still(TORCH_GOBO));
+    beam.cast_shadows = true;
+    beam.near_plane = hands::BEAM_NEAR_CM;
+    beam.shadow_resolution = ShadowResolution::Medium;
+    beam.haze = TORCH_HAZE;
+    let glow = PointLight {
+        location: eye.location,
+        color: TORCH_COLOUR,
+        intensity: 0.14 * charge,
+        attenuation_radius: 420.0,
+        falloff_pow: 1.0,
+        specular_color: None,
+        cast_specular: true,
+        affected_by_ssao: true,
+    };
+    (beam, glow)
 }
 
 struct Sight {

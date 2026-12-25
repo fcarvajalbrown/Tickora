@@ -6,8 +6,9 @@ use tickora_audio::{
     SubmixDef, Variation,
 };
 use tickora_core::fx::Fx;
+use tickora_play::GridOccluder;
 
-use crate::occlusion::Rock;
+use crate::occlusion::{self, Rock};
 use crate::sim::Mine;
 
 pub const STEP_WALK: &str = "step_walk";
@@ -60,7 +61,13 @@ pub const WIND_LOOP: &str = "wind_loop";
 pub const STOVE_LOOP: &str = "stove_loop";
 pub const DRAUGHT_LOOP: &str = "draught_loop";
 
-pub const LOOPS: [&str; 10] = [
+pub const SEA_LOOP: &str = "sea_loop";
+pub const STEP_WATER: &str = "step_water";
+pub const GANGWAY_GROAN: &str = "gangway_groan";
+pub const GANGWAY_FALL: &str = "gangway_fall";
+pub const GATE_LOCKS: &str = "gate_locks";
+
+pub const LOOPS: [&str; 11] = [
     LAMP_LOOP,
     GENERATOR_LOOP,
     MONSTER_LOOP,
@@ -71,8 +78,9 @@ pub const LOOPS: [&str; 10] = [
     WIND_LOOP,
     STOVE_LOOP,
     DRAUGHT_LOOP,
+    SEA_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 39] = [
+pub const ONE_SHOTS: [&str; 43] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -112,6 +120,10 @@ pub const ONE_SHOTS: [&str; 39] = [
     HIDE_TAP,
     HIDE_FLAP,
     HIDE_SCREAM,
+    STEP_WATER,
+    GANGWAY_GROAN,
+    GANGWAY_FALL,
+    GATE_LOCKS,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -248,6 +260,23 @@ const PROP_DROP_WAVS: &[&[u8]] = &[include_bytes!(
 const HIDE_TAP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/hide_tap.wav"
 )];
+const STEP_WATER_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/step_water_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/step_water_2.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/step_water_3.wav"),
+];
+const SEA_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/sea_loop.wav"
+)];
+const GANGWAY_GROAN_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/gangway_groan.wav"
+)];
+const GANGWAY_FALL_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/gangway_fall.wav"
+)];
+const GATE_LOCKS_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/gate_locks.wav"
+)];
 const HIDE_FLAP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/hide_flap.wav"
 )];
@@ -300,6 +329,11 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         MONSTER_LISTEN => MONSTER_LISTEN_WAVS,
         HIDE_TAP => HIDE_TAP_WAVS,
         HIDE_FLAP => HIDE_FLAP_WAVS,
+        SEA_LOOP => SEA_LOOP_WAVS,
+        STEP_WATER => STEP_WATER_WAVS,
+        GANGWAY_GROAN => GANGWAY_GROAN_WAVS,
+        GANGWAY_FALL => GANGWAY_FALL_WAVS,
+        GATE_LOCKS => GATE_LOCKS_WAVS,
         HIDE_SCREAM => HIDE_SCREAM_WAVS,
         SPUTTER => SPUTTER_WAVS,
         DRY_CLICK => DRY_CLICK_WAVS,
@@ -339,6 +373,10 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_GROWL => (300, 3_000),
         HIDE_TAP => (100, 1_100),
         HIDE_FLAP => (150, 1_500),
+        SEA_LOOP => (1_800, 7_500),
+        GANGWAY_FALL => (800, 9_000),
+        GATE_LOCKS => (400, 6_000),
+        GANGWAY_GROAN => (200, 2_200),
         HIDE_SCREAM => (300, 6_000),
         MONSTER_EXHALE => (200, 1_800),
         MONSTER_LISTEN => (200, 1_800),
@@ -387,7 +425,7 @@ fn variation(name: &str) -> Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(90), percent(108)),
         },
-        HIDE_TAP | HIDE_FLAP => Variation {
+        HIDE_TAP | HIDE_FLAP | STEP_WATER | GANGWAY_GROAN => Variation {
             gain: (percent(80), percent(100)),
             pitch: (percent(90), percent(110)),
         },
@@ -462,7 +500,13 @@ pub fn mixer() -> Mixer {
 }
 
 pub fn render(mixer: &mut Mixer, mine: &Mine) -> Block {
-    mixer.render_occluded(mine.world(), &Rock::new(mine.grid()))
+    match mine.dream() {
+        Some(dream) => mixer.render_occluded(
+            dream.world(),
+            &GridOccluder::new(dream.grid(), occlusion::TUNING),
+        ),
+        None => mixer.render_occluded(mine.world(), &Rock::new(mine.grid())),
+    }
 }
 
 #[cfg(test)]

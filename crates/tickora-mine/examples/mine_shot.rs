@@ -4,7 +4,7 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Belt, Command, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -14,6 +14,7 @@ lit is the generator running, lamp is the player's lamp with the generator off, 
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
+--dream [NAME...] renders the dream: the cage, the stable, the chasm from its ledge, four layouts, a gangway, a bell and the gate. \
 --hide [NAME...] renders the hide at 2, 5 and 10 m, on the roof, coming at the player, and frames of each of its clips. \
 --turn renders eight frames of the monster walking round a right angle. \
 --walk renders twelve frames of a step of each of its walks. \
@@ -361,6 +362,79 @@ fn hide_views() -> Result<Vec<(String, Scene3)>, String> {
 }
 
 #[cfg(not(feature = "creature-ideas"))]
+fn dream_views() -> Vec<(String, Scene3)> {
+    let asleep = |seed: u64| Mine::starting(seed, Start::Dream);
+    let stable = |seed: u64| asleep(seed).dreaming(Dream::already_in_the_stable);
+    let shown = |mine: &Mine| look::scene3(mine, 40, look::eye(mine));
+    let stood = |seed: u64, tile: Tile, yaw: i32, pitch: i32| {
+        stable(seed).dreaming(|dream| dream.standing_at(tile, yaw, pitch))
+    };
+    let mut views = vec![("cage".to_string(), shown(&asleep(1).dreaming(Dream::awake)))];
+    for (name, row, yaw, pitch) in [
+        ("stable-start", 66, 0, 0),
+        ("stable-stalls", 57, 3_500, -500),
+        ("stable-water", 60, 0, -3_500),
+        ("stable-mouth", 44, 0, 0),
+        ("ledge", 38, 0, -600),
+        ("ledge-down", 37, 0, -4_000),
+    ] {
+        let mine = stood(1, Tile::new(row, 12), yaw, pitch);
+        views.push((name.to_string(), shown(&mine)));
+    }
+    for seed in 1..=4 {
+        let mine = stood(seed, Tile::new(38, 9), 700, -300);
+        views.push((format!("seed-{seed}"), shown(&mine)));
+    }
+    let mine = stable(1);
+    let place = mine.dream().expect("it starts asleep").place().clone();
+    let gangway = place.links.iter().position(|link| link.is_gangway);
+    let gangway = gangway.expect("every layout has gangways");
+    let along = if place.links[gangway].along_x {
+        0
+    } else {
+        9_000
+    };
+    let first = place.links[gangway].tiles[0];
+    let end = place.links[gangway].tiles[place.links[gangway].tiles.len() - 1];
+    let near = if along == 0 {
+        Tile::new(end.row + 1, end.column)
+    } else {
+        Tile::new(first.row, first.column - 1)
+    };
+    let bell = place.pillars[place.farthest_bell().expect("there are bells")];
+    let ahead = f64::from(bell.middle.row - bell.bell.row);
+    let aside = f64::from(bell.bell.column - bell.middle.column);
+    let to_the_bell = (aside.atan2(ahead).to_degrees() * 100.0) as i32;
+    let crank = place.crank();
+    for (name, tile, yaw, pitch) in [
+        ("gangway", near, along, -2_500),
+        (
+            "on-the-gangway",
+            place.links[gangway].tiles[1],
+            along,
+            -1_500,
+        ),
+        ("bell", bell.middle, to_the_bell, -500),
+        (
+            "back",
+            place.pillars[place.pillars.len() / 2].middle,
+            18_000,
+            -400,
+        ),
+        ("gate", Tile::new(crank.row + 2, 11), 2_000, 200),
+        ("crank", crank, 800, -3_000),
+    ] {
+        views.push((name.to_string(), shown(&stood(1, tile, yaw, pitch))));
+    }
+    let raised = stood(1, Tile::new(crank.row + 2, 11), 1_000, 200)
+        .dreaming(|dream| dream.with_gate_wound(900));
+    views.push(("gate-raised".to_string(), shown(&raised)));
+    let falling =
+        stood(1, near, along, -2_500).dreaming(|dream| dream.with_gangway_down(gangway, 34));
+    views.push(("gangway-falls".to_string(), shown(&falling)));
+    views
+}
+
 fn idea_views(_: &[String]) -> Result<Vec<(String, Scene3)>, String> {
     Err("build with --features creature-ideas for --idea".to_string())
 }
@@ -874,6 +948,12 @@ fn main() -> Result<(), String> {
             args.len() == 1 || args[1..].iter().any(|wanted| name.starts_with(wanted))
         });
         ((640, 360), scenes)
+    } else if args.first().is_some_and(|arg| arg == "--dream") {
+        let mut scenes = dream_views();
+        scenes.retain(|(name, _)| {
+            args.len() == 1 || args[1..].iter().any(|wanted| name.starts_with(wanted))
+        });
+        ((960, 540), scenes)
     } else if args.first().is_some_and(|arg| arg == "--idea") {
         ((960, 540), idea_views(&args[1..])?)
     } else if hands {

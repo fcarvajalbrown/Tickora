@@ -126,7 +126,7 @@ impl Play {
     }
 
     fn ended(&self) -> Option<Outcome> {
-        let outcome = self.game.mine().outcome();
+        let outcome = self.game.mine().story();
         let shown = !self.restarting
             && outcome != Outcome::Playing
             && self.game.ticks_since_end() >= END_DELAY_TICKS;
@@ -235,7 +235,7 @@ impl Play {
 
     fn play_key(&mut self, input: KeyInput, fresh: bool) {
         if input.code == KeyCode::KeyR {
-            let playing = self.game.mine().outcome() == Outcome::Playing;
+            let playing = self.game.mine().story() == Outcome::Playing;
             if !input.pressed {
                 self.controls.release(Key::Wind);
                 self.controls.release(Key::Restart);
@@ -378,8 +378,12 @@ impl Play {
             ..self.info(&settings)
         };
         if info.view == View::Playing {
+            let dark = self.game.mine().falls_asleep(self.game.ticks());
+            if dark > 0.0 {
+                canvas.veil([0, 0, 0, (dark * 255.0) as u8]);
+            }
             let taken = readout.map_or(0, |readout| readout.draw(&mut canvas));
-            if self.game.mine().outcome() == Outcome::Playing || self.restarting {
+            if self.game.mine().story() == Outcome::Playing || self.restarting {
                 let ticks = if self.restarting {
                     0
                 } else {

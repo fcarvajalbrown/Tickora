@@ -1,8 +1,7 @@
 use tickora_app::Stage;
 use tickora_app::session::Summary;
 use tickora_core::input::InputLog;
-use tickora_core::noise::Location;
-use tickora_mine::component::{FuelCan, Player};
+use tickora_mine::component::Player;
 use tickora_mine::{Command, Eye, Mine, Outcome, Start, creature, look};
 
 pub const MAX_EYE_PITCH: f64 = 80.0;
@@ -64,7 +63,7 @@ impl Game {
         let restarted = commands.contains(&Command::Restart);
         self.previous = look::eye(self.mine());
         self.stage.step(commands.iter().copied());
-        if self.mine().outcome() == Outcome::Playing {
+        if self.mine().story() == Outcome::Playing {
             self.ended = None;
         } else if self.ended.is_none() {
             self.ended = Some(self.stage.ticks());
@@ -132,17 +131,21 @@ impl Game {
         for (axis, previous) in eye.location.iter_mut().zip(self.previous.location) {
             *axis = previous + (*axis - previous) * alpha;
         }
-        let led_by_the_rules = self.mine().brace().is_engaged();
+        let brace = match self.mine().dream() {
+            Some(dream) => dream.brace(),
+            None => self.mine().brace(),
+        };
+        let led_by_the_rules = brace.is_engaged();
         if led_by_the_rules {
             let turn = (eye.yaw - self.previous.yaw + 180.0).rem_euclid(360.0) - 180.0;
             eye.yaw = self.previous.yaw + turn * alpha;
             eye.pitch = self.previous.pitch + (eye.pitch - self.previous.pitch) * alpha;
-        } else if self.mine().outcome() == Outcome::Playing {
+        } else if self.mine().story() == Outcome::Playing {
             eye.yaw += f64::from(pending_look.0) / 100.0;
             eye.pitch = (eye.pitch + f64::from(pending_look.1) / 100.0)
                 .clamp(-MAX_EYE_PITCH, MAX_EYE_PITCH);
         }
-        if self.mine().outcome() == Outcome::Caught {
+        if self.mine().dream().is_none() && self.mine().outcome() == Outcome::Caught {
             eye = self.turned_to_monster(eye, alpha);
         }
         eye
@@ -150,7 +153,7 @@ impl Game {
 }
 
 fn remaining_cans(mine: &Mine) -> usize {
-    mine.world().query2::<FuelCan, Location>().len()
+    mine.cans_left()
 }
 
 #[cfg(test)]

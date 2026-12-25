@@ -1,3 +1,4 @@
+pub mod dreamer;
 mod navigate;
 mod plan;
 mod playtest;
