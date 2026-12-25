@@ -63,6 +63,7 @@ pub const HUNTER: HunterTuning = HunterTuning {
     notice_full: NOTICE_TICKS,
     notice_near_cm: 500,
     notice_fades: 2,
+    ear_hunts_cm: 0,
     search_spots: 3,
     comb_tiles: 6,
     listen_ticks: 90,

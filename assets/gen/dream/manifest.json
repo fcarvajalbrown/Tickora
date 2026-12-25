@@ -1,0 +1,461 @@
+{
+ "meshes": {
+  "dream_bell": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_bell.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "brass",
+    "cable",
+    "iron",
+    "timber"
+   ],
+   "name": "dream_bell",
+   "piece": "dream_bell",
+   "triangles": 160
+  },
+  "dream_daylight": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_daylight.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "lamp"
+   ],
+   "name": "dream_daylight",
+   "piece": "dream_daylight",
+   "triangles": 2
+  },
+  "dream_far_cliff": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_far_cliff.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "gravel",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_far_cliff",
+   "piece": "dream_far_cliff",
+   "triangles": 204
+  },
+  "dream_gangway_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_gangway_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "dream_gangway_a",
+   "piece": "dream_gangway_a",
+   "triangles": 96
+  },
+  "dream_gangway_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_gangway_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "dream_gangway_b",
+   "piece": "dream_gangway_b",
+   "triangles": 96
+  },
+  "dream_gate": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_gate.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron"
+   ],
+   "name": "dream_gate",
+   "piece": "dream_gate",
+   "triangles": 228
+  },
+  "dream_giant_frame": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_giant_frame.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "dream_giant_frame",
+   "piece": "dream_giant_frame",
+   "triangles": 72
+  },
+  "dream_giant_roof": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_giant_roof.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_giant_roof",
+   "piece": "dream_giant_roof",
+   "triangles": 84
+  },
+  "dream_giant_wall": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_giant_wall.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "ochre",
+    "pale",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_giant_wall",
+   "piece": "dream_giant_wall",
+   "triangles": 152
+  },
+  "dream_near_cliff": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_near_cliff.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_near_cliff",
+   "piece": "dream_near_cliff",
+   "triangles": 196
+  },
+  "dream_pillar_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_pillar_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "gravel",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_pillar_a",
+   "piece": "dream_pillar_a",
+   "triangles": 162
+  },
+  "dream_pillar_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_pillar_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "gravel",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_pillar_b",
+   "piece": "dream_pillar_b",
+   "triangles": 162
+  },
+  "dream_pillar_c": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_pillar_c.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "coal",
+    "gravel",
+    "olive",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_pillar_c",
+   "piece": "dream_pillar_c",
+   "triangles": 162
+  },
+  "dream_rail_far": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_rail_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "slate",
+    "steel"
+   ],
+   "name": "dream_rail_far",
+   "piece": "dream_rail_far",
+   "triangles": 14
+  },
+  "dream_sea": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_sea.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "water"
+   ],
+   "name": "dream_sea",
+   "piece": "dream_sea",
+   "triangles": 352
+  },
+  "dream_span_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_span_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_span_a",
+   "piece": "dream_span_a",
+   "triangles": 36
+  },
+  "dream_span_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_span_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel",
+    "rock",
+    "slate"
+   ],
+   "name": "dream_span_b",
+   "piece": "dream_span_b",
+   "triangles": 36
+  },
+  "dream_stall_a": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stall_a.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "cable",
+    "grey_boards",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "dream_stall_a",
+   "piece": "dream_stall_a",
+   "triangles": 352
+  },
+  "dream_stall_a_far": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stall_a_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "dream_stall_a_far",
+   "piece": "dream_stall_a_far",
+   "triangles": 104
+  },
+  "dream_stall_b": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stall_b.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "cable",
+    "grey_boards",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "dream_stall_b",
+   "piece": "dream_stall_b",
+   "triangles": 352
+  },
+  "dream_stall_b_far": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stall_b_far.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "rock",
+    "slate",
+    "timber"
+   ],
+   "name": "dream_stall_b_far",
+   "piece": "dream_stall_b_far",
+   "triangles": 104
+  },
+  "dream_stump": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_stump.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "rock",
+    "timber"
+   ],
+   "name": "dream_stump",
+   "piece": "dream_stump",
+   "triangles": 93
+  },
+  "dream_track_bed": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_track_bed.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "gravel"
+   ],
+   "name": "dream_track_bed",
+   "piece": "dream_track_bed",
+   "triangles": 30
+  },
+  "dream_trestle": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_trestle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "timber"
+   ],
+   "name": "dream_trestle",
+   "piece": "dream_trestle",
+   "triangles": 168
+  },
+  "dream_winch_board": {
+   "collision": "none",
+   "files": [
+    "meshes/dream_winch_board.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "beam",
+    "cable",
+    "timber"
+   ],
+   "name": "dream_winch_board",
+   "piece": "dream_winch_board",
+   "triangles": 72
+  }
+ },
+ "pieces": {
+  "dream_bell": [
+   "dream_bell"
+  ],
+  "dream_daylight": [
+   "dream_daylight"
+  ],
+  "dream_far_cliff": [
+   "dream_far_cliff"
+  ],
+  "dream_gangway_a": [
+   "dream_gangway_a"
+  ],
+  "dream_gangway_b": [
+   "dream_gangway_b"
+  ],
+  "dream_gate": [
+   "dream_gate"
+  ],
+  "dream_giant_frame": [
+   "dream_giant_frame"
+  ],
+  "dream_giant_roof": [
+   "dream_giant_roof"
+  ],
+  "dream_giant_wall": [
+   "dream_giant_wall"
+  ],
+  "dream_near_cliff": [
+   "dream_near_cliff"
+  ],
+  "dream_pillar_a": [
+   "dream_pillar_a"
+  ],
+  "dream_pillar_b": [
+   "dream_pillar_b"
+  ],
+  "dream_pillar_c": [
+   "dream_pillar_c"
+  ],
+  "dream_rail_far": [
+   "dream_rail_far"
+  ],
+  "dream_sea": [
+   "dream_sea"
+  ],
+  "dream_span_a": [
+   "dream_span_a"
+  ],
+  "dream_span_b": [
+   "dream_span_b"
+  ],
+  "dream_stall_a": [
+   "dream_stall_a"
+  ],
+  "dream_stall_a_far": [
+   "dream_stall_a_far"
+  ],
+  "dream_stall_b": [
+   "dream_stall_b"
+  ],
+  "dream_stall_b_far": [
+   "dream_stall_b_far"
+  ],
+  "dream_stump": [
+   "dream_stump"
+  ],
+  "dream_track_bed": [
+   "dream_track_bed"
+  ],
+  "dream_trestle": [
+   "dream_trestle"
+  ],
+  "dream_winch_board": [
+   "dream_winch_board"
+  ]
+ }
+}

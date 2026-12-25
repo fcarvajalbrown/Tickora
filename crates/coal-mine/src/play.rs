@@ -126,7 +126,7 @@ impl Play {
     }
 
     fn ended(&self) -> Option<Outcome> {
-        let outcome = self.game.mine().outcome();
+        let outcome = self.game.mine().story();
         let shown = !self.restarting
             && outcome != Outcome::Playing
             && self.game.ticks_since_end() >= END_DELAY_TICKS;
@@ -235,7 +235,7 @@ impl Play {
 
     fn play_key(&mut self, input: KeyInput, fresh: bool) {
         if input.code == KeyCode::KeyR {
-            let playing = self.game.mine().outcome() == Outcome::Playing;
+            let playing = self.game.mine().story() == Outcome::Playing;
             if !input.pressed {
                 self.controls.release(Key::Wind);
                 self.controls.release(Key::Restart);
@@ -360,6 +360,7 @@ impl Play {
                 let alpha = self.game.stage.alpha();
                 creature::repose(&mut scene, &self.game.creature(alpha));
                 creature::hide::repose(&mut scene, self.game.hide(alpha).as_ref());
+                creature::mare::repose(&mut scene, self.game.mare(alpha).as_ref());
                 scene
             }
         };
@@ -378,8 +379,12 @@ impl Play {
             ..self.info(&settings)
         };
         if info.view == View::Playing {
+            let dark = self.game.mine().falls_asleep(self.game.ticks());
+            if dark > 0.0 {
+                canvas.veil([0, 0, 0, (dark * 255.0) as u8]);
+            }
             let taken = readout.map_or(0, |readout| readout.draw(&mut canvas));
-            if self.game.mine().outcome() == Outcome::Playing || self.restarting {
+            if self.game.mine().story() == Outcome::Playing || self.restarting {
                 let ticks = if self.restarting {
                     0
                 } else {
@@ -1131,5 +1136,31 @@ mod tests {
         let (after, _) = play.picture(1280, 720);
         assert_ne!(before.camera, after.camera);
         assert!(!hint.is_empty());
+    }
+
+    #[test]
+    fn the_dream_plays_and_restarting_in_it_wakes_in_the_stable() {
+        let mut play = Play::new(1, 1.0);
+        play.begin_at(Start::Dream);
+        play.focus(true);
+        run(&mut play, 900);
+        assert_eq!(play.view(), View::Playing);
+        let dream = play.game().mine().dream().expect("it starts asleep");
+        assert!(!dream.is_arriving());
+        let (_, total) = play.game().cans_found();
+        assert_eq!(play.game().cans_found(), (0, total));
+        play.key(key(KeyCode::KeyW, true));
+        play.key(key(KeyCode::ShiftLeft, true));
+        for _ in 0..1_500 {
+            run(&mut play, 1);
+        }
+        let eye = play.game().eye(0.5, (0, 0));
+        let scene = look::scene3(play.game().mine(), play.game().ticks(), eye);
+        assert!(!scene.instances.is_empty());
+        play.key(key(KeyCode::KeyW, false));
+        play.restart();
+        run(&mut play, 5);
+        assert_eq!(play.view(), View::Playing);
+        assert!(play.game().mine().dream().is_some());
     }
 }

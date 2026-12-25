@@ -4,6 +4,7 @@ import random
 import numpy as np
 
 import creature
+import dream
 import dressing
 
 import events
@@ -172,6 +173,10 @@ def make_hand(p):
     return hands.build(p)
 
 
+def make_dream(p):
+    return dream.build(p)
+
+
 def make_object(p):
     return objects.build(p)
 
@@ -184,6 +189,7 @@ BUILDERS = {
     "dressing": make_dressing,
     "object": make_object,
     "event": make_event,
+    "dream": make_dream,
     "box": make_box,
     "cyl": make_cyl,
     "extrude": make_extrude,

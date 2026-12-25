@@ -3,13 +3,17 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use tickora_audio::wav;
+use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Collapse;
+use tickora_mine::dream::place::{GANGWAY, Node};
 use tickora_mine::grid::{DOOR, HAND_LAMPS};
 use tickora_mine::{
-    Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
-    Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, hide, look, monster, power, sounds,
+    Command, Dream, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS,
+    Mine, Mode, Monster, Outcome, Player, SETTLE_WARNING_TICKS, Start, Tile, hide, look, monster,
+    power, sounds,
 };
+use tickora_mine_mcp::bots::dreamer::{Dreamer, Way};
 use tickora_mine_mcp::bots::{
     self, Bot, LIMIT, Nerve, Persona, careful, careless, fingerprint, ground, kit_of, mode,
 };
@@ -21,15 +25,14 @@ use tickora_render::{AdapterChoice, Renderer};
 const CAGE_TICKS: u32 = power::HOIST_TUNING.travel_ticks;
 
 trait Script {
-    fn batches(&self, run_to: u64) -> Vec<Value>;
-    fn write(&self, file: &str, name: &str, expect: Vec<Value>);
-    fn write_until(&self, run_to: u64, file: &str, name: &str, expect: Vec<Value>);
-}
+    fn log(&self) -> &InputLog<Command>;
+    fn seed(&self) -> u64;
+    fn start(&self) -> Start;
+    fn tick(&self) -> u64;
 
-impl Script for Bot {
     fn batches(&self, run_to: u64) -> Vec<Value> {
         let mut batches: Vec<(u64, Vec<Value>)> = Vec::new();
-        for event in self.log.events().iter().filter(|e| e.tick < run_to) {
+        for event in self.log().events().iter().filter(|e| e.tick < run_to) {
             match batches.last_mut() {
                 Some((at, inputs)) if *at == event.tick => inputs.push(to_json(event.input)),
                 _ => batches.push((event.tick, vec![to_json(event.input)])),
@@ -48,11 +51,11 @@ impl Script for Bot {
     fn write_until(&self, run_to: u64, file: &str, name: &str, expect: Vec<Value>) {
         let line = |value: &Value| format!("    {value}");
         let block = |values: &[Value]| values.iter().map(line).collect::<Vec<_>>().join(",\n");
-        let start = json!(self.start.name());
+        let start = json!(self.start().name());
         let text = format!(
             "{{\n  \"name\": {},\n  \"host\": \"mine\",\n  \"seed\": {},\n  \"start\": {start},\n  \"inputs\": [\n{}\n  ],\n  \"run_to\": {run_to},\n  \"expect\": [\n{}\n  ]\n}}\n",
             json!(name),
-            self.seed,
+            self.seed(),
             block(&self.batches(run_to)),
             block(&expect),
         );
@@ -60,7 +63,25 @@ impl Script for Bot {
             .join("../../scenarios")
             .join(file);
         fs::write(&path, text).expect("the scenarios folder is writable");
-        println!("wrote {file}: seed {}, {run_to} ticks", self.seed);
+        println!("wrote {file}: seed {}, {run_to} ticks", self.seed());
+    }
+}
+
+impl Script for Bot {
+    fn log(&self) -> &InputLog<Command> {
+        &self.log
+    }
+
+    fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    fn start(&self) -> Start {
+        self.start
+    }
+
+    fn tick(&self) -> u64 {
+        Bot::tick(self)
     }
 }
 
@@ -349,6 +370,143 @@ fn write_hide() {
             field(gone, index, "hide.comings", json!(1)),
             field(gone, 0, "lamp.on", json!(false)),
             field(gone, 0, "player.outcome", json!("playing")),
+        ],
+    );
+}
+
+impl Script for Dreamer {
+    fn log(&self) -> &InputLog<Command> {
+        &self.log
+    }
+
+    fn seed(&self) -> u64 {
+        self.seed
+    }
+
+    fn start(&self) -> Start {
+        Start::Dream
+    }
+
+    fn tick(&self) -> u64 {
+        self.runner.tick()
+    }
+}
+
+fn runs_onto_a_gangway(bot: &mut Dreamer) {
+    let place = bot.dream().place().clone();
+    let link = place
+        .links
+        .iter()
+        .find(|link| link.is_gangway && link.ends.contains(&Node::Ledge))
+        .or_else(|| place.links.iter().find(|link| link.is_gangway))
+        .expect("every layout has gangways");
+    let middle = link.tiles[link.tiles.len() / 2];
+    while bot.dream().player_tile() != middle {
+        let commands = bot.go(middle);
+        bot.act(commands);
+    }
+    let run = vec![Command::Run(true)];
+    bot.act(run);
+    let still = Command::Move {
+        forward: 0,
+        right: 0,
+    };
+    bot.act(vec![Command::Run(false), still]);
+    while bot.dream().outcome() == Outcome::Playing {
+        bot.act(Vec::new());
+    }
+}
+
+fn dream_until(bot: &mut Dreamer, done: impl Fn(&Dream) -> bool) {
+    while !done(bot.dream()) {
+        assert_eq!(
+            bot.dream().outcome(),
+            Outcome::Playing,
+            "the night ended at tick {}",
+            bot.tick()
+        );
+        bot.step();
+    }
+}
+
+fn write_dream() {
+    let seed = 3;
+    let mut bot = Dreamer::in_the(Mine::starting(seed, Start::Dream), seed, Way::Drop);
+    while bot.dream().is_arriving() {
+        bot.act(Vec::new());
+    }
+    let opens = bot.tick();
+    runs_onto_a_gangway(&mut bot);
+    let falls = bot.tick();
+    while bot.tick() < falls + 40 {
+        bot.act(Vec::new());
+    }
+    bot.act(vec![Command::Restart]);
+    let wakes = bot.tick();
+    let ledge = Tile::new(38, 12);
+    while bot.dream().player_tile() != ledge {
+        let commands = bot.go(ledge);
+        bot.act(commands);
+    }
+    let player: &Player = bot.dream().get(bot.dream().player());
+    let ahead = Command::Look {
+        yaw: (18_000 - player.yaw).rem_euclid(36_000) - 18_000,
+        pitch: 0,
+    };
+    bot.act(vec![ahead]);
+    let sees = bot.tick();
+    dream_until(&mut bot, |dream| dream.bells().any(|bell| bell.rung));
+    let rings = bot.tick();
+    dream_until(&mut bot, |dream| {
+        dream
+            .mare_tile()
+            .is_some_and(|tile| dream.grid().has_mark(tile, GANGWAY))
+    });
+    bot.step();
+    let comes = bot.tick();
+    dream_until(&mut bot, Dream::beast_fell);
+    let drops = bot.tick();
+    let hers = bot.dream().mare_tile().expect("she is there");
+    while bot.tick() < drops + 45 {
+        let commands = bot.watch(hers);
+        bot.act(commands);
+    }
+    dream_until(&mut bot, |dream| dream.gate().wound >= 700);
+    let cranks = bot.tick();
+    while bot.dream().outcome() == Outcome::Playing {
+        bot.step();
+    }
+    let out = bot.tick();
+    let dream = bot.dream();
+    let mare = dream.mare_entity().expect("she is there").index();
+    let (player, sleep, gate) = (
+        dream.player().index(),
+        dream.sleep_entity().index(),
+        dream.gate_entity().index(),
+    );
+    bot.write(
+        "mine-dream.json",
+        "mine: the dream after the lift. A run brings a gangway down, he wakes in the stable, rings a bell, knocks the prop out while the mare is on the gangway, cranks the gate and walks into the daylight",
+        vec![
+            field(opens, player, "player.outcome", json!("playing")),
+            heard(0, 120, sounds::SHIFT_BELL, 1),
+            frame(opens, "dream-cage"),
+            field(falls, player, "player.outcome", json!("fallen")),
+            frame(falls + 20, "dream-falls"),
+            field(wakes, sleep, "sleep.deaths", json!(1)),
+            field(wakes, player, "player.outcome", json!("playing")),
+            frame(sees, "dream-chasm"),
+            heard(rings - 2, rings + 1, sounds::SHIFT_BELL, 1),
+            field(rings, sleep, "sleep.woken", json!(true)),
+            field(comes, mare, "mare.stage", json!("awake")),
+            frame(comes, "dream-mare"),
+            field(drops, mare, "mare.stage", json!("fallen")),
+            heard(drops - 2, drops + 1, sounds::MARE_FALLS, 1),
+            frame(drops + 24, "dream-mare-falls"),
+            field(cranks, gate, "gate.wound", json!(700)),
+            frame(cranks, "dream-gate"),
+            field(out, player, "player.outcome", json!("escaped")),
+            field(out, sleep, "sleep.beast_fell", json!(true)),
         ],
     );
 }
@@ -995,7 +1153,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 12] = [
+            let writers: [(&str, fn()); 13] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -1008,6 +1166,7 @@ fn main() {
                 ("monster", write_monster),
                 ("prop", write_prop),
                 ("hide", write_hide),
+                ("dream", write_dream),
             ];
             for (name, write) in writers {
                 if args.len() == 1 || args[1..].iter().any(|wanted| wanted == name) {
@@ -1022,7 +1181,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide|dream ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }

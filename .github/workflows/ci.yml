@@ -82,7 +82,7 @@ jobs:
           cp -r scenarios target/ci-shots/
           rm -rf target/ci-shots/scenarios/goldens
           cargo run -q --release -p tickora-mcp -- scenario --record target/ci-shots/scenarios/arena.json target/ci-shots/scenarios/lighting.json
-          cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json target/ci-shots/scenarios/mine-hide.json
+          cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json target/ci-shots/scenarios/mine-hide.json target/ci-shots/scenarios/mine-dream.json
       - name: Upload scenario screenshots
         if: always() && matrix.build == 'release'
         uses: actions/upload-artifact@v4

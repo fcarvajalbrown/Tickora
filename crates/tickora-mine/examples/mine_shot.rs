@@ -4,7 +4,8 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Belt, Command, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_play::hunter;
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -14,6 +15,8 @@ lit is the generator running, lamp is the player's lamp with the generator off, 
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
+--dream [NAME...] renders the dream: the cage, the stable, the chasm from its ledge, four layouts, a gangway, a bell and the gate. \
+--mare [NAME...] renders the mare at 2, 5 and 10 m, across the chasm, in the stable, as she catches the player and in frames of each of her clips. \
 --hide [NAME...] renders the hide at 2, 5 and 10 m, on the roof, coming at the player, and frames of each of its clips. \
 --turn renders eight frames of the monster walking round a right angle. \
 --walk renders twelve frames of a step of each of its walks. \
@@ -358,6 +361,185 @@ fn hide_views() -> Result<Vec<(String, Scene3)>, String> {
         scenes.push((name, scene));
     }
     Ok(scenes)
+}
+
+fn dream_views() -> Vec<(String, Scene3)> {
+    let asleep = |seed: u64| Mine::starting(seed, Start::Dream);
+    let stable = |seed: u64| asleep(seed).dreaming(Dream::already_in_the_stable);
+    let shown = |mine: &Mine| look::scene3(mine, 40, look::eye(mine));
+    let stood = |seed: u64, tile: Tile, yaw: i32, pitch: i32| {
+        stable(seed).dreaming(|dream| dream.standing_at(tile, yaw, pitch))
+    };
+    let mut views = vec![("cage".to_string(), shown(&asleep(1).dreaming(Dream::awake)))];
+    for (name, row, yaw, pitch) in [
+        ("stable-start", 66, 0, 0),
+        ("stable-stalls", 57, 3_500, -500),
+        ("stable-water", 60, 0, -3_500),
+        ("stable-mouth", 44, 0, 0),
+        ("ledge", 38, 0, -600),
+        ("ledge-down", 37, 0, -4_000),
+    ] {
+        let mine = stood(1, Tile::new(row, 12), yaw, pitch);
+        views.push((name.to_string(), shown(&mine)));
+    }
+    for seed in 1..=4 {
+        let mine = stood(seed, Tile::new(38, 9), 700, -300);
+        views.push((format!("seed-{seed}"), shown(&mine)));
+    }
+    let mine = stable(1);
+    let place = mine.dream().expect("it starts asleep").place().clone();
+    let gangway = place.links.iter().position(|link| link.is_gangway);
+    let gangway = gangway.expect("every layout has gangways");
+    let along = if place.links[gangway].along_x {
+        0
+    } else {
+        9_000
+    };
+    let first = place.links[gangway].tiles[0];
+    let end = place.links[gangway].tiles[place.links[gangway].tiles.len() - 1];
+    let near = if along == 0 {
+        Tile::new(end.row + 1, end.column)
+    } else {
+        Tile::new(first.row, first.column - 1)
+    };
+    let bell = place.pillars[place.farthest_bell().expect("there are bells")];
+    let ahead = f64::from(bell.middle.row - bell.bell.row);
+    let aside = f64::from(bell.bell.column - bell.middle.column);
+    let to_the_bell = (aside.atan2(ahead).to_degrees() * 100.0) as i32;
+    let crank = place.crank();
+    for (name, tile, yaw, pitch) in [
+        ("gangway", near, along, -2_500),
+        (
+            "on-the-gangway",
+            place.links[gangway].tiles[1],
+            along,
+            -1_500,
+        ),
+        ("bell", bell.middle, to_the_bell, -500),
+        (
+            "back",
+            place.pillars[place.pillars.len() / 2].middle,
+            18_000,
+            -400,
+        ),
+        ("gate", Tile::new(crank.row + 2, 11), 2_000, 200),
+        ("crank", crank, 800, -3_000),
+    ] {
+        views.push((name.to_string(), shown(&stood(1, tile, yaw, pitch))));
+    }
+    let raised = stood(1, Tile::new(crank.row + 2, 11), 1_000, 200)
+        .dreaming(|dream| dream.with_gate_wound(900));
+    views.push(("gate-raised".to_string(), shown(&raised)));
+    let falling =
+        stood(1, near, along, -2_500).dreaming(|dream| dream.with_gangway_down(gangway, 34));
+    let over_the_sea = stood(1, Tile::new(38, 9), 700, -3_000);
+    for tick in [0, 60, 120] {
+        let scene = look::scene3(&over_the_sea, tick, look::eye(&over_the_sea));
+        views.push((format!("sea-{tick:03}"), scene));
+    }
+    views.push(("gangway-falls".to_string(), shown(&falling)));
+    views
+}
+
+fn mare_views() -> Vec<(String, Scene3)> {
+    use creature::mare;
+    const HERS: Tile = Tile {
+        row: 38,
+        column: 16,
+    };
+    let night = |hers: Tile, his: Tile, yaw: i32, pitch: i32, lit: bool| {
+        Mine::starting(1, Start::Dream)
+            .dreaming(Dream::already_in_the_stable)
+            .dreaming(|dream| dream.standing_at(his, yaw, pitch))
+            .dreaming(|dream| dream.with_the_mare_at(hers, his, hunter::Act::Prowl))
+            .dreaming(|dream| {
+                if lit {
+                    dream
+                } else {
+                    dream.with_the_lamp_out()
+                }
+            })
+    };
+    let shown = |mine: &Mine, act: &dyn Fn(&mut mare::Body)| {
+        let eye = look::eye(mine);
+        let mut scene = look::scene3(mine, 40, eye);
+        let dream = mine.dream().expect("it starts asleep");
+        let mut body = mare::Body::of(dream, 40, eye.location).expect("she is there");
+        act(&mut body);
+        mare::vanish(&mut scene);
+        mare::appear(&mut scene, &body);
+        scene
+    };
+    let mut views = Vec::new();
+    for (metres, columns) in [(2, 2), (5, 4), (10, 7)] {
+        for (lit, light) in [(true, "lantern"), (false, "dark")] {
+            for (side, turned) in [("front", 0.0), ("quarter", 40.0), ("side", 90.0)] {
+                let his = Tile::new(38, HERS.column - columns);
+                let mine = night(HERS, his, 9_000, -200, lit);
+                let name = format!("at_{metres:02}m_{light}_{side}");
+                let act = |body: &mut mare::Body| {
+                    *body = body.posed_as("walk", 0.1);
+                    body.heading += turned;
+                };
+                views.push((name, shown(&mine, &act)));
+            }
+        }
+    }
+    let ledge = Tile::new(38, 12);
+    let far = Mine::starting(1, Start::Dream);
+    let pillars = far
+        .dream()
+        .expect("it starts asleep")
+        .place()
+        .pillars
+        .clone();
+    let middle = pillars.iter().find(|p| p.rank == 2 && p.lane == 1);
+    let near = pillars.iter().find(|p| p.rank == 1);
+    for (name, stand) in [
+        ("across_10m", near.map(|p| p.middle)),
+        ("across_25m", middle.or(pillars.last()).map(|p| p.middle)),
+        ("across_48m", Some(Tile::new(5, 10))),
+    ] {
+        let stand = stand.expect("every layout has pillars");
+        let along = f64::from(ledge.row - stand.row);
+        let aside = f64::from(stand.column - ledge.column);
+        let yaw = (aside.atan2(along).to_degrees() * 100.0) as i32 - 1_100;
+        for (pose, turned) in [("listen", 80.0), ("walk", 60.0)] {
+            let mine = night(stand, ledge, yaw, 0, false);
+            let act = |body: &mut mare::Body| {
+                *body = body.posed_as(pose, 0.3);
+                body.heading += turned;
+            };
+            views.push((format!("{name}_{pose}"), shown(&mine, &act)));
+        }
+    }
+    for (name, columns, pose, along) in [("hunts", 4, "hunt", 0.1), ("strikes", 1, "strike", 1.0)] {
+        let mine = night(HERS, Tile::new(38, HERS.column - columns), 9_000, 300, true);
+        let act = |body: &mut mare::Body| *body = body.posed_as(pose, along);
+        views.push((name.to_string(), shown(&mine, &act)));
+    }
+    let mine = night(Tile::new(54, 12), Tile::new(58, 12), 0, 0, true);
+    views.push(("stable_5m".to_string(), shown(&mine, &|_| {})));
+    for (clip, frames) in [
+        ("stand", 2),
+        ("listen", 4),
+        ("walk", 6),
+        ("hunt", 6),
+        ("strike", 4),
+        ("fall", 4),
+    ] {
+        for frame in 0..frames {
+            let along =
+                f64::from(frame) / f64::from(if clip == "strike" { frames - 1 } else { frames });
+            let mine = night(HERS, Tile::new(38, HERS.column - 4), 9_000, -200, true);
+            let act = |body: &mut mare::Body| {
+                *body = body.posed_as(clip, along);
+                body.heading += 75.0;
+            };
+            views.push((format!("clip_{clip}_{frame}"), shown(&mine, &act)));
+        }
+    }
+    views
 }
 
 #[cfg(not(feature = "creature-ideas"))]
@@ -874,6 +1056,18 @@ fn main() -> Result<(), String> {
             args.len() == 1 || args[1..].iter().any(|wanted| name.starts_with(wanted))
         });
         ((640, 360), scenes)
+    } else if args.first().is_some_and(|arg| arg == "--mare") {
+        let mut scenes = mare_views();
+        scenes.retain(|(name, _)| {
+            args.len() == 1 || args[1..].iter().any(|wanted| name.starts_with(wanted))
+        });
+        ((640, 360), scenes)
+    } else if args.first().is_some_and(|arg| arg == "--dream") {
+        let mut scenes = dream_views();
+        scenes.retain(|(name, _)| {
+            args.len() == 1 || args[1..].iter().any(|wanted| name.starts_with(wanted))
+        });
+        ((960, 540), scenes)
     } else if args.first().is_some_and(|arg| arg == "--idea") {
         ((960, 540), idea_views(&args[1..])?)
     } else if hands {
