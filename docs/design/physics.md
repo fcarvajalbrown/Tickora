@@ -55,7 +55,7 @@ Players report that in the Bunker breaking doors is loud, a thrown bottle distra
 | `crates/tickora-physics` | What games use: bodies, level, character, grab, joints, impacts, save | Centimetres, `Fx` | `tickora-core`, `tickora-solver` |
 | `crates/tickora-play` | Path nodes, route search and the stalker, as plain numbers with no physics | Centimetres, `Fx` | As today |
 | `crates/rooms` | The first game, built like `templates/starter` | | All of the above |
-| `tools/collision_build` | Turns a level's source files into its `.tkc` file | | `tickora-physics`, `tickora-render` for GLB |
+| `crates/tickora-collision` | Turns a level's source files into its `.tkc` file | | `tickora-physics`, `tickora-render` for GLB |
 
 Two crates and not one, because the port must stay comparable with its source while the game side follows Tickora's names. Tile games do not depend on either.
 
@@ -310,7 +310,7 @@ Each step is one agent of about 80 turns, in its own worktree, and ends with its
 | # | Run | Step and files | Done when |
 | --- | --- | --- | --- |
 | 22 | after 7, 8, 9, 11, 14 | The crate: `units.rs`, `world.rs`, `body.rs`, `material.rs`, `query.rs` | Out and in again changes nothing; results in fixed order; the hash moves when any stored value does |
-| 23 | D | `level.rs`, `tools/collision_build/`, node names in `crates/tickora-render/src/mesh.rs` | Same bytes on Windows and Linux; each bad input fails with the part's name |
+| 23 | D | `level.rs`, `crates/tickora-collision/`, node names in `crates/tickora-render/src/mesh.rs` | Same bytes on Windows and Linux; each bad input fails with the part's name |
 | 24 | D | `character/mod.rs`, `character/ground.rs`: walk, steps, slopes, jump, crouch, on levels typed in the test | The C mover tests; 25 cm steps at walk and run, 31 cm refused, 45 degrees holds, 46 slides, no standing in a 150 cm passage; 1,000,000 random ticks never leave the room |
 | 25 | E, after 23, 24 | `crates/rooms`: a crooked room, stair, ledge, crawl passage; window and MCP | **First playable.** A scenario climbs the stair, drops and crawls; one hash on both systems; Felipe walks it |
 | 26 | E | `climb.rs`: ladder and climb areas | Up, down, from above, blocked halfway; falls when let go |

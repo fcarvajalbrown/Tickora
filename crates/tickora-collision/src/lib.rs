@@ -1,5 +1,6 @@
 #![doc = include_str!("../README.md")]
 
+mod file;
 mod model;
 
 use std::collections::BTreeMap;
@@ -10,6 +11,8 @@ use tickora_physics::level::LevelWarning;
 use tickora_physics::{Axes, CollisionLevel, CollisionProfile, LevelPart, PhysicalMaterial};
 use tickora_project::{Kinds, Level, Object, Value};
 use tickora_render::Imported;
+
+pub use file::{ENDING, LEVEL_ENDING, Opened, SolidFile, has_solids, open, replace, stamp};
 
 use model::Placing;
 

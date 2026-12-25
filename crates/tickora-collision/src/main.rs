@@ -3,13 +3,11 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use tickora_assets::Folder;
-use tickora_collision::build;
+use tickora_collision::{ENDING, LEVEL_ENDING, SolidFile, build, has_solids, replace, stamp};
 use tickora_project::folder::{ASSET_FOLDER, ProjectFolder};
 use tickora_project::{Kinds, Level};
 
 const USAGE: &str = "usage: tickora-collision <project folder> [--check] [--strict]";
-const LEVEL_ENDING: &str = ".level.json";
-const ENDING: &str = ".tkc";
 
 struct Wish {
     root: PathBuf,
@@ -36,6 +34,10 @@ fn wish() -> Result<Wish, String> {
 }
 
 fn one(level: &Level, kinds: &Kinds, assets: &Folder, file: &Path, wish: &Wish) -> bool {
+    if !has_solids(level, kinds) {
+        println!("  no placed model is solid, so it needs no file");
+        return true;
+    }
     let built = build(level, kinds, assets);
     for warning in &built.warnings {
         println!("  warning: {warning}");
@@ -47,11 +49,15 @@ fn one(level: &Level, kinds: &Kinds, assets: &Folder, file: &Path, wish: &Wish) 
         println!("  not written");
         return false;
     }
-    let bytes = built.level.to_bytes();
+    let solid = SolidFile {
+        stamp: stamp(level, kinds, assets),
+        level: built.level,
+    };
+    let bytes = solid.to_bytes();
     let size = format!(
         "{} triangles, {} shapes, {} bytes",
-        built.level.triangle_count(),
-        built.level.solid_count(),
+        solid.level.triangle_count(),
+        solid.level.solid_count(),
         bytes.len()
     );
     if wish.check {
@@ -60,13 +66,13 @@ fn one(level: &Level, kinds: &Kinds, assets: &Folder, file: &Path, wish: &Wish) 
         println!("  {state}: {size}");
         return same;
     }
-    match fs::write(file, &bytes) {
+    match replace(file, &bytes) {
         Ok(()) => {
             println!("  written: {size}");
             true
         }
-        Err(error) => {
-            println!("  cannot write {}: {error}", file.display());
+        Err(reason) => {
+            println!("  {reason}");
             false
         }
     }

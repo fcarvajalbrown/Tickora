@@ -90,7 +90,7 @@ def describe(manifest, metadata):
 
 
 def project_files(folder):
-    files = [folder / "tickora.json", *sorted((folder / "levels").rglob("*.level.json"))]
+    files = [folder / "tickora.json", *sorted((folder / "levels").rglob("*.level.json")), *sorted((folder / "levels").rglob("*.tkc"))]
     return {p.relative_to(folder).as_posix(): p for p in files if p.is_file()}
 
 

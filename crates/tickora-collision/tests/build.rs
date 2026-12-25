@@ -408,3 +408,53 @@ fn the_empty_room_of_the_starter_is_solid_and_builds_to_the_same_bytes() {
     }
     assert_eq!(fingerprint, STARTER_ROOM);
 }
+
+#[test]
+fn a_changed_level_or_model_renews_the_file_and_an_unchanged_one_does_not() {
+    let shelf = Shelf::new(
+        "renew",
+        &[("a.gltf", &model(r#"{"mesh":0,"name":"Cube"}"#))],
+    );
+    let assets = shelf.open();
+    let file = shelf.0.join("room.tkc");
+    let mut room = Room::new();
+    let opened = |room: &Room| tickora_collision::open(&file, &room.level, &room.kinds, &assets);
+    assert!(!opened(&room).renewed && !file.exists());
+    room.put(
+        "meshes/a.gltf",
+        [0.0; 3],
+        [0.0; 3],
+        &[("collision", word("none"))],
+    );
+    assert!(!opened(&room).renewed && !file.exists());
+    let id = room.put("meshes/a.gltf", [200.0, 0.0, 0.0], [0.0; 3], &[]);
+    let first = opened(&room);
+    assert!(first.renewed && first.notes.is_empty() && file.exists());
+    let again = opened(&room);
+    assert!(!again.renewed);
+    assert_eq!(again.level.to_bytes(), first.level.to_bytes());
+
+    let mut moved = room
+        .level
+        .objects()
+        .find(|one| *one.id() == id)
+        .unwrap()
+        .clone();
+    moved.at = places([300.0, 0.0, 0.0]);
+    room.level.remove(&id).unwrap();
+    room.level.insert(&room.kinds, moved).unwrap();
+    let after = opened(&room);
+    assert!(after.renewed && after.level.to_bytes() != first.level.to_bytes());
+    assert!(!opened(&room).renewed);
+
+    let mut data = cube_data();
+    data[..4].copy_from_slice(&(-0.75f32).to_le_bytes());
+    fs::write(shelf.0.join("meshes/cube.bin"), data).unwrap();
+    assert!(opened(&room).renewed && !opened(&room).renewed);
+
+    fs::write(&file, b"TKS0 cut short").unwrap();
+    assert!(opened(&room).renewed && !opened(&room).renewed);
+    fs::remove_file(shelf.0.join("meshes/a.gltf")).unwrap();
+    let broken = opened(&room);
+    assert!(broken.notes[0].contains(id.as_str()), "{:?}", broken.notes);
+}

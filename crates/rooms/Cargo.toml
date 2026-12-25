@@ -14,15 +14,13 @@ alsa = ["tickora-app/alsa"]
 tickora-app = { version = "0.7.0", path = "../tickora-app" }
 tickora-assets = { version = "0.7.0", path = "../tickora-assets" }
 tickora-audio = { version = "0.7.0", path = "../tickora-audio" }
+tickora-collision = { version = "0.7.0", path = "../tickora-collision" }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-level = { version = "0.7.0", path = "../tickora-level" }
 tickora-mcp = { version = "0.7.0", path = "../tickora-mcp" }
 tickora-physics = { version = "0.7.0", path = "../tickora-physics" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
-
-[dev-dependencies]
-tickora-collision = { version = "0.7.0", path = "../../tools/collision_build" }
 
 [lints]
 workspace = true

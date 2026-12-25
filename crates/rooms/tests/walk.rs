@@ -151,9 +151,13 @@ fn the_collision_file_belongs_to_the_level() {
     let built = tickora_collision::build(&level, &kinds, &assets);
     assert!(built.faults.is_empty() && built.warnings.is_empty());
     let kept = std::fs::read(root.join("levels/rooms.tkc")).unwrap();
-    assert!(
-        built.level.to_bytes() == kept,
-        "run cargo run --release -p tickora-collision -- crates/rooms"
+    let kept = tickora_collision::SolidFile::from_bytes(&kept).unwrap();
+    let renew = "run cargo run --release -p tickora-collision -- crates/rooms";
+    assert!(built.level.to_bytes() == kept.level.to_bytes(), "{renew}");
+    assert_eq!(
+        kept.stamp,
+        tickora_collision::stamp(&level, &kinds, &assets),
+        "{renew}"
     );
 }
 

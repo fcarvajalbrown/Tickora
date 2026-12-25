@@ -481,7 +481,7 @@ All open. `docs/design/physics.md` describes the result. Nothing here changes a 
 | --- | --- | --- | --- |
 | Is a placed model solid without asking? | yes, by its own shapes or its triangles / no, until someone turns it on | yes, `auto` | put `none` first in `COLLISIONS`, `tickora-project/src/kind.rs` |
 | Names and choices of the three settings | `auto`, `triangles`, `convex`, `box`, `none`; the three profiles; the five materials / other words | those | rename in `kind.rs`; levels that already name one must follow |
-| Where the settings live | on each object in the level / a separate `collision.json`, as the design said / on the model | on the object | read them elsewhere in `tools/collision_build` |
+| Where the settings live | on each object in the level / a separate `collision.json`, as the design said / on the model | on the object | read them elsewhere in `crates/tickora-collision` |
 | Shapes in a model with Unreal's prefixes | used and hidden / drawn like the rest | used and hidden; a model that already has such names loses those parts from its picture | remove the test for `CollisionKind::of` in `tickora-render/src/import.rs` |
 | What the profiles stop | all; characters only; all but sight and sound / a free choice of each | three fixed ones | `tickora-physics/src/material.rs` |
 | Numbers of the materials | friction 0.60, 0.60, 0.65, 0.45, 0.90; bounce 0, 0.10, 0.05, 0.10, 0; density 1000, 650, 2500, 7820, 1070, for default, wood, stone, metal, flesh / tuned by play | those, my own estimates; nobody has played with them | the table in `material.rs` |
@@ -498,10 +498,10 @@ All open. `docs/design/physics.md` describes the result. Nothing here changes a 
 | Contents of the `.tkc` file | meshes with their search tree, shapes rebuilt when loaded / all of it stored | the first | `level.rs` |
 | Walls thinner than 5 cm and triangles with no area | warning, and failure with `--strict` / always failure, as the design said | warning; the starter's own walls would fail | return them as faults in `level.rs` |
 | Open floor edges and gaps too narrow for the player | not checked / checked, with many false alarms | not checked | add to `level.rs` |
-| Tile maps and prefabs | left out with a warning / failure | warning | `tools/collision_build/src/lib.rs` |
+| Tile maps and prefabs | left out with a warning / failure | warning | `crates/tickora-collision/src/lib.rs` |
 | `.tkc` files of the starter | not committed until a game reads them / committed now | not committed | run the tool and commit |
 | Pinned test of 10,000 random levels | leaves the three new settings out, so its stored hash stays, and a separate test covers them / include them and store a new hash | left out | remove `NEWER_THAN_THE_PINNED_BYTES` in `tickora-project/tests/support/mod.rs` |
-| Where the builder lives | `tools/collision_build` as a program / a command of the editor | the program; the editor can call its library | move the package |
+| Where the builder lives | `crates/tickora-collision` as a program / a command of the editor | the program; the editor can call its library | move the package |
 
 ## The walking player and the game rooms (physics steps 24 and 25), for Felipe to confirm
 

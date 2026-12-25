@@ -2,6 +2,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, OnceLock};
 
+use tickora_assets::Folder;
+use tickora_collision::ENDING;
 use tickora_core::noise::Location;
 use tickora_level::{Parts, Source};
 use tickora_physics::{CollisionLevel, PhysicsWorld};
@@ -12,7 +14,6 @@ use tickora_render::{PerspectiveCamera, Scene3};
 use crate::assets::{self, ASSETS};
 
 const NAME: &str = "rooms";
-const SOLID_ENDING: &str = ".tkc";
 
 static KINDS: LazyLock<Kinds> = LazyLock::new(Kinds::engine);
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
@@ -50,10 +51,12 @@ impl Plan {
         let file = path(LEVEL_ENDING);
         let level = Level::read(&KINDS, &read(&file)?)
             .map_err(|error| format!("{}: {error}", file.display()))?;
-        let file = path(SOLID_ENDING);
-        let solid = CollisionLevel::from_bytes(&read(&file)?)
-            .map_err(|error| format!("{}: {error}", file.display()))?;
-        Plan::new(level, solid)
+        let folder = Folder::open(assets::folder()).map_err(|error| error.to_string())?;
+        let opened = tickora_collision::open(&path(ENDING), &level, &KINDS, &folder);
+        for note in &opened.notes {
+            eprintln!("{NAME}: {note}");
+        }
+        Plan::new(level, opened.level)
     }
 
     pub fn physics(&self) -> PhysicsWorld {
@@ -102,6 +105,6 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
 
 pub fn bytes() -> Result<Vec<u8>, String> {
     let mut bytes = read(&path(LEVEL_ENDING))?;
-    bytes.extend(read(&path(SOLID_ENDING))?);
+    bytes.extend(read(&path(ENDING))?);
     Ok(bytes)
 }
