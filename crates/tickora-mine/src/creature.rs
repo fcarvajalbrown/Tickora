@@ -654,6 +654,12 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
+    if vanish(scene) {
+        appear(scene, body);
+    }
+}
+
+pub fn vanish(scene: &mut Scene3) -> bool {
     let assets = assets();
     let before = scene.instances.len();
     scene
@@ -662,9 +668,7 @@ pub fn repose(scene: &mut Scene3, body: &Body) {
     scene
         .lights
         .retain(|light| light.color != RIM_COLOUR && light.color != FLARE_COLOUR);
-    if scene.instances.len() < before {
-        appear(scene, body);
-    }
+    scene.instances.len() < before
 }
 
 pub(crate) fn stock(scene: &mut Scene3) {

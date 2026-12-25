@@ -8,13 +8,15 @@ use tickora_mine::component::Collapse;
 use tickora_mine::grid::{DOOR, HAND_LAMPS};
 use tickora_mine::{
     Command, FIRST_BELL_TICKS, GIVE_WAY_TICKS, KNOCK_WARNING_TICKS, LAST_WARNING_TICKS, Mine, Mode,
-    Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, monster, power, sounds,
+    Monster, Outcome, SETTLE_WARNING_TICKS, Start, Tile, look, monster, power, sounds,
 };
 use tickora_mine_mcp::bots::{
     self, Bot, LIMIT, Nerve, Persona, careful, careless, fingerprint, ground, kit_of, mode,
 };
+use tickora_mine_mcp::sight::Sighting;
 use tickora_mine_mcp::to_json;
 use tickora_playtest::{Campaign, Job, campaign, report};
+use tickora_render::{AdapterChoice, Renderer};
 
 const CAGE_TICKS: u32 = power::HOIST_TUNING.travel_ticks;
 
@@ -208,12 +210,6 @@ fn write_lose() {
         .expect("some seed catches a runner");
     let end = bot.tick();
     let alert = bot.first(sounds::MONSTER_ALERT).expect("a hunt started");
-    bot.write_until(
-        end - 14,
-        "mine-look-monster.json",
-        "mine: the monster just before it catches the player",
-        vec![frame(end - 15, "monster")],
-    );
     let beats = bot.starts(end - 30, end, sounds::HEARTBEAT);
     assert!(beats > 0, "the hunt is heard in the player's chest");
     let mut bot = bot;
@@ -232,6 +228,87 @@ fn write_lose() {
             field(end + 1, 0, "player.forward", json!(0)),
             field(end + 1, 0, "player.run", json!(false)),
         ],
+    );
+}
+
+const FACED_FROM_CM: f64 = 700.0;
+const FACED_AT_CM: f64 = 370.0;
+const FACED_DOWN: i32 = -900;
+
+fn turned_to_the_monster(bot: &Bot) -> Command {
+    let mine = bot.mine();
+    let (at, to) = (mine.location(mine.player()), mine.location(mine.monster()));
+    let [along, across] = [(to.x - at.x).to_f64(), (to.y - at.y).to_f64()];
+    let yaw = across.atan2(along).to_degrees().round() as i32 * 100;
+    let facing = bot.player();
+    Command::Look {
+        yaw: (yaw - facing.yaw + 18_000).rem_euclid(36_000) - 18_000,
+        pitch: FACED_DOWN - facing.pitch,
+    }
+}
+
+fn faced(seed: u64) -> Option<(Bot, u64)> {
+    let mut first = careless(seed);
+    if first.mine().outcome() != Outcome::Caught || first.tick() > 6_000 {
+        return None;
+    }
+    let events = std::mem::take(&mut first.log);
+    let mut bot = Bot::new(seed);
+    let mut events = events.events().iter().peekable();
+    loop {
+        while let Some(event) = events.next_if(|event| event.tick <= bot.tick()) {
+            bot.press(event.input);
+        }
+        bot.wait(1);
+        if !bot.playing() {
+            return None;
+        }
+        let place = Sighting::places(bot.mine());
+        if mode(&bot) == Mode::Hunt && place.in_the_open && place.apart_cm < FACED_FROM_CM {
+            break;
+        }
+    }
+    bot.halt();
+    if !bot.mine().lamp_shining() {
+        bot.press(Command::Lamp);
+    }
+    while bot.playing() && Sighting::places(bot.mine()).apart_cm > FACED_AT_CM {
+        bot.press(turned_to_the_monster(&bot));
+        bot.wait(1);
+    }
+    let seen = bot.tick();
+    let shown = bot.playing()
+        && bot.player().cans == 0
+        && bot.mine().lamp_shining()
+        && Sighting::places(bot.mine()).is_well_placed();
+    if !shown {
+        return None;
+    }
+    let mut after = Bot::new(seed);
+    after.log = bot.log.clone();
+    after.wait(seen + 60);
+    (after.mine().outcome() == Outcome::Caught).then_some((bot, seen))
+}
+
+fn write_monster() {
+    let renderer = AdapterChoice::from_env()
+        .and_then(Renderer::new)
+        .expect("a graphics adapter");
+    let (bot, at) = (0..200)
+        .filter_map(faced)
+        .find(|(bot, at)| {
+            let mine = bot.mine();
+            let scene = look::scene3(mine, *at, look::eye(mine));
+            let seen = Sighting::drawn(&renderer, mine, &scene).expect("the picture is drawn");
+            println!("monster: seed {} {seen:?}", bot.seed);
+            seen.is_clear()
+        })
+        .expect("some hunted player turns and sees the monster");
+    bot.write_until(
+        at + 1,
+        "mine-look-monster.json",
+        "mine: the monster just before it catches the player, who has turned to it",
+        vec![frame(at, "monster")],
     );
 }
 
@@ -547,11 +624,12 @@ fn write_fuel() {
 }
 
 fn write_crank() {
-    let (bot, first, second) = (0..2_000)
+    let (bot, [from, held, to], second) = (0..2_000)
         .find_map(cranked_out)
         .expect("some seed lets the player crank the cage down in two goes");
     let end = bot.tick();
-    let kept = first.1 - first.0;
+    let first = (from, to);
+    let kept = to - held;
     let pulls = json!(kept / u64::from(power::CRANK_TUNING.pull_ticks));
     bot.write(
         "mine-crank.json",
@@ -560,12 +638,15 @@ fn write_crank() {
             field(first.0, 2, "generator.fuel", json!(0)),
             field(first.0, 2, "generator.running", json!(false)),
             field(first.0, 3, "crank.turning", json!(false)),
-            field(first.0 + 1, 3, "crank.turning", json!(true)),
+            field(first.0 + 1, 0, "brace.settled", json!(false)),
+            field(held + 1, 0, "brace.settled", json!(true)),
+            field(held, 3, "crank.turned", json!(0)),
+            field(held + 1, 3, "crank.turning", json!(true)),
             field(first.1, 3, "crank.turned", json!(kept)),
             field(first.1, 3, "hoist.travelled", pulls.clone()),
             field(second, 3, "crank.turning", json!(false)),
             field(second, 3, "hoist.travelled", pulls),
-            heard(first.0, first.0 + 96, sounds::CRANK, 2),
+            heard(held, held + 96, sounds::CRANK, 2),
             field(first.1, 1, "monster.mode", json!("investigate")),
             field(end, 3, "hoist.called", json!(false)),
             field(end, 3, "hoist.travelled", json!(CAGE_TICKS)),
@@ -575,14 +656,18 @@ fn write_crank() {
     );
 }
 
-fn cranked_out(seed: u64) -> Option<(Bot, (u64, u64), u64)> {
+fn cranked_out(seed: u64) -> Option<(Bot, [u64; 3], u64)> {
     let mut bot = Bot::new(seed);
     bot.forbidden.insert(bots::Tool::Cans);
     bot.follow(bots::landing(&bot));
     bot.wait(u64::from(power::START_FUEL).saturating_sub(bot.tick()) + 30);
     let from = bot.tick();
     bot.press(Command::Hold(true));
-    bot.wait(200);
+    while bot.playing() && !bot.mine().crank().turning {
+        bot.wait(1);
+    }
+    let held = bot.tick() - 1;
+    bot.wait(199);
     let to = bot.tick();
     let drawn = bot.playing() && mode(&bot) == Mode::Investigate;
     bot.press(Command::Hold(false));
@@ -594,7 +679,7 @@ fn cranked_out(seed: u64) -> Option<(Bot, (u64, u64), u64)> {
     bot.escape();
     (bot.mine().outcome() == Outcome::Escaped && bot.tick() < 14_000).then_some((
         bot,
-        (from, to),
+        [from, held, to],
         back,
     ))
 }
@@ -867,7 +952,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("scenarios") => {
-            let writers: [(&str, fn()); 10] = [
+            let writers: [(&str, fn()); 11] = [
                 ("win", write_win),
                 ("surface", write_surface_win),
                 ("lose", write_lose),
@@ -877,6 +962,7 @@ fn main() {
                 ("roof", write_roof),
                 ("shut-out", write_shut_out),
                 ("crank", write_crank),
+                ("monster", write_monster),
                 ("prop", write_prop),
             ];
             for (name, write) in writers {
@@ -892,7 +978,7 @@ fn main() {
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
         ),
     }
 }
