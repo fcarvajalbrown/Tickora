@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use egui::{Context, OpenUrl, Popup, ViewportCommand};
 use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value};
+use tickora_project::{Author, Command, Edit, Level, Object, ObjectId, Value, script_of};
 
 use crate::acts::Act;
 use crate::app::{EditorApp, Said};
@@ -376,9 +376,17 @@ impl EditorApp {
         let does = if naming.is_a_copy() { "Save" } else { "New" };
         let step = format!("{does} level {}", naming.name());
         let before = project.file().clone();
-        let command = Command::new(&file, Edit::CreateFile(level));
+        let mut commands = vec![Command::new(&file, Edit::CreateFile(level))];
+        if naming.is_a_copy()
+            && let Some(from) = script_of(&before)
+            && let Some(to) = script_of(&file)
+            && let Some(text) = project.project().script(&from)
+        {
+            let copy = Edit::Script(Some(text.to_string()));
+            commands.push(Command::new(&to, copy));
+        }
         project
-            .run(Author::Person, &step, vec![command])
+            .run(Author::Person, &step, commands)
             .map_err(|refusal| refusal.to_string())?;
         project.show_level(&file)?;
         let saved = if naming.is_a_copy() {

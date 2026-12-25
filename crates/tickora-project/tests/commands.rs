@@ -63,6 +63,10 @@ fn bytes(project: &Project) -> u64 {
         hasher.write_len_prefixed(file.as_str().as_bytes());
         hasher.write_len_prefixed(level.write().as_bytes());
     }
+    for (file, text) in project.scripts() {
+        hasher.write_len_prefixed(file.as_str().as_bytes());
+        hasher.write_len_prefixed(text.as_bytes());
+    }
     hasher.finish()
 }
 
@@ -165,7 +169,14 @@ fn random_command(rng: &mut Rng, project: &Project) -> Command {
             let level = support::random_level(project.kinds(), rng, 20);
             return Command::new(&path(support::pick(rng, &FILES)), Edit::CreateFile(level));
         }
-        3 => Edit::DeleteFile,
+        3 if rng.chance(1, 2) => Edit::DeleteFile,
+        3 => {
+            let text = rng
+                .chance(3, 4)
+                .then(|| format!("fn f{}() {{}}", rng.below(9)));
+            let names = ["scripts/a.rhai", "scripts/A.rhai", "levels/cellar.rhai"];
+            return Command::new(&path(support::pick(rng, &names)), Edit::Script(text));
+        }
         4..=7 => Edit::MoveFile(path(support::pick(rng, &FILES))),
         8..=10 => Edit::NameLevel(support::pick(rng, &support::NAMES).to_string()),
         11..=13 => Edit::On(random_lines(rng, project.kinds().world())),
@@ -254,7 +265,7 @@ fn ten_thousand_random_commands_undone_give_the_first_bytes_and_redone_the_last(
         })
         .map(|text| text.split('(').next().unwrap().to_string())
         .collect();
-    assert_eq!(kinds.len(), 14, "{kinds:?}");
+    assert_eq!(kinds.len(), 15, "{kinds:?}");
 
     for state in states.iter().rev().skip(1) {
         assert!(project.undo().is_some());

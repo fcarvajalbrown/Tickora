@@ -13,7 +13,7 @@ use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
-use tickora_project::{Author, Command, Edit, Object, ObjectId, Value};
+use tickora_project::{Author, Command, Edit, Field, Line, Object, ObjectId, Value, script_of};
 use tickora_render::{AdapterChoice, GraphicsDevice};
 
 const LAMP: &str = "point_light-cld4";
@@ -629,4 +629,35 @@ fn escape_drops_a_picked_colour() {
     assert_eq!(shown(&desk), before);
     assert_eq!(desk.text(), before);
     assert!(desk.steps().is_empty());
+}
+
+#[test]
+fn undo_takes_back_a_line_and_its_function_and_keeps_the_level_that_is_shown() {
+    let mut desk = Desk::with_lamp("line");
+    let before = desk.text();
+    let level = desk.project().file().clone();
+    let script = script_of(&level).unwrap();
+    let line = Line::new("lit", "lights_out", false).unwrap();
+    let lamp = ObjectId::new(LAMP).unwrap();
+    let text = "fn lights_out(me, who) {}\n";
+    let commands = vec![
+        Command::new(&level, Edit::Change(lamp, Field::On(vec![line]))),
+        Command::new(&script, Edit::Script(Some(text.to_string()))),
+    ];
+    let project = desk.window.state_mut().project_mut().unwrap();
+    project.run(Author::Person, "Lights out", commands).unwrap();
+    let more = Edit::Script(Some(text.repeat(2)));
+    let more = vec![Command::new(&script, more)];
+    project.run(Author::Person, "More", more).unwrap();
+    for _ in 0..2 {
+        desk.press(Modifiers::COMMAND, Key::Z);
+        assert_eq!(desk.project().file(), &level);
+    }
+    assert_eq!(desk.text(), before);
+    assert_eq!(desk.project().project().script(&script), None);
+    for _ in 0..2 {
+        desk.press(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    }
+    let found = desk.project().project().script(&script);
+    assert_eq!(found, Some(text.repeat(2).as_str()));
 }

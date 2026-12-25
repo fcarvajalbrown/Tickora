@@ -166,4 +166,27 @@ mod tests {
         assert_eq!(open.undo().unwrap().name(), "Agent's");
         assert_eq!(open.redo().unwrap().name(), "Agent's");
     }
+
+    #[test]
+    fn the_agent_takes_back_a_line_and_its_function_together() {
+        let mut desk = Desk::default();
+        let nowhere = Path::new("a-folder-that-is-not-there");
+        let open = desk.open("room", nowhere, Some("Room"), false).unwrap();
+        let file = open.file(None).unwrap();
+        let script = tickora_project::script_of(&file).unwrap();
+        let before = open.project.level(&file).unwrap().write();
+        let line = tickora_project::Line::new("started", "wake_up", true).unwrap();
+        let text = "fn wake_up(me, who) {}";
+        let commands = vec![
+            Command::new(&file, Edit::On(vec![line])),
+            Command::new(&script, Edit::Script(Some(text.to_string()))),
+        ];
+        assert_eq!(open.run("Wake up", commands), Ok(true));
+        assert_eq!(open.undo().unwrap().changes().len(), 2);
+        assert_eq!(open.project.level(&file).unwrap().write(), before);
+        assert_eq!(open.project.script(&script), None);
+        open.redo().unwrap();
+        assert_eq!(open.project.script(&script), Some(text));
+        assert!(!open.project.level(&file).unwrap().on().is_empty());
+    }
 }

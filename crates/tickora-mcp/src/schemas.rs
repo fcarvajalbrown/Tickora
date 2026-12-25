@@ -591,6 +591,7 @@ fn taken_step() -> Value {
         json!({
             "step": text(),
             "levels": list(text()),
+            "scripts": list(text()),
             "steps_to_undo": count(),
             "steps_to_redo": count(),
             "unsaved": list(text()),

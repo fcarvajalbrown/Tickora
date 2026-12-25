@@ -96,12 +96,14 @@ class PackageTests(unittest.TestCase):
 
     def test_the_levels_of_a_game_go_with_it_and_the_readme_says_so(self):
         self.assertEqual(package.project_files(self.folder), {})
-        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/hall.tkc", "levels/notes.txt", "work/old.level.json"):
+        for name in ("tickora.json", "levels/hall.level.json", "levels/deep/well.level.json", "levels/hall.tkc", "levels/hall.rhai", "scripts/doors.rhai", "scripts/tool.py", "levels/notes.txt", "work/old.level.json"):
             self.write(name, "{}")
         found = package.project_files(self.folder)
-        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json", "levels/hall.tkc"])
+        self.assertEqual(list(found), ["tickora.json", "levels/deep/well.level.json", "levels/hall.level.json", "levels/hall.tkc", "levels/hall.rhai", "scripts/doors.rhai"])
         readme = lambda project: package.readme(GAME | {"project": project}, "linux", {"revision": "abc"}, "")
         self.assertIn('"levels"', readme(found))
+        self.assertIn('"scripts"', readme(found))
+        self.assertNotIn('"scripts"', readme({"levels/hall.level.json": None}))
         self.assertNotIn('"levels"', readme({}))
 
     def test_archives_have_the_same_bytes_each_time_and_keep_what_can_run(self):

@@ -483,6 +483,10 @@ A new member of an object, beside `set`, and of the level itself, beside `object
 
 A level sees its own functions and all shared ones as one list of names. Two with the same name are a mistake. A graph file whose name is that of a level belongs to that level.
 
+A script whose bytes are not text, or one in `levels/` without a level of its name, is a warning and the project opens. A copy of a level made in the editor takes its script along, in the same step.
+
+**On disk.** Saving writes the scripts that changed, and refuses when another program changed one of them. It never deletes a script that was there when the project was opened. One that this project saved first, and that was undone since, is taken away again, so undo leaves the folder as it was.
+
 ### Example: a lamp and a door
 
 `levels/cellar.rhai`:

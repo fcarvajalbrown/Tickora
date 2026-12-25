@@ -5,7 +5,7 @@ use tickora_core::path::AssetPath;
 use tickora_level::{Lens, LevelView, Source, start_camera};
 use tickora_project::{
     Answers, Command, Edit, Field, Hundredths, Json, Kind, Kinds, Level, Line, Object, ObjectId,
-    Reading, Setting, Step, Type, Unit, Warning, Word,
+    Reading, SCRIPT_ENDING, Setting, Step, Type, Unit, Warning, Word,
 };
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, PerspectiveCamera, Rotator, Viewport};
@@ -153,7 +153,7 @@ pub fn definitions() -> Vec<Value> {
         ),
         tool(
             "tickora_save_project",
-            "Write the levels that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving never deletes a file.",
+            "Write the levels and scripts that changed to their files. Nothing is written when another program changed one of them since the project was opened. Saving never deletes a file that was there before: only a script that this project saved first and that was undone since is taken away again.",
             json!({}),
             &[],
         ),
@@ -600,11 +600,16 @@ fn again(
     let open = desk.project()?;
     let step = act(open)?;
     let name = step.name().to_string();
-    let mut levels = texts(step.changes().iter().map(|change| &change.done().file));
+    let files = texts(step.changes().iter().map(|change| &change.done().file));
+    let (mut scripts, mut levels): (Vec<String>, Vec<String>) = files
+        .into_iter()
+        .partition(|file| file.ends_with(SCRIPT_ENDING));
     levels.dedup();
+    scripts.dedup();
     Ok(json!({
         "step": name,
         "levels": levels,
+        "scripts": scripts,
         "steps_to_undo": open.project.done().len(),
         "steps_to_redo": open.project.undone().len(),
         "unsaved": unsaved(open),
