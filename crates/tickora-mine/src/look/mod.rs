@@ -197,6 +197,13 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     if seen.contains(&lair) && monster_shows(mine.grid(), &sight, &shown, &casting, lair) {
         creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
     }
+    let hanging = creature::hide::Body::of(mine, tick, eye.location).filter(|_| {
+        let at = mine.hide_location();
+        seen.contains(&mine.grid().tile_at(at.x, at.y))
+    });
+    if let Some(body) = hanging {
+        creature::hide::appear(&mut scene, &body);
+    }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     scene
 }
@@ -241,6 +248,7 @@ pub fn stock(scene: &mut Scene3) {
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
     creature::stock(scene);
+    creature::hide::stock(scene);
     hands::stock(scene);
 }
 
@@ -883,6 +891,11 @@ mod tests {
         assert!(
             most_with_the_monster < 25_000,
             "{most_with_the_monster} triangles with the monster"
+        );
+        let with_the_hide = most + creature::hide::triangle_count();
+        assert!(
+            with_the_hide < 25_000,
+            "{with_the_hide} triangles with the hide"
         );
     }
 

@@ -5,7 +5,8 @@ use tickora_core::noise::Noise;
 use tickora_mine::{
     Act, BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS,
     Generator, LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS,
-    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, WALK_LOUDNESS, WIND_LOUDNESS, monster,
+    PROP_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, SCREAM_LOUDNESS, WALK_LOUDNESS,
+    WIND_LOUDNESS, hide, monster,
 };
 
 use tickora_mine::grid::LIFT;
@@ -50,6 +51,7 @@ pub(super) struct Tally {
     pub stranded: bool,
     before: Mode,
     acted: Act,
+    hide_was: hide::Stage,
     winding: bool,
     called: bool,
     landed: bool,
@@ -112,6 +114,7 @@ impl Tally {
         self.follow_the_noise(mine);
         self.follow_the_player(tick, mine);
         self.follow_the_dread(tick, mine);
+        self.follow_the_hide(mine);
         if tick.is_multiple_of(CHECK_EVERY_TICKS) {
             let may_fetch = !forbidden.contains(&Tool::Cans);
             let dry = out_of_fuel(mine, may_fetch);
@@ -166,6 +169,24 @@ impl Tally {
             }
             self.before = mode;
         }
+    }
+
+    fn follow_the_hide(&mut self, mine: &Mine) {
+        let stage = mine.hide().stage;
+        if stage != self.hide_was {
+            let hunted = self.before == Mode::Hunt;
+            let name = match stage {
+                hide::Stage::Hanging => "times the hide hung nearby",
+                hide::Stage::Dropping if hunted => "times the hide came during a hunt",
+                hide::Stage::Dropping => "times the hide let go of the roof",
+                hide::Stage::Bursting => "times the hide startled him",
+                hide::Stage::Crawling => "times the hide crawled off",
+                hide::Stage::Flying | hide::Stage::Away => "times the hide left",
+            };
+            self.add(name, 1);
+            self.hide_was = stage;
+        }
+        self.most("comings of the hide", i64::from(mine.hide().comings));
     }
 
     fn follow_the_dread(&mut self, tick: u64, mine: &Mine) {
@@ -260,7 +281,7 @@ fn is_felt(mine: &Mine) -> bool {
         || apart <= Fx::from_int(SEEN_CM) && ground(mine).line_clear(&player, &hunter)
 }
 
-const NAMED_NOISES: [(Fx, &str); 12] = [
+const NAMED_NOISES: [(Fx, &str); 13] = [
     (WALK_LOUDNESS, "a walking step"),
     (RUN_LOUDNESS, "a running step"),
     (LAMP_LOUDNESS, "the lit lamp"),
@@ -273,6 +294,7 @@ const NAMED_NOISES: [(Fx, &str); 12] = [
     (GENERATOR_START_LOUDNESS, "the generator starting"),
     (ROOF_LOUDNESS, "a roof fall"),
     (PROP_LOUDNESS, "a prop"),
+    (SCREAM_LOUDNESS, "the hide's scream"),
 ];
 
 fn noted(act: Act) -> Option<&'static str> {
@@ -295,6 +317,7 @@ fn name_of(noise: &Noise) -> &'static str {
 fn came_for(lure: &str) -> Option<&'static str> {
     match lure {
         "a prop" | "a roof fall" => Some("came to look at a prop or a fall"),
+        "the hide's scream" => Some("came to look at the hide's scream"),
         _ => None,
     }
 }
@@ -302,6 +325,7 @@ fn came_for(lure: &str) -> Option<&'static str> {
 fn hunt_after(lure: &str) -> Option<&'static str> {
     match lure {
         "a prop" | "a roof fall" => Some("hunts that a prop or a fall began"),
+        "the hide's scream" => Some("hunts that the hide's scream began"),
         _ => None,
     }
 }

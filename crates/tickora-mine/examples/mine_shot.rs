@@ -14,6 +14,7 @@ lit is the generator running, lamp is the player's lamp with the generator off, 
 Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
+--hide [NAME...] renders the hide at 2, 5 and 10 m, on the roof, coming at the player, and frames of each of its clips. \
 --turn renders eight frames of the monster walking round a right angle. \
 --walk renders twelve frames of a step of each of its walks. \
 --way renders the way from the lamp room down to the vault. \
@@ -283,6 +284,80 @@ fn creature_views() -> Vec<(View, Act)> {
         }
     }
     views
+}
+
+fn hide_views() -> Result<Vec<(String, Scene3)>, String> {
+    const PLACE: Tile = Tile { row: 9, column: 7 };
+    let body_in = |eye: [f64; 3]| {
+        let mine = Mine::starting(1, Start::Underground).with_the_hide_at(PLACE);
+        creature::hide::Body::of(&mine, 0, eye).expect("it hangs there")
+    };
+    let mut scenes = Vec::new();
+    for (metres, row) in [(2, 9.67), (5, 10.67), (10, 12.33)] {
+        for (light, look) in [("lamp", "lantern"), ("lit", "power"), ("dark", "dark")] {
+            for (part, pitch) in [("level", -4.0), ("aimed", 4.0)] {
+                let name = format!("hang_{metres:02}m_{look}_{part}");
+                let view = View {
+                    pitch,
+                    ..view(&name, (row, 7.0), 0.0, light, None)
+                };
+                let mut scene = scene(&view)?;
+                let body = body_in(scene.camera.location);
+                creature::hide::appear(&mut scene, &body);
+                scenes.push((name, scene));
+            }
+        }
+    }
+    let clips = [
+        ("hang", 4, false),
+        ("shrink", 4, false),
+        ("crawl", 6, false),
+        ("drop", 8, true),
+        ("burst", 4, true),
+        ("fly", 6, false),
+    ];
+    for (clip, frames, faces) in clips {
+        for frame in 0..frames {
+            let along =
+                f64::from(frame) / f64::from(if clip == "drop" { frames - 1 } else { frames });
+            let name = format!("clip_{clip}_{frame}");
+            let up = View {
+                pitch: if clip == "burst" || clip == "drop" {
+                    0.0
+                } else {
+                    12.0
+                },
+                ..view(&name, (9.6, 7.0), 0.0, "lamp", None)
+            };
+            let mut scene = scene(&up)?;
+            let eye = scene.camera.location;
+            let mut body = body_in(eye).posed_as(clip, along);
+            let near = [eye[0] + 66.0, eye[1], eye[2] - 6.0];
+            match clip {
+                "drop" => {
+                    let from = [eye[0] + 150.0, eye[1], body.at[2]];
+                    body.at = [0, 1, 2].map(|i| from[i] + (near[i] - from[i]) * along);
+                }
+                "burst" => body.at = near,
+                "fly" => body.at[2] = 172.0,
+                _ => {}
+            }
+            body.heading = if faces { 180.0 } else { 60.0 };
+            creature::hide::appear(&mut scene, &body);
+            scenes.push((name, scene));
+        }
+    }
+    for light in ["lamp", "lit", "dark"] {
+        let name = format!("face_{light}");
+        let mut scene = scene(&view(&name, (12.0, 7.0), 0.0, light, None))?;
+        let eye = scene.camera.location;
+        let mut body = body_in(eye).posed_as("burst", 0.3);
+        body.at = [eye[0] + 66.0, eye[1], eye[2] - 6.0];
+        body.heading = 180.0;
+        creature::hide::appear(&mut scene, &body);
+        scenes.push((name, scene));
+    }
+    Ok(scenes)
 }
 
 #[cfg(not(feature = "creature-ideas"))]
@@ -793,6 +868,12 @@ fn main() -> Result<(), String> {
             .map(|(view, act)| Ok((view.name.clone(), acted(&view, act)?)))
             .collect::<Result<Vec<_>, String>>()?;
         ((960, 540), scenes)
+    } else if args.first().is_some_and(|arg| arg == "--hide") {
+        let mut scenes = hide_views()?;
+        scenes.retain(|(name, _)| {
+            args.len() == 1 || args[1..].iter().any(|wanted| name.starts_with(wanted))
+        });
+        ((640, 360), scenes)
     } else if args.first().is_some_and(|arg| arg == "--idea") {
         ((960, 540), idea_views(&args[1..])?)
     } else if hands {

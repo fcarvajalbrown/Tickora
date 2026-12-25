@@ -14,7 +14,6 @@ const NONE: u8 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Idea {
-    Hide,
     Mare,
 }
 
@@ -30,11 +29,10 @@ pub enum Pose {
 static CHOSEN: AtomicU8 = AtomicU8::new(ASKED);
 
 impl Idea {
-    pub const ALL: [Idea; 2] = [Idea::Hide, Idea::Mare];
+    pub const ALL: [Idea; 1] = [Idea::Mare];
 
     pub fn name(self) -> &'static str {
         match self {
-            Idea::Hide => "hide",
             Idea::Mare => "mare",
         }
     }
@@ -45,14 +43,12 @@ impl Idea {
 
     fn face(self) -> Vector {
         match self {
-            Idea::Hide => [10.0, 0.0, 145.0],
             Idea::Mare => [130.0, -10.0, 155.0],
         }
     }
 
     fn lunge_back_cm(self) -> f64 {
         match self {
-            Idea::Hide => 0.0,
             Idea::Mare => 78.0,
         }
     }
@@ -126,11 +122,6 @@ impl Look {
             material(&format!("{}_{part}", self.idea.name()), specular, power)
         };
         match self.idea {
-            Idea::Hide => vec![
-                of("skin", 0.34, 0.62),
-                of("belly", 0.20, 0.60),
-                of("wet", 0.75, 0.80),
-            ],
             Idea::Mare => vec![
                 of("skin", 0.12, 0.48),
                 of("wet", 0.60, 0.76),
@@ -201,9 +192,9 @@ fn mirror(primitive: &mut Primitive) {
     }
 }
 
-fn looks() -> &'static [Look; 2] {
-    static LOOKS: OnceLock<[Look; 2]> = OnceLock::new();
-    LOOKS.get_or_init(|| [look!(Idea::Hide, "hide"), look!(Idea::Mare, "mare")])
+fn looks() -> &'static [Look; 1] {
+    static LOOKS: OnceLock<[Look; 1]> = OnceLock::new();
+    LOOKS.get_or_init(|| [look!(Idea::Mare, "mare")])
 }
 
 #[cfg(test)]

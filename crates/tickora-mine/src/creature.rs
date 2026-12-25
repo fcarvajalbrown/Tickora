@@ -13,6 +13,7 @@ use crate::look::sags;
 use crate::shared;
 use crate::sim::Mine;
 
+pub mod hide;
 #[cfg(feature = "creature-ideas")]
 pub mod ideas;
 

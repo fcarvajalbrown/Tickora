@@ -5,7 +5,7 @@ from sdf import Noise, outward, smoothstep, taper, to_path, unit, vertex_normals
 
 NAME = "hide"
 STEP = 0.006
-TRIANGLES = 5200
+TRIANGLES = 1600
 MAP = 1024
 CAGE = 0.03
 SHADE = 0.8
@@ -19,7 +19,7 @@ CLAY_VIEWS = [
     ("top", (0, 0, 0), 5.2, 30),
     ("under", (0, 0, 0), 5.2, 30),
 ]
-COLUMNS = 35
+COLUMNS = 20
 CHAINS = {"f": 0, "fl": 47, "l": 90, "bl": 134, "b": 180, "br": -134, "r": -90, "fr": -47}
 SPLITS = (0.10, 0.40, 0.70, 1.0)
 PETALS = 5
@@ -386,3 +386,104 @@ def poses():
     chain(p, "b", (-0.9, 0, -0.35), (-0.35, 0, -1), (0.35, 0, -0.9))
     out["shy"] = p
     return out
+
+
+WINGS = {"fl": 1, "l": 1, "bl": 1, "fr": -1, "r": -1, "br": -1}
+HANGS = 1.20
+CLINGS = 0.24
+
+
+def between(a, b, along):
+    return np.asarray(a, float) * (1 - along) + np.asarray(b, float) * along
+
+
+def bundled(phase, tight=0.0, shiver=0.0):
+    turn = 2 * np.pi * phase
+    breath = 0.10 * np.sin(turn) * (1 - tight)
+    shake = shiver * np.sin(6 * turn)
+    p = SKELETON.pose((0.02 * np.sin(turn), 0.05 * shake, -HANGS + 0.16 * tight)).spin("core", (0, 1, 0), 90).spin("core", (0, 0, 1), 5 * np.sin(turn) + 9 * shake)
+    chain(p, "f", (-0.15, 0, -1), (-0.70 - 0.3 * tight, 0.05, -0.75), (-0.55, 0.05, 0.75))
+    chain(p, "b", (0.10, 0, 1), (0.25, 0.10, 0.5), (-0.7, 0.1, -0.5))
+    for name, y in WINGS.items():
+        if name[0] == "b":
+            chain(p, name, (-0.05, 0.42 * y, 1 - 0.3 * tight), (0.05, 0.10 * y - 0.5 * tight * y, 1), (0.05, -0.18 * y, 1))
+        elif name[0] == "f":
+            chain(p, name, (-0.10, (0.62 + breath) * y, -0.75), (-0.85, (0.16 + breath) * y, -0.50), (-0.35, -0.90 * y, 0.15 + 0.4 * tight))
+        else:
+            chain(p, name, (-0.10, (0.95 + breath) * y, 0.10), (-0.95, (0.18 + breath) * y, 0.05), (-0.30, -0.95 * y, -0.10))
+    return p
+
+
+def crawling(phase):
+    turn = 2 * np.pi * phase
+    p = SKELETON.pose((0, 0.03 * np.sin(turn), -CLINGS + 0.02 * np.cos(2 * turn))).spin("core", (1, 0, 0), 180).spin("core", (0, 0, 1), 7 * np.sin(turn))
+    for name, y in WINGS.items():
+        y = -y
+        if len(name) == 1:
+            sag = 0.12 * np.sin(turn + (0.6 if y > 0 else 2.4))
+            chain(p, name, (0.05, y, -0.25 + sag), (-0.15, 0.85 * y, -0.75 - sag), (-0.30, 0.45 * y, -1))
+            continue
+        front = name[0] == "f"
+        step = turn + (0 if front == (y > 0) else np.pi)
+        swing = 0.34 * np.sin(step)
+        lifted = max(0.0, np.cos(step))
+        ahead = (0.72 if front else -0.72) + swing
+        chain(p, name, (ahead, 0.75 * y, 0.16 - 0.45 * lifted), (ahead * 1.1, 0.62 * y, 0.30 - 0.50 * lifted), (ahead + 0.15, 0.40 * y, 0.95 - 0.5 * lifted))
+    chain(p, "f", (1, 0.10 * np.sin(turn), -0.15), (1, 0.18 * np.sin(turn), -0.40), (0.75, 0.2 * np.sin(turn), -0.70))
+    chain(p, "b", (-1, 0, -0.20), (-1, 0.15 * np.sin(turn - 1), -0.45), (-0.8, 0.3 * np.sin(turn - 2), -0.75))
+    return p
+
+
+def flying(phase):
+    turn = 2 * np.pi * phase
+    beat, late, last = np.sin(turn), np.sin(turn - 0.7), np.sin(turn - 1.4)
+    p = SKELETON.pose((0, 0, -0.16 * beat)).spin("core", (0, 1, 0), -14 - 6 * np.cos(turn))
+    for name, y in WINGS.items():
+        ahead = {"f": 0.62, "b": -0.70}.get(name[0], 0.0) if len(name) == 2 else 0.0
+        chain(p, name, (ahead, 0.85 * y, 0.70 * beat), (ahead * 0.8, 0.80 * y, 0.95 * late), (ahead * 0.6 - 0.25, 0.70 * y, 0.95 * last))
+    chain(p, "f", (1, 0, 0.20), (1, 0, 0.0), (0.8, 0, -0.45))
+    chain(p, "b", (-1, 0, -0.12 * beat), (-1, 0, -0.35 * late), (-1, 0, -0.55 * last))
+    return gape(p, 14)
+
+
+def bursting(phase):
+    turn = 2 * np.pi * phase
+    shake = np.sin(3 * turn)
+    p = SKELETON.pose((0.05 * np.sin(turn), 0.03 * shake, 0.03 * np.sin(2 * turn))).spin("core", (0, 1, 0), -90 + 5 * np.sin(turn))
+    chain(p, "f", (0.12, 0, 1), (0.60, 0.08 * shake, 0.80), (1, 0.1 * shake, 0.15))
+    chain(p, "b", (0.12, 0, -1), (0.35, -0.08 * shake, -0.95), (0.90, 0, -0.35))
+    for name, y in WINGS.items():
+        up = {"f": 0.62, "b": -0.72}.get(name[0], 0.0) if len(name) == 2 else 0.0
+        flutter = 0.13 * np.sin(2 * turn + y + 2 * up)
+        chain(p, name, (0.12, 0.85 * y, up), (0.35 + flutter, 0.85 * y, up), (0.95, (0.30 - flutter) * y, up * 0.35))
+    return gape(p, 44 + 7 * shake)
+
+
+def dropping(phase):
+    first, second = bundled(0.0), bursting(0.0)
+    fall = smoothstep(0.0, 1.0, phase)
+    p = SKELETON.pose(between(first.shift, second.shift, fall)).spin("core", (0, 1, 0), 90 - 180 * fall)
+    for name, angle in CHAINS.items():
+        way = np.radians(angle)
+        flat = np.array((np.cos(way), np.sin(way), 0.0))
+        for i in range(3):
+            bone = f"{name}_{i + 1}"
+            late = np.clip(fall * 1.25 - 0.10 * i, 0, 1)
+            loose = flat + (0, 0, 0.45 * (i + 1) * (1 - late))
+            start, stop = unit(first.aim[bone]), unit(second.aim[bone])
+            p.point(bone, unit(start * (1 - late) ** 2 + loose * 2.2 * late * (1 - late) + stop * late**2))
+    return gape(p, 44 * smoothstep(0.35, 0.9, phase))
+
+
+def clips():
+    def loop(make, keys, seconds):
+        return seconds, [make(i / keys) for i in range(keys + 1)]
+
+    return {
+        "hang": loop(bundled, 12, 3.0),
+        "shrink": loop(lambda phase: bundled(phase, 1.0, 1.0), 36, 1.2),
+        "crawl": loop(crawling, 16, 0.8),
+        "drop": loop(dropping, 16, 0.4),
+        "burst": loop(bursting, 24, 0.5),
+        "fly": loop(flying, 16, 0.25),
+    }

@@ -389,6 +389,54 @@
   "peak_dbfs": -15.21,
   "sha256": "51576c108519d646bd85951a665a0537e1d181abc1f75e29f53d86f0e2190d23"
  },
+ "hide_flap": {
+  "file": "hide_flap.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "hide_flap"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -8,
+  "seconds": 0.5,
+  "lufs_before": -17.45,
+  "gain_db": -8.55,
+  "lufs_after": -26.0,
+  "peak_dbfs": -9.55,
+  "sha256": "85838dcad36f921634bc66252d268054e02783eb4700a3549a5c7a2206675408"
+ },
+ "hide_scream": {
+  "file": "hide_scream.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "hide_scream"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": 2,
+  "seconds": 1.6,
+  "lufs_before": -9.71,
+  "gain_db": -6.29,
+  "lufs_after": -16.0,
+  "peak_dbfs": -7.29,
+  "sha256": "db151bb07f8498fb15bf4279d3f5114addd26fb385bc8c65b9249c89d3abf40c"
+ },
+ "hide_tap": {
+  "file": "hide_tap.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "hide_tap"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -13,
+  "seconds": 0.95,
+  "lufs_before": -21.64,
+  "gain_db": -9.36,
+  "lufs_after": -31.0,
+  "peak_dbfs": -10.36,
+  "sha256": "1ba9ea5e1396514826f489da506669325089e6d0d51a8ecec4ebf43f51b97a7b"
+ },
  "lamp_click": {
   "file": "lamp_click.wav",
   "source": {
