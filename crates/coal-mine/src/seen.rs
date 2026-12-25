@@ -29,7 +29,7 @@ impl Seen {
     }
 
     pub fn resumed(self, mine: &Mine, tick: u64, began: u64) -> Self {
-        let over = mine.outcome() != Outcome::Playing;
+        let over = mine.story() != Outcome::Playing;
         Seen {
             hud: Hud::of(mine),
             began,
@@ -39,7 +39,7 @@ impl Seen {
     }
 
     pub fn follow(&mut self, mine: &Mine, tick: u64, restarted: bool) {
-        if mine.outcome() == Outcome::Playing {
+        if mine.story() == Outcome::Playing {
             self.ended = None;
         } else if self.ended.is_none() {
             self.ended = Some(tick);
@@ -55,11 +55,15 @@ impl Seen {
         let mut canvas = Canvas::new(width, height);
         let run_ticks = self.ended.unwrap_or(tick).saturating_sub(self.began);
         let since_end = self.ended.map_or(0, |ended| tick.saturating_sub(ended));
-        if mine.outcome() == Outcome::Playing {
+        let dark = mine.falls_asleep(tick);
+        if dark > 0.0 {
+            canvas.veil([0, 0, 0, (dark * 255.0) as u8]);
+        }
+        if mine.story() == Outcome::Playing {
             self.hud.draw(&mut canvas, run_ticks);
         } else if since_end >= END_DELAY_TICKS {
             let info = Info {
-                view: View::End(mine.outcome()),
+                view: View::End(mine.story()),
                 selected: 0,
                 in_run: true,
                 settings: &Settings::default(),
