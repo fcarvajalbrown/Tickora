@@ -366,8 +366,16 @@ def leg(pose, side, ankle, knee=(1, 0, 0.2), foot=(1, 0.18, -0.38)):
     return pose
 
 
+def elbow_hinge(side):
+    upper = SKELETON.tail(f"arm_{side}") - SKELETON.head(f"arm_{side}")
+    return np.cross((-0.25, 0.85 * SIDES[side], -0.7), upper)
+
+
+ELBOW = {side: elbow_hinge(side) for side in SIDES}
+
+
 def arm(pose, side, wrist, pole, palm, roll=0.0):
-    pose.limb(f"arm_{side}", f"fore_{side}", wrist, pole)
+    pose.limb(f"arm_{side}", f"fore_{side}", wrist, pole, hinge=ELBOW[side])
     pose.point(f"palm_{side}", palm, roll)
     return pose
 
@@ -429,3 +437,152 @@ def poses():
     curl(p, "r", (6, 14, 18), 4, 7)
     out["shy"] = p
     return out
+
+
+CYCLE = 1.6
+DUTY = 0.62
+WALK_KEYS = 24
+
+
+def swing(phase, front, back, lift):
+    phase = phase % 1.0
+    if phase < DUTY:
+        return front + (back - front) * phase / DUTY, 0.0, phase / DUTY, True
+    along = (phase - DUTY) / (1 - DUTY)
+    eased = along * along * (3 - 2 * along)
+    return back + (front - back) * eased, lift * np.sin(np.pi * along), along, False
+
+
+def between(a, b, along):
+    return np.asarray(a, float) * (1 - along) + np.asarray(b, float) * along
+
+
+def stepping_leg(pose, side, phase, hips, reach):
+    y = SIDES[side]
+    x, lift, along, planted = swing(phase, hips + 0.02 + reach, hips + 0.02 - reach, 0.17)
+    rise = smoothstep(0.62, 1.0, along) if planted else 1 - smoothstep(0.0, 0.75, along)
+    tilt = -0.38 - 0.95 * rise
+    leg(pose, side, (x, 0.205 * y, 0.10 + 0.13 * rise + lift), foot=(1, 0.14, tilt))
+
+
+def roof_hand(pose, side, phase, reach):
+    y = SIDES[side]
+    x, lift, along, planted = swing(phase, 0.86 + reach, 0.86 - reach, 0.0)
+    top = 1.49
+    if planted:
+        at = (x, 0.55 * y, top)
+        palm = between((0.85, 0.02 * y, 0.52), (0.25, 0.10 * y, 0.95), along)
+        fingers = 24 - 10 * along
+    else:
+        dip = np.sin(np.pi * along)
+        at = (x, (0.55 + 0.10 * dip) * y, top - 0.24 * dip)
+        palm = between((0.25, 0.10 * y, 0.95), (0.85, 0.02 * y, 0.52), along) + np.array((0.2, 0, -0.55)) * dip
+        fingers = 14 - 22 * dip + 10 * along
+    arm(pose, side, at, (-0.25, 0.85 * y, -0.7), palm)
+    curl(pose, side, (fingers, fingers * 1.6, fingers * 1.45), max(fingers * 0.5, 0), 4 if not planted else 0)
+
+
+def floor_hand(pose, side, phase, reach):
+    y = SIDES[side]
+    x, lift, along, planted = swing(phase, 0.50 + reach, 0.50 - reach, 0.20)
+    palm = between((0.75, 0.0, -0.62), (0.05, 0.0, -1), along) if planted else between((0.0, 0.0, -1), (0.75, 0.0, -0.62), along)
+    height = 0.24 if planted else 0.24 + lift
+    arm(pose, side, (x, 0.47 * y, height), (-0.75, 0.7 * y, 0.35), palm)
+    bent = -18 if planted else 10
+    curl(pose, side, (bent, 8, 10), 4, 6 if planted else 2)
+
+
+def stepping(phase, low=0.0, hunt=0.0):
+    turn = 2 * np.pi * phase
+    bob = 0.022 * np.cos(2 * turn)
+    sway = np.sin(turn)
+    hips = -0.38
+    p = SKELETON.pose((hips, 0.028 * sway, -0.40 - 0.17 * low - 0.05 * hunt + bob))
+    lean = 0.62 + 0.50 * low + 0.25 * hunt
+    twist = 0.10 * np.cos(turn)
+    spine(
+        p,
+        (lean, 0.03 * sway, 1),
+        [
+            (0.98 + 0.6 * low, twist * 0.5, 0.78 - 0.30 * low),
+            (1, twist, 0.32 - 0.26 * low - 0.08 * hunt),
+            (1, twist * 0.7, -0.03 - 0.06 * low + 0.06 * hunt),
+            (1, -twist * 0.4, -0.18 + 0.24 * hunt),
+            (1, -twist * 0.8, -0.28 + 0.34 * hunt),
+        ],
+    )
+    nod = 0.04 * np.cos(2 * turn + 0.8)
+    p.point("head", (0.20 - 0.24 * hunt + nod, 0.16 * np.sin(turn + 0.6), 1)).spin("jaw", (0, 1, 0), 9 + 14 * hunt + 3 * np.sin(turn))
+    reach = 0.5 * CYCLE * DUTY
+    stepping_leg(p, "l", phase, hips, reach)
+    stepping_leg(p, "r", phase + 0.5, hips, reach)
+    arms = 0.46
+    left, right = (floor_hand if low or hunt else roof_hand), (floor_hand if low else roof_hand)
+    left(p, "l", phase + 0.42, arms)
+    right(p, "r", phase - 0.08, arms)
+    return p
+
+
+def waiting(phase):
+    turn = 2 * np.pi * phase
+    breath = np.sin(turn)
+    p = SKELETON.pose((-0.42, 0.010 * np.sin(turn + 1), -0.33 + 0.008 * breath))
+    spine(p, (0.30, 0, 1), [(0.55, 0.02, 1), (0.95, 0.03, 0.75 + 0.03 * breath), (1, 0.02, 0.12 + 0.03 * breath), (1, 0.03, -0.35), (1, 0.05, -0.62)])
+    p.point("head", (0.35, 0.22 + 0.10 * np.sin(turn), 0.95)).spin("jaw", (0, 1, 0), 8 + 3 * breath)
+    leg(p, "l", (-0.30, 0.20, 0.10))
+    leg(p, "r", (-0.62, -0.22, 0.10))
+    arm(p, "l", (0.78, 0.52, 1.80), (-0.2, 0.7, -0.8), (0.75, 0.05, 0.55))
+    curl(p, "l", (22 + 2 * breath, 38, 34), 14)
+    arm(p, "r", (0.36, -0.46, 0.42 + 0.01 * breath), (-0.7, -0.6, 0.1), (0.25, 0.05, -1))
+    curl(p, "r", (12, 20 + 3 * breath, 22), 8)
+    return p
+
+
+def listening(phase):
+    turn = 2 * np.pi * phase
+    slow = np.sin(turn)
+    tap = max(0.0, np.sin(4 * turn)) ** 2 * (0.5 + 0.5 * np.cos(turn))
+    creep = 0.05 * np.sin(turn + 0.9)
+    p = SKELETON.pose((-0.45 + 0.02 * slow, 0.05 * slow, -0.30))
+    spine(p, (0.25, 0.06 + 0.05 * slow, 1), [(0.5, 0.12 + 0.05 * slow, 1), (0.85, 0.20 + 0.07 * slow, 0.75), (1, 0.22 + 0.10 * slow, 0.22), (1, 0.4 + 0.14 * slow, -0.1), (0.95, 0.5 + 0.16 * slow, -0.25)])
+    p.point("head", (0.25, 0.95 + 0.10 * slow, 0.42 + 0.14 * slow)).spin("jaw", (0, 1, 0), 22 - 6 * slow)
+    leg(p, "l", (-0.28, 0.24, 0.10))
+    leg(p, "r", (-0.70, -0.22, 0.10))
+    arm(p, "l", (0.62 + creep, 0.90, 1.52), (-0.4, 0.5, -0.8), (0.65, 0.25, 0.72))
+    curl(p, "l", (-6 + 16 * tap, 6 + 8 * tap, 8), -6, 9)
+    arm(p, "r", (0.58 - creep, -0.62, 1.55), (-0.2, -0.8, -0.7), (0.5, -0.15, 0.8))
+    curl(p, "r", (10, 20, 22), 6, 5)
+    return p
+
+
+def striking(phase):
+    wind = smoothstep(0.0, 0.35, phase) * (1 - smoothstep(0.35, 0.75, phase))
+    out = smoothstep(0.30, 0.85, phase)
+    shake = 0.03 * np.sin(phase * 40) * smoothstep(0.85, 1.0, phase)
+    p = SKELETON.pose((-0.42 - 0.12 * wind, shake * 0.3, -0.27 - 0.10 * wind))
+    spine(p, (0.40 - 0.2 * wind, 0, 1), [(0.75 - 0.2 * wind, 0, 1), (1, 0, 0.72 + 0.1 * wind), (1, 0, 0.30), (1, 0.03, 0.10 - 0.3 * wind), (1, 0.05 + shake, 0.05 - 0.4 * wind)])
+    p.point("head", (-0.12 + 0.4 * wind, 0.24 * out + shake * 4, 1)).spin("jaw", (0, 1, 0), 10 + 32 * out)
+    leg(p, "l", (-0.12, 0.24, 0.10))
+    leg(p, "r", (-0.92, -0.24, 0.20), foot=(0.8, 0.1, -0.8))
+    left = between((0.40, 0.62, 1.62), (0.70, 0.36, 1.56), out) + np.array((-0.16, 0.08, 0.06)) * wind
+    right = between((0.34, -0.60, 1.10), (0.78, -0.33, 1.30), out) + np.array((-0.20, -0.08, 0.10)) * wind
+    arm(p, "l", left, (-0.4, 0.9, -0.6), (0.55, -0.22 * out, 0.80))
+    curl(p, "l", (10 - 12 * wind, 30 - 20 * wind, 32 - 20 * wind), 12, 9)
+    arm(p, "r", right, (-0.4, -0.9, -0.5), (0.60, 0.20 * out, 0.78))
+    curl(p, "r", (12 - 14 * wind, 32 - 22 * wind, 34 - 22 * wind), 12, 9)
+    return p
+
+
+def clips():
+    def loop(make, keys, seconds):
+        return seconds, [make(i / keys) for i in range(keys + 1)]
+
+    return {
+        "stand": loop(waiting, 8, 4.0),
+        "walk": loop(stepping, WALK_KEYS, 1.0),
+        "low": loop(lambda phase: stepping(phase, low=1.0), WALK_KEYS, 1.0),
+        "hunt": loop(lambda phase: stepping(phase, hunt=1.0), WALK_KEYS, 1.0),
+        "listen": loop(listening, 16, 5.0),
+        "attack": loop(striking, 12, 0.5),
+        "shy": (1.0, [poses()["shy"]] * 2),
+    }

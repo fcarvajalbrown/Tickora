@@ -46,12 +46,7 @@ impl Mesh {
 
     pub fn from_glb(name: &str, bytes: &[u8]) -> Result<Mesh, String> {
         let gltf = gltf::Gltf::from_slice(bytes).map_err(|e| format!("not a readable GLB: {e}"))?;
-        if gltf.buffers().len() > 1 {
-            return Err("more than one buffer is not supported".to_string());
-        }
-        if let Some(Source::Uri(uri)) = gltf.buffers().next().map(|buffer| buffer.source()) {
-            return Err(format!("external buffer {uri:?} is not supported"));
-        }
+        single_buffer(&gltf)?;
         let blob = gltf.blob.as_deref();
         let scene = gltf
             .default_scene()
@@ -95,14 +90,24 @@ impl Mesh {
     }
 }
 
-const IDENTITY: [[f32; 4]; 4] = [
+pub(crate) fn single_buffer(gltf: &gltf::Gltf) -> Result<(), String> {
+    if gltf.buffers().len() > 1 {
+        return Err("more than one buffer is not supported".to_string());
+    }
+    if let Some(Source::Uri(uri)) = gltf.buffers().next().map(|buffer| buffer.source()) {
+        return Err(format!("external buffer {uri:?} is not supported"));
+    }
+    Ok(())
+}
+
+pub(crate) const IDENTITY: [[f32; 4]; 4] = [
     [1.0, 0.0, 0.0, 0.0],
     [0.0, 1.0, 0.0, 0.0],
     [0.0, 0.0, 1.0, 0.0],
     [0.0, 0.0, 0.0, 1.0],
 ];
 
-fn multiply(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
+pub(crate) fn multiply(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
     let mut out = [[0.0; 4]; 4];
     for (column, out_column) in out.iter_mut().enumerate() {
         for (row, cell) in out_column.iter_mut().enumerate() {
@@ -112,11 +117,11 @@ fn multiply(a: &[[f32; 4]; 4], b: &[[f32; 4]; 4]) -> [[f32; 4]; 4] {
     out
 }
 
-fn transform_point(m: &[[f32; 4]; 4], p: [f32; 3]) -> [f32; 3] {
+pub(crate) fn transform_point(m: &[[f32; 4]; 4], p: [f32; 3]) -> [f32; 3] {
     [0, 1, 2].map(|row| m[0][row] * p[0] + m[1][row] * p[1] + m[2][row] * p[2] + m[3][row])
 }
 
-fn transform_normal(m: &[[f32; 4]; 4], n: [f32; 3]) -> [f32; 3] {
+pub(crate) fn transform_normal(m: &[[f32; 4]; 4], n: [f32; 3]) -> [f32; 3] {
     let moved = [0, 1, 2].map(|row| m[0][row] * n[0] + m[1][row] * n[1] + m[2][row] * n[2]);
     let length = moved.iter().map(|v| v * v).sum::<f32>().sqrt();
     if length > 0.0 {
@@ -134,7 +139,7 @@ fn gltf_direction_to_unreal(direction: [f32; 3]) -> [f32; 3] {
     [direction[0], direction[2], direction[1]]
 }
 
-fn read_primitive(
+pub(crate) fn read_primitive(
     primitive: &gltf::Primitive,
     blob: Option<&[u8]>,
     transform: &[[f32; 4]; 4],

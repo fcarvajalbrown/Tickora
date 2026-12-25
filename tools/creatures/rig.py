@@ -85,13 +85,21 @@ class Pose:
         rotation, at, start = self.solve()[name]
         return at + rotation @ (self.skeleton.tail(name) - start) if end else at
 
-    def limb(self, upper, lower, target, pole, roll=0.0):
+    def limb(self, upper, lower, target, pole, roll=0.0, hinge=None):
         root = self.at(upper, False)
         joint = bend(root, target, self.skeleton.length(upper), self.skeleton.length(lower), pole)
         self.point(upper, joint - root, roll)
+        if hinge is not None:
+            self.roll[upper] = self.twist(upper, joint - root, np.cross(pole, np.asarray(target, float) - root), hinge)
         elbow = self.at(upper)
         self.point(lower, np.asarray(target, float) - elbow, roll)
         return self
+
+    def twist(self, name, along, wanted, hinge):
+        rotation, _, _ = self.solve()[name]
+        axis = unit(np.asarray(along, float))
+        now, wanted = (unit(v - axis * np.dot(v, axis)) for v in (rotation @ np.asarray(hinge, float), wanted))
+        return np.degrees(np.arctan2(np.dot(np.cross(now, wanted), axis), np.dot(now, wanted)))
 
     def matrices(self):
         out = {}
