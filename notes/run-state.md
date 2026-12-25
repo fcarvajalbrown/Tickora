@@ -14,7 +14,6 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 
 | Workflow | Where | When it ends |
 | --- | --- | --- |
-| `wj993nbb8` (wf_cb9386b9-f2e): mine bots, generator noise, crank, pickaxe, props, throwing, keep-or-remove test | `work/trees/mine-tools` | Audit, look at pictures, merge, goldens on both systems |
 | Physics steps 1 to 18: audited and merged into `overnight/merge` (59d3ea5). Felipe: go on with our port | `work/trees/solver` | Steps 19 to 21, then 22 on; Linux check |
 | Agent: mouse in the 3D view, right-click menus, About, every dead control (Felipe's list) | `work/trees/editor-view` | Audit, merge into `overnight/editor` once steps 10 to 15 end |
 | Agent: terminal panel, step 17 | `work/trees/editor-terminal` | The same |
@@ -23,7 +22,7 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
 | Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
 | Three creatures: done, pictures looked at, not merged, 5 poses each, 16 to 97 thin triangles a pose, frame time not measured | `work/trees/creatures`, `notes/open-questions.md` 1.0 | Felipe picks; then put it into the mine after the mine tools, with sounds and frame time |
-| Open choices for Felipe: 36 questions and 75 details to accept together. `overnight/mine-tools` and `overnight/pitch-mine` are still to be added | `notes/open-questions.md` | Ask when he is back, four at a time, in that order; tick off here |
+| Open choices for Felipe: 49 questions and 75 details to accept together. The two demos and the joined editor are still to be added | `notes/open-questions.md` | Ask when he is back, four at a time, in that order; tick off here |
 | Not started: lantern shutter and Spanish menus | the mine, after `overnight/mine-tools` is merged | |
 | Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
 | Publisher audits of both demos: done. Sales says grow The Relief, craft says grow the mine | `docs/research/publisher-audit-sales.md`, `docs/research/publisher-audit-craft.md` | Two agents repair the demos in `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`; then audit, repackage into `play/` with assets, ask Felipe which one |
@@ -31,7 +30,7 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Objects that do something: design done and read, 17 steps | `docs/design/objects.md`, questions 7.0 to 7.7 in `notes/open-questions.md` | Build steps 1 to 3 when item 1 (own files) of `overnight/base` and the joined editor are merged |
 | Mine demo: played by hand to an ending (454cdce). Level 2 caught twice; levels 3 and 4 took 76 and 83 s and he never came. An agent makes him present on every level, repairs the list and packages | `work/trees/pitch-mine`, `target/pitch-mine` | Audit the package, then `play/`. Its open choices still go into `notes/open-questions.md` |
 | Lighthouse demo: played by hand to an ending in 16:36 (55fb140, `notes/pitch-play-by-hand.md` there). An agent repairs nine findings (hidden warning on night 2, missing tower wall on night 3), teaches looking over the rail, and packages | `work/trees/pitch-lighthouse`, `target/pitch-lighthouse` | Audit the package, then `play/`. Its open choices still go into `notes/open-questions.md` |
-| Mine tools: merged at 9321e48. Crank stays, pickaxe and coal removed, props in until Felipe decides. An agent repairs the long cranking arm, the monster picture that shows no monster, a wall seam, and records the pictures on both systems | `work/trees/mine-tools`, `target/mine-tools` | Merge, then publish. 861a083 was withdrawn from publishing: its Cargo.toml had lost the starter, console_relay and tolerance_table |
+| Mine tools: finished and merged (crank with a normal arm, monster check, wall line, pictures on both systems). Sent to GitHub's tests by background task `bosdphvwb`, which moves `main` if green | `overnight/merge` | If green: pull the main checkout. If red: read the failure first |
 | Mesh fans and needles: merged, but CI is red at 32f4d13: the generator builds other bytes on Linux, and `games.rs:179` fails on `gallery_floor_a`. `main` is still e08131b. The agent is fixing both on `overnight/topology` | `notes/topology-progress.md` | Merge the fix, publish again; then the demos, after the publisher audits |
 | Build folders: one for each worktree. A shared `CARGO_TARGET_DIR` compiles against another worktree's crates. `verify` is for `work/trees/base` now; merge uses `target/merge` | | Repeat checks that ran in a shared folder before trusting them |
 

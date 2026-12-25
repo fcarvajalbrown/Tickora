@@ -126,6 +126,46 @@ You said a tool that does not help goes. The number was an agent's.
 - **Recommended:** a. The rule is set before the result is known, so nobody can bend it.
 - **Source:** `docs/research/bot-playtests.md`, "The decision".
 
+### 1.13 Do the timber props stay?
+
+The player can carry a prop and set it under a cracked roof so that it does not fall. Bots played with and without them on the finished map, 1,500 games each.
+
+- **a. Keep them.** The creature hunts the player 10 to 12% less. Wins hardly change: 2 to 3 more games in 100. They also show objects that are carried and placed.
+- **b. Remove them.** They miss the rule of 3 more wins in 100, and a bot that tries them at random wins 11 in 100 fewer.
+- **Built:** a.
+- **Recommended:** a, until you have played with them. The demo is there to show what the engine does.
+- **Source:** log, "Timber props"; `docs/research/mine-tools-test.md`.
+
+### 1.14 Are the pickaxe and the thrown coal gone for good?
+
+Both were on your list of tools. Both were built, tested by bots and taken out.
+
+- **a. Gone.** The pickaxe helped no bot, and the careful one won 9 in 100 fewer with it. The coal helped only a bot made to throw it.
+- **b. Bring one or both back** with another purpose.
+- **Built:** a. The general engine parts for breaking a wall and throwing stay, with their tests.
+- **Recommended:** a.
+- **Source:** `docs/research/mine-tools-test.md`. Undo: revert `eafda72`, then `3afa3e6`.
+
+### 1.15 Is the softer creature right?
+
+The bot that plays most like a person won 21 in 100 games. The creature now hunts a little slower, sees a lit player from 15 metres instead of 24, and roams less directly towards the player in the dark.
+
+- **a. Keep it softer.** That bot now wins 46 in 100, inside your 4 to 7 of 10.
+- **b. Go back to the harder one.**
+- **Built:** a.
+- **Recommended:** a, then judge it by playing. No person's game has been compared with that bot.
+- **Source:** log, last section on the mine's bots. Undo: three numbers in `crates/tickora-mine/src/monster.rs`.
+
+### 1.16 Should running stay almost always deadly?
+
+A bot that hurries wins about 3 games in 100, because a running step is heard 24 metres away.
+
+- **a. Keep it.** Running is the last resort.
+- **b. Make running quieter,** so that a hurried player has a chance.
+- **Built:** a.
+- **Recommended:** a, until you have played it.
+- **Source:** `docs/playtests.md`.
+
 ## 2. The editor
 
 ### 2.1 Which toolkit draws the editor's windows, buttons and panels?
