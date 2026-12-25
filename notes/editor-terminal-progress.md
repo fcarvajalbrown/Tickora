@@ -32,8 +32,12 @@ Find in the terminal, links that open, a warning before pasting several lines, t
 
 ## Checks on the joined branch
 
-The tests of the whole workspace, clippy with `-D warnings` and fmt pass on Windows.
+- Windows: the workspace gave 1,953 passed, 0 failed, 3 ignored. The editor crate changed after that and was run again alone: 239 passed. Clippy with `-D warnings` and fmt are clean. The Python tool tests gave 253 with 3 skipped; they need `tools/build/gnu-env.sh`, because one runs cargo.
+- Linux, in WSL: the workspace gave 1,949 passed and 2 failed, both in `tests/terminal.rs`. Both are fixed and the editor crate then gave 237 passed, 0 failed. Clippy of the workspace is clean there with its newer version.
+- One of the two was a fault of the editor: a shell that names itself after its tab opened pushed the current tab out of sight.
+- `ctrl_c_stops_a_program` fails when the shell that starts cargo ignores Ctrl+C, as a background job of Git Bash does.
+- Not run: a real window, sound, WARP, debug tests, a GTX 1080, frame times. The terminal on Linux was run only by tests.
 
 ## Next step
 
-Merge this branch into `overnight/editor`. Then compile and run the Linux part.
+Felipe tries the editor with `work/editor-try/TRY.md`, and answers the open rows of "The editor joined with its terminal" in `notes/overnight-decisions.md`. Then merge this branch into `overnight/merge`.

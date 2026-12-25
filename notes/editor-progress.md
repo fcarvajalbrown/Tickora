@@ -1,5 +1,7 @@
 # Editor progress
 
+The editor and its terminal are joined, and both were compiled and tested on Linux afterwards: see `notes/editor-terminal-progress.md`, which has the current next step. Lines below that say "not run on Linux" are from before.
+
 Shared by everyone who builds `docs/design/editor.md`. Current state only; the history is in git.
 
 ## Steps

@@ -1,5 +1,7 @@
 # Editor: mouse, menus and first use
 
+The editor and its terminal are joined, and both were compiled and tested on Linux afterwards: see `notes/editor-terminal-progress.md`, which has the current next step. Lines below that say "not run on Linux" are from before.
+
 Branch `overnight/editor-view`, with steps 10 to 14 of `overnight/editor` merged in. The design is in `docs/design/editor.md` under "Mouse, menus and keys", the choices in `notes/overnight-decisions.md`.
 
 ## Where things are
@@ -35,7 +37,7 @@ Branch `overnight/editor-view`, with steps 10 to 14 of `overnight/editor` merged
 ## Open
 
 - An object is renamed in Details, not in its line of the Outliner.
-- What is hidden is not remembered after closing, and hiding is not a step to undo.
+- What is hidden is kept while the project is open, over a change of level, and forgotten after closing. Hiding is not a step to undo, and the menu says so.
 - The editor started alone cannot play a game: Play is grey and says so.
 
 ## Next step
