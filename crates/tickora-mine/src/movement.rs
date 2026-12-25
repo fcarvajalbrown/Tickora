@@ -48,5 +48,6 @@ fn mover_of(player: &Player) -> Mover {
         right: player.right,
         running: player.sprinting(),
         stride: player.stride,
+        lean: [0, 0],
     }
 }

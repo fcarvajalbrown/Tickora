@@ -80,6 +80,7 @@ impl Default for CharacterTuning {
 pub struct CharacterInput {
     pub forward: i8,
     pub right: i8,
+    pub lean: Option<[Fx; 2]>,
     pub yaw: Fx,
     pub running: bool,
     pub crouching: bool,
@@ -149,6 +150,10 @@ impl CharacterTuning {
 }
 
 impl CharacterInput {
+    fn is_moving(&self) -> bool {
+        self.lean.is_some() || self.forward != 0 || self.right != 0
+    }
+
     fn direction(&self) -> Location {
         let (sin, cos) = sin_cos(self.yaw);
         let share = if self.forward != 0 && self.right != 0 {
@@ -156,8 +161,8 @@ impl CharacterInput {
         } else {
             Fx::ONE
         };
-        let [forward, right] =
-            [self.forward, self.right].map(|way| Fx::from_int(way.signum().into()) * share);
+        let steps = [self.forward, self.right].map(|way| Fx::from_int(way.signum().into()) * share);
+        let [forward, right] = self.lean.unwrap_or(steps);
         Location::new(
             cos * forward - sin * right,
             sin * forward + cos * right,
@@ -338,7 +343,7 @@ impl CharacterMovement {
         let direction = input.direction();
         let speed = tuning.speed(self.size, input.running);
         let wanted = Location::new(direction.x * speed, direction.y * speed, Fx::ZERO);
-        self.speed_up(tuning, wanted, input.forward != 0 || input.right != 0);
+        self.speed_up(tuning, wanted, input.is_moving());
         let held = self.on_ground() || self.still_ticks >= WEDGED_TICKS;
         let jumped = input.jumping
             && held

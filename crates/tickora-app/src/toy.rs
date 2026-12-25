@@ -8,9 +8,10 @@ use tickora_core::sim::Sim;
 use tickora_render::{PerspectiveCamera, Rotator, Scene3};
 use winit::event::MouseScrollDelta;
 
-use crate::game::{Action, ButtonInput, Game, KeyInput, Picture};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, menu_key};
 use crate::input::WheelSteps;
 use crate::options::Options;
+use crate::pad::PadInput;
 use crate::stage::Stage;
 
 thread_local! {
@@ -57,6 +58,7 @@ pub struct Toy {
     pub pauses_itself: bool,
     pub buttons: Vec<ButtonInput>,
     pub wheel: WheelSteps,
+    pub pads: Vec<PadInput>,
 }
 
 impl Game for Toy {
@@ -99,6 +101,7 @@ impl Game for Toy {
             pauses_itself: false,
             buttons: Vec::new(),
             wheel: WheelSteps::new(20.0),
+            pads: Vec::new(),
         }
     }
 
@@ -120,6 +123,19 @@ impl Game for Toy {
             self.click()
         } else {
             Action::Stay
+        }
+    }
+
+    fn pad(&mut self, input: PadInput) -> Action {
+        self.pads.push(input);
+        match menu_key(input.button, self.running()) {
+            Some(code) => self.key(KeyInput {
+                code,
+                pressed: input.pressed,
+                repeat: false,
+                synthetic: false,
+            }),
+            None => Action::Stay,
         }
     }
 

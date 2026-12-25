@@ -15,6 +15,7 @@ use tickora_physics::{
 const EAST: CharacterInput = CharacterInput {
     forward: 1,
     right: 0,
+    lean: None,
     yaw: Fx::ZERO,
     running: false,
     crouching: false,

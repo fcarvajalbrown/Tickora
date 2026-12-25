@@ -29,6 +29,7 @@ impl Player {
         CharacterInput {
             forward: self.forward,
             right: self.right,
+            lean: None,
             yaw: Fx::from_ratio(self.yaw.into(), 100),
             running: self.running,
             crouching: self.crouching,

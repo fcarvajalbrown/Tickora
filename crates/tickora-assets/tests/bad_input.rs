@@ -598,7 +598,10 @@ fn two_models_with_a_material_of_one_name_keep_their_own_pictures() {
     });
     let picture = |model: &str| {
         let mesh = set.mesh(model).unwrap();
-        set.texture(&mesh.primitives[0].material).unwrap().image.clone()
+        set.texture(&mesh.primitives[0].material)
+            .unwrap()
+            .image
+            .clone()
     };
     assert_eq!(set.faults, []);
     assert_ne!(picture("one"), picture("two"));

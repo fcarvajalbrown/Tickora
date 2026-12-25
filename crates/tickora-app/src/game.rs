@@ -7,6 +7,7 @@ use winit::event::{MouseButton, MouseScrollDelta};
 use winit::keyboard::KeyCode;
 
 use crate::options::Options;
+use crate::pad::{PadButton, PadInput};
 use crate::sound::Sound;
 use crate::stage::Stage;
 
@@ -135,6 +136,24 @@ pub trait Game: Sized {
 
     fn wheel(&mut self, _turn: MouseScrollDelta) {}
 
+    fn pad(&mut self, input: PadInput) -> Action {
+        match menu_key(input.button, self.running()) {
+            Some(code) => self.key(KeyInput {
+                code,
+                pressed: input.pressed,
+                repeat: false,
+                synthetic: false,
+            }),
+            None => Action::Stay,
+        }
+    }
+
+    fn unplugged(&mut self) {
+        if !self.stage().never_pauses() {
+            self.stage_mut().pause();
+        }
+    }
+
     fn focus(&mut self, focused: bool) -> bool {
         self.stage_mut().focus(focused)
     }
@@ -161,6 +180,24 @@ pub trait Game: Sized {
 
     fn replay_lines(_start: &Self::Sim, _end: &Self::Sim) -> Vec<String> {
         Vec::new()
+    }
+}
+
+pub fn menu_key(button: PadButton, playing: bool) -> Option<KeyCode> {
+    if button == PadButton::Start {
+        return Some(KeyCode::Escape);
+    }
+    if playing {
+        return None;
+    }
+    match button {
+        PadButton::Up => Some(KeyCode::ArrowUp),
+        PadButton::Down => Some(KeyCode::ArrowDown),
+        PadButton::Left => Some(KeyCode::ArrowLeft),
+        PadButton::Right => Some(KeyCode::ArrowRight),
+        PadButton::South => Some(KeyCode::Enter),
+        PadButton::East => Some(KeyCode::Escape),
+        _ => None,
     }
 }
 

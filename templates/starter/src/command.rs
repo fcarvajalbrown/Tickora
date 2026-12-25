@@ -11,6 +11,7 @@ pub enum Command {
     Lamp,
     Use,
     Restart,
+    Lean { forward: i8, right: i8 },
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -32,6 +33,7 @@ impl Words for Command {
         form("lamp", &[]),
         form("use", &[]),
         form("restart", &[]),
+        form("lean", &[whole("forward", 100), whole("right", 100)]),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -42,6 +44,7 @@ impl Words for Command {
             Command::Lamp => ("lamp", vec![]),
             Command::Use => ("use", vec![]),
             Command::Restart => ("restart", vec![]),
+            Command::Lean { forward, right } => ("lean", vec![forward.into(), right.into()]),
         }
     }
 
@@ -56,6 +59,10 @@ impl Words for Command {
             ("lamp", []) => Command::Lamp,
             ("use", []) => Command::Use,
             ("restart", []) => Command::Restart,
+            ("lean", &[forward, right]) => Command::Lean {
+                forward: forward as i8,
+                right: right as i8,
+            },
             _ => return None,
         })
     }

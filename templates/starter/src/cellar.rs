@@ -18,7 +18,7 @@ use tickora_physics::{
     Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
 use tickora_play::interact::choose;
-use tickora_play::mover::{footfall, is_free};
+use tickora_play::mover::{footfall, is_free, leaning};
 use tickora_play::{
     Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride, light,
 };
@@ -312,7 +312,12 @@ impl Cellar {
         }
         let mover = self.edit::<Mover>(self.player);
         match command {
-            Command::Move { forward, right } => (mover.forward, mover.right) = (forward, right),
+            Command::Move { forward, right } => {
+                (mover.forward, mover.right, mover.lean) = (forward, right, [0, 0]);
+            }
+            Command::Lean { forward, right } => {
+                (mover.forward, mover.right, mover.lean) = (0, 0, [forward, right]);
+            }
             Command::Run(on) => mover.running = on,
             Command::Look { yaw, pitch } => mover.turn(&tuning::WALKER, yaw, pitch),
             Command::Lamp => {
@@ -384,6 +389,7 @@ impl Cellar {
         let input = CharacterInput {
             forward: mover.forward,
             right: mover.right,
+            lean: leaning(mover.lean),
             yaw: Fx::from_ratio(mover.yaw.into(), 100),
             running: mover.running,
             ..CharacterInput::default()

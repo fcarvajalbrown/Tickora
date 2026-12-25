@@ -8,6 +8,7 @@ use tickora_core::noise::Location;
 use crate::grid::{Grid, Tile};
 
 pub const FULL_TURN: i32 = 36_000;
+pub const FULL_LEAN: i64 = 100;
 const HALF_SQRT_2: Fx = Fx::from_raw(3_037_000_500);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,8 @@ pub struct Mover {
     pub right: i8,
     pub running: bool,
     pub stride: Fx,
+    #[serde(default)]
+    pub lean: [i8; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,13 +51,19 @@ impl Mover {
         } else {
             tuning.walk_cm_per_tick
         };
+        let [ahead_x, ahead_y] = heading(self.yaw);
+        if let Some([forward, right]) = leaning(self.lean) {
+            return [
+                (ahead_x * forward - ahead_y * right) * speed,
+                (ahead_y * forward + ahead_x * right) * speed,
+            ];
+        }
         let (forward, right) = (i32::from(self.forward), i32::from(self.right));
         let speed = if forward != 0 && right != 0 {
             speed * HALF_SQRT_2
         } else {
             speed
         };
-        let [ahead_x, ahead_y] = heading(self.yaw);
         let (forward, right) = (Fx::from_int(forward), Fx::from_int(right));
         [
             (ahead_x * forward - ahead_y * right) * speed,
@@ -86,18 +95,39 @@ impl Component for Mover {
         hasher.write_i32(i32::from(self.right));
         hasher.write_bool(self.running);
         self.stride.hash_into(hasher);
+        if self.lean != [0, 0] {
+            hasher.write_bytes(&self.lean.map(|part| part.to_le_bytes()[0]));
+        }
     }
 
     fn fields(&self) -> Fields {
-        vec![
+        let mut fields = vec![
             ("yaw", FieldValue::Int(i64::from(self.yaw))),
             ("pitch", FieldValue::Int(i64::from(self.pitch))),
             ("forward", FieldValue::Int(i64::from(self.forward))),
             ("right", FieldValue::Int(i64::from(self.right))),
             ("running", FieldValue::Bool(self.running)),
             ("stride", FieldValue::Fx(self.stride)),
-        ]
+        ];
+        if self.lean != [0, 0] {
+            fields.push(("lean_forward", FieldValue::Int(self.lean[0].into())));
+            fields.push(("lean_right", FieldValue::Int(self.lean[1].into())));
+        }
+        fields
     }
+}
+
+pub fn leaning(lean: [i8; 2]) -> Option<[Fx; 2]> {
+    if lean == [0, 0] {
+        return None;
+    }
+    let [forward, right] = lean.map(|part| Fx::from_ratio(part.into(), FULL_LEAN));
+    let length = (forward * forward + right * right).sqrt();
+    Some(if length > Fx::ONE {
+        [forward / length, right / length]
+    } else {
+        [forward, right]
+    })
 }
 
 pub fn heading(yaw: i32) -> [Fx; 2] {
@@ -309,6 +339,50 @@ mod tests {
         let above = grid.centre(Tile::new(1, 2));
         let at = slide(&grid, 10, above, [Fx::ZERO, Fx::from_int(180)]);
         assert_eq!(at.y, above.y + Fx::from_int(180));
+    }
+
+    #[test]
+    fn a_stick_walks_at_any_speed_and_never_faster_than_the_keys() {
+        let speed = |mover: Mover| {
+            let [x, y] = mover.velocity(&TUNING).map(Fx::to_f64);
+            x.hypot(y)
+        };
+        let leaned = |lean| {
+            speed(Mover {
+                lean,
+                yaw: 3_000,
+                ..Mover::default()
+            })
+        };
+        let keys = speed(Mover {
+            forward: 1,
+            ..Mover::default()
+        });
+        assert!((leaned([100, 0]) - keys).abs() < 0.001);
+        assert!((leaned([0, -100]) - keys).abs() < 0.001);
+        assert!((leaned([100, 100]) - keys).abs() < 0.001);
+        assert!((leaned([25, 0]) - keys / 4.0).abs() < 0.001);
+        assert!((leaned([30, 40]) - keys / 2.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_mover_that_never_met_a_stick_hashes_as_before() {
+        let hash = |mover: &Mover| {
+            let mut hasher = StateHasher::new();
+            mover.hash_into(&mut hasher);
+            hasher.finish()
+        };
+        let mover = Mover::default();
+        let mut old = StateHasher::new();
+        (0..4).for_each(|_| old.write_i32(0));
+        old.write_bool(false);
+        mover.stride.hash_into(&mut old);
+        assert_eq!(hash(&mover), old.finish());
+        let leaning = Mover {
+            lean: [1, 0],
+            ..mover
+        };
+        assert_ne!(hash(&leaning), hash(&mover));
     }
 
     #[test]

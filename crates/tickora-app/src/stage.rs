@@ -9,6 +9,7 @@ use winit::keyboard::KeyCode;
 
 use crate::game::{Action, KeyInput, Preferences};
 use crate::pacing::Pacer;
+use crate::pad::{Device, Sticks};
 use crate::readout::{FrameTimes, Readout};
 use crate::recorder::Recorder;
 use crate::session::{self, Summary};
@@ -33,6 +34,8 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     recorded_ticks: Option<u64>,
     frame_times: FrameTimes,
     adapter: String,
+    device: Device,
+    sticks: Sticks,
     pub preferences: Preferences,
 }
 
@@ -56,6 +59,8 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             recorded_ticks: None,
             frame_times: FrameTimes::default(),
             adapter: String::new(),
+            device: Device::default(),
+            sticks: Sticks::default(),
             preferences: Preferences::default(),
         }
     }
@@ -190,6 +195,22 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         if width > 0 && height > 0 {
             self.size = (width, height);
         }
+    }
+
+    pub fn device(&self) -> Device {
+        self.device
+    }
+
+    pub fn set_device(&mut self, device: Device) {
+        self.device = device;
+    }
+
+    pub fn sticks(&self) -> Sticks {
+        self.sticks
+    }
+
+    pub fn set_sticks(&mut self, sticks: Sticks) {
+        self.sticks = sticks;
     }
 
     pub fn focused(&self) -> bool {

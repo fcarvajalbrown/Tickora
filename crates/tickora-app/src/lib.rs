@@ -1,6 +1,9 @@
 #![doc = include_str!("../README.md")]
 mod behind;
+pub mod bindings;
 pub mod canvas;
+mod controllers;
+pub mod controls_page;
 pub mod data;
 mod device;
 pub mod font;
@@ -10,6 +13,7 @@ pub mod measure;
 pub mod menu;
 pub mod options;
 pub mod pacing;
+pub mod pad;
 pub mod paint;
 pub mod readout;
 mod recorder;
@@ -28,6 +32,7 @@ mod window;
 
 pub use game::{Action, ButtonInput, Game, KeyInput, Picture, Preferences, advance};
 pub use options::Options;
+pub use pad::{Device, Names, PadButton, PadEvent, PadInput};
 pub use run::{run, run_from};
 pub use running::Running;
 pub use saves::Saves;

@@ -10,6 +10,7 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow};
 use winit::keyboard::PhysicalKey;
 use winit::window::{CursorGrabMode, Fullscreen, Icon, Window, WindowId};
 
+use crate::controllers::Controllers;
 use crate::game::{Action, ButtonInput, Game, KeyInput};
 use crate::measure;
 use crate::options::Options;
@@ -55,6 +56,7 @@ pub struct App<G: Game> {
     last: Instant,
     measure: Measure,
     limiter: Limiter,
+    controllers: Controllers,
     graphics: Option<Graphics>,
     pub error: Option<String>,
 }
@@ -72,6 +74,7 @@ impl<G: Game> App<G> {
             last: Instant::now(),
             measure: Measure::default(),
             limiter: Limiter::default(),
+            controllers: Controllers::open(),
             graphics: None,
             error: None,
         })
@@ -235,6 +238,13 @@ impl<G: Game> App<G> {
 
     fn frame(&mut self, event_loop: &ActiveEventLoop) {
         if !self.acquire(event_loop) {
+            return;
+        }
+        for (id, event) in self.controllers.poll() {
+            let action = self.running.pad(id, event);
+            self.act(event_loop, action);
+        }
+        if event_loop.exiting() {
             return;
         }
         let now = Instant::now();

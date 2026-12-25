@@ -1,8 +1,13 @@
+use std::time::Duration;
+
 use winit::event::MouseScrollDelta;
 use winit::keyboard::KeyCode;
 
+use crate::pad::Stick;
+
 pub const HUNDREDTHS_PER_COUNT: f64 = 5.0;
 const LOOK_LIMIT: f64 = 36_000.0;
+const LONGEST_FRAME: f64 = 0.1;
 
 pub fn bound<K: Copy>(bindings: &[(KeyCode, K)], code: KeyCode) -> Option<K> {
     bindings
@@ -83,6 +88,14 @@ impl MouseLook {
         self.yaw += dx * self.per_count;
         let up = if self.invert_y { dy } else { -dy };
         self.pitch += up * self.per_count;
+    }
+
+    pub fn turned(&mut self, stick: Stick, degrees_a_second: f64, elapsed: Duration) {
+        let faster = f64::from(stick.length());
+        let by = faster * degrees_a_second * 100.0 * elapsed.as_secs_f64().min(LONGEST_FRAME);
+        self.yaw += f64::from(stick.right) * by;
+        let up = f64::from(stick.up) * by;
+        self.pitch += if self.invert_y { -up } else { up };
     }
 
     pub fn pending(&self) -> (i32, i32) {
@@ -185,6 +198,20 @@ mod tests {
         let table = [(KeyCode::KeyW, 1), (KeyCode::KeyE, 2)];
         assert_eq!(bound(&table, KeyCode::KeyE), Some(2));
         assert_eq!(bound(&table, KeyCode::KeyQ), None);
+    }
+
+    #[test]
+    fn a_stick_turns_by_time_and_gently_near_the_middle() {
+        let turned = |right: f32, frames: u32| {
+            let mut look = MouseLook::new(1.0);
+            let stick = Stick { right, up: 0.0 };
+            let frame = Duration::from_secs(1) / frames;
+            (0..frames).for_each(|_| look.turned(stick, 180.0, frame));
+            look.pending().0
+        };
+        assert!((turned(1.0, 60) - 18_000).abs() <= 1);
+        assert!((turned(1.0, 144) - turned(1.0, 60)).abs() <= 1);
+        assert!((turned(-0.5, 60) + 4_500).abs() <= 1);
     }
 
     #[test]

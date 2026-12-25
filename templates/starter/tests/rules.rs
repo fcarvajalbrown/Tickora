@@ -155,6 +155,10 @@ fn every_command_can_be_saved_and_read_back() {
         Command::Lamp,
         Command::Use,
         Command::Restart,
+        Command::Lean {
+            forward: -100,
+            right: 35,
+        },
     ] {
         let mut bytes = Vec::new();
         command.encode(&mut bytes);

@@ -6,8 +6,11 @@ use crate::device::Audio;
 use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, advance};
 use crate::input::Held;
 use crate::options::Options;
+use crate::pad::{Device, PadEvent, Pads, Sticks};
 use crate::sound::Mute;
 use crate::starts;
+
+const MOUSE_IN_USE: f64 = 2.0;
 
 pub struct Running<G: Game> {
     game: G,
@@ -17,6 +20,7 @@ pub struct Running<G: Game> {
     measuring: bool,
     mouse_held: bool,
     buttons: Held<MouseButton>,
+    pads: Pads,
 }
 
 impl<G: Game> Running<G> {
@@ -32,6 +36,7 @@ impl<G: Game> Running<G> {
             measuring: options.measure.is_some(),
             mouse_held: false,
             buttons: Held::default(),
+            pads: Pads::default(),
             game,
         })
     }
@@ -51,7 +56,39 @@ impl<G: Game> Running<G> {
         &mut self.game
     }
 
+    pub fn pad(&mut self, id: usize, event: PadEvent) -> Action {
+        let was_in_a_menu = !self.game.running();
+        let focused = self.game.stage().focused() || self.game.stage().never_pauses();
+        let heard = self.pads.hear(id, event);
+        if let (Some(names), true) = (heard.used, focused) {
+            self.game.stage_mut().set_device(Device::Pad(names));
+        }
+        let mut action = Action::Stay;
+        let in_menus = heard.in_menus.into_iter().filter(|_| was_in_a_menu);
+        for input in heard.inputs.into_iter().chain(in_menus) {
+            if focused || !input.pressed {
+                let next = self.game.pad(input);
+                action = if next == Action::Stay { action } else { next };
+            }
+        }
+        self.game.stage_mut().set_sticks(if focused {
+            self.pads.sticks()
+        } else {
+            Sticks::default()
+        });
+        if heard.lost {
+            self.game.stage_mut().set_device(Device::Keys);
+            if self.game.running() {
+                self.game.unplugged();
+            }
+        }
+        self.settle(action)
+    }
+
     pub fn key(&mut self, input: KeyInput) -> Action {
+        if input.pressed && input.is_fresh() {
+            self.game.stage_mut().set_device(Device::Keys);
+        }
         let action = self.game.key(input);
         self.settle(action)
     }
@@ -66,6 +103,7 @@ impl<G: Game> Running<G> {
             return Action::Stay;
         }
         self.buttons.set(input.button, input.pressed);
+        self.game.stage_mut().set_device(Device::Keys);
         let action = self.game.button(input);
         self.settle(action)
     }
@@ -82,6 +120,9 @@ impl<G: Game> Running<G> {
 
     pub fn mouse(&mut self, dx: f64, dy: f64) {
         if self.game.stage().grabbed() && self.game.stage().focused() {
+            if dx.abs() + dy.abs() >= MOUSE_IN_USE {
+                self.game.stage_mut().set_device(Device::Keys);
+            }
             self.game.mouse(dx, dy);
         }
     }
@@ -107,6 +148,10 @@ impl<G: Game> Running<G> {
                 pressed: false,
             });
         }
+        for input in self.pads.let_go() {
+            self.game.pad(input);
+        }
+        self.game.stage_mut().set_sticks(Sticks::default());
     }
 
     pub fn hold_mouse(&mut self, held: bool) {
@@ -172,6 +217,7 @@ mod tests {
     use winit::keyboard::KeyCode;
 
     use super::*;
+    use crate::pad::{Axis, Names, PadButton, PadInput};
     use crate::session;
     use crate::toy::Toy;
 
@@ -250,6 +296,67 @@ mod tests {
         assert_eq!(running.focus(true), Action::Stay);
         assert_eq!(running.click(), Action::Stay);
         assert_eq!(press(&mut running, KeyCode::KeyQ), Action::Quit);
+    }
+
+    #[test]
+    fn a_controller_unplugged_while_a_button_is_held_lets_go_and_pauses_the_game() {
+        let mut running = playing();
+        running.pad(3, PadEvent::PluggedIn(Names::PlayStation));
+        assert_eq!(running.game().stage().device(), Device::Keys);
+        running.pad(3, PadEvent::Button(PadButton::West, true));
+        running.pad(3, PadEvent::Axis(Axis::MoveUp, 0.7));
+        let stage = running.game().stage();
+        assert_eq!(stage.device(), Device::Pad(Names::PlayStation));
+        assert_eq!(stage.sticks().walk.up, 0.7);
+        assert_eq!(running.pad(3, PadEvent::Unplugged), Action::ReleaseMouse);
+        let turned = |pressed| PadInput {
+            button: PadButton::West,
+            pressed,
+        };
+        assert_eq!(running.game().pads, [turned(true), turned(false)]);
+        let stage = running.game().stage();
+        assert!(stage.paused() && stage.sticks() == Sticks::default());
+        assert_eq!(stage.device(), Device::Keys);
+        let ticks = stage.ticks();
+        running.frame(FRAME);
+        assert_eq!(running.game().stage().ticks(), ticks);
+    }
+
+    #[test]
+    fn a_controller_that_is_not_in_use_can_be_unplugged_without_a_pause() {
+        let mut running = playing();
+        running.pad(0, PadEvent::PluggedIn(Names::Xbox));
+        assert_eq!(running.pad(0, PadEvent::Unplugged), Action::Stay);
+        assert!(!running.game().stage().paused());
+    }
+
+    #[test]
+    fn a_controller_opens_the_menu_and_a_lost_focus_lets_its_buttons_go() {
+        let mut running = playing();
+        let press = |button, pressed| PadEvent::Button(button, pressed);
+        assert_eq!(
+            running.pad(0, press(PadButton::Start, true)),
+            Action::ReleaseMouse
+        );
+        running.pad(0, press(PadButton::Start, false));
+        assert_eq!(
+            running.pad(0, press(PadButton::East, true)),
+            Action::TakeMouse
+        );
+        running.pad(0, press(PadButton::East, false));
+        running.hold_mouse(true);
+        running.pad(0, press(PadButton::South, true));
+        running.pad(0, PadEvent::Axis(Axis::LookRight, 1.0));
+        running.focus(false);
+        let last = running.game().pads.last().copied();
+        assert_eq!(
+            last.map(|input| (input.button, input.pressed)),
+            Some((PadButton::South, false))
+        );
+        assert_eq!(running.game().stage().sticks(), Sticks::default());
+        let heard = running.game().pads.len();
+        running.pad(0, press(PadButton::West, true));
+        assert_eq!(running.game().pads.len(), heard);
     }
 
     #[test]
