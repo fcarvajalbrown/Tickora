@@ -106,9 +106,27 @@ Her rules, speeds and the bot's results are in `docs/design/creatures.md` under 
 - Pictures: `mine_shot --mare [NAME...]`. Cost: `creature_cost dream`. Scenario: `mine_bot scenarios dream`, seed 3, in which she falls with a gangway.
 - What the pictures show: at 2, 5 and 10 m, in front, from the side and at a quarter, she reads as a pale starved horse first and wrong second. Across the chasm she can be made out at 25 m. At 48 m the haze leaves only a pale mark, and she is found by ear.
 
+## The endings, step 9
+
+Built as `docs/design/creatures.md` says. `mine_shot --dream ending` draws both last pictures, and `both_endings_are_reached_from_the_first_step_in_the_mine_to_the_last_picture` in `tickora-mine-mcp/tests/dream.rs` plays from the first step to each. The menus, prompts and endings exist in English and Spanish, chosen on the Display page; the `screens` example of `coal-mine` draws every screen with `en` or `es`. Nobody has played either ending by hand.
+
+## The lantern's shutter
+
+`lantern.rs` says what each light reaches, and every creature asks it. The state is part of `Lamp`, so it is hashed and saved. The agent sends `{"type": "shutter"}`. `mine_shot NAME ROW COLUMN YAW PITCH glow` draws the open lamp and `lamp` the beam. `mine_bot scenarios light` writes the same place with the glow, the beam and the dark.
+
+Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks the Stooper is far and closes it when it is near; `no-shutter` keeps the beam:
+
+| Bot | Seeds | With the shutter | Never touching it |
+| --- | --- | --- | --- |
+| `human` | 0 to 999 | 38.8% | 45.1% |
+| `human` | 1000 to 1999 | 41.5% | 45.4% |
+
+- All 2,000 seeds: 40.2% (38.0 to 42.3) with it, 45.2% (43.1 to 47.4) without. Before the shutter: 45.0% and 43.2%. Nothing was retuned.
+- For this bot the glow costs more than it finds: it cannot feel lost or look round a room, which is what the glow is for. Only a person can say whether it earns its place.
+
 ## Next step
 
-**Step 9, both endings and the words in two languages.** `Dream::beast_fell` tells the endings apart. Still to make: the last picture for each (his lantern lit on its hook at dawn; silence if she fell, a halter and wet hoof marks if she did not), the words of each in `dream/words.rs`, and a language setting, since the game shows English only. Then a person has to play it from start to finish and listen to her.
+**A person plays the mine from start to finish, with the shutter and a controller, in both languages,** and listens to the Mare, the shutter and the endings.
 
 ## How to see the Mare
 

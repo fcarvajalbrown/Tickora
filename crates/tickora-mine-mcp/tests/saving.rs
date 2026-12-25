@@ -8,11 +8,12 @@ use tickora_mcp::scenario::{self, Scenario};
 use tickora_mine::dream::mare::Stage;
 use tickora_mine::{Command, DREAM_AFTER_TICKS, Mine, Outcome, Start};
 
-const SCENARIOS: [&str; 9] = [
+const SCENARIOS: [&str; 10] = [
     "mine-crank",
     "mine-dream",
     "mine-hide",
     "mine-light",
+    "mine-light-beam",
     "mine-lose",
     "mine-prop",
     "mine-prop-drop",

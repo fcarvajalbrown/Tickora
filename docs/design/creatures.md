@@ -82,7 +82,7 @@ A game gives numbers and gets a hunter. ADR 0012 wants the tree as text and as a
 ### What it senses
 
 - **Sound.** Every noise the player makes, as today: steps, the lantern's hiss, winding, cans, the bell, the crank, props, falls. With the lamps on, only loud ones draw it.
-- **Light on its skin.** It has no eyes. A lit lantern, or a ceiling lamp over the player, is felt up to 15 m ahead of it. In the dark it finds the player at 2.4 m. **Open 1.**
+- **Light on its skin.** It has no eyes. A lantern with its shutter open, or a ceiling lamp over the player, is felt up to 15 m ahead of it. With the shutter closed only a beam that falls on it is felt. In the dark it finds the player at 2.4 m. **Open 1.**
 - **Noticing takes time.** A glimpse is not a hunt. Close by it is nearly at once, far away about half a second.
 - **It does not know the rest.** Not the player's place, not his goal.
 
@@ -135,7 +135,7 @@ The knocking is heard only while it looks for a player it has lost.
 
 | Thing | Use against it |
 | --- | --- |
-| Lantern | Off hides him beyond 2.4 m. On shows the way and draws it |
+| Lantern | Off hides him beyond 2.4 m. Open, it glows 8 m all round and shows him to the Stooper from any side. Closed, its beam lights 15 m ahead and is felt only by what it falls on |
 | Generator | Its light keeps the Stooper in the dark galleries. Starting it is loud. Its hum hides nothing, but gathers the Stooper near it |
 | Props | A prop knocked out drops the roof between them. The noise also calls it |
 | Falling roofs | Close its way. The mine stays joined whatever falls, so nothing locks it in or him out |
@@ -159,7 +159,7 @@ The knocking is heard only while it looks for a player it has lost.
 - **Limits.** It comes at most three times a game, with 90 seconds of rest between. It lets go only with 14 tiles (42 m) of walking or more between it and the Stooper, and never during a hunt. A hunt that begins while it drops turns it away. **Open 2.**
 - **What it senses.** A player within 1.5 m of it, and a lantern held on it.
 - **What it does.** Lets go of the roof and is in his face in a quarter of a second, opens and screams there for about half a second, then flaps away along the gallery until he cannot see it. The scream is heard 33 m away in a straight line, so the Stooper comes to look when it is that near. The lantern goes out and must be lit again. **Open 3.**
-- **What the player can do.** Stop and hold the lantern on it for 1.5 seconds within 6 m: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
+- **What the player can do.** Stop within 6 m with the light on it for 1.5 seconds, the beam held on it or the open glow round it: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
 - **By ear.** A wet drip that does not echo, then a small tapping of claws. **By sight.** A dark bundle with a wet shine under a beam.
 - **Falls.** If the roof under its place falls, it crawls off. It does not scream, because the fall is louder. The first design had it scream.
 - **Size.** 75 cm from claw to claw when open, a large bat's size. Felipe said "SMALL ENEMY LIKE A BAT", so the first design's half a gallery was dropped. The exact size is **Open 4.**
