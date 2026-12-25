@@ -9,7 +9,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Three creatures in the mine, made for it (`docs/design/creatures.md`). The Stooper hunts, comes to noise and learns what you get away with. The Hide, small and hung from the roof, startles you, puts your lantern out and calls the Stooper; it cannot kill. The Blind Mare hunts by ear in the dream.
 - The dream after the lift: a last part drawn anew for each seed, with two ways past the Mare.
 - Models with a skeleton, weights and clips are drawn and move, in the mine and in any game.
-- Saving at any tick and loading again (`docs/design/saving.md`): `Runner::save` and `Runner::load` with the same hashes after it, Save, Load and autosave in the starter, and `tickora_save_game` and `tickora_load_game` for agents. The mine demo has none.
+- Saving at any tick and loading again (`docs/design/saving.md`): `Runner::save` and `Runner::load` with the same hashes after it, saving by hand, at places and by itself at checkpoints in the starter, and `tickora_save_game` and `tickora_load_game` for agents. The mine demo has none.
 - Play in the editor's 3D view hears every mouse button, the wheel and controllers, as the game's own window does. Saves and changed keys of a Play in the editor stay in the folder of that Play.
 - `Hunter` walks any `Place`, so the points found by physics as well as tiles, and it can be saved with its `Director`.
 - Controllers, read with `gilrs` (`docs/design/app-crate.md`): menus of every game work with one, and one that is unplugged lets go of its buttons and pauses the game. On Linux they need `--features controllers`; packages have it.
