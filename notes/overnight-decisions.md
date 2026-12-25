@@ -591,3 +591,30 @@ Technical:
 | Saving the solver | derive it on our types / port the snapshot of `box3d-rust`, about 2,000 lines | derived | `world/saved.rs` in `crates/tickora-solver` |
 | Height fields | refused with the reason / saved | refused, no game uses one | the same file |
 | Ending and check | `.tksave` with an 8-byte check that finds damage and not cheating / a signature | the first | `save/mod.rs` |
+
+## Controllers and changing keys, for Felipe to answer first
+
+NOT BUILT. Nothing below was chosen for him: he objected to guesses, so these wait for his answer. Already settled by him: any controller, and changing any key, in 1.0.0.
+
+| Question | Options, the recommended one first |
+| --- | --- |
+| Library that reads controllers | `gilrs`, Windows and Linux, vibration, MIT or Apache-2.0; on Windows it hears a controller only while the window has the focus, and Linux builds need `libudev` / our own code, which needs unsafe calls / none |
+| What can be changed | keys, mouse buttons and controller buttons / keys and mouse only, with fixed controller layouts; guides describe two such layouts in The Bunker |
+| Where the player changes them | a page in the engine that every game gets / each game makes its own page / a file only |
+| One key given to two actions | the older action loses it and the page says so / refused / allowed |
+| Buttons of the starter on a controller | left stick walk, right stick look, left stick pressed run, A use, X lamp, Start menu / another layout |
+| Walking with the stick | any speed from slow to full, which adds a new recorded command / eight directions at full speed, as with keys |
+| Dead zone | a setting, with a default to be tried by hand / fixed |
+| Names on the prompts | follow the last device touched, with Xbox or PlayStation names by controller / Xbox names always / a setting |
+| Controller unplugged while playing | the game pauses / it goes on with the keyboard |
+| Vibration | later / now |
+| First use of the new mouse input | none until physics doors: hold left to drag, right to throw / the starter gets something now |
+
+Built without asking, because the audit's fix in his approved order needs it: `Game::button` and `Game::wheel`. Four small choices inside it can still be changed, all in `crates/tickora-app/src`:
+
+| Question | Taken | Others | To undo |
+| --- | --- | --- | --- |
+| Buttons held when the focus is lost | let go by the engine | left to each game | `let_buttons_go` in `running.rs` |
+| The wheel without the focus | not heard | heard | `wheel` in `running.rs` |
+| Who records | the game's own commands, so the format of recordings is unchanged | the engine records raw buttons beside them | `button` in `game.rs` |
+| `click` | kept, for games that only need the left button | removed | the default of `button` in `game.rs` |

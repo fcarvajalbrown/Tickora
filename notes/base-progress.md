@@ -119,3 +119,24 @@ Open:
 Checked on Windows: the audit's charge repeated, in the starter through its tool server: saved at tick 300, loaded in a new process, 600 ticks on, the same state and replay hash; a damaged copy refused by name and the running game untouched. In fresh processes, 600 ticks after a load at a random tick: 40 seeds in the core, 40 in the mine, 24 in the starter, with and without physics. No golden and no pinned hash changed. The whole workspace in release: 1,918 passed, one failed, one ignored. The failure was a count of the objects in the sample level, which has two more now; after the fix all editor tests pass, and the other packages were not run again. The starter's 44 tests, clippy and fmt pass.
 
 Next step: the coal mine's menu. Put `Saves` and `Stage::load` behind Load in `crates/coal-mine`, as `templates/starter/src/game.rs` does, once Felipe has answered how the mine should save.
+
+## Item 6: mouse buttons and the wheel; controllers wait for Felipe
+
+What it does: `docs/design/app-crate.md`, "The mouse". Questions for Felipe: `notes/overnight-decisions.md`, "Controllers and changing keys, for Felipe to answer first".
+
+```
+bash tools/build/gnu-env.sh cargo test --release -j 3 -p tickora-app
+```
+
+Done: every mouse button down and up, and the wheel, reach a game through `Game::button` and `Game::wheel`. A test game holds, drags and lets go of a door, and its recording replays to the same hashes. With the old window code and without the release on lost focus, one test each fails.
+
+Open:
+
+- Controllers, changing keys and prompts by device: not started, on purpose. Felipe objected to guesses, and these are choices he was never asked about.
+- No shipped game uses `button` or `wheel` yet, so no recording of the starter or the mine holds them.
+- The editor's Play sends only `click` (`crates/tickora-editor/src/game.rs` on `overnight/editor` and `overnight/editor-view`). To hear every button there it must call `Running::button` in place of `click`, and `Running::wheel`.
+- Linux: not run. No real mouse was tried, since no window was opened.
+
+Checked on Windows: the whole workspace in release, 1,923 passed, none failed, one ignored; the starter's 45 tests in a copy; clippy and fmt clean. No hash and no golden changed.
+
+Next step: put the questions to Felipe, library first. Then named actions and their keys in `crates/tickora-app/src/input.rs`, since a controller needs them.
