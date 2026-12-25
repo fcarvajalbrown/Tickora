@@ -541,6 +541,8 @@ More answers: the stick walks at any speed; the page to change controls is part 
 
 Found afterwards in Amnesia's source (`docs/research/amnesia-controls.md`): The Dark Descent lets the player change controller buttons too. The question on fixed layouts named only The Bunker, so it is asked again.
 
+**Answered by Felipe, replacing the fixed layouts:** both. The player starts from ready-made layouts and can change any button afterwards.
+
 ## 7a. Objects that do something
 
 From `docs/design/objects.md`. Nothing is built.
