@@ -616,3 +616,15 @@ What they are, their sources and how to build them: `notes/creatures.md`.
 - **Open: how the three are switched on.** Chosen: a build feature, `creature-ideas`, plus the environment variable `TICKORA_CREATURE` set to `stooper`, `hide` or `mare`. Without the feature the files are not in the game at all. Other options: always built in with a menu entry, which makes the download larger, or a separate branch, which goes stale. Undo: delete `crates/tickora-mine/src/creature/ideas.rs`, `assets/gen/creatures`, `tools/creatures` and the two `[features]` lines.
 - **Open: how they move before the engine has skeletons.** Chosen: five still poses each, with the walking pose swapped for its mirror image every 75 cm, so they jerk. Other options: more poses for each step, or wait for skeletons. Undo: `STEP_CM` in `ideas.rs`.
 - **Open: the pose for avoiding light is only in the pictures.** The rules make the creature keep away from the ceiling lamps but give the drawing no sign of it. Options: leave it, or add that sign when a creature is picked, which changes no rule.
+
+## Three creatures, one purpose each
+
+Felipe chose all three. The design is `docs/design/creatures.md`; its open choices, with what an agent took meanwhile:
+
+- **Open: how the Stooper finds light without eyes.** Options: it feels light on its skin; it only hears, so the lantern's light is harmless; it gets eyes. Taken: it feels light. Undo: `SIGHT_LIT_CM` in `monster.rs`.
+- **Open: how often the Hide comes.** Options: at most three times a game, once, no limit. Taken: three. Not built.
+- **Open: what the Hide costs.** Options: noise and the lantern out, noise only, the fright alone. Taken: noise and the lantern out. Not built.
+- **Open: the Hide's size.** Options: half the gallery's width, a bat's size, as wide as the gallery. Taken: half. Not built.
+- **Open: is the Mare met before the dream.** Options: only heard, seen once far off, hunts in the mine too. Taken: only heard. Not built.
+- **Open: the last picture.** Options: his lantern lit on its hook at dawn, the cage opening back into the mine, waking in the lamp room. Taken: the lantern. Not built.
+- **Open: where a death in the dream starts again.** Options: the stable, the mine. Taken: the stable. Not built.

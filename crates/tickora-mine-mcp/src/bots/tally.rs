@@ -9,12 +9,16 @@ use tickora_mine::{
 };
 
 use tickora_mine::grid::LIFT;
+use tickora_mine::movement::distance;
 
 use super::{Tool, ground};
 
 const CHECK_EVERY_TICKS: u64 = 60;
 const MOMENT_TICKS: u64 = 600;
 const CLOSER_CM: f64 = 300.0;
+const FELT_CM: i32 = 900;
+const SEEN_CM: i32 = 2_400;
+const APART_TICKS: u64 = 600;
 
 pub(super) struct Moment {
     all: &'static str,
@@ -54,6 +58,7 @@ pub(super) struct Tally {
     propped: Option<usize>,
     last_progress: u64,
     watches: Vec<Watch>,
+    felt_at: Option<u64>,
 }
 
 impl Tally {
@@ -105,6 +110,7 @@ impl Tally {
     pub fn note(&mut self, tick: u64, mine: &Mine, forbidden: &BTreeSet<Tool>) {
         self.follow_the_noise(mine);
         self.follow_the_player(tick, mine);
+        self.follow_the_dread(tick, mine);
         if tick.is_multiple_of(CHECK_EVERY_TICKS) {
             let may_fetch = !forbidden.contains(&Tool::Cans);
             let dry = out_of_fuel(mine, may_fetch);
@@ -152,6 +158,27 @@ impl Tally {
             }
             self.before = mode;
         }
+    }
+
+    fn follow_the_dread(&mut self, tick: u64, mine: &Mine) {
+        let quiet = tick - self.felt_at.unwrap_or(0);
+        self.most("longest quiet stretch in ticks", quiet as i64);
+        if !is_felt(mine) {
+            return;
+        }
+        if self.felt_at.is_none() || quiet >= APART_TICKS {
+            self.add("encounters", 1);
+        }
+        if self.felt_at.is_none() {
+            self.add("first encounter at tick", tick as i64);
+        }
+        self.felt_at = Some(tick);
+        self.add("ticks with it near or hunting", 1);
+    }
+
+    fn most(&mut self, name: &'static str, value: i64) {
+        let most = self.counts.entry(name).or_default();
+        *most = value.max(*most);
     }
 
     fn follow_the_player(&mut self, tick: u64, mine: &Mine) {
@@ -212,12 +239,17 @@ impl Tally {
             self.last_progress = tick;
         }
         let idle = (tick - self.last_progress) as i64;
-        let longest = self
-            .counts
-            .entry("longest ticks without progress")
-            .or_default();
-        *longest = idle.max(*longest);
+        self.most("longest ticks without progress", idle);
     }
+}
+
+fn is_felt(mine: &Mine) -> bool {
+    let monster: &Monster = mine.get(mine.monster());
+    let (player, hunter) = (mine.location(mine.player()), mine.location(mine.monster()));
+    let apart = distance(player, hunter);
+    monster.mode == Mode::Hunt
+        || apart <= Fx::from_int(FELT_CM)
+        || apart <= Fx::from_int(SEEN_CM) && ground(mine).line_clear(&player, &hunter)
 }
 
 const NAMED_NOISES: [(Fx, &str); 12] = [
