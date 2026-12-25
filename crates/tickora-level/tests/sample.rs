@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Hit, Lens, LevelView, Source};
+use tickora_level::{Hit, Lens, LevelView, NOTHING_ADDED, Source};
 use tickora_project::{Kinds, Level, ObjectId, Value};
 use tickora_render::{
     AdapterChoice, Display, Image, PerspectiveCamera, Renderer, Rotator, Scene3, ViewMode,
@@ -51,6 +51,7 @@ fn view(level: &Level, hidden: &[&ObjectId]) -> LevelView {
         kinds: &KINDS,
         assets: &ASSETS,
         hidden: &hidden.iter().map(|id| (*id).clone()).collect(),
+        added: &NOTHING_ADDED,
     };
     LevelView::new(source, lens())
 }

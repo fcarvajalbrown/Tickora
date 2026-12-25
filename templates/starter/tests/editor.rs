@@ -1,23 +1,35 @@
-use std::path::PathBuf;
-use std::time::Duration;
+use std::path::{Path, PathBuf};
+use std::process::Command as Program;
+use std::time::{Duration, Instant};
 
+use starter_game::added;
+use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
 use starter_game::level::home;
+use starter_game::look::flat;
 use tickora_app::session::{self, Summary};
-use tickora_app::{Game, KeyCode, KeyInput, Options, Running};
+use tickora_app::{Game, KeyCode, KeyInput, Options, Place, Running};
+use tickora_core::input::InputLog;
 use tickora_core::path::AssetPath;
-use tickora_editor::egui::{Event, Key, Modifiers, PointerButton, Pos2, vec2};
+use tickora_core::sim::Runner;
+use tickora_editor::apart::{AS_THE_GAME, OUTPUT};
+use tickora_editor::egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, vec2};
+use tickora_editor::fields::Target;
 use tickora_editor::game::LinkedGame;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
 use tickora_project::{Author, Edit, Kinds, Level};
-use tickora_render::{AdapterChoice, GraphicsDevice};
+use tickora_render::camera::DEFAULT_FOV;
+use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
 
 const SIZE: (u32, u32) = (960, 540);
 const SEED: u64 = 5;
+const PROGRAM: &str = env!("CARGO_BIN_EXE_starter-game-editor");
+const TICKS: u64 = 120;
+const PATIENCE: Duration = Duration::from_secs(60);
 const FRAME: Duration = Duration::from_millis(25);
 
 fn key(key: Key, pressed: bool, modifiers: Modifiers) -> Event {
@@ -44,9 +56,13 @@ fn editor(level: &str) -> Screenless {
     let mut project = OpenProject::open(&home()).unwrap();
     let file = format!("levels/{level}.level.json");
     project.show_level(&AssetPath::new(&file).unwrap()).unwrap();
+    let game = LinkedGame::new::<Window>(&home())
+        .with_program(Path::new(PROGRAM))
+        .adding(added::to_the_level);
     let mut editor = Screenless::new(&graphics, LayoutFile::none(), Some(project), SIZE)
         .unwrap()
-        .with_game(Some(LinkedGame::new::<Window>(&home())));
+        .with_game(Some(game))
+        .with_play_apart(TICKS);
     editor.set_frame_seconds(FRAME.as_secs_f64());
     editor
 }
@@ -94,14 +110,41 @@ fn walk(editor: &mut Screenless) -> (PathBuf, Summary) {
     (folder, summary)
 }
 
-fn walk_alone(project: PathBuf, level: &str) -> Summary {
+fn begin(project: PathBuf, level: &str) -> Running<Window> {
     let options = Options {
         seed: Some(SEED),
         start: Some(level.to_string()),
         project: Some(project),
         ..Options::default()
     };
-    let mut game = Running::<Window>::start(SEED, &options).unwrap();
+    Running::start(SEED, &options).unwrap()
+}
+
+fn wait_alone(project: PathBuf, level: &str) -> Summary {
+    let mut game = begin(project, level);
+    for _ in 0..TICKS {
+        game.game_mut().tick();
+    }
+    game.game().stage().summary()
+}
+
+fn play_apart(editor: &mut Screenless) -> (PathBuf, Summary) {
+    editor.app_mut().play_apart_from(SEED).unwrap();
+    let folder = editor.app().apart().unwrap().folder().to_path_buf();
+    let last = Instant::now() + PATIENCE;
+    while editor.app().apart().is_some() {
+        assert!(Instant::now() < last, "the game does not end");
+        std::thread::sleep(Duration::from_millis(10));
+        editor.frame(Vec::new());
+    }
+    let output = std::fs::read_to_string(folder.join(OUTPUT)).unwrap();
+    let (_, summary) = session::load::<Command>(&folder.join(SESSION)).expect(&output);
+    assert!(output.contains(&summary.to_text()), "{output}");
+    (folder, summary)
+}
+
+fn walk_alone(project: PathBuf, level: &str) -> Summary {
+    let mut game = begin(project, level);
     let press = |game: &mut Running<Window>, code| {
         game.key(KeyInput {
             code,
@@ -130,6 +173,166 @@ fn walk_alone(project: PathBuf, level: &str) -> Summary {
     game.game().stage().summary()
 }
 
+fn text(editor: &Screenless, wanted: &str) -> Option<Rect> {
+    let texts = editor.texts().into_iter();
+    let found = texts.rev().find(|text| text.text.contains(wanted));
+    found.map(|text| text.place)
+}
+
+fn lit_part(editor: &Screenless) -> f64 {
+    let place = editor.app().view().place().unwrap();
+    let image = editor.picture().unwrap();
+    let inside = |from: f32, to: f32| from as u32 + 8..to as u32 - 8;
+    let (mut lit, mut all) = (0, 0);
+    for y in inside(place.min.y, place.max.y) {
+        for x in inside(place.min.x, place.max.x) {
+            let [red, green, blue, _] = image.pixel(x, y);
+            lit += u32::from(red.max(green).max(blue) > 60);
+            all += 1;
+        }
+    }
+    f64::from(lit) / f64::from(all)
+}
+
+#[test]
+fn the_cellar_opens_with_its_rooms_and_can_be_seen() {
+    let mut editor = editor("cellar");
+    for _ in 0..4 {
+        editor.frame(Vec::new());
+    }
+    assert_eq!(editor.app().view().warnings(), []);
+    assert!(editor.app().tools().unlit);
+    assert!(text(&editor, "This level is dark").is_some());
+    let part = lit_part(&editor);
+    let sight = editor.app().view().sight().unwrap();
+    let floor = sight.point([1300.0, 1300.0, 0.0]).unwrap();
+    editor.frame(vec![Event::PointerMoved(floor)]);
+    editor.frame(vec![button(floor, true)]);
+    editor.frame(vec![button(floor, false)]);
+    let selected = editor.app().selected().cloned();
+    let Some(Target::Object(id)) = selected else {
+        panic!("{selected:?}");
+    };
+    assert_eq!(id.as_str(), "tiles-abqy");
+    editor.app_mut().select(None);
+    editor.app_mut().tools_mut().unlit = false;
+    editor.frame(Vec::new());
+    let with_lights = lit_part(&editor);
+    assert!(
+        part > 0.03 && part > 3.0 * with_lights,
+        "{part} {with_lights}"
+    );
+    assert!(!editor.app().tools().unlit);
+    let show = |editor: &mut Screenless, level: &str| {
+        let file = AssetPath::new(&format!("levels/{level}.level.json")).unwrap();
+        editor.app_mut().show_level(&file);
+        editor.frame(Vec::new());
+        editor.app().tools().unlit
+    };
+    assert!(!show(&mut editor, "empty_room"));
+    assert!(lit_part(&editor) > 0.1);
+    editor.app_mut().tools_mut().unlit = true;
+    assert!(!show(&mut editor, "cellar"));
+    assert!(show(&mut editor, "empty_room"));
+}
+
+#[test]
+fn a_level_the_game_cannot_play_says_so_before_it_is_played() {
+    let mut editor = editor("empty_room");
+    editor.frame(Vec::new());
+    assert_eq!(editor.app().view().warnings(), []);
+    let project = editor.app_mut().project_mut().unwrap();
+    let start = {
+        let mut objects = project.level().unwrap().objects();
+        let start = objects.find(|object| object.kind() == "start");
+        start.unwrap().id().clone()
+    };
+    let edit = Edit::Delete(start);
+    let command = tickora_project::Command::new(&project.file().clone(), edit);
+    project
+        .run(Author::Person, "Delete the start", vec![command])
+        .unwrap();
+    editor.frame(Vec::new());
+    let warnings = editor.app().view().warnings();
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].reason.contains("the level has no start"));
+}
+
+fn drop_a_floor(editor: &mut Screenless, at: [f64; 3]) {
+    let sight = editor.app().view().sight().unwrap();
+    let to = sight.point(at).unwrap();
+    let from = text(editor, "floor").unwrap().center();
+    editor.frame(vec![Event::PointerMoved(from)]);
+    editor.frame(vec![button(from, true)]);
+    editor.frame(vec![Event::PointerMoved(from + (to - from) * 0.5)]);
+    for _ in 0..3 {
+        editor.frame(vec![Event::PointerMoved(to)]);
+    }
+    editor.frame(vec![button(to, false)]);
+    editor.frame(Vec::new());
+    editor.frame(Vec::new());
+}
+
+#[test]
+fn a_floor_dragged_beside_the_room_is_walked_on() {
+    let mut editor = editor("empty_room");
+    editor.resize((1920, 1080));
+    let above = Rotator::new(-90.0, 0.0, 0.0);
+    let camera = PerspectiveCamera::new([900.0, 500.0, 1200.0], above, DEFAULT_FOV).unwrap();
+    editor.app_mut().view_mut().stand_at(camera);
+    editor.app_mut().browser_mut().go_to("assets/meshes");
+    for _ in 0..4 {
+        editor.frame(Vec::new());
+    }
+    let before = Cellar::at(1, Place::named("empty_room")).unwrap();
+    let [_, y] = flat(before.player());
+    assert_eq!(y % 200.0, 0.0);
+    let beside = [y - 100.0, y + 100.0];
+    for middle in beside {
+        drop_a_floor(&mut editor, [902.0, middle + 3.0, 0.0]);
+    }
+    let project = editor.app().project().unwrap();
+    assert_eq!(project.project().done().count(), 2);
+    let level = project.level().unwrap();
+    let new = level.objects().filter(|object| object.name == "floor");
+    let mut new: Vec<[f64; 3]> = new
+        .map(|floor| floor.at.map(|part| part.to_f64()))
+        .collect();
+    new.sort_by(|one, other| one[1].total_cmp(&other[1]));
+    assert_eq!(new, beside.map(|middle| [900.0, middle, 0.0]));
+    assert_eq!(editor.app().view().warnings(), []);
+
+    editor.app_mut().play_from(SEED).unwrap();
+    let folder = editor.app().play().unwrap().folder().to_path_buf();
+    let place = Place {
+        project: Some(&folder),
+        start: Some("empty_room"),
+    };
+    let mut runner = Runner::new(Cellar::at(1, place).unwrap(), 1);
+    let mut log = InputLog::new();
+    log.push(
+        0,
+        Command::Move {
+            forward: 1,
+            right: 0,
+        },
+    );
+    runner.run(&log, 600);
+    let [x, _] = flat(runner.sim().player());
+    assert_eq!(x.floor(), 970.0);
+    editor.frame(vec![key(Key::Escape, true, Modifiers::SHIFT)]);
+    std::fs::remove_dir_all(folder).unwrap();
+
+    drop_a_floor(&mut editor, [1130.0, y, 0.0]);
+    let warnings = editor.app().view().warnings();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0]
+            .reason
+            .contains("is not walked on where it is seen")
+    );
+}
+
 #[test]
 fn both_levels_play_in_the_editor_as_they_do_alone_saved_or_not() {
     for level in ["cellar", "empty_room"] {
@@ -142,6 +345,34 @@ fn both_levels_play_in_the_editor_as_they_do_alone_saved_or_not() {
         let file = folder.join(format!("levels/{level}.level.json"));
         let kept = Level::read(&Kinds::engine(), &std::fs::read(file).unwrap()).unwrap();
         assert_eq!(kept.name, "Changed and not saved");
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}
+
+#[test]
+fn both_levels_play_in_a_process_of_their_own_with_the_same_hash() {
+    for level in ["cellar", "empty_room"] {
+        let mut editor = editor(level);
+        let saved = wait_alone(home(), level);
+        change_the_name(&mut editor);
+        let before = levels();
+        let (folder, played) = play_apart(&mut editor);
+        assert_eq!(played, wait_alone(folder.clone(), level), "{level}");
+        assert_eq!(played.ticks, TICKS);
+        assert_ne!(played.level, saved.level);
+        assert_eq!(levels(), before);
+        std::fs::remove_dir_all(folder).unwrap();
+
+        let (folder, _) = walk(&mut editor);
+        let replayed = Program::new(PROGRAM)
+            .args([AS_THE_GAME, "--project"])
+            .arg(&folder)
+            .arg("--replay")
+            .arg(folder.join(SESSION))
+            .output()
+            .unwrap();
+        let text = String::from_utf8(replayed.stdout).unwrap();
+        assert!(replayed.status.success(), "{text}");
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

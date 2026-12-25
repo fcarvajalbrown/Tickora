@@ -73,7 +73,7 @@ To add a sound, put a 48 kHz mono 16-bit WAV in `assets/audio/`, name it in `ass
 
 ## What the person played
 
-Each Play in the editor (`cargo editor`) leaves a folder `work/editor/play/<number>` with the levels as they were and the recording. The highest number is the newest. Run it again and compare its hashes:
+Each Play in the editor (`cargo editor`) leaves a folder `work/editor/play/<number>` with the levels as they were and the recording, and `output.txt` with what the game printed when it ran in its own window. The highest number is the newest. Run it again and compare its hashes:
 
 ```
 cargo run --release -- --project work/editor/play/<number> --replay work/editor/play/<number>/session.tkil

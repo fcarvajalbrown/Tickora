@@ -18,6 +18,7 @@ const IN_THE_AIR_CM: f64 = 300.0;
 const FLAT: f64 = 1e-6;
 const LIGHT_AWAY_CM: f64 = 100.0;
 const FIRST_TILES: &str = "#";
+const LEVEL_WITH_ITS_ORIGIN_CM: f64 = 0.5;
 
 pub(crate) struct Carried {
     pub file: ContentFile,
@@ -79,10 +80,10 @@ impl Placing {
         object
             .set(source.kinds, "mesh", mesh)
             .map_err(|error| error.to_string())?;
-        let surface = view
-            .surface_under(pixel, Some(&self.id))
-            .unwrap_or_else(|| open_air(sight, pixel));
-        let place = resting(&object, source, surface, snap);
+        let place = match view.surface_under(pixel, Some(&self.id)) {
+            Some(surface) => resting(&object, source, surface, snap),
+            None => on_open_ground(&object, source, open_air(sight, pixel), snap),
+        };
         for (part, wanted) in object.at.iter_mut().zip(place) {
             *part = Hundredths::nearest(wanted).ok_or("That is too far away")?;
         }
@@ -226,6 +227,19 @@ fn resting(object: &Object, source: Source, surface: Surface, snap: Snap) -> [f6
         .reduce(f64::min)
         .unwrap_or(0.0);
     along(on_the_grid(surface, snap), surface.normal, -reach)
+}
+
+fn on_open_ground(object: &Object, source: Source, ground: Surface, snap: Snap) -> [f64; 3] {
+    let top = corners(object, source)
+        .into_iter()
+        .flatten()
+        .map(|corner| corner[2])
+        .reduce(f64::max);
+    if top.is_some_and(|top| top.abs() < LEVEL_WITH_ITS_ORIGIN_CM) {
+        on_the_grid(ground, snap)
+    } else {
+        resting(object, source, ground, snap)
+    }
 }
 
 #[cfg(test)]

@@ -15,7 +15,6 @@ use crate::naming::Naming;
 use crate::open::OpenProject;
 use crate::panel::Panel;
 use crate::placing;
-use crate::play::End;
 use crate::selection::Selection;
 use crate::tools::Tool;
 use crate::windows::Window;
@@ -142,7 +141,8 @@ impl EditorApp {
             Act::Exit => context.send_viewport_cmd(ViewportCommand::Close),
             Act::Save => return self.save(),
             Act::Play => return self.start_the_game(),
-            Act::Stop => self.stop(End::Stopped),
+            Act::PlayApart => return self.start_the_game_apart(),
+            Act::Stop => self.stop_the_game(),
             Act::Undo | Act::Redo | Act::RedoToo => self.go_in_history(act),
             Act::Copy => return self.copy(context),
             Act::Cut => {
@@ -267,7 +267,7 @@ impl EditorApp {
             step.map(|step| Said::Done(format!("Done again: {}", step.name())))
         };
         if *project.file() != before {
-            self.forget_level();
+            self.change_level_from(before);
         }
     }
 
@@ -374,6 +374,7 @@ impl EditorApp {
         };
         let does = if naming.is_a_copy() { "Save" } else { "New" };
         let step = format!("{does} level {}", naming.name());
+        let before = project.file().clone();
         let command = Command::new(&file, Edit::CreateFile(level));
         project
             .run(Author::Person, &step, vec![command])
@@ -384,7 +385,7 @@ impl EditorApp {
         } else {
             Ok(())
         };
-        self.forget_level();
+        self.change_level_from(before);
         self.said = Some(match saved {
             Ok(()) if naming.is_a_copy() => Said::Done(format!("Saved {file}")),
             Ok(()) => Said::Done(format!("{file} is new and not saved yet")),
@@ -416,9 +417,10 @@ impl EditorApp {
         let project = self.project.as_ref().ok_or(NO_PROJECT)?;
         match act {
             Act::NewLevel => return fine,
-            Act::Play if self.play.is_some() => return Err("The game is running"),
-            Act::Play => return self.cannot_play.as_deref().map_or(fine, Err),
-            Act::Stop if self.play.is_none() => return Err("The game is not running"),
+            Act::Play | Act::PlayApart if self.is_playing() => return Err("The game is running"),
+            Act::Play | Act::PlayApart => return self.cannot_play.as_deref().map_or(fine, Err),
+            Act::Stop if self.is_ending_apart() => return Err("The game is ending"),
+            Act::Stop if !self.is_playing() => return Err("The game is not running"),
             Act::Stop => return fine,
             _ => {}
         }

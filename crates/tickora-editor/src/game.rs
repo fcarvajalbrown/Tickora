@@ -5,6 +5,8 @@ use std::sync::Once;
 use std::time::Duration;
 
 use tickora_app::{Action, Game, KeyInput, Options, Picture, Running};
+use tickora_level::{Added, Source};
+use tickora_project::Warning;
 
 thread_local! {
     static WHERE: RefCell<Option<String>> = const { RefCell::new(None) };
@@ -77,13 +79,19 @@ impl<G: Game> Guest for Running<G> {
     }
 }
 
+type Run = fn(Vec<String>) -> u8;
 type Begin = fn(u64, &Options) -> Result<Box<dyn Guest>, String>;
+
+pub type Adds = fn(Source) -> Added;
 
 pub struct LinkedGame {
     title: &'static str,
     home: PathBuf,
     reads_levels: bool,
     begin: Begin,
+    run: Run,
+    program: PathBuf,
+    adds: Option<Adds>,
 }
 
 impl LinkedGame {
@@ -93,7 +101,41 @@ impl LinkedGame {
             home: home.to_path_buf(),
             reads_levels: G::HAS_PROJECT,
             begin: |seed, options| Ok(Box::new(Running::<G>::start(seed, options)?)),
+            run: tickora_app::run_from::<G>,
+            program: std::env::current_exe().unwrap_or_default(),
+            adds: None,
         }
+    }
+
+    pub fn adding(mut self, adds: Adds) -> LinkedGame {
+        self.adds = Some(adds);
+        self
+    }
+
+    pub(crate) fn adds(&self, source: Source) -> Added {
+        let Some(adds) = self.adds else {
+            return Added::default();
+        };
+        guarded(|| adds(source)).unwrap_or_else(|reason| Added {
+            warnings: vec![Warning {
+                object: None,
+                reason: format!("{} cannot add to this level: {reason}", self.title),
+            }],
+            ..Added::default()
+        })
+    }
+
+    pub fn with_program(mut self, program: &Path) -> LinkedGame {
+        self.program = program.to_path_buf();
+        self
+    }
+
+    pub(crate) fn program(&self) -> &Path {
+        &self.program
+    }
+
+    pub(crate) fn run(&self, words: Vec<String>) -> u8 {
+        (self.run)(words)
     }
 
     pub fn home(&self) -> &Path {

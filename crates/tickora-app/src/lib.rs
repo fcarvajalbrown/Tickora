@@ -6,6 +6,7 @@ mod files;
 pub mod font;
 pub mod game;
 pub mod input;
+mod leash;
 pub mod measure;
 pub mod menu;
 pub mod options;

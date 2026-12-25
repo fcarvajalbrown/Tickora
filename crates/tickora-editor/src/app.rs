@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -13,6 +14,7 @@ use tickora_level::Surface;
 use tickora_project::{Author, Command, ObjectId};
 
 use crate::acts::{self, Act, Typed};
+use crate::apart::{self, Apart, Shown};
 use crate::browser::Browser;
 use crate::canvas::Graphics;
 use crate::deeds::Deed;
@@ -43,6 +45,8 @@ use crate::view::View;
 use crate::windows::{Window, modal};
 
 const QUIET_BEFORE_SAVING: f64 = 0.5;
+const UNSEEN: Shown = Shown::Unseen { ticks: 60 };
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tray {
     File,
@@ -87,6 +91,7 @@ pub struct EditorApp {
     pub(crate) browser: Browser,
     pub(crate) selection: Selection,
     pub(crate) tools: Tools,
+    unlit_in: BTreeMap<AssetPath, bool>,
     pub(crate) terminals: Terminals,
     pub(crate) project: Option<OpenProject>,
     pub(crate) said: Option<Said>,
@@ -109,6 +114,8 @@ pub struct EditorApp {
     pub(crate) cannot_play: Option<String>,
     with_sound: bool,
     pub(crate) play: Option<Play>,
+    apart: Option<Apart>,
+    shown_apart: Shown,
     tray_widths: [f32; TRAYS.len()],
 }
 
@@ -131,6 +138,7 @@ impl EditorApp {
             selection: Selection::default(),
             tools: Tools::default(),
             terminals: Terminals::default(),
+            unlit_in: BTreeMap::new(),
             project: None,
             said: None,
             leaving: Leaving::No,
@@ -152,6 +160,8 @@ impl EditorApp {
             cannot_play: None,
             with_sound: false,
             play: None,
+            apart: None,
+            shown_apart: UNSEEN,
             tray_widths: [0.0; TRAYS.len()],
         }
     }
@@ -171,8 +181,12 @@ impl EditorApp {
         self
     }
 
-    pub fn with_sound(mut self) -> EditorApp {
+    pub fn play_with_sound(&mut self) {
         self.with_sound = true;
+    }
+
+    pub fn with_play_apart(mut self, shown: Shown) -> EditorApp {
+        self.shown_apart = shown;
         self
     }
 
@@ -183,6 +197,10 @@ impl EditorApp {
             (Some(game), Some(project)) => game.plays(project.folder().root()),
         };
         self.cannot_play = can.err();
+        self.view.look_again();
+        if let Some(project) = &mut self.project {
+            project.forget_what_is_added();
+        }
     }
 
     pub fn with_theme(mut self, theme: &ThemeFile) -> EditorApp {
@@ -234,9 +252,12 @@ impl EditorApp {
             self.settings.remember(project.folder().root());
         }
         self.stop(End::Stopped);
+        self.apart = None;
         self.project = project;
         self.see_what_can_be_played();
         self.browser.forget_project();
+        self.view.forget_project();
+        self.unlit_in.clear();
         self.forget_level();
     }
 
@@ -279,8 +300,17 @@ impl EditorApp {
         }
     }
 
-    pub(crate) fn forget_level(&mut self) {
-        self.view.forget_level();
+    pub(crate) fn change_level_from(&mut self, before: AssetPath) {
+        if let Some(project) = &self.project {
+            self.view.change_level(before.clone(), project.file());
+            self.unlit_in.insert(before, self.tools.unlit);
+            let known = self.unlit_in.get(project.file());
+            self.tools.unlit = known.copied().unwrap_or_default();
+        }
+        self.forget_level();
+    }
+
+    fn forget_level(&mut self) {
         self.outliner.forget_level();
         self.details = Details::default();
         self.selection = Selection::default();
@@ -290,21 +320,41 @@ impl EditorApp {
         self.play.as_ref()
     }
 
-    pub fn play_from(&mut self, seed: u64) -> Result<(), String> {
+    pub fn apart(&self) -> Option<&Apart> {
+        self.apart.as_ref()
+    }
+
+    pub(crate) fn is_playing(&self) -> bool {
+        self.play.is_some() || self.apart.is_some()
+    }
+
+    fn what_to_play(&mut self) -> Result<(&LinkedGame, &OpenProject), String> {
         if let Some(reason) = &self.cannot_play {
             return Err(reason.clone());
+        }
+        if self.is_playing() {
+            return Err("The game is running".to_string());
         }
         let (Some(game), Some(project)) = (&self.game, &mut self.project) else {
             return Err("No project is open".to_string());
         };
-        if self.play.is_some() {
-            return Err("The game is running".to_string());
-        }
         if !self.details.finish(project) {
             return Err("A setting is not finished".to_string());
         }
-        let graphics = self.graphics.clone();
-        self.play = Some(Play::begin(game, project, graphics, seed, self.with_sound)?);
+        Ok((game, project))
+    }
+
+    pub fn play_from(&mut self, seed: u64) -> Result<(), String> {
+        let (graphics, with_sound) = (self.graphics.clone(), self.with_sound);
+        let (game, project) = self.what_to_play()?;
+        self.play = Some(Play::begin(game, project, graphics, seed, with_sound)?);
+        Ok(())
+    }
+
+    pub fn play_apart_from(&mut self, seed: u64) -> Result<(), String> {
+        let shown = self.shown_apart;
+        let (game, project) = self.what_to_play()?;
+        self.apart = Some(Apart::begin(game, project, seed, shown)?);
         Ok(())
     }
 
@@ -314,13 +364,47 @@ impl EditorApp {
         self.said.is_none()
     }
 
-    pub(crate) fn stop(&mut self, end: End) {
+    pub(crate) fn start_the_game_apart(&mut self) -> bool {
+        let refused = self.play_apart_from(seed_from_the_clock()).err();
+        self.said = refused.map(Said::Failed);
+        self.said.is_none()
+    }
+
+    pub(crate) fn stop_the_game(&mut self) {
+        self.stop(End::Stopped);
+        if let Some(apart) = &mut self.apart {
+            apart.ask_to_end();
+        }
+    }
+
+    pub(crate) fn is_ending_apart(&self) -> bool {
+        self.apart.as_ref().is_some_and(Apart::is_ending)
+    }
+
+    fn stop(&mut self, end: End) {
         let Some(play) = self.play.take() else {
             return;
         };
         let play = play.stop(&self.context);
-        let seconds = play.ticks() as f64 / TICK_RATE as f64;
-        let folder = play.folder().file_name().unwrap_or_default();
+        self.tell_the_end(play.ticks(), play.folder(), end);
+    }
+
+    fn watch_apart(&mut self, context: &Context) {
+        let Some(apart) = &mut self.apart else {
+            return;
+        };
+        let Some(end) = apart.step() else {
+            context.request_repaint_after(apart::LOOKED_AT_EVERY);
+            return;
+        };
+        let (ticks, folder) = (apart.ticks(), apart.folder().to_path_buf());
+        self.apart = None;
+        self.tell_the_end(ticks, &folder, end);
+    }
+
+    fn tell_the_end(&mut self, ticks: u64, folder: &Path, end: End) {
+        let seconds = ticks as f64 / TICK_RATE as f64;
+        let folder = folder.file_name().unwrap_or_default();
         let kept = format!("{}/{}", play::KEPT_IN, folder.to_string_lossy());
         self.said = Some(match end {
             End::Stopped => Said::Done(format!("Played for {seconds:.1} s, kept in {kept}")),
@@ -419,6 +503,7 @@ impl EditorApp {
 
     pub fn show(&mut self, ui: &mut Ui) {
         self.run_game(ui.ctx());
+        self.watch_apart(ui.ctx());
         self.terminal_keys(ui.ctx());
         let typed = self.typed(ui.ctx());
         let chosen = self.menus(ui);
@@ -436,6 +521,7 @@ impl EditorApp {
         for order in [chosen, pressed].into_iter().flatten() {
             self.follow(ui.ctx(), order);
         }
+        self.show_what_the_game_adds();
         self.status(ui);
         let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
@@ -486,6 +572,26 @@ impl EditorApp {
         self.leave(ui.ctx());
         self.watch_window(ui.ctx());
         self.keep_layout(ui.ctx());
+    }
+
+    fn show_what_the_game_adds(&mut self) {
+        if let (Some(game), Some(project), None) =
+            (&self.game, &mut self.project, &self.cannot_play)
+        {
+            project.add(|source| game.adds(source));
+            let is_new = !self.unlit_in.contains_key(project.file());
+            if is_new && project.is_too_dark() {
+                self.tools.unlit = true;
+                let lit = Act::Lit.known().keys_text(&self.context);
+                self.said = Some(Said::Done(format!(
+                    "This level is dark, so it opens without its lights. {lit} shows them"
+                )));
+            }
+            if is_new {
+                self.unlit_in
+                    .insert(project.file().clone(), self.tools.unlit);
+            }
+        }
     }
 
     fn settle(&mut self, context: &Context) {
@@ -591,10 +697,11 @@ impl EditorApp {
             return None;
         }
         let writing = context.text_edit_focused();
+        let playing = self.is_playing();
         let in_browser = self.browser.has_keyboard();
         let escape_is_free = self.escape_is_free(context) && self.menu.is_none();
         acts::typed(context, |act| {
-            (act != Act::Stop || self.play.is_some())
+            (act != Act::Stop || playing)
                 && (!writing || act.works_while_writing())
                 && (!in_browser || act.works_in_the_browser())
                 && (act != Act::SelectNothing || escape_is_free)
@@ -798,11 +905,12 @@ impl EditorApp {
         let Some(project) = &mut self.project else {
             return;
         };
+        let before = project.file().clone();
         self.said = Some(match project.show_level(file) {
             Ok(()) => Said::Done(format!("Opened {file}")),
             Err(reason) => Said::Failed(reason),
         });
-        self.forget_level();
+        self.change_level_from(before);
     }
 
     fn tray_rows(&self, room: f32, between: f32) -> Vec<Vec<usize>> {
@@ -823,11 +931,15 @@ impl EditorApp {
         let acts: &[(Act, &str)] = match tray {
             Tray::File => &[(Act::Save, icons::SAVE)],
             Tray::History => &[(Act::Undo, icons::UNDO), (Act::Redo, icons::REDO)],
-            Tray::Play => &[(Act::Play, icons::PLAY), (Act::Stop, icons::STOP)],
             Tray::Tools(group) => {
                 self.tools.show(ui, group);
                 &[]
             }
+            Tray::Play => &[
+                (Act::Play, icons::PLAY),
+                (Act::PlayApart, icons::PLAY_APART),
+                (Act::Stop, icons::STOP),
+            ],
         };
         let mut pressed = None;
         for (act, icon) in acts {
@@ -973,6 +1085,7 @@ impl EditorApp {
         match &self.said {
             Some(Said::Failed(reason)) => Some(RichText::new(reason).color(warn)),
             _ if let Some(play) = &self.play => Some(RichText::new(playing(play)).weak()),
+            _ if let Some(apart) = &self.apart => Some(RichText::new(playing_apart(apart)).weak()),
             Some(Said::Done(what)) => says.or(Some(RichText::new(what).weak())),
             None => says,
         }
@@ -1100,6 +1213,17 @@ fn playing(play: &Play) -> String {
         "Click it to play. Changes to the level show at the next Play"
     };
     format!("Playing {}. {keys}", play.file())
+}
+
+fn playing_apart(apart: &Apart) -> String {
+    let file = apart.file();
+    if apart.is_ending() {
+        return format!("Ending {file}");
+    }
+    format!(
+        "Playing {file} in its own window. Shift+Esc here stops it. \
+         Changes to the level show at the next Play"
+    )
 }
 
 pub(crate) fn run(project: &mut OpenProject, deed: Deed) -> Result<Option<String>, String> {

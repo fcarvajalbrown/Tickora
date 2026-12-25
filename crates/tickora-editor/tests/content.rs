@@ -255,6 +255,28 @@ fn a_mesh_dragged_into_the_view_is_one_new_object_and_one_step() {
 }
 
 #[test]
+fn a_carried_mesh_goes_in_steps_and_stays_where_it_is_held() {
+    let mut desk = Desk::at("content-steady", "assets/meshes");
+    let before = desk.objects();
+    let floor = desk.sees([13.0, 27.0, 0.0]);
+    let met = surface(&desk, floor);
+    assert!(met.normal[2] > 0.99, "{met:?}");
+    desk.carry("crates", floor);
+    let held = |desk: &Desk| {
+        let level = desk.project().source().unwrap().level;
+        let mut objects = level.objects();
+        let new = objects.find(|object| !before.iter().any(|old| old.id() == object.id()));
+        place(new.unwrap())
+    };
+    let first = held(&desk);
+    assert_eq!(first[..2], [10.0, 30.0]);
+    for _ in 0..6 {
+        desk.point(floor);
+        assert_eq!(held(&desk), first);
+    }
+}
+
+#[test]
 fn a_mesh_dropped_on_a_wall_touches_it_from_the_front() {
     let mut desk = Desk::at("content-wall", "assets/meshes");
     let before = desk.objects();
@@ -377,6 +399,29 @@ fn small_pictures_are_drawn_once_and_kept_between_openings() {
 }
 
 #[test]
+fn a_changed_texture_gives_the_meshes_that_wear_it_a_new_picture() {
+    let mut desk = Desk::at("content-texture", "assets/meshes");
+    let drawn = desk.editor.app().browser().pictures().drawn();
+    let files = kept(desk.folder.path());
+    let ignore = desk.folder.file(KEPT_IN).join(".gitignore");
+    assert_eq!(std::fs::read_to_string(ignore).unwrap(), "*\n");
+    let texture = desk.folder.file("assets/textures/timber.png");
+    let other = std::fs::read(desk.folder.file("assets/textures/rock.png")).unwrap();
+    std::fs::write(texture, other).unwrap();
+    desk.editor = open(desk.folder.path());
+    desk.go_to("assets/meshes");
+    let pictures = desk.editor.app().browser().pictures();
+    let (again, read) = (pictures.drawn(), pictures.read());
+    assert!(
+        again > 0 && read > 0 && again + read == drawn,
+        "{again} {read}"
+    );
+    let after = kept(desk.folder.path());
+    let same = after.iter().filter(|name| files.contains(name)).count();
+    assert_eq!((after.len() as u64, same as u64), (drawn, read));
+}
+
+#[test]
 fn folders_open_and_a_search_finds_files_below() {
     let mut desk = Desk::new("content-folders");
     assert_eq!(desk.editor.app().browser().folder(), "assets");
@@ -471,6 +516,47 @@ fn a_double_click_opens_a_level_and_asks_about_unsaved_changes() {
     assert!(!desk.project().has_unsaved_changes());
     let saved = std::fs::read_to_string(desk.folder.file(cellar::LEVEL)).unwrap();
     assert!(saved.contains("\"crates\""));
+}
+
+#[test]
+fn every_level_keeps_its_own_camera() {
+    let mut desk = Desk::new("content-camera");
+    let files = [cellar::LEVEL, SECOND].map(|file| AssetPath::new(file).unwrap());
+    let camera = |desk: &Desk| desk.editor.app().view().camera().unwrap();
+    let show = |desk: &mut Desk, file: &AssetPath| {
+        desk.editor.app_mut().show_level(file);
+        desk.idle(2);
+        assert_eq!(desk.project().file(), file);
+    };
+    let first = camera(&desk);
+    show(&mut desk, &files[1]);
+    let start = tickora_level::start_camera(desk.project().level().unwrap()).unwrap();
+    assert_eq!(camera(&desk), start);
+    assert_ne!(first, start);
+    let turn = Rotator::new(-30.0, 12.0, 0.0);
+    let second = PerspectiveCamera::new([50.0, 60.0, 270.0], turn, DEFAULT_FOV).unwrap();
+    desk.editor.app_mut().view_mut().stand_at(second);
+    desk.idle(1);
+    show(&mut desk, &files[0]);
+    assert_eq!(camera(&desk), first);
+    desk.go_to("assets/meshes");
+    let middle = desk.view().center();
+    desk.drop_at("crates", middle);
+    assert_eq!(desk.steps(), 1);
+    for key in [Key::Z, Key::Y] {
+        show(&mut desk, &files[1]);
+        assert_eq!(camera(&desk), second);
+        desk.editor.frame(vec![Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        }]);
+        desk.idle(2);
+        assert_eq!(desk.project().file(), &files[0]);
+        assert_eq!(camera(&desk), first);
+    }
 }
 
 #[test]

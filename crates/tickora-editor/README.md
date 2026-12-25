@@ -4,7 +4,7 @@ The Tickora editor's window: menus, a toolbar and five panels that can be moved,
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out. Then it shows the last projects, and buttons to make or open one.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
-- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` draws the level without lights and `--folder assets/meshes` opens that folder in the Content Browser.
+- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` and `--lit` draw the level without its lights or with them and `--folder assets/meshes` opens that folder in the Content Browser.
 
 The mouse in the 3D view works as in Unreal:
 
@@ -31,9 +31,9 @@ Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes 
 
 The Content Browser shows the folders `assets` and `levels`. A double click opens a folder, a click on a name above the files goes back to it, and Search looks for names and types in the folder shown and all below it. Meshes and textures have a small picture, sounds and levels a sign with their type. Files of other types are only counted.
 
-Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. The whole drag is one step; Escape gives it up. A mesh must be listed in `assets/manifest.json`.
+Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. A mesh whose top is at its origin, such as a floor, lies level with that ground instead of on it. The whole drag is one step; Escape gives it up. A mesh must be listed in `assets/manifest.json`.
 
-A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed.
+A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed. Each level keeps its own camera, and whether it is lit, while the project is open.
 
 The Terminal opens a shell in the project's folder the first time it is shown. The plus sign, *Terminal > New Terminal* and Ctrl+Shift+` open more, the arrow beside the plus sign has every shell the computer has: PowerShell 7, Windows PowerShell, the command prompt, Git Bash and the WSL systems, or `$SHELL` and `/etc/shells` on Linux. On a keyboard without that key, Ctrl+Shift and the key right of L do the same. A double click on a name changes it, the cross or a click with the middle button closes it, and the editor asks first while a program still runs. Ctrl+` shows the panel, and hides it again; its shells go on.
 
@@ -49,6 +49,12 @@ A game is linked into its own editor, so the editor runs the game's Rust rules. 
 tickora_editor::run::<MyGame>(&folder_of_the_project)
 ```
 
+A level can hold things that only the game understands, such as a map in letters. `run_adding` takes one more function, which gets the open level and answers with an `Added` of `tickora-level`: meshes for the objects that stand for more than they show, warnings, and whether the level is too dark to be edited with its lights on. The editor draws the meshes, a click on one selects its object, other objects can stand on them, and the warnings are counted in the status bar. The function runs again after each change, also during a drag, so it should be quick. If it panics, the editor says so in a warning. The starter's is `src/added.rs`:
+
+```rust,ignore
+tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_the_level)
+```
+
 The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
 
 Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was.
@@ -59,13 +65,17 @@ Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickor
 cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/play/NUMBER/session.tkil
 ```
 
-A game that panics is stopped, and the status bar shows its words and the line of code. A game that never returns from a tick freezes the editor.
+A game that panics is stopped, and the status bar shows its words and the line of code. Its recording runs into the same panic when it is replayed. A game that never returns from a tick freezes the editor; play such a game in its own window.
+
+Play in Window beside it, or Alt+Shift+P, plays the same copy of the level in a window of its own, with the settings and the sound of the game. It is a second process, so whatever happens to it does not touch the editor, and the level can be changed meanwhile. It ends when its window is closed, or with Shift+Esc or the Stop button in the editor, or with the editor. A game that has not ended 3 seconds after Stop is ended by force and loses what it played since the last save, at most 10 seconds. Only one game runs at a time. What the game printed is in `output.txt` beside the recording.
+
+The second process is the editor's own program with `--game` as its first word, followed by the options of the game. So `cargo editor --game --headless --ticks 600` plays 10 seconds with no window and prints the hashes.
 
 `--picture FILE --play TICKS` plays that many ticks, 60 a second, before it draws the picture. There is no sound without a window.
 
 ## The view
 
-The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
+The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. A level that its game calls too dark opens that way, and the status bar says so. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 
 Ctrl+S saves, Ctrl+Z takes back the last step, Ctrl+Y or Ctrl+Shift+Z does it again. While a text is being written, Ctrl+Z belongs to that text. Closing the window with unsaved changes asks first.
 

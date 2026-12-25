@@ -9,6 +9,7 @@ use egui::{
 use egui_wgpu::{RenderState, Renderer, RendererOptions, ScreenDescriptor, wgpu};
 use tickora_render::{GraphicsDevice, Image, PerspectiveCamera};
 
+use crate::apart::Shown;
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
 use crate::fields::Target;
@@ -49,6 +50,7 @@ pub struct Wanted {
     pub selected: Option<Target>,
     pub folder: Option<String>,
     pub tools: Tools,
+    pub unlit: Option<bool>,
     pub size: (u32, u32),
     pub scale: f32,
 }
@@ -76,6 +78,9 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
     }
     for _ in 0..FRAMES {
         screenless.frame(Vec::new());
+        if let Some(unlit) = wanted.unlit {
+            screenless.app_mut().tools_mut().unlit = unlit;
+        }
     }
     if let Some(ticks) = wanted.play {
         screenless.play(ticks)?;
@@ -151,6 +156,11 @@ impl Screenless {
     pub fn with_system_fonts(self) -> Screenless {
         let fonts = egui_system_font_provider::SystemFontProvider::new();
         self.context.add_font_provider(Arc::new(fonts));
+        self
+    }
+
+    pub fn with_play_apart(mut self, ticks: u64) -> Screenless {
+        self.app = self.app.with_play_apart(Shown::Unseen { ticks });
         self
     }
 
@@ -416,4 +426,23 @@ fn read_back(graphics: &GraphicsDevice, texture: &wgpu::Texture) -> Result<Image
         .copied()
         .collect();
     Image::new(size.width, size.height, pixels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::canvas::Canvas;
+    use tickora_render::AdapterChoice;
+
+    #[test]
+    fn a_canvas_that_is_gone_leaves_no_texture_behind() {
+        let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+        let screenless = Screenless::new(&graphics, LayoutFile::none(), None, (640, 360)).unwrap();
+        let panels = &screenless.graphics.panels;
+        let canvas = Canvas::new(&screenless.graphics, (64, 64)).unwrap();
+        let texture = canvas.texture();
+        assert!(panels.renderer.read().texture(&texture).is_some());
+        drop(canvas);
+        assert!(panels.renderer.read().texture(&texture).is_none());
+    }
 }

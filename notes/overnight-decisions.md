@@ -438,6 +438,18 @@ The design is `docs/design/editor.md`. Steps 1 to 5 depend on none of the first 
 | Key that stops Play | none, Shift+Esc | Shift+Esc, because Esc belongs to the game | `Act::Stop` in `crates/tickora-editor/src/acts.rs` and `takes` in `src/play.rs` |
 | A change to the level while playing | shown at once, at the next Play | at the next Play; showing it at once is written in the design as later work, and no step has it | `run_game` in `crates/tickora-editor/src/app.rs` |
 | A project that is not the game's own | refused with the reason, played with the game's own models | refused | `LinkedGame::plays` in `crates/tickora-editor/src/game.rs` |
+| Name of the option that makes the editor's program the game | `--play` as the design wrote, `--game` | `--game`, first word only: `--play TICKS` already belongs to `--picture` | `AS_THE_GAME` in `crates/tickora-editor/src/apart.rs` |
+| Button for the separate window | a second button beside Play, a list on the Play button as in Unreal | a second button, as the design says, with Alt+Shift+P | `Act::PlayApart` in `crates/tickora-editor/src/app.rs` |
+| How the editor stops the separate game | end it by force, close its input so it saves and ends, a network link | close its input; force after 3 seconds. The game also ends when the editor dies | `crates/tickora-app/src/leash.rs`, `ask_to_end` in `crates/tickora-editor/src/apart.rs` |
+| Closing the editor while the separate game runs | the game ends too, it goes on, ask first | it ends too and is saved, so nothing is left running | `Drop for Apart` in `crates/tickora-editor/src/apart.rs` |
+| How many games at once | one, one in the view and one in a window, any number | one | `what_to_play` in `crates/tickora-editor/src/app.rs` |
+| A tick that breaks, in a recording | keep the hashes from before it and the reason, and let the replay run that tick too; save one tick more; leave it | the first. The same words count as the same break; the line of code is shown but not compared, so moving code does not make a mismatch | `broke` in `Summary` of `crates/tickora-app/src/session.rs` |
+| A floor dropped on open ground | level with the ground when its top is at its origin, resting on its bottom as before, a mark in the mesh's file | level with the ground | `on_open_ground` in `crates/tickora-editor/src/placing.rs` |
+| Which floors the starter walks on | only at height 0, within 10 cm, at any height | within 10 cm, and a warning in words for every floor that is not walked on where it is seen | `A_STEP_CM` and `about_floors` in `templates/starter/src/level.rs` |
+| The starter's cellar in the editor | the game says which meshes its letters stand for, open the empty room first | the game says it, with a function given to `run_adding`; ceilings are left out so one can look in | `templates/starter/src/added.rs`, `Added` in `crates/tickora-level/src/parts.rs` |
+| A level too dark to edit | open it unlit when its game says so, always lit, unlit for every level | unlit when the game says so, with a line in the status bar; each level remembers lit or unlit | `too_dark_to_edit` in `templates/starter/src/added.rs` |
+| The camera when another level is opened | one for each level while the project is open, always at the start, also kept between openings | one for each level while the project is open | `change_level` in `crates/tickora-editor/src/view.rs` |
+| What `--headless` plays | a number of ticks without keys, keys from a file | `--ticks N` without keys; `--replay` already plays keys with no window | `play_unseen` in `crates/tickora-app/src/run.rs` |
 
 ## Terminal panel of the editor
 

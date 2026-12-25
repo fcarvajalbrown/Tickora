@@ -1,3 +1,4 @@
+pub mod added;
 pub mod assets;
 pub mod cellar;
 pub mod command;

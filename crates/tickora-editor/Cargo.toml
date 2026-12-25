@@ -36,5 +36,9 @@ egui_kittest = { version = "=0.38.1", default-features = false, features = ["efr
 [build-dependencies]
 winresource = "0.1.34"
 
+[[test]]
+name = "apart"
+harness = false
+
 [lints]
 workspace = true

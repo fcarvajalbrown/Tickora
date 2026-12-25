@@ -217,11 +217,16 @@ The same keys and frame times give the same hashes in a window and here.
 | `--windowed-size WxH` | Size of the window |
 | `--mute` | Start silent, whatever `preferences` says, until the volume it gives changes |
 | `--measure SECONDS` | Run without vsync, print frame times and exit |
-| `--headless` | With `--measure`: draw offscreen, with no window and no sound |
+| `--headless` | No window and no sound: with `--measure` draw offscreen, with `--ticks` play without drawing |
+| `--ticks N` | With `--headless`: play N ticks, 60 a second, with no keys, and print the seed, ticks and hashes. Nothing is saved without `--record` |
+| `--record PATH` | Save the session to this `.tkil` file, not among the others |
+| `--until-input-ends` | End the game and save it when its standard input is closed. The editor starts a game this way, so the game never outlives it. A game that has not ended 5 seconds later is ended by force |
 | `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read. A name alone is looked for among the saved sessions |
 | `--data FOLDER` | Keep settings, sessions and the log in this folder |
 
 Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` inside the data folder. That is `work/` in a debug build. In a release build it is `%LOCALAPPDATA%\Tickora\<NAME>` on Windows and `~/.local/share/tickora/<NAME>` on Linux. `run` puts the folder in `Options::data`; when a test builds a game itself it is `None`, and nothing should be saved. `data::existing` finds a file there or in the old `work/`.
+
+When a tick panics, the session keeps the hashes of the last whole tick and the reason, as `broke=` in the `.txt`. `--replay` then runs that tick too and prints `broke in tick N: reason`. It is a match when the same reason comes back. What the simulation looks like halfway through that tick is not compared, and `replay_lines` is left out.
 
 `report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none.
 

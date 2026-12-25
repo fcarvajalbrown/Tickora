@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{Lens, LevelView, NOTHING_ADDED, Source};
 use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId, Value};
 use tickora_render::{PerspectiveCamera, Rotator};
 
@@ -49,6 +49,7 @@ fn main() {
         kinds: &kinds,
         assets: &assets,
         hidden: &BTreeSet::new(),
+        added: &NOTHING_ADDED,
     };
     let lens = Lens::new(camera, 1920, 1080);
     let view = LevelView::new(source, lens);

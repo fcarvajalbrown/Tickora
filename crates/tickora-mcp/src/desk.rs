@@ -4,7 +4,7 @@ use std::path::Path;
 
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
-use tickora_level::{ProjectAssets, Source};
+use tickora_level::{NOTHING_ADDED, ProjectAssets, Source};
 use tickora_project::{Author, Command, Kinds, Level, ObjectId, Project, ProjectFolder, Step};
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
@@ -117,6 +117,7 @@ impl OpenProject {
             kinds: self.project.kinds(),
             assets: self.assets.set(),
             hidden: &NOTHING_HIDDEN,
+            added: &NOTHING_ADDED,
         })
     }
 

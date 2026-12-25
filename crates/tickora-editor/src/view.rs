@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use egui::viewport::CursorGrab;
@@ -5,6 +6,7 @@ use egui::{
     Align2, Color32, Context, CursorIcon, Id, Key, Mesh, PointerButton, Pos2, Rect, Response, Role,
     Sense, Shape, TextStyle, Ui, Vec2, ViewportCommand, WidgetInfo, pos2,
 };
+use tickora_core::path::AssetPath;
 use tickora_level::{Lens, LevelView, Source, Surface, along, corners, start_camera};
 use tickora_project::{Edit, Object, ObjectId, Warning};
 use tickora_render::camera::DEFAULT_FOV;
@@ -108,6 +110,7 @@ pub struct View {
     graphics: Option<Graphics>,
     canvas: Option<Canvas>,
     fly: Option<FlyCamera>,
+    left_at: BTreeMap<AssetPath, FlyCamera>,
     hold: Option<Hold>,
     strayed: bool,
     asked: Option<Asked>,
@@ -269,8 +272,25 @@ impl View {
         self.deed.take()
     }
 
-    pub(crate) fn forget_level(&mut self) {
+    pub(crate) fn look_again(&mut self) {
+        self.looked = None;
+    }
+
+    pub(crate) fn forget_project(&mut self) {
+        self.forget_level();
         self.fly = None;
+        self.left_at.clear();
+    }
+
+    pub(crate) fn change_level(&mut self, from: AssetPath, to: &AssetPath) {
+        self.forget_level();
+        if let Some(fly) = self.fly.take() {
+            self.left_at.insert(from, fly);
+        }
+        self.fly = self.left_at.get(to).copied();
+    }
+
+    fn forget_level(&mut self) {
         self.looked = None;
         self.problem = None;
         self.level = None;

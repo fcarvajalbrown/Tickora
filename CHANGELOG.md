@@ -6,6 +6,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- The editor plays a level in a window of its own (`docs/design/editor.md`, step 15), as a second process that cannot harm the editor: Play in Window, or Alt+Shift+P.
+- `--headless --ticks N` plays a game with no window and prints its hashes, `--record PATH` chooses the session's file, and `--until-input-ends` ends a game with the program that started it.
 - The starter game reads its levels from files (`docs/design/editor.md`, step 13): `levels/cellar.level.json` holds the map, lamps and fog, and `levels/empty_room.level.json` is an empty room to build in, started with `--start empty_room`. `tickora.json` makes the game a project the editor and the tools can open. `assets/layout.txt` is gone.
 - `Source::parts` and `Source::empty_scene` in `tickora-level`: the meshes, lights and world of a level for a game that draws its own scene.
 - `Grid::with_origin_column` and `light::reaches` in `tickora-play`: a map can start left of zero, and a lamp can stand anywhere.

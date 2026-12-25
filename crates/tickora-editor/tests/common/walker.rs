@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
 
 use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage};
 use tickora_core::hash::StateHasher;
@@ -41,6 +42,12 @@ impl InputCodec for Does {
     }
 }
 
+pub const SLOW: i16 = 7_777;
+pub const STUCK: i16 = 6_666;
+pub const CRUMBLES: i16 = 5_555;
+pub const CRUMBLES_AT_TICK: u64 = 30;
+pub const CRUMBLING: &str = "the floor\ncrumbles";
+
 pub struct Hall {
     pub at: i64,
     pub facing: i64,
@@ -50,7 +57,17 @@ pub struct Hall {
 impl Sim for Hall {
     type Input = Does;
 
-    fn step(&mut self, _: u64, events: &[InputEvent<Does>], _: &mut Rng) {
+    fn step(&mut self, tick: u64, events: &[InputEvent<Does>], _: &mut Rng) {
+        while self.at == Hundredths::whole(STUCK).count() {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if self.at == Hundredths::whole(SLOW).count() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        if self.at == Hundredths::whole(CRUMBLES).count() && tick == CRUMBLES_AT_TICK {
+            self.facing += 1;
+            panic!("{CRUMBLING}");
+        }
         for event in events {
             match event.input {
                 Does::Walk(way) => self.way = way,
@@ -71,10 +88,15 @@ impl Sim for Hall {
 pub struct Walker {
     stage: Stage<Hall>,
     next: Vec<Does>,
+    pointer: (f64, f64),
+}
+
+pub fn points_at((x, y): (f64, f64)) -> Does {
+    Does::Turn(x as i32 * 10_000 + y as i32)
 }
 
 fn file(place: Place) -> Option<Vec<u8>> {
-    let file = format!("levels/{}.level.json", place.start?);
+    let file = tickora_project::level_file(place.start?);
     std::fs::read(place.project?.join(file)).ok()
 }
 
@@ -103,12 +125,8 @@ impl Game for Walker {
     }
 
     fn starts(project: Option<&Path>) -> Vec<String> {
-        let entries = project.map(|project| std::fs::read_dir(project.join("levels")));
-        let entries = entries.into_iter().flatten().flatten().flatten();
-        entries
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter_map(|name| name.strip_suffix(".level.json").map(str::to_string))
-            .collect()
+        let names = project.map(tickora_project::level_names);
+        names.and_then(Result::ok).unwrap_or_default()
     }
 
     fn level(place: Place) -> Option<Vec<u8>> {
@@ -124,6 +142,7 @@ impl Game for Walker {
                 None => stage,
             },
             next: Vec::new(),
+            pointer: (0.0, 0.0),
         }
     }
 
@@ -142,11 +161,16 @@ impl Game for Walker {
         match input.code {
             KeyCode::KeyW if !input.repeat => self.next.push(Does::Walk(input.pressed.into())),
             KeyCode::KeyB if input.pressed => self.next.push(Does::Break),
+            KeyCode::KeyP if input.pressed => self.next.push(points_at(self.pointer)),
             KeyCode::KeyN if input.pressed => panic!("no key for {}", 7),
             KeyCode::KeyQ if input.pressed => return Action::Quit,
             _ => {}
         }
         Action::Stay
+    }
+
+    fn pointer(&mut self, x: f64, y: f64) {
+        self.pointer = (x, y);
     }
 
     fn mouse(&mut self, dx: f64, _: f64) {

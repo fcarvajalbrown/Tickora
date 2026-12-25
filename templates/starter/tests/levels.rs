@@ -3,7 +3,7 @@ use std::sync::Arc;
 use starter_game::cellar::Cellar;
 use starter_game::command::Command;
 use starter_game::game::Window;
-use starter_game::level::{Plan, names, open};
+use starter_game::level::{Plan, home, names, open};
 use starter_game::look;
 use tickora_app::{Game, Options, Place};
 use tickora_audio::component::audio_rng;
@@ -86,6 +86,28 @@ fn every_level_opens_and_shows_all_it_holds() {
 }
 
 #[test]
+fn a_level_in_a_subfolder_is_listed_and_can_be_played() {
+    let project = std::env::temp_dir().join(format!("starter-deep-{}", std::process::id()));
+    let deep = project.join("levels/deep");
+    std::fs::create_dir_all(&deep).unwrap();
+    std::fs::copy(home().join("tickora.json"), project.join("tickora.json")).unwrap();
+    let room = home().join("levels/empty_room.level.json");
+    std::fs::copy(room, deep.join("pit.level.json")).unwrap();
+    assert_eq!(Window::starts(Some(&project)), ["deep/pit"]);
+    let place = Place {
+        project: Some(&project),
+        start: Some("deep/pit"),
+    };
+    let same = Cellar::at(1, Place::named(ROOM)).unwrap();
+    assert_eq!(Cellar::at(1, place).unwrap().plan().grid, same.plan().grid);
+    let words = ["--headless", "--ticks", "5", "--start", "deep/pit"];
+    let words = words.map(str::to_string).into_iter();
+    let folder = ["--project".to_string(), project.display().to_string()];
+    assert_eq!(tickora_app::run_from::<Window>(words.chain(folder)), 0);
+    std::fs::remove_dir_all(project).unwrap();
+}
+
+#[test]
 fn a_game_with_no_level_named_starts_in_the_first_one() {
     let first = Cellar::start(1);
     let named = Cellar::at(1, Place::named("cellar")).unwrap();
@@ -156,6 +178,44 @@ fn a_floor_opens_the_ground_under_it_wherever_it_lies() {
     assert_eq!(open, [[-100.0, -500.0], [-300.0, -500.0]]);
     assert_eq!(look::flat(&plan.start), [-320.0, -480.0]);
     assert_eq!(plan.facing, 27_000);
+    let warnings: Vec<String> = plan.warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(warnings[0].contains("mesh-b") && warnings[0].contains("middle at -100, -500"));
+    assert!(warnings[1].contains("mesh-c") && warnings[1].contains("height 40 cm"));
+    assert_eq!(plan.parts().warnings, plan.warnings);
+}
+
+#[test]
+fn a_floor_a_little_above_or_below_the_ground_can_be_walked_on() {
+    let plan = |z: i32| {
+        let floors = [
+            floor("mesh-a", [100, 100, 0]),
+            floor("mesh-b", [300, 100, z]),
+        ];
+        level(&format!(
+            "{}, {}",
+            floors.join(","),
+            start("start-a", 100, 100)
+        ))
+        .unwrap()
+    };
+    for (z, open, warnings) in [(10, 2, 0), (-10, 2, 0), (11, 1, 1), (-11, 1, 1)] {
+        let plan = plan(z);
+        let tiles = plan.grid.tiles();
+        let walked = tiles.filter(|tile| !plan.grid.blocks_walking(*tile));
+        assert_eq!(
+            (walked.count(), plan.warnings.len()),
+            (open, warnings),
+            "{z}"
+        );
+    }
+    let rooms = tiles(&["#####", "SMDE#"], 0, "");
+    let plan = level(&format!("{rooms}, {}", floor("mesh-b", [100, 100, 0]))).unwrap();
+    assert!(
+        plan.warnings[0]
+            .to_string()
+            .contains("the letters of tiles-a")
+    );
 }
 
 #[test]

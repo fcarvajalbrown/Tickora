@@ -37,6 +37,7 @@ pub enum Act {
     Grid,
     Icons,
     Play,
+    PlayApart,
     Stop,
     Preferences,
     Keys,
@@ -107,7 +108,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 39] = {
+pub const ACTS: [Known; 40] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -243,6 +244,14 @@ pub const ACTS: [Known; 39] = {
             "Play the level as it is now",
         )
         .on(Modifiers::ALT, Key::P),
+        known(
+            A::PlayApart,
+            Play,
+            Project,
+            "Play in Window",
+            "Play the level as it is now in a window of its own",
+        )
+        .on(Modifiers::ALT.plus(Modifiers::SHIFT), Key::P),
         known(A::Stop, Play, Project, "Stop", "Stop the game").on(Modifiers::SHIFT, Key::Escape),
         known(
             A::Preferences,

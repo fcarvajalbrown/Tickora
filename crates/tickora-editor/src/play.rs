@@ -9,7 +9,8 @@ use egui::{
 };
 use tickora_app::{Action, KeyCode, KeyInput, Options};
 use tickora_core::path::AssetPath;
-use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
+use tickora_project::level_name;
+use tickora_project::project::LEVEL_FOLDER;
 
 use crate::canvas::{Canvas, Graphics};
 use crate::game::{Guest, LinkedGame, guarded};
@@ -62,12 +63,6 @@ fn since_1970() -> Duration {
         .unwrap_or_default()
 }
 
-fn start_name(file: &AssetPath) -> Option<&str> {
-    file.as_str()
-        .strip_prefix(LEVEL_FOLDER)?
-        .strip_suffix(LEVEL_ENDING)
-}
-
 fn new_folder(root: &Path) -> Result<PathBuf, String> {
     let all = root.join(KEPT_IN);
     let failed = |error: std::io::Error| format!("{KEPT_IN} cannot be written: {error}");
@@ -87,6 +82,28 @@ fn new_folder(root: &Path) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
+pub(crate) struct Handover {
+    pub file: AssetPath,
+    pub start: String,
+    pub folder: PathBuf,
+}
+
+impl Handover {
+    pub fn write(project: &OpenProject) -> Result<Handover, String> {
+        let file = project.file().clone();
+        let start = level_name(&file)
+            .ok_or_else(|| format!("{file} is not in {LEVEL_FOLDER}, where a game looks"))?
+            .to_string();
+        let folder = new_folder(project.folder().root())?;
+        project.folder().write_copy(project.project(), &folder)?;
+        Ok(Handover {
+            file,
+            start,
+            folder,
+        })
+    }
+}
+
 impl Play {
     pub(crate) fn begin(
         game: &LinkedGame,
@@ -95,14 +112,14 @@ impl Play {
         seed: u64,
         with_sound: bool,
     ) -> Result<Play, String> {
-        let file = project.file().clone();
-        let start = start_name(&file)
-            .ok_or_else(|| format!("{file} is not in {LEVEL_FOLDER}, where a game looks"))?;
-        let folder = new_folder(project.folder().root())?;
-        project.folder().write_copy(project.project(), &folder)?;
+        let Handover {
+            file,
+            start,
+            folder,
+        } = Handover::write(project)?;
         let options = Options {
             seed: Some(seed),
-            start: Some(start.to_string()),
+            start: Some(start),
             project: Some(folder.clone()),
             ..Options::default()
         };
@@ -420,14 +437,6 @@ impl Play {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_level_is_named_by_its_file() {
-        let name = |file: &str| start_name(&AssetPath::new(file).unwrap()).map(str::to_string);
-        assert_eq!(name("levels/hall.level.json").as_deref(), Some("hall"));
-        assert_eq!(name("levels/a/hall.level.json").as_deref(), Some("a/hall"));
-        assert_eq!(name("rooms/hall.level.json"), None);
-    }
 
     #[test]
     fn only_the_newest_plays_are_kept_and_nothing_else_is_touched() {
