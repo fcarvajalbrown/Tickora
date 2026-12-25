@@ -6,6 +6,25 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Cranking the mine's lift brings the player to the winch and turns the view to it, so an arm of normal length holds the handle. Letting go of E frees the player at once. `tickora_play::station` does it for any game.
+- Timber props in the mine: carry one to a cracked roof to hold it, or knock one out to drop the roof behind you. `tickora_play::collapse` has a propped stage for any game.
+- `tickora_play::breach` breaks grid tiles by blows, `load` counts what is carried and `toss` throws things that land with a noise, for any game. The mine's pickaxe and thrown coal that used them are out again, because bots won no more with them (`docs/research/mine-tools-test.md`).
+- `tools/playtest/worth.py` compares playtests with a tool allowed, forbidden and absent, and bots can play on from a moment both with and without a tool.
+- A hand crank on the mine's lift: holding E brings the cage down with no fuel and no power, slowly and loudly enough to call the monster, and what was done is kept when the player lets go. `tickora_play::crank` and `Hoist::haul` do it for any game, and the mine's scenarios and tool server take a `hold` input.
+- Bots play the mine over many seeds and report wins, causes of death, dead ends, noise and tool use, with confidence intervals and a seed-by-seed comparison (`docs/playtests.md`). The runner is `crates/tickora-playtest` and works for any game. New bots: one that knows only what it has seen or heard, a hurried one, and one that wastes its fuel.
+- The mine's monster hears the generator. Starting it calls the monster, and while it runs the monster lurks in the dark near it. `Senses::drone` and `StalkerTuning::drone_picks` in `tickora-play` do this for any game.
+- The editor has a terminal (`docs/design/editor.md`, step 17) beside the 3D view, with tabs and every shell of the computer. It goes on while a game plays, and its shells end with the project or the editor.
+- The editor has all moves of Unreal's mouse or Blender's, menus on a right click, New Project, Open Project and New Level, cut, copy and paste as text, and windows for its keys, preferences and version.
+- What is hidden in the editor stays hidden for each level while the project is open.
+- The editor plays a level in a window of its own (`docs/design/editor.md`, step 15), as a second process that cannot harm the editor: Play in Window, or Alt+Shift+P.
+- `--headless --ticks N` plays a game with no window and prints its hashes, `--record PATH` chooses the session's file, and `--until-input-ends` ends a game with the program that started it.
+- The starter game reads its levels from files (`docs/design/editor.md`, step 13): `levels/cellar.level.json` holds the map, lamps and fog, and `levels/empty_room.level.json` is an empty room to build in, started with `--start empty_room`. `tickora.json` makes the game a project the editor and the tools can open. `assets/layout.txt` is gone.
+- `Source::parts` and `Source::empty_scene` in `tickora-level`: the meshes, lights and world of a level for a game that draws its own scene.
+- `Grid::with_origin_column` and `light::reaches` in `tickora-play`: a map can start left of zero, and a lamp can stand anywhere.
+- `tools/package/package.py` packs `tickora.json` and `levels/` with a game that has them.
+- `tickora_app::Running` (`docs/design/editor.md`, step 12): a game that runs without owning a window. The game window now runs on it, and another program can hold one and supply time, keys, focus and mouse, with the same hashes.
+- Named levels in `tickora-app`: `Game::starts` and `--start NAME`. A saved session keeps a short mark of its level, from `Game::level`, and `--replay` says when the level has changed since.
+- `tools/mesh_gate` fails a mesh where more than 12 triangles meet at one point or that has too many long thin triangles, with its limits and named exceptions in `limits.json`. `tools/mesh_preview/wire_preview.py` draws two versions of a mesh as wireframes side by side, and `mine_shot --wire` draws the mine as one.
 - `tickora-editor` (`docs/design/editor.md`, steps 6 and 7): the editor's window with five panels that can be moved and are kept, and a 3D view that shows the first level of a project and flies as in Unreal, with the right mouse button. The view is drawn again only after a change. Nothing can be edited in it yet. `--picture` writes a picture of the editor and opens no window.
 - `Renderer::submit3` takes an optional `Ground`, a grid with axes that meshes hide, in place of its overlay. A scene with more meshes than one buffer of the card holds is drawn from several, and one that needs too much returns an error, where both stopped the program before.
 - `Renderer::resize_offscreen` gives a picture a new size without uploading its textures again.
@@ -58,6 +77,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- No thin dotted dark line runs along the joint of rock and plaster on the mine's walls: one wall piece had a ledge seen exactly edge-on. A test now refuses such a face.
+- The mine's picture check of the monster shows the monster, and a test fails when it is hidden or outside the picture.
+- The generated meshes of the mine, its surface and the starter game no longer have dozens of thin triangles meeting at one point: at most 11 meet where the walls had 30 and the winch 60. Hidden backs are small flat faces, and round ends and faces with openings are cut into even triangles. What the player sees keeps its shape, and `tickora-mine` finds a hidden back by its plane.
 - A screenshot of a first-person host without arguments is a perspective frame instead of a blank top view; each host declares its default viewport.
 - The mine's input schema lists `wind`.
 - `meshkit` tube start caps and bent tubes were wound inwards.

@@ -1,8 +1,12 @@
+use std::sync::Arc;
+
 use starter_game::cellar::{Action, Cellar};
 use starter_game::command::Command;
-use starter_game::layout::{CREATURE, DOOR, EXIT, OPEN_DOOR, START, layout, parse};
+use starter_game::layout::{CREATURE, DOOR, EXIT, OPEN_DOOR, START, parse};
+use starter_game::level::{Plan, open};
 use starter_game::parts::{Door, Lamp, Outcome};
 use starter_game::tuning::{LAMP_STARTS_WITH_SECONDS, TICKS_PER_SECOND};
+use tickora_app::Place;
 use tickora_audio::component::audio_rng;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::noise::Location;
@@ -52,26 +56,38 @@ impl Play {
 }
 
 fn small_cellar() -> Cellar {
-    Cellar::new(parse(SMALL_MAP.trim()).unwrap(), audio_rng(1))
+    let rows: Vec<String> = SMALL_MAP
+        .trim()
+        .lines()
+        .map(|row| format!("{row:?}"))
+        .collect();
+    let level = format!(
+        r#"{{"format": "tickora-level 0", "name": "Small", "objects": [
+            {{"id": "tiles-map", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": [{}]}}}}
+        ]}}"#,
+        rows.join(", ")
+    );
+    let plan = Plan::read(level.as_bytes()).unwrap();
+    Cellar::new(Arc::new(plan), audio_rng(1))
 }
 
 #[test]
 fn the_layout_can_be_won_and_the_door_is_in_the_way() {
-    let mut grid = layout();
+    let mut grid = open(Place::named("cellar")).unwrap().grid;
     let tile = |mark: &str| grid.marked(mark)[0];
     let (start, creature, door, exit) = (tile(START), tile(CREATURE), tile(DOOR), tile(EXIT));
     assert!(
         grid.next_step(start, exit).is_none(),
-        "assets/layout.txt: S can reach E without going through the door D"
+        "levels/cellar.level.json: S can reach E without going through the door D"
     );
     grid.set_cell(door, OPEN_DOOR).unwrap();
     assert!(
         grid.next_step(start, exit).is_some(),
-        "assets/layout.txt: S cannot reach E even with the door D open"
+        "levels/cellar.level.json: S cannot reach E even with the door D open"
     );
     assert!(
         grid.next_step(creature, start).is_some(),
-        "assets/layout.txt: M cannot reach S even with the door D open"
+        "levels/cellar.level.json: M cannot reach S even with the door D open"
     );
 }
 
@@ -113,7 +129,7 @@ fn starting_again_puts_everything_back() {
     assert_eq!(*play.cellar().player::<Location>(), start);
     assert_eq!(play.cellar().player::<Mover>().yaw, facing);
     assert_eq!(play.cellar().outcome(), Outcome::Playing);
-    assert!(!play.cellar().door::<Door>().open);
+    assert!(!play.cellar().door::<Door>().unwrap().open);
 }
 
 #[test]

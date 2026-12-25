@@ -6,6 +6,7 @@ use tickora_render::{AdapterChoice, AdapterInfo, FrameCost, Renderer};
 use crate::game::{Game, advance};
 use crate::options::Options;
 use crate::report::no_graphics;
+use crate::starts;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stats {
@@ -172,7 +173,7 @@ pub fn headless<G: Game>(
     let size = options.window_size();
     let renderer = Renderer::new(choice).map_err(no_graphics)?;
     let mut target = renderer.offscreen(size.0, size.1)?;
-    let mut game = G::new(options.seed.unwrap_or(1), options);
+    let mut game: G = starts::open(options.seed.unwrap_or(1), options)?;
     game.stage_mut().never_pause();
     let loading = Instant::now();
     let mut everything = game.draw(size.0, size.1);

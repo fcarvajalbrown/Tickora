@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::{Arc, LazyLock};
 
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
 use tickora_app::paint::{Metrics, TEXT, centred};
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Sound, Stage, font};
+use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Place, Sound, Stage, font};
 use tickora_audio::component::{self, Listener};
 use tickora_audio::{
     Attenuation, AudioFormat, Envelope, MixGraph, Mixer, SoundBank, SoundDef, SoundId, Source,
@@ -24,7 +25,10 @@ use tickora_render::{Mesh, MeshInstance, PerspectiveCamera, PointLight, Rotator,
 #[cfg(test)]
 mod tests;
 
-const MAP: &str = "######\n#....#\n#...##\n#....#\n#@...#\n######\n";
+const LEVELS: [(&str, &str); 2] = [
+    ("room", "######\n#....#\n#...##\n#....#\n#@...#\n######\n"),
+    ("hall", "########\n#@.....#\n########\n"),
+];
 const TILE_CM: i32 = 200;
 const EYE_CM: f64 = 165.0;
 const CUBE: &[u8] = include_bytes!("../../../../assets/gen/render_fixtures/meshes/cube.glb");
@@ -104,15 +108,21 @@ struct Room {
     takes: TakeHistory,
 }
 
+fn map(start: Option<&str>) -> Option<&'static str> {
+    let wanted = start.unwrap_or(LEVELS[0].0);
+    let level = LEVELS.iter().find(|(name, _)| *name == wanted)?;
+    Some(level.1)
+}
+
 impl Room {
-    fn new(seed: u64) -> Room {
+    fn new(seed: u64, map: &str) -> Room {
         let cells = [
             Cell::wall(b'#'),
             Cell::open(b'.'),
             Cell::open(b'@').marked(&["start"]).exactly_one(),
         ];
         let legend = Legend::new(&cells, b'#', TILE_CM).expect("the legend is valid");
-        let grid = Grid::parse(legend, MAP).expect("the map is valid");
+        let grid = Grid::parse(legend, map).expect("the map is valid");
         let mut world = World::new();
         component::register(&mut world);
         let ears = world.spawn();
@@ -204,11 +214,29 @@ impl Game for OneRoom {
     const SESSIONS: &'static str = "one-room";
 
     fn sim(seed: u64) -> Room {
-        Room::new(seed)
+        Room::new(seed, LEVELS[0].1)
+    }
+
+    fn starts(_: Option<&Path>) -> Vec<String> {
+        LEVELS.map(|(name, _)| name.to_string()).to_vec()
+    }
+
+    fn level(place: Place) -> Option<Vec<u8>> {
+        map(place.start).map(|map| map.as_bytes().to_vec())
+    }
+
+    fn sim_at(seed: u64, place: Place) -> Result<Room, String> {
+        let map = map(place.start).ok_or_else(|| format!("there is no level {:?}", place.start))?;
+        Ok(Room::new(seed, map))
     }
 
     fn new(seed: u64, options: &Options) -> Self {
-        let stage = Stage::new(Room::new(seed), seed);
+        let start = options.start.as_deref();
+        let room = Self::sim_at(seed, options.place()).expect("run checks the start first");
+        let mut stage = Stage::new(room, seed);
+        if let Some(start) = start {
+            stage = stage.started_at(start);
+        }
         OneRoom {
             before: stage.sim().at,
             stage,

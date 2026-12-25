@@ -662,12 +662,12 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
-    if leave(scene) {
+    if vanish(scene) {
         appear(scene, body);
     }
 }
 
-pub fn leave(scene: &mut Scene3) -> bool {
+pub fn vanish(scene: &mut Scene3) -> bool {
     let assets = assets();
     let before = scene.instances.len();
     scene

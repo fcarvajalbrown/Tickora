@@ -23,6 +23,8 @@ pub const ARCH: &str = "arch";
 pub const WEAK_ROOF: &str = "weak_roof";
 pub const CART_WRECK: &str = "cart_wreck";
 pub const RUBBLE: &str = "rubble";
+pub const PROPPED_ROOF: &str = "propped_roof";
+pub const LOOSE_PROP: &str = "loose_prop";
 
 pub const SURFACE_CM: i32 = 500;
 pub const OPEN_DOOR: u8 = b'd';
@@ -37,7 +39,7 @@ const STOVE_FROM_START_CM: i32 = 120;
 const ROCK: u8 = b'#';
 const LIFT_SHAFT: u8 = b'L';
 const SHAFT_FOOT: u8 = b'l';
-const CELLS: [Cell; 27] = [
+const CELLS: [Cell; 29] = [
     Cell::wall(ROCK),
     Cell::open(b'.'),
     Cell::open(b'o').marked(&[CEILING_LAMP]),
@@ -70,6 +72,8 @@ const CELLS: [Cell; 27] = [
     Cell::open(b'w').marked(&[WEAK_ROOF]),
     Cell::wall(FALLEN_ROOF).marked(&[RUBBLE]),
     Cell::solid(b'k').marked(&[CART_WRECK]),
+    Cell::open(b'P').marked(&[WEAK_ROOF, PROPPED_ROOF]),
+    Cell::open(b'T').marked(&[LOOSE_PROP]),
 ];
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
@@ -95,6 +99,23 @@ impl Start {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tools {
+    pub props: bool,
+}
+
+impl Tools {
+    pub const ALL: Tools = Tools { props: true };
+    pub const NONE: Tools = Tools { props: false };
+
+    fn without_the_rest(self, cell: char) -> char {
+        match cell {
+            'P' | 'T' if !self.props => '.',
+            other => other,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Grid {
     cells: grid::Grid,
@@ -104,7 +125,15 @@ pub struct Grid {
 
 impl Grid {
     pub fn mine() -> Grid {
-        Grid::parse(LAYOUT).expect("specs/mine/layout.txt is a valid mine")
+        Grid::mine_with(Tools::ALL)
+    }
+
+    pub fn mine_with(tools: Tools) -> Grid {
+        let layout: String = LAYOUT
+            .chars()
+            .map(|cell| tools.without_the_rest(cell))
+            .collect();
+        Grid::parse(&layout).expect("specs/mine/layout.txt is a valid mine")
     }
 
     pub fn parse(text: &str) -> Result<Grid, String> {
@@ -306,7 +335,7 @@ mod tests {
     fn every_loss_of_the_weak_roofs_leaves_the_whole_mine_in_reach() {
         let whole = Grid::mine().hunting_ground();
         let weak = whole.marked(WEAK_ROOF);
-        assert_eq!(weak.len(), 3);
+        assert_eq!(weak.len(), 7);
         let monster = whole.marked(MONSTER)[0];
         for fallen in 0..1 << weak.len() {
             let grid = whole
@@ -316,7 +345,8 @@ mod tests {
                         .is_some_and(|index| fallen & (1 << index) != 0)
                 })
                 .unwrap();
-            for tile in grid.tiles().filter(|tile| !grid.blocks_walking(*tile)) {
+            let open = |tile: &Tile| !grid.blocks_walking(*tile);
+            for tile in grid.tiles().filter(open) {
                 assert!(grid.path(monster, tile).is_some(), "{fallen} {tile:?}");
             }
         }

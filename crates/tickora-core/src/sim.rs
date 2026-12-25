@@ -20,6 +20,7 @@ pub struct Runner<S: Sim> {
     sim: S,
     rng: Rng,
     tick: u64,
+    state_hash: u64,
     chain: StateHasher,
 }
 
@@ -29,9 +30,10 @@ impl<S: Sim> Runner<S> {
             sim,
             rng: Rng::from_seed(seed),
             tick: 0,
+            state_hash: 0,
             chain: StateHasher::new(),
         };
-        runner.record_tick_hash();
+        runner.finish_tick(0);
         runner
     }
 
@@ -51,13 +53,16 @@ impl<S: Sim> Runner<S> {
     }
 
     pub fn state_hash(&self) -> u64 {
-        self.snapshot_hasher().finish()
+        self.state_hash
+    }
+
+    pub fn reseed_and_give_up_replay(&mut self, seed: u64) {
+        self.rng = Rng::from_seed(seed);
     }
 
     pub fn step(&mut self, log: &InputLog<S::Input>) -> u64 {
         self.sim.step(self.tick, log.at(self.tick), &mut self.rng);
-        self.tick += 1;
-        self.record_tick_hash()
+        self.finish_tick(self.tick + 1)
     }
 
     pub fn run(&mut self, log: &InputLog<S::Input>, ticks: u64) -> ReplayHash {
@@ -86,9 +91,11 @@ impl<S: Sim> Runner<S> {
         hasher
     }
 
-    fn record_tick_hash(&mut self) -> u64 {
+    fn finish_tick(&mut self, tick: u64) -> u64 {
         let state_hash = self.snapshot_hasher().finish();
-        self.chain.write_u64(self.tick);
+        self.tick = tick;
+        self.state_hash = state_hash;
+        self.chain.write_u64(tick);
         self.chain.write_u64(state_hash);
         state_hash
     }
@@ -104,6 +111,44 @@ pub fn first_divergence(a: &[u64], b: &[u64]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct Glass {
+        filled: u64,
+        breaks_when_hashed: bool,
+    }
+
+    impl Sim for Glass {
+        type Input = bool;
+
+        fn step(&mut self, _: u64, inputs: &[InputEvent<bool>], _: &mut Rng) {
+            self.filled += 1;
+            assert!(!inputs.iter().any(|event| event.input), "it broke");
+        }
+
+        fn hash_state(&self, hasher: &mut StateHasher) {
+            assert!(!self.breaks_when_hashed || self.filled < 4, "it broke");
+            hasher.write_u64(self.filled);
+        }
+    }
+
+    #[test]
+    fn a_tick_that_breaks_leaves_the_hashes_of_the_last_whole_one() {
+        for breaks_when_hashed in [false, true] {
+            let glass = Glass {
+                filled: 0,
+                breaks_when_hashed,
+            };
+            let mut runner = Runner::new(glass, 1);
+            let mut log = InputLog::new();
+            log.push(3, !breaks_when_hashed);
+            runner.run(&log, 3);
+            let before = (runner.replay_hash(), runner.state_hash());
+            let step = std::panic::AssertUnwindSafe(|| runner.step(&log));
+            assert!(std::panic::catch_unwind(step).is_err());
+            assert_eq!((runner.replay_hash(), runner.state_hash()), before);
+            assert_eq!((runner.tick(), runner.sim().filled), (3, 4));
+        }
+    }
 
     #[test]
     fn first_divergence_finds_index_and_length_mismatch() {

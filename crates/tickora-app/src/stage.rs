@@ -1,3 +1,4 @@
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -22,8 +23,10 @@ struct Record {
 
 pub struct Stage<S: Sim<Input: InputCodec>> {
     seed: u64,
-    start: Option<&'static str>,
+    start: Option<String>,
+    level: Option<u64>,
     runner: Runner<S>,
+    broke: Option<String>,
     log: InputLog<S::Input>,
     pacer: Pacer,
     record: Option<Record>,
@@ -43,7 +46,9 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         Stage {
             seed,
             start: None,
+            level: None,
             runner: Runner::new(sim, seed),
+            broke: None,
             log: InputLog::new(),
             pacer: Pacer::default(),
             record: None,
@@ -59,9 +64,17 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         }
     }
 
-    pub fn started_at(mut self, start: &'static str) -> Self {
-        self.start = Some(start);
+    pub fn started_at(mut self, start: impl Into<String>) -> Self {
+        self.start = Some(start.into());
         self
+    }
+
+    pub(crate) fn built_from(&mut self, level: Option<u64>) {
+        self.level = level;
+    }
+
+    pub fn start(&self) -> Option<&str> {
+        self.start.as_deref()
     }
 
     pub fn sim(&self) -> &S {
@@ -85,14 +98,22 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     }
 
     pub fn summary(&self) -> Summary {
-        Summary::of(&self.runner, self.seed, self.start)
+        Summary {
+            level: self.level,
+            broke: self.broke.clone(),
+            ..Summary::of(&self.runner, self.seed, self.start())
+        }
     }
 
     pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
         for command in commands {
             self.log.push(self.runner.tick(), command);
         }
-        self.runner.step(&self.log);
+        let stepped = catch_unwind(AssertUnwindSafe(|| self.runner.step(&self.log)));
+        if let Err(panic) = stepped {
+            self.broke = Some(session::reason(&*panic));
+            resume_unwind(panic);
+        }
     }
 
     pub fn ticks_due(&mut self, elapsed: Duration) -> u32 {
@@ -200,11 +221,14 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     }
 
     pub fn save(&mut self) {
+        if self.record.is_none() {
+            return;
+        }
+        let summary = self.summary();
         let Some(record) = &mut self.record else {
             return;
         };
         record.saved = Instant::now();
-        let summary = Summary::of(&self.runner, self.seed, self.start);
         let result = session::save(&record.path, &self.log, &summary);
         if let (Err(error), false) = (result, record.reported) {
             record.reported = true;

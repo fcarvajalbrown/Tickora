@@ -129,6 +129,23 @@
   "peak_dbfs": -2.66,
   "sha256": "cb3c4830d2a0049a78be8570ed4a9baecd81074b944e1c3ab4f5f7a00e0d8c4d"
  },
+ "crank": {
+  "file": "crank.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "crank"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -2,
+  "seconds": 0.85,
+  "lufs_before": -16.99,
+  "gain_db": -3.01,
+  "lufs_after": -20.0,
+  "peak_dbfs": -4.71,
+  "sha256": "0bfa3c27f3778f6ec807ed98098f25a0c2789419c793da32cac38ef811b63dcb"
+ },
  "creak_1": {
   "file": "creak_1.wav",
   "source": {
@@ -596,6 +613,74 @@
   "lufs_after": -33.0,
   "peak_dbfs": -11.61,
   "sha256": "f2e2cac97970083fda6d0dcabf9f50a8f8829ae1a2066ee106ec74eb753b9c71"
+ },
+ "prop_drop": {
+  "file": "prop_drop.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_drop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.8,
+  "lufs_before": -17.87,
+  "gain_db": -3.13,
+  "lufs_after": -21.0,
+  "peak_dbfs": -4.23,
+  "sha256": "b637f076252aebf2408ad4913bbb6f96718d749ed4e154bbd707408dd41d5056"
+ },
+ "prop_knock": {
+  "file": "prop_knock.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_knock"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.9,
+  "lufs_before": -18.47,
+  "gain_db": -2.53,
+  "lufs_after": -21.0,
+  "peak_dbfs": -3.76,
+  "sha256": "f6ff8c9db17606c922e8f385b7cfbf0a1b9ef8e62ca694294c98aa4d6675d276"
+ },
+ "prop_set": {
+  "file": "prop_set.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_set"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.9,
+  "lufs_before": -16.86,
+  "gain_db": -4.14,
+  "lufs_after": -21.0,
+  "peak_dbfs": -5.37,
+  "sha256": "b4303ac6ce9b9d3dae5599cd90c16a5bbc5dd109faecd316470349cf507cb9b2"
+ },
+ "prop_take": {
+  "file": "prop_take.wav",
+  "sample_rate": 24000,
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "prop_take"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.6,
+  "lufs_before": -20.9,
+  "gain_db": -0.1,
+  "lufs_after": -21.0,
+  "peak_dbfs": -1.45,
+  "sha256": "b3f176a97f86fad90cad0fed39b82b48abf383f0a194e8d20a735bac347bf43a"
  },
  "rock_scrape": {
   "file": "rock_scrape.wav",

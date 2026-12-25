@@ -154,10 +154,11 @@ impl<S> Audio<S> {
         }
     }
 
-    pub fn open(mute: bool, fresh: fn() -> Option<Sound<S>>) -> Self {
-        if mute {
-            return Audio(None);
-        }
+    pub fn silent() -> Self {
+        Audio(None)
+    }
+
+    pub fn open(fresh: fn() -> Option<Sound<S>>) -> Self {
         let Some(sound) = fresh() else {
             return Audio(None);
         };

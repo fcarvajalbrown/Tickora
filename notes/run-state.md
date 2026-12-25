@@ -14,8 +14,6 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 
 | Workflow | Where | When it ends |
 | --- | --- | --- |
-| `wj993nbb8` (wf_cb9386b9-f2e): mine bots, generator noise, crank, pickaxe, props, throwing, keep-or-remove test | `work/trees/mine-tools` | Audit, look at pictures, merge, goldens on both systems |
-| FINISHED, audited, figures of the lighthouse repaired: both pitch demos, ready in `C:/Projects/Tickora/play/` with a `PITCH.html` each | branches `overnight/pitch-mine`, `overnight/pitch-lighthouse` | Felipe plays both, then ask through the UI which one becomes the game. Neither has been played by hand, heard, or measured on a quiet computer |
 | Physics steps 1 to 18: audited and merged into `overnight/merge` (59d3ea5). Felipe: go on with our port | `work/trees/solver` | Steps 19 to 21, then 22 on; Linux check |
 | Agent: mouse in the 3D view, right-click menus, About, every dead control (Felipe's list) | `work/trees/editor-view` | Audit, merge into `overnight/editor` once steps 10 to 15 end |
 | Agent: terminal panel, step 17 | `work/trees/editor-terminal` | The same |
@@ -23,11 +21,19 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | Workflow `tickora-editor-steps-10-15`: look, content browser, games without a window, two first levels, Play; review, fix. Steps 1 to 9 and Rust 1.96 are audited and merged into `overnight/merge` (93b0ba6), not on `main` yet | `work/trees/editor`, `work/trees/editor-app` | Audit, look at the pictures, merge, then steps 16 to 18 |
 | Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
 | Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
-| Agent: three new creatures for the mine | `work/trees/creatures` | Open the pictures for Felipe, he picks |
-| Agent: sorts every logged choice into questions | `work/open-questions.md` | Ask Felipe, a batch at a time |
+| Three creatures: done, pictures looked at, not merged, 5 poses each, 16 to 97 thin triangles a pose, frame time not measured | `work/trees/creatures`, `notes/open-questions.md` 1.0 | Felipe picks; then put it into the mine after the mine tools, with sounds and frame time |
+| Open choices for Felipe: 49 questions and 75 details to accept together. The two demos and the joined editor are still to be added | `notes/open-questions.md` | Ask when he is back, four at a time, in that order; tick off here |
 | Not started: lantern shutter and Spanish menus | the mine, after `overnight/mine-tools` is merged | |
 | Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
-| Agent: mesh fans and needles, and a check that fails on them | `work/trees/topology` | Audit pictures, merge, carry over to both demos after the publisher audits |
+| Publisher audits of both demos: done. Sales says grow The Relief, craft says grow the mine | `docs/research/publisher-audit-sales.md`, `docs/research/publisher-audit-craft.md` | Two agents repair the demos in `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`; then audit, repackage into `play/` with assets, ask Felipe which one |
+| Whole editor and mine tools merged at e6f5f33: Linux 1,994 passed; Windows 1,995 passed and one failed only because a background Git Bash job ignores Ctrl+C (run tests through `tools/build/with_ctrl_c.py`). At GitHub, background `bpiq0kgx9` moves `main` if green | `overnight/merge` | If green: pull the main checkout. Next editor steps: 16 and 18. Felipe tries `work/trees/editor-terminal/work/editor-try/` at the PC; do not publish that exe |
+| Objects that do something: design done and read, 17 steps | `docs/design/objects.md`, questions 7.0 to 7.7 in `notes/open-questions.md` | Build steps 1 to 3 when item 1 (own files) of `overnight/base` and the joined editor are merged |
+| Three creatures, chosen by Felipe: Hide startles, Stooper hunts, Mare is the boss of a dream ending. An agent designs all three (`docs/design/creatures.md`) and builds the Stooper | `work/trees/creatures`, `target/creatures` | Audit; then one agent for the Hide, one for the Mare and the ending |
+| Mine demo: played by hand to an ending (454cdce). Level 2 caught twice; levels 3 and 4 took 76 and 83 s and he never came. An agent makes him present on every level, repairs the list and packages | `work/trees/pitch-mine`, `target/pitch-mine` | Audit the package, then `play/`. Its open choices still go into `notes/open-questions.md` |
+| Lighthouse demo: repaired, audited, in `C:/Projects/Tickora/play/2 - The Relief` (a0899b9; the old package is in `work/old-relief-package`). Left: warning text gone 2 to 3 s before he takes you, `clock` fails the mesh gate, no Linux, GTX 1080, workspace tests or listener | `work/trees/pitch-lighthouse` | Wait for the mine, then ask Felipe which one becomes the game. Do not build further before he chooses |
+| Mine tools: merged. GitHub refused c3c1a03 for one picture: Windows 10's software drawing leaves the bloom out, so goldens are now recorded on the graphics card and match GitHub's own to 2 pixels | `overnight/merge` | Goes out with the editor |
+| Mesh fans and needles: merged, but CI is red at 32f4d13: the generator builds other bytes on Linux, and `games.rs:179` fails on `gallery_floor_a`. `main` is still e08131b. The agent is fixing both on `overnight/topology` | `notes/topology-progress.md` | Merge the fix, publish again; then the demos, after the publisher audits |
+| Build folders: one for each worktree. A shared `CARGO_TARGET_DIR` compiles against another worktree's crates. `verify` is for `work/trees/base` now; merge uses `target/merge` | | Repeat checks that ran in a shared folder before trusting them |
 
 ## Then
 

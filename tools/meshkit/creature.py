@@ -4,6 +4,7 @@ import random
 import numpy as np
 
 import meshkit as mk
+from fill import ROUND_FAN, cap
 
 
 def point(x, y, z):
@@ -46,10 +47,13 @@ def loft(mesh, material, rng, rings, sides, jitter, turn=0.0, floor=-math.inf, r
             else:
                 triangles += [(low[side], low[step], high[step]), (low[side], high[step], high[side])]
     first, last = clamp(rings[0][0].copy()), clamp(rings[-1][0].copy())
-    for side in range(sides):
-        step = (side + 1) % sides
-        triangles.append((first, shells[0][step], shells[0][side]))
-        triangles.append((last, shells[-1][side], shells[-1][step]))
+    if sides > ROUND_FAN:
+        triangles += cap(shells[0][::-1], [first]) + cap(shells[-1], [last])
+    else:
+        for side in range(sides):
+            step = (side + 1) % sides
+            triangles.append((first, shells[0][step], shells[0][side]))
+            triangles.append((last, shells[-1][side], shells[-1][step]))
     groups = {}
     for triangle in outward_of(triangles):
         lined = np.all(np.abs(triangle[:, 2] - floor) < 1e-9) or np.all(np.abs(triangle[:, 2] - roof) < 1e-9)

@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: steps 1 to 8 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp` and `crates/tickora-editor`; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
+Status: steps 1 to 13 are built, in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp`, `crates/tickora-editor`, `crates/tickora-app` and `templates/starter`, but some checks of step 11 are still open; `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
@@ -23,7 +23,7 @@ It is finished at step 18. A person can:
 
 Not in it: Blueprints, modelling, terrain, timeline, material and particle panels, Git panel. They come later as more panels on the same command list.
 
-**Layout and look.** The 3D view has a lit and an unlit mode and a ground grid, because most levels of a horror game are too dark to build in. UE4's places: toolbar on top, 3D view in the middle, Outliner and Details on the right, content browser and terminal below. UE4's keys: W, E and R for move, turn and size, End to drop to the floor, Ctrl+D to copy, Alt+P to play ([Epic's list](https://www.unrealengine.com/en-US/tech-blog/designer-s-guide-to-unreal-engine-keyboard-shortcuts), [snapping](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-snapping-in-unreal-engine)). The style is flat and dark, one accent colour, thin line icons, no gradients. Every colour, size and space lives in one text file, as Rerun does in its [design tokens](https://docs.rs/crate/re_ui/latest/source/src/design_tokens.rs).
+**Layout and look.** The 3D view has a lit and an unlit mode and a ground grid, because most levels of a horror game are too dark to build in. UE4's places: toolbar on top, 3D view in the middle, Outliner and Details on the right, content browser below, and the terminal beside the 3D view at full height, as Felipe asked. UE4's keys: W, E and R for move, turn and size, End to drop to the floor, Ctrl+D to copy, Alt+P to play ([Epic's list](https://www.unrealengine.com/en-US/tech-blog/designer-s-guide-to-unreal-engine-keyboard-shortcuts), [snapping](https://dev.epicgames.com/documentation/en-us/unreal-engine/actor-snapping-in-unreal-engine)). The style is flat and dark, one accent colour, thin line icons, no gradients. Every colour, size and space lives in one text file, as Rerun does in its [design tokens](https://docs.rs/crate/re_ui/latest/source/src/design_tokens.rs): `crates/tickora-editor/themes/`.
 
 ## Crates and who owns what
 
@@ -38,7 +38,7 @@ Not in it: Blueprints, modelling, terrain, timeline, material and particle panel
 
 Only `tickora-editor` depends on egui. If egui turns out wrong, that crate is what we lose.
 
-**How a game gets its editor.** A third small program beside `main.rs` and the `-mcp` one: `tickora_editor::run::<MyGame>()`. The editor then knows the game's own kinds and can run its Rust rules. This is how [Fyrox](https://fyrox-book.github.io/beginning/scripting.html) works: the editor crate is part of each project and links the game. The download holds the same editor linked with the engine's built-in game, for projects without Rust.
+**How a game gets its editor.** A third small program beside `main.rs` and the `-mcp` one, whose `main` calls `tickora_editor::run::<MyGame>(folder)`. `tickora-new` writes it. It sits behind the feature `editor`, so building the game itself never compiles the editor, and `cargo editor` in the game's folder starts it. The editor then knows the game's own kinds and can run its Rust rules. This is how [Fyrox](https://fyrox-book.github.io/beginning/scripting.html) works: the editor crate is part of each project and links the game. The download holds the same editor linked with the engine's built-in game, for projects without Rust.
 
 ## The project on disk
 
@@ -115,12 +115,14 @@ A kind is a table: name, settings, and for each setting its type, unit, limits, 
 
 | Today | In a level | When |
 | --- | --- | --- |
-| The starter's `layout.txt` | One `tiles` object holding the same rows of text. `Grid` parses them with the game's own legend | Step 13 |
-| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Step 13 |
+| The starter's `layout.txt` | One `tiles` object in `levels/cellar.level.json` holding the rows of text. `Grid` parses them with the game's own legend. Its lamps are light objects, no longer letters | Done, step 13 |
+| Numbers at the top of the starter's `look.rs`: fog, ambient, bulbs | `world` settings and light objects | Done, step 13 |
 | `layout.csv` placements | `mesh` objects, through a one-time importer | After step 18 |
 | `Game::sim(seed)` | `sim_at(seed, start)`, which exists: the level's name is the start | Step 12 |
 | `collision.json` from the physics design | A `collision` setting on `mesh` objects and shape objects; `tools/collision_build` reads the level | With physics step 23 |
 | The coal mine | Stays as it is until Felipe moves it to physics | His decision |
+
+**The two first levels** are in `templates/starter/levels`. The cellar has letters, lamps and world settings; the starter's own editor draws its rooms too, because the game says what the letters stand for (`src/added.rs`): [editor-cellar.png](editor-cellar.png). `tickora-editor` alone draws all but the letters and says so in one warning. The empty room is made of meshes only, so the editor shows it whole: `docs/design/editor-empty-room.png`. In a level without letters the player walks where floor meshes lie, until physics gives meshes a collision.
 
 A game keeps its rules in Rust and reads where things are from the level. A saved session stores a short fingerprint of its level, so an old recording warns instead of quietly ending differently.
 
@@ -171,12 +173,12 @@ wgpu 31 is out, but [egui-wgpu 0.38.1](https://crates.io/crates/egui-wgpu/0.38.1
 
 - **Play makes a new simulation from the level as it is now,** saved or not. The simulation never sees the project, and the project never sees the simulation. Stop throws the simulation away. Unreal also [plays a copy](https://forums.unrealengine.com/t/pie-editor-how-to-change-a-variable-value-without-resetting-the-actor/265477).
 - **The same loop runs it.** `Stage`, `Pacer` and `advance` from `tickora-app` do the ticks. The panel only supplies time, keys and mouse. So a game played in the editor has the same replay hash as the same keys played with no window. That is the test of step 14.
-- **Every Play is recorded** as a `.tkil` session, so the agent can replay what the person just did.
-- **A change while playing.** Looks (lights, materials, meshes without collision) show at once. A change to rules or places starts a new simulation and replays the keys to the same tick. That is exact, and slower the longer you play; it uses saved states once the engine has them.
+- **Every Play is recorded** as a `.tkil` session, so the agent can replay what the person just did. It lies in `work/editor/play/<number>` beside a copy of the levels as they were, and the game reads that copy: `Options::project`, `--project` on the command line. The separate window of step 15 is given the same folder.
+- **A change while playing** shows at the next Play for now. Later: looks (lights, materials, meshes without collision) show at once. A change to rules or places starts a new simulation and replays the keys to the same tick. That is exact, and slower the longer you play; it uses saved states once the engine has them.
 - **A Rust change** builds a new editor program under another file name, because Windows locks a running one. The editor saves its undo list, panel layout and session, starts the new program, and that one replays to the same tick.
-- **Separate window:** the same program started again with `--play`, the level and the seed. It is a process of its own, so a crash there does not touch the editor. Godot runs [every game this way](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html) for that reason.
-- **A panic inside the editor's Play** is caught, shows its message and stops Play. Unsaved work is backed up before each Play.
-- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back. Esc still belongs to the game, since our games pause with it.
+- **Separate window:** the same program started again with `--game`, the folder of that Play, the level and the seed. It is a process of its own, so a crash there does not touch the editor. It ends when the editor closes the pipe to it, so it never outlives the editor. Godot runs [every game this way](https://docs.godotengine.org/en/stable/tutorials/editor/game_embedding.html) for that reason.
+- **A panic inside the editor's Play** is caught, shows its message and stops Play. The copy of the levels is the backup of unsaved work.
+- **Mouse:** a click in the view gives it to the game, Shift+F1 takes it back, Shift+Esc stops. Esc still belongs to the game, since our games pause with it.
 - **When nothing moves, nothing is drawn.** The view is redrawn only after a change, so the editor leaves the card free.
 
 ## What we reuse
@@ -189,6 +191,7 @@ Versions and minimum Rust are from crates.io.
 | Window toolkit | [egui](https://github.com/emilk/egui) 0.38.1 (wgpu 30, Rust 1.95), [Slint](https://docs.slint.dev/latest/docs/rust/slint/wgpu_29/) 1.19.1 (wgpu 30, marked unstable), [iced](https://crates.io/crates/iced_wgpu) 0.14.0 (wgpu 27), [gpui](https://docs.rs/gpui-pre-wgpu/0.3.0/) (wgpu 29 in the snapshot found), [dear-imgui-rs](https://crates.io/crates/dear-imgui-wgpu) 0.24 (wgpu 30, C++, Rust 1.97) | **Use egui with eframe.** Same wgpu, all Rust, and the most ready parts for editors. eframe brings windows, clipboard, typing in other scripts and lost-screen handling. Its loop can be [wrapped](https://docs.rs/eframe/latest/eframe/fn.create_native.html), so a game gets raw keys |
 | Docking | [egui_dock](https://github.com/anhosh/egui_dock) 0.23, [egui_tiles](https://github.com/rerun-io/egui_crates) 0.19, [egui_dockspace](https://docs.rs/egui_dockspace/latest/egui_dockspace/) 0.11 | **Use egui_dock.** Tabs, splits, floating panels, saved layout. egui_tiles is well kept but has no floating panels that I found. egui_dockspace can pull a panel out to a second screen, but went from 0.4 to 0.11 in about ten days; look again later. Found in step 6: egui_dock 0.23 stores floating panels without their place, and a layout never drawn cannot be read back, so the editor has its own layout file |
 | Move, turn and size handles | [transform-gizmo](https://github.com/urholaukkarinen/transform-gizmo) 0.11 (Rust 1.96), HPL2's `EdEditModeSelectTool*` | **Our own, in `tickora-editor`.** transform-gizmo is two egui versions behind and brings a second copy of egui's drawing library, steps from where the object stands and not on the grid, and cannot size one side in centimetres |
+| Icons | [egui-phosphor](https://github.com/amPerl/egui-phosphor) 0.15, [egui-lucide](https://crates.io/crates/egui-lucide) 0.2, [egui_material_icons](https://crates.io/crates/egui_material_icons) 0.10 | **Use egui-phosphor.** A font of thin line icons for egui 0.38, under MIT or Apache, so an icon takes a colour and a size as text does. I saw the other two only in the list of crates.io and tried only this one. Its helper that mixes icons into text is not used: the text font has signs of its own at the same numbers |
 | Node graphs | [egui-snarl](https://github.com/zakarumych/egui-snarl) 0.14 (egui 0.38) | **Use later, for drawing only.** Our file stays the graph. Not needed for the first editor |
 | Terminal | [alacritty_terminal](https://crates.io/crates/alacritty_terminal) 0.26, [egui_term](https://github.com/kemokempo/egui_term) (egui 0.35 on its main branch, tested on Windows by its author; the published 0.1.0 is on egui 0.31), [vt100](https://crates.io/crates/vt100), [portable-pty](https://crates.io/crates/portable-pty) 0.9 | **Use alacritty_terminal, adapt egui_term's drawing and keys.** The first holds both the screen and the [Windows and Linux shell connection](https://github.com/alacritty/alacritty/blob/master/alacritty_terminal/src/tty/windows/conpty.rs), so portable-pty is not needed |
 | Watching files | [notify](https://github.com/notify-rs/notify) 9.0.1 with its [debouncer](https://docs.rs/notify-debouncer-full) 0.8 | **Use both.** Editors save in different ways, and the debouncer joins those events |
@@ -199,6 +202,21 @@ Versions and minimum Rust are from crates.io.
 | Level file | `serde_json`, already in the workspace | **Use for reading, own writer.** Its writer puts every number of a list on its own line |
 
 I checked that these libraries resolve together with one wgpu (30.0.2), one winit (0.30.13) and one egui (0.38.1), plus the second drawing library noted above. Step 6 compiled egui, eframe, egui_dock and egui_kittest with Rust 1.96, on wgpu 30.0.1. The versions above were still the newest on crates.io then, and egui-wgpu still needed wgpu 30.
+
+## Mouse, menus and keys
+
+Taken from Unreal, looked up in [its viewport controls](https://dev.epicgames.com/documentation/en-us/unreal-engine/viewport-controls-in-unreal-engine). Every act of the editor stands once in `ACTS` (`src/acts.rs`) with its name, its key and what it needs. The menus, the right click, the toolbar, the tooltips and the window *Keys and Mouse* are all made from that table, so none of them can say something the code does not do. The moves of the mouse stand in `MOVES` (`src/moves.rs`) in the same way.
+
+- **A right click is a menu until it drags.** The pointer may tremble by 4 points. Past that, or when a flying key or the wheel is used, it is a look around and no menu comes.
+- **The pointer is held** from the first movement of a drag and put back where it was, so a drag never ends at the edge of the screen.
+- **Speeds follow the distance** to the surface under the mouse, or to the selection.
+- **The clipboard holds a level file** with the copied objects in it. The same reader checks it, so a broken paste changes nothing.
+- **New Project** uses `tickora-new` and offers the horror game and the empty room.
+- **Folders are chosen** in the system's own window, through [rfd](https://github.com/PolyMeilex/rfd).
+
+Nothing of this part is ported from HPL2.
+
+Pictures: [the start](editor-joined-start.png), [the cellar and a live terminal](editor-joined-cellar.png), [the menu of a lamp](editor-joined-menu.png), [a game playing in the view](editor-joined-play.png), [the menu of an object](editor-menu.png), [Keys and Mouse](editor-keys.png), [About](editor-about.png).
 
 ## Steps
 
@@ -234,7 +252,7 @@ After 18, each its own design: prefabs, Git panel, areas and event rules, Bluepr
 | Risk | What we do |
 | --- | --- |
 | egui changes often, and its add-ons follow at their own pace | Exact versions; one upgrade at a time; everything egui in one crate |
-| egui may look plain, or like a tool and not a product | Step 10 comes early and Felipe judges pictures. Rerun shows how far a theme file goes |
+| egui may look plain, or like a tool and not a product | Step 10 comes early and Felipe judges pictures. Rerun shows how far a theme file goes. The three looks of step 10 are ready for him |
 | Arabic is only partly laid out by egui, according to [one small project's notes](https://docs.rs/crate/smtp-test-tool/0.1.5/source/src/fonts.rs); I found nothing official | The editor's own text is English at first. Text in games is a separate system. Test before promising an Arabic editor |
 | Claude Code drew [double frames in Zed's terminal](https://github.com/zed-industries/zed/issues/52184), which also uses `alacritty_terminal`. The report was closed without a named cause | The recorded run in step 17, with resizing, is there for this. Then Felipe tries it by hand |
 | Holding the mouse on Linux: a Wayland desktop [may refuse](https://docs.rs/winit/0.30.13/winit/window/enum.CursorGrabMode.html) | The game window has the same problem today. Try locked, then confined; the separate window is the way round |
@@ -245,7 +263,7 @@ After 18, each its own design: prefabs, Git panel, areas and event rules, Bluepr
 
 ## Decisions for Felipe
 
-The first option is the recommended one. Work goes on with it until he decides. Decisions 2 and 6 are made.
+The first option is the recommended one. Work goes on with it until he decides. Decisions 2, 6 and 7 are made.
 
 1. **Toolkit.** *When: before step 6.*
    - **egui (recommended):** fits our graphics version today and has the most parts ready, so the editor arrives sooner.
@@ -262,7 +280,7 @@ The first option is the recommended one. Work goes on with it until he decides. 
    - **Only its own last step (recommended):** it cannot take back your work by mistake. You can undo everything.
    - Anything in the list: simpler, and risky while you both work.
 6. **First levels. Decided by Felipe: both, as in Unreal.** The horror starter is small, tested, and shows a whole game. The empty room is for beginning from nothing. New Project offers the two.
-7. **The look.** *At step 10, from pictures.* Two or three versions of the same screen, dark and near UE5, to pick from.
+7. **The look. Decided by Felipe: Ash, for now.** Neutral grey and blue. The yellow of Canary is easily taken for the box round what is selected. Canary and Iron stay as theme files. The same screen in the three: [editor-looks.png](editor-looks.png). In Ash the selection box, the warnings, the accent, the held handle and the three axes are tested to be far apart in colour.
 
 ## Decision records this would need
 
@@ -277,7 +295,7 @@ Listed only; none is written or changed here.
 
 ## What I could not check
 
-- The editor has been drawn without a window only; no real window has been opened yet. So holding the mouse while flying is not tried either.
+- The editor has been drawn without a window only; no real window has been opened yet. So holding the mouse while flying or playing, and sound during Play, are not tried either.
 - How it feels on Linux, on a GTX 1080, or on two screens with different scaling.
 - The inside of an HPL3 map file from Rebirth or The Bunker. What is written under "How HPL3 stores a map" comes from SOMA's editor, a public tool that writes its files, and forum posts.
 - UE4's Shift+F1 and the default places of UE5's panels: from general knowledge; no page I opened confirms them.

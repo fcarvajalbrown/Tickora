@@ -6,7 +6,7 @@ Turns a level from `tickora-project` into a `Scene3` for `tickora-render`, and f
 use std::collections::BTreeSet;
 
 use tickora_assets::AssetSet;
-use tickora_level::{Lens, LevelView, Source};
+use tickora_level::{NOTHING_ADDED, Lens, LevelView, Source};
 use tickora_project::{Hundredths, Kinds, Level, Object, ObjectId};
 use tickora_render::{PerspectiveCamera, Rotator};
 
@@ -22,6 +22,7 @@ let source = Source {
     kinds: &kinds,
     assets: &AssetSet::default(),
     hidden: &BTreeSet::new(),
+    added: &NOTHING_ADDED,
 };
 let view = LevelView::new(source, Lens::new(camera, 640, 360));
 
@@ -37,9 +38,18 @@ assert_eq!(view.object_at([10.0, 10.0]), None);
 - Everything else, and a mesh that cannot be found, draws nothing. `LevelView::warnings` says what is missing and why. One bad object never stops the picture. `area` and `start` have no shape by design, so they give no warning; `tiles`, `prefab` and kinds that are not known do.
 - `Lens::from_outside` stands far enough away that every mesh, area and place is in the picture, whatever its shape and field of view.
 
+## In a game
+
+A game that draws its own scene takes a level apart with the same `Source`. `Source::parts` gives the meshes, point lights and spot lights with the id of each, in the order of the ids, and warnings in words. `Source::empty_scene` gives a scene with the settings of the world, the materials and the textures. The game in `templates/starter` does this in `src/level.rs` and `src/look.rs`.
+
+## What a game adds
+
+`Source::added` holds what only the game knows: `Added::meshes` are drawn as part of the object they are listed under, found by a click as that object, and count for `corners`, `extent` and `fall`. An object with such meshes gives no warning that it is not drawn. `Added::warnings` join those of the level. `NOTHING_ADDED` is for a level without a game, and the agent's tools use it, so their pictures do not show the rooms of a map in letters.
+
 ## What is found
 
 - `under` gives everything below a pixel, the nearest first, with the point where it was met. `object_at` gives the first.
+- `surface_under` gives the nearest mesh surface below a pixel, with its point and the direction it faces, for putting something on it. One object can be left out.
 - A mesh is met on its triangles, from both sides, as the renderer draws them. A click through a gap finds what is behind it.
 - An object without a mesh has a `Mark`: a square around its place, 3% of the picture wide and at least 12 pixels, whatever its distance. A mesh in front of it hides it. The editor draws its icons in these squares.
 - Pixels are counted from the upper left corner, so the middle of the first one is `[0.5, 0.5]`.

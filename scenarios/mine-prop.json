@@ -1,0 +1,38 @@
+{
+  "name": "mine: the player carries a prop to a cracked roof, props it, and runs under it",
+  "host": "mine",
+  "seed": 0,
+  "start": "underground",
+  "inputs": [
+    {"at":0,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":75,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":150,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":225,"inputs":[{"pitch":0,"type":"look","yaw":27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":300,"inputs":[{"pitch":0,"type":"look","yaw":-27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":375,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":450,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":525,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":600,"inputs":[{"pitch":0,"type":"look","yaw":9000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":675,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":750,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":825,"inputs":[{"forward":0,"right":0,"type":"move"},{"type":"use"}]},
+    {"at":826,"inputs":[{"pitch":0,"type":"look","yaw":18000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":901,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":976,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1051,"inputs":[{"forward":0,"right":0,"type":"move"},{"forward":0,"right":0,"type":"move"},{"type":"use"}]},
+    {"at":1052,"inputs":[{"on":true,"type":"run"},{"pitch":0,"type":"look","yaw":-27000},{"forward":1,"right":0,"type":"move"}]},
+    {"at":1092,"inputs":[{"forward":1,"right":0,"type":"move"}]},
+    {"at":1132,"inputs":[{"forward":0,"right":0,"type":"move"}]}
+  ],
+  "run_to": 1312,
+  "expect": [
+    {"at":1051,"entity":{"generation":0,"index":0},"field":"belt.prop","value":{"eq":1}},
+    {"at":1051,"entity":{"generation":0,"index":13},"field":"collapse.stage","value":{"eq":"standing"}},
+    {"at":1052,"audio":[1051,1052],"sound":"prop_set","starts":{"eq":1}},
+    {"at":1052,"entity":{"generation":0,"index":0},"field":"belt.prop","value":{"eq":0}},
+    {"at":1092,"entity":{"generation":0,"index":0},"field":"player.run","value":{"eq":true}},
+    {"at":1312,"audio":[1052,1312],"sound":"roof_crack","starts":{"eq":0}},
+    {"at":1312,"entity":{"generation":0,"index":13},"field":"collapse.stage","value":{"eq":"propped"}},
+    {"at":1312,"entity":{"generation":0,"index":0},"field":"player.outcome","value":{"eq":"playing"}}
+  ]
+}

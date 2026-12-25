@@ -1,15 +1,22 @@
+use std::path::PathBuf;
+
 use egui::{Context, Id, Margin, Pos2, Rect, Ui, Vec2, WidgetText};
 use egui_dock::{
     DockState, LeafNode, Node, NodeIndex, Surface, SurfaceIndex, TabIndex, TabStyle, TabViewer,
     Tree,
 };
 
+use crate::browser::Browser;
 use crate::details::Details;
+use crate::greeting;
 use crate::layout::{Area, Floating, Layout, Split, WindowPlace};
 use crate::open::OpenProject;
+use crate::orders::Order;
 use crate::outliner::Outliner;
-use crate::panel::{NOT_BUILT, Panel};
+use crate::panel::Panel;
+use crate::play::Play;
 use crate::selection::Selection;
+use crate::terminal::Terminals;
 use crate::tools::Tools;
 use crate::view::{Desk, View};
 
@@ -22,9 +29,14 @@ pub struct Panels<'a> {
     pub view: &'a mut View,
     pub outliner: &'a mut Outliner,
     pub details: &'a mut Details,
+    pub browser: &'a mut Browser,
     pub selection: &'a mut Selection,
     pub tools: &'a Tools,
+    pub terminals: &'a mut Terminals,
     pub project: Option<&'a OpenProject>,
+    pub recent: &'a [PathBuf],
+    pub order: Option<Order>,
+    pub play: Option<&'a mut Play>,
 }
 
 impl TabViewer for Panels<'_> {
@@ -40,6 +52,11 @@ impl TabViewer for Panels<'_> {
 
     fn ui(&mut self, ui: &mut Ui, panel: &mut Panel) {
         match (panel, self.project) {
+            (Panel::Viewport, Some(_)) if self.play.is_some() => {
+                if let Some(play) = &mut self.play {
+                    play.show(ui);
+                }
+            }
             (Panel::Viewport, Some(project)) => self.view.show(
                 ui,
                 &mut Desk {
@@ -55,13 +72,18 @@ impl TabViewer for Panels<'_> {
                     words(ui, Panel::Details.empty_text());
                 }
             }
-            (Panel::ContentBrowser, Some(_)) => words(ui, NOT_BUILT),
+            (Panel::ContentBrowser, Some(project)) => self.browser.show(ui, project),
+            (Panel::Terminal, project) => {
+                let folder = project.map(|project| project.folder().root());
+                self.terminals.show(ui, folder);
+            }
+            (Panel::Viewport, None) => self.order = greeting::show(ui, self.recent),
             (panel, _) => words(ui, panel.empty_text()),
         }
     }
 
     fn tab_style_override(&self, panel: &Panel, style: &TabStyle) -> Option<TabStyle> {
-        (*panel == Panel::Viewport).then(|| {
+        matches!(panel, Panel::Viewport | Panel::Terminal).then(|| {
             let mut style = style.clone();
             style.tab_body.inner_margin = Margin::ZERO;
             style

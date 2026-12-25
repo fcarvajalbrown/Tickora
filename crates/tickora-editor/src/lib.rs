@@ -1,40 +1,72 @@
 #![doc = include_str!("../README.md")]
 
+pub use egui;
+
+pub mod acts;
+pub mod apart;
 pub mod app;
+mod browser;
 pub mod canvas;
+pub mod clip;
+pub mod command;
+pub mod content;
 mod deeds;
 pub mod details;
 mod dock;
+pub mod facts;
 pub mod fields;
 pub mod flight;
+pub mod game;
+mod greeting;
 pub mod handles;
+mod icons;
+mod keys;
 pub mod layout;
 pub mod look;
+mod making;
+mod menus;
+pub mod moves;
+mod naming;
 pub mod open;
+pub mod orders;
 pub mod outliner;
 mod overlay;
 pub mod panel;
 pub mod picture;
+mod placing;
+pub mod play;
 pub mod selection;
+pub mod settings;
 pub mod sight;
+pub mod small;
+pub mod terminal;
 pub mod tools;
 pub mod view;
+mod windows;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use eframe::NativeOptions;
 use egui::{IconData, ViewportBuilder};
 use egui_wgpu::{WgpuSetup, WgpuSetupExisting};
+use tickora_app::Game;
 use tickora_render::{AdapterChoice, GraphicsDevice, Image};
 
+use crate::apart::Shown;
 use crate::app::EditorApp;
 use crate::canvas::Graphics;
+use crate::game::{Adds, LinkedGame};
 use crate::layout::{LayoutFile, WindowPlace};
+use crate::look::ThemeFile;
 use crate::open::OpenProject;
+use crate::settings::SettingsFile;
 
 pub const TITLE: &str = "Tickora Editor";
 const APP_ID: &str = "tickora-editor";
 const LAYOUT_FILE: &str = "editor-layout.json";
+const SETTINGS_FILE: &str = "editor-settings.json";
+const THEME_FILE: &str = "editor-theme.json";
 pub const SMALLEST_WINDOW: [f32; 2] = [640.0, 360.0];
 const ICON: &[u8] = include_bytes!("../../../assets/brand/icon-192.png");
 
@@ -42,23 +74,53 @@ pub fn layout_path() -> PathBuf {
     tickora_app::data::folder("editor").join(LAYOUT_FILE)
 }
 
-pub fn run(layout: LayoutFile, project: Option<OpenProject>) -> Result<(), String> {
+pub fn settings_path() -> PathBuf {
+    tickora_app::data::folder("editor").join(SETTINGS_FILE)
+}
+
+pub fn theme_path() -> PathBuf {
+    tickora_app::data::folder("editor").join(THEME_FILE)
+}
+
+pub fn run<G: Game + 'static>(home: &Path) -> ExitCode {
+    command::start(Some(LinkedGame::new::<G>(home)))
+}
+
+pub fn run_adding<G: Game + 'static>(home: &Path, adds: Adds) -> ExitCode {
+    command::start(Some(LinkedGame::new::<G>(home).adding(adds)))
+}
+
+pub(crate) fn open_window(
+    layout: LayoutFile,
+    settings: SettingsFile,
+    theme: Option<ThemeFile>,
+    project: Option<OpenProject>,
+    game: Option<LinkedGame>,
+) -> Result<(), String> {
     let graphics = GraphicsDevice::new(AdapterChoice::from_env()?)?;
     let options = window_options(&graphics, layout.window())?;
     eframe::run_native(
         TITLE,
         options,
-        Box::new(|creation| {
+        Box::new(move |creation| {
             let panels = creation
                 .wgpu_render_state
                 .clone()
                 .ok_or("the window has no graphics card")?;
-            let app = EditorApp::new(&creation.egui_ctx, layout)
+            let mut app = EditorApp::new(&creation.egui_ctx, layout)
                 .with_graphics(Graphics {
                     device: graphics,
                     panels,
                 })
-                .with_project(project);
+                .with_settings(settings)
+                .with_game(game)
+                .with_play_apart(Shown::InAWindow);
+            app.play_with_sound();
+            let app = match &theme {
+                Some(theme) => app.with_theme(theme),
+                None => app,
+            };
+            let app = app.with_project(project).with_shells();
             Ok(Box::new(app))
         }),
     )

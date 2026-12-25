@@ -83,9 +83,15 @@ def describe(manifest, metadata):
         "host": options.get("host"),
         "credits": credits,
         "assets": folder / "assets" if (folder / "assets").is_dir() else None,
+        "project": project_files(folder),
         "folder": folder,
         "engine": next(p["version"] for p in metadata["packages"] if p["name"] == "tickora-core"),
     }
+
+
+def project_files(folder):
+    files = [folder / "tickora.json", *sorted((folder / "levels").rglob("*.level.json"))]
+    return {p.relative_to(folder).as_posix(): p for p in files if p.is_file()}
 
 
 def revision(folder):
@@ -214,6 +220,7 @@ def readme(game, system, about, help_text):
     terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
     which = f"\nWindows may show two programs named {game['name']}. The game is the one with its own icon. The plain one, {game['name']}.com, is only for terminals and opens a console window.\n" if windows else ""
     beside = "\nKeep the folder \"assets\" beside the programs.\n" if game["assets"] else ""
+    beside = "\nKeep the folders \"assets\" and \"levels\" and the file tickora.json beside the programs.\n" if game["project"] else beside
     return f"""{game['title']}
 
 Version {game['version']}, made with Tickora {game['engine']}, revision {about['revision']}.
@@ -296,7 +303,7 @@ def built_programs(game, target, features, build_folder, jobs, manifest):
         leaks = find_leaks(data, [folder for folder, _ in private_folders(game)])
         if leaks:
             raise PackageError(f"{name} holds folder names of this computer: {', '.join(leaks)}")
-    return programs, run([made[game["name"]], "--help"])
+    return programs, run([made[game["name"]], "--help"], env={**os.environ, "CARGO_MANIFEST_DIR": str(game["folder"])})
 
 
 def package(manifest, out=None, jobs=None):
@@ -327,6 +334,7 @@ def package(manifest, out=None, jobs=None):
     texts |= {f"licences/{name}": data for name, data in (toolchain_notices(target) | font_notices()).items()}
     if game["assets"]:
         texts |= {f"assets/{p.relative_to(game['assets']).as_posix()}": p.read_bytes() for p in game["assets"].rglob("*") if p.is_file() and p != game["credits"]}
+    texts |= {name: path.read_bytes() for name, path in game["project"].items()}
     files = {name: (data, False) for name, data in texts.items()} | {name: (data, True) for name, data in programs.items()}
     top = f"{game['name']}-{game['version']}"
     name = f"{top}-{system}-{target.split('-')[0]}"

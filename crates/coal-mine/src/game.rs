@@ -10,7 +10,7 @@ pub const FACE_MONSTER_TICKS: f64 = 14.0;
 
 pub struct Game {
     pub stage: Stage<Mine>,
-    previous: [f64; 3],
+    previous: Eye,
     creature: creature::Gait,
     ended: Option<u64>,
     started: u64,
@@ -24,9 +24,9 @@ impl Game {
 
     pub fn starting(seed: u64, start: Start) -> Self {
         let stage = Stage::new(Mine::starting(seed, start), seed).started_at(start.name());
-        let previous = look::eye(stage.sim()).location;
+        let previous = look::eye(stage.sim());
         let cans = remaining_cans(stage.sim());
-        let creature = creature::Gait::new(stage.sim(), 0, previous);
+        let creature = creature::Gait::new(stage.sim(), 0, previous.location);
         Game {
             stage,
             previous,
@@ -59,7 +59,7 @@ impl Game {
 
     pub fn step(&mut self, commands: &[Command]) -> bool {
         let restarted = commands.contains(&Command::Restart);
-        self.previous = look::eye(self.mine()).location;
+        self.previous = look::eye(self.mine());
         self.stage.step(commands.iter().copied());
         if self.mine().outcome() == Outcome::Playing {
             self.ended = None;
@@ -69,7 +69,7 @@ impl Game {
         let at = look::eye(self.mine()).location;
         self.creature.step(self.stage.sim(), self.stage.ticks(), at);
         if restarted {
-            self.previous = at;
+            self.previous = look::eye(self.mine());
             self.creature = creature::Gait::new(self.stage.sim(), self.stage.ticks(), at);
             self.started = self.stage.ticks();
         }
@@ -120,10 +120,15 @@ impl Game {
 
     pub fn eye(&self, alpha: f64, pending_look: (i32, i32)) -> Eye {
         let mut eye = look::eye(self.mine());
-        for (axis, previous) in eye.location.iter_mut().zip(self.previous) {
+        for (axis, previous) in eye.location.iter_mut().zip(self.previous.location) {
             *axis = previous + (*axis - previous) * alpha;
         }
-        if self.mine().outcome() == Outcome::Playing {
+        let led_by_the_rules = self.mine().brace().is_engaged();
+        if led_by_the_rules {
+            let turn = (eye.yaw - self.previous.yaw + 180.0).rem_euclid(360.0) - 180.0;
+            eye.yaw = self.previous.yaw + turn * alpha;
+            eye.pitch = self.previous.pitch + (eye.pitch - self.previous.pitch) * alpha;
+        } else if self.mine().outcome() == Outcome::Playing {
             eye.yaw += f64::from(pending_look.0) / 100.0;
             eye.pitch = (eye.pitch + f64::from(pending_look.1) / 100.0)
                 .clamp(-MAX_EYE_PITCH, MAX_EYE_PITCH);

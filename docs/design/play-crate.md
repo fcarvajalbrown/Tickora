@@ -8,8 +8,12 @@
 | --- | --- |
 | `grid` | `Legend` of `Cell`s chosen by the game (blocks walking, blocks sight, marks, exactly one per map, floor height), `Grid` with paths, line of sight and cells that change |
 | `door` | `Door`: a tile that opens by becoming another cell, with a swing counted in ticks for the view. Numbers in `DoorTuning` |
-| `collapse` | `Collapse`: a roof tile that stands, cracks for some ticks, then becomes another cell. Numbers in `CollapseTuning` |
-| `hoist` | `Hoist`: a lift called by a signal of strokes, that travels only with power and stays once it has arrived. Numbers in `HoistTuning` |
+| `collapse` | `Collapse`: a roof tile that stands, cracks for some ticks, then becomes another cell. Numbers in `CollapseTuning`. A roof can be propped, which also stops a fall, and the prop knocked out again |
+| `hoist` | `Hoist`: a lift called by a signal of strokes, that travels only with power and stays once it has arrived. `Hoist::haul` moves it without a call or power. Numbers in `HoistTuning` |
+| `crank` | `Crank`: turned while held, with a clank every so many ticks and a pull on whatever it drives. It keeps its place when let go. Numbers in `CrankTuning` |
+| `breach` | `Breach`: a grid tile broken open by blows while the swing is held. Each swing has a strike moment, blows are kept when it stops, and the last one changes the tile. Numbers in `BreachTuning` |
+| `load` | `Load`: a count of one kind of thing carried, with a limit the game sets |
+| `toss` | `Toss`: a thrown thing. It flies, bounces off walls and stays under the roof in fixed point, lands, rests and goes. The game makes the noise where it lands. Numbers in `TossTuning` |
 | `timeline` | `Timeline`: a clock over a list of ticks and cues, for countdowns and warnings |
 | `mover` | `Mover` with yaw, pitch and held movement; collision that slides along walls; footfalls. Numbers in `MoverTuning` |
 | `stalker` | `Stalker`: patrol, investigate, hunt, search. Numbers in `StalkerTuning` |
@@ -19,6 +23,8 @@
 | `occlusion` | `GridOccluder`: sound is muffled by blocked sight and by how much longer the way round is |
 
 `Mover`, `Stalker` and `Charge` are ECS components, so a new game can insert them as they are. The mine keeps its own `Player`, `Lamp`, `Generator` and `Monster` components, whose names, fields and hash order are fixed by its scenarios, and converts at the call.
+
+`Senses::drone` is a steady noise the stalker hears, from `stalker::hears_drone`. It never interrupts what the stalker does. When a patrol goal is due, the stalker draws `drone_picks` places it could go to and takes the one nearest the drone. With `drone_picks` at 0 it ignores drones.
 
 A stalker is shy while `Senses::shunned_light` is given and bold while it is `None`. Shy, it patrols dark dead ends, keeps out of the light and ignores quiet noise; bold, it prowls toward the quarry and answers any noise. Its hearing range is the `Hearing` component of `tickora-core`, not a tuning number.
 

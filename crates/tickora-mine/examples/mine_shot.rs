@@ -4,11 +4,11 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Command, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::{Belt, Command, Grid, Mine, Outcome, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 Without a view it renders the standard set. \
@@ -19,7 +19,7 @@ Without a view it renders the standard set. \
 --events renders the weak roofs, the falls, the closed way in and the lift with its cage away, coming and landed. \
 --crush renders what the player sees after a weak roof falls on them. \
 --catch renders the frames after the monster catches the player with the lamp lit, off and run down. \
---hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick poses.";
+--hands renders the player's arms after driving the rules to each pose, at 1280x720; names after it pick the poses that begin with them.";
 
 struct View {
     name: String,
@@ -171,10 +171,11 @@ fn events() -> Vec<(View, Staging)> {
         pitch: 5.0,
         ..view(name, at, yaw, light, None)
     };
-    let down = |name: &str, at: (f64, f64), light: &str| View {
+    let facing = |name: &str, at: (f64, f64), yaw: f64, light: &str| View {
         pitch: -14.0,
-        ..view(name, at, 0.0, light, None)
+        ..view(name, at, yaw, light, None)
     };
+    let down = |name: &str, at: (f64, f64), light: &str| facing(name, at, 0.0, light);
     vec![
         (up("weak_standing", gallery, 0.0, "torch"), |mine| mine),
         (up("weak_standing_side", side, 90.0, "lit"), |mine| mine),
@@ -215,6 +216,19 @@ fn events() -> Vec<(View, Staging)> {
         }),
         (up("lift_landed", lift, 0.0, "torch"), |mine| {
             mine.with_cage_after(720)
+        }),
+        (
+            View {
+                pitch: -22.0,
+                ..view("crank", (2.1, 23.1), 35.0, "torch", None)
+            },
+            |mine| mine,
+        ),
+        (facing("roof_propped", (6.7, 20.0), 0.0, "torch"), |mine| {
+            mine
+        }),
+        (facing("prop_loose", (13.0, 3.6), 90.0, "torch"), |mine| {
+            mine
         }),
     ]
 }
@@ -326,7 +340,7 @@ fn idea_views(args: &[String]) -> Result<Vec<(String, Scene3)>, String> {
             body.hunt = 1.0;
             body.stride(55.0);
         }
-        creature::leave(&mut scene);
+        creature::vanish(&mut scene);
         if label.starts_with("even") {
             even_light(&mut scene, body.at);
         }
@@ -416,13 +430,16 @@ fn turning() -> Result<Vec<(String, Scene3)>, String> {
 }
 
 struct Pose {
-    name: &'static str,
+    name: String,
     start: (i32, i32),
     yaw: i32,
     pitch: i32,
     power: bool,
     steps: Vec<(u32, Vec<Command>)>,
+    belt: Belt,
 }
+
+const CRANK_SHOT_TICKS: [u32; 12] = [6, 14, 24, 40, 64, 76, 88, 100, 112, 124, 136, 148];
 
 fn poses() -> Vec<Pose> {
     let walk = Command::Move {
@@ -430,13 +447,14 @@ fn poses() -> Vec<Pose> {
         right: 0,
     };
     let lit = |ticks: u32| vec![(ticks, vec![Command::Lamp])];
-    let pose = |name, start, yaw, pitch, power, steps| Pose {
-        name,
+    let pose = |name: &str, start, yaw, pitch, power, steps| Pose {
+        name: name.to_string(),
         start,
         yaw,
         pitch,
         power,
         steps,
+        belt: Belt::default(),
     };
     let start = (20, 3);
     let by_can = (15, 10);
@@ -496,6 +514,49 @@ fn poses() -> Vec<Pose> {
             vec![(20, vec![Command::Lamp]), (15, vec![Command::Use])],
         ),
     ];
+    for (place, yaw, pitch, aside) in [
+        ("middle", 3_800, -2_200, 0),
+        ("left", -6_000, 500, -1),
+        ("right", 15_000, -400, 1),
+    ] {
+        for ticks in CRANK_SHOT_TICKS {
+            let stop = Command::Move {
+                forward: 0,
+                right: 0,
+            };
+            let go = |forward, right| vec![Command::Move { forward, right }];
+            let face = Command::Look { yaw, pitch };
+            let turn = vec![Command::Lamp, Command::Use, Command::Hold(true)];
+            let far = 12 * u32::from(aside != 0);
+            all.push(pose(
+                &format!("hands_crank_{place}_{ticks:03}"),
+                (2, 23),
+                0,
+                0,
+                false,
+                vec![
+                    (far, go(-1, 0)),
+                    (25, go(0, aside)),
+                    (1_200, vec![stop, face]),
+                    (ticks, turn),
+                ],
+            ));
+        }
+    }
+    let mut laden = Belt::default();
+    laden.prop.take(1, 1);
+    for (name, script) in [
+        ("hands_prop", vec![(20, vec![Command::Lamp])]),
+        (
+            "hands_prop_set",
+            vec![(20, vec![Command::Lamp]), (15, vec![Command::Use])],
+        ),
+    ] {
+        all.push(Pose {
+            belt: laden,
+            ..pose(name, (11, 12), 9_000, -400, false, script)
+        });
+    }
     for (name, ticks) in [
         ("hands_walk0", 38),
         ("hands_walk1", 47),
@@ -534,7 +595,7 @@ fn posed(pose: &Pose) -> Result<Scene3, String> {
         .into_iter()
         .map(|row| String::from_utf8_lossy(&row).into_owned() + "\n")
         .collect();
-    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1));
+    let mine = Mine::with_grid(Grid::parse(&layout)?, Rng::from_seed(1)).with_belt(pose.belt);
     let mut runner = Runner::new(mine, 1);
     let mut log = InputLog::new();
     log.push(
@@ -694,6 +755,12 @@ fn main() -> Result<(), String> {
     if bare {
         args.remove(0);
     }
+    let view_mode = if args.first().is_some_and(|arg| arg == "--wire") {
+        args.remove(0);
+        ViewMode::Wireframe
+    } else {
+        ViewMode::Lit
+    };
     let mut asked = None;
     if args.first().is_some_and(|arg| arg == "--size") {
         asked = Some(parse_size(args.get(1).ok_or(USAGE)?)?);
@@ -727,8 +794,10 @@ fn main() -> Result<(), String> {
         let wanted = &args[1..];
         let scenes = poses()
             .iter()
-            .filter(|pose| wanted.is_empty() || wanted.iter().any(|name| name == pose.name))
-            .map(|pose| Ok((pose.name.to_string(), posed(pose)?)))
+            .filter(|pose| {
+                wanted.is_empty() || wanted.iter().any(|name| pose.name.starts_with(name))
+            })
+            .map(|pose| Ok((pose.name.clone(), posed(pose)?)))
             .collect::<Result<Vec<_>, String>>()?;
         ((1_280, 720), scenes)
     } else {
@@ -758,7 +827,7 @@ fn main() -> Result<(), String> {
         let (image, _) = renderer.render3(
             &scene,
             &scene.camera,
-            ViewMode::Lit,
+            view_mode,
             &Display::default(),
             size.0,
             size.1,

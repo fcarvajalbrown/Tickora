@@ -57,7 +57,7 @@ class MineAssetsTest(unittest.TestCase):
     def test_every_mesh_passes_the_gate_and_its_triangle_budget(self):
         for path in sorted((MINE / "meshes").glob("*.glb")):
             report = check_mesh.check(path)
-            self.assertEqual(mesh_gate.failures(report), [], path.name)
+            self.assertEqual(mesh_gate.failures(report, path.stem), [], path.name)
             self.assertLess(report["triangles"], budget(path.stem), path.name)
 
     def test_no_two_boxes_share_a_face(self):
@@ -77,6 +77,17 @@ class MineAssetsTest(unittest.TestCase):
                 edges.append({tuple(point) for point in np.round(edge, 3)})
             self.assertEqual(len(edges), 5)
             self.assertTrue(all(edge == edges[0] for edge in edges), suffix)
+
+    def test_no_wall_face_is_a_ledge_seen_edge_on(self):
+        for name, piece in self.pieces().items():
+            if not name.startswith("gallery_wall_"):
+                continue
+            for suffix, mesh in parts.build_piece(piece).items():
+                triangles = np.concatenate(list(mesh.merged().values()))
+                front = triangles[triangles[:, :, 0].min(axis=1) >= 0.0]
+                normals = meshkit.face_normals(front)
+                self.assertGreater(len(front), 0, name)
+                self.assertGreater(normals[:, 0].min(), 0.25, f"{name} {suffix}")
 
     def test_rail_heads_face_up_and_not_into_the_rail(self):
         for name, piece in self.pieces().items():
