@@ -575,21 +575,29 @@ An architecture answer: it gets a decision record.
 
 ### 7.3 Does the world stop while the player reads a note?
 
+**Answered by Felipe:** each game chooses. It is a project setting, and both ways are tested. In the source of Amnesia: The Dark Descent, opening the journal switches the updater to the journal and pauses the voices.
+
 - **It stops (recommended).** Nobody dies while reading your story, and slow readers are not punished.
 - **It goes on.** More tension, and long notes become dangerous. We could not find out what The Bunker does.
 - **Each project chooses.** One more setting, and both ways to test for good.
 
 ### 7.4 How is a key used?
 
+**Answered by Felipe:** by itself. With the key in the pocket, using the door unlocks it.
+
 - **By itself: with the key in the pocket, using the door unlocks it (recommended).** It works before there is an inventory, and nobody searches a list with a monster behind them.
 - **The player takes it out and uses it on the door, as in Amnesia: The Dark Descent.** Closer to that game and allows wrong keys, but has to wait for the inventory of 0.19.0.
 
 ### 7.5 How often can the player save at a save place?
 
+**Answered by Felipe:** no limit by default, and the maker can set a number.
+
 - **As often as they like, and the maker can set a number (recommended).** Kind to a first game, and a strict one is a single setting away.
 - **A few times by default.** Each save becomes a choice, but a new project may frustrate the first person who tries it.
 
 ### 7.6 What happens to the letter map of the cellar?
+
+**Not answered yet.** Felipe did not understand the question. Asked again in plainer words.
 
 - **Walls and floor stay letters; everything that works becomes a placed object (recommended).** The creature needs the letters to find its way until physics step 33.
 - **No letters at all, once step 33 is there.** The first level people open is then built just as they would build theirs. More work, and the cellar is redone twice.
