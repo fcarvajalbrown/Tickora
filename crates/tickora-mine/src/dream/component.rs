@@ -1,6 +1,6 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::hash::StateHasher;
-use tickora_play::{Collapse, Tile};
+use tickora_play::Collapse;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Gangway {
@@ -27,37 +27,6 @@ pub struct Sleep {
     pub deaths: u32,
     pub woken: bool,
     pub beast_fell: bool,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Errand {
-    #[default]
-    Away,
-    Idle,
-    Bell,
-    Crank,
-    Listening,
-    Fallen,
-}
-
-impl Errand {
-    pub fn name(self) -> &'static str {
-        match self {
-            Errand::Away => "away",
-            Errand::Idle => "idle",
-            Errand::Bell => "bell",
-            Errand::Crank => "crank",
-            Errand::Listening => "listening",
-            Errand::Fallen => "fallen",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct StandIn {
-    pub errand: Errand,
-    pub to: Tile,
-    pub timer: u32,
 }
 
 impl Component for Gangway {
@@ -125,26 +94,6 @@ impl Component for Sleep {
             ("deaths", FieldValue::Int(i64::from(self.deaths))),
             ("woken", FieldValue::Bool(self.woken)),
             ("beast_fell", FieldValue::Bool(self.beast_fell)),
-        ]
-    }
-}
-
-impl Component for StandIn {
-    const NAME: &'static str = "stand_in";
-
-    fn hash_into(&self, hasher: &mut StateHasher) {
-        hasher.write_len_prefixed(self.errand.name().as_bytes());
-        hasher.write_i32(self.to.row);
-        hasher.write_i32(self.to.column);
-        hasher.write_u32(self.timer);
-    }
-
-    fn fields(&self) -> Fields {
-        vec![
-            ("errand", FieldValue::Text(self.errand.name().to_string())),
-            ("to_row", FieldValue::Int(i64::from(self.to.row))),
-            ("to_column", FieldValue::Int(i64::from(self.to.column))),
-            ("timer", FieldValue::Int(i64::from(self.timer))),
         ]
     }
 }

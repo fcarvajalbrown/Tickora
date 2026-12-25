@@ -12,6 +12,7 @@ pub struct Game {
     previous: Eye,
     creature: creature::Gait,
     hide: creature::hide::Gait,
+    mare: creature::mare::Gait,
     ended: Option<u64>,
     started: u64,
     cans: usize,
@@ -28,11 +29,13 @@ impl Game {
         let cans = remaining_cans(stage.sim());
         let creature = creature::Gait::new(stage.sim(), 0, previous.location);
         let hide = creature::hide::Gait::new(stage.sim(), 0, previous.location);
+        let mare = creature::mare::Gait::new(stage.sim().dream(), 0, previous.location);
         Game {
             stage,
             previous,
             creature,
             hide,
+            mare,
             ended: None,
             started: 0,
             cans,
@@ -71,10 +74,13 @@ impl Game {
         let at = look::eye(self.mine()).location;
         self.creature.step(self.stage.sim(), self.stage.ticks(), at);
         self.hide.step(self.stage.sim(), self.stage.ticks(), at);
+        let ticks = self.stage.ticks();
+        self.mare.step(self.stage.sim().dream(), ticks, at);
         if restarted {
             self.previous = look::eye(self.mine());
             self.creature = creature::Gait::new(self.stage.sim(), self.stage.ticks(), at);
             self.hide = creature::hide::Gait::new(self.stage.sim(), self.stage.ticks(), at);
+            self.mare = creature::mare::Gait::new(self.stage.sim().dream(), ticks, at);
             self.started = self.stage.ticks();
         }
         restarted
@@ -86,6 +92,10 @@ impl Game {
 
     pub fn hide(&self, alpha: f64) -> Option<creature::hide::Body> {
         self.hide.sample(alpha)
+    }
+
+    pub fn mare(&self, alpha: f64) -> Option<creature::mare::Body> {
+        self.mare.sample(alpha)
     }
 
     pub fn ticks_since_end(&self) -> u64 {
@@ -115,7 +125,13 @@ impl Game {
     }
 
     fn turned_to_monster(&self, mut eye: Eye, alpha: f64) -> Eye {
-        let at = self.mine().location(self.mine().monster());
+        let at = match self.mine().dream() {
+            Some(dream) => dream.mare_location(),
+            None => Some(self.mine().location(self.mine().monster())),
+        };
+        let Some(at) = at else {
+            return eye;
+        };
         let across = at.x.to_f64() - eye.location[0];
         let along = at.y.to_f64() - eye.location[1];
         let turn = (along.atan2(across).to_degrees() - eye.yaw + 180.0).rem_euclid(360.0) - 180.0;
@@ -145,7 +161,7 @@ impl Game {
             eye.pitch = (eye.pitch + f64::from(pending_look.1) / 100.0)
                 .clamp(-MAX_EYE_PITCH, MAX_EYE_PITCH);
         }
-        if self.mine().dream().is_none() && self.mine().outcome() == Outcome::Caught {
+        if self.mine().story() == Outcome::Caught {
             eye = self.turned_to_monster(eye, alpha);
         }
         eye

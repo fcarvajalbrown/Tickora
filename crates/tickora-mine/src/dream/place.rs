@@ -195,6 +195,10 @@ impl Place {
         Tile::new(STALL_ROWS[0], GALLERY_COLUMNS[0])
     }
 
+    pub fn ledge(&self) -> Tile {
+        Tile::new(LEDGE_ROWS[0] + 1, GALLERY_COLUMNS[0])
+    }
+
     pub fn gate(&self) -> [Tile; 2] {
         GALLERY_COLUMNS.map(|column| Tile::new(GATE_ROW, column))
     }

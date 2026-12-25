@@ -520,6 +520,134 @@
   "peak_dbfs": -33.77,
   "sha256": "b588a59c8361b0262e7cb0c73a27ea3446e418fad82599e7e27487a48f39f7ce"
  },
+ "mare_breath_loop": {
+  "file": "mare_breath_loop.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_breath_loop"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -7,
+  "seconds": 7.0,
+  "lufs_before": -13.03,
+  "gain_db": -11.97,
+  "lufs_after": -25.0,
+  "peak_dbfs": -12.97,
+  "sha256": "b6802dfdaf3fe0fa9712b91cc888c8a2dfc5f268972ed8cc9bb11ae2fc657880"
+ },
+ "mare_falls": {
+  "file": "mare_falls.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_falls"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": 1,
+  "seconds": 3.4,
+  "lufs_before": -12.27,
+  "gain_db": -4.73,
+  "lufs_after": -17.0,
+  "peak_dbfs": -5.73,
+  "sha256": "6f9f87e673b68b8cf1eeb9e4c1b7bc2b5b8ba0a8af7233439b5c93e11dcddfa6"
+ },
+ "mare_scream": {
+  "file": "mare_scream.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_scream"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": 1,
+  "seconds": 2.4,
+  "lufs_before": -11.99,
+  "gain_db": -5.01,
+  "lufs_after": -17.0,
+  "peak_dbfs": -6.01,
+  "sha256": "2d07fcc8614920769758ca3854a55e3991c084663d211f21e62dcb14d9e384f3"
+ },
+ "mare_snort": {
+  "file": "mare_snort.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_snort"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -6,
+  "seconds": 1.7,
+  "lufs_before": -16.0,
+  "gain_db": -8.0,
+  "lufs_after": -24.0,
+  "peak_dbfs": -9.0,
+  "sha256": "760a8e56ec52fb296245ec7b07123563c585229c3cd61d7495393f959d663a9c"
+ },
+ "mare_step_1": {
+  "file": "mare_step_1.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_step_1"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -5,
+  "seconds": 0.8,
+  "lufs_before": -22.47,
+  "gain_db": -0.53,
+  "lufs_after": -23.0,
+  "peak_dbfs": -1.53,
+  "sha256": "9f658017aa3f2bf26b77c513a953823a31c2a65bdf2681d9aff938568554c64c"
+ },
+ "mare_step_2": {
+  "file": "mare_step_2.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_step_2"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -5,
+  "seconds": 0.8,
+  "lufs_before": -21.01,
+  "gain_db": -1.99,
+  "lufs_after": -23.0,
+  "peak_dbfs": -2.99,
+  "sha256": "8527ba8a3fa5a2208b9dbcf7cca94ed38ff9795ff600667689b8276ff9780c17"
+ },
+ "mare_step_3": {
+  "file": "mare_step_3.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_step_3"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -5,
+  "seconds": 0.8,
+  "lufs_before": -20.19,
+  "gain_db": -2.81,
+  "lufs_after": -23.0,
+  "peak_dbfs": -3.81,
+  "sha256": "4a5fc0e5416fc6eea88abee9cef158fe67f2f3f59cf36c0c9df29e1a6ff354d2"
+ },
+ "mare_step_4": {
+  "file": "mare_step_4.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "mare_step_4"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -5,
+  "seconds": 0.8,
+  "lufs_before": -23.28,
+  "gain_db": 0.28,
+  "lufs_after": -23.0,
+  "peak_dbfs": -0.72,
+  "sha256": "8a7ecae7ea92d5b6dfdb0eacb3aff3cd47828769525655e1994d4ec0e0e9fba1"
+ },
  "mine_loop": {
   "file": "mine_loop.wav",
   "sample_rate": 24000,

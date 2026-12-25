@@ -51,6 +51,7 @@ const TUNING: HunterTuning = HunterTuning {
     notice_full: 20,
     notice_near_cm: 200,
     notice_fades: 2,
+    ear_hunts_cm: 0,
     search_spots: 2,
     comb_tiles: 5,
     listen_ticks: 40,

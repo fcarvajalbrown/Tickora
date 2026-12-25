@@ -62,12 +62,17 @@ pub const STOVE_LOOP: &str = "stove_loop";
 pub const DRAUGHT_LOOP: &str = "draught_loop";
 
 pub const SEA_LOOP: &str = "sea_loop";
+pub const MARE_STEP: &str = "mare_step";
+pub const MARE_BREATH_LOOP: &str = "mare_breath_loop";
+pub const MARE_SNORT: &str = "mare_snort";
+pub const MARE_SCREAM: &str = "mare_scream";
+pub const MARE_FALLS: &str = "mare_falls";
 pub const STEP_WATER: &str = "step_water";
 pub const GANGWAY_GROAN: &str = "gangway_groan";
 pub const GANGWAY_FALL: &str = "gangway_fall";
 pub const GATE_LOCKS: &str = "gate_locks";
 
-pub const LOOPS: [&str; 11] = [
+pub const LOOPS: [&str; 12] = [
     LAMP_LOOP,
     GENERATOR_LOOP,
     MONSTER_LOOP,
@@ -79,8 +84,9 @@ pub const LOOPS: [&str; 11] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
     SEA_LOOP,
+    MARE_BREATH_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 43] = [
+pub const ONE_SHOTS: [&str; 47] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -124,6 +130,18 @@ pub const ONE_SHOTS: [&str; 43] = [
     GANGWAY_GROAN,
     GANGWAY_FALL,
     GATE_LOCKS,
+    MARE_STEP,
+    MARE_SNORT,
+    MARE_SCREAM,
+    MARE_FALLS,
+];
+const ADDED_LATER: [&str; 6] = [
+    SEA_LOOP,
+    MARE_STEP,
+    MARE_BREATH_LOOP,
+    MARE_SNORT,
+    MARE_SCREAM,
+    MARE_FALLS,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -265,6 +283,24 @@ const STEP_WATER_WAVS: &[&[u8]] = &[
     include_bytes!("../../../assets/gen/mine/audio/step_water_2.wav"),
     include_bytes!("../../../assets/gen/mine/audio/step_water_3.wav"),
 ];
+const MARE_STEP_WAVS: &[&[u8]] = &[
+    include_bytes!("../../../assets/gen/mine/audio/mare_step_1.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/mare_step_2.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/mare_step_3.wav"),
+    include_bytes!("../../../assets/gen/mine/audio/mare_step_4.wav"),
+];
+const MARE_BREATH_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/mare_breath_loop.wav"
+)];
+const MARE_SNORT_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/mare_snort.wav"
+)];
+const MARE_SCREAM_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/mare_scream.wav"
+)];
+const MARE_FALLS_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/mare_falls.wav"
+)];
 const SEA_LOOP_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/sea_loop.wav"
 )];
@@ -330,6 +366,11 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         HIDE_TAP => HIDE_TAP_WAVS,
         HIDE_FLAP => HIDE_FLAP_WAVS,
         SEA_LOOP => SEA_LOOP_WAVS,
+        MARE_STEP => MARE_STEP_WAVS,
+        MARE_BREATH_LOOP => MARE_BREATH_LOOP_WAVS,
+        MARE_SNORT => MARE_SNORT_WAVS,
+        MARE_SCREAM => MARE_SCREAM_WAVS,
+        MARE_FALLS => MARE_FALLS_WAVS,
         STEP_WATER => STEP_WATER_WAVS,
         GANGWAY_GROAN => GANGWAY_GROAN_WAVS,
         GANGWAY_FALL => GANGWAY_FALL_WAVS,
@@ -374,6 +415,10 @@ fn attenuation(name: &str) -> Attenuation {
         HIDE_TAP => (100, 1_100),
         HIDE_FLAP => (150, 1_500),
         SEA_LOOP => (1_800, 7_500),
+        MARE_STEP => (300, 3_600),
+        MARE_BREATH_LOOP => (200, 1_800),
+        MARE_SNORT => (300, 2_600),
+        MARE_SCREAM | MARE_FALLS => (600, 9_000),
         GANGWAY_FALL => (800, 9_000),
         GATE_LOCKS => (400, 6_000),
         GANGWAY_GROAN => (200, 2_200),
@@ -421,7 +466,7 @@ fn variation(name: &str) -> Variation {
             gain: (percent(80), percent(100)),
             pitch: (percent(93), percent(107)),
         },
-        MONSTER_STEP => Variation {
+        MONSTER_STEP | MARE_STEP => Variation {
             gain: (percent(85), percent(100)),
             pitch: (percent(90), percent(108)),
         },
@@ -470,8 +515,11 @@ pub fn sound_bank() -> &'static Arc<SoundBank> {
     BANK.get_or_init(|| {
         let submix = mix_graph().id("sfx").expect("the mine graph has sfx");
         let mut bank = SoundBank::new();
-        let older_loops = LOOPS.into_iter().filter(|name| *name != SEA_LOOP);
-        for name in older_loops.chain(ONE_SHOTS).chain([SEA_LOOP]) {
+        let older = LOOPS
+            .into_iter()
+            .chain(ONE_SHOTS)
+            .filter(|name| !ADDED_LATER.contains(name));
+        for name in older.chain(ADDED_LATER) {
             let envelope = if LOOPS.contains(&name) {
                 Envelope {
                     attack: LOOP_ATTACK,

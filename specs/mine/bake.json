@@ -515,6 +515,64 @@
     "id": "step_water_3"
    },
    "trim_db": -12
+  },
+  "mare_step_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_step_1"
+   },
+   "trim_db": -5
+  },
+  "mare_step_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_step_2"
+   },
+   "trim_db": -5
+  },
+  "mare_step_3": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_step_3"
+   },
+   "trim_db": -5
+  },
+  "mare_step_4": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_step_4"
+   },
+   "trim_db": -5
+  },
+  "mare_breath_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_breath_loop"
+   },
+   "trim_db": -7,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "mare_snort": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_snort"
+   },
+   "trim_db": -6
+  },
+  "mare_scream": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_scream"
+   },
+   "trim_db": 1
+  },
+  "mare_falls": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "mare_falls"
+   },
+   "trim_db": 1
   }
  }
 }

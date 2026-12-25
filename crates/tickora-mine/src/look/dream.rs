@@ -10,6 +10,7 @@ use tickora_render::{
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};
 use super::{CONTACT_SHADOWS, Eye, POST, SAMPLING, Sight, assets, share_maps};
 use crate::component::Outcome;
+use crate::creature::mare;
 use crate::dream::component::{Bell, Gangway};
 use crate::dream::place::{
     GALLERY_ROWS, GATE_LEVEL, LEVEL_CM, Link, Node, Pillar, STALL_ROWS, TILE_CM,
@@ -36,7 +37,7 @@ const REFLECTED_HEIGHT: f32 = 1.9;
 const REFLECTION: [f32; 4] = [2.2, 2.6, 2.9, 1.0];
 const DAYLIGHT: [f32; 4] = [1.5, 1.9, 2.4, 1.0];
 const BEHIND_THE_GATE_CM: f64 = 1_300.0;
-const FALL_CM_PER_TICK: f64 = 0.272;
+pub(crate) const FALL_CM_PER_TICK: f64 = 0.272;
 const GATE_RISE_CM: f64 = 272.0;
 const LEDGE_MIDDLES: [i32; 6] = [5, 8, 11, 14, 17, 20];
 const FOG: Fog = Fog {
@@ -267,6 +268,12 @@ impl Set<'_> {
         let part = (NEAR_CLIFF_CM - x) / (far - x);
         let aside = (y + (at[1] - y) * part - MIDDLE_CM).abs();
         aside <= TILE + 20.0 + half[1] * part
+    }
+
+    fn shows(&self, body: &mare::Body) -> bool {
+        let [x, y, z] = body.at;
+        let below = z < SEA_CM - 250.0;
+        !below && self.is_seen([x, y, z + 130.0], [260.0, 260.0, 190.0])
     }
 
     fn away(&self, at: [f64; 2]) -> f64 {
@@ -666,6 +673,7 @@ pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
         instances: Vec::new(),
     };
     let dark = dream.is_dark() || dream.sleep().clock < STOPS;
+    let her = mare::Body::of(dream, tick, eye.location).filter(|body| set.shows(body));
     set.stable(tick);
     if !dark {
         set.cavern(tick);
@@ -709,6 +717,9 @@ pub fn scene(dream: &Dream, tick: u64, eye: Eye) -> Scene3 {
                 3_600.0,
             ));
         }
+    }
+    if let Some(body) = her {
+        mare::appear(&mut scene, &body);
     }
     lantern(&mut scene, dream, tick, eye);
     scene

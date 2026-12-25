@@ -256,6 +256,7 @@ pub fn stock(scene: &mut Scene3) {
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
     creature::stock(scene);
     creature::hide::stock(scene);
+    creature::mare::stock(scene);
     dream::stock(scene);
     hands::stock(scene);
 }

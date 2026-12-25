@@ -1,0 +1,312 @@
+use std::sync::{Arc, OnceLock};
+
+use tickora_render::scene3::MAX_LIGHTS;
+use tickora_render::{Image, Layer, MeshInstance, PointLight, Rotator, Scene3, SkinnedMesh};
+
+use super::{
+    Joint, TICKS_A_SECOND, beam_on, material, mix, put_relief, smooth, sub, towards, turn,
+    unit,
+};
+use crate::component::{Outcome, Player};
+use crate::dream::Dream;
+use crate::dream::mare::Stage;
+use crate::dream::place::WATER;
+use crate::look::dream::FALL_CM_PER_TICK;
+use crate::shared;
+
+pub const MESH_NAME: &str = "mare_body";
+pub const SCALE: f64 = 1.25;
+const STANDS_BACK_CM: f64 = 45.0;
+const TURNS_DEGREES: f64 = 5.0;
+const SNAPS_DEGREES: f64 = 20.0;
+const JUMP_CM: f64 = 60.0;
+const MOVING_CM: f64 = 0.5;
+const CHANGES_A_TICK: f64 = 1.0 / 16.0;
+const STRIKES_FROM_CM: f64 = 330.0;
+const STRIKES_FULL_CM: f64 = 170.0;
+const STRIKES_TICKS: f64 = 14.0;
+const PITCHES_A_TICK: f64 = 0.55;
+const RIM_COLOUR: [f32; 3] = [0.56, 0.68, 0.86];
+const RIM_INTENSITY: f32 = 2.4;
+const RIM_RADIUS_CM: f64 = 520.0;
+const RIM_FROM_CM: f64 = 420.0;
+const CLIPS: [&str; 6] = ["stand", "listen", "walk", "hunt", "strike", "fall"];
+const STAND: usize = 0;
+const LISTEN: usize = 1;
+const WALK: usize = 2;
+const HUNT: usize = 3;
+const STRIKE: usize = 4;
+const FALL: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Body {
+    pub at: [f64; 3],
+    pub heading: f64,
+    pub weights: [f64; CLIPS.len()],
+    pub gait: f64,
+    pub strike: f64,
+    pub pitch: f64,
+    pub time: f64,
+    caught: bool,
+}
+
+impl Body {
+    pub fn of(dream: &Dream, tick: u64, eye: [f64; 3]) -> Option<Body> {
+        let mare = dream.mare()?;
+        let at = dream.mare_location()?;
+        let mut at = [at.x.to_f64(), at.y.to_f64(), at.z.to_f64()];
+        let player: &Player = dream.get(dream.player());
+        let caught = player.outcome == Outcome::Caught;
+        let to_him = [eye[0] - at[0], eye[1] - at[1]];
+        let ahead = dream.grid().centre(mare.hunter.facing);
+        let ahead = [ahead.x.to_f64() - at[0], ahead.y.to_f64() - at[1]];
+        let toward = if caught || ahead[0].hypot(ahead[1]) < 1.0 {
+            to_him
+        } else {
+            ahead
+        };
+        let under_a_roof = dream.grid().has_mark(dream.mare_tile()?, WATER);
+        let strike = if caught {
+            smooth((tick + 1).saturating_sub(player.ended) as f64 / STRIKES_TICKS)
+        } else if mare.hunts() {
+            0.5 * smooth(
+                (STRIKES_FROM_CM - to_him[0].hypot(to_him[1]))
+                    / (STRIKES_FROM_CM - STRIKES_FULL_CM),
+            )
+        } else {
+            0.0
+        };
+        let mut weights = [0.0; CLIPS.len()];
+        let since = f64::from(mare.since);
+        let mut pitch = 0.0;
+        if mare.stage == Stage::Fallen {
+            weights[FALL] = 1.0;
+            at[2] -= FALL_CM_PER_TICK / 2.0 * since * since;
+            pitch = -(since * PITCHES_A_TICK).min(60.0);
+        } else {
+            let stands = mare.stage == Stage::Asleep || mare.rears > 0 || mare.hunter.timer > 0;
+            let listens = (mare.listens() || mare.rears > 0) && !under_a_roof;
+            let clip = match (stands || caught, listens, mare.hunts()) {
+                (true, true, _) => LISTEN,
+                (true, false, _) => STAND,
+                (false, _, true) => HUNT,
+                (false, _, false) => WALK,
+            };
+            weights[clip] = 1.0 - strike;
+            weights[STRIKE] = strike;
+        }
+        Some(Body {
+            at,
+            heading: toward[1].atan2(toward[0]).to_degrees(),
+            weights,
+            gait: mare.gait.to_f64(),
+            strike,
+            pitch,
+            time: tick as f64,
+            caught,
+        })
+    }
+
+    pub fn posed_as(mut self, clip: &str, along: f64) -> Body {
+        let clip = CLIPS
+            .iter()
+            .position(|name| *name == clip)
+            .unwrap_or_else(|| panic!("the mare has no clip {clip}"));
+        self.weights = [0.0; CLIPS.len()];
+        self.weights[clip] = 1.0;
+        self.time = along * f64::from(parts().skin.seconds(parts().clips[clip])) * TICKS_A_SECOND;
+        self.gait = along;
+        self.strike = along;
+        self
+    }
+
+    pub fn layers(&self) -> [Layer; CLIPS.len()] {
+        let parts = parts();
+        std::array::from_fn(|clip| {
+            let length = f64::from(parts.skin.seconds(parts.clips[clip]));
+            let along = match clip {
+                WALK | HUNT => self.gait.rem_euclid(1.0),
+                STRIKE => self.strike.clamp(0.0, 1.0),
+                _ => (self.time / TICKS_A_SECOND / length).rem_euclid(1.0),
+            };
+            Layer {
+                clip: parts.clips[clip],
+                seconds: (along * length) as f32,
+                weight: self.weights[clip] as f32,
+            }
+        })
+    }
+
+    fn after(self, truth: Body) -> Body {
+        let moves = [truth.at[0] - self.at[0], truth.at[1] - self.at[1]];
+        let moved = moves[0].hypot(moves[1]);
+        if moved > JUMP_CM {
+            return truth;
+        }
+        let wanted = if moved > MOVING_CM && !truth.caught {
+            moves[1].atan2(moves[0]).to_degrees()
+        } else {
+            truth.heading
+        };
+        let limit = if truth.caught {
+            SNAPS_DEGREES
+        } else {
+            TURNS_DEGREES
+        };
+        let stepped = (truth.gait - self.gait).rem_euclid(1.0);
+        Body {
+            heading: self.heading + turn(self.heading, wanted).clamp(-limit, limit),
+            weights: std::array::from_fn(|clip| {
+                towards(self.weights[clip], truth.weights[clip], CHANGES_A_TICK)
+            }),
+            gait: self.gait + stepped,
+            strike: towards(self.strike, truth.strike, 1.0 / STRIKES_TICKS),
+            ..truth
+        }
+    }
+
+    fn between(self, next: Body, along: f64) -> Body {
+        let value = |a: f64, b: f64| mix(a, b, along);
+        Body {
+            at: std::array::from_fn(|i| value(self.at[i], next.at[i])),
+            heading: self.heading + turn(self.heading, next.heading) * along,
+            weights: std::array::from_fn(|i| value(self.weights[i], next.weights[i])),
+            gait: value(self.gait, next.gait),
+            strike: value(self.strike, next.strike),
+            pitch: value(self.pitch, next.pitch),
+            time: value(self.time, next.time),
+            ..next
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Gait {
+    previous: Option<Body>,
+    current: Option<Body>,
+}
+
+impl Gait {
+    pub fn new(dream: Option<&Dream>, tick: u64, eye: [f64; 3]) -> Gait {
+        let body = dream.and_then(|dream| Body::of(dream, tick, eye));
+        Gait {
+            previous: body,
+            current: body,
+        }
+    }
+
+    pub fn step(&mut self, dream: Option<&Dream>, tick: u64, eye: [f64; 3]) {
+        self.previous = self.current;
+        let truth = dream.and_then(|dream| Body::of(dream, tick, eye));
+        self.current = truth.map(|truth| match self.current {
+            Some(body) => body.after(truth),
+            None => truth,
+        });
+    }
+
+    pub fn sample(&self, alpha: f64) -> Option<Body> {
+        match (self.previous, self.current) {
+            (Some(from), Some(to)) => Some(from.between(to, alpha)),
+            (_, current) => current,
+        }
+    }
+}
+
+pub fn appear(scene: &mut Scene3, body: &Body) {
+    let parts = parts();
+    parts.dress(scene);
+    let mut root = Joint::ground([body.at[0], body.at[1]], body.heading);
+    root.origin[2] = body.at[2];
+    let root = root.child([-STANDS_BACK_CM, 0.0, 0.0]);
+    let skin = parts.skin.posed(&body.layers());
+    let mut instance = MeshInstance::new(Arc::new(skin), root.origin);
+    instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
+    instance.scale = SCALE;
+    scene.instances.push(instance);
+    let chest = [body.at[0], body.at[1], body.at[2] + 150.0];
+    let (shine, distance) = beam_on(scene, chest);
+    let strength = shine * smooth((distance - RIM_FROM_CM) / 350.0);
+    if strength > 0.0 && scene.lights.len() < MAX_LIGHTS {
+        let away = unit(sub(chest, scene.camera.location));
+        scene.lights.push(PointLight {
+            location: [
+                chest[0] + away[0] * 230.0,
+                chest[1] + away[1] * 230.0,
+                chest[2] + 130.0,
+            ],
+            color: RIM_COLOUR,
+            intensity: RIM_INTENSITY * strength as f32,
+            attenuation_radius: RIM_RADIUS_CM,
+            falloff_pow: 1.0,
+            specular_color: None,
+            cast_specular: true,
+            affected_by_ssao: false,
+        });
+    }
+}
+
+pub fn repose(scene: &mut Scene3, body: Option<&Body>) {
+    if let (true, Some(body)) = (vanish(scene), body) {
+        appear(scene, body);
+    }
+}
+
+pub fn vanish(scene: &mut Scene3) -> bool {
+    let before = scene.instances.len();
+    scene
+        .instances
+        .retain(|instance| instance.mesh.name != MESH_NAME);
+    scene.lights.retain(|light| light.color != RIM_COLOUR);
+    scene.instances.len() < before
+}
+
+pub(crate) fn stock(scene: &mut Scene3) {
+    let parts = parts();
+    parts.dress(scene);
+    let rest = Arc::new(parts.skin.mesh.clone());
+    scene.instances.push(MeshInstance::new(rest, [0.0; 3]));
+}
+
+struct Parts {
+    skin: SkinnedMesh,
+    image: Arc<Image>,
+    clips: [usize; CLIPS.len()],
+}
+
+impl Parts {
+    fn dress(&self, scene: &mut Scene3) {
+        for (name, shine) in [
+            material("mare_skin", 0.12, 0.45),
+            material("mare_wet", 0.6, 0.76),
+            material("mare_eye", 0.9, 0.9),
+        ] {
+            scene.textures.insert(name.clone(), self.image.clone());
+            scene.materials.insert(name, shine);
+        }
+    }
+}
+
+fn parts() -> &'static Parts {
+    static PARTS: OnceLock<Parts> = OnceLock::new();
+    PARTS.get_or_init(|| {
+        let bytes = include_bytes!("../../../../assets/gen/creatures/mare.glb");
+        let mut skin = SkinnedMesh::from_glb(MESH_NAME, bytes)
+            .unwrap_or_else(|e| panic!("embedded mare.glb: {e}"));
+        let relief = shared::png(
+            "mare normal",
+            include_bytes!("../../../../assets/gen/creatures/mare_normal.png"),
+        );
+        put_relief(&mut skin.mesh, &relief);
+        Parts {
+            image: shared::png(
+                "mare skin",
+                include_bytes!("../../../../assets/gen/creatures/mare_skin.png"),
+            ),
+            clips: CLIPS.map(|name| {
+                skin.clip(name)
+                    .unwrap_or_else(|| panic!("mare.glb has no clip {name}"))
+            }),
+            skin,
+        }
+    })
+}

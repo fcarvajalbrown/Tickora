@@ -360,6 +360,7 @@ impl Play {
                 let alpha = self.game.stage.alpha();
                 creature::repose(&mut scene, &self.game.creature(alpha));
                 creature::hide::repose(&mut scene, self.game.hide(alpha).as_ref());
+                creature::mare::repose(&mut scene, self.game.mare(alpha).as_ref());
                 scene
             }
         };

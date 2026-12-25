@@ -1,6 +1,6 @@
 pub mod component;
+pub mod mare;
 pub mod place;
-mod stand_in;
 pub mod words;
 
 use tickora_audio::component::{self as audio, SoundEmitter, audio_rng};
@@ -27,9 +27,9 @@ use crate::sim::{
     WEAK_WARNING_TICKS, WIND_LOUDNESS, WIND_NOISE_TICKS, place, put,
 };
 use crate::sounds;
-use component::{Bell, Errand, Gangway, Gate, Sleep};
+use component::{Bell, Gangway, Gate, Sleep};
+use mare::Mare;
 use place::{CAGE, DAYLIGHT, Node, Place, RAISED_GATE, TILE_CM, VOID, VOID_CELL, WATER};
-pub use stand_in::{CATCH_CM, LISTENING_TICKS, STAND_IN_CM_PER_TICK};
 use words::Line;
 
 const STREAM: u64 = 0x0064_7265_616d;
@@ -67,7 +67,7 @@ pub struct Dream {
     gate: Entity,
     gangways: Vec<Entity>,
     bells: Vec<Entity>,
-    stand_in: Option<Entity>,
+    mare: Option<Entity>,
     seed: u64,
     charge: u32,
     audio_rng: Rng,
@@ -90,7 +90,7 @@ impl Dream {
         world.register::<Bell>();
         world.register::<Gate>();
         world.register::<Sleep>();
-        world.register::<component::StandIn>();
+        world.register::<Mare>();
         noise::register(&mut world);
         audio::register(&mut world);
         let grid = &ground.grid;
@@ -153,7 +153,7 @@ impl Dream {
             gate,
             gangways,
             bells,
-            stand_in: None,
+            mare: None,
             seed,
             charge,
             audio_rng: audio_rng(seed ^ u64::from(sleep.deaths)),
@@ -166,6 +166,7 @@ impl Dream {
         if arrives {
             dream.start_loop(gate, sounds::WINCH_LOOP);
         }
+        dream.bring_the_mare();
         dream.follow_with_listener();
         dream
     }
@@ -178,11 +179,7 @@ impl Dream {
         };
         let mut place = self.place.clone();
         place.grid.undo_changes();
-        let followed = self.stand_in.is_some();
         *self = Dream::standing(place, self.seed, self.charge, sleep);
-        if followed {
-            self.bring_the_stand_in();
-        }
     }
 
     pub fn already_in_the_stable(mut self) -> Self {
@@ -203,6 +200,11 @@ impl Dream {
         player.yaw = yaw;
         player.pitch = pitch;
         self.follow_with_listener();
+        self
+    }
+
+    pub fn with_the_lamp_out(mut self) -> Self {
+        self.edit::<Lamp>(self.player).on = false;
         self
     }
 
@@ -524,10 +526,10 @@ impl Dream {
                 let pillar = state.pillar;
                 let at = self.location(bell);
                 self.play(sounds::SHIFT_BELL, at);
-                self.make_noise(at, SHIFT_BELL_LOUDNESS);
-                self.edit::<Sleep>(self.sleep).woken = true;
                 let stand = self.place.pillars[pillar].stand;
-                self.call_the_stand_in(stand, Errand::Bell);
+                let beside = grounded(&self.place.grid, self.place.grid.centre(stand));
+                self.make_noise(beside, SHIFT_BELL_LOUDNESS);
+                self.edit::<Sleep>(self.sleep).woken = true;
             }
             Some(Action::KnockOut(gangway)) => {
                 self.edit::<Player>(self.player).reach = REACH_TICKS;
@@ -617,7 +619,6 @@ impl Dream {
         if report.clank {
             self.play(sounds::CRANK, stand);
             self.make_noise(stand, CRANK_LOUDNESS);
-            self.call_the_stand_in(self.place.crank(), Errand::Crank);
         }
         let open = self.gate_is_open();
         let gate: &mut Gate = self.edit(self.gate);
@@ -670,7 +671,7 @@ impl Dream {
         let at = self.location(gangway);
         self.play(sounds::GANGWAY_FALL, at);
         self.make_noise(at, ROOF_LOUDNESS);
-        self.drop_the_stand_in();
+        self.drop_the_mare();
         if self.outcome() == Outcome::Playing && self.is_void(self.player_tile()) {
             self.edit::<Player>(self.player).outcome = Outcome::Fallen;
             return;
@@ -721,7 +722,7 @@ impl Dream {
         *self.edit::<Listener>(self.player) = Listener { location, yaw };
     }
 
-    pub fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], _: &mut Rng) {
+    pub fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
         let before = movement::stance(self.get(self.player), self.location(self.player));
@@ -740,8 +741,9 @@ impl Dream {
         if self.outcome() == Outcome::Playing {
             self.work_the_lamp();
             self.work_the_gate();
-            self.walk_the_stand_in();
+            self.work_the_mare(tick, rng);
         }
+        self.count_her_fall();
         self.settle_the_hands(tick);
         self.follow_with_listener();
     }
