@@ -9,6 +9,7 @@ rust-version.workspace = true
 [dependencies]
 rhai = { version = "=1.27.0", default-features = false, features = ["std", "no_float", "decimal", "no_time", "only_i64", "no_index", "no_module", "no_closure", "no_custom_syntax", "internals"] }
 rust_decimal = { version = "=1.43.0", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 

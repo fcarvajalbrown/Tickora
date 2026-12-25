@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/coal-mine", "crates/rooms", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-collision", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-physics", "crates/tickora-play", "crates/tickora-playtest", "crates/tickora-project", "crates/tickora-render", "crates/tickora-script", "crates/tickora-solver", "templates/starter", "tools/console_relay", "tools/tolerance_table"]
+members = ["crates/coal-mine", "crates/rooms", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-collision", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-objects", "crates/tickora-physics", "crates/tickora-play", "crates/tickora-playtest", "crates/tickora-project", "crates/tickora-render", "crates/tickora-script", "crates/tickora-solver", "templates/starter", "tools/console_relay", "tools/tolerance_table"]
 exclude = ["third_party"]
 
 [workspace.package]

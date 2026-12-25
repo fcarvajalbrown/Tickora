@@ -144,6 +144,14 @@ impl Language {
         Ok(names)
     }
 
+    pub fn knows(&self, name: &str) -> bool {
+        self.running.owners.borrow().contains_key(name)
+    }
+
+    pub fn forget(&self, name: &str) {
+        self.running.owners.borrow_mut().remove(name);
+    }
+
     pub fn begin_tick(&self) {
         self.running.spent_in_tick.set(0);
     }

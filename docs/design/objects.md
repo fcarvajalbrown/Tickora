@@ -592,7 +592,7 @@ These names are a promise. Once a release has them they are not renamed, because
 4. A function keeps nothing between two runs. What must last goes in the table with `set`.
 5. No function stops in the middle. Waiting is a new call through `after`. A save at any tick therefore holds everything.
 6. `once` is used up when the function begins. That is saved, so loading a save never runs it again. It is also used up when the function then fails.
-7. An object that is off raises no events and does nothing, except `switch_on`. A call that already waits still runs.
+7. An object that is off raises no events and does nothing, except `switch_on`. A call that already waits still runs. It keeps what it knew, as in HPL2: a trigger that is switched off and on again with the player inside does not raise `entered` again, and one he left meanwhile raises `left` when it is switched on.
 8. A mistake while running ends that function. What it did stays done. The other lines go on.
 
 ## A project's own kinds
@@ -652,6 +652,7 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 
 - Events go into one list in the order they happened. Those raised in stages 3 to 8 come by id, because the stages go by id. The next tick's stage 2 reads that list. The list is state.
 - A call made with `after` inside stage 2 waits for the next tick at least, even with 0. HPL2 does the same.
+- `cancel` drops calls that `after` made, those put off to the next tick included, and never the lines of an event.
 - The first ending stands. A player who uses the exit in the tick in which the creature would catch him has won.
 - While a note is open and `reading` is `stops`, only stages 1 and 9 run. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
 - Nothing depends on the order of the file, the time of day, the number of threads or on how a hash table is laid out.
@@ -660,11 +661,13 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 
 | Part | Where | Holds |
 | --- | --- | --- |
-| Objects | Components of `World` | The state row of each kind, and `placed` with the id |
+| Objects | Components of `World` | The state row of each kind, `switched`, which says whether the object is on, and `placed` with the id and what its kind is built on |
 | Events | The part `events` | Object, event, who, in order |
 | Waiting calls | The part `waiting` | Ticks left, function, `me`, `who`, in order |
 | The table | The part `table` | Name and value, sorted by name. A value is a whole number, a `Hundredths`, yes or no, a text or an object id |
 | Used-up lines | The part `used_once` | Object id, event, function, sorted |
+| Late calls | The part `late` | What the limit of a tick put off, in order. The next tick begins with it, before the calls that are due |
+| The ending | The part `ending` | Won or lost, with its text. The first stands |
 | Note and keys | Components of the player | Which note is open. What is carried is state of the key |
 
 - Hashed in this order each tick. All of it but the list of the last 256 traces for the agent, which is not state.
@@ -880,7 +883,7 @@ A graph is a file that is the graph itself (ADR 0009). Boxes first, wires in the
 Each fits one agent sitting. "After" is what must be finished and merged. Two new crates:
 
 - `crates/tickora-script`: Rhai, numbers, the words of the language, the checks. It knows kinds and levels but no game.
-- `crates/tickora-objects`: state, order, what each kind does. On top of `tickora-core`, `tickora-audio`, `tickora-physics`, `tickora-play`, `tickora-project` and `tickora-script`. Why a crate: `tickora-play` must not read levels, `tickora-level` needs the renderer, and leaving it in the starter would copy it into every new project.
+- `crates/tickora-objects`: state, order, what each kind does. On top of `tickora-core`, `tickora-physics`, `tickora-project` and `tickora-script`; `tickora-audio` and `tickora-play` join with the steps that need them. Why a crate: `tickora-play` must not read levels, `tickora-level` needs the renderer, and leaving it in the starter would copy it into every new project.
 
 ### 0.18.0: objects and scripts
 
@@ -893,8 +896,8 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 5 | 4 | **Script files in a project.** `crates/tickora-project/src/script.rs` (new), `project.rs`, `folder.rs`, `command.rs`: found, read, written, changed by commands | A new line and its new function are one step; undo takes back both, and the files on disk are byte for byte as before. A script changed by another program is not overwritten |
 | 6 | 1, 5 | **Checks before play.** `crates/tickora-script/src/check.rs` (new), over what `uses.rs` (new) finds in the parsed script | Each mistake of the first table gives its message with the right line, and the level opens. The two examples here give none |
 | 7 | 4 | **A project's own kinds.** `crates/tickora-project/src/kind_file.rs` (new), `folder.rs`; those who ask for the kind of an object in the editor, `tickora-level`, `tickora-collision` and `tickora-mcp`; the starter's `level.rs` | `iron_door` is found by editor, agent and game. With its file deleted, open and save leave the level byte for byte the same |
-| 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
-| 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs` | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
+| 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`, `plan.rs`, `volume.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
+| 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs`, and in `lamp.rs` a lamp that is lit or out, which its example needs; step 12 gives it a reach and a picture | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
 | 10 | 8 | **Use and prompts.** `crates/tickora-play/src/interact.rs` (text no longer fixed, choice by the middle of the view), `crates/tickora-objects/src/hand.rs`, and the caller in `crates/tickora-mine/src/power.rs` | Of two things in reach the one looked at wins; none through a wall. The replay fingerprint of the mine is unchanged |
 | 11 | 10 | **Door and key.** `crates/tickora-objects/src/door.rs`, `key.rs` | Locked, tried, key taken, unlocked, opened: the events in that order. A door with `events` ignores Use. A door never overlaps the player in 100,000 random ticks |
 | 12 | 8 | **Lights and sounds.** `lamp.rs`, `sound.rs` in the same crate | A lamp put out by a function no longer lights the player for the creature. A missing sound still finishes |
