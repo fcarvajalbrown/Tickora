@@ -57,7 +57,7 @@ The last two matter here. Blueprints are what Tickora wants from Unreal. Epic is
 | O3DE | Turns Script Canvas graphs into Lua. Graphs and Lua send and receive the same Script Events | [One list of events for both](https://docs.o3de.org/docs/user-guide/scripting/script-events) |
 | Factorio | Scripts keep what must be saved in one table. A test mode saves and loads on every tick to find what differs | [One table](https://lua-api.factorio.com/latest/auxiliary/data-lifecycle.html), [the test](https://wiki.factorio.com/Desynchronization) |
 
-Graph and text that turn into each other exist only in small tools. [Talenode](https://talenode.readthedocs.io/en/latest/user-guide/script-editor/) asks the user to press Commit or Refresh when the two differ. The writer of [Strela](https://reddit.birdcat.cafe/r/ProgrammingLanguages/comments/1am90ic/bidirectional_code_graph_editor_poc) says keeping box positions apart from the text would be a pain to keep in step.
+Graph and text that turn into each other exist only in small tools. [Talenode](https://talenode.readthedocs.io/en/latest/user-guide/script-editor/) asks the user to press Commit or Refresh when the two differ. The writer of [Strela](https://www.reddit.com/r/ProgrammingLanguages/comments/1am90ic/bidirectional_code_graph_editor_poc) says keeping box positions apart from the text would be a pain to keep in step.
 
 ### Agents
 
@@ -298,6 +298,7 @@ Easy to change: the look of the boxes, the panel, the agent's tools, the limit.
 - Speed of Rhai in Tickora, and proof that it gives the same result on both systems. Its book promises neither. Step 1 answers both.
 - Numbers from [script-bench-rs](https://github.com/khvzak/script-bench-rs): it publishes them as pictures, which were not read.
 - Merge trouble with Unity's graphs: nothing found.
+- Read only as search extracts, not opened: the Unreal, Unity, Source, O3DE, Factorio, Hazelight, Strela, Talenode, Luau, Rune and AngelScript pages. The HPL2 source, the Rhai book and CraftBench-UE were opened.
 
 Searches: 31, two of them extended.
 
