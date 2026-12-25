@@ -78,6 +78,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A new game gets the editor's repaired terminal library; before, it took the one that can freeze, and did not build without the internet.
+- The editor's terminal no longer offers `screen` and `tmux` as shells on Linux.
 - Several renderers built at the same moment in one process no longer corrupt its memory. Windows' debug layer for Direct3D 12 and wgpu 30 each have a fault that this set off; Tickora now opens devices and builds pipelines one at a time.
 - No thin dotted dark line runs along the joint of rock and plaster on the mine's walls: one wall piece had a ledge seen exactly edge-on. A test now refuses such a face.
 - The mine's picture check of the monster shows the monster, and a test fails when it is hidden or outside the picture.
