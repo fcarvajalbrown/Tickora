@@ -126,12 +126,13 @@ Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks th
 
 ## Next step
 
-**Build again and close the checks of the shutter.** They stopped because the disk was full. In this order:
+**Close the checks of the shutter.** They stopped, first for a full disk and then because Felipe was playing. The crates touched are tested one by one; still to run:
 
-1. `cargo test -p coal-mine`: on Linux `every_screen_stays_inside_every_frame_with_separate_targets` failed at `Pause 0 320x240`. The hints in `hud.rs` and three lines in `screens.rs` were shortened for it and have not been built or tested since. It stops at the first spill, so more may follow, the controller's names included.
-2. The debug tests of the workspace on Windows, never run with the shutter, and the four changed crates on Linux. There only `coal-mine` had finished, with that one failure; `tickora-app` was running.
-3. `effect_cost --lantern 100 1920 1080` on a quiet PC: the lantern out, its beam and its glow. Not measured.
-4. `screens 720 work/shots/endings/es es` and the same with `en`: the Spanish pictures there are older than the shutter.
+1. The debug tests of the whole workspace on Windows. The last run was stopped part of the way: its failures were a full disk (three in `tickora-collision`, not run again) and a mesh that is now baked.
+2. `tickora-app`, `tickora-mine`, `tickora-mine-mcp`, `tickora-assets` and `coal-mine` on Linux.
+3. `effect_cost --lantern 100 1920 1080` on a quiet PC: the lantern out, its beam and its glow. Never measured.
+4. `screens 720 work/shots/endings/es es` and the same with `en`: the Spanish pictures are older than the shutter, and both show the old prints of the ending.
+5. The hoofprints could be brighter: they are wet, but still nearly black on the ground.
 
 Then a person plays the mine from start to finish, with the shutter and a controller, in both languages, and listens to the Mare, the shutter and the endings.
 

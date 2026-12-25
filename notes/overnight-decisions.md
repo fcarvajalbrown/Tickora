@@ -988,6 +988,7 @@ Amnesia: The Bunker lets the player win by dropping the beast with a bridge or b
 | Words when she fell | "The morning is yours. She went down with the gangway, into the black water. Your lantern hangs on its hook. You did not hang it there."; only the title; no words | the first | `SHE_FELL` in `crates/tickora-mine/src/words.rs` |
 | Words when she did not | "She came up with you. You left her below, listening. The halter is empty, and the tracks are still wet."; only the title; no words | the first | `SHE_FOLLOWED` in the same file |
 | Where the cage stands | in the shed beside the lamp room, where no shaft is, so it still feels like a dream; at the landing, far from the lantern | the shed: cage, lantern, halter and tracks fit in one picture | `CAGE` in `look/ending.rs` |
+| The prints when she followed | horseshoes of 13 cm that walk from the cage round to the lamp room; the marks of her split hooves, which read as leaves | the horseshoes, though her own hooves are split into fingers | `TRACKS` in the same file, `hoof_mark` in `tools/meshkit/dream.py` |
 | How the picture moves | a slow step towards the lantern; still | the slow step | `APPROACH_CM` in the same file |
 | When the choices appear | 9 s after the black, or at once with R; at once | after 9 s | `SUMMARY_AT` in `crates/coal-mine/src/screens.rs` |
 | What is heard | nothing if she fell; twelve steps going away and a snort if not; music | the first two, with sounds the game already has | `be_heard_in_the_last_picture` in `dream.rs` |
