@@ -17,6 +17,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `Source::parts` and `Source::empty_scene` in `tickora-level`: the meshes, lights and world of a level for a game that draws its own scene.
 - `Grid::with_origin_column` and `light::reaches` in `tickora-play`: a map can start left of zero, and a lamp can stand anywhere.
 - `tools/package/package.py` packs `tickora.json` and `levels/` with a game that has them.
+- `tickora_screenshot` draws the game's prompts, hints and endings over the picture, from the same code as the window; `overlay` false gives the picture alone. `Playable::overlay` and `Host::overlay` give the text. The pause menu is not in it.
+- `--measure SECONDS --headless --replay PATH` times a saved session as it plays, so lamps move and shadows are drawn again.
+- Picture checks see the dark: every check compares a second time with both pictures brightened (`compare_brightened`, strength 2.2). `sees_dark` false in a tolerance object turns it off. The report gives the second comparison as `brightened`.
+- The headless `--measure` gives the time of each effect on the graphics card: shadows, contact shadows, surfaces, fog, bloom, grade and text (`Renderer::time_effects`, with `wgpu-profiler`).
 - Every mouse button, pressed and released, and the wheel reach a game through `Game::button` and `Game::wheel` (`docs/design/app-crate.md`). Buttons still down are let go when the game loses the focus.
 - `tickora_app::Running` (`docs/design/editor.md`, step 12): a game that runs without owning a window. The game window now runs on it, and another program can hold one and supply time, keys, focus and mouse, with the same hashes.
 - Named levels in `tickora-app`: `Game::starts` and `--start NAME`. A saved session keeps a short mark of its level, from `Game::level`, and `--replay` says when the level has changed since.

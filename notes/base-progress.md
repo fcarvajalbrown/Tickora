@@ -140,3 +140,25 @@ Open:
 Checked on Windows: the whole workspace in release, 1,923 passed, none failed, one ignored; the starter's 45 tests in a copy; clippy and fmt clean. No hash and no golden changed.
 
 Next step: put the questions to Felipe, library first. Then named actions and their keys in `crates/tickora-app/src/input.rs`, since a controller needs them.
+
+## Item 7: tests that can see (charges 10, 11, 12)
+
+What it does: `docs/screenshots.md` ("The text of the game", "Golden screenshots"), `docs/research/tolerance-presets.md` ("The dark"), `crates/tickora-app/README.md` ("Command line"). Choices: `notes/overnight-decisions.md`, "Tests that can see (base item 7), for Felipe to confirm".
+
+```
+bash tools/build/gnu-env.sh cargo test --release -j 3 -p tickora-render -p tickora-app -p tickora-mcp -p tickora-mine-mcp -p coal-mine -p rooms
+coal-mine --measure 60 --headless --windowed-size 1920x1080 --replay PATH
+```
+
+The audit's evidence, repeated:
+
+- Dark: 63.2% of the creature's picture painted black. The scenario now fails, "in the dark, seen with both pictures brightened". The unpainted pictures of the mine, the arena and the lighting room pass on this PC's card.
+- Text: the agent's picture in the mine shows "E Stop generator" and the fuel cans; `overlay` false gives the picture alone. In the starter the text equals the window's at every tick of the winning run.
+- Speed, RTX 3060, 1920x1080, a recorded run of 1,353 ticks to the creature: median 5.5 ms, 99th percentile 9.6 ms, hashes equal. Making the shadow casters takes the processor 0.559 ms, against 0.000 standing still. On the card: shadow maps 0.019 ms, contact shadows 0.523, surfaces 1.153, fog 0.225, bloom 0.084, grade 0.072, text 0.007. Another program was compiling, so these are rough.
+
+Open:
+
+- Nothing was measured on a GTX 1080. These figures do not show that the mine reaches 30 frames a second there.
+- On the software adapter of this PC the glow around lamps is missing, so `mine-look` and `mine-look-monster` fail there. They fail the old comparison too, and the bloom test already failed there before this branch. Cause not found.
+- Subtitles do not exist in the engine. The pause menu, settings and title are not in the agent's picture.
+- Linux: not run. Its goldens were only compared with the Windows ones.

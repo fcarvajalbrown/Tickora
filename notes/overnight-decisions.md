@@ -618,3 +618,31 @@ Built without asking, because the audit's fix in his approved order needs it: `G
 | The wheel without the focus | not heard | heard | `wheel` in `running.rs` |
 | Who records | the game's own commands, so the format of recordings is unchanged | the engine records raw buttons beside them | `button` in `game.rs` |
 | `click` | kept, for games that only need the left button | removed | the default of `button` in `game.rs` |
+
+## Tests that can see (base item 7), for Felipe to confirm
+
+All open. The recommended option was built, as the project's rule says, and each is to be asked.
+
+| Question | Taken | Others | To undo |
+| --- | --- | --- | --- |
+| How strongly the picture check brightens the dark | 2.2, the display gamma the engine already uses: sees faults in what is darker than 3 at `low` and 5 at `high` | 3, which sees a little more at `high`; 1.5, which sees less. All 42 Windows and Linux pairs pass with each | `DARK_STRENGTH` in `crates/tickora-render/src/compare.rs` |
+| Which checks brighten | all of them, as a second comparison beside the present one. This makes the presets taken from Unreal stricter | only checks that ask for it | `sees_dark` in `Tolerance` and its default in `crates/tickora-mcp/src/scenario.rs` |
+| How `--measure` times each effect | the graphics card's own clock around each pass, one run, as Unreal's `stat gpu` does. Effects that share a pass come as one figure: grain, vignette and tone are `grade`; reading the shadow maps is in `surfaces` | play the recording again with each effect off: a figure for each, more time and more noise; or both | `time_effects` in `headless`, `crates/tickora-app/src/measure.rs` |
+| What does the timing | the library `wgpu-profiler` (MIT or Apache-2.0) | own code on wgpu's queries | `crates/tickora-render/src/renderer/timer.rs` |
+| Where effects are timed | headless runs only | also in a window | the same call |
+| Menus for the agent | left out of the picture: the pause menu, settings and title belong to the window. The menu on the mine's ending is shown | a tool that presses keys, so an agent uses the menus as a player does; a setting that draws a named menu | nothing to undo |
+| "Saved." for the agent | left out: the tool server writes no save at a save place | the server writes saves there too | nothing to undo |
+
+Smaller choices inside the same work:
+
+| Question | Taken | Others | To undo |
+| --- | --- | --- | --- |
+| Text when the agent says nothing | drawn; `overlay` false gives the picture alone | only when asked | `unwrap_or(true)` in `screenshot`, `crates/tickora-mcp/src/tools.rs` |
+| Text with another camera or in wireframe | drawn as well | only from the player's eyes | the same place |
+| Text in the pictures of scenarios | never, so every golden stays valid | a key for it | `SHOT_KEYS` in `crates/tickora-mcp/src/shot.rs` |
+| A game without `Playable::overlay` | compiles, and shows no text | does not compile | the default in `crates/tickora-mcp/src/game.rs` |
+| `--measure` with `--replay` | stops at the seconds given or at the end of the recording | always the whole recording | the loop in `headless`, `crates/tickora-app/src/measure.rs` |
+| Its window | needs `--headless` | also in a window | `parse` in `crates/tickora-app/src/options.rs` |
+| Its settings | those of a new player, and no saves are written | those in the data folder, which could overwrite the player's saves | `follow` in `measure.rs` |
+| A recording whose hashes no longer match | the figures are printed, with exit code 1 | refused before measuring | `followed` in `measure.rs` |
+| The mine's tool server | uses the `coal-mine` crate for the text, so both draw the same | a copy of the text code | `crates/tickora-mine-mcp/Cargo.toml` |
