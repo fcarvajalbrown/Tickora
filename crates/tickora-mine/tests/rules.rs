@@ -6,13 +6,13 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::grid::{LIFT, MONSTER, TILE_CM};
 use tickora_mine::power::{
-    CAN_FUEL, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, HOIST_TUNING, LAMP_CHARGE_TICKS,
-    LAMP_WIND_PER_TICK, MAX_FUEL, START_FUEL,
+    CAN_FUEL, CRANK_TUNING, FLICKER_HEAVY_TICKS, FLICKER_RARE_TICKS, HOIST_TUNING,
+    LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, MAX_FUEL, START_FUEL,
 };
 use tickora_mine::{
-    BELL_LOUDNESS, CLICK_LOUDNESS, Command, Flicker, Generator, Grid, Lamp, Mine, Mode, Monster,
-    Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, Player, ROOF_LOUDNESS, RUN_LOUDNESS, Start, Tile,
-    WIND_LOUDNESS, monster, movement, power, sounds,
+    BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, Command, Flicker, GENERATOR_START_LOUDNESS,
+    Generator, Grid, Lamp, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS, Player,
+    ROOF_LOUDNESS, RUN_LOUDNESS, Start, Tile, WIND_LOUDNESS, monster, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -442,6 +442,13 @@ impl Game {
         game
     }
 
+    fn out_of_fuel_by_the_lift() -> Game {
+        let mut game = Game::beside_the_lift();
+        game.wait(u64::from(START_FUEL) - game.runner.tick());
+        assert!(!game.mine().lamps_powered());
+        game
+    }
+
     fn loudest(&self) -> Option<Fx> {
         self.mine()
             .world()
@@ -453,16 +460,20 @@ impl Game {
 }
 
 #[test]
-fn an_unpowered_lift_does_nothing_but_click_and_say_why() {
+fn a_tap_at_an_unpowered_lift_does_nothing_and_the_prompt_says_why() {
     let mut game = Game::on(ENGINE_BESIDE_LIFT);
     game.press(&[WEST, BACK]);
     game.wait(74);
     game.press(&[STOP]);
     game.wait(u64::from(START_FUEL));
     assert!(!game.mine().lamps_powered());
-    assert_eq!(game.mine().prompt(), Some("THE LIFT HAS NO POWER"));
+    assert_eq!(
+        game.mine().prompt(),
+        Some("HOLD E  NO POWER, CRANK IT BY HAND")
+    );
     game.press(&[Command::Use]);
-    assert_eq!(game.heard(), [sounds::DRY_CLICK]);
+    assert!(game.heard().is_empty());
+    assert_eq!(game.mine().cage_fraction().0, 0);
     assert!(!game.mine().hoist().called);
     assert_eq!(game.mine().outcome(), Outcome::Playing);
 }
@@ -524,6 +535,79 @@ fn a_cage_that_loses_power_waits_where_it_is_and_an_arrived_one_still_takes_the_
     assert_eq!(late.mine().cage_fraction().0, stopped);
 }
 
+const MONSTER_FROM_THE_CRANK: &str = "#############\n#GSL#########\n##.........M#\n#############\n";
+const HOLD: Command = Command::Hold(true);
+const LET_GO: Command = Command::Hold(false);
+
+#[test]
+fn the_crank_brings_the_cage_with_no_fuel_loudly_and_slower_than_the_motor() {
+    let mut game = Game::out_of_fuel_by_the_lift();
+    game.press(&[HOLD]);
+    assert_eq!(game.heard(), [sounds::CRANK]);
+    assert_eq!(game.loudest(), Some(CRANK_LOUDNESS));
+    assert!(CRANK_LOUDNESS > RUN_LOUDNESS && CRANK_LOUDNESS >= monster::LOUD);
+    assert!(game.mine().crank().turning);
+    let whole = u64::from(HOIST_TUNING.travel_ticks * CRANK_TUNING.pull_ticks);
+    assert!(whole >= 3 * u64::from(HOIST_TUNING.travel_ticks));
+    game.wait(whole - 2);
+    assert!(!game.mine().cage_is_here() && !game.mine().lamps_powered());
+    game.wait(1);
+    assert!(game.mine().cage_is_here());
+    assert!(game.heard().contains(&sounds::CAGE_LANDS));
+    assert!(!game.mine().hoist().called);
+    game.wait(1);
+    assert!(!game.mine().crank().turning);
+    game.press(&[LET_GO, BACK]);
+    game.wait(60);
+    assert_eq!(game.mine().outcome(), Outcome::Escaped);
+}
+
+#[test]
+fn letting_go_of_the_crank_or_stepping_away_keeps_what_was_done() {
+    let mut game = Game::out_of_fuel_by_the_lift();
+    game.press(&[HOLD]);
+    game.wait(299);
+    assert_eq!(game.mine().cage_fraction().0, 100);
+    assert!(game.mine().cage_is_coming());
+    game.press(&[AHEAD]);
+    assert!(!game.mine().crank().turning);
+    game.wait(300);
+    game.press(&[LET_GO, BACK]);
+    game.wait(300);
+    game.press(&[STOP]);
+    game.wait(300);
+    assert_eq!(game.mine().cage_fraction().0, 100);
+    game.press(&[HOLD]);
+    game.wait(29);
+    assert_eq!(game.mine().cage_fraction().0, 110);
+}
+
+#[test]
+fn the_crank_is_dead_while_the_motor_has_power() {
+    let mut game = Game::beside_the_lift();
+    assert!(game.mine().lamps_powered());
+    game.press(&[HOLD]);
+    game.wait(100);
+    assert_eq!(game.mine().crank().turned, 0);
+    assert_eq!(game.mine().cage_fraction().0, 0);
+}
+
+#[test]
+fn turning_the_crank_draws_the_monster_and_shuts_it_out_of_the_shaft() {
+    let mut game = Game::on(MONSTER_FROM_THE_CRANK);
+    game.press(&[Command::Use, EAST, AHEAD]);
+    game.wait(9);
+    game.press(&[STOP]);
+    assert!(!game.mine().lamps_powered() && game.mine().at_the_crank());
+    let shaft = game.mine().grid().marked(LIFT)[0];
+    assert!(!game.mine().hunting_ground().blocks_walking(shaft));
+    game.press(&[HOLD]);
+    let monster: Monster = *game.mine().get(game.mine().monster());
+    assert_eq!(monster.mode, Mode::Investigate);
+    game.wait(4);
+    assert!(game.mine().hunting_ground().blocks_walking(shaft));
+}
+
 #[test]
 fn no_run_can_reach_the_cage_on_the_fuel_the_generator_starts_with() {
     let grid = Grid::mine();
@@ -570,6 +654,21 @@ fn power_decides_whether_a_quiet_noise_draws_the_monster() {
         after_the_lamp_hiss(u64::from(START_FUEL)),
         (false, Mode::Investigate)
     );
+}
+
+#[test]
+fn starting_the_generator_draws_the_monster_to_it() {
+    const APART: &str = "#########\n#S......#\n#G###.###\n#......M#\n#####L###\n#########\n";
+    let mut game = Game::on(APART);
+    game.press(&[Command::Use]);
+    assert!(!game.mine().lamps_powered());
+    assert_eq!(game.loudest(), None);
+    game.press(&[Command::Use]);
+    assert!(game.mine().lamps_powered());
+    assert_eq!(game.loudest(), Some(GENERATOR_START_LOUDNESS));
+    let monster: Monster = *game.mine().get(game.mine().monster());
+    assert_eq!(monster.mode, Mode::Investigate);
+    assert!(monster.drawn);
 }
 
 #[test]

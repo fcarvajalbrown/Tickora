@@ -64,7 +64,7 @@ Full design: `docs/design/phase-9-playable-mine.md`.
 - **Occlusion** starts at 2/5 as soon as rock cuts the straight line and reaches full when the walk is 9 m longer than the line: half gain and a two-pole low-pass near 800 Hz. These numbers are picks; HPL3 plays sound through FMOD; its wiki and four web searches gave no occlusion numbers. Change them in `tickora-audio/src/occlusion.rs` and `tickora-mine/src/occlusion.rs`.
 - **The new cues use their own rng stream**, so no monster or player step changed; `tests/soundscape.rs` compares trajectories with the cues on and off.
 - **The fuel tone is a steady tone whose pitch follows the tank**, not a Shepard tone: a Shepard tone falls forever and so cannot say how much is left.
-- **The monster hears none of the new sounds**, the generator included.
+- **The monster hears none of the new sounds**, the generator included. The generator has changed since, see the last section.
 - **Still not heard on a device:** rate trim, fades and the underrun count are tested without one.
 
 ## Rules
@@ -82,7 +82,7 @@ Light, noise and fuel. Constants are in `power.rs`, `monster.rs` and `sim.rs` of
 - **Unpowered monster:** 4 cm a tick (`PROWL_CM_PER_TICK`), waits 0.5 s, searches 1.5 s, goes to the nearest to the player of 3 random tiles (`PROWL_PICKS`).
 - **The way back from the light is my reading of the rule, to confirm.** After a loud noise or a hunt draws the monster out, it walks back through light to a random unlit dead end. Without that it stayed in whatever dark pocket the noise left it in, such as the lift's, and waited there for good. Reverse: in the `Mode::Search` arm of `monster.rs`, pick the target with `skulk` instead of `home` and leave `drawn` false.
 - **On this map a patrolling monster barely moves.** The lamps cut the dark into 21 pockets, the largest 12 tiles, so under power it paces one pocket until a loud noise moves it. A map with fewer lamps widens its rounds.
-- **The generator is still silent to the monster.** Not decided.
+- **The generator is still silent to the monster.** Replaced, see the last section.
 - **The winch and the ratchet reuse recordings:** `winch_loop` is the generator loop at 1.7 pitch, `wind_ratchet` the lamp click at about 1.6. Nobody has listened to either and they were not levelled.
 - **Balance, 200 seeds** (`mine_bot balance 200`): straight to the lift with no can 0 escaped; careless running with the lamp on 0 escaped, 200 caught; careful, knowing where the monster is, 137 escaped, 57 caught, 6 still playing at 10 minutes, 65 hunted, 152 with the monster within 15 m, mean escape 143 s. No person has played it.
 
@@ -340,6 +340,81 @@ Rules and numbers are in `docs/design/phase-9-playable-mine.md`; pictures and co
 - **The scenes of `tickora-app`, `tickora-mcp` and `tickora-mine` now end in `..Scene3::new(camera)`,** so the next scene field does not touch them. `PointLight` has no such default, so `affected_by_ssao: false` was added to each one, also in `templates/starter`.
 - **`air_areas` times its variants in a shuffled order,** with the code `bounced_light` uses, now in `examples/common/mod.rs`. The published fog area costs were right. Reverse: not needed.
 - **No scenario shot yet.** A corner shot needs goldens from CI on both systems.
+
+## Playtest bots, and the monster hears the generator
+
+How to use the bots is in `docs/playtests.md`.
+
+- **The runner is its own crate, `tickora-playtest`,** and the bots are a library in `tickora-mine-mcp`. `mine_bot balance` is gone; `mine_bot playtest` replaces it. Reverse: revert `8d21274`.
+- **The careful bot plays on without fuel,** runs for a landed cage and runs errands when it is faster than the monster. It also loses the monster by walking once it has a lead, where it used to run in circles. These took it from 132 wins in 200 seeds to 89.6% of 2,000, under the old rules. Reverse: `can_dash`, `step_ahead_of_it` and `AT_ITS_HEELS_TILES` in `bots/navigate.rs`.
+- **The human-like bot reacts after half a second and forgets after 8 s.** These are my picks, as are how far it sees and hears (`bots/senses.rs`). It follows the chalk arrows to the lift. No person's play has been compared with it.
+- **The target is that the human-like bot wins 40% to 70%,** the range recommended in question 2 of `docs/research/bot-playtests.md`. Felipe has not answered it.
+- **Starting the generator makes a noise of 2, heard 48 m away, and the monster comes to look.** This follows Frictional: in HPL2's published code a sound is one message with a position and a volume, and an enemy that hears it well enough goes there (`BroadcastEnemySoundMessage` in `LuxMap.cpp`, `LuxEnemy_Grunt.cpp`). Nothing found says whether the Bunker's creature hears its generator. Four searches, the HPL3 wiki and a developer interview were read. Reverse: `GENERATOR_START_LOUDNESS` in `sim.rs`.
+- **The running hum never calls the monster out; it decides where it lurks.** A hum that called it would hold it beside the generator for as long as there is fuel, and light is meant to keep it away. It picks dark dead ends near the hum instead. Reverse: `HUM_PICKS` at 0 in `monster.rs`.
+- **Three numbers changed to reach the target:** it hunts at 5 cm a tick, before 6; sees a lit player at 15 m, before 24; and in the dark goes to the nearest to the player of 2 random tiles, before 3. With 1 tile the bots won more (50.8%), but in the coal-mine test that switches the lamp and holds run and forward from the start (`the_end_screen_waits_for_its_fade_and_restarts_or_leaves`) the monster did not catch the player in 60,000 steps, so 2 stayed. Reverse: `HUNT_CM_PER_TICK`, `SIGHT_LIT_CM`, `PROWL_PICKS`.
+- **Hearing the generator does not make the mine harder.** With the new numbers, 2,000 seeds each, the human-like bot wins 39.9% with a generator the monster cannot hear and 43.0% with one it can (difference 3.0 points, 95% interval 0.0 to 6.1, p = 0.05). My guess is that the noise tells the player where the monster goes. If it should cost more, raise `GENERATOR_HUM_LOUDNESS` or let the monster search longer there.
+- **Running still loses almost always:** the hurried bot wins under 1%, before and after. Not changed. A running step is heard 24 m away.
+- **Every mine hash changed,** and the scenarios were written again by the bot. Goldens to record: `mine/walk-0` to `walk-4` and `mine/monster`.
+
+## Hand crank on the lift
+
+- **Holding E turns it, through a new input `Hold`.** The app sends it with every press of the use key, so a later tool can use it too. The other choice was R, the key that winds the lamp, which would have done two things at the same place. Reverse: revert `49d0b77`; tag 7 of the input log is then free again.
+- **What was cranked is kept when the player lets go.** Slipping back slowly was the other choice. Kept, because the noise already makes the player leave, a cage that slips could take a cautious player round for ever, and a hand winch has a ratchet. Reverse: call `haul` with less in `turn_the_crank`, in `crates/tickora-mine/src/sim/lift.rs`.
+- **It takes 36 s of cranking, where power takes 14 s with the bell.** At 48 s the human-like bot won 15% of 150 seeds without any fuel, at 36 s 23%. Reverse: `CRANK_TUNING.pull_ticks` in `power.rs`, 4 for 48 s.
+- **Each half turn makes a noise of 1.25, heard 30 m away:** louder than running, quieter than the bell. Reverse: `CRANK_LOUDNESS` in `sim/lift.rs`.
+- **It does nothing while the generator runs,** and no bell rings for it. A cage left halfway can be finished by the motor, which still needs the bell.
+- **The prompt says why:** "Hold E, no power, crank it by hand". It replaces "The lift has no power" and its dry click.
+- **The hand was not fixed to the handle at first.** It is now: see the last section on the mine tools.
+- **A run now lasts longer once the fuel is gone** (30 minutes more), and the `dawdler` gets 20 minutes to waste its fuel. Within 10 minutes it was still burning cans. Reverse: `DRY_LIMIT` and `patience` in `bots`.
+
+## Pickaxe
+
+- **It hangs on the belt and takes no slot,** so lamp and can work as before. The other choice was to carry it instead of the can, which would have made the store pointless without two trips. Reverse: `Belt` in `component.rs` and `Item::Pickaxe` in `power.rs`.
+- **Digging holds E,** the same `Hold` input as the crank. No new key.
+- **Five blows of 0.8 s, loudness 1.375 a blow and 1.75 when the wall falls.** They began at 1.75 and 2.5 and were lowered while the bots were tuned, together with the move of the pickaxe, so no run shows what the lower noise did alone. Reverse: `BREACH_TUNING` in `power.rs`, `STRIKE_LOUDNESS` and `WALL_LOUDNESS` in `sim/tools.rs`.
+- **Two weak walls:** a store with two cans at row 13, column 12, and a shortcut at row 14, column 10. The prompt at the store says there is fuel behind it. The pickaxe is at row 20, column 5, on the way from the start; at its first place, row 17, column 10, 20% of the human-like bot's runs took it. Reverse: the letters `W`, `s` and `p` in `specs/mine/layout.txt`.
+- **Allowed, forbidden or absent:** a bot's variant `no-pickaxe` forbids it, and `without-pickaxe` builds the mine without it through `Mine::supplied` and `Tools`. There is no menu switch, and recorded sessions do not store the setting.
+- **A bot digs only when that saves the digging time and 8 more tiles** (`NOISE_IS_WORTH_TILES` in `bots/dig.rs`). My pick, set after seeing results on the same 300 seeds.
+- **It has not earned its place yet:** no bot wins more with it (`docs/playtests.md`). It stays in for the keep-or-remove test.
+- **A bot makes at most 4 digging trips** (`DIG_TRIPS`), and a run counts as out of fuel when no can is in reach without digging.
+- **The shovel moved** from row 11, column 12 to row 11, column 13, because the weak wall is there.
+
+## Timber props
+
+- **One prop at a time, in the right hand; no running with it.** Pressing run, digging or cranking drops it with a noise, so it never blocks the crank. The other choice was to refuse to run, which would trap a hunted player. Reverse: `drop_the_prop_to_run` and `free_the_hands` in `sim/props.rs`.
+- **Setting a prop stops a roof that is already coming down.** Reverse: `Stage::Cracking` in `Collapse::prop`.
+- **A knocked-out prop is lost, and the roof falls 1 s later.** The weak roofs warn for 1.5 s. Reverse: `KNOCK_WARNING_TICKS`.
+- **Setting, dropping and knocking out all make a noise of 1.19,** and the fall itself 3 as before. It must differ from the crank's 1.25, because the report names a noise by its loudness; a test now checks that every named loudness is its own. It was 1.25 by mistake between `3afa3e6` and `8cf6d39`. Reverse: `PROP_LOUDNESS`.
+- **Two more weak roofs, already propped,** at row 5, column 20 and row 6, column 16, and two loose props. Reverse: the letters `P` and `T` in `specs/mine/layout.txt`.
+- **Props are drawn in lighter wood than the old timbers,** so they can be told apart. Reverse: `FRESH_WOOD` in `objects.rs`.
+- **Bots knock a prop out only when hunted,** when it makes the monster's way at least 6 tiles longer and their own way to the lift at most 4. Only the careful and human-like kinds carry props, and only 2 tiles; the running bots would drop them at once.
+- **No bot wins more with them** (`docs/playtests.md`). They stay in for the keep-or-remove test.
+
+## Coal lumps
+
+- **A new input, `Throw`, on G.** Tag 8 of the input log, `throw` in the scenarios. The left mouse button was the other choice; the app sends no mouse button to the game yet. Reverse: `Key::Throw` in `crates/coal-mine/src/input.rs`.
+- **Three lumps at most, from piles that never run out.** They sit in the pockets, beside lamp, can and pickaxe; only a prop in the hand stops a throw. Reverse: `LUMP_LIMIT` in `sim/coal.rs`.
+- **Landing makes a noise of 1.44, heard 34 m away.** Throwing makes none, and a wall only a sound. Reverse: `LUMP_LOUDNESS`.
+- **A lump lies for 10 s and goes.** It cannot be picked up again. Reverse: `rest_ticks`.
+- **The monster no longer turns on a player next to it because of a noise made elsewhere.** Before, any noise it answered sent it to the player when they were a tile apart, so a lump thrown past it would have failed. Reverse: `knows` in `crates/tickora-play/src/stalker.rs`.
+- **Bots throw when it hunts or comes to look,** 4 to 12 tiles away, without a clear view of them, away from the lift, at most every 4 s. My numbers, in `bots/bait.rs`.
+- **The three tools together cost the human-like bot 8.3 points of 600 seeds,** and it falls below the 40% to 70% target. I did not make the monster weaker for it, because tools are kept or removed first. `Tools` in `grid.rs` leaves any of them out.
+
+## The keep-or-remove test of the mine tools
+
+Numbers: `docs/research/mine-tools-test.md`. Written before the test, the sections above on the pickaxe and the coal describe things that are gone.
+
+- **The pickaxe, its walls and its store are removed.** Reverse: `git revert eafda72`.
+- **The thrown coal is removed.** Reverse: `git revert 3afa3e6`, after the pickaxe's revert.
+- **Open: do the timber props stay?** On the shipped map they miss the 3-point rule: +2.1 points for the human-like bot (-0.6 to +4.7) and +2.7 for the hurried one (+1.8 to +3.5), and the try-both bot loses 10.9. They do cut the time hunted, by 12% and 10%. Options: keep them for the shorter chases alone, or remove them as the rule says. In for now, because a tool that cuts chases stays until he has seen the numbers. To remove: `Tools` in `grid.rs` leaves them out at once; the full removal is a job like `eafda72`.
+- **Open: the human-like bot now knows only what it has seen or heard,** as its description said. Before, it searched paths over the whole true map, saw every cracking roof and knew the exact place of the generator from its hum. On 300 seeds it won 135 before and 163 after, together with the other fixes; no single limit explains the rise. My picks: a crack is noticed within 12 m, and an unknown way to the lift counts as 20 tiles. Reverse: `CRACK_CM` in `bots/senses.rs`, `UNKNOWN_WAY_TILES` in `bots/plan.rs`.
+- **Open: the cranking hand is drawn on the handle itself,** with a closed fist and a sleeve stretched to 2 m, because the player can stand that far from the winch. The other choice was to turn the view towards the winch. When the handle is out of view, no hand is drawn. Reverse: `arm_at_the_crank` in `hands.rs`.
+- **The prop is dropped when the crank starts to turn,** not when E is pressed, so holding E on the way to the lift no longer cranks with a prop in hand. Reverse: `turn_the_crank` in `sim/lift.rs`.
+- **`Runner::roll_other_dice` is now `reseed_and_give_up_replay`,** because a log of such a run cannot be replayed. The other choice was to have the runner refuse a hash afterwards. Reverse: rename it.
+- **`templates/starter`, `tools/console_relay` and `tools/tolerance_table` are back in the workspace list,** which had lost them in `59d3ea5` on `overnight/merge`. Reverse: `members` in `Cargo.toml`.
+- **`breach`, `load` and `toss` stay in `tickora-play`,** with their tests, for other games. No game here uses `breach` or `toss` now. Reverse: delete the modules.
+- **The human-like bot played 4,604 seeds, not 10,000,** because the machine was busy.
+- **Commit `442ae77` mixes two changes:** the faster grid search and the first part of the try-both bots. It was already pushed, so it stays.
 
 ## Brand kit and README
 

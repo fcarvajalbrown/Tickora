@@ -10,12 +10,12 @@
     {"at":225,"inputs":[{"forward":1,"right":0,"type":"move"}]},
     {"at":300,"inputs":[{"forward":0,"right":0,"type":"move"}]}
   ],
-  "run_to": 1740,
+  "run_to": 2022,
   "expect": [
-    {"at":1738,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
-    {"at":1739,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":false}},
-    {"at":1739,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
-    {"at":1739,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
-    {"at":1740,"audio":[1738,1740],"sound":"monster_alert","starts":{"eq":0}}
+    {"at":2020,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":2021,"entity":{"generation":0,"index":0},"field":"lamp.on","value":{"eq":false}},
+    {"at":2021,"entity":{"generation":0,"index":1},"field":"monster.sees_player","value":{"eq":false}},
+    {"at":2021,"entity":{"generation":0,"index":1},"field":"monster.mode","value":{"eq":"patrol"}},
+    {"at":2022,"audio":[2020,2022],"sound":"monster_alert","starts":{"eq":0}}
   ]
 }

@@ -128,7 +128,8 @@ El Chiflón del Diablo is a short game set in the mine of that name in Lota, Chi
 | --- | --- |
 | W A S D, mouse | Walk, look |
 | Shift | Run, which is loud |
-| E | Take, pour, start, stop, ring |
+| E | Take, pour, start, stop, ring, set a prop or knock it out |
+| Hold E | Crank the lift when there is no power |
 | F | Lamp on or off |
 | R, held | Wind the lamp |
 | Esc | Pause |

@@ -6,6 +6,12 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Timber props in the mine: carry one to a cracked roof to hold it, or knock one out to drop the roof behind you. `tickora_play::collapse` has a propped stage for any game.
+- `tickora_play::breach` breaks grid tiles by blows, `load` counts what is carried and `toss` throws things that land with a noise, for any game. The mine's pickaxe and thrown coal that used them are out again, because bots won no more with them (`docs/research/mine-tools-test.md`).
+- `tools/playtest/worth.py` compares playtests with a tool allowed, forbidden and absent, and bots can play on from a moment both with and without a tool.
+- A hand crank on the mine's lift: holding E brings the cage down with no fuel and no power, slowly and loudly enough to call the monster, and what was done is kept when the player lets go. `tickora_play::crank` and `Hoist::haul` do it for any game, and the mine's scenarios and tool server take a `hold` input.
+- Bots play the mine over many seeds and report wins, causes of death, dead ends, noise and tool use, with confidence intervals and a seed-by-seed comparison (`docs/playtests.md`). The runner is `crates/tickora-playtest` and works for any game. New bots: one that knows only what it has seen or heard, a hurried one, and one that wastes its fuel.
+- The mine's monster hears the generator. Starting it calls the monster, and while it runs the monster lurks in the dark near it. `Senses::drone` and `StalkerTuning::drone_picks` in `tickora-play` do this for any game.
 - `tools/mesh_gate` fails a mesh where more than 12 triangles meet at one point or that has too many long thin triangles, with its limits and named exceptions in `limits.json`. `tools/mesh_preview/wire_preview.py` draws two versions of a mesh as wireframes side by side, and `mine_shot --wire` draws the mine as one.
 - `tickora-editor` (`docs/design/editor.md`, steps 6 and 7): the editor's window with five panels that can be moved and are kept, and a 3D view that shows the first level of a project and flies as in Unreal, with the right mouse button. The view is drawn again only after a change. Nothing can be edited in it yet. `--picture` writes a picture of the editor and opens no window.
 - `Renderer::submit3` takes an optional `Ground`, a grid with axes that meshes hide, in place of its overlay. A scene with more meshes than one buffer of the card holds is drawn from several, and one that needs too much returns an error, where both stopped the program before.

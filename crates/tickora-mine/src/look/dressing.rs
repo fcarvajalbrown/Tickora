@@ -51,7 +51,7 @@ const DRAIN: [(i32, i32, usize, &str); 4] = [
     (13, 8, NORTH, "pipe_end"),
 ];
 const SACKING: [(i32, i32, usize); 4] = [(14, 7, WEST), (5, 16, EAST), (9, 2, EAST), (2, 13, WEST)];
-const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 12, SOUTH), (17, 9, NORTH)];
+const SHOVELS: [(i32, i32, usize); 3] = [(16, 7, EAST), (11, 13, SOUTH), (17, 9, NORTH)];
 const SIGNS: [(i32, i32, usize, Notice); 4] = [
     (10, 10, NORTH, Notice::Winches),
     (11, 10, WEST, Notice::Winches),

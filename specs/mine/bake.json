@@ -392,6 +392,46 @@
    "sample_rate": 16000,
    "fade_in_s": 0.0,
    "fade_out_s": 0.0
+  },
+  "crank": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "crank"
+   },
+   "trim_db": -2,
+   "sample_rate": 24000
+  },
+  "prop_take": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "prop_take"
+   },
+   "trim_db": -3,
+   "sample_rate": 24000
+  },
+  "prop_set": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "prop_set"
+   },
+   "trim_db": -3,
+   "sample_rate": 24000
+  },
+  "prop_knock": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "prop_knock"
+   },
+   "trim_db": -3,
+   "sample_rate": 24000
+  },
+  "prop_drop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "prop_drop"
+   },
+   "trim_db": -3,
+   "sample_rate": 24000
   }
  }
 }

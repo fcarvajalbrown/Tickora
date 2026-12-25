@@ -361,6 +361,53 @@ def gate(part):
     return mesh
 
 
+def crank(part):
+    mesh = mk.Mesh()
+    post, axle = 1.325, (1.47, 1.22, 0.94)
+    mesh.box("iron", (0.02, 0.19, 0.46), (post + 0.01, 1.285, 0.94))
+    bolts(mesh, "rust", [(post + 0.02, 1.355, z) for z in (0.76, 1.12)], (1, 0, 0), 0.014)
+    mesh.box("rust", (0.12, 0.17, 0.32), (post + 0.075, axle[1], axle[2]))
+    lathe(mesh, "iron", (post + 0.135, axle[1], axle[2]), (1, 0, 0), ((0.0, 0.06), (0.012, 0.05)), 10)
+    tilted = [(axle[0] + 0.012, axle[1] + 0.04, axle[2] + 0.155), (axle[0] + 0.012, axle[1] + 0.075, axle[2] + 0.07)]
+    rod(mesh, "iron", tilted[0], tilted[1], 0.011, 4)
+    rod(mesh, "iron", (post + 0.075, 1.36, axle[2] + 0.02), (post + 0.075, 1.29, axle[2] + 0.02), 0.03, 8)
+    path_rod(mesh, "iron", [(post + 0.075, 1.36, axle[2]), (post + 0.075, 1.37, 1.30), (post + 0.075, 1.37, 2.42)], 0.012, 5)
+    return mesh
+
+
+def crank_handle(part):
+    mesh = mk.Mesh()
+    radius = 0.24
+    lathe(mesh, "iron", (-0.012, 0.0, 0.0), (1, 0, 0), ((0.0, 0.085), (0.02, 0.085)), 10)
+    for index in range(10):
+        angle = 2.0 * math.pi * index / 10
+        mesh.box("iron", (0.02, 0.022, 0.022), (-0.002, 0.088 * math.cos(angle), 0.088 * math.sin(angle)))
+    rod(mesh, "iron", (0.0, 0.0, 0.0), (0.085, 0.0, 0.0), 0.02, 8)
+    mesh.box("iron", (0.018, 0.045, radius + 0.06), (0.075, 0.0, radius / 2.0))
+    rod(mesh, "iron", (0.07, 0.0, radius), (0.215, 0.0, radius), 0.009, 6)
+    lathe(mesh, "timber", (0.09, 0.0, radius), (1, 0, 0), ((0.0, 0.017), (0.03, 0.021), (0.09, 0.021), (0.115, 0.016)), 8)
+    return mesh
+
+
+def prop(part):
+    mesh = mk.Mesh()
+    half = 0.95
+    loft(mesh, "timber", [circle((0.0, 0.0, z), (0, 0, 1), r, 8) for z, r in ((-half, 0.066), (-0.3, 0.07), (0.35, 0.064), (half, 0.068))])
+    return mesh
+
+
+def prop_set(part):
+    mesh = mk.Mesh()
+    under = 1.97
+    mesh.box("timber", (0.2, 2.5, 0.12), (0.0, 0.0, under + 0.06))
+    for side in (-1, 1):
+        y = side * 1.12
+        loft(mesh, "timber", [circle((0.0, y, z), (0, 0, 1), r, 8) for z, r in ((0.0, 0.08), (0.9, 0.076), (under, 0.07))])
+        rod(mesh, "timber", (0.0, side * 1.1, 1.45), (0.0, side * 0.62, under + 0.02), 0.045, 6)
+        mesh.box("timber", (0.24, 0.24, 0.05), (0.0, y, 0.025))
+    return mesh
+
+
 BUILDERS = {
     "lantern": lantern,
     "flame": flame,
@@ -372,6 +419,10 @@ BUILDERS = {
     "cage": cage,
     "landing": landing,
     "gate": gate,
+    "crank": crank,
+    "crank_handle": crank_handle,
+    "prop": prop,
+    "prop_set": prop_set,
 }
 
 

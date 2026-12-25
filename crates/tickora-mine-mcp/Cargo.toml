@@ -12,6 +12,7 @@ tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-mcp = { version = "0.7.0", path = "../tickora-mcp" }
 tickora-mine = { version = "0.7.0", path = "../tickora-mine" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
+tickora-playtest = { version = "0.7.0", path = "../tickora-playtest" }
 
 [build-dependencies]
 winresource = "0.1.34"

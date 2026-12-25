@@ -1,7 +1,9 @@
 use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-pub use tickora_play::{Collapse, Hoist, Mode, Timeline};
+pub use tickora_play::{Collapse, Crank, Hoist, Mode, Timeline};
+
+use tickora_play::Load;
 
 use crate::grid::Tile;
 
@@ -43,11 +45,16 @@ pub struct Player {
     pub ended: u64,
     pub winding: bool,
     pub descended: bool,
+    pub holding: bool,
 }
 
 impl Player {
     pub fn sprinting(&self) -> bool {
         self.run && !self.winding
+    }
+
+    pub fn standing(&self) -> bool {
+        self.forward == 0 && self.right == 0
     }
 }
 
@@ -83,6 +90,36 @@ pub struct FuelCan {
     pub ticks: u32,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Prop;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Belt {
+    pub prop: Load,
+}
+
+impl Component for Prop {
+    const NAME: &'static str = "prop";
+
+    fn hash_into(&self, _: &mut StateHasher) {}
+
+    fn fields(&self) -> Fields {
+        Vec::new()
+    }
+}
+
+impl Component for Belt {
+    const NAME: &'static str = "belt";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_u32(self.prop.count);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![("prop", FieldValue::Int(i64::from(self.prop.count)))]
+    }
+}
+
 impl Component for Player {
     const NAME: &'static str = "player";
 
@@ -101,6 +138,7 @@ impl Component for Player {
         hasher.write_u64(self.ended);
         hasher.write_bool(self.winding);
         hasher.write_bool(self.descended);
+        hasher.write_bool(self.holding);
     }
 
     fn fields(&self) -> Fields {
@@ -119,6 +157,7 @@ impl Component for Player {
             ("ended", FieldValue::Int(self.ended as i64)),
             ("winding", FieldValue::Bool(self.winding)),
             ("descended", FieldValue::Bool(self.descended)),
+            ("holding", FieldValue::Bool(self.holding)),
         ]
     }
 }

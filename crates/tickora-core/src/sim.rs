@@ -54,6 +54,10 @@ impl<S: Sim> Runner<S> {
         self.snapshot_hasher().finish()
     }
 
+    pub fn reseed_and_give_up_replay(&mut self, seed: u64) {
+        self.rng = Rng::from_seed(seed);
+    }
+
     pub fn step(&mut self, log: &InputLog<S::Input>) -> u64 {
         self.sim.step(self.tick, log.at(self.tick), &mut self.rng);
         self.tick += 1;

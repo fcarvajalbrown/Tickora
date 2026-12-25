@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use tickora_core::ecs::{Entity, World};
 use tickora_core::fx::Fx;
-use tickora_core::noise::{self, Location};
+use tickora_core::noise::{self, Location, Noise};
 use tickora_core::rng::Rng;
 pub use tickora_play::stalker::advance;
 use tickora_play::{Heard, Report, Senses, Stalker, StalkerTuning, Temper, stalker};
@@ -13,10 +13,10 @@ use crate::grid::{Grid, Tile};
 pub const PATROL_CM_PER_TICK: i32 = 3;
 pub const PROWL_CM_PER_TICK: i32 = 4;
 pub const INVESTIGATE_CM_PER_TICK: i32 = 5;
-pub const HUNT_CM_PER_TICK: i32 = 6;
+pub const HUNT_CM_PER_TICK: i32 = 5;
 pub const STRIDE_CM: i32 = 150;
 pub const CATCH_CM: i32 = 110;
-pub const SIGHT_LIT_CM: i32 = 2_400;
+pub const SIGHT_LIT_CM: i32 = 1_500;
 pub const SIGHT_DARK_CM: i32 = 240;
 pub const HEARING_CM: i32 = 2_400;
 pub const SEARCH_TICKS: u32 = 180;
@@ -24,7 +24,8 @@ pub const TURN_TICKS: u32 = 45;
 pub const WAIT_LIT_TICKS: u32 = 120;
 pub const WAIT_DARK_TICKS: u32 = 30;
 pub const SEARCH_DARK_TICKS: u32 = 90;
-pub const PROWL_PICKS: u32 = 3;
+pub const PROWL_PICKS: u32 = 2;
+pub const HUM_PICKS: u32 = 3;
 pub const LOUD: Fx = Fx::from_raw(3_221_225_472);
 
 pub const TUNING: StalkerTuning = StalkerTuning {
@@ -48,6 +49,7 @@ pub const TUNING: StalkerTuning = StalkerTuning {
     loud: LOUD,
     turn_ticks: TURN_TICKS,
     prowl_picks: PROWL_PICKS,
+    drone_picks: HUM_PICKS,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -94,6 +96,12 @@ impl From<Monster> for Stalker {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct Power<'a> {
+    pub lamplight: &'a BTreeSet<Tile>,
+    pub hum: Noise,
+}
+
 pub fn step(
     world: &mut World,
     grid: &Grid,
@@ -101,13 +109,14 @@ pub fn step(
     rng: &mut Rng,
     entity: Entity,
     quarry: Quarry,
-    lamps: Option<&BTreeSet<Tile>>,
+    power: Option<Power>,
 ) -> Report {
     noise::hear(world, tick);
     let senses = Senses {
         quarry: quarry.sensed(),
         heard: Heard::this_tick(world, entity, tick, quarry.entity),
-        shunned_light: lamps,
+        shunned_light: power.map(|power| power.lamplight),
+        drone: power.and_then(|power| stalker::hears_drone(world, entity, power.hum)),
     };
     let from = *world
         .get::<Location>(entity)

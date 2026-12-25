@@ -9,6 +9,7 @@ use crate::component::{Lamp, Outcome, Player};
 use crate::grid::Grid;
 use crate::look::Eye;
 use crate::movement::{RUN_STRIDE_CM, WALK_STRIDE_CM};
+use crate::objects::FRESH_WOOD;
 use crate::shared;
 use crate::sim::Mine;
 
@@ -25,6 +26,17 @@ const LAMP_REST: [f64; 3] = [44.0, -21.5, -12.0];
 const LAMP_LOWERED: [f64; 3] = [-1.0, -1.0, -8.0];
 const CAN_REST: [f64; 3] = [45.0, 15.0, -7.5];
 const CAN_REACH: [f64; 3] = [9.0, -6.0, 4.0];
+const CAN_SET_DOWN: [f64; 3] = [0.0, 2.0, -45.0];
+const HAFT_ARM_YAW: f64 = -106.0;
+const SHOULDER: [f64; 3] = [4.0, 24.0, -34.0];
+const FIST_CM: f64 = 16.0;
+const CRANK_ARM_CM: f64 = 200.0;
+const LEAST_AHEAD_CM: f64 = 40.0;
+const PROP_REST: [f64; 3] = [48.0, 15.0, -12.0];
+const PROP_REACH: [f64; 3] = [2.0, -4.0, 8.0];
+const PROP_GIRTH: f64 = 0.3;
+const PROP_LENGTH: f64 = 0.42;
+const PROP_BESIDE_THE_PALM: [f64; 2] = [0.0, 0.0];
 const REACH_HIDDEN: [f64; 3] = [30.0, 19.0, -34.0];
 const REACH_OUT: [f64; 3] = [46.0, 9.0, -11.0];
 const FLAME_LOCAL: [f64; 3] = [25.0, 0.0, -1.5];
@@ -49,6 +61,8 @@ pub struct Pose {
     pub lamp: [f64; 3],
     pub carrying: Option<[f64; 3]>,
     pub reaching: Option<[f64; 3]>,
+    pub propping: Option<[f64; 3]>,
+    pub cranking: Option<f64>,
     pub shown: bool,
 }
 
@@ -69,6 +83,12 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         / f64::from(REACH_TICKS))
     .sin();
     let reach = if player.reach == 0 { 0.0 } else { reach };
+    let at_the_crank = mine.crank().turned > 0 && mine.by_the_lift();
+    let can_reach = if at_the_crank {
+        CAN_SET_DOWN
+    } else {
+        CAN_REACH
+    };
     let fallen = fallen(player, tick);
     let time = tick as f64;
     let swing = gait * (0.9 + 1.4 * hurry);
@@ -87,16 +107,127 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
     let left = body(-1.0);
     let right = body(1.0);
-    let carrying =
-        (player.cans > 0).then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + CAN_REACH[i] * reach));
-    let reaching = (player.cans == 0 && player.reach > 0).then(|| {
+    let carrying = (player.cans > 0 && !mine.has_prop())
+        .then(|| [0, 1, 2].map(|i| CAN_REST[i] + right[i] + can_reach[i] * reach));
+    let propping = mine
+        .has_prop()
+        .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
+    let busy = propping.is_none() && player.reach > 0;
+    let cranking = (busy && at_the_crank).then_some(reach);
+    let reaching = (busy && !at_the_crank && player.cans == 0).then(|| {
         [0, 1, 2].map(|i| REACH_HIDDEN[i] + (REACH_OUT[i] - REACH_HIDDEN[i]) * reach + right[i])
     });
     Pose {
         lamp: [0, 1, 2].map(|i| LAMP_REST[i] + lowered[i] + left[i]),
         carrying,
+        propping,
         reaching,
+        cranking,
         shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
+    }
+}
+
+fn arm_at_the_crank(mine: &Mine, eye: Eye, reach: f64) -> Option<MeshInstance> {
+    let grip = crate::look::crank_grip(mine);
+    let axes = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
+    let from_eye = [0, 1, 2].map(|i| grip.at[i] - eye.location[i]);
+    let seen = axes.map(|axis| dot(axis, from_eye));
+    if seen[0] < LEAST_AHEAD_CM {
+        return None;
+    }
+    let fist = [0, 1, 2].map(|i| REACH_HIDDEN[i] + (seen[i] - REACH_HIDDEN[i]) * reach);
+    let arm = unit([0, 1, 2].map(|i| fist[i] - SHOULDER[i]));
+    let forward = turned_by(axes, arm);
+    let out_of_the_fist = if assets().crank_arm.leans_back {
+        -1.0
+    } else {
+        1.0
+    };
+    let up = across(grip.along.map(|v| v * out_of_the_fist), forward);
+    let right = cross(up, forward);
+    let mut instance = MeshInstance::new(
+        assets().crank_arm.mesh.clone(),
+        world(eye, fist.map(|v| v * SCALE)),
+    );
+    instance.rotation = Rotator::new(
+        forward[2].asin().to_degrees(),
+        forward[1].atan2(forward[0]).to_degrees(),
+        (-right[2]).atan2(up[2]).to_degrees(),
+    );
+    instance.scale = SCALE;
+    Some(instance)
+}
+
+fn turned_by(axes: [[f64; 3]; 3], local: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|i| (0..3).map(|axis| axes[axis][i] * local[axis]).sum())
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| a[i] * b[i]).sum()
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn unit(v: [f64; 3]) -> [f64; 3] {
+    let length = dot(v, v).sqrt().max(1e-9);
+    v.map(|part| part / length)
+}
+
+fn across(v: [f64; 3], forward: [f64; 3]) -> [f64; 3] {
+    let along = dot(v, forward);
+    unit([0, 1, 2].map(|i| v[i] - forward[i] * along))
+}
+
+struct CrankArm {
+    mesh: Arc<Mesh>,
+    leans_back: bool,
+}
+
+fn crank_arm(arm: &Mesh) -> CrankArm {
+    let mut mesh = arm.clone();
+    let sleeve: Vec<[f64; 3]> = mesh
+        .primitives
+        .iter()
+        .filter(|primitive| primitive.material == "sleeve")
+        .flat_map(|primitive| primitive.positions.iter().map(|p| p.map(f64::from)))
+        .collect();
+    let count = sleeve.len().max(1) as f64;
+    let middle = [0, 1, 2].map(|i| sleeve.iter().map(|p| p[i]).sum::<f64>() / count);
+    let forward = unit(middle.map(|v| -v));
+    let bar = [0.0, 0.0, 1.0];
+    let up = across(bar, forward);
+    let axes = [forward, cross(up, forward), up];
+    let end = sleeve
+        .iter()
+        .map(|p| -dot(*p, forward))
+        .fold(FIST_CM + 1.0, f64::max);
+    let stretch = (CRANK_ARM_CM - FIST_CM) / (end - FIST_CM);
+    let aimed = |v: [f32; 3]| axes.map(|axis| dot(axis, v.map(f64::from)));
+    for primitive in &mut mesh.primitives {
+        for position in &mut primitive.positions {
+            let mut p = aimed(*position);
+            p[0] = p[0].max(-FIST_CM) + (p[0] + FIST_CM).min(0.0) * stretch;
+            *position = p.map(|v| v as f32);
+        }
+        for normal in &mut primitive.normals {
+            *normal = aimed(*normal).map(|v| v as f32);
+        }
+        if let Some(map) = &mut primitive.normal_map {
+            for tangent in &mut map.tangents {
+                let [x, y, z] = aimed([tangent[0], tangent[1], tangent[2]]).map(|v| v as f32);
+                *tangent = [x, y, z, tangent[3]];
+            }
+        }
+    }
+    CrankArm {
+        mesh: Arc::new(mesh),
+        leans_back: dot(bar, forward) > 0.0,
     }
 }
 
@@ -127,10 +258,23 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     let assets = assets();
     scene.textures.extend(assets.textures.clone());
     scene.materials.extend(assets.materials.clone());
-    let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
+    let held_at = |mesh: &Arc<Mesh>, offset: [f64; 3], pitch: f64| {
         let mut instance = MeshInstance::new(mesh.clone(), world(eye, offset.map(|v| v * SCALE)));
-        instance.rotation = Rotator::new(eye.pitch, eye.yaw, 0.0);
+        instance.rotation = Rotator::new(eye.pitch + pitch, eye.yaw, 0.0);
         instance.scale = SCALE;
+        instance
+    };
+    if let Some(offset) = pose.propping {
+        scene.instances.extend([
+            held_at(&assets.prop_arm, offset, 0.0),
+            MeshInstance {
+                color: Some(FRESH_WOOD),
+                ..held_at(&assets.prop, offset, 0.0)
+            },
+        ]);
+    }
+    let mut place = |mesh: &Arc<Mesh>, offset: [f64; 3], color: Option<[f32; 4]>| {
+        let mut instance = held_at(mesh, offset, 0.0);
         instance.color = color;
         scene.instances.push(instance);
     };
@@ -159,6 +303,9 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     }
     if let Some(offset) = pose.reaching {
         place(&assets.reach_arm, offset, None);
+    }
+    if let Some(reach) = pose.cranking {
+        scene.instances.extend(arm_at_the_crank(mine, eye, reach));
     }
     if shining {
         let glow = [0, 1, 2].map(|i| (pose.lamp[i] + FLAME_LOCAL[i] + GLOW_FROM_FLAME[i]) * SCALE);
@@ -192,6 +339,9 @@ pub(crate) fn stock(scene: &mut Scene3) {
         &assets.can_arm,
         &assets.can,
         &assets.reach_arm,
+        &assets.crank_arm.mesh,
+        &assets.prop_arm,
+        &assets.prop,
     ];
     scene
         .instances
@@ -236,6 +386,9 @@ struct Assets {
     can_arm: Arc<Mesh>,
     can: Arc<Mesh>,
     reach_arm: Arc<Mesh>,
+    crank_arm: CrankArm,
+    prop_arm: Arc<Mesh>,
+    prop: Arc<Mesh>,
     textures: BTreeMap<String, Arc<Image>>,
     materials: BTreeMap<String, Material>,
 }
@@ -336,6 +489,19 @@ fn upright(p: [f64; 3]) -> [f64; 3] {
     p
 }
 
+fn behind_the_haft(p: [f64; 3]) -> [f64; 3] {
+    let (sin, cos) = HAFT_ARM_YAW.to_radians().sin_cos();
+    [p[0] * cos - p[1] * sin, p[0] * sin + p[1] * cos, p[2]]
+}
+
+fn hugged(p: [f64; 3]) -> [f64; 3] {
+    [
+        p[0] * PROP_GIRTH + PROP_BESIDE_THE_PALM[0],
+        p[1] * PROP_GIRTH + PROP_BESIDE_THE_PALM[1],
+        p[2] * PROP_LENGTH,
+    ]
+}
+
 fn open_palm(p: [f64; 3]) -> [f64; 3] {
     let [x, y, z] = pitched(rolled(p, REACH_ROLL), REACH_PITCH);
     let (sin, cos) = REACH_YAW.to_radians().sin_cos();
@@ -363,6 +529,9 @@ fn assets() -> &'static Assets {
         can_arm: rig!("hand_can", gripping_the_handle),
         can: rig!("fuel_can", hanging_can),
         reach_arm: rig!("hand_reach", open_palm),
+        crank_arm: crank_arm(&rig!("hand_can", upright)),
+        prop_arm: rig!("hand_can", behind_the_haft),
+        prop: rig!("prop", hugged),
         textures: BTreeMap::from([texture!("flesh"), texture!("sleeve"), texture!("wrap")]),
         materials: BTreeMap::from([
             material("flesh", 0.03, 0.4),
@@ -448,6 +617,51 @@ mod tests {
         all
     }
 
+    fn cranking(ticks: u32) -> Runner<Mine> {
+        let west = Command::Look {
+            yaw: -9_000,
+            pitch: 0,
+        };
+        played_on(
+            SHAFT,
+            &[
+                (40, vec![west, walk(1)]),
+                (1, vec![walk(0), Command::Use]),
+                (115, vec![walk(-1)]),
+                (1_200, vec![walk(0)]),
+                (ticks, vec![Command::Use, Command::Hold(true)]),
+            ],
+        )
+    }
+
+    #[test]
+    fn the_fist_stays_on_the_handle_all_round_and_the_can_is_set_down() {
+        let turn = crate::power::CRANK_TUNING.turn_ticks;
+        let mut heights = Vec::new();
+        for ticks in (turn..2 * turn).step_by(8) {
+            let runner = cranking(ticks);
+            let mine = runner.sim();
+            assert!(mine.crank().turning);
+            let mut eye = look::eye(mine);
+            let grip = look::crank_grip(mine).at;
+            for (yaw, pitch) in [(0.0, 0.0), (15.0, -25.0), (-20.0, 10.0)] {
+                let to = [0, 1, 2].map(|i| grip[i] - eye.location[i]);
+                eye.yaw = to[1].atan2(to[0]).to_degrees() + yaw;
+                eye.pitch = pitch;
+                let arm = arm_at_the_crank(mine, eye, 1.0).expect("the handle is ahead");
+                let fist = [0, 1, 2].map(|i| arm.location[i] - eye.location[i]);
+                let off = cross(unit(fist), unit(to));
+                assert!(dot(off, off).sqrt() < 1e-6, "{ticks} {yaw} {pitch}");
+            }
+            heights.push(grip[2]);
+            let can = pose(mine, runner.tick(), false).carrying;
+            assert!(can.expect("the player still has the can")[2] < CAN_REST[2] - 30.0);
+        }
+        let spread = heights.iter().copied().fold(f64::MIN, f64::max)
+            - heights.iter().copied().fold(f64::MAX, f64::min);
+        assert!(spread > 45.0, "{spread}");
+    }
+
     fn rig_of(scene: &Scene3) -> Vec<&MeshInstance> {
         let assets = assets();
         let meshes = [
@@ -456,6 +670,8 @@ mod tests {
             &assets.can_arm,
             &assets.can,
             &assets.reach_arm,
+            &assets.crank_arm.mesh,
+            &assets.prop_arm,
         ];
         scene
             .instances
@@ -482,8 +698,12 @@ mod tests {
     fn the_arms_stay_inside_the_body_and_are_never_cut_open_by_the_near_plane() {
         let half_width = (40.0_f64).to_radians().tan();
         let half_height = half_width * 9.0 / 16.0;
-        for script in scripts() {
-            let runner = played(&script);
+        let turned = [1, 8, 20, 44, 68, 92, 116].map(|ticks| (vec![], cranking(ticks)));
+        let all = scripts()
+            .into_iter()
+            .map(|script| (script.clone(), played(&script)))
+            .chain(turned);
+        for (script, runner) in all {
             let mine = runner.sim();
             let mut eye = look::eye(mine);
             for pitch in [-80.0, -30.0, 0.0, 45.0, 80.0] {
@@ -496,7 +716,11 @@ mod tests {
                     for at in vertices(instance) {
                         let from = [0, 1, 2].map(|i| at[i] - eye.location[i]);
                         let across = from[0].hypot(from[1]);
-                        assert!(across < f64::from(HALF_WIDTH_CM), "{across} cm, {script:?}");
+                        let reaches_out = Arc::ptr_eq(&instance.mesh, &assets().crank_arm.mesh);
+                        assert!(
+                            reaches_out || across < f64::from(HALF_WIDTH_CM),
+                            "{across} cm, {script:?}"
+                        );
                         let dot = |axis: [f64; 3]| (0..3).map(|i| from[i] * axis[i]).sum::<f64>();
                         let depth = dot(forward);
                         if depth < NEAR_PLANE {

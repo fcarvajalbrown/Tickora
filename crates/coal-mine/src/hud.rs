@@ -10,7 +10,7 @@ pub const GOAL: [&str; 2] = [
 ];
 pub const KEY_HINTS: [&str; 2] = [
     "WASD walk    Shift run    Mouse look    E use    Esc pause",
-    "F lamp    Hold R to wind it",
+    "F lamp    Hold R to wind it    Hold E at the lift to crank it",
 ];
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
@@ -277,6 +277,10 @@ mod tests {
                 "E  START GENERATOR",
                 "E  STOP GENERATOR",
                 "NO FUEL",
+                "HOLD E  NO POWER, CRANK IT BY HAND",
+                "E  TAKE THE PROP",
+                "E  PROP THE ROOF",
+                "E  KNOCK THE PROP OUT, THE ROOF FALLS",
             ] {
                 let mut hud = Hud::default();
                 for _ in 0..PROMPT_FADE {

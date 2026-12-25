@@ -7,7 +7,7 @@ use tickora_play::{Collapse, CollapseTuning, Spot};
 
 use super::{Mine, grounded, place, put};
 use crate::component::{Outcome, Player};
-use crate::grid::{FALLEN_ARCH, FALLEN_ROOF, Grid, Tile, WEAK_ROOF};
+use crate::grid::{FALLEN_ARCH, FALLEN_ROOF, Grid, PROPPED_ROOF, Tile, WEAK_ROOF};
 use crate::{movement, power, sounds};
 
 pub const ROOF_LOUDNESS: Fx = Fx::from_int(3);
@@ -29,12 +29,17 @@ const ENTRANCE: CollapseTuning = CollapseTuning {
 };
 
 pub(super) fn stand_roofs(world: &mut World, grid: &Grid) -> Vec<Entity> {
-    grid.marked(WEAK_ROOF)
+    let bare = grid
+        .marked(WEAK_ROOF)
         .into_iter()
-        .chain(grid.arch())
-        .map(|tile| {
-            let roof = place(world, grounded(grid, grid.centre(tile)));
-            put(world, roof, Collapse::standing(tile));
+        .filter(|tile| !grid.has_mark(*tile, PROPPED_ROOF));
+    let propped = grid.marked(PROPPED_ROOF).into_iter();
+    bare.chain(grid.arch())
+        .map(Collapse::standing)
+        .chain(propped.map(Collapse::propped))
+        .map(|state| {
+            let roof = place(world, grounded(grid, grid.centre(state.tile)));
+            put(world, roof, state);
             roof
         })
         .collect()
@@ -107,7 +112,8 @@ impl Mine {
 
     pub(super) fn groan_overhead(&mut self) {
         let here = self.player_tile();
-        if self.grid.has_mark(here, WEAK_ROOF) {
+        let bare = |roof: &Collapse| roof.tile == here && !roof.is_propped();
+        if self.grid.has_mark(here, WEAK_ROOF) && self.roofs().any(bare) {
             let mut at = self.location(self.player);
             at.z += Fx::from_int(200);
             self.play(sounds::ROOF_GROAN, at);
@@ -243,7 +249,7 @@ impl Mine {
 
     pub(super) fn bad_roof(&self) -> Option<&'static str> {
         self.roofs()
-            .filter(|roof| self.grid.has_mark(roof.tile, WEAK_ROOF))
+            .filter(|roof| self.grid.has_mark(roof.tile, WEAK_ROOF) && !roof.is_propped())
             .any(|roof| {
                 Spot::tile((), &self.grid, roof.tile, WEAK_ROOF_NOTICE_CM)
                     .in_reach(self.location(self.player))

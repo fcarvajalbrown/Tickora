@@ -13,6 +13,7 @@ pub struct CollapseTuning {
 pub enum Stage {
     #[default]
     Standing,
+    Propped,
     Cracking,
     Fallen,
 }
@@ -21,6 +22,7 @@ impl Stage {
     pub fn name(self) -> &'static str {
         match self {
             Stage::Standing => "standing",
+            Stage::Propped => "propped",
             Stage::Cracking => "cracking",
             Stage::Fallen => "fallen",
         }
@@ -43,6 +45,30 @@ impl Collapse {
         }
     }
 
+    pub fn propped(tile: Tile) -> Collapse {
+        Collapse {
+            stage: Stage::Propped,
+            ..Collapse::standing(tile)
+        }
+    }
+
+    pub fn prop(&mut self) -> bool {
+        if !matches!(self.stage, Stage::Standing | Stage::Cracking) {
+            return false;
+        }
+        self.stage = Stage::Propped;
+        self.ticks = 0;
+        true
+    }
+
+    pub fn knock_out(&mut self, warning_ticks: u32) -> bool {
+        if self.stage != Stage::Propped {
+            return false;
+        }
+        self.stage = Stage::Standing;
+        self.crack(warning_ticks)
+    }
+
     pub fn crack(&mut self, warning_ticks: u32) -> bool {
         if self.stage != Stage::Standing {
             return false;
@@ -54,7 +80,7 @@ impl Collapse {
 
     pub fn step(&mut self, tuning: &CollapseTuning, grid: &mut Grid) -> Result<bool, String> {
         match self.stage {
-            Stage::Standing => Ok(false),
+            Stage::Standing | Stage::Propped => Ok(false),
             Stage::Cracking if self.ticks > 1 => {
                 self.ticks -= 1;
                 Ok(false)
@@ -74,6 +100,10 @@ impl Collapse {
 
     pub fn is_fallen(&self) -> bool {
         self.stage == Stage::Fallen
+    }
+
+    pub fn is_propped(&self) -> bool {
+        self.stage == Stage::Propped
     }
 
     pub fn is_cracking(&self) -> bool {
@@ -114,6 +144,22 @@ mod tests {
     fn hall() -> Grid {
         let cells = [Cell::open(b'_'), Cell::wall(b'%'), Cell::wall(b'#')];
         Grid::parse(Legend::new(&cells, b'#', 100).unwrap(), "___").unwrap()
+    }
+
+    #[test]
+    fn a_prop_holds_a_cracking_roof_until_it_is_knocked_out() {
+        let mut grid = hall();
+        let mut roof = Collapse::standing(Tile::new(0, 1));
+        assert!(!roof.knock_out(2));
+        assert!(roof.crack(2) && roof.prop());
+        for _ in 0..20 {
+            assert_eq!(roof.step(&TUNING, &mut grid), Ok(false));
+        }
+        assert!(roof.is_propped() && !roof.crack(2) && !roof.prop());
+        assert!(roof.knock_out(2));
+        assert_eq!(roof.step(&TUNING, &mut grid), Ok(false));
+        assert_eq!(roof.step(&TUNING, &mut grid), Ok(true));
+        assert!(!roof.prop() && !roof.knock_out(2));
     }
 
     #[test]

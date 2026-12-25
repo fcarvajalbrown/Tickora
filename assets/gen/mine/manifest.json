@@ -1340,6 +1340,34 @@
    "piece": "lift",
    "triangles": 984
   },
+  "lift_crank": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_crank.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "rust"
+   ],
+   "name": "lift_crank",
+   "piece": "lift_crank",
+   "triangles": 162
+  },
+  "lift_crank_handle": {
+   "collision": "none",
+   "files": [
+    "meshes/lift_crank_handle.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "iron",
+    "timber"
+   ],
+   "name": "lift_crank_handle",
+   "piece": "lift_crank",
+   "triangles": 284
+  },
   "lift_gate": {
    "collision": "none",
    "files": [
@@ -1513,6 +1541,32 @@
    "name": "monster_torso",
    "piece": "monster_torso",
    "triangles": 902
+  },
+  "prop": {
+   "collision": "none",
+   "files": [
+    "meshes/prop.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "prop",
+   "piece": "prop",
+   "triangles": 60
+  },
+  "prop_set": {
+   "collision": "none",
+   "files": [
+    "meshes/prop_set.glb"
+   ],
+   "instance": false,
+   "materials": [
+    "timber"
+   ],
+   "name": "prop_set",
+   "piece": "prop_set",
+   "triangles": 172
   },
   "rubble_a": {
    "collision": "none",
@@ -1901,6 +1955,10 @@
   "lift": [
    "lift"
   ],
+  "lift_crank": [
+   "lift_crank_handle",
+   "lift_crank"
+  ],
   "lift_gate": [
    "lift_gate"
   ],
@@ -1936,6 +1994,12 @@
   ],
   "monster_torso": [
    "monster_torso"
+  ],
+  "prop": [
+   "prop"
+  ],
+  "prop_set": [
+   "prop_set"
   ],
   "rubble_a": [
    "rubble_a"

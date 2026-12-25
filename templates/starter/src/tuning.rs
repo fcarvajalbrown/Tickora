@@ -40,6 +40,7 @@ pub const CREATURE: StalkerTuning = StalkerTuning {
     loud: percent(60),
     turn_ticks: 50,
     prowl_picks: 2,
+    drone_picks: 0,
 };
 const CREATURE_TEMPER: Temper = Temper {
     patrol_cm_per_tick: percent(220),
