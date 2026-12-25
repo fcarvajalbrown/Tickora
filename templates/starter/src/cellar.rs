@@ -27,7 +27,7 @@ use tickora_render::{PixelRect, Scene3};
 
 use crate::assets::ASSETS;
 use crate::command::Command;
-use crate::game::words;
+use crate::game::{Hints, words};
 use crate::layout::{CREATURE, DOOR, EXIT, FLASK, OPEN_DOOR, SHUT_DOOR};
 use crate::level::{self, Plan};
 use crate::parts::{Door, Flask, Gait, Lamp, Outcome, Player};
@@ -616,7 +616,7 @@ impl Playable for Cellar {
         let restart = restarts.find(|event| event.input == Command::Restart);
         let began = restart.map_or(0, |event| event.tick);
         let mut canvas = Canvas::new(width, height);
-        words(&mut canvas, self, tick, began);
+        words(&mut canvas, self, tick, began, &Hints::default());
         canvas.rects
     }
 

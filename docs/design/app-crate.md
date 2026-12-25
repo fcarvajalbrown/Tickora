@@ -48,6 +48,19 @@ Everything else has a default: mouse, sound (silent), menus (none), preferences,
 - When the game loses the focus, `Running` first sends a release for every button still down, so nothing stays held. A release whose press the game never heard is dropped.
 - A game turns what it hears into its own commands in `tick`. Only commands are recorded, so the format of recordings is the same and old ones still replay. `tests/mouse.rs` holds, drags and lets go of a door, saves the session and replays it to the same hashes.
 
+## Controllers and named actions
+
+- `gilrs` 0.11.2 reads the controllers, unchanged. `controllers.rs` turns its events into `PadEvent`, and `Running::pad` takes those, so a test plugs in and pulls out a made-up controller. On Windows this is always built; on Linux it needs `--features controllers`.
+- `Pads` holds what each controller presses. A button that is down when its controller is unplugged, or when the game loses the focus, is let go, and the sticks go back to the middle.
+- `Game::unplugged` is called when the controller in use is pulled out while the game runs. Its default pauses. Pulling out another one does nothing.
+- `Game::pad` hears the buttons. Its default makes every menu that listens to arrows, Enter and Escape work with a controller: Menu is Escape, and while the game does not run, so are the directions, A and B. The left stick moves through menus too.
+- `Stage::sticks` gives both sticks as they are. `Stick::past` takes the dead zone off, in a circle, and `Stick::lean` gives the walk in hundredths, in steps of five. `MouseLook::turned` turns the view by time, so the frame rate does not matter.
+- `Stage::device` is what the player touched last: the keys, or a controller with Xbox or PlayStation names. A stick that trembles does not count.
+- A game names its actions with `Act`: the list, the keys, and the fixed layouts of a controller. `Controls` finds the action of a press and gives a press to another action; the action that had it loses it. It is a text file, `controls.txt`. Escape and Menu always open the menu and cannot be given away.
+- `ControlsPage` is one page for every game, with keys, mouse and controller on it, as in the first Amnesia. It takes keys, a mouse or a controller.
+- Only commands are recorded, as before. The starter has a new one, `lean`, at the end of its list, so old recordings still play. `Mover::lean` counts in the hash only when it is not zero, so old hashes stay.
+- The starter uses all of this. In the coal mine and in `rooms` a controller only works the menus.
+
 ## What stays in coal-mine
 
 `play.rs` (its screens and what each key does), `game.rs` (eye interpolation, the monster's gait, the end of a run), `screens.rs`, `hud.rs`, `graphics.rs` (presets), `settings.rs` (its fields) and the tables that name its keys and menu items.

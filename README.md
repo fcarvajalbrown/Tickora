@@ -53,7 +53,7 @@ cargo build --release -p tickora-mine-mcp
 target/release/tickora-mine-mcp doctor
 ```
 
-On Linux, games are silent unless you install the ALSA headers and add `--features alsa`.
+On Linux, games are silent unless you install the ALSA headers and add `--features alsa`, and hear no controller unless you install the headers of `libudev` and add `--features controllers`.
 
 ## People and agents
 

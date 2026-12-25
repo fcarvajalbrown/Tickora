@@ -60,6 +60,7 @@ pub enum PadEvent {
 pub struct PadInput {
     pub button: PadButton,
     pub pressed: bool,
+    pub by_stick: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -222,7 +223,11 @@ impl Pads {
             PadEvent::Button(button, pressed) => {
                 if pad.held.is_down(button) != pressed {
                     pad.held.set(button, pressed);
-                    heard.inputs.push(PadInput { button, pressed });
+                    heard.inputs.push(PadInput {
+                        button,
+                        pressed,
+                        by_stick: false,
+                    });
                 }
                 moved = pressed;
             }
@@ -237,7 +242,11 @@ impl Pads {
                     Axis::LookUp => sticks.look.up = value,
                 }
                 let pushed = sticks.walk.pushes(pad.pushed);
-                let turned = |button: PadButton, pressed| PadInput { button, pressed };
+                let turned = |button: PadButton, pressed| PadInput {
+                    button,
+                    pressed,
+                    by_stick: true,
+                };
                 if pushed != pad.pushed {
                     let before = pad.pushed.map(|button| turned(button, false));
                     let now = pushed.map(|button| turned(button, true));
@@ -268,6 +277,7 @@ impl Pad {
             inputs.push(PadInput {
                 button,
                 pressed: false,
+                by_stick: false,
             });
         }
         self.sticks = Sticks::default();
@@ -297,6 +307,7 @@ mod tests {
         let released = PadInput {
             button: PadButton::South,
             pressed: false,
+            by_stick: false,
         };
         assert_eq!((heard.inputs, heard.lost), (vec![released], true));
         assert_eq!(pads.sticks(), Sticks::default());

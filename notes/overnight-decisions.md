@@ -594,7 +594,7 @@ Technical:
 
 ## Controllers and changing keys, for Felipe to answer first
 
-NOT BUILT. Nothing below was chosen for him: he objected to guesses, so these wait for his answer. Already settled by him: any controller, and changing any key, in 1.0.0.
+NOW BUILT, see "Controllers and named actions (base item 8)" at the end. This table is kept as it was asked. Already settled by him: any controller, and changing any key, in 1.0.0.
 
 | Question | Options, the recommended one first |
 | --- | --- |
@@ -669,3 +669,34 @@ All open.
 | A flat model with `box` or `convex` | becomes 5 cm thick | refused, as before | `HALF_A_SHEET_CM` in `model.rs` |
 | When a model is stored once | from 1,000 triangles, placed twice or more | always: floors made of many parts would catch sliding things at the seams | `STORED_ONCE_FROM` in `model.rs` |
 | When a model is called slow | over 20,000 triangles, as a warning | a lower number; a refusal | `MANY_TRIANGLES` in `model.rs` |
+
+## Controllers and named actions (base item 8), for Felipe to confirm
+
+Four answers reached this work as notes copied from the coordinating session. Who wrote them there is not established and they were not checked with Felipe here, so he should confirm them too:
+
+| Question | Answer as passed on |
+| --- | --- |
+| Walking with the stick | any speed |
+| Library | `gilrs`; what we improve in it is offered to its GitHub in the engine's name. Nothing in it was changed |
+| What can be changed | both: every button one by one, and fixed layouts |
+| Names on the prompts | follow the device |
+
+Where the player changes them was answered "Option 1", read here as a page in the engine that every game gets.
+
+All open, nobody was asked:
+
+| Question | Taken | Others | To undo |
+| --- | --- | --- | --- |
+| One press given to two actions | the older action loses it and the page says so | refused; allowed | `change` in `crates/tickora-app/src/bindings.rs` |
+| Presses that cannot be given away | Escape and the controller's Menu button, so the menu always opens | none | `is_free` in `bindings.rs` |
+| Keys for one action | one key or mouse button and one controller button | several | `change` in `bindings.rs` |
+| Buttons of the starter | left stick walks, right stick looks, left stick pressed runs, A uses, X lamp, View starts again, Menu opens the menu | others | `LAYOUTS` in `templates/starter/src/game.rs` |
+| The second layout of the starter | "Triggers": left trigger runs, right trigger uses, left shoulder lamp | what The Bunker has, once it is known | the same place |
+| Running with the stick pressed | goes on until the stick is let go | only while pressed | `sprinting` in the same file |
+| Dead zone | a setting, 20% at first, from 0 to 60 | fixed. The 20% was not tried by hand | `DEAD_ZONE` in `bindings.rs` |
+| Look speed of the stick | a setting, 180 degrees a second at first | fixed. Not tried by hand | `LOOK_SPEED` in `bindings.rs` |
+| Controller unplugged while playing | pauses, if it was the one in use | goes on with the keyboard | `unplugged` in `crates/tickora-app/src/game.rs` |
+| Controllers of neither kind | shown with Xbox names | names of their own | `names` in `controllers.rs` |
+| Vibration | later | now | not built |
+| The coal mine and `rooms` | a controller works their menus only | played with one too | not built |
+| Linux builds | need `--features controllers`, as sound needs `alsa`; packages have it | always on, which needs the headers of `libudev` for every build | `Cargo.toml` of `tickora-app` |

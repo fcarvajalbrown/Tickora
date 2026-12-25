@@ -8,7 +8,7 @@ python -I tools/package/package.py crates/coal-mine
 
 The argument is the folder of the game, the one with its `Cargo.toml`. It works for the coal mine and for any game made with `tickora-new`. It packages for the system it runs on: a `.zip` on Windows, a `.tar.gz` on Linux. The archive goes into `package/` inside the game's target folder, or into `--out <folder>`. `-j N` limits cargo to N processes. The command needs Python 3.11 or newer and nothing from `tools/requirements.txt`.
 
-On Windows without the Visual Studio tools, run it through `bash tools/build/gnu-env.sh`. On Linux it needs the ALSA headers (`libasound2-dev`) and `pkg-config`, because the package always has sound. The `alsa` feature stays off for other builds.
+On Windows without the Visual Studio tools, run it through `bash tools/build/gnu-env.sh`. On Linux it needs the headers of ALSA (`libasound2-dev`) and udev (`libudev-dev`) and `pkg-config`, because the package always has sound and hears controllers. The `alsa` and `controllers` features stay off for other builds.
 
 ## What is inside
 

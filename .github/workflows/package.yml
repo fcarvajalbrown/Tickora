@@ -20,7 +20,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -y -qq
-          sudo apt-get install -y -qq libasound2-dev pkg-config
+          sudo apt-get install -y -qq libasound2-dev libudev-dev pkg-config
       - uses: dtolnay/rust-toolchain@stable
       - uses: actions/setup-python@v5
         with:
@@ -53,7 +53,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -y -qq
-          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libasound2-dev
+          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan1 libasound2-dev libudev-dev
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"

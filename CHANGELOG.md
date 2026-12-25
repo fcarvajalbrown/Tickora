@@ -6,6 +6,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- Controllers, read with `gilrs` (`docs/design/app-crate.md`): menus of every game work with one, and one that is unplugged lets go of its buttons and pauses the game. On Linux they need `--features controllers`; packages have it.
+- Named actions in `tickora-app`: `Controls` and `ControlsPage`, a page on which the player changes every key, mouse button and controller button or picks a ready layout.
+- The starter is played with a controller: the left stick walks at any speed, and prompts name the keys or buttons of what was touched last. Its menu has the "Controls" page.
 - `tickora-physics` (`docs/design/physics.md`, step 22): bodies, traces, sweeps and overlaps over the solver, in centimetres and with a state hash.
 - A walking player for `tickora-physics` (step 24): steps up to 30 cm, slopes up to 45 degrees, jump, crouch and fall.
 - `rooms` (step 25), the first game on physics: a stair, a ramp, a ledge and a passage to crawl through. The starter and the mine still use the flat grid.

@@ -235,4 +235,6 @@ Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` 
 
 `report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none.
 
-On Linux, sound needs the ALSA headers and `--features alsa`. Without them the game runs silent. The text on screen is Special Elite by Astigmatic, Apache License 2.0.
+`Controls` holds which key, mouse button or controller button does which of a game's actions, `ControlsPage` is the page where the player changes them, and `Stage::device` says whether prompts name keys or buttons. `docs/design/app-crate.md`, "Controllers and named actions"; `templates/starter/src/game.rs` uses all of it.
+
+On Linux, sound needs the ALSA headers and `--features alsa`. Without them the game runs silent. Controllers there need the headers of `libudev` and `--features controllers`. The text on screen is Special Elite by Astigmatic, Apache License 2.0.

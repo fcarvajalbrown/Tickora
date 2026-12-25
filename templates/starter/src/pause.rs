@@ -15,6 +15,7 @@ pub enum Pick {
     Continue,
     Save,
     Load,
+    Controls,
     Quit,
     Open(String),
     Back,
@@ -107,7 +108,11 @@ impl Pause {
                 [row("Continue", Pick::Continue)]
                     .into_iter()
                     .chain((saving == Saving::Menu).then_some(save))
-                    .chain([load, row("Quit", Pick::Quit)])
+                    .chain([
+                        load,
+                        row("Controls", Pick::Controls),
+                        row("Quit", Pick::Quit),
+                    ])
                     .collect()
             }
             Page::Saves => {

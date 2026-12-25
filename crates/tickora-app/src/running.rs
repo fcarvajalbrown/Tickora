@@ -312,6 +312,7 @@ mod tests {
         let turned = |pressed| PadInput {
             button: PadButton::West,
             pressed,
+            by_stick: false,
         };
         assert_eq!(running.game().pads, [turned(true), turned(false)]);
         let stage = running.game().stage();

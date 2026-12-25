@@ -1,10 +1,18 @@
+use std::path::PathBuf;
 use std::time::Duration;
 
+use tickora_app::bindings::{Act, FILE, Layout, Press};
 use tickora_app::canvas::Canvas;
-use tickora_app::input::{Held, MouseLook, bound};
+use tickora_app::controls_page::Said;
+use tickora_app::game::menu_key;
+use tickora_app::input::{Held, MouseLook};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
+use tickora_app::report::note;
 use tickora_app::saves::Kept;
-use tickora_app::{Action, Game, KeyCode, KeyInput, Options, Picture, Saves, Sound, Stage, font};
+use tickora_app::{
+    Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
+    Options, PadButton, PadInput, Picture, Saves, Sound, Stage, font, store,
+};
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
 use tickora_play::Mover;
@@ -25,8 +33,8 @@ const SAVING: &str = "Saving...";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
-#[derive(Clone, Copy, PartialEq)]
-enum Key {
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Key {
     Forward,
     Back,
     Left,
@@ -37,25 +45,114 @@ enum Key {
     Restart,
 }
 
-const KEYS: [(KeyCode, Key); 8] = [
-    (KeyCode::KeyW, Key::Forward),
-    (KeyCode::KeyS, Key::Back),
-    (KeyCode::KeyA, Key::Left),
-    (KeyCode::KeyD, Key::Right),
-    (KeyCode::ShiftLeft, Key::Run),
-    (KeyCode::KeyF, Key::Lamp),
-    (KeyCode::KeyE, Key::Use),
-    (KeyCode::KeyR, Key::Restart),
-];
+impl Act for Key {
+    const ALL: &'static [Key] = &[
+        Key::Forward,
+        Key::Back,
+        Key::Left,
+        Key::Right,
+        Key::Run,
+        Key::Lamp,
+        Key::Use,
+        Key::Restart,
+    ];
+    const KEYS: &'static [(Key, Press)] = &[
+        (Key::Forward, Press::Key(KeyCode::KeyW)),
+        (Key::Back, Press::Key(KeyCode::KeyS)),
+        (Key::Left, Press::Key(KeyCode::KeyA)),
+        (Key::Right, Press::Key(KeyCode::KeyD)),
+        (Key::Run, Press::Key(KeyCode::ShiftLeft)),
+        (Key::Lamp, Press::Key(KeyCode::KeyF)),
+        (Key::Use, Press::Key(KeyCode::KeyE)),
+        (Key::Restart, Press::Key(KeyCode::KeyR)),
+    ];
+    const LAYOUTS: &'static [Layout<Key>] = &[
+        (
+            "Face buttons",
+            &[
+                (Key::Run, PadButton::LeftStick),
+                (Key::Lamp, PadButton::West),
+                (Key::Use, PadButton::South),
+                (Key::Restart, PadButton::Select),
+            ],
+        ),
+        (
+            "Triggers",
+            &[
+                (Key::Run, PadButton::LeftTrigger),
+                (Key::Lamp, PadButton::LeftShoulder),
+                (Key::Use, PadButton::RightTrigger),
+                (Key::Restart, PadButton::Select),
+            ],
+        ),
+    ];
+
+    fn name(self) -> &'static str {
+        match self {
+            Key::Forward => "forward",
+            Key::Back => "back",
+            Key::Left => "left",
+            Key::Right => "right",
+            Key::Run => "run",
+            Key::Lamp => "lamp",
+            Key::Use => "use",
+            Key::Restart => "restart",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Key::Forward => "Walk forward",
+            Key::Back => "Walk back",
+            Key::Left => "Walk left",
+            Key::Right => "Walk right",
+            Key::Run => "Run",
+            Key::Lamp => "Lamp",
+            Key::Use => "Use",
+            Key::Restart => "Start again",
+        }
+    }
+}
+
+pub struct Hints {
+    pub act: String,
+    pub again: String,
+    pub menu: String,
+}
+
+impl Hints {
+    fn new(controls: &Controls<Key>, device: Device) -> Hints {
+        let menu = match device {
+            Device::Keys => "Esc",
+            Device::Pad(names) => PadButton::Start.shown(names),
+        };
+        Hints {
+            act: controls.shown(Key::Use, device),
+            again: controls.shown(Key::Restart, device),
+            menu: menu.to_string(),
+        }
+    }
+}
+
+impl Default for Hints {
+    fn default() -> Self {
+        Hints::new(&Controls::default(), Device::Keys)
+    }
+}
 
 type Places = ([f64; 3], Option<[f64; 3]>);
 
 pub struct Window {
     stage: Stage<Cellar>,
-    held: Held<Key>,
+    held: Held<Press>,
+    controls: Controls<Key>,
+    controls_file: Option<PathBuf>,
+    page: Option<ControlsPage>,
     look: MouseLook,
     walking: (i8, i8),
+    lean: [i8; 2],
     running: bool,
+    sprinting: bool,
     pressed: Vec<Command>,
     before: Places,
     began: u64,
@@ -71,8 +168,7 @@ impl Game for Window {
 
     const NAME: &'static str = "starter-game";
     const TITLE: &'static str = "Starter Game";
-    const HELP: &'static str =
-        "\nKeys: WASD walk, Shift run, F lamp, E use, R start again, Esc pause.";
+    const HELP: &'static str = "\nKeys: WASD walk, Shift run, F lamp, E use, R start again, Esc pause.\nOr a controller. Esc, then Controls, changes them.";
 
     fn sim(seed: u64) -> Cellar {
         Cellar::start(seed)
@@ -97,13 +193,24 @@ impl Game for Window {
         if let Some(start) = start {
             stage = stage.started_at(start);
         }
+        let controls_file = options.data.as_deref().map(|data| data.join(FILE));
+        let controls = controls_file.as_deref().map(store::load);
+        let (controls, messages): (Controls<Key>, Vec<String>) = controls.unwrap_or_default();
+        for message in messages {
+            note(message);
+        }
         Window {
             before: places(stage.sim()),
             stage,
             held: Held::default(),
+            controls,
+            controls_file,
+            page: None,
             look: MouseLook::new(options.sensitivity.unwrap_or(1.0)),
             walking: (0, 0),
+            lean: [0, 0],
             running: false,
+            sprinting: false,
             pressed: Vec::new(),
             began: 0,
             saves: options
@@ -127,6 +234,14 @@ impl Game for Window {
     }
 
     fn key(&mut self, input: KeyInput) -> Action {
+        let fresh = input.pressed && input.is_fresh();
+        let press = Press::Key(input.code);
+        if self.page.is_some() {
+            if fresh {
+                self.on_the_page(press);
+            }
+            return Action::Stay;
+        }
         if input.code == KeyCode::Escape && self.stage.paused() {
             if input.pressed && input.is_fresh() && !self.pause.back() {
                 return self.go_on();
@@ -142,24 +257,62 @@ impl Game for Window {
             let pick = self.pause.key(input.code, saving, playing);
             return pick.map_or(Action::Stay, |pick| self.picked(pick));
         }
-        let Some(key) = bound(&KEYS, input.code) else {
+        self.pressed(press, input.pressed, fresh);
+        Action::Stay
+    }
+
+    fn button(&mut self, input: ButtonInput) -> Action {
+        let press = Press::Mouse(input.button);
+        let left = input.pressed && input.button == MouseButton::Left;
+        if self.page.as_ref().is_some_and(ControlsPage::is_waiting) {
+            if input.pressed {
+                self.on_the_page(press);
+            }
             return Action::Stay;
-        };
-        self.held.set(key, input.pressed);
-        if input.pressed && input.is_fresh() {
-            self.pressed.extend(match key {
-                Key::Lamp => Some(Command::Lamp),
-                Key::Use => Some(Command::Use),
-                Key::Restart => Some(Command::Restart),
-                _ => None,
+        }
+        if self.stage.grabbed() || !input.pressed {
+            self.pressed(press, input.pressed, input.pressed);
+        }
+        if left { self.click() } else { Action::Stay }
+    }
+
+    fn pad(&mut self, input: PadInput) -> Action {
+        let press = Press::Pad(input.button);
+        if !input.pressed {
+            self.held.release(press);
+        }
+        if let Some(page) = &self.page {
+            if input.pressed && !(input.by_stick && page.is_waiting()) {
+                self.on_the_page(press);
+            }
+            return Action::Stay;
+        }
+        if let Some(code) = menu_key(input.button, self.running()) {
+            return self.key(KeyInput {
+                code,
+                pressed: input.pressed,
+                repeat: false,
+                synthetic: false,
             });
+        }
+        if input.pressed && self.running() {
+            self.pressed(press, true, true);
         }
         Action::Stay
     }
 
+    fn unplugged(&mut self) {
+        if !self.stage.never_pauses() {
+            self.stage.pause();
+            self.pause.open(self.kept());
+        }
+    }
+
     fn pointer(&mut self, _x: f64, y: f64) {
         self.pointer = y;
-        if self.stage.paused() {
+        if let Some(page) = &mut self.page {
+            page.point::<Key>(y, self.stage.size());
+        } else if self.stage.paused() {
             let (saving, playing) = self.menu();
             self.pause.point(y, self.stage.size(), saving, playing);
         }
@@ -169,8 +322,13 @@ impl Game for Window {
         if !self.stage.paused() {
             return Action::TakeMouse;
         }
-        let (saving, playing) = self.menu();
         let size = self.stage.size();
+        if let Some(page) = &mut self.page {
+            let said = page.click(self.pointer, size, &mut self.controls);
+            self.after_the_page(said);
+            return Action::Stay;
+        }
+        let (saving, playing) = self.menu();
         let pick = self.pause.click(self.pointer, size, saving, playing);
         pick.map_or(Action::Stay, |pick| self.picked(pick))
     }
@@ -187,7 +345,12 @@ impl Game for Window {
         self.stage.focus(focused)
     }
 
-    fn elapsed(&mut self, _: Duration) {
+    fn elapsed(&mut self, elapsed: Duration) {
+        if self.running() {
+            let stick = self.stage.sticks().look.past(self.dead_zone());
+            let speed = f64::from(self.controls.look_speed);
+            self.look.turned(stick, speed, elapsed);
+        }
         let written = self.saves.as_mut().map(Saves::written);
         for one in written.unwrap_or_default() {
             self.say_saved(one.result);
@@ -198,19 +361,32 @@ impl Game for Window {
         let mut commands = std::mem::take(&mut self.pressed);
         let restarted = commands.contains(&Command::Restart);
         if restarted {
-            (self.walking, self.running) = ((0, 0), false);
+            (self.walking, self.lean, self.running) = ((0, 0), [0, 0], false);
             self.began = self.stage.ticks();
         }
+        let down = |key| i8::from(self.controls.is_down(&self.held, key));
         let walking = (
-            self.held.axis(Key::Forward, Key::Back),
-            self.held.axis(Key::Right, Key::Left),
+            down(Key::Forward) - down(Key::Back),
+            down(Key::Right) - down(Key::Left),
         );
-        if walking != self.walking {
-            self.walking = walking;
-            let (forward, right) = walking;
-            commands.push(Command::Move { forward, right });
+        let lean = if walking == (0, 0) {
+            self.stage.sticks().walk.past(self.dead_zone()).lean()
+        } else {
+            [0, 0]
+        };
+        let running = down(Key::Run) > 0;
+        self.sprinting &= lean != [0, 0];
+        let running = running || self.sprinting;
+        if (walking, lean) != (self.walking, self.lean) {
+            (self.walking, self.lean) = (walking, lean);
+            commands.push(if lean == [0, 0] {
+                let (forward, right) = walking;
+                Command::Move { forward, right }
+            } else {
+                let [forward, right] = lean;
+                Command::Lean { forward, right }
+            });
         }
-        let running = self.held.is_down(Key::Run);
         if running != self.running {
             self.running = running;
             commands.push(Command::Run(running));
@@ -282,6 +458,47 @@ impl Window {
         self.pause.offers(saving, playing)
     }
 
+    fn dead_zone(&self) -> f32 {
+        self.controls.dead_zone as f32 / 100.0
+    }
+
+    fn pressed(&mut self, press: Press, down: bool, fresh: bool) {
+        self.held.set(press, down);
+        let Some(key) = self.controls.act(press).filter(|_| fresh) else {
+            return;
+        };
+        self.sprinting |= key == Key::Run && press == Press::Pad(PadButton::LeftStick);
+        self.pressed.extend(match key {
+            Key::Lamp => Some(Command::Lamp),
+            Key::Use => Some(Command::Use),
+            Key::Restart => Some(Command::Restart),
+            _ => None,
+        });
+    }
+
+    fn on_the_page(&mut self, press: Press) {
+        if let Some(page) = &mut self.page {
+            let said = page.hear(press, &mut self.controls);
+            self.after_the_page(said);
+        }
+    }
+
+    fn after_the_page(&mut self, said: Said) {
+        match (said, &self.controls_file) {
+            (Said::Back, _) => self.page = None,
+            (Said::Changed, Some(file)) => {
+                if let Err(error) = store::save(file, &self.controls) {
+                    note(error);
+                }
+            }
+            (Said::Changed, None) | (Said::Stay, _) => {}
+        }
+    }
+
+    pub fn controls(&self) -> &Controls<Key> {
+        &self.controls
+    }
+
     fn go_on(&mut self) -> Action {
         self.stage.resume();
         Action::TakeMouse
@@ -292,6 +509,7 @@ impl Window {
             Pick::Continue => return self.go_on(),
             Pick::Quit => return Action::Quit,
             Pick::Load => self.pause.show_saves(),
+            Pick::Controls => self.page = Some(ControlsPage::default()),
             Pick::Back => {
                 self.pause.back();
             }
@@ -357,6 +575,7 @@ impl Window {
         let cellar = self.stage.sim();
         let mover = cellar.player::<Mover>();
         (self.walking, self.running) = ((mover.forward, mover.right), mover.running);
+        self.lean = mover.lean;
         self.before = places(cellar);
         self.held.release_all();
         self.look.take();
@@ -371,12 +590,18 @@ impl Window {
         let cellar = self.stage.sim();
         let body = font::face(Metrics::new(canvas.width, canvas.height).body);
         let height = canvas.height as i32;
+        if let Some(page) = &self.page {
+            canvas.veil([0, 0, 0, 190]);
+            page.draw(canvas, &self.controls, self.stage.device());
+            return;
+        }
         if !self.running() {
             let (saving, playing) = self.menu();
             self.pause.draw(canvas, saving, playing);
             return;
         }
-        words(canvas, cellar, self.stage.ticks(), self.began);
+        let hints = Hints::new(&self.controls, self.stage.device());
+        words(canvas, cellar, self.stage.ticks(), self.began, &hints);
         if cellar.outcome() != Outcome::Playing {
             return;
         }
@@ -390,7 +615,7 @@ impl Window {
     }
 }
 
-pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64) {
+pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints: &Hints) {
     let metrics = Metrics::new(canvas.width, canvas.height);
     let (heading, body) = (font::face(metrics.heading), font::face(metrics.body));
     let height = canvas.height as i32;
@@ -412,13 +637,13 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64) {
             0,
             faded(TEXT, shown),
         );
-        let again = "R to start again";
-        centred(canvas, body, again, height * 3 / 5, 0, faded(DIM, shown));
-        let menu = "Esc for the menu";
+        let again = format!("{} to start again", hints.again);
+        centred(canvas, body, &again, height * 3 / 5, 0, faded(DIM, shown));
+        let menu = format!("{} for the menu", hints.menu);
         centred(
             canvas,
             body,
-            menu,
+            &menu,
             height * 3 / 5 + line,
             0,
             faded(DIM, shown),
@@ -428,7 +653,7 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64) {
     if let Some(action) = cellar.action() {
         let prompt = action.prompt();
         let (text, color) = if prompt.usable {
-            (format!("E  {}", prompt.text), TEXT)
+            (format!("{}  {}", hints.act, prompt.text), TEXT)
         } else {
             (prompt.text.to_string(), DIM)
         };

@@ -214,7 +214,7 @@ def readme(game, system, about, help_text):
     typed = f".\\{game['name']}" if windows else f"./{game['name']}"
     server = f".\\{game['server']}" if windows else f"./{game['server']}"
     data = f"%LOCALAPPDATA%\\Tickora\\{game['name']}" if windows else f"~/.local/share/tickora/{game['name']}"
-    needs = "64-bit Windows 10 or newer and a graphics card with a DirectX 12 driver" if windows else "64-bit Linux with X11 or Wayland, a graphics card with a Vulkan driver, and ALSA (the package libasound2 or alsa-lib)"
+    needs = "64-bit Windows 10 or newer and a graphics card with a DirectX 12 driver" if windows else "64-bit Linux with X11 or Wayland, a graphics card with a Vulkan driver, ALSA (the package libasound2 or alsa-lib) and libudev (the package libudev1 or systemd-libs)"
     command = {"type": "stdio", "command": f"{'C:/path/to' if windows else '/path/to'}/{game['name']}-{game['version']}/{game['server']}{'.exe' if windows else ''}", "args": ["--host", game["host"]] if game["host"] else []}
     registration = json.dumps({"mcpServers": {game["name"]: command}}, indent=2)
     terminal = f"In a terminal, leave out the ending: \"{typed}\" runs {game['name']}.com, which prints there. {game['name']}.exe is for opening the game with the mouse." if windows else "All options work in a terminal."
@@ -315,7 +315,7 @@ def package(manifest, out=None, jobs=None):
     target = host_target()
     system = platform(target)
     known = tomllib.loads(manifest.read_text(encoding="utf-8")).get("features", {})
-    features = ["alsa"] if system == "linux" and "alsa" in known else []
+    features = [name for name in ("alsa", "controllers") if system == "linux" and name in known]
     metadata = read_metadata(manifest, target, features)
     game = describe(manifest, metadata)
     work = Path(metadata["target_directory"]) / "package"

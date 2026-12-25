@@ -8,6 +8,7 @@ default-run = "starter-game"
 
 [features]
 alsa = ["tickora-app/alsa"]
+controllers = ["tickora-app/controllers"]
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }

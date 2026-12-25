@@ -30,6 +30,8 @@ pub mod store;
 mod toy;
 mod window;
 
+pub use bindings::Controls;
+pub use controls_page::ControlsPage;
 pub use game::{Action, ButtonInput, Game, KeyInput, Picture, Preferences, advance};
 pub use options::Options;
 pub use pad::{Device, Names, PadButton, PadEvent, PadInput};

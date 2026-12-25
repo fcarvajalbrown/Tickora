@@ -6,14 +6,16 @@ A first-person horror game in one dark cellar. Your lamp runs down. Something in
 cargo run --release
 ```
 
-| Key | Action |
-| --- | --- |
-| W A S D, mouse | Walk, look |
-| Shift | Run, loudly |
-| E | Open or shut the door, take the lamp oil, save, climb out |
-| F | Lamp on or off |
-| R | Start again |
-| Esc | Menu: go on, load, quit. Arrows and Enter, or the mouse |
+| Key | Controller | Action |
+| --- | --- | --- |
+| W A S D, mouse | Sticks | Walk, look. The left stick walks at any speed |
+| Shift | Left stick pressed | Run, loudly. On the stick, until it is let go |
+| E | A | Open or shut the door, take the lamp oil, save, climb out |
+| F | X | Lamp on or off |
+| R | View | Start again |
+| Esc | Menu | Menu: go on, load, controls, quit. Arrows and Enter, the controller, or the mouse |
+
+The menu's "Controls" page changes every key and button, except Esc and the controller's Menu button, and has two ready layouts for a controller. The words on the screen name the keys or the buttons of what you touched last. Changes are kept in `controls.txt` of the folder below. To add an action, add it to `Key` in `src/game.rs`.
 
 You save at the crates in the first room, and the game saves by itself the first time you come to the oil. Each of the two keeps its last save, in `saves/` of the folder below.
 
@@ -23,7 +25,7 @@ There are two levels: the cellar, and an empty room to build something of your o
 cargo run --release -- --start empty_room
 ```
 
-On Linux, sound needs the ALSA headers and `--features alsa`.
+On Linux, sound needs the ALSA headers and `--features alsa`, and controllers need the headers of `libudev` and `--features controllers`.
 
 A release build saves its sessions and `log.txt` in `%LOCALAPPDATA%\Tickora\starter-game` on Windows and `~/.local/share/tickora/starter-game` on Linux; `--data <folder>` changes that. To make an archive for players, run `python -I tools/package/package.py <this folder>` from the engine's folder. `icon.ico` is the icon of the Windows programs.
 

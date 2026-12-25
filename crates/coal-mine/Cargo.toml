@@ -7,6 +7,7 @@ rust-version.workspace = true
 
 [features]
 alsa = ["tickora-app/alsa"]
+controllers = ["tickora-app/controllers"]
 
 [dependencies]
 tickora-app = { version = "0.7.0", path = "../tickora-app" }
