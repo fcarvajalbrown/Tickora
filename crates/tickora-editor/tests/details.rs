@@ -376,7 +376,7 @@ fn the_outliner_searches_closes_folders_and_marks_what_is_selected() {
     let mut desk = Desk::new("outliner");
     assert_eq!(desk.window.query_all_by_label("Floor").count(), 4);
     desk.window.get_by_label("Nothing is selected");
-    desk.window.get_by_label("20 objects");
+    desk.window.get_by_label("22 objects");
     desk.choose("Room");
     assert_eq!(desk.window.query_all_by_label("Floor").count(), 0);
     let room = desk.find(Role::TreeItem, "Room");
@@ -387,11 +387,11 @@ fn the_outliner_searches_closes_folders_and_marks_what_is_selected() {
     assert_eq!(desk.window.state().selected(), Some(&head));
     let row = desk.find(Role::TreeItem, "Head");
     assert_eq!(row.accesskit_node().data().is_selected(), Some(true));
-    desk.window.get_by_label("20 objects (1 selected)");
+    desk.window.get_by_label("22 objects (1 selected)");
     desk.write(Role::TextInput, "Search the Outliner", "light cold");
     desk.find(Role::TreeItem, "Cold light");
     assert!(desk.window.query_by_label("Head").is_none());
-    desk.window.get_by_label("1 of 20 objects (1 selected)");
+    desk.window.get_by_label("1 of 22 objects (1 selected)");
 }
 
 #[test]
