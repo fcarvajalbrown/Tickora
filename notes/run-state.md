@@ -50,3 +50,9 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 - Goldens on Windows are recorded on the graphics card.
 - Tests that press Ctrl+C run through `tools/build/with_ctrl_c.py`.
 - Format with `cargo fmt --check`, as GitHub does, not `--all`: that one also takes the terminal library in `third_party` and stops.
+
+## No builds while Hitman runs
+
+Felipe said Hitman is too slow, and to work on something else. Until `HITMAN3.exe` is gone: no cargo, tests or renders, only reading and writing. The agent on `overnight/objects` was told the same, so its newest code is not compiled.
+
+Measured, cause not proven: one reading just after his message had the disk swamped (831% busy, 9 waiting) with no build in the list, Windows Defender at 7% of the processor and the graphics card at 93%. A 16-second reading soon after had the disk 88 to 99% idle and 11.5 GB of memory free. The Linux machine (`vmmem`) holds 5 GB; the `hunt_loop.sh` in it is not ours, so it was left alone.
