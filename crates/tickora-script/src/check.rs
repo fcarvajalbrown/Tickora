@@ -516,7 +516,7 @@ impl<'a> Check<'a> {
             }
             let wanted =
                 |(known, count): &(&str, usize)| (*known, *count) == (word, given.len() + 1);
-            if WORDS.iter().any(|known| wanted(known)) {
+            if WORDS.iter().any(wanted) {
                 return;
             }
             if !given.is_empty() {
