@@ -94,3 +94,7 @@ The old rate moved a lot between batches, from 0 of 24 to 1 of 2, so a few clean
 - **Crashes inside `d3d10warp.dll`**, also in Windows' older reports of `many_renderers`, look like [wgpu issue 11159](https://github.com/gfx-rs/wgpu/issues/11159), which is open.
 - Whether a newer Windows repairs `SetName`. I found no report of it. wgpu 31.0.1 still names layouts the same way. Nothing was sent to anybody.
 - Whether the second fault ever crashed Tickora. Page heap would show it, but it needs administrator rights and was not used. In an administrator PowerShell, with `gflags` from the Windows debugging tools (not found on this PC): `gflags /p /enable shared_device-<hash>.exe /full`, and `/disable` to undo it.
+
+## Next step
+
+Merge `overnight/render-crash`. Then find why making a command allocator fails on software drawing: run `many_renderers` in debug with `TICKORA_ADAPTER=software` and read the dump with `tools/crash_stack`.
