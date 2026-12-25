@@ -619,6 +619,16 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
     let ids = desk.add_crates(2000, 60.0);
     desk.editor.app_mut().select_all(&ids);
     desk.idle(1);
+    let slow_build = cfg!(debug_assertions);
+    let start = Instant::now();
+    let dropped = desk.project().source().unwrap().dropped(&ids).len();
+    let alone = start.elapsed();
+    println!("{dropped} crates were dropped in {alone:?}");
+    let limit = if slow_build { 20 } else { 2 };
+    assert!(
+        alone < Duration::from_secs(limit),
+        "the drop took {alone:?}"
+    );
     let start = Instant::now();
     desk.press(Modifiers::NONE, Key::End);
     let took = start.elapsed();
@@ -627,7 +637,12 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
         desk.steps().last().unwrap(),
         "Drop 2000 objects to the floor"
     );
-    let limit = if cfg!(debug_assertions) { 60 } else { 6 };
+    let drawn_by_the_processor = matches!(AdapterChoice::from_env(), Ok(AdapterChoice::Software));
+    let limit = if slow_build || drawn_by_the_processor {
+        60
+    } else {
+        6
+    };
     assert!(took < Duration::from_secs(limit), "it took {took:?}");
 }
 
