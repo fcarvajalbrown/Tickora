@@ -1,6 +1,6 @@
 # tickora-script
 
-The script language of objects: Rhai, cut down until the same script gives the same result on every machine. ADR 0015 is the decision, `docs/design/objects.md` the plan, and `docs/research/rhai-proof.md` what was measured. So far it holds the language, its numbers and its limits. It knows no kinds, events or levels yet.
+The script language of objects: Rhai, cut down until the same script gives the same result on every machine. ADR 0015 is the decision, `docs/design/objects.md` the plan, and `docs/research/rhai-proof.md` what was measured. It holds the language, its numbers and its limits, and `check`, which reads the scripts of a level before play and tells every mistake with file, line and object.
 
 ```rust
 use tickora_script::{Language, rhai::Dynamic};

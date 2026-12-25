@@ -13,7 +13,7 @@ struct Told<'a> {
     warnings: Vec<Warning>,
 }
 
-pub(crate) fn a(noun: &str) -> String {
+pub fn a(noun: &str) -> String {
     let article = if noun.starts_with(['a', 'e', 'i', 'o', 'u']) {
         "an"
     } else {
@@ -22,7 +22,7 @@ pub(crate) fn a(noun: &str) -> String {
     format!("{article} {noun}")
 }
 
-pub(crate) fn listed(names: &[&str], last: &str) -> String {
+pub fn listed(names: &[&str], last: &str) -> String {
     match names {
         [] => "nothing".to_string(),
         [one] => one.to_string(),
@@ -53,7 +53,13 @@ impl Told<'_> {
         let there = ObjectId::new(id).ok().and_then(|id| self.level.object(&id));
         let is = match there {
             None => "which is not in this level".to_string(),
-            Some(there) if wanted.iter().any(|kind| kind == there.kind()) => return,
+            Some(there)
+                if wanted
+                    .iter()
+                    .any(|kind| kind == there.base_kind(self.kinds)) =>
+            {
+                return;
+            }
             Some(there) => {
                 let wanted: Vec<&str> = wanted.iter().map(String::as_str).collect();
                 format!(
@@ -101,15 +107,16 @@ impl Told<'_> {
 
     fn check_what_it_runs(&mut self, object: &Object) {
         let id = Some(object.id());
-        if object.kind() == "trigger"
-            && object.on().is_empty()
+        let kinds = self.kinds;
+        if object.base_kind(self.kinds) == "trigger"
+            && object.lines(self.kinds).next().is_none()
             && self.text(object, "message").is_empty()
         {
             let reason = "runs no function and has no message, so it does nothing";
             self.warn(id, reason.to_string());
         }
-        if object.kind() == "sound" && self.flag(object, "loop") {
-            for line in object.on().iter().filter(|line| line.when() == "finished") {
+        if object.base_kind(self.kinds) == "sound" && self.flag(object, "loop") {
+            for line in object.lines(kinds).filter(|line| line.when() == "finished") {
                 self.warn(
                     id,
                     format!(
@@ -124,20 +131,21 @@ impl Told<'_> {
     fn check_sense(&mut self, object: &Object) {
         let level = self.level;
         let mut others = level.objects();
-        let reason = match object.kind() {
+        let reason = match object.base_kind(self.kinds) {
             "door" if !self.text(object, "key").is_empty() && !self.flag(object, "locked") => {
                 "has a key but is not locked"
             }
             "key"
                 if !others.any(|door| {
-                    door.kind() == "door" && self.text(door, "key") == object.id().as_str()
+                    door.base_kind(self.kinds) == "door"
+                        && self.text(door, "key") == object.id().as_str()
                 }) =>
             {
                 "no door uses this key"
             }
             "trigger"
                 if self.text(object, "who") == "creature"
-                    && !others.any(|other| other.kind() == "creature") =>
+                    && !others.any(|other| other.base_kind(self.kinds) == "creature") =>
             {
                 "waits for a creature, but this level has none"
             }

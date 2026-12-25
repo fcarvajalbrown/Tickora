@@ -54,6 +54,16 @@ impl Object {
         &self.on
     }
 
+    pub fn base_kind<'a>(&'a self, kinds: &'a Kinds) -> &'a str {
+        kinds.base_of(&self.kind)
+    }
+
+    pub fn lines<'a>(&'a self, kinds: &'a Kinds) -> impl Iterator<Item = &'a Line> {
+        let of_the_kind = kinds.get(&self.kind).map_or(&[][..], |kind| kind.on());
+        let is_new = |line: &&Line| !of_the_kind.iter().any(|it| it.is_same(line));
+        of_the_kind.iter().chain(self.on.iter().filter(is_new))
+    }
+
     pub fn set_on(&mut self, lines: Vec<Line>) -> Result<(), LevelError> {
         line::check(&lines).map_err(|reason| LevelError::about(&self.id, reason))?;
         self.on = lines;
@@ -182,7 +192,8 @@ impl Level {
         let Some(kind) = kinds.get(&object.kind) else {
             return Ok(());
         };
-        let there = || self.objects().filter(|it| it.kind == object.kind).count();
+        let is_one = |it: &&Object| it.base_kind(kinds) == kind.base();
+        let there = || self.objects().filter(is_one).count();
         kind.check_room(there)
             .map_err(|reason| LevelError::about(&object.id, reason))
     }

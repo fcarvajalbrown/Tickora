@@ -30,7 +30,7 @@ pub fn icons(level: &LevelView) -> Vec<Icon> {
         .rev()
         .map(|mark| Icon {
             id: mark.id.clone(),
-            kind: mark.kind.clone(),
+            kind: mark.base.clone(),
             centre: mark.centre,
             side: mark.side,
         })

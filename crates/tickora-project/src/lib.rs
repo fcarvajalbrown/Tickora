@@ -7,6 +7,7 @@ pub mod folder;
 pub mod id;
 pub mod json;
 pub mod kind;
+pub mod kind_file;
 pub mod level;
 pub mod line;
 pub mod number;
@@ -22,6 +23,7 @@ pub use engine_kinds::{LONGEST_NOTE, MODELS, MOST_CREATURES, SOUNDS};
 pub use error::{LevelError, Warning};
 pub use folder::{
     ProjectFile, ProjectFolder, Saving, WhileReading, level_file, level_name, level_names,
+    project_kinds,
 };
 pub use id::ObjectId;
 pub use json::Json;
@@ -29,9 +31,11 @@ pub use kind::{
     Answers, COLLISION_PROFILES, COLLISIONS, Kind, Kinds, PHYSICAL_MATERIALS, RESERVED_WORDS,
     Reading, Setting, Type, Unit, Value, Word,
 };
+pub use kind_file::{KIND_ENDING, KIND_FOLDER, kind_file};
 pub use level::{Level, Object};
 pub use line::{Line, MOST_LINES, MOST_LINES_IN_LEVEL};
 pub use number::Hundredths;
 pub use project::{Author, Change, Project, Step};
 pub use script::{SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
 pub use settings::Settings;
+pub use warnings::{a, listed};

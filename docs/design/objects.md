@@ -467,7 +467,7 @@ A new member of an object, beside `set`, and of the level itself, beside `object
 
 - Several lines may wait for the same event. They run from top to bottom.
 - The same `when` and `run` twice on one object is a mistake, because `once` is remembered by those two names.
-- A kind file may have `on` too. It then holds for every placed object of that kind and runs before the object's own lines.
+- A kind file may have `on` too. It then holds for every placed object of that kind and runs before the object's own lines. A line of the object with the same `when` and `run` adds nothing: the one of the kind counts, with its `once`.
 - The id `level` is reserved, and an object may not have it.
 - A line for an event that the kind does not have is a warning on reading, and an edit that adds one is refused, as with an unknown setting. A line that was there already stays.
 - A member of a line that this version does not know is kept and named in the warnings.
@@ -592,7 +592,7 @@ These names are a promise. Once a release has them they are not renamed, because
 4. A function keeps nothing between two runs. What must last goes in the table with `set`.
 5. No function stops in the middle. Waiting is a new call through `after`. A save at any tick therefore holds everything.
 6. `once` is used up when the function begins. That is saved, so loading a save never runs it again. It is also used up when the function then fails.
-7. An object that is off raises no events and does nothing, except `switch_on`. A call that already waits still runs.
+7. An object that is off raises no events and does nothing, except `switch_on`. A call that already waits still runs. It keeps what it knew, as in HPL2: a trigger that is switched off and on again with the player inside does not raise `entered` again, and one he left meanwhile raises `left` when it is switched on.
 8. A mistake while running ends that function. What it did stays done. The other lines go on.
 
 ## A project's own kinds
@@ -624,6 +624,8 @@ One file for each kind, in the project folder: `kinds/<name>.kind.json`. One fil
 - `"settings"` adds settings of its own, for a script to read with `me.setting(...)` or for a game's Rust code: name, `takes`, `unit`, `default`, `help`, in the words `tickora_describe_kind` already uses.
 - `"from": "nothing"` makes a kind that only has its own settings. The engine keeps and shows it, and the game's code gives it meaning.
 - A kind cannot build on another project kind in the first version.
+- As built: the file is named after its kind, or it is told and not read. Wherever the engine asks what an object is, such as a door that takes a key or the limit of 8 creatures, it asks what the kind is built on. `ProjectFolder::open` reads the files, so the editor and the agent have them without a change; a game calls `project_kinds`. Copies of a project for playing and the package of a game take `kinds/` along, and the print of a level in a recording holds the files of the kinds it uses.
+- `takes` in `"settings"` is one of the phrases of `tickora_describe_kind`, with `min`, `max`, `choices`, `endings` or `kinds` beside it. A file or an object may be left empty when its default is `""`.
 
 | Mistake | What happens |
 | --- | --- |
@@ -650,6 +652,7 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 
 - Events go into one list in the order they happened. Those raised in stages 3 to 8 come by id, because the stages go by id. The next tick's stage 2 reads that list. The list is state.
 - A call made with `after` inside stage 2 waits for the next tick at least, even with 0. HPL2 does the same.
+- `cancel` drops calls that `after` made, those put off to the next tick included, and never the lines of an event.
 - The first ending stands. A player who uses the exit in the tick in which the creature would catch him has won.
 - While a note is open and `reading` is `stops`, only stages 1 and 9 run. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
 - Nothing depends on the order of the file, the time of day, the number of threads or on how a hash table is laid out.
@@ -658,11 +661,13 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 
 | Part | Where | Holds |
 | --- | --- | --- |
-| Objects | Components of `World` | The state row of each kind, and `placed` with the id |
+| Objects | Components of `World` | The state row of each kind, `switched`, which says whether the object is on, and `placed` with the id and what its kind is built on |
 | Events | The part `events` | Object, event, who, in order |
 | Waiting calls | The part `waiting` | Ticks left, function, `me`, `who`, in order |
 | The table | The part `table` | Name and value, sorted by name. A value is a whole number, a `Hundredths`, yes or no, a text or an object id |
 | Used-up lines | The part `used_once` | Object id, event, function, sorted |
+| Late calls | The part `late` | What the limit of a tick put off, in order. The next tick begins with it, before the calls that are due |
+| The ending | The part `ending` | Won or lost, with its text. The first stands |
 | Note and keys | Components of the player | Which note is open. What is carried is state of the key |
 
 - Hashed in this order each tick. All of it but the list of the last 256 traces for the agent, which is not state.
@@ -736,6 +741,13 @@ On loading, the level opens, the line or call does nothing, and the message name
 | No such reading | the same, with the readings |
 | Action on `me` that not every caller has | levels/cellar.rhai line 9: "lights_out" is also run by "Half way", a trigger, which cannot "open" |
 | `on` that is not written as one | Refused like any wrong value today |
+
+As built, `tickora_script::check(project, level)` gives all of this together with the warnings of the level, and for each function who runs it.
+
+- Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
+- `me` is followed through `after`, `run` and a direct call. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
+- It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
+- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
 
 While running:
 
@@ -871,7 +883,7 @@ A graph is a file that is the graph itself (ADR 0009). Boxes first, wires in the
 Each fits one agent sitting. "After" is what must be finished and merged. Two new crates:
 
 - `crates/tickora-script`: Rhai, numbers, the words of the language, the checks. It knows kinds and levels but no game.
-- `crates/tickora-objects`: state, order, what each kind does. On top of `tickora-core`, `tickora-audio`, `tickora-physics`, `tickora-play`, `tickora-project` and `tickora-script`. Why a crate: `tickora-play` must not read levels, `tickora-level` needs the renderer, and leaving it in the starter would copy it into every new project.
+- `crates/tickora-objects`: state, order, what each kind does. On top of `tickora-core`, `tickora-physics`, `tickora-project` and `tickora-script`; `tickora-audio` and `tickora-play` join with the steps that need them. Why a crate: `tickora-play` must not read levels, `tickora-level` needs the renderer, and leaving it in the starter would copy it into every new project.
 
 ### 0.18.0: objects and scripts
 
@@ -882,10 +894,10 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 3 | 2 | **The kinds of this design.** `crates/tickora-project/src/engine_kinds.rs` (new, taken out of `kind.rs`), `folder.rs` for `reading` | Every default is an allowed value. The table of events, actions and readings here is compared with the code word for word. A door whose key is a note gives the message above. The starter's `save_place` and `checkpoint` open unchanged |
 | 4 | 3 | **`on` in the file.** `crates/tickora-project/src/line.rs` (new), `level.rs`, `read.rs`, `write.rs`, `command.rs` | Write and read back 1,000 random levels with lines. Undo restores them exactly. An older reader's rule holds: unknown members are kept |
 | 5 | 4 | **Script files in a project.** `crates/tickora-project/src/script.rs` (new), `project.rs`, `folder.rs`, `command.rs`: found, read, written, changed by commands | A new line and its new function are one step; undo takes back both, and the files on disk are byte for byte as before. A script changed by another program is not overwritten |
-| 6 | 1, 5 | **Checks before play.** `crates/tickora-script/src/check.rs` (new), over the parsed script | Each mistake of the first table gives its message with the right line, and the level opens. The two examples here give none |
-| 7 | 4 | **A project's own kinds.** `crates/tickora-project/src/kind_file.rs` (new), `folder.rs`; the callers of `Kinds::engine()`: `crates/tickora-editor/src/open.rs`, `crates/tickora-mcp/src/desk.rs`, the starter's `level.rs` | `iron_door` is found by editor, agent and game. With its file deleted, open and save leave the level byte for byte the same |
-| 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
-| 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs` | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
+| 6 | 1, 5 | **Checks before play.** `crates/tickora-script/src/check.rs` (new), over what `uses.rs` (new) finds in the parsed script | Each mistake of the first table gives its message with the right line, and the level opens. The two examples here give none |
+| 7 | 4 | **A project's own kinds.** `crates/tickora-project/src/kind_file.rs` (new), `folder.rs`; those who ask for the kind of an object in the editor, `tickora-level`, `tickora-collision` and `tickora-mcp`; the starter's `level.rs` | `iron_door` is found by editor, agent and game. With its file deleted, open and save leave the level byte for byte the same |
+| 8 | 4 | **Order and state, without scripts.** `crates/tickora-objects`: `lib.rs`, `stages.rs`, `events.rs`, `waiting.rs`, `table.rs`, `trace.rs`, `trigger.rs`, `exit.rs`, `plan.rs`, `volume.rs`. Functions are Rust closures in the tests | Two triggers that switch each other run 10,000 ticks with a fixed list. Debug and release give the same hash. Shuffling the objects in the file changes nothing. Save and load on every tick gives the same hash |
+| 9 | 6, 8 | **Scripts run.** `crates/tickora-script/src/words.rs`, `crates/tickora-objects/src/functions.rs`, and in `lamp.rs` a lamp that is lit or out, which its example needs; step 12 gives it a reach and a picture | The lamp example: lamp out 1 tick after entering, `door_slams` 90 ticks later. The limits for a function and for a tick each stop what they should. `once` is not run again after a load. Save and load on every tick |
 | 10 | 8 | **Use and prompts.** `crates/tickora-play/src/interact.rs` (text no longer fixed, choice by the middle of the view), `crates/tickora-objects/src/hand.rs`, and the caller in `crates/tickora-mine/src/power.rs` | Of two things in reach the one looked at wins; none through a wall. The replay fingerprint of the mine is unchanged |
 | 11 | 10 | **Door and key.** `crates/tickora-objects/src/door.rs`, `key.rs` | Locked, tried, key taken, unlocked, opened: the events in that order. A door with `events` ignores Use. A door never overlaps the player in 100,000 random ticks |
 | 12 | 8 | **Lights and sounds.** `lamp.rs`, `sound.rs` in the same crate | A lamp put out by a function no longer lights the player for the creature. A missing sound still finishes |
@@ -935,8 +947,8 @@ The shortest way to a level that can be won and lost is 1 to 6, 8 to 17.
 | --- | --- |
 | Rhai does not give the same result on both systems | Step 1 finds out before anything rests on it. Its book promises nothing |
 | A new version of Rhai counts operations differently | The exact version is pinned. Changing it runs step 1 again and marks old recordings |
-| `internals` of Rhai, used for the checks, may change in any version | The same pin. Only `check.rs` and `rows.rs` touch it |
-| Physics, saving and this work change the same starter files | Steps 1 to 13 stay out of the starter, but for one line in step 7 |
+| `internals` of Rhai, used for the checks, may change in any version | The same pin. Only `language.rs`, `uses.rs` and `rows.rs` touch it |
+| Physics, saving and this work change the same starter files | Steps 1 to 13 stay out of the starter, but for its `level.rs` in step 7 |
 | The names of events, actions and readings cannot change later | They are few, and Felipe can read them all in one table above before step 3 |
 | The rows of the editor grow into a language of their own | They show only what the list above says. Anything more is text or a graph |
 | The cellar from meshes is slower than from boxes | Step 26 measures it. If it costs too much, the pieces get simple shapes named `UBX_` in the model, which `tickora-collision` reads already |

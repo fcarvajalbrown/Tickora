@@ -1065,3 +1065,21 @@ Plan in `docs/design/objects.md`. The first two are questions 1 and 5 of its las
 | Whether Save As in the editor copies the script of a level | with it, in the same step; the level alone, whose lines then name functions it does not have | maps and scripts are copied by hand | with it | `name_level` in `crates/tickora-editor/src/orders.rs` |
 | Which objects have a `prompt` setting | exit and trigger only, as in the tables of the design; all that can be used, as one sentence of it said | fixed words from its language files | exit and trigger; the sentence was mended. A setting can be added later | `engine_kinds.rs` |
 | Whether the Add menu of the editor offers the new kinds before they work in a game | not until they play; at once, though they do nothing | does not apply | not until they play. The same for the new settings of lights, save places and checkpoints, unless a level already sets one. An agent can place and set all of them, and a level that has them opens | `NOT_PLAYED_YET` and `SETTINGS_NOT_PLAYED_YET` in `crates/tickora-editor/src/fields.rs` |
+
+## Objects that do something, steps 6 to 9 (open, for Felipe)
+
+Plan in `docs/design/objects.md`. None of these is decided.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| What a trigger does when it is switched off and on with the player inside | keeps what it knew, so he does not enter again; forgets, so he enters again | keeps it: `CheckCollisionCallback` in `LuxTypes.cpp` passes over an entity that is not active | keeps it | `Objects::act` in `crates/tickora-objects/src/stages.rs` |
+| Two functions with the same name in two script files of a level | a mistake, and neither runs; the level's own wins | one script file for each map, so it cannot happen | neither runs | `Scripts::read` in `crates/tickora-objects/src/functions.rs`, `check.rs` in `tickora-script` |
+| Where the functions of a project's own kind may be | in `scripts/` only; in a level's script too | code of a kind of object is C++, not script | `scripts/` only, so the kind works in every level | `knows` in the same file |
+| A kind file with a mistake | the kind is not known, its objects stay in the level untouched and do nothing; the project does not open | not looked up | the first, with a warning | `kinds_in` in `crates/tickora-project/src/folder.rs` |
+| An object repeats a line of its kind | it runs once, as the kind says; twice | does not apply | once | `Object::lines` in `crates/tickora-project/src/level.rs` |
+| What happens to functions a full tick has no room for | they run first in the next tick, saved with the game; they are dropped | not looked up | next tick | `Room::run_functions` in `stages.rs` |
+| A level with more than 1,000 working objects | does not play and says the count; plays with the first 1,000 | not looked up | does not play | `MOST_WORKING_OBJECTS` in `crates/tickora-objects/src/plan.rs` |
+| When the `message` of a trigger shows | when the player enters or uses it, not for a creature; on every entry | a script function shows a message when the maker calls it | the player only | `crates/tickora-objects/src/trigger.rs` |
+| An action on a kind that is not built yet, such as a door before step 11 | nothing happens and the trace says so; a mistake | does not apply | the trace says so | `Objects::act` in `stages.rs` |
+| A lamp that is lit or out came in step 9, not 12 | now, because the example of step 9 needs one; wait | does not apply | now, without reach or picture | `crates/tickora-objects/src/lamp.rs` |
+| Two faults of Rhai 1.27.0 | offer mends to its GitHub, after reading its rules on contributions; keep only our way around | does not apply | nothing sent. One: a function that is stopped gives no line. Two: `AST::clone_functions_only_filtered` ignores its filter when the target is empty; `uses.rs` goes around it | nothing to undo |

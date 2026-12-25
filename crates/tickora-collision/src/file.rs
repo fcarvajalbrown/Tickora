@@ -86,7 +86,8 @@ impl SolidFile {
 }
 
 pub fn is_solid(object: &Object, kinds: &Kinds) -> bool {
-    object.kind() == "mesh" && text(object, kinds, "collision").is_ok_and(|way| way != "none")
+    object.base_kind(kinds) == "mesh"
+        && text(object, kinds, "collision").is_ok_and(|way| way != "none")
 }
 
 pub fn has_solids(level: &Level, kinds: &Kinds) -> bool {

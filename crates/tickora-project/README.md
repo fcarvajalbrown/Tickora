@@ -58,6 +58,10 @@ Each `Step` has its name, who made it, and for every change the command and the 
 - It never deletes a file that was there when the project was opened: a level or script that was deleted or moved makes it refuse. A script that this project saved first, and that was undone since, is taken away again.
 - Links that leave the folder are not followed. `warnings` lists the ones it skipped.
 
+## Kinds of a project
+
+`kinds/<name>.kind.json` makes a new kind out of one of the engine: its own defaults, lines and settings. `ProjectFolder::open` reads them and a file with a mistake is a warning; a game that reads levels without a project calls `project_kinds`. `Kind::base` says what a kind is built on.
+
 ## Kinds
 
 `Kinds::engine()` holds the kinds of `docs/design/objects.md`, such as `mesh`, `door`, `trigger` and `point_light`, and the settings of the world. A kind that does something also lists its events, actions and readings; those of the level itself are on `Kinds::world`. A game adds its own:

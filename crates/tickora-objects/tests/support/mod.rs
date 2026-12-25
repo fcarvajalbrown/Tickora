@@ -1,0 +1,165 @@
+#![allow(dead_code)]
+
+use std::collections::BTreeMap;
+
+use tickora_core::ecs::World;
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
+use tickora_core::rng::Rng;
+use tickora_core::save::{Parts, SaveError};
+use tickora_objects::{Functions, Objects, Room, Seen, Thing};
+use tickora_project::{Kinds, Level};
+
+pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
+
+#[derive(Default)]
+pub struct Closures(pub BTreeMap<String, Function>);
+
+impl Closures {
+    pub fn with(
+        mut self,
+        name: &str,
+        function: impl FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String> + 'static,
+    ) -> Closures {
+        self.0.insert(name.to_string(), Box::new(function));
+        self
+    }
+}
+
+impl Functions for Closures {
+    fn knows(&self, name: &str, _: bool) -> bool {
+        self.0.contains_key(name)
+    }
+
+    fn run(
+        &mut self,
+        name: &str,
+        room: &mut Room,
+        me: &Thing,
+        who: Option<&Thing>,
+    ) -> Result<(), String> {
+        self.0.get_mut(name).unwrap()(room, me, who)
+    }
+}
+
+pub struct Game<F> {
+    level: Level,
+    kinds: Kinds,
+    pub world: World,
+    pub objects: Objects,
+    pub rng: Rng,
+    pub functions: F,
+    pub tick: u64,
+    pub creatures: Vec<(String, Location)>,
+    pub gaze: Location,
+    pub is_dark: bool,
+}
+
+pub fn at(x: i32, y: i32, z: i32) -> Location {
+    Location::new(Fx::from_int(x), Fx::from_int(y), Fx::from_int(z))
+}
+
+pub fn read(objects: &[&str]) -> Level {
+    level_with("", objects)
+}
+
+pub fn level_with(more: &str, objects: &[&str]) -> Level {
+    let objects = objects.join(",");
+    let text = format!(r#"{{"format": "tickora-level 0"{more}, "objects": [{objects}]}}"#);
+    Level::read(&Kinds::engine(), text.as_bytes()).unwrap()
+}
+
+impl<F: Functions> Game<F> {
+    pub fn new(level: Level, functions: F) -> Game<F> {
+        Game::with_kinds(level, Kinds::engine(), functions)
+    }
+
+    pub fn with_kinds(level: Level, kinds: Kinds, functions: F) -> Game<F> {
+        let mut world = World::new();
+        let objects = Objects::open(&level, &kinds, &mut world).unwrap();
+        Game {
+            level,
+            kinds,
+            world,
+            objects,
+            rng: Rng::from_seed(7),
+            functions,
+            tick: 0,
+            creatures: Vec::new(),
+            gaze: at(1, 0, 0),
+            is_dark: false,
+        }
+    }
+
+    pub fn step(&mut self, feet: Location, used: Option<&str>) {
+        self.objects.begin_tick(self.tick);
+        if let Some(id) = used {
+            self.objects.use_object(&mut self.world, id);
+        }
+        self.objects
+            .run_functions(&mut self.world, &mut self.rng, &mut self.functions);
+        let is_dark = self.is_dark;
+        let eye = Location::new(feet.x, feet.y, feet.z + Fx::from_int(170));
+        let seen = Seen {
+            feet,
+            eye,
+            gaze: self.gaze,
+            creatures: &self.creatures,
+            is_clear: &|_, _| !is_dark,
+        };
+        self.objects.look_around(&mut self.world, &seen);
+        self.tick += 1;
+    }
+
+    pub fn stay(&mut self, feet: Location, ticks: u32) {
+        for _ in 0..ticks {
+            self.step(feet, None);
+        }
+    }
+
+    pub fn hash(&self) -> u64 {
+        let mut hasher = StateHasher::new();
+        self.world.hash_into(&mut hasher);
+        self.objects.hash_into(&mut hasher);
+        let (state, stream) = self.rng.raw_parts();
+        hasher.write_u64(state);
+        hasher.write_u64(stream);
+        hasher.finish()
+    }
+
+    pub fn save(&self) -> Parts {
+        let mut parts = Parts::default();
+        self.world.save(&mut parts).unwrap();
+        self.objects.save(&mut parts).unwrap();
+        parts
+    }
+
+    pub fn load(&mut self, mut parts: Parts) -> Result<(), SaveError> {
+        self.world = World::new();
+        self.objects = Objects::open(&self.level, &self.kinds, &mut self.world).unwrap();
+        self.world.load(&mut parts)?;
+        self.objects.load(&mut parts, &self.world)?;
+        parts.finish()
+    }
+
+    pub fn mistakes(&self) -> Vec<String> {
+        let entries = self.objects.trace().filter(|entry| entry.is_mistake);
+        entries.map(|entry| entry.what.clone()).collect()
+    }
+
+    pub fn happened(&self) -> Vec<(u64, String, String)> {
+        let entries = self.objects.trace().filter(|it| it.what == "happened");
+        let shown = entries.map(|it| {
+            let event = it.event.clone().unwrap_or_default();
+            (it.tick, it.object.clone(), event)
+        });
+        shown.collect()
+    }
+
+    pub fn ran(&self) -> Vec<(u64, String)> {
+        let entries = self.objects.trace().filter(|it| it.what == "runs");
+        let shown = entries.map(|it| (it.tick, it.function.clone().unwrap()));
+        shown.collect()
+    }
+}

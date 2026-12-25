@@ -529,7 +529,11 @@ fn every_level_keeps_its_own_camera() {
     };
     let first = camera(&desk);
     show(&mut desk, &files[1]);
-    let start = tickora_level::start_camera(desk.project().level().unwrap()).unwrap();
+    let start = tickora_level::start_camera(
+        desk.project().level().unwrap(),
+        desk.project().project().kinds(),
+    )
+    .unwrap();
     assert_eq!(camera(&desk), start);
     assert_ne!(first, start);
     let turn = Rotator::new(-30.0, 12.0, 0.0);
@@ -580,7 +584,10 @@ fn both_levels_of_the_starter_game_open_from_the_browser() {
     let (warnings, room) = opened(&mut desk, "empty_room");
     assert_eq!(warnings, 0);
     let level = desk.project().level().unwrap();
-    assert_eq!(room, tickora_level::start_camera(level).unwrap());
+    assert_eq!(
+        room,
+        tickora_level::start_camera(level, desk.project().project().kinds()).unwrap()
+    );
     let shown = desk.editor.picture().unwrap();
     let (warnings, cellar) = opened(&mut desk, "cellar");
     assert_eq!(warnings, 1);

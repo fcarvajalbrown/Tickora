@@ -64,7 +64,7 @@ fn the_empty_room_opens_without_warnings_and_draws_twice_the_same() {
         };
         LevelView::new(
             source,
-            Lens::new(start_camera(room).unwrap(), WIDTH, HEIGHT),
+            Lens::new(start_camera(room, project.kinds()).unwrap(), WIDTH, HEIGHT),
         )
     };
     assert_eq!(view().warnings(), []);

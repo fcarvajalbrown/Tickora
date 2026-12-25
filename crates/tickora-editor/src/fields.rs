@@ -189,7 +189,8 @@ fn transform(object: &Object) -> Section {
 fn settings(kind: Option<&Kind>, kind_name: &str, held: &Settings) -> Section {
     let known = kind.iter().flat_map(|kind| kind.settings());
     let is_written = |name: &str| held.written().any(|(written, _)| written == name);
-    let shown = known.filter(|it| plays(kind_name, &it.name) || is_written(&it.name));
+    let base = kind.map_or(kind_name, Kind::base);
+    let shown = known.filter(|it| plays(base, &it.name) || is_written(&it.name));
     let entries = shown.filter_map(|setting| {
         Some(Entry {
             slot: Slot::Setting(setting.name.clone()),

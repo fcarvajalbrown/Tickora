@@ -4140,6 +4140,17 @@ name = "tickora-new"
 version = "0.7.0"
 
 [[package]]
+name = "tickora-objects"
+version = "0.7.0"
+dependencies = [
+ "serde",
+ "tickora-core",
+ "tickora-physics",
+ "tickora-project",
+ "tickora-script",
+]
+
+[[package]]
 name = "tickora-physics"
 version = "0.7.0"
 dependencies = [
@@ -4196,6 +4207,7 @@ version = "0.7.0"
 dependencies = [
  "rhai",
  "rust_decimal",
+ "serde",
  "tickora-core",
  "tickora-project",
 ]

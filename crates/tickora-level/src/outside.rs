@@ -1,4 +1,4 @@
-use tickora_project::Level;
+use tickora_project::{Kinds, Level};
 use tickora_render::camera::{DEFAULT_FOV, NEAR_PLANE};
 use tickora_render::math::Vec3;
 use tickora_render::{PerspectiveCamera, Rotator};
@@ -23,8 +23,10 @@ fn filled(source: Source) -> Vec<Vec3> {
     .collect()
 }
 
-pub fn start_camera(level: &Level) -> Option<PerspectiveCamera> {
-    let start = level.objects().find(|object| object.kind() == "start")?;
+pub fn start_camera(level: &Level, kinds: &Kinds) -> Option<PerspectiveCamera> {
+    let start = level
+        .objects()
+        .find(|object| object.base_kind(kinds) == "start")?;
     let [x, y, z] = objects::place(start);
     Some(PerspectiveCamera {
         location: [x, y, z + EYE_HEIGHT_CM],

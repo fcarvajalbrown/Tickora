@@ -477,3 +477,30 @@ fn an_agent_gives_an_object_and_the_level_lines_and_takes_them_back() {
     assert_eq!(world["kinds"][0]["events"][0]["name"], "started");
     assert!(editor.0.finish().success());
 }
+
+#[test]
+fn an_agent_finds_and_places_a_kind_of_the_project() {
+    let folder = Folder::new("own-kinds");
+    fs::create_dir_all(folder.path().join("kinds")).unwrap();
+    fs::write(
+        folder.path().join("kinds/iron_door.kind.json"),
+        r#"{"format": "tickora-kind 0", "name": "iron_door", "from": "door", "help": "Heavy",
+            "set": {"model": "meshes/iron_door.glb"},
+            "on": [{"when": "tried_locked", "run": "rattle"}]}"#,
+    )
+    .unwrap();
+    let mut editor = Editor::start(&folder.path());
+    editor.refused("tickora_describe_kind", json!({ "kind": "iron_door" }));
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    let told = editor.done("tickora_describe_kind", json!({ "kind": "iron_door" }));
+    let kind = &told["kinds"][0];
+    assert_eq!(
+        (&kind["from"], &kind["help"]),
+        (&json!("door"), &json!("Heavy"))
+    );
+    assert_eq!(kind["on"][0]["run"], "rattle");
+    let door = json!({ "kind": "iron_door", "at": [0, 0, 0] });
+    let id = editor.id_of("tickora_place_object", door);
+    assert!(id.starts_with("iron_door-"));
+    assert!(editor.0.finish().success());
+}

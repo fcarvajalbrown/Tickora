@@ -6,6 +6,7 @@ use tickora_core::path::AssetPath;
 use crate::engine_kinds;
 use crate::id::ObjectId;
 use crate::json::Json;
+use crate::line::Line;
 use crate::number::Hundredths;
 
 pub const RESERVED_WORDS: [&str; 59] = [
@@ -128,6 +129,27 @@ pub enum Unit {
     Percent,
 }
 
+impl Unit {
+    pub const ALL: [Unit; 5] = [
+        Unit::Centimetres,
+        Unit::CentimetresASecond,
+        Unit::Degrees,
+        Unit::Seconds,
+        Unit::Percent,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Unit::None => "",
+            Unit::Centimetres => "centimetres",
+            Unit::CentimetresASecond => "centimetres a second",
+            Unit::Degrees => "degrees",
+            Unit::Seconds => "seconds",
+            Unit::Percent => "percent",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Setting {
     pub name: String,
@@ -160,6 +182,8 @@ pub struct Reading {
 pub struct Kind {
     name: String,
     help: String,
+    base: Option<String>,
+    on: Vec<Line>,
     settings: BTreeMap<String, Setting>,
     events: Vec<Word>,
     actions: Vec<Word>,
@@ -257,6 +281,13 @@ impl Type {
         Type::Object {
             kinds: kinds.iter().map(|kind| kind.to_string()).collect(),
             optional: true,
+        }
+    }
+
+    pub(crate) fn anywhere() -> Type {
+        Type::Fixed {
+            min: Hundredths::MIN,
+            max: Hundredths::MAX,
         }
     }
 
@@ -416,6 +447,8 @@ impl Kind {
         Kind {
             name: name.to_string(),
             help: help.to_string(),
+            base: None,
+            on: Vec::new(),
             settings: BTreeMap::new(),
             events: Vec::new(),
             actions: Vec::new(),
@@ -423,6 +456,36 @@ impl Kind {
             at_most: None,
             stands_upright: false,
         }
+    }
+
+    pub fn built_on(&self, name: &str, help: &str) -> Kind {
+        let help = if help.is_empty() { &self.help } else { help };
+        Kind {
+            name: name.to_string(),
+            help: help.to_string(),
+            base: Some(self.base().to_string()),
+            ..self.clone()
+        }
+    }
+
+    pub fn base(&self) -> &str {
+        self.base.as_deref().unwrap_or(&self.name)
+    }
+
+    pub fn on(&self) -> &[Line] {
+        &self.on
+    }
+
+    pub(crate) fn runs(self, on: Vec<Line>) -> Kind {
+        Kind { on, ..self }
+    }
+
+    pub(crate) fn set_default(&mut self, name: &str, json: &Json) -> Result<(), String> {
+        let value = self.read(name, json)?;
+        if let Some(setting) = self.settings.get_mut(name) {
+            setting.default = Some(value);
+        }
+        Ok(())
     }
 
     pub fn needs(self, name: &str, takes: Type, unit: Unit, help: &str) -> Result<Kind, String> {
@@ -559,7 +622,7 @@ impl Kind {
         match self.at_most {
             Some(most) if there() >= most => Err(format!(
                 "is one too many: a level holds up to {most} of the kind {:?}",
-                self.name
+                self.base()
             )),
             _ => Ok(()),
         }
@@ -635,6 +698,10 @@ impl Kinds {
 
     pub fn get(&self, name: &str) -> Option<&Kind> {
         self.kinds.get(name)
+    }
+
+    pub fn base_of<'a>(&'a self, name: &'a str) -> &'a str {
+        self.get(name).map_or(name, Kind::base)
     }
 
     pub(crate) fn known(&self, name: &str) -> Result<&Kind, String> {

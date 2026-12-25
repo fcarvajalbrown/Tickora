@@ -1,0 +1,319 @@
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use serde::{Deserialize, Serialize};
+use tickora_core::ecs::{Component, EcsError, Entity, FieldValue, Fields, World};
+use tickora_core::hash::StateHasher;
+use tickora_core::save::SaveError;
+use tickora_project::{Hundredths, Kind, Kinds, Level, Line, Object, Type, Value};
+use tickora_script::{Kept, Thing};
+
+use crate::exit::{ExitPlan, ExitState};
+use crate::lamp::LampState;
+use crate::trigger::{TriggerPlan, TriggerState};
+
+pub const MOST_WORKING_OBJECTS: usize = 1_000;
+const PLACED: &str = "component placed";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Placed {
+    pub id: String,
+    pub kind: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Switched {
+    pub on: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Run {
+    pub when: String,
+    pub run: String,
+    pub once: bool,
+    pub is_of_the_kind: bool,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Body {
+    Trigger(TriggerPlan),
+    Exit(ExitPlan),
+    Lamp,
+    Other,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Row {
+    pub id: String,
+    pub name: String,
+    pub kind: Rc<Kind>,
+    pub entity: Option<Entity>,
+    pub body: Body,
+    lines: Vec<Run>,
+    settings: BTreeMap<String, Value>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Plan {
+    pub rows: Vec<Row>,
+    level: Option<(Rc<Kind>, BTreeMap<String, Value>)>,
+    level_lines: Vec<Run>,
+}
+
+impl Component for Placed {
+    const NAME: &'static str = "placed";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_len_prefixed(self.id.as_bytes());
+        hasher.write_len_prefixed(self.kind.as_bytes());
+    }
+
+    fn fields(&self) -> Fields {
+        vec![
+            ("id", FieldValue::Text(self.id.clone())),
+            ("kind", FieldValue::Text(self.kind.clone())),
+        ]
+    }
+}
+
+impl Component for Switched {
+    const NAME: &'static str = "switched";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_bool(self.on);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![("on", FieldValue::Bool(self.on))]
+    }
+}
+
+fn run(line: &Line, is_of_the_kind: bool) -> Run {
+    Run {
+        when: line.when().to_string(),
+        run: line.run().to_string(),
+        once: line.once(),
+        is_of_the_kind,
+    }
+}
+
+fn read(settings: &BTreeMap<String, Value>, kind: &Kind, name: &str) -> Result<Kept, String> {
+    let is_float = kind
+        .setting(name)
+        .is_some_and(|it| matches!(it.takes, Type::Real { .. } | Type::Color));
+    match settings.get(name) {
+        Some(Value::Flag(flag)) => Ok(Kept::Flag(*flag)),
+        Some(Value::Whole(whole)) => Ok(Kept::Whole(*whole)),
+        Some(Value::Fixed(number)) => Ok(Kept::Hundredths(number.count())),
+        Some(Value::Text(text)) => Ok(Kept::Text(text.clone())),
+        Some(_) if is_float => Err(format!(
+            "the setting {name:?} is an ordinary float, which a script cannot read"
+        )),
+        Some(_) => Err(format!("a script cannot read the setting {name:?}")),
+        None => Err(format!("a {} has no setting {name:?}", kind.name())),
+    }
+}
+
+impl Row {
+    fn new(object: &Object, kind: &Rc<Kind>, kinds: &Kinds) -> Row {
+        let settings: BTreeMap<String, Value> = kind
+            .settings()
+            .filter_map(|it| Some((it.name.clone(), object.get(kinds, &it.name)?.clone())))
+            .collect();
+        let mut row = Row {
+            id: object.id().to_string(),
+            name: object.name.clone(),
+            kind: Rc::clone(kind),
+            entity: None,
+            body: Body::Other,
+            lines: object
+                .lines(kinds)
+                .map(|line| run(line, kind.on().contains(line)))
+                .collect(),
+            settings,
+        };
+        row.body = match kind.base() {
+            "trigger" => Body::Trigger(TriggerPlan::new(object, &row)),
+            "exit" => Body::Exit(ExitPlan::new(object, &row)),
+            "point_light" | "spot_light" => Body::Lamp,
+            _ => Body::Other,
+        };
+        row
+    }
+
+    fn spawn(&mut self, world: &mut World) -> Result<(), EcsError> {
+        let entity = world.spawn();
+        let kind = self.kind.base().to_string();
+        let id = self.id.clone();
+        world.insert(entity, Placed { id, kind })?;
+        let on = self.flag("enabled");
+        world.insert(entity, Switched { on })?;
+        match &self.body {
+            Body::Trigger(_) => drop(world.insert(entity, TriggerState::default())?),
+            Body::Exit(_) => drop(world.insert(entity, ExitState::new(self.flag("locked")))?),
+            Body::Lamp => drop(world.insert(entity, LampState::new(self.flag("lit")))?),
+            Body::Other => {}
+        }
+        self.entity = Some(entity);
+        Ok(())
+    }
+
+    pub fn flag(&self, name: &str) -> bool {
+        self.settings.get(name) == Some(&Value::Flag(true))
+    }
+
+    pub fn text(&self, name: &str) -> String {
+        match self.settings.get(name) {
+            Some(Value::Text(text)) => text.clone(),
+            _ => String::new(),
+        }
+    }
+
+    pub fn number(&self, name: &str) -> Hundredths {
+        match self.settings.get(name) {
+            Some(Value::Fixed(number)) => *number,
+            _ => Hundredths::ZERO,
+        }
+    }
+
+    pub fn size(&self) -> [Hundredths; 3] {
+        match self.settings.get("size") {
+            Some(Value::Vector(size)) => *size,
+            _ => [Hundredths::ZERO; 3],
+        }
+    }
+
+    pub fn is_on(&self, world: &World) -> bool {
+        let switched = self.entity.and_then(|it| world.get::<Switched>(it));
+        switched.is_some_and(|it| it.on)
+    }
+
+    pub fn shown(&self) -> String {
+        let name = if self.name.is_empty() {
+            &self.id
+        } else {
+            &self.name
+        };
+        format!("the {} {name:?}", self.kind.name())
+    }
+}
+
+impl Plan {
+    pub fn open(level: &Level, kinds: &Kinds, world: &mut World) -> Result<Plan, String> {
+        world.register::<Placed>();
+        world.register::<Switched>();
+        world.register::<TriggerState>();
+        world.register::<ExitState>();
+        world.register::<LampState>();
+        let mut known: BTreeMap<&str, Rc<Kind>> = BTreeMap::new();
+        let mut rows = Vec::with_capacity(level.objects().len());
+        for object in level.objects() {
+            let Some(kind) = kinds.get(object.kind()) else {
+                continue;
+            };
+            let kind = known
+                .entry(object.kind())
+                .or_insert_with(|| Rc::new(kind.clone()));
+            rows.push(Row::new(object, kind, kinds));
+        }
+        let working = rows.iter().filter(|row| row.kind.is_working()).count();
+        if working > MOST_WORKING_OBJECTS {
+            return Err(format!(
+                "the level holds {working} working objects; it plays with up to {MOST_WORKING_OBJECTS}"
+            ));
+        }
+        for row in rows.iter_mut().filter(|row| row.kind.is_working()) {
+            row.spawn(world).map_err(|error| error.to_string())?;
+        }
+        let world_kind = kinds.world();
+        let settings = world_kind.settings().filter_map(|it| {
+            let value = level.world().get(world_kind, &it.name)?;
+            Some((it.name.clone(), value.clone()))
+        });
+        Ok(Plan {
+            rows,
+            level: Some((Rc::new(world_kind.clone()), settings.collect())),
+            level_lines: level.on().iter().map(|line| run(line, false)).collect(),
+        })
+    }
+
+    pub fn row(&self, id: &str) -> Option<&Row> {
+        let at = self.rows.binary_search_by(|row| row.id.as_str().cmp(id));
+        at.ok().map(|at| &self.rows[at])
+    }
+
+    pub fn find(&self, wanted: &str) -> Result<&Row, String> {
+        if let Some(row) = self.row(wanted) {
+            return Ok(row);
+        }
+        let mut named = self.rows.iter().filter(|row| row.name == wanted);
+        match (named.next(), named.next()) {
+            (Some(row), None) => Ok(row),
+            (None, _) => Err(format!("no object is called {wanted:?}")),
+            _ => Err(format!("two objects are called {wanted:?}")),
+        }
+    }
+
+    pub fn lines<'a>(&'a self, of: &Thing, when: &'a str) -> impl Iterator<Item = &'a Run> {
+        let lines = match of {
+            Thing::Level => self.level_lines.as_slice(),
+            Thing::Object(id) => self.row(id).map_or(&[][..], |row| &row.lines),
+            Thing::Player => &[],
+        };
+        lines.iter().filter(move |line| line.when == when)
+    }
+
+    pub fn setting(&self, of: &Thing, name: &str) -> Result<Kept, String> {
+        match of {
+            Thing::Player => Err("the player has no settings".to_string()),
+            Thing::Level => self
+                .level
+                .as_ref()
+                .ok_or_else(|| "no level is open".to_string())
+                .and_then(|(kind, settings)| read(settings, kind, name)),
+            Thing::Object(id) => {
+                let row = self.find(id)?;
+                read(&row.settings, &row.kind, name)
+            }
+        }
+    }
+
+    pub fn check(&self, world: &World) -> Result<(), SaveError> {
+        let working = || self.rows.iter().filter(|row| row.entity.is_some());
+        for (entity, placed) in world.query::<Placed>() {
+            match self.row(&placed.id).filter(|row| row.entity.is_some()) {
+                None => {
+                    let reason = format!("{} is not in this level any more", placed.id);
+                    return Err(SaveError::misfit(PLACED, reason));
+                }
+                Some(row) if row.kind.base() != placed.kind => {
+                    let reason = format!(
+                        "{} was a {} and is a {} now",
+                        placed.id,
+                        placed.kind,
+                        row.kind.base()
+                    );
+                    return Err(SaveError::misfit(PLACED, reason));
+                }
+                Some(row) if row.entity != Some(entity) => {
+                    let missing = working().find(|row| {
+                        let there = row.entity.and_then(|it| world.get::<Placed>(it));
+                        there.is_none_or(|it| it.id != row.id)
+                    });
+                    let id = missing.map_or(&placed.id, |row| &row.id);
+                    let reason = format!("{id} is new in this level");
+                    return Err(SaveError::misfit(PLACED, reason));
+                }
+                Some(_) => {}
+            }
+        }
+        for row in working() {
+            let there = row.entity.and_then(|it| world.get::<Placed>(it));
+            if there.is_none() {
+                let reason = format!("{} is new in this level", row.id);
+                return Err(SaveError::misfit(PLACED, reason));
+            }
+        }
+        Ok(())
+    }
+}
