@@ -688,12 +688,24 @@ fn engine_kinds() -> Result<Kinds, String> {
         spot_light()?,
         Kind::new("area", "A box that a game can ask about").has(
             "size",
-            size,
+            size.clone(),
             Unit::Centimetres,
             Value::Vector([Hundredths::whole(100); 3]),
             "Full size of the box, around its place",
         )?,
         Kind::new("start", "Where the player starts"),
+        Kind::new("save_place", "Where the player can save the game"),
+        Kind::new(
+            "checkpoint",
+            "A box that saves the game by itself, the first time the player walks in",
+        )
+        .has(
+            "size",
+            size,
+            Unit::Centimetres,
+            Value::Vector([Hundredths::whole(300); 3]),
+            "Full size of the box, around its place",
+        )?,
         Kind::new(
             "tiles",
             "Rooms drawn with letters, one letter for each tile",
@@ -735,9 +747,11 @@ mod tests {
             names,
             [
                 "area",
+                "checkpoint",
                 "mesh",
                 "point_light",
                 "prefab",
+                "save_place",
                 "spot_light",
                 "start",
                 "tiles"

@@ -120,7 +120,11 @@ pub fn random_level(kinds: &Kinds, rng: &mut Rng, most_objects: u32) -> Level {
             level.set_world(kinds, &setting.name, value).unwrap();
         }
     }
-    let all: Vec<&Kind> = kinds.iter().collect();
+    let since_the_stored_bytes = ["checkpoint", "save_place"];
+    let all: Vec<&Kind> = kinds
+        .iter()
+        .filter(|kind| !since_the_stored_bytes.contains(&kind.name()))
+        .collect();
     for _ in 0..rng.below(most_objects + 1) {
         let kind = all[rng.below(all.len() as u32) as usize];
         let at = place(rng);

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use tickora_core::path::AssetPath;
 use tickora_project::{
     Author, Command, Edit, Hundredths, Kinds, Level, Object, ObjectId, Project, ProjectFile,
-    ProjectFolder,
+    ProjectFolder, Saving,
 };
 
 const HAND_WRITTEN: &str = r#"{"objects": [
@@ -249,4 +249,24 @@ fn links_out_of_the_project_are_neither_read_nor_written() {
     other.write("tickora.json", r#"{"format": "tickora-project 0"}"#);
     link_folder(&outside, &other.game().join("levels"));
     assert!(ProjectFolder::open(&other.game(), Kinds::engine()).is_err());
+}
+
+#[test]
+fn a_project_says_how_the_game_is_saved_and_a_wrong_word_is_refused() {
+    let read = |rest: &str| {
+        let text = format!(r#"{{"format": "tickora-project 0", "name": "Mine"{rest}}}"#);
+        ProjectFile::read(text.as_bytes())
+    };
+    assert_eq!(read("").unwrap().saving, None);
+    for way in Saving::ALL {
+        let about = read(&format!(r#", "saving": "{}""#, way.name())).unwrap();
+        assert_eq!(about.saving, Some(way));
+        let again = ProjectFile::read(about.write().as_bytes()).unwrap();
+        assert_eq!(again, about);
+    }
+    let error = read(r#", "saving": "always""#).unwrap_err().to_string();
+    assert!(
+        error.contains("automatic") && error.contains("always"),
+        "{error}"
+    );
 }

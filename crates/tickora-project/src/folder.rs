@@ -22,10 +22,38 @@ const FIRST_LEVEL: &str = "main";
 const FIRST_LEVEL_NAME: &str = "Main";
 const HALF_WRITTEN: &str = ".saving";
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Saving {
+    #[default]
+    Places,
+    Menu,
+    Automatic,
+}
+
+impl Saving {
+    pub const ALL: [Saving; 3] = [Saving::Places, Saving::Menu, Saving::Automatic];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Saving::Places => "places",
+            Saving::Menu => "menu",
+            Saving::Automatic => "automatic",
+        }
+    }
+
+    fn read(text: &str) -> Result<Saving, String> {
+        let known = Saving::ALL.into_iter().find(|way| way.name() == text);
+        known.ok_or_else(|| {
+            format!("\"saving\" is \"places\", \"menu\" or \"automatic\", found {text:?}")
+        })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProjectFile {
     pub name: String,
     pub first_level: Option<AssetPath>,
+    pub saving: Option<Saving>,
     extra: BTreeMap<String, Json>,
 }
 
@@ -78,9 +106,14 @@ impl ProjectFile {
                 Some(AssetPath::new(text).map_err(|reason| format!("\"first_level\": {reason}"))?)
             }
         };
+        let saving = match members.text("saving")? {
+            "" => None,
+            text => Some(Saving::read(text)?),
+        };
         Ok(ProjectFile {
             name,
             first_level,
+            saving,
             extra: members.rest(),
         })
     }
@@ -91,6 +124,9 @@ impl ProjectFile {
         members.add("name", Json::Text(self.name.clone()));
         if let Some(level) = &self.first_level {
             members.add_text("first_level", level.as_str());
+        }
+        if let Some(saving) = self.saving {
+            members.add_text("saving", saving.name());
         }
         members.finish(&self.extra).print()
     }

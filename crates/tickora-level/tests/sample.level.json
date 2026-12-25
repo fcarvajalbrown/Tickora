@@ -21,6 +21,15 @@
       }
     },
     {
+      "id": "checkpoint-chk4",
+      "kind": "checkpoint",
+      "name": "On the way in",
+      "at": [-140, 20, 40],
+      "set": {
+        "size": [60, 60, 80]
+      }
+    },
+    {
       "id": "mesh-blb2",
       "kind": "mesh",
       "name": "Bulb",
@@ -192,6 +201,12 @@
       "set": {
         "file": "wall_lamp.prefab.json"
       }
+    },
+    {
+      "id": "save_place-svp3",
+      "kind": "save_place",
+      "name": "By the barrels",
+      "at": [-160, 150, 0]
     },
     {
       "id": "spot_light-blb3",
