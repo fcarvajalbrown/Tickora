@@ -427,6 +427,7 @@ impl Renderer {
     }
 
     fn painter(&self, format: wgpu::TextureFormat) -> Painter {
+        let _building = super::device::lock_building();
         Painter {
             tone: tone_pipeline(&self.device, format),
             overlay: pipeline(&self.device, format, Some(wgpu::BlendState::ALPHA_BLENDING)),
