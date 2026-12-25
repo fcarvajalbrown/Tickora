@@ -67,3 +67,31 @@ Open:
 Checked on Windows: the whole workspace in release, 1,893 passed, none failed, one ignored; `character.rs` in debug with 20,000 random ticks; the four wrong changes to `mover.rs` in `mutations.json` are caught; clippy and fmt clean.
 
 Next step: physics step 26, `crates/tickora-physics/src/character/climb.rs`, starting with the tests in its row. Step 28 does not depend on it.
+
+## Item 4: placed things stop the player and the creature in the starter
+
+What it does: `docs/design/physics.md`, "As built in the starter". Choices for Felipe: `notes/overnight-decisions.md`, "Placed things stop the player and the creature in the starter".
+
+`templates/starter` is no member of the workspace, so its tests run in a copy:
+
+```
+bash tools/build/gnu-env.sh cargo run --release -p tickora-new -- starter-game --path work/starter-check
+cd work/starter-check && cargo test --release && cargo clippy --release --all-targets -- -D warnings
+```
+
+`cargo run --release -p tickora-collision -- templates/starter` renews the committed `empty_room.tkc`; the same with `crates/rooms`.
+
+Open:
+
+- Linux: not run. The bytes of the `.tkc` files and all hashes come from Windows.
+- The creature exists only in levels of letters, since the level has no kind for it (charge 1). There it goes round placed models; in a level without letters there is none.
+- The creature jumps up a step in one tick in the picture; the player's eye is smoothed, its body is not.
+- A flask can be taken and the door opened through a placed wall.
+- Its paths are found on one height for each square of 40 cm, so a bridge over a walkway gives it only one of the two.
+- 60,000 points at most, about 100 by 100 m; beyond that it keeps to a part and the game says so.
+- A tick with the creature took 0.41 ms at the 99th percentile on a busy machine; the design allows it 0.35. Step 29 measures properly.
+- The packaging tool takes the `.tkc` files along, but does not notice an old one; the game then makes it again on the player's machine.
+
+Checked on Windows: the audit repeated in the starter's empty room, a 1 m cube at x 500 and 150 ticks from x 150: he stops at 420, and with `collision` `none` he reaches 750. The whole workspace in release, 1,901 passed, none failed, one ignored; the starter's 32 tests in a copy; clippy and fmt clean on both.
+
+Next step: physics step 26, `crates/tickora-physics/src/character/climb.rs`. For the starter first: step 27, a trace in `Cellar::action`, so that nothing is taken through a wall.
