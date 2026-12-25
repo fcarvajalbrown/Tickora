@@ -1,5 +1,7 @@
 use std::time::Instant;
 
+use super::timer::EffectCost;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameCost {
     pub geometry_ms: f64,
@@ -16,6 +18,7 @@ pub struct FrameCost {
     pub allocations: u32,
     pub uploaded_kb: u32,
     pub chunks_baked: u32,
+    pub effects: Option<EffectCost>,
 }
 
 pub(super) fn milliseconds(since: Instant) -> f64 {

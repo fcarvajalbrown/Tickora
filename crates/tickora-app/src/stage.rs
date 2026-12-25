@@ -35,6 +35,7 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     started: bool,
     paused: bool,
     unpausable: bool,
+    recorded_ticks: Option<u64>,
     frame_times: FrameTimes,
     adapter: String,
     pub preferences: Preferences,
@@ -56,6 +57,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             started: false,
             paused: true,
             unpausable: false,
+            recorded_ticks: None,
             frame_times: FrameTimes::default(),
             adapter: String::new(),
             preferences: Preferences::default(),
@@ -129,15 +131,37 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         Ok(())
     }
 
+    pub fn follow_recording(&mut self, sim: S, log: InputLog<S::Input>, saved: &Summary) {
+        self.runner = Runner::new(sim, saved.seed);
+        self.log = log;
+        self.seed = saved.seed;
+        self.start.clone_from(&saved.start);
+        self.level = saved.level;
+        self.recorded_ticks = Some(saved.ticks);
+        self.restart_clock();
+    }
+
+    pub fn recording_ended(&self) -> bool {
+        self.recorded_ticks
+            .is_some_and(|ticks| self.ticks() >= ticks)
+    }
+
     pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
-        for command in commands {
-            self.log.push(self.runner.tick(), command);
+        if self.recorded_ticks.is_none() {
+            for command in commands {
+                self.log.push(self.runner.tick(), command);
+            }
         }
         self.runner.step(&self.log);
     }
 
     pub fn ticks_due(&mut self, elapsed: Duration) -> u32 {
-        self.pacer.advance(elapsed)
+        let due = self.pacer.advance(elapsed);
+        let Some(ticks) = self.recorded_ticks else {
+            return due;
+        };
+        let left = ticks.saturating_sub(self.ticks());
+        due.min(u32::try_from(left).unwrap_or(u32::MAX))
     }
 
     pub fn alpha(&self) -> f64 {
@@ -298,6 +322,27 @@ impl<S: Sim<Input: InputCodec>> Drop for Stage<S> {
 mod tests {
     use super::*;
     use crate::toy::{Push, Steps};
+
+    #[test]
+    fn a_followed_recording_plays_its_own_inputs_and_stops_at_its_end() {
+        let mut played = Stage::new(Steps(0), 5);
+        played.step([Push]);
+        for _ in 0..8 {
+            played.step([]);
+        }
+        let saved = played.summary();
+        let log = InputLog::from_bytes(&played.log().to_bytes()).unwrap();
+        let mut stage = Stage::new(Steps(0), 1);
+        stage.follow_recording(Steps(0), log, &saved);
+        while !stage.recording_ended() {
+            for _ in 0..stage.ticks_due(Duration::from_millis(50)) {
+                stage.step([Push, Push]);
+            }
+        }
+        assert_eq!(stage.log().len(), 1);
+        assert_eq!(stage.summary(), saved);
+        assert_eq!(stage.ticks_due(Duration::from_millis(50)), 0);
+    }
 
     #[test]
     fn a_loaded_game_is_recorded_as_a_session_of_its_own() {

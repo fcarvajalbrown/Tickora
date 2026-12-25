@@ -141,8 +141,11 @@ fn the_room_is_drawn_and_measured_with_no_window() {
         size: Some((320, 240)),
         ..Options::default()
     };
-    let text = measure::headless::<OneRoom>(&options, 0.2, choice).unwrap();
+    let text = measure::headless::<OneRoom>(&options, 0.2, choice)
+        .unwrap()
+        .text;
     assert!(text.contains("resolution: 320x240") && text.contains("median_ms"));
+    assert!(text.contains("gpu_shadows: ") || text.contains("effects: not timed"));
 }
 
 enum Did {

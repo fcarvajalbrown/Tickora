@@ -28,9 +28,15 @@ pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
         let help = options::help(G::NAME, G::HAS_MENU, &G::starts(), G::HELP);
         return finish::<G>(Ok((DONE, help)));
     }
+    let mut options = options;
     if let Some(path) = &options.replay {
-        let folder = options.data.unwrap_or_else(|| data::folder(G::NAME));
-        return finish::<G>(replay::<G>(&session_file::<G>(path, &folder)));
+        let default = || data::folder(G::NAME);
+        let folder = options.data.clone().unwrap_or_else(default);
+        let path = session_file::<G>(path, &folder);
+        if options.measure.is_none() {
+            return finish::<G>(replay::<G>(&path));
+        }
+        options.replay = Some(path);
     }
     if let Err(error) = starts::check::<G>(options.start.as_deref()) {
         return finish::<G>(Err((UNUSABLE, error)));
@@ -39,7 +45,7 @@ pub fn run_from<G: Game>(arguments: impl IntoIterator<Item = String>) -> u8 {
         let measured = measure_headless::<G>(&options, seconds);
         return finish::<G>(
             measured
-                .map(|text| (DONE, text))
+                .map(|told| (if told.mismatch { FAILED } else { DONE }, told.text))
                 .map_err(|error| (FAILED, error)),
         );
     }
@@ -102,7 +108,7 @@ fn said(panic: &(dyn std::any::Any + Send)) -> &str {
         .unwrap_or_default()
 }
 
-fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<String, String> {
+fn measure_headless<G: Game>(options: &Options, seconds: f64) -> Result<measure::Measured, String> {
     let choice = match AdapterChoice::from_env()? {
         AdapterChoice::Auto => AdapterChoice::Hardware,
         chosen => chosen,

@@ -224,7 +224,8 @@ The same keys and frame times give the same hashes in a window and here.
 | `--windowed-size WxH` | Size of the window |
 | `--mute` | Start silent, whatever `preferences` says, until the volume it gives changes |
 | `--measure SECONDS` | Run without vsync, print frame times and exit |
-| `--headless` | With `--measure`: draw offscreen, with no window and no sound |
+| `--headless` | With `--measure`: draw offscreen, with no window and no sound, and time each effect on the graphics card |
+| `--measure SECONDS --headless --replay PATH` | Time a saved session as it plays, until SECONDS or its end, whichever comes first. The report says how many ticks were played and whether the hashes match; a mismatch exits 1. It uses the settings of a new player and writes no saves |
 | `--replay PATH` | Play a saved session with no window and compare its hashes: exits 0 on a match, 1 on a mismatch, 2 when it cannot be read. A name alone is looked for among the saved sessions |
 | `--data FOLDER` | Keep settings, sessions and the log in this folder |
 

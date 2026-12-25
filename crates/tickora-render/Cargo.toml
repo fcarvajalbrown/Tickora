@@ -15,6 +15,7 @@ pollster = "1.0.1"
 serde_json = "1.0.154"
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 wgpu = { version = "30.0.1", default-features = false, features = ["dx12", "vulkan", "wgsl", "std"] }
+wgpu-profiler = "0.28.0"
 zune-core = "0.5.6"
 zune-jpeg = "0.5.19"
 

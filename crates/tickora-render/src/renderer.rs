@@ -27,6 +27,7 @@ mod post;
 mod scratch;
 mod ssao;
 mod stream;
+mod timer;
 mod uniforms;
 
 use geometry::CLIP_VERTEX_SIZE;
@@ -36,6 +37,7 @@ mod window;
 pub use cost::FrameCost;
 pub use device::GraphicsDevice;
 pub use ground::Ground;
+pub use timer::{Effect, EffectCost};
 pub use window::{OffscreenSurface, Presented, WindowSurface, surface_size};
 
 pub const ADAPTER_ENV: &str = "TICKORA_ADAPTER";
@@ -520,6 +522,7 @@ struct Frame3<'a> {
     output: &'a wgpu::TextureView,
     tone: &'a TonePipeline,
     ground: Option<&'a Ground>,
+    timer: &'a timer::Timer,
     cost: &'a mut FrameCost,
 }
 
@@ -798,6 +801,7 @@ impl Renderer {
                 output: &frame_view,
                 tone: &self.tone,
                 ground: None,
+                timer: &timer::Timer::default(),
                 cost: &mut FrameCost::default(),
             },
             &mut |albedo, normal| {
@@ -825,6 +829,7 @@ impl Renderer {
             output,
             tone,
             ground,
+            timer,
             cost,
         } = frame;
         let recording = Instant::now();
@@ -1019,6 +1024,7 @@ impl Renderer {
         let depth_view = self
             .scratch
             .view(&self.device, scratch::Slot::Depth, (width, height));
+        let timed = timer.begin(encoder, Effect::Shadows);
         for ShadowDraw {
             view,
             casters,
@@ -1050,7 +1056,9 @@ impl Renderer {
                 pass.draw(0..*count, 0..1);
             }
         }
+        timer.end(encoder, timed);
         let open_group = occlusion.map(|(_, passes)| {
+            let timed = timer.begin(encoder, Effect::ContactShadows);
             let normals = self
                 .scratch
                 .view(&self.device, scratch::Slot::Normals, (width, height));
@@ -1102,6 +1110,7 @@ impl Renderer {
                 depth: &depth_view,
                 normals: &normals,
             });
+            timer.end(encoder, timed);
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("tickora openness"),
                 layout: &self.mesh.occluded.openness_layout,
@@ -1111,6 +1120,7 @@ impl Renderer {
                 }],
             })
         });
+        let timed = timer.begin(encoder, Effect::Surfaces);
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("tickora geometry"),
@@ -1158,7 +1168,9 @@ impl Renderer {
                 }
             }
         }
+        timer.end(encoder, timed);
         if let Some(aired) = &aired_view {
+            let timed = timer.begin(encoder, Effect::Fog);
             let air_buffer = kept_uniforms.buffer(
                 &self.device,
                 &self.queue,
@@ -1180,10 +1192,12 @@ impl Renderer {
                     output: aired,
                 },
             );
+            timer.end(encoder, timed);
         }
         if lit && scene.post.active() {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
-                self.bloom.record(
+                let timed = timer.begin(encoder, Effect::Bloom);
+                let bloom = self.bloom.record(
                     &mut post::Recording {
                         device: &self.device,
                         queue: &self.queue,
@@ -1198,8 +1212,11 @@ impl Renderer {
                         post: scene.post,
                         exposure: scene.exposure,
                     },
-                )
+                );
+                timer.end(encoder, timed);
+                bloom
             });
+            let timed = timer.begin(encoder, Effect::Grade);
             tone.grade.record(
                 &mut post::Recording {
                     device: &self.device,
@@ -1219,7 +1236,9 @@ impl Renderer {
                     tick: scene.tick,
                 },
             );
+            timer.end(encoder, timed);
         } else {
+            let timed = timer.begin(encoder, Effect::Grade);
             fullscreen_pass(
                 encoder,
                 "tickora tone",
@@ -1227,6 +1246,7 @@ impl Renderer {
                 &tone.pipeline,
                 &[&tone_group],
             );
+            timer.end(encoder, timed);
         }
         if let Some(ground) = ground {
             self.ground.record(

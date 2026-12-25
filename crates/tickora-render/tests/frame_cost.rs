@@ -2,8 +2,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use tickora_render::{
-    AdapterChoice, Display, FrameCost, Image, Mesh, MeshInstance, OffscreenSurface,
-    PerspectiveCamera, PixelRect, Primitive, Renderer, Rotator, Scene3, SpotLight, ViewMode,
+    AdapterChoice, Bloom, Display, Effect, EffectCost, FrameCost, Image, Mesh, MeshInstance,
+    OffscreenSurface, PerspectiveCamera, PixelRect, Primitive, Renderer, Rotator, Scene3,
+    SpotLight, Ssao, ViewMode,
 };
 
 const SIDE: u32 = 64;
@@ -143,6 +144,42 @@ fn only_the_caster_that_moved_is_uploaded_again() {
     scene.instances.remove(0);
     draw(&renderer, &mut target, &scene);
     assert_like_a_fresh_renderer(&renderer, &target, &scene);
+}
+
+#[test]
+fn the_graphics_card_times_each_effect_that_is_on() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(512, 512).unwrap();
+    let mut scene = scene(vec![MeshInstance::new(wall("wall", 20_000), [0.0; 3])]);
+    assert_eq!(draw(&renderer, &mut target, &scene).effects, None);
+    if !renderer.time_effects(&mut target).unwrap() {
+        assert_eq!(draw(&renderer, &mut target, &scene).effects, None);
+        return;
+    }
+    let mut timed = |scene: &Scene3| -> EffectCost {
+        draw(&renderer, &mut target, scene);
+        draw(&renderer, &mut target, scene).effects.unwrap()
+    };
+    let plain = timed(&scene);
+    for on in [Effect::Shadows, Effect::Surfaces, Effect::Grade] {
+        assert!(plain.milliseconds(on) > 0.0, "{on:?}: {plain:?}");
+    }
+    for off in [Effect::ContactShadows, Effect::Fog, Effect::Bloom] {
+        assert_eq!(plain.milliseconds(off), 0.0, "{off:?}: {plain:?}");
+    }
+    scene.spots.clear();
+    scene.ssao = Ssao {
+        strength: 1.0,
+        radius: 150.0,
+    };
+    scene.post.bloom = Bloom {
+        strength: 1.0,
+        ..Bloom::default()
+    };
+    let changed = timed(&scene);
+    assert!(changed.milliseconds(Effect::ContactShadows) > 0.0);
+    assert!(changed.milliseconds(Effect::Bloom) > 0.0);
+    assert!(changed.milliseconds(Effect::Shadows) < plain.milliseconds(Effect::Shadows));
 }
 
 #[test]

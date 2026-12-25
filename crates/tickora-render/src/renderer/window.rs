@@ -5,7 +5,9 @@ use std::time::Instant;
 use super::{
     AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, TonePipeline,
     VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance, pipeline,
-    stream::Stream, tone_pipeline, vertex_bytes,
+    stream::Stream,
+    timer::{Effect, Timer},
+    tone_pipeline, vertex_bytes,
 };
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
@@ -77,6 +79,7 @@ struct Painter {
     white: Option<wgpu::BindGroup>,
     format: wgpu::TextureFormat,
     rects: Rects,
+    timer: Timer,
     cost: FrameCost,
 }
 
@@ -381,8 +384,16 @@ impl Renderer {
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
             .map_err(|e| format!("waiting for the frame failed: {e}"))?;
-        target.painter.cost.gpu_wait_ms = cost::milliseconds(start);
+        let Painter { cost, timer, .. } = &mut target.painter;
+        cost.gpu_wait_ms = cost::milliseconds(start);
+        cost.effects = timer.finished(&self.queue);
         Ok(())
+    }
+
+    pub fn time_effects(&self, target: &mut OffscreenSurface) -> Result<bool, String> {
+        let _frame = self.graphics.lock_frame();
+        target.painter.timer = Timer::new(&self.device)?;
+        Ok(target.painter.timer.works())
     }
 
     fn paint_offscreen(&self, target: &mut OffscreenSurface, view: View<'_>) -> Result<(), String> {
@@ -413,6 +424,7 @@ impl Renderer {
                 drawn: Vec::new(),
                 size: (0, 0),
             },
+            timer: Timer::default(),
             cost: FrameCost::default(),
         }
     }
@@ -436,6 +448,7 @@ impl Renderer {
             white,
             format: _,
             rects,
+            timer,
             cost,
         } = painter;
         *cost = FrameCost::default();
@@ -456,6 +469,7 @@ impl Renderer {
                 output,
                 tone,
                 ground: view.ground,
+                timer,
                 cost,
             },
             &mut |albedo, normal| {
@@ -496,6 +510,7 @@ impl Renderer {
         cost.allocations += uploaded.0;
         cost.uploaded_kb += uploaded.1;
         let start = Instant::now();
+        let timed = timer.begin(&mut encoder, Effect::Text);
         self.record_overlay(
             &mut encoder,
             output,
@@ -504,11 +519,13 @@ impl Renderer {
             (width, height),
             cost,
         );
+        timer.end(&mut encoder, timed);
+        timer.resolve(&mut encoder);
         cost.record_ms += cost::milliseconds(start);
         let start = Instant::now();
         self.queue.submit([encoder.finish()]);
         cost.submit_ms = cost::milliseconds(start);
-        Ok(())
+        timer.submitted()
     }
 
     fn record_overlay(

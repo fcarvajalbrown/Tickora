@@ -31,8 +31,8 @@ pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;
 pub use probes::{ProbeField, ProbeSet};
 pub use renderer::{
-    AdapterChoice, AdapterInfo, FrameCost, GraphicsDevice, Ground, OffscreenSurface, Presented,
-    Renderer, WindowSurface, surface_size,
+    AdapterChoice, AdapterInfo, Effect, EffectCost, FrameCost, GraphicsDevice, Ground,
+    OffscreenSurface, Presented, Renderer, WindowSurface, surface_size,
 };
 pub use scene::{Color, Fill, Grid, Layout, PixelRect, Quad, Scene, ViewMode};
 pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight};

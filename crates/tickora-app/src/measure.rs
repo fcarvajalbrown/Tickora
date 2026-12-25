@@ -1,11 +1,13 @@
 use std::fmt::Write;
+use std::path::Path;
 use std::time::Instant;
 
-use tickora_render::{AdapterChoice, AdapterInfo, FrameCost, Renderer};
+use tickora_render::{AdapterChoice, AdapterInfo, Effect, FrameCost, Renderer};
 
 use crate::game::{Game, advance};
 use crate::options::Options;
 use crate::report::no_graphics;
+use crate::session::{self, Summary};
 use crate::starts;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,6 +75,13 @@ impl Frame {
         for (name, value) in self.phases() {
             let _ = write!(text, " {name} {value:.3}");
         }
+        if let Some(effects) = self.cost.effects {
+            text.push_str("; on the graphics card:");
+            for effect in Effect::ALL {
+                let value = effects.milliseconds(effect);
+                let _ = write!(text, " {} {value:.3}", effect.name());
+            }
+        }
         let cost = self.cost;
         let _ = write!(
             text,
@@ -119,6 +128,7 @@ pub fn breakdown(frames: &[Frame]) -> String {
             );
         }
     }
+    text.push_str(&effects(frames));
     let uploads: Vec<f64> = frames
         .iter()
         .map(|frame| f64::from(frame.cost.uploaded_kb))
@@ -145,6 +155,32 @@ pub fn breakdown(frames: &[Frame]) -> String {
     text
 }
 
+fn effects(frames: &[Frame]) -> String {
+    let timed: Vec<_> = frames
+        .iter()
+        .filter_map(|frame| frame.cost.effects)
+        .collect();
+    if timed.is_empty() {
+        return "effects: not timed, headless runs on a graphics card with a timer give them\n"
+            .to_string();
+    }
+    let mut text = "effect on the graphics card: median_ms p99_ms max_ms\n".to_string();
+    for effect in Effect::ALL {
+        let values: Vec<f64> = timed.iter().map(|cost| cost.milliseconds(effect)).collect();
+        if let Some(stats) = stats(&values) {
+            let _ = writeln!(
+                text,
+                "gpu_{}: {:.3} {:.3} {:.3}",
+                effect.name(),
+                stats.median,
+                stats.p99,
+                stats.max
+            );
+        }
+    }
+    text
+}
+
 pub fn report(info: &AdapterInfo, size: (u32, u32), milliseconds: &[f64]) -> String {
     let mut text = format!(
         "adapter: {} ({}, {})\nresolution: {}x{}\n",
@@ -165,25 +201,63 @@ pub fn report(info: &AdapterInfo, size: (u32, u32), milliseconds: &[f64]) -> Str
     text
 }
 
+pub struct Measured {
+    pub text: String,
+    pub mismatch: bool,
+}
+
+fn follow<G: Game>(path: &Path, options: &Options) -> Result<(G, Summary), String> {
+    let (log, saved) = session::load(path)?;
+    let sim = G::sim_at(saved.seed, saved.start.as_deref())?;
+    let options = Options {
+        start: None,
+        data: None,
+        ..options.clone()
+    };
+    let mut game: G = starts::open(saved.seed, &options)?;
+    game.stage_mut().follow_recording(sim, log, &saved);
+    Ok((game, saved))
+}
+
+fn followed(saved: &Summary, played: &Summary) -> (String, bool) {
+    let mismatch = played.ticks == saved.ticks && played != saved;
+    let verdict = if mismatch {
+        "MISMATCH, the game has changed since it was recorded"
+    } else if played.ticks == saved.ticks {
+        "match"
+    } else {
+        "not compared, the time ran out before the end"
+    };
+    let text = format!(
+        "replayed_ticks: {} of {}\nreplay_hashes: {verdict}\n",
+        played.ticks, saved.ticks
+    );
+    (text, mismatch)
+}
+
 pub fn headless<G: Game>(
     options: &Options,
     seconds: f64,
     choice: AdapterChoice,
-) -> Result<String, String> {
+) -> Result<Measured, String> {
     let size = options.window_size();
     let renderer = Renderer::new(choice).map_err(no_graphics)?;
     let mut target = renderer.offscreen(size.0, size.1)?;
-    let mut game: G = starts::open(options.seed.unwrap_or(1), options)?;
+    let (mut game, saved): (G, _) = match &options.replay {
+        Some(path) => follow(path, options).map(|(game, saved)| (game, Some(saved)))?,
+        None => (starts::open(options.seed.unwrap_or(1), options)?, None),
+    };
     game.stage_mut().never_pause();
     let loading = Instant::now();
     let mut everything = game.draw(size.0, size.1);
     game.preload(&mut everything.scene);
     renderer.preload_offscreen(&mut target, &everything.scene, &everything.display)?;
+    renderer.time_effects(&mut target)?;
     let load_ms = loading.elapsed().as_secs_f64() * 1000.0;
     let mut frames = Vec::new();
     let start = Instant::now();
     let mut last = start;
-    while start.elapsed().as_secs_f64() < seconds {
+    while start.elapsed().as_secs_f64() < seconds && !game.stage().recording_ended() {
         let now = Instant::now();
         advance(&mut game, now.duration_since(last), |_, _| {});
         last = now;
@@ -209,13 +283,20 @@ pub fn headless<G: Game>(
     let milliseconds: Vec<f64> = frames.iter().map(|frame| frame.total_ms).collect();
     let mut text = report(renderer.info(), target.size(), &milliseconds);
     let _ = writeln!(text, "load_ms: {load_ms:.3}");
+    let mut mismatch = false;
+    if let Some(saved) = &saved {
+        let (line, differs) = followed(saved, &game.stage().summary());
+        text.push_str(&line);
+        mismatch = differs;
+    }
     text.push_str(&breakdown(&frames));
-    Ok(text)
+    Ok(Measured { text, mismatch })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::toy::Toy;
 
     #[test]
     fn the_breakdown_names_the_window_waits() {
@@ -232,6 +313,39 @@ mod tests {
         let text = breakdown(&[frame]);
         assert!(text.contains("acquire 11.000 present 3.000"), "{text}");
         assert!(text.contains("uploaded_kb: median 7 p99 7 max 7"), "{text}");
+    }
+
+    #[test]
+    fn a_recording_is_measured_to_its_end_and_a_changed_one_is_named() {
+        let folder = std::env::temp_dir().join(format!("tickora-measure-{}", std::process::id()));
+        let path = folder.join("1.tkil");
+        let mut played: Toy = starts::open(7, &Options::default()).unwrap();
+        for _ in 0..20 {
+            played.stage.step([]);
+        }
+        let saved = played.stage.summary();
+        let options = Options {
+            replay: Some(path.clone()),
+            size: Some((64, 64)),
+            ..Options::default()
+        };
+        let measured = |saved: &Summary| {
+            session::save(&path, played.stage.log(), saved).unwrap();
+            headless::<Toy>(&options, 60.0, AdapterChoice::from_env().unwrap()).unwrap()
+        };
+        let same = measured(&saved);
+        assert!(!same.mismatch, "{}", same.text);
+        assert!(
+            same.text
+                .contains("replayed_ticks: 20 of 20\nreplay_hashes: match\n")
+        );
+        let changed = measured(&Summary {
+            state_hash: 1,
+            ..saved
+        });
+        assert!(changed.mismatch, "{}", changed.text);
+        assert!(changed.text.contains("replay_hashes: MISMATCH"));
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

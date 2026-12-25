@@ -14,7 +14,9 @@ const REST_HELP: &str =
   --mute                   start silent; with --measure, open no audio at all
   --measure SECONDS        run without vsync, print frame times and exit
   --headless               with --measure: draw offscreen, no window, no audio
-  --replay PATH            replay a saved .tkil headless and compare hashes
+  --replay PATH            replay a saved .tkil headless and compare hashes;
+                           with --measure and --headless: time it as it plays,
+                           up to SECONDS, with the settings of a new player
   --data FOLDER            keep settings, sessions and the log in this folder
   --help                   this text";
 
@@ -79,6 +81,14 @@ pub fn parse(
     if options.headless && options.measure.is_none() {
         return Err("--headless only goes with --measure".to_string());
     }
+    if options.replay.is_some() && options.measure.is_some() {
+        if !options.headless {
+            return Err("--measure with --replay also needs --headless".to_string());
+        }
+        if options.seed.is_some() || options.start.is_some() {
+            return Err("--replay has its own seed and start".to_string());
+        }
+    }
     Ok(options)
 }
 
@@ -122,7 +132,7 @@ mod tests {
     #[test]
     fn every_option_is_read() {
         let options = run(
-            "--seed 4 --start cellar --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --replay a.tkil --data b --skip-menu --help",
+            "--seed 4 --start cellar --sensitivity 1.5 --windowed-size 800x600 --mute --measure 10 --headless --data b --skip-menu --help",
         )
         .unwrap();
         assert_eq!(
@@ -136,11 +146,21 @@ mod tests {
                 mute: true,
                 measure: Some(10.0),
                 headless: true,
-                replay: Some(PathBuf::from("a.tkil")),
+                replay: None,
                 data: Some(PathBuf::from("b")),
                 help: true,
             }
         );
+    }
+
+    #[test]
+    fn a_recording_can_be_replayed_or_measured() {
+        let recording = Some(PathBuf::from("a.tkil"));
+        assert_eq!(run("--replay a.tkil").unwrap().replay, recording);
+        let measured = run("--replay a.tkil --measure 5 --headless").unwrap();
+        assert_eq!((measured.replay, measured.measure), (recording, Some(5.0)));
+        assert!(run("--replay a.tkil --measure 5").is_err());
+        assert!(run("--replay a.tkil --measure 5 --headless --seed 1").is_err());
     }
 
     #[test]
