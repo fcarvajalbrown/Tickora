@@ -1,6 +1,6 @@
 # How one object acts on another
 
-Research and an offer. Nothing is built and nothing is decided. The question: how does a level maker say "when the player enters here, put out that lamp"? Felipe asked for a hybrid of a visual graph, as in Unreal, and scripts on objects, as in Amnesia.
+Research and an offer. Felipe took the first option: ADR 0015. Nothing is built. `docs/design/objects.md` is the design to build from; where the two differ, the design holds. What was wrong here has been corrected and is listed under "Corrected while designing". The question: how does a level maker say "when the player enters here, put out that lamp"? Felipe asked for a hybrid of a visual graph, as in Unreal, and scripts on objects, as in Amnesia.
 
 ## The offer in short
 
@@ -99,7 +99,7 @@ A new member `on`, on any object, on the level itself, and in a kind file:
 
 `when` is an event of this kind of object. `run` is a function. `once` is Amnesia's "remove after the first time". Several lines may wait for the same event and run from top to bottom.
 
-`on` takes the place of the `links` in `docs/design/objects.md`. The events, the actions, the order in a tick and the rules there stay.
+`on` took the place of stored links between objects in `docs/design/objects.md`.
 
 In a kind file, `on` serves every placed copy, as a Blueprint class does. In the level it serves one place, as a Level Blueprint does. That is all a maker has to learn about the difference.
 
@@ -174,12 +174,12 @@ A function is for what this game does besides. Here the door also needs the corr
 
 ```rust
 fn try_cellar_door(me, who) {
-    if !object("Iron key").is("taken") {
-        say("cellar_door_needs_key");
+    if !object("Iron key").is_taken {
+        say("It is locked.");
         return;
     }
-    if !object("Corridor lamp").is("lit") {
-        say("too_dark_for_the_lock");
+    if !object("Corridor lamp").is_lit {
+        say("It is too dark to find the lock.");
         return;
     }
     me.unlock();
@@ -201,7 +201,7 @@ fn try_cellar_door(me, who) {
                       +------------+     +----------------+
 ```
 
-`say` shows a line from the game's language files. `is`, `say` and `after` are new. The other words are in `docs/design/objects.md`.
+`say` shows a line of text. The words of the language are in `docs/design/objects.md`.
 
 ### How graph and script see the same things
 
@@ -218,11 +218,11 @@ A one-way "copy this graph as script" can come later. It would make a new functi
 
 ### Numbers, state, saving and replay
 
-- **Numbers.** Rhai is built without floats. `1.5` is read as a [decimal number](https://rhai.rs/book/language/numbers.html) and becomes `Fx` when it enters the engine, with one fixed way of rounding. This has to be proved first, with one hash on both systems.
-- **No memory of its own.** A script keeps nothing between two events. `get("levers")` and `set("levers", 2)` use a table that belongs to the level, as in Amnesia. It takes whole numbers, `Fx`, yes or no, text and object ids. The boxes Get and Set use the same table.
-- **Waiting.** No script stops in the middle. `after` writes down the tick, the function, `me` and `who`. The Wait box writes down the box that comes next. So a save at any tick holds everything. A value from before a Wait box cannot be used after it unless it was set in the table. The editor says so.
+- **Numbers.** Rhai is built without floats. `1.5` is read as a [decimal number](https://rhai.rs/book/language/numbers.html) and is rounded to two decimals, as numbers in level files are, and becomes `Fx` when it enters the engine. This has to be proved first, with one hash on both systems.
+- **No memory of its own.** A script keeps nothing between two events. `get("levers")` and `set("levers", 2)` use a table that belongs to the level, as in Amnesia. It takes whole numbers, numbers with two decimals, yes or no, text and object ids. The boxes Get and Set use the same table.
+- **Waiting.** No script stops in the middle. `after` writes down the ticks that are left, the function, `me` and `who`. The Wait box writes down the box that comes next. So a save at any tick holds everything. A value from before a Wait box cannot be used after it unless it was set in the table. The editor says so.
 - **Saved and hashed:** the table, the waiting calls and the used-up `once` lines. Never the script itself.
-- **Order.** An event runs its functions in the next tick, by object id, then from top to bottom. Actions take effect at once, in the order written.
+- **Order.** An event runs its functions in the next tick, in the order in which the events happened, then from top to bottom. Actions take effect at once, in the order written.
 - **Replay.** A recording holds the player's inputs, and the functions run again. It also names the scripts and graphs by a fingerprint. If they changed, the replay says so. A session edited while it ran is marked from that tick on.
 - **Not in the language:** clock, files, network, unseeded chance, `eval`. `dice` comes from the engine's seed.
 - **The test** is Factorio's: save and load on every tick, then compare the hash.
@@ -236,7 +236,7 @@ A one-way "copy this graph as script" can come later. It would make a new functi
 | `object("...")` names nothing, or two things | The same. Renaming an object in the editor also changes its name in the scripts. Graphs hold ids |
 | An action the object does not have | Lists the ones it has |
 | A mistake while running | The function stops at that line. What it did stays done. A test scenario fails. A player's game goes on and writes it to the log |
-| A function that never ends | Stopped after a fixed number of operations, the same on every machine |
+| A function that never ends | Stopped after a fixed number of operations, the same on every machine. Rhai gives no line for it, so the message names the function only |
 | A waiting function that was deleted | Dropped, with a message |
 
 ### For an agent
@@ -289,13 +289,30 @@ Easy to change: the look of the boxes, the panel, the agent's tools, the limit.
 
 **B. One function, two views.** The script is the truth, and the editor draws it as a graph and writes changes back. Anyone can open any function in either form. It loses Rhai, because we would have to write a small language of our own that always fits in boxes. Box positions have to be kept in step with text that others edit. It goes against ADR 0009 and costs the most. No engine that was looked at does it.
 
+## Corrected while designing
+
+Tried with Rhai 1.27.0 in a throwaway program on Windows, without floats and without the clock.
+
+| Said before | Found |
+| --- | --- |
+| `object("Iron key").is("taken")` | `is` is a reserved word of Rhai and does not compile. Readings are written `.is_taken` |
+| Built without a clock, a script cannot use time | `timestamp` is gone, but `sleep` stays and would freeze the game. The engine has to be built from chosen packages, which leaves `sleep` out and keeps the word free for the creature |
+| A limit on operations stops everything | A text doubled in a loop asked for 12 GB before the limit was reached and ended the program. The length of texts needs its own limit |
+| One limit, the same everywhere | Rhai's own limits on depth differ between debug and release builds. All of them have to be set |
+| A mistake names file and line | Not when a limit stops the function |
+| A decimal becomes `Fx` in the table | `Fx` cannot hold 0.1 exactly, so a value read back would differ from the one stored. The table keeps two decimals |
+| `after` writes down the tick | The delay would run out while a note stops the world |
+| `say` takes a key of the language files | There are no language files yet |
+
+Whether Linux gives the same result was not tried. That is step 1 of the design.
+
 ## Not found
 
 - How The Bunker's own maps use callbacks, and what its level scripts look like. The Trigger Area page is shared by the HPL3 games.
 - Whether HPL3 ever learned to save a sleeping script.
 - Epic's own post on Unreal 6. Its words are quoted from PC Gamer. Whether a visual form of Verse is coming is not known.
 - A measurement of agents writing Rhai, or graphs kept as text.
-- Speed of Rhai in Tickora, and proof that it gives the same result on both systems. Its book promises neither. Step 1 answers both.
+- Speed of Rhai inside Tickora, and proof that it gives the same result on both systems. Its book promises neither. Step 1 answers both.
 - Numbers from [script-bench-rs](https://github.com/khvzak/script-bench-rs): it publishes them as pictures, which were not read.
 - Merge trouble with Unity's graphs: nothing found.
 - Read only as search extracts, not opened: the Unreal, Unity, Source, O3DE, Factorio, Hazelight, Strela, Talenode, Luau, Rune and AngelScript pages. The HPL2 source, the Rhai book and CraftBench-UE were opened.
