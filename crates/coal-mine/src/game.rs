@@ -12,6 +12,7 @@ pub struct Game {
     pub stage: Stage<Mine>,
     previous: Eye,
     creature: creature::Gait,
+    hide: creature::hide::Gait,
     ended: Option<u64>,
     started: u64,
     cans: usize,
@@ -27,10 +28,12 @@ impl Game {
         let previous = look::eye(stage.sim());
         let cans = remaining_cans(stage.sim());
         let creature = creature::Gait::new(stage.sim(), 0, previous.location);
+        let hide = creature::hide::Gait::new(stage.sim(), 0, previous.location);
         Game {
             stage,
             previous,
             creature,
+            hide,
             ended: None,
             started: 0,
             cans,
@@ -68,9 +71,11 @@ impl Game {
         }
         let at = look::eye(self.mine()).location;
         self.creature.step(self.stage.sim(), self.stage.ticks(), at);
+        self.hide.step(self.stage.sim(), self.stage.ticks(), at);
         if restarted {
             self.previous = look::eye(self.mine());
             self.creature = creature::Gait::new(self.stage.sim(), self.stage.ticks(), at);
+            self.hide = creature::hide::Gait::new(self.stage.sim(), self.stage.ticks(), at);
             self.started = self.stage.ticks();
         }
         restarted
@@ -78,6 +83,10 @@ impl Game {
 
     pub fn creature(&self, alpha: f64) -> creature::Body {
         self.creature.sample(alpha)
+    }
+
+    pub fn hide(&self, alpha: f64) -> Option<creature::hide::Body> {
+        self.hide.sample(alpha)
     }
 
     pub fn ticks_since_end(&self) -> u64 {

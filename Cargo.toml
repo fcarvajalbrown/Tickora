@@ -17,9 +17,6 @@ unsafe_code = "forbid"
 collapsible_if = "allow"
 chunks_exact_to_as_chunks = "allow"
 
-[patch.crates-io]
-alacritty_terminal = { path = "third_party/alacritty_terminal" }
-
 [profile.dev.package.tickora-solver]
 opt-level = 3
 overflow-checks = true

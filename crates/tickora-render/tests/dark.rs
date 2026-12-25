@@ -102,7 +102,7 @@ fn the_pictures_of_both_systems_still_match_at_every_strength() {
             }
         }
     }
-    assert_eq!(pairs, 42);
+    assert_eq!(pairs, 44);
 }
 
 #[test]

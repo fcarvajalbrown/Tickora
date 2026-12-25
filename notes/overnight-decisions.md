@@ -887,9 +887,9 @@ What they are, their sources and how to build them: `notes/creatures.md`.
 Felipe chose all three. The design is `docs/design/creatures.md`; its open choices, with what an agent took meanwhile:
 
 - **Open: how the Stooper finds light without eyes.** Options: it feels light on its skin; it only hears, so the lantern's light is harmless; it gets eyes. Taken: it feels light. Undo: `SIGHT_LIT_CM` in `monster.rs`.
-- **Open: how often the Hide comes.** Options: at most three times a game, once, no limit. Taken: three. Not built.
-- **Open: what the Hide costs.** Options: noise and the lantern out, noise only, the fright alone. Taken: noise and the lantern out. Not built.
-- **Open: the Hide's size.** Options: half the gallery's width, a bat's size, as wide as the gallery. Taken: half. Not built.
+- **Open: how often the Hide comes.** Options: at most three times a game, once, no limit. Taken: three, 90 seconds apart, built. Undo: `COMES_AT_MOST` and `REST_TICKS` in `hide.rs`.
+- **Open: what the Hide costs.** Options: noise and the lantern out, noise only, the fright alone. Taken: noise and the lantern out, built. Undo: `startle` in `sim/hide.rs`.
+- **Open: the Hide's exact size.** Felipe said "A SMALL ENEMY LIKE A BAT", so half a gallery and a whole one, offered here before, are out. Options: 75 cm open, a large bat; 40 cm, a common bat; 100 cm. Taken: 75 cm, because it still fills the view in the face. Undo: `SCALE` in `creature/hide.rs`.
 - **Open: is the Mare met before the dream.** Options: only heard, seen once far off, hunts in the mine too. Taken: only heard. Not built.
 - **Open: the last picture.** Options: his lantern lit on its hook at dawn, the cage opening back into the mine, waking in the lamp room. Taken: the lantern. Not built.
 - **Open: where a death in the dream starts again.** Options: the stable, the mine. Taken: the stable. Not built.
@@ -904,6 +904,15 @@ Building the Stooper left these open too:
 - **Open: the knocking of its knuckles is heard only while it looks for a lost player.** Options: at each stop as well. Undo: `monster_taps`.
 - **Open: the old monster's meshes are deleted.** Options: keep them unused. Undo: `git revert`, or take them from history.
 - **Open: nobody has listened to its voice.** The sounds are synthesised and levelled with Keel. Options: keep, change, or record.
+
+Building the Hide left these open too:
+
+- **Open: how far its scream carries.** Options: 33 m; 60 m, where the human-like bot falls to 39.3%; 27 m, where the Stooper almost never comes. Taken: 33 m, 45.0%. Undo: `SCREAM_LOUDNESS` in `sim/hide.rs`.
+- **Open: how the lantern sends it off.** Options: only when the player stands still and holds the light on it; any beam that touches it for 1.5 seconds. With the second, walking down a gallery with the lantern lit sent it off nearly every time and it startled in 1 run of 5. Taken: standing still. Undo: `held_beam` in `sim/hide.rs`.
+- **Open: it waits near the player.** Options: it hangs at the nearest of its places that is out of sight; it hangs at places fixed for the whole game, which most runs never pass. Taken: the nearest. Undo: `wait_out_of_sight` in `hide.rs`.
+- **Open: it flies off, and crawls only when the light drives it away.** Options: that; always run along the roof, as first designed. Undo: `burst` in `hide.rs`.
+- **Open: a fall of the roof makes it crawl off in silence.** Options: that; a scream as well, as first designed. Undo: `hang` in `hide.rs`.
+- **Open: nobody has listened to it.** The sounds are synthesised and levelled with Keel. Options: keep, change, or record.
 
 ## Shells offered on Linux
 

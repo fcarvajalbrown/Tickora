@@ -15,7 +15,7 @@ use tickora_play::{
 };
 
 use crate::command::Command;
-use crate::component::{Belt, FuelCan, Generator, Lamp, Monster, Outcome, Player, Prop};
+use crate::component::{Belt, FuelCan, Generator, Hide, Lamp, Monster, Outcome, Player, Prop};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
 use crate::power::{
@@ -24,12 +24,14 @@ use crate::power::{
 };
 use crate::{monster, movement, sounds};
 
+mod hide;
 mod lift;
 mod props;
 mod roof;
 mod soundscape;
 mod summons;
 mod tools;
+pub use hide::SCREAM_LOUDNESS;
 pub use lift::{BELL_LOUDNESS, CRANK_LOUDNESS};
 pub use props::{KNOCK_WARNING_TICKS, PROP_LOUDNESS};
 pub use roof::{
@@ -69,6 +71,7 @@ pub struct Mine {
     door: Option<Entity>,
     roofs: Vec<Entity>,
     summons: Entity,
+    hide: Entity,
     lamplight: BTreeSet<Tile>,
     audio_rng: Rng,
     takes: TakeHistory,
@@ -115,6 +118,7 @@ impl Mine {
         world.register::<Timeline>();
         world.register::<Belt>();
         world.register::<Prop>();
+        world.register::<Hide>();
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -187,6 +191,7 @@ impl Mine {
         put(&mut world, summons, Timeline::default());
         tools::lay_out(&mut world, &grid);
         let lamplight = power::lit_tiles(&grid);
+        let hide = hide::stand_by(&mut world, &grid, &lamplight, &audio_rng);
         let mut mine = Mine {
             lamplight,
             hunting_ground: grid.hunting_ground(),
@@ -200,6 +205,7 @@ impl Mine {
             door,
             roofs,
             summons,
+            hide,
             audio_rng,
             takes: TakeHistory::new(),
             scape,
@@ -738,6 +744,7 @@ impl Sim for Mine {
             self.burn_fuel();
             self.run_hoist();
             self.turn_the_crank();
+            self.startle();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

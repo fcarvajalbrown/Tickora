@@ -4,8 +4,8 @@ Felipe's choice, in his words: "I LOVE ALL 3 USE THEM FOR DIFFERENT PURPOSES THE
 
 | Creature | Purpose | State |
 | --- | --- | --- |
-| The Stooper | Hunts the player through the whole mine | Being built, see the steps below |
-| The Hide | A small thing on the roof that startles and gives the player away | Designed only |
+| The Stooper | Hunts the player through the whole mine | In the game |
+| The Hide | A small thing on the roof that startles and gives the player away | In the game |
 | The Blind Mare | Hunts with the same mind, and is the last enemy, in a dream | Designed only |
 
 What the models are and how they are made: `notes/creatures.md`. Choices marked **Open** are Felipe's. Each has the option an agent took meanwhile, and all are in `notes/overnight-decisions.md`.
@@ -153,15 +153,25 @@ The knocking is heard only while it looks for a player it has lost.
 
 ## The Hide, the bat
 
-**Purpose.** A start, and a price. It never kills.
+**Purpose.** A start, and a price. It never kills: its rules cannot end a run. Built: `hide.rs` (rules), `sim/hide.rs` (what it does to the mine), `creature/hide.rs` (drawing).
 
-- **Where and when.** On the roof of a dark tile, never under a lamp that is on. Its places are drawn at the start of each game. At most three times a game, 90 seconds apart at least, never within 40 m of walking from the Stooper and never during a hunt. **Open 2.**
-- **What it senses.** A player passing under it, 1.5 m around. Light on it.
-- **What it does.** Lets go of the roof, opens in his face for less than a second, screams and runs off along the roof. The scream is a loud noise, so the Stooper comes to look. The lantern goes out and must be lit again. **Open 3.**
-- **What the player can do.** Look up. The lantern held on it for 1.5 seconds makes it shrink and crawl off without a scream. Or go another way. Or use it: the scream also calls the Stooper away from somewhere else.
-- **By ear.** A wet drip that does not echo, and a small tapping of claws. **By sight.** A wet shine on the roof.
-- **Generator.** Lamps on: it is gone from lit tiles. **Props, crank, falls.** A fall below it makes it scream.
-- **Size.** Felipe said small. The model is as wide as a gallery. **Open 4.**
+- **Where and when.** On the roof of a tile that no ceiling lamp reaches, never under a cracked or sagging roof, in a dead end or near the start. Up to 14 places are drawn from the seed at the start of each game. It hangs at the one nearest the player, 4 to 8 tiles of walking away and out of his sight, and moves on when he goes elsewhere. The first time after 15 seconds underground.
+- **Limits.** It comes at most three times a game, with 90 seconds of rest between. It lets go only with 14 tiles (42 m) of walking or more between it and the Stooper, and never during a hunt. A hunt that begins while it drops turns it away. **Open 2.**
+- **What it senses.** A player within 1.5 m of it, and a lantern held on it.
+- **What it does.** Lets go of the roof and is in his face in a quarter of a second, opens and screams there for about half a second, then flaps away along the gallery until he cannot see it. The scream is heard 33 m away in a straight line, so the Stooper comes to look when it is that near. The lantern goes out and must be lit again. **Open 3.**
+- **What the player can do.** Stop and hold the lantern on it for 1.5 seconds within 6 m: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
+- **By ear.** A wet drip that does not echo, then a small tapping of claws. **By sight.** A dark bundle with a wet shine under a beam.
+- **Falls.** If the roof under its place falls, it crawls off. It does not scream, because the fall is louder. The first design had it scream.
+- **Size.** 75 cm from claw to claw when open, a large bat's size. Felipe said "SMALL ENEMY LIKE A BAT", so the first design's half a gallery was dropped. The exact size is **Open 4.**
+
+| Clip | When |
+| --- | --- |
+| Hang | Head down, wrapped in its own hem, breathing |
+| Shrink | The lantern is on it: tighter, higher, shaking |
+| Crawl | Leaving along the roof, under each lintel |
+| Drop | From the bundle to open, 0.27 s in the game |
+| Burst | Open in his face, mouth gaping |
+| Fly | Flapping away |
 
 ## The Blind Mare, the end
 
@@ -193,11 +203,13 @@ Budget at 1920x1080 on a GTX 1080: 33 ms a frame. That card is not here. The num
 | Part | Triangles | Frame time |
 | --- | --- | --- |
 | Stooper, moved by bones | 5,960 | 3.5 ms at 2.5 m, 2.7 ms at 8 m. Posing it is 0.2 ms of that, on the processor |
-| Hide | 5,716, to be cut to about 2,000 for its size | One more body, for a second at a time |
+| Hide | 2,416 | 0.8 to 1.0 ms while it is in view, with 0.08 ms to pose it |
 | Mare | 5,918 | As the Stooper. The dream holds no other creature |
 | Dream place | At most the mine's own 25,000 in view | As a gallery with one spot light |
 
 Measured with `creature_cost` on an RTX 3060 (DirectX 12), 300 frames of each, median: 6.8 ms without it and 10.3 ms with it walking at 2.5 m, 5.8 ms and 8.5 ms at 8 m. Other builds were using more than half of the processor meanwhile, so the real numbers are a little lower. The GTX 1080 itself has not been measured.
+
+The Hide, `creature_cost hide 300` on the same card with no other build running, median: 4.96 ms without it and 5.75 ms with it flapping in the face, 4.87 and 5.68 ms at 2.5 m; hanging still 5.94 and 5.79 ms.
 
 Mind: one hunter and one director should stay under 0.1 ms a tick.
 
@@ -210,7 +222,7 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 | 3 | The Stooper in the mine's rules | Human-like bot wins 40 to 70% of 1,000 seeds; no dead end; scenarios and hashes written again |
 | 4 | Skeleton and clips in `tickora-render`, the Stooper's walk, listening and attack | Pictures at 2, 5 and 10 m and twelve frames of the walk; mesh gate; frame time |
 | 5 | Its own sounds | Levels measured with Keel; a person still has to listen |
-| 6 | The Hide | It never kills, never comes in a hunt, at most three times; human-like bot still at 40 to 70% |
+| 6 | The Hide. Done | It never kills, never comes in a hunt, at most three times; human-like bot still at 40 to 70% |
 | 7 | The dream's place and its rules, without the Mare | A bot can walk it; every random layout can be won in both ways |
 | 8 | The Mare in the dream | A bot wins 40 to 70% of tries, by each way at least once in ten wins |
 | 9 | Both endings, words in English and Spanish | Played by hand from start to finish |
@@ -222,7 +234,7 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 | 1 | The Stooper has no eyes, but the lantern must matter. How does it find light? | Feels it on its skin; hears the lantern only, so light is harmless; give it eyes | Feels it. The lantern stays a risk and the look stays as chosen |
 | 2 | How often does the Hide come? | At most 3 times a game; once; no limit | 3. A startle wears out |
 | 3 | What does the Hide cost the player? | Noise and the lantern out; noise only; nothing but the fright | Noise and the lantern out |
-| 4 | How big is the Hide? | Half the gallery's width; a bat's size; as wide as the gallery | Half. Small, and the shape still reads |
+| 4 | How big is the Hide? Felipe: "small", "like a bat" | 75 cm open, a large bat; 40 cm, a common bat; 100 cm | 75 cm. Small, and it still fills the view when it opens in the face |
 | 5 | Is the Mare met before the dream? | Only heard; seen once, far off; hunts in the mine too | Only heard, so that the dream is hers |
 | 6 | Last picture | The lantern on its hook at dawn; the cage opens back in the mine; he wakes in the lamp room | The lantern on its hook |
 | 7 | Does dying in the dream send him back to the stable or to the mine? | The stable; the mine | The stable |

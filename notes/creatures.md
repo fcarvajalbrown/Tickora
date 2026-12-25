@@ -66,27 +66,43 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 - `mine_shot --creature` and `mine_shot --walk` draw it; `creature_cost` measures it.
 - Not played or heard by a person yet.
 
+## The Hide is in the game
+
+- Small, like a bat, as Felipe said: 75 cm open. It startles, puts the lantern out and calls the Stooper. It cannot kill. Rules: `docs/design/creatures.md`.
+- `bash tools/creatures/build.sh hide`, then `animate.sh hide`, make `hide.glb`, 2,416 triangles, 30 bones, 6 clips. The model is as large as before; `SCALE` in `creature/hide.rs` makes it small.
+- `mine_shot --hide [NAME...]` draws it at 2, 5 and 10 m and in frames of each clip. `creature_cost hide` measures it. `mine_bot scenarios hide` writes `scenarios/mine-hide.json`.
+- Sounds `hide_tap`, `hide_flap` and `hide_scream` come from `specs/mine/synth.json`, levelled with Keel's meter to -31, -26 and -16 LUFS.
+
+Playtest, 1,000 seeds each, wins before and after it:
+
+| Bot | Seeds | Before | After |
+| --- | --- | --- | --- |
+| `careful` | 0 to 999 | 94.1% | 93.9% |
+| `human` | 0 to 999 | 47.7% | 45.0% |
+| `human` | 1000 to 1999 | 48.7% | 43.2% |
+
+- No dead end, and it never let go of the roof during a hunt. It startles in about half of the runs, 0.6 times a run.
+- A scream heard 60 m away took the human-like bot to 39.3%, and 42 m to 40.2%. At 27 m it won 47.4% but the Stooper almost never came. 33 m is between.
+- The bots do not look up, wait, or hold the lantern on it, so a person has it easier.
+
+The heaviest view it can be in has 24,980 triangles with a can in hand, 20 under the limit of 25,000 that `look` tests: whatever is added next to the galleries must be paid for.
+
+What the pictures show: hanging it reads as a bat at 2 and 5 m in the lantern's light, and in the face it fills the view. At 10 m, or with no lantern, it can hardly be seen. While it crawls it is seen edge on and reads as a scrap of cloth.
+
 ## Next step
 
-**The Hide**, step 6 of `docs/design/creatures.md`. In this order:
+**The Blind Mare**, steps 7 to 9 of the design: the dream's place first, without her, then a second `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought. Not started.
 
-1. Give `tools/creatures/hide.py` a `clips()` with a crawl, a hang and a drop, using the hinge of `rig.py`'s `limb` for its joints, and run `animate.sh hide`.
-2. Read it with `SkinnedMesh`, as `body_parts` does for the Stooper in `creature.rs`. Names must begin with `monster_`, or `vanish` leaves it in the picture.
-3. Write its rules as a new component beside `Monster`: it never kills, never comes during a hunt, at most three times a game. Its noise goes to the Stooper as any other noise does.
-4. Run 1,000 seeds of `careful` and `human`; the human-like bot must stay at 40 to 70%.
+## How to see the Mare
 
-**The Blind Mare**, steps 7 to 9, after it: the dream's place first, without her, then a second `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought.
-
-## How to see the other two
-
-- Pictures: `mine_shot --idea NAME [VIEW...]`, built with `--features creature-ideas`. `NAME` is `hide`, `mare`, or `now` for the Stooper.
+- Pictures: `mine_shot --idea NAME [VIEW...]`, built with `--features creature-ideas`. `NAME` is `mare`, or `now` for the Stooper.
 - In the game: build `coal-mine` with `--features creature-ideas` and set `TICKORA_CREATURE` to a name. Not played by anybody yet.
 
 ## What each still needs
 
-- **Hide and Mare:** clips, rules and sounds. They swap still poses.
+- **Mare:** clips, rules and sounds. It swaps still poses.
 - **Stooper:** a person to play against it and listen. Its feet slide a little when it turns.
-- **Hide:** seen from the side it is thin, and while it crawls it can read as a bat.
+- **Hide:** a person to be startled by it and to listen to it. Its crawl could show more of its body.
 - **Mare:** it is low and carries its head down, so from the front at 5 to 10 m it is only a pale face; in side view it nearly fills the width of a gallery.
 
 ## Counts
@@ -94,7 +110,7 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 | Creature | Triangles | Textures | Poses |
 | --- | --- | --- | --- |
 | Stooper | 5,960 | colour and relief, 1024 | 7 clips |
-| Hide | 5,716 | colour and relief, 1024 | 5 |
+| Hide | 2,416 | colour and relief, 1024 | 6 clips |
 | Mare | 5,918 | colour and relief, 1024 | 5 |
 
 `check.py` finds every pose closed, with no crowded edge and no flipped triangle. Thin triangles (quality below 0.2) remain: 28 to 30 on the stooper, 16 to 71 on the hide, 82 to 97 on the mare. The largest fan is 12 triangles.

@@ -98,6 +98,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - A flat or open model, and one marked double sided, stops the player from both sides; he walked through it from behind. `box` and `convex` work on flat models, and a start inside a closed model is refused by name.
 - A detailed model placed many times is stored once in the collision file. Twelve statues of 180,000 triangles take about a second and 4 MB. Models over 20,000 triangles are named, and long work shows its progress.
 - A game in a window could stop for a moment every 10 seconds, longer the more had been played, because it waited for the disk. Recordings and saved games are now written by threads of their own.
+- A new game gets the editor's repaired terminal library; before, it took the one that can freeze, and did not build without the internet.
+- The editor's terminal no longer offers `screen` and `tmux` as shells on Linux.
 - Several renderers built at the same moment in one process no longer corrupt its memory. Windows' debug layer for Direct3D 12 and wgpu 30 each have a fault that this set off; Tickora now opens devices and builds pipelines one at a time.
 - No thin dotted dark line runs along the joint of rock and plaster on the mine's walls: one wall piece had a ledge seen exactly edge-on. A test now refuses such a face.
 - The mine's picture check of the monster shows the monster, and a test fails when it is hidden or outside the picture.

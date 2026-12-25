@@ -197,6 +197,13 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     if seen.contains(&lair) && monster_shows(mine.grid(), &sight, &shown, &casting, lair) {
         creature::appear(&mut scene, &creature::Body::of(mine, tick, eye.location));
     }
+    let hanging = creature::hide::Body::of(mine, tick, eye.location).filter(|_| {
+        let at = mine.hide_location();
+        seen.contains(&mine.grid().tile_at(at.x, at.y))
+    });
+    if let Some(body) = hanging {
+        creature::hide::appear(&mut scene, &body);
+    }
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     scene
 }
@@ -241,6 +248,7 @@ pub fn stock(scene: &mut Scene3) {
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
     creature::stock(scene);
+    creature::hide::stock(scene);
     hands::stock(scene);
 }
 
@@ -836,7 +844,9 @@ mod tests {
         let mut most = 0;
         let mut most_outside = 0;
         let mut most_with_the_monster = 0;
+        let mut most_with_the_hide = 0;
         let grid = mine.grid();
+        let hangs = crate::hide::where_it_may_hang(grid, &power::lit_tiles(grid));
         let count = |instances: &[MeshInstance]| -> usize {
             instances
                 .iter()
@@ -868,6 +878,13 @@ mod tests {
                     assert!(crowded > triangles);
                     most_with_the_monster = most_with_the_monster.max(crowded);
                 }
+                if tiles_shown_from(grid, view)
+                    .iter()
+                    .any(|t| hangs.contains(t))
+                {
+                    let crowded = triangles + creature::hide::triangle_count();
+                    most_with_the_hide = most_with_the_hide.max(crowded);
+                }
                 scene
                     .light_bytes(&scene.camera, ShadowQuality::default())
                     .unwrap();
@@ -877,12 +894,16 @@ mod tests {
             }
         }
         println!(
-            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view"
+            "carrying a can, the heaviest frame has {most} triangles, {most_outside} above ground, {most_with_the_monster} with the monster in view, {most_with_the_hide} with the hide"
         );
         assert!(most < 25_000, "{most} triangles");
         assert!(
             most_with_the_monster < 25_000,
             "{most_with_the_monster} triangles with the monster"
+        );
+        assert!(
+            (1..25_000).contains(&most_with_the_hide),
+            "{most_with_the_hide} triangles with the hide"
         );
     }
 
