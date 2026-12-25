@@ -628,3 +628,14 @@ Felipe chose all three. The design is `docs/design/creatures.md`; its open choic
 - **Open: is the Mare met before the dream.** Options: only heard, seen once far off, hunts in the mine too. Taken: only heard. Not built.
 - **Open: the last picture.** Options: his lantern lit on its hook at dawn, the cage opening back into the mine, waking in the lamp room. Taken: the lantern. Not built.
 - **Open: where a death in the dream starts again.** Options: the stable, the mine. Taken: the stable. Not built.
+
+Building the Stooper left these open too:
+
+- **Open: a director and a small behaviour tree of our own in `tickora-play`.** Options: write them; port the behaviour tree of a Rust crate; port HPL2's enemy states. Taken: write them, for hashed state and fixed-point numbers; the comparison is in the design. Undo: go back to `Stalker`, which is still there and unchanged.
+- **Open: how hard the director pushes.** Numbers in `DIRECTOR` in `monster.rs`: called off after about 33 seconds of menace, 30 seconds of rest. Taken by bots alone. Undo: change them there and run the playtest again.
+- **Open: half a second of noticing before a hunt, during which it stops and stares.** Options: that, or a hunt at first sight as before. Undo: `NOTICE_TICKS`.
+- **Open: moving bones on the processor.** Options: on the processor, as HPL2; on the graphics card. Taken: the processor, 0.2 ms a creature, with no change to the renderer. Undo: `skin.rs`.
+- **Open: it crawls on both hands under low roofs.** Options: crawl, or only bend lower. Undo: `stepping` in `tools/creatures/stooper.py`.
+- **Open: the knocking of its knuckles is heard only while it looks for a lost player.** Options: at each stop as well. Undo: `monster_taps`.
+- **Open: the old monster's meshes are deleted.** Options: keep them unused. Undo: `git revert`, or take them from history.
+- **Open: nobody has listened to its voice.** The sounds are synthesised and levelled with Keel. Options: keep, change, or record.

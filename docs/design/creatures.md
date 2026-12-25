@@ -110,6 +110,20 @@ Only from what the player gets away with, never from his death. A new game start
 | Turns back: leaves, then comes to look once more | Shaking it off twice |
 | Lurks beside the way | Calling the lift or turning the crank |
 
+### How it moves
+
+Seven clips on a skeleton of 54 bones, blended by weight in `tickora-render`'s `skin` module, the way HPL2 does it on the processor.
+
+| Clip | When |
+| --- | --- |
+| Stand, listen | Still. Listening turns its ear to the rock and its knuckles tap the timber |
+| Walk | One hand after the other on the roof beams, feet planted. It stays under the lowest beam, 193 cm |
+| Low | Under a sagging or cracked roof it goes down on both hands |
+| Hunt | One hand on the floor, one on the roof |
+| Attack | From 270 cm, by how near it is |
+
+The knocking is heard only while it looks for a player it has lost.
+
 ### What it never does
 
 - It never moves but by walking, at the speeds it always has.
@@ -178,10 +192,12 @@ Budget at 1920x1080 on a GTX 1080: 33 ms a frame. That card is not here. The num
 
 | Part | Triangles | Frame time |
 | --- | --- | --- |
-| Stooper, moved by bones | 5,960 | Measured below, step 4 |
+| Stooper, moved by bones | 5,960 | 3.5 ms at 2.5 m, 2.7 ms at 8 m. Posing it is 0.2 ms of that, on the processor |
 | Hide | 5,716, to be cut to about 2,000 for its size | One more body, for a second at a time |
 | Mare | 5,918 | As the Stooper. The dream holds no other creature |
 | Dream place | At most the mine's own 25,000 in view | As a gallery with one spot light |
+
+Measured with `creature_cost` on an RTX 3060 (DirectX 12), 300 frames of each, median: 6.8 ms without it and 10.3 ms with it walking at 2.5 m, 5.8 ms and 8.5 ms at 8 m. Other builds were using more than half of the processor meanwhile, so the real numbers are a little lower. The GTX 1080 itself has not been measured.
 
 Mind: one hunter and one director should stay under 0.1 ms a tick.
 

@@ -1,8 +1,6 @@
 # Three creatures for the mine
 
-Felipe turned down the four-legged mass of coal and shale. These are three new ideas for him to pick from. All three are fiction: none is presented as part of the history of Lota or of the mine, and none shows a miner or a victim.
-
-Pictures: `work/creatures/creatures.png` in the worktree, not in git. No winner has been picked.
+Felipe turned down the four-legged mass of coal and shale, saw these three and chose them all, each for its own purpose: `docs/design/creatures.md`. All three are fiction: none is presented as part of the history of Lota or of the mine, and none shows a miner or a victim.
 
 ## The three ideas
 
@@ -62,15 +60,32 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 - `check.py` reads the GLBs and fails on an open edge, a crowded edge, a flipped triangle or more than 6,000 triangles.
 - `sheet.py` lays out the contact sheet.
 
-## How to see them
+## The Stooper is in the game
 
-- Pictures: `mine_shot --idea NAME [VIEW...]`, built with `--features creature-ideas`. `NAME` is `stooper`, `hide`, `mare`, or `now` for the present one.
+- `bash tools/creatures/build.sh stooper` makes the body, `bash tools/creatures/animate.sh stooper` records the clips of `clips()` in `stooper.py` and writes `stooper.glb` with skeleton, weights and clips. The build also writes five still poses, which the game no longer uses.
+- `mine_shot --creature` and `mine_shot --walk` draw it; `creature_cost` measures it.
+- Not played or heard by a person yet.
+
+## Next step
+
+**The Hide**, step 6 of `docs/design/creatures.md`. In this order:
+
+1. Give `tools/creatures/hide.py` a `clips()` with a crawl, a hang and a drop, using the hinge of `rig.py`'s `limb` for its joints, and run `animate.sh hide`.
+2. Read it with `SkinnedMesh`, as `body_parts` does for the Stooper in `creature.rs`. Names must begin with `monster_`, or `vanish` leaves it in the picture.
+3. Write its rules as a new component beside `Monster`: it never kills, never comes during a hunt, at most three times a game. Its noise goes to the Stooper as any other noise does.
+4. Run 1,000 seeds of `careful` and `human`; the human-like bot must stay at 40 to 70%.
+
+**The Blind Mare**, steps 7 to 9, after it: the dream's place first, without her, then a second `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought.
+
+## How to see the other two
+
+- Pictures: `mine_shot --idea NAME [VIEW...]`, built with `--features creature-ideas`. `NAME` is `hide`, `mare`, or `now` for the Stooper.
 - In the game: build `coal-mine` with `--features creature-ideas` and set `TICKORA_CREATURE` to a name. Not played by anybody yet.
 
 ## What each still needs
 
-- **All:** animation. The engine has no skeletons, so they swap still poses. Sounds are the present creature's.
-- **Stooper:** the family of tall pale figures is well known in horror; the hands on the roof and the missing eyes have to carry it.
+- **Hide and Mare:** clips, rules and sounds. They swap still poses.
+- **Stooper:** a person to play against it and listen. Its feet slide a little when it turns.
 - **Hide:** seen from the side it is thin, and while it crawls it can read as a bat.
 - **Mare:** it is low and carries its head down, so from the front at 5 to 10 m it is only a pale face; in side view it nearly fills the width of a gallery.
 
@@ -78,7 +93,7 @@ The three are not taken from any one game. The hide's legend belongs to rivers a
 
 | Creature | Triangles | Textures | Poses |
 | --- | --- | --- | --- |
-| Stooper | 5,960 | colour and relief, 1024 | 5 |
+| Stooper | 5,960 | colour and relief, 1024 | 7 clips |
 | Hide | 5,716 | colour and relief, 1024 | 5 |
 | Mare | 5,918 | colour and relief, 1024 | 5 |
 
