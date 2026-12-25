@@ -195,7 +195,9 @@ impl Host for MineHost {
 
     fn start_at(&mut self, start: &str) -> Result<(), String> {
         let start = Start::from_name(start).ok_or_else(|| {
-            format!("start {start:?} is unknown; expected \"surface\" or \"underground\"")
+            format!(
+                "start {start:?} is unknown; expected \"surface\", \"underground\" or \"dream\""
+            )
         })?;
         *self = MineHost::starting(self.seed, start);
         Ok(())

@@ -12,7 +12,7 @@ Everything in `crates/tickora-editor/src/terminal/`; what it does for a user is 
 - A process started by a parent that ignores Ctrl+C ignores it too, and so does every shell the editor opens then. `tools/build/with_ctrl_c.py` runs a command without that, and `ctrl_c_stops_a_program` needs it when an agent runs the tests. An editor started by such a parent has the same limit; clearing it needs `unsafe`.
 - The recordings in `crates/tickora-editor/tests/recordings` come from a bare bash, so that they name no person and no computer.
 
-- After a resize, Git Bash's vim sometimes keeps the old size until the next key: 12 of 40 single resizes, and 9 of 22 on Windows' own console, so neither our code nor the built-in console causes it. The console has the right size. The live test in `tests/terminal.rs` therefore sends Escape after its resizes.
+- After a resize, Git Bash's vim sometimes keeps the old size until the next key: 12 of 40 single resizes, and 9 of 22 on Windows' own console, so neither our code nor the built-in console causes it. The console has the right size. The live test in `tests/terminal.rs` therefore sends Escape after its resizes. Under load vim can also keep it until the next resize; msys causes that, see `docs/research/terminal-resize.md`.
 
 ## The joined editor
 

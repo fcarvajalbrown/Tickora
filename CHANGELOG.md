@@ -100,7 +100,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - A game in a window could stop for a moment every 10 seconds, longer the more had been played, because it waited for the disk. Recordings and saved games are now written by threads of their own.
 - A new game gets the editor's repaired terminal library; before, it took the one that can freeze, and did not build without the internet.
 - The editor's terminal no longer offers `screen` and `tmux` as shells on Linux.
-- Several renderers built at the same moment in one process no longer corrupt its memory. Windows' debug layer for Direct3D 12 and wgpu 30 each have a fault that this set off; Tickora now opens devices and builds pipelines one at a time.
+- Several renderers built at the same moment in one process no longer corrupt its memory. Windows' debug layer for Direct3D 12 and wgpu 30 each have a fault that this set off; Tickora now opens devices and builds pipelines one at a time, egui's in the editor's hidden windows included.
 - No thin dotted dark line runs along the joint of rock and plaster on the mine's walls: one wall piece had a ledge seen exactly edge-on. A test now refuses such a face.
 - The mine's picture check of the monster shows the monster, and a test fails when it is hidden or outside the picture.
 - The generated meshes of the mine, its surface and the starter game no longer have dozens of thin triangles meeting at one point: at most 11 meet where the walls had 30 and the winch 60. Hidden backs are small flat faces, and round ends and faces with openings are cut into even triangles. What the player sees keeps its shape, and `tickora-mine` finds a hidden back by its plane.

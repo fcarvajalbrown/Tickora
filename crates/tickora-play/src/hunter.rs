@@ -18,6 +18,7 @@ pub struct HunterTuning {
     pub notice_full: u32,
     pub notice_near_cm: i32,
     pub notice_fades: u32,
+    pub ear_hunts_cm: i32,
     pub search_spots: u32,
     pub comb_tiles: u32,
     pub listen_ticks: u32,
@@ -71,6 +72,7 @@ impl Act {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fact {
     Notices,
+    HearsItNear,
     OnItsTrail,
     HasHeard,
     CalledOff,
@@ -82,6 +84,7 @@ pub enum Fact {
 
 pub const HUNTER_TREE: Node<Fact, Act> = Node::First(&[
     Node::When(Fact::Notices, &Node::Do(Act::Chase)),
+    Node::When(Fact::HearsItNear, &Node::Do(Act::Chase)),
     Node::When(Fact::OnItsTrail, &Node::Do(Act::Track)),
     Node::When(Fact::HasHeard, &Node::Do(Act::Answer)),
     Node::When(Fact::StayedTooLong, &Node::Do(Act::Leave)),
@@ -230,8 +233,11 @@ impl Hunter {
         let heard = senses
             .heard
             .filter(|noise| self.heeds(noise.loudness >= body.loud, shy, brief.order))
-            .map(|noise| place.tile_of(noise.at))
-            .filter(|tile| ground.reaches(*tile));
+            .map(|noise| (place.tile_of(noise.at), noise.at))
+            .filter(|(tile, _)| ground.reaches(*tile));
+        let hears_it_near =
+            heard.is_some_and(|(_, at)| distance(from, at) < Fx::from_int(tuning.ear_hunts_cm));
+        let heard = heard.map(|(tile, _)| tile);
         self.count_the_stay(tuning, here, notices);
         self.take_the_order(brief, rng);
 
@@ -246,6 +252,7 @@ impl Hunter {
         let mode = before.mode();
         let holds = |fact: Fact| match fact {
             Fact::Notices => notices,
+            Fact::HearsItNear => hears_it_near,
             Fact::OnItsTrail => mode == Mode::Hunt && walks_on,
             Fact::HasHeard => answered || before == Act::Answer && walks_on,
             Fact::StayedTooLong => self.leaving,

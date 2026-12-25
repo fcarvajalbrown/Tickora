@@ -257,7 +257,7 @@ impl Detail {
         }
     }
 
-    fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
+    pub(super) fn meshes(&self) -> impl Iterator<Item = &Arc<Mesh>> {
         self.walls
             .iter()
             .chain(&self.roofs)

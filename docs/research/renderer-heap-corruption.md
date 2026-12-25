@@ -46,7 +46,9 @@ wgpu 31 is not open to us yet: `egui-wgpu` 0.38.1 needs wgpu 30.
 
 One lock for the whole process, `ONE_BUILD_AT_A_TIME` in `renderer/device.rs`. It is held while a device is opened and while pipelines and their layouts are built: in `on_device`, `offscreen`, the window's painter, and the shadow, occlusion and ground pipelines made when first needed. It is always the last lock taken, so it cannot wait in a circle with the frame lock.
 
-**This is an avoidance.** The faults stay in Windows and in wgpu 30. It closes both for everything Tickora builds. It does not cover a program that takes `GraphicsDevice::device()` and builds its own pipelines on several threads. egui does build its own, on the window's thread, from its own shaders and layouts, so it does not share an object with ours.
+**This is an avoidance.** The faults stay in Windows and in wgpu 30. It closes both for everything Tickora builds. It does not cover a program that takes `GraphicsDevice::device()` and builds its own pipelines on several threads. Such a program can use `GraphicsDevice::build`, which holds the lock.
+
+**egui was missed at first.** It builds its own pipelines and gives its layouts the same names in every window. One window is safe, but the editor's hidden windows, of which a test program opens several at once, share those layouts as our renderers shared theirs. The test `content` of the editor died of it once with the first repair in place. `Screenless::new` now builds egui's pipelines through `GraphicsDevice::build`. `crates/tickora-editor/tests/windows_at_once.rs` opens four editors at the same moment, 40 times. In turns on this PC, debug, graphics card: 21 bad of 96 runs before, 0 of 72 after.
 
 `tests/built_at_once.rs` is new. It warms four devices and then builds renderers at the same moment, 40 times.
 

@@ -82,15 +82,17 @@ const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 pub enum Start {
     Surface,
     Underground,
+    Dream,
 }
 
 impl Start {
-    pub const ALL: [Start; 2] = [Start::Surface, Start::Underground];
+    pub const ALL: [Start; 3] = [Start::Surface, Start::Underground, Start::Dream];
 
     pub fn name(self) -> &'static str {
         match self {
             Start::Surface => "surface",
             Start::Underground => "underground",
+            Start::Dream => "dream",
         }
     }
 
@@ -189,7 +191,9 @@ impl Grid {
 
     pub fn start_tile(&self, start: Start) -> Tile {
         match (start, self.way_down) {
-            (Start::Underground, Some(way)) if self.usual_start() == Start::Surface => {
+            (Start::Underground | Start::Dream, Some(way))
+                if self.usual_start() == Start::Surface =>
+            {
                 Tile::new(way.row - 1, way.column)
             }
             _ => self.marked(START)[0],

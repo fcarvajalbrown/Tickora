@@ -6,7 +6,9 @@ pub use tickora_play::{Act, Brace, Collapse, Crank, Director, Hoist, Mode, Timel
 use tickora_play::{Hunter, Load};
 
 use crate::grid::Tile;
+use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS};
 use crate::hide::Stage;
+use crate::power::{LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Outcome {
@@ -16,6 +18,7 @@ pub enum Outcome {
     Caught,
     Crushed,
     ShutOut,
+    Fallen,
 }
 
 impl Outcome {
@@ -26,6 +29,7 @@ impl Outcome {
             Outcome::Caught => "caught",
             Outcome::Crushed => "crushed",
             Outcome::ShutOut => "shut_out",
+            Outcome::Fallen => "fallen",
         }
     }
 }
@@ -57,6 +61,21 @@ impl Player {
     pub fn standing(&self) -> bool {
         self.forward == 0 && self.right == 0
     }
+
+    pub fn settle_the_body(&mut self, coming: bool) {
+        self.reach = self.reach.saturating_sub(1);
+        let moving = coming || !self.standing();
+        let sprinting = self.sprinting();
+        let ramp = |value: u32, up: bool| {
+            if up {
+                (value + 1).min(GAIT_TICKS)
+            } else {
+                value.saturating_sub(1)
+            }
+        };
+        self.gait = ramp(self.gait, moving);
+        self.hurry = ramp(self.hurry, moving && sprinting);
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -67,6 +86,56 @@ pub struct Lamp {
     pub charge: u32,
     pub wound: u32,
     pub held: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Burnt {
+    pub hisses: bool,
+    pub goes_out: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Wound {
+    pub clicks: bool,
+    pub relights: bool,
+}
+
+impl Lamp {
+    pub fn shines(&self) -> bool {
+        self.on && self.charge > 0
+    }
+
+    pub fn toggle(&mut self) {
+        self.on = !self.on;
+        self.ticks_on = 0;
+        self.easing = LAMP_EASE_TICKS - self.easing;
+    }
+
+    pub fn burn(&mut self, hiss_every: u32) -> Burnt {
+        if !self.shines() {
+            return Burnt::default();
+        }
+        self.charge -= 1;
+        self.ticks_on = self.ticks_on.wrapping_add(1);
+        Burnt {
+            hisses: self.ticks_on.is_multiple_of(hiss_every),
+            goes_out: self.charge == 0,
+        }
+    }
+
+    pub fn wind(&mut self, winding: bool, click_every: u32) -> Wound {
+        if !winding || self.charge >= LAMP_CHARGE_TICKS {
+            self.wound = 0;
+            return Wound::default();
+        }
+        let dead = self.charge == 0;
+        self.charge = (self.charge + LAMP_WIND_PER_TICK).min(LAMP_CHARGE_TICKS);
+        self.wound += 1;
+        Wound {
+            clicks: self.wound % click_every == 1,
+            relights: dead && self.on,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

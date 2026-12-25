@@ -4129,6 +4129,7 @@ dependencies = [
  "tickora-core",
  "tickora-mcp",
  "tickora-mine",
+ "tickora-play",
  "tickora-playtest",
  "tickora-render",
  "winresource",

@@ -554,6 +554,7 @@ pub fn ending(outcome: Outcome) -> (&'static str, &'static str) {
     match outcome {
         Outcome::Caught => ("IT FOUND YOU", "You did not leave the mine."),
         Outcome::Crushed => ("THE ROOF CAME DOWN", "Cracked roof does not hold a run."),
+        Outcome::Fallen => ("THE GANGWAY GAVE WAY", "The black water closed over you."),
         Outcome::ShutOut => (
             "THE WAY IN IS GONE",
             "The bell called and you did not go down in time.",
@@ -573,7 +574,10 @@ fn end(canvas: &mut Canvas, info: &Info, metrics: &Metrics, outcome: Outcome, hi
     }
     let (width, height) = (canvas.width as i32, canvas.height as i32);
     let (title, line) = ending(outcome);
-    let color = if matches!(outcome, Outcome::Caught | Outcome::Crushed) {
+    let color = if matches!(
+        outcome,
+        Outcome::Caught | Outcome::Crushed | Outcome::Fallen
+    ) {
         RED
     } else {
         TEXT
@@ -689,6 +693,7 @@ mod tests {
             View::End(Outcome::Caught),
             View::End(Outcome::Escaped),
             View::End(Outcome::Crushed),
+            View::End(Outcome::Fallen),
             View::End(Outcome::ShutOut),
         ];
         views.extend(Tab::ALL.map(|tab| View::Page(Page::Settings(tab))));

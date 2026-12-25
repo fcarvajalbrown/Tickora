@@ -26,7 +26,7 @@ A flayed skin that is alive: a wet sheet as wide as the gallery, with claws alon
 
 A pit horse that was never brought up, starved and blind, with a pale face, a neck that is too long and hooves split into horn fingers. From afar it is only a horse; closer, the parts are wrong.
 
-- **Seen first:** a long pale face near the floor and one white eye.
+- **Seen first:** a long pale face, carried high, and one white eye.
 - **Searching:** it lifts a foreleg, stretches its neck to one side and tastes the air with its jaw open.
 - **Hunting:** its head goes down and forward and it stalks like a cat.
 - **Avoiding light:** it turns its face back against its own flank.
@@ -89,9 +89,26 @@ The heaviest view it can be in has 24,980 triangles with a can in hand, 20 under
 
 What the pictures show: hanging it reads as a bat at 2 and 5 m in the lantern's light, and in the face it fills the view. At 10 m, or with no lantern, it can hardly be seen. While it crawls it is seen edge on and reads as a scrap of cloth.
 
+## The dream, step 7
+
+Built as `docs/design/creatures.md` says under "The dream as built". `mine_shot --dream [NAME...]` draws it, `creature_cost dream` measures it, `mine_bot scenarios dream` writes `scenarios/mine-dream.json`, and `bots::dreamer` plays it both ways.
+
+What the pictures show: from the ledge the chasm reads as his own gallery grown giant, with the barred daylight at its end. The far wall now has seams of coal and slate instead of a grid; a soft repeat can still be made out when looking back. The stable has a gravel bed under its rails with water beside it. Still weak: the sea reads as wet stone more than as water, and the bells are faceted from near. Nobody has played it or listened to it.
+
+Far stalls and far rails have a light mesh of their own, which pays for the Mare. `no_view_of_the_dream_is_too_heavy` puts her awake in every view.
+
+## The Mare, step 8
+
+Her rules, speeds and the bot's results are in `docs/design/creatures.md` under "The Mare as built".
+
+- Body and clips: `bash tools/creatures/build.sh mare`, then `bash tools/creatures/animate.sh mare`. Six clips: stand, listen, walk, hunt, strike, fall.
+- Sounds: `mare_*` in `specs/mine/synth.json` and `specs/mine/bake.json`, levelled with Keel's meter. They stand last in the bank, so older hashes hold.
+- Pictures: `mine_shot --mare [NAME...]`. Cost: `creature_cost dream`. Scenario: `mine_bot scenarios dream`, seed 3, in which she falls with a gangway.
+- What the pictures show: at 2, 5 and 10 m, in front, from the side and at a quarter, she reads as a pale starved horse first and wrong second. Across the chasm she can be made out at 25 m. At 48 m the haze leaves only a pale mark, and she is found by ear.
+
 ## Next step
 
-**The Blind Mare**, steps 7 to 9 of the design: the dream's place first, without her, then a second `Hunter` with `sight_lit_cm` and `sight_dark_cm` at nought. Not started.
+**Step 9, both endings and the words in two languages.** `Dream::beast_fell` tells the endings apart. Still to make: the last picture for each (his lantern lit on its hook at dawn; silence if she fell, a halter and wet hoof marks if she did not), the words of each in `dream/words.rs`, and a language setting, since the game shows English only. Then a person has to play it from start to finish and listen to her.
 
 ## How to see the Mare
 
@@ -100,10 +117,9 @@ What the pictures show: hanging it reads as a bat at 2 and 5 m in the lantern's 
 
 ## What each still needs
 
-- **Mare:** clips, rules and sounds. It swaps still poses.
+- **Mare:** a person to play against her and listen to her.
 - **Stooper:** a person to play against it and listen. Its feet slide a little when it turns.
 - **Hide:** a person to be startled by it and to listen to it. Its crawl could show more of its body.
-- **Mare:** it is low and carries its head down, so from the front at 5 to 10 m it is only a pale face; in side view it nearly fills the width of a gallery.
 
 ## Counts
 
@@ -111,6 +127,6 @@ What the pictures show: hanging it reads as a bat at 2 and 5 m in the lantern's 
 | --- | --- | --- | --- |
 | Stooper | 5,960 | colour and relief, 1024 | 7 clips |
 | Hide | 2,416 | colour and relief, 1024 | 6 clips |
-| Mare | 5,918 | colour and relief, 1024 | 5 |
+| Mare | 5,918 | colour and relief, 1024 | 6 clips |
 
 `check.py` finds every pose closed, with no crowded edge and no flipped triangle. Thin triangles (quality below 0.2) remain: 28 to 30 on the stooper, 16 to 71 on the hide, 82 to 97 on the mare. The largest fan is 12 triangles.

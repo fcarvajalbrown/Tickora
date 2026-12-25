@@ -6,7 +6,7 @@ Felipe's choice, in his words: "I LOVE ALL 3 USE THEM FOR DIFFERENT PURPOSES THE
 | --- | --- | --- |
 | The Stooper | Hunts the player through the whole mine | In the game |
 | The Hide | A small thing on the roof that startles and gives the player away | In the game |
-| The Blind Mare | Hunts with the same mind, and is the last enemy, in a dream | Designed only |
+| The Blind Mare | Hunts with the same mind, and is the last enemy, in a dream | Built, not yet played by a person |
 
 What the models are and how they are made: `notes/creatures.md`. Choices marked **Open** are Felipe's. Each has the option an agent took meanwhile, and all are in `notes/overnight-decisions.md`.
 
@@ -178,7 +178,7 @@ The knocking is heard only while it looks for a player it has lost.
 **Purpose.** The last enemy. She is in the dream only. Before it she is only heard: hooves, once, far off, while the player waits for the lift. **Open 5.**
 
 - **What she senses.** Sound alone. Light means nothing to her, which turns round what the player has learned from the Stooper.
-- **Mind.** The same `Hunter` and `Director`, with sight at nought, better hearing, a faster chase and slow turns.
+- **Mind.** The same `Hunter`, with no director as built, with sight at nought, better hearing, a faster chase and slow turns.
 - **By ear.** Four split hooves, the third late, and a breath like a bellows. **By sight.** A long pale face low down and one white eye.
 
 ### The dream, step by step
@@ -194,6 +194,37 @@ The knocking is heard only while it looks for a player it has lost.
 9. **Losing.** Caught by her, or fallen with a gangway. Either starts again at the stable, not in the mine, so a death costs a minute or two.
 10. **The last picture.** **Open 6.** The cage stands at the surface in the early morning, its gate open, and the lamp room door open. His lantern hangs on its hook, lit. If she fell, there is silence. If she did not, there is a halter on the ground and wet hoof marks leading out of the cage.
 
+### The dream as built
+
+`crates/tickora-mine/src/dream.rs` is a set of rules of its own, with its own world and its own tiles of 150 cm. The mine keeps its tiles and its hashes: the dream is hashed only once it has begun, 180 ticks after the win. `"start": "dream"` begins in it.
+
+- **The way there.** The picture fades for three seconds, then the cage of the dream. Its bell rings by itself at 1 s, it stops and goes dark at 4 s, the light is back at 7 s and it opens at 8 s.
+- **The layout.** Up to twelve pillars in three lanes and four ranks. Bridges of rock join all of them, so no fall of a gangway ever cuts the player off. Five to eight more links are gangways on props. A layout is drawn again until the way over rock crosses at least six links, some gangway can drop her, and two bells can be reached from the crank without crossing her way.
+- **Gangways.** A prop knocked out brings one down after 1 s. A run cracks it and it falls 1.5 s later. A walk is safe. Whoever stands on it falls.
+- **Bells** work once. A bell always wakes her, even before the player is half way.
+- **The gate** takes 1,200 ticks at the crank, in as many visits as he likes.
+- **Death** starts again in the stable of the same layout. Restarting after a win starts the mine again.
+- **The look.** The chasm is the mine's own gallery twelve times as large: the same timber sets, coal seams and roof, 36 m wide, with the sea on its floor and the bars of the gate thrown over the pillars by one light with shadows. The stable's water is a second, stretched gallery drawn upside down under the floor, since the renderer has no reflections.
+
+### The Mare as built
+
+`crates/tickora-mine/src/dream/mare.rs` holds her rules and `creature/mare.rs` her body. She is a `Hunter` with sight at nought, so a silent player beside her is not noticed, lit or not.
+
+- **Asleep** until he is half way, or until a bell. While asleep she is not drawn and the stalls look empty. Then she comes up from behind to the ledge.
+- **She hears** to 30 m, times how loud the sound is. A sound of his within 9 m makes her stand, scream for 45 ticks and gallop at the place it came from, not at him. Farther off she only walks there. Then she listens for 4 s.
+- **Speeds** in cm a tick: 3 while she looks, 5.5 to a sound, 8 in a hunt. He walks 4 and runs 7.5. She catches at 1.4 m.
+- **What he hears.** Four hooves with the third late, breath, a snort, the scream, and the gangway groaning under her, which is the sign to knock the prop out.
+- **She has no director.** Between sounds she drifts towards the crank.
+- **Falling.** On a gangway that comes down she goes with it, and does not come back.
+
+1,000 seeds, 0 to 999, the same on Windows and Linux, `cargo test --release -p tickora-mine-mcp --test dream -- --nocapture`:
+
+| Won | By dropping her | By slipping past | Caught | Fallen | Dead ends | Time of a win, shortest, median and longest |
+| --- | --- | --- | --- | --- | --- | --- |
+| 660 | 350 | 310 | 335 | 5 | 0 | 53, 72 and 340 s |
+
+The bot hears her sounds only, within 36 m, 15 ticks late, and misplaces them by up to an eighth of their distance; it knocks up to 50 ticks late. It does know the map. Each seed tries one way first, and goes over to slipping past if the trap fails. `Place` still draws a layout again until both ways are open in it, but no test now plays both ways to a win on every layout, as the bot that knew where she was did.
+
 What it takes from The Bunker: falling deeper instead of getting out, the place seen before the beast, breakable and solid bridges that change, bait, two ways to win, an ending that does not explain. What it does better, going by the complaints: it uses only what the mine taught, there is no gun, and it says more at the end.
 
 ## What it costs
@@ -204,12 +235,14 @@ Budget at 1920x1080 on a GTX 1080: 33 ms a frame. That card is not here. The num
 | --- | --- | --- |
 | Stooper, moved by bones | 5,960 | 3.5 ms at 2.5 m, 2.7 ms at 8 m. Posing it is 0.2 ms of that, on the processor |
 | Hide | 2,416 | 0.8 to 1.0 ms while it is in view, with 0.08 ms to pose it |
-| Mare | 5,918 | As the Stooper. The dream holds no other creature |
-| Dream place | At most the mine's own 25,000 in view | As a gallery with one spot light |
+| Mare | 5,918 | 4.7 ms at 4.5 m in the stable, 2.6 ms at 3 m on the ledge. The dream holds no other creature |
+| Dream place | 23,121 in the heaviest view, with the Mare in it | 13.9 ms in the cage, 9.8 in the stable, 9.0 on the ledge and 5.6 at the gate, against 13.3 in a gallery of the mine. With her in view: 14.5 in the stable, 11.6 on the ledge |
 
 Measured with `creature_cost` on an RTX 3060 (DirectX 12), 300 frames of each, median: 6.8 ms without it and 10.3 ms with it walking at 2.5 m, 5.8 ms and 8.5 ms at 8 m. Other builds were using more than half of the processor meanwhile, so the real numbers are a little lower. The GTX 1080 itself has not been measured.
 
 The Hide, `creature_cost hide 300` on the same card with no other build running, median: 4.96 ms without it and 5.75 ms with it flapping in the face, 4.87 and 5.68 ms at 2.5 m; hanging still 5.94 and 5.79 ms.
+
+The dream, `creature_cost dream 600` on the same card, median, each view drawn in turn with the mine's gallery. Other builds were running, so compare the numbers with each other only.
 
 Mind: one hunter and one director should stay under 0.1 ms a tick.
 
@@ -223,8 +256,8 @@ Mind: one hunter and one director should stay under 0.1 ms a tick.
 | 4 | Skeleton and clips in `tickora-render`, the Stooper's walk, listening and attack | Pictures at 2, 5 and 10 m and twelve frames of the walk; mesh gate; frame time |
 | 5 | Its own sounds | Levels measured with Keel; a person still has to listen |
 | 6 | The Hide. Done | It never kills, never comes in a hunt, at most three times; human-like bot still at 40 to 70% |
-| 7 | The dream's place and its rules, without the Mare | A bot can walk it; every random layout can be won in both ways |
-| 8 | The Mare in the dream | A bot wins 40 to 70% of tries, by each way at least once in ten wins |
+| 7 | The dream's place and its rules, without the Mare. Done | A bot can walk it; every random layout can be won in both ways |
+| 8 | The Mare in the dream. Built; the Linux pictures and tests are listed in `notes/creatures.md` | A bot wins 40 to 70% of tries, by each way at least once in ten wins |
 | 9 | Both endings, words in English and Spanish | Played by hand from start to finish |
 
 ## Open choices

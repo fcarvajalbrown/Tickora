@@ -253,8 +253,8 @@ def inside_mouth(points):
 def paint(points, faces):
     along, up, side = head_axes(points)
     face = on_face(points)
-    hide = np.array((0.050, 0.036, 0.027))
-    bald = np.array((0.150, 0.092, 0.074))
+    hide = np.array((0.120, 0.104, 0.088))
+    bald = np.array((0.215, 0.160, 0.135))
     pale = np.array((0.31, 0.25, 0.18))
     dust = np.array((0.016, 0.015, 0.015))
     raw = np.array((0.13, 0.016, 0.012))
@@ -426,3 +426,140 @@ def poses():
         for i, strand in enumerate(MANE):
             pose.point(f"mane{i}", (strand[-1] - strand[0]) * (0.6, 0.35, 1))
     return out
+
+
+CYCLE = 1.44
+DUTY = 0.58
+GALLOP = 2.56
+GALLOP_DUTY = 0.26
+WALK_LANDS = {"hl": 0.0, "fl": 0.25, "hr": 0.56, "fr": 0.75}
+GALLOP_LANDS = {"hl": 0.0, "hr": 0.14, "fl": 0.30, "fr": 0.44}
+
+
+def between(a, b, along):
+    return np.asarray(a, float) * (1 - along) + np.asarray(b, float) * along
+
+
+def footing(phase, duty, reach, lift):
+    phase = phase % 1.0
+    if phase < duty:
+        return reach - 2 * reach * phase / duty, 0.0, 0.0
+    along = (phase - duty) / (1 - duty)
+    return -reach + 2 * reach * float(smoothstep(0.0, 1.0, along)), lift * np.sin(np.pi * along), float(np.sin(np.pi * along))
+
+
+def striding(pose, phase, lands, duty, reach, lift, spread, centres):
+    for s, y in SIDES.items():
+        x, z, swing = footing(phase - lands["f" + s], duty, reach, lift)
+        ahead = np.clip(x / reach * 0.5 + 0.5, 0, 1)
+        front(pose, s, (centres[0] + x, spread * y, 0.155 + z), between((-0.92, 0, -0.42), (-0.12, 0, -1), ahead), between((0.6, 0, -0.75), (-0.5, 0, -0.9), swing))
+        x, z, swing = footing(phase - lands["h" + s], duty, reach, lift * 0.8)
+        ahead = np.clip(x / reach * 0.5 + 0.5, 0, 1)
+        hind(pose, s, (centres[1] + x, spread * y, 0.155 + z), between((-0.42, 0, -0.95), (0.42, 0, -0.95), ahead), between((0.6, 0, -0.75), (-0.2, 0, -1), swing))
+    return pose
+
+
+def hung(pose, sway=0.0, stream=0.0):
+    for i, strand in enumerate(MANE):
+        way = strand[-1] - strand[0]
+        wave = 0.05 * np.sin(2 * np.pi * sway + i * 0.7)
+        pose.point(f"mane{i}", (way[0] * 0.6 - stream, way[1] * 0.35 + wave, way[2]))
+    return pose
+
+
+def walking(phase):
+    turn = 2 * np.pi * phase
+    nod = np.sin(2 * turn + 0.6)
+    lurch = np.exp(-((((phase - 0.62) + 0.5) % 1.0 - 0.5) / 0.09) ** 2)
+    p = SKELETON.pose((-0.16, 0.018 * np.sin(turn), -0.055 + 0.012 * np.cos(2 * turn) - 0.03 * lurch))
+    p.spin("pelvis", (1, 0, 0), 3 * np.sin(turn)).spin("pelvis", (0, 0, 1), 3 * np.cos(turn))
+    p.point("chest", (1, -0.04 * np.cos(turn), 0.05 - 0.05 * lurch))
+    up = 0.05 * nod - 0.10 * lurch
+    neck(p, [(1, 0.03, 0.72 + up), (1, 0.05, 0.80 + up), (1, 0.05, 0.62 + up), (1, 0.03, 0.22 + up)], (0.62, 0.06 * np.sin(turn), -0.80), 9 + 5 * lurch, 6 * np.sin(turn))
+    striding(p, phase, WALK_LANDS, DUTY, 0.5 * CYCLE * DUTY, 0.13, 0.15, (0.16, -0.70))
+    return hung(tail(p, 0.16 * np.sin(turn)), phase)
+
+
+def galloping(phase):
+    turn = 2 * np.pi * phase
+    reach = np.sin(turn - 0.9)
+    p = SKELETON.pose((-0.20, 0, -0.075 + 0.055 * np.sin(turn + 2.6)))
+    p.point("pelvis", (1, 0, 0.05 + 0.13 * reach)).point("loins", (1, 0, 0.02 + 0.09 * reach)).point("chest", (1, 0, -0.02 - 0.08 * reach))
+    low = 0.10 * reach
+    neck(p, [(1, 0.02, 0.40 - low), (1, 0.03, 0.36 - low), (1, 0.03, 0.22 - low), (1, 0.02, 0.04)], (1, 0.03, -0.50 - low), 26 + 5 * reach, 5 * np.sin(turn))
+    striding(p, phase, GALLOP_LANDS, GALLOP_DUTY, 0.5 * GALLOP * GALLOP_DUTY + 0.06, 0.24, 0.13, (0.20, -0.66))
+    p.point("tail1", (-1, 0, -0.1 + 0.15 * reach)).point("tail2", (-1, 0.1 * np.sin(turn), -0.25)).point("tail3", (-1, 0.15 * np.sin(turn), -0.5))
+    return hung(p, phase * 2, 0.22)
+
+
+def waiting(phase):
+    turn = 2 * np.pi * phase
+    breath = np.sin(turn)
+    p = SKELETON.pose((-0.17, 0.012 * np.sin(turn + 1), -0.045 + 0.006 * breath))
+    p.point("chest", (1, 0, 0.04 + 0.012 * breath))
+    neck(p, [(1, 0.06, 0.52 + 0.03 * breath), (1, 0.10, 0.50 + 0.03 * breath), (1, 0.10, 0.34), (1, 0.03, 0.02)], (0.50, -0.05 + 0.08 * np.sin(turn + 0.5), -1), 8 + 4 * breath, 9 + 3 * np.sin(turn))
+    front(p, "l", (0.24, 0.16, 0.155))
+    front(p, "r", (0.12, -0.16, 0.155))
+    hind(p, "l", (-0.66, 0.16, 0.155))
+    hind(p, "r", (-0.78, -0.16, 0.19), (0.22, 0, -1), (0.1, 0, -1))
+    return hung(tail(p, 0.10 * np.sin(turn)), phase)
+
+
+def listening(phase):
+    turn = 2 * np.pi * phase
+    aside = np.sin(turn)
+    taste = max(0.0, np.sin(3 * turn)) ** 2
+    p = SKELETON.pose((-0.20, 0.012 * aside, -0.035))
+    p.point("chest", (1, 0.05 * aside, 0.12))
+    neck(p, [(0.80, 0.08 * aside, 1), (0.62, 0.20 * aside, 1), (0.55, 0.34 * aside, 1), (0.85, 0.42 * aside, 0.55)], (0.85, 0.62 * aside, -0.42 + 0.10 * taste), 8 + 16 * taste, -16 * aside)
+    paw = 0.5 - 0.5 * np.cos(2 * turn)
+    front(p, "l", (0.36, 0.16, 0.34 + 0.05 * paw), (-0.42, 0, -0.9), (-0.45, 0, -0.9))
+    front(p, "r", (0.12, -0.16, 0.155))
+    hind(p, "l", (-0.64, 0.16, 0.155))
+    hind(p, "r", (-0.80, -0.16, 0.155), (0.1, 0, -1))
+    return hung(tail(p, -0.08 * aside), phase)
+
+
+def striking(phase):
+    up = float(smoothstep(0.0, 0.55, phase))
+    down = float(smoothstep(0.55, 1.0, phase))
+    rise = up * (1 - 0.35 * down)
+    p = SKELETON.pose((-0.17 - 0.28 * rise + 0.22 * down, 0, -0.045 - 0.07 * rise)).point("pelvis", (1, 0, 0.55 * rise))
+    p.point("loins", (1, 0, 0.66 * rise)).point("chest", (1, 0, 0.72 * rise)).point("base", (1, 0, 0.45 * rise))
+    calm = [(1, 0.06, 0.52), (1, 0.10, 0.50), (1, 0.10, 0.34), (1, 0.03, 0.02)]
+    reared = [(1, -0.06, 0.95 - 0.5 * down), (1, -0.10, 0.80 - 0.6 * down), (1, -0.10, 0.45 - 0.5 * down), (1, -0.03, 0.10 - 0.3 * down)]
+    neck(p, [between(a, b, up) for a, b in zip(calm, reared)], between((0.50, 0, -1), (0.95, 0.16, -0.40), up), 8 + 30 * up, -12 * up)
+    front(p, "l", between((0.24, 0.16, 0.155), (0.92 - 0.02 * down, 0.26, 1.22 - 0.35 * down), up), between((-0.72, 0, -0.69), (0.45, 0.2, -0.45), up), between((0.6, 0, -0.75), (0.9, 0, -0.45), up))
+    front(p, "r", between((0.12, -0.16, 0.155), (0.70 + 0.12 * down, -0.26, 0.98 - 0.12 * down), up), between((-0.72, 0, -0.69), (0.25, -0.2, -0.65), up), between((0.6, 0, -0.75), (0.4, 0, -0.9), up))
+    hind(p, "l", between((-0.66, 0.16, 0.155), (-0.54, 0.20, 0.155), up), between((0.18, 0, -1), (0.45, 0, -0.9), up))
+    hind(p, "r", between((-0.78, -0.16, 0.19), (-0.86, -0.20, 0.155), up), (0.22, 0, -1))
+    return hung(tail(p, 0.3 * up), phase, 0.15 * down)
+
+
+def falling(phase):
+    turn = 2 * np.pi * phase
+    p = SKELETON.pose((-0.20, 0, 0.0)).point("pelvis", (1, 0, -0.18)).point("chest", (1, 0.10 * np.sin(turn), 0.16))
+    neck(p, [(1, 0.15 * np.sin(turn), 0.62), (1, 0.22 * np.sin(turn), 0.80), (1, 0.20 * np.sin(turn), 0.75), (1, 0.1, 0.45)], (1, 0.15 * np.sin(turn + 1), -0.15), 34, 10 * np.sin(turn))
+    for s, y in SIDES.items():
+        off = 0.0 if s == "l" else 0.5
+        a, b = 2 * np.pi * (phase + off), 2 * np.pi * (phase + off + 0.3)
+        front(p, s, (0.62 + 0.22 * np.cos(a), 0.26 * y, 0.52 + 0.20 * np.sin(a)), (0.1 + 0.4 * np.cos(a), 0.2 * y, -0.8), (0.5, 0, -0.8))
+        hind(p, s, (-0.84 + 0.24 * np.cos(b), 0.24 * y, 0.36 + 0.16 * np.sin(b)), (-0.25 + 0.4 * np.cos(b), 0, -1), (-0.1, 0, -1))
+    p.point("tail1", (-0.6, 0, 0.8)).point("tail2", (-0.2, 0.2 * np.sin(turn), 1)).point("tail3", (0, 0.2 * np.sin(turn), 1))
+    for i, strand in enumerate(MANE):
+        p.point(f"mane{i}", (-0.9, strand[-1][1] * 0.8, 0.15))
+    return p
+
+
+def clips():
+    def loop(make, keys, seconds):
+        return seconds, [make(i / keys) for i in range(keys + 1)]
+
+    return {
+        "stand": loop(waiting, 12, 4.0),
+        "listen": loop(listening, 36, 5.0),
+        "walk": loop(walking, 32, 1.0),
+        "hunt": loop(galloping, 32, 1.0),
+        "strike": loop(striking, 20, 0.6),
+        "fall": loop(falling, 16, 0.7),
+    }

@@ -3,8 +3,8 @@ pub mod file;
 use std::fmt;
 
 use rmp_serde::config::BytesMode;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 use crate::hash::StateHasher;
 
@@ -60,7 +60,7 @@ impl fmt::Display for SaveError {
 
 impl std::error::Error for SaveError {}
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Parts(Vec<(String, Vec<u8>)>);
 
 impl Parts {

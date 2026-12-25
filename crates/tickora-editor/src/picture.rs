@@ -123,7 +123,8 @@ impl Screenless {
             ));
         }
         let device = graphics.device().clone();
-        let renderer = Renderer::new(&device, FORMAT, RendererOptions::PREDICTABLE);
+        let renderer =
+            graphics.build(|device| Renderer::new(device, FORMAT, RendererOptions::PREDICTABLE));
         let graphics = Graphics {
             device: graphics.clone(),
             panels: RenderState {

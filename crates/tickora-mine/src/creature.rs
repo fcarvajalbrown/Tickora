@@ -16,6 +16,7 @@ use crate::sim::Mine;
 pub mod hide;
 #[cfg(feature = "creature-ideas")]
 pub mod ideas;
+pub mod mare;
 
 pub const CYCLE_CM: f64 = 160.0;
 const MESH_PREFIX: &str = "monster_";

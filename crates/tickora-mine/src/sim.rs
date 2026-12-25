@@ -11,16 +11,16 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_play::{
-    Brace, Charge, Collapse, Crank, Director, Door, Hoist, Hunter, Stance, Stride, Timeline,
+    Brace, Collapse, Crank, Director, Door, Hoist, Hunter, Stance, Stride, Timeline,
 };
 
 use crate::command::Command;
 use crate::component::{Belt, FuelCan, Generator, Hide, Lamp, Monster, Outcome, Player, Prop};
+use crate::dream::{Dream, SavedDream};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
-use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS, REACH_TICKS};
+use crate::hands::REACH_TICKS;
 use crate::power::{
-    self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK, MAX_FUEL,
-    START_FUEL,
+    self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, MAX_FUEL, START_FUEL,
 };
 use crate::{monster, movement, sounds};
 
@@ -57,7 +57,8 @@ pub const GENERATOR_START_LOUDNESS: Fx = Fx::from_int(2);
 pub const GENERATOR_HUM_LOUDNESS: Fx = Fx::ONE;
 pub const WIND_NOISE_TICKS: u32 = 20;
 pub const SURFACE_START_YAW: i32 = 27_000;
-const EAR_HEIGHT_CM: i32 = 170;
+pub const DREAM_AFTER_TICKS: u64 = 180;
+pub(crate) const EAR_HEIGHT_CM: i32 = 170;
 
 pub struct Mine {
     grid: Grid,
@@ -76,6 +77,7 @@ pub struct Mine {
     audio_rng: Rng,
     takes: TakeHistory,
     scape: Soundscape,
+    dream: Option<Box<Dream>>,
 }
 
 impl Mine {
@@ -88,7 +90,53 @@ impl Mine {
     }
 
     pub fn supplied(seed: u64, start: Start, tools: Tools) -> Self {
-        Mine::with_grid_from(Grid::mine_with(tools), audio_rng(seed), start)
+        let mine = Mine::with_grid_from(Grid::mine_with(tools), audio_rng(seed), start);
+        match start {
+            Start::Dream => mine.asleep(),
+            Start::Surface | Start::Underground => mine,
+        }
+    }
+
+    fn asleep(mut self) -> Self {
+        self.edit::<Player>(self.player).outcome = Outcome::Escaped;
+        self.fall_asleep();
+        self
+    }
+
+    pub fn dream(&self) -> Option<&Dream> {
+        self.dream.as_deref()
+    }
+
+    pub fn dreaming(mut self, change: impl FnOnce(Dream) -> Dream) -> Self {
+        self.dream = self.dream.map(|dream| Box::new(change(*dream)));
+        self
+    }
+
+    pub fn story(&self) -> Outcome {
+        match &self.dream {
+            Some(dream) => dream.outcome(),
+            None if self.outcome() == Outcome::Escaped => Outcome::Playing,
+            None => self.outcome(),
+        }
+    }
+
+    pub fn cans_left(&self) -> usize {
+        self.world.query2::<FuelCan, Location>().len()
+    }
+
+    pub fn falls_asleep(&self, ticks: u64) -> f64 {
+        let player: &Player = self.get(self.player);
+        if player.outcome != Outcome::Escaped || self.dream.is_some() {
+            return 0.0;
+        }
+        let since = ticks.saturating_sub(player.ended) as f64;
+        (since / DREAM_AFTER_TICKS as f64).min(1.0)
+    }
+
+    fn fall_asleep(&mut self) {
+        let seed = self.audio_rng.raw_parts().0;
+        let dream = Dream::new(seed, self.lamp_charge().0);
+        self.dream = Some(Box::new(dream));
     }
 
     pub fn with_lamp_charge(mut self, charge: u32) -> Self {
@@ -102,7 +150,7 @@ impl Mine {
     }
 
     pub fn with_grid_from(mut grid: Grid, audio_rng: Rng, start: Start) -> Self {
-        let equipped = start == Start::Underground;
+        let equipped = start != Start::Surface;
         let mut world = World::new();
         world.register::<Player>();
         world.register::<Lamp>();
@@ -126,7 +174,7 @@ impl Mine {
         let player = place(&mut world, grounded(&grid, first));
         let yaw = match start {
             Start::Surface => SURFACE_START_YAW,
-            Start::Underground => 0,
+            Start::Underground | Start::Dream => 0,
         };
         let standing = Player {
             yaw,
@@ -209,6 +257,7 @@ impl Mine {
             audio_rng,
             takes: TakeHistory::new(),
             scape,
+            dream: None,
         };
         mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
@@ -223,7 +272,9 @@ impl Mine {
     }
 
     pub fn world(&self) -> &World {
-        &self.world
+        self.dream
+            .as_ref()
+            .map_or(&self.world, |dream| dream.world())
     }
 
     pub fn player(&self) -> Entity {
@@ -282,6 +333,9 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
+        if let Some(dream) = &self.dream {
+            return dream.prompt();
+        }
         self.saving_the_roof()
             .or_else(|| self.danger())
             .or_else(|| self.action().map(Action::prompt))
@@ -307,8 +361,7 @@ impl Mine {
     }
 
     pub fn lamp_shining(&self) -> bool {
-        let lamp: &Lamp = self.get(self.player);
-        lamp.on && lamp.charge > 0
+        self.get::<Lamp>(self.player).shines()
     }
 
     pub fn player_lit(&self) -> bool {
@@ -398,9 +451,7 @@ impl Mine {
 
     fn toggle_lamp(&mut self) {
         let lamp: &mut Lamp = self.edit(self.player);
-        lamp.on = !lamp.on;
-        lamp.ticks_on = 0;
-        lamp.easing = LAMP_EASE_TICKS - lamp.easing;
+        lamp.toggle();
         let (on, charged) = (lamp.on, lamp.charge > 0);
         let at = self.location(self.player);
         self.play(sounds::LAMP_CLICK, at);
@@ -413,43 +464,27 @@ impl Mine {
     }
 
     fn burn_lamp(&mut self) {
-        if !self.lamp_shining() {
-            return;
-        }
-        let lamp: &mut Lamp = self.edit(self.player);
-        let mut charge = battery(lamp);
-        charge.drain(1);
-        lamp.charge = charge.left;
-        lamp.ticks_on = lamp.ticks_on.wrapping_add(1);
-        let (ticks_on, charge) = (lamp.ticks_on, lamp.charge);
-        if ticks_on.is_multiple_of(LAMP_NOISE_TICKS) {
+        let burnt = self.edit::<Lamp>(self.player).burn(LAMP_NOISE_TICKS);
+        if burnt.hisses {
             let at = self.location(self.player);
             self.make_noise(at, LAMP_LOUDNESS);
         }
-        if charge == 0 {
+        if burnt.goes_out {
             self.stop_loop(self.player);
         }
     }
 
     fn wind_lamp(&mut self) {
         let winding = self.get::<Player>(self.player).winding;
-        let lamp: &mut Lamp = self.edit(self.player);
-        let mut charge = battery(lamp);
-        if !winding || charge.is_full() {
-            lamp.wound = 0;
-            return;
-        }
-        let dead = charge.is_empty();
-        charge.fill(LAMP_WIND_PER_TICK);
-        lamp.charge = charge.left;
-        lamp.wound += 1;
-        let (wound, on) = (lamp.wound, lamp.on);
-        if wound % WIND_NOISE_TICKS == 1 {
+        let wound = self
+            .edit::<Lamp>(self.player)
+            .wind(winding, WIND_NOISE_TICKS);
+        if wound.clicks {
             let at = self.location(self.player);
             self.play(sounds::WIND_RATCHET, at);
             self.make_noise(at, WIND_LOUDNESS);
         }
-        if dead && on {
+        if wound.relights {
             self.start_loop(self.player, sounds::LAMP_LOOP);
         }
     }
@@ -598,6 +633,10 @@ impl Mine {
         let mut grid = self.grid.clone();
         grid.undo_changes();
         *self = Mine::with_grid_from(grid, self.audio_rng.clone(), self.start);
+        if self.start == Start::Dream {
+            self.edit::<Player>(self.player).outcome = Outcome::Escaped;
+            self.fall_asleep();
+        }
         if !audible {
             self.silence_soundscape();
         }
@@ -615,19 +654,7 @@ impl Mine {
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
         let coming = self.brace().is_coming();
-        let player: &mut Player = self.edit(self.player);
-        player.reach = player.reach.saturating_sub(1);
-        let moving = coming || !player.standing();
-        let sprinting = player.sprinting();
-        let ramp = |value: u32, up: bool| {
-            if up {
-                (value + 1).min(GAIT_TICKS)
-            } else {
-                value.saturating_sub(1)
-            }
-        };
-        player.gait = ramp(player.gait, moving);
-        player.hurry = ramp(player.hurry, moving && sprinting);
+        self.edit::<Player>(self.player).settle_the_body(coming);
     }
 
     fn apply(&mut self, command: Command) {
@@ -698,21 +725,17 @@ impl Mine {
     }
 }
 
-fn battery(lamp: &Lamp) -> Charge {
-    Charge::new(lamp.charge, LAMP_CHARGE_TICKS)
-}
-
 fn grounded(grid: &Grid, at: Location) -> Location {
     Location::new(at.x, at.y, grid.floor_height(at.x, at.y))
 }
 
-fn place(world: &mut World, at: Location) -> Entity {
+pub(crate) fn place(world: &mut World, at: Location) -> Entity {
     let entity = world.spawn();
     put(world, entity, at);
     entity
 }
 
-fn put<T: Component>(world: &mut World, entity: Entity, component: T) {
+pub(crate) fn put<T: Component>(world: &mut World, entity: Entity, component: T) {
     world
         .insert(entity, component)
         .expect("Mine::with_grid registers every component");
@@ -722,6 +745,14 @@ impl Sim for Mine {
     type Input = Command;
 
     fn step(&mut self, tick: u64, inputs: &[InputEvent<Command>], rng: &mut Rng) {
+        let wakes = |dream: &Dream| {
+            dream.outcome() == Outcome::Escaped
+                && inputs.iter().any(|event| event.input == Command::Restart)
+        };
+        if let Some(dream) = self.dream.as_mut().filter(|dream| !wakes(dream)) {
+            dream.step(tick, inputs, rng);
+            return;
+        }
         audio::clear(&mut self.world);
         noise::clear(&mut self.world);
         let before = self.stance();
@@ -753,6 +784,10 @@ impl Sim for Mine {
         self.settle_hands(tick);
         self.soundscape();
         self.follow_with_listener();
+        let ended = self.get::<Player>(self.player).ended;
+        if self.outcome() == Outcome::Escaped && tick + 1 >= ended + DREAM_AFTER_TICKS {
+            self.fall_asleep();
+        }
     }
 
     fn hash_state(&self, hasher: &mut StateHasher) {
@@ -763,13 +798,18 @@ impl Sim for Mine {
         hasher.write_u64(increment);
         self.takes.hash_into(hasher);
         self.scape.hash_into(hasher);
+        if let Some(dream) = &self.dream {
+            dream.hash_state(hasher);
+        }
     }
 
     fn save_state(&self, parts: &mut Parts) -> Result<(), SaveError> {
         self.world.save(parts)?;
         self.grid.save(parts)?;
         parts.put("sound", &(&self.takes, &self.audio_rng))?;
-        parts.put("soundscape", &self.scape)
+        parts.put("soundscape", &self.scape)?;
+        let dream = self.dream.as_ref().map(|dream| dream.save()).transpose()?;
+        parts.put_packed("dream", &dream)
     }
 
     fn load_state(&mut self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -777,6 +817,8 @@ impl Sim for Mine {
         self.grid.load(parts)?;
         (self.takes, self.audio_rng) = parts.take("sound")?;
         self.scape = parts.take("soundscape")?;
+        let dream: Option<SavedDream> = parts.take("dream")?;
+        self.dream = dream.map(Dream::load).transpose()?.map(Box::new);
         self.refresh_hunting_ground();
         Ok(())
     }

@@ -72,6 +72,11 @@ impl GraphicsDevice {
         &self.device
     }
 
+    pub fn build<T>(&self, pipelines: impl FnOnce(&wgpu::Device) -> T) -> T {
+        let _building = lock_building();
+        pipelines(&self.device)
+    }
+
     pub fn queue(&self) -> &wgpu::Queue {
         &self.queue
     }

@@ -6,10 +6,10 @@ use tickora_core::fx::Fx;
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator, Scene3};
 
 use crate::component::{Brace, Lamp, Outcome, Player};
-use crate::grid::Grid;
+use crate::dream::Dream;
 use crate::look::Eye;
 use crate::movement::{RUN_STRIDE_CM, STATION_TUNING, WALK_STRIDE_CM};
-use crate::objects::FRESH_WOOD;
+use crate::objects::{FRESH_WOOD, Grip};
 use crate::shared;
 use crate::sim::Mine;
 
@@ -70,9 +70,80 @@ pub struct Pose {
     pub shown: bool,
 }
 
-pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
-    let player: &Player = mine.get(mine.player());
-    let lamp: &Lamp = mine.get(mine.player());
+pub trait Bearer {
+    fn body(&self) -> &Player;
+    fn lamp(&self) -> &Lamp;
+    fn arms(&self) -> &Brace;
+    fn carries_a_prop(&self) -> bool;
+    fn grip(&self) -> Grip;
+    fn station_yaw(&self) -> Option<f64>;
+    fn is_rock(&self, x: Fx, y: Fx) -> bool;
+}
+
+impl Bearer for Mine {
+    fn body(&self) -> &Player {
+        self.get(self.player())
+    }
+
+    fn lamp(&self) -> &Lamp {
+        self.get(self.player())
+    }
+
+    fn arms(&self) -> &Brace {
+        self.brace()
+    }
+
+    fn carries_a_prop(&self) -> bool {
+        self.has_prop()
+    }
+
+    fn grip(&self) -> Grip {
+        crate::look::crank_grip(self)
+    }
+
+    fn station_yaw(&self) -> Option<f64> {
+        self.crank_station()
+            .map(|station| f64::from(station.yaw) / 100.0)
+    }
+
+    fn is_rock(&self, x: Fx, y: Fx) -> bool {
+        self.grid().is_rock(self.grid().tile_at(x, y))
+    }
+}
+
+impl Bearer for Dream {
+    fn body(&self) -> &Player {
+        self.get(self.player())
+    }
+
+    fn lamp(&self) -> &Lamp {
+        Dream::lamp(self)
+    }
+
+    fn arms(&self) -> &Brace {
+        self.brace()
+    }
+
+    fn carries_a_prop(&self) -> bool {
+        false
+    }
+
+    fn grip(&self) -> Grip {
+        crate::look::dream::crank_grip(self)
+    }
+
+    fn station_yaw(&self) -> Option<f64> {
+        Some(f64::from(self.crank_station().yaw) / 100.0)
+    }
+
+    fn is_rock(&self, x: Fx, y: Fx) -> bool {
+        self.grid().blocks_sight(self.grid().tile_at(x, y))
+    }
+}
+
+pub fn pose(mine: &impl Bearer, tick: u64, lamp_on: bool) -> Pose {
+    let player = mine.body();
+    let lamp = mine.lamp();
     let eased = smooth(f64::from(lamp.easing) / f64::from(LAMP_EASE_TICKS));
     let raised = if lamp_on { 1.0 - eased } else { eased };
     let gait = smooth(f64::from(player.gait) / f64::from(GAIT_TICKS));
@@ -87,7 +158,7 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         / f64::from(REACH_TICKS))
     .sin();
     let reach = if player.reach == 0 { 0.0 } else { reach };
-    let brace: &Brace = mine.get(mine.player());
+    let brace = mine.arms();
     let grasp = smooth(f64::from(brace.grasp) / f64::from(STATION_TUNING.grasp_ticks));
     let fallen = fallen(player, tick);
     let time = tick as f64;
@@ -107,11 +178,11 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
     let lowered = LAMP_LOWERED.map(|v| v * (1.0 - raised));
     let left = body(-1.0);
     let right = body(1.0);
-    let carrying = (player.cans > 0 && !mine.has_prop()).then(|| {
+    let carrying = (player.cans > 0 && !mine.carries_a_prop()).then(|| {
         [0, 1, 2].map(|i| CAN_REST[i] + right[i] + CAN_REACH[i] * reach + CAN_SET_DOWN[i] * grasp)
     });
     let propping = mine
-        .has_prop()
+        .carries_a_prop()
         .then(|| [0, 1, 2].map(|i| PROP_REST[i] + right[i] + PROP_REACH[i] * reach));
     let busy = propping.is_none() && player.reach > 0;
     let cranking = (propping.is_none() && grasp > 0.0).then_some(grasp);
@@ -124,15 +195,13 @@ pub fn pose(mine: &Mine, tick: u64, lamp_on: bool) -> Pose {
         propping,
         reaching,
         cranking,
-        shown: mine.outcome() == Outcome::Playing || fallen < 1.0,
+        shown: player.outcome == Outcome::Playing || fallen < 1.0,
     }
 }
 
-fn arm_at_the_crank(mine: &Mine, eye: Eye, reach: f64) -> [MeshInstance; 2] {
-    let grip = crate::look::crank_grip(mine);
-    let facing = mine
-        .crank_station()
-        .map_or(eye.yaw, |station| f64::from(station.yaw) / 100.0);
+fn arm_at_the_crank(mine: &impl Bearer, eye: Eye, reach: f64) -> [MeshInstance; 2] {
+    let grip = mine.grip();
+    let facing = mine.station_yaw().unwrap_or(eye.yaw);
     let body = Rotator::new(0.0, facing, 0.0).axes();
     let handle = [0, 1, 2].map(|i| grip.at[i] - eye.location[i]);
     let shoulder = turned_by(body, SHOULDER);
@@ -267,26 +336,26 @@ fn reshaped(arm: &Mesh, axes: [[f64; 3]; 3], along: impl Fn(f64) -> f64) -> Mesh
     mesh
 }
 
-pub fn beam_origin(mine: &Mine, tick: u64, eye: Eye) -> [f64; 3] {
+pub fn beam_origin(mine: &impl Bearer, tick: u64, eye: Eye) -> [f64; 3] {
     let mut pose = pose(mine, tick, true);
-    let player: &Player = mine.get(mine.player());
+    let player = mine.body();
     pose.lamp[2] += FALL_CM * fallen(player, tick);
     let lens = tilted(BEAM_LOCAL);
     let mut at = [0, 1, 2].map(|i| (pose.lamp[i] + lens[i]) * SCALE);
-    while at[0] > BEAM_MIN_FORWARD_CM && near_rock(mine.grid(), world(eye, at), eye) {
+    while at[0] > BEAM_MIN_FORWARD_CM && near_rock(mine, world(eye, at), eye) {
         at[0] -= 1.0;
     }
     world(eye, at)
 }
 
-fn near_rock(grid: &Grid, at: [f64; 3], eye: Eye) -> bool {
+fn near_rock(mine: &impl Bearer, at: [f64; 3], eye: Eye) -> bool {
     let (sin, cos) = eye.yaw.to_radians().sin_cos();
     let beyond =
         |value: f64, step: f64| Fx::from_int((value + step * ROCK_RELIEF_CM).floor() as i32);
-    grid.is_rock(grid.tile_at(beyond(at[0], cos), beyond(at[1], sin)))
+    mine.is_rock(beyond(at[0], cos), beyond(at[1], sin))
 }
 
-pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) {
+pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on: bool) {
     let pose = pose(mine, tick, lamp_on);
     if !pose.shown {
         return;
@@ -314,9 +383,9 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
         instance.color = color;
         scene.instances.push(instance);
     };
-    let held = mine.has_lamp();
-    let shining = held && lamp_on && mine.lamp_charge().0 > 0;
-    let brightness = crate::look::lamp_brightness(mine.lamp_charge().0);
+    let held = mine.lamp().held;
+    let shining = held && lamp_on && mine.lamp().charge > 0;
+    let brightness = crate::look::lamp_brightness(mine.lamp().charge);
     let flame = if shining {
         [0, 1, 2, 3].map(|i| {
             if i < 3 {
@@ -345,7 +414,7 @@ pub fn add(scene: &mut Scene3, mine: &Mine, tick: u64, eye: Eye, lamp_on: bool) 
     }
     if shining {
         let glow = [0, 1, 2].map(|i| (pose.lamp[i] + FLAME_LOCAL[i] + GLOW_FROM_FLAME[i]) * SCALE);
-        let player: &Player = mine.get(mine.player());
+        let player = mine.body();
         let fading = 1.0 - fallen(player, tick) as f32;
         scene.lights.push(PointLight {
             location: world(eye, glow),
@@ -852,7 +921,7 @@ mod tests {
                 (40, vec![walk(-1)]),
                 (1, vec![walk(0), Command::Use]),
                 (75, vec![walk(-1)]),
-                (1_600, vec![Command::Use]),
+                (950, vec![Command::Use]),
             ],
         );
         assert_eq!(escaped.sim().outcome(), Outcome::Escaped);

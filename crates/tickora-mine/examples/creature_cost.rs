@@ -1,12 +1,13 @@
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
-use tickora_mine::{Mine, Start, Tile, creature, look};
-use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
+use tickora_mine::{Dream, Mine, Start, Tile, creature, look};
+use tickora_play::hunter::Act;
+use tickora_render::{AdapterChoice, Display, OffscreenSurface, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "creature_cost [hide] [FRAMES [WIDTH HEIGHT]]\n\
+const USAGE: &str = "creature_cost [hide|dream] [FRAMES [WIDTH HEIGHT]]\n\
 Draws one gallery headless, in turn without the hunter, with it held still and with it walking in a new pose every frame, \
-at two distances, and prints the median and 99th percentile frame time of each and of posing alone. With hide it measures the hide instead: hanging held still, and flapping.";
+at two distances, and prints the median and 99th percentile frame time of each and of posing alone. With hide it measures the hide instead: hanging held still, and flapping. With dream it draws one gallery of the mine and views of the dream in turn instead.";
 const EYE: (f64, f64) = (13.0, 7.0);
 const AWAY_CM: [f64; 2] = [250.0, 800.0];
 const HIDE_AWAY_CM: [f64; 2] = [66.0, 250.0];
@@ -19,10 +20,75 @@ fn sorted(times: &mut [f64]) -> (f64, f64) {
     (times[times.len() / 2], times[(times.len() - 1) * 99 / 100])
 }
 
+fn compare_the_dream(
+    renderer: &Renderer,
+    target: &mut OffscreenSurface,
+    gallery: &Scene3,
+    frames: usize,
+) -> Result<(), String> {
+    let view = |tile: Tile, yaw: i32| {
+        let asleep = Mine::starting(1, Start::Dream)
+            .dreaming(Dream::already_in_the_stable)
+            .dreaming(|dream| dream.standing_at(tile, yaw, 0));
+        look::scene3(&asleep, 40, look::eye(&asleep))
+    };
+    let with_her = |tile: Tile, hers: Tile, yaw: i32| {
+        let awake = Mine::starting(1, Start::Dream)
+            .dreaming(Dream::already_in_the_stable)
+            .dreaming(|dream| dream.standing_at(tile, yaw, 0))
+            .dreaming(|dream| dream.with_the_mare_at(hers, tile, Act::Prowl));
+        look::scene3(&awake, 40, look::eye(&awake))
+    };
+    let views = [
+        ("mine gallery", gallery.clone()),
+        ("dream cage", view(Tile::new(70, 12), 0)),
+        ("dream stable", view(Tile::new(60, 12), 0)),
+        ("dream ledge", view(Tile::new(38, 12), 0)),
+        ("dream gate", view(Tile::new(5, 11), 2_000)),
+        (
+            "stable, mare",
+            with_her(Tile::new(60, 12), Tile::new(57, 12), 0),
+        ),
+        (
+            "ledge, mare",
+            with_her(Tile::new(38, 12), Tile::new(36, 12), 0),
+        ),
+    ];
+    let mut times = views.each_ref().map(|_| Vec::new());
+    for frame in 0..WARMING_FRAMES + frames {
+        for ((_, scene), times) in views.iter().zip(&mut times) {
+            let start = Instant::now();
+            renderer.draw3(
+                target,
+                scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                &[],
+            )?;
+            if frame >= WARMING_FRAMES {
+                times.push(start.elapsed().as_secs_f64() * 1_000.0);
+            }
+        }
+    }
+    for ((name, scene), times) in views.iter().zip(&mut times) {
+        let (median, p99) = sorted(times);
+        let triangles: usize = scene
+            .instances
+            .iter()
+            .map(|instance| instance.mesh.triangle_count())
+            .sum();
+        println!("{name:<13} {triangles:6} triangles  median_ms {median:7.3}  p99_ms {p99:7.3}");
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), String> {
-    let of_the_hide = std::env::args().nth(1).as_deref() == Some("hide");
+    let what = std::env::args().nth(1);
+    let of_the_hide = what.as_deref() == Some("hide");
+    let of_the_dream = what.as_deref() == Some("dream");
     let numbers: Vec<u32> = std::env::args()
-        .skip(if of_the_hide { 2 } else { 1 })
+        .skip(if of_the_hide || of_the_dream { 2 } else { 1 })
         .map(|arg| arg.parse().map_err(|_| USAGE.to_string()))
         .collect::<Result<_, _>>()?;
     let frames = numbers.first().copied().unwrap_or(600).max(1) as usize;
@@ -45,6 +111,9 @@ fn main() -> Result<(), String> {
     renderer.preload_offscreen(&mut target, &everything, &Display::default())?;
     let info = renderer.info();
     println!("{} ({}), {}x{}", info.name, info.backend, size.0, size.1);
+    if of_the_dream {
+        return compare_the_dream(&renderer, &mut target, &empty, frames);
+    }
     let ahead = eye.yaw.to_radians();
     let hanging = Mine::starting(1, Start::Underground).with_the_hide_at(Tile::new(9, 7));
     let small = creature::hide::Body::of(&hanging, 0, eye.location).ok_or("the hide hangs")?;

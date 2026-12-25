@@ -12,12 +12,13 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 
 | Work | Where | When it ends |
 | --- | --- | --- |
-| Publishing the merge with the Hide. 3640acf had no failure, but Windows ran into the 90 minute limit; debug and release are separate jobs now | background task "Run GitHub's tests" | Green: `git -C C:/Projects/Tickora pull --ff-only`. Red: `gh run view --log-failed` |
+| `main` is e8b3e74: joined editor with terminal, physics solver, Rhai proof, Stooper, Hide. One Windows job was red first (vim resized ten times) and green when repeated | | |
+| Vim after a resize: msys does not always tell it, not our fault; test repaired. The memory corruption came back once through egui; the lock covers it now (21 of 96 bad before, 0 of 72 after) | merged | |
 | Memory corruption when several renderers start at once: cause found (Windows debug layer), avoided with a lock, merged. Left: software drawing crashes in debug on this PC with 0xc0000005 | `docs/research/renderer-heap-corruption.md` | An agent looks for that cause when nothing larger waits |
-| Agent: joins `overnight/base` (own files, physics, saving, controllers, tests that see; reviewed, 1,962 tests passed) with `overnight/merge`, first Linux run | `work/trees/base` | Audit, merge, then step 2 of `docs/design/objects.md` |
-| Agent: the Mare in the dream (step 8 of `docs/design/creatures.md`), and repairs to the place. The dream (6597297) was looked at and stays off `overnight/merge` until she is in it | `work/trees/creatures` | Audit the pictures, merge, then step 9: both endings and the words |
+| Agent: joins the dream, the Mare and the last repairs with `overnight/base` (2,256 debug tests passed on Windows, 2,261 on Linux), saving in the dream, controllers on Linux | `work/trees/base` | Audit, merge into `overnight/merge`, publish; then step 2 of `docs/design/objects.md`, and step 9 of `docs/design/creatures.md` |
+| The Mare and her dream (b893042) are read, looked at and merged. Left: step 9, last pictures and words for both endings, together with the language setting | `overnight/merge` | An agent, after `overnight/base` is joined, because both change the settings |
 
-## Merged, not on `main` yet
+## Merged; the Mare is not on `main` yet
 
 - The Rhai proof (`docs/research/rhai-proof.md`, ADR 0015).
 - The Stooper as the mine's hunter, with a director and a behaviour tree (`docs/design/creatures.md`). Code, tests and pictures were read; nobody has played it or heard it. The Hide too (9720bc6).
