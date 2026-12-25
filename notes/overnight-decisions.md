@@ -607,3 +607,10 @@ All open for Felipe.
 - **Menus in English and Spanish,** picked by the player. Signs stay in Spanish.
 - **No saves in the demo.** The state can still be written for tools and tests.
 - **The creature gets a new idea.** Agents make three different ones and he picks from pictures.
+
+## The memory corruption in the renderer (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How to stop it, as the faults are in Windows and wgpu 30 | one lock in the process around opening devices and building pipelines; no names on pipeline layouts, which leaves wgpu's fault; our own copy of wgpu 30 with the repair of 31, which leaves Windows' fault | the lock: it covers both, is small and costs no frame time | Remove `lock_building` in `crates/tickora-render/src/renderer/device.rs` and its uses |
+| Whether to offer wgpu a lock around naming pipeline layouts, as wgpu 31.0.1 still names them unprotected | offer it, with `tools/d3d12_name_race` as proof; leave it | nothing sent. Recommended: offer it, after reading wgpu's rules on contributions and on AI help | Nothing to undo |
