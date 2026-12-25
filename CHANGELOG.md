@@ -76,6 +76,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A game in a window could stop for a moment every 10 seconds, longer the more had been played, because it waited for the disk. Recordings and saved games are now written by threads of their own.
 - A screenshot of a first-person host without arguments is a perspective frame instead of a blank top view; each host declares its default viewport.
 - The mine's input schema lists `wind`.
 - `meshkit` tube start caps and bent tubes were wound inwards.

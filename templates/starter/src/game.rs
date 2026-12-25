@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use tickora_app::canvas::Canvas;
 use tickora_app::input::{Held, MouseLook, bound};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
@@ -19,6 +21,7 @@ use crate::{level, look};
 const A_WAY_OUT: &str = "Get out through the hatch.";
 const A_CREATURE: &str = "It can hear you.";
 const SAVED: &str = "Saved.";
+const SAVING: &str = "Saving...";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
@@ -184,6 +187,13 @@ impl Game for Window {
         self.stage.focus(focused)
     }
 
+    fn elapsed(&mut self, _: Duration) {
+        let written = self.saves.as_mut().map(Saves::written);
+        for one in written.unwrap_or_default() {
+            self.say_saved(one.result);
+        }
+    }
+
     fn tick(&mut self) -> bool {
         let mut commands = std::mem::take(&mut self.pressed);
         let restarted = commands.contains(&Command::Restart);
@@ -261,6 +271,12 @@ impl Window {
         (cellar.plan().saving, playing)
     }
 
+    pub fn said(&self) -> Option<&str> {
+        let playing = self.notice.as_ref().map(|(said, _)| said.as_str());
+        let paused = self.pause.notice.as_deref();
+        if self.stage.paused() { paused } else { playing }
+    }
+
     pub fn offers(&self) -> Vec<Pick> {
         let (saving, playing) = self.menu();
         self.pause.offers(saving, playing)
@@ -281,8 +297,7 @@ impl Window {
             }
             Pick::Save => {
                 let said = self.save(BY_HAND).err();
-                self.pause.keep(self.kept());
-                self.pause.notice = Some(said.unwrap_or(SAVED.to_string()));
+                self.pause.notice = Some(said.unwrap_or(SAVING.to_string()));
             }
             Pick::Open(name) => match self.load(&name) {
                 Ok(()) => return self.go_on(),
@@ -292,36 +307,50 @@ impl Window {
         Action::Stay
     }
 
-    fn save(&self, name: &str) -> Result<(), String> {
+    fn save(&mut self, name: &str) -> Result<(), String> {
         let saves = self
             .saves
-            .as_ref()
+            .as_mut()
             .ok_or("There is no folder to save in.")?;
         let save = self.stage.to_save(Self::NAME);
-        saves.write(name, &save.map_err(|error| error.to_string())?)
+        saves.write_behind(name, save.map_err(|error| error.to_string())?);
+        Ok(())
     }
 
     fn save_what_is_wanted(&mut self) {
         let names = self.stage.sim().wanted_saves().iter();
-        let names = names.map(|wanted| match wanted {
-            Wanted::ByHand => BY_HAND,
-            Wanted::Checkpoint => CHECKPOINT,
-        });
-        let written: Result<Vec<()>, String> = names.map(|name| self.save(name)).collect();
-        let said = match written {
-            Ok(saves) if saves.is_empty() => return,
-            Ok(_) => SAVED.to_string(),
+        let names: Vec<&str> = names
+            .map(|wanted| match wanted {
+                Wanted::ByHand => BY_HAND,
+                Wanted::Checkpoint => CHECKPOINT,
+            })
+            .collect();
+        for name in names {
+            if let Err(reason) = self.save(name) {
+                self.say_saved(Err(reason));
+            }
+        }
+    }
+
+    fn say_saved(&mut self, result: Result<(), String>) {
+        let said = match result {
+            Ok(()) => SAVED.to_string(),
             Err(reason) => format!("Not saved: {reason}"),
         };
-        self.notice = Some((said, self.stage.ticks()));
+        if self.stage.paused() {
+            self.pause.keep(self.kept());
+            self.pause.notice = Some(said);
+        } else {
+            self.notice = Some((said, self.stage.ticks()));
+        }
     }
 
     fn load(&mut self, name: &str) -> Result<(), String> {
         let saves = self
             .saves
-            .as_ref()
+            .as_mut()
             .ok_or("There is no folder with saves.")?;
-        let save = saves.read(name)?;
+        let save = saves.read_the_newest(name)?;
         let cellar = Cellar::at(save.seed, save.start.as_deref())?;
         let loaded = self.stage.load(cellar, &save);
         loaded.map_err(|error| format!("{name}: {error}"))?;

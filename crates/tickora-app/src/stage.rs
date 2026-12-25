@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use tickora_core::input::{InputCodec, InputLog};
+use tickora_core::input::{InputCodec, InputLog, log_of};
 use tickora_core::save::{Save, SaveError};
 use tickora_core::sim::{Origin, Runner, Sim};
 use tickora_render::Scene3;
@@ -10,16 +10,10 @@ use winit::keyboard::KeyCode;
 use crate::game::{Action, KeyInput, Preferences};
 use crate::pacing::Pacer;
 use crate::readout::{FrameTimes, Readout};
-use crate::report::tell;
+use crate::recorder::Recorder;
 use crate::session::{self, Summary};
 
 pub const SAVE_EVERY: Duration = Duration::from_secs(10);
-
-struct Record {
-    path: PathBuf,
-    saved: Instant,
-    reported: bool,
-}
 
 pub struct Stage<S: Sim<Input: InputCodec>> {
     seed: u64,
@@ -27,8 +21,9 @@ pub struct Stage<S: Sim<Input: InputCodec>> {
     level: Option<u64>,
     runner: Runner<S>,
     log: InputLog<S::Input>,
+    encoded: Vec<u8>,
     pacer: Pacer,
-    record: Option<Record>,
+    record: Option<Recorder>,
     size: (u32, u32),
     focused: bool,
     grabbed: bool,
@@ -49,6 +44,7 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             level: None,
             runner: Runner::new(sim, seed),
             log: InputLog::new(),
+            encoded: Vec::new(),
             pacer: Pacer::default(),
             record: None,
             size: (1280, 720),
@@ -110,13 +106,15 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             start: self.start(),
             seed: self.seed,
         };
-        self.runner.save(origin, &self.log)
+        self.runner
+            .save_with(origin, log_of(self.log.len(), &self.encoded))
     }
 
     pub fn load(&mut self, sim: S, save: &Save) -> Result<(), SaveError> {
         let (runner, log) = Runner::load(sim, save)?;
         self.save();
-        (self.runner, self.log) = (runner, log);
+        self.runner = runner;
+        self.take_log(log);
         self.seed = save.seed;
         if self.start != save.start {
             self.start.clone_from(&save.start);
@@ -124,8 +122,10 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
         }
         let number = |path: &Path| path.file_stem()?.to_str()?.parse().ok();
         if let Some(record) = &mut self.record {
-            let folder = record.path.parent().unwrap_or(Path::new(""));
-            record.path = session::new_path(folder, number(&record.path).unwrap_or_default());
+            let folder = record.path().parent().unwrap_or(Path::new(""));
+            let next = number(record.path()).map_or(0, |number: u64| number + 1);
+            let path = session::new_path(folder, next);
+            record.go_on_in(path);
         }
         self.restart_clock();
         Ok(())
@@ -133,12 +133,20 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
 
     pub fn follow_recording(&mut self, sim: S, log: InputLog<S::Input>, saved: &Summary) {
         self.runner = Runner::new(sim, saved.seed);
-        self.log = log;
+        self.take_log(log);
         self.seed = saved.seed;
         self.start.clone_from(&saved.start);
         self.level = saved.level;
         self.recorded_ticks = Some(saved.ticks);
+        if let Some(record) = &mut self.record {
+            record.start_over();
+        }
         self.restart_clock();
+    }
+
+    fn take_log(&mut self, log: InputLog<S::Input>) {
+        self.encoded = log.encoded_from(0);
+        self.log = log;
     }
 
     pub fn recording_ended(&self) -> bool {
@@ -148,9 +156,11 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
 
     pub fn step(&mut self, commands: impl IntoIterator<Item = S::Input>) {
         if self.recorded_ticks.is_none() {
+            let first = self.log.len();
             for command in commands {
                 self.log.push(self.runner.tick(), command);
             }
+            self.log.encode_from(first, &mut self.encoded);
         }
         self.runner.step(&self.log);
     }
@@ -256,11 +266,11 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
     }
 
     pub fn record_to(&mut self, path: PathBuf) {
-        self.record = Some(Record {
-            path,
-            saved: Instant::now(),
-            reported: false,
-        });
+        self.record_with(Recorder::new(path));
+    }
+
+    fn record_with(&mut self, recorder: Recorder) {
+        self.record = Some(recorder);
         self.save();
     }
 
@@ -269,14 +279,8 @@ impl<S: Sim<Input: InputCodec>> Stage<S> {
             return;
         }
         let summary = self.summary();
-        let Some(record) = &mut self.record else {
-            return;
-        };
-        record.saved = Instant::now();
-        let result = session::save(&record.path, &self.log, &summary);
-        if let (Err(error), false) = (result, record.reported) {
-            record.reported = true;
-            tell(format!("session not saved: {error}"));
+        if let Some(record) = &mut self.record {
+            record.save(self.log.len(), &self.encoded, &summary);
         }
     }
 
@@ -320,6 +324,12 @@ impl<S: Sim<Input: InputCodec>> Drop for Stage<S> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+
+    use tickora_core::save::file::write_beside;
+
     use super::*;
     use crate::toy::{Push, Steps};
 
@@ -354,6 +364,7 @@ mod tests {
             stage.step([Push]);
         }
         let save = stage.to_save("toy").unwrap();
+        assert_eq!(save.inputs, stage.log().to_bytes());
         for _ in 0..30 {
             stage.step([Push]);
         }
@@ -366,8 +377,41 @@ mod tests {
         assert_eq!(ticks("7.tkil").1.ticks, 40);
         let (log, summary) = ticks("8.tkil");
         assert_eq!(summary, wanted);
+        assert_eq!(log.len(), 11);
         let again = session::replay(Steps(0), &log, summary.seed, summary.ticks);
         assert_eq!(again.replay_hash().hash, summary.replay_hash);
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_disk_that_does_not_answer_never_holds_up_the_ticks() {
+        let folder = std::env::temp_dir().join(format!("tickora-slow-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        let path = folder.join("1.tkil");
+        let (answer, answered) = mpsc::channel::<()>();
+        let writes = Arc::new(AtomicUsize::new(0));
+        let counted = writes.clone();
+        let recorder = Recorder::writing_with(path.clone(), move |path, bytes| {
+            let _ = answered.recv_timeout(Duration::from_secs(20));
+            counted.fetch_add(1, Ordering::SeqCst);
+            write_beside(path, bytes)
+        });
+        let mut stage = Stage::new(Steps(0), 5);
+        stage.record_with(recorder);
+        for period in 1..=4 {
+            for _ in 0..600 {
+                stage.step([Push]);
+            }
+            stage.save_if_due(Instant::now() + SAVE_EVERY * period);
+        }
+        assert_eq!(stage.ticks(), 2_400);
+        assert_eq!(writes.load(Ordering::SeqCst), 0);
+        drop(answer);
+        let (summary, log) = (stage.summary(), stage.log().to_bytes());
+        drop(stage);
+        let (written, saved) = session::load::<Push>(&path).unwrap();
+        assert_eq!((written.to_bytes(), saved), (log, summary));
+        assert!(writes.load(Ordering::SeqCst) < 8);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 }

@@ -346,11 +346,18 @@ fn the_menu_quits() {
     assert_eq!(key(&mut game, KeyCode::Enter), Action::Quit);
 }
 
-#[test]
-fn using_the_save_place_writes_a_file_that_loads_back() {
-    let data = folder("by_hand");
-    let mut game = window(&data);
-    let saves = Saves::new(&data, Window::NAME);
+fn until_it_says(game: &mut Window, wanted: &str) -> String {
+    for _ in 0..5_000 {
+        run(game, 1);
+        if let Some(said) = game.said().filter(|said| said.contains(wanted)) {
+            return said.to_string();
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    panic!("the game never said {wanted:?}, only {:?}", game.said());
+}
+
+fn use_the_save_place(game: &mut Window) {
     let facing = Command::Look {
         yaw: 3_000,
         pitch: 0,
@@ -364,17 +371,56 @@ fn using_the_save_place_writes_a_file_that_loads_back() {
             synthetic: false,
         })
     };
-    press(&mut game, KeyCode::KeyW, true);
-    run(&mut game, 130);
-    press(&mut game, KeyCode::KeyW, false);
+    press(game, KeyCode::KeyW, true);
+    run(game, 130);
+    press(game, KeyCode::KeyW, false);
     assert_eq!(game.stage().sim().action(), Some(Near::Save));
+    assert_eq!(game.said(), None);
+    press(game, KeyCode::KeyE, true);
+}
+
+#[test]
+fn using_the_save_place_writes_a_file_that_loads_back() {
+    let data = folder("by_hand");
+    let mut game = window(&data);
+    let saves = Saves::new(&data, Window::NAME);
+    use_the_save_place(&mut game);
     assert!(!saves.path(BY_HAND).exists());
     let quiet = game.draw(640, 360).overlay.len();
-    press(&mut game, KeyCode::KeyE, true);
-    run(&mut game, 2);
+    assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
     assert!(game.draw(640, 360).overlay.len() > quiet);
     let save = saves.read(BY_HAND).unwrap();
     let cellar = Cellar::at(save.seed, save.start.as_deref()).unwrap();
     let (runner, _) = Runner::load(cellar, &save).unwrap();
     assert_eq!(runner.state_hash(), save.state_hash);
+}
+
+#[test]
+fn a_save_that_cannot_be_written_tells_the_player_and_the_game_goes_on() {
+    let data = folder("no_room");
+    std::fs::write(data.join("saves"), "a file where the folder should be").unwrap();
+    let mut game = window(&data);
+    use_the_save_place(&mut game);
+    let quiet = game.draw(640, 360).overlay.len();
+    let said = until_it_says(&mut game, "aved");
+    assert!(
+        said.starts_with("Not saved: ") && said.contains("hand.tksave"),
+        "{said}"
+    );
+    assert!(game.draw(640, 360).overlay.len() > quiet);
+    let before = game.stage().ticks();
+    run(&mut game, 5);
+    assert!(game.stage().ticks() > before);
+}
+
+#[test]
+fn a_save_that_ends_while_the_game_is_paused_appears_in_the_menu() {
+    let mut game = window(&folder("paused"));
+    use_the_save_place(&mut game);
+    run(&mut game, 1);
+    key(&mut game, KeyCode::Escape);
+    assert_eq!(until_it_says(&mut game, "aved"), "Saved.");
+    key(&mut game, KeyCode::ArrowDown);
+    key(&mut game, KeyCode::Enter);
+    assert_eq!(game.offers(), [Pick::Open(BY_HAND.into()), Pick::Back]);
 }

@@ -646,3 +646,14 @@ Smaller choices inside the same work:
 | Its settings | those of a new player, and no saves are written | those in the data folder, which could overwrite the player's saves | `follow` in `measure.rs` |
 | A recording whose hashes no longer match | the figures are printed, with exit code 1 | refused before measuring | `followed` in `measure.rs` |
 | The mine's tool server | uses the `coal-mine` crate for the text, so both draw the same | a copy of the text code | `crates/tickora-mine-mcp/Cargo.toml` |
+
+## Saving off the thread of the game (base item 8), for Felipe to confirm
+
+All open.
+
+| Question | Taken | Others | To undo |
+| --- | --- | --- | --- |
+| When the player reads "Saved." | when the file is on the disk; the pause menu says "Saving..." until then | at once, which can be untrue | `say_saved` in `templates/starter/src/game.rs` |
+| A power cut while playing | can lose the recording of that session, never a saved game | recordings wait for the disk too, on their own thread | `Recorder::new` in `crates/tickora-app/src/recorder.rs` |
+| Several saves with one name waiting | only the last is written | every one | `write_the_last_of_each_name` in `crates/tickora-app/src/saves.rs` |
+| Closing the game during a save | the program waits until it is written | it closes and the save is lost | `Drop` in `behind.rs` |

@@ -231,7 +231,7 @@ The same keys and frame times give the same hashes in a window and here.
 
 Sessions are saved every 10 seconds and on exit, as a `.tkil` file and a `.txt` beside it, in `Game::SESSIONS` inside the data folder. That is `work/` in a debug build. In a release build it is `%LOCALAPPDATA%\Tickora\<NAME>` on Windows and `~/.local/share/tickora/<NAME>` on Linux. `run` puts the folder in `Options::data`; when a test builds a game itself it is `None`, and nothing should be saved. `data::existing` finds a file there or in the old `work/`.
 
-`Saves` keeps saved games in `saves/` of the data folder: `Stage::to_save` makes one, `Saves::write` and `read` keep it, and `Stage::load` goes on from it, as a new session. Which saves there are and what the menu offers is the game's; `templates/starter/src/pause.rs` is one way.
+`Saves` keeps saved games in `saves/` of the data folder: `Stage::to_save` makes one, `Saves::write_behind` keeps it without stopping the game and `written` says when it is on the disk or why it is not, `read_the_newest` waits for it and reads it, and `Stage::load` goes on from it, as a new session. Which saves there are and what the menu offers is the game's; `templates/starter/src/pause.rs` is one way.
 
 `report::tell` prints a problem and writes it to `log.txt` in the data folder. When a game cannot start or panics, `run` says so in the terminal, or in a message box if there is none.
 

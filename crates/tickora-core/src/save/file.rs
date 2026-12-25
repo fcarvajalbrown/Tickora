@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 pub fn beside(path: &Path) -> PathBuf {
@@ -9,14 +9,22 @@ pub fn beside(path: &Path) -> PathBuf {
 }
 
 pub fn write_beside(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let error = |error: std::io::Error| format!("cannot write {}: {error}", path.display());
+    replace(path, bytes, File::sync_all)
+}
+
+pub fn write_beside_without_waiting(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    replace(path, bytes, |_| Ok(()))
+}
+
+fn replace(path: &Path, bytes: &[u8], settle: fn(&File) -> io::Result<()>) -> Result<(), String> {
+    let error = |error: io::Error| format!("cannot write {}: {error}", path.display());
     let folder = path.parent().filter(|it| !it.as_os_str().is_empty());
     folder.map_or(Ok(()), fs::create_dir_all).map_err(error)?;
     let beside = beside(path);
     let written = File::create(&beside)
         .and_then(|mut file| {
             file.write_all(bytes)?;
-            file.sync_all()
+            settle(&file)
         })
         .and_then(|()| fs::rename(&beside, path));
     written.map_err(error)

@@ -68,6 +68,10 @@ impl<S: Sim> Runner<S> {
     where
         S::Input: InputCodec,
     {
+        self.save_with(origin, log.to_bytes())
+    }
+
+    pub fn save_with(&self, origin: Origin<'_>, inputs: Vec<u8>) -> Result<Save, SaveError> {
         let mut parts = Parts::default();
         parts.put(DICE, &self.rng)?;
         self.sim.save_state(&mut parts)?;
@@ -78,7 +82,7 @@ impl<S: Sim> Runner<S> {
             tick: self.tick,
             state_hash: self.state_hash(),
             replay_hash: self.chain.finish(),
-            inputs: log.to_bytes(),
+            inputs,
             parts,
         })
     }

@@ -31,6 +31,14 @@ A level, its lights and its models are not in the file. They are read again from
 
 The check finds damage, not cheating.
 
+## Off the thread of the game
+
+The game's thread never writes a file while it plays. `Saves::write_behind` hands the save to a thread of its own, which packs it, writes it and waits for the disk. `Saves::written` says how each one ended, so "Saved." appears when the file is on the disk. `Saves::read_the_newest` and the end of the game wait for what is still being written. Of several saves with one name waiting together, only the last is written.
+
+The recording of a session goes to another thread every 10 seconds, only the inputs since the last time. It replaces the file without waiting for the disk, so a power cut can lose it; a crash of the game cannot damage it.
+
+For two hours with the mouse moving every tick, 9.3 MB, on a busy machine: handing over the recording takes 0.03 ms, at worst 0.08, and the player's save 4.0 ms, at worst 6.1. Writing the same bytes and waiting for the disk took from 32 ms to 5.5 seconds. `cargo test --release -p tickora-app --test save_cost -- --ignored --nocapture` measures it again.
+
 ## In the starter
 
 `crates/tickora-project` has the kinds `save_place` and `checkpoint` and the setting `saving` of `tickora.json`. `Cellar` says each tick what should be saved, and the window writes it: `hand.tksave` or `checkpoint.tksave`. The simulation touches no files, so a replay writes nothing.

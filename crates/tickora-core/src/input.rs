@@ -86,19 +86,25 @@ impl std::error::Error for InputLogError {}
 
 impl<I: InputCodec> InputLog<I> {
     pub fn to_bytes(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(HEADER_LEN + self.events.len() * 16);
-        out.extend_from_slice(&MAGIC);
-        out.push(VERSION);
-        out.extend_from_slice(&(self.events.len() as u64).to_le_bytes());
+        log_of(self.events.len(), &self.encoded_from(0))
+    }
+
+    pub fn encoded_from(&self, first: usize) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.encode_from(first, &mut out);
+        out
+    }
+
+    pub fn encode_from(&self, first: usize, out: &mut Vec<u8>) {
+        let events = self.events.get(first..).unwrap_or_default();
         let mut payload = Vec::new();
-        for event in &self.events {
+        for event in events {
             payload.clear();
             event.input.encode(&mut payload);
             out.extend_from_slice(&event.tick.to_le_bytes());
             out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
             out.extend_from_slice(&payload);
         }
-        out
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, InputLogError> {
@@ -127,6 +133,15 @@ impl<I: InputCodec> InputLog<I> {
         }
         Ok(Self { events })
     }
+}
+
+pub fn log_of(events: usize, encoded: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(HEADER_LEN + encoded.len());
+    out.extend_from_slice(&MAGIC);
+    out.push(VERSION);
+    out.extend_from_slice(&(events as u64).to_le_bytes());
+    out.extend_from_slice(encoded);
+    out
 }
 
 struct Reader<'a> {
@@ -273,5 +288,20 @@ mod tests {
             InputLog::<u8>::from_bytes(&bytes),
             Err(InputLogError::UnorderedTicks)
         );
+    }
+
+    #[test]
+    fn a_log_encoded_in_pieces_has_the_bytes_of_the_whole() {
+        let mut log = InputLog::new();
+        let mut encoded = Vec::new();
+        for tick in 0..10_u8 {
+            let first = log.len();
+            for input in 0..tick % 3 {
+                log.push(tick.into(), input);
+            }
+            encoded.extend(log.encoded_from(first));
+            assert_eq!(log_of(log.len(), &encoded), log.to_bytes());
+        }
+        assert!(log.encoded_from(log.len() + 1).is_empty());
     }
 }
