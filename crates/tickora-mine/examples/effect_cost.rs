@@ -1,13 +1,15 @@
 use std::time::Instant;
 
 use tickora_mine::component::Generator;
+use tickora_mine::lantern::Light;
 use tickora_mine::{Mine, Start, Tile, look};
 use tickora_render::{AdapterChoice, Display, Fog, Post, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "effect_cost [--surface | --events] [ROUNDS [WIDTH HEIGHT]]\n\
+const USAGE: &str = "effect_cost [--surface | --events | --lantern] [ROUNDS [WIDTH HEIGHT]]\n\
 Draws views of the coal mine headless with each air and film effect alone, round robin, \
 and prints the median, 99th percentile and longest frame time of each. --surface draws the yard, the shed and the stair. \
---events holds each of the roof falls and the lift for 60 frames a round instead.";
+--events holds each of the roof falls and the lift for 60 frames a round instead. \
+--lantern compares the lantern out, its beam and its glow.";
 
 const UNDERGROUND: [((f64, f64), f64); 4] = [
     ((20.0, 3.0), 90.0),
@@ -50,6 +52,12 @@ const VARIANTS: [(&str, Effects); 9] = [
     ("all", Effects::All),
 ];
 
+const LANTERN: [(&str, Option<Light>); 3] = [
+    ("out", None),
+    ("beam", Some(Light::Beam)),
+    ("glow", Some(Light::Glow)),
+];
+
 fn only(full: &Scene3, effects: Effects) -> Scene3 {
     let mut scene = full.clone();
     if matches!(effects, Effects::All) {
@@ -87,6 +95,25 @@ fn views(places: [((f64, f64), f64); 4]) -> Vec<Scene3> {
             let eye = look::eye_at(mine.grid(), at, yaw, -4.0);
             look::staged(&mine, 0, eye, generator, true)
         })
+        .collect()
+}
+
+fn lanterns() -> Vec<Vec<Scene3>> {
+    let mine = |shut| Mine::starting(1, Start::Underground).with_the_shutter(shut);
+    let dark = Generator {
+        running: false,
+        fuel: 0,
+    };
+    UNDERGROUND
+        .iter()
+        .map(|&(at, yaw)| {
+            LANTERN.map(|(_, light)| {
+                let mine = mine(light != Some(Light::Glow));
+                let eye = look::eye_at(mine.grid(), at, yaw, 0.0);
+                look::staged(&mine, 0, eye, dark, light.is_some())
+            })
+        })
+        .map(Vec::from)
         .collect()
 }
 
@@ -171,8 +198,9 @@ fn median(times: &mut [f64]) -> f64 {
 fn main() -> Result<(), String> {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let surface = args.first().is_some_and(|arg| arg == "--surface");
+    let lantern = args.first().is_some_and(|arg| arg == "--lantern");
     let events = args.first().is_some_and(|arg| arg == "--events");
-    if surface || events {
+    if surface || events || lantern {
         args.remove(0);
     }
     let numbers: Vec<u32> = args
@@ -189,16 +217,25 @@ fn main() -> Result<(), String> {
         return time_events(&renderer, rounds as usize, size);
     }
     let mut target = renderer.offscreen(size.0, size.1)?;
-    let scenes: Vec<Vec<Scene3>> = views(if surface { SURFACE } else { UNDERGROUND })
-        .iter()
-        .map(|full| {
-            VARIANTS
-                .iter()
-                .map(|&(_, effects)| only(full, effects))
-                .collect()
-        })
-        .collect();
-    let mut times: Vec<Vec<f64>> = vec![Vec::new(); VARIANTS.len()];
+    let names: Vec<&str> = if lantern {
+        LANTERN.iter().map(|(name, _)| *name).collect()
+    } else {
+        VARIANTS.iter().map(|(name, _)| *name).collect()
+    };
+    let scenes: Vec<Vec<Scene3>> = if lantern {
+        lanterns()
+    } else {
+        views(if surface { SURFACE } else { UNDERGROUND })
+            .iter()
+            .map(|full| {
+                VARIANTS
+                    .iter()
+                    .map(|&(_, effects)| only(full, effects))
+                    .collect()
+            })
+            .collect()
+    };
+    let mut times: Vec<Vec<f64>> = vec![Vec::new(); names.len()];
     for round in 0..rounds as usize {
         for view in &scenes {
             let mut draw = |scene: &Scene3| {
@@ -212,8 +249,8 @@ fn main() -> Result<(), String> {
                 )
             };
             draw(&view[0])?;
-            for step in 0..VARIANTS.len() {
-                let variant = (round + step) % VARIANTS.len();
+            for step in 0..names.len() {
+                let variant = (round + step) % names.len();
                 let start = Instant::now();
                 draw(&view[variant])?;
                 times[variant].push(start.elapsed().as_secs_f64() * 1_000.0);
@@ -230,7 +267,7 @@ fn main() -> Result<(), String> {
         scenes.len()
     );
     let base = median(&mut times[0]);
-    for ((name, _), samples) in VARIANTS.iter().zip(&mut times) {
+    for (name, samples) in names.iter().zip(&mut times) {
         let value = median(samples);
         println!(
             "{name:<11} median_ms {value:7.3}  added {:+.3}  p99_ms {:7.3}  max_ms {:7.3}",

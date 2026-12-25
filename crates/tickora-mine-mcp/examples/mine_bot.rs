@@ -839,7 +839,7 @@ fn write_fuel() {
 }
 
 fn write_crank() {
-    let (bot, [from, held, to], second) = (0..2_000)
+    let (bot, [from, held, to], second) = (0..20_000)
         .find_map(cranked_out)
         .expect("some seed lets the player crank the cage down in two goes");
     let end = bot.tick();

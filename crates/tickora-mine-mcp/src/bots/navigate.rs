@@ -116,7 +116,7 @@ impl Bot {
         } else {
             mine.location(mine.monster())
         };
-        let lamp = mine.lantern().lights_its_bearer();
+        let lamp = mine.lamp_shining();
         grid.tiles()
             .filter(|tile| !grid.blocks_walking(*tile))
             .filter(|tile| {
@@ -171,7 +171,7 @@ impl Bot {
     pub(super) fn tend_lamp(&mut self) {
         if self.nerve == Nerve::Careful {
             let safe = !self.hunted() && self.gap(self.tile()) > CALM_TILES;
-            let near = !self.hunted() && self.gap(self.tile()) > ALARM_TILES;
+            let near = !self.coming() && self.gap(self.tile()) > ALARM_TILES;
             let shuts = !self.forbidden.contains(&Tool::Shutter);
             self.lamp((safe || near && shuts) && !self.mine().lamps_powered());
             if shuts && self.mine().lamp_shining() {
