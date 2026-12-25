@@ -1,10 +1,9 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock};
 
-use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::{Image, Material, Mesh, MeshInstance, Primitive, Scene3};
 
-use super::{Body, Joint, Vector, beam_on, flare, material, mix, rim};
+use super::{Body, Joint, MESH_PREFIX, Vector, beam_on, flare, material, mix, put_relief, rim};
 use crate::shared;
 
 pub const SWITCH: &str = "TICKORA_CREATURE";
@@ -15,7 +14,6 @@ const NONE: u8 = 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Idea {
-    Stooper,
     Hide,
     Mare,
 }
@@ -32,11 +30,10 @@ pub enum Pose {
 static CHOSEN: AtomicU8 = AtomicU8::new(ASKED);
 
 impl Idea {
-    pub const ALL: [Idea; 3] = [Idea::Stooper, Idea::Hide, Idea::Mare];
+    pub const ALL: [Idea; 2] = [Idea::Hide, Idea::Mare];
 
     pub fn name(self) -> &'static str {
         match self {
-            Idea::Stooper => "stooper",
             Idea::Hide => "hide",
             Idea::Mare => "mare",
         }
@@ -48,7 +45,6 @@ impl Idea {
 
     fn face(self) -> Vector {
         match self {
-            Idea::Stooper => [95.0, 0.0, 150.0],
             Idea::Hide => [10.0, 0.0, 145.0],
             Idea::Mare => [130.0, -10.0, 155.0],
         }
@@ -56,7 +52,6 @@ impl Idea {
 
     fn lunge_back_cm(self) -> f64 {
         match self {
-            Idea::Stooper => 26.0,
             Idea::Hide => 0.0,
             Idea::Mare => 78.0,
         }
@@ -84,13 +79,9 @@ pub fn chosen() -> Option<Idea> {
 }
 
 pub fn pose_of(body: &Body) -> Pose {
-    let still = (0..4).all(|paw| {
-        let home = body.home(paw);
-        (home[0] - body.paws[paw][0]).hypot(home[1] - body.paws[paw][1]) < 4.0
-    });
     if body.lunge > 0.5 {
         Pose::Attack
-    } else if !still {
+    } else if body.pace > 0.5 {
         Pose::Walk
     } else if body.listen > 0.5 {
         Pose::Search
@@ -123,13 +114,6 @@ pub fn show(scene: &mut Scene3, body: &Body, idea: Idea, pose: Pose) {
     }
 }
 
-pub(super) fn owns(mesh: &Arc<Mesh>) -> bool {
-    looks()
-        .iter()
-        .flat_map(|look| look.poses.iter().flatten())
-        .any(|own| Arc::ptr_eq(own, mesh))
-}
-
 struct Look {
     idea: Idea,
     skin: Arc<Image>,
@@ -142,7 +126,6 @@ impl Look {
             material(&format!("{}_{part}", self.idea.name()), specular, power)
         };
         match self.idea {
-            Idea::Stooper => vec![of("skin", 0.10, 0.42), of("wet", 0.65, 0.78)],
             Idea::Hide => vec![
                 of("skin", 0.34, 0.62),
                 of("belly", 0.20, 0.60),
@@ -187,7 +170,7 @@ impl Look {
             idea,
             skin: shared::png("creature skin", skin),
             poses: poses.map(|bytes| {
-                let mesh = Mesh::from_glb(idea.name(), bytes)
+                let mesh = Mesh::from_glb(&format!("{MESH_PREFIX}{}", idea.name()), bytes)
                     .unwrap_or_else(|e| panic!("embedded {}: {e}", idea.name()));
                 [false, true].map(|mirrored| Arc::new(dressed(&mesh, &relief, mirrored)))
             }),
@@ -204,17 +187,8 @@ fn dressed(mesh: &Mesh, relief: &Arc<Image>, mirrored: bool) -> Mesh {
         if primitive.material.ends_with("_eye") {
             primitive.base_color = EYE_CATCHES_LIGHT;
         }
-        primitive.normal_map = Some(NormalMap {
-            image: relief.clone(),
-            scale: 1.0,
-            tangents: vertex_tangents(
-                &primitive.positions,
-                &primitive.normals,
-                &primitive.uvs,
-                &primitive.indices,
-            ),
-        });
     }
+    put_relief(&mut mesh, relief);
     mesh
 }
 
@@ -227,15 +201,9 @@ fn mirror(primitive: &mut Primitive) {
     }
 }
 
-fn looks() -> &'static [Look; 3] {
-    static LOOKS: OnceLock<[Look; 3]> = OnceLock::new();
-    LOOKS.get_or_init(|| {
-        [
-            look!(Idea::Stooper, "stooper"),
-            look!(Idea::Hide, "hide"),
-            look!(Idea::Mare, "mare"),
-        ]
-    })
+fn looks() -> &'static [Look; 2] {
+    static LOOKS: OnceLock<[Look; 2]> = OnceLock::new();
+    LOOKS.get_or_init(|| [look!(Idea::Hide, "hide"), look!(Idea::Mare, "mare")])
 }
 
 #[cfg(test)]

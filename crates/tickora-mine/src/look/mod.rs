@@ -4,6 +4,7 @@ mod gallery;
 mod surface;
 mod tools;
 
+pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
 
 use std::collections::{BTreeMap, BTreeSet};

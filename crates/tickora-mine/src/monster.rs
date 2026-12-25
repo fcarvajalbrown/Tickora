@@ -17,7 +17,7 @@ pub const PATROL_CM_PER_TICK: i32 = 3;
 pub const PROWL_CM_PER_TICK: i32 = 4;
 pub const INVESTIGATE_CM_PER_TICK: i32 = 5;
 pub const HUNT_CM_PER_TICK: i32 = 5;
-pub const STRIDE_CM: i32 = 150;
+pub const STRIDE_CM: i32 = 160;
 pub const CATCH_CM: i32 = 110;
 pub const SIGHT_LIT_CM: i32 = 1_500;
 pub const SIGHT_DARK_CM: i32 = 240;
@@ -111,6 +111,12 @@ impl Quarry {
             at: self.at,
             lit: self.lit,
         }
+    }
+}
+
+impl Monster {
+    pub fn listens(&self) -> bool {
+        matches!(self.mode, Mode::Search | Mode::Patrol) && self.timer > 0
     }
 }
 

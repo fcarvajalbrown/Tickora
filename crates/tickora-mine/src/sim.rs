@@ -554,6 +554,7 @@ impl Mine {
             milestone: self.get::<Hoist>(self.lift).called || self.crank().turning,
             clear: &shaft,
         };
+        let listened = self.get::<Monster>(self.monster).listens();
         let report = monster::step(
             &mut self.world,
             &self.hunting_ground,
@@ -570,6 +571,9 @@ impl Mine {
             self.play(sounds::MONSTER_STEP, at);
         }
         self.monster_voice(report.before, report.after);
+        if !listened {
+            self.monster_taps();
+        }
         if report.caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry.at);

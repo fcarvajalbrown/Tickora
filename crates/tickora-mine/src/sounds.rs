@@ -36,6 +36,7 @@ pub const HEARTBEAT: &str = "heartbeat";
 pub const BREATH: &str = "breath";
 pub const MONSTER_GROWL: &str = "monster_growl";
 pub const MONSTER_EXHALE: &str = "monster_exhale";
+pub const MONSTER_LISTEN: &str = "monster_listen";
 pub const SPUTTER: &str = "generator_sputter";
 pub const DRY_CLICK: &str = "dry_click";
 pub const WINCH_LOOP: &str = "winch_loop";
@@ -68,7 +69,7 @@ pub const LOOPS: [&str; 10] = [
     STOVE_LOOP,
     DRAUGHT_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 35] = [
+pub const ONE_SHOTS: [&str; 36] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -89,6 +90,7 @@ pub const ONE_SHOTS: [&str; 35] = [
     BREATH,
     MONSTER_GROWL,
     MONSTER_EXHALE,
+    MONSTER_LISTEN,
     SPUTTER,
     DRY_CLICK,
     WIND_RATCHET,
@@ -194,6 +196,9 @@ const MONSTER_GROWL_WAVS: &[&[u8]] = &[include_bytes!(
 const MONSTER_EXHALE_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/monster_exhale.wav"
 )];
+const MONSTER_LISTEN_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_listen.wav"
+)];
 const SPUTTER_WAVS: &[&[u8]] = &[
     include_bytes!("../../../assets/gen/mine/audio/generator_sputter_1.wav"),
     include_bytes!("../../../assets/gen/mine/audio/generator_sputter_2.wav"),
@@ -277,6 +282,7 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         BREATH => BREATH_WAVS,
         MONSTER_GROWL => MONSTER_GROWL_WAVS,
         MONSTER_EXHALE => MONSTER_EXHALE_WAVS,
+        MONSTER_LISTEN => MONSTER_LISTEN_WAVS,
         SPUTTER => SPUTTER_WAVS,
         DRY_CLICK => DRY_CLICK_WAVS,
         _ => &[],
@@ -314,6 +320,7 @@ fn attenuation(name: &str) -> Attenuation {
         MONSTER_HUNT_LOOP => (150, 1_800),
         MONSTER_GROWL => (300, 3_000),
         MONSTER_EXHALE => (200, 1_800),
+        MONSTER_LISTEN => (200, 1_800),
         SPUTTER => (300, 3_000),
         ROOF_CRACK => (300, 2_500),
         ROOF_FALL => (1_000, 9_000),
@@ -522,7 +529,12 @@ mod tests {
     #[test]
     fn the_monster_voice_is_heard_over_the_mine_at_ten_metres() {
         let bed = loudest_window_dbfs(MINE_LOOP) - 6.02;
-        for name in [MONSTER_GROWL, MONSTER_HUNT_LOOP, MONSTER_EXHALE] {
+        for name in [
+            MONSTER_GROWL,
+            MONSTER_HUNT_LOOP,
+            MONSTER_EXHALE,
+            MONSTER_LISTEN,
+        ] {
             let heard = heard_at(name, 10);
             assert!(heard > bed + 3.0, "{name} {heard:.1}, bed {bed:.1}");
         }

@@ -18,6 +18,8 @@ const FADED_TEXTURES: [&str; 4] = ["gravel", "timber", "water", "wet"];
 const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
 const RENAMED_TEXTURES: [(&str, &str); 3] =
     [("culm", "coal"), ("water", "gravel"), ("wet", "gravel")];
+const CREATURE: &str = "monster_";
+const CREATURE_SKIN: &str = "stooper_";
 const SLOPED_COPY: &str = "_mouth";
 const REDRESSED: [&str; 5] = ["dress_", "gallery_", "vault_", "rubble_", "weak_roof"];
 const TURNED: [(&str, &str); 2] = [("beam", "timber"), ("plank", "cutwood")];
@@ -304,7 +306,7 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
         if !checked.insert(Arc::as_ptr(mesh)) {
             continue;
         }
-        if mesh.name.ends_with(SLOPED_COPY) {
+        if mesh.name.starts_with(CREATURE) || mesh.name.ends_with(SLOPED_COPY) {
             continue;
         }
         if mesh.name.starts_with(LETTERED) {
@@ -335,9 +337,7 @@ fn the_mine_folder_gives_every_mesh_the_mine_draws() {
     }
     for name in set.meshes.keys().map(String::as_str) {
         assert!(seen.contains(name), "{name} never appears");
-        let posed = ["hand_", "monster_"]
-            .iter()
-            .any(|prefix| name.starts_with(prefix));
+        let posed = name.starts_with("hand_");
         let altered = posed || redressed(name);
         assert!(altered || identical.contains(name), "{name}");
     }
@@ -383,6 +383,7 @@ fn the_mine_folder_gives_every_texture_the_mine_embeds() {
         embedded.extend(scene.textures);
     }
     assert!(embedded.len() >= 18, "{}", embedded.len());
+    embedded.retain(|name, _| !name.starts_with(CREATURE_SKIN));
     for (name, image) in &embedded {
         let renamed = RENAMED_TEXTURES.iter().find(|(drawn, _)| drawn == name);
         let file = renamed.map_or(name.as_str(), |(_, file)| file);

@@ -5,7 +5,7 @@ use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
 use tickora_mine::{Belt, Command, Grid, Mine, Outcome, Start, Tile, creature, look};
-use tickora_render::{AdapterChoice, Display, Renderer, Scene3, ViewMode};
+use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
 const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
@@ -15,6 +15,7 @@ Without a view it renders the standard set. \
 --creature [NAME...] renders the monster's ranges and poses. \
 --idea NAME [VIEW...], with the creature-ideas feature, renders the judging views of a creature to pick from, or of the present one with NAME now. \
 --turn renders eight frames of the monster walking round a right angle. \
+--walk renders twelve frames of a step of each of its walks. \
 --way renders the way from the lamp room down to the vault. \
 --events renders the weak roofs, the falls, the closed way in and the lift with its cage away, coming and landed. \
 --crush renders what the player sees after a weak roof falls on them. \
@@ -239,17 +240,14 @@ fn creature_views() -> Vec<(View, Act)> {
     let still: Act = |_| {};
     let quarter: Act = |body| {
         body.heading += 40.0;
-        body.stand();
     };
     let side: Act = |body| {
         body.heading += 90.0;
-        body.stand();
     };
     let listening: Act = |body| {
         body.listen = 1.0;
         body.time = 38.0;
         body.heading += 25.0;
-        body.stand();
     };
     let lunge: Act = |body| body.lunge = 1.0;
     let hunting: Act = |body| {
@@ -278,19 +276,11 @@ fn creature_views() -> Vec<(View, Act)> {
     .into_iter()
     .map(|(name, at, light, act)| (view(name, at, 0.0, light, Some((9, 7))), act))
     .collect();
-    let walks: [Act; 8] = [
-        |body| walking(body, 0),
-        |body| walking(body, 1),
-        |body| walking(body, 2),
-        |body| walking(body, 3),
-        |body| walking(body, 4),
-        |body| walking(body, 5),
-        |body| walking(body, 6),
-        |body| walking(body, 7),
-    ];
-    for (index, act) in walks.into_iter().enumerate() {
-        let name = format!("walk{index}");
-        views.push((view(&name, near, 0.0, "lamp", Some((9, 7))), act));
+    for (metres, row) in [(2, 9.67), (5, 10.67), (10, 12.33)] {
+        for (light, look) in [("lamp", "lantern"), ("lit", "power")] {
+            let name = format!("at_{metres:02}m_{look}");
+            views.push((view(&name, (row, 7.0), 0.0, light, Some((9, 7))), still));
+        }
     }
     views
 }
@@ -331,7 +321,6 @@ fn idea_views(args: &[String]) -> Result<Vec<(String, Scene3)>, String> {
         let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
         let mut body = creature::Body::of(&mine, 0, scene.camera.location);
         body.heading += turned;
-        body.stand();
         body.time = 38.0;
         body.listen = f64::from(u8::from(pose == Pose::Search));
         body.lunge = f64::from(u8::from(pose == Pose::Attack));
@@ -353,9 +342,7 @@ fn idea_views(args: &[String]) -> Result<Vec<(String, Scene3)>, String> {
     Ok(scenes)
 }
 
-#[cfg(feature = "creature-ideas")]
 fn even_light(scene: &mut Scene3, at: [f64; 2]) {
-    use tickora_render::PointLight;
     let eye = scene.camera.location;
     let [x, y, _] = eye;
     scene
@@ -385,12 +372,29 @@ fn even_light(scene: &mut Scene3, at: [f64; 2]) {
     }
 }
 
-fn walking(body: &mut creature::Body, step: u8) {
-    body.heading += 90.0;
-    body.stride(f64::from(step) * creature::CYCLE_CM / 8.0);
+const WALK_FRAMES: u32 = 12;
+
+fn walks() -> Result<Vec<(String, Scene3)>, String> {
+    let mut scenes = Vec::new();
+    for (gait, hunt, low) in [("walk", 0.0, 0.0), ("low", 0.0, 1.0), ("hunt", 1.0, 0.0)] {
+        for frame in 0..WALK_FRAMES {
+            let name = format!("{gait}{frame:02}");
+            let over = view(&name, (10.5, 7.0), 0.0, "lit", Some((9, 7)));
+            let act = |body: &mut creature::Body| {
+                body.heading += 80.0;
+                body.stride(creature::CYCLE_CM * f64::from(frame) / f64::from(WALK_FRAMES));
+                (body.hunt, body.low) = (hunt, low);
+            };
+            let mut scene = acted(&over, act)?;
+            let at = Grid::mine().centre(Tile::new(9, 7));
+            even_light(&mut scene, [at.x.to_f64(), at.y.to_f64()]);
+            scenes.push((name, scene));
+        }
+    }
+    Ok(scenes)
 }
 
-fn acted(view: &View, act: Act) -> Result<Scene3, String> {
+fn acted(view: &View, act: impl Fn(&mut creature::Body)) -> Result<Scene3, String> {
     let mut scene = scene(view)?;
     let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
     let mine = Mine::with_grid_from(grid, Rng::from_seed(1), Start::Underground);
@@ -409,7 +413,6 @@ fn turning() -> Result<Vec<(String, Scene3)>, String> {
     let corner = truth.at;
     truth.at[0] += 90.0;
     truth.heading = 180.0;
-    truth.stand();
     let mut gait = creature::Gait::from_body(truth);
     let mut frames = Vec::new();
     for tick in 1..=58 {
@@ -774,6 +777,8 @@ fn main() -> Result<(), String> {
         ((960, 540), crushes()?)
     } else if args.first().is_some_and(|arg| arg == "--turn") {
         ((640, 360), turning()?)
+    } else if args.first().is_some_and(|arg| arg == "--walk") {
+        ((640, 360), walks()?)
     } else if args.first().is_some_and(|arg| arg == "--events") {
         let scenes = events()
             .into_iter()

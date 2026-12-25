@@ -277,10 +277,8 @@ fn faced(seed: u64) -> Option<(Bot, u64)> {
         bot.wait(1);
     }
     let seen = bot.tick();
-    let shown = bot.playing()
-        && bot.player().cans == 0
-        && bot.mine().lamp_shining()
-        && Sighting::places(bot.mine()).is_well_placed();
+    let shown =
+        bot.playing() && bot.mine().lamp_shining() && Sighting::places(bot.mine()).is_well_placed();
     if !shown {
         return None;
     }
@@ -294,7 +292,7 @@ fn write_monster() {
     let renderer = AdapterChoice::from_env()
         .and_then(Renderer::new)
         .expect("a graphics adapter");
-    let (bot, at) = (0..200)
+    let (bot, at) = (0..2_000)
         .filter_map(faced)
         .find(|(bot, at)| {
             let mine = bot.mine();
