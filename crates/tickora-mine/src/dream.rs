@@ -20,6 +20,7 @@ use tickora_play::{
 use crate::command::Command;
 use crate::component::{Lamp, Outcome, Player};
 use crate::hands::REACH_TICKS;
+use crate::lantern::SHUTTER_TICKS;
 use crate::movement::{self, HALF_WIDTH_CM, STATION_TUNING, TUNING};
 use crate::power::{CRANK_GAZE_ASIDE, CRANK_GAZE_DOWN, CRANK_STAND_CM, CRANK_TUNING};
 use crate::sim::{
@@ -78,6 +79,7 @@ pub struct Dream {
     mare: Option<Entity>,
     seed: u64,
     charge: u32,
+    shut: bool,
     audio_rng: Rng,
     takes: TakeHistory,
 }
@@ -86,16 +88,17 @@ pub struct Dream {
 pub struct SavedDream {
     seed: u64,
     charge: u32,
+    shut: bool,
     parts: Parts,
 }
 
 impl Dream {
-    pub fn new(seed: u64, charge: u32) -> Self {
+    pub fn new(seed: u64, charge: u32, shut: bool) -> Self {
         let place = Place::drawn(&mut Rng::new(seed, STREAM));
-        Dream::standing(place, seed, charge, Sleep::default())
+        Dream::standing(place, seed, (charge, shut), Sleep::default())
     }
 
-    fn standing(ground: Place, seed: u64, charge: u32, sleep: Sleep) -> Self {
+    fn standing(ground: Place, seed: u64, (charge, shut): (u32, bool), sleep: Sleep) -> Self {
         let mut world = World::new();
         world.register::<Player>();
         world.register::<Lamp>();
@@ -127,6 +130,8 @@ impl Dream {
             charge,
             held: true,
             on: charge > 0,
+            shut,
+            shutter: if shut { SHUTTER_TICKS } else { 0 },
             ..Lamp::default()
         };
         put(&mut world, player, lamp);
@@ -171,6 +176,7 @@ impl Dream {
             mare: None,
             seed,
             charge,
+            shut,
             audio_rng: audio_rng(seed ^ u64::from(sleep.deaths)),
             takes: TakeHistory::new(),
         };
@@ -194,7 +200,7 @@ impl Dream {
         };
         let mut place = self.place.clone();
         place.grid.undo_changes();
-        *self = Dream::standing(place, self.seed, self.charge, sleep);
+        *self = Dream::standing(place, self.seed, (self.charge, self.shut), sleep);
     }
 
     pub fn already_in_the_stable(mut self) -> Self {
@@ -223,6 +229,13 @@ impl Dream {
         let player: &mut Player = self.edit(self.player);
         player.outcome = Outcome::Escaped;
         player.ended = 1;
+        self
+    }
+
+    pub fn with_the_shutter(mut self, shut: bool) -> Self {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.shut = shut;
+        lamp.shutter = if shut { SHUTTER_TICKS } else { 0 };
         self
     }
 
@@ -472,6 +485,14 @@ impl Dream {
         }
     }
 
+    fn turn_the_shutter(&mut self) {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.shut = !lamp.shut;
+        let at = self.location(self.player);
+        self.play(sounds::LAMP_SHUTTER, at);
+        self.make_noise(at, CLICK_LOUDNESS);
+    }
+
     fn work_the_lamp(&mut self) {
         let winding = self.get::<Player>(self.player).winding;
         let at = self.location(self.player);
@@ -494,6 +515,7 @@ impl Dream {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
+        lamp.move_the_shutter();
     }
 
     fn arrive(&mut self) {
@@ -543,7 +565,8 @@ impl Dream {
             Command::Hold(on) => player.holding = on,
             Command::Lamp if !arriving => self.toggle_lamp(),
             Command::Use if !arriving => self.use_nearby(),
-            Command::Lamp | Command::Use | Command::Restart => {}
+            Command::Shutter if !arriving => self.turn_the_shutter(),
+            Command::Lamp | Command::Shutter | Command::Use | Command::Restart => {}
         }
     }
 
@@ -827,6 +850,7 @@ impl Dream {
         Ok(SavedDream {
             seed: self.seed,
             charge: self.charge,
+            shut: self.shut,
             parts,
         })
     }
@@ -835,9 +859,10 @@ impl Dream {
         let SavedDream {
             seed,
             charge,
+            shut,
             mut parts,
         } = saved;
-        let mut dream = Dream::new(seed, charge);
+        let mut dream = Dream::new(seed, charge, shut);
         dream.world.load(&mut parts)?;
         dream.place.grid.load(&mut parts)?;
         (dream.takes, dream.audio_rng) = parts.take("sound")?;

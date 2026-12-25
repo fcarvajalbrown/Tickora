@@ -1003,3 +1003,18 @@ He asked for both, chosen in the settings. Frictional's public HPL2 source reads
 | Words of the mine in Spanish | jaula, puntal, pasarela, reja, bidones, lámpara; more formal ones such as ascensor | the first | the same files |
 | What a creature is called | "it" is "él" and the Mare is "ella"; no pronoun | the first | the same files |
 | What the agent reads | always English, so its scripts do not depend on the player's setting | that | `Mine::prompt` in `sim.rs` |
+
+## The lantern's shutter (open, for Felipe)
+
+He asked for a round glow and a beam, switched by the player. In Amnesia: The Bunker the lamp is a flashlight wound by hand: one dim, narrow, uneven beam, loud to wind (`docs/research/bunker-look.md`). It has no second light. On Amnesia's controller X is the lantern and the right shoulder interacts (`docs/research/amnesia-controls.md`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Key for the shutter | Q and the right mouse button; only one of them; the wheel | both, one press for each change | `KEYS` in `crates/coal-mine/src/input.rs` and `Play::button` |
+| Controller | left shoulder; Y; the direction pad | left shoulder. The mine had no controls for a controller outside its menus, so it got all of them: sticks, LT run, X lamp, LB shutter, Y wind, A or RB use, Menu pause | `PAD` in the same file |
+| Walking with the stick | eight directions at the speed of the keys; a speed for each push, as the starter game has | eight directions: the mine's inputs carry no slower walk | `pushed` in the same file |
+| How a new game starts | with the beam, as The Bunker and as the mine looked; with the glow | the beam | `shut: true` in `Mine::with_grid_from`, `sim.rs` |
+| The two shapes | the glow reaches 8 m all round and is soft and warm; the beam reaches 15 m ahead, has hard shadows, rings and a rough edge | that | `OPEN_*`, `ROUND_*` and `TORCH_*` in `look/mod.rs`, `GLOW_REACH_CM` and `BEAM_REACH_CM` in `lantern.rs` |
+| What the Stooper feels | the glow gives him away 15 m off from any side, the beam only when it falls on the Stooper; both the same | the first | `Mine::hunt` in `sim.rs` |
+| What the Hide shrinks from | whichever light really falls on it within 6 m; only the beam | the first | `shines_on` in `hide.rs` |
+| Winding time and charge | the same for both; the glow burns faster | the same | nothing to undo |

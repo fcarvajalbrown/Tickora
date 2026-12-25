@@ -2,6 +2,7 @@ use tickora_app::canvas::Canvas;
 use tickora_app::font::{self, Face};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded, shadowed};
 use tickora_app::readout::{Readout, ReadoutWords};
+use tickora_app::{Device, Names, PadButton};
 use tickora_mine::words::Ending;
 use tickora_mine::{Language, Outcome, Words};
 use tickora_render::{ViewMode, tone};
@@ -25,7 +26,7 @@ const BAR_CELLS: i32 = 10;
 pub const DARK_MARK: f64 = 0.002;
 pub const LIGHT_MARK: f64 = 0.025;
 
-pub const CONTROLS: [(Words, Words); 9] = [
+pub const CONTROLS: [(Words, Words); 10] = [
     (Words::same("W A S D"), Words::new("Walk", "Caminar")),
     (Words::same("Mouse"), Words::new("Look", "Mirar")),
     (
@@ -35,6 +36,10 @@ pub const CONTROLS: [(Words, Words); 9] = [
     (
         Words::same("F"),
         Words::new("Lamp on or off", "Encender o apagar la lámpara"),
+    ),
+    (
+        Words::new("Q, right mouse", "Q, clic derecho"),
+        Words::new("Shutter: glow or beam", "Pantalla: halo o haz"),
     ),
     (
         Words::same("E"),
@@ -60,16 +65,54 @@ pub const CONTROLS: [(Words, Words); 9] = [
         ),
     ),
 ];
+const PAD_NAMES: [PadName; 10] = [
+    PadName::Stick(Words::new("Left stick", "Palanca izq.")),
+    PadName::Stick(Words::new("Right stick", "Palanca der.")),
+    PadName::Button(PadButton::LeftTrigger),
+    PadName::Button(PadButton::West),
+    PadName::Button(PadButton::LeftShoulder),
+    PadName::Button(PadButton::RightShoulder),
+    PadName::Held(PadButton::RightShoulder),
+    PadName::Prop(PadButton::RightShoulder),
+    PadName::Button(PadButton::Start),
+    PadName::Button(PadButton::North),
+];
+const HOLD: Words = Words::new("Hold", "Mantén");
+const PROP: Words = Words::new("prop", "puntal");
+
+#[derive(Clone, Copy, Debug)]
+enum PadName {
+    Stick(Words),
+    Button(PadButton),
+    Held(PadButton),
+    Prop(PadButton),
+}
+
+impl PadName {
+    fn shown(self, names: Names, language: Language) -> String {
+        match self {
+            PadName::Stick(words) => words.within(language).to_string(),
+            PadName::Button(button) => button.shown(names).to_string(),
+            PadName::Held(button) => {
+                format!("{} {}", HOLD.within(language), button.shown(names))
+            }
+            PadName::Prop(button) => {
+                format!("{}, {}", button.shown(names), PROP.within(language))
+            }
+        }
+    }
+}
+
 const RUN_SWITCHES: Words = Words::new("Run on and off, loud", "Alternar correr, hace ruido");
 pub const RULES: [Words; 3] = [
     Words::new("It comes to noise.", "Viene hacia el ruido."),
     Words::new(
-        "The lamp makes you easy to see.",
-        "Con la lámpara te ve fácilmente.",
+        "The glow shows you to it from every side.",
+        "El halo te muestra por todos lados.",
     ),
     Words::new(
-        "In the dark it sees you only up close.",
-        "A oscuras solo te ve de cerca.",
+        "The beam shows you only to what it lights.",
+        "El haz te muestra solo a lo que alumbra.",
     ),
 ];
 pub const CREDITS: [(Words, &str); 10] = [
@@ -158,6 +201,7 @@ pub struct Info<'a> {
     pub summary: Summary,
     pub end_age: u64,
     pub ending: Option<Ending>,
+    pub device: Device,
     pub readout: Option<&'a Readout>,
 }
 
@@ -312,7 +356,7 @@ fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
         height * 35 / 100,
         hits,
     );
-    hud::hint_lines(canvas, metrics, info.settings.language, DIM);
+    hud::hint_lines(canvas, metrics, (info.settings.language, info.device), DIM);
 }
 
 fn heading(canvas: &mut Canvas, metrics: &Metrics, text: &str, y: i32) {
@@ -612,7 +656,12 @@ fn controls(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
     if info.settings.run_toggle {
         rows[2].1 = RUN_SWITCHES;
     }
-    let rows = rows.map(|(key, does)| (info.say(key), info.say(does)));
+    let mut keys = rows.map(|(key, _)| info.say(key).to_string());
+    if let Device::Pad(names) = info.device {
+        keys = PAD_NAMES.map(|name| name.shown(names, info.settings.language));
+    }
+    let rows: [(&str, &str); CONTROLS.len()] =
+        std::array::from_fn(|row| (keys[row].as_str(), info.say(rows[row].1)));
     let step = (face.size as i32 * 17 / 10).min(height * 40 / 100 / rows.len() as i32);
     let end = table(canvas, metrics, &rows, height * 23 / 100, step);
     for (index, line) in RULES.iter().enumerate() {
@@ -977,7 +1026,15 @@ mod tests {
             fullscreen: true,
             ..Settings::default()
         };
-        for (width, height) in SIZES {
+        let devices = [
+            Device::Keys,
+            Device::Pad(Names::Xbox),
+            Device::Pad(Names::PlayStation),
+        ];
+        for ((width, height), device) in SIZES
+            .into_iter()
+            .flat_map(|size| devices.map(|device| (size, device)))
+        {
             let endings = [None, Some(SHE_FELL), Some(SHE_FOLLOWED)];
             for (view, ending) in views().into_iter().flat_map(|view| {
                 let shown = if view == View::End(Outcome::Escaped) {
@@ -1005,6 +1062,7 @@ mod tests {
                         },
                         end_age: 1_000,
                         ending,
+                        device,
                         readout: Some(&readout),
                     };
                     let hits = draw(&mut canvas, &info);
@@ -1053,6 +1111,7 @@ mod tests {
                 },
                 end_age,
                 ending: Some(SHE_FELL),
+                device: Device::Keys,
                 readout: None,
             };
             let hits = draw(&mut canvas, &info);

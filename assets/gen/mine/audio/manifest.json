@@ -520,6 +520,22 @@
   "peak_dbfs": -33.77,
   "sha256": "b588a59c8361b0262e7cb0c73a27ea3446e418fad82599e7e27487a48f39f7ce"
  },
+ "lamp_shutter": {
+  "file": "lamp_shutter.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "lamp_shutter"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -11,
+  "seconds": 0.42,
+  "lufs_before": -17.68,
+  "gain_db": -11.32,
+  "lufs_after": -29.0,
+  "peak_dbfs": -12.32,
+  "sha256": "c64b46f8837a4e7f797bfadde65eecc815e228516dee50f6cc315645cdfb80e5"
+ },
  "mare_breath_loop": {
   "file": "mare_breath_loop.wav",
   "source": {

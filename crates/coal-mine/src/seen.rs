@@ -1,3 +1,4 @@
+use tickora_app::Device;
 use tickora_app::canvas::Canvas;
 use tickora_mine::{Dream, Language, Mine, Outcome};
 use tickora_render::PixelRect;
@@ -75,6 +76,7 @@ impl Seen {
                 },
                 end_age: since_end - END_DELAY_TICKS,
                 ending: mine.dream().and_then(Dream::ending),
+                device: Device::Keys,
                 readout: None,
             };
             screens::draw(&mut canvas, &info);

@@ -8,6 +8,7 @@ use tickora_play::{Hunter, Load};
 use crate::grid::Tile;
 use crate::hands::{GAIT_TICKS, LAMP_EASE_TICKS};
 use crate::hide::Stage;
+use crate::lantern::SHUTTER_TICKS;
 use crate::power::{LAMP_CHARGE_TICKS, LAMP_WIND_PER_TICK};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -86,6 +87,8 @@ pub struct Lamp {
     pub charge: u32,
     pub wound: u32,
     pub held: bool,
+    pub shut: bool,
+    pub shutter: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -109,6 +112,18 @@ impl Lamp {
         self.on = !self.on;
         self.ticks_on = 0;
         self.easing = LAMP_EASE_TICKS - self.easing;
+    }
+
+    pub fn move_the_shutter(&mut self) {
+        self.shutter = if self.shut {
+            (self.shutter + 1).min(SHUTTER_TICKS)
+        } else {
+            self.shutter.saturating_sub(1)
+        };
+    }
+
+    pub fn shut_part(&self) -> f64 {
+        f64::from(self.shutter) / f64::from(SHUTTER_TICKS)
     }
 
     pub fn burn(&mut self, hiss_every: u32) -> Burnt {
@@ -254,6 +269,8 @@ impl Component for Lamp {
         hasher.write_u32(self.charge);
         hasher.write_u32(self.wound);
         hasher.write_bool(self.held);
+        hasher.write_bool(self.shut);
+        hasher.write_u32(self.shutter);
     }
 
     fn fields(&self) -> Fields {
@@ -264,6 +281,8 @@ impl Component for Lamp {
             ("charge", FieldValue::Int(i64::from(self.charge))),
             ("wound", FieldValue::Int(i64::from(self.wound))),
             ("held", FieldValue::Bool(self.held)),
+            ("shut", FieldValue::Bool(self.shut)),
+            ("shutter", FieldValue::Int(i64::from(self.shutter))),
         ]
     }
 }

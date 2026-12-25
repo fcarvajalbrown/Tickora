@@ -81,12 +81,18 @@ const GLOW_INTENSITY: f32 = 3.6;
 
 const TORCH_AIM_CM: f64 = 700.0;
 const TORCH_RADIUS_CM: f64 = 1_300.0;
-const TORCH_INTENSITY: f32 = 7.0;
-const TORCH_FOV: f64 = 56.0;
+const TORCH_INTENSITY: f64 = 8.0;
+const TORCH_FOV: f64 = 53.0;
+const OPEN_COLOUR: [f32; 3] = [1.0, 0.84, 0.62];
+const OPEN_INTENSITY: f64 = 2.6;
+const OPEN_RADIUS_CM: f64 = 900.0;
+const OPEN_FOV: f64 = 124.0;
+const ROUND_INTENSITY: f64 = 1.3;
+const ROUND_RADIUS_CM: f64 = 800.0;
 const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
 const TORCH_GOBO: &str = "torch";
 const MUTED: [(&str, i32); 1] = [("timber", 100)];
-const TORCH_HAZE: f32 = 0.0004;
+const TORCH_HAZE: f64 = 0.0004;
 const LAMP_HAZE: f32 = 0.007;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -418,6 +424,10 @@ impl Frame<'_> {
     }
 }
 
+fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
+    [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
+}
+
 fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotLight, PointLight) {
     let location = hands::beam_origin(bearer, tick, eye);
     let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
@@ -427,21 +437,25 @@ fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotL
         to[1].atan2(to[0]).to_degrees(),
         0.0,
     );
+    let shut = bearer.lamp().shut_part();
+    let shut = shut * shut * (3.0 - 2.0 * shut);
+    let between = |open: f64, closed: f64| open + (closed - open) * shut;
+    let tint = |open: [f32; 3]| blend(open, TORCH_COLOUR, shut as f32);
     let mut beam = SpotLight::new(location, aim);
-    beam.color = TORCH_COLOUR;
-    beam.intensity = TORCH_INTENSITY * charge;
-    beam.attenuation_radius = TORCH_RADIUS_CM;
-    beam.fov = TORCH_FOV;
-    beam.gobo = Some(GoboRef::still(TORCH_GOBO));
+    beam.color = tint(OPEN_COLOUR);
+    beam.intensity = between(OPEN_INTENSITY, TORCH_INTENSITY) as f32 * charge;
+    beam.attenuation_radius = between(OPEN_RADIUS_CM, TORCH_RADIUS_CM);
+    beam.fov = between(OPEN_FOV, TORCH_FOV);
+    beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
-    beam.haze = TORCH_HAZE;
+    beam.haze = between(0.0, TORCH_HAZE) as f32;
     let glow = PointLight {
         location: eye.location,
-        color: TORCH_COLOUR,
-        intensity: 0.14 * charge,
-        attenuation_radius: 420.0,
+        color: tint(OPEN_COLOUR),
+        intensity: between(ROUND_INTENSITY, 0.08) as f32 * charge,
+        attenuation_radius: between(ROUND_RADIUS_CM, 420.0),
         falloff_pow: 1.0,
         specular_color: None,
         cast_specular: true,

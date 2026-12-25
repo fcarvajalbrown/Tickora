@@ -1,6 +1,7 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::font;
 use tickora_app::paint::{DIM, Metrics, TEXT, faded, shadowed};
+use tickora_app::{Device, Names, PadButton};
 use tickora_mine::component::Player;
 use tickora_mine::{Language, Mine, Words};
 
@@ -22,10 +23,21 @@ pub const KEY_HINTS: [Words; 2] = [
         "WASD andar    Shift correr    Mouse mirar    E usar    Esc pausa",
     ),
     Words::new(
-        "F lamp    Hold R to wind it    Hold E at the lift to crank it",
-        "F lámpara    Mantén R, cuerda    Mantén E, subir la jaula",
+        "F lamp    Q glow or beam    Hold R to wind    Hold E to crank the lift",
+        "F lámpara    Q halo o haz    Mantén R, cuerda    Mantén E, jaula",
     ),
 ];
+pub const PAD_HINTS: [Words; 2] = [
+    Words::new(
+        "Left stick walk    {LT} run    {RB} use    {Menu} pause",
+        "Palanca izq. andar    {LT} correr    {RB} usar    {Menu} pausa",
+    ),
+    Words::new(
+        "{X} lamp    {LB} glow or beam    Hold {Y} to wind    Hold {RB} to crank the lift",
+        "{X} lámpara    {LB} halo o haz    Mantén {Y}, cuerda    Mantén {RB}, jaula",
+    ),
+];
+const PROMPT_KEY: &str = "E";
 const FUEL_CANS: Words = Words::new("Fuel cans", "Bidones");
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
@@ -37,6 +49,7 @@ const CANS_FADE: u64 = 30;
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hud {
     language: Language,
+    device: Device,
     prompt: Option<&'static str>,
     level: u32,
     cans: u32,
@@ -76,6 +89,7 @@ impl Hud {
     pub fn of(mine: &Mine, language: Language) -> Self {
         Hud {
             language,
+            device: Device::Keys,
             prompt: said(mine, language),
             level: PROMPT_FADE,
             cans: mine.get::<Player>(mine.player()).cans,
@@ -94,6 +108,10 @@ impl Hud {
 
     pub fn speak(&mut self, language: Language) {
         self.language = language;
+    }
+
+    pub fn held(&mut self, device: Device) {
+        self.device = device;
     }
 
     pub fn follow(&mut self, mine: &Mine, language: Language) {
@@ -151,14 +169,24 @@ impl Hud {
         for (line, age) in [Some(run_ticks), self.since_lamp].into_iter().enumerate() {
             let left = age.map_or(0.0, |age| remaining(age, HINT_TICKS, CARD_FADE));
             if left > 0.0 {
-                hint_line(canvas, &metrics, line, self.language, faded(DIM, left));
+                hint_line(
+                    canvas,
+                    &metrics,
+                    line,
+                    (self.language, self.device),
+                    faded(DIM, left),
+                );
             }
         }
         if let Some(prompt) = self.prompt
             && self.level > 0
         {
             let alpha = f64::from(self.level) / f64::from(PROMPT_FADE);
-            draw_prompt(canvas, &metrics, prompt, alpha);
+            let key = match self.device {
+                Device::Keys => PROMPT_KEY,
+                Device::Pad(names) => PadButton::RightShoulder.shown(names),
+            };
+            draw_prompt(canvas, &metrics, (key, prompt), alpha);
         }
         if let Some((done, total)) = self.working {
             draw_bar(canvas, &metrics, done, total);
@@ -174,9 +202,27 @@ impl Hud {
     }
 }
 
-pub fn hint_lines(canvas: &mut Canvas, metrics: &Metrics, language: Language, color: [u8; 4]) {
+pub fn hint_lines(
+    canvas: &mut Canvas,
+    metrics: &Metrics,
+    read: (Language, Device),
+    color: [u8; 4],
+) {
     for index in 0..KEY_HINTS.len() {
-        hint_line(canvas, metrics, index, language, color);
+        hint_line(canvas, metrics, index, read, color);
+    }
+}
+
+fn hint(index: usize, language: Language, device: Device) -> String {
+    match device {
+        Device::Keys => KEY_HINTS[index].within(language).to_string(),
+        Device::Pad(names) => PadButton::ALL.into_iter().fold(
+            PAD_HINTS[index].within(language).to_string(),
+            |line, button| {
+                let place = format!("{{{}}}", button.shown(Names::Xbox));
+                line.replace(&place, button.shown(names))
+            },
+        ),
     }
 }
 
@@ -184,10 +230,10 @@ fn hint_line(
     canvas: &mut Canvas,
     metrics: &Metrics,
     index: usize,
-    language: Language,
+    (language, device): (Language, Device),
     color: [u8; 4],
 ) {
-    let line = KEY_HINTS[index].within(language);
+    let line = &hint(index, language, device);
     let room = canvas.width * 19 / 20;
     let mut face = font::fitted(metrics.small, line, 0, room);
     let mut line = line.to_string();
@@ -213,8 +259,9 @@ fn draw_bar(canvas: &mut Canvas, metrics: &Metrics, done: u32, total: u32) {
     canvas.fill((x, y), (x + filled, y + thick), faded(AMBER, 0.9));
 }
 
-fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, prompt: &str, alpha: f64) {
+fn draw_prompt(canvas: &mut Canvas, metrics: &Metrics, (shown, prompt): (&str, &str), alpha: f64) {
     let (key, action) = match prompt.split_once("  ") {
+        Some((PROMPT_KEY, action)) => (Some(shown), sentence(action)),
         Some((key, action)) => (Some(key), sentence(action)),
         None => (None, sentence(prompt)),
     };

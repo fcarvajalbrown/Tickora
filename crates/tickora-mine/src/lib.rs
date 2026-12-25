@@ -6,6 +6,7 @@ pub mod gobo;
 pub mod grid;
 pub mod hands;
 pub mod hide;
+pub mod lantern;
 pub mod look;
 pub mod monster;
 pub mod movement;

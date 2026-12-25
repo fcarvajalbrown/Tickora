@@ -7,6 +7,7 @@ use tickora_play::mover::{approach, distance, heading, slide};
 
 use crate::component::Hide;
 use crate::grid::{Grid, LIFT, START, Start, Tile, WEAK_ROOF};
+use crate::lantern::Lantern;
 use crate::look::sags;
 
 pub const COMES_AT_MOST: u32 = 3;
@@ -28,7 +29,6 @@ const LOOKS_AGAIN_TICKS: u32 = 30;
 const NEAREST_TILES: u32 = 4;
 const FARTHEST_TILES: u32 = 8;
 const LIGHT_REACH_CM: i32 = 600;
-const LIGHT_COSINE_SQUARED: (i64, i64) = (98, 100);
 const EYE_CM: i32 = 170;
 const FACE_AHEAD_CM: i32 = 66;
 const FACE_BELOW_EYE_CM: i32 = 6;
@@ -88,8 +88,7 @@ pub enum Cue {
 pub struct Felt {
     pub player: Location,
     pub yaw: i32,
-    pub pitch: i32,
-    pub held_beam: bool,
+    pub lantern: Option<Lantern>,
     pub below: bool,
     pub hunter: Location,
     pub hunting: bool,
@@ -97,22 +96,10 @@ pub struct Felt {
 
 impl Felt {
     fn shines_on(&self, grid: &Grid, at: Location) -> bool {
-        if !self.held_beam || distance(self.player, at) > Fx::from_int(LIGHT_REACH_CM) {
-            return false;
-        }
-        let body = at.z - Fx::from_int(HANGS_BELOW_CM);
-        let to = [
-            at.x - self.player.x,
-            at.y - self.player.y,
-            body - self.player.z - Fx::from_int(EYE_CM),
-        ];
-        let ([ahead, aside], [level, up]) = (heading(self.yaw), heading(self.pitch));
-        let along = to[0] * ahead * level + to[1] * aside * level + to[2] * up;
-        let square = to[0] * to[0] + to[1] * to[1] + to[2] * to[2];
-        let (part, whole) = LIGHT_COSINE_SQUARED;
-        along > Fx::ZERO
-            && along * along >= square * Fx::from_ratio(part, whole)
-            && grid.line_clear(&self.player, &at)
+        self.lantern.is_some_and(|lantern| {
+            distance(self.player, at) <= Fx::from_int(LIGHT_REACH_CM)
+                && lantern.lights(grid, at, -HANGS_BELOW_CM)
+        })
     }
 
     fn face(&self, grid: &Grid) -> Location {

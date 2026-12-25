@@ -89,8 +89,7 @@ fn felt(player: Location, hunter: Location) -> Felt {
     Felt {
         player,
         yaw: 0,
-        pitch: 0,
-        held_beam: false,
+        lantern: None,
         below: true,
         hunter,
         hunting: false,

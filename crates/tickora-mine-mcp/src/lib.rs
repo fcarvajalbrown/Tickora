@@ -18,7 +18,7 @@ use tickora_render::{PixelRect, Scene3, Viewport};
 pub fn registry() -> Registry {
     Registry::builtin().with(
         "mine",
-        "the coal-mine game, with move, run, look, lamp, wind, use, hold and restart inputs",
+        "the coal-mine game, with move, run, look, lamp, wind, use, hold, shutter and restart inputs",
         MineHost::new,
     )
 }
@@ -36,10 +36,10 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "run" => &["on"],
         "look" => &["yaw", "pitch"],
         "wind" | "hold" => &["on"],
-        "lamp" | "use" | "restart" => &[],
+        "lamp" | "shutter" | "use" | "restart" => &[],
         other => {
             return Err(format!(
-                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"use\", \"restart\", \"wind\" or \"hold\""
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"shutter\", \"use\", \"restart\", \"wind\" or \"hold\""
             ));
         }
     };
@@ -79,6 +79,7 @@ pub fn command(value: &Value) -> Result<Command, String> {
                 .ok_or_else(|| format!("hold input {value} needs a boolean \"on\""))?,
         ),
         "lamp" => Command::Lamp,
+        "shutter" => Command::Shutter,
         "use" => Command::Use,
         _ => Command::Restart,
     })
@@ -105,6 +106,7 @@ pub fn to_json(command: Command) -> Value {
         Command::Run(on) => json!({ "type": "run", "on": on }),
         Command::Look { yaw, pitch } => json!({ "type": "look", "yaw": yaw, "pitch": pitch }),
         Command::Lamp => json!({ "type": "lamp" }),
+        Command::Shutter => json!({ "type": "shutter" }),
         Command::Use => json!({ "type": "use" }),
         Command::Restart => json!({ "type": "restart" }),
         Command::Wind(on) => json!({ "type": "wind", "on": on }),
@@ -182,6 +184,7 @@ impl Host for MineHost {
             with("run", json!({ "on": { "type": "boolean" } })),
             with("look", json!({ "yaw": range(MAX_LOOK), "pitch": range(MAX_LOOK) })),
             plain("lamp"),
+            plain("shutter"),
             plain("use"),
             plain("restart"),
             with("wind", json!({ "on": { "type": "boolean" } })),
@@ -330,6 +333,7 @@ mod tests {
                 pitch: 8,
             },
             Command::Lamp,
+            Command::Shutter,
             Command::Use,
             Command::Restart,
             Command::Wind(true),
@@ -392,6 +396,7 @@ mod tests {
             Command::Run(true),
             Command::Run(false),
             Command::Lamp,
+            Command::Shutter,
             Command::Use,
             Command::Restart,
             Command::Wind(true),
@@ -420,6 +425,7 @@ mod tests {
                 Command::Run(_) => "run",
                 Command::Look { .. } => "look",
                 Command::Lamp => "lamp",
+                Command::Shutter => "shutter",
                 Command::Use => "use",
                 Command::Restart => "restart",
                 Command::Wind(_) => "wind",

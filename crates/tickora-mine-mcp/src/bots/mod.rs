@@ -38,14 +38,23 @@ pub enum Tool {
     Crank,
     Cans,
     Props,
+    Shutter,
 }
 
 impl Tool {
-    pub const ALL: [Tool; 5] = [Tool::Wind, Tool::Run, Tool::Crank, Tool::Cans, Tool::Props];
+    pub const ALL: [Tool; 6] = [
+        Tool::Wind,
+        Tool::Run,
+        Tool::Crank,
+        Tool::Cans,
+        Tool::Props,
+        Tool::Shutter,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Tool::Wind => "wind",
+            Tool::Shutter => "shutter",
             Tool::Run => "run",
             Tool::Crank => "crank",
             Tool::Cans => "cans",

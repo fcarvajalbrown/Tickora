@@ -2,9 +2,14 @@ use std::cell::RefCell;
 use std::time::Duration;
 
 use tickora_app::canvas::Canvas;
+use tickora_app::game::menu_key;
 use tickora_app::input::bound;
+use tickora_app::pad::PadInput;
 use tickora_app::readout::Readout;
-use tickora_app::{Action, KeyCode, KeyInput, Options, Picture, Preferences, Sound, Stage};
+use tickora_app::{
+    Action, ButtonInput, KeyCode, KeyInput, MouseButton, Options, Picture, Preferences, Sound,
+    Stage,
+};
 use tickora_mine::words::Ending;
 use tickora_mine::{Dream, Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
@@ -13,7 +18,7 @@ use tickora_render::{PixelRect, Scene3, ViewMode};
 use crate::game::Game;
 use crate::graphics::Flattened;
 use crate::hud::Hud;
-use crate::input::{Controls, KEYS, Key};
+use crate::input::{Controls, KEYS, Key, PAD};
 use crate::menu::{Ask, Item, Menu, Page, Tab, View};
 use crate::screens::{self, Hit, Info, Summary};
 use crate::settings::{Config, Field, Overrides, Settings};
@@ -25,7 +30,8 @@ const BACKDROP_SWAY: f64 = 7.0;
 const BACKDROP_SECONDS: f64 = 48.0;
 const HANDS_REACH_CM: f64 = 70.0;
 const HELP: &str = "
-Keys: WASD move, Shift run, mouse look, F lamp, hold R to wind the lamp, E use, hold E to turn a crank.
+Keys: WASD move, Shift run, mouse look, F lamp, Q or the right mouse button for its shutter, hold R to wind the lamp, E use, hold E to turn a crank.
+Controller: sticks move and look, LT run, X lamp, LB shutter, hold Y to wind the lamp, A or RB use, Menu pause.
 Menus: arrows or W and S, Enter, Esc, or the mouse.
 In the settings, Q and E or Tab change tabs.
 Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
@@ -311,6 +317,7 @@ impl Play {
             },
             end_age: self.game.ticks_since_end().saturating_sub(END_DELAY_TICKS),
             ending: self.ending(),
+            device: self.game.stage.device(),
             readout: None,
         }
     }
@@ -478,6 +485,7 @@ impl tickora_app::Game for Play {
         }
         let language = self.settings().language;
         self.hud.follow(self.game.mine(), language);
+        self.hud.held(self.game.stage.device());
         if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
             self.menu.selected = 0;
         }
@@ -522,6 +530,40 @@ impl tickora_app::Game for Play {
         self.acted(before)
     }
 
+    fn button(&mut self, input: ButtonInput) -> Action {
+        match input.button {
+            MouseButton::Left if input.pressed => return self.click(),
+            MouseButton::Right if !input.pressed => self.controls.release(Key::Shutter),
+            MouseButton::Right if self.view() == View::Playing && self.game.stage.grabbed() => {
+                self.controls.press(Key::Shutter, true);
+            }
+            _ => {}
+        }
+        Action::Stay
+    }
+
+    fn pad(&mut self, input: PadInput) -> Action {
+        let before = self.view();
+        let bound = PAD
+            .into_iter()
+            .find_map(|(button, key)| (button == input.button).then_some(key));
+        if let (Some(key), false) = (bound, input.pressed) {
+            self.controls.release(key);
+        }
+        if let Some(code) = menu_key(input.button, before == View::Playing) {
+            return self.key(KeyInput {
+                code,
+                pressed: input.pressed,
+                repeat: false,
+                synthetic: false,
+            });
+        }
+        if let (Some(key), true, View::Playing) = (bound, input.pressed, before) {
+            self.controls.press(key, true);
+        }
+        Action::Stay
+    }
+
     fn mouse(&mut self, dx: f64, dy: f64) {
         if self.game.stage.grabbed() && self.game.stage.focused() && self.view() == View::Playing {
             self.controls.mouse(dx, dy);
@@ -557,6 +599,9 @@ impl tickora_app::Game for Play {
 
     fn elapsed(&mut self, elapsed: Duration) {
         self.clock += elapsed;
+        if self.view() == View::Playing {
+            self.controls.sticks(self.game.stage.sticks(), elapsed);
+        }
     }
 
     fn sound() -> Option<Sound<Mine>> {

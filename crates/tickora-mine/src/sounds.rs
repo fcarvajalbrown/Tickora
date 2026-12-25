@@ -67,6 +67,7 @@ pub const MARE_BREATH_LOOP: &str = "mare_breath_loop";
 pub const MARE_SNORT: &str = "mare_snort";
 pub const MARE_SCREAM: &str = "mare_scream";
 pub const MARE_FALLS: &str = "mare_falls";
+pub const LAMP_SHUTTER: &str = "lamp_shutter";
 pub const STEP_WATER: &str = "step_water";
 pub const GANGWAY_GROAN: &str = "gangway_groan";
 pub const GANGWAY_FALL: &str = "gangway_fall";
@@ -86,7 +87,7 @@ pub const LOOPS: [&str; 12] = [
     SEA_LOOP,
     MARE_BREATH_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 47] = [
+pub const ONE_SHOTS: [&str; 48] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -134,14 +135,16 @@ pub const ONE_SHOTS: [&str; 47] = [
     MARE_SNORT,
     MARE_SCREAM,
     MARE_FALLS,
+    LAMP_SHUTTER,
 ];
-const ADDED_LATER: [&str; 6] = [
+const ADDED_LATER: [&str; 7] = [
     SEA_LOOP,
     MARE_STEP,
     MARE_BREATH_LOOP,
     MARE_SNORT,
     MARE_SCREAM,
     MARE_FALLS,
+    LAMP_SHUTTER,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -298,6 +301,9 @@ const MARE_SNORT_WAVS: &[&[u8]] = &[include_bytes!(
 const MARE_SCREAM_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/mare_scream.wav"
 )];
+const LAMP_SHUTTER_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/lamp_shutter.wav"
+)];
 const MARE_FALLS_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/mare_falls.wav"
 )];
@@ -371,6 +377,7 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         MARE_SNORT => MARE_SNORT_WAVS,
         MARE_SCREAM => MARE_SCREAM_WAVS,
         MARE_FALLS => MARE_FALLS_WAVS,
+        LAMP_SHUTTER => LAMP_SHUTTER_WAVS,
         STEP_WATER => STEP_WATER_WAVS,
         GANGWAY_GROAN => GANGWAY_GROAN_WAVS,
         GANGWAY_FALL => GANGWAY_FALL_WAVS,
@@ -474,7 +481,7 @@ fn variation(name: &str) -> Variation {
             gain: (percent(80), percent(100)),
             pitch: (percent(90), percent(110)),
         },
-        CAN_PICKUP | PROP_TAKE | LAMP_CLICK => Variation {
+        CAN_PICKUP | PROP_TAKE | LAMP_CLICK | LAMP_SHUTTER => Variation {
             gain: (percent(90), percent(100)),
             pitch: (percent(96), percent(104)),
         },

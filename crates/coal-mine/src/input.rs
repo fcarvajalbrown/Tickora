@@ -1,5 +1,8 @@
+use std::time::Duration;
+
 use tickora_app::KeyCode;
 use tickora_app::input::{Held, MouseLook};
+use tickora_app::pad::{PadButton, Stick, Sticks};
 use tickora_mine::Command;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -11,12 +14,13 @@ pub enum Key {
     RunLeft,
     RunRight,
     Lamp,
+    Shutter,
     Use,
     Restart,
     Wind,
 }
 
-pub const KEYS: [(KeyCode, Key); 9] = [
+pub const KEYS: [(KeyCode, Key); 10] = [
     (KeyCode::KeyW, Key::Forward),
     (KeyCode::KeyS, Key::Back),
     (KeyCode::KeyA, Key::Left),
@@ -24,13 +28,29 @@ pub const KEYS: [(KeyCode, Key); 9] = [
     (KeyCode::ShiftLeft, Key::RunLeft),
     (KeyCode::ShiftRight, Key::RunRight),
     (KeyCode::KeyF, Key::Lamp),
+    (KeyCode::KeyQ, Key::Shutter),
     (KeyCode::KeyE, Key::Use),
     (KeyCode::KeyR, Key::Restart),
 ];
 
+pub const PAD: [(PadButton, Key); 6] = [
+    (PadButton::LeftTrigger, Key::RunLeft),
+    (PadButton::West, Key::Lamp),
+    (PadButton::LeftShoulder, Key::Shutter),
+    (PadButton::RightShoulder, Key::Use),
+    (PadButton::South, Key::Use),
+    (PadButton::North, Key::Wind),
+];
+const DEAD_ZONE: f32 = 0.25;
+const LEANS_FROM: f32 = 0.38;
+const STICK_DEGREES_A_SECOND: f64 = 150.0;
+
 impl Key {
     fn is_action(self) -> bool {
-        matches!(self, Key::Lamp | Key::Use | Key::Restart | Key::Wind)
+        matches!(
+            self,
+            Key::Lamp | Key::Shutter | Key::Use | Key::Restart | Key::Wind
+        )
     }
 }
 
@@ -40,6 +60,7 @@ pub struct Controls {
     run_toggle: bool,
     run_switched: bool,
     held: Held<Key>,
+    stick: (i8, i8),
     sent_move: (i8, i8),
     sent_run: bool,
     sent_wind: bool,
@@ -54,6 +75,7 @@ impl Controls {
             run_toggle: false,
             run_switched: false,
             held: Held::default(),
+            stick: (0, 0),
             sent_move: (0, 0),
             sent_run: false,
             sent_wind: false,
@@ -81,6 +103,7 @@ impl Controls {
         }
         match key {
             Key::Lamp => self.queue.push(Command::Lamp),
+            Key::Shutter => self.queue.push(Command::Shutter),
             Key::Use => {
                 self.queue.push(Command::Use);
                 self.sync();
@@ -105,6 +128,7 @@ impl Controls {
 
     pub fn release_all(&mut self) {
         self.held.release_all();
+        self.stick = (0, 0);
         self.run_switched = false;
         self.look.clear();
         self.sync();
@@ -112,6 +136,16 @@ impl Controls {
 
     pub fn mouse(&mut self, dx: f64, dy: f64) {
         self.look.moved(dx, dy);
+    }
+
+    pub fn sticks(&mut self, sticks: Sticks, elapsed: Duration) {
+        let look = sticks.look.past(DEAD_ZONE);
+        self.look.turned(look, STICK_DEGREES_A_SECOND, elapsed);
+        let stick = pushed(sticks.walk.past(DEAD_ZONE));
+        if stick != self.stick {
+            self.stick = stick;
+            self.sync();
+        }
     }
 
     pub fn pending_look(&self) -> (i32, i32) {
@@ -128,10 +162,11 @@ impl Controls {
 
     fn sync(&mut self) {
         let held = |key: Key| self.held.is_down(key);
-        let wanted = (
+        let keys = (
             self.held.axis(Key::Forward, Key::Back),
             self.held.axis(Key::Right, Key::Left),
         );
+        let wanted = if keys == (0, 0) { self.stick } else { keys };
         let run = if self.run_toggle {
             self.run_switched
         } else {
@@ -161,9 +196,60 @@ impl Controls {
     }
 }
 
+fn pushed(stick: Stick) -> (i8, i8) {
+    let length = stick.length();
+    let part = |along: f32| {
+        if along.abs() > length * LEANS_FROM {
+            along.signum() as i8
+        } else {
+            0
+        }
+    };
+    (part(stick.up), part(stick.right))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stick_walks_eight_ways_and_turns_the_eye() {
+        let frame = Duration::from_millis(20);
+        let walk = |right, up| Sticks {
+            walk: Stick { right, up },
+            look: Stick::default(),
+        };
+        let mut controls = Controls::new(1.0);
+        controls.sticks(walk(0.1, 0.1), frame);
+        assert!(controls.take_tick().is_empty());
+        controls.sticks(walk(0.1, 0.9), frame);
+        controls.sticks(walk(0.6, 0.6), frame);
+        controls.sticks(walk(-0.9, 0.0), frame);
+        controls.sticks(walk(0.0, 0.0), frame);
+        assert_eq!(
+            controls.take_tick(),
+            [moves(1, 0), moves(1, 1), moves(0, -1), moves(0, 0)]
+        );
+        let look = Sticks {
+            walk: Stick::default(),
+            look: Stick {
+                right: 1.0,
+                up: 0.0,
+            },
+        };
+        controls.sticks(look, frame);
+        assert_eq!(controls.take_tick(), [Command::Look { yaw: 300, pitch: 0 }]);
+    }
+
+    #[test]
+    fn the_shutter_turns_once_for_each_press() {
+        let mut controls = Controls::new(1.0);
+        controls.press(Key::Shutter, true);
+        controls.press(Key::Shutter, false);
+        controls.release(Key::Shutter);
+        controls.press(Key::Shutter, true);
+        assert_eq!(controls.take_tick(), [Command::Shutter, Command::Shutter]);
+    }
 
     fn moves(forward: i8, right: i8) -> Command {
         Command::Move { forward, right }

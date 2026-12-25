@@ -8,7 +8,7 @@ use coal_mine::play::{END_DELAY_TICKS, Play};
 use coal_mine::screens::{self, Info, Summary};
 use coal_mine::settings::{Config, Overrides, Settings};
 use tickora_app::canvas::Canvas;
-use tickora_app::{Game as _, KeyCode, KeyInput, advance};
+use tickora_app::{Device, Game as _, KeyCode, KeyInput, advance};
 use tickora_mine::component::Generator;
 use tickora_mine::{Dream, Eye, Language, Mine, Outcome, Start, Tile, Words, look};
 use tickora_render::{
@@ -218,6 +218,7 @@ fn ending_screens(booth: &mut Booth) {
                 },
                 end_age,
                 ending: mine.dream().and_then(Dream::ending),
+                device: Device::Keys,
                 readout: None,
             };
             screens::draw(&mut canvas, &info);

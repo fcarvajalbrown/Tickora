@@ -4,7 +4,7 @@ use tickora_assets::{AssetSet, Embedded};
 use tickora_render::{Fog, Image, Mesh, MeshInstance, PointLight, Rotator};
 
 use super::gallery::{Normals, VAULT_CROWN_CM};
-use super::{Eye, Frame, tile_under};
+use super::{Eye, Frame, blend, tile_under};
 use crate::grid::{DOOR, Grid, Tile};
 use crate::power::DOOR_TUNING;
 
@@ -300,10 +300,6 @@ pub(super) fn fog(underground: Fog, daylight: f32) -> Fog {
         height_falloff: mix(underground.height_falloff, DUSK_FOG.height_falloff),
         color: blend(underground.color, DUSK_FOG.color, daylight),
     }
-}
-
-fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
-    [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
 }
 
 impl Frame<'_> {

@@ -20,6 +20,7 @@ use crate::dream::words::Line;
 use crate::dream::{Dream, SavedDream};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::REACH_TICKS;
+use crate::lantern::{Lantern, SHUTTER_TICKS};
 use crate::power::{
     self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, MAX_FUEL, START_FUEL,
 };
@@ -60,6 +61,7 @@ pub const GENERATOR_HUM_LOUDNESS: Fx = Fx::ONE;
 pub const WIND_NOISE_TICKS: u32 = 20;
 pub const SURFACE_START_YAW: i32 = 27_000;
 pub const DREAM_AFTER_TICKS: u64 = 180;
+const MONSTER_BODY_CM: i32 = 120;
 pub(crate) const EAR_HEIGHT_CM: i32 = 170;
 
 pub struct Mine {
@@ -146,12 +148,23 @@ impl Mine {
 
     fn fall_asleep(&mut self) {
         let seed = self.audio_rng.raw_parts().0;
-        let dream = Dream::new(seed, self.lamp_charge().0);
+        let dream = Dream::new(
+            seed,
+            self.lamp_charge().0,
+            self.get::<Lamp>(self.player).shut,
+        );
         self.dream = Some(Box::new(dream));
     }
 
     pub fn with_lamp_charge(mut self, charge: u32) -> Self {
         self.edit::<Lamp>(self.player).charge = charge.min(LAMP_CHARGE_TICKS);
+        self
+    }
+
+    pub fn with_the_shutter(mut self, shut: bool) -> Self {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.shut = shut;
+        lamp.shutter = if shut { SHUTTER_TICKS } else { 0 };
         self
     }
 
@@ -199,6 +212,8 @@ impl Mine {
             Lamp {
                 charge: LAMP_CHARGE_TICKS,
                 held: equipped,
+                shut: true,
+                shutter: SHUTTER_TICKS,
                 ..Lamp::default()
             },
         );
@@ -380,8 +395,21 @@ impl Mine {
     }
 
     pub fn player_lit(&self) -> bool {
-        self.lamp_shining()
-            || self.lamps_powered() && power::is_lit(&self.grid, &self.location(self.player))
+        self.lantern().lights_its_bearer() || self.stands_under_a_lamp()
+    }
+
+    pub fn stands_under_a_lamp(&self) -> bool {
+        self.lamps_powered() && power::is_lit(&self.grid, &self.location(self.player))
+    }
+
+    pub fn lantern(&self) -> Lantern {
+        let (lamp, player) = (self.get(self.player), self.get(self.player));
+        Lantern::held(lamp, player, self.location(self.player))
+    }
+
+    fn lantern_is_on_the_monster(&self) -> bool {
+        let at = self.location(self.monster);
+        self.lantern().lights(&self.grid, at, MONSTER_BODY_CM)
     }
 
     fn action(&self) -> Option<Action> {
@@ -476,6 +504,14 @@ impl Mine {
         } else if !on && charged {
             self.stop_loop(self.player);
         }
+    }
+
+    fn turn_the_shutter(&mut self) {
+        let lamp: &mut Lamp = self.edit(self.player);
+        lamp.shut = !lamp.shut;
+        let at = self.location(self.player);
+        self.play(sounds::LAMP_SHUTTER, at);
+        self.make_noise(at, CLICK_LOUDNESS);
     }
 
     fn burn_lamp(&mut self) {
@@ -596,7 +632,7 @@ impl Mine {
         let quarry = monster::Quarry {
             entity: self.player,
             at: self.location(self.player),
-            lit: self.player_lit(),
+            lit: self.player_lit() || self.lantern_is_on_the_monster(),
         };
         let hum = Noise::new(self.location(self.generator), GENERATOR_HUM_LOUDNESS);
         let power = self.lamps_powered().then_some(monster::Power {
@@ -607,7 +643,7 @@ impl Mine {
         let told = monster::Told {
             quarry,
             power,
-            in_view: self.shows_the_monster(quarry.lit),
+            in_view: self.shows_the_monster(),
             milestone: self.get::<Hoist>(self.lift).called || self.crank().turning,
             clear: &shaft,
         };
@@ -637,10 +673,15 @@ impl Mine {
         }
     }
 
-    fn shows_the_monster(&self, lit: bool) -> bool {
+    fn shows_the_monster(&self) -> bool {
+        if self.lantern_is_on_the_monster() {
+            return true;
+        }
         let (eye, at) = (self.location(self.player), self.location(self.monster));
         let apart = movement::distance(eye, at);
-        lit && apart <= Fx::from_int(monster::SIGHT_LIT_CM) && self.grid.line_clear(&eye, &at)
+        self.stands_under_a_lamp()
+            && apart <= Fx::from_int(monster::SIGHT_LIT_CM)
+            && self.grid.line_clear(&eye, &at)
     }
 
     fn restart(&mut self) {
@@ -668,6 +709,7 @@ impl Mine {
         }
         let lamp: &mut Lamp = self.edit(self.player);
         lamp.easing = lamp.easing.saturating_sub(1);
+        lamp.move_the_shutter();
         let coming = self.brace().is_coming();
         self.edit::<Player>(self.player).settle_the_body(coming);
     }
@@ -680,7 +722,10 @@ impl Mine {
         if self.outcome() != Outcome::Playing {
             return;
         }
-        let needs_lamp = matches!(command, Command::Lamp | Command::Wind(true));
+        let needs_lamp = matches!(
+            command,
+            Command::Lamp | Command::Wind(true) | Command::Shutter
+        );
         if needs_lamp && !self.has_lamp() {
             return;
         }
@@ -696,6 +741,7 @@ impl Mine {
             Command::Wind(on) => player.winding = on,
             Command::Hold(on) => player.holding = on,
             Command::Lamp => self.toggle_lamp(),
+            Command::Shutter => self.turn_the_shutter(),
             Command::Use => self.use_nearby(),
             Command::Restart => {}
         }
