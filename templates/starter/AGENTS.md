@@ -56,11 +56,13 @@ Entity 0 is the player, 1 the creature, 2 the door, all generation 0.
 | `stalker.mode` | `patrol`, `investigate`, `hunt`, `search` |
 | `stalker.sees_quarry` | whether it sees the player now |
 | `door.open` | true or false |
+| `character.blocked_by`, `character.on_ground` | what stops the player, and whether he stands. Only in a level with a solid `mesh` |
 
 ## Rules that keep it working
 
 - `src/cellar.rs` decides the game. It uses `Fx` and integers, never floats, and the random numbers it is handed, never the clock. That is why a recorded game replays.
 - `src/look.rs` and `src/game.rs` only read the state. They may use floats.
+- `src/solid.rs` holds the walls and placed things of a level. It never reads the floats of a model: they are rounded once, when the `.tkc` file is made. Commit that file with its level, so that every machine plays the same.
 - All state of the game belongs in a component in `src/parts.rs`, with every field in both `hash_into` and `fields`. A field left out of `hash_into` can differ between two runs without anyone noticing.
 - At most 4 lights cast shadows, and a scene holds 16 spot lights and 16 point lights.
 - A change to the rules, the map or a speed moves the recorded games. Rerun them, look at what changed, and record them again only if you meant it.

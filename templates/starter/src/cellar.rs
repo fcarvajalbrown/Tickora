@@ -11,13 +11,13 @@ use tickora_core::noise::{self, Hearing, Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
+use tickora_physics::{
+    Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
+};
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free};
 use tickora_play::{
     Charge, Grid, GridOccluder, Heard, Mover, Prompt, Quarry, Senses, Spot, Stalker, Stride, light,
-};
-use tickora_physics::{
-    Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
 };
 use tickora_render::Scene3;
 
@@ -373,7 +373,10 @@ impl Cellar {
             Fx::ZERO
         };
         *self.edit(self.player) = movement;
-        if step.landed_at.is_some_and(|speed| speed >= tuning::HARD_LANDING) {
+        if step
+            .landed_at
+            .is_some_and(|speed| speed >= tuning::HARD_LANDING)
+        {
             self.play("step_run", feet);
             self.make_noise(tuning::RUN_LOUDNESS);
         }

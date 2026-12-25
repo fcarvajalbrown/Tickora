@@ -55,7 +55,7 @@ Players report that in the Bunker breaking doors is loud, a thrown bottle distra
 | `crates/tickora-physics` | What games use: bodies, level, character, grab, joints, impacts, save | Centimetres, `Fx` | `tickora-core`, `tickora-solver` |
 | `crates/tickora-play` | Path nodes, route search and the stalker, as plain numbers with no physics | Centimetres, `Fx` | As today |
 | `crates/rooms` | The first game, built like `templates/starter` | | All of the above |
-| `crates/tickora-collision` | Turns a level's source files into its `.tkc` file | | `tickora-physics`, `tickora-render` for GLB |
+| `crates/tickora-collision` | Turns a level's source files into its `.tkc` file, and makes it again when they changed | | `tickora-physics`, `tickora-render` for GLB |
 
 Two crates and not one, because the port must stay comparable with its source while the game side follows Tickora's names. Tile games do not depend on either.
 
@@ -129,7 +129,7 @@ Always checked besides: the same hashes on Windows and Linux, in debug and relea
 
 - **Source.** The level file itself; there is no `collision.json`. Each `mesh` object has three settings. `collision` is `auto`, `triangles`, `convex`, `box` or `none`; `auto` takes the shapes in the model named with Unreal's prefixes `UBX_`, `USP_`, `UCP_` and `UCX_`, or else its triangles. `collision_profile` is `block_all`, `characters_only` or `see_through`. `physical_material` is `default`, `wood`, `stone`, `metal` or `flesh`. Shapes named with a prefix are not drawn.
 - **Not in it yet:** tile maps and prefabs, which give a warning, and ramps, stairs and hidden boxes typed as numbers, for which the level has no kind of object.
-- **Builder.** It writes one `.tkc` file: whole-number vertices, triangles, materials, marked edges and the search tree. Rounding happens once, there. The game reads no floats for collision, so both systems load the same bytes. Files are not committed until a game reads them; a test pins the hash of the starter's empty room.
+- **Builder.** It writes one `.tkc` file: whole-number vertices, triangles, materials, marked edges and the search tree. Rounding happens once, when the file is made, so both systems load the same bytes. In front of the shapes stands a stamp of the solid objects and the bytes of their models. A game that finds no file, or one with another stamp, makes it again and saves it. The files of the starter and of `rooms` are committed, and tests fail when they are old.
 - **Edges are always marked** (`identify_edges`), or sliding boxes trip on seams.
 - **Faults, which stop the file from being written:** a missing or broken model, a part with no triangle that has an area, a flat or slanted shape, a sphere or capsule scaled unevenly, a corner more than 100 km away. Every fault is listed with its part.
 - **Warnings, which fail only with `--strict`:** some triangles with no area, places thinner than 5 cm, too many triangles, tile maps and prefabs. The walls of the starter give the thin warning, so a hard failure would refuse it.
@@ -173,6 +173,17 @@ Creatures use the same code with their own size, mass and limits.
 - One million random ticks in a full room took about 25 s in all, on a busy Ryzen 5 5500, or 25 microseconds a tick. That room has few triangles; step 29 measures properly.
 
 **As built in step 25** (`crates/rooms`): a crooked hall, a stair of 25 cm steps and a ramp of 30 degrees to a ledge 150 cm high, a doorway, a drop into a second room, and a passage 130 cm high back. The game reads `levels/rooms.tkc`, which is committed, and a test fails when it no longer belongs to the level. `scenarios/round.json` goes round once and holds the state and replay hashes from Windows.
+
+**As built in the starter** (`templates/starter/src/solid.rs`): a level with at least one solid mesh runs on physics; a level of letters alone runs on tiles as before, with the same hashes.
+
+- The player is the walker of step 24, 60 cm wide and at full speed at once, so both kinds of level feel alike. No jumping and no crouching.
+- The letters become boxes: rock and the shut door stop everything, crates and barrels stop only bodies.
+- Whoever falls until the speed limit is put back at the start.
+- The creature walks on points that `CharacterTuning::walkable` finds when the level opens. From where it starts, the body tries each neighbouring square of 40 cm, up to 10 cm beside its middle, and keeps it when it can walk there and back from every neighbour already kept. This is the idea of the path nodes below, made at the start and not in a file. A gap of 85 cm is found for a body of 70.
+- `Stalker` is unchanged in its rules and numbers. It asks a `Place` (`tickora-play/src/place.rs`) for distance, sight and the next step; tiles are one, `Around` in the starter is the other. It heads for the furthest of the next ten points it can walk to in a straight line.
+- Sight is a trace from its eyes to the player's eyes and chest. The same trace says whether a lamp lights him.
+- Sound is muffled when the trace from the ear to 100 cm above the source is blocked, by the way round along the points.
+- Cost on a busy Ryzen 5 5500, the starter's cellar with one stack of crates, 2,173 points: a tick 0.11 ms in the middle and 0.41 ms at the 99th percentile, a tick of sound 0.07 and 0.27 ms, opening the level 0.2 s.
 
 ## Things that move
 

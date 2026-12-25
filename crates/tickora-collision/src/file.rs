@@ -152,12 +152,7 @@ pub fn replace(file: &Path, bytes: &[u8]) -> Result<(), String> {
         })
 }
 
-pub fn open(
-    file: Option<&Path>,
-    level: &Level,
-    kinds: &Kinds,
-    source: &dyn AssetSource,
-) -> Opened {
+pub fn open(file: Option<&Path>, level: &Level, kinds: &Kinds, source: &dyn AssetSource) -> Opened {
     if !has_solids(level, kinds) {
         return Opened::default();
     }

@@ -246,5 +246,8 @@ impl Window {
 }
 
 fn places(cellar: &Cellar) -> Places {
-    (look::place(&cellar.eye()), cellar.creature().map(look::place))
+    (
+        look::place(&cellar.eye()),
+        cellar.creature().map(look::place),
+    )
 }

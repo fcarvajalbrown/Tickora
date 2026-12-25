@@ -524,5 +524,27 @@ All open. `docs/design/physics.md` describes the result, and `cargo run --releas
 | Shape and look of `rooms` | two rooms, stair, ramp, ledge, passage, the starter's stone and wood / something else | those | the level and `art/meshes/pieces.json` in `crates/rooms` |
 | Light in `rooms` | three lamps and a carried lamp that never runs out / a lamp that runs down | the first | `crates/rooms/src/look.rs` |
 | Art of `rooms` | copies of three textures and seven sounds of the starter, about 1 MB / read from the starter's folder | copies, so that the game stands alone | delete them and point `assets.rs` elsewhere |
-| Collision file of `rooms` | committed, with a test that it is not old / built at each start | committed | `level.rs` in `crates/rooms` |
-| The starter and new games | keep the flat grid until you have walked through `rooms` / change to physics now | keep it; there the audit's fault remains | a new item: move `templates/starter` to `CharacterMovement` |
+| Collision file of `rooms` | committed, with a test that it is not old / built at each start | committed; the game now also renews it | `level.rs` in `crates/rooms` |
+| The starter and new games | keep the flat grid until you have walked through `rooms` / change to physics now | kept it then; replaced by the next section | a new item: move `templates/starter` to `CharacterMovement` |
+
+## Placed things stop the player and the creature in the starter, for Felipe to confirm
+
+All open. `docs/design/physics.md`, "As built in the starter", describes the result. The first row replaces the last row of the section above.
+
+| Question | Options | Taken | To undo |
+| --- | --- | --- | --- |
+| Which levels of the starter run on physics | those with a solid placed model; levels of letters alone stay on squares / all of them / none until you have walked through `rooms` | the first. Your order for this item says the starter uses it; the cellar keeps its hashes | in `level.rs` of the starter, `kept_in`, never open the collision file |
+| Who makes the collision file | the game, when it is missing or old / only the program, by hand / the editor when it saves | the game, so what you place is solid at once | call `CollisionLevel` from the file only, as `rooms` did |
+| Collision files of the starter and `rooms` | committed / made on each machine | committed, so both systems read the same bytes | delete them and add `*.tkc` to `.gitignore` |
+| Where the builder lives | `crates/tickora-collision`, as games now use it / `tools/collision_build` | moved to `crates` | move the package back |
+| How the player walks there | as on squares: 60 cm wide, full speed at once / as in `rooms`: 70 cm wide, a tenth of a second to full speed | as on squares | `body` in `tuning.rs` of the starter |
+| Jump and crouch in the starter | not added / added with keys, as in `rooms` | not added, so he climbs nothing higher than 30 cm | `jump_z_velocity` and two keys |
+| Falling off the floor | back at the start after about three seconds of falling / the game ends / an unseen wall at the edge | back at the start | `walk_among_solids` in `cellar.rs` |
+| Start in the air or inside something | dropped up to 50 cm to the floor, otherwise the level is refused with the reason / always refused / moved aside | the first | `START_DROP_CM` in `solid.rs` |
+| Size of the creature | the player's body, 60 cm wide and 190 high / wider, which keeps it out of narrow gaps | the player's, so no gap is safe from it | give it its own `CharacterTuning` in `solid.rs` |
+| Points it walks on | 40 cm apart as in HPL3, found when the level opens / saved in a file by a tool, as the design says | found at opening, 0.2 s for the cellar | step 33 of the design |
+| Player on something high or in a corner it cannot enter | it comes to the nearest point within 2 m and catches him up to 150 cm above or below / he is safe there | it comes | `FAR_FROM_A_NODE_CM` and `CREATURE_ARMS_CM` |
+| What it sees | the player's eyes or chest, from its own eyes; so a stack of crates hides nobody who stands / his whole body | eyes or chest | `shows` in `solid.rs` |
+| What muffles a sound | what stands higher than about a metre between ear and source / everything | the first; a barrel does not | `LOWEST_SOUND_CM` |
+| Creature's hearing | through walls as before, by distance only / weaker behind walls | as before; the mine shares that rule | `noise::hear` in `tickora-core` |
+| Taking and opening through a placed wall | still possible within reach, as nothing checks it / blocked | not changed; the design has it in step 27 | a trace in `Cellar::action` |

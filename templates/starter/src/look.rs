@@ -79,7 +79,10 @@ pub fn scene(cellar: &Cellar, tick: u64, eye: Eye) -> Scene3 {
         let to = [creature[0] - at[0], creature[1] - at[1]];
         at[2] -= 95.0 * fallen;
         facing = Rotator::new(
-            (creature[2] + HEAD_CM - at[2]).atan2(to[0].hypot(to[1])).to_degrees() * fallen,
+            (creature[2] + HEAD_CM - at[2])
+                .atan2(to[0].hypot(to[1]))
+                .to_degrees()
+                * fallen,
             to[1].atan2(to[0]).to_degrees(),
             24.0 * fallen,
         );

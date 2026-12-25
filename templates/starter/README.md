@@ -56,9 +56,21 @@ Every file `levels/<name>.level.json` is a level, and `--start <name>` begins th
 | --- | --- |
 | `tiles` | The map in letters, one for each level. It stays at 0, 0, 0 |
 | `start` | Where the player starts, in a level without letters |
-| `mesh` | A model from `assets/meshes`. In a level without letters the player can walk where a `meshes/floor.glb` lies at height 0, one 2 m square for each. No other mesh stops him yet |
+| `mesh` | A model from `assets/meshes`. It is solid: it stops the player and the creature with its own shape |
 | `spot_light` | A lamp. One that points straight down hangs from the ceiling with a bulb and flickers |
 | `point_light` | A light with nothing to be seen around it |
+
+You walk round what you place, slide along it, step onto things up to 30 cm high and stand on them. The creature goes round it too, cannot see you through it and is harder to hear behind it. Three settings of each `mesh` change that:
+
+| Setting | Values |
+| --- | --- |
+| `collision` | `auto`, `triangles`, `convex`, `box`, or `none` to walk through it |
+| `collision_profile` | `block_all`, or `see_through` for a fence or a window: it stops bodies and not sight or sound |
+| `physical_material` | What it is made of. Nothing in this game uses it yet |
+
+The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it. The crates, barrels and walls that come from letters stop you by whole squares, as before. A level with letters and no solid `mesh` uses only those squares.
+
+In a level without letters you fall where there is no floor, and after a long fall you are back at the start.
 
 The creature sees you from far when you stand near any light of the level. A creature, a door, oil and a way out come only from letters. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
@@ -68,6 +80,7 @@ The creature sees you from far when you stand near any light of the level. A cre
 | --- | --- |
 | `src/cellar.rs` | The rules: what happens in one tick |
 | `src/level.rs` | Reads a level and says what is wrong with it |
+| `src/solid.rs` | What placed things do to steps, sight and sound |
 | `src/layout.rs` | What each character of the map means |
 | `src/parts.rs` | The state of the player, lamp, door and creature |
 | `src/command.rs` | What the player can do |

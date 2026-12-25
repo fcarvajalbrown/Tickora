@@ -424,7 +424,8 @@ fn a_changed_level_or_model_renews_the_file_and_an_unchanged_one_does_not() {
     let assets = shelf.open();
     let file = shelf.0.join("room.tkc");
     let mut room = Room::new();
-    let opened = |room: &Room| tickora_collision::open(Some(&file), &room.level, &room.kinds, &assets);
+    let opened =
+        |room: &Room| tickora_collision::open(Some(&file), &room.level, &room.kinds, &assets);
     assert!(!opened(&room).renewed && !file.exists());
     room.put(
         "meshes/a.gltf",

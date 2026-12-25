@@ -244,9 +244,9 @@ fn the_creature_goes_round_a_placed_wall_and_catches_the_player() {
 fn a_placed_wall_hides_the_player_and_one_that_can_be_seen_through_does_not() {
     let seen = |more: &str| {
         let mut objects = hall(&wall_across(more));
-        objects.extend([1_300, 700, 500].map(|x| {
-            mesh(&format!("wall{x}"), "wall_a", [x, 1000, 0], 90, more)
-        }));
+        objects.extend(
+            [1_300, 700, 500].map(|x| mesh(&format!("wall{x}"), "wall_a", [x, 1000, 0], 90, more)),
+        );
         let mut play = Play::new(&objects);
         (0..400).any(|_| {
             play.wait(1);
@@ -294,7 +294,10 @@ fn the_shut_door_and_the_walls_of_the_letters_hold_among_placed_things() {
     assert!((stopped[1] - 570.0).abs() < 1.0, "{stopped:?}");
     play.say(Command::Use);
     let through = play.walk(60);
-    assert!((stopped[1] + 100.0..=771.0).contains(&through[1]), "{through:?}");
+    assert!(
+        (stopped[1] + 100.0..=771.0).contains(&through[1]),
+        "{through:?}"
+    );
 }
 
 #[test]
@@ -304,8 +307,18 @@ fn a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good() {
         let things: Vec<String> = (0..12)
             .map(|index| {
                 let model = ["crates", "barrels", "wall_a"][index % 3];
-                let at = [600 + rng.below(700) as i32, 450 + rng.below(1_000) as i32, 0];
-                mesh(&format!("thing{index}"), model, at, rng.below(360) as i32, "")
+                let at = [
+                    600 + rng.below(700) as i32,
+                    450 + rng.below(1_000) as i32,
+                    0,
+                ];
+                mesh(
+                    &format!("thing{index}"),
+                    model,
+                    at,
+                    rng.below(360) as i32,
+                    "",
+                )
             })
             .collect();
         let mut play = Play::seeded(&hall(&things), seed);
@@ -321,7 +334,10 @@ fn a_creature_among_many_things_never_stands_in_one_and_never_stops_for_good() {
             let moved = tickora_play::mover::distance(before, after).to_f64();
             travelled += moved;
             still = if moved > 0.0 || waits { 0 } else { still + 1 };
-            assert!(still < 30, "seed {seed} tick {tick}: stuck at {after:?} {stalker:?}");
+            assert!(
+                still < 30,
+                "seed {seed} tick {tick}: stuck at {after:?} {stalker:?}"
+            );
             assert!(play.creature_fits(), "seed {seed} tick {tick}: {after:?}");
             if play.cellar().outcome() != Outcome::Playing {
                 break;
