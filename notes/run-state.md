@@ -56,3 +56,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 Felipe said Hitman is too slow, and to work on something else. Until `HITMAN3.exe` is gone: no cargo, tests or renders, only reading and writing. The agent on `overnight/objects` was told the same, so its newest code is not compiled.
 
 Measured, cause not proven: one reading just after his message had the disk swamped (831% busy, 9 waiting) with no build in the list, Windows Defender at 7% of the processor and the graphics card at 93%. A 16-second reading soon after had the disk 88 to 99% idle and 11.5 GB of memory free. The Linux machine (`vmmem`) holds 5 GB; the `hunt_loop.sh` in it is not ours, so it was left alone.
+
+## Objects steps 10 and 11, written and never compiled
+
+On `overnight/objects` at 64bf547, not merged: reach of the hand, doors and keys. No build, format check or test has run. The commands, in order, are at the end of `notes/objects-progress.md` there. Three pinned hashes are expected to change, because the World hashes two more components; renew them only after everything else passes. Read the code before merging. `overnight/merge` is tested and published first, without these steps.
