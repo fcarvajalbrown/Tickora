@@ -34,3 +34,33 @@ overflow-checks = true
 opt-level = 3
 debug-assertions = true
 overflow-checks = true
+
+[profile.dev.package.tickora-core]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.dev.package.tickora-play]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.dev.package.tickora-mine]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.tickora-core]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.tickora-play]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.tickora-mine]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
