@@ -38,6 +38,32 @@ pub struct Readout {
     pub state_hash: u64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadoutWords {
+    pub names: [&'static str; Readout::ROWS],
+    pub not_measured: &'static str,
+    pub worst: &'static str,
+    pub with_shadows: &'static str,
+}
+
+impl Default for ReadoutWords {
+    fn default() -> Self {
+        ReadoutWords {
+            names: [
+                "Frame time",
+                "Triangles",
+                "Lights",
+                "Tick",
+                "State hash",
+                "Adapter",
+            ],
+            not_measured: "not measured",
+            worst: "worst",
+            with_shadows: "with shadows",
+        }
+    }
+}
+
 impl Readout {
     pub const ROWS: usize = 6;
 
@@ -52,29 +78,33 @@ impl Readout {
         self
     }
 
-    pub fn rows(&self) -> [(&'static str, String); Readout::ROWS] {
+    pub fn rows(&self, words: &ReadoutWords) -> [(&'static str, String); Readout::ROWS] {
         let frame = if self.frame_ms > 0.0 {
-            format!("{:.1} ms, worst {:.1}", self.frame_ms, self.worst_ms)
+            format!(
+                "{:.1} ms, {} {:.1}",
+                self.frame_ms, words.worst, self.worst_ms
+            )
         } else {
-            "not measured".to_string()
+            words.not_measured.to_string()
         };
+        let [frame_time, triangles, lights, tick, state_hash, adapter] = words.names;
         [
-            ("Frame time", frame),
-            ("Triangles", self.triangles.to_string()),
+            (frame_time, frame),
+            (triangles, self.triangles.to_string()),
             (
-                "Lights",
-                format!("{}, {} with shadows", self.lights, self.shadowed),
+                lights,
+                format!("{}, {} {}", self.lights, self.shadowed, words.with_shadows),
             ),
-            ("Tick", self.tick.to_string()),
-            ("State hash", format!("{:016x}", self.state_hash)),
-            ("Adapter", self.adapter.clone()),
+            (tick, self.tick.to_string()),
+            (state_hash, format!("{:016x}", self.state_hash)),
+            (adapter, self.adapter.clone()),
         ]
     }
 
-    pub fn draw(&self, canvas: &mut Canvas) -> i32 {
+    pub fn draw(&self, canvas: &mut Canvas, words: &ReadoutWords) -> i32 {
         let metrics = Metrics::new(canvas.width, canvas.height);
         let face = font::face(metrics.small * 4 / 5);
-        let rows = self.rows();
+        let rows = self.rows(words);
         let widest = rows
             .iter()
             .map(|(name, _)| face.width(name, 0))

@@ -981,7 +981,7 @@ The cause is in msys, see `docs/research/terminal-resize.md`.
 
 ## The two endings (open, for Felipe)
 
-Amnesia: The Bunker ends with the player out of the bunker or fallen deeper, and explains neither. Its endings are told apart by what the player did to the beast.
+Amnesia: The Bunker lets the player win by dropping the beast with a bridge or by getting past it, and shows one last picture, a crater with the enemy's lights coming nearer (`docs/design/creatures.md`).
 
 | Question | Options | Taken | Undo |
 | --- | --- | --- | --- |
@@ -991,3 +991,15 @@ Amnesia: The Bunker ends with the player out of the bunker or fallen deeper, and
 | How the picture moves | a slow step towards the lantern; still | the slow step | `APPROACH_CM` in the same file |
 | When the choices appear | 9 s after the black, or at once with R; at once | after 9 s | `SUMMARY_AT` in `crates/coal-mine/src/screens.rs` |
 | What is heard | nothing if she fell; twelve steps going away and a snort if not; music | the first two, with sounds the game already has | `be_heard_in_the_last_picture` in `dream.rs` |
+
+## English and Spanish (open, for Felipe)
+
+He asked for both, chosen in the settings. Frictional's public HPL2 source reads its texts from one file for each language, chosen in the options menu. Here both languages stand side by side in the code, so a missing one does not build.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The language of a first start | English; the one Windows uses | English, as before. The setting is the first line of the Display page and is kept in `settings.txt` | `Settings::default` in `crates/coal-mine/src/settings.rs` |
+| Who the Spanish speaks to | "tú", as in Chile between two people; "usted" | "tú" | the words in `settings.rs`, `menu.rs`, `screens.rs`, `hud.rs` and `words.rs` |
+| Words of the mine in Spanish | jaula, puntal, pasarela, reja, bidones, lámpara; more formal ones such as ascensor | the first | the same files |
+| What a creature is called | "it" is "él" and the Mare is "ella"; no pronoun | the first | the same files |
+| What the agent reads | always English, so its scripts do not depend on the player's setting | that | `Mine::prompt` in `sim.rs` |

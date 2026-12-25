@@ -323,8 +323,8 @@ fn no_layout_has_a_dead_end_and_a_seed_always_draws_the_same() {
 #[test]
 fn every_line_is_said_in_english_and_in_spanish() {
     for line in Line::ALL {
-        assert!(!line.english().is_empty() && !line.spanish().is_empty());
-        assert_ne!(line.english(), line.spanish());
+        assert!(!line.words().english.is_empty() && !line.words().spanish.is_empty());
+        assert_ne!(line.words().english, line.words().spanish);
     }
 }
 

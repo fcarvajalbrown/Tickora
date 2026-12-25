@@ -1,19 +1,32 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::font;
 use tickora_app::paint::{DIM, Metrics, TEXT, faded, shadowed};
-use tickora_mine::Mine;
 use tickora_mine::component::Player;
+use tickora_mine::{Language, Mine, Words};
 
 use crate::screens::AMBER;
 
-pub const GOAL: [&str; 2] = [
-    "Power the lift and get out.",
-    "Something is down here with you.",
+pub const GOAL: [Words; 2] = [
+    Words::new(
+        "Power the lift and get out.",
+        "Dale energía a la jaula y sal de aquí.",
+    ),
+    Words::new(
+        "Something is down here with you.",
+        "Hay algo aquí abajo contigo.",
+    ),
 ];
-pub const KEY_HINTS: [&str; 2] = [
-    "WASD walk    Shift run    Mouse look    E use    Esc pause",
-    "F lamp    Hold R to wind it    Hold E at the lift to crank it",
+pub const KEY_HINTS: [Words; 2] = [
+    Words::new(
+        "WASD walk    Shift run    Mouse look    E use    Esc pause",
+        "WASD andar    Shift correr    Mouse mirar    E usar    Esc pausa",
+    ),
+    Words::new(
+        "F lamp    Hold R to wind it    Hold E at the lift to crank it",
+        "F lámpara    Mantén R, cuerda    Mantén E, subir la jaula",
+    ),
 ];
+const FUEL_CANS: Words = Words::new("Fuel cans", "Bidones");
 pub const CARD_TICKS: u64 = 6 * 60;
 pub const HINT_TICKS: u64 = 13 * 60;
 pub const CANS_TICKS: u64 = 3 * 60;
@@ -23,6 +36,7 @@ const CANS_FADE: u64 = 30;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hud {
+    language: Language,
     prompt: Option<&'static str>,
     level: u32,
     cans: u32,
@@ -37,10 +51,10 @@ fn remaining(age: u64, length: u64, fade: u64) -> f64 {
 
 fn sentence(text: &str) -> String {
     let mut letters = text.chars();
-    let first = letters.next().map(|c| c.to_ascii_uppercase());
+    let first = letters.next().map(|c| c.to_uppercase().next().unwrap_or(c));
     first
         .into_iter()
-        .chain(letters.map(|c| c.to_ascii_lowercase()))
+        .chain(letters.flat_map(char::to_lowercase))
         .collect()
 }
 
@@ -54,10 +68,15 @@ fn working(mine: &Mine) -> Option<(u32, u32)> {
     }
 }
 
+fn said(mine: &Mine, language: Language) -> Option<&'static str> {
+    mine.words().map(|words| words.within(language))
+}
+
 impl Hud {
-    pub fn of(mine: &Mine) -> Self {
+    pub fn of(mine: &Mine, language: Language) -> Self {
         Hud {
-            prompt: mine.prompt(),
+            language,
+            prompt: said(mine, language),
             level: PROMPT_FADE,
             cans: mine.get::<Player>(mine.player()).cans,
             since_lamp: mine.has_lamp().then_some(HINT_TICKS),
@@ -66,8 +85,20 @@ impl Hud {
         }
     }
 
-    pub fn follow(&mut self, mine: &Mine) {
-        self.tick(mine.prompt(), mine.get::<Player>(mine.player()).cans);
+    pub fn speaking(language: Language) -> Self {
+        Hud {
+            language,
+            ..Hud::default()
+        }
+    }
+
+    pub fn speak(&mut self, language: Language) {
+        self.language = language;
+    }
+
+    pub fn follow(&mut self, mine: &Mine, language: Language) {
+        self.speak(language);
+        self.tick(said(mine, language), mine.get::<Player>(mine.player()).cans);
         self.lamp(mine.has_lamp());
         self.work(working(mine));
     }
@@ -109,6 +140,7 @@ impl Hud {
         if card > 0.0 {
             let top = (height * 22 / 100).max(taken + metrics.small as i32);
             for (index, (line, color)) in GOAL.iter().zip([TEXT, DIM]).enumerate() {
+                let line = line.within(self.language);
                 let wanted = [metrics.body, metrics.small][index];
                 let face = font::fitted(wanted, line, 0, canvas.width * 9 / 10);
                 let x = (width - face.width(line, 0) as i32) / 2;
@@ -119,7 +151,7 @@ impl Hud {
         for (line, age) in [Some(run_ticks), self.since_lamp].into_iter().enumerate() {
             let left = age.map_or(0.0, |age| remaining(age, HINT_TICKS, CARD_FADE));
             if left > 0.0 {
-                hint_line(canvas, &metrics, line, faded(DIM, left));
+                hint_line(canvas, &metrics, line, self.language, faded(DIM, left));
             }
         }
         if let Some(prompt) = self.prompt
@@ -133,7 +165,7 @@ impl Hud {
         }
         if let Some(age) = self.since_cans {
             let alpha = remaining(age, CANS_TICKS, CANS_FADE);
-            let text = format!("Fuel cans  {}", self.cans);
+            let text = format!("{}  {}", FUEL_CANS.within(self.language), self.cans);
             let face = font::face(metrics.small);
             let x = width - metrics.margin - face.width(&text, 0) as i32;
             let y = height * 82 / 100;
@@ -142,20 +174,33 @@ impl Hud {
     }
 }
 
-pub fn hint_lines(canvas: &mut Canvas, metrics: &Metrics, color: [u8; 4]) {
+pub fn hint_lines(canvas: &mut Canvas, metrics: &Metrics, language: Language, color: [u8; 4]) {
     for index in 0..KEY_HINTS.len() {
-        hint_line(canvas, metrics, index, color);
+        hint_line(canvas, metrics, index, language, color);
     }
 }
 
-fn hint_line(canvas: &mut Canvas, metrics: &Metrics, index: usize, color: [u8; 4]) {
-    let line = KEY_HINTS[index];
-    let face = font::fitted(metrics.small, line, 0, canvas.width * 19 / 20);
-    let x = (canvas.width as i32 - face.width(line, 0) as i32) / 2;
+fn hint_line(
+    canvas: &mut Canvas,
+    metrics: &Metrics,
+    index: usize,
+    language: Language,
+    color: [u8; 4],
+) {
+    let line = KEY_HINTS[index].within(language);
+    let room = canvas.width * 19 / 20;
+    let mut face = font::fitted(metrics.small, line, 0, room);
+    let mut line = line.to_string();
+    if face.width(&line, 0) > room {
+        line = line.replace("    ", "  ");
+        let room = canvas.width - 2 * face.size / 5;
+        face = font::fitted(metrics.small, &line, 0, room);
+    }
+    let x = (canvas.width as i32 - face.width(&line, 0) as i32) / 2;
     let size = face.size as i32;
     let first = (canvas.height as i32 * 89 / 100).min(canvas.height as i32 - size * 3);
     let y = first + index as i32 * size * 3 / 2;
-    shadowed(canvas, face, line, (x, y), 0, color);
+    shadowed(canvas, face, &line, (x, y), 0, color);
 }
 
 fn draw_bar(canvas: &mut Canvas, metrics: &Metrics, done: u32, total: u32) {
@@ -325,6 +370,7 @@ mod tests {
     #[test]
     fn prompts_read_as_sentences() {
         assert_eq!(sentence("PICK UP FUEL"), "Pick up fuel");
+        assert_eq!(sentence("ÉL ESTÁ AQUÍ"), "Él está aquí");
         assert_eq!(sentence(""), "");
     }
 }

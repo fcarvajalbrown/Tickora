@@ -14,7 +14,7 @@ use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_play::mover::{self, clear_of};
 use tickora_play::{
-    Brace, Collapse, CollapseTuning, Crank, Grid, Mover, Prompt, Spot, Stance, Stride, Tile,
+    Brace, Collapse, CollapseTuning, Crank, Grid, Mover, Spot, Stance, Stride, Tile,
 };
 
 use crate::command::Command;
@@ -396,10 +396,6 @@ impl Dream {
         }
         let on_top = self.place.node_at(here) == Some(Node::GateLedge);
         (self.gate_is_open() && on_top).then_some(Line::GoUp)
-    }
-
-    pub fn prompt(&self) -> Option<&'static str> {
-        self.line().map(|line| Prompt::offer(line.english()).text)
     }
 
     fn action(&self) -> Option<Action> {

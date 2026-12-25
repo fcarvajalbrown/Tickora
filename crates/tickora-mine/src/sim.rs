@@ -16,12 +16,14 @@ use tickora_play::{
 
 use crate::command::Command;
 use crate::component::{Belt, FuelCan, Generator, Hide, Lamp, Monster, Outcome, Player, Prop};
+use crate::dream::words::Line;
 use crate::dream::{Dream, SavedDream};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::REACH_TICKS;
 use crate::power::{
     self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, MAX_FUEL, START_FUEL,
 };
+use crate::words::Words;
 use crate::{monster, movement, sounds};
 
 mod hide;
@@ -342,12 +344,16 @@ impl Mine {
     }
 
     pub fn prompt(&self) -> Option<&'static str> {
+        self.words().map(|words| words.english)
+    }
+
+    pub fn words(&self) -> Option<Words> {
         if let Some(dream) = &self.dream {
-            return dream.prompt();
+            return dream.line().map(Line::words);
         }
         self.saving_the_roof()
             .or_else(|| self.danger())
-            .or_else(|| self.action().map(Action::prompt))
+            .or_else(|| self.action().map(Action::words))
             .or_else(|| self.bad_roof())
             .or_else(|| self.called_down())
             .filter(|_| self.outcome() == Outcome::Playing)
@@ -502,7 +508,7 @@ impl Mine {
         let generator = self.location(self.generator);
         let here = self.location(self.player);
         let action = self.action();
-        let reaches = |action: Action| action.offer().usable && action != Action::Crank;
+        let reaches = |action: Action| action.is_offered() && action != Action::Crank;
         if action.is_some_and(reaches) {
             self.edit::<Player>(self.player).reach = REACH_TICKS;
         }

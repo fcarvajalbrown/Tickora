@@ -1,3 +1,5 @@
+use crate::words::Words;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line {
     RingTheBell,
@@ -18,25 +20,27 @@ impl Line {
         Line::GoUp,
     ];
 
-    pub fn english(self) -> &'static str {
+    pub fn words(self) -> Words {
         match self {
-            Line::RingTheBell => "E  RING THE SHIFT BELL",
-            Line::KnockThePropOut => "E  KNOCK THE PROP OUT, THE GANGWAY FALLS",
-            Line::TurnTheCrank => "HOLD E  CRANK THE GATE UP",
-            Line::GangwayGives => "THE GANGWAY IS GIVING WAY",
-            Line::DoNotRun => "IT RESTS ON PROPS, DO NOT RUN",
-            Line::GoUp => "GO UP TO THE LIGHT",
-        }
-    }
-
-    pub fn spanish(self) -> &'static str {
-        match self {
-            Line::RingTheBell => "E  TOCA LA CAMPANA DEL TURNO",
-            Line::KnockThePropOut => "E  BOTA EL PUNTAL, LA PASARELA CAE",
-            Line::TurnTheCrank => "MANTÉN E  SUBE LA REJA CON LA MANIVELA",
-            Line::GangwayGives => "LA PASARELA ESTÁ CEDIENDO",
-            Line::DoNotRun => "SE APOYA EN PUNTALES, NO CORRAS",
-            Line::GoUp => "SUBE HACIA LA LUZ",
+            Line::RingTheBell => {
+                Words::new("E  RING THE SHIFT BELL", "E  TOCA LA CAMPANA DEL TURNO")
+            }
+            Line::KnockThePropOut => Words::new(
+                "E  KNOCK THE PROP OUT, THE GANGWAY FALLS",
+                "E  BOTA EL PUNTAL, LA PASARELA CAE",
+            ),
+            Line::TurnTheCrank => Words::new(
+                "HOLD E  CRANK THE GATE UP",
+                "MANTÉN E  SUBE LA REJA CON LA MANIVELA",
+            ),
+            Line::GangwayGives => {
+                Words::new("THE GANGWAY IS GIVING WAY", "LA PASARELA ESTÁ CEDIENDO")
+            }
+            Line::DoNotRun => Words::new(
+                "IT RESTS ON PROPS, DO NOT RUN",
+                "SE APOYA EN PUNTALES, NO CORRAS",
+            ),
+            Line::GoUp => Words::new("GO UP TO THE LIGHT", "SUBE HACIA LA LUZ"),
         }
     }
 }

@@ -6,10 +6,11 @@ use coal_mine::hud::{self, Hud};
 use coal_mine::menu::View;
 use coal_mine::play::{END_DELAY_TICKS, Play};
 use coal_mine::screens::{self, Info, Summary};
+use coal_mine::settings::{Config, Overrides, Settings};
 use tickora_app::canvas::Canvas;
 use tickora_app::{Game as _, KeyCode, KeyInput, advance};
 use tickora_mine::component::Generator;
-use tickora_mine::{Dream, Eye, Mine, Outcome, Start, Tile, look};
+use tickora_mine::{Dream, Eye, Language, Mine, Outcome, Start, Tile, Words, look};
 use tickora_render::{
     AdapterChoice, Display, OffscreenSurface, PixelRect, Renderer, Scene3, ViewMode,
 };
@@ -80,8 +81,17 @@ fn run(play: &mut Play, ticks: u32) {
     }
 }
 
+fn play_in_its_language() -> Play {
+    let code = std::env::args().nth(3).unwrap_or_else(|| "en".to_string());
+    let settings = Settings {
+        language: Language::from_code(&code).expect("en or es"),
+        ..Settings::default()
+    };
+    Play::with_config(1, Config::new(settings, Overrides::default(), None))
+}
+
 fn menu() -> Play {
-    let mut play = Play::new(1, 1.0);
+    let mut play = play_in_its_language();
     play.open_menu();
     play.focus(true);
     run(&mut play, 90);
@@ -118,7 +128,7 @@ fn menu_screens(booth: &mut Booth) {
 }
 
 fn caught_screens(booth: &mut Booth) {
-    let mut play = Play::new(1, 1.0);
+    let mut play = play_in_its_language();
     play.begin_at(Start::Underground);
     play.focus(true);
     run(&mut play, 30);
@@ -158,21 +168,25 @@ fn composed_screens(booth: &mut Booth) {
     for (name, prompt, cans, scene) in [
         (
             "14-prompt-can",
-            "E  PICK UP FUEL",
+            Words::new("E  PICK UP FUEL", "E  RECOGE EL COMBUSTIBLE"),
             1,
             staged(3.0, 2.0, 0.0, true),
         ),
         (
             "15-prompt-generator",
-            "E  POUR FUEL",
+            Words::new(
+                "HOLD E  NO POWER, CRANK IT BY HAND",
+                "MANTÉN E  SIN ENERGÍA, SUBE LA JAULA A MANO",
+            ),
             0,
             staged(10.0, 11.0, 270.0, true),
         ),
     ] {
-        let mut hud = Hud::default();
+        let language = play_in_its_language().settings().language;
+        let mut hud = Hud::of(&Mine::new(1), language);
         hud.tick(None, 1 - cans.min(1));
         for _ in 0..20 {
-            hud.tick(Some(prompt), cans);
+            hud.tick(Some(prompt.within(language)), cans);
         }
         let mut canvas = Canvas::new(width, height);
         hud.draw(&mut canvas, hud::HINT_TICKS);
@@ -186,7 +200,7 @@ fn composed_screens(booth: &mut Booth) {
 }
 
 fn ending_screens(booth: &mut Booth) {
-    let settings = Play::new(1, 1.0).settings();
+    let settings = play_in_its_language().settings();
     for (name, beast_fell) in [("fell", true), ("followed", false)] {
         let mine = Mine::starting(1, Start::Dream).dreaming(|dream| dream.won(beast_fell));
         for (part, end_age) in [("picture", 175), ("words", 500), ("choices", 900)] {

@@ -3,13 +3,12 @@ use std::collections::BTreeSet;
 use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
-use tickora_play::{
-    Charge, CrankTuning, DoorTuning, HoistTuning, Prompt, Spot, Stance, interact, light,
-};
+use tickora_play::{Charge, CrankTuning, DoorTuning, HoistTuning, Spot, Stance, interact, light};
 
 use crate::component::{Belt, Collapse, Generator, Hoist};
 use crate::grid::{CEILING_LAMP, DOOR, GENERATOR, Grid, HAND_LAMPS, LIFT, OPEN_DOOR, Tile};
 use crate::movement;
+use crate::words::Words;
 use tickora_play::collapse::Stage;
 
 pub const START_FUEL: u32 = 1_200;
@@ -64,25 +63,38 @@ pub enum Action {
 
 impl Action {
     pub fn prompt(self) -> &'static str {
-        self.offer().text
+        self.words().english
     }
 
-    pub fn offer(self) -> Prompt {
+    pub fn is_offered(self) -> bool {
+        !matches!(
+            self,
+            Action::NoLamp | Action::NoFuel | Action::CageComing | Action::Board
+        )
+    }
+
+    pub fn words(self) -> Words {
         match self {
-            Action::TakeLamp => Prompt::offer("E  TAKE A LAMP"),
-            Action::NoLamp => Prompt::notice("TAKE A LAMP FIRST"),
-            Action::PickUp(_) => Prompt::offer("E  PICK UP FUEL"),
-            Action::Pour => Prompt::offer("E  POUR FUEL"),
-            Action::Start => Prompt::offer("E  START GENERATOR"),
-            Action::Stop => Prompt::offer("E  STOP GENERATOR"),
-            Action::NoFuel => Prompt::notice("NO FUEL"),
-            Action::RingBell => Prompt::offer("E  RING FOR THE CAGE"),
-            Action::CageComing => Prompt::notice("THE CAGE IS COMING"),
-            Action::Board => Prompt::notice("STEP INTO THE CAGE"),
-            Action::TakeProp(_) => Prompt::offer("E  TAKE THE PROP"),
-            Action::SetProp(_) => Prompt::offer("E  PROP THE ROOF"),
-            Action::KnockOut(_) => Prompt::offer("E  KNOCK THE PROP OUT, THE ROOF FALLS"),
-            Action::Crank => Prompt::offer("HOLD E  NO POWER, CRANK IT BY HAND"),
+            Action::TakeLamp => Words::new("E  TAKE A LAMP", "E  TOMA UNA LÁMPARA"),
+            Action::NoLamp => Words::new("TAKE A LAMP FIRST", "TOMA UNA LÁMPARA PRIMERO"),
+            Action::PickUp(_) => Words::new("E  PICK UP FUEL", "E  RECOGE EL COMBUSTIBLE"),
+            Action::Pour => Words::new("E  POUR FUEL", "E  ECHA COMBUSTIBLE"),
+            Action::Start => Words::new("E  START GENERATOR", "E  ENCIENDE EL GENERADOR"),
+            Action::Stop => Words::new("E  STOP GENERATOR", "E  APAGA EL GENERADOR"),
+            Action::NoFuel => Words::new("NO FUEL", "SIN COMBUSTIBLE"),
+            Action::RingBell => Words::new("E  RING FOR THE CAGE", "E  LLAMA A LA JAULA"),
+            Action::CageComing => Words::new("THE CAGE IS COMING", "LA JAULA VIENE EN CAMINO"),
+            Action::Board => Words::new("STEP INTO THE CAGE", "ENTRA A LA JAULA"),
+            Action::TakeProp(_) => Words::new("E  TAKE THE PROP", "E  TOMA EL PUNTAL"),
+            Action::SetProp(_) => Words::new("E  PROP THE ROOF", "E  APUNTALA EL TECHO"),
+            Action::KnockOut(_) => Words::new(
+                "E  KNOCK THE PROP OUT, THE ROOF FALLS",
+                "E  BOTA EL PUNTAL, EL TECHO CAE",
+            ),
+            Action::Crank => Words::new(
+                "HOLD E  NO POWER, CRANK IT BY HAND",
+                "MANTÉN E  SIN ENERGÍA, SUBE LA JAULA A MANO",
+            ),
         }
     }
 }

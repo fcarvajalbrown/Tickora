@@ -149,6 +149,7 @@ impl Play {
         let settings = self.settings();
         self.controls
             .configure(settings.sensitivity, settings.invert_y, settings.run_toggle);
+        self.hud.speak(settings.language);
     }
 
     fn adjust(&mut self, field: Field, direction: i32) {
@@ -162,7 +163,7 @@ impl Play {
         self.controls.press(Key::Restart, true);
         self.controls.release(Key::Restart);
         self.restarting = true;
-        self.hud = Hud::default();
+        self.hud = Hud::speaking(self.settings().language);
     }
 
     fn leave(&mut self) {
@@ -379,7 +380,9 @@ impl Play {
             if dark > 0.0 {
                 canvas.veil([0, 0, 0, (dark * 255.0) as u8]);
             }
-            let taken = readout.map_or(0, |readout| readout.draw(&mut canvas));
+            let taken = readout.map_or(0, |readout| {
+                readout.draw(&mut canvas, &screens::readout_words(settings.language))
+            });
             if self.game.mine().story() == Outcome::Playing || self.restarting {
                 let ticks = if self.restarting {
                     0
@@ -471,9 +474,10 @@ impl tickora_app::Game for Play {
         let restarted = self.game.step(&commands);
         if restarted {
             self.restarting = false;
-            self.hud = Hud::default();
+            self.hud = Hud::speaking(self.settings().language);
         }
-        self.hud.follow(self.game.mine());
+        let language = self.settings().language;
+        self.hud.follow(self.game.mine(), language);
         if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
             self.menu.selected = 0;
         }
@@ -581,11 +585,12 @@ impl tickora_app::Game for Play {
 
 #[cfg(test)]
 mod tests {
+    use tickora_app::readout::ReadoutWords;
     use tickora_app::{Game as _, advance, session};
 
     use super::*;
     use crate::graphics::Preset;
-    use tickora_mine::Command;
+    use tickora_mine::{Command, Language};
 
     const FRAME: Duration = Duration::from_millis(10);
 
@@ -611,6 +616,20 @@ mod tests {
             .iter()
             .map(|event| event.input)
             .collect()
+    }
+
+    #[test]
+    fn the_whole_game_speaks_the_language_of_the_settings() {
+        let mut play = Play::new(1, 1.0);
+        play.begin_at(Start::Surface);
+        play.focus(true);
+        let english = play.picture(1280, 720).1;
+        play.adjust(Field::Language, 1);
+        assert_eq!(play.settings().language, Language::Spanish);
+        assert_ne!(play.picture(1280, 720).1, english);
+        play.adjust(Field::Language, 1);
+        assert_eq!(play.settings().language, Language::English);
+        assert_eq!(play.picture(1280, 720).1, english);
     }
 
     #[test]
@@ -846,17 +865,17 @@ mod tests {
         assert_eq!(play.settings().graphics, Preset::Low.graphics());
         click_tab(&mut play, Tab::Display);
         assert_eq!(open_tab(&mut play), Tab::Display);
-        point_at(&mut play, 1, Some(1));
+        point_at(&mut play, 2, Some(1));
         play.click();
         assert_eq!(play.settings().brightness, 1);
-        point_at(&mut play, 1, Some(-1));
+        point_at(&mut play, 2, Some(-1));
         play.click();
         play.click();
         assert_eq!(play.settings().brightness, -1);
-        point_at(&mut play, 2, None);
+        point_at(&mut play, 3, None);
         play.click();
         assert!(!play.settings().vsync);
-        point_at(&mut play, 3, Some(1));
+        point_at(&mut play, 4, Some(1));
         play.click();
         assert_eq!(play.settings().frame_limit, 30);
         click_tab(&mut play, Tab::Audio);
@@ -947,7 +966,9 @@ mod tests {
             play.stage_mut().resize(width, height);
             let (scene, overlay) = play.picture(width, height);
             let mut alone = Canvas::new(width, height);
-            play.readout(&scene).unwrap().draw(&mut alone);
+            play.readout(&scene)
+                .unwrap()
+                .draw(&mut alone, &ReadoutWords::default());
             let plate = alone.rects[0];
             let rest = &overlay[alone.rects.len()..];
             assert_eq!(overlay[..alone.rects.len()], alone.rects[..]);
