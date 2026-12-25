@@ -1,0 +1,23 @@
+{
+ "dream_pillar_a": {"uv_tile": 1.9, "embed_normals": false, "parts": [{"t": "dream", "kind": "pillar", "seed": 3}]},
+ "dream_pillar_b": {"uv_tile": 1.9, "embed_normals": false, "parts": [{"t": "dream", "kind": "pillar", "seed": 11}]},
+ "dream_pillar_c": {"uv_tile": 1.9, "embed_normals": false, "parts": [{"t": "dream", "kind": "pillar", "seed": 27}]},
+ "dream_span_a": {"uv_tile": 1.7, "embed_normals": false, "parts": [{"t": "dream", "kind": "span", "seed": 4}]},
+ "dream_span_b": {"uv_tile": 1.7, "embed_normals": false, "parts": [{"t": "dream", "kind": "span", "seed": 9}]},
+ "dream_gangway_a": {"uv_tile": 1.0, "embed_normals": false, "parts": [{"t": "dream", "kind": "gangway", "seed": 5}]},
+ "dream_gangway_b": {"uv_tile": 1.0, "embed_normals": false, "parts": [{"t": "dream", "kind": "gangway", "seed": 14}]},
+ "dream_trestle": {"uv_tile": 1.0, "embed_normals": false, "parts": [{"t": "dream", "kind": "trestle", "seed": 6}]},
+ "dream_stump": {"uv_tile": 1.0, "embed_normals": false, "parts": [{"t": "dream", "kind": "stump", "seed": 8}]},
+ "dream_bell": {"uv_tile": 0.5, "embed_normals": false, "parts": [{"t": "dream", "kind": "bell"}]},
+ "dream_gate": {"uv_tile": 0.6, "embed_normals": false, "parts": [{"t": "dream", "kind": "gate"}]},
+ "dream_far_cliff": {"uv_tile": 2.1, "embed_normals": false, "parts": [{"t": "dream", "kind": "cliff", "seed": 21, "half_width": 18.6, "low": -10.0, "high": 17.5, "opening": [1.5, 3.0, 8.4], "back": 3.6}]},
+ "dream_near_cliff": {"uv_tile": 2.1, "embed_normals": false, "parts": [{"t": "dream", "kind": "cliff", "seed": 33, "half_width": 18.6, "low": -10.0, "high": 17.5, "opening": [1.5, 0.0, 2.2]}]},
+ "dream_winch_board": {"uv_tile": 1.0, "embed_normals": false, "parts": [{"t": "dream", "kind": "winch_board"}]},
+ "dream_sea": {"uv_tile": 2.6, "embed_normals": false, "uv_axes": [0, 1], "parts": [{"t": "dream", "kind": "sea", "seed": 41, "half": [34.0, 22.0], "cells": [14, 10]}]},
+ "dream_stall_a": {"uv_tile": 1.5, "embed_normals": false, "parts": [{"t": "dream", "kind": "stall", "seed": 17}]},
+ "dream_stall_b": {"uv_tile": 1.5, "embed_normals": false, "parts": [{"t": "dream", "kind": "stall", "seed": 52}]},
+ "dream_daylight": {"uv_tile": 2.0, "embed_normals": false, "parts": [{"t": "dream", "kind": "daylight", "opening": [1.7, 2.8, 8.6]}]},
+ "dream_giant_frame": {"uv_tile": 4.2, "embed_normals": false, "parts": [{"t": "gallery", "kind": "frame", "seed": 12, "scale": [12, 12, 12]}]},
+ "dream_giant_wall": {"uv_tile": 6.5, "embed_normals": false, "uv_axes": [1, 2], "parts": [{"t": "gallery", "kind": "wall", "seed": 8, "thin": 2, "scale": [12, 12, 12]}]},
+ "dream_giant_roof": {"uv_tile": 6.0, "embed_normals": false, "uv_axes": [0, 1], "parts": [{"t": "gallery", "kind": "roof", "seed": 9, "scale": [12, 12, 12]}]}
+}

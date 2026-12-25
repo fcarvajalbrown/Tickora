@@ -460,6 +460,61 @@
     "id": "hide_scream"
    },
    "trim_db": 2
+  },
+  "sea_loop": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "sea_loop"
+   },
+   "trim_db": -15,
+   "sample_rate": 12000,
+   "fade_in_s": 0.0,
+   "fade_out_s": 0.0
+  },
+  "gangway_groan": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "gangway_groan"
+   },
+   "trim_db": -11,
+   "sample_rate": 24000
+  },
+  "gangway_fall": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "gangway_fall"
+   },
+   "trim_db": 1,
+   "sample_rate": 24000
+  },
+  "gate_locks": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "gate_locks"
+   },
+   "trim_db": -4,
+   "sample_rate": 24000
+  },
+  "step_water_1": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_water_1"
+   },
+   "trim_db": -12
+  },
+  "step_water_2": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_water_2"
+   },
+   "trim_db": -12
+  },
+  "step_water_3": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "step_water_3"
+   },
+   "trim_db": -12
   }
  }
 }
