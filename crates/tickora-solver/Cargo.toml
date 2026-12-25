@@ -1,0 +1,21 @@
+[package]
+name = "tickora-solver"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+license = "GPL-3.0-only OR LicenseRef-Tickora-Small-Studio"
+
+[lints.rust]
+unsafe_code = "forbid"
+unknown_lints = "allow"
+
+[lints.clippy]
+approx_constant = "allow"
+chunks_exact_to_as_chunks = "allow"
+collapsible_if = "allow"
+excessive_precision = "allow"
+if_same_then_else = "allow"
+needless_late_init = "allow"
+needless_range_loop = "allow"
+too_many_arguments = "allow"

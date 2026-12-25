@@ -9,8 +9,12 @@ if [ -z "${WSL_DISTRO_NAME:-}" ]; then
     drive="$(printf %s "${path:0:1}" | tr A-Z a-z)"
     printf %s "/mnt/$drive${path:2}"
   }
+  asked="${1:?usage: linux-check.sh <revision> <cargo arguments>...}"
+  shift
+  revision="$(git -C "$repo" rev-parse --verify "$asked^{commit}")" || exit 1
+  echo "linux-check: $asked is $revision in $repo"
   main="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")"
-  MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "$(in_wsl "$repo")/tools/build/linux-check.sh" --from "$(in_wsl "$main")" "$@"
+  MSYS_NO_PATHCONV=1 exec wsl -d "$distro" -- bash "$(in_wsl "$repo")/tools/build/linux-check.sh" --from "$(in_wsl "$main")" "$revision" "$@"
 fi
 if [ "${1:-}" = --from ]; then
   repo="$2"

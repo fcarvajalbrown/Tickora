@@ -14,6 +14,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `tools/package/package.py` packs `tickora.json` and `levels/` with a game that has them.
 - `tickora_app::Running` (`docs/design/editor.md`, step 12): a game that runs without owning a window. The game window now runs on it, and another program can hold one and supply time, keys, focus and mouse, with the same hashes.
 - Named levels in `tickora-app`: `Game::starts` and `--start NAME`. A saved session keeps a short mark of its level, from `Game::level`, and `--replay` says when the level has changed since.
+- `tools/mesh_gate` fails a mesh where more than 12 triangles meet at one point or that has too many long thin triangles, with its limits and named exceptions in `limits.json`. `tools/mesh_preview/wire_preview.py` draws two versions of a mesh as wireframes side by side, and `mine_shot --wire` draws the mine as one.
 - `tickora-editor` (`docs/design/editor.md`, steps 6 and 7): the editor's window with five panels that can be moved and are kept, and a 3D view that shows the first level of a project and flies as in Unreal, with the right mouse button. The view is drawn again only after a change. Nothing can be edited in it yet. `--picture` writes a picture of the editor and opens no window.
 - `Renderer::submit3` takes an optional `Ground`, a grid with axes that meshes hide, in place of its overlay. A scene with more meshes than one buffer of the card holds is drawn from several, and one that needs too much returns an error, where both stopped the program before.
 - `Renderer::resize_offscreen` gives a picture a new size without uploading its textures again.
@@ -66,6 +67,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- The generated meshes of the mine, its surface and the starter game no longer have dozens of thin triangles meeting at one point: at most 11 meet where the walls had 30 and the winch 60. Hidden backs are small flat faces, and round ends and faces with openings are cut into even triangles. What the player sees keeps its shape, and `tickora-mine` finds a hidden back by its plane.
 - A screenshot of a first-person host without arguments is a perspective frame instead of a blank top view; each host declares its default viewport.
 - The mine's input schema lists `wind`.
 - `meshkit` tube start caps and bent tubes were wound inwards.

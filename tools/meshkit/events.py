@@ -42,7 +42,7 @@ def rubble(p):
             top = height(x + jog) + lift
             line.append((x + jog, y + (rng.uniform(-0.12, 0.12) if 0 < j < rows else 0.0), ground(x + jog) + max(top, 0.02)))
         lines.append(line)
-    sheet(mesh, lines, lambda i, j: "rock" if 2 <= i < columns - 2 else "coal", (0.0, 0.0, -0.4))
+    sheet(mesh, lines, lambda i, j: "rock" if 2 <= i < columns - 2 else "coal", 2, -0.4)
     for side in (-1, 1):
         for index in range(4):
             x = side * rng.uniform(0.35, 1.05)
@@ -81,7 +81,7 @@ def weak_roof(p):
             z = ROOF + 0.03 if edge else ROOF - 0.03 - 0.17 * fall ** 0.8 + rng.uniform(-0.04, 0.03)
             line.append((x, y, z))
         lines.append(line[::-1])
-    sheet(mesh, lines, lambda i, j: "coal" if i + j in (5, 6) else "rock", (0.0, 0.0, ROOF + 0.3))
+    sheet(mesh, lines, lambda i, j: "coal" if i + j in (5, 6) else "rock", 2, ROOF + 0.3)
     tilted_box(mesh, "timber", (0.2, 2.75, 0.17), (0.0, 0.0, 2.06), 4, 0, 2)
     tilted_box(mesh, "timber", (0.17, 0.17, 1.96), (0.02, -1.24, 0.96), 8, 5, 3)
     tilted_box(mesh, "timber", (0.17, 0.17, 1.02), (0.05, 1.27, 0.5), 5, -4, 4)

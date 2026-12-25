@@ -6,10 +6,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-for tool in ("interior_kit", "meshkit", "credits"):
+for tool in ("interior_kit", "meshkit", "credits", "check_mesh", "mesh_gate"):
     sys.path.insert(0, str(ROOT / "tools" / tool))
 import build_credits
 import build_interior
+import check_mesh
+import mesh_gate
 
 STARTER = ROOT / "templates" / "starter"
 ART = STARTER / "art"
@@ -30,6 +32,10 @@ class StarterAssets(unittest.TestCase):
             built = {path.name: path.read_bytes() for path in (out / "meshes").glob("*.glb")}
             committed = {path.name: path.read_bytes() for path in (ASSETS / "meshes").glob("*.glb")}
             self.assertEqual(built, committed)
+
+    def test_every_mesh_passes_the_gate(self):
+        for path in sorted((ASSETS / "meshes").glob("*.glb")):
+            self.assertEqual(mesh_gate.failures(check_mesh.check(path), path.stem), [], path.name)
 
     def test_every_surface_has_a_texture(self):
         used = {name for mesh in load(ASSETS / "manifest.json")["meshes"].values() for name in mesh["materials"]}

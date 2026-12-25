@@ -57,7 +57,7 @@ class MineAssetsTest(unittest.TestCase):
     def test_every_mesh_passes_the_gate_and_its_triangle_budget(self):
         for path in sorted((MINE / "meshes").glob("*.glb")):
             report = check_mesh.check(path)
-            self.assertEqual(mesh_gate.failures(report), [], path.name)
+            self.assertEqual(mesh_gate.failures(report, path.stem), [], path.name)
             self.assertLess(report["triangles"], budget(path.stem), path.name)
 
     def test_no_two_boxes_share_a_face(self):

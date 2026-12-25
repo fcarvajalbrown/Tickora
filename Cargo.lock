@@ -3770,6 +3770,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickora-solver"
+version = "0.7.0"
+
+[[package]]
 name = "tiff"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

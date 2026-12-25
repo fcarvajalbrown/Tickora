@@ -38,7 +38,7 @@
    ],
    "name": "barrels",
    "piece": "barrels",
-   "triangles": 576
+   "triangles": 528
   },
   "bulb": {
    "collision": "none",
@@ -51,7 +51,7 @@
    ],
    "name": "bulb",
    "piece": "bulb",
-   "triangles": 60
+   "triangles": 56
   },
   "bulb_glow": {
    "collision": "none",
@@ -91,7 +91,7 @@
    ],
    "name": "crates",
    "piece": "crates",
-   "triangles": 372
+   "triangles": 356
   },
   "creature_arm": {
    "collision": "none",
@@ -119,7 +119,7 @@
    ],
    "name": "creature_body",
    "piece": "creature_body",
-   "triangles": 564
+   "triangles": 556
   },
   "creature_head": {
    "collision": "none",
@@ -134,7 +134,7 @@
    ],
    "name": "creature_head",
    "piece": "creature_head",
-   "triangles": 308
+   "triangles": 300
   },
   "creature_leg": {
    "collision": "none",
@@ -189,7 +189,7 @@
    ],
    "name": "flask",
    "piece": "flask",
-   "triangles": 100
+   "triangles": 92
   },
   "floor": {
    "collision": "none",
@@ -256,7 +256,7 @@
    ],
    "name": "wall_a",
    "piece": "wall_a",
-   "triangles": 110
+   "triangles": 116
   },
   "wall_b": {
    "collision": "none",
@@ -270,7 +270,7 @@
    ],
    "name": "wall_b",
    "piece": "wall_b",
-   "triangles": 162
+   "triangles": 168
   },
   "wall_c": {
    "collision": "none",
@@ -283,7 +283,7 @@
    ],
    "name": "wall_c",
    "piece": "wall_c",
-   "triangles": 134
+   "triangles": 140
   }
  },
  "pieces": {

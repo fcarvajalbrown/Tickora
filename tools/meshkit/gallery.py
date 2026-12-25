@@ -4,6 +4,7 @@ import random
 import numpy as np
 
 import meshkit as mk
+from fill import back, behind, cap, open_rim
 
 HALF = 1.5
 WALL_COLUMNS = 8
@@ -20,9 +21,10 @@ VAULT_END_CLEAR = 2.17
 STAIR_FALL = 5.0 / 9.0
 
 
-def sheet(mesh, grid, material_of, apex):
+def sheet(mesh, grid, material_of, axis, level, hidden=None):
     columns, rows = len(grid) - 1, len(grid[0]) - 1
     used = {}
+    faces_of = []
     edges = {}
     for i in range(columns):
         for j in range(rows):
@@ -34,11 +36,15 @@ def sheet(mesh, grid, material_of, apex):
             for index, face in enumerate(faces):
                 material = chosen[index] if isinstance(chosen, tuple) else chosen
                 used.setdefault(material, []).append([grid[a][b] for a, b in face])
+                faces_of.append(face)
                 for k in range(3):
-                    edges[(face[k], face[(k + 1) % 3])] = material
-    for (a, b), material in sorted(edges.items()):
-        if (b, a) not in edges:
-            used[material].append([grid[b[0]][b[1]], grid[a[0]][a[1]], apex])
+                    a, b = (grid[i][j] for i, j in (face[k], face[(k + 1) % 3]))
+                    edges[(b, a)] = material
+    rim = [grid[a][b] for a, b in open_rim(faces_of)]
+    common = max(sorted(used), key=lambda name: len(used[name]))
+    for face in back(rim, behind(rim, axis, level, hidden)):
+        beside = [edges[edge] for edge in zip(face, (face[1], face[2], face[0])) if edge in edges]
+        used[beside[0] if beside else common].append(list(face))
     for material, triangles in used.items():
         mesh.add(material, np.array(triangles, dtype=float))
     return mesh
@@ -52,9 +58,12 @@ def prism(mesh, material, stations):
             m = (k + 1) % count
             triangles += [(near[k], near[m], far[m]), (near[k], far[m], far[k])]
     first, last = stations[0], stations[-1]
-    for k in range(1, count - 1):
-        triangles.append((first[0], first[k + 1], first[k]))
-        triangles.append((last[0], last[k], last[k + 1]))
+    if count > 4:
+        triangles += cap(last) + cap(first[::-1])
+    else:
+        for k in range(1, count - 1):
+            triangles.append((first[0], first[k + 1], first[k]))
+            triangles.append((last[0], last[k], last[k + 1]))
     return mesh.add(material, np.array(triangles, dtype=float))
 
 
@@ -120,7 +129,7 @@ def wall(p):
     def material(i, j):
         return ("coal", "coal", "slate", band, "ochre", "rock", "rock")[kept[j]]
 
-    return sheet(mk.Mesh(), grid, material, (-0.5, 0.0, 1.25))
+    return sheet(mk.Mesh(), grid, material, 0, -0.5, None if p.get("far") else 6)
 
 
 def roof(p):
@@ -149,14 +158,14 @@ def roof(p):
             return "coal"
         return "slate" if (i + j + int(p["seed"])) % 5 == 0 else "rock"
 
-    return sheet(mk.Mesh(), grid, material, (0.0, 0.0, 0.4))
+    return sheet(mk.Mesh(), grid, material, 2, 0.4)
 
 
 def floor(p):
     rng = random.Random(int(p["seed"]))
     if p.get("far"):
         corners = [[(-1.5, -1.5, 0.0), (-1.5, 1.5, 0.0)], [(1.5, -1.5, 0.0), (1.5, 1.5, 0.0)]]
-        return sheet(mk.Mesh(), corners, lambda i, j: "gravel", (0.0, 0.0, -0.2))
+        return sheet(mk.Mesh(), corners, lambda i, j: "gravel", 2, -0.2)
     left = float(p.get("left", -HALF))
     across = [left, -1.5, -0.5, 0.5, 1.5] if left < -HALF else [-1.5, -0.5, 0.5, 1.5]
     along = [-1.5, -0.5, 0.5, 1.5]
@@ -171,7 +180,7 @@ def floor(p):
     def material(i, j):
         return "coal" if left < -HALF and j == 0 else "gravel"
 
-    mesh = sheet(mk.Mesh(), grid, material, (0.0, 0.0, -0.2))
+    mesh = sheet(mk.Mesh(), grid, material, 2, -0.2)
     for _ in range(int(p.get("pebbles", 3))):
         side = rng.choice((-1.0, 1.0))
         lump(mesh, rng.choice(("rock", "gravel", "gravel")), rng, (rng.uniform(-1.3, 1.3), side * rng.uniform(0.7, 1.1), 0.008), rng.uniform(0.02, 0.045))

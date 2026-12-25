@@ -16,9 +16,24 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 | --- | --- | --- |
 | `wj993nbb8` (wf_cb9386b9-f2e): mine bots, generator noise, crank, pickaxe, props, throwing, keep-or-remove test | `work/trees/mine-tools` | Audit, look at pictures, merge, goldens on both systems |
 | FINISHED, audited, figures of the lighthouse repaired: both pitch demos, ready in `C:/Projects/Tickora/play/` with a `PITCH.html` each | branches `overnight/pitch-mine`, `overnight/pitch-lighthouse` | Felipe plays both, then ask through the UI which one becomes the game. Neither has been played by hand, heard, or measured on a quiet computer |
-| Workflow `wzrksf3q5` (wf_65fc2b29-469): physics step 18, a kept tool that compares with the C, review, fix. Steps 7 to 17 are audited: 638 tests rerun and pass at f996b50, branches a to d merged | `work/trees/solver` | Audit, merge the solver into `overnight/merge` (conflicts in `Cargo.toml` and `tools/build/linux-check.sh`; add its licence line and its name in `LICENSING.md`), Linux check, then the question below |
-| Workflow `wmigew4q4` (wf_2d2fb738-045): Rust 1.96 for the project, then editor steps 6 to 9, review, fix. Steps 1 to 5 are merged (e08131b) | `work/trees/editor` | Audit, look at the pictures, merge |
+| Physics steps 1 to 18: audited and merged into `overnight/merge` (59d3ea5). Felipe: go on with our port | `work/trees/solver` | Steps 19 to 21, then 22 on; Linux check |
+| Agent: mouse in the 3D view, right-click menus, About, every dead control (Felipe's list) | `work/trees/editor-view` | Audit, merge into `overnight/editor` once steps 10 to 15 end |
+| Agent: terminal panel, step 17 | `work/trees/editor-terminal` | The same |
+| Two agents in the role of a publisher play both demos by hand | `work/audits/greenlight.md`, `work/audits/craft.md` | Read both, fix the demos, then Felipe picks |
+| Workflow `tickora-editor-steps-10-15`: look, content browser, games without a window, two first levels, Play; review, fix. Steps 1 to 9 and Rust 1.96 are audited and merged into `overnight/merge` (93b0ba6), not on `main` yet | `work/trees/editor`, `work/trees/editor-app` | Audit, look at the pictures, merge, then steps 16 to 18 |
 | Our own spot shadow filter: audited and merged into `overnight/merge`, not on `main` yet | `work/trees/merge` | Record the goldens of `lighting`, `mine-look` and `mine-look-monster` on both systems together with the mine tools, then publish. `docs/research/tolerance-presets.md` still describes the old filter |
+| Engine trial: done, guilty. 1 of 77 features built, 24 partly | `docs/research/engine-verdict.md` | Order approved; item 4 (kinds that do something) and 5 after the editor's steps 10 to 15 |
+| Three creatures: done, pictures looked at, not merged, 5 poses each, 16 to 97 thin triangles a pose, frame time not measured | `work/trees/creatures`, `notes/open-questions.md` 1.0 | Felipe picks; then put it into the mine after the mine tools, with sounds and frame time |
+| Open choices for Felipe: 36 questions and 75 details to accept together. `overnight/mine-tools` and `overnight/pitch-mine` are still to be added | `notes/open-questions.md` | Ask when he is back, four at a time, in that order; tick off here |
+| Not started: lantern shutter and Spanish menus | the mine, after `overnight/mine-tools` is merged | |
+| Workflow `tickora-engine-base`, second version: own files, physics P22 to P25 in place of boxes, saving at places, input, tests that see, then review and fix | `work/trees/base` | Audit, merge |
+| Publisher audits of both demos: done. Sales says grow The Relief, craft says grow the mine | `docs/research/publisher-audit-sales.md`, `docs/research/publisher-audit-craft.md` | Two agents repair the demos in `work/trees/pitch-mine` and `work/trees/pitch-lighthouse`; then audit, repackage into `play/` with assets, ask Felipe which one |
+| Editor steps 10 to 15: done, reviewed, fixed (5d09a93, 1,185 tests on Windows). Agent joins them with the terminal, menus and `overnight/merge`, tests on both systems and makes a program to try | `work/trees/editor-terminal`, `target/editor-ui` | Audit, merge into `overnight/merge`, publish, ask Felipe to try `work/editor-try/` |
+| Objects that do something: design done and read, 17 steps | `docs/design/objects.md`, questions 7.0 to 7.7 in `notes/open-questions.md` | Build steps 1 to 3 when item 1 (own files) of `overnight/base` and the joined editor are merged |
+| Mine demo: first repair done at 4eeb288 (runs outside the repository, first meeting is fair, darkness costs, careful bot 63%). A second agent does smeared walls, a red triangle test, levels that look alike, getting lost, and play by hand | `work/trees/pitch-mine` | Audit pictures and package, then `play/`. Its open choices still go into `notes/open-questions.md` |
+| Lighthouse demo: first repair done at 8f6b91f (Continue keeps the ghost, new eye, he is seen when he catches you, threat at 2 minutes, runs outside the repository). A second agent does the beam's blunt end, rising danger, a stair that changes, play by hand | `work/trees/pitch-lighthouse` | Audit pictures and package, then `play/`. Its open choices still go into `notes/open-questions.md`. If it becomes the game: its shadow pass conflicts with `overnight/merge` |
+| Mesh fans and needles: merged, but CI is red at 32f4d13: the generator builds other bytes on Linux, and `games.rs:179` fails on `gallery_floor_a`. `main` is still e08131b. The agent is fixing both on `overnight/topology` | `notes/topology-progress.md` | Merge the fix, publish again; then the demos, after the publisher audits |
+| Build folders: one for each worktree. A shared `CARGO_TARGET_DIR` compiles against another worktree's crates. `verify` is for `work/trees/base` now; merge uses `target/merge` | | Repeat checks that ran in a shared folder before trusting them |
 
 ## Then
 
@@ -30,7 +45,5 @@ Licence: GPL-3.0, free Small Studio Licence under 200,000 USD a year, paid above
 ## For Felipe in the morning
 
 - Which demo becomes the game.
-- Physics: 42 % of the functions of steps 7 and 8 were rewritten, over the third at which the plan says to ask him. Recommended: go on, because the results match the C.
 - The Small Studio Licence, and the price of the paid one.
-- The four questions in `docs/research/bot-playtests.md`.
 - Review the README, upload the social preview picture on GitHub by hand, find someone with a GTX 1080, tags and releases.

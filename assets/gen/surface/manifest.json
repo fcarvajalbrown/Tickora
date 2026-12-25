@@ -116,7 +116,7 @@
    ],
    "name": "cutting_wall",
    "piece": "cutting_wall",
-   "triangles": 90
+   "triangles": 96
   },
   "cutting_wall_moss": {
    "collision": "none",
@@ -132,7 +132,7 @@
    ],
    "name": "cutting_wall_moss",
    "piece": "cutting_wall_moss",
-   "triangles": 180
+   "triangles": 192
   },
   "door_leaf_north": {
    "collision": "none",
@@ -179,7 +179,7 @@
    ],
    "name": "facade",
    "piece": "facade",
-   "triangles": 248
+   "triangles": 272
   },
   "ground_apron": {
    "collision": "none",
@@ -303,7 +303,7 @@
    ],
    "name": "lettered_wall",
    "piece": "lettered_wall",
-   "triangles": 140
+   "triangles": 152
   },
   "log_stack": {
    "collision": "none",
@@ -562,7 +562,7 @@
    ],
    "name": "stair_flight",
    "piece": "stair_flight",
-   "triangles": 164
+   "triangles": 180
   },
   "stove": {
    "collision": "none",
@@ -589,7 +589,7 @@
    ],
    "name": "stove_embers",
    "piece": "stove",
-   "triangles": 148
+   "triangles": 146
   },
   "stretcher": {
    "collision": "none",
@@ -649,7 +649,7 @@
    ],
    "name": "winch",
    "piece": "winch",
-   "triangles": 1416
+   "triangles": 1456
   },
   "window": {
    "collision": "none",

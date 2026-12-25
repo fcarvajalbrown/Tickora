@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/coal-mine", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-play", "crates/tickora-project", "crates/tickora-render", "templates/starter", "tools/console_relay", "tools/tolerance_table"]
+members = ["crates/coal-mine", "crates/tickora-app", "crates/tickora-assets", "crates/tickora-audio", "crates/tickora-core", "crates/tickora-editor", "crates/tickora-level", "crates/tickora-mcp", "crates/tickora-mine", "crates/tickora-mine-mcp", "crates/tickora-new", "crates/tickora-play", "crates/tickora-project", "crates/tickora-render", "crates/tickora-solver", "templates/starter", "tools/console_relay", "tools/tolerance_table"]
 exclude = ["third_party"]
 
 [workspace.package]
@@ -19,3 +19,11 @@ chunks_exact_to_as_chunks = "allow"
 
 [patch.crates-io]
 alacritty_terminal = { path = "third_party/alacritty_terminal" }
+
+[profile.dev.package.tickora-solver]
+opt-level = 3
+overflow-checks = true
+
+[profile.test.package.tickora-solver]
+opt-level = 3
+overflow-checks = true

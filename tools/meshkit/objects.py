@@ -3,6 +3,7 @@ import math
 import numpy as np
 
 import meshkit as mk
+from fill import cap
 
 WHEEL = (0.70, 0.36, 0.52)
 WHEEL_RADIUS = 0.39
@@ -33,9 +34,12 @@ def loft(mesh, material, rings):
         for i in range(count):
             j = (i + 1) % count
             triangles += [(here[i], here[j], there[j]), (here[i], there[j], there[i])]
-    for i in range(1, count - 1):
-        triangles.append((rings[0][0], rings[0][i + 1], rings[0][i]))
-        triangles.append((rings[-1][0], rings[-1][i], rings[-1][i + 1]))
+    if count > 4:
+        triangles += cap(rings[-1]) + cap(rings[0][::-1])
+    else:
+        for i in range(1, count - 1):
+            triangles.append((rings[0][0], rings[0][i + 1], rings[0][i]))
+            triangles.append((rings[-1][0], rings[-1][i], rings[-1][i + 1]))
     triangles = np.array(triangles)
     a, b, c = triangles[:, 0] - centre, triangles[:, 1] - centre, triangles[:, 2] - centre
     if float(np.sum(a * np.cross(b, c))) < 0:

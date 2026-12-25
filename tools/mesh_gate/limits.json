@@ -1,0 +1,16 @@
+{
+ "pole": 12,
+ "needles": 4,
+ "needle_share": 0.075,
+ "exceptions": {
+  "facade": {
+   "needles": 6,
+   "why": "The arch leaves a pier 5 cm wide and 1.5 m high beside the opening, on the same flat face as the 4.5 m front. Three triangles on each side of the plate fill it."
+  },
+  "creature_body": {
+   "needles": 52,
+   "needle_share": 0.1,
+   "why": "Most are the hanging cloth strips of the starter creature, 20 to 30 cm long and ending 1 cm wide. The rest are its ribs, 2 to 3 cm thick. The parts themselves are that thin."
+  }
+ }
+}

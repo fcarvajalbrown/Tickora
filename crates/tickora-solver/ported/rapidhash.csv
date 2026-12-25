@@ -1,0 +1,8 @@
+function,c_function,test,status
+rapidhash::rapid_mix,,,unchecked
+rapidhash::rapid_mum,,,unchecked
+rapidhash::rapid_read32,,,unchecked
+rapidhash::rapid_read64,,,unchecked
+rapidhash::rapidhash,,,unchecked
+rapidhash::rapidhash_internal,,,unchecked
+rapidhash::rapidhash_with_seed,,,unchecked
