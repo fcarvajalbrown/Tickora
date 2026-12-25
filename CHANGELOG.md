@@ -6,6 +6,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- `crates/tickora-script`: the script language for objects, Rhai without floats, clock or lists, with limits that stop endless loops, recursion and growing texts. The same scripts give one hash on Windows and Linux (`docs/research/rhai-proof.md`). Levels cannot run scripts yet.
 - Cranking the mine's lift brings the player to the winch and turns the view to it, so an arm of normal length holds the handle. Letting go of E frees the player at once. `tickora_play::station` does it for any game.
 - Timber props in the mine: carry one to a cracked roof to hold it, or knock one out to drop the roof behind you. `tickora_play::collapse` has a propped stage for any game.
 - `tickora_play::breach` breaks grid tiles by blows, `load` counts what is carried and `toss` throws things that land with a noise, for any game. The mine's pickaxe and thrown coal that used them are out again, because bots won no more with them (`docs/research/mine-tools-test.md`).

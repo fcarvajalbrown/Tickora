@@ -607,3 +607,15 @@ All open for Felipe.
 - **Menus in English and Spanish,** picked by the player. Signs stay in Spanish.
 - **No saves in the demo.** The state can still be written for tools and tests.
 - **The creature gets a new idea.** Agents make three different ones and he picks from pictures.
+
+## The script language, step 1 of placed objects
+
+Open until Felipe answers. The numbers are in `docs/research/rhai-proof.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How deep functions may run each other | 8, 16 as designed, 16 with a larger stack made by the `stacker` library | 8. At 16 the worst script needs up to 1 MB of stack, which is all that the main thread of a Windows program often has, and the game would crash. `stacker` took 0.25 ms for each call here and needs a C compiler | `DEPTH` in `crates/tickora-script/src/language.rs`; the test on a 1 MB stack has to pass |
+| Debug builds of Rhai | optimised in the workspace, not optimised | optimised, as for the solver, because unoptimised it overflows a 1 MB stack. New projects need the same lines before they run scripts, by step 9 | The `rhai` lines at the end of the root `Cargo.toml` |
+| Words left out besides the design's list | leave out `try`, `catch`, `throw`, `**`, `type_of`, `this`, function values and text minus text; keep some | all left out. `**` with a fraction is a root, text minus text froze the game for 18 ms, and the rest is not needed. A word can be added later but not taken away | `LEFT_OUT`, and for text minus text `set_fast_operators(true)`, in `language.rs` |
+| What `run` costs | 1 operation, 10 | 10, so that an endless loop of `run` stops within 1 ms as others do | `OPERATIONS_OF_RUN` in `language.rs` |
+| Rhai loses the line of a stopped function | offer the repair to its project, keep a changed copy, live without | live without for now; nothing was sent | Nothing to undo |
