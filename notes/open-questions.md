@@ -10,6 +10,8 @@ Left out, because you are being asked now: the lantern's beam or round light, th
 
 ### 1.0 Which creature hunts you in the mine?
 
+**Answered by Felipe:** all three, for different purposes. The Hide is a small enemy, like a bat, that jumps out and startles. The others hunt with an AI like that of Alien: Isolation. The Mare is the final boss in a dreamlike ending, like the ending of Amnesia: The Bunker.
+
 Pictures: `work/trees/creatures/work/creatures/creatures.png`. Open them in paint.net when asking.
 
 - **a. The Blind Mare.** A starved pit horse. From afar it is only a horse. Weak: head-on it shows little more than a pale face.
@@ -128,6 +130,8 @@ You said a tool that does not help goes. The number was an agent's.
 
 ### 1.13 Do the timber props stay?
 
+**Answered by Felipe:** keep them, then play with them.
+
 The player can carry a prop and set it under a cracked roof so that it does not fall. Bots played with and without them on the finished map, 1,500 games each.
 
 - **a. Keep them.** The creature hunts the player 10 to 12% less. Wins hardly change: 2 to 3 more games in 100. They also show objects that are carried and placed.
@@ -137,6 +141,8 @@ The player can carry a prop and set it under a cracked roof so that it does not 
 - **Source:** log, "Timber props"; `docs/research/mine-tools-test.md`.
 
 ### 1.14 Are the pickaxe and the thrown coal gone for good?
+
+**Answered by Felipe:** both stay out.
 
 Both were on your list of tools. Both were built, tested by bots and taken out.
 
