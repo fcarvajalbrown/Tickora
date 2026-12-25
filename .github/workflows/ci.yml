@@ -11,6 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
+        build: [debug, release]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
@@ -50,23 +51,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+      - run: python -m pip install -q -r tools/requirements.txt
       - name: Python tool tests
+        if: matrix.build == 'debug'
         shell: bash
         run: |
-          python -m pip install -q -r tools/requirements.txt
           python -I -m unittest discover -s tests/tools -p 'test_*.py'
       - run: cargo fmt --check
+        if: matrix.build == 'debug'
       - run: cargo clippy --all-targets -- -D warnings
+        if: matrix.build == 'debug'
       - run: python tools/build/with_ctrl_c.py cargo test --workspace --no-fail-fast
+        if: matrix.build == 'debug'
       - run: python tools/build/with_ctrl_c.py cargo test --workspace --release --no-fail-fast
+        if: matrix.build == 'release'
       - name: Play the starter in its editor
+        if: matrix.build == 'release'
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
           cargo test --release -p starter-game --features editor --test editor
       - name: Create a new game, build it, play it and take its picture
+        if: matrix.build == 'release'
         run: cargo test --release -p tickora-new -- --ignored
       - name: Render scenario screenshots
-        if: always()
+        if: always() && matrix.build == 'release'
         shell: bash
         run: |
           rm -rf target/ci-shots
@@ -76,7 +84,7 @@ jobs:
           cargo run -q --release -p tickora-mcp -- scenario --record target/ci-shots/scenarios/arena.json target/ci-shots/scenarios/lighting.json
           cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json target/ci-shots/scenarios/mine-hide.json
       - name: Upload scenario screenshots
-        if: always()
+        if: always() && matrix.build == 'release'
         uses: actions/upload-artifact@v4
         with:
           name: scenario-shots-${{ runner.os }}

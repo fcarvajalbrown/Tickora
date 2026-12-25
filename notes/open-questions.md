@@ -610,3 +610,10 @@ An architecture answer: it gets a decision record.
 ## 8. Placed objects after ADR 0015
 
 Eight questions, with options, a recommendation and what Amnesia does, are in `docs/design/objects.md`, "Open questions for Felipe". None is answered. The first needed are 1 and 5 (before step 3), then 2 (step 15), 6 and 7 (step 16).
+
+## 9. Improvements to offer to other projects
+
+Contribution rules read; nothing was sent.
+
+- **9.1 Rhai, the lost line of a stopped function.** Its repository has no `CONTRIBUTING.md` and no rule about AI help; its `AGENTS.md` addresses coding agents and asks for small changes, `cargo fmt --all` and `cargo test`. No report or fix of the same fault was found. Options: offer it, leave it. Recommended: offer it, after he reads the text.
+- **9.2 wgpu, the race of names on pipeline layouts in Direct3D 12.** No report of it was found. Its `CONTRIBUTING.md` allows code made with AI, but the author has to understand it, the pull request form asks how AI was used, and descriptions have to be written by the person. So he would write the description himself and say that AI helped. Options: a pull request on those terms; an issue in his own words with `tools/d3d12_name_race` as proof; leave it. Recommended: the issue, which needs a few sentences from him and no promise to defend a change in wgpu.
