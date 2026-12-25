@@ -15,6 +15,8 @@ use tickora_mcp::Playable;
 use tickora_play::Stalker;
 use tickora_render::Scene3;
 
+const HASH_ON_TILES: u64 = 7_968_689_865_397_033_020;
+
 const ROOM: &str = "empty_room";
 
 fn level(objects: &str) -> Result<Plan, String> {
@@ -385,4 +387,25 @@ fn a_level_without_any_ambient_light_can_still_be_drawn() {
     let parts: Vec<f32> = colors.flatten().collect();
     assert_eq!(parts.len(), 4);
     assert!(parts.iter().all(|part| part.is_finite()));
+}
+
+#[test]
+fn letters_with_nothing_solid_among_them_play_as_they_always_have() {
+    let mut runner = Runner::new(Cellar::start(1), 1);
+    let mut log = InputLog::new();
+    let look = |yaw| Command::Look { yaw, pitch: 0 };
+    let forward = Command::Move {
+        forward: 1,
+        right: 0,
+    };
+    log.push(0, look(3_000));
+    log.push(1, Command::Run(true));
+    let mut tick = 2;
+    for (yaw, ticks) in [(0, 50), (-9_000, 100), (9_000, 100), (-9_000, 75)] {
+        log.push(tick, look(yaw));
+        log.push(tick + 1, forward);
+        tick += 2 + ticks;
+    }
+    runner.run(&log, tick + 300);
+    assert_eq!(runner.state_hash(), HASH_ON_TILES);
 }

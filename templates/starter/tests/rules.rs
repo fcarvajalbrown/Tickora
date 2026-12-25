@@ -14,8 +14,6 @@ use tickora_core::sim::Runner;
 use tickora_mcp::Playable;
 use tickora_play::Mover;
 
-const HASH_ON_TILES: u64 = 7_968_689_865_397_033_020;
-
 const SMALL_MAP: &str = "
 #########
 #S......#
@@ -165,24 +163,4 @@ fn every_command_can_be_saved_and_read_back() {
         command.encode(&mut bytes);
         assert_eq!(Command::decode(&bytes), Some(command));
     }
-}
-
-#[test]
-fn letters_with_nothing_solid_among_them_play_as_they_always_have() {
-    let mut play = Play::new();
-    play.say(Command::Look {
-        yaw: 3_000,
-        pitch: 0,
-    });
-    play.say(Command::Run(true));
-    for (yaw, ticks) in [(0, 50), (-9_000, 100), (9_000, 100), (-9_000, 75)] {
-        play.say(Command::Look { yaw, pitch: 0 });
-        play.say(Command::Move {
-            forward: 1,
-            right: 0,
-        });
-        play.wait(ticks);
-    }
-    play.wait(300);
-    assert_eq!(play.runner.state_hash(), HASH_ON_TILES);
 }
