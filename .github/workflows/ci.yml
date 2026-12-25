@@ -57,8 +57,8 @@ jobs:
           python -I -m unittest discover -s tests/tools -p 'test_*.py'
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
-      - run: python tools/build/with_ctrl_c.py cargo test --workspace
-      - run: python tools/build/with_ctrl_c.py cargo test --workspace --release
+      - run: python tools/build/with_ctrl_c.py cargo test --workspace --no-fail-fast
+      - run: python tools/build/with_ctrl_c.py cargo test --workspace --release --no-fail-fast
       - name: Play the starter in its editor
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
