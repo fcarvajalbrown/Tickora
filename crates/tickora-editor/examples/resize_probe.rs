@@ -154,7 +154,7 @@ fn told(wanted: &Wanted, shell: &Shell, folder: &Path) -> (i32, String) {
     std::fs::write(folder.join("marks.txt"), marks).unwrap();
     let said = said().replace('\n', ", ");
     (
-        20,
+        code,
         format!("{before} signals, {} after three keys: {said}", signals()),
     )
 }

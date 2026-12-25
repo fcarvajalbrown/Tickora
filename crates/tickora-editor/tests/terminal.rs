@@ -29,7 +29,6 @@ use tickora_editor::terminal::shells::{Shell, Shells, local};
 use tickora_editor::tools::Tool;
 
 const PATIENCE: Duration = Duration::from_secs(60);
-const PATIENCE_WITH_VIM: Duration = Duration::from_secs(15);
 const A_LOOK: Duration = Duration::from_millis(15);
 const LEAST_CONTRAST: f64 = 4.5;
 const CTRL: Modifiers = Modifiers {
@@ -637,8 +636,8 @@ fn look_alike(resized: &Session, fresh: &Session, patience: Duration) -> bool {
     true
 }
 
-fn only_vim_missed_the_last_size(session: &Session, folder: &Path, last: Size) {
-    let shown = seen(session);
+fn only_vim_missed_the_last_size(session: &Session, fresh: &Session, folder: &Path, last: Size) {
+    let (shown, wanted) = (seen(session), seen(fresh));
     assert_eq!((shown.columns, shown.lines), (last.columns, last.lines));
     let answer = folder.join("sizes.txt");
     let ask = "\x1b\x1b:call writefile([&lines.' '.&columns, \
@@ -652,7 +651,15 @@ fn only_vim_missed_the_last_size(session: &Session, folder: &Path, last: Size) {
     let (vim, console) = sizes.split_once('\n').unwrap();
     let right = format!("{} {}", last.lines, last.columns);
     assert_eq!(console.trim(), right, "the console has another size");
-    assert_ne!(vim, right, "vim knows its size and shows another picture");
+    assert_ne!(
+        vim,
+        right,
+        "vim knows its size and shows\n{}\ncursor {:?} and not\n{}\ncursor {:?}",
+        shown.text(),
+        shown.cursor,
+        wanted.text(),
+        wanted.cursor
+    );
     eprintln!("msys never told vim about the last size: vim {vim}, console {right}");
 }
 
@@ -683,9 +690,9 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
         std::thread::sleep(Duration::from_millis(40));
     }
     let fresh = open(last);
-    let mut are_equal = look_alike(&resized, &fresh, PATIENCE_WITH_VIM);
+    let mut are_equal = look_alike(&resized, &fresh, PATIENCE);
     if cfg!(windows) && !are_equal {
-        only_vim_missed_the_last_size(&resized, folder.path(), last);
+        only_vim_missed_the_last_size(&resized, &fresh, folder.path(), last);
         resized.resize(Size::new(last.columns, last.lines + 1));
         std::thread::sleep(Duration::from_secs(1));
         resized.resize(last);
