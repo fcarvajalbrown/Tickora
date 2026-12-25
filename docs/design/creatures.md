@@ -93,11 +93,12 @@ The tree, first match wins:
 1. The player is noticed and can be reached: **chase**.
 2. It has just lost him: **go to where it lost him**.
 3. It heard something: **answer**, and go there.
-4. It has lost him and knows how: **comb** the dead ends and corners near that place, listening at each.
+4. It has stayed near one place too long with nothing sensed: **leave**, at least eight tiles away.
 5. The director calls it off: **withdraw** to a far dark place and rest there.
-6. The director names an area and it has learned to: **lurk** on the way there, still and silent, for a limited time.
-7. The director names an area: **sweep** it.
-8. Otherwise: **prowl** as today, with stops to listen.
+6. It has lost him and knows how: **comb** the dead ends and corners near that place, listening at each.
+7. The director names an area and it has learned to: **lurk** on the way there, still and silent, for a limited time.
+8. The director names an area: **sweep** it.
+9. Otherwise: **prowl** as today, with stops to listen.
 
 ### What it learns
 
