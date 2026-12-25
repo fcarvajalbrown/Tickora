@@ -701,3 +701,13 @@ Building the Mare left these open too:
 | Its sounds | keep the baked ones; change; record | kept, levelled with Keel's meter, heard by nobody | `specs/mine/synth.json` |
 | Its meshes outside the mesh gate | allow open sheets nobody sees behind; close them | open, in `assets/gen/dream` | Close them in `tools/meshkit/dream.py` |
 | The win without her, until step 8 | the dream is already in the game; hide it until she is there | in the game, on this branch | `fall_asleep` in `sim.rs` |
+
+## Vim keeps an old size after a resize (open, for Felipe)
+
+The cause is in msys, see `docs/research/terminal-resize.md`.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What the editor does about it | leave it, the next resize repairs it; send one more real resize, a line more and back, when a pull ends | left: it needs a busy PC or a program that just starts, every Windows terminal has it, and the extra resize makes every program draw twice | Nothing to undo |
+| How the live test meets it | prove that only vim missed the size, resize once more, ask for the same picture; run vim from another system; skip | the first: it hides no fault of ours | `only_vim_missed_the_last_size` in `tests/terminal.rs` |
+| Whether to tell msys or Cygwin | tell them, with `tools/terminal_resize/signals.pl` as proof; leave it | nothing sent. Recommended: tell Cygwin, whose code it is | Nothing to undo |
