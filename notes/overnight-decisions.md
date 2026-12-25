@@ -1007,7 +1007,7 @@ What Frictional did, with sources in section 5 of that page: a small tech demo o
 | The unsigned program | publish unsigned and explain Windows' warning; sign it first | unsigned. ROADMAP puts signed programs in 0.31.0. Some Windows 11 PCs may refuse it | Sign the `.exe` before packing |
 | The tool server inside the player's zip | keep it; leave it out of the zip for players | keep it for now: `smoke.py` uses it to check the archive, and `README.txt` explains it. It is one more program that a player does not need | A setting in `tools/package/package.py` |
 | Two games called El Chiflón del Diablo | this one keeps the title and the pitch is renamed if it becomes the game; this one gets another title | this one keeps it, because cover, menu and banner carry it | `TITLE` in `crates/coal-mine/src/play.rs`, `title` in its `Cargo.toml`, cover and banner |
-| Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Not built | `starts` in `crates/coal-mine/src/play.rs` |
+| Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Built: `coal-mine --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 
 Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
 

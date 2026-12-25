@@ -19,11 +19,11 @@ A person makes the game, plays it and decides whether it works. A coding agent i
 
 ## Facts to check against
 
-- The demo has a lamp room on the surface, a stair down, tunnels, a generator, a lift and one creature.
+- The demo has a lamp room on the surface, a stair down, tunnels, a generator, a lift, three creatures, a dream at the end and two endings. Its menus are in English and Spanish.
 - The renderer has HDR lighting, spot light shadows, normal maps, specular highlights, distance fog, bloom and film grain. The demo's settings switch most of them on and off.
-- The agent gets twelve MCP tools. A game can also be made without an agent, from a text map, a file of numbers and Rust code.
+- The agent gets 25 MCP tools. A game can also be made without an agent, from a text map, a file of numbers and Rust code.
 - Coding agents help build Tickora: its code, the scripts that make its assets, and its documents. Felipe Carvajal Brown decides what gets built. No AI model runs inside the engine or the demo.
-- This version has no visual editor. One is being built.
+- A visual editor opens, changes and saves levels. It is in development, and the mine was not made with it.
 - Tickora takes ideas from HPL3, the Frictional Games engine behind SOMA and Amnesia: The Bunker. Frictional Games has no part in it.
 - It is not on crates.io or on any store, and no frame rate has been measured on the GTX 1080 it is meant to run on.
 
