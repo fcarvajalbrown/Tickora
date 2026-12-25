@@ -432,6 +432,11 @@ fn dream_views() -> Vec<(String, Scene3)> {
     views.push(("gate-raised".to_string(), shown(&raised)));
     let falling =
         stood(1, near, along, -2_500).dreaming(|dream| dream.with_gangway_down(gangway, 34));
+    let over_the_sea = stood(1, Tile::new(38, 9), 700, -3_000);
+    for tick in [0, 60, 120] {
+        let scene = look::scene3(&over_the_sea, tick, look::eye(&over_the_sea));
+        views.push((format!("sea-{tick:03}"), scene));
+    }
     views.push(("gangway-falls".to_string(), shown(&falling)));
     views
 }
