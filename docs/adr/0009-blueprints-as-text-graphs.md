@@ -1,6 +1,6 @@
 # 0009: Blueprints are a text file that is the graph itself
 
-- Status: Accepted
+- Status: Accepted, except that a script language comes after 1.0: superseded by 0015
 - Date: 2026-12-24
 - Deciders: Felipe Carvajal Brown
 

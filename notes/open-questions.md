@@ -549,7 +549,7 @@ From `docs/design/objects.md`. Nothing is built.
 
 ### 7.0 How does a maker make one object act on another without code?
 
-**Not decided yet.** Felipe: "Hybrid of 2 and 3", that is Blueprints together with scripts on objects, after 16 or more web searches, and then he wants a solution offered. Research goes to `docs/research/object-scripts.md` on `overnight/object-scripts`. No decision record and no building before he answers.
+**Answered by Felipe:** scripts and graphs together, ADR 0015.
 
 An architecture answer: it gets a decision record.
 
@@ -597,7 +597,7 @@ An architecture answer: it gets a decision record.
 
 ### 7.6 What happens to the letter map of the cellar?
 
-**Not answered yet.** Felipe did not understand the question. Asked again in plainer words.
+**Answered by Felipe:** asked in plainer words, he answered: "What kind of engine lets you decide levels with a text file wtf". Taken as: no letters at all. The starter's cellar is built from placed pieces, as in Amnesia, once the creature finds its way without the drawing. Told to him in the chat, so he can correct it.
 
 - **Walls and floor stay letters; everything that works becomes a placed object (recommended).** The creature needs the letters to find its way until physics step 33.
 - **No letters at all, once step 33 is there.** The first level people open is then built just as they would build theirs. More work, and the cellar is redone twice.

@@ -1,5 +1,7 @@
 # Objects that do something
 
+**To be revised.** ADR 0015 replaces the stored links of this document with functions on objects (`docs/research/object-scripts.md`). Felipe has also decided: each door says how it opens and whether it needs a key; a key in the pocket works by itself; the creature stops at a locked door unless the maker sets it to break; whether the world stops while a note is read is a project setting; save places have no limit by default; the starter ends without a letter map. Build nothing from this document before it is revised.
+
 Design only. Nothing here is built. It answers charges 1, 8 and 16 of `docs/research/engine-verdict.md` (branch `overnight/merge`): in the editor a person can place models and lights, but nothing that works, so a level can be neither won nor lost.
 
 ## Short answer

@@ -87,7 +87,7 @@ Not Started unless the line says otherwise. Each version gets its steps here whe
 | 0.15.0 | Play inside the editor or in its own window, beside the agent (E12 to E18, 15.1, 15.2). E13 makes two first levels: the horror starter and an empty room | The starter's scenarios pass from its level and the empty room opens and plays; every editor command has an agent tool |
 | 0.16.0 | Every new game has a title, saves, settings, key remapping, any controller and two languages | Saved at random ticks and loaded in three games, then 600 ticks with equal hashes |
 | 0.17.0 | Real surfaces and air: PBR, cut-out, glow, glass, decals, particles, basic mirrors | Goldens for each; at least 30 fps at 1920x1080, measured on a real GTX 1080 |
-| 0.18.0 | Ready-made objects that only need settings, prefabs, areas and hand-placed path nodes | Doors, drawers, levers, wheels, lamps, notes, pickups and breakables work by settings alone and after a load |
+| 0.18.0 | Ready-made objects that only need settings, scripts on objects ([ADR 0015](docs/adr/0015-scripts-and-graphs-on-objects.md)), prefabs, areas and hand-placed path nodes | Doors, drawers, levers, wheels, lamps, notes, pickups and breakables work by settings alone and after a load |
 | 0.19.0 | A game that remembers: inventory, combining, journal, meters, separate levels, checkpoints. First part of the 5 USD game | Leave a room in disorder and return to the same hash; bots finish the game's first part |
 | 0.20.0 | The first Blueprint: graph file, runner, boxes and panel | A door scare is changed while the game runs, with no build, and its scenario passes |
 | 0.21.0 | A whole game without Rust: Blueprint objects, functions, construction scripts, debugging, menus | The starter's win and lose scenarios pass on a machine without Rust |
@@ -107,7 +107,7 @@ Not Started unless the line says otherwise. Each version gets its steps here whe
 ## After 1.0.0
 
 - 1.5.0: ragdoll mixed with animation.
-- 2.0.0: cloth, full destruction, script language, material graph, polished mirrors and reflections; perhaps co-op. Sound graphs then or later, video after it.
+- 2.0.0: cloth, full destruction, material graph, polished mirrors and reflections; perhaps co-op. Sound graphs then or later, video after it.
 - 3.0.0: feet and hands that reach (IK), animations shared between characters.
 - No version yet: the endless mine (after the story), VR, a chat panel, leaning.
 
