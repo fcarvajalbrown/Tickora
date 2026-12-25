@@ -1,6 +1,7 @@
 use crate::image::Image;
 
 pub const CHUNK: u32 = 16;
+pub const DARK_STRENGTH: f64 = 2.2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Tolerance {
@@ -11,6 +12,7 @@ pub struct Tolerance {
     pub max_local_error: f64,
     pub max_global_error: f64,
     pub ignore_aa: bool,
+    pub sees_dark: bool,
 }
 
 impl Tolerance {
@@ -22,6 +24,7 @@ impl Tolerance {
         max_local_error: 0.0,
         max_global_error: 0.0,
         ignore_aa: false,
+        sees_dark: true,
     };
 
     pub const LOW: Tolerance = Tolerance::unreal(16);
@@ -37,6 +40,7 @@ impl Tolerance {
             max_local_error: 0.10,
             max_global_error: 0.02,
             ignore_aa: true,
+            sees_dark: true,
         }
     }
 
@@ -119,6 +123,36 @@ pub fn compare(
     })
 }
 
+pub fn compare_brightened(
+    actual: &Image,
+    golden: &Image,
+    tolerance: &Tolerance,
+    power: f64,
+) -> Result<Comparison, String> {
+    if !power.is_finite() || power < 1.0 {
+        return Err(format!("the power must be a number from 1, got {power}"));
+    }
+    compare(
+        &brightened(actual, power),
+        &brightened(golden, power),
+        tolerance,
+    )
+}
+
+fn brightened(image: &Image, power: f64) -> Image {
+    let mut raised = [0u8; 256];
+    for (value, slot) in (0u8..=255).zip(&mut raised) {
+        *slot = ((f64::from(value) / 255.0).powf(1.0 / power) * 255.0).round() as u8;
+    }
+    let mut image = image.clone();
+    for pixel in image.pixels.chunks_exact_mut(4) {
+        for channel in &mut pixel[..3] {
+            *channel = raised[usize::from(*channel)];
+        }
+    }
+    image
+}
+
 fn neighbour_matches(
     pixel: [u8; 4],
     golden: &Image,
@@ -167,6 +201,7 @@ mod tests {
             max_local_error: local,
             max_global_error: global,
             ignore_aa,
+            sees_dark: true,
         }
     }
 

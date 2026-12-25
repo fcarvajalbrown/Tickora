@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::compare::{Comparison, Tolerance, compare};
+use crate::compare::{Comparison, DARK_STRENGTH, Tolerance, compare, compare_brightened};
 use crate::image::Image;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -12,12 +12,20 @@ pub enum Outcome {
     Compared {
         golden: PathBuf,
         comparison: Comparison,
+        brightened: Option<Comparison>,
     },
 }
 
 impl Outcome {
     pub fn passed(&self) -> bool {
-        matches!(self, Outcome::Compared { comparison, .. } if comparison.passed)
+        match self {
+            Outcome::Missing { .. } => false,
+            Outcome::Compared {
+                comparison,
+                brightened,
+                ..
+            } => comparison.passed && brightened.as_ref().is_none_or(|dark| dark.passed),
+        }
     }
 }
 
@@ -58,31 +66,37 @@ pub fn check(
     bucket: &str,
     tolerance: &Tolerance,
 ) -> Result<Outcome, String> {
-    let mut best: Option<(PathBuf, Comparison)> = None;
+    let mut best: Option<(f64, Outcome)> = None;
     for path in candidates(dir, bucket)? {
         let bytes = fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
         let golden = Image::from_png(&bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-        let comparison =
-            compare(image, &golden, tolerance).map_err(|e| format!("{}: {e}", path.display()))?;
-        if comparison.passed {
-            return Ok(Outcome::Compared {
-                golden: path,
-                comparison,
-            });
+        let named = |e| format!("{}: {e}", path.display());
+        let comparison = compare(image, &golden, tolerance).map_err(named)?;
+        let brightened = tolerance
+            .sees_dark
+            .then(|| compare_brightened(image, &golden, tolerance, DARK_STRENGTH))
+            .transpose()
+            .map_err(named)?;
+        let error = brightened.as_ref().map_or(0.0, |dark| dark.global_error);
+        let error = error.max(comparison.global_error);
+        let outcome = Outcome::Compared {
+            golden: path,
+            comparison,
+            brightened,
+        };
+        if outcome.passed() {
+            return Ok(outcome);
         }
-        if best
-            .as_ref()
-            .is_none_or(|(_, kept)| comparison.global_error < kept.global_error)
-        {
-            best = Some((path, comparison));
+        if best.as_ref().is_none_or(|(kept, _)| error < *kept) {
+            best = Some((error, outcome));
         }
     }
-    Ok(match best {
-        Some((golden, comparison)) => Outcome::Compared { golden, comparison },
-        None => Outcome::Missing {
+    Ok(best.map_or_else(
+        || Outcome::Missing {
             expected: primary_path(dir, bucket),
         },
-    })
+        |(_, outcome)| outcome,
+    ))
 }
 
 pub fn record(image: &Image, dir: &Path, bucket: &str) -> Result<PathBuf, String> {

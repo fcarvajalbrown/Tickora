@@ -111,6 +111,7 @@ fn the_json_report_carries_the_comparison() {
     let actual = &reports[0]["report"]["results"][1]["actual"];
     assert_eq!(actual["bucket"], bucket());
     assert_eq!(actual["differing_pixels"], 0);
+    assert_eq!(actual["brightened"]["differing_pixels"], 0);
     assert!(actual["pixel_hash"].as_str().is_some());
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -129,6 +130,7 @@ fn malformed_screenshot_assertions_are_rejected() {
         json!({ "tolerance": { "red": 300 } }),
         json!({ "tolerance": { "max_global_error": 2 } }),
         json!({ "tolerance": { "ignore_aa": 1 } }),
+        json!({ "tolerance": { "sees_dark": 1 } }),
         json!({ "tolerance": { "blur": 1 } }),
         json!({ "viewport": "side" }),
         json!({ "zoom": 2 }),
@@ -145,7 +147,7 @@ fn malformed_screenshot_assertions_are_rejected() {
         );
     }
     let ok = scenario::from_json(&base(json!({
-        "tolerance": { "red": 2, "max_local_error": 0.1, "ignore_aa": false }
+        "tolerance": { "red": 2, "max_local_error": 0.1, "ignore_aa": false, "sees_dark": false }
     })));
     assert!(ok.is_ok(), "{ok:?}");
     let gamma = scenario::from_json(&base(json!({ "viewport": "perspective", "gamma": 1.8 })));

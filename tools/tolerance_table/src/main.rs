@@ -225,6 +225,7 @@ fn measuring(channel: u8, ignore_aa: bool) -> Tolerance {
         max_local_error: 1.0,
         max_global_error: 1.0,
         ignore_aa,
+        sees_dark: false,
     }
 }
 

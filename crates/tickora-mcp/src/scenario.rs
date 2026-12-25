@@ -431,6 +431,7 @@ fn tolerance(value: &Value, path: &str) -> Result<Tolerance, String> {
             "max_local_error",
             "max_global_error",
             "ignore_aa",
+            "sees_dark",
         ],
     )?;
     let channel = |key: &str| match map.get(key) {
@@ -447,6 +448,11 @@ fn tolerance(value: &Value, path: &str) -> Result<Tolerance, String> {
             .filter(|share| (0.0..=1.0).contains(share))
             .ok_or_else(|| format!("{}: must be from 0 to 1", join(path, key))),
     };
+    let flag = |key: &str| match map.get(key) {
+        None => Ok(true),
+        Some(Value::Bool(flag)) => Ok(*flag),
+        Some(_) => Err(format!("{}: must be a boolean", join(path, key))),
+    };
     Ok(Tolerance {
         red: channel("red")?,
         green: channel("green")?,
@@ -454,11 +460,8 @@ fn tolerance(value: &Value, path: &str) -> Result<Tolerance, String> {
         alpha: channel("alpha")?,
         max_local_error: share("max_local_error")?,
         max_global_error: share("max_global_error")?,
-        ignore_aa: match map.get("ignore_aa") {
-            None => true,
-            Some(Value::Bool(flag)) => *flag,
-            Some(_) => return Err(format!("{}: must be a boolean", join(path, "ignore_aa"))),
-        },
+        ignore_aa: flag("ignore_aa")?,
+        sees_dark: flag("sees_dark")?,
     })
 }
 
@@ -903,6 +906,7 @@ fn screenshot<H: Host + ?Sized>(
         return Ok((true, actual, None));
     }
     let outcome = golden::check(&capture.image, dir, &capture.bucket, tolerance)?;
+    let passed = outcome.passed();
     Ok(match outcome {
         golden::Outcome::Missing { expected } => (
             false,
@@ -913,16 +917,31 @@ fn screenshot<H: Host + ?Sized>(
                 expected.display()
             )),
         ),
-        golden::Outcome::Compared { golden, comparison } => {
-            let message = (!comparison.passed).then(|| {
+        golden::Outcome::Compared {
+            golden,
+            comparison,
+            brightened,
+        } => {
+            let in_the_dark = brightened.as_ref().filter(|_| comparison.passed);
+            let message = (!passed).then(|| {
+                let seen = in_the_dark.unwrap_or(&comparison);
                 format!(
-                    "differs from {}: {} pixels, global error {}, max local error {}, max channel delta {}",
+                    "differs from {}{}: {} pixels, global error {}, max local error {}, max channel delta {}",
                     golden.display(),
-                    comparison.differing_pixels,
-                    comparison.global_error,
-                    comparison.max_local_error,
-                    comparison.max_channel_delta
+                    if in_the_dark.is_some() { " in the dark, seen with both pictures brightened" } else { "" },
+                    seen.differing_pixels,
+                    seen.global_error,
+                    seen.max_local_error,
+                    seen.max_channel_delta
                 )
+            });
+            let brightened = brightened.map(|seen| {
+                json!({
+                    "differing_pixels": seen.differing_pixels,
+                    "global_error": seen.global_error,
+                    "max_local_error": seen.max_local_error,
+                    "max_channel_delta": seen.max_channel_delta,
+                })
             });
             let actual = json!({
                 "golden": golden.display().to_string(),
@@ -932,8 +951,9 @@ fn screenshot<H: Host + ?Sized>(
                 "global_error": comparison.global_error,
                 "max_local_error": comparison.max_local_error,
                 "max_channel_delta": comparison.max_channel_delta,
+                "brightened": brightened,
             });
-            (comparison.passed, actual, message)
+            (passed, actual, message)
         }
     })
 }

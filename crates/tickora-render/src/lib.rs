@@ -23,7 +23,7 @@ pub use ambient::{Hemisphere, Indirect, Irradiance, Probe, ProbeBox};
 pub use atmosphere::{Bloom, Fog, FogArea, Post};
 pub use bake::{Bake, bake};
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
-pub use compare::{Comparison, Tolerance, compare};
+pub use compare::{Comparison, DARK_STRENGTH, Tolerance, compare, compare_brightened};
 pub use image::Image;
 pub use import::{CollisionKind, CollisionPiece, Imported, import};
 pub use light::{GoboAnim, ShadowQuality, ShadowResolution};

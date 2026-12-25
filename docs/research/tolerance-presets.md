@@ -41,6 +41,24 @@ Felipe chose Unreal's numbers, following the project rule to copy Unreal where i
 
 The table is the check: at channel tolerance 16 with the neighbour search, the worst pair is 0.00% of the frame and 0.78% of a block, so `low` passes every adapter pair measured. The price is that `low` also lets shading drift up to 16 units before a test fails.
 
+## The dark
+
+On their own the presets are blind in the dark: a difference of up to 16 passes anywhere, and in the mine most of the picture is darker than that. The engine audit painted 63.2% of `mine/monster` black and it passed. That share is exactly the pixels whose three channels are all below 16.
+
+`compare_brightened` raises every channel to the power 1 / strength before the same comparison, in both pictures. Every picture check now does both comparisons, at strength 2.2, and both must pass; the strength is open for Felipe to confirm. Measured with the limits above, Windows goldens against Linux goldens, all 42 pairs, both directions:
+
+| Strength | Honest pairs that fail, `low` / `medium` / `high` | Worst honest frame and block at `low` | The audit's fault caught | Darkest patch caught in the creature's picture, `low` | The same, `high` |
+| --- | --- | --- | --- | --- | --- |
+| none, as today | 0 / 0 / 0 | 0.09%, 5.5% | by no preset | not below 16 | not below 16 |
+| 1.5 | 0 / 0 / 0 | 0.09%, 5.5% | by all three | below 8 | below 16 |
+| 2.2 | 0 / 0 / 0 | 0.09%, 5.5% | by all three | below 3 | below 5 |
+| 3 | 0 / 0 / 0 | 0.09%, 5.5% | by all three | below 3 | below 3 |
+| multiplied by 4 | 2 / 2 / 0 | 4.5%, 68.8% | by all three | not measured | not measured |
+
+"Below 8" means that painting black everything darker than 8 fails; levels tried: 3, 5, 8, 12 and 16. Multiplying fails `lighting/spot-round` and `lighting/spot-tight`, two honest pairs. The largest allowed block is 10%. Only two systems were compared: the goldens hold one Windows and one Linux adapter each.
+
+The tests in `crates/tickora-render/tests/dark.rs` hold the audit's fault and the 42 pairs at 1.5, 2.2 and 3, and both again through the check that scenarios use.
+
 ## Results
 
 Per shot and pair, any channel difference counted:
