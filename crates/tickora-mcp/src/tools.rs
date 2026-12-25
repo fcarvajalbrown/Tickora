@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tickora_core::ecs::{Entity, FieldValue};
-use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE};
+use tickora_render::{DEFAULT_SIZE, MAX_SIZE, MIN_SIZE, Viewport};
 
 use crate::host::Host;
 use crate::jsonrpc::RpcError;
@@ -96,7 +96,7 @@ fn described(session: &Session) -> Value {
         ),
         tool(
             "tickora_screenshot",
-            "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. Without viewport or camera the host's default viewport is used: perspective for a first-person 3D host such as the mine or the lighting room, top for the arena. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (the default in perspective) lights meshes with the scene's point and spot lights, \"unlit\" (the default in top) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames, fog_areas and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. With path, the PNG is also written there. path must end in .png, be relative and stay inside the server's working directory.",
+            "Render the live simulation offscreen and return it as a PNG image plus metadata, without stepping it. The camera follows Unreal's viewport model. Without viewport or camera the host's default viewport is used: perspective for a first-person 3D host such as the mine or the lighting room, top for the arena. viewport \"perspective\" is the first-person 3D view in Unreal axes and centimetres (X forward, Y right, Z up): location [x, y, z], rotation [pitch, yaw, roll] in degrees and fov, the horizontal field of view from 5 to 170; any part left out comes from the host's default camera, which for the arena stands at eye height 170 cm. viewport \"top\" is the orthographic debug view (+x right, +y up), with location [x, y] at the image centre and ortho_width in world units across the image. Every result carries a camera string such as \"perspective -2500 0 170 0 0 0 90\" or \"top 0 0 256\"; pass it back as camera to reproduce the view, the way Unreal's BugItGo does. view_mode \"lit\" (the default in perspective) lights meshes with the scene's point and spot lights, \"unlit\" (the default in top) shows base colour and texture, \"wireframe\" draws edges. off_screen counts entities, or in perspective mesh instances, fully outside the view. Perspective frames light in linear space, apply the scene exposure and Hable's curve up to its white point in lit, and encode with gamma (default 2.2); shadow_quality (\"low\", \"medium\" default, \"high\", perspective only) sets how many taps soften spot light shadow edges, 1, 16 or 32. exposure, white_point, gamma and shadow_quality come back in the result, with point_lights, spot_lights, gobo_frames, fog_areas and shadow_spots, the counts in the scene. pixel_hash is a hash of the raw RGBA pixels. The game's text for this moment, such as prompts, hints and endings, is drawn over the picture as the player sees it; overlay false gives the picture alone. The pause menu and settings belong to the game window and are never shown here. Text is sized for the picture, so ask for 1280 by 720 to read it. With path, the PNG is also written there. path must end in .png, be relative and stay inside the server's working directory.",
             json!({
                 "viewport": { "type": "string", "enum": ["top", "perspective"], "default": host.default_viewport().name() },
                 "location": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 3, "description": "[x, y] for top, [x, y, z] in centimetres for perspective." },
@@ -110,6 +110,7 @@ fn described(session: &Session) -> Value {
                 "show_grid": { "type": "boolean", "description": "Top only, default true." },
                 "gamma": { "type": "number", "exclusiveMinimum": 0, "default": 2.2, "description": "Display gamma for the final encode, perspective only." },
                 "shadow_quality": { "enum": ["low", "medium", "high"], "default": "medium", "description": "Spot light shadow filter, perspective only: 1, 16 or 32 taps." },
+                "overlay": { "type": "boolean", "default": true, "description": "Draw the game's text over the picture, perspective only." },
                 "path": { "type": "string" },
             }),
             &[],
@@ -380,10 +381,16 @@ fn run_scenario(registry: &Registry, args: &Args) -> Result<Value, String> {
 
 fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), String> {
     let mut allowed = shot::SHOT_KEYS.to_vec();
-    allowed.push("path");
+    allowed.extend(["overlay", "path"]);
     only(args, &allowed)?;
     let (path, target) = output_file(args, "path", "png")?;
-    let shot = shot::from_args(args, host.default_viewport())?;
+    let mut shot = shot::from_args(args, host.default_viewport())?;
+    let overlay: Option<bool> = typed(args, "overlay")?;
+    let perspective = shot.view.viewport() == Viewport::Perspective;
+    if overlay.is_some() && !perspective {
+        return Err("argument \"overlay\" is only for the perspective viewport".to_string());
+    }
+    shot.overlay = perspective && overlay.unwrap_or(true);
     let capture = shot::capture(host, &shot)?;
     let png = capture.image.to_png()?;
     if let Some(target) = &target {
@@ -393,6 +400,9 @@ fn screenshot(host: &dyn Host, args: &Args) -> Result<(Value, Option<Value>), St
     structured["tick"] = json!(host.tick());
     structured["state_hash"] = json!(host.state_hash().to_string());
     structured["show_grid"] = json!(shot.show_grid);
+    if perspective {
+        structured["overlay"] = json!(shot.overlay);
+    }
     if let Some(path) = path {
         structured["path"] = json!(path);
     }

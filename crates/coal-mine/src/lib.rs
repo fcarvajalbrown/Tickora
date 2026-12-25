@@ -5,4 +5,5 @@ pub mod input;
 pub mod menu;
 pub mod play;
 pub mod screens;
+pub mod seen;
 pub mod settings;

@@ -62,7 +62,7 @@ In the top view shapes snap to whole pixels and there is no anti-aliasing, so th
 
 ## MCP tool
 
-`tickora_screenshot` renders the live simulation of the active host (`--host`). It takes the camera and drawing arguments above, all optional, plus `path`, ending in `.png`, to also write the PNG, relative to the server's working directory.
+`tickora_screenshot` renders the live simulation of the active host (`--host`). It takes the camera and drawing arguments above, all optional, plus `overlay` and `path`. `path`, a file name ending in `.png`, also writes the PNG, relative to the server's working directory.
 
 The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 
@@ -73,6 +73,7 @@ The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 | `pixel_hash` | FNV-1a over the size and the raw RGBA pixels, as a decimal string. It ignores PNG encoding. |
 | `camera` | The camera string for this view. |
 | `view_mode`, `show_grid` | The drawing settings used. |
+| `overlay` | Perspective only: whether the game's text was asked for. |
 | `exposure`, `white_point`, `gamma` | Perspective only: the scene's exposure and white point and the display gamma used. |
 | `point_lights`, `spot_lights`, `gobo_frames`, `fog_areas` | Perspective only: how many point lights, spot lights, gobo frames and active fog areas the scene holds. |
 | `shadow_quality`, `shadow_spots` | Perspective only: the shadow quality used and how many spot lights cast shadows. |
@@ -81,9 +82,22 @@ The result holds an image block (base64 PNG, `image/png`) followed by metadata:
 | `bucket` | `<platform>_<backend>`, for example `windows_dx12`, the golden bucket this frame belongs to. |
 | `path` | Where the PNG was written, when `path` was given. |
 
+### The text of the game
+
+`overlay` (perspective only, default true) draws the text the game shows at this tick over the picture: prompts, hints, the work bar, the opening lines and the endings. `overlay` false gives the picture alone. The text comes from the same code as in the window, and tests compare the two tick by tick in the starter and the mine. It is sized for the picture and hard to read at the default 256 by 256, so ask for 1280 by 720.
+
+What it does not show:
+
+- The pause menu, the settings and the title: they belong to the window, and no tool opens them.
+- "Saved." after a save place or a checkpoint: only the window writes those saves.
+- Subtitles: the engine has none yet.
+- Anything in a game that does not write `Playable::overlay` or `Host::overlay`. Then the picture has no text.
+
+The pictures of scenarios never have the text, so the goldens are of the scene alone.
+
 ## Golden screenshots
 
-Scenario files check frames against golden images with the `screenshot` assertion; the format is in `docs/scenarios.md`. Goldens are recorded with `tickora-mcp scenario --record <file>` and alternatives with `--record-alternative`. The comparison follows Unreal's screenshot comparer: per-channel tolerance, a maximum share of differing pixels per 16 by 16 block and over the whole frame, and an optional search of the 8 neighbours for anti-aliasing shifts. The presets are `zero`, an exact match, and Unreal's `low`, `medium` and `high` (16, 24 and 32 per channel, block 0.10, frame 0.02, neighbour search on; Unreal's brightness window is left out); any other tolerance is a custom object. Top frames are identical on every adapter tested. Perspective frames differ by one unit of shading and a few edge pixels, and `low` covers every adapter pair measured, with room to spare: `docs/research/tolerance-presets.md`.
+Scenario files check frames against golden images with the `screenshot` assertion; the format is in `docs/scenarios.md`. Goldens are recorded with `tickora-mcp scenario --record <file>` and alternatives with `--record-alternative`. The comparison follows Unreal's screenshot comparer: per-channel tolerance, a maximum share of differing pixels per 16 by 16 block and over the whole frame, and an optional search of the 8 neighbours for anti-aliasing shifts. The presets are `zero`, an exact match, and Unreal's `low`, `medium` and `high` (16, 24 and 32 per channel, block 0.10, frame 0.02, neighbour search on; Unreal's brightness window is left out); any other tolerance is a custom object. Top frames are identical on every adapter tested. Perspective frames differ by one unit of shading and a few edge pixels, and `low` covers every adapter pair measured, with room to spare: `docs/research/tolerance-presets.md`. Alone, those limits do not see the dark: with everything darker than 16 painted black, 63.2% of the picture of the mine's creature, all three presets pass. So every check compares a second time with both pictures raised to the power 1 / 2.2, with the same limits, and both must pass. Unreal does not do this. A custom tolerance can turn it off with `sees_dark` false. "The dark" in the same page has the measurements.
 
 ## Adapters
 

@@ -5,8 +5,8 @@ use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::math::Vec3;
 use tickora_render::tone;
 use tickora_render::{
-    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, OrthoCamera, PerspectiveCamera, Renderer,
-    Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
+    AdapterChoice, Camera, DEFAULT_SIZE, Display, Image, OrthoCamera, PerspectiveCamera, PixelRect,
+    Renderer, Rotator, Scene3, ShadowQuality, ViewMode, Viewport,
 };
 
 use crate::host::Host;
@@ -66,6 +66,7 @@ pub struct Shot {
     pub height: u32,
     pub view_mode: ViewMode,
     pub show_grid: bool,
+    pub overlay: bool,
     pub display: Display,
 }
 
@@ -77,6 +78,7 @@ impl Default for Shot {
             height: DEFAULT_SIZE,
             view_mode: ViewMode::Unlit,
             show_grid: true,
+            overlay: false,
             display: Display::default(),
         }
     }
@@ -122,7 +124,12 @@ impl Capture {
 
 pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, String> {
     let View::Top(camera) = &shot.view else {
-        return capture_scene(&host.scene3(), shot);
+        let overlay = if shot.overlay {
+            host.overlay((shot.width, shot.height))
+        } else {
+            Vec::new()
+        };
+        return capture_covered(&host.scene3(), &overlay, shot);
     };
     let renderer = renderer()?;
     let mut scene = host.scene(shot.view_mode);
@@ -140,16 +147,40 @@ pub fn capture<H: Host + ?Sized>(host: &H, shot: &Shot) -> Result<Capture, Strin
 }
 
 pub fn capture_scene(scene: &Scene3, shot: &Shot) -> Result<Capture, String> {
+    capture_covered(scene, &[], shot)
+}
+
+fn covered(
+    renderer: &Renderer,
+    scene: &Scene3,
+    camera: &PerspectiveCamera,
+    overlay: &[PixelRect],
+    shot: &Shot,
+) -> Result<Image, String> {
+    let mut target = renderer.offscreen(shot.width, shot.height)?;
+    let (view, display) = (shot.view_mode, &shot.display);
+    renderer.draw3(&mut target, scene, camera, view, display, overlay)?;
+    renderer.read_offscreen(&target)
+}
+
+fn capture_covered(scene: &Scene3, overlay: &[PixelRect], shot: &Shot) -> Result<Capture, String> {
     let renderer = renderer()?;
     let camera = shot.view.perspective(&scene.camera)?;
-    let (image, off_screen) = renderer.render3(
-        scene,
-        &camera,
-        shot.view_mode,
-        &shot.display,
-        shot.width,
-        shot.height,
-    )?;
+    let (image, off_screen) = if overlay.is_empty() {
+        renderer.render3(
+            scene,
+            &camera,
+            shot.view_mode,
+            &shot.display,
+            shot.width,
+            shot.height,
+        )?
+    } else {
+        (
+            covered(renderer, scene, &camera, overlay, shot)?,
+            scene.off_screen(&camera, shot.width, shot.height),
+        )
+    };
     let frames = scene.gobo_layers()?.frames.len();
     let details = json!({
         "exposure": scene.exposure,
@@ -276,6 +307,7 @@ pub fn from_args(args: &Map<String, Value>, default: Viewport) -> Result<Shot, S
         height: size(args, "height")?,
         view_mode,
         show_grid,
+        overlay: false,
         display,
     })
 }

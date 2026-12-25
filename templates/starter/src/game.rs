@@ -340,53 +340,16 @@ impl Window {
 
     fn write(&self, canvas: &mut Canvas) {
         let cellar = self.stage.sim();
-        let metrics = Metrics::new(canvas.width, canvas.height);
-        let (heading, body) = (font::face(metrics.heading), font::face(metrics.body));
+        let body = font::face(Metrics::new(canvas.width, canvas.height).body);
         let height = canvas.height as i32;
-        let line = body.line as i32;
         if !self.running() {
             let (saving, playing) = self.menu();
             self.pause.draw(canvas, saving, playing);
             return;
         }
-        let ended = cellar.player::<Player>();
-        let ending = match ended.outcome {
-            Outcome::Playing => None,
-            Outcome::Escaped => Some("You are out."),
-            Outcome::Caught => Some("It found you."),
-        };
-        if let Some(ending) = ending {
-            let shown = f64::from(ended.ended_ticks) / f64::from(2 * TICKS_PER_SECOND);
-            canvas.veil(faded([0, 0, 0, 215], shown));
-            centred(
-                canvas,
-                heading,
-                ending,
-                height * 2 / 5,
-                0,
-                faded(TEXT, shown),
-            );
-            let again = "R to start again";
-            centred(canvas, body, again, height * 3 / 5, 0, faded(DIM, shown));
-            let menu = "Esc for the menu";
-            centred(
-                canvas,
-                body,
-                menu,
-                height * 3 / 5 + line,
-                0,
-                faded(DIM, shown),
-            );
+        words(canvas, cellar, self.stage.ticks(), self.began);
+        if cellar.outcome() != Outcome::Playing {
             return;
-        }
-        if let Some(action) = cellar.action() {
-            let prompt = action.prompt();
-            let (text, color) = if prompt.usable {
-                (format!("E  {}", prompt.text), TEXT)
-            } else {
-                (prompt.text.to_string(), DIM)
-            };
-            centred(canvas, body, &text, height * 3 / 5, 0, color);
         }
         if let Some((said, at)) = &self.notice {
             let since = self.stage.ticks().saturating_sub(*at);
@@ -395,15 +358,61 @@ impl Window {
                 centred(canvas, body, said, height / 10, 0, faded(TEXT, left));
             }
         }
-        let since = self.stage.ticks().saturating_sub(self.began);
-        if since < OPENING_TICKS {
-            let left = (OPENING_TICKS - since) as f64 / f64::from(TICKS_PER_SECOND);
-            let exit = (!cellar.grid().marked(EXIT).is_empty()).then_some(A_WAY_OUT);
-            let creature = cellar.creature::<Location>().map(|_| A_CREATURE);
-            for (row, text) in (0..).zip(exit.into_iter().chain(creature)) {
-                let y = height * 3 / 4 + row * line;
-                centred(canvas, body, text, y, 0, faded(TEXT, left));
-            }
+    }
+}
+
+pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64) {
+    let metrics = Metrics::new(canvas.width, canvas.height);
+    let (heading, body) = (font::face(metrics.heading), font::face(metrics.body));
+    let height = canvas.height as i32;
+    let line = body.line as i32;
+    let ended = cellar.player::<Player>();
+    let ending = match ended.outcome {
+        Outcome::Playing => None,
+        Outcome::Escaped => Some("You are out."),
+        Outcome::Caught => Some("It found you."),
+    };
+    if let Some(ending) = ending {
+        let shown = f64::from(ended.ended_ticks) / f64::from(2 * TICKS_PER_SECOND);
+        canvas.veil(faded([0, 0, 0, 215], shown));
+        centred(
+            canvas,
+            heading,
+            ending,
+            height * 2 / 5,
+            0,
+            faded(TEXT, shown),
+        );
+        let again = "R to start again";
+        centred(canvas, body, again, height * 3 / 5, 0, faded(DIM, shown));
+        let menu = "Esc for the menu";
+        centred(
+            canvas,
+            body,
+            menu,
+            height * 3 / 5 + line,
+            0,
+            faded(DIM, shown),
+        );
+        return;
+    }
+    if let Some(action) = cellar.action() {
+        let prompt = action.prompt();
+        let (text, color) = if prompt.usable {
+            (format!("E  {}", prompt.text), TEXT)
+        } else {
+            (prompt.text.to_string(), DIM)
+        };
+        centred(canvas, body, &text, height * 3 / 5, 0, color);
+    }
+    let since = tick.saturating_sub(began);
+    if since < OPENING_TICKS {
+        let left = (OPENING_TICKS - since) as f64 / f64::from(TICKS_PER_SECOND);
+        let exit = (!cellar.grid().marked(EXIT).is_empty()).then_some(A_WAY_OUT);
+        let creature = cellar.creature::<Location>().map(|_| A_CREATURE);
+        for (row, text) in (0..).zip(exit.into_iter().chain(creature)) {
+            let y = height * 3 / 4 + row * line;
+            centred(canvas, body, text, y, 0, faded(TEXT, left));
         }
     }
 }

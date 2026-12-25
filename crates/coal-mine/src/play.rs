@@ -5,7 +5,6 @@ use tickora_app::canvas::Canvas;
 use tickora_app::input::bound;
 use tickora_app::readout::Readout;
 use tickora_app::{Action, KeyCode, KeyInput, Options, Picture, Preferences, Sound, Stage};
-use tickora_mine::component::Player;
 use tickora_mine::{Eye, Grid, Mine, Outcome, Start, Tile, creature, look, sounds};
 use tickora_render::tone::Display;
 use tickora_render::{PixelRect, Scene3, ViewMode};
@@ -43,16 +42,6 @@ pub struct Play {
     restarting: bool,
     quitting: bool,
     flattened: RefCell<Flattened>,
-}
-
-fn working(mine: &Mine) -> Option<(u32, u32)> {
-    if mine.cage_is_coming() && mine.by_the_lift() {
-        Some(mine.cage_fraction())
-    } else if mine.get::<Player>(mine.player()).winding {
-        Some(mine.lamp_charge())
-    } else {
-        None
-    }
 }
 
 impl Play {
@@ -470,10 +459,7 @@ impl tickora_app::Game for Play {
             self.restarting = false;
             self.hud = Hud::default();
         }
-        self.hud
-            .tick(self.game.mine().prompt(), self.game.cans_carried());
-        self.hud.lamp(self.game.mine().has_lamp());
-        self.hud.work(working(self.game.mine()));
+        self.hud.follow(self.game.mine());
         if matches!(self.view(), View::End(_)) && !matches!(before, View::End(_)) {
             self.menu.selected = 0;
         }

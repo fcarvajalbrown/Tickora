@@ -2,7 +2,7 @@ use tickora_app::Stage;
 use tickora_app::session::Summary;
 use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
-use tickora_mine::component::{FuelCan, Player};
+use tickora_mine::component::FuelCan;
 use tickora_mine::{Command, Eye, Mine, Outcome, Start, creature, look};
 
 pub const MAX_EYE_PITCH: f64 = 80.0;
@@ -95,10 +95,6 @@ impl Game {
             .saturating_sub(self.started)
     }
 
-    pub fn cans_carried(&self) -> u32 {
-        self.mine().get::<Player>(self.mine().player()).cans
-    }
-
     pub fn cans_found(&self) -> (usize, usize) {
         (
             self.cans.saturating_sub(remaining_cans(self.mine())),
@@ -135,7 +131,7 @@ impl Game {
     }
 }
 
-fn remaining_cans(mine: &Mine) -> usize {
+pub(crate) fn remaining_cans(mine: &Mine) -> usize {
     mine.world().query2::<FuelCan, Location>().len()
 }
 

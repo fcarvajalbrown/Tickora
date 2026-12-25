@@ -1,6 +1,8 @@
 use tickora_app::canvas::Canvas;
 use tickora_app::font;
 use tickora_app::paint::{DIM, Metrics, TEXT, faded, shadowed};
+use tickora_mine::Mine;
+use tickora_mine::component::Player;
 
 use crate::screens::AMBER;
 
@@ -42,7 +44,34 @@ fn sentence(text: &str) -> String {
         .collect()
 }
 
+fn working(mine: &Mine) -> Option<(u32, u32)> {
+    if mine.cage_is_coming() && mine.by_the_lift() {
+        Some(mine.cage_fraction())
+    } else if mine.get::<Player>(mine.player()).winding {
+        Some(mine.lamp_charge())
+    } else {
+        None
+    }
+}
+
 impl Hud {
+    pub fn of(mine: &Mine) -> Self {
+        Hud {
+            prompt: mine.prompt(),
+            level: PROMPT_FADE,
+            cans: mine.get::<Player>(mine.player()).cans,
+            since_lamp: mine.has_lamp().then_some(HINT_TICKS),
+            working: working(mine),
+            since_cans: None,
+        }
+    }
+
+    pub fn follow(&mut self, mine: &Mine) {
+        self.tick(mine.prompt(), mine.get::<Player>(mine.player()).cans);
+        self.lamp(mine.has_lamp());
+        self.work(working(mine));
+    }
+
     pub fn work(&mut self, done_of_total: Option<(u32, u32)>) {
         self.working = done_of_total;
     }

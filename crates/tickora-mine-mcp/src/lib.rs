@@ -1,3 +1,4 @@
+use coal_mine::seen::Seen;
 use serde_json::{Map, Value, json};
 use tickora_audio::{AudioFormat, Block, Capture, Mixer};
 use tickora_core::ecs::World;
@@ -9,7 +10,7 @@ use tickora_mcp::scenario::Batch;
 use tickora_mcp::{Host, Registry};
 use tickora_mine::command::MAX_LOOK;
 use tickora_mine::{Command, Mine, Start, look, sounds};
-use tickora_render::{Scene3, Viewport};
+use tickora_render::{PixelRect, Scene3, Viewport};
 
 pub fn registry() -> Registry {
     Registry::builtin().with(
@@ -109,6 +110,7 @@ pub struct MineHost {
     mixer: Mixer,
     capture: Capture,
     loaded: Option<Save>,
+    seen: Seen,
 }
 
 impl MineHost {
@@ -117,10 +119,12 @@ impl MineHost {
     }
 
     pub fn starting(seed: u64, start: Start) -> Self {
+        let mine = Mine::starting(seed, start);
         MineHost {
             seed,
             start,
-            runner: Runner::new(Mine::starting(seed, start), seed),
+            seen: Seen::new(&mine, seed),
+            runner: Runner::new(mine, seed),
             log: InputLog::new(),
             mixer: sounds::mixer(),
             capture: Capture::new(AudioFormat::DEFAULT),
@@ -196,10 +200,13 @@ impl Host for MineHost {
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
         let commands = inputs.iter().map(command).collect::<Result<Vec<_>, _>>()?;
+        let restarted = commands.contains(&Command::Restart);
         for input in commands {
             self.log.push(self.runner.tick(), input);
         }
         self.runner.step(&self.log);
+        self.seen
+            .follow(self.runner.sim(), self.runner.tick(), restarted);
         let block = sounds::render(&mut self.mixer, self.runner.sim());
         self.capture.push(block.summary);
         Ok(())
@@ -215,9 +222,14 @@ impl Host for MineHost {
     }
 
     fn load(&mut self, save: &Save) -> Result<(), String> {
+        let seen = Seen::new(&Mine::starting(save.seed, self.start), save.seed);
         let loaded = Runner::load(Mine::starting(save.seed, self.start), save);
         (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
         self.seed = save.seed;
+        let mut restarts = self.log.events().iter().rev();
+        let restart = restarts.find(|event| event.input == Command::Restart);
+        let began = restart.map_or(0, |event| event.tick + 1);
+        self.seen = seen.resumed(self.runner.sim(), save.tick, began);
         self.mixer = sounds::mixer();
         self.capture = Capture::starting_at(AudioFormat::DEFAULT, save.tick);
         self.loaded = Some(save.clone());
@@ -251,6 +263,11 @@ impl Host for MineHost {
     fn scene3(&self) -> Scene3 {
         let mine = self.runner.sim();
         look::scene3(mine, self.runner.tick(), look::eye(mine))
+    }
+
+    fn overlay(&self, size: (u32, u32)) -> Vec<PixelRect> {
+        self.seen
+            .overlay(self.runner.sim(), self.runner.tick(), size)
     }
 
     fn audio(&self) -> &Capture {

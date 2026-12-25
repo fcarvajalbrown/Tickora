@@ -180,21 +180,26 @@ impl Game for Window {
 
 impl Window {
     fn write(&self, canvas: &mut Canvas) {
-        let metrics = Metrics::new(canvas.width, canvas.height);
-        let (heading, body) = (font::face(metrics.heading), font::face(metrics.body));
-        let height = canvas.height as i32;
         if !self.running() {
+            let heading = font::face(Metrics::new(canvas.width, canvas.height).heading);
+            let height = canvas.height as i32;
             canvas.veil([0, 0, 0, 120]);
             centred(canvas, heading, "PAUSED", height / 2, 0, TEXT);
             return;
         }
-        let since = self.stage.ticks().saturating_sub(self.began);
-        if since < OPENING_TICKS {
-            let left = (OPENING_TICKS - since) as f64 / TICKS_PER_SECOND as f64;
-            for (row, text) in (0..).zip(OPENING) {
-                let y = height * 3 / 4 + row * body.line as i32;
-                centred(canvas, body, text, y, 0, faded(TEXT, left));
-            }
+        words(canvas, self.stage.ticks(), self.began);
+    }
+}
+
+pub fn words(canvas: &mut Canvas, tick: u64, began: u64) {
+    let body = font::face(Metrics::new(canvas.width, canvas.height).body);
+    let height = canvas.height as i32;
+    let since = tick.saturating_sub(began);
+    if since < OPENING_TICKS {
+        let left = (OPENING_TICKS - since) as f64 / TICKS_PER_SECOND as f64;
+        for (row, text) in (0..).zip(OPENING) {
+            let y = height * 3 / 4 + row * body.line as i32;
+            centred(canvas, body, text, y, 0, faded(TEXT, left));
         }
     }
 }

@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
+use tickora_app::canvas::Canvas;
 use tickora_assets::AssetSet;
 use tickora_audio::component::{self as audio, Listener};
 use tickora_audio::{Block, Mixer, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
-use tickora_core::input::InputEvent;
+use tickora_core::input::{InputEvent, InputLog};
 use tickora_core::noise::{self, Location};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
@@ -15,10 +16,11 @@ use tickora_mcp::Playable;
 use tickora_physics::{
     Channel, CharacterMovement, CharacterStep, CharacterTuning, PhysicsWorld, QueryParams, Size,
 };
-use tickora_render::Scene3;
+use tickora_render::{PixelRect, Scene3};
 
 use crate::assets::ASSETS;
 use crate::command::Command;
+use crate::game::words;
 use crate::level::Plan;
 use crate::view::Player;
 use crate::{look, sounds};
@@ -216,6 +218,20 @@ impl Playable for Rooms {
 
     fn picture(&self, tick: u64) -> Scene3 {
         look::scene(self, tick, look::eye(self))
+    }
+
+    fn overlay(
+        &self,
+        tick: u64,
+        log: &InputLog<Command>,
+        (width, height): (u32, u32),
+    ) -> Vec<PixelRect> {
+        let mut restarts = log.events().iter().rev();
+        let restart = restarts.find(|event| event.input == Command::Restart);
+        let began = restart.map_or(0, |event| event.tick);
+        let mut canvas = Canvas::new(width, height);
+        words(&mut canvas, tick, began);
+        canvas.rects
     }
 
     fn mixer() -> Mixer {

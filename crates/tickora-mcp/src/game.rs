@@ -5,7 +5,7 @@ use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner, Sim};
-use tickora_render::{Scene3, Viewport};
+use tickora_render::{PixelRect, Scene3, Viewport};
 
 use crate::host::{self, Host};
 use crate::scenario::Batch;
@@ -172,6 +172,15 @@ pub trait Playable: Sim<Input: InputCodec + Words> + 'static {
 
     fn picture(&self, tick: u64) -> Scene3;
 
+    fn overlay(
+        &self,
+        _tick: u64,
+        _log: &InputLog<Self::Input>,
+        _size: (u32, u32),
+    ) -> Vec<PixelRect> {
+        Vec::new()
+    }
+
     fn mixer() -> Mixer;
 
     fn assets() -> Option<&'static AssetSet> {
@@ -285,6 +294,11 @@ impl<P: Playable> Host for GameHost<P> {
 
     fn scene3(&self) -> Scene3 {
         self.runner.sim().picture(self.runner.tick())
+    }
+
+    fn overlay(&self, size: (u32, u32)) -> Vec<PixelRect> {
+        let tick = self.runner.tick();
+        self.runner.sim().overlay(tick, &self.log, size)
     }
 
     fn audio(&self) -> &Capture {

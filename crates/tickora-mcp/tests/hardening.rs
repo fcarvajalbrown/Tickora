@@ -33,13 +33,13 @@ fn versions_from_before_output_schemas_do_not_get_them() {
 #[test]
 fn malformed_messages_and_arguments_neither_crash_nor_hang_the_arena() {
     for seed in 1..=3 {
-        fuzz::server_survives(SERVER, &[], "arena", seed, 1_000);
+        fuzz::server_survives(SERVER, &[], "arena", seed, 2_500);
     }
 }
 
 #[test]
 fn malformed_messages_and_arguments_neither_crash_nor_hang_the_lighting_room() {
-    fuzz::server_survives(SERVER, &["--host", "lighting"], "lighting", 4, 1_000);
+    fuzz::server_survives(SERVER, &["--host", "lighting"], "lighting", 4, 2_500);
 }
 
 #[test]

@@ -197,6 +197,7 @@ fn screenshot() -> Value {
             "camera": text(),
             "view_mode": { "type": "string", "enum": ["lit", "unlit", "wireframe"] },
             "show_grid": flag(),
+            "overlay": flag(),
             "off_screen": count(),
             "adapter": adapter,
             "bucket": text(),
@@ -212,6 +213,7 @@ fn screenshot() -> Value {
             "path": text(),
         }),
         &[
+            "overlay",
             "exposure",
             "white_point",
             "gamma",
@@ -569,7 +571,7 @@ fn saved_project() -> Value {
 
 fn level_picture() -> Value {
     let mut schema = screenshot();
-    let host_parts = ["tick", "state_hash", "show_grid"];
+    let host_parts = ["tick", "state_hash", "show_grid", "overlay"];
     if let Some(properties) = schema["properties"].as_object_mut() {
         properties.retain(|name, _| !host_parts.contains(&name.as_str()));
         let mark = object(

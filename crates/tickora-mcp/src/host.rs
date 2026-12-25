@@ -6,7 +6,7 @@ use tickora_core::ecs::World;
 use tickora_core::input::{InputCodec, InputLog};
 use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner, Sim};
-use tickora_render::{Scene, Scene3, ViewMode, Viewport};
+use tickora_render::{PixelRect, Scene, Scene3, ViewMode, Viewport};
 
 use crate::demo::BACKGROUND;
 use crate::scenario::Batch;
@@ -63,6 +63,10 @@ pub trait Host {
     }
 
     fn scene3(&self) -> Scene3;
+
+    fn overlay(&self, _size: (u32, u32)) -> Vec<PixelRect> {
+        Vec::new()
+    }
 
     fn asset_faults(&self) -> Vec<String> {
         Vec::new()

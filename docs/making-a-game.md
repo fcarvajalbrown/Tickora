@@ -135,6 +135,6 @@ The first command writes one archive for the system you are on, with the game, i
 | `tickora-level` | The lights, meshes and fog of a level, ready to draw |
 | `tickora-mcp` | The tool server and the scenario runner |
 
-The rules are one type, `Cellar`, with two traits. `Sim` steps it and hashes its state. `Playable` says how to start, draw and hear it, and with that `GameHost` serves it to the tools. `Game`, in `src/game.rs`, puts it in a window.
+The rules are one type, `Cellar`, with two traits. `Sim` steps it and hashes its state. `Playable` says how to start, draw and hear it, and with that `GameHost` serves it to the tools. Its `overlay` gives the text on the screen, so an agent's screenshot shows it; the window and `overlay` both call `words` in `src/game.rs`. `Game`, in `src/game.rs`, puts it in a window.
 
 What the template does not have: a title menu, slopes and stairs, more than one door, and moving meshes other than stiff parts.
