@@ -3,7 +3,6 @@ use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
-use tickora_render::mesh::Primitive;
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator, Scene3};
 
 use crate::component::{Brace, Lamp, Outcome, Player};
@@ -60,10 +59,6 @@ const CAN_SCALE: f64 = 0.8;
 const CAN_HANDLE: [f64; 3] = [-3.0, 0.0, 43.0];
 const CREASE_COSINE: f32 = 0.25;
 const SHUTTER_SLIDES_CM: f64 = 9.0;
-const SHUTTER_RADIUS_CM: f64 = 6.1;
-const SHUTTER_SPAN: [f64; 2] = [80.0, 280.0];
-const SHUTTER_HEIGHTS: [f64; 2] = [-6.0, 4.6];
-const SHUTTER_SLATS: u32 = 8;
 const SHUTTER_METAL: [f32; 4] = [0.5, 0.42, 0.34, 1.0];
 const FALL_CM: f64 = 40.0;
 
@@ -603,43 +598,6 @@ fn gripping_the_handle(p: [f64; 3]) -> [f64; 3] {
     [p[0], -p[2], p[1]]
 }
 
-fn shutter() -> Arc<Mesh> {
-    let [from, to] = SHUTTER_SPAN;
-    let mut hood = Primitive {
-        material: "iron".to_string(),
-        base_color: [1.0; 4],
-        positions: Vec::new(),
-        normals: Vec::new(),
-        uvs: Vec::new(),
-        indices: Vec::new(),
-        normal_map: None,
-    };
-    for slat in 0..=SHUTTER_SLATS {
-        let part = f64::from(slat) / f64::from(SHUTTER_SLATS);
-        let (sin, cos) = (from + (to - from) * part).to_radians().sin_cos();
-        for (end, height) in SHUTTER_HEIGHTS.into_iter().enumerate() {
-            let [axis_x, axis_y, _] = FLAME_LOCAL;
-            let at = [
-                axis_x + cos * SHUTTER_RADIUS_CM,
-                axis_y + sin * SHUTTER_RADIUS_CM,
-                height,
-            ];
-            hood.positions.push(at.map(|v| v as f32));
-            hood.normals.push([cos as f32, sin as f32, 0.0]);
-            hood.uvs.push([part as f32, end as f32 * 0.6]);
-        }
-        if slat < SHUTTER_SLATS {
-            let first = slat * 2;
-            hood.indices
-                .extend([0, 2, 1, 1, 2, 3].map(|corner| first + corner));
-        }
-    }
-    Arc::new(Mesh {
-        name: "lantern_shutter".to_string(),
-        primitives: vec![hood],
-    })
-}
-
 fn upright(p: [f64; 3]) -> [f64; 3] {
     p
 }
@@ -681,7 +639,7 @@ fn assets() -> &'static Assets {
     ASSETS.get_or_init(|| Assets {
         lamp_arm: rig!("hand_lamp", upright),
         flame: rig!("hand_lamp_flame", upright),
-        shutter: shutter(),
+        shutter: rig!("hand_lamp_shutter", upright),
         can_arm: rig!("hand_can", gripping_the_handle),
         can: rig!("fuel_can", hanging_can),
         reach_arm: rig!("hand_reach", open_palm),

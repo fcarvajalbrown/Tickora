@@ -322,26 +322,30 @@ def dropped_halter(p):
     mesh.tube("cable", [(-0.3, -0.17, 0.035), (-0.34, 0.0, 0.05), (-0.3, 0.08, 0.035)], [0.015] * 3, 5)
     ring = [(0.17 + math.cos(a) * 0.035, math.sin(a) * 0.035, 0.03) for a in (2 * math.pi * k / 8 for k in range(9))]
     mesh.tube("brass", ring, [0.008] * len(ring), 4)
-    rope = [(0.2 + 0.045 * k, (0.12 + 0.004 * k) * math.sin(k * 0.34) + rng.uniform(-0.006, 0.006), 0.02) for k in range(32)]
-    mesh.tube("cable", rope, [0.016] * len(rope), 5)
+    mesh.tube("cable", fallen_rope(rng), [0.016] * 41, 5)
     return mesh
+
+
+def fallen_rope(rng):
+    step, straight, crosses = 0.045, 0.95, 1.62
+    x, y, points = 0.2, 0.0, []
+    for k in range(41):
+        along = step * k
+        points.append((x, y, 0.02 + 0.03 * min(1.0, max(0.0, (along - crosses) / 0.1))))
+        heading = 0.95 * math.sin(3.6 * along) + 6.4 * max(0.0, along - straight) + rng.uniform(-0.05, 0.05)
+        x, y = x + step * math.cos(heading), y + step * math.sin(heading)
+    return points
 
 
 def hoof_mark(p):
-    mesh = mk.Mesh()
-    for lean, reach, wide in p["fingers"]:
-        turn = math.radians(lean)
-        along, across = (math.cos(turn), math.sin(turn)), (-math.sin(turn), math.cos(turn))
-        middle = (along[0] * reach * 0.6, along[1] * reach * 0.6)
-        rim = []
-        for step in range(10):
-            angle = 2 * math.pi * step / 10
-            u = math.cos(angle) * reach * 0.52
-            v = math.sin(angle) * wide * (1.0 - 0.45 * math.cos(angle))
-            rim.append((middle[0] + along[0] * u + across[0] * v, middle[1] + along[1] * u + across[1] * v, 0.0))
-        centre = (middle[0], middle[1], 0.004)
-        mesh.add("coal", facing([(centre, rim[k], rim[(k + 1) % 10]) for k in range(10)], (middle[0], middle[1], -1.0)))
-    return mesh
+    length, width, web, gap = p["length"], p["width"], p["web"], math.radians(p["open"])
+    steps = 14
+    rails = [[], [], []]
+    for step in range(steps + 1):
+        angle = -math.pi + gap / 2 + (2 * math.pi - gap) * step / steps
+        for rail, inset, height in zip(rails, (0.0, web / 2, web), (0.0, 0.004, 0.0)):
+            rail.append((math.cos(angle) * (length / 2 - inset), math.sin(angle) * (width / 2 - inset), height))
+    return mk.Mesh().add("water", facing(quads(rails), (0.0, 0.0, -1.0)))
 
 
 def roof_beam():

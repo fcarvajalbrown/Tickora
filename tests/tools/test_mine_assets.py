@@ -25,7 +25,7 @@ SPECS = ROOT / "specs" / "mine"
 MINE = ROOT / "assets" / "gen" / "mine"
 BUDGETS = {"wall": 60, "ceiling": 60, "monster": 1600, "hand": 2500}
 PROP_BUDGET = 300
-OBJECT_BUDGETS = {"generator": 2700, "generator_wheel": 400, "generator_needle": 80, "generator_led": 80, "fuel_can": 800, "lift": 1300, "hand_lamp": 2500, "hand_lamp_flame": 100, "dress_cart_wreck": 600}
+OBJECT_BUDGETS = {"generator": 2700, "generator_wheel": 400, "generator_needle": 80, "generator_led": 80, "fuel_can": 800, "lift": 1300, "hand_lamp": 2500, "hand_lamp_flame": 100, "hand_lamp_shutter": 20, "dress_cart_wreck": 600}
 COMMITTED_LIMIT = 16 * 1024 * 1024
 AUDIO = MINE / "audio"
 

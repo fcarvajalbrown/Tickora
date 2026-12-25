@@ -141,6 +141,19 @@ def flame(part):
     return mesh
 
 
+def shutter(part):
+    slats, radius, bottom, top = 8, 0.061, 0.065, 0.171
+    turns = [math.radians(80 + 200 * index / slats) for index in range(slats + 1)]
+    ring = [(radius * math.cos(turn), radius * math.sin(turn)) for turn in turns]
+    triangles = []
+    for (ax, ay), (bx, by) in zip(ring, ring[1:]):
+        low, beside, above, across = (ax, ay, bottom), (bx, by, bottom), (ax, ay, top), (bx, by, top)
+        triangles += [(low, beside, above), (above, beside, across)]
+    mesh = mk.Mesh()
+    mesh.add("iron", triangles)
+    return mesh
+
+
 def cylinder_fins(mesh, x):
     up = (0, 0, 1)
     lathe(mesh, "iron", (x, 0, 0), up, ((0.44, 0.12), (0.90, 0.12)), 8)
@@ -411,6 +424,7 @@ def prop_set(part):
 BUILDERS = {
     "lantern": lantern,
     "flame": flame,
+    "shutter": shutter,
     "generator": generator,
     "flywheel": flywheel,
     "needle": needle,

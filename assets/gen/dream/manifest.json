@@ -41,7 +41,7 @@
    ],
    "name": "dream_dropped_halter",
    "piece": "dream_dropped_halter",
-   "triangles": 712
+   "triangles": 802
   },
   "dream_far_cliff": {
    "collision": "none",
@@ -153,11 +153,11 @@
    ],
    "instance": false,
    "materials": [
-    "coal"
+    "water"
    ],
    "name": "dream_hoof_mark",
    "piece": "dream_hoof_mark",
-   "triangles": 40
+   "triangles": 56
   },
   "dream_near_cliff": {
    "collision": "none",
