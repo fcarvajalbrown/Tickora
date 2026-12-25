@@ -753,8 +753,10 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 | Functions in one script file | 500 | A mistake in that file |
 | Operations of one function, with all it runs | 10,000 | It is stopped |
 | Operations of all functions in one tick | 50,000 | No further function begins in this tick. The rest runs first in the next one, in the same order, and `tickora_object_events` says so |
-| Functions inside functions | 16 deep | It is stopped |
-| Text inside a script | 4,000 letters | It is stopped |
+| Functions inside functions | 8 deep, 16 before step 1: that could overflow the stack | It is stopped |
+| Expressions and blocks inside each other | 32, about 8 `if` | Refused on reading, with the line |
+| Variables of one function | 256 | It is stopped |
+| Text inside a script | 4,000 bytes; ñ takes two | It is stopped |
 | Waiting calls | 256 | `after` is a mistake while running |
 | Entries in the table | 256, a text up to 200 letters | `set` is a mistake while running |
 | Creatures | 8 | Refused |
@@ -764,7 +766,7 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 
 All limits of Rhai are set by us, always. Its own defaults differ between a debug and a release build, so a script could stop in one and not in the other. The limit on operations alone is not enough: doubling a text in a loop asked for 12 GB before it was reached.
 
-Measured once in a throwaway program on the Ryzen 5 5500 under Windows, busy with other work: 1.6 microseconds for a function with one action and one `after`, 0.21 ms for an endless loop until 10,000 operations. So the limit for a tick is about 1 ms. Step 1 measures it properly.
+Measured once in a throwaway program on the Ryzen 5 5500 under Windows, busy with other work: 1.6 microseconds for a function with one action and one `after`, 0.21 ms for an endless loop until 10,000 operations. Step 1 measured it properly, in `docs/research/rhai-proof.md`: 1.6 microseconds for three actions, 0.3 to 0.9 ms for an endless loop, 1.5 ms for a tick filled to its limit by counting.
 
 A model for a door or lamp costs what a mesh costs today. Nothing here adds work for the graphics card beyond the models and lights a maker places, so the GTX 1080 rule is not touched.
 
