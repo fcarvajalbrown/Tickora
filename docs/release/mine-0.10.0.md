@@ -10,7 +10,7 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 
 ### No person has played or heard it
 
-- Nobody has played the mine in its window: ROADMAP step 9.3 is "Not Started" (`ROADMAP.md:63`). Bots and tests have played it, and its pictures were looked at.
+- Nobody has played the mine in its window (`ROADMAP.md`, 0.9.0). Bots and tests have played it, and its pictures were looked at.
 - Nobody has played against or listened to the hunter (the Stooper), the bat-like Hide or the Mare (`notes/creatures.md`, "What each still needs" (C); `notes/run-state.md:28`).
 - Nobody has played either ending (`notes/creatures.md:111` (C)).
 - Nobody has tried the shutter in play (`notes/creatures.md:125` and `:136` (C)).
@@ -27,22 +27,22 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | 3 | **Done.** Audit and merge `overnight/creatures`: both endings, two languages, shutter, the mine's controller keys | `notes/run-state.md`, "Running" |
 | 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 | 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
-| 6 | Run the package workflow for the first time. GitHub lists no run of it | `.github/workflows/package.yml`; `ROADMAP.md:71`; `notes/overnight-decisions.md:329` |
+| 6 | Run the package workflow for the first time. GitHub lists no run of it | `.github/workflows/package.yml`; `ROADMAP.md`, 0.10.0 |
 | 7 | **Done.** Replace the pictures of the old creature, which is no longer in the game | `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
 | 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
 | 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |
 | 10 | Move the version from 0.7.0 to 0.10.0, after Felipe's yes. The archive takes its name from it | `Cargo.toml:7`, `tools/package/package.py`, `package` |
 
-ROADMAP says 0.10.0 needs steps 10.1 to 10.5 (`ROADMAP.md:67`), and 10.2 to 10.5 are not started (`ROADMAP.md:72` to `:75`). It also says the mine goes out soon as 0.10.0 (`ROADMAP.md:28`). Both cannot hold. This page assumes that only 10.1 blocks; Felipe has to confirm it.
+Decided by Felipe: only the zip built on GitHub blocks 0.10.0. The crash folder, pack files, encryption and the copied engine are 0.27.0 in `ROADMAP.md`. The download has one program and a settings folder with the game's name; both still have to be built. It goes to itch.io and GitHub, Windows first.
 
 ### Only Felipe can do
 
 1. Play the mine from the lamp room to an ending in the window, with headphones, once in each language.
 2. Play with a real controller.
-3. Settle what cannot be changed quietly after a download: the folder for settings and sessions (`notes/open-questions.md:311`), and one or two programs with the same name (`notes/open-questions.md:319`).
+3. Settled: the settings folder carries the game's name, and there is one program.
 4. Answer the open choices of this release.
 5. Find five strangers, hand them the archive and watch or ask.
-6. Find a person with a GTX 1080. ROADMAP asks for this before 0.17.0 ends (`ROADMAP.md:11`), so it need not stop this release. Until then the page says the card is untried.
+6. Find a person with a GTX 1080. `ROADMAP.md` wants it in 0.9.0 and at the latest before 0.16.0 ends, so it need not stop this release. Until then the page says the card is untried.
 7. Record the clip, tag, release, upload and make the page public.
 
 ## 2. From now to the uploaded file
