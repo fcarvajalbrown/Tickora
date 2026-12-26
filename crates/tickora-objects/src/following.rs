@@ -161,6 +161,13 @@ impl Beings {
         true
     }
 
+    pub(crate) fn comes_in_at_once(&mut self, name: &str) -> Option<Follower> {
+        let follower = self.turns_back(name)?;
+        self.whereabouts
+            .insert(follower.name.clone(), follower.into.clone());
+        Some(follower)
+    }
+
     pub fn turns_back(&mut self, name: &str) -> Option<Follower> {
         let at = self.on_the_way.iter().position(|it| it.name == name)?;
         Some(self.on_the_way.remove(at))

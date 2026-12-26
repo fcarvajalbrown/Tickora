@@ -14,6 +14,7 @@ pub struct Crossing {
     pub into: String,
     pub arrives_at: String,
     pub sound: String,
+    pub is_followed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,6 +29,14 @@ impl Crossing {
         for text in [&self.exit, &self.into, &self.arrives_at, &self.sound] {
             hash_text(hasher, text);
         }
+        hasher.write_bool(self.is_followed);
+    }
+}
+
+impl Arrival {
+    pub fn yaw_in_hundredths(&self) -> i32 {
+        let yaw = (self.yaw * Fx::from_int(100)).floor_to_int() as i32;
+        yaw.rem_euclid(36_000)
     }
 }
 

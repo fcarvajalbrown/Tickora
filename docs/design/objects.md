@@ -163,6 +163,7 @@ Where the player gets out.
 | `ending` | text | You are out. | Shown on the end screen |
 | `leads_to` | a level file | none | The level behind it. Without one it wins the game |
 | `arrives_at` | text | empty | Name or id of an `arrival` in that level. Empty: its `start` |
+| `followed` | yes or no | yes | Whether a creature that comes along can follow the player this way |
 | `sound` | sound file | none | Played on leaving |
 
 | | |
@@ -198,6 +199,8 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | `opens_by` | `hand`, `events` | `hand` | `hand`: the player opens and shuts it with Use. `events`: only a function or the creature moves it, such as a gate with a lever. A third value, `drag`, comes with the hinge |
 | `locked` | yes or no | no | |
 | `key` | a key in this level | none | The key that unlocks it. None: no key is needed, and if it is locked only a function can unlock it. Several doors may name the same key |
+| `opens_with` | name of an item | empty | An item in the pack that unlocks it. It works in every level, a `key` only in its own |
+| `takes_it` | yes or no | no | Whether that item is gone from the pack after it |
 | `locked_text` | text | It is locked. | Shown when tried without the key |
 | `creature` | `opens`, `breaks`, `stops` | `opens` | `opens`: opens it when it is not locked, and stops at it when it is. `breaks`: also smashes it when locked. `stops`: never gets through while it is shut. Whether the default lets it open unlocked doors is open question 2 |
 | `holds_for` | seconds, 0.5 to 600 | 8 | How long it stands against a creature that breaks it |
@@ -391,6 +394,8 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | `sees_dark_to` | cm, 0 to 100,000 | 220 | A player in the dark |
 | `sees_wide` | degrees, 10 to 180 | 120 | |
 | `gives_up_after` | seconds, 0 to 600 | 4 | Searching before it prowls again |
+| `comes_along` | text | empty | A name. Creatures of one name in different levels are one creature, which follows the player through the door while it hunts him |
+| `comes_after` | seconds, 0.5 to 60 | 3 | The least time between his arrival and its own |
 | `catches_at` | cm, 20 to 500 | 95 | |
 | `ending` | text | It found you. | |
 | `alert_sound`, `breath_sound`, `caught_sound` | sound file | none | |
@@ -421,6 +426,18 @@ It finds its way on points, never on letters. As built in step 14:
 - A door that is broken or open closes nothing.
 
 What stays for `physics.md` step 33 is points kept in a file, points placed by hand, and two floors above each other, because `Nodes` holds one point for each square of 40 cm. The game is told when that happens: "two floors lie above each other here; the creature uses only one", with the place. Two floors that no creature can walk between are no fault: each has points of its own.
+
+### Item
+
+A thing for the pack: a fuse, a crowbar, a piece of cloth. What it is stands in its own file, `items/<name>.item.json`; see `levels.md`, "Items".
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `item` | name of an item | needed | Its file in `items/`, without folder and ending |
+| `count` | 1 to 99 | 1 | How many lie here |
+| `model` | model file | none | How it looks here |
+
+What fits is taken and the rest stays. The pack goes with the player into every level. There is no picture of the pack yet, and nothing in it can be used by hand, combined or dropped in the game; a door that `opens_with` it finds it by itself.
 
 ### Lamp oil
 
@@ -602,6 +619,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
+| `item` | `taken`, `not_taken` | `take` | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |
 | the level | `started`, `entered`, `left` | `win`, `lose` | none |

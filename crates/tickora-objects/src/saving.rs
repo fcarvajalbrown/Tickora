@@ -5,9 +5,8 @@ use tickora_play::Prompt;
 use tickora_project::{Hundredths, Object, Saving};
 use tickora_script::Thing;
 
-use crate::creature;
 use crate::hand::Offer;
-use crate::plan::{Body, Row};
+use crate::plan::Row;
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 
@@ -146,11 +145,10 @@ pub(crate) fn give_back_a_use(objects: &mut Objects, world: &mut World, place: u
     }
 }
 
-fn is_hunted(objects: &Objects, world: &World) -> bool {
-    objects.plan().rows.iter().any(|row| match &row.body {
-        Body::Creature(plan) => creature::shown(world, row, plan).is_some_and(|it| it.is_hunting),
-        _ => false,
-    })
+impl Objects {
+    pub(crate) fn is_hunted(&self, world: &World) -> bool {
+        self.is_followed || self.creatures(world).any(|it| it.is_hunting)
+    }
 }
 
 pub(crate) fn save_now(objects: &mut Objects, world: &mut World, row: &Row) -> bool {
@@ -161,7 +159,7 @@ pub(crate) fn save_now(objects: &mut Objects, world: &mut World, row: &Row) -> b
         return false;
     };
     state.waits = true;
-    if is_hunted(objects, world) {
+    if objects.is_hunted(world) {
         objects.note(row, None, "saves once no creature hunts");
     }
     true
@@ -190,7 +188,7 @@ pub(crate) fn look(
 }
 
 pub(crate) fn save_what_waits(objects: &mut Objects, world: &mut World) {
-    if objects.has_ended() || is_hunted(objects, world) {
+    if objects.has_ended() || objects.is_hunted(world) {
         return;
     }
     let mut is_wanted = objects.save_on_arrival();

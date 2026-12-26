@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod away;
+mod coming;
 mod creature;
 mod crossing;
 mod door;
@@ -10,6 +11,8 @@ mod exit;
 pub mod following;
 mod functions;
 mod hand;
+mod item;
+mod journal;
 mod key;
 mod lamp;
 mod meter;
@@ -36,9 +39,11 @@ pub use door::{DoorState, Standing};
 pub use drawn::Drawn;
 pub use exit::ExitState;
 pub use functions::Scripts;
+pub use item::ItemState;
+pub use journal::{Journal, MOST_PAGES, PageRead};
 pub use key::KeyState;
 pub use lamp::LampState;
-pub use meter::{MeterState, MeterStates};
+pub use meter::{Doing, MeterState, MeterStates};
 pub use note::{NoteState, Page};
 pub use oil::OilState;
 pub use pack::{Held, MOST_PLACES, NotMade, Pack};

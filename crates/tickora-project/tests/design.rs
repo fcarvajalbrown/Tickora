@@ -100,6 +100,7 @@ fn every_setting_and_its_default_is_in_the_design() {
         ),
         ("### Creature\n", vec!["creature"]),
         ("### Lamp oil\n", vec!["lamp_oil"]),
+        ("### Item\n", vec!["item"]),
         ("### Save place\n", vec!["save_place"]),
         ("### Checkpoint\n", vec!["checkpoint"]),
     ] {

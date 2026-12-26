@@ -455,6 +455,13 @@ fn exit() -> Result<Kind, String> {
         "The arrival in that level, by name or id; without one the player stands at its start",
     )?
     .has(
+        "followed",
+        Type::Flag,
+        Unit::None,
+        Value::Flag(true),
+        "Whether a creature that comes along can follow the player this way",
+    )?
+    .has(
         "sound",
         sound_or_none(),
         Unit::None,
@@ -501,6 +508,8 @@ fn door() -> Result<Kind, String> {
         .has("opens_by", opens_by, Unit::None, word("hand"), "hand: the player opens and shuts it. events: only a function or the creature moves it")?
         .has("locked", Type::Flag, Unit::None, Value::Flag(false), "Whether it is locked at the start")?
         .has("key", Type::object_or_none(&["key"]), Unit::None, nothing(), "The key of this level that unlocks it; without one only a function can")?
+        .has("opens_with", Type::Text, Unit::None, nothing(), "The item in the player's pack that unlocks it, by the name of its file; it works in every level")?
+        .has("takes_it", Type::Flag, Unit::None, Value::Flag(false), "Whether that item is gone from the pack after it")?
         .has("locked_text", Type::Text, Unit::None, word("It is locked."), "What the player reads when it is tried without the key")?
         .has("creature", creature, Unit::None, word("opens"), "What the creature does with it: opens it when it is not locked, breaks it even when it is, or stops at it")?
         .has("holds_for", between(0.5, 600.0), Unit::Seconds, amount(8.0), "How long it stands against a creature that breaks it")?
@@ -783,6 +792,20 @@ fn creature() -> Result<Kind, String> {
         "How long it searches before it walks around again",
     )?
     .has(
+        "comes_along",
+        Type::Text,
+        Unit::None,
+        nothing(),
+        "A name: creatures with the same name in different levels are one, and it follows the player through the door while it hunts him",
+    )?
+    .has(
+        "comes_after",
+        between(0.5, 60.0),
+        Unit::Seconds,
+        amount(3.0),
+        "The least time between the player's arrival and its own",
+    )?
+    .has(
         "catches_at",
         between(20.0, 500.0),
         Unit::Centimetres,
@@ -851,6 +874,35 @@ fn creature() -> Result<Kind, String> {
         "Whether it hunts the player",
     )
     .map(|kind| kind.at_most(MOST_CREATURES))
+}
+
+fn item() -> Result<Kind, String> {
+    let count = Type::Whole { min: 1, max: 99 };
+    working("item", "A thing the player takes into his pack")?
+        .needs(
+            "item",
+            Type::Text,
+            Unit::None,
+            "Which item it is, by the name of its file in items/",
+        )?
+        .has(
+            "count",
+            count,
+            Unit::None,
+            Value::Whole(1),
+            "How many lie here",
+        )?
+        .has(
+            "model",
+            model_or_none(),
+            Unit::None,
+            nothing(),
+            "How it looks here",
+        )?
+        .event("taken", "The player took it")?
+        .event("not_taken", "The player had no room for it")?
+        .action("take", "Puts it in the player's pack")?
+        .reading("is_taken", Answers::YesOrNo, "Whether all of it was taken")
 }
 
 fn lamp_oil() -> Result<Kind, String> {
@@ -998,6 +1050,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
         trigger()?,
         creature()?,
         lamp_oil()?,
+        item()?,
         Kind::new(
             "tiles",
             "Rooms drawn with letters, one letter for each tile",

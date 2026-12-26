@@ -2,6 +2,8 @@ use tickora_core::path::AssetPath;
 use tickora_project::ways::{arrival, reached_from, ways_out};
 use tickora_project::{Kinds, Level, Project};
 
+type Case<'a> = (&'a [&'a str], Option<&'a [&'a str]>, &'a str);
+
 const CELLAR: &str = "levels/cellar.level.json";
 const ATTIC: &str = "levels/attic.level.json";
 const TOP: &str =
@@ -52,7 +54,7 @@ fn a_way_that_arrives_and_an_exit_that_wins_are_told_nothing() {
 fn every_way_that_goes_nowhere_says_why() {
     let another = TOP.replace("arrival-a", "arrival-b");
     let unnamed = r#"{"id": "arrival-c", "kind": "arrival", "at": [0, 0, 0]}"#;
-    let cases: [(&[&str], Option<&[&str]>, &str); 6] = [
+    let cases: [Case; 6] = [
         (
             &[],
             None,
@@ -138,4 +140,33 @@ fn every_level_behind_the_exits_is_found_once_also_in_a_circle() {
     let reached: Vec<AssetPath> = reached_from(&a, leads_to).unwrap().into_iter().collect();
     assert_eq!(reached, [a.clone(), b.clone(), c.clone()]);
     assert!(reached_from(&a, |_| Err::<Vec<AssetPath>, _>("torn")).is_err());
+}
+
+#[test]
+fn a_creature_that_comes_along_needs_one_body_in_another_level() {
+    let mare = |id: &str| {
+        format!(
+            r#"{{"id": "{id}", "kind": "creature", "at": [0, 0, 0], "set": {{"comes_along": "mare"}}}}"#
+        )
+    };
+    let (one, two) = (mare("creature-a"), mare("creature-b"));
+    let told = |cellar: &[&str], attic: &[&str]| told(UP, cellar, Some(attic));
+    assert_eq!(told(&[&one], &[TOP, &one]), [""; 0]);
+    assert_eq!(
+        told(&[&one], &[TOP]),
+        [
+            "creature-a: comes along as \"mare\", but no other level has a creature of that name, so it never leaves"
+        ]
+    );
+    assert_eq!(
+        told(&[&one, &two], &[TOP, &one]),
+        [
+            "creature-b: cellar has two creatures that come along as \"mare\"; one creature has one body in a level"
+        ]
+    );
+    let late = one.replace(r#""comes_along": "mare""#, r#""comes_after": 5"#);
+    assert_eq!(
+        told(&[&late], &[TOP]),
+        ["creature-a: has no name under \"comes_along\", so it stays in its level"]
+    );
 }

@@ -31,6 +31,7 @@ pub(crate) struct ExitPlan {
     ending: String,
     sound: String,
     leads_to: Option<Goal>,
+    is_followed: bool,
     is_nowhere: bool,
 }
 
@@ -84,6 +85,7 @@ impl ExitPlan {
                 level,
                 arrival: row.text("arrives_at"),
             }),
+            is_followed: row.flag("followed"),
             is_nowhere,
         }
     }
@@ -115,6 +117,7 @@ fn try_it(objects: &mut Objects, row: &Row, plan: &ExitPlan, locked: bool) {
             into: goal.level.clone(),
             arrives_at: goal.arrival.clone(),
             sound: plan.sound.clone(),
+            is_followed: plan.is_followed,
         }),
     }
 }

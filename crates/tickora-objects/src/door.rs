@@ -14,12 +14,12 @@ use tickora_script::Thing;
 
 use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
-use crate::key;
 use crate::plan::{Body, Plan, Row};
 use crate::stages::Objects;
 use crate::volume::Volume;
 use crate::waiting::ticks;
 use crate::way::Person;
+use crate::{item, key};
 
 const THICKNESS_CM: i32 = 6;
 const DEGREES_IN_A_RADIAN: Fx = Fx::from_int(57);
@@ -74,6 +74,8 @@ pub(crate) struct DoorPlan {
     by_hand: bool,
     for_creatures: ForCreatures,
     key: String,
+    opens_with: String,
+    takes_it: bool,
     locked_text: String,
     loudness: Fx,
     open_sound: String,
@@ -242,6 +244,8 @@ impl DoorPlan {
                 _ => ForCreatures::Opens,
             },
             key: row.text("key"),
+            opens_with: row.text("opens_with"),
+            takes_it: row.flag("takes_it"),
             locked_text: row.text("locked_text"),
             loudness: row.share("loudness"),
             open_sound: row.text("open_sound"),
@@ -288,6 +292,10 @@ impl DoorPlan {
                 half: self.leaf_half,
             }
         })
+    }
+
+    pub fn holds_for(&self) -> u32 {
+        self.holds_for
     }
 
     pub fn leaves_to_draw(&self, state: &DoorState) -> impl Iterator<Item = (Location, Fx)> {
@@ -480,6 +488,17 @@ fn unlock(
     objects.sound(&door.unlock_sound, door.middle());
 }
 
+fn fits_what_he_carries(world: &mut World, door: &DoorPlan) -> bool {
+    let pack = item::pack(world).filter(|pack| pack.count_of(&door.opens_with) > 0);
+    let Some(pack) = pack else {
+        return false;
+    };
+    if door.takes_it {
+        pack.take_away(&door.opens_with, 1);
+    }
+    true
+}
+
 pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door: &DoorPlan) {
     let Some(before) = state(world, row).map(|state| state.clone()) else {
         return;
@@ -502,7 +521,7 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door
             && let Body::Key(key_plan) = &key.body
         {
             key::unlocked_a_door(objects, world, key, key_plan, who.clone());
-        } else {
+        } else if !fits_what_he_carries(world, door) {
             objects.raise(row, "tried_locked", who);
             objects.say(&door.locked_text);
             if let Some(state) = state(world, row)

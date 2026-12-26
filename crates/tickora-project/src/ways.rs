@@ -5,12 +5,14 @@ use tickora_core::path::AssetPath;
 use crate::error::Warning;
 use crate::folder::level_name;
 use crate::id::ObjectId;
+use crate::item_file::{Items, item_file};
 use crate::kind::{Kinds, Value};
 use crate::level::{Level, Object};
 use crate::project::Project;
 
 const EXIT: &str = "exit";
 const ARRIVAL: &str = "arrival";
+const CREATURE: &str = "creature";
 const LETTERS: &str = "tiles";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -151,6 +153,67 @@ pub fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
     warnings.collect()
 }
 
+fn bodies<'a>(level: &'a Level, kinds: &'a Kinds) -> impl Iterator<Item = (&'a Object, &'a str)> {
+    let creatures = of_base(level, kinds, CREATURE);
+    creatures.map(|creature| (creature, text(creature, kinds, "comes_along")))
+}
+
+pub fn about_creatures_that_come_along<'a>(
+    file: &AssetPath,
+    (level, kinds): (&Level, &Kinds),
+    others: impl Iterator<Item = (&'a Level, &'a Kinds)>,
+) -> Vec<Warning> {
+    let elsewhere: BTreeSet<&str> = others
+        .flat_map(|(level, kinds)| bodies(level, kinds))
+        .map(|(_, name)| name)
+        .collect();
+    let mut seen = BTreeSet::new();
+    let warnings = bodies(level, kinds).filter_map(|(creature, name)| {
+        let reason = if name.is_empty() {
+            let kind = kinds.get(creature.kind())?;
+            let set = creature.settings().get(kind, "comes_after")?;
+            let usual = kind.setting("comes_after")?.default.as_ref()?;
+            if set == usual {
+                return None;
+            }
+            "has no name under \"comes_along\", so it stays in its level".to_string()
+        } else if !seen.insert(name) {
+            format!(
+                "{} has two creatures that come along as {name:?}; one creature has one body in a level",
+                shown(file)
+            )
+        } else if !elsewhere.contains(name) {
+            format!(
+                "comes along as {name:?}, but no other level has a creature of that name, so it never leaves"
+            )
+        } else {
+            return None;
+        };
+        Some(Warning {
+            object: Some(creature.id().to_string()),
+            reason,
+        })
+    });
+    warnings.collect()
+}
+
+pub fn unknown_items(level: &Level, kinds: &Kinds, items: &Items) -> Vec<Warning> {
+    let named = [("item", "item"), ("door", "opens_with")];
+    let warnings = level.objects().filter_map(|object| {
+        let base = object.base_kind(kinds);
+        let (_, setting) = named.iter().find(|(kind, _)| *kind == base)?;
+        let item = text(object, kinds, setting);
+        (!item.is_empty() && items.get(item).is_none()).then(|| Warning {
+            object: Some(object.id().to_string()),
+            reason: format!(
+                "names the item {item:?}, but there is no {} in this project",
+                item_file(item)
+            ),
+        })
+    });
+    warnings.collect()
+}
+
 impl Project {
     pub fn wrong_way(&self, file: &AssetPath, way: &Way) -> Option<String> {
         let into = self.level(&way.into).map(|into| (into, self.kinds()));
@@ -168,7 +231,13 @@ impl Project {
                 object: Some(way.exit.to_string()),
             })
         });
-        wrong.chain(without_effect(level, self.kinds())).collect()
+        let others = self.levels().filter(|(other, _)| *other != file);
+        let others = others.map(|(_, level)| (level, self.kinds()));
+        let level = (level, self.kinds());
+        wrong
+            .chain(without_effect(level.0, level.1))
+            .chain(about_creatures_that_come_along(file, level, others))
+            .collect()
     }
 }
 

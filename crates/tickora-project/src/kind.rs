@@ -749,6 +749,7 @@ mod tests {
                 "creature",
                 "door",
                 "exit",
+                "item",
                 "key",
                 "lamp_oil",
                 "mesh",
