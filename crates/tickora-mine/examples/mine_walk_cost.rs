@@ -4,12 +4,13 @@ use tickora_mine::component::Generator;
 use tickora_mine::{Mine, Start, Tile, look};
 use tickora_render::{AdapterChoice, Display, Effect, Renderer, Scene3, ViewMode};
 
-const USAGE: &str = "mine_walk_cost [FRAMES [WIDTH HEIGHT]]\n\
+const USAGE: &str = "mine_walk_cost [FRAMES [WIDTH HEIGHT [ROW COLUMN]]]\n\
 Stands on every open tile under ground and looks north, east, south and west, headless, with the \
 generator running and the lantern lit. Each look is staged and drawn FRAMES times after one frame \
 that is not counted. Prints the time to load, then the middle, the slowest 1% and the slowest \
 frame, with the card's own time and the processor's apart, the triangles, the memory of pictures \
 on the card, the sum for a GTX 1080 (card x 1.43, processor x 1.25) and the five slowest looks. \
+ROW and COLUMN measure one open tile alone. \
 TICKORA_MINE_KIT names the folder of the kit to measure the mine with it.";
 const CARD_OF_A_GTX_1080: f64 = 1.43;
 const PROCESSOR_OF_ITS_COMPUTER: f64 = 1.25;
@@ -74,6 +75,10 @@ fn main() -> Result<(), String> {
     };
     let frames = number(0, 3)?.max(1);
     let size = (number(1, 1920)?, number(2, 1080)?);
+    let only = match (args.get(3), args.get(4)) {
+        (Some(_), Some(_)) => Some((number(3, 0)? as i32, number(4, 0)? as i32)),
+        _ => None,
+    };
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(size.0, size.1)?;
     let timed = renderer.time_effects(&mut target)?;
@@ -86,7 +91,11 @@ fn main() -> Result<(), String> {
     let tiles: Vec<Tile> = grid
         .tiles()
         .filter(|tile| !grid.is_rock(*tile) && !grid.on_surface(*tile))
+        .filter(|tile| only.is_none_or(|(row, column)| (tile.row, tile.column) == (row, column)))
         .collect();
+    if tiles.is_empty() {
+        return Err(USAGE.to_string());
+    }
     let stage = |tile: Tile, yaw: f64, tick: u64| {
         let at = (f64::from(tile.row), f64::from(tile.column));
         let eye = look::eye_at(grid, at, yaw, PITCH);
