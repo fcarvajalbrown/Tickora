@@ -235,7 +235,11 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | Member | Takes | When left out | Meaning |
 | --- | --- | --- | --- |
 | `format`, `version` | `"tickora-material"`, `0` | The file is refused | Both are needed |
-| `drawn` | `"solid"`, `"cut_out"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported |
+| `drawn` | `"solid"`, `"cut_out"`, `"layers"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported. `"layers"` is under "Layers and corner colours" |
+| `layers` | names of three materials | the file is refused | `layers`: what red, green and blue corners show |
+| `smoothness` | 0 to 1 | 0.25 | `layers`: how wide the layers fade into each other. 0 is a hard edge |
+| `repeats` | three numbers above 0, to 64 | 1, 1, 1 | `layers`: how often the pictures of each layer repeat on the mesh's UVs |
+| `paint` | 0 to 1 | 1 | How much the colours painted on the mesh's corners count. 0 switches them off for a model that carries stray ones |
 | `color` | three numbers from 0 | white | Multiplies the colour picture |
 | `color_picture` | path in the assets folder | the picture in `textures/` with the material's name, or the model's own | Colour, with alpha for `cut_out` |
 | `metal` | 0 to 1 | 0 | 1 is bare metal |
@@ -243,7 +247,7 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | `shine` | 0 to 1 | 0.5 | Highlight of what is not metal; 0.5 is the usual 4 percent |
 | `surface_picture` | path | none | Shaded corners in red, roughness in green, metal in blue, as glTF lays them out. Green and blue multiply `rough` and `metal` |
 | `corners` | 0 to 1 | 1 | How much the red channel darkens the light of the room. Lamps are not darkened |
-| `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is read and kept; the strength drawn is still 1 |
+| `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is drawn for a layer; for a material on its own it is read and kept, and the strength drawn is still 1 |
 | `glow`, `glow_strength` | colour, 0 to 100 | black, 1; white when there is a `glow_picture` | Light given off to the eye |
 | `glow_picture` | path | none | Multiplies `glow` |
 | `cut_at` | 0 to 1 | 0.5 | `cut_out`: where the colour picture's alpha is below this, there is a hole |
@@ -265,6 +269,35 @@ Rules:
 - **Old shine.** `specular` and `specular_power` are still read and turned into `rough` and `shine`. From equal peaks of the two curves: `n = 2^(10 * power) + 1`, `rough = (2 / (n + 2))^(1/4)`, `shine = sqrt(specular * 4 * rough^4 / 0.16)`, held to 1. A coloured shine takes its strongest channel and gives a note. Power 0.5 becomes 0.49 and 0.7 becomes 0.35.
 - **Old shine that is too strong.** Where `specular` is above `0.02 * (n + 2)`, `shine` stops at 1 and the highlight loses strength: above 0.22 at power 0.3, 0.38 at 0.4, 0.70 at 0.5. The reader gives a note with both peaks.
 - The old tables themselves (`manifest.json`, `textures/materials.json`, and materials made in code with `specular`) keep the old formula until step 6, so no stored picture changes by itself.
+
+### Layers and corner colours
+
+**Corner colours.** `COLOR_0` of a GLB or glTF, in every form the format has, comes in as four bytes a corner, linear. Red, green and blue multiply the colour picture. The fourth part is how much shine is left (soot 0.1, clean rock 1); in a `cut_out` it counts for the holes, as glTF says. A mesh without them is white and draws the same bytes as before. The 50 stored pictures of the arena, the lighting and the mine are identical before and after on an RTX 3060.
+
+- **Memory:** a corner is 52 bytes with a normal map and 36 without one, where it was 48 and 32. Every mesh pays the 4 bytes, painted or not: 4 MB for a million corners.
+- **Dark paint has steps.** One byte in linear light is coarse below 0.05: from 0.03 to 0.034 is 13 percent. Over a picture it does not show; on a bare colour it may.
+- Kept by the simpler levels of `Detailed`, which also counts them as shape, by skinned meshes, by meshes whose normals the importer makes, and by baked light. The editor's Light Only, Triangles and Culling views leave them out.
+
+**Layers.** `materials/wall.material.json`:
+
+```json
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "layers",
+  "layers": ["solid_rock", "broken_rock", "coal_dust"],
+  "smoothness": 0.25
+}
+```
+
+Each layer is a material file of its own: colour, roughness, metal, shine, corners, bumps and their pictures. Glow, holes and further layers inside a layer do not count. Here the fourth part of the corner colour darkens the whole wall, because each layer brings its own shine.
+
+- **How they mix,** after the shader The Bunker ships as text (`deferred_projected_blendweight_frag.hpsl`): each colour plus 2/255, less the strongest times (1 - smoothness), held at 0, divided by the sum. So at 0.25 a layer shows only where its colour is above three quarters of the strongest. Bumps are added by weight and made one long again. Colours are mixed in linear light. A layer of weight 0 is not read.
+- **What is not taken from it:** mapping by place in the world, so that one wall piece never repeats its picture, layers that depend on which way a face looks, and relief. The first is the most useful next step.
+- **Pictures at once:** 9, with 3 of the frame, 12 of the 16 that `downlevel_defaults` allows. Relief would take one more, light in the walls the rest.
+- **Mistakes, in words:** `its layer 2 is the material "gone", which does not exist; "rock" is shown in its place`. The same for a layer that is made of layers. A mesh without corner colours gives a note and shows the three evenly mixed.
+- **In the renderer:** `renderer/layers.rs`. In a scene the layers of `wall` are the materials `wall#layer1` to `wall#layer3`, with `#surface` and `#bumps` behind the name for pictures. A mesh made in code needs a `normal_map` for its tangents; without one it shows the first layer.
+- **Compared:** [bevy](https://docs.rs/bevy/latest/src/vertex_colors/vertex_colors.rs.html) and [rend3](https://github.com/BVE-Reborn/rend3/blob/trunk/rend3-routine/shaders/src/opaque.wgsl) multiply the vertex colour with the base colour, as here; rend3's shader has no layers, and for bevy none was looked for beyond that. HPL2's public source has no material of layers that was found; the rule is HPL3's.
 
 ### In the renderer
 
