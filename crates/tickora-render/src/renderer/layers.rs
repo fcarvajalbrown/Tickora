@@ -117,6 +117,7 @@ struct Mixed {
     surface: vec4<f32>,
     bent: vec3<f32>,
     high: f32,
+    still: f32,
 }
 
 fn layer_weights(paint: vec3<f32>, hardness: f32) -> vec3<f32> {
@@ -159,6 +160,7 @@ fn with_layer(
         before.surface + weight * surface,
         before.bent + weight * vec3<f32>(bump.xy * layer.tint_bumps.w, bump.z),
         before.high + weight * max(high.r, max(high.g, high.b)),
+        before.still,
     );
 }
 
@@ -178,6 +180,7 @@ fn pooled(dry: Mixed, painted: f32) -> Mixed {
         ),
         mix(dry.bent, vec3<f32>(0.0, 0.0, 1.0), standing),
         dry.high,
+        standing * standing * standing,
     );
 }
 
@@ -189,7 +192,7 @@ fn mixed_layers(input: Layered) -> Mixed {
         weights = vec3<f32>(dry.xy / (dry.x + dry.y), 0.0);
     }
     let step = Step(input.uv, dpdx(input.uv), dpdy(input.uv));
-    var mixed = Mixed(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), 0.0);
+    var mixed = Mixed(vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), 0.0, 1.0);
     mixed = with_layer(mixed, weights.x, 0u, step, color_1, surface_1, bumps_1);
     mixed = with_layer(mixed, weights.y, 1u, step, color_2, surface_2, bumps_2);
     mixed = with_layer(mixed, weights.z, 2u, step, color_3, surface_3, bumps_3);
@@ -214,7 +217,7 @@ fn layered_surface(input: Layered, mixed: Mixed) -> Out {
         input.normal,
         input.uv,
         vec4<f32>(input.color, 1.0),
-        vec4<f32>(0.0),
+        vec4<f32>(0.0, 0.0, 0.0, layers.pools.y * mixed.still),
         vec4<f32>(mixed.surface.x, max(mixed.surface.y, LEAST_ROUGH), mixed.surface.z, 1.0),
         vec4<f32>(0.0),
     );
@@ -275,7 +278,7 @@ impl<'a> Layered<'a> {
         }
         numbers.extend(material.repeats);
         numbers.push(layer_hardness(material.smoothness));
-        numbers.extend([material.pools, 0.0, 0.0, 0.0]);
+        numbers.extend([material.pools, material.mirror, 0.0, 0.0]);
         Layered {
             pictures: [named(&str::to_string), named(&surface_picture_name), bumps],
             numbers: Numbers(std::array::from_fn(|at| {

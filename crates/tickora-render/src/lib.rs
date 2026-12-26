@@ -26,7 +26,7 @@ pub mod texture;
 pub mod tone;
 
 pub use ambient::{Hemisphere, Indirect, Irradiance, Probe, ProbeBox};
-pub use atmosphere::{Bloom, Fog, FogArea, Look, LookArea, Post};
+pub use atmosphere::{Bloom, Fog, FogArea, Look, LookArea, Mirrors, Post};
 pub use bake::{Bake, bake};
 pub use camera::{Camera, OrthoCamera, PerspectiveCamera, Rotator, Viewport};
 pub use compare::{Comparison, DARK_STRENGTH, Tolerance, compare, compare_brightened};

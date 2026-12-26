@@ -148,6 +148,7 @@ pub(crate) fn set_world(scene: &mut Scene3, table: Table) -> Option<()> {
         grain: table.real("grain")?,
         vignette: table.real("vignette")?,
         saturation: table.real("saturation")?,
+        mirrors: tickora_render::Mirrors::SHOWN,
         smooth_edges: false,
         encode: Encode::Power,
     };

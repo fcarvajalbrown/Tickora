@@ -20,7 +20,7 @@ pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 
-const KNOWN_MEMBERS: [&str; 29] = [
+const KNOWN_MEMBERS: [&str; 30] = [
     "format",
     "version",
     "drawn",
@@ -28,6 +28,7 @@ const KNOWN_MEMBERS: [&str; 29] = [
     "smoothness",
     "repeats",
     "pools",
+    "mirror",
     "paint",
     "color",
     "color_picture",
@@ -86,6 +87,7 @@ pub struct Material {
     pub smoothness: f32,
     pub repeats: [f32; LAYERS],
     pub pools: f32,
+    pub mirror: f32,
 }
 
 impl Default for Material {
@@ -112,6 +114,7 @@ impl Material {
         smoothness: SMOOTHNESS,
         repeats: [1.0; LAYERS],
         pools: 0.0,
+        mirror: 0.0,
     };
 
     pub const fn surface(metal: f32, rough: f32) -> Material {
@@ -151,6 +154,10 @@ impl Material {
         Material { pools, ..self }
     }
 
+    pub const fn mirroring(self, mirror: f32) -> Material {
+        Material { mirror, ..self }
+    }
+
     pub fn from_old_shine(specular: [f32; 3], specular_power: f32) -> (Material, Option<String>) {
         let strongest = specular.into_iter().fold(0.0f32, f32::max);
         let converted = old_shine(f64::from(strongest), f64::from(specular_power));
@@ -188,6 +195,7 @@ impl Material {
             ("cut_at", self.cut_at),
             ("paint", self.paint),
             ("smoothness", self.smoothness),
+            ("mirror", self.mirror),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(format!("material {name:?} {setting} must be from 0 to 1"));
@@ -232,7 +240,11 @@ impl Material {
 
     pub fn bytes(&self) -> Vec<u8> {
         let new = self.shading == Shading::New;
-        let old_shine = if new { [0.0; 4] } else { self.old_shine() };
+        let old_shine = if new {
+            [0.0, 0.0, 0.0, self.mirror]
+        } else {
+            self.old_shine()
+        };
         let surface = if new {
             self.surface_numbers()
         } else {
@@ -695,6 +707,15 @@ impl MaterialFile {
         if let Some(pools) = within(&members, "pools", MOST_POOLS)? {
             material.pools = pools;
         }
+        if let Some(mirror) = within(&members, "mirror", 1.0)? {
+            material.mirror = mirror;
+            if material.shading != Shading::New && material.drawn != Drawn::Layers {
+                notes.push(
+                    "\"mirror\" is kept but only counts with \"metal\", \"rough\" or \"shine\", or where \"drawn\" is \"layers\""
+                        .to_string(),
+                );
+            }
+        }
         material.repeats = repeats_of(&members)?;
         if material.drawn != Drawn::Layers {
             for only in ["layers", "smoothness", "repeats", "pools"] {
@@ -789,11 +810,15 @@ impl MaterialFile {
         if mixing.pools > 0.0 {
             members.insert("pools".to_string(), number_text(mixing.pools));
         }
+        if mixing.mirror > 0.0 {
+            members.insert("mirror".to_string(), number_text(mixing.mirror));
+        }
         self.material = Material {
             drawn: Drawn::Layers,
             smoothness: mixing.smoothness,
             repeats: mixing.repeats,
             pools: mixing.pools,
+            mirror: mixing.mirror,
             ..self.material
         };
         self
@@ -1026,6 +1051,13 @@ mod tests {
         assert!(pool(0.1, 1.0, 0.9).damp < pool(0.2, 1.0, 0.9).damp);
         let text = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":\"layers\",\"layers\":[\"a\",\"b\",\"c\"],\"pools\":0.5}";
         assert_eq!(MaterialFile::parse(text).unwrap().material().pools, 0.5);
+        let mirroring =
+            "{\"format\":\"tickora-material\",\"version\":0,\"rough\":0.05,\"mirror\":0.5}";
+        let water = MaterialFile::parse(mirroring).unwrap().material();
+        assert_eq!(water.mirror, 0.5);
+        assert_eq!(water.bytes()[12..16], 0.5f32.to_le_bytes());
+        let over = "{\"format\":\"tickora-material\",\"version\":0,\"rough\":0.05,\"mirror\":1.5}";
+        assert!(MaterialFile::parse(over).is_err());
         assert!(MaterialFile::parse(&text.replace("0.5", "4.5")).is_err());
     }
 

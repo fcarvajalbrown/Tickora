@@ -26,6 +26,7 @@ size=1920x1080: resolution\n\
 creature=0: triangles of a mesh that takes a new shape in every frame\n\
 layers=0: 1 gives walls, roof and floor one material that mixes three by the colour of their corners, 2 all three on every pixel\n\
 queue=1: frames sent before the processor waits, 1 to 3\n\
+puddle=0: 1 lays still water that mirrors under the second lamp, 2 the same water with mirrors switched off\n\
 Settings already in the file are left out; anew empties the file first. The picture is of the last setting measured.";
 const LIST: &str = "base,near=4000,near=2000,fine=36,lamps=2,draws=2000,shadows=0,size=1600x900,\
 queue=2,creature=48000,creature=48000 queue=2,creature=48000 fine=36,base again,pictures=1024,\
@@ -47,6 +48,12 @@ const LANTERN_REACH_CM: f64 = 1_300.0;
 const LAMP_REACH_CM: f64 = 520.0;
 const LAMP_EVERY_CM: f64 = 450.0;
 const LAYERED: [&str; 2] = ["rock", "floor"];
+const WATER: &str = "water";
+const WATER_SHINE: f32 = 0.35;
+const WATER_ROUGH: f32 = 0.05;
+const WATER_BED: [f32; 3] = [0.05, 0.045, 0.04];
+const PUDDLE_CM: [f64; 3] = [330.0, -75.0, 2.5];
+const PUDDLE_SIDES_CM: [f64; 2] = [420.0, 150.0];
 const MATERIALS: [(&str, Material, [f32; 3]); 5] = [
     ("rock", Material::surface(0.0, 0.62), [120.0, 112.0, 105.0]),
     ("floor", Material::surface(0.0, 0.85), [105.0, 96.0, 84.0]),
@@ -67,6 +74,7 @@ struct Setting {
     creature: usize,
     layers: usize,
     queue: usize,
+    puddle: usize,
 }
 
 impl Setting {
@@ -82,6 +90,7 @@ impl Setting {
             creature: 0,
             layers: 0,
             queue: 1,
+            puddle: 0,
         };
         for word in words.split_whitespace() {
             if ["base", "again"].contains(&word) {
@@ -100,6 +109,7 @@ impl Setting {
                 "layers" => setting.layers = number(value)?.min(2),
                 "creature" => setting.creature = number(value)?,
                 "queue" => setting.queue = number(value)?.clamp(1, 3),
+                "puddle" => setting.puddle = number(value)?.min(2),
                 "size" => {
                     let (width, height) = value.split_once('x').ok_or_else(wrong)?;
                     setting.size = (number(width)? as u32, number(height)? as u32);
@@ -512,10 +522,41 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
         let parts = if index < still { parts } else { 1 };
         instances.extend(cut(&whole, parts).into_iter().map(placed));
     }
+    if setting.puddle > 0 {
+        let [long, wide] = PUDDLE_SIDES_CM;
+        let flat = Piece {
+            material: "floor",
+            triangles: 2,
+            sides_cm: PUDDLE_SIDES_CM,
+            place: Box::new(move |u: f64, v: f64| {
+                [
+                    PUDDLE_CM[0] + long * u,
+                    PUDDLE_CM[1] + wide * v,
+                    PUDDLE_CM[2],
+                ]
+            }),
+        };
+        let mut still_water = built(&flat, &pictures.bumps[flat.material]);
+        still_water.material = WATER.to_string();
+        still_water.normal_map = None;
+        instances.push(placed(still_water));
+    }
     let mut materials: BTreeMap<String, Material> = MATERIALS
         .into_iter()
         .map(|(name, material, _)| (name.to_string(), material))
         .collect();
+    if setting.puddle > 0 {
+        let water = Material::surface(0.0, WATER_ROUGH)
+            .shining(WATER_SHINE)
+            .mirroring(1.0);
+        materials.insert(
+            WATER.to_string(),
+            Material {
+                color: WATER_BED,
+                ..water
+            },
+        );
+    }
     let mut textures = pictures.named.clone();
     if setting.layers > 0 {
         mix_layers(&mut materials, &mut textures, &pictures.bumps);
@@ -560,6 +601,11 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
             grain: 0.08,
             vignette: 0.35,
             saturation: 0.75,
+            mirrors: if setting.puddle == 2 {
+                tickora_render::Mirrors::OFF
+            } else {
+                tickora_render::Mirrors::SHOWN
+            },
             smooth_edges: true,
             encode: Encode::Srgb,
         },

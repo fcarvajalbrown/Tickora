@@ -24,6 +24,7 @@ mod geometry;
 mod ground;
 mod inspect;
 mod layers;
+mod mirror;
 mod packed;
 mod pages;
 mod post;
@@ -440,7 +441,11 @@ fn lit_skin(input: Out, skin: Skin, normal: vec3<f32>, geometric: vec3<f32>, sta
         colour = shade.matte * light + shade.mirror * mirror_light + specular;
     }
     colour = colour + input.glow_cut.rgb * pow(skin.glowing, vec3<f32>(CONTENT_GAMMA));
-    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), 1.0);
+    var kept = 1.0;
+    if is_surface && !shiny {
+        kept = 1.0 - input.specular_power.w * max(shade.mirror.r, max(shade.mirror.g, shade.mirror.b));
+    }
+    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), kept);
 }
 
 @fragment
@@ -920,6 +925,7 @@ pub struct Renderer {
     mesh: MeshPipelines,
     tone: TonePipeline,
     air: air::AirPipeline,
+    mirror: OnceLock<mirror::MirrorPipeline>,
     bloom: post::BloomPipelines,
     ground: ground::GroundPipeline,
     stains: stains::Stains,
@@ -943,6 +949,7 @@ impl Renderer {
             pipeline: pipeline(&device, FORMAT, None),
             tone: tone_pipeline(&device, FORMAT),
             air: air::pipeline(&device, &mesh.frame_layout),
+            mirror: OnceLock::new(),
             bloom: post::bloom_pipelines(&device),
             ground: Default::default(),
             stains: stains::Stains::default(),
@@ -1263,7 +1270,12 @@ impl Renderer {
             self.scratch
                 .view(&self.device, scratch::Slot::Aired, (width, height))
         });
-        let shown_view = aired_view.as_ref().unwrap_or(&light_view);
+        let mirrored_view = (lit && mirror::needed(scene)).then(|| {
+            self.scratch
+                .view(&self.device, scratch::Slot::Mirrored, (width, height))
+        });
+        let lit_view = mirrored_view.as_ref().unwrap_or(&light_view);
+        let shown_view = aired_view.as_ref().unwrap_or(lit_view);
         let tone_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tickora tone"),
             layout: &tone.layout,
@@ -1278,7 +1290,7 @@ impl Renderer {
                 },
             ],
         });
-        let depth_store = if aired_view.is_some() || ground.is_some() {
+        let depth_store = if aired_view.is_some() || mirrored_view.is_some() || ground.is_some() {
             wgpu::StoreOp::Store
         } else {
             wgpu::StoreOp::Discard
@@ -1442,6 +1454,35 @@ impl Renderer {
             }
         }
         timer.end(encoder, timed);
+        if let Some(mirrored) = &mirrored_view {
+            let timed = timer.begin(encoder, Effect::Mirrors);
+            let pipeline = self.mirror.get_or_init(|| {
+                let _building = device::lock_building();
+                let start = Instant::now();
+                let built = mirror::pipeline(&self.device);
+                cost.pipelines_created += 1;
+                cost.pipelines_ms += cost::milliseconds(start);
+                built
+            });
+            let buffer = kept_uniforms.buffer(
+                &self.device,
+                &self.queue,
+                Uniform::Mirror,
+                &mirror::uniforms(scene.post.mirrors, camera, width, height),
+                cost,
+            );
+            pipeline.record(
+                &self.device,
+                encoder,
+                mirror::MirrorPass {
+                    buffer: &buffer,
+                    lit: &light_view,
+                    depth: &depth_view,
+                    output: mirrored,
+                },
+            );
+            timer.end(encoder, timed);
+        }
         if let Some(aired) = &aired_view {
             let timed = timer.begin(encoder, Effect::Fog);
             let air_buffer = kept_uniforms.buffer(
@@ -1460,7 +1501,7 @@ impl Renderer {
                     scene,
                     size: (width, height),
                     frame_group: &frame_group,
-                    lit: &light_view,
+                    lit: lit_view,
                     depth: &depth_view,
                     output: aired,
                 },

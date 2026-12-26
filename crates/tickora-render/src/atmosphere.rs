@@ -250,8 +250,55 @@ impl Default for Bloom {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mirrors {
+    pub steps: u32,
+    pub reach_cm: f32,
+    pub thick_cm: f32,
+}
+
+impl Mirrors {
+    pub const MOST_STEPS: u32 = 64;
+    pub const SHOWN: Mirrors = Mirrors {
+        steps: 32,
+        reach_cm: 1500.0,
+        thick_cm: 12.0,
+    };
+    pub const OFF: Mirrors = Mirrors {
+        steps: 0,
+        ..Mirrors::SHOWN
+    };
+
+    pub fn active(&self) -> bool {
+        self.steps > 0
+    }
+
+    pub fn check(&self) -> Result<(), String> {
+        if self.steps > Mirrors::MOST_STEPS {
+            return Err(format!(
+                "mirrors take at most {} steps, got {}",
+                Mirrors::MOST_STEPS,
+                self.steps
+            ));
+        }
+        for (name, value) in [("reach", self.reach_cm), ("thickness", self.thick_cm)] {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(format!("mirrors {name} must be over 0, got {value}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Default for Mirrors {
+    fn default() -> Self {
+        Mirrors::SHOWN
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Post {
     pub bloom: Bloom,
+    pub mirrors: Mirrors,
     pub grain: f32,
     pub vignette: f32,
     pub saturation: f32,
@@ -263,6 +310,7 @@ impl Default for Post {
     fn default() -> Self {
         Post {
             bloom: Bloom::default(),
+            mirrors: Mirrors::SHOWN,
             grain: 0.0,
             vignette: 0.0,
             saturation: 1.0,
@@ -281,6 +329,7 @@ impl Post {
     }
 
     pub fn check(&self) -> Result<(), String> {
+        self.mirrors.check()?;
         for (name, value, most) in [
             ("bloom strength", self.bloom.strength, f32::MAX),
             ("bloom threshold", self.bloom.threshold, f32::MAX),
