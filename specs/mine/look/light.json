@@ -27,7 +27,7 @@
   "kind": "shut and round are the game's hand lantern, the round light at the lantern and not at the eye; shut it is 0.6 where the game has 0.75, because a cap hangs 35 cm over the eye; open is ours, scaled by the same factor as shut"
  },
  "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side_nearest_first": [1024, 512, 256], "kept": true},
- "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all; it gives no shine, which made coal roofs blue"},
+ "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all; it gives no shine"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],
  "fog": {"color": [0.0, 0.0, 0.0], "kind": "ours: distance takes light away and gives none, so the end of a gallery is black. The game's warm hue, (0.006, 0.0038, 0.0014) at our strength, showed the end as a brown square where no lamp burns; it belongs in lamp_fog_box, at lit lamps"},
