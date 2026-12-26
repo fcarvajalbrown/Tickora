@@ -2,7 +2,7 @@ name: playtests
 
 on:
   push:
-    branches: [overnight/playtests, overnight/mine-speed]
+    branches: [overnight/playtests]
 
 permissions:
   contents: read
@@ -14,7 +14,7 @@ concurrency:
 env:
   BOTS: straight,careless,careful,human,hurried,dawdler,timberman
   SEEDS: "1000"
-  TOOLS: all,more-lamps
+  TOOLS: all
 
 jobs:
   build:

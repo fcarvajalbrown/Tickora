@@ -175,6 +175,23 @@ The same 7,000 games with the Hide's one certain fright and the Mare that is hea
 - **Where:** the human-like bot was startled in 64 places, the commonest in 80 games. The Mare is less varied: 28 places, but half of the glimpses are at the one crossing on the way to the lift, row 3, column 16.
 - The bots do not hear the claws or see the Mare. Whether it frightens, they cannot say.
 
+### Two more bulbs
+
+One more bulb at the crossing, row 3 column 14, and one in the machine room, row 10 column 11 (`more-lamps`, off in the game; the reason is in `design/mine-pass-7.md`). 1,000 seeds a bot, each seed played both ways, on GitHub's Linux computers, rules `2da09ee5c6f16986`. The rows without the bulbs are those of the first fright, to the game.
+
+| Bot | Wins without | Wins with | Lost and gained by the bulbs, seed by seed | Difference in points, 95% | p |
+| --- | --- | --- | --- | --- | --- |
+| `human` | 51.1% | 49.3% | 123 and 105 | -1.8 (-4.8 to 1.2) | 0.26 |
+| `careful` | 91.1% | 89.5% | 71 and 55 | -1.6 (-3.8 to 0.6) | 0.18 |
+| `dawdler` | 64.1% | 62.1% | 235 and 215 | -2.0 (-6.2 to 2.2) | 0.37 |
+| `timberman` | 92.0% | 89.9% | 49 and 28 | -2.1 (-3.8 to -0.4) | 0.02 |
+| `hurried` | 13.4% | 13.8% | 30 and 34 | 0.4 (-1.2 to 2.0) | 0.71 |
+| `careless`, `straight` | 0% | 0% | 0 and 0 | 0 | 1 |
+
+- **The bulbs make the mine a little harder, or nothing at all.** Four of the five bots that ever win lose about two points, and one gains less than half a point. Only `timberman` is beyond chance, and with seven bots compared one such row is expected about one time in seven.
+- **The human-like bot stays in the 40 to 70% that was asked for.** Its deaths without a sign stay at none.
+- Whether a person finds the crossing easier with a light over it, the bots cannot say: they know no fear of the dark.
+
 ## Results with the tools
 
 The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.
