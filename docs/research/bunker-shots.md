@@ -88,18 +88,48 @@ Stand still, look straight ahead, not up or down. A metre is one long step. "Our
 
 ## Measuring them later
 
-For us, not for you. Only when no game runs. The pictures stay in `work/bunker-shots`, named `01.png` to `10.png`, and never enter the repository.
+For us, not for you. Only when no game runs. The pictures stay in `C:\Projects\Tickora\work\bunker-shots`, named `01` to `10`, as `.png` or `.jpg`. Neither they nor the sheet enter the repository.
 
-`python tools/shot_luminance/shot_luminance.py stats <pictures>` prints the numbers; `sheet --out <file> <ours> <theirs>` puts pairs side by side.
+One command compares the two sets, run from the repository's folder after every pass:
 
-| Question | Number |
-| --- | --- |
-| Brightness | `mean` and `median` |
-| Contrast | `p95` minus `p5`; `p99` for the lamps |
-| How much is black | `black_pct`, the part below 8 of 255 |
-| Colour | `red`, `green`, `blue`, `saturation` |
-| Sharpness | **No tool yet.** Neither the repository's tools nor the script catalogue has one that I found, and `shot_luminance` shrinks each picture to 320x180 first, so it cannot tell |
+```
+python tools/shot_luminance/shot_luminance.py compare --ours C:/Projects/Tickora/work/mine-look/pass-0 --theirs C:/Projects/Tickora/work/bunker-shots --out C:/Projects/Tickora/work/mine-look/pass-0-beside-the-bunker.png
+```
 
-- **Sharpness, proposed:** add one number to `shot_luminance`, the mean step between neighbouring pixels in the middle of the full-size picture, divided by that part's mean brightness. Use it for picture 4 against ours from the same distance, both as PNG.
+It prints a table for each pair and writes one sheet: ours, theirs, then both in grey, all fitted into the same frame without stretching. A picture that is not there is named, and the rest is still compared. An `--out` inside this repository but outside `work` and `target` is refused.
+
+**The numbers only help the eye.** Two pictures of different rooms never give the same numbers, and equal numbers do not make a wall look real. Look at the sheet first, then use the table to say what is wrong.
+
+| Question | Number | How it is read |
+| --- | --- | --- |
+| Brightness | Middle brightness | Half of the picture is darker than this, 0 to 255 |
+| How much is black | Nearly black | Part of the picture below 8 of 255 |
+| How much is burnt out | Nearly white | Part of the picture at 248 or more, counted at full size so that small lamps stay in it |
+| Contrast | Brightest 5% minus darkest 5% | 0 to 255. Lamps smaller than 5% of the picture do not show here |
+| Sharpness | 0 soft, 100 sharp | See below |
+| Colour | Warmth | Red against blue in the parts that are not black: above 0 warm, below 0 cool |
+
+- **Sharpness, which and why:** the blur measure of Crete and others (2007, [doi 10.1117/12.702790](https://doi.org/10.1117/12.702790)), in the form of [scikit-image](https://scikit-image.org/docs/stable/auto_examples/filters/plot_blur_effect.html) with its 11 pixels, turned round so that more is sharper: it blurs the picture again and asks how much edge is lost, so a dark picture is not called soft for being dark.
+- **Size:** the larger picture of a pair is first shrunk to the height of the smaller. So compare sharpness inside one pair, and between passes only when the sizes stay the same. Take ours at 1920x1080: at 960x540 the fine grain of both is gone.
+- **What fools sharpness:** film grain, noise and the blocks of a JPG count as sharp, fog and a view into the distance as soft. Pair 4, both as PNG and from the same distance, is the one to trust.
+- **"Close"** in the table means within 5 for brightness, black, sharpness and warmth, 0.5 for white and 10 for contrast. We chose these by hand; no source gives them.
+
+**The pairs** stand in `specs/mine/look/shot_pairs.json`. Besides the ten views of `views.json` it asks for two more of ours, which will be named as missing until somebody takes them with `mine_shot`:
+
+- `09_pillars_dark`: the place and direction of `09_pillars` with the light `dark`.
+- `04_crushed_gallery_close`: a wall of that gallery from 2 m, facing it. Its exact place is not chosen yet.
+
+`07_crossroads` and `10_cage` wait for an `11` (a crossing) and a `12` (an iron gate), which are extras.
+
 - **Fair pairs:** same size, same distance, same kind of light. Our game's camera is set to an FOV of 80 and `mine_shot` has its own; check that both mean the same angle as theirs (70 upright, 102 across) before comparing shapes.
 - **Pairs that decide:** 5 for the target corner, 9 for lamps and black, 4 for walls. 2 against 3 gives what the flashlight adds.
+
+### Not run yet
+
+The comparison was written while a game was running, so nothing of it has been started. First, when no game runs:
+
+```
+python -I -m unittest discover -s tests/tools -p "test_shot_*.py"
+```
+
+Then the command above. It needs only what `tools/requirements.txt` lists.
