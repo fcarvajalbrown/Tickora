@@ -19,3 +19,5 @@
 | [0015](0015-scripts-and-graphs-on-objects.md) | Objects run functions, written as scripts or drawn as graphs | Accepted |
 | [0016](0016-one-text-file-per-material.md) | One small text file for each material | Accepted |
 | [0017](0017-the-paid-game-is-made-in-the-editor.md) | The game worth 5 USD is made in the editor | Accepted |
+| [0018](0018-levels-stand-still-and-a-marked-creature-follows.md) | Levels left behind stand still, and a marked creature follows | Accepted |
+| [0019](0019-one-text-file-per-item-and-meter.md) | One small text file for each item and each meter | Accepted |
