@@ -69,7 +69,7 @@ fn lamp(name: &str) -> Command {
     Command::new(&file(), Edit::Create(lamp))
 }
 
-fn moved(name: &str, x: i64) -> Command {
+fn moved(name: &str, x: i16) -> Command {
     let at = [Hundredths::whole(x), Hundredths::ZERO, Hundredths::ZERO];
     Command::new(&file(), Edit::Change(id(name), Field::At(at)))
 }
