@@ -7,14 +7,14 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::Parts;
-use tickora_objects::{DoorState, Hands, KeyState, Prompt};
+use tickora_objects::{DoorState, Hands, KeyState, Prompt, Thing};
 use tickora_physics::{
     BodySetup, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, Placed,
-    Placement, QueryParams, Shape,
+    Placement, QueryParams, Shape, turn::sin_cos,
 };
 
-const SAME_WANDER: u64 = 9_787_428_153_222_145_454;
-const SAME_WALKERS: [u64; 2] = [17_477_496_315_436_095_881, 14_685_134_142_562_248_711];
+const SAME_WANDER: u64 = 11_574_889_235_976_653_506;
+const SAME_WALKERS: [u64; 2] = [15_535_645_773_101_526_705, 4_441_399_083_789_685_614];
 
 const KEY: &str = r#"{"id": "key-a", "kind": "key", "name": "cellar key", "at": [100, 40, 0],
     "set": {"model": "key.glb", "sound": "key.wav"}}"#;
@@ -48,7 +48,7 @@ fn in_the_way() -> Location {
 }
 
 fn state(game: &Game<Closures>) -> DoorState {
-    *game.world.query::<DoorState>()[0].1
+    game.world.query::<DoorState>()[0].1.clone()
 }
 
 fn prompt(game: &Game<Closures>) -> Option<Prompt> {
@@ -197,12 +197,91 @@ fn a_door_waits_for_whoever_is_in_the_way_and_then_goes_on() {
     assert!(stuck.waits && stuck.swing < 40, "{stuck:?}");
     assert!(!touches_a_door(&game, in_the_way(), 34));
     game.gaze = at(1, 0, 0);
-    let notice = Prompt::notice("something is in the doorway");
+    let turns_back = Prompt::offer("shut the door");
     let offered = game.prompt(in_the_way()).map(|(_, prompt)| prompt);
-    assert_eq!(offered, Some(notice));
+    assert_eq!(offered, Some(turns_back));
     game.stay(front(), 40);
     let free = state(&game);
     assert!(!free.waits && free.swing == 40, "{free:?}");
+}
+
+#[test]
+fn use_turns_a_waiting_door_back_so_nobody_is_shut_in() {
+    let mut game = game(&[&door("")]);
+    game.step(in_the_way(), Some("door-a"));
+    game.stay(in_the_way(), 100);
+    assert!(state(&game).waits);
+    game.gaze = at(1, 0, 0);
+    assert_eq!(game.press(in_the_way()).as_deref(), Some("door-a"));
+    game.stay(in_the_way(), 40);
+    let shut = state(&game);
+    assert!(!shut.is_open() && !shut.waits, "{shut:?}");
+}
+
+#[test]
+fn the_event_of_a_shut_door_says_who_shut_it() {
+    let started = r#", "on": [{"when": "started", "run": "shut"}]"#;
+    let functions = Closures::default().with("shut", |room, _, _| {
+        let door = room.object("Gate")?;
+        room.act(&door, "shut")
+    });
+    let open = door(r#", "starts_open": true"#);
+    let by_a_function = Game::new(support::level_with(started, &[&open]), functions);
+    let by_use = game(&[&open]);
+    for (mut game, used, wanted) in [
+        (by_a_function, None, None),
+        (by_use, Some("door-a"), Some(Thing::Player)),
+    ] {
+        game.step(front(), used);
+        game.stay(front(), 20);
+        game.load(game.save()).unwrap();
+        game.stay(front(), 19);
+        let shut = game.objects.events().iter().find(|it| it.event == "shut");
+        assert_eq!(shut.unwrap().who, wanted);
+    }
+}
+
+#[test]
+fn a_door_told_to_open_and_shut_at_once_is_heard_twice() {
+    let started = r#", "on": [{"when": "started", "run": "slam"}]"#;
+    let functions = Closures::default().with("slam", |room, _, _| {
+        let door = room.object("Gate")?;
+        room.act(&door, "open")?;
+        room.act(&door, "shut")
+    });
+    let door = door(r#", "open_sound": "open.wav", "shut_sound": "shut.wav""#);
+    let mut game = Game::new(support::level_with(started, &[&door]), functions);
+    game.step(front(), None);
+    let wanted = [event(0, "door-a", "opened"), event(0, "door-a", "shut")];
+    assert_eq!(game.happened(), wanted);
+    assert_eq!(game.objects.sounds(), ["open.wav", "shut.wav"]);
+    assert_eq!(game.objects.noises().len(), 2);
+}
+
+#[test]
+fn a_wide_leaf_does_not_jump_over_a_small_loose_thing_at_its_tip() {
+    let door = door(r#", "width": 400, "opens_to": 170, "swing_time": 0.05"#);
+    let shape = Shape::Sphere {
+        radius: Fx::from_int(3),
+    };
+    let held = (0..24).all(|step| {
+        let mut game = game(&[&door]);
+        let (sine, cosine) = sin_cos(Fx::from_ratio(60 * 10 + step, 10));
+        let far = Fx::from_int(385);
+        let place = Location::new(
+            -(far * sine),
+            Fx::from_int(200) - far * cosine,
+            Fx::from_int(3),
+        );
+        let setup = BodySetup::loose(vec![Placed::from(shape.clone())], Fx::from_int(1));
+        let bottle = game.world.spawn();
+        let place = Placement::at(place);
+        game.physics.spawn_body(bottle, setup, place).unwrap();
+        game.step(at(500, 0, 0), Some("door-a"));
+        game.stay(at(500, 0, 0), 20);
+        state(&game).waits
+    });
+    assert!(held);
 }
 
 #[test]
@@ -396,6 +475,29 @@ fn a_walking_player_is_stopped_by_a_shut_door_and_goes_through_an_open_one() {
     walker.walk(180, 180);
     assert_eq!(state(&walker.game).swing, 40);
     assert!(walker.feet.x < Fx::from_int(-200), "{:?}", walker.feet);
+}
+
+#[test]
+fn a_slow_door_waits_for_a_player_who_stands_still_and_never_pushes_him() {
+    let mut held = 0;
+    for (swing_time, turns) in [("2", 140), ("10", 700), ("60", 3_700)] {
+        let door = door(&format!(r#", "swing_time": {swing_time}"#));
+        for (x, y) in (0..5).flat_map(|x| (0..5).map(move |y| (x, y))) {
+            let mut walker = Walker::before(&door, at(-40 - 17 * x, 23 * y - 46, 0));
+            let stands = CharacterInput::default();
+            for _ in 0..20 {
+                walker.step(&stands, None);
+            }
+            let before = walker.feet;
+            walker.step(&stands, Some("door-a"));
+            for _ in 0..turns {
+                walker.step(&stands, None);
+            }
+            held += u32::from(state(&walker.game).waits);
+            assert_eq!(walker.feet, before, "{swing_time} s, {before:?}");
+        }
+    }
+    assert!(held > 40, "{held}");
 }
 
 #[test]

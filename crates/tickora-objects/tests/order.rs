@@ -12,7 +12,7 @@ use tickora_project::{Hundredths, Kinds, WhileReading};
 
 const TICKS: u32 = 10_000;
 const SAME_SWITCHES: u64 = 11_348_698_555_887_632_559;
-const SAME_WALK: u64 = 14_189_744_443_788_668_673;
+const SAME_WALK: u64 = 7_490_012_501_108_636_523;
 
 const FIRST: &str = r#"{"id": "trigger-a", "kind": "trigger", "at": [0, 0, 0],
     "on": [{"when": "entered", "run": "swap"}]}"#;

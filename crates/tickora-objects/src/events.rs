@@ -9,6 +9,14 @@ pub struct Event {
     pub who: Option<Thing>,
 }
 
+pub(crate) fn name_of(thing: &Thing) -> String {
+    match thing {
+        Thing::Level => "level".to_string(),
+        Thing::Player => "the player".to_string(),
+        Thing::Object(id) => id.clone(),
+    }
+}
+
 pub(crate) fn hash_text(hasher: &mut StateHasher, text: &str) {
     hasher.write_len_prefixed(text.as_bytes());
 }

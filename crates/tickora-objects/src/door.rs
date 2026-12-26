@@ -11,6 +11,7 @@ use tickora_play::Prompt;
 use tickora_project::Object;
 use tickora_script::Thing;
 
+use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
 use crate::key;
 use crate::plan::{Body, Plan, Row};
@@ -19,11 +20,12 @@ use crate::volume::Volume;
 use crate::waiting::ticks;
 
 const THICKNESS_CM: i32 = 6;
+const DEGREES_IN_A_RADIAN: Fx = Fx::from_int(57);
 const LARGEST_TURN_AT_ONCE: Fx = Fx::from_int(2);
 const TOUCHING: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
 const TICKS_BETWEEN_LOCKED_SOUNDS: u32 = 30;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoorState {
     pub locked: bool,
     pub opening: bool,
@@ -32,6 +34,7 @@ pub struct DoorState {
     pub ticks_struck: u32,
     pub broken: bool,
     pub ticks_until_locked_sound: u32,
+    pub shut_by: Option<Thing>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,6 +81,7 @@ impl Component for DoorState {
         hasher.write_u32(self.ticks_struck);
         hasher.write_bool(self.broken);
         hasher.write_u32(self.ticks_until_locked_sound);
+        hash_thing(hasher, self.shut_by.as_ref());
     }
 
     fn fields(&self) -> Fields {
@@ -91,6 +95,10 @@ impl Component for DoorState {
             (
                 "ticks_until_locked_sound",
                 FieldValue::Int(self.ticks_until_locked_sound.into()),
+            ),
+            (
+                "shut_by",
+                FieldValue::Text(self.shut_by.as_ref().map(name_of).unwrap_or_default()),
             ),
         ]
     }
@@ -253,7 +261,14 @@ impl DoorPlan {
         standing: &[Standing],
     ) -> Result<bool, PhysicsError> {
         let (from, to) = (self.degrees(from), self.degrees(to));
-        let turns = ((to - from).abs() / LARGEST_TURN_AT_ONCE).floor_to_int() + 1;
+        let turn = (to - from).abs();
+        let thinnest = self.leaf_half.x * Fx::from_int(2) - TOUCHING * Fx::from_int(2);
+        let leaf_width = self.leaf_half.y * Fx::from_int(2);
+        let way_of_the_tip = turn * leaf_width / DEGREES_IN_A_RADIAN;
+        let turns = (turn / LARGEST_TURN_AT_ONCE)
+            .max(way_of_the_tip / thinnest)
+            .floor_to_int()
+            + 1;
         for turn in 1..=turns {
             let degrees = from + (to - from) * Fx::from_ratio(turn, turns);
             for leaf in self.leaves(degrees) {
@@ -290,9 +305,7 @@ pub(crate) fn offer(world: &World, plan: &Plan, row: &Row, door: &DoorPlan) -> O
         let key = plan.row(&door.key);
         key.is_some_and(|key| key::is_carried(world, key))
     };
-    let prompt = if state.waits {
-        Prompt::notice("something is in the doorway")
-    } else if state.is_locked_shut() && has_the_key() {
+    let prompt = if state.is_locked_shut() && has_the_key() {
         Prompt::offer("unlock the door")
     } else if state.is_locked_shut() {
         Prompt::notice("locked")
@@ -320,12 +333,21 @@ fn swing_to(
     state.opening = opening;
     state.waits = false;
     if opening {
+        state.shut_by = None;
         objects.raise(row, "opened", who);
         objects.sound(&door.open_sound);
         objects.noise(door.at, door.loudness);
     } else if state.swing == 0 {
-        objects.raise(row, "shut", who);
+        is_shut_now(objects, row, door, who);
+    } else {
+        state.shut_by = who;
     }
+}
+
+fn is_shut_now(objects: &mut Objects, row: &Row, door: &DoorPlan, who: Option<Thing>) {
+    objects.raise(row, "shut", who);
+    objects.sound(&door.shut_sound);
+    objects.noise(door.at, door.loudness);
 }
 
 fn unlock(
@@ -341,13 +363,12 @@ fn unlock(
 }
 
 pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door: &DoorPlan) {
-    let Some(before) = state(world, row).map(|state| *state) else {
+    let Some(before) = state(world, row).map(|state| state.clone()) else {
         return;
     };
     let why_not = [
         (!door.by_hand, "cannot be used: only events move it"),
         (before.broken, "cannot be used: it is broken"),
-        (before.waits, "cannot be used: something is in the doorway"),
     ];
     if let Some((_, why)) = why_not.iter().find(|(is_so, _)| *is_so) {
         objects.note(row, None, why);
@@ -444,9 +465,8 @@ pub(crate) fn step(
     }
     state.swing = next;
     if next == 0 {
-        objects.raise(row, "shut", None);
-        objects.sound(&door.shut_sound);
-        objects.noise(door.at, door.loudness);
+        let who = state.shut_by.take();
+        is_shut_now(objects, row, door, who);
     }
     Ok(())
 }

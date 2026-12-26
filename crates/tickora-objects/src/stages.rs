@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::rc::Rc;
 
 use serde::{Deserialize, Serialize};
-use tickora_core::ecs::World;
+use tickora_core::ecs::{Component, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
@@ -13,7 +13,7 @@ use tickora_project::{Hundredths, Kinds, Level, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::door::{DoorState, Standing};
-use crate::events::{Event, hash_text};
+use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
 use crate::key::KeyState;
 use crate::lamp::LampState;
@@ -79,6 +79,7 @@ struct State {
     used_once: BTreeSet<(String, String, String)>,
     ending: Option<Ending>,
     open_note: Option<String>,
+    noises: Vec<Noise>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -86,7 +87,6 @@ struct Told {
     trace: Trace,
     said: Option<String>,
     sounds: Vec<String>,
-    noises: Vec<Noise>,
     oil_ticks: u32,
 }
 
@@ -118,14 +118,6 @@ impl Default for Room {
     }
 }
 
-fn key(thing: &Thing) -> String {
-    match thing {
-        Thing::Level => "level".to_string(),
-        Thing::Player => "the player".to_string(),
-        Thing::Object(id) => id.clone(),
-    }
-}
-
 impl Objects {
     pub fn open(setup: &Setup, world: &mut World) -> Result<Objects, String> {
         let plan = Plan::open(setup, world)?;
@@ -146,7 +138,9 @@ impl Objects {
         self.tick = tick;
         self.told.said = None;
         self.told.sounds.clear();
-        self.told.noises.clear();
+        if !self.stands_still() {
+            self.state.noises.clear();
+        }
         self.told.oil_ticks = 0;
         self.events_of_the_last_tick = self.state.events.len();
     }
@@ -159,6 +153,10 @@ impl Objects {
         let Some(row) = plan.row(id) else {
             return;
         };
+        if self.has_ended() {
+            self.note(row, None, "cannot be used: the game has ended");
+            return;
+        }
         if !row.is_on(world) {
             self.note(row, None, "is switched off, so it cannot be used");
             return;
@@ -310,7 +308,7 @@ impl Objects {
     }
 
     pub fn noises(&self) -> &[Noise] {
-        &self.told.noises
+        &self.state.noises
     }
 
     pub fn trace(&self) -> impl Iterator<Item = &Entry> {
@@ -359,6 +357,9 @@ impl Objects {
         if let Some(note) = &state.open_note {
             hash_text(hasher, note);
         }
+        for noise in self.noises_held_back() {
+            noise.hash_into(hasher);
+        }
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -369,7 +370,8 @@ impl Objects {
         parts.put("table", &state.table)?;
         parts.put("used_once", &state.used_once)?;
         parts.put("ending", &state.ending)?;
-        parts.put(OPEN_NOTE, &state.open_note)
+        parts.put(OPEN_NOTE, &state.open_note)?;
+        parts.put("noises", &self.noises_held_back())
     }
 
     pub fn load(&mut self, parts: &mut Parts, world: &World) -> Result<(), SaveError> {
@@ -382,6 +384,7 @@ impl Objects {
             used_once: parts.take("used_once")?,
             ending: parts.take("ending")?,
             open_note: parts.take(OPEN_NOTE)?,
+            noises: parts.take("noises")?,
         };
         if let Some(id) = &self.state.open_note
             && self.page().is_none()
@@ -391,6 +394,14 @@ impl Objects {
         }
         self.told = Told::default();
         Ok(())
+    }
+
+    fn noises_held_back(&self) -> &[Noise] {
+        if self.stands_still() {
+            &self.state.noises
+        } else {
+            &[]
+        }
     }
 
     fn enter(&mut self, object: String, event: Option<&str>, call: Option<&Call>, what: String) {
@@ -431,7 +442,7 @@ impl Objects {
 
     pub(crate) fn noise(&mut self, at: Location, loudness: Fx) {
         if loudness > Fx::ZERO {
-            self.told.noises.push(Noise::new(at, loudness));
+            self.state.noises.push(Noise::new(at, loudness));
         }
     }
 
@@ -454,7 +465,7 @@ impl Objects {
     pub(crate) fn end(&mut self, won: bool, text: &str) {
         if self.has_ended() {
             let what = "nothing changes: the game has ended already";
-            self.enter(key(&Thing::Level), None, None, what.to_string());
+            self.enter(name_of(&Thing::Level), None, None, what.to_string());
             return;
         }
         self.close_note();
@@ -550,7 +561,7 @@ impl Objects {
 
     fn read(&self, world: &World, thing: &Thing, reading: &str) -> Result<Kept, String> {
         let Thing::Object(id) = thing else {
-            return Err(format!("{} has no reading {reading:?}", key(thing)));
+            return Err(format!("{} has no reading {reading:?}", name_of(thing)));
         };
         let row = self.plan.find(id)?;
         let lacks = || format!("{} has no reading {reading:?}", row.shown());
@@ -609,7 +620,7 @@ impl Room {
                 if lines == MOST_PUT_OFF {
                     dropped += 1;
                     first_dropped
-                        .get_or_insert_with(|| (key(&object), event.clone(), line.run.clone()));
+                        .get_or_insert_with(|| (name_of(&object), event.clone(), line.run.clone()));
                     continue;
                 }
                 lines += 1;
@@ -650,7 +661,7 @@ impl Room {
             if !functions.has_room_in_tick() {
                 let what = "waits for the next tick: the functions of this one did all they may";
                 self.objects
-                    .enter(key(&call.me), None, Some(&call), what.to_string());
+                    .enter(name_of(&call.me), None, Some(&call), what.to_string());
                 break;
             }
             self.objects.state.late.pop_front();
@@ -661,7 +672,7 @@ impl Room {
     }
 
     fn run(&mut self, call: &Call, functions: &mut dyn Functions) {
-        let owner = key(&call.me);
+        let owner = name_of(&call.me);
         let event = call.line.as_ref().map(|line| line.event.as_str());
         let is_of_a_kind = call.line.as_ref().is_some_and(|line| line.is_of_the_kind);
         let result = if functions.knows(&call.function, is_of_a_kind) {

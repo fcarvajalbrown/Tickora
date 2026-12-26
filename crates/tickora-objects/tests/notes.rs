@@ -11,6 +11,10 @@ const STARTED: &str = r#", "on": [{"when": "started", "run": "begin"}]"#;
 const LAMP: &str = r#"{"id": "lamp-a", "kind": "point_light", "name": "Lamp", "at": [0, 300, 0], "set": {"fade": 60, "lit": false}}"#;
 const SONG: &str = r#"{"id": "sound-a", "kind": "sound", "at": [0, 300, 0], "set": {"sound": "5000_ticks.wav", "starts_playing": true}}"#;
 
+const WATCHER: &str =
+    r#"{"id": "trigger-a", "kind": "trigger", "at": [0, 300, 100], "set": {"look_distance": 500}}"#;
+const GATE: &str = r#"{"id": "door-a", "kind": "door", "name": "Gate", "at": [0, -400, 0], "set": {"model": "gate.glb", "opens_by": "events"}}"#;
+
 fn note(id: &str, set: &str) -> String {
     format!(
         r#"{{"id": "{id}", "kind": "note", "name": "{id}", "at": [80, 0, 170],
@@ -84,7 +88,16 @@ fn a_note_is_read_and_closed_with_use_both_ways() {
 #[test]
 fn six_hundred_ticks_of_an_open_note_change_nothing_when_the_world_stops() {
     for reading in WhileReading::ALL {
-        let mut game = game(reading, "");
+        let parts = [&note("note-a", ""), LAMP, SONG, WATCHER, GATE];
+        let mut game = Game::reading(level_with(STARTED, &parts), reading, functions());
+        game.gaze = at(0, 1, 0);
+        game.functions = functions().with("read", |room, _, _| {
+            let gate = room.object("Gate")?;
+            room.act(&gate, "open")
+        });
+        game.objects
+            .place_solids(&game.world, &mut game.physics)
+            .unwrap();
         game.stay(here(), 10);
         game.step(here(), Some("note-a"));
         let left = game.objects.waiting()[0].ticks_left;
@@ -93,7 +106,18 @@ fn six_hundred_ticks_of_an_open_note_change_nothing_when_the_world_stops() {
         let stops = reading == WhileReading::Stops;
         assert_eq!(game.objects.stands_still(), stops);
         assert_eq!(game.hash() == hash, stops);
-        assert_eq!(game.physics.state_hash(), physics);
+        assert_eq!(game.physics.state_hash() == physics, stops);
+        let of_the_watcher = game.happened().into_iter();
+        let of_the_watcher: Vec<String> = of_the_watcher
+            .filter(|it| it.1 == "trigger-a")
+            .map(|it| it.2)
+            .collect();
+        let noticed: &[&str] = if stops {
+            &[]
+        } else {
+            &["entered", "looked_at"]
+        };
+        assert_eq!(of_the_watcher, noticed);
         assert_eq!(game.tick, 611);
         if stops {
             assert_eq!(game.objects.waiting()[0].ticks_left, left);
@@ -160,20 +184,53 @@ fn notes_shown_one_after_the_other_wait_when_the_world_stops() {
 
 #[test]
 fn an_ending_closes_the_note_and_none_opens_after_it() {
-    let functions = functions().with("read", |room, me, _| {
-        room.act(&Thing::Level, "lose")?;
-        room.act(me, "show")
-    });
-    let level = level_with("", &[&note("note-a", "")]);
-    let mut game = Game::reading(level, WhileReading::GoesOn, functions);
-    game.step(here(), Some("note-a"));
-    game.step(here(), None);
     let lost = Ending {
         won: false,
         text: String::new(),
     };
-    assert_eq!(game.objects.ending(), Some(&lost));
-    assert!(!game.objects.is_reading());
+    for reading in WhileReading::ALL {
+        let functions = functions().with("begin", |room, _, _| {
+            let note = room.object("note-a")?;
+            room.act(&note, "show")?;
+            room.act(&Thing::Level, "lose")?;
+            room.act(&note, "show")
+        });
+        let level = level_with(STARTED, &[&note("note-a", ""), GATE]);
+        let mut game = Game::reading(level, reading, functions);
+        game.stay(here(), 2);
+        for used in ["note-a", "door-a"] {
+            game.step(here(), Some(used));
+            assert_eq!(game.objects.ending(), Some(&lost));
+            assert!(!game.objects.is_reading() && !game.objects.stands_still());
+            assert_eq!(game.objects.events(), []);
+        }
+        assert_eq!(game.happened(), [(0, "note-a".into(), "read".into())]);
+    }
+}
+
+#[test]
+fn a_noise_made_just_before_a_note_opens_is_heard_once_it_is_closed() {
+    let functions = || {
+        functions().with("begin", |room, _, _| {
+            let gate = room.object("Gate")?;
+            room.act(&gate, "open")?;
+            let note = room.object("note-a")?;
+            room.act(&note, "show")
+        })
+    };
+    let level = level_with(STARTED, &[&note("note-a", ""), GATE]);
+    let mut game = Game::reading(level, WhileReading::Stops, functions());
+    game.stay(here(), 5);
+    let before = game.hash();
+    game.load(game.save()).unwrap();
+    assert_eq!(game.hash(), before);
+    assert!(game.objects.stands_still());
+    game.step(here(), Some("note-a"));
+    let heard: Vec<Location> = game.objects.noises().iter().map(|it| it.location).collect();
+    assert!(!game.objects.stands_still());
+    assert_eq!(heard, [at(0, -400, 0)]);
+    game.step(here(), None);
+    assert_eq!(game.objects.noises(), []);
 }
 
 #[test]

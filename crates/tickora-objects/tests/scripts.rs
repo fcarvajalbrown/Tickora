@@ -12,7 +12,7 @@ use tickora_script::check;
 const LEVEL: &str = "levels/cellar.level.json";
 const SCRIPT: &str = "levels/cellar.rhai";
 const SHARED: &str = "scripts/doors.rhai";
-const SAME_SCRIPTS: u64 = 2_268_884_674_783_469_115;
+const SAME_SCRIPTS: u64 = 5_628_985_400_554_085_594;
 const DESIGN: &str = include_str!("../../../docs/design/objects.md");
 
 const TRIGGER: &str = r#"{"id": "trigger-m4kd", "kind": "trigger", "name": "Half way", "at": [600, 200, 0],

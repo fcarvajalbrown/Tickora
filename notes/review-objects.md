@@ -2,6 +2,23 @@
 
 Range 14d0e71..a8befe9. Each claim was then checked by a second reader. Nothing was run.
 
+## What was done with each
+
+Each mend has a test that failed before it. The pinned hashes of the levels with a door changed, because a door now also remembers who shuts it.
+
+| Claim | Done |
+| --- | --- |
+| doors 0 | Mended: Use turns a waiting door back. `use_turns_a_waiting_door_back_so_nobody_is_shut_in` |
+| doors 1 | Not so, nothing changed in the code. Played instead of read: the door waits and the player keeps his place to the last digit. Why the push that was read from the code does not happen was not traced. `a_slow_door_waits_for_a_player_who_stands_still_and_never_pushes_him`: 75 cases with 2, 10 and 60 seconds, he is not moved at all |
+| doors 2 | Mended as suggested. `a_wide_leaf_does_not_jump_over_a_small_loose_thing_at_its_tip` |
+| state 0 | Mended: noises are kept, hashed and saved while a note stops the world. The README says when to pour the oil. `a_noise_made_just_before_a_note_opens_is_heard_once_it_is_closed` |
+| state 1, promises 2 | One fault, mended with one guard in `use_object`. `an_ending_closes_the_note_and_none_opens_after_it` |
+| promises 0 | Mended: `shut_by` in the state of a door. `the_event_of_a_shut_door_says_who_shut_it` |
+| promises 1 | The test now has a trigger and a door that swings. It fails when the guard of `look_around` is taken away |
+| promises 3 | The test runs both ways and looks at the events |
+| promises 4 | Mended: `is_shut_now`. `a_door_told_to_open_and_shut_at_once_is_heard_twice` |
+| promises 5 | Mended: `finished` comes one tick later. `a_sound_is_listed_for_as_many_ticks_as_it_lasts` |
+
 ## doors 0: confirmed, blocks
 
 `crates/tickora-objects/src/door.rs:364`

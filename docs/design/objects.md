@@ -204,15 +204,15 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 
 | | |
 | --- | --- |
-| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a loose thing, it waits and tries again next tick. The level itself does not stop it, or a frame that is a little too narrow would jam it. A quick door is checked every 2 degrees on its way, so it cannot jump over anybody. Both leaves of a double door wait together |
+| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a loose thing, it waits and tries again next tick. The level itself does not stop it, or a frame that is a little too narrow would jam it. A quick door is checked every 2 degrees on its way, so it cannot jump over anybody. A wide leaf is checked more often still, so its tip never moves further than it is thick. Both leaves of a double door wait together. Use turns a door that waits back, or the player could be shut in with it for good |
 | Events | `opened` (starts to open), `shut` (fully closed), `unlocked`, `tried_locked`, `broken` |
 | Actions | `open`, `shut`, `toggle`, `lock`, `unlock`, common. `open` on a locked door does nothing and says so in `tickora_object_events`. `lock` on an open door locks it once it has shut |
 | Readings | `is_open` (not fully shut), `is_locked`, `is_broken` |
-| State | locked, goal, ticks of swing, whether it waits for something in the way, ticks it has been struck, broken, ticks until the locked sound may play again |
+| State | locked, goal, ticks of swing, whether it waits for something in the way, ticks it has been struck, broken, ticks until the locked sound may play again, who is shutting it |
 | Solid | Each leaf is a box as wide and high as the opening asks and 6 cm thick, whatever the model looks like |
 | Sounds | `open_sound` and its noise when it starts to open, `shut_sound` and its noise when it is fully shut |
 | Seen and heard | The leaf swings, slow at both ends. A locked try plays its sound at most twice a second |
-| Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not, "something is in the doorway". None with `events` |
+| Prompt | "open the door", "shut the door", "unlock the door" when the player has the key, "locked" when not. None with `events` |
 | Using it with the key | With the key in the pocket the first use unlocks and opens in one go. The player picks nothing from a list |
 | Creature | Opens it on its way, with the noise. When it strikes a door, each blow is a noise of 100 percent, once a second. A door that breaks is gone and never comes back |
 | Without a model | The stand-in fills `width` and `height`, so the way is still blocked |
@@ -314,7 +314,7 @@ The inventory and journal of 0.19.0 collect every note that was read, from the s
 | Editor | Speaker icon and a ring for the reach. A play button in the Details panel |
 | Messages | "loops, so \"finished\" never happens, but \"next_song\" waits for it" (warning) |
 
-Its length comes from the file in whole ticks, rounded up. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
+Its length comes from the file in whole ticks, rounded up. It plays for exactly that many, and `finished` comes in the tick after the last. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
 
 Today the stalker hears only noises made by the player. It needs one change: a sound object counts as somebody worth a look.
 
@@ -666,7 +666,7 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 - A call made with `after` inside stage 2 waits for the next tick at least, even with 0. HPL2 does the same.
 - `cancel` drops calls that `after` made, those put off to the next tick included, and never the lines of an event.
 - The first ending stands. A player who uses the exit in the tick in which the creature would catch him has won.
-- While a note is open and `reading` is `stops`, only stages 1 and 9 run. A function that opens one ends stage 2 there; the functions after it wait in `late`. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
+- While a note is open and `reading` is `stops`, only stages 1 and 9 run. Noises made in the tick in which it opened are kept, hashed and saved until it is closed, so a creature hears them then. A function that opens one ends stage 2 there; the functions after it wait in `late`. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
 - Nothing depends on the order of the file, the time of day, the number of threads or on how a hash table is laid out.
 
 ## State that is hashed and saved
@@ -680,6 +680,7 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 | Used-up lines | The part `used_once` | Object id, event, function, sorted |
 | Late calls | The part `late` | What the limit of a tick put off, in order. The next tick begins with it, before the calls that are due |
 | The ending | The part `ending` | Won or lost, with its text. The first stands |
+| Noises | The part `noises` | Only while an open note stops the world: what was heard just before. Otherwise empty |
 | Open note | The part `open_note` | The id of the note that is open, if any. What is carried is state of the key |
 
 - Hashed in this order each tick. All of it but the list of the last 256 traces for the agent, which is not state.
