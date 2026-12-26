@@ -115,7 +115,7 @@ Tests: `she_keeps_out_of_the_walls_wherever_she_stops_and_turns` allows 12 cm, `
 
 ## Near and far in the game
 
-`overnight/detail` was read first. It has no simpler meshes with distance: its page keeps them for later, for Felipe. So the mine's own way is used, the one its stalls and rails have, where a farther mesh is picked by distance. `Detailed` in `creature.rs` holds both meshes; the Stooper changes at 8 m, the Mare at 10 m, the Hide at 4 m because it is small. If the renderer gets a way of its own, only `seen_from` has to go.
+`overnight/detail` has simpler meshes with distance since its commit 4e62d48, made after this branch had read it. They do not serve the creatures: `Detailed` in `tickora-render` simplifies a mesh that stands still, and knows no bones or weights, while a creature is posed again each frame. So the creatures keep the mine's own way, the one its stalls and rails have, where a farther mesh is picked by distance. `Detailed` in `creature.rs` holds both meshes; the Stooper changes at 8 m, the Mare at 10 m, the Hide at 4 m because it is small. If the renderer learns to simplify a mesh with bones, only `seen_from` has to go.
 
 The far files are copies of today's models until the new ones are built, so nothing changes in the picture now. Limits in the tests: 50,000 triangles near, 7,000 far, and 25,000 for a view plus the near limit where a creature stands in it. The million of `overnight/detail` can replace the last.
 
