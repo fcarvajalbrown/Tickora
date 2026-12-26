@@ -5,7 +5,9 @@ use tickora_project::{
 };
 use tickora_script::check;
 use tickora_script::rows::{Fact, Row, Test, Whom};
-use tickora_script::wiring::{Change, Happening, Lost, Owner, Steps, Wiring, find, keeping_names};
+use tickora_script::wiring::{
+    Change, Happening, Lost, Owner, Steps, Wiring, facts, find, keeping_names,
+};
 
 const DOOR: &str = "door-aaaa";
 const LAMP: &str = "point_light-aaaa";
@@ -459,4 +461,45 @@ fn an_exit_and_an_item_are_asked_told_and_wired_like_every_other_object() {
     room.change("exit-aaaa", whole("used", vec![told("Lamp", "put_out")]));
     assert_eq!(room.rows("exit-aaaa"), [told("Lamp", "put_out")]);
     assert_eq!(room.mistakes(), Vec::<String>::new());
+}
+
+#[test]
+fn what_the_hand_does_is_asked_told_and_wired() {
+    let mut room = Room::new("");
+    let kinds = Kinds::engine();
+    let things = [
+        ("loose_thing-aaaa", "Crate"),
+        ("drawer-aaaa", "Drawer"),
+        ("lid-aaaa", "Lid"),
+    ];
+    let edits = things.map(|(id, name)| {
+        let mut thing = object(id, name);
+        let model = Value::Text("meshes/thing.glb".to_string());
+        thing.set(&kinds, "model", model).unwrap();
+        Command::new(&room.file, Edit::Create(thing))
+    });
+    room.project
+        .run(Author::Person, "Place", edits.to_vec())
+        .unwrap();
+    for (owner, name) in things {
+        let kind = kinds.get(owner.split('-').next().unwrap()).unwrap();
+        for event in kind.events() {
+            for fact in facts(kind) {
+                let test = Test {
+                    fact: Fact::Reads {
+                        whom: Whom::Object(name.to_string()),
+                        reading: fact.name.clone(),
+                    },
+                    is: false,
+                };
+                let otherwise = Vec::new();
+                let mut rows = vec![Row::OnlyIf { test, otherwise }];
+                rows.extend(kind.actions().iter().map(|it| told(name, &it.name)));
+                room.change(owner, whole(&event.name, rows.clone()));
+                assert_eq!(room.rows(owner), rows, "{name} {}", event.name);
+                assert_eq!(room.mistakes(), Vec::<String>::new());
+                room.project.undo().unwrap();
+            }
+        }
+    }
 }

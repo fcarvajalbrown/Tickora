@@ -773,6 +773,12 @@ mod tests {
             for setting in kind.settings() {
                 assert!(!setting.help.is_empty(), "{}", setting.name);
             }
+            let words = kind.events().iter().chain(kind.actions());
+            let words = words.map(|it| (&it.name, &it.help));
+            let readings = kind.readings().iter().map(|it| (&it.name, &it.help));
+            for (name, help) in words.chain(readings) {
+                assert!(!name.is_empty() && !help.is_empty(), "{name}");
+            }
         }
     }
 
