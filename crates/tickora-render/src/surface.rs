@@ -1013,7 +1013,7 @@ mod tests {
                 standing: 0.0
             }
         );
-        assert_eq!(pool(1.0, 0.0, 0.0).colour(), 1.0);
+        assert_eq!(pool(1.0, 0.0, 0.5).colour(), 1.0);
         let low = pool(0.6, 1.0, 0.3);
         let high = pool(0.6, 1.0, 0.9);
         assert_eq!((low.standing, high.standing), (1.0, 0.0));

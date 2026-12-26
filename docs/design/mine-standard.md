@@ -90,7 +90,86 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The third part: light. Does it stand now
+
+**No, but four of eight pictures do, and the lamp does in all of them.** The sheet is `work/kit-drawn/mine_corner_3.jpg`: the same eight cameras at 1920x1080 (`work/corner/lamps/l3`), kit folder `work/kit-made-17`, kit branch `overnight/kit` 325dc285. Each was looked at whole and at a quarter of its size. "Nearly" is written as no.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a. View 6, looking east | Yes | The lamp is a dish with the bulb in it, its light is cut on both walls along a drawn edge and stands as a cone in the haze, the roof is black, the far middle is dark with one small cone. The floor is still one grey gravel and the boards carry no marks |
+| b. From the other end, looking west | Yes | As before, and the cone now ends on the posts |
+| c. Close to the south wall, lantern lit | Yes | As before |
+| d. Down at the floor | No | Damp darkens the middle and a few stains of water lie in it, but it is still one picture of gravel from wall to wall, and no rut |
+| e. The bulb out, lantern alone | No | Not changed: pale posts one after another |
+| f. Turning to the south wall | No | Not changed: dark planks with no mark |
+| g. Looking back west, a little up | Yes | The best of the eight: shade, bulb, cable, cone and the edge of light across the posts |
+| h. Coming in round the corner | No | The floor no longer shines all over: the trodden middle is wet and gives the lamp back in one broad glint, the sides are dry. But the glint is a sheet of sparks and not a pool, and the rock through the gap on the left is still a flat dark sheet |
+
+**Beside The Bunker** (`work/kit-drawn/mine_corner_bunker_3.jpg`). In numbers: mean 25 against 27, middle value 9 against 27, saturation 0.30 against 0.18 (it was 0.41). Of the six differences listed above, the first (shades that cut the light) is closed, the second (colour) and the fifth (haze) are half closed, the fourth (a wet floor) is begun, the third (marks) and the sixth (the hand) are not touched. What the eye finds now, in order: their walls and floor carry marks at every size and ours none; their floor is wet in pools that mirror; our picture has more black and less middle grey; their bulbs glow larger.
+
+### What was built in the third part, in the engine
+
+Each is part of `tickora-render`, for every game, and is used here by the boarded road.
+
+| Piece | What it is | Where | HPL3 |
+| --- | --- | --- | --- |
+| **A shade on a spot light** | `SpotLight.shade`, from 0 to 1: the light is whole inside the cone and falls to nothing within that share of its width at the rim, in place of the falloff curve. It cuts the light on surfaces, in the haze and in the bake, for cones and squares | `light::shade_cut`, `spot_form` in `renderer.rs`, `bake.rs` | HPL3 draws such an edge with a gobo picture, which then replaces the falloff in the same way; ours needs no picture and has no steps at its edge, because our gobos are read without filtering |
+| **A look for a place** | `Look` (fog, post, exposure, ambient) and `LookArea` (a box, a fade and a look). `Look::at` gives the eye the weighted mean of the areas it stands in or near, so a look comes in over the fade and two places meet without a jump. Worked out on the processor once a frame | `atmosphere.rs` | HPL3 has exposure areas that fade, fog areas, and joins overlapping probes as a weighted mean; one grading picture for a level. Ours mixes numbers, not pictures |
+| **Pools in a layered material** | `pools` in a material of three layers, from 0 to 4: the third corner colour no longer mixes in a third picture but says how wet the place is. Damp darkens and smooths; where the level stands over the picture's own light and dark, water stands: flat, smooth (0.1), reflecting 2%. The lamp comes back from it as its own highlight, and the room as the dull reflection of the probes | `surface::pool`, `pooled` in `renderer/layers.rs` | HPL3's solid material has a liquid map; its numbers are not found |
+
+In the mine (`crates/tickora-mine/src/look/places.rs`): a place of `specs/mine/look/places.txt` has its own air. The long haulage has no haze. The boarded road has haze 0.0008, fill 0.35, saturation 0.6, and, where the kit hangs a lamp, a shade of 0.14 on a cone of 126 degrees, the bulb at 0.8 of its size inside the dish, and the game's housing light (3.0 over 22 cm) in place of the glow at the bulb. Every other place draws as before, to the pixel. In the kit: a deeper dish (18.8 cm), and `pools` 1.1 for the floor.
+
+### How The Bunker reflects, and what was taken
+
+Found: every light gives its own highlight (Blinn-Phong with a Fresnel term); a probe gives a dull reflection from the same nine numbers that light the room (`bunker-study.md`); a material can name a cube map with a mask for it, for solid, translucent and water alike, with a Fresnel bias and power ([HPL3 materials](https://oldwiki.frictionalgames.com/hpl3/engine/materials), [materials overview](https://wiki.frictionalgames.com/page/HPL3/Materials/Materials_Overview)). Not found, in five searches and three pages: any reflection of the screen or a second drawing of the room in a mirror plane in HPL3.
+
+| Way | Cost | Gives |
+| --- | --- | --- |
+| The light's own highlight on a wet mask | nothing new: built | the lamp in the floor, as a glint. **Taken** |
+| The probe's dull reflection | nothing new: built | a little of the room's light, no shape. **Taken** |
+| A cube map of the place, baked | one cube picture a place and one read a pixel | walls and lamp as shapes, right only near the middle of the place. HPL3's way. **What 1.0 needs for standing water** |
+| Reflection of the screen | a march through the depth picture for every wet pixel; not built and not measured | sharp, but nothing that is off the screen |
+| A second drawing of the room | the room's triangles twice | a true mirror, for one flat plane |
+
+The wet look follows Lagarde, ["Water drop 3b: physically based wet surfaces"](https://seblagarde.wordpress.com/2013/04/14/water-drop-3b-physically-based-wet-surfaces/): darker colour, smoother surface, a flat normal where water is deep, 2% of reflection for water. A height for each point is not in the kit, so the light and dark of the colour picture stands in for it.
+
+### Today's mine, without the kit
+
+The ten views before and after with the same cameras (`work/corner/lamps/v_base`, `v_new`, pairs in `v_pairs.jpg`):
+
+| View | Now | |
+| --- | --- | --- |
+| 01, 02, 04, 05, 08, 09, 10 | The same, to the pixel | |
+| 03 long haulage | **Better: its black is back** | the darkest twentieth is 2 of 255 where it was 16; the middle value 21 where it was 32 |
+| 06 boarded road | The same or a little flatter | less colour, less fill and haze; today's lamp has no dish, so it gets no shade |
+| 07 crossroads | The same | 0.6% of its pixels moved: a bulb of the boarded road is in view |
+
+None became worse.
+
+### What the third part costs
+
+View 6 at 1920x1080 on the RTX 3060, `mine_walk_cost look 1 8 90 --frames 100`, the last fifty pictures counted, no other build running and the quiet sign up, two runs each, before (372e9f6d's renderer with `work/kit-made-16`) and after (`work/kit-made-17`); the numbers are in `work/corner/lamps/measure.txt`.
+
+| | Before | After |
+| --- | --- | --- |
+| Card, a picture, ms | 5.12 to 5.20 | 5.15 to 5.23 |
+| Sum for a GTX 1080, middle, ms | 10.57 and 10.66 | 10.17 and 10.53 |
+| Sum for a GTX 1080, slowest 1%, ms | 11.07 and 12.64 | 10.86 and 10.95 |
+| Triangles | 65,865 | 65,801 |
+
+**The three pieces together cost about 0.03 ms on the card, under what the runs differ by between themselves; the limit was 1.5 ms.** Each apart, `mine_walk_cost parts`, the card with everything 5.17 ms: without the shades 5.18, without the places 5.19, without the pools 5.20. None of the three can be told from nothing with this tool: each is under 0.05 ms. The look of a place is worked out on the processor, a mean of at most nine boxes a frame; the shade is one smoothstep in place of one power for each pixel and spot; pools read two pictures where three were read.
+
+Tests: `cargo clippy --release --workspace --all-targets -- -D warnings` is clean. `cargo test --release -p tickora-render`: 26 test programs, all pass. `-p tickora-mine --lib --test bounce` 98 and 7 pass, `-p tickora-assets --lib --test games` 3 and 9 pass, among them `the_mine_folder_gives_every_mesh_the_mine_draws`, which failed before; `tests/tools/test_mine_light.py` 5 of 5, where 3 failed before. Of the other test programs of `tickora-mine` and `tickora-assets`, 16 ran and passed and the rest did not run. **Not run:** the tests of the other crates of the workspace, stopped when the disk fell under 10 GB free; the kit's own tests; the stored pictures of the mine (`every_mine_scenario_has_its_expected_outcome`), which differ on purpose and were not recorded again. The bounce was not baked again, so it still counts the old cone. Stains over a floor with pools still mix three layers under themselves.
+
 ### Is the standard ready to be given to other makers
+
+**No.** Of the three things that had to come first, two are built: shades that cut light, and light and grade by place. A maker who follows the numbers now gets pictures a, b, c and g. The third is still missing, and it is what fails d, e, f and h:
+
+1. **Marks on boards and floor:** nails with rust under them, splits, stains, prints and wheel ruts.
+2. **A floor of more than one picture,** with pools that have an outline: the kit's floor needs a height for each point, so that water stands in ruts and hollows and not in the dark grains of the gravel.
+3. **The rock behind the gaps** as a surface that takes light.
+
+### Was the standard ready after the second half
 
 **No.** The numbers in the table below can be followed, and pictures b, c and g show what they give. But a maker who follows them gets picture d, f and h as well. Three things must come first:
 
@@ -157,7 +236,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-Give a place its own haze and fill (a table by place letter beside `LAMP_HAZE` and `FILL_INTENSITY` in `crates/tickora-mine/src/look/mod.rs`), set the long haulage's haze to nought, and draw view 03 again against `work/pass7/final/today/03_long_haulage.png`. Then measure view 6 on a quiet machine: `mine_walk_cost 40 1920 1080 1 8` with `TICKORA_MINE_KIT`.
+Marks: give the boards and the floor of tiles (1,8) to (1,10) nails, rust runs, splits and scuffs with the stains that exist (`crates/tickora-render/src/decal.rs`, `specs/mine/look/stains.json`), then draw f and d again. After that a height picture for the kit's floor (`floor` in `tools/mine_kit/rock.py` on `overnight/kit`) read by `pooled` in `renderer/layers.rs` in place of the colour's light and dark, and wheel ruts in the floor's relief. The bounce is still baked with the old cone: `cargo run --release -p tickora-mine --example bake_light` once the shade's numbers are Felipe's.
 
 ## Open choices
 
@@ -182,3 +261,15 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Things | made shapes; scans from Poly Haven | scans; helmet and tin taken out | `things` in `road.py` |
 | The arm | rings; wound wrap and folded sleeve, grime in both pictures | the second, for all three arms | `forearm` in `tools/meshkit/hands.py`, `psx_bake.json` |
 | The shutter's surface | iron; rust with brass lips | the second | `shutter` in `tools/meshkit/objects.py` |
+| A lamp's shade | a gobo picture, as HPL3; a number on the light | the number: no picture to make, and a clean edge | `shade` in `places.rs` to 0 |
+| Where the shade is drawn | every bulb; only where the kit hangs a dish | only there: today's lamp has no dish | `air` in `places.rs` |
+| The cone under a shade | 135 degrees as the bulb was; 126 | 126, the dish's own angle; the floor is lit to 3.3 m where the rules count 4.5 m as lit | `fov` in `places.rs` |
+| The bulb in the dish | today's jar under it; the jar at 0.8 of its size inside, today's fitting left out | the second | `SHADED_BULB` in `look/mod.rs` |
+| Light at a shaded bulb | the glow of 0.3 over 4 m; The Bunker's housing light, 3.0 over 22 cm | the housing light: the glow lit the roof over the dish | `HOUSING_INTENSITY` |
+| Air by place | one number for the mine; a table by place letter | the table, with two places in it | `OF_PLACES` in `places.rs` |
+| The long haulage's haze | 0.0018; none | none | `OF_PLACES` |
+| The boarded road's air | as the mine; haze 0.0008, fill 0.35, saturation 0.6 | the second. The Bunker's picture has saturation 0.18 | `OF_PLACES` |
+| How places meet | a jump; a fade over one tile | the fade | `FADE_CM` |
+| Reflections | highlights and probes on a wet mask; a baked cube map; of the screen; a second drawing | the first, as the cheapest that serves a damp floor | `pools` in `kit.json` on `overnight/kit` to 0 |
+| Where water stands | by a height picture, which the kit has not; by the colour picture's light and dark | the second | `pooled` in `renderer/layers.rs` |
+| The shade's dish | 13.6 cm deep; 18.8 cm | 18.8, so it holds the bulb | `lamp` in `tools/mine_kit/road.py` on `overnight/kit` |
