@@ -61,11 +61,14 @@ fn put(bytes: &mut Vec<u8>, values: impl IntoIterator<Item = f32>) {
 pub(super) fn mesh_bytes(primitive: &Primitive, lines: bool) -> Vec<u8> {
     let mut bytes = Vec::new();
     put(&mut bytes, primitive.positions.iter().flatten().copied());
-    for (normal, uv) in primitive.normals.iter().zip(&primitive.uvs) {
-        put(&mut bytes, normal.iter().chain(uv).copied());
+    for at in 0..primitive.positions.len() {
+        let (normal, uv) = (primitive.normals[at], primitive.uvs[at]);
+        put(&mut bytes, normal.into_iter().chain(uv));
     }
     if let Some(map) = &primitive.normal_map {
-        put(&mut bytes, map.tangents.iter().flatten().copied());
+        for at in 0..primitive.positions.len() {
+            put(&mut bytes, map.tangents[at]);
+        }
     }
     let edges;
     let indices = if lines {
