@@ -46,6 +46,8 @@ pub fn of_kind(kind: &str) -> &'static str {
         "spot_light" => sign::LAMP_PENDANT,
         "area" => sign::BOUNDING_BOX,
         "start" => sign::FLAG,
+        "exit" => sign::SIGN_OUT,
+        "arrival" => sign::SIGN_IN,
         "save_place" => sign::FLOPPY_DISK,
         "checkpoint" => sign::FLAG_CHECKERED,
         "tiles" => sign::SQUARES_FOUR,

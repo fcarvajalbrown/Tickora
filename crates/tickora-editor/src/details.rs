@@ -17,6 +17,7 @@ use crate::fields::{
     target_name, title, typed, unit_text,
 };
 use crate::icons;
+use crate::leads;
 use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
@@ -296,9 +297,10 @@ impl Details {
             });
         }
         let shared = self.shown.as_ref().and_then(|shown| shown.shared.as_ref());
-        let Some(sections) = shared.map(|shared| shared.sections.clone()) else {
+        let Some(mut sections) = shared.map(|shared| shared.sections.clone()) else {
             return false;
         };
+        leads::offer_lists(&mut sections, project.project());
         let (what, id) = match target {
             Target::World => ("World".to_string(), project.file().to_string()),
             Target::Object(id) => (
@@ -515,7 +517,7 @@ impl Details {
         let (now, words) = if self.differs(target, entry, None) {
             ("", DIFFERS.to_string())
         } else {
-            (now, title(now))
+            (now, leads::label(entry, now))
         };
         let mut next = now;
         let response = inside(ui, place, target, entry, |ui| {
@@ -526,7 +528,7 @@ impl Details {
                 .selected_text(words)
                 .show_ui(ui, |ui| {
                     for name in names {
-                        ui.selectable_value(&mut next, name.as_str(), title(name));
+                        ui.selectable_value(&mut next, name.as_str(), leads::label(entry, name));
                     }
                 })
                 .response

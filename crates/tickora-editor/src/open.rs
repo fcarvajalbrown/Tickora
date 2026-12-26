@@ -226,7 +226,12 @@ impl OpenProject {
 
     pub fn warnings(&self) -> impl Iterator<Item = String> {
         let folder = self.folder.warnings().iter().map(ToString::to_string);
-        self.assets.warnings().chain(folder)
+        let files = self.project.levels().map(|(file, _)| file);
+        let ways = files.flat_map(|file| {
+            let warnings = self.project.way_warnings(file).into_iter();
+            warnings.map(move |warning| format!("{file}: {warning}"))
+        });
+        self.assets.warnings().chain(folder).chain(ways)
     }
 
     pub fn run(

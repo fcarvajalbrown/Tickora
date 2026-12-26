@@ -354,9 +354,7 @@ pub fn typed(entry: &Entry, part: usize, text: &str) -> Result<Value, String> {
         | Type::Asset { .. }
         | Type::Object { .. }
         | Type::Level
-        | Type::Flag => {
-            entry.takes.accept(Value::Text(text.to_string()))
-        }
+        | Type::Flag => entry.takes.accept(Value::Text(text.to_string())),
         _ => {
             let unit = unit_text(entry.unit);
             let bare = text.trim();
