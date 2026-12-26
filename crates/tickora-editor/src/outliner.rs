@@ -13,6 +13,7 @@ use crate::open::OpenProject;
 use crate::selection::Selection;
 
 const TYPE_SHARE: f32 = 0.36;
+const MANY_ALIKE: usize = 5;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Row {
@@ -23,6 +24,15 @@ pub enum Row {
         depth: usize,
         name: String,
         path: String,
+        open: bool,
+    },
+    Alike {
+        depth: usize,
+        name: String,
+        path: String,
+        kind: String,
+        icon: &'static str,
+        ids: Vec<ObjectId>,
         open: bool,
     },
     Object {
@@ -51,6 +61,7 @@ struct Branch<'a> {
 pub struct Outliner {
     search: String,
     closed: BTreeSet<String>,
+    spread: BTreeSet<String>,
     rows: Vec<Row>,
     made_for: Option<(u64, String)>,
     shown: Option<Target>,
@@ -63,7 +74,7 @@ impl<'a> Branch<'a> {
         above: &str,
         depth: usize,
         kinds: &Kinds,
-        closed: Option<&BTreeSet<String>>,
+        folded: Option<Folded>,
         rows: &mut Vec<Row>,
     ) {
         for ((_, name), branch) in self.folders {
@@ -72,7 +83,7 @@ impl<'a> Branch<'a> {
             } else {
                 format!("{above}/{name}")
             };
-            let open = closed.is_none_or(|closed| !closed.contains(&path));
+            let open = folded.is_none_or(|folded| !folded.closed.contains(&path));
             rows.push(Row::Folder {
                 depth,
                 name: name.to_string(),
@@ -80,23 +91,59 @@ impl<'a> Branch<'a> {
                 open,
             });
             if open {
-                branch.rows(&path, depth + 1, kinds, closed, rows);
+                branch.rows(&path, depth + 1, kinds, folded, rows);
             }
         }
         let mut objects = self.objects;
         objects.sort_by(|(a, one), (b, other)| a.cmp(b).then_with(|| one.id().cmp(other.id())));
-        rows.extend(objects.into_iter().map(|(_, object)| Row::Object {
+        let row = |object: &Object, depth: usize| Row::Object {
             depth,
             name: shown_name(object).to_string(),
             id: object.id().clone(),
             kind: title(object.kind()),
             icon: icons::of_kind(object.base_kind(kinds)),
             known: kinds.get(object.kind()).is_some(),
-        }));
+        };
+        let is_alike = |(one, first): &(String, &Object), (other, second): &(String, &Object)| {
+            one == other && first.kind() == second.kind()
+        };
+        for alike in objects.chunk_by(is_alike) {
+            let (_, first) = alike[0];
+            let Some(folded) = folded.filter(|_| alike.len() >= MANY_ALIKE) else {
+                rows.extend(alike.iter().map(|(_, object)| row(object, depth)));
+                continue;
+            };
+            let path = path_of_alike(first);
+            let open = folded.spread.contains(&path);
+            rows.push(Row::Alike {
+                depth,
+                name: format!("{} ({})", shown_name(first), alike.len()),
+                path,
+                kind: title(first.kind()),
+                icon: icons::of_kind(first.base_kind(kinds)),
+                ids: alike.iter().map(|(_, it)| it.id().clone()).collect(),
+                open,
+            });
+            if open {
+                rows.extend(alike.iter().map(|(_, object)| row(object, depth + 1)));
+            }
+        }
     }
 }
 
-pub fn rows(level: &Level, kinds: &Kinds, search: &str, closed: &BTreeSet<String>) -> Vec<Row> {
+#[derive(Clone, Copy)]
+struct Folded<'a> {
+    closed: &'a BTreeSet<String>,
+    spread: &'a BTreeSet<String>,
+}
+
+fn path_of_alike(object: &Object) -> String {
+    let folder: Vec<&str> = folder_parts(&object.folder).collect();
+    let name = shown_name(object).to_lowercase();
+    format!("{}/{name}/{}", folder.join("/"), object.kind())
+}
+
+fn rows(level: &Level, kinds: &Kinds, search: &str, folded: Folded) -> Vec<Row> {
     let wanted: Vec<String> = search.split_whitespace().map(str::to_lowercase).collect();
     let mut root = Branch::default();
     for object in level.objects() {
@@ -120,7 +167,7 @@ pub fn rows(level: &Level, kinds: &Kinds, search: &str, closed: &BTreeSet<String
     let mut rows = vec![Row::World {
         name: level.name.clone(),
     }];
-    root.rows("", 1, kinds, wanted.is_empty().then_some(closed), &mut rows);
+    root.rows("", 1, kinds, wanted.is_empty().then_some(folded), &mut rows);
     rows
 }
 
@@ -155,10 +202,21 @@ impl Outliner {
             && let Some(object) = level.object(id)
         {
             self.open_folders(&object.folder);
+            let path = path_of_alike(object);
+            let is_folded =
+                |row: &Row| matches!(row, Row::Alike { path: it, open: false, .. } if *it == path);
+            if self.rows.iter().any(is_folded) || self.made_for.is_none() {
+                self.spread.insert(path);
+                self.made_for = None;
+            }
         }
         let wanted = (project.revision(), self.search.clone());
         if self.made_for.as_ref() != Some(&wanted) {
-            self.rows = rows(level, project.project().kinds(), &self.search, &self.closed);
+            let folded = Folded {
+                closed: &self.closed,
+                spread: &self.spread,
+            };
+            self.rows = rows(level, project.project().kinds(), &self.search, folded);
             self.made_for = Some(wanted);
         }
         header(ui);
@@ -172,6 +230,7 @@ impl Outliner {
         let footer = ui.text_style_height(&TextStyle::Body) + ui.spacing().item_spacing.y;
         ui.spacing_mut().item_spacing.y = 0.0;
         let mut toggled = None;
+        let mut spread = None;
         let mut wish = None;
         ScrollArea::vertical()
             .auto_shrink(false)
@@ -194,7 +253,7 @@ impl Outliner {
                     if eye && !ids.is_empty() {
                         wish = Some(Wish::Eye { ids, hide: !hidden });
                     }
-                    if response.double_clicked() && !matches!(row, Row::Folder { .. }) {
+                    if response.double_clicked() && row.target().is_some() {
                         wish = Some(Wish::GoTo);
                     }
                     if response.secondary_clicked() {
@@ -213,6 +272,9 @@ impl Outliner {
                     if response.clicked() {
                         match (row, target) {
                             (Row::Folder { path, .. }, _) => toggled = Some(path.clone()),
+                            (Row::Alike { path, open, .. }, _) => {
+                                spread = Some((path.clone(), !*open));
+                            }
                             (_, Some(target)) => self.pick(ui, target, selection),
                             (_, None) => {}
                         }
@@ -223,6 +285,15 @@ impl Outliner {
         if let Some(path) = toggled {
             if !self.closed.remove(&path) {
                 self.closed.insert(path);
+            }
+            self.made_for = None;
+            ui.ctx().request_repaint();
+        }
+        if let Some((path, open)) = spread {
+            if open {
+                self.spread.insert(path);
+            } else {
+                self.spread.remove(&path);
             }
             self.made_for = None;
             ui.ctx().request_repaint();
@@ -286,7 +357,7 @@ impl Row {
     fn target(&self) -> Option<Target> {
         match self {
             Row::World { .. } => Some(Target::World),
-            Row::Folder { .. } => None,
+            Row::Folder { .. } | Row::Alike { .. } => None,
             Row::Object { id, .. } => Some(Target::Object(id.clone())),
         }
     }
@@ -294,6 +365,7 @@ impl Row {
     fn ids(&self, level: &Level) -> Vec<ObjectId> {
         match self {
             Row::World { .. } => Vec::new(),
+            Row::Alike { ids, .. } => ids.clone(),
             Row::Object { id, .. } => vec![id.clone()],
             Row::Folder { path, .. } => {
                 let wanted: Vec<&str> = folder_parts(path).collect();
@@ -361,6 +433,14 @@ fn show_row(ui: &mut Ui, row: &Row, selected: bool, hidden: bool) -> (Response, 
             };
             (*depth, name, "Folder", Some(*open), icon)
         }
+        Row::Alike {
+            depth,
+            name,
+            kind,
+            icon,
+            open,
+            ..
+        } => (*depth, name, kind.as_str(), Some(*open), *icon),
         Row::Object {
             depth,
             name,
@@ -426,6 +506,10 @@ fn show_row(ui: &mut Ui, row: &Row, selected: bool, hidden: bool) -> (Response, 
         !matches!(row, Row::World { .. }) && show_eye(ui, eye_place, row, name, hidden, quiet);
     let response = match row {
         Row::Object { id, .. } => response.on_hover_text(id.as_str()),
+        Row::Alike { ids, .. } => {
+            let about = format!("{} of the same name. Click to see each", ids.len());
+            response.on_hover_text(about)
+        }
         _ => response,
     };
     (response, eye)
@@ -466,6 +550,7 @@ fn row_key(row: &Row) -> (u8, &str) {
         Row::World { .. } => (0, ""),
         Row::Folder { path, .. } => (1, path),
         Row::Object { id, .. } => (2, id.as_str()),
+        Row::Alike { path, .. } => (3, path),
     }
 }
 
@@ -509,12 +594,22 @@ mod tests {
     }
 
     fn told(search: &str, closed: &[&str]) -> Vec<String> {
-        let closed = closed.iter().map(ToString::to_string).collect();
-        rows(&level(), &Kinds::engine(), search, &closed)
+        told_of(&level(), search, closed, &[])
+    }
+
+    fn told_of(level: &Level, search: &str, closed: &[&str], spread: &[&str]) -> Vec<String> {
+        let [closed, spread] =
+            [closed, spread].map(|paths| paths.iter().map(ToString::to_string).collect());
+        let folded = Folded {
+            closed: &closed,
+            spread: &spread,
+        };
+        rows(level, &Kinds::engine(), search, folded)
             .iter()
             .map(|row| match row {
                 Row::World { name } => name.clone(),
                 Row::Folder { depth, name, .. } => format!("{depth} {name}/"),
+                Row::Alike { depth, name, .. } => format!("{depth} {name}+"),
                 Row::Object { depth, id, .. } => format!("{depth} {id}"),
             })
             .collect()
@@ -560,8 +655,32 @@ mod tests {
     }
 
     #[test]
+    fn many_of_one_name_are_one_row_until_it_is_opened_or_something_is_searched() {
+        let mut level = Level::new("Room");
+        let kinds = Kinds::engine();
+        for at in 0..MANY_ALIKE {
+            let id = ObjectId::new(&format!("point_light-aaa{at}")).unwrap();
+            let mut object = Object::new(id, "point_light", [Hundredths::ZERO; 3]);
+            object.name = "Wall".to_string();
+            object.folder = "Room".to_string();
+            level.insert(&kinds, object).unwrap();
+        }
+        let one = ["Room", "1 Room/", "2 Wall (5)+"];
+        assert_eq!(told_of(&level, "", &[], &[]), one);
+        let opened = told_of(&level, "", &[], &["Room/wall/point_light"]);
+        assert_eq!(opened.len(), one.len() + MANY_ALIKE);
+        assert_eq!(opened[3], "3 point_light-aaa0");
+        assert_eq!(told_of(&level, "wall", &[], &[]).len(), 2 + MANY_ALIKE);
+    }
+
+    #[test]
     fn a_kind_that_is_not_known_is_marked() {
-        let rows = rows(&level(), &Kinds::engine(), "", &BTreeSet::new());
+        let none = BTreeSet::new();
+        let folded = Folded {
+            closed: &none,
+            spread: &none,
+        };
+        let rows = rows(&level(), &Kinds::engine(), "", folded);
         let unknown = rows
             .iter()
             .filter(|row| matches!(row, Row::Object { known: false, .. }));

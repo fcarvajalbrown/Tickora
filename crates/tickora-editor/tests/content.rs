@@ -10,10 +10,11 @@ use std::sync::LazyLock;
 use common::Folder;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect};
 use tickora_core::path::AssetPath;
+use tickora_editor::fields::Target;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::small::KEPT_IN;
-use tickora_project::{Hundredths, Object, Value};
+use tickora_project::{Author, Command, Edit, Hundredths, Kinds, Object, ObjectId, Value};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, Image, PerspectiveCamera, Rotator};
 
@@ -655,4 +656,60 @@ fn many_files_and_pictures_do_not_hold_up_a_frame() {
         times[30], times[58]
     );
     assert!(times[30] < 50.0 && first < 500.0, "{first} {times:?}");
+}
+
+fn a_short_sound() -> Vec<u8> {
+    let samples: Vec<u8> = (0..4_800_i16)
+        .flat_map(|at| (at % 50 * 100).to_le_bytes())
+        .collect();
+    let long = samples.len() as u32;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + long).to_le_bytes());
+    wav.extend(b"WAVEfmt ");
+    wav.extend(16_u32.to_le_bytes());
+    for half in [1_u16, 1] {
+        wav.extend(half.to_le_bytes());
+    }
+    wav.extend(48_000_u32.to_le_bytes());
+    wav.extend(96_000_u32.to_le_bytes());
+    for half in [2_u16, 16] {
+        wav.extend(half.to_le_bytes());
+    }
+    wav.extend(b"data");
+    wav.extend(long.to_le_bytes());
+    wav.extend(samples);
+    wav
+}
+
+#[test]
+fn a_sound_is_chosen_from_a_list_in_which_each_can_be_heard() {
+    let folder = cellar("content-lists");
+    std::fs::create_dir_all(folder.file("assets/audio")).unwrap();
+    std::fs::write(folder.file("assets/audio/bang.wav"), a_short_sound()).unwrap();
+    let mut desk = Desk {
+        editor: open(folder.path()),
+        folder,
+    };
+    desk.idle(4);
+    let id = ObjectId::new("sound-aaaa").unwrap();
+    let kinds = Kinds::engine();
+    let mut object = Object::new(id.clone(), "sound", [Hundredths::ZERO; 3]);
+    let gone = Value::Text("audio/gone.wav".to_string());
+    object.set(&kinds, "sound", gone).unwrap();
+    let project = desk.editor.app_mut().project_mut().unwrap();
+    let commands = vec![Command::new(&project.file().clone(), Edit::Create(object))];
+    project.run(Author::Person, "Sound", commands).unwrap();
+    let app = desk.editor.app_mut();
+    app.select(Some(Target::Object(id.clone())));
+    desk.idle(4);
+    let shown = desk.find("audio/gone.wav is not there").center();
+    desk.click(shown);
+    let row = desk.find("audio/bang.wav");
+    desk.click(Pos2::new(row.left() - 16.0, row.center().y));
+    assert!(desk.has("Playing audio/bang.wav"));
+    assert_eq!(desk.steps(), 1);
+    desk.click(row.center());
+    let object = desk.project().level().unwrap().object(&id).unwrap();
+    let chosen = Value::Text("audio/bang.wav".to_string());
+    assert_eq!(object.get(&kinds, "sound"), Some(&chosen));
 }

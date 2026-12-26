@@ -1,4 +1,4 @@
-use egui::{Painter, Pos2, Shape, Stroke, Vec2, vec2};
+use egui::{Painter, Pos2, Rect, Shape, Stroke, Vec2, vec2};
 use tickora_level::Ray;
 use tickora_level::ray::{along, dot, minus};
 use tickora_project::{Edit, Field, Hundredths, Kinds, Object, Value};
@@ -284,6 +284,15 @@ impl Handle {
         });
         near.min_by(|one, other| one.0.total_cmp(&other.0))
             .map(|(_, grip)| grip)
+    }
+
+    pub fn covers(&self, sight: &Sight) -> Rect {
+        let parts = self.parts(sight, None).into_iter();
+        let mut covered = Rect::NOTHING;
+        for point in parts.flat_map(|part| part.line.into_iter().chain(part.fill)) {
+            covered.extend_with(point);
+        }
+        covered
     }
 
     pub fn draw(&self, sight: &Sight, painter: &Painter, hot: Option<Grip>, held: bool) {

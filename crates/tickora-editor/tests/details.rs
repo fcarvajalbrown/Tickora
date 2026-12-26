@@ -243,9 +243,9 @@ fn a_value_that_is_refused_changes_nothing_and_says_why() {
         assert_eq!(desk.text(), before);
     }
     desk.choose("Bulb");
-    desk.enter(Role::TextInput, "Mesh", "bulb.png");
+    desk.enter(Role::SpinButton, "Scale", "big");
     desk.window
-        .get_by_label_contains("Mesh should end with .glb");
+        .get_by_label_contains("Scale should be a number");
     assert!(desk.steps().is_empty());
     desk.enter(Role::SpinButton, "Scale", "2");
     assert!(desk.window.query_by_label_contains("Not changed").is_none());
