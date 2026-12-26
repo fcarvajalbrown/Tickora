@@ -152,7 +152,7 @@ impl Drawings {
         let Some(level) = project.level() else {
             return;
         };
-        let folder = Folder::open(&project.folder().root().join(ASSET_FOLDER));
+        let folder = Folder::open(project.folder().root().join(ASSET_FOLDER));
         let folder = match folder {
             Ok(folder) => folder,
             Err(error) => {
