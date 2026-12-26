@@ -5,15 +5,18 @@ use std::rc::Rc;
 
 use rhai::{
     AST, CallFnOptions, Dynamic, Engine, EvalAltResult, INT, ImmutableString, NativeCallContext,
-    OptimizationLevel, Position, Scope,
+    NativeCallContextStore, OptimizationLevel, Position, Scope,
 };
+use tickora_project::is_graph;
 
-use crate::{Mistake, number};
+use crate::graph::{self, Graph};
+use crate::{Hands, Mistake, Reason, number};
 
 pub mod limits {
     pub const OPERATIONS: u64 = 10_000;
     pub const OPERATIONS_PER_TICK: u64 = 50_000;
     pub const OPERATIONS_OF_RUN: u64 = 10;
+    pub const OPERATIONS_OF_A_BOX: u64 = 10;
     pub const DEPTH: usize = 8;
     pub const EXPRESSION_DEPTH: usize = 32;
     pub const TEXT: usize = 4_000;
@@ -44,20 +47,59 @@ const LEFT_OUT: [&str; 16] = [
 
 type Outcome = Result<Dynamic, Box<EvalAltResult>>;
 
+#[derive(Clone)]
+pub(crate) enum Owner {
+    Script(Rc<AST>),
+    Graph(Rc<Graph>),
+}
+
+pub(crate) struct Failed {
+    pub file: String,
+    pub function: String,
+    pub at: String,
+}
+
 #[derive(Default)]
-struct Running {
-    files: RefCell<BTreeMap<String, Rc<AST>>>,
-    owners: RefCell<BTreeMap<String, Rc<AST>>>,
-    hands: RefCell<(Dynamic, Dynamic)>,
+pub(crate) struct Running {
+    files: RefCell<BTreeMap<String, Owner>>,
+    owners: RefCell<BTreeMap<String, Owner>>,
+    pub(crate) hands: RefCell<(Dynamic, Dynamic)>,
+    doer: RefCell<Option<Rc<RefCell<dyn Hands>>>>,
+    failed: RefCell<Option<Failed>>,
     spent: Cell<u64>,
     spent_in_tick: Cell<u64>,
 }
 
+impl Owner {
+    fn is(&self, other: &Owner) -> bool {
+        match (self, other) {
+            (Owner::Script(one), Owner::Script(other)) => Rc::ptr_eq(one, other),
+            (Owner::Graph(one), Owner::Graph(other)) => Rc::ptr_eq(one, other),
+            _ => false,
+        }
+    }
+}
+
 impl Running {
-    fn spend(&self, operations: u64) -> u64 {
+    pub(crate) fn spend(&self, operations: u64) -> u64 {
         let spent = self.spent.get() + operations;
         self.spent.set(spent);
         spent
+    }
+
+    pub(crate) fn owner(&self, name: &str) -> Option<Owner> {
+        self.owners.borrow().get(name).cloned()
+    }
+
+    pub(crate) fn doer(&self) -> Option<Rc<RefCell<dyn Hands>>> {
+        self.doer.borrow().clone()
+    }
+
+    pub(crate) fn fail(&self, failed: Failed) {
+        let mut known = self.failed.borrow_mut();
+        if known.is_none() {
+            *known = Some(failed);
+        }
     }
 }
 
@@ -108,6 +150,7 @@ impl Language {
         let refused = |line, reason: String| Mistake {
             file: file.to_string(),
             line,
+            at: None,
             function: String::new(),
             reason: crate::Reason::Other(reason),
         };
@@ -124,24 +167,40 @@ impl Language {
     }
 
     pub fn read(&mut self, file: &str, text: &str) -> Result<Vec<String>, Mistake> {
-        let read = self.parse(file, text)?;
-        let read = Rc::new(read);
-        let mut names: Vec<String> = read
-            .iter_functions()
-            .filter(|function| function.params.len() == 2)
-            .map(|function| function.name.to_string())
-            .collect();
+        let (owner, mut names) = if is_graph(file) {
+            let graph = Graph::read(file, text).map_err(|reason| Mistake {
+                file: file.to_string(),
+                line: None,
+                at: None,
+                function: String::new(),
+                reason: Reason::Other(reason),
+            })?;
+            let names: Vec<String> = graph.names().cloned().collect();
+            (Owner::Graph(Rc::new(graph)), names)
+        } else {
+            let read = Rc::new(self.parse(file, text)?);
+            let names: Vec<String> = read
+                .iter_functions()
+                .filter(|function| function.params.len() == 2)
+                .map(|function| function.name.to_string())
+                .collect();
+            (Owner::Script(read), names)
+        };
         names.sort_unstable();
         let mut owners = self.running.owners.borrow_mut();
         if let Some(before) = self.running.files.borrow().get(file) {
-            owners.retain(|_, owner| !Rc::ptr_eq(owner, before));
+            owners.retain(|_, owner| !owner.is(before));
         }
         for name in &names {
-            owners.insert(name.clone(), Rc::clone(&read));
+            owners.insert(name.clone(), owner.clone());
         }
         let mut files = self.running.files.borrow_mut();
-        files.insert(file.to_string(), read);
+        files.insert(file.to_string(), owner);
         Ok(names)
+    }
+
+    pub fn give_hands(&self, hands: Rc<RefCell<dyn Hands>>) {
+        *self.running.doer.borrow_mut() = Some(hands);
     }
 
     pub fn knows(&self, name: &str) -> bool {
@@ -165,23 +224,60 @@ impl Language {
     }
 
     pub fn run(&self, name: &str, me: Dynamic, who: Dynamic) -> Result<Dynamic, Mistake> {
+        self.run_from(name, None, me, who)
+    }
+
+    #[allow(deprecated)]
+    pub fn run_from(
+        &self,
+        name: &str,
+        at: Option<&str>,
+        me: Dynamic,
+        who: Dynamic,
+    ) -> Result<Dynamic, Mistake> {
         let running = &self.running;
         running.spent.set(0);
-        let owner = running.owners.borrow().get(name).cloned();
-        let Some(owner) = owner else {
+        *running.failed.borrow_mut() = None;
+        let Some(owner) = running.owner(name) else {
             return Err(Mistake::new("", name, &no_such_function(name)));
         };
         *running.hands.borrow_mut() = (me.clone(), who.clone());
-        let outcome = self.engine.call_fn_with_options::<Dynamic>(
-            CallFnOptions::new().eval_ast(false),
-            &mut Scope::new(),
-            &owner,
-            name,
-            (me, who),
-        );
+        let (file, outcome) = match &owner {
+            Owner::Script(owner) => {
+                let outcome = self.engine.call_fn_with_options::<Dynamic>(
+                    CallFnOptions::new().eval_ast(false),
+                    &mut Scope::new(),
+                    owner,
+                    name,
+                    (me, who),
+                );
+                (owner.source().unwrap_or_default(), outcome)
+            }
+            Owner::Graph(graph) => {
+                let mut global = self.engine.new_global_runtime_state();
+                global.level = 1;
+                let place = NativeCallContextStore {
+                    fn_name: name.to_string(),
+                    source: Some(graph.file.clone()),
+                    global,
+                    pos: Position::NONE,
+                };
+                let outcome = graph::run(running, &self.engine, graph, name, at, &place);
+                (graph.file.as_str(), outcome.map(|()| Dynamic::UNIT))
+            }
+        };
         let in_tick = running.spent_in_tick.get() + running.spent.get();
         running.spent_in_tick.set(in_tick);
-        outcome.map_err(|error| Mistake::new(owner.source().unwrap_or_default(), name, &error))
+        outcome.map_err(|error| {
+            let mut mistake = Mistake::new(file, name, &error);
+            if let Some(failed) = running.failed.take() {
+                mistake.file = failed.file;
+                mistake.function = failed.function;
+                mistake.at = Some(failed.at);
+                mistake.line = None;
+            }
+            mistake
+        })
     }
 }
 
@@ -205,21 +301,38 @@ fn no_such_function(name: &str) -> EvalAltResult {
 }
 
 #[allow(deprecated)]
-fn run_inside(running: &Running, context: &NativeCallContext, name: &str) -> Outcome {
-    let owner = running.owners.borrow().get(name).cloned();
-    let Some(owner) = owner else {
-        return Err(no_such_function(name).into());
-    };
-    running.spend(limits::OPERATIONS_OF_RUN);
+pub(crate) fn call_script(
+    running: &Running,
+    engine: &Engine,
+    owner: &AST,
+    name: &str,
+    mut place: NativeCallContextStore,
+) -> Outcome {
     let (mut me, mut who) = running.hands.borrow().clone();
-    let mut place = context.store_data();
     place.global.lib.clear();
     place.global.lib.push(owner.shared_lib().clone());
     place.global.source = owner.source().map(Into::into);
-    NativeCallContext::from_stored_data(context.engine(), &place).call_fn_raw(
+    NativeCallContext::from_stored_data(engine, &place).call_fn_raw(
         name,
         false,
         false,
         &mut [&mut me, &mut who],
     )
+}
+
+#[allow(deprecated)]
+fn run_inside(running: &Running, context: &NativeCallContext, name: &str) -> Outcome {
+    let Some(owner) = running.owner(name) else {
+        return Err(no_such_function(name).into());
+    };
+    running.spend(limits::OPERATIONS_OF_RUN);
+    let mut place = context.store_data();
+    match owner {
+        Owner::Script(owner) => call_script(running, context.engine(), &owner, name, place),
+        Owner::Graph(graph) => {
+            place.global.level += graph::LEVELS_OF_A_RUN;
+            graph::run(running, context.engine(), &graph, name, None, &place)?;
+            Ok(Dynamic::UNIT)
+        }
+    }
 }

@@ -3,20 +3,27 @@ use std::fmt;
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Saving, Type, Value, a,
-    kind_file, listed, script_of,
+    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Saving, Type, Value, a, graph_of,
+    is_graph, is_shared, kind_file, listed, script_of,
 };
 
-use crate::Language;
 use crate::uses::{self, Function, Thing, Use, What};
 use crate::words::{IS_CREATURE, IS_PLAYER, SETTING, WORDS};
+use crate::{Language, graph_uses};
 
 const PLAYS_WITHOUT_AN_END: [&str; 4] = ["point_light", "spot_light", "save_place", "checkpoint"];
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BoxOf {
+    pub function: String,
+    pub id: String,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Found {
     pub file: Option<String>,
     pub line: Option<usize>,
+    pub at_box: Option<BoxOf>,
     pub object: Option<String>,
     pub reason: String,
 }
@@ -59,7 +66,7 @@ enum Lookup {
 struct Check<'a> {
     level: &'a Level,
     kinds: &'a Kinds,
-    own_script: Option<String>,
+    now: Option<BoxOf>,
     functions: Vec<Function>,
     runs: Vec<Runs>,
     is_broken: bool,
@@ -72,6 +79,9 @@ impl fmt::Display for Found {
             write!(f, "{file}")?;
             if let Some(line) = self.line {
                 write!(f, " line {line}")?;
+            }
+            if let Some(at) = &self.at_box {
+                write!(f, ", {:?}, box {}", at.function, at.id)?;
             }
             write!(f, ": ")?;
         }
@@ -201,6 +211,7 @@ impl<'a> Check<'a> {
         self.found.insert(Found {
             file: Some(file.to_string()),
             line,
+            at_box: self.now.clone(),
             object: None,
             reason,
         });
@@ -210,6 +221,7 @@ impl<'a> Check<'a> {
         self.found.insert(Found {
             file: None,
             line: None,
+            at_box: None,
             object: owner,
             reason,
         });
@@ -309,7 +321,7 @@ impl<'a> Check<'a> {
     fn check_line_of_a_kind(&mut self, kind: &str, run: &str, id: Option<&ObjectId>) {
         let file = kind_file(kind);
         match self.find(run) {
-            Ok(at) if Some(&self.functions[at].file) == self.own_script.as_ref() => {
+            Ok(at) if !is_shared(&self.functions[at].file) => {
                 let script = &self.functions[at].file;
                 let reason = format!(
                     "runs {run:?}, which is in {script}; a function of a kind goes in {SCRIPT_FOLDER}"
@@ -648,8 +660,12 @@ impl<'a> Check<'a> {
     fn check_uses(&mut self) {
         for at in 0..self.functions.len() {
             let file = self.functions[at].file.clone();
-            let is_shared = Some(&file) != self.own_script.as_ref();
+            let is_shared = is_shared(&file);
             for one in std::mem::take(&mut self.functions[at].uses) {
+                self.now = one.at.clone().map(|id| BoxOf {
+                    function: self.functions[at].name.clone(),
+                    id,
+                });
                 match &one.what {
                     What::Object { .. } if is_shared => self.tell(
                         &file,
@@ -692,6 +708,7 @@ impl<'a> Check<'a> {
                 }
             }
         }
+        self.now = None;
     }
 
     fn may_do(&self, wanted: &str, to: &Caller) -> bool {
@@ -773,11 +790,11 @@ pub fn scripts_of<'a>(
     project: &'a Project,
     level: &AssetPath,
 ) -> impl Iterator<Item = (&'a str, &'a str)> {
-    let own = script_of(level);
+    let own = [script_of(level), graph_of(level)];
     project
-        .scripts()
+        .texts()
         .filter(move |(file, _)| {
-            Some(*file) == own.as_ref() || file.as_str().starts_with(SCRIPT_FOLDER)
+            own.iter().flatten().any(|own| own == *file) || is_shared(file.as_str())
         })
         .map(|(file, text)| (file.as_str(), text))
 }
@@ -790,7 +807,7 @@ pub fn check(project: &Project, file: &AssetPath, saving: Saving) -> Checked {
     let mut check = Check {
         level,
         kinds: project.kinds(),
-        own_script: script_of(file).map(|script| script.to_string()),
+        now: None,
         functions: Vec::new(),
         runs: Vec::new(),
         is_broken: false,
@@ -804,7 +821,16 @@ pub fn check(project: &Project, file: &AssetPath, saving: Saving) -> Checked {
         check.tell_owner(object, warning.reason);
     }
     for (script, text) in scripts_of(project, file) {
-        match uses::functions(&language, script, text) {
+        let read = if is_graph(script) {
+            let kinds = project.kinds();
+            graph_uses::functions(script, text, Some((level, kinds))).map(|read| {
+                check.found.extend(read.found);
+                read.functions
+            })
+        } else {
+            uses::functions(&language, script, text)
+        };
+        match read {
             Ok(functions) => check.functions.extend(functions),
             Err(found) => {
                 check.is_broken = true;
