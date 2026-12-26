@@ -1,5 +1,21 @@
 [
  {
+  "asset": "bark_brown_02",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/bark_brown_02/bark_brown_02_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/bark_brown_02",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "dfd22769f308661f9152a63ae4e8db63ee72b5a4ffe77cd4eb72ab48e9daeaaf",
+  "files": [
+   "bark_brown_02_1k_AmbientOcclusion.jpg",
+   "bark_brown_02_1k_Color.jpg",
+   "bark_brown_02_1k_Displacement.jpg",
+   "bark_brown_02_1k_NormalGL.jpg",
+   "bark_brown_02_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "castle_brick_07",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_brick_07/castle_brick_07_diff_1k.jpg",
@@ -171,6 +187,22 @@
    "rusty_painted_metal_1k_Displacement.jpg",
    "rusty_painted_metal_1k_NormalGL.jpg",
    "rusty_painted_metal_1k_Roughness.jpg"
+  ]
+ },
+ {
+  "asset": "white_plaster_rough_01",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_plaster_rough_01/white_plaster_rough_01_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/white_plaster_rough_01",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "9eb791871fd3cda7396d414b4eefedecd7216a5f0300c2f82da4c67123ff2c28",
+  "files": [
+   "white_plaster_rough_01_1k_AmbientOcclusion.jpg",
+   "white_plaster_rough_01_1k_Color.jpg",
+   "white_plaster_rough_01_1k_Displacement.jpg",
+   "white_plaster_rough_01_1k_NormalGL.jpg",
+   "white_plaster_rough_01_1k_Roughness.jpg"
   ]
  }
 ]

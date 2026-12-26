@@ -109,6 +109,6 @@ Brøwn Marcó Studios
 
 **Poly Haven**
 
-- castle_brick_07, denim_fabric, green_metal_rust, leather_white, metal_plate, rock_face_03, rocks_ground_02, rough_linen, rough_wood, rusty_metal_02, rusty_painted_metal
+- bark_brown_02, castle_brick_07, denim_fabric, green_metal_rust, leather_white, metal_plate, rock_face_03, rocks_ground_02, rough_linen, rough_wood, rusty_metal_02, rusty_painted_metal, white_plaster_rough_01
 - CC0 1.0
 - https://polyhaven.com
