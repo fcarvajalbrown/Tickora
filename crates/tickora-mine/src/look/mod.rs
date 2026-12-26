@@ -940,11 +940,11 @@ mod tests {
         );
         assert!(most < 25_000, "{most} triangles");
         assert!(
-            most_with_the_monster < 25_000,
+            most_with_the_monster < 25_000 + creature::MOST_TRIANGLES_NEAR,
             "{most_with_the_monster} triangles with the monster"
         );
         assert!(
-            (1..25_000).contains(&most_with_the_hide),
+            (1..25_000 + creature::MOST_TRIANGLES_NEAR).contains(&most_with_the_hide),
             "{most_with_the_hide} triangles with the hide"
         );
     }

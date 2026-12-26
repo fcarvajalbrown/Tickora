@@ -209,7 +209,10 @@ mod tests {
         for look in looks() {
             for (pose, [mesh, _]) in look.poses.iter().enumerate() {
                 let name = look.idea.name();
-                assert!(mesh.triangle_count() <= 6_000, "{name} {pose}");
+                assert!(
+                    mesh.triangle_count() <= super::super::MOST_TRIANGLES_FAR,
+                    "{name} {pose}"
+                );
                 let (low, high) = mesh.bounds().unwrap();
                 assert!(
                     low[2] > -3.0 && high[2] < ROOF_CM,
