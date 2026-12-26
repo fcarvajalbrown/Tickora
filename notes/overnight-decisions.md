@@ -1010,6 +1010,7 @@ What Frictional did, with sources in section 5 of that page: a small tech demo o
 | Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Built: `coal-mine --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 
 Answered since, in "Answered by Felipe before Hitman": the folder for settings, one program, and the slider for the angle of view.
+Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
 
 ## The two endings (open, for Felipe)
 
@@ -1185,6 +1186,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | The README on GitHub | A corrected one now, the new monsters when their code is published |
 | Where materials are kept | One small text file each (ADR 0016) |
 | How the 5 USD game is made | In the editor; today's mine stays the free demo (ADR 0017). It goes to Steam with Steam Deck approval |
+| Which features move after 1.0 | He picks them one by one, after Hitman: car, outdoor plants, Git panel, Workshop, plugins, modelling tools, rare file types, signed programs |
 | Moving between levels | The others stand still and remember, a marked creature follows (ADR 0018) |
 | Items and meters | One small text file each (ADR 0019) |
 | Small choices while he is away | Agents take the recommended one and log it |
@@ -1226,7 +1228,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 
 ## Answers given earlier
 
-They stood in `notes/open-questions.md`, which now holds only what is open.
+They stood in `story/notes/open-questions.md`, which now holds only what is open.
 
 | Question | His answer |
 | --- | --- |
@@ -1256,3 +1258,166 @@ The first three rows are taken as answered, because he put the new roadmap in pl
 | The tunnel in the README for `main` | a frame of an earlier test run, 960x540, with the braces and debris of today and the lamp of `main`; the old press picture without them; the new one with the shutter | the first, compared with the new one: only the lamp and small light differences | `gallery.jpg` on `docs/readme` |
 | The agent's run in the README for `main` | values that a scenario of that code checks (hunt at tick 1141); the values of 88afaf9; the old values | the first, because neither set can be proved for `main` by reading | "How an agent uses it" on `docs/readme` |
 | The dream and the small creature in the README | say they exist, as on `docs/readme`; keep them as a surprise | say it, on `docs/readme` only | two lines in "The coal mine" |
+| Live editing with the agent | Right after placed objects are drawn and heard |
+| The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
+
+
+## The look of the mine (open, for Felipe)
+
+The plan is `docs/design/mine-look.md`, its data `specs/mine/look/`. The game reads none of it yet.
+
+| Question | Options | Taken meanwhile | How to undo |
+| --- | --- | --- | --- |
+| How places become different | each place its own list of walls, timber and things; more variants in today's lottery | its own list, because an even mix looks the same everywhere | keep `walls` in `look/dressing.rs` as it is, delete `specs/mine/look` |
+| Order of light and surfaces | dark and light before surfaces; surfaces first | light first, because it decides which shapes are seen | move pass 3 behind pass 6 in the plan; the skill sets this order |
+| Which corner is the target picture | the crushed gallery; the machine room; the crossroads | the crushed gallery: rock, timber, dirt and light at once, and it lies on the way to the lift. The steps ask for such a corner before the passes | choose another camera of `views.json` in the plan |
+| Change of the grid | none; a crib on tile 13,17; real bends | none, since each changes hashes, bots and stored pictures | set the tile to a solid sign in `layout.txt` and record again |
+| The dome at the crossroads and the deep slot | into the rock, drawn only; flat as now | drawn only | the `roof_cm` and `into_rock_cm` of both places |
+| People in the demo | none, only coats and prints; the seated men there too | none, so that the story version keeps its surprise | add them to the lists in `places.json` |
+| The Hide in every game | certain once after the second can; by chance, about half of the games | certain once. Not built | leave `hide.rs` as it is |
+| The Mare before the dream | hooves twice and one glimpse at the cage; only heard; hunts in the mine | hooves and one glimpse, because half of the players never reach the dream. Not built. The hooves at the lift that `creatures.md` names are not in the code either | leave out both |
+| Start at the cage after the second death | offer it; never | only written down | nothing to undo |
+| Size of a near man | 18,000 triangles for the two nearest, 5,000 and 1,200 for the others; 3,500 on average as now | the first. Not built | `test_a_crowd_stays_cheap_to_draw` in `tests/tools/test_pitch_mine_assets.py` |
+| Bounced light with 96 probes for 166 tiles | one box over two tiles in straight galleries; send only the near ones | the second: a frame needs 56 to 60. See "Stains, light, grading, depth and dust" | lay larger boxes and bake again |
+| Colour grading | add it as HPL3 does it, a picture that remaps colours; only sliders | planned in `bunker-air.md`, steps C1 to C5. Not built | leave `saturation` as the only number |
+| When the Hide becomes certain | second can poured, 54% of games at most; first can taken, 93% | not chosen; the first can taken is recommended, since the aim is 95% | the row of the Hide in section 6 of the plan |
+| When everybody hears the Mare | at the manger, which is off the way, and at the cage, 67%; also at a moment every game has | not chosen; also when the first can is taken is recommended | leave the two places |
+| Three pairs of galleries that share wall and timber (b and g, e and s, f and l) | other timber for one of each; another wall; leave them | not chosen; other timber is recommended, as the kinds are planned anyway | `sets` in `places.json` |
+| The broken cap | a flat V, 37 cm with the cap, under a roof of 230; the roof opened above it for a deep V | the flat V, because nothing may hang below 192.9 cm; the opening is recommended if the corner looks tame | `high_cm` and `roof_cm` of e |
+| If the frame is too slow | cut relief, then near distance and things, then the dust cloud and glass; cut creatures first; lower the picture size | the first order, in "Does it fit" | the order there |
+| The target corner without stains and dust in the engine | thin meshes by hand first; wait for steps A1 to A5 and E1 | by hand first, so that the question is answered weeks earlier | wait, and judge once |
+
+## Stains, light, grading, depth and dust (open, for Felipe)
+
+The plan is `docs/design/bunker-air.md`. Nothing of it is built. The Bunker's own values are not read yet; "HPL2" and "SOMA" below are Frictional's source and wiki.
+
+| Question | Options | Taken meanwhile | What Amnesia does | How to undo |
+| --- | --- | --- | --- | --- |
+| Order of the five parts | stains, bounced light, grading, depth, dust; dust before depth; grading first because it is smallest | the first, by how much of the picture each changes | not applicable | change the order in "Build steps"; only the steps with the same letter depend on each other, and D2 on A2 |
+| How a stain is painted | two ways, darken and cover; always lit as its own sheet; always only darken | two ways: darkening keeps the wall's bumps and is cheap, covering is needed for chalk and damp | HPL2 writes only colour, so the wall keeps its bumps; the blend is a choice of the material | drop `paints`, keep the pipeline that covers |
+| Stains on doors and carts | they move with the thing they were cut from; only on what stands still | they move, because pieces belong to the placed mesh | HPL2 cuts them as a mesh of their own in the world | leave `marks` off for kinds that move |
+| Stains by rule | a rules file and a box; only by hand; a button that scatters once | rules, because about 1,300 stains are too many to place by hand, with a button that turns them into placed ones | found nothing about rules; its editor turns and picks a stain by chance while placing | do not build A4; the mine's stains are then placed by hand |
+| Probes for 161 to 166 tiles | one for each tile and the near ones sent; one box over two tiles. This corrects the row in "The look of the mine" | one for each tile: a frame needs 56 to 60 of 96 by count, so the engine needs no change | one box for a room, in SOMA's one public example | lay larger boxes and bake again |
+| When light is baked | by a button, or by itself in the editor two seconds after a change; at each start of the game | the first; a packed game with old light is an error | baked in advance; how was not found | bake while loading, about 0.1 s for the mine before walls got denser |
+| The lantern's bounce | none, the small light round the eye stands in; a light where the beam lands | none, because it would jump at each post | a small point light with each lamp | add the light in `look/mod.rs` |
+| How a grade is made | sliders, and a strip from a paint program beside them; only strips; only sliders | both: a strip of 16 cells is too coarse for a picture as dark as ours | HPL3: only the strip of 16 cells | drop `picture`, or the sliders |
+| Where a grade is kept | one small file each, `grades/<name>.grade.json`; inside the level | one file, as materials are. A new kind of file, so it may deserve an ADR | a picture named in the level's settings | write the members into `world` and `look_area` |
+| Grade and exposure of a place | one box, `look_area`, for both; two kinds of boxes | one box, so that they fade together | HPL3's exposure area has no grade; the grade belongs to the level | split the kind |
+| White point of the mine | 3.5 with exposure 0.66; 11.2 with 1.0 as today | 11.2 until he has seen both on the ten pictures, step C2; 3.5 recommended for trying | SOMA's first level stores 3.5 | one number in `look_numbers.rs` |
+| Depth in walls | relief for 0.3 to 2.5 cm, real shape above; only real shape | relief, measured first; it is the first to go if time is short | HPL2 and HPL3 have both a simple and a relief method, with a switch | leave `height_picture` out of the materials |
+| Height pictures | white is high; white is deep | white is high, as our scans have it | HPL3: white is deep | turn the picture over while reading |
+| Dust and drops before working objects | yes; wait for objects step 12 | yes, they need no actions | not applicable | the order in "Build steps" |
+| Drops and their sound in the mine | the puddle is chosen when the count starts, so the drop is seen falling; sound and picture apart | the first. It changes the mine's hash once. Not built | not found | leave `drips` in `soundscape.rs` as it is |
+
+
+## The time of a frame (open, for Felipe)
+
+The page is `docs/design/frame-time.md`. Nothing of it is built or measured.
+
+| Question | Options | Taken meanwhile | What Amnesia does | How to undo |
+| --- | --- | --- | --- | --- |
+| Processor and card at the same time | a queue of two frames, which saves 8 ms or more in the slowest frames but lets the mouse answer about one frame later; a queue of one as built; a setting | not built. Two is recommended, because without it the slowest frames can pass 33.3 ms; try the mouse once in the window | Amnesia 1 sends its frame off and goes on; its call that waits for the card is commented out. HPL3 not found | `desired_maximum_frame_latency` back to 1 |
+| What is saved before any art is made simpler | depth kept, far lamps skipped, meshes settled while loading, creatures posed on the card; simpler art first | the first, because the picture stays the same | HPL2 draws depth first and each lamp only inside its own shape, but poses on the processor | leave out the step |
+| Art before the measurements | the target corner now, art in number after runs 1 to 3; all art waits; no waiting | the first: a finer mesh can be made simpler by a script, so the corner is not lost | not applicable | the order in the plan |
+| What is cut on the card if it is still too slow | relief, then shorter distances and walls of 4,000, then dust at half size, then a smaller picture as a setting; the smaller picture first | the first order | HPL3 has a switch for relief; SOMA asked for 720p on a weak computer | the table "If it is still too slow" |
+
+## The pictures of the stains (open, for Felipe)
+
+The list is `specs/mine/look/stains.json`, the plan "The pictures" in `docs/design/bunker-air.md`. No full sheet is made yet. What The Bunker's own stain pictures look like in number and size is not read.
+
+| Question | Options | Taken meanwhile | How to undo |
+| --- | --- | --- | --- |
+| Where the stains come from | photographs of one person, Texture Ninja; ready decals of ambientCG; all drawn by formula | Texture Ninja, because they are real walls, and what is simple in nature is drawn | name other pictures in `stains.json` |
+| How many variants | eight of most kinds, sixteen of chalk, four of lime and water edges; four of each; sixteen of each | the first, about one of each in sight at a time | change `cells`, `sheet` and `pieces` of a kind |
+| Size of the sheets | 2048 for what is seen near, 1024 for what is soft: 204 MB; all at most 1024: 70 MB | the first | `--largest 1024` |
+| Hand prints and boot marks | drawn; Felipe photographs his own hand in black paint and a boot; left out | drawn, because no free picture was found. A photograph would be better | name the photograph in `stains.json` |
+| Bumps of stains | lime, plaster and scratches have them; none; cracks too | the first. Cracks darken only, so they need no second layer of light | give or take `bumps_cm`, and `paints` for cracks |
+| Dirt at the foot of a wall | the rule keeps it low enough that its straight side is under the floor; a new member `stands` in the rules file | the first, it needs no engine change | add the member in step A4 |
+| Colour of dirt | as in the photograph, a little green; a fixed coal black | as in the photograph until the look sheet is judged | give `dirt` a `color` |
+| Photographs fetched too early | keep the 25 that the list uses; delete them | kept, 373 MB in the ignored `work/cc0/texture_ninja` of the `release` tree. 85 full files, 1.2 GB, came down by mistake while previews were looked for; the other 60 are deleted | delete the folder; `--fetch` brings them back |
+
+Added by the check of the plan. None of them was looked up in Alien: Isolation or Amnesia for this.
+
+| Question | Options | Taken meanwhile | How to undo |
+| --- | --- | --- | --- |
+| How it answers a player who outruns it and then creeps on the same way | its map also gains weight where a walking player could be by now, on the side he ran to; it runs faster; nothing | nothing yet: the plan names it as the open way to beat it | does not apply |
+| When it learns to wait at the edge of a falling roof | after four; after two, as for all other escapes; never | four, because in `story/games/mine.md` she drops the roof on it three or four times and it works | the row in "What it learns" |
+| Whether it ever listens without a knock | never; yes, in a sweep and on a prowl | never, or nobody can learn when to freeze | the line on listening in "Sound" |
+| How the knocking stays tense | always 1.5 s of listening; 1 to 3 s, drawn; fewer stops | 1.5 s until five people have played the grey box | `listens_for` |
+| Creeping, a new way to walk | a held key, 120 cm a second; no creeping, only standing still | the key | the row in the loudness table |
+| A second glimpse of light within 10 s | it walks toward him; it stands still again | it walks | the line on the gauge in "Light" |
+| Whether a checkpoint also waits for the search after a hunt | yes; only for the hunt, 10 s after it was last sure | yes | "When exactly a hunt ends" |
+| Whether tension falls after its top while he still perceives the hunter | yes; no, and the rest may never come | yes | the line on menace |
+
+## What The Bunker's own files change
+
+| Question | Options | Built | The Bunker | Undo |
+| --- | --- | --- | --- | --- |
+| How metal and rough surfaces shine | a. Keep our newer formula, GGX, and set lamps and surfaces so that the picture matches (recommended: material pictures from scans are made for it). b. Follow the game's older Blinn-Phong | GGX, not compiled yet | Blinn-Phong | One function in `surface.rs` |
+| The shape of a spot lamp's light | a. Take the game's square form (recommended: its lamp numbers then work as they stand). b. Keep our form with the cosine and find new numbers | The cosine form | The square form | One function in the light shader; stored pictures change with either |
+
+## Our pictures beside The Bunker's
+
+| Question | Options | Built | The Bunker | Undo |
+| --- | --- | --- | --- | --- |
+| How sharpness is measured | a. The blur measure of Crete and others, as in scikit-image (recommended: published, and a dark picture is not called soft). b. The mean step between neighbouring pixels divided by brightness, as first proposed (simpler, but noise in dark parts counts more) | a, not run yet | Does not apply | `sharpness` in `tools/shot_luminance/shot_pairs.py` |
+| When a number counts as close | a. 5 for most, 10 for contrast, 0.5 for white, chosen by hand (recommended until ten pairs exist). b. Limits from two pictures of the same place in The Bunker | a | Two pictures of one stop would show how much its own numbers move | `MEASURES` in the same file |
+## A faster CI (open, for Felipe)
+
+Measured on runs 51900421225, 51800980404 and 51790577044 (`gh run view <id> --json jobs`) and on the job logs of the first. The new workflow has not run on GitHub yet, so every time marked "expected" is arithmetic from these numbers.
+
+| Job before | Whole job | Compiling | Tests |
+| --- | --- | --- | --- |
+| Windows debug | 84 to 85 min | 10 min | 67 min; Python tests 4 and clippy 2 more |
+| Windows release | 37 to 47 min | 12 min | 10 min; the starter's editor 6, a new game 6, scenario pictures 2.5 more |
+| Linux debug | 35 to 40 min | 4 min | 32 min |
+| Linux release | 17 to 28 min | not split out | not split out |
+
+- Five programs are half of the Windows debug tests: `tickora-mine-mcp` dream 691 s, scenario 605 s and playtest 226 s, `tickora-editor` look 310 s and select 310 s. All 185 programs together take 4,019 s.
+- There was no cache at all (`actions/cache/usage` says 0). The last crate from outside compiles 3 min 45 s into the 10 minutes, so a cache saves less than that in each job.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the debug tests are split | by program, each machine building everything; by crate with `-p`; one build handed to `cargo-nextest` on several machines | by program: `tools/build/run_part.py` is Cargo's runner and skips what another part runs. Four parts on Windows, two on Linux, expected 29 and 22 min. A program nobody listed runs in `rest`. With `-p` Cargo may choose other features, and nextest gives each test its own process, so both change what is tested | the `debug` job in `ci.yml` |
+| The release job | leave it whole; put the starter's editor, the new game and the pictures in a job of their own | their own job, `games`. Expected on Windows: release 23 to 30 min, games at most 32 | the `games` job |
+| Python tests, format and clippy | in the debug job; a job of their own | their own, `lint`, expected 8 min on Windows | the `lint` job |
+| Debug information in CI | full; lines only; none | none. A panic still names its file and line; a backtrace has no line numbers. The saving is not measured | `CARGO_PROFILE_DEV_DEBUG` in `ci.yml` |
+| Cache of compiled crates | none; `Swatinem/rust-cache`; the whole `target` | rust-cache, crates from outside only. It is saved on `main` alone, because other branches can read that one and the limit is 10 GB, so the first hits come after the first run on `main`. A new Rust release or a change of `Cargo.lock` or a `Cargo.toml` changes its key | the last step of `.github/actions/setup/action.yml` |
+| A push that changes only text | run everything; skip the workflow; skip only the code jobs | `changes` compares with `main` (on `main`, with the commit before) and skips debug, release and games when only `.md` files of `docs`, `notes` and the root differ and that commit has a passed run. `lint` always runs. The run still ends in success, which `main-when-green.sh` needs | `tools/build/code-changed.sh` |
+
+Only proposed, not done:
+
+| Proposal | Saves | Risk, and whether a check is lost |
+| --- | --- | --- |
+| Bring over 5a11ef1 of `overnight/merge` (core, play and mine at `opt-level = 2` in debug) | most: measured on this PC, dream tests 231 to 28 s and playtest 212 to 41 s | the build may take longer. All checks stay. It changes one line of the old `ci.yml`, the limit of 90 minutes, so that line will conflict: keep the new file. Balance the parts again afterwards |
+| No second run on `main` for a commit that already passed | about 85 min of machines for each publish, no waiting | loses a second try: e8b3e74 passed on the branch and failed on `main` |
+| `rust-lld` as the linker on Windows | not measured; about 190 programs are linked | crashes and symbols may differ from what players get. Try it in one part first |
+| Fewer, larger test programs in one crate | not measured; fewer links | tests that count on a process of their own, such as saving and many renderers, would share one |
+| The five slowest debug programs only in release | 36 min of Windows machine time | loses the overflow checks and debug assertions in those tests |
+| Walls: dense scans or three mixed layers | a. Walls of 2,000 triangles that carry only shape above 10 cm, with three layers (solid, broken, dust) mixed by vertex colour, and relief for the rest (recommended: the mixing is what stops a wall from repeating, it is one draw where four pictures were four, and fine triangles cost the most pixels). b. Keep walls of 8,000 triangles in up to four pictures, as he decided for the scans. c. Both: dense walls with three layers | Planned as a; `assets.json` and `budget.json` changed to 2,000, 1,500 and 2,000. Nothing built. This touches his earlier decision of about a million triangles in view | A straight wall of 274 polygons, one material of three layers by vertex colour, height scale 0.05, about three stains on a wall piece | Revert the commit "the mine's light set after The Bunker's numbers, walls at 2,000 triangles" for the two files; "Walls" in `docs/design/bunker-look-order.md` says what then changes |
+| A material kind for three layers | a. A fifth kind of drawing, `layers`, with three picture arrays (recommended). b. Bake the mix into one large picture for each wall. c. None | Planned as a; not built. It adds a kind to the material file, so his answer may become an ADR | A material type that mixes three layers by vertex colour, blend smoothness 0.25 | Leave the kind out; walls keep one picture |
+| Tone of the mine | a. Exposure 0.75 and white point 1.137, the game's formula in ours, with the exact sRGB curve (recommended: sure as arithmetic). b. White 3.5 with exposure 0.66, the earlier trial. c. 11.2 and 1.0 as today | Planned as a, in `specs/mine/look/light.json`. This replaces the row "White point of the mine" above | Key 0.5, exposure 0, white cut 3.5, through a formula with a gain; sRGB | Three numbers in `look/mod.rs` |
+| The bulb's reach and width | a. 500 cm and 150 degrees (recommended: from our roof of 220 cm the game's usual 100 degrees lights no wall above 97 cm, and 500 keeps the ring of 450 cm the rules count as lit). b. The game's usual 350 cm and 100 degrees | Planned as a | 350 cm (350 to 500) and 100 degrees (20 to 150) | Two numbers in `light.json` |
+| The colour of bulbs and lantern | a. Bulbs (1, 0.92, 0.72) and lantern (1, 0.73, 0.43), the game's (recommended). b. Ours, (1, 0.78, 0.45) and (1, 0.84, 0.62) | Planned as a | As a | Two colours in `light.json` |
+| Strength of the fog | a. The game's hue at our own strength, (0.006, 0.0038, 0.0014), so the far end of a dark gallery is about 14 of 255 (recommended: the game's file does not say how thick its fog is at a distance, and at full strength it would end the dark). b. The game's (0.14, 0.09, 0.03) as it stands. c. Today's blue-grey | Planned as a | (0.14, 0.09, 0.03), capped at 0.78, to 40 m; density in a unit not understood | One colour in `light.json` |
+| Saturation and vignette of the whole game | a. 1.0 and 0, and each place's grade does it (recommended). b. 0.75 and 0.35 as today | Planned as a | Neither is in its tone pass; one lookup for each level | Two numbers in `look/mod.rs` |
+| Bulbs with a shadow | a. Every bulb within 18 m, five at most, 256 wide, kept (recommended). b. One, as today | Planned as a; `MAX_SHADOW_SPOTS` would go from 4 to 6 | 43 of 74 spots in one wing, fading out at 18 m | `SHADOWED_LAMPS` back to 1 |
+| More bulbs in the mine | a. Keep the 22, judge the long haulage after step 2 (recommended: bulbs are part of the rules, the bots and the hashes). b. Add dim bulbs between them. c. Add lights that are only drawn | Nothing changed | 74 spots and 116 round lights in one wing | Does not apply |
+| Haze of the bulbs | a. A fog box under each lit bulb, marched haze kept for the lantern and as a setting (recommended: it is what the game does, and the setting still shows what the engine can do). b. Marched haze for every bulb, as built | Planned as a | No marched light; fog boxes and flat sprites | `LAMP_HAZE` back to 0.007 |
+| How stains paint | a. Most stains cover and carry their own shine (recommended). b. Most darken and keep the wall's shine, as planned before | Planned as a. This changes the row "How a stain is painted" above | A stain is blended into colour, bumps, shine and gloss | `paints` of each kind in `stains.json` |
+| Dust | a. At each lamp, 80 specks of 2 to 3 cm and 5 soft clouds, none round the eye (recommended). b. A box of 4 m round the eye with motes of 0.15 to 0.4 cm, as planned before | Planned as a | As a; its box round the eye is off | The names `DUST_*` in `bunker-air.md` |
+| The creature's gauges | a. Presence as the hunter's own gauge in place of the director's menace and budget, and a circle of interest for where it goes, with our sum for hearing, the knock and the lessons kept (recommended). b. The director as written, the game's rates only as a check | Nothing changed; a section at the end of `story/design/hunter-mind.md` compares them | Presence that fills and drains by the generator; one circle of interest | Does not apply |
+
+- `overnight/joined` has the story pages in its history through `overnight/merge`. Before the joined version goes to `main`, either he has said that they may be public, or the joined version is built again from the pieces on top of `main`.
+
+## Answered by Felipe before he went to sleep
+
+| Question | His answer |
+| --- | --- |
+| Which game is sold | El Chiflón del Diablo, the mine |
+| Walls: The Bunker's way at about 2,000 triangles with three blended layers, or dense rock at about 8,000 | "Show me both first": one gallery is made both ways, he chooses from pictures. The lamps do not wait for it |
+| When every player surely meets the small Hide | Once, soon after the first fuel can is taken; the Mare's hooves and a glimpse of her at that moment |
+| The hunter that knocks, listens and learns | Yes, tested in grey boxes with five people first; nothing of it goes into the mine before |
+| The preview of the crushed gallery | "yes looks more photoreal but its missing as you said stains; nature has variety and even wooden beams scratches etc. like option 2": shapes stand, wood much darker, coal dust and soot, before anything goes into the game |
+| The detailed Stooper | Yes, once it passes in the mine's own light. He saw it from afar; the torn skin was found after |
+| Where the story lives | A private submodule, and the public branches are cleaned (ADR 0022) |

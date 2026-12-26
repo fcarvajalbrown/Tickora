@@ -1,6 +1,6 @@
 # Run state (read after any compaction)
 
-Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game worth 5 USD. Felipe's answers are in `docs/research/engine-1.0-answers.md` and `notes/open-questions.md`, the choices made for him in `notes/overnight-decisions.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
+Job: bring Tickora to 1.0.0, the full basics of Unreal Engine 4, and a game worth 5 USD. Felipe's answers are in `docs/research/engine-1.0-answers.md` and `story/notes/open-questions.md`, the choices made for him in `notes/overnight-decisions.md`. Reread `~/.claude/CLAUDE.md` in full after a compaction.
 
 Felipe is away and wants the work to go on; he talks more when he is at the PC. Merging and pushing to `main` are allowed when the checks are green. No windows on his PC. Hitman is off.
 
@@ -34,7 +34,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 - May Rhai be offered the repair of the lost error line, once its contribution rules are read.
 - May wgpu be offered a lock around naming pipeline layouts, on the same terms (`tools/d3d12_name_race` proves the fault).
 - Play both demos in `C:/Projects/Tickora/play` with headphones and choose the game; try the editor in `work/trees/editor-terminal/work/editor-try/` (do not publish that exe); install Amnesia: The Bunker, whose earlier research is not on this computer.
-- The open questions in `notes/open-questions.md`, four at a time, saying what Amnesia does.
+- The open questions in `story/notes/open-questions.md`, four at a time, saying what Amnesia does.
 - README review, social preview picture, a GTX 1080 owner, price of the paid licence, tags and releases.
 
 ## Then
