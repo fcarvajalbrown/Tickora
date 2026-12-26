@@ -193,7 +193,7 @@ pub(crate) fn save_what_waits(objects: &mut Objects, world: &mut World) {
     if objects.has_ended() || is_hunted(objects, world) {
         return;
     }
-    let mut is_wanted = false;
+    let mut is_wanted = objects.save_on_arrival();
     for (_, state) in world.query_mut::<CheckpointState>() {
         is_wanted |= std::mem::take(&mut state.waits);
     }

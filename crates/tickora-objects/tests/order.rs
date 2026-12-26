@@ -1,5 +1,7 @@
 mod support;
 
+use std::collections::BTreeSet;
+
 use support::{Closures, Game, at, level_with, read};
 use tickora_core::ecs::World;
 use tickora_core::hash::StateHasher;
@@ -344,6 +346,7 @@ fn a_level_with_too_many_working_objects_does_not_play() {
             reading: WhileReading::default(),
             saving: Saving::default(),
             sound_ticks: &support::sound_ticks,
+            nowhere: &BTreeSet::new(),
         };
         Objects::open(&setup, &mut World::new()).map(drop)
     };

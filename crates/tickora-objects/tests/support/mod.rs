@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
@@ -181,6 +181,7 @@ impl<F: Functions> Game<F> {
             reading,
             saving,
             sound_ticks: &sound_ticks,
+            nowhere: &BTreeSet::new(),
         };
         let objects = Objects::open(&setup, &mut world).unwrap();
         let mut physics = PhysicsWorld::new();
@@ -326,6 +327,7 @@ impl<F: Functions> Game<F> {
             reading: self.reading,
             saving: self.saving,
             sound_ticks: &sound_ticks,
+            nowhere: &BTreeSet::new(),
         };
         self.objects = Objects::open(&setup, &mut self.world).unwrap();
         self.physics = PhysicsWorld::new();

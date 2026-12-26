@@ -102,15 +102,19 @@ pub fn arrival<'a>(
     }
 }
 
-fn what_is_wrong(way: &Way, project: &Project, from: &Level, file: &AssetPath) -> Option<String> {
-    let kinds = project.kinds();
-    let Some(into) = project.level(&way.into) else {
+pub fn wrong_way(
+    file: &AssetPath,
+    (from, kinds): (&Level, &Kinds),
+    way: &Way,
+    into: Option<(&Level, &Kinds)>,
+) -> Option<String> {
+    let Some((into, kinds_there)) = into else {
         return Some(format!(
             "leads to {}, which is not in this project",
             way.into
         ));
     };
-    for (file, level) in [(file, from), (&way.into, into)] {
+    for (file, level, kinds) in [(file, from, kinds), (&way.into, into, kinds_there)] {
         if is_drawn_with_letters(level, kinds) {
             return Some(format!(
                 "{} is drawn with letters, so it cannot be one of several levels",
@@ -118,10 +122,10 @@ fn what_is_wrong(way: &Way, project: &Project, from: &Level, file: &AssetPath) -
             ));
         }
     }
-    arrival(&way.into, into, kinds, &way.arrives_at).err()
+    arrival(&way.into, into, kinds_there, &way.arrives_at).err()
 }
 
-fn about_exits_that_win(level: &Level, kinds: &Kinds) -> Vec<Warning> {
+pub fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
     let exits = of_base(level, kinds, EXIT);
     let warnings = exits.filter_map(|exit| {
         let is_set = |name: &str| !text(exit, kinds, name).is_empty();
@@ -149,7 +153,8 @@ fn about_exits_that_win(level: &Level, kinds: &Kinds) -> Vec<Warning> {
 
 impl Project {
     pub fn wrong_way(&self, file: &AssetPath, way: &Way) -> Option<String> {
-        what_is_wrong(way, self, self.level(file)?, file)
+        let into = self.level(&way.into).map(|into| (into, self.kinds()));
+        wrong_way(file, (self.level(file)?, self.kinds()), way, into)
     }
 
     pub fn way_warnings(&self, file: &AssetPath) -> Vec<Warning> {
@@ -163,9 +168,7 @@ impl Project {
                 object: Some(way.exit.to_string()),
             })
         });
-        wrong
-            .chain(about_exits_that_win(level, self.kinds()))
-            .collect()
+        wrong.chain(without_effect(level, self.kinds())).collect()
     }
 }
 

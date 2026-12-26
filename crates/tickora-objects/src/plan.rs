@@ -158,7 +158,11 @@ impl Row {
         };
         row.body = match kind.base() {
             "trigger" => Body::Trigger(TriggerPlan::new(object, &row)),
-            "exit" => Body::Exit(ExitPlan::new(object, &row)),
+            "exit" => Body::Exit(ExitPlan::new(
+                object,
+                &row,
+                setup.nowhere.contains(object.id()),
+            )),
             "door" => Body::Door(DoorPlan::new(object, &row)),
             "key" => Body::Key(KeyPlan::new(object, &row)),
             "point_light" | "spot_light" => Body::Lamp(LampPlan::new(object, &row)),

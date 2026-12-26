@@ -2,6 +2,7 @@
 
 mod away;
 mod creature;
+mod crossing;
 mod door;
 mod drawn;
 pub mod events;
@@ -18,6 +19,7 @@ mod pack;
 mod plan;
 mod points;
 mod saving;
+pub mod shelf;
 mod sound;
 mod stages;
 mod table;
@@ -29,6 +31,7 @@ pub mod way;
 
 pub use away::{Away, put_in_for_the_first_time};
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
+pub use crossing::{Arrival, Crossing};
 pub use door::{DoorState, Standing};
 pub use drawn::Drawn;
 pub use exit::ExitState;
@@ -41,8 +44,9 @@ pub use oil::OilState;
 pub use pack::{Held, MOST_PLACES, NotMade, Pack};
 pub use plan::{MOST_WORKING_OBJECTS, Placed, Switched};
 pub use saving::{CheckpointState, SavePlaceState, Wanted};
+pub use shelf::{Crossed, OpenLevel, Shelf};
 pub use sound::{Playing, SoundState, ticks_of_samples};
-pub use stages::{Ending, Functions, Heard, Objects, Room, Seen, Setup};
+pub use stages::{Arriving, Ending, Functions, Heard, Objects, Room, Seen, Setup};
 pub use table::{LONGEST_TEXT, MOST_ENTRIES};
 pub use tickora_play::Prompt;
 pub use tickora_project::Warning;

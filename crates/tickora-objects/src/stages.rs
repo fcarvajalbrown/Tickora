@@ -9,10 +9,11 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
-use tickora_project::{Hundredths, Kinds, Level, Saving, Warning, WhileReading};
+use tickora_project::{Hundredths, Kinds, Level, ObjectId, Saving, Warning, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::creature::{Creature, CreatureState, Ground, Prey};
+use crate::crossing::{self, Arrival, Crossing};
 use crate::door::{DoorState, Standing};
 use crate::drawn::{self, Drawn};
 use crate::events::{Event, hash_text, name_of};
@@ -34,7 +35,11 @@ use crate::{creature, door, exit, key, lamp, note, oil, saving, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
+const ENTERED: &str = "entered";
+const LEFT: &str = "left";
 const OPEN_NOTE: &str = "open_note";
+const CROSSING: &str = "crossing";
+const SAVES_ON_ARRIVAL: &str = "saves_on_arrival";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ending {
@@ -46,6 +51,13 @@ pub struct Ending {
 pub struct Heard {
     pub file: String,
     pub at: Location,
+}
+
+pub struct Arriving<'a> {
+    pub from: &'a str,
+    pub sound: &'a str,
+    pub is_return: bool,
+    pub saves: bool,
 }
 
 pub struct Seen<'a> {
@@ -62,6 +74,7 @@ pub struct Setup<'a> {
     pub reading: WhileReading,
     pub saving: Saving,
     pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
+    pub nowhere: &'a BTreeSet<ObjectId>,
 }
 
 pub trait Functions {
@@ -92,6 +105,8 @@ struct State {
     ending: Option<Ending>,
     open_note: Option<String>,
     noises: Vec<Noise>,
+    crossing: Option<Crossing>,
+    saves_on_arrival: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -146,6 +161,7 @@ impl Objects {
             event: STARTED.to_string(),
             who: None,
         });
+        objects.raise_in_the_level(ENTERED);
         Ok(objects)
     }
 
@@ -313,6 +329,9 @@ impl Objects {
         if !self.stands_still() {
             self.look_who_is_where(world, seen);
         }
+        if self.state.crossing.is_some() {
+            self.raise_in_the_level(LEFT);
+        }
         saving::save_what_waits(self, world);
     }
 
@@ -320,6 +339,9 @@ impl Objects {
         let plan = Rc::clone(&self.plan);
         for row in &plan.rows {
             if !row.is_on(world) {
+                if let Body::Exit(plan) = &row.body {
+                    exit::step_out(world, row, plan, seen.feet);
+                }
                 continue;
             }
             match &row.body {
@@ -458,6 +480,13 @@ impl Objects {
         for noise in self.noises_held_back() {
             noise.hash_into(hasher);
         }
+        if let Some(crossing) = &state.crossing {
+            hash_text(hasher, CROSSING);
+            crossing.hash_into(hasher);
+        }
+        if state.saves_on_arrival {
+            hash_text(hasher, SAVES_ON_ARRIVAL);
+        }
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -469,6 +498,12 @@ impl Objects {
         parts.put("used_once", &state.used_once)?;
         parts.put("ending", &state.ending)?;
         parts.put(OPEN_NOTE, &state.open_note)?;
+        if let Some(crossing) = &state.crossing {
+            parts.put(CROSSING, crossing)?;
+        }
+        if state.saves_on_arrival {
+            parts.put(SAVES_ON_ARRIVAL, &true)?;
+        }
         parts.put("noises", &self.noises_held_back())
     }
 
@@ -483,6 +518,8 @@ impl Objects {
             ending: parts.take("ending")?,
             open_note: parts.take(OPEN_NOTE)?,
             noises: parts.take("noises")?,
+            crossing: parts.take_if_there(CROSSING)?,
+            saves_on_arrival: parts.take_if_there(SAVES_ON_ARRIVAL)?.unwrap_or(false),
         };
         if let Some(id) = &self.state.open_note
             && self.page().is_none()
@@ -533,6 +570,91 @@ impl Objects {
             event: event.to_string(),
             who,
         });
+    }
+
+    pub(crate) fn mistake(&mut self, row: &Row, what: &str) {
+        self.told.trace.add(Entry {
+            tick: self.tick,
+            object: row.id.clone(),
+            event: None,
+            function: None,
+            what: what.to_string(),
+            is_mistake: true,
+        });
+    }
+
+    fn raise_in_the_level(&mut self, event: &str) {
+        if self.plan.lines(&Thing::Level, event).next().is_none() {
+            return;
+        }
+        self.enter(
+            name_of(&Thing::Level),
+            Some(event),
+            None,
+            "happened".to_string(),
+        );
+        self.state.events.push(Event {
+            object: Thing::Level,
+            event: event.to_string(),
+            who: Some(Thing::Player),
+        });
+    }
+
+    pub fn crossing(&self) -> Option<&Crossing> {
+        self.state.crossing.as_ref()
+    }
+
+    pub(crate) fn leave(&mut self, crossing: Crossing) {
+        if !self.has_ended() {
+            self.state.crossing = Some(crossing);
+        }
+    }
+
+    pub fn close_the_note(&mut self, world: &World) {
+        note::close(self, world, Some(Thing::Player));
+    }
+
+    pub fn begin_crossing(&mut self, world: &World) -> Option<Crossing> {
+        let crossing = self.state.crossing.take()?;
+        self.close_the_note(world);
+        self.state.saves_on_arrival = false;
+        let what = format!("the player goes to {}", crossing.into);
+        self.enter(name_of(&Thing::Level), None, None, what);
+        Some(crossing)
+    }
+
+    pub fn arrival(&self, wanted: &str) -> Option<Arrival> {
+        crossing::arrival(&self.plan, wanted)
+    }
+
+    pub fn arrive(&mut self, world: &mut World, feet: Location, arrival: &Arriving) {
+        let plan = Rc::clone(&self.plan);
+        for row in &plan.rows {
+            if let Body::Exit(plan) = &row.body {
+                exit::arrive(world, row, plan, feet);
+            }
+        }
+        if arrival.is_return {
+            self.raise_in_the_level(ENTERED);
+        }
+        self.state.saves_on_arrival = arrival.saves;
+        let what = format!("the player comes from {}", arrival.from);
+        self.enter(name_of(&Thing::Level), None, None, what);
+        self.sound(arrival.sound, feet);
+    }
+
+    pub fn save_on_arrival(&mut self) -> bool {
+        std::mem::take(&mut self.state.saves_on_arrival)
+    }
+
+    pub fn goes_on_telling(&mut self, before: &mut Objects) {
+        let new = std::mem::take(&mut self.told.trace);
+        self.told.trace = std::mem::take(&mut before.told.trace);
+        for entry in new.entries() {
+            self.told.trace.add(entry.clone());
+        }
+        self.tick = before.tick;
+        self.told.said = before.told.said.take();
     }
 
     pub(crate) fn say(&mut self, text: &str) {
@@ -600,6 +722,7 @@ impl Objects {
             return;
         }
         self.close_note();
+        self.state.crossing = None;
         self.told.wanted.clear();
         self.state.ending = Some(Ending {
             won,
@@ -650,6 +773,13 @@ impl Objects {
             Body::Key(plan) => {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
+            }
+            Body::Exit(plan) if action == "leave" => {
+                let what = match exit::leave(self, world, row, plan) {
+                    Ok(()) => action.to_string(),
+                    Err(why) => format!("{action}: nothing happens, {why}"),
+                };
+                self.note(row, None, &what);
             }
             Body::Exit(_) => {
                 let changed = exit::act(world, row, action);
