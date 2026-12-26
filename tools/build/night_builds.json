@@ -4,6 +4,7 @@
   "game_folders": ["/steamapps/common/"],
   "builders": ["cargo.exe", "rustc.exe", "clippy-driver.exe", "blender.exe"],
   "idle_minutes": 10,
+  "most_stops": 6,
   "free_threads": 4,
   "floor_disk_gb": 5,
   "floor_memory_gb": 2,

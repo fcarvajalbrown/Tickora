@@ -151,6 +151,14 @@ class NightBuilds(unittest.TestCase):
         self.assertLessEqual(self.computer.ended[0][1], 30 + night_builds.WATCH_SECONDS)
         self.assertGreaterEqual(self.computer.started[1][1], 630)
 
+    def test_a_step_that_is_always_stopped_does_not_repeat_for_ever(self):
+        self.computer.touched = [at + 20 for at in range(0, 40 * HOUR, 700)]
+        self.computer.work["one"] = (HOUR // 3, 0, "")
+        outcome = self.run_night(step("one"))
+        self.assertEqual(outcome["one"]["state"], "not run")
+        self.assertIn("stopped 6 times", outcome["one"]["why"])
+        self.assertEqual(len(self.names()), 6)
+
     def test_nothing_starts_while_the_programs_cannot_be_read(self):
         self.computer.unreadable = True
         self.assertIsNotNone(self.night(step("one")).obstacle())

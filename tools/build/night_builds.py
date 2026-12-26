@@ -432,6 +432,7 @@ class Night:
         )
 
     def attempt(self, step):
+        stops = 0
         while True:
             self.wait()
             if why := self.lacking(step):
@@ -443,6 +444,9 @@ class Night:
                 self.say(f"    {line}")
             if record["state"] != "stopped":
                 return record
+            stops += 1
+            if stops == self.plan["most_stops"]:
+                return dict(record, state="not run", why=f"stopped {stops} times, last because {record['why']}")
 
     def run(self, chosen, again=False, forced=False):
         outcome = {step["name"]: {"state": "not run", "why": "not reached"} for step in chosen}
