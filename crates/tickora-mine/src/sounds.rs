@@ -68,6 +68,8 @@ pub const MARE_SNORT: &str = "mare_snort";
 pub const MARE_SCREAM: &str = "mare_scream";
 pub const MARE_FALLS: &str = "mare_falls";
 pub const LAMP_SHUTTER: &str = "lamp_shutter";
+pub const MONSTER_KNOCK: &str = "monster_knock";
+pub const MONSTER_REAR: &str = "monster_rear";
 pub const STEP_WATER: &str = "step_water";
 pub const GANGWAY_GROAN: &str = "gangway_groan";
 pub const GANGWAY_FALL: &str = "gangway_fall";
@@ -87,7 +89,7 @@ pub const LOOPS: [&str; 12] = [
     SEA_LOOP,
     MARE_BREATH_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 48] = [
+pub const ONE_SHOTS: [&str; 50] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -136,8 +138,10 @@ pub const ONE_SHOTS: [&str; 48] = [
     MARE_SCREAM,
     MARE_FALLS,
     LAMP_SHUTTER,
+    MONSTER_KNOCK,
+    MONSTER_REAR,
 ];
-const ADDED_LATER: [&str; 7] = [
+const ADDED_LATER: [&str; 9] = [
     SEA_LOOP,
     MARE_STEP,
     MARE_BREATH_LOOP,
@@ -145,6 +149,8 @@ const ADDED_LATER: [&str; 7] = [
     MARE_SCREAM,
     MARE_FALLS,
     LAMP_SHUTTER,
+    MONSTER_KNOCK,
+    MONSTER_REAR,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -325,6 +331,12 @@ const HIDE_FLAP_WAVS: &[&[u8]] = &[include_bytes!(
 const HIDE_SCREAM_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/hide_scream.wav"
 )];
+const MONSTER_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_knock.wav"
+)];
+const MONSTER_REAR_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_rear.wav"
+)];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
@@ -378,6 +390,8 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         MARE_SCREAM => MARE_SCREAM_WAVS,
         MARE_FALLS => MARE_FALLS_WAVS,
         LAMP_SHUTTER => LAMP_SHUTTER_WAVS,
+        MONSTER_KNOCK => MONSTER_KNOCK_WAVS,
+        MONSTER_REAR => MONSTER_REAR_WAVS,
         STEP_WATER => STEP_WATER_WAVS,
         GANGWAY_GROAN => GANGWAY_GROAN_WAVS,
         GANGWAY_FALL => GANGWAY_FALL_WAVS,
@@ -431,6 +445,8 @@ fn attenuation(name: &str) -> Attenuation {
         GANGWAY_GROAN => (200, 2_200),
         HIDE_SCREAM => (300, 6_000),
         MONSTER_EXHALE => (200, 1_800),
+        MONSTER_KNOCK => (300, 4_000),
+        MONSTER_REAR => (300, 3_000),
         MONSTER_LISTEN => (200, 1_800),
         SPUTTER => (300, 3_000),
         ROOF_CRACK => (300, 2_500),
@@ -472,6 +488,10 @@ fn variation(name: &str) -> Variation {
         STEP_WALK | STEP_RUN => Variation {
             gain: (percent(80), percent(100)),
             pitch: (percent(93), percent(107)),
+        },
+        MONSTER_KNOCK => Variation {
+            gain: (percent(90), percent(100)),
+            pitch: (percent(96), percent(104)),
         },
         MONSTER_STEP | MARE_STEP => Variation {
             gain: (percent(85), percent(100)),

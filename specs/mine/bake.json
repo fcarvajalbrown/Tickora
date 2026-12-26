@@ -580,6 +580,20 @@
     "id": "mare_falls"
    },
    "trim_db": 1
+  },
+  "monster_knock": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_knock"
+   },
+   "trim_db": -3
+  },
+  "monster_rear": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_rear"
+   },
+   "trim_db": -4
   }
  }
 }

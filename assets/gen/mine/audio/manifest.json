@@ -745,6 +745,22 @@
   "peak_dbfs": -5.51,
   "sha256": "cd0d63062f8e199d7b4c16a778dd5e0a0ea2697a81bb0bf68369f1641de73b7c"
  },
+ "monster_knock": {
+  "file": "monster_knock.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_knock"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -3,
+  "seconds": 0.45,
+  "lufs_before": -21.68,
+  "gain_db": 0.68,
+  "lufs_after": -21.0,
+  "peak_dbfs": -0.32,
+  "sha256": "e91a638e5abeb0eeb5ae78da7dc490df46b15c9d0e4297ec62be94d69dc260c2"
+ },
  "monster_listen": {
   "file": "monster_listen.wav",
   "source": {
@@ -776,6 +792,22 @@
   "lufs_after": -19.0,
   "peak_dbfs": -5.37,
   "sha256": "03d28e0555ca618411793375dbc48a46e02c62dc52bbcaf9b96bc5bade2214d6"
+ },
+ "monster_rear": {
+  "file": "monster_rear.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_rear"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -4,
+  "seconds": 1.0,
+  "lufs_before": -14.35,
+  "gain_db": -7.65,
+  "lufs_after": -22.0,
+  "peak_dbfs": -8.65,
+  "sha256": "1a5ae7dad49c2a851e07712165c94d721dff639225ecb7dbb5b7f9a6b8752c71"
  },
  "monster_step_1": {
   "file": "monster_step_1.wav",
