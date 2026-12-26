@@ -44,7 +44,7 @@ pub use scene3::{GoboRef, Material, MeshInstance, PointLight, Scene3, SpotLight}
 pub use skin::{Layer, SkinnedMesh};
 pub use surface::{Drawn, MaterialFile, Shading};
 pub use texture::Sampling;
-pub use tone::Display;
+pub use tone::{Display, Encode};
 
 pub const MIN_SIZE: u32 = 16;
 pub const MAX_SIZE: u32 = 2048;

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use tickora_render::{
-    AdapterChoice, Display, GoboAnim, GoboRef, Image, Mesh, MeshInstance, PerspectiveCamera,
+    AdapterChoice, Display, Encode, GoboAnim, GoboRef, Image, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Renderer, Rotator, Scene3, SpotLight, SpotShape, ViewMode, light, tone,
 };
 
@@ -312,6 +312,46 @@ fn gamma_changes_unlit_pixels_as_predicted() {
         assert!(channel.abs_diff(expected(*byte)) <= 1, "{background:?}");
     }
     assert_ne!(background, BACKGROUND);
+}
+
+#[test]
+fn the_srgb_encode_holds_black_where_the_power_lifts_it_and_bends_with_the_players_gamma() {
+    let srgb = |linear: f64, gamma: f64| {
+        tone::encode_byte_as(
+            tone::tone_map(linear, 1.0, tone::DEFAULT_WHITE_POINT),
+            Encode::Srgb,
+            gamma,
+        )
+    };
+    for ambient in [0.25_f32, 0.004] {
+        let mut scene = lit_cube(Vec::new());
+        scene.ambient = [ambient; 3];
+        let (power, _) = render(&scene, ViewMode::Lit);
+        scene.post.encode = Encode::Srgb;
+        let (held, _) = render(&scene, ViewMode::Lit);
+        let centre = pixel_at(&held, 0.0, 0.05);
+        let expected = srgb(f64::from(ambient), tone::DEFAULT_GAMMA);
+        assert!(within_one(centre, expected), "{centre:?} {expected}");
+        assert!(luma(centre) < luma(pixel_at(&power, 0.0, 0.05)));
+        scene.post.vignette = 0.000_001;
+        let (graded, _) = render(&scene, ViewMode::Lit);
+        let centre = pixel_at(&graded, 0.0, 0.05);
+        assert!(within_one(centre, expected), "{centre:?} {expected}");
+        let (unlit, _) = render(&scene, ViewMode::Unlit);
+        scene.post.encode = Encode::Power;
+        assert_eq!(unlit, render(&scene, ViewMode::Unlit).0);
+    }
+    let mut scene = lit_cube(Vec::new());
+    scene.post.encode = Encode::Srgb;
+    let display = Display {
+        gamma: 1.8,
+        ..Display::default()
+    };
+    let (image, _) = renderer()
+        .render3(&scene, &scene.camera, ViewMode::Lit, &display, WIDTH, HEIGHT)
+        .unwrap();
+    let centre = pixel_at(&image, 0.0, 0.05);
+    assert!(within_one(centre, srgb(0.25, 1.8)), "{centre:?}");
 }
 
 #[test]

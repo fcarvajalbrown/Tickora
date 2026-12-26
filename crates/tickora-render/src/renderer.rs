@@ -630,10 +630,24 @@ fn hable(x: vec3<f32>) -> vec3<f32> {
 fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
     let settings = tone.exposure_white_gamma_curve;
     var colour = textureLoad(light_buffer, vec2<i32>(position.xy), 0).rgb;
+    let srgb = settings.w > 1.5;
     if settings.w > 0.5 {
         colour = hable(colour * settings.x) / hable(vec3<f32>(settings.y));
     }
-    return vec4<f32>(pow(saturate(colour), vec3<f32>(1.0 / settings.z)), 1.0);
+    return vec4<f32>(encoded(colour, settings.z, srgb), 1.0);
+}
+";
+
+pub(crate) const ENCODE_FUNCTION: &str = "
+fn encoded(colour: vec3<f32>, gamma: f32, srgb: bool) -> vec3<f32> {
+    let held = saturate(colour);
+    if srgb {
+        let low = held * 12.92;
+        let high = 1.055 * pow(held, vec3<f32>(1.0 / 2.4)) - 0.055;
+        let display = select(high, low, held <= vec3<f32>(0.0031308));
+        return pow(display, vec3<f32>(2.2 / gamma));
+    }
+    return pow(held, vec3<f32>(1.0 / gamma));
 }
 ";
 
@@ -1197,7 +1211,11 @@ impl Renderer {
                 },
             ],
         });
-        let curve = if view_mode == ViewMode::Lit { 1.0 } else { 0.0 };
+        let curve = match (view_mode == ViewMode::Lit, scene.post.encode) {
+            (false, _) => 0.0,
+            (true, tone::Encode::Power) => 1.0,
+            (true, tone::Encode::Srgb) => 2.0,
+        };
         let tone_bytes: Vec<u8> = [scene.exposure, scene.white_point, display.gamma, curve]
             .iter()
             .flat_map(|value| value.to_le_bytes())
@@ -2321,7 +2339,7 @@ fn shadow_pipeline(
 fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipeline {
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora tone"),
-        source: wgpu::ShaderSource::Wgsl(TONE_SHADER.into()),
+        source: wgpu::ShaderSource::Wgsl([TONE_SHADER, ENCODE_FUNCTION].concat().into()),
     });
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("tickora tone"),

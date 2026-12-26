@@ -1,6 +1,6 @@
 use tickora_project::{Hundredths, Kind, Object, Settings, Value};
 use tickora_render::math::Vec3;
-use tickora_render::{Bloom, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight};
+use tickora_render::{Bloom, Encode, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Table<'a> {
@@ -116,6 +116,7 @@ pub(crate) fn set_world(scene: &mut Scene3, table: Table) -> Option<()> {
         vignette: table.real("vignette")?,
         saturation: table.real("saturation")?,
         smooth_edges: false,
+        encode: Encode::Power,
     };
     Some(())
 }

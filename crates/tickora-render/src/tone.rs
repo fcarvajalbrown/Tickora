@@ -20,6 +20,18 @@ impl Default for Display {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Encode {
+    #[default]
+    Power,
+    Srgb,
+}
+
+const SRGB_LINEAR_END: f64 = 0.003_130_8;
+const SRGB_LINEAR_SLOPE: f64 = 12.92;
+const SRGB_SCALE: f64 = 1.055;
+const SRGB_POWER: f64 = 2.4;
+
 const A: f64 = 0.15;
 const B: f64 = 0.50;
 const C: f64 = 0.10;
@@ -49,6 +61,26 @@ pub fn encode(linear: f64, gamma: f64) -> f64 {
 
 pub fn encode_byte(linear: f64, gamma: f64) -> u8 {
     (encode(linear, gamma) * 255.0).round() as u8
+}
+
+pub fn encode_srgb(linear: f64) -> f64 {
+    let linear = linear.clamp(0.0, 1.0);
+    if linear <= SRGB_LINEAR_END {
+        SRGB_LINEAR_SLOPE * linear
+    } else {
+        SRGB_SCALE * linear.powf(1.0 / SRGB_POWER) - (SRGB_SCALE - 1.0)
+    }
+}
+
+pub fn encode_as(linear: f64, encode: Encode, gamma: f64) -> f64 {
+    match encode {
+        Encode::Power => self::encode(linear, gamma),
+        Encode::Srgb => encode_srgb(linear).powf(DEFAULT_GAMMA / gamma),
+    }
+}
+
+pub fn encode_byte_as(linear: f64, encode: Encode, gamma: f64) -> u8 {
+    (encode_as(linear, encode, gamma) * 255.0).round() as u8
 }
 
 pub fn check_positive(name: &str, value: f64) -> Result<(), String> {
@@ -116,6 +148,43 @@ mod tests {
     fn encode_clamps_out_of_range_values() {
         assert_eq!(encode_byte(-1.0, DEFAULT_GAMMA), 0);
         assert_eq!(encode_byte(7.0, DEFAULT_GAMMA), 255);
+    }
+
+    #[test]
+    fn the_srgb_curve_is_straight_near_black_and_meets_its_power_part() {
+        assert_eq!(encode_srgb(0.0), 0.0);
+        assert!((encode_srgb(1.0) - 1.0).abs() < 1e-12);
+        assert!((encode_srgb(0.001) - 0.012_92).abs() < 1e-12);
+        let below = encode_srgb(SRGB_LINEAR_END);
+        let above = encode_srgb(SRGB_LINEAR_END + 1e-9);
+        assert!((above - below).abs() < 1e-6);
+        assert!((encode_srgb(0.5) - 0.735_356_983).abs() < 1e-8);
+        assert_eq!(encode_srgb(-2.0), 0.0);
+        assert_eq!(encode_srgb(9.0), 1.0);
+    }
+
+    #[test]
+    fn srgb_holds_near_black_lower_than_the_power_does() {
+        for linear in [0.0001, 0.0005, 0.001, 0.002] {
+            let srgb = encode_as(linear, Encode::Srgb, DEFAULT_GAMMA);
+            let power = encode_as(linear, Encode::Power, DEFAULT_GAMMA);
+            assert!(srgb < 0.75 * power, "{linear} {srgb} {power}");
+        }
+        assert_eq!(encode_byte_as(0.0002, Encode::Srgb, DEFAULT_GAMMA), 1);
+        assert_eq!(encode_byte_as(0.0002, Encode::Power, DEFAULT_GAMMA), 5);
+    }
+
+    #[test]
+    fn the_players_gamma_leaves_srgb_alone_at_its_default_and_the_power_is_as_before() {
+        for linear in [0.0, 0.01, 0.2, 0.7, 1.0] {
+            assert_eq!(
+                encode_as(linear, Encode::Srgb, DEFAULT_GAMMA),
+                encode_srgb(linear)
+            );
+            assert_eq!(encode_as(linear, Encode::Power, 1.8), encode(linear, 1.8));
+        }
+        assert!(encode_as(0.2, Encode::Srgb, 2.6) > encode_srgb(0.2));
+        assert_eq!(Encode::default(), Encode::Power);
     }
 
     #[test]

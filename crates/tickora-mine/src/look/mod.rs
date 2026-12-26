@@ -16,7 +16,8 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
-    Bloom, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
+    Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight,
+    Post,
     Rotator, Sampling, Scene3, ShadowResolution, SpotLight, Ssao,
 };
 
@@ -64,6 +65,7 @@ const POST: Post = Post {
     vignette: 0.35,
     saturation: 0.8,
     smooth_edges: false,
+    encode: Encode::Power,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;

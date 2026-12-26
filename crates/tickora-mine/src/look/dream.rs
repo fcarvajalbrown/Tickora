@@ -4,7 +4,7 @@ use tickora_play::collapse::Stage;
 use tickora_play::{Collapse, Tile};
 use tickora_render::mesh::vertex_tangents;
 use tickora_render::{
-    Bloom, Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Post, Rotator, Scene3,
+    Bloom, Encode, Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Post, Rotator, Scene3,
     ShadowResolution, SpotLight,
 };
 
@@ -73,6 +73,7 @@ const POST: Post = Post {
     vignette: 0.35,
     saturation: 0.75,
     smooth_edges: false,
+    encode: Encode::Power,
 };
 const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.95, 0.86],
