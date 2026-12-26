@@ -4,18 +4,33 @@ Finished work, moved from `ROADMAP.md`, newest first. Up to 0.7.0 a version was 
 
 ## Work finished since 0.7.0, not released
 
-The version numbers from here down to 0.8.0 are those of the old order; `ROADMAP.md` ends with a table that translates them. All of it is on `overnight/merge`. No version has been released since 0.7.0.
+The version numbers from here down to 0.8.0 are those of the old order; `ROADMAP.md` ends with a table that translates them. All of it is on `main`. No version has been released since 0.7.0.
 
-**Checks that hold for all of it:** Linux debug tests passed on eb44377 (2,393 passed, 0 failed). The full Windows tests and the release tests of the final code have not run. What came after eb44377 on `overnight/merge` is documents and `tools/build/build_times.py`.
+**Checks that hold for all of it:** all thirteen jobs of CI run 51954297829 passed on e0d0b988: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game.
+
+## Finished lines of today's roadmap
+
+These carry the new version numbers.
+
+1. 0.8.0: spot light shadows, normal maps, fog, bloom and contact shadows (`docs/design/phase-8-*.md`).
+2. 0.8.0: materials of metal and roughness, one small text file each, with glow and cut-out (`docs/design/surfaces.md` steps 1 to 8, ADR 0011 and 0016). `crates/tickora-render/tests/materials.rs`. The mine has a switch for them.
+3. 0.8.0: smooth edges, a last pass over the picture, with a switch in the mine (same tests).
+4. 0.8.0: the Mare's head and body keep out of posts and walls (`crates/tickora-mine/src/creature/mare.rs`).
+5. 0.8.0, engine part only: many copies of a mesh in one draw, nothing drawn that is out of view, simpler meshes with distance (`docs/design/detail.md`). What is left is in `ROADMAP.md`.
+6. 0.9.0: three creatures, the dream, two endings, English and Spanish, the lamp's shutter and a controller in the mine; bot playtests, the generator that is heard, the hand crank and timber props. No person has played it and no real controller was tried.
+7. 0.11.0: objects, steps 1 to 17: kinds, scripts, triggers, exits, doors, keys, notes, lamps, sounds, creatures, oil and save places, played by the starter in `small_room` (`templates/starter/tests/things.rs`).
+8. 0.11.0: all views of the editor, several objects changed at once, levels opened as they were left, Esc stops Play (`crates/tickora-editor/tests/views.rs`, `play.rs`).
+9. 0.12.0: the agent's changes appear in the open editor, with one list of steps for both (`tests/linked.rs` in `crates/tickora-editor` and `crates/tickora-mcp`, ADR 0021).
+10. 0.12.0: levels, scripts and materials changed by another program are read again (`crates/tickora-editor/tests/outside.rs`). Backups are not built.
 
 ## Finished parts of 0.18.0: objects that do something
 
-Status: **Steps 1 to 9 built.** Steps 10 to 18 are on `overnight/objects`. Design in `docs/design/objects.md`.
+Status: **Steps 1 to 17 built.** Step 18 lacks its kept pictures. Design in `docs/design/objects.md`.
 
 1. The script language, Rhai without floats, clock or lists, gives one hash on Windows and Linux (`docs/research/rhai-proof.md`, ADR 0015).
 2. Kinds with events, actions and readings; lines in a level that name a function; script files that belong to a project; a project's own kinds in files.
 3. Scripts and lines are checked before play, with file and line in each message.
-4. Triggers, exits and scripts that run in a fixed order and are saved (`crates/tickora-objects`). No game on `overnight/merge` uses it yet.
+4. Triggers, exits and scripts that run in a fixed order and are saved (`crates/tickora-objects`). The starter uses them.
 
 ## Finished parts of 0.16.0: what every game needs
 
@@ -26,7 +41,7 @@ Status: **Steps 1 to 9 built.** Steps 10 to 18 are on `overnight/objects`. Desig
 
 ## Finished parts of 0.11.0, 0.13.0 and 0.15.0: the editor
 
-Status: **Steps 1 to 15 and 17 built.** The live link (16) and watching files with backups (18) are left. Design in `docs/design/editor.md`.
+Status: **Steps 1 to 17 built, and of 18 the reading of changed files.** Backups (18) are left. Design in `docs/design/editor.md`.
 
 1. Levels as text with undo, and eleven tools for an agent to edit them with no window.
 2. The editor's window: 3D view, object list, details, handles, file browser, dragging a model in, New and Open Project.
