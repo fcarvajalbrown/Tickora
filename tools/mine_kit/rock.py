@@ -21,7 +21,8 @@ BLOTCHES_CM = (24.0, 37.0, 52.0, 81.0, 120.0, 170.0)
 CALM_COLUMNS = 0.8
 FOOT_WANDER_CM = 11.0
 WARP_CM = 9.0
-BREAK_CM = 7.0
+BREAK_CM = 2.0
+CREASE_DEG = 38.0
 EDGE_CM = 5.0
 SPOT_CM = (22.0, 46.0)
 BOARD_CM = 18.5
@@ -68,7 +69,7 @@ def seam_paint(kind, key, points, normals, lines, inside):
     smoke = walls.eased(up + 14.0 * three, 125.0, 215.0)
     shade = 0.78 * (1.0 - 0.45 * foot) * (1.0 - 0.6 * smoke) * (1.0 - 0.35 * hollow) * (1.0 + 0.3 * one)
     shade = shade * (1.0 + 0.25 * kind.get("shine", 0.0) * coal)
-    return weights(0.62 * coal + 0.3 * shale_part * walls.eased(-two, 0.7, 1.2), 0.62 * shale_part + 0.4 * coal * parting, 0.9 * band + 0.85 * ledge + 0.3 * walls.eased(three, 0.5, 1.3) * (1.0 - coal), shade)
+    return weights(0.62 * coal + 0.3 * shale_part * walls.eased(-two, 0.7, 1.2), 0.62 * shale_part + 0.4 * coal * parting, 0.9 * band * walls.eased(one + 0.6 * three, -0.9, 0.5) + 0.85 * ledge + 0.3 * walls.eased(three, 0.5, 1.3) * (1.0 - coal), shade)
 
 
 def lime_paint(kind, key, points, normals, lines, inside):
@@ -100,8 +101,8 @@ def brick_paint(kind, key, points, normals, lines, inside):
     up, depth = points[..., 1], points[..., 0]
     at = points / shapes.METRE
     one, two, three = (noise([*key, part], at) * inside for part in range(3))
-    lost = np.maximum(walls.eased(-depth, 1.2, 2.6), (1.0 - walls.eased(up + 20.0 * one, 20.0, 70.0)) * walls.eased(two, -0.2, 0.7))
-    soot = walls.eased(up + 22.0 * three, 175.0, 245.0)
+    lost = np.maximum(walls.eased(-depth, 0.6, 2.2), np.maximum((1.0 - walls.eased(up + 20.0 * one, 20.0, 85.0)) * walls.eased(two, -0.4, 0.5), walls.eased(one - 0.4 * three, 0.55, 1.2)))
+    soot = np.maximum(walls.eased(up + 22.0 * three, 150.0, 235.0), 0.75 * walls.eased(three + 0.5 * two, 0.25, 1.1))
     wet = kind.get("wet", 0.0)
     runs = noise([*key, 7], at * np.array([1.0, 0.1, 1.0]), (11.0, 19.0, 37.0)) * inside
     damp = wet * walls.eased(runs + 0.4 * one, -0.2, 0.8)
@@ -301,7 +302,7 @@ def roof_paint(kind, seed, points, normals, part, crack, caps):
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
     near_cap = sum(np.exp(-(((points[..., 0] - cap) / 15.0) ** 2)) for cap in caps)
     edge = 1.0 - walls.eased(crack, 0.0, 9.0)
-    shade = 0.44 * (1.0 - 0.5 * np.clip(near_cap, 0.0, 1.0)) * (1.0 + 0.35 * one)
+    shade = 0.34 * (1.0 - 0.5 * np.clip(near_cap, 0.0, 1.0)) * (1.0 + 0.35 * one)
     if kind["paint"] == "shale":
         return weights(0.5 * walls.eased(two, 0.7, 1.2), 0.62, 0.55 * edge * part, shade)
     if kind["paint"] == "coal":
@@ -358,10 +359,7 @@ def roof(rock, kind_name, fit_name, sides_key, variant, level):
 
 def shale_edges(corners):
     corners = corners.copy()
-    rounded = shapes.smooth_normals(corners[..., :3], 48.0)
-    flat = shapes.flat_normals(corners[..., :3])
-    steep = np.abs(flat[:, 1]) < 0.6
-    corners[steep, :, 3:6] = rounded[steep]
+    corners[..., 3:6] = shapes.smooth_normals(corners[..., :3], CREASE_DEG)
     return corners
 
 

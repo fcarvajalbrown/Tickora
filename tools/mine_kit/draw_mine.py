@@ -15,7 +15,8 @@ REACH_TILES = 11
 SMOOTHNESS = 0.25
 PLAIN_SPECULAR = 0.5
 RAILS = {"straight": "look_rail", "swerve": "gallery_rail_swerve", "curve": "gallery_rail_curve"}
-LIGHTS = {"lit": ("bulbs", "open"), "glow": ("open",), "lamp": ("open",), "torch": ("shut",), "new": ("open",)}
+LIGHTS = {"lit": ("bulbs", "open"), "glow": ("open",), "lamp": ("open",), "torch": ("shut", "spill"), "new": ("open",)}
+SPILL = 45.0
 SIDES = ((-1, 0), (0, 1), (1, 0), (0, -1))
 
 
@@ -298,6 +299,8 @@ def lit(kinds, table, at, way, across, even):
         lamp("SPOT", hand, hand + way, 90.0 if lit_by_bulbs else 420.0, (1.0, 0.72, 0.42), spot_size=math.radians(124.0), spot_blend=0.5, shadow_soft_size=0.02)
     if "shut" in kinds:
         lamp("SPOT", hand, hand + way, 1500.0, (1.0, 0.73, 0.43), spot_size=math.radians(53.0), spot_blend=0.25, shadow_soft_size=0.02)
+    if "spill" in kinds:
+        lamp("POINT", hand, hand + way, SPILL, (1.0, 0.73, 0.43), shadow_soft_size=0.05)
     for spot in bulbs:
         if (spot - at).length < REACH_TILES * TILE:
             lamp("POINT", spot, spot - Vector((0.0, 0.0, 1.0)), 230.0, (1.0, 0.8, 0.52), shadow_soft_size=0.04)

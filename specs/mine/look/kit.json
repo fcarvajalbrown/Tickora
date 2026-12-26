@@ -14,7 +14,7 @@
  "pictures": {
   "size": 1024,
   "rock": {"wall_coal": {"rock": "coal", "like": "assets/gen/mine/textures/coal.png"}, "wall_shale": {"rock": "shale", "like": "assets/gen/mine/textures/rock.png"}, "floor_rock": {"rock": "floor", "like": "assets/gen/mine/textures/gravel.png"}},
-  "plain": {"kit_brick": {"folder": "castle_brick_07"}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood"}, "kit_bark": {"folder": "bark_brown_02"}},
+  "plain": {"kit_brick": {"folder": "castle_brick_07", "saturation": 0.4}, "kit_lime": {"folder": "white_plaster_rough_01"}, "kit_wood": {"folder": "rough_wood"}, "kit_bark": {"folder": "bark_brown_02"}},
   "shared": ["cutwood", "iron", "steel"]
  },
  "materials": {
@@ -22,31 +22,31 @@
    "look_seam": {"layers": ["seam_coal", "seam_shale", "seam_pale"], "repeats": [2.0, 2.0, 3.0]},
    "look_lime": {"layers": ["lime_white", "seam_shale", "floor_dirt"], "repeats": [2.0, 2.0, 3.0]},
    "look_fault": {"layers": ["fault_pale", "fault_rust", "seam_pale"], "repeats": [1.0, 2.0, 3.0]},
-   "look_brick": {"layers": ["brick_whole", "brick_lost", "brick_soot"], "repeats": [3.0, 3.0, 2.0]},
-   "look_brick_wet": {"layers": ["brick_wet", "brick_lost_wet", "brick_soot"], "repeats": [3.0, 3.0, 2.0]},
-   "look_brick_oiled": {"layers": ["brick_oiled", "brick_lost", "brick_soot"], "repeats": [3.0, 3.0, 2.0]},
-   "look_floor": {"layers": ["floor_dirt", "floor_rubble", "floor_mud"], "repeats": [2.0, 2.0, 1.0]},
+   "look_brick": {"layers": ["brick_whole", "brick_lost", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
+   "look_brick_wet": {"layers": ["brick_wet", "brick_lost_wet", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
+   "look_brick_oiled": {"layers": ["brick_oiled", "brick_lost", "brick_soot"], "repeats": [1.5, 1.5, 2.0]},
+   "look_floor": {"layers": ["floor_dirt", "floor_rubble", "floor_mud"], "repeats": [3.0, 1.5, 1.0]},
    "look_timber": {"layers": ["wood_grey", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
   },
   "one": {
-   "seam_coal": {"picture": "wall_coal", "color": [1.0, 0.95, 0.9], "rough": 0.8, "bumps": 1.6},
+   "seam_coal": {"picture": "wall_coal", "color": [0.42, 0.42, 0.46], "rough": 0.6, "bumps": 1.8},
    "seam_shale": {"picture": "wall_shale", "color": [1.0, 0.95, 0.89], "rough": 1.0},
-   "seam_pale": {"picture": "floor_rock", "color": [0.5, 0.45, 0.37], "rough": 1.0, "bumps": 0.6},
+   "seam_pale": {"picture": "floor_rock", "color": [0.36, 0.33, 0.29], "rough": 1.0, "bumps": 0.6},
    "lime_white": {"picture": "kit_lime", "color": [0.92, 0.9, 0.82], "rough": 1.0},
    "fault_pale": {"picture": "wall_shale", "color": [1.75, 1.6, 1.3], "rough": 1.0},
    "fault_rust": {"picture": "wall_coal", "color": [3.4, 1.7, 0.95], "rough": 1.0},
-   "brick_whole": {"picture": "kit_brick", "color": [0.34, 0.31, 0.29], "rough": 1.0},
-   "brick_lost": {"picture": "kit_brick", "color": [0.19, 0.175, 0.165], "rough": 1.0, "bumps": 1.8},
-   "brick_soot": {"picture": "floor_rock", "color": [0.2, 0.19, 0.19], "rough": 1.0, "bumps": 0.5},
+   "brick_whole": {"picture": "kit_brick", "color": [0.3, 0.29, 0.28], "rough": 1.0, "bumps": 1.4},
+   "brick_lost": {"picture": "kit_brick", "color": [0.15, 0.14, 0.135], "rough": 1.0, "bumps": 2.0},
+   "brick_soot": {"picture": "floor_rock", "color": [0.1, 0.1, 0.1], "rough": 1.0, "bumps": 0.5},
    "brick_wet": {"picture": "kit_brick", "color": [0.25, 0.225, 0.21], "rough": 0.35},
    "brick_lost_wet": {"picture": "kit_brick", "color": [0.2, 0.16, 0.14], "rough": 0.3, "bumps": 1.8},
    "brick_oiled": {"picture": "kit_brick", "color": [0.27, 0.22, 0.2], "rough": 0.45},
-   "floor_dirt": {"picture": "floor_rock", "color": [0.2, 0.2, 0.21], "rough": 1.0, "bumps": 0.6},
-   "floor_rubble": {"picture": "floor_rock", "color": [0.55, 0.52, 0.48], "rough": 1.0, "bumps": 1.4},
-   "floor_mud": {"picture": "floor_rock", "color": [0.17, 0.15, 0.13], "rough": 0.3, "bumps": 0.25},
-   "wood_grey": {"picture": "kit_wood", "tone": [92, 85, 76], "rough": 1.0, "bumps": 1.5},
-   "wood_brown": {"picture": "kit_wood", "tone": [86, 63, 42], "rough": 1.0, "bumps": 1.5},
-   "wood_black": {"picture": "kit_bark", "tone": [34, 30, 28], "rough": 1.0, "bumps": 1.6}
+   "floor_dirt": {"picture": "floor_rock", "color": [0.1, 0.1, 0.11], "rough": 0.85, "bumps": 0.5},
+   "floor_rubble": {"picture": "floor_rock", "color": [0.4, 0.36, 0.31], "rough": 1.0, "bumps": 1.6},
+   "floor_mud": {"picture": "floor_rock", "color": [0.11, 0.095, 0.08], "rough": 0.3, "bumps": 0.25},
+   "wood_grey": {"picture": "kit_wood", "tone": [78, 71, 63], "rough": 1.0, "bumps": 1.5},
+   "wood_brown": {"picture": "kit_wood", "tone": [78, 54, 34], "rough": 1.0, "bumps": 1.5},
+   "wood_black": {"picture": "kit_bark", "tone": [24, 22, 21], "rough": 1.0, "bumps": 1.6}
   }
  },
  "walls": {
@@ -103,13 +103,13 @@
   "cap_half_cm": [11, 23],
   "variants": {"run": 4, "open": 3},
   "fits": {
-   "press": {"level_cm": 216, "over_caps_cm": [-2, 1], "lowest_cm": -16, "highest_cm": 17, "what": "the roof lies on the caps and hangs between them"},
-   "rest": {"level_cm": 222, "over_caps_cm": [-6, -3], "lowest_cm": -8, "highest_cm": 14, "what": "the roof a hand above the caps"},
+   "press": {"level_cm": 216, "over_caps_cm": [-2, 1], "lowest_cm": -16, "highest_cm": 22, "what": "the roof lies on the caps and hangs between them"},
+   "rest": {"level_cm": 222, "over_caps_cm": [-6, -3], "lowest_cm": -8, "highest_cm": 17, "what": "the roof a hand above the caps"},
    "open": {"lowest_cm": -12, "highest_cm": 18, "what": "no caps under it: crossings, bends, and roofs high above the timber"}
   },
   "kinds": {
-   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-9, -5, 0, 3, 7, 12, 17], "plates": [6, 5], "what": "stepped like broken slate"},
-   "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-5, -3, 0, 2, 4, 6, 9], "plates": [9, 8], "what": "coal left in the roof, broken small"},
+   "shale": {"material": "look_seam", "paint": "shale", "steps_cm": [-14, -8, 0, 4, 9, 15, 22], "plates": [5, 4], "what": "stepped like broken slate"},
+   "coal": {"material": "look_seam", "paint": "coal", "steps_cm": [-7, -4, 0, 3, 6, 9, 13], "plates": [8, 7], "what": "coal left in the roof, broken small"},
    "brick": {"material": "look_brick", "paint": "brick", "steps_cm": [-1, 0, 0, 1, 0, 2, 0], "plates": [3, 3], "arch_cm": 26, "what": "a low arch of brick, sooted"},
    "boards": {"material": "look_timber", "paint": "boards", "steps_cm": [-2, -1, 0, 0, 1, 1, 2], "plates": [2, 16], "what": "boards laid over the caps, sagging between them"}
   },
@@ -121,6 +121,8 @@
   "spacing_cm": 100,
   "failed": ["bent_cap", "split_post"],
   "failed_every": 3,
+  "stand": {"close": [[-1, 0, 1]], "loose": [[-1, 1], [0], [-1, 0, 1], [-1, 0], [1], [0, 1], [-1]]},
+  "close_in": ["d", "e", "f", "h", "l", "q"],
   "kinds": {
    "sound": {"variants": 3, "triangles": [1400, 500, 100], "what": "two round posts and a round cap"},
    "leaning": {"variants": 3, "lean_deg": [5.0, 7.5, -6.0], "triangles": [1400, 500, 100], "what": "both posts lean along the gallery"},

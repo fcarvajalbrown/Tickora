@@ -22,16 +22,25 @@ ALONG_M = 1.0
 SAWN_M = 0.6
 FLAT = 2.2
 STYLES = {
-    "old": {"grey": (0.1, 0.9), "bark": 0.0, "shade": (0.2, 0.55), "smoke": (0.5, 0.85), "damp": 0.9},
+    "old": {"grey": (0.1, 0.9), "bark": 0.0, "shade": (0.11, 0.4), "smoke": (0.6, 0.95), "damp": 0.9},
     "new": {"grey": (0.0, 0.12), "bark": 0.0, "shade": (0.8, 1.0), "smoke": (0.05, 0.2), "damp": 0.35},
-    "bark": {"grey": (0.1, 0.5), "bark": 0.8, "shade": (0.25, 0.5), "smoke": (0.4, 0.7), "damp": 0.9},
-    "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.2, 0.5), "smoke": (0.4, 0.7), "damp": 0.8},
+    "bark": {"grey": (0.1, 0.5), "bark": 0.8, "shade": (0.13, 0.36), "smoke": (0.5, 0.85), "damp": 0.9},
+    "sawn": {"grey": (0.5, 1.0), "bark": 0.0, "shade": (0.11, 0.36), "smoke": (0.5, 0.85), "damp": 0.8},
 }
 KIND_STYLE = {"new": "new", "round_logs": "bark", "squared": "sawn"}
 POST_OUT_CM = timber.FOOT_OUT_CM
 FREE_CM = timber.FREE_CM
 RAIL_CM = (4.2, 7.0)
 BOARD_THICK_CM = 2.6
+END_FACES = 0.8
+END_SHADE = 0.45
+END_BLACK = 0.8
+SOOT_FROM_CM = (150.0, 215.0)
+SOOT = 0.45
+OWN_THICK = ("sound", "leaning", "bent_cap", "split_post", "new", "cribbed", "boarded")
+THIN_POST_CM = (14.0, 21.5)
+POST_SPREAD_CM = 4.5
+CAP_THICK_CM = (16.0, 21.0)
 
 
 def frame_of(points):
@@ -60,9 +69,10 @@ def island_tone(rng, style, points, normals, upright):
         smoke = deep * walls.eased(up + 13.0 * two, start, 215.0)
         damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 6.0, rng.uniform(35.0, 85.0)))
     else:
-        smoke = deep * walls.eased(-normals[..., 1] + 0.25 * two, -0.5, 0.9) * walls.eased(up, 120.0, 200.0)
+        smoke = deep * (0.55 + 0.45 * walls.eased(-normals[..., 1] + 0.25 * two, -0.5, 0.9)) * walls.eased(up, 120.0, 200.0)
         damp = told["damp"] * (1.0 - walls.eased(up + 9.0 * three, 4.0, 30.0))
     dust = 0.25 * walls.eased(normals[..., 1], 0.3, 0.9)
+    smoke = np.maximum(smoke, SOOT * walls.eased(up + 16.0 * one, *SOOT_FROM_CM) * (1.0 if told["smoke"][1] > 0.3 else 0.3))
     patch = walls.eased(0.22 * one + 2.0 * (grey - 0.5), -0.6, 0.6)
     bark = told["bark"] * walls.eased(two + 0.4, -0.5, 0.5) if told["bark"] else 0.0
     black = np.maximum(np.maximum(0.9 * smoke, 0.85 * damp), bark)
@@ -89,6 +99,10 @@ def toned(corners, seed, style="old", grain=None):
         else:
             made[at, :, 6:8] = round_uv(points, middle, axes)
         made[at, :, 8:] = island_tone(rng, style, points, normals, abs(axes[0][1]) > 0.7)
+        if not flat:
+            ends = np.abs(normals @ axes[0]) > END_FACES
+            made[at, :, 10] = np.where(ends, np.maximum(made[at, :, 10], END_BLACK), made[at, :, 10])
+            made[at, :, 11] = np.where(ends, made[at, :, 11] * END_SHADE, made[at, :, 11])
     return made
 
 
@@ -267,7 +281,13 @@ def timber_set(spec, store, kind, index, level):
     if spec["timber_by"] != "layers":
         return timber.build({"seed": spec["timber"]["seed"]}, piece, store, level)
     count = piece["triangles"][level] - timber.NAILS[level] * timber.NAIL_TRIANGLES
-    made = timber.KINDS[kind](store, np.random.default_rng(key), piece, count, level)
+    if kind in OWN_THICK:
+        own = np.random.default_rng([SEED, 29, *key])
+        thin = own.uniform(*THIN_POST_CM)
+        with thick((thin, thin + POST_SPREAD_CM), own.uniform(*CAP_THICK_CM)):
+            made = timber.KINDS[kind](store, np.random.default_rng(key), piece, count, level)
+    else:
+        made = timber.KINDS[kind](store, np.random.default_rng(key), piece, count, level)
     if timber.NAILS[level] and store.picture in made and kind != "squared":
         made = timber.joined(made, timber.nails(made[store.picture], key))
     return painted(made, key, KIND_STYLE.get(kind, "old"), store.picture, kind == "bent_cap")
@@ -283,7 +303,7 @@ def packing(spec, height, index, level):
         count = (5, 3, 2)[level] if not across else 2
         for place in range(count):
             if across:
-                long = rng.uniform(150.0, 215.0)
+                long = rng.uniform(232.0, 262.0)
                 made.append(lying(log(rng, long, tall, sides), "z", (rng.choice((-1.0, 1.0)) * rng.uniform(4.0, 9.0) * (1.0 if place else -1.0), up + tall / 2.0, rng.uniform(-12.0, 12.0)), rng.uniform(-3.0, 3.0), long))
             else:
                 out = (place + 0.5 + rng.uniform(-0.25, 0.25)) / count * 220.0 - 110.0

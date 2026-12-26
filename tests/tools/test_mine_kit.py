@@ -86,7 +86,18 @@ class LaidTest(unittest.TestCase):
                 continue
             skipped = self.mine.lamp(tile) or self.mine.cell(tile) in lay.WEAK
             along = sorted(piece[1] + piece[2] for piece in sets)
-            self.assertEqual(along, [-100.0, 100.0] if skipped else [-100.0, 0.0, 100.0], tile)
+            close = self.mine.letter(tile) in SPEC["timber"]["close_in"]
+            self.assertTrue(set(along) <= ({-100.0, 100.0} if skipped else {-100.0, 0.0, 100.0}), tile)
+            self.assertEqual(len(set(along)), len(along), tile)
+            if close:
+                self.assertEqual(len(along), 2 if skipped else 3, tile)
+
+    def test_loose_places_stand_fewer_sets_and_not_the_same_number_everywhere(self):
+        counts = set()
+        for tile in self.mine.tiles:
+            if self.mine.straight(tile) and self.mine.letter(tile) not in SPEC["timber"]["close_in"]:
+                counts.add(sum(piece[0].startswith("look_set") for piece in self.table["tiles"][f"{tile[0]},{tile[1]}"]))
+        self.assertTrue({1, 2, 3} <= counts, counts)
 
     def test_walls_on_opposite_sides_and_next_to_each_other_differ(self):
         for tile in self.mine.tiles:

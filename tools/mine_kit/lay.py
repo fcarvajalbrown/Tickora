@@ -188,6 +188,12 @@ def combos(spec, kinds):
     return found + failed[taken:]
 
 
+def stands(mine, tile):
+    timber = mine.spec["timber"]
+    ways = timber["stand"]["close" if mine.letter(tile) in timber["close_in"] else "loose"]
+    return ways[chance(tile[0], tile[1], 37) % len(ways)]
+
+
 def lines_of(mine):
     found = {}
     for tile in mine.tiles:
@@ -209,7 +215,7 @@ def all_sets(mine, levels):
         for tile in tiles:
             place = mine.letter(tile)
             order = combos(mine.spec, mine.place(tile)["sets"])
-            for step in (-1, 0, 1):
+            for step in stands(mine, tile):
                 if step == 0 and (mine.lamp(tile) or mine.cell(tile) in WEAK):
                     continue
                 at = taken.get(place, chance(ord(place), 3) % len(order))

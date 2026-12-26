@@ -327,3 +327,80 @@ jobs:
           path: work/*/stooper/made
           retention-days: 14
       - run: touch done-creature
+
+  kit:
+    if: ${{ github.ref_name == 'overnight/art-wood' && !contains(github.event.head_commit.message, 'without-kit') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tools/requirements.txt
+      - name: Install the libraries
+        run: python -m pip install -q -r tools/requirements.txt pymeshlab==2025.7.post1
+      - uses: ./.github/actions/blender
+      - name: Run the tests
+        run: |
+          python -I tools/mine_kit/lay.py --check
+          python -I -m unittest discover -s tests/tools -p test_mine_kit.py
+      - name: Bring back the sources
+        id: sources
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            work/models-in
+            work/cc0-2k
+          key: corner-sources-1
+      - name: Fetch the sources
+        if: ${{ steps.sources.outputs.cache-hit != 'true' }}
+        run: |
+          set -e
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 2k --dest work/models-in --manifest work/models-in/surfaces.json dark_rock dark_rock_02 rocky_trail
+          python -I tools/cc0_models/fetch_polyhaven_model.py --resolution 2k --dest work/models-in modular_wooden_pier
+          python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/cc0-2k --manifest work/cc0-2k/sources.json rough_wood rusty_metal_02
+      - name: Bring back the plain pictures
+        id: plain
+        uses: actions/cache@v4
+        with:
+          path: work/cc0
+          key: kit-plain-pictures-1
+      - name: Fetch the plain pictures
+        if: ${{ steps.plain.outputs.cache-hit != 'true' }}
+        run: python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 1k --dest work/cc0 --manifest work/cc0/kit_sources.json castle_brick_07 white_plaster_rough_01 rough_wood bark_brown_02
+      - name: Make the old pieces the kit shares
+        run: |
+          set -e
+          time python -I tools/scan_import/corner_kit.py
+          time python -I tools/scan_import/scan_import.py --spec specs/mine/scans.json --out work/corner-out --largest 1024 --only walls scan_post_a
+          time python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.json --out work/corner-out --largest 1024 --only cutwood iron steel
+      - name: Make the kit
+        run: time python -I tools/mine_kit/mine_kit.py --sources work/models-in --surfaces work/cc0 --out work/kit-out --again
+      - name: Draw the views
+        run: |
+          time "$BLENDER" -b --factory-startup --python-exit-code 1 -P tools/mine_kit/draw_mine.py -- --made work/kit-out work/corner-out --out work/kit-drawn --threads 4 > work/draw.log || { tail -60 work/draw.log; exit 1; }
+          grep "drawn\|above ground" work/draw.log
+      - name: Lay the sheet out
+        run: |
+          mkdir -p work/small
+          python -I tools/contact_sheet/contact_sheet.py work/kit-drawn --match '*.png' --out work/small/kit_views.jpg --columns 2 --width 960
+          cp work/kit-drawn/*.png work/small/
+          du -sh work/kit-out/* | tee work/small/sizes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-small
+          path: work/small
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-made
+          path: work/kit-out
+          retention-days: 14
+      - name: Count the triangles against their limits
+        run: |
+          python -I tools/mine_kit/mine_kit.py --sources work/models-in --measure > work/measure.txt || failed=1
+          grep "TOO MANY\|WRONG" work/measure.txt || true
+          tail -1 work/measure.txt
+          exit ${failed:-0}
