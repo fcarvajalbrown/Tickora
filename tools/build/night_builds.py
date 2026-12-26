@@ -26,8 +26,9 @@ PLAIN = re.compile(r"[\w./:=-]+")
 SUSPENDED = 0x4
 BELOW_NORMAL = 0x4000
 NO_WINDOW = 0x08000000
-JOB_AFFINITY, JOB_PRIORITY, JOB_ENDS_WITH_US = 0x10, 0x20, 0x2000
+JOB_AFFINITY, JOB_PRIORITY, JOB_MEMORY, JOB_ENDS_WITH_US = 0x10, 0x20, 0x200, 0x2000
 ACCOUNTING, EXTENDED_LIMITS = 1, 9
+FULL_SCREEN = (2, 3, 4)
 STAY_AWAKE, AS_BEFORE = 0x80000001, 0x80000000
 
 
@@ -102,11 +103,16 @@ def checked(answer):
 
 
 class Job:
-    def __init__(self, free_threads):
+    def __init__(self, free_threads, memory_gb):
         self.kernel = windows()
         self.handle = ctypes.c_void_p(checked(self.kernel.CreateJobObjectW(None, None)))
         threads = max(1, os.cpu_count() - free_threads)
-        limits = Limits(flags=JOB_AFFINITY | JOB_PRIORITY | JOB_ENDS_WITH_US, affinity=(1 << threads) - 1, priority=BELOW_NORMAL)
+        limits = Limits(
+            flags=JOB_AFFINITY | JOB_PRIORITY | JOB_MEMORY | JOB_ENDS_WITH_US,
+            affinity=(1 << threads) - 1,
+            priority=BELOW_NORMAL,
+            job_memory=int(memory_gb * GB),
+        )
         checked(self.kernel.SetInformationJobObject(self.handle, EXTENDED_LIMITS, ctypes.byref(limits), ctypes.sizeof(limits)))
 
     def take(self, process):
@@ -131,8 +137,8 @@ class Job:
 
 
 class Running:
-    def __init__(self, command, folder, environment, log, free_threads):
-        self.job = Job(free_threads)
+    def __init__(self, command, folder, environment, log, free_threads, memory_gb):
+        self.job = Job(free_threads, memory_gb)
         self.out = log.open("xb")
         try:
             program = shutil.which(command[0], path=environment["PATH"]) or command[0]
@@ -170,6 +176,11 @@ class Running:
             self.out.close()
 
 
+def seconds_since(tick, now):
+    passed = (now - tick) & 0xFFFFFFFF
+    return passed / 1000 if passed < 2**31 else 0
+
+
 class Computer:
     def now(self):
         return time.monotonic()
@@ -181,7 +192,11 @@ class Computer:
         last = LastInput()
         if not ctypes.WinDLL("user32").GetLastInputInfo(ctypes.byref(last)):
             return 0
-        return ((ctypes.WinDLL("kernel32").GetTickCount() - last.tick) & 0xFFFFFFFF) / 1000
+        return seconds_since(last.tick, ctypes.WinDLL("kernel32").GetTickCount())
+
+    def full_screen(self):
+        state = ctypes.c_int()
+        return ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in FULL_SCREEN
 
     def programs(self):
         kernel = windows()
@@ -222,8 +237,8 @@ class Computer:
         done = subprocess.run(["git", "--no-optional-locks", "-C", str(folder), *arguments], capture_output=True, text=True, encoding="utf-8", errors="replace")
         return done.stdout.strip() if done.returncode == 0 else None
 
-    def start(self, command, folder, environment, log, free_threads):
-        return Running(command, folder, environment, log, free_threads)
+    def start(self, *what):
+        return Running(*what)
 
     def stay_awake(self, on):
         ctypes.WinDLL("kernel32").SetThreadExecutionState(ctypes.c_uint32(STAY_AWAKE if on else AS_BEFORE))
@@ -268,6 +283,12 @@ def counted(text):
     return f"{python[-1]} tests run" if python else ""
 
 
+def ran_no_test(command, text):
+    asked = "unittest" in command or ("test" in command and "--no-run" not in command)
+    run = sum(int(passed) + int(failed) for passed, failed, _ in COUNTS.findall(text)) + sum(map(int, PYTHON_COUNT.findall(text)))
+    return asked and not run
+
+
 class Night:
     def __init__(self, plan, computer, folder, say=print):
         self.plan, self.computer, self.folder, self.say = plan, computer, folder, say
@@ -296,6 +317,10 @@ class Night:
         key = [step["name"], step["tree"]["head"], step["command"]]
         same = [r for r in self.records if [r["step"], r["head"], r["command"]] == key and r["state"] in ("passed", "failed")]
         return same[-1] if same else None
+
+    def settled(self, step, again, forced):
+        earlier = self.latest(step)
+        return earlier if earlier and not forced and (earlier["state"] == "passed" or not again) else None
 
     def passed(self, step):
         record = self.latest(step)
@@ -326,9 +351,14 @@ class Night:
             return "the list of programs cannot be read"
         return next((f"another build runs ({name})" for name in self.plan["builders"] if name in names), None)
 
+    def busy(self):
+        if why := self.obstacle():
+            return why
+        return "a program fills the screen" if self.computer.full_screen() else self.other_build()
+
     def wait(self):
         shown = None
-        while why := self.obstacle() or self.other_build():
+        while why := self.busy():
             if why != shown:
                 self.say(f"{stamp()} waiting: {why}")
                 shown = why
@@ -350,9 +380,7 @@ class Night:
             return f"{folder.name} differs from {tree['head'][:9]} in {files[0]}" + (f" and {len(files) - 1} more" if files[1:] else "")
         return None
 
-    def lacking(self, step):
-        if problem := self.tree_problem(step["tree"]):
-            return problem
+    def short_of(self, step):
         disk, memory = self.computer.free_disk(step["tree"]["target"]), self.computer.free_memory()
         if disk < step["disk_gb"]:
             return f"needs {step['disk_gb']} GB of free disk, there are {disk:.1f}"
@@ -395,10 +423,11 @@ class Night:
     def once(self, step):
         log, start = self.new_log(step), self.computer.now()
         disk = self.computer.free_disk(step["tree"]["target"])
+        most = max(1, self.computer.free_memory() - self.plan["floor_memory_gb"])
         record = {"step": step["name"], "head": step["tree"]["head"], "command": step["command"], "at": stamp(), "log": str(log)}
         self.say(f"{stamp()} {step['name']}: started, at most {step['limit_minutes']} minutes")
         try:
-            running = self.computer.start(step["command"], step["tree"]["folder"], self.environment(step), log, self.plan["free_threads"])
+            running = self.computer.start(step["command"], step["tree"]["folder"], self.environment(step), log, self.plan["free_threads"], most)
         except OSError as problem:
             return dict(record, state="failed", why=f"could not start: {problem}", errors=[], seconds=0)
         worked, peak = 0, 0
@@ -408,6 +437,10 @@ class Night:
             worked, peak = running.close()
         seconds = max(self.computer.now() - start, 0.001)
         text = log.read_text(encoding="utf-8", errors="replace")
+        if state == "passed" and ran_no_test(step["command"], text):
+            state, why = "failed", "ran no test"
+        if state == "failed" and peak > 0.9 * most:
+            state, why = "not run", f"{why}, after it filled the {most:.1f} GB of memory it may take"
         if state in ("passed", "failed") and (moved := self.tree_problem(step["tree"])):
             state, why = "not run", f"does not count, during it {moved}"
         return dict(
@@ -424,9 +457,10 @@ class Night:
         )
 
     def attempt(self, step):
+        stops = 0
         while True:
             self.wait()
-            if why := self.lacking(step):
+            if why := self.tree_problem(step["tree"]) or self.short_of(step):
                 return {"step": step["name"], "state": "not run", "why": why}
             record = self.once(step)
             self.write(record)
@@ -435,13 +469,15 @@ class Night:
                 self.say(f"    {line}")
             if record["state"] != "stopped":
                 return record
+            stops += 1
+            if stops == self.plan["most_stops"]:
+                return dict(record, state="not run", why=f"stopped {stops} times, last because {record['why']}")
 
     def run(self, chosen, again=False, forced=False):
         outcome = {step["name"]: {"state": "not run", "why": "not reached"} for step in chosen}
         try:
             for step in chosen:
-                earlier = self.latest(step)
-                if earlier and not forced and (earlier["state"] == "passed" or not again):
+                if earlier := self.settled(step, again, forced):
                     outcome[step["name"]] = earlier
                     continue
                 unmet = [name for name in step["needs"] if not self.passed(self.steps[name])]
@@ -497,12 +533,12 @@ def listed(plan, steps):
 
 
 def rehearsed(night, steps, again=False, forced=False):
-    lines = [f"now: {night.obstacle() or night.other_build() or 'free to start'}"]
+    lines = [f"now: {night.busy() or 'free to start'}"]
+    problems = {tree["folder"]: night.tree_problem(tree) for tree in night.plan["trees"].values()}
     for step in steps:
-        earlier = night.latest(step)
-        if earlier and not forced and (earlier["state"] == "passed" or not again):
+        if earlier := night.settled(step, again, forced):
             lines.append(f"{step['name']}: {earlier['state']} earlier, left out")
-        elif why := night.lacking(step):
+        elif why := problems[step["tree"]["folder"]] or night.short_of(step):
             lines.append(f"{step['name']}: would not run, {why}")
         else:
             lines.append(f"{step['name']}: would run" + (f" if {', '.join(step['needs'])} passed" if step["needs"] else ""))

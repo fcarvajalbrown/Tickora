@@ -1,8 +1,12 @@
 import contextlib
+import ctypes
 import importlib.util
 import io
 import json
+import os
+import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -43,7 +47,7 @@ class FakeComputer:
         self.started, self.ended, self.closed = [], [], []
         self.disk, self.memory = 50, 20
         self.branch, self.changed, self.known = "side", "", True
-        self.unreadable = False
+        self.unreadable, self.filled_until, self.asked = False, 0, []
 
     def now(self):
         return self.clock
@@ -55,6 +59,9 @@ class FakeComputer:
 
     def idle_seconds(self):
         return min([self.clock - at for at in self.touched if at <= self.clock], default=10 * HOUR)
+
+    def full_screen(self):
+        return self.clock < self.filled_until
 
     def programs(self):
         if self.unreadable:
@@ -69,13 +76,15 @@ class FakeComputer:
         return self.memory
 
     def git(self, folder, *arguments):
+        self.asked.append(arguments[0])
         if arguments[0] == "branch":
             return self.branch
         if arguments[0] == "rev-parse":
             return HEAD if self.known else None
         return self.changed if arguments[0] == "diff" else ""
 
-    def start(self, command, folder, environment, log, free_threads):
+    def start(self, command, folder, environment, log, free_threads, memory_gb):
+        self.most = memory_gb
         name = command[-1]
         self.started.append((name, self.clock))
         if self.work.get(name) == "absent":
@@ -140,11 +149,29 @@ class NightBuilds(unittest.TestCase):
         self.run_night(step("one"))
         self.assertGreaterEqual(self.computer.started[0][1], HOUR)
 
+    def test_a_game_from_elsewhere_played_with_a_controller_fills_the_screen(self):
+        self.computer.filled_until = HOUR
+        self.run_night(step("one"))
+        self.assertGreaterEqual(self.computer.started[0][1], HOUR)
+
     def test_a_touched_mouse_stops_the_step_for_ten_minutes(self):
         self.computer.touched = [30]
         self.run_night(step("one"))
         self.assertLessEqual(self.computer.ended[0][1], 30 + night_builds.WATCH_SECONDS)
         self.assertGreaterEqual(self.computer.started[1][1], 630)
+
+    def test_a_step_that_is_always_stopped_does_not_repeat_for_ever(self):
+        self.computer.touched = [at + 20 for at in range(0, 40 * HOUR, 700)]
+        self.computer.work["one"] = (HOUR // 3, 0, "")
+        outcome = self.run_night(step("one"))
+        self.assertEqual(outcome["one"]["state"], "not run")
+        self.assertIn("stopped 6 times", outcome["one"]["why"])
+        self.assertEqual(len(self.names()), 6)
+
+    def test_input_newer_than_the_clock_is_not_a_long_rest(self):
+        self.assertEqual(night_builds.seconds_since(1000, 4000), 3)
+        self.assertEqual(night_builds.seconds_since(1000, 990), 0)
+        self.assertEqual(night_builds.seconds_since(2**32 - 1000, 1000), 2)
 
     def test_nothing_starts_while_the_programs_cannot_be_read(self):
         self.computer.unreadable = True
@@ -177,6 +204,42 @@ class NightBuilds(unittest.TestCase):
         self.assertEqual(outcome["one"]["state"], "not run")
         self.assertEqual(len(self.computer.ended), 1)
         self.assertIsNone(night.latest(night.plan["steps"][0]))
+
+    def test_a_step_that_fills_its_share_of_memory_is_not_a_failure_of_the_code(self):
+        self.computer.memory, self.computer.work["one"] = 5.2, (60, 101, "error: could not compile")
+        outcome = self.run_night(step("one", memory_gb=3))
+        self.assertAlmostEqual(self.computer.most, 3.2)
+        self.assertEqual(outcome["one"]["state"], "not run")
+        self.computer.memory = 20
+        self.assertEqual(self.run_night(step("one"))["one"]["state"], "failed")
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows calls")
+    def test_the_structures_have_the_sizes_windows_expects(self):
+        kinds = (night_builds.LastInput, night_builds.Memory, night_builds.Program, night_builds.Accounting, night_builds.Limits)
+        self.assertEqual([ctypes.sizeof(kind) for kind in kinds], [8, 64, 568, 48, 144])
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows calls")
+    def test_ending_a_step_ends_the_programs_it_started(self):
+        inner = "import time; print('up', flush=True); time.sleep(120)"
+        outer = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {inner!r}])"
+        log = self.root / "real.log"
+        running = night_builds.Running([sys.executable, "-c", outer], self.root, dict(os.environ), log, 4, 1)
+
+        def active():
+            return running.job.told(night_builds.ACCOUNTING, night_builds.Accounting()).active
+
+        try:
+            until = time.monotonic() + 30
+            while "up" not in log.read_text(encoding="utf-8") and time.monotonic() < until:
+                time.sleep(0.1)
+            self.assertGreaterEqual(active(), 2)
+            running.end()
+            until = time.monotonic() + 5
+            while active() and time.monotonic() < until:
+                time.sleep(0.1)
+            self.assertEqual(active(), 0)
+        finally:
+            running.close()
 
     def test_a_step_over_its_time_fails(self):
         self.computer.work["one"] = (HOUR, 0, "")
@@ -216,6 +279,15 @@ class NightBuilds(unittest.TestCase):
         self.assertEqual(night_builds.counted(text), "7 passed, 1 failed, 1 ignored")
         self.assertEqual(night_builds.counted("Ran 255 tests in 40.4s"), "255 tests run")
 
+    def test_a_test_step_that_ran_no_test_fails(self):
+        none = "test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured\n"
+        some = none + "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured\n"
+        for command, text, expected in (("cargo test x", none, "failed"), ("cargo test y", some, "passed"), ("cargo test --no-run z", "", "passed")):
+            name = command.split()[-1]
+            self.computer.work[name] = (60, 0, text)
+            self.assertEqual(self.run_night(step(name, command=command))[name]["state"], expected, command)
+        self.assertTrue(night_builds.ran_no_test(["python", "-m", "unittest"], "Ran 0 tests in 0.0s"))
+
     def test_the_list_can_be_pasted_in_powershell(self):
         night = self.night(step("one", command="{python} -I -m unittest discover -p test_*.py"))
         text = night_builds.listed(night.plan, night.plan["steps"])
@@ -226,6 +298,7 @@ class NightBuilds(unittest.TestCase):
         night = self.night(step("one"), step("two", "one"))
         text = night_builds.rehearsed(night, night.plan["steps"])
         self.assertIn("two: would run if one passed", text)
+        self.assertEqual(self.computer.asked.count("branch"), 1)
         self.assertEqual(self.names(), [])
 
     def test_new_heads_are_taken_only_where_the_code_changed(self):
