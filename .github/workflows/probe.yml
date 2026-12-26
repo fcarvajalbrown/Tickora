@@ -1,0 +1,38 @@
+name: probe
+on:
+  push:
+    branches: ["check/climb-push"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Formatting
+        run: cargo fmt && git diff | base64 -w 0 | sed 's/^/PATCH:/' && echo
+      - name: Level
+        if: ${{ !cancelled() }}
+        run: |
+          cargo run --release -p tickora-collision -- crates/rooms
+          git status --short
+          base64 -w 0 crates/rooms/levels/climbs.tkc | sed 's/^/LEVEL:/' && echo
+      - name: Clippy
+        if: ${{ !cancelled() }}
+        run: cargo clippy -p tickora-physics -p rooms --all-targets -- -D warnings
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: cargo test --release -p tickora-physics -p rooms --no-fail-fast -- --nocapture
+      - name: Cost
+        if: ${{ !cancelled() }}
+        run: |
+          for i in 1 2 3; do cargo run -q --release -p tickora-physics --example riding_cost; done
+          for i in 1 2 3; do cargo run -q --release -p tickora-objects --example loose_things_cost; done
+          git checkout -q -f 66ea6530
+          for i in 1 2 3; do cargo run -q --release -p tickora-objects --example loose_things_cost; done
