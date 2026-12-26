@@ -6,7 +6,7 @@ use tickora_mine::component::Generator;
 use tickora_mine::look::Eye;
 use tickora_mine::{Grid, Mine, Start, look};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
-use tickora_render::skin::SkinnedMesh;
+use tickora_render::skin::{Layer, SkinnedMesh};
 use tickora_render::surface::surface_picture_name;
 use tickora_render::{
     AdapterChoice, Display, Image, Material, Mesh, MeshInstance, PointLight, Renderer, Rotator,
@@ -14,13 +14,14 @@ use tickora_render::{
 };
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "people_shot [--out DIR] [--made DIR] [--creatures DIR] [--miner DIR] [--row R] [--column C] [--size WxH] [--no-cards] [FILTER...] \
+const USAGE: &str = "people_shot [--out DIR] [--made DIR] [--creatures DIR] [--row R] [--column C] [--size WxH] [--level mid|far] [--no-cards] [FILTER...] \
 draws every person of tools/people in the crushed gallery under a yellow and a blue flame, \
 at 1, 2 and 4 m, half turned, lit from below, and turning in five steps; \
-beside them the miner and the Stooper. --no-cards leaves out the hair and lashes that need holes. \
+beside them the Stooper. --no-cards leaves out the hair and lashes that need holes. \
 FILTER keeps the pictures whose name contains any of the words.";
 
 const FACING: f64 = 90.0;
+const STOOPER_FACES: f64 = 90.0;
 const LOOKS: [&str; 2] = ["calm", "afraid"];
 const CARDS: [&str; 2] = ["hair", "lash"];
 const TURNS: [f64; 5] = [-80.0, -40.0, 0.0, 40.0, 80.0];
@@ -236,10 +237,10 @@ fn main() -> Result<(), String> {
     let mut out = PathBuf::from("work/people/shots");
     let mut made = PathBuf::from("work/people/made");
     let mut creatures = PathBuf::from("assets/gen/creatures");
-    let mut miner = PathBuf::from("assets/gen/miner");
     let (mut row, mut column) = (9.0, 7.0);
     let (mut width, mut height) = (1920, 1080);
     let mut cards = true;
+    let mut level = String::new();
     while args.first().is_some_and(|arg| arg.starts_with("--")) {
         if args[0] == "--no-cards" {
             cards = false;
@@ -249,9 +250,9 @@ fn main() -> Result<(), String> {
         let value = args.get(1).ok_or(USAGE)?.clone();
         match args[0].as_str() {
             "--out" => out = PathBuf::from(value),
+            "--level" => level = format!("_{value}"),
             "--made" => made = PathBuf::from(value),
             "--creatures" => creatures = PathBuf::from(value),
-            "--miner" => miner = PathBuf::from(value),
             "--row" => row = value.parse().map_err(|_| USAGE)?,
             "--column" => column = value.parse().map_err(|_| USAGE)?,
             "--size" => {
@@ -341,44 +342,42 @@ fn main() -> Result<(), String> {
             if chosen.is_empty() {
                 continue;
             }
-            let figure = person(&made, name, look, "")?;
+            let figure = person(&made, name, look, &level)?;
             for view in &chosen {
                 shoot(&figure, view)?;
             }
         }
     }
-    let beside = [
-        (
-            "miner",
-            miner.join("miner_listen.glb"),
-            miner.join("miner_listen"),
-        ),
-        (
-            "stooper",
-            creatures.join("stooper.glb"),
-            creatures.join("stooper"),
-        ),
-    ];
+    let beside = [(
+        "stooper",
+        creatures.join("stooper.glb"),
+        creatures.join("stooper"),
+    )];
     for (name, mesh, stem) in beside {
         let chosen: Vec<View> = views(name)
             .into_iter()
             .filter(|view| wanted(&view.name))
+            .map(|view| View {
+                turned: view.turned + STOOPER_FACES,
+                ..view
+            })
             .collect();
         if chosen.is_empty() {
             continue;
         }
         let bytes = read(&mesh)?;
-        let whole = match Mesh::from_glb(name, &bytes) {
-            Ok(still) => still,
-            Err(_) => SkinnedMesh::from_glb(name, &bytes)?.posed(&[]),
-        };
-        let top = whole
-            .primitives
-            .iter()
-            .flat_map(|primitive| &primitive.positions)
-            .map(|point| f64::from(point[2]))
-            .fold(f64::MIN, f64::max);
-        let figure = other(name, &whole, &stem, [0.0, 0.0, top - 12.0])?;
+        let skinned = SkinnedMesh::from_glb(name, &bytes)?;
+        let clip = skinned.clip("stand").ok_or("no clip named stand")?;
+        let bone = skinned.bone("head").ok_or("no bone named head")?;
+        let layers = [Layer {
+            clip,
+            seconds: 0.0,
+            weight: 1.0,
+        }];
+        let whole = skinned.posed(&layers);
+        let [side, ahead, up] = skinned.bone_at(&layers, bone).map(f64::from);
+        println!("{name}: head at {side:.0} {ahead:.0} {up:.0} cm");
+        let figure = other(name, &whole, &stem, [side, -ahead, up])?;
         for view in &chosen {
             shoot(&figure, view)?;
         }

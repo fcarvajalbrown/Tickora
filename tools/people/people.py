@@ -172,19 +172,13 @@ def body_step(person, args):
     dress.record(rig, name, signs)
     dress.settle()
 
-    neck_rest = rig.data.bones["neck01"].head_local.z
     rest = dress.whole(body)
-    kept = dress.group_mask(rest, "kept")
+    kept = np.flatnonzero(dress.group_mask(rest, "kept"))
     bpy.data.objects.remove(rest)
-    rig.data.pose_position = "REST"
-    rest = dress.whole(body)
-    places = points_of(rest)[kept]
-    behind = dress.smooth(0.0, 0.03, places[:, 1] - rig.data.bones["neck01"].head_local.y)
-    limit = neck_rest - 0.012 + 0.062 * behind
-    bpy.data.objects.remove(rest)
-    rig.data.pose_position = "POSE"
+    base = read_base()
+    away = ~np.isin(kept, base["rest_corners"])
     skin = still(body, "skin_still")
-    headless(skin, places[:, 2] > limit)
+    headless(skin, away)
     skin = dress.filled(skin)
     parts = {"skin": skin}
     for part in ("shirt", "trousers", "shawl"):
@@ -369,7 +363,7 @@ def hood(tree, centre, segments=48, rings=16):
     bare = np.maximum.reduce([bare, np.roll(bare, 1, 1), np.roll(bare, -1, 1)])
     for _ in range(3):
         bare = 0.5 * bare + 0.25 * (np.roll(bare, 1, 1) + np.roll(bare, -1, 1))
-    reach = np.maximum(reach, bare + 0.0075)
+    reach = np.maximum(reach, (bare + 0.0075) * (1 - hug) + (snug + 0.002) * hug)
     points = np.array(centre) + ways * reach[..., None]
     faces, flats = [], []
     at = lambda ring, spoke: ring * segments + spoke % segments
@@ -595,7 +589,7 @@ def tucked(person, hair, rest, scalp, marks):
         return (hair[:, 1] > marks["eye_l"][1] + 0.055) | (hair[:, 2] < marks["eye_l"][2] - 0.02)
     if "cap" in person["wears"]:
         style = CAP
-        return hair[:, 2] > top - style["brow"] + style["slope"] * (middle - hair[:, 1]) - 0.002
+        return (hair[:, 1] < marks["eye_l"][1] + 0.075) | (hair[:, 2] > top - style["brow"] + style["slope"] * (middle - hair[:, 1]) - 0.002)
     return np.zeros(len(hair), bool)
 
 

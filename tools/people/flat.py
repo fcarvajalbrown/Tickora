@@ -31,7 +31,8 @@ def read_base():
     inside = ((uvs[..., 0] > left) & (uvs[..., 0] < right) & (uvs[..., 1] > low) & (uvs[..., 1] < high)).all(axis=1)
     height = np.array(places)[corners][..., 1].min(axis=1)
     inside &= height > 6.0
-    return {"head_corners": corners[inside], "head_uvs": uvs[inside]}
+    hidden = np.isin(corners, corners[inside]).any(axis=1) & (np.array(places)[corners][..., 1].min(axis=1) > 6.4)
+    return {"head_corners": corners[inside], "head_uvs": uvs[inside], "rest_corners": np.unique(corners[~inside & ~hidden])}
 
 
 def flattened(uvs):
