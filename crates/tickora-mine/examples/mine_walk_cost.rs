@@ -45,6 +45,17 @@ fn row(name: &str, taken: &[Taken], of: impl Fn(&Taken) -> f64) -> (f64, f64) {
     (middle, slow)
 }
 
+fn memory_of_this_program() -> Option<String> {
+    let only = format!("PID eq {}", std::process::id());
+    let asked = std::process::Command::new("tasklist")
+        .args(["/FI", &only, "/FO", "CSV", "/NH"])
+        .output()
+        .ok()?;
+    let line = String::from_utf8_lossy(&asked.stdout).trim().to_string();
+    let last = line.rsplit("\",\"").next()?;
+    Some(last.trim_matches('"').to_string())
+}
+
 fn drawn(
     renderer: &Renderer,
     target: &mut tickora_render::OffscreenSurface,
@@ -145,6 +156,10 @@ fn main() -> Result<(), String> {
         target.cached_texture_bytes() >> 20,
         uploaded_kb >> 10
     );
+    match memory_of_this_program() {
+        Some(memory) => println!("memory of this program at the end of the walk: {memory}"),
+        None => println!("memory of this program: not asked, tasklist is not here"),
+    }
     row("frame ms", &taken, |one| one.frame);
     let (card, card_slow) = row("card ms", &taken, |one| one.card);
     let (processor, processor_slow) = row("processor ms", &taken, |one| one.processor);
