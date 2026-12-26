@@ -64,15 +64,16 @@ Each needs its `materials/<name>.material.json`, which only `overnight/surfaces`
 
 ## Stains
 
-The rules go in `specs/mine/look/marks/crushed_gallery.marks.json`; two of them stand as an example in [bunker-air.md](bunker-air.md). **No picture of a stain exists and no source was looked for.**
+The rules go in `specs/mine/look/marks/crushed_gallery.marks.json`; two of them stand as an example in [bunker-air.md](bunker-air.md). The sheets are made and looked at, see "What the look showed" there; none is in the game.
 
 | Stain | Material | Where |
 | --- | --- | --- |
 | Coal dirt below the knee | `marks/dirt` | Walls and posts, to 50 cm |
+| Pale dust | `marks/dust` | The strip of coal at the foot of the walls; on shale it cannot be seen |
 | Soot over the lamp | `marks/soot` | Roof at (11,7), one |
 | Cracks | `marks/crack` | Shale beside the broken cap, by hand |
 | Rust runs | `marks/rust_run` | Below chain, wire and jack, by hand |
-| Hand marks at shoulder height | none of the six ready materials | Posts, by hand: a seventh picture |
+| Hand marks at shoulder height | `marks/hand` | Posts, by hand |
 | Damp, chalk | - | None here: the place is dry |
 
 Until steps A1 and A2 are built, they are thin meshes, and dust is left out or made the same way. The sheet says which.

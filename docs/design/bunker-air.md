@@ -115,7 +115,7 @@ pub struct Effects {
 - **Place one:** drop a stain on a wall. The box turns itself so that its up axis stands off the surface. Settings: `material`, `size` (width, height, depth), `cell`, `order`, `opacity`, `color`, `onto`.
 - **By rule:** place a `stains` box over a room and give it a rules file. Moving the box, a wall or a slider shows the new stains at once. Settings: `size`, `rules`, `seed`, `amount` (0 to 2).
 - **Take over:** a button turns the stains of a box into placed ones, as one step of undo, so that a single one can be moved.
-- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fourteen. Sources are found and the script is written, see "The pictures"; **the full sheets are not made yet**. A1 makes do with a soft round spot drawn in code.
+- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fifteen, made at full size but not in the game, see "The pictures". A1 makes do with a soft round spot drawn in code.
 - Cells of a sheet count from 0, left to right, then down, as in HPL3. A placed stain without `cell` takes 0.
 
 ### Files
@@ -262,14 +262,15 @@ If it is over: stains that cover fade out beyond 10 m; then `covers` drops the w
 
 ### The pictures
 
-**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests. **What does not:** the sheets at full size. The script was tried on the site's small previews, at an eighth of the size, only to choose pictures and crops. Those trials are not kept.
+**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests; and the sheets at full size, made and looked at on GitHub's computers by `.github/workflows/art.yml`. They are in no commit: the artifact `stains-made` keeps them for 14 days, and a push to `overnight/art` makes them again in about two minutes. **What does not:** a look at them in the engine, under a moving lantern.
 
-112 variants of fourteen kinds, 54 from photographs and 58 drawn. No colour in this list is measured from The Bunker.
+120 variants of fifteen kinds, 62 from photographs and 58 drawn. No colour in this list is measured from The Bunker.
 
 | Kind | Variants | Width, cm | Paints | By rule | By hand |
 | --- | --- | --- | --- | --- | --- |
 | Soot (`soot`) | 8, drawn | 90 to 130, height times 0.5 | darkens | over each lamp and over the stove, on what faces down or the wall just above | the dome, the burned out lantern at h |
 | Coal dust and dirt at the foot (`dirt`) | 8, photographs | 120 to 180, height times 0.5 | darkens | walls and timber with the middle at most 20 cm above the floor, so that the cut lower side stays below it; on floors in narrow boxes along each wall | corners and heaps, turned so that the lower side meets the wall |
+| Pale dust at the foot (`dust`) | 8, the photographs of dirt | 120 to 180, height times 0.5 | covers | the foot of coal, where a dark stain cannot be seen | under fallen plates, below a broken cap |
 | Damp runs (`damp`) | 8, photographs | 50 to 90, height times 2.0 | covers | walls in wet places, upright within 5 degrees, the upper third of the wall | under each crack that drips and at the caps that drip |
 | Lime and mineral runs (`mineral`) | 4, 2 photographs, 2 drawn | 30 to 70, height times 2.0 | covers, bumps | brick only, upright, seldom | below cracks and joints at j, o and v |
 | Rust runs (`rust`) | 8, photographs | 25 to 60, height times 2.0 | darkens | below straps, pipes, nails and hooks, upright, one for each | the slanting crack at k, below the iron wheels at b |
@@ -326,13 +327,13 @@ The blood of Texture Ninja lends only its outline to oil and drips; no red is ke
 
 | Largest side | Pictures | Plain RGBA on the card | Packed as BC7 |
 | ---: | ---: | ---: | ---: |
-| 2048 | 17 | 204 MB | 51 MB |
-| 1024 | 17 | 70 MB | 17 MB |
-| 512 | 17 | 17 MB | 4 MB |
+| 2048 | 18 | 210 MB | 52 MB |
+| 1024 | 18 | 75 MB | 19 MB |
+| 512 | 18 | 18 MB | 5 MB |
 
-Counted from the sizes, with all smaller pictures. 204 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
+Counted from the sizes, with all smaller pictures. 210 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
 
-**In the game's download:** at most about 33 MB as PNG, scaled up from the trial at an eighth; real grain may pack worse. The run prints the true size of each. The photographs (552 MB) are only for making the sheets.
+**In the game's download:** 21.0 MB as PNG for all 18 pictures, measured. Dirt takes 7 MB and rust 6 MB of it. The photographs (552 MB) are only for making the sheets.
 
 #### To run later
 
@@ -354,13 +355,28 @@ python -I tools/stain_sheets/stain_sheets.py --look
 python -I tools/credits/build_credits.py --spec specs/mine/credits.json --out assets/gen/mine/CREDITS.md
 ```
 
-#### What only a look can settle
+#### What the look showed
 
-- Whether dirt and soot can be seen at all on coal. On the trial's coal colour they nearly vanish. There, damp by its shine, chalk and rust must carry the picture.
-- The strength of each kind (`opacity`), and whether rust is too orange beside The Bunker's.
-- Hands and boots: near enough to real at an arm's length, or only for the dark.
+Three rounds, each kind on coal and shale at true scale, plain and as under a lamp, and on wood, brick and lime. The walls are pictures, not lit surfaces: shine and bumps are not judged.
+
+| Kind | What was wrong | What it is now |
+| --- | --- | --- |
+| Rust | Bright orange, one run purple | Brown to red brown, by `calm` in the list. On pale lime it is still the most colourful thing |
+| Dirt | Green and blue in it, straight upright sides | One dark brown grey, sides that fade. Clear on shale, wood and lime, **not to be seen on coal** |
+| Dust | Did not exist | New, for coal: the shapes of dirt in pale grey. **Not to be seen on shale**, where dirt works |
+| Soot | Small round blots in the middle of their cells | Fills its cell and thins out unevenly. Clear on shale, weak on coal |
+| Hands | Beads and a square palm | Palm with a hollow, creases and pressed edges. They hold at arm's length; a photograph would still be better |
+| Boots | Sole and heel far apart, dots like static | A pressed rim, a heel, nails with some missing. Good enough for the dark |
+| Scratches | Ruled sticks | Tapered, broken by the grain |
+| Lime runs, drawn | Claws | Thin runs with a crust. The two photographs are better |
+| Chalk | Even as paint | Broken by the wall. The wiped one is still a row of stripes |
+| Cracks | One had a field of specks | Clean |
+| Plaster, damp, oil, water edges, drips | Nothing that stopped them | As they were. Damp can hardly be seen on coal without its shine; oil and drips are flat shapes that live by their shine |
+
+#### What only the engine can settle
+
+- The strength of each kind (`opacity`), and the rust beside a picture of The Bunker.
 - Whether bumps guessed from light and dark help plaster, or make it noisy under a moving lantern.
-- Dirt from walls outdoors is a little green. If it shows, give the kind a fixed `color`.
 
 ## 2. Bounced light
 
