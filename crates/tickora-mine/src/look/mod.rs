@@ -6,6 +6,7 @@ mod events;
 mod gallery;
 mod laid;
 mod marks;
+mod places;
 mod real;
 mod specks;
 mod surface;
@@ -15,6 +16,7 @@ pub use bounce::Supply;
 pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
 pub use laid::SWITCH as KIT_SWITCH;
+pub use places::mine_wide_again;
 pub use real::{real_surface, real_surfaces};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -104,6 +106,10 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
+const SHADED_BULB: f64 = 0.8;
+const HOUSING_DROP_CM: f64 = 19.0;
+const HOUSING_INTENSITY: f32 = 3.0;
+const HOUSING_RADIUS_CM: f64 = 22.0;
 const FILL_OVER_FLOOR_CM: f64 = 110.0;
 const FILL_INTENSITY: f32 = 0.8;
 pub const FILL_RADIUS_CM: f64 = 330.0;
@@ -267,6 +273,7 @@ pub fn staged_supplied(
     });
     bounce::keep_the_glass(&mut frame.instances, &indirect);
     let daylight = surface::daylight(eye);
+    let here = places::look_at(mine.grid(), eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
     let mut scene = Scene3 {
         background: if outside {
@@ -274,8 +281,8 @@ pub fn staged_supplied(
         } else {
             [0, 0, 0, 255]
         },
-        ambient: surface::ambient(AMBIENT, daylight),
-        exposure: EXPOSURE,
+        ambient: surface::ambient(here.ambient, daylight),
+        exposure: here.exposure,
         white_point: WHITE_POINT,
         instances: frame.instances,
         lights: frame.lights,
@@ -284,10 +291,10 @@ pub fn staged_supplied(
         gobos: assets.gobos.clone(),
         materials: assets.materials.clone(),
         sampling: SAMPLING,
-        fog: surface::fog(FOG, daylight),
+        fog: surface::fog(here.fog, daylight),
         fog_areas: events::dust(mine, &seen),
         indirect,
-        post: POST,
+        post: here.post,
         ssao: CONTACT_SHADOWS,
         tick,
         ..Scene3::new(eye.camera())
@@ -458,8 +465,12 @@ impl Frame<'_> {
             } else {
                 0.0
             };
+            let air = places::air(tile);
+            let shaded = air.shade > 0.0;
             if in_view(self.grid(), &self.sight, tile) {
-                self.place(&assets.gallery.lamp, [x, y, top], 0.0);
+                if !shaded {
+                    self.place(&assets.gallery.lamp, [x, y, top], 0.0);
+                }
                 let bulb = if generator.running {
                     let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
                     let shine = power.max(0.05) * glass_share(away);
@@ -468,18 +479,32 @@ impl Frame<'_> {
                     [0.25, 0.25, 0.25, 1.0]
                 };
                 self.glowing(&assets.gallery.lamp_bulb, [x, y, top], 0.0, bulb);
+                if let Some(glass) = self.instances.last_mut().filter(|_| shaded) {
+                    glass.scale = SHADED_BULB;
+                }
             }
             if power <= 0.0 {
                 continue;
             }
-            let (mut spot, glow) = lamp_lights([x, y, top], power);
+            let (mut spot, mut glow) = lamp_lights([x, y, top], power);
+            spot.fov = air.fov;
+            spot.shade = air.shade;
+            glow.intensity = air.glow * power;
+            if shaded {
+                glow.location[2] = top - HOUSING_DROP_CM;
+                glow.intensity = HOUSING_INTENSITY * power;
+                glow.attenuation_radius = HOUSING_RADIUS_CM;
+                glow.falloff_pow = 1.0;
+            }
             let near = lamp_shadow(self.grid(), self.eye, tile);
             spot.shadow_fade = near;
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
             spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
-            spot.haze = LAMP_HAZE;
+            spot.haze = air.haze;
             self.spots.push(spot);
-            self.lights.push(glow);
+            if glow.intensity > 0.0 {
+                self.lights.push(glow);
+            }
             if index < DUSTY_LAMPS && apart([x, y, top], self.eye.location) < specks::REACH_CM {
                 self.instances.extend(specks::under([x, y, 0.0], tick));
             }
@@ -487,7 +512,7 @@ impl Frame<'_> {
                 self.lights.push(PointLight {
                     location: [x, y, FILL_OVER_FLOOR_CM],
                     color: LAMP_COLOUR,
-                    intensity: FILL_INTENSITY * power * near,
+                    intensity: air.fill * power * near,
                     attenuation_radius: FILL_RADIUS_CM,
                     falloff_pow: FILL_FALLOFF,
                     specular_color: None,

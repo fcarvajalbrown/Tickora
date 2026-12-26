@@ -1,0 +1,180 @@
+use tickora_render::{Fog, Look, LookArea, Post, Scene3};
+
+use super::{
+    AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, LAMP_FOV, LAMP_HAZE, POST, TILE,
+    centre, laid, tile_under,
+};
+use crate::grid::{Grid, Tile};
+
+const MAP: &str = include_str!("../../../../specs/mine/look/places.txt");
+const LONG_HAULAGE: char = 'b';
+const BOARDED_ROAD: char = 'h';
+const FADE_CM: f64 = TILE;
+const HIGH_CM: f64 = 100_000.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Air {
+    pub haze: f32,
+    pub fill: f32,
+    pub glow: f32,
+    pub shade: f32,
+    pub fov: f64,
+    pub saturation: f32,
+    pub fog_density: f32,
+}
+
+const MINE_WIDE: Air = Air {
+    haze: LAMP_HAZE,
+    fill: FILL_INTENSITY,
+    glow: GLOW_INTENSITY,
+    shade: 0.0,
+    fov: LAMP_FOV,
+    saturation: POST.saturation,
+    fog_density: FOG.density,
+};
+const OF_PLACES: [(char, Air); 2] = [
+    (
+        LONG_HAULAGE,
+        Air {
+            haze: 0.0,
+            ..MINE_WIDE
+        },
+    ),
+    (
+        BOARDED_ROAD,
+        Air {
+            haze: 0.0008,
+            fill: 0.35,
+            glow: 0.0,
+            shade: 0.14,
+            fov: 126.0,
+            saturation: 0.6,
+            fog_density: 0.85,
+        },
+    ),
+];
+
+pub(super) fn letter(tile: Tile) -> Option<char> {
+    let line = MAP.lines().nth(usize::try_from(tile.row).ok()?)?;
+    let found = line.chars().nth(usize::try_from(tile.column).ok()?)?;
+    found.is_ascii_lowercase().then_some(found)
+}
+
+pub(super) fn air(tile: Tile) -> Air {
+    let own = letter(tile).and_then(|letter| OF_PLACES.iter().find(|(of, _)| *of == letter));
+    let mut air = own.map_or(MINE_WIDE, |(_, air)| *air);
+    if laid::lamp_cm(tile).is_none() {
+        air.shade = MINE_WIDE.shade;
+        air.fov = MINE_WIDE.fov;
+        air.glow = MINE_WIDE.glow;
+    }
+    air
+}
+
+fn mine_wide() -> Look {
+    Look {
+        fog: FOG,
+        post: POST,
+        exposure: EXPOSURE,
+        ambient: AMBIENT,
+    }
+}
+
+fn look_of(air: &Air) -> Look {
+    Look {
+        fog: Fog {
+            density: air.fog_density,
+            ..FOG
+        },
+        post: Post {
+            saturation: air.saturation,
+            ..POST
+        },
+        ..mine_wide()
+    }
+}
+
+pub(super) fn look_at(grid: &Grid, eye: Eye) -> Look {
+    let under = tile_under(grid, eye.location[0], eye.location[1]);
+    let mut areas = Vec::new();
+    for row in under.row - 1..=under.row + 1 {
+        for column in under.column - 1..=under.column + 1 {
+            let tile = Tile { row, column };
+            let air = air(tile);
+            if air.saturation == MINE_WIDE.saturation && air.fog_density == MINE_WIDE.fog_density {
+                continue;
+            }
+            let [x, y] = centre(grid, tile);
+            areas.push(LookArea {
+                min: [x - TILE / 2.0, y - TILE / 2.0, -HIGH_CM],
+                max: [x + TILE / 2.0, y + TILE / 2.0, HIGH_CM],
+                fade: FADE_CM,
+                look: look_of(&air),
+            });
+        }
+    }
+    mine_wide().at(&areas, eye.location)
+}
+
+pub fn mine_wide_again(scene: &mut Scene3) {
+    let wide = mine_wide();
+    scene.post.saturation = wide.post.saturation;
+    scene.fog.density = wide.fog.density;
+    for spot in &mut scene.spots {
+        if spot.haze > 0.0 && spot.haze != super::TORCH_HAZE as f32 {
+            spot.haze = LAMP_HAZE;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::grid::Start;
+    use crate::look::eye_at;
+    use crate::sim::Mine;
+
+    #[test]
+    fn every_place_of_the_map_is_a_letter_and_the_two_with_their_own_air_are_found() {
+        assert_eq!(letter(Tile { row: 1, column: 8 }), Some(BOARDED_ROAD));
+        assert_eq!(letter(Tile { row: 17, column: 4 }), Some(LONG_HAULAGE));
+        assert_eq!(letter(Tile { row: 0, column: 0 }), None);
+        assert_eq!(
+            letter(Tile {
+                row: -1,
+                column: 400
+            }),
+            None
+        );
+        assert_eq!(air(Tile { row: 17, column: 4 }).haze, 0.0);
+        assert_eq!(
+            air(Tile {
+                row: 10,
+                column: 11
+            }),
+            MINE_WIDE
+        );
+        for (_, air) in OF_PLACES {
+            assert!(look_of(&air).check().is_ok());
+            assert!(air.fill <= MINE_WIDE.fill && air.haze <= MINE_WIDE.haze);
+            assert!(air.fov <= MINE_WIDE.fov);
+        }
+    }
+
+    #[test]
+    fn the_look_of_a_place_comes_in_over_one_tile_and_no_other_place_is_touched() {
+        let mine = Mine::starting(7, Start::Underground);
+        let grid = mine.grid();
+        let at = |row: f64, column: f64| look_at(grid, eye_at(grid, (row, column), 90.0, 0.0));
+        assert_eq!(at(17.0, 4.0), mine_wide());
+        assert_eq!(at(10.0, 11.0), mine_wide());
+        assert_eq!(at(1.0, 9.0).post.saturation, 0.6);
+        let coming = [(3.0, 7.0), (2.4, 7.0), (2.0, 7.0), (1.6, 7.0), (1.0, 7.0)]
+            .map(|(row, column)| at(row, column).post.saturation);
+        assert!(
+            coming.windows(2).all(|pair| pair[1] <= pair[0]),
+            "{coming:?}"
+        );
+        assert!(coming[0] > coming[4]);
+    }
+}
