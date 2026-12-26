@@ -1,5 +1,7 @@
 use serde_json::{Map, Number, Value};
 
+use crate::decal::DecalLook;
+
 pub const LEAST_ROUGH: f64 = 0.089;
 pub const MOST_SPREAD: f64 = 0.18;
 pub const MOST_GLOW_STRENGTH: f64 = 100.0;
@@ -11,7 +13,7 @@ pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 
-const KNOWN_MEMBERS: [&str; 21] = [
+const KNOWN_MEMBERS: [&str; 24] = [
     "format",
     "version",
     "drawn",
@@ -33,6 +35,9 @@ const KNOWN_MEMBERS: [&str; 21] = [
     "bend",
     "reflection",
     "specular",
+    "paints",
+    "opacity",
+    "cells",
 ];
 const OLD_POWER: &str = "specular_power";
 
@@ -472,12 +477,13 @@ impl MaterialFile {
         match members.get("drawn").map(Value::as_str) {
             None | Some(Some("solid")) => {}
             Some(Some("cut_out")) => material.drawn = Drawn::CutOut,
+            Some(Some("decal")) => {}
             Some(Some(later @ ("glass" | "mirror"))) => {
                 notes.push(format!("is drawn solid: {later} is not built yet"))
             }
             Some(_) => {
                 return Err(
-                    "\"drawn\" should be \"solid\", \"cut_out\", \"glass\" or \"mirror\""
+                    "\"drawn\" should be \"solid\", \"cut_out\", \"decal\", \"glass\" or \"mirror\""
                         .to_string(),
                 );
             }
@@ -535,6 +541,7 @@ impl MaterialFile {
             }
         }
         let bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
+        DecalLook::read(&members, bumps)?;
         for later in ["two_sided", "clear", "bend", "reflection"] {
             if members.contains_key(later) {
                 notes.push(format!("{later:?} is kept but not drawn yet"));
@@ -554,6 +561,10 @@ impl MaterialFile {
 
     pub fn bumps(&self) -> f32 {
         self.bumps
+    }
+
+    pub fn decal(&self) -> Result<Option<DecalLook>, String> {
+        DecalLook::read(&self.members, self.bumps)
     }
 
     pub fn notes(&self) -> &[String] {

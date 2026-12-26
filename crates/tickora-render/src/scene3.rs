@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post};
 use crate::camera::{PerspectiveCamera, Rotator};
+use crate::decal::Marks;
 use crate::image::Image;
 use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
 use crate::math::{Mat4, Vec3};
@@ -271,6 +272,7 @@ pub struct MeshInstance {
     pub scale: f64,
     pub color: Option<[f32; 4]>,
     pub hides: Option<[Vec3; 2]>,
+    pub marks: Option<Arc<Marks>>,
 }
 
 impl MeshInstance {
@@ -282,6 +284,7 @@ impl MeshInstance {
             scale: 1.0,
             color: None,
             hides: None,
+            marks: None,
         }
     }
 
