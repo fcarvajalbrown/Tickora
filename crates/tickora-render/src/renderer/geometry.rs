@@ -65,11 +65,16 @@ pub(super) struct Map {
 }
 
 impl Lamp {
-    pub(super) fn of(spot: &SpotLight, camera: &Sight, map: Map) -> Lamp {
+    pub(super) fn of(spot: &SpotLight, camera: &Sight, map: Map, scene: &Scene3) -> Lamp {
         let projection = spot.shadow_projection();
+        let screens = sight::screens(
+            &scene.instances,
+            spot.location,
+            sight::near_corner(&projection, spot.near_plane),
+        );
         let corners = sight::cone_corners(spot.location, &projection, spot.attenuation_radius);
         Lamp {
-            sight: Sight::through(&projection),
+            sight: Sight::through(&projection).behind(screens),
             shines_into_view: camera.meets(&corners),
             projection,
             map,
@@ -210,6 +215,9 @@ impl Geometry {
     ) -> Result<Gathered, String> {
         self.begin();
         let gathered = self.everything(device, queue, asked, cost);
+        if gathered.is_err() {
+            self.drawn = Default::default();
+        }
         let frame = self.frame;
         self.entries
             .retain(|_, entry| entry.kept.is_some() || entry.last == frame);
@@ -520,7 +528,11 @@ mod tests {
         let mut cost = FrameCost::default();
         let groups = scene.groups();
         let camera = Sight::through(&scene.camera.view_projection(100, 100));
-        let lamps: Vec<Lamp> = scene.spots.iter().map(|spot| lamp(spot, &camera)).collect();
+        let lamps: Vec<Lamp> = scene
+            .spots
+            .iter()
+            .map(|spot| lamp(spot, &camera, scene))
+            .collect();
         let asked = Asked {
             scene,
             groups: &groups,
@@ -534,7 +546,7 @@ mod tests {
             .map(|gathered| (gathered, cost))
     }
 
-    fn lamp(spot: &SpotLight, camera: &Sight) -> Lamp {
+    fn lamp(spot: &SpotLight, camera: &Sight, scene: &Scene3) -> Lamp {
         Lamp::of(
             spot,
             camera,
@@ -543,6 +555,7 @@ mod tests {
                 side: 64,
                 bias: (0, 0),
             },
+            scene,
         )
     }
 
@@ -618,6 +631,32 @@ mod tests {
             assert!(!geometry.full);
         }
         assert_eq!(geometry.entries.len(), 1);
+    }
+
+    #[test]
+    fn a_picture_given_up_half_way_leaves_no_shadow_marked_as_drawn() {
+        let renderer = renderer();
+        let mut geometry = Geometry {
+            most_moving: 2 * TRIANGLE_BYTES,
+            ..Geometry::default()
+        };
+        let meshes = many(3);
+        let mut crowded = scene(&meshes);
+        for (instance, y) in crowded.instances.iter_mut().zip([0.0, -1_000.0, 1_000.0]) {
+            instance.location = [200.0, y, 0.0];
+        }
+        crowded.camera.rotation.yaw = 45.0;
+        crowded.spots = [1_000.0, -1_000.0]
+            .map(|y| {
+                let mut spot = SpotLight::new([100.0, y, 0.0], Rotator::default());
+                spot.attenuation_radius = 5_000.0;
+                spot
+            })
+            .to_vec();
+        crowded.instances[0].location = [100.0, 100.0, 0.0];
+        assert!(gathered(&mut geometry, &renderer, &crowded).is_err());
+        assert_eq!(geometry.casters[0].uploaded.len() as u64, packed::CASTER_BYTES);
+        assert!(geometry.drawn.iter().all(|drawn| drawn.map.is_none()));
     }
 
     #[test]

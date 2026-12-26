@@ -300,6 +300,7 @@ pub struct MeshInstance {
     pub rotation: Rotator,
     pub scale: f64,
     pub color: Option<[f32; 4]>,
+    pub hides: Option<[Vec3; 2]>,
 }
 
 impl MeshInstance {
@@ -310,6 +311,7 @@ impl MeshInstance {
             rotation: Rotator::default(),
             scale: 1.0,
             color: None,
+            hides: None,
         }
     }
 

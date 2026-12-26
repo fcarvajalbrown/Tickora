@@ -18,6 +18,8 @@ pub struct FrameCost {
     pub allocations: u32,
     pub uploaded_kb: u32,
     pub chunks_baked: u32,
+    pub triangles: u32,
+    pub shadow_triangles: u32,
     pub effects: Option<EffectCost>,
 }
 

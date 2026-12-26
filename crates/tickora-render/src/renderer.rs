@@ -7,7 +7,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::check_fog_areas;
-use crate::camera::{OrthoCamera, PerspectiveCamera};
+use crate::camera::{NEAR_PLANE, OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
@@ -971,7 +971,12 @@ impl Renderer {
                 }
             })
             .collect();
-        let view = sight::Sight::through(&camera.view_projection(width, height));
+        let projection = camera.view_projection(width, height);
+        let view = sight::Sight::through(&projection).behind(sight::screens(
+            &scene.instances,
+            camera.location,
+            sight::near_corner(&projection, NEAR_PLANE),
+        ));
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()
@@ -986,7 +991,7 @@ impl Renderer {
                     side: spot.shadow_resolution.side(),
                     bias: (bias.constant, bias.slope_scale.to_bits()),
                 };
-                geometry::Lamp::of(spot, &view, map)
+                geometry::Lamp::of(spot, &view, map, scene)
             })
             .collect();
         let geometry::Gathered {
@@ -1007,6 +1012,23 @@ impl Renderer {
             },
             cost,
         )?;
+        let drawn = |batches: &[geometry::Batch], corners: u32| -> u32 {
+            batches
+                .iter()
+                .map(|batch| batch.indices / corners * batch.copies)
+                .sum()
+        };
+        let corners = if view_mode == ViewMode::Wireframe {
+            2
+        } else {
+            3
+        };
+        cost.triangles = batches.iter().map(|batches| drawn(batches, corners)).sum();
+        cost.shadow_triangles = shadows
+            .iter()
+            .flatten()
+            .map(|shadow| drawn(&shadow.batches, 3))
+            .sum();
         let meshes = MeshBuffers {
             geometry,
             moving: &moving,
