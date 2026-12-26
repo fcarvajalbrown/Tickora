@@ -2,7 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_play::Grid;
 use tickora_render::scene3::MAX_LIGHTS;
-use tickora_render::{Image, Layer, Mesh, MeshInstance, PointLight, Rotator, Scene3, SkinnedMesh};
+use tickora_render::{Image, Layer, Mesh, MeshInstance, PointLight, Rotator, Scene3};
 
 use super::room::{self, NECK_JOINTS};
 use super::{
@@ -47,8 +47,6 @@ const WALK: usize = 2;
 const HUNT: usize = 3;
 const STRIKE: usize = 4;
 const FALL: usize = 5;
-const REACHES: [usize; 3] = [LISTEN, WALK, HUNT];
-const REACH_LOOKS: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
@@ -119,8 +117,7 @@ impl Body {
         let aside = if free {
             [0.0; 2]
         } else {
-            let reach = parts().reach_of(&weights);
-            room::aside(dream.grid(), tile, [at[0], at[1]], heading, bend, reach)
+            room::aside(dream.grid(), tile, [at[0], at[1]], heading, bend)
         };
         Some(Body {
             at,
@@ -187,9 +184,6 @@ impl Body {
             TURNS_DEGREES
         };
         let heading = self.heading + turn(self.heading, along).clamp(-limit, limit);
-        let weights = std::array::from_fn(|clip| {
-            towards(self.weights[clip], truth.weights[clip], CHANGES_A_TICK)
-        });
         let bend = towards(
             self.bend,
             room::bend_to(truth.way, heading, wanted),
@@ -200,16 +194,16 @@ impl Body {
         } else {
             let at = [truth.at[0], truth.at[1]];
             let tile = room::tile_under(grid, at);
-            let reach = parts().reach_of(&weights);
-            let aside = room::aside(grid, tile, at, heading, bend, reach);
-            (aside, STEPS_ASIDE_CM)
+            (room::aside(grid, tile, at, heading, bend), STEPS_ASIDE_CM)
         };
         let stepped = (truth.gait - self.gait).rem_euclid(1.0);
         Body {
             heading,
             bend,
             aside: std::array::from_fn(|axis| towards(self.aside[axis], aside[axis], step)),
-            weights,
+            weights: std::array::from_fn(|clip| {
+                towards(self.weights[clip], truth.weights[clip], CHANGES_A_TICK)
+            }),
             gait: self.gait + stepped,
             strike: towards(self.strike, truth.strike, 1.0 / STRIKES_TICKS),
             ..truth
@@ -337,30 +331,9 @@ struct Parts {
     image: Arc<Image>,
     clips: [usize; CLIPS.len()],
     neck: [usize; NECK_JOINTS],
-    ahead: [f64; CLIPS.len()],
-}
-
-fn reach_ahead(skin: &SkinnedMesh, clip: usize) -> f64 {
-    let front = |look: u32| {
-        let seconds = skin.seconds(clip) * look as f32 / REACH_LOOKS as f32;
-        let layer = Layer {
-            clip,
-            seconds,
-            weight: 1.0,
-        };
-        let mesh = skin.posed(&[layer]);
-        let points = mesh.primitives.iter().flat_map(|part| &part.positions);
-        points.map(|point| f64::from(point[0])).fold(0.0, f64::max)
-    };
-    (0..REACH_LOOKS).map(front).fold(0.0, f64::max) * SCALE - STANDS_BACK_CM
 }
 
 impl Parts {
-    fn reach_of(&self, weights: &[f64; CLIPS.len()]) -> f64 {
-        let blended: f64 = weights.iter().zip(self.ahead).map(|(w, cm)| w * cm).sum();
-        blended.max(room::AHEAD_CM)
-    }
-
     fn posed(&self, body: &Body, apart: f64) -> Mesh {
         let skin = self.skin.seen_from(apart);
         let layers = body.layers();
@@ -420,20 +393,12 @@ fn parts() -> &'static Parts {
             &relief,
             FAR_MESH_FROM_CM,
         );
-        let clips = CLIPS.map(|name| skin.clip(name));
         Parts {
             image: shared::png(
                 "mare skin",
                 include_bytes!("../../../../assets/gen/creatures/mare_skin.png"),
             ),
-            clips,
-            ahead: std::array::from_fn(|at| {
-                if REACHES.contains(&at) {
-                    reach_ahead(&skin.far, clips[at])
-                } else {
-                    room::AHEAD_CM
-                }
-            }),
+            clips: CLIPS.map(|name| skin.clip(name)),
             neck: NECK_BONES.map(|name| skin.bone(name)),
             skin,
         }

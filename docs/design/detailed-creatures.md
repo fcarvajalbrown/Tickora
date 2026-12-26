@@ -106,7 +106,7 @@ Three mends, for Felipe:
 The first is written, in `creature/room.rs` and `creature/mare.rs`, and **has never been compiled**:
 
 - In the stable, the cage and the gate's passage her body keeps along the way; in a stall it keeps into the stall. While she stands or steps across, only the neck turns, by at most 50 degrees over its five joints.
-- Her outline, nine discs, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. The outline reaches as far ahead as her clip does: walking, hunting and listening are measured on the far mesh, standing is 131 cm. This also keeps her rump out of the cliff on the ledge.
+- Her outline, nine discs, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. This also keeps her rump out of the cliff on the ledge.
 - When she catches him all of it is let go, so the picture of the catch is as before.
 - A copy of the sums in Python, for a plain gallery, turned her all the way round with at most 1.3 cm in the wall.
 - **Left over:** at a gallop her tail streams and she is about 4.2 m long, so a turn in the hunt can still put tail or nose in the wall. The post in the middle of a stall is not looked at. The stored picture of the dream may change where she is near a wall; the rules and their hashes do not.
