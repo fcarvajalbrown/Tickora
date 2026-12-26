@@ -2,8 +2,8 @@ use egui::Color32;
 use serde::{Deserialize, Serialize};
 use tickora_render::tone::decode_byte;
 use tickora_render::{
-    CULLS, Effect, EffectCost, MeshInstance, PerspectiveCamera, Scene3, ViewMode, layer_color,
-    skipped,
+    CULLS, Effect, EffectCost, Material, MeshInstance, PerspectiveCamera, Scene3, ViewMode,
+    layer_color, skipped,
 };
 
 use crate::acts::Act;
@@ -102,7 +102,12 @@ fn band(triangles: usize) -> [u8; 3] {
 fn painted(scene: &Scene3, color_of: impl Fn(usize, &MeshInstance) -> [u8; 3]) -> Scene3 {
     let mut painted = scene.clone();
     painted.textures.clear();
-    painted.materials.clear();
+    for material in painted.materials.values_mut() {
+        *material = Material {
+            shading: material.shading,
+            ..Material::MATTE
+        };
+    }
     for (at, instance) in painted.instances.iter_mut().enumerate() {
         instance.color = Some(linear(color_of(at, instance)));
     }
@@ -247,6 +252,20 @@ mod tests {
         assert_eq!(grey.instances.len(), 2);
         assert_eq!(grey.instances[1].color, Some(linear(GREY)));
         assert_eq!(grey.instances[1].location, scene.instances[1].location);
+    }
+
+    #[test]
+    fn a_painted_level_keeps_which_light_a_surface_takes_and_nothing_else_of_it() {
+        let mut scene = scene();
+        let iron = Material::surface(0.8, 0.6).glowing([1.0; 3]);
+        scene.materials.insert("iron".to_string(), iron);
+        scene.materials.insert("rag".to_string(), Material::MATTE);
+        let grey = altered(Shade::LightOnly, &scene, &scene.camera, (64, 64)).unwrap();
+        assert_eq!(
+            grey.materials["iron"],
+            Material::surface(Material::MATTE.metal, Material::MATTE.rough)
+        );
+        assert_eq!(grey.materials["rag"], Material::MATTE);
     }
 
     #[test]
