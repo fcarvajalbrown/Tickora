@@ -1245,4 +1245,4 @@ Only proposed, not done:
 | No second run on `main` for a commit that already passed | about 85 min of machines for each publish, no waiting | loses a second try: e8b3e74 passed on the branch and failed on `main` |
 | `rust-lld` as the linker on Windows | not measured; about 190 programs are linked | crashes and symbols may differ from what players get. Try it in one part first |
 | Fewer, larger test programs in one crate | not measured; fewer links | tests that count on a process of their own, such as saving and many renderers, would share one |
-| Slow debug tests only in release | up to 30 min of machines | loses the overflow checks and debug assertions in those tests |
+| The five slowest debug programs only in release | 36 min of Windows machine time | loses the overflow checks and debug assertions in those tests |
