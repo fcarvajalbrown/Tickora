@@ -23,6 +23,7 @@ use tickora_solver::world::World;
 
 use crate::body::{Body, BodySetup, Mobility};
 use crate::error::PhysicsError;
+use crate::hung::Hung;
 use crate::level::CollisionLevel;
 use crate::material::{CollisionProfile, PhysicalMaterial};
 use crate::query::Channel;
@@ -35,6 +36,7 @@ const SUBSTEPS: i32 = 4;
 const GRAVITY_CM: i32 = 981;
 const TOP_SPEED: Real = Real::from_int(50);
 pub(crate) const QUERY_BIT: u64 = 1 << 63;
+const LOOSE_BIT: u64 = 1 << 62;
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Entry {
@@ -53,6 +55,7 @@ pub(crate) enum LevelPiece {
 pub struct PhysicsWorld {
     pub(crate) solver: World,
     pub(crate) bodies: BTreeMap<Entity, Entry>,
+    pub(crate) hung: BTreeMap<Entity, Hung>,
     pub(crate) materials: Vec<PhysicalMaterial>,
     pub(crate) level: Option<CollisionLevel>,
     pub(crate) level_print: u64,
@@ -105,6 +108,7 @@ impl PhysicsWorld {
         PhysicsWorld {
             solver,
             bodies: BTreeMap::new(),
+            hung: BTreeMap::new(),
             materials: Vec::new(),
             level: None,
             level_print: 0,
@@ -143,6 +147,33 @@ impl PhysicsWorld {
         setup: BodySetup,
         place: Placement,
     ) -> Result<(), PhysicsError> {
+        let mut meets = filter(&setup.profile);
+        if setup.mobility == Mobility::Dynamic {
+            meets.category_bits |= LOOSE_BIT;
+        }
+        self.spawn_meeting(entity, setup, place, meets)
+    }
+
+    pub(crate) fn spawn_among_loose_things(
+        &mut self,
+        entity: Entity,
+        setup: BodySetup,
+        place: Placement,
+    ) -> Result<(), PhysicsError> {
+        let meets = Filter {
+            mask_bits: QUERY_BIT | LOOSE_BIT,
+            ..filter(&setup.profile)
+        };
+        self.spawn_meeting(entity, setup, place, meets)
+    }
+
+    fn spawn_meeting(
+        &mut self,
+        entity: Entity,
+        setup: BodySetup,
+        place: Placement,
+        meets: Filter,
+    ) -> Result<(), PhysicsError> {
         if self.bodies.contains_key(&entity) {
             return Err(PhysicsError::Taken);
         }
@@ -175,7 +206,7 @@ impl PhysicsWorld {
         );
         let def = ShapeDef {
             base_material: self.surface(&setup.material),
-            filter: filter(&setup.profile),
+            filter: meets,
             update_body_mass: false,
             ..ShapeDef::default()
         };
@@ -197,6 +228,9 @@ impl PhysicsWorld {
             return false;
         };
         destroy_body(&mut self.solver, entry.id);
+        if let Some(hung) = self.hung.remove(&entity) {
+            destroy_body(&mut self.solver, hung.frame);
+        }
         true
     }
 

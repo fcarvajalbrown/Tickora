@@ -14,6 +14,7 @@ use tickora_script::Thing;
 
 use crate::events::{hash_thing, name_of};
 use crate::hand::Offer;
+use crate::hung::{self, HungPlan, HungState};
 use crate::plan::{Body, Plan, Row};
 use crate::stages::Objects;
 use crate::volume::Volume;
@@ -22,6 +23,7 @@ use crate::way::Person;
 use crate::{item, key};
 
 const THICKNESS_CM: i32 = 6;
+const WIDE_ENOUGH: Fx = Fx::from_raw(Fx::ONE.raw() / 20 * 17);
 const DEGREES_IN_A_RADIAN: Fx = Fx::from_int(57);
 const LARGEST_TURN_AT_ONCE: Fx = Fx::from_int(2);
 const TOUCHING: Fx = Fx::from_raw(Fx::ONE.raw() / 2);
@@ -84,6 +86,7 @@ pub(crate) struct DoorPlan {
     unlock_sound: String,
     break_sound: String,
     holds_for: u32,
+    pub hung: Option<Box<HungPlan>>,
 }
 
 struct Leaf {
@@ -225,19 +228,26 @@ impl DoorPlan {
         };
         let width = row.number("width").to_fx();
         let leaf_width = width / Fx::from_int(sides.len() as i32);
+        let opens_by = row.text("opens_by");
+        let leaf_half = Location::new(
+            Fx::from_int(THICKNESS_CM) / two,
+            leaf_width / two,
+            row.number("height").to_fx() / two,
+        );
+        let hung = match sides {
+            [side] if opens_by == "drag" => Some(Box::new(HungPlan::door(row, leaf_half, *side))),
+            _ => None,
+        };
         DoorPlan {
+            hung,
             at: Volume::place_of(object),
             yaw: object.turn[1].to_fx(),
             half_width: width / two,
-            leaf_half: Location::new(
-                Fx::from_int(THICKNESS_CM) / two,
-                leaf_width / two,
-                row.number("height").to_fx() / two,
-            ),
+            leaf_half,
             sides,
             opens_to: row.number("opens_to").to_fx(),
             swing_ticks: ticks(row.number("swing_time")).max(1),
-            by_hand: row.text("opens_by") == "hand",
+            by_hand: opens_by != "events",
             for_creatures: match row.text("creature").as_str() {
                 "breaks" => ForCreatures::Breaks,
                 "stops" => ForCreatures::Stops,
@@ -298,9 +308,20 @@ impl DoorPlan {
         self.holds_for
     }
 
-    pub fn leaves_to_draw(&self, state: &DoorState) -> impl Iterator<Item = (Location, Fx)> {
+    fn degrees_now(&self, state: &DoorState, hung: Option<&HungState>) -> Fx {
+        match hung {
+            Some(hung) if self.hung.is_some() => hung.at,
+            _ => self.degrees(state.swing),
+        }
+    }
+
+    pub fn leaves_to_draw(
+        &self,
+        state: &DoorState,
+        hung: Option<&HungState>,
+    ) -> impl Iterator<Item = (Location, Fx)> {
         let doorway = Axes::from_degrees(Fx::ZERO, self.yaw, Fx::ZERO).right;
-        let degrees = self.degrees(state.swing);
+        let degrees = self.degrees_now(state, hung);
         let sides = self.sides.iter().filter(|_| !state.broken);
         sides.map(move |side| {
             let to_hinge = -(Fx::from_int(*side) * self.half_width);
@@ -440,7 +461,8 @@ pub(crate) fn offer(world: &World, plan: &Plan, row: &Row, door: &DoorPlan) -> O
     } else {
         Prompt::offer("open the door")
     };
-    let leaves = door.leaves(door.degrees(state.swing));
+    let hung = world.get::<HungState>(row.entity?);
+    let leaves = door.leaves(door.degrees_now(state, hung));
     let volumes = leaves.map(|leaf| Volume::around(leaf.middle, leaf.axes, leaf.half));
     Some(Offer {
         prompt,
@@ -539,7 +561,68 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, door
     if before.is_locked_shut() {
         unlock(objects, row, door, state, who.clone());
     }
-    swing_to(objects, row, door, state, !before.opening, who);
+    if door.hung.is_none() {
+        swing_to(objects, row, door, state, !before.opening, who);
+    }
+}
+
+pub(crate) fn may_be_pulled(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    door: &DoorPlan,
+) -> bool {
+    let is_locked = |world: &mut World| state(world, row).is_none_or(|it| it.is_locked_shut());
+    if is_locked(world) {
+        act_used(objects, world, row, door);
+        return false;
+    }
+    true
+}
+
+pub(crate) fn step_hung(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    door: &DoorPlan,
+    physics: &mut PhysicsWorld,
+    standing: &[Standing],
+) {
+    let (Some(entity), Some(hung)) = (row.entity, &door.hung) else {
+        return;
+    };
+    if state(world, row).is_none_or(|it| it.broken) {
+        return;
+    }
+    let now = world.get::<HungState>(entity).cloned().unwrap_or_default();
+    let next = hung.next(&now, physics, entity);
+    let leaves = door.leaves(next).zip(door.leaves(now.at));
+    let is_blocked = leaves.into_iter().any(|(leaf, before)| {
+        let mut standing = standing.iter();
+        next != now.at && standing.any(|one| leaf.turns_into(&before, one))
+    });
+    let moved = hung::Moved {
+        speed: objects.pulls(row),
+        is_blocked,
+    };
+    hung::step(objects, world, row, hung, physics, &moved);
+    let now = world.get::<HungState>(entity).cloned().unwrap_or_default();
+    let share = hung.share(&now);
+    let Some(state) = state(world, row) else {
+        return;
+    };
+    state.ticks_until_locked_sound = state.ticks_until_locked_sound.saturating_sub(1);
+    state.waits = is_blocked;
+    state.opening = now.open && now.goal != Some(false);
+    state.swing = if !now.open {
+        0
+    } else if share >= WIDE_ENOUGH {
+        door.swing_ticks
+    } else {
+        (Fx::from_int(door.swing_ticks as i32) * share)
+            .floor_to_int()
+            .max(1) as u32
+    };
 }
 
 pub(crate) fn act(
@@ -573,6 +656,9 @@ pub(crate) fn act(
     if state.is_locked_shut() {
         return Err("it is locked");
     }
+    if door.hung.is_some() {
+        return Ok(hung::go_to(world, row, opening, who));
+    }
     swing_to(objects, row, door, state, opening, who);
     Ok(true)
 }
@@ -585,7 +671,10 @@ pub(crate) fn open_for(
     creature: Thing,
 ) {
     let state = state(world, row);
-    if let Some(state) = state.filter(|state| !state.opening && !state.is_locked_shut()) {
+    let state = state.filter(|state| !state.opening && !state.is_locked_shut());
+    if state.is_some() && door.hung.is_some() {
+        hung::go_to(world, row, true, Some(creature));
+    } else if let Some(state) = state {
         swing_to(objects, row, door, state, true, Some(creature));
     }
 }
@@ -653,6 +742,13 @@ pub(crate) fn stand(
         return Ok(());
     };
     let state = world.get::<DoorState>(entity);
+    if let Some(hung) = &door.hung {
+        if state.is_some_and(|state| !state.broken) {
+            return hung.stand(row, physics);
+        }
+        physics.remove_body(entity);
+        return Ok(());
+    }
     let solid = state.and_then(|state| door.solid(state));
     if physics.setup(entity) == solid.as_ref() {
         return Ok(());

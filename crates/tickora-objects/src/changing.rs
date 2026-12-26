@@ -14,6 +14,8 @@ const OF_EVERY_LIGHT: [&str; 7] = [
     "fov",
     "intensity",
 ];
+const OPENS_BY: &str = "opens_by";
+const DRAG: &str = "drag";
 const NAME: &str = "name";
 const PLACE: &str = "place";
 const TURN: &str = "turn";
@@ -37,8 +39,10 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
             "opens_by",
             "swing_time",
         ],
+        "drawer" | "lid" => &["loudness"],
         "exit" => &["ending", "leave_by", "locked_text", "prompt", "size"],
         "key" => &["label", "loudness", "used_up"],
+        "loose_thing" => &["can_be_held", "loudness"],
         "note" => &["stays", "text", "title"],
         "sound" => &["loop", "loudness", "reach", "volume"],
         "trigger" => &[
@@ -68,6 +72,11 @@ fn acts_at_once(kind: &str, setting: &str) -> bool {
         _ => &[],
     };
     settings.contains(&setting)
+}
+
+fn needs_another_body(setting: &str, now: Option<&Value>, wanted: &Value) -> bool {
+    let is_dragged = |value: &Value| matches!(value, Value::Text(text) if text == DRAG);
+    setting == OPENS_BY && now.is_some_and(is_dragged) != is_dragged(wanted)
 }
 
 fn moves_at_once(kind: &str) -> bool {
@@ -103,8 +112,11 @@ fn take(now: &mut Object, wanted: &Object, kinds: &Kinds, is_live: bool) -> Vec<
         if now.get(kinds, name) == value.as_ref() {
             continue;
         }
+        let is_another = value
+            .as_ref()
+            .is_some_and(|it| needs_another_body(name, now.get(kinds, name), it));
         let is_taken = match value {
-            Some(value) if is_live && acts_at_once(&base, name) => {
+            Some(value) if is_live && !is_another && acts_at_once(&base, name) => {
                 now.set(kinds, name, value).is_ok()
             }
             _ => false,

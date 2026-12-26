@@ -64,6 +64,9 @@ pub fn of_kind(kind: &str) -> &'static str {
         "trigger" => sign::TARGET,
         "creature" => sign::GHOST,
         "lamp_oil" => sign::DROP,
+        "loose_thing" => sign::HAND_GRABBING,
+        "drawer" => sign::TRAY,
+        "lid" => sign::TREASURE_CHEST,
         _ => sign::QUESTION,
     }
 }
