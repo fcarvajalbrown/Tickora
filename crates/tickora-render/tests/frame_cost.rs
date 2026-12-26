@@ -26,6 +26,7 @@ fn wall(material: &str, quads: usize) -> Arc<Mesh> {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
             indices: [vec![0, 1, 2, 0, 2, 3], vec![0; 6 * (quads - 1)]].concat(),
+            colors: Vec::new(),
             normal_map: None,
         }],
     })

@@ -6,15 +6,26 @@ pub const MOST_GLOW_STRENGTH: f64 = 100.0;
 pub const MOST_BUMPS: f64 = 4.0;
 pub const SURFACE_MARK: &str = "#surface";
 pub const GLOW_MARK: &str = "#glow";
+pub const BUMPS_MARK: &str = "#bumps";
+pub const LAYER_MARK: &str = "#layer";
+pub const LAYERS: usize = 3;
+pub const SMOOTHNESS: f32 = 0.25;
+pub const MOST_REPEATS: f64 = 64.0;
+const LEAST_SMOOTHNESS: f32 = 0.01;
+const LEAST_WEIGHT: f64 = 2.0 / 255.0;
 pub const MATERIAL_FILE_ENDING: &str = ".material.json";
 pub const MATERIAL_FORMAT: &str = "tickora-material";
 pub const MATERIAL_VERSION: u64 = 0;
 pub const MATERIAL_BYTES_SIZE: usize = 64;
 
-const KNOWN_MEMBERS: [&str; 21] = [
+const KNOWN_MEMBERS: [&str; 25] = [
     "format",
     "version",
     "drawn",
+    "layers",
+    "smoothness",
+    "repeats",
+    "paint",
     "color",
     "color_picture",
     "metal",
@@ -48,6 +59,7 @@ pub enum Drawn {
     #[default]
     Solid,
     CutOut,
+    Layers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +75,10 @@ pub struct Material {
     pub corners: f32,
     pub glow: [f32; 3],
     pub cut_at: f32,
+    pub paint: f32,
+    pub bumps: f32,
+    pub smoothness: f32,
+    pub repeats: [f32; LAYERS],
 }
 
 impl Default for Material {
@@ -84,6 +100,10 @@ impl Material {
         corners: 1.0,
         glow: [0.0; 3],
         cut_at: 0.5,
+        paint: 1.0,
+        bumps: 1.0,
+        smoothness: SMOOTHNESS,
+        repeats: [1.0; LAYERS],
     };
 
     pub const fn surface(metal: f32, rough: f32) -> Material {
@@ -107,6 +127,14 @@ impl Material {
         Material {
             drawn: Drawn::CutOut,
             cut_at,
+            ..self
+        }
+    }
+
+    pub const fn layered(self, smoothness: f32) -> Material {
+        Material {
+            drawn: Drawn::Layers,
+            smoothness,
             ..self
         }
     }
@@ -146,6 +174,8 @@ impl Material {
             ("shine", self.shine),
             ("corners", self.corners),
             ("cut_at", self.cut_at),
+            ("paint", self.paint),
+            ("smoothness", self.smoothness),
         ] {
             if !(0.0..=1.0).contains(&value) {
                 return Err(format!("material {name:?} {setting} must be from 0 to 1"));
@@ -157,6 +187,20 @@ impl Material {
                     "material {name:?} {setting} must be finite and at least 0"
                 ));
             }
+        }
+        if !(0.0..=MOST_BUMPS as f32).contains(&self.bumps) {
+            return Err(format!(
+                "material {name:?} bumps must be from 0 to {MOST_BUMPS}"
+            ));
+        }
+        if !self
+            .repeats
+            .iter()
+            .all(|repeat| is_repeat(f64::from(*repeat)))
+        {
+            return Err(format!(
+                "material {name:?} repeats must be above 0 and at most {MOST_REPEATS}"
+            ));
         }
         Ok(())
     }
@@ -173,18 +217,17 @@ impl Material {
         let new = self.shading == Shading::New;
         let old_shine = if new { [0.0; 4] } else { self.old_shine() };
         let surface = if new {
-            [
-                self.metal,
-                self.rough.max(LEAST_ROUGH as f32),
-                self.reflectance(),
-                self.corners,
-            ]
+            self.surface_numbers()
         } else {
             [0.0; 4]
         };
         let cut_at = match self.drawn {
-            Drawn::Solid => 0.0,
+            Drawn::Solid | Drawn::Layers => 0.0,
             Drawn::CutOut => self.cut_at.max(f32::MIN_POSITIVE),
+        };
+        let paint = match self.drawn {
+            Drawn::Layers => 0.0,
+            Drawn::Solid | Drawn::CutOut => self.paint,
         };
         let [red, green, blue] = self.glow;
         let [tint_red, tint_green, tint_blue] = self.color;
@@ -192,9 +235,18 @@ impl Material {
             .into_iter()
             .chain(surface)
             .chain([red, green, blue, cut_at])
-            .chain([tint_red, tint_green, tint_blue, 1.0])
+            .chain([tint_red, tint_green, tint_blue, paint])
             .flat_map(f32::to_le_bytes)
             .collect()
+    }
+
+    pub(crate) fn surface_numbers(&self) -> [f32; 4] {
+        [
+            self.metal,
+            self.rough.max(LEAST_ROUGH as f32),
+            self.reflectance(),
+            self.corners,
+        ]
     }
 
     fn old_shine(&self) -> [f32; 4] {
@@ -209,6 +261,30 @@ pub fn surface_picture_name(material: &str) -> String {
 
 pub fn glow_picture_name(material: &str) -> String {
     format!("{material}{GLOW_MARK}")
+}
+
+pub fn bumps_picture_name(material: &str) -> String {
+    format!("{material}{BUMPS_MARK}")
+}
+
+pub fn layer_name(material: &str, layer: usize) -> String {
+    format!("{material}{LAYER_MARK}{}", layer + 1)
+}
+
+pub fn layer_hardness(smoothness: f32) -> f32 {
+    1.0 - smoothness.clamp(LEAST_SMOOTHNESS, 1.0)
+}
+
+pub fn layer_weights(paint: [f64; LAYERS], smoothness: f32) -> [f64; LAYERS] {
+    let raw = paint.map(|part| part + LEAST_WEIGHT);
+    let most = raw.into_iter().fold(0.0, f64::max);
+    let kept = raw.map(|part| (part - most * f64::from(layer_hardness(smoothness))).max(0.0));
+    let sum: f64 = kept.iter().sum();
+    kept.map(|part| part / sum)
+}
+
+fn is_repeat(value: f64) -> bool {
+    value > 0.0 && value <= MOST_REPEATS
 }
 
 pub fn reflectance(shine: f64) -> f64 {
@@ -348,7 +424,6 @@ impl Slot {
 pub struct MaterialFile {
     members: Map<String, Value>,
     material: Material,
-    bumps: f32,
     notes: Vec<String>,
 }
 
@@ -369,6 +444,39 @@ fn within(members: &Map<String, Value>, name: &str, most: f64) -> Result<Option<
             _ => Err(format!("{name:?} should be a number from 0 to {most}")),
         },
     }
+}
+
+fn layers_of(members: &Map<String, Value>) -> Result<[String; LAYERS], String> {
+    let wrong = "\"layers\" should name three materials: for red, green and blue corners";
+    let names = members.get("layers").and_then(Value::as_array);
+    let names: Vec<String> = (names.into_iter().flatten())
+        .filter_map(|name| name.as_str().map(str::to_string))
+        .collect();
+    let whole = names.len()
+        == members
+            .get("layers")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+    names
+        .try_into()
+        .ok()
+        .filter(|_| whole)
+        .ok_or_else(|| wrong.to_string())
+}
+
+fn repeats_of(members: &Map<String, Value>) -> Result<[f32; LAYERS], String> {
+    let Some(value) = members.get("repeats") else {
+        return Ok([1.0; LAYERS]);
+    };
+    let numbers: Option<Vec<f32>> = value.as_array().and_then(|parts| {
+        let number = |part: &Value| part.as_f64().filter(|v| is_repeat(*v)).map(|v| v as f32);
+        parts.iter().map(number).collect()
+    });
+    numbers
+        .and_then(|numbers| numbers.try_into().ok())
+        .ok_or_else(|| {
+            format!("\"repeats\" should be three numbers above 0 and at most {MOST_REPEATS}")
+        })
 }
 
 fn colour(members: &Map<String, Value>, name: &str) -> Result<Option<[f32; 3]>, String> {
@@ -401,6 +509,9 @@ impl MaterialFile {
             if material.cut_at != plain.cut_at {
                 members.insert("cut_at".to_string(), number_text(material.cut_at));
             }
+        }
+        if material.paint != plain.paint {
+            members.insert("paint".to_string(), number_text(material.paint));
         }
         if material.color != plain.color {
             members.insert("color".to_string(), colour_value(material.color));
@@ -440,7 +551,6 @@ impl MaterialFile {
         MaterialFile::from_members(members).unwrap_or_else(|_| MaterialFile {
             members: Map::new(),
             material: *material,
-            bumps: 1.0,
             notes: Vec::new(),
         })
     }
@@ -472,12 +582,16 @@ impl MaterialFile {
         match members.get("drawn").map(Value::as_str) {
             None | Some(Some("solid")) => {}
             Some(Some("cut_out")) => material.drawn = Drawn::CutOut,
+            Some(Some("layers")) => {
+                layers_of(&members)?;
+                material.drawn = Drawn::Layers;
+            }
             Some(Some(later @ ("glass" | "mirror"))) => {
                 notes.push(format!("is drawn solid: {later} is not built yet"))
             }
             Some(_) => {
                 return Err(
-                    "\"drawn\" should be \"solid\", \"cut_out\", \"glass\" or \"mirror\""
+                    "\"drawn\" should be \"solid\", \"cut_out\", \"layers\", \"glass\" or \"mirror\""
                         .to_string(),
                 );
             }
@@ -516,6 +630,22 @@ impl MaterialFile {
         if let Some(corners) = within(&members, "corners", 1.0)? {
             material.corners = corners;
         }
+        if let Some(paint) = within(&members, "paint", 1.0)? {
+            material.paint = paint;
+        }
+        if let Some(smoothness) = within(&members, "smoothness", 1.0)? {
+            material.smoothness = smoothness;
+        }
+        material.repeats = repeats_of(&members)?;
+        if material.drawn != Drawn::Layers {
+            for only in ["layers", "smoothness", "repeats"] {
+                if members.contains_key(only) {
+                    notes.push(format!(
+                        "{only:?} is kept but only counts where \"drawn\" is \"layers\""
+                    ));
+                }
+            }
+        }
         if let Some(cut_at) = within(&members, "cut_at", 1.0)? {
             material.cut_at = cut_at;
         }
@@ -534,7 +664,7 @@ impl MaterialFile {
                 }
             }
         }
-        let bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
+        material.bumps = within(&members, "bumps", MOST_BUMPS)?.unwrap_or(1.0);
         for later in ["two_sided", "clear", "bend", "reflection"] {
             if members.contains_key(later) {
                 notes.push(format!("{later:?} is kept but not drawn yet"));
@@ -543,7 +673,6 @@ impl MaterialFile {
         Ok(MaterialFile {
             members,
             material,
-            bumps,
             notes,
         })
     }
@@ -553,7 +682,13 @@ impl MaterialFile {
     }
 
     pub fn bumps(&self) -> f32 {
-        self.bumps
+        self.material.bumps
+    }
+
+    pub fn layers(&self) -> Option<[String; LAYERS]> {
+        (self.material.drawn == Drawn::Layers)
+            .then(|| layers_of(&self.members).ok())
+            .flatten()
     }
 
     pub fn notes(&self) -> &[String] {
@@ -575,7 +710,24 @@ impl MaterialFile {
 
     pub fn with_bumps(mut self, bumps: f32) -> MaterialFile {
         self.members.insert("bumps".to_string(), number_text(bumps));
-        self.bumps = bumps;
+        self.material.bumps = bumps;
+        self
+    }
+
+    pub fn with_layers(mut self, names: [&str; LAYERS], mixing: &Material) -> MaterialFile {
+        let members = &mut self.members;
+        members.insert("drawn".to_string(), Value::from("layers"));
+        members.insert("layers".to_string(), Value::from(names.to_vec()));
+        members.insert("smoothness".to_string(), number_text(mixing.smoothness));
+        if mixing.repeats != [1.0; LAYERS] {
+            members.insert("repeats".to_string(), colour_value(mixing.repeats));
+        }
+        self.material = Material {
+            drawn: Drawn::Layers,
+            smoothness: mixing.smoothness,
+            repeats: mixing.repeats,
+            ..self.material
+        };
         self
     }
 
@@ -782,6 +934,59 @@ mod tests {
         let brass = Material::surface(1.0, 0.0).bytes();
         let rough = f32::from_le_bytes([brass[20], brass[21], brass[22], brass[23]]);
         assert_eq!(rough, LEAST_ROUGH as f32);
+    }
+
+    #[test]
+    fn layers_fade_only_where_their_colours_are_near_each_other() {
+        let sums = |weights: [f64; 3]| (weights.iter().sum::<f64>() - 1.0).abs() < 1e-12;
+        for paint in [[1.0, 0.0, 0.0], [0.0; 3], [1.0; 3], [0.2, 0.9, 0.8]] {
+            for smoothness in [0.0, 0.25, 1.0] {
+                let weights = layer_weights(paint, smoothness);
+                assert!(sums(weights), "{paint:?} {smoothness}: {weights:?}");
+            }
+        }
+        assert_eq!(layer_weights([1.0, 0.7, 0.0], 0.25), [1.0, 0.0, 0.0]);
+        let near = layer_weights([1.0, 0.9, 0.0], 0.25);
+        assert!(near[1] > 0.3 && near[1] < 0.5 && near[2] == 0.0, "{near:?}");
+        let even = layer_weights([1.0; 3], 0.25);
+        assert!(even.iter().all(|weight| (weight - 1.0 / 3.0).abs() < 1e-12));
+        assert!(layer_weights([1.0, 0.1, 0.0], 1.0)[1] > 0.05);
+    }
+
+    #[test]
+    fn a_file_of_layers_names_three_materials_and_says_what_is_wrong() {
+        let mixing = Material {
+            repeats: [1.0, 2.0, 0.5],
+            ..Material::default().layered(0.4)
+        };
+        let text = MaterialFile::of(&Material::default())
+            .with_layers(["rock", "broken", "dust"], &mixing)
+            .text();
+        let read = MaterialFile::parse(&text).unwrap();
+        assert_eq!(read.text(), text);
+        assert_eq!(read.layers().unwrap(), ["rock", "broken", "dust"]);
+        let material = read.material();
+        assert_eq!(material.drawn, Drawn::Layers);
+        assert_eq!(material.smoothness, 0.4);
+        assert_eq!(material.repeats, [1.0, 2.0, 0.5]);
+        assert_eq!(material.check("wall"), Ok(()));
+        let head = "{\"format\":\"tickora-material\",\"version\":0,\"drawn\":\"layers\"";
+        let wrong = |rest: &str| MaterialFile::parse(&format!("{head}{rest}}}")).unwrap_err();
+        for rest in [
+            "",
+            ",\"layers\":\"rock\"",
+            ",\"layers\":[\"rock\",\"dust\"]",
+            ",\"layers\":[\"rock\",\"dust\",3]",
+        ] {
+            assert!(wrong(rest).contains("name three materials"), "{rest}");
+        }
+        let three = ",\"layers\":[\"a\",\"b\",\"c\"]";
+        assert!(wrong(&format!("{three},\"repeats\":[1,0,1]")).contains("\"repeats\""));
+        assert!(wrong(&format!("{three},\"smoothness\":2")).contains("\"smoothness\""));
+        let plain = "{\"format\":\"tickora-material\",\"version\":0,\"smoothness\":0.5}";
+        let plain = MaterialFile::parse(plain).unwrap();
+        assert!(plain.layers().is_none());
+        assert!(plain.notes()[0].contains("only counts where"));
     }
 
     fn random_material(dice: &mut Dice) -> Material {

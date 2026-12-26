@@ -495,6 +495,7 @@ mod tests {
                 normals: vec![[1.0, 0.0, 0.0]; 3],
                 uvs: vec![[0.0; 2]; 3],
                 indices: vec![0, 1, 2],
+                colors: Vec::new(),
                 normal_map: None,
             }],
         })

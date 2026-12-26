@@ -524,11 +524,16 @@ fn read_primitive(primitive: &gltf::Primitive, blob: Option<&[u8]>) -> Result<Pr
         Some(coords) => coords.into_f32().collect(),
         None => vec![[0.0, 0.0]; positions.len()],
     };
+    let colors: Vec<[u8; 4]> = reader
+        .read_colors(0)
+        .map(|colors| colors.into_rgba_u8().collect())
+        .unwrap_or_default();
     let mut indices: Vec<u32> = match reader.read_indices() {
         Some(indices) => indices.into_u32().collect(),
         None => (0..positions.len() as u32).collect(),
     };
-    if normals.len() != positions.len() || uvs.len() != positions.len() {
+    let whole = colors.is_empty() || colors.len() == positions.len();
+    if normals.len() != positions.len() || uvs.len() != positions.len() || !whole {
         return Err(format!("primitive {label:?}: attribute counts differ"));
     }
     if !indices.len().is_multiple_of(3) || indices.iter().any(|&i| i as usize >= positions.len()) {
@@ -561,6 +566,7 @@ fn read_primitive(primitive: &gltf::Primitive, blob: Option<&[u8]>) -> Result<Pr
         positions,
         normals,
         uvs,
+        colors,
         indices,
         normal_map,
     })
