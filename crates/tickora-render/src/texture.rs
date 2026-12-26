@@ -26,11 +26,21 @@ impl Sampling {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Content {
     Colour,
     Normal,
     Data,
+    CutOut,
+}
+
+impl Content {
+    pub fn keeping_holes(self) -> Content {
+        match self {
+            Content::Colour => Content::CutOut,
+            other => other,
+        }
+    }
 }
 
 pub fn mip_level_count(width: u32, height: u32) -> u32 {
@@ -49,7 +59,7 @@ pub fn mip_chain(image: &Image, content: Content) -> Vec<Image> {
         .collect();
     let mut levels = vec![image.clone()];
     let solid = covered(&texels, 1.0);
-    let keeps_holes = content == Content::Colour && solid > 0.0 && solid < 1.0;
+    let keeps_holes = content == Content::CutOut && solid > 0.0 && solid < 1.0;
     let (mut width, mut height) = (image.width, image.height);
     for level in 1..mip_level_count(image.width, image.height) {
         let next = mip_size(image.width, image.height, level);
@@ -100,7 +110,7 @@ fn scale_that_keeps(texels: &[[f64; 4]], wanted: f64) -> f64 {
 
 fn decode(pixel: &[u8], content: Content) -> [f64; 4] {
     let channel = |index: usize| match content {
-        Content::Colour => tone::decode_byte(pixel[index]),
+        Content::Colour | Content::CutOut => tone::decode_byte(pixel[index]),
         Content::Normal => f64::from(pixel[index]) / 255.0 * 2.0 - 1.0,
         Content::Data => f64::from(pixel[index]) / 255.0,
     };
@@ -116,7 +126,7 @@ fn encode(texel: [f64; 4], content: Content) -> [u8; 4] {
     let byte = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     let [r, g, b, a] = texel;
     match content {
-        Content::Colour => {
+        Content::Colour | Content::CutOut => {
             let [r, g, b] = [r, g, b].map(|v| byte(v.powf(1.0 / GAMMA)));
             [r, g, b, byte(a)]
         }
@@ -230,12 +240,12 @@ mod tests {
             let kept = level.pixels.chunks(4).filter(|p| p[3] >= 128).count();
             kept as f64 / (level.width * level.height) as f64
         };
-        let levels = mip_chain(&grate, Content::Colour);
+        let levels = mip_chain(&grate, Content::CutOut);
         let first = solid(&levels[0]);
         for level in &levels[1..3] {
             assert!((solid(level) - first).abs() < 0.06, "{}", solid(level));
         }
-        let plain = mip_chain(&grate, Content::Data);
+        let plain = mip_chain(&grate, Content::Colour);
         assert!(
             (solid(&plain[2]) - first).abs() > 0.1,
             "{}",

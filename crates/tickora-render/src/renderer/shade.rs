@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::image::Image;
+use crate::texture::Content;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Pictures<'a> {
@@ -8,11 +9,25 @@ pub(super) struct Pictures<'a> {
     pub normal: Option<&'a Arc<Image>>,
     pub surface: Option<&'a Arc<Image>>,
     pub glow: Option<&'a Arc<Image>>,
+    pub cut_out: bool,
 }
 
 impl<'a> Pictures<'a> {
     pub(super) fn all(&self) -> [Option<&'a Arc<Image>>; 4] {
         [self.albedo, self.normal, self.surface, self.glow]
+    }
+
+    pub(super) fn with_contents(&self) -> [(Option<&'a Arc<Image>>, Content); 4] {
+        let colour = match self.cut_out {
+            true => Content::CutOut,
+            false => Content::Colour,
+        };
+        [
+            (self.albedo, colour),
+            (self.normal, Content::Normal),
+            (self.surface, Content::Data),
+            (self.glow, Content::Colour),
+        ]
     }
 
     pub(super) fn is_empty(&self) -> bool {

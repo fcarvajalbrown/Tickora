@@ -1,10 +1,11 @@
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::time::Instant;
 
 use super::{
-    AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, TonePipeline,
-    VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance, pipeline,
+    AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, Surfaced,
+    TonePipeline, VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance,
+    pipeline,
+    shelf::Shelf,
     stream::Stream,
     timer::{Effect, Timer},
     tone_pipeline, vertex_bytes,
@@ -41,11 +42,10 @@ pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
     Some((shrink(width), shrink(height)))
 }
 
-type Key = ([usize; 4], Sampling);
+type Key = ([usize; 4], bool, Sampling);
 
 struct Cached {
-    images: [Option<Arc<Image>>; 4],
-    group: wgpu::BindGroup,
+    surfaced: Surfaced,
     used: bool,
     pinned: bool,
 }
@@ -76,6 +76,7 @@ struct Painter {
     tone: TonePipeline,
     overlay: wgpu::RenderPipeline,
     textures: HashMap<Key, Cached>,
+    shelf: Shelf,
     white: Option<wgpu::BindGroup>,
     format: wgpu::TextureFormat,
     rects: Rects,
@@ -106,7 +107,11 @@ impl WindowSurface {
     }
 
     pub fn cached_textures(&self) -> usize {
-        self.painter.textures.len()
+        self.painter.shelf.count()
+    }
+
+    pub fn cached_texture_bytes(&self) -> u64 {
+        self.painter.shelf.bytes()
     }
 
     pub fn cost(&self) -> FrameCost {
@@ -124,7 +129,11 @@ impl OffscreenSurface {
     }
 
     pub fn cached_textures(&self) -> usize {
-        self.painter.textures.len()
+        self.painter.shelf.count()
+    }
+
+    pub fn cached_texture_bytes(&self) -> u64 {
+        self.painter.shelf.bytes()
     }
 
     pub fn cost(&self) -> FrameCost {
@@ -443,6 +452,7 @@ impl Renderer {
             tone: tone_pipeline(&self.device, format),
             overlay: pipeline(&self.device, format, Some(wgpu::BlendState::ALPHA_BLENDING)),
             textures: HashMap::new(),
+            shelf: Shelf::default(),
             white: None,
             format,
             rects: Rects {
@@ -471,6 +481,7 @@ impl Renderer {
             tone,
             overlay,
             textures,
+            shelf,
             white,
             format: _,
             rects,
@@ -482,7 +493,7 @@ impl Renderer {
             cached.used = false;
         }
         let sampling = view.scene.sampling;
-        let mut uploaded = (0, 0);
+        shelf.start_frame();
         self.record3(
             &mut encoder,
             Frame3 {
@@ -501,31 +512,27 @@ impl Renderer {
             &mut |pictures| {
                 if pictures.is_empty() {
                     return white
-                        .get_or_insert_with(|| self.texture_group(pictures, Sampling::Nearest))
+                        .get_or_insert_with(|| {
+                            self.texture_group(pictures, Sampling::Nearest, shelf).group
+                        })
                         .clone();
                 }
                 let cached = textures
-                    .entry((pictures.places(), sampling))
-                    .or_insert_with(|| {
-                        for image in pictures.all().into_iter().flatten() {
-                            uploaded.0 += 1;
-                            uploaded.1 += cost::kilobytes(image.pixels.len());
-                        }
-                        Cached {
-                            images: pictures.all().map(|image| image.cloned()),
-                            group: self.texture_group(pictures, sampling),
-                            used: true,
-                            pinned: false,
-                        }
+                    .entry((pictures.places(), pictures.cut_out, sampling))
+                    .or_insert_with(|| Cached {
+                        surfaced: self.texture_group(pictures, sampling, shelf),
+                        used: true,
+                        pinned: false,
                     });
                 cached.used = true;
-                cached.group.clone()
+                cached.surfaced.group.clone()
             },
         )?;
         textures.retain(|_, cached| cached.used || cached.pinned);
-        cost.textures_uploaded = uploaded.0;
-        cost.allocations += uploaded.0;
-        cost.uploaded_kb += uploaded.1;
+        shelf.drop_unused();
+        cost.textures_uploaded = shelf.uploaded;
+        cost.allocations += shelf.uploaded;
+        cost.uploaded_kb += shelf.uploaded_kb;
         let start = Instant::now();
         let timed = timer.begin(&mut encoder, Effect::Text);
         self.record_overlay(
@@ -622,7 +629,7 @@ impl Renderer {
             },
         )?;
         for cached in painter.textures.values_mut() {
-            cached.pinned = cached.images.iter().any(Option::is_some);
+            cached.pinned = cached.surfaced.held.iter().any(Option::is_some);
         }
         self.device
             .poll(wgpu::PollType::wait_indefinitely())

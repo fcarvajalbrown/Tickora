@@ -4,7 +4,7 @@ use tickora_render::math::Vec3;
 use tickora_render::surface::{self, glow_picture_name, surface_picture_name};
 use tickora_render::{
     AdapterChoice, Display, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight,
-    Primitive, Renderer, Rotator, Scene3, ViewMode, tone,
+    Primitive, Renderer, Rotator, Sampling, Scene3, ViewMode, tone,
 };
 
 const WIDTH: u32 = 201;
@@ -320,5 +320,120 @@ fn film_grain_is_drawn_over_smoothed_edges_and_not_smoothed_away() {
     let both = render(&scene);
     for (one, other) in grained.pixels.iter().zip(&both.pixels) {
         assert!(one.abs_diff(*other) <= 2, "{one} {other}");
+    }
+}
+
+fn two_plates(first: Material, second: Material, picture: &Arc<Image>) -> Scene3 {
+    let camera =
+        PerspectiveCamera::new([0.0, 0.0, 400.0], Rotator::new(-90.0, 0.0, 0.0), 60.0).unwrap();
+    let mut scene = Scene3::new(camera);
+    scene.ambient = [AMBIENT as f32; 3];
+    for (name, material, at) in [("first", first, -60.0), ("second", second, 60.0)] {
+        let plate = plate(50.0, 0.0, name);
+        scene
+            .instances
+            .push(MeshInstance::new(plate, [at, at, 0.0]));
+        scene.textures.insert(name.to_string(), picture.clone());
+        scene.materials.insert(name.to_string(), material);
+    }
+    scene
+}
+
+fn on_the_card(scene: &Scene3) -> (usize, u64, u32, Image) {
+    let mut target = renderer().offscreen(WIDTH, HEIGHT).unwrap();
+    renderer()
+        .draw3(
+            &mut target,
+            scene,
+            &scene.camera,
+            ViewMode::Lit,
+            &Display::default(),
+            &[],
+        )
+        .unwrap();
+    (
+        target.cached_textures(),
+        target.cached_texture_bytes(),
+        target.cost().textures_uploaded,
+        renderer().read_offscreen(&target).unwrap(),
+    )
+}
+
+fn tinted(color: [f32; 3]) -> Material {
+    Material {
+        color,
+        ..Material::MATTE
+    }
+}
+
+const FILTERED: Sampling = Sampling::Trilinear { anisotropy: 8 };
+const GRATE_BYTES: u64 = 8 * 8 * 4;
+const GRATE_BYTES_WITH_LEVELS: u64 = (64 + 16 + 4 + 1) * 4;
+
+#[test]
+fn two_tints_of_one_picture_are_one_texture_and_two_colours() {
+    let white = Arc::new(Image::new(8, 8, vec![255; GRATE_BYTES as usize]).unwrap());
+    let (first, second) = (tinted([1.0, 0.5, 0.0]), tinted([0.0, 0.5, 1.0]));
+    let mut scene = two_plates(first, second, &white);
+    for (sampling, expected) in [
+        (Sampling::Nearest, GRATE_BYTES),
+        (FILTERED, GRATE_BYTES_WITH_LEVELS),
+    ] {
+        scene.sampling = sampling;
+        let (count, bytes, uploaded, image) = on_the_card(&scene);
+        assert_eq!((count, bytes, uploaded), (1, expected, 1));
+        for color in [first.color, second.color] {
+            let wanted = color.map(|part| byte(AMBIENT * f64::from(part)));
+            let seen = image
+                .pixels
+                .chunks(4)
+                .filter(|pixel| (0..3).all(|at| pixel[at].abs_diff(wanted[at]) <= 1))
+                .count();
+            assert!(seen > 100, "{color:?} is on {seen} pixels");
+        }
+    }
+}
+
+#[test]
+fn a_picture_is_a_second_texture_only_for_another_way_to_shrink_or_read_it() {
+    let picture = grate();
+    let plain = Material::surface(0.0, 0.5).glowing([1.0; 3]);
+    let mut scene = two_plates(plain, plain.cut_out(0.5), &picture);
+    scene.sampling = FILTERED;
+    let (count, bytes, ..) = on_the_card(&scene);
+    assert_eq!((count, bytes), (2, 2 * GRATE_BYTES_WITH_LEVELS));
+    for name in ["first", "second"] {
+        let glow = glow_picture_name(name);
+        scene.textures.insert(glow, picture.clone());
+    }
+    assert_eq!(on_the_card(&scene).0, 2);
+    for name in ["first", "second"] {
+        let surface = surface_picture_name(name);
+        scene.textures.insert(surface, picture.clone());
+    }
+    let (count, bytes, ..) = on_the_card(&scene);
+    assert_eq!((count, bytes), (3, 3 * GRATE_BYTES_WITH_LEVELS));
+}
+
+#[test]
+fn a_changed_picture_reaches_every_material_and_the_old_one_leaves_the_card() {
+    let mut target = renderer().offscreen(WIDTH, HEIGHT).unwrap();
+    let (first, second) = (tinted([1.0, 0.0, 0.0]), tinted([0.0, 0.0, 1.0]));
+    for level in [255, 90] {
+        let picture = one_pixel([level, level, level, 255]);
+        let scene = two_plates(first, second, &picture);
+        renderer()
+            .draw3(
+                &mut target,
+                &scene,
+                &scene.camera,
+                ViewMode::Lit,
+                &Display::default(),
+                &[],
+            )
+            .unwrap();
+        assert_eq!(target.cached_textures(), 1);
+        assert_eq!(target.cached_texture_bytes(), 4);
+        assert!(renderer().read_offscreen(&target).unwrap() == render(&scene));
     }
 }

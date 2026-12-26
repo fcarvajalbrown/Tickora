@@ -121,7 +121,7 @@ impl Image {
             return self;
         }
         let fits = |level: &Image| level.width.max(level.height) <= crate::MAX_SIZE;
-        mip_chain(&self, content)
+        mip_chain(&self, content.keeping_holes())
             .into_iter()
             .find(fits)
             .unwrap_or(self)
