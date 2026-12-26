@@ -225,6 +225,20 @@ New in the same pictures and not mended: pale runs of lime on the left of the ne
 
 The sheets are in `work/mine-look/joined-3`, outside git: `all_together.jpg` (second join, third join, mended), `ladder_256_512_1024.jpg`, `hide_in_the_dark.png`, `mine_old_new_linux.jpg`.
 
+### Time
+
+RTX 3060, 1920x1080, release build. **The computer was not quiet:** other builds ran the whole time, so the two versions were run in turn three times. The card's times agree to 0.02 ms; the processor's do not (up to twice), and a quiet computer should give less. Median of three, all together, milliseconds:
+
+| | Near, card and processor | Middle | Far |
+| --- | --- | --- | --- |
+| Second join | 2.38 and 1.21 | 2.74 and 1.65 | 2.85 and 1.95 |
+| Third join | 2.56 and 1.82 | 2.93 and 1.95 | 3.00 and 2.21 |
+| Third join on a GTX 1080, card x 1.43 plus processor x 1.25 | 5.9, was 4.9 | 6.6, was 6.0 | 7.1, was 6.5 |
+
+The slowest single run of the far view gives 7.6 ms by the same sum, which is 131 pictures a second. The dearest monster at 2 m adds 4.1 ms by the sum in [detailed-creatures.md](detailed-creatures.md): 11.7 ms, 85 a second. No GTX 1080 has run it. What the third join adds on the card, 0.15 to 0.19 ms, is the finer shadow map and more stains together; they were not timed apart.
+
+The mine itself, `effect_cost`, whole frame of four views with every effect on, three runs: 4.4, 6.4 and 4.7 ms before, 5.3, 5.0 and 5.2 after. It does not part card from processor, and the runs before the detailed monsters were joined; none stands in these views.
+
 ### Recorded again
 
 `walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, on both systems, after a look at each. The first fright changed the way of the recorded games, so `walk-1` to `walk-3` and both pictures of the Hide show other places and moments. In `walk-0`, `walk-4` and `monster` the light changed: the brown of the far dark is gone, the shadow under the monster is sharper, the bulb is smaller. With the monsters in detail, `monster`, `hide-hangs`, `hide-bursts`, `dream-mare` and `dream-mare-falls` were recorded once more, each looked at beside the one before: only the monsters differ. All other stored pictures of the arena, the light room and the dream are the same, byte for byte, as those GitHub drew of the second join.
