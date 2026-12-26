@@ -1087,7 +1087,7 @@ impl Renderer {
             .scratch
             .shadow_maps(&self.device, shadow_side, shadow_count as u32);
         let start = Instant::now();
-        let textures_before = cost.textures_ms;
+        let elsewhere_before = cost.textures_ms + cost.pipelines_ms;
         let groups = scene.groups();
         let materials: Vec<scene3::Material> = groups
             .iter()
@@ -1171,7 +1171,8 @@ impl Renderer {
         } else {
             None
         };
-        cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
+        let elsewhere = cost.textures_ms + cost.pipelines_ms - elsewhere_before;
+        cost.geometry_ms = cost::milliseconds(start) - elsewhere;
         let start = Instant::now();
         let pipelines_before = cost.pipelines_ms;
         let shadow_draws: Vec<ShadowDraw> = casting
