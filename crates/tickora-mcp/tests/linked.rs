@@ -1,5 +1,6 @@
 mod support;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,6 +9,7 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use support::schema::{output_schemas, validate_result};
 use support::{Client, Era, Folder};
 use tickora_core::path::AssetPath;
 use tickora_link::{LinkFile, Listener, Opened, Shared, answer};
@@ -149,24 +151,35 @@ impl Drop for Stand {
     }
 }
 
-struct Agent(Client);
+struct Agent {
+    client: Client,
+    schemas: BTreeMap<String, Value>,
+}
 
 impl Agent {
+    fn start(root: &Path) -> Agent {
+        let mut client = Client::start(SERVER, &[], root);
+        let listed = client.request(Era::Modern, "tools/list", json!({}));
+        let schemas = output_schemas(&listed["tools"]);
+        Agent { client, schemas }
+    }
+
     fn with_a_saved_project(folder: &Folder) -> Agent {
-        let mut agent = Agent(Client::start(SERVER, &[], &folder.path()));
+        let mut agent = Agent::start(&folder.path());
         agent.done("tickora_open_project", json!({ "create": "Cellar" }));
         agent.done("tickora_save_project", json!({}));
         agent
     }
 
     fn done(&mut self, tool: &str, arguments: Value) -> Value {
-        let result = self.0.call(Era::Modern, tool, arguments);
+        let result = self.client.call(Era::Modern, tool, arguments);
         assert_eq!(result["isError"], false, "{tool}: {result}");
+        validate_result(&self.schemas, tool, &result).unwrap_or_else(|why| panic!("{why}"));
         result["structuredContent"].clone()
     }
 
     fn refused(&mut self, tool: &str, arguments: Value) -> String {
-        let result = self.0.call(Era::Modern, tool, arguments);
+        let result = self.client.call(Era::Modern, tool, arguments);
         assert_eq!(result["isError"], true, "{tool}: {result}");
         result["content"][0]["text"].as_str().unwrap().to_string()
     }
@@ -369,10 +382,33 @@ fn a_kind_file_that_no_longer_fits_does_not_keep_the_agent_out_of_the_editor() {
         fs::write(path, text).unwrap();
     }
     let stand = Stand::open(&root);
-    let mut agent = Agent(Client::start(SERVER, &[], &root));
+    let mut agent = Agent::start(&root);
     agent.done("tickora_open_project", json!({}));
     let (lamp, placed) = agent.places_a_lamp();
     assert_eq!(placed["editor"]["linked"], true, "{placed}");
     assert!(stand.has(&lamp));
     assert!(stand.has("thing-a"));
+}
+
+#[test]
+fn every_result_of_a_linked_tool_fits_the_schema_that_the_server_lists() {
+    let folder = Folder::new("fits");
+    let mut agent = Agent::with_a_saved_project(&folder);
+    let _stand = Stand::open(&folder.path());
+    let (lamp, _) = agent.places_a_lamp();
+    for (tool, arguments) in [
+        ("tickora_open_project", json!({})),
+        ("tickora_describe_kind", json!({})),
+        ("tickora_list_objects", json!({})),
+        ("tickora_set_object", json!({ "id": lamp, "name": "By the door" })),
+        ("tickora_set_level", json!({ "name": "Attic" })),
+        ("tickora_level_picture", json!({ "width": 64, "height": 64 })),
+        ("tickora_save_project", json!({})),
+        ("tickora_delete_object", json!({ "id": lamp })),
+        ("tickora_undo", json!({})),
+        ("tickora_redo", json!({})),
+    ] {
+        let result = agent.done(tool, arguments);
+        assert_eq!(result["editor"]["linked"], true, "{tool}: {result}");
+    }
 }

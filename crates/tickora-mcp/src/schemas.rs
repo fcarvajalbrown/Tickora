@@ -15,16 +15,16 @@ pub fn output(tool: &str) -> Option<Value> {
         "tickora_save_game" => saved_game(),
         "tickora_load_game" => loaded_game(),
         "tickora_export_scenario" => exported_scenario(),
-        "tickora_open_project" => opened_project(),
-        "tickora_list_objects" => level_objects(),
-        "tickora_describe_kind" => kinds(),
+        "tickora_open_project" => linkable(opened_project()),
+        "tickora_list_objects" => linkable(level_objects()),
+        "tickora_describe_kind" => linkable(kinds()),
         "tickora_place_object"
         | "tickora_set_object"
         | "tickora_set_level"
-        | "tickora_delete_object" => level_step(),
-        "tickora_undo" | "tickora_redo" => taken_step(),
-        "tickora_save_project" => saved_project(),
-        "tickora_level_picture" => level_picture(),
+        | "tickora_delete_object" => linkable(level_step()),
+        "tickora_undo" | "tickora_redo" => linkable(taken_step()),
+        "tickora_save_project" => linkable(saved_project()),
+        "tickora_level_picture" => linkable(level_picture()),
         _ => return None,
     })
 }
@@ -70,6 +70,15 @@ fn decimal() -> Value {
 
 fn entity() -> Value {
     object(json!({ "index": count(), "generation": count() }), &[])
+}
+
+fn linkable(mut schema: Value) -> Value {
+    let mut editor = object(json!({ "linked": flag(), "news": list(text()) }), &[]);
+    editor["description"] = json!(
+        "Only there while an editor holds the project, or when there is news about one: whether it is linked, and what happened in words."
+    );
+    schema["properties"]["editor"] = editor;
+    schema
 }
 
 fn hashes() -> Value {

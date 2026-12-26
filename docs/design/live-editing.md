@@ -194,7 +194,7 @@ Written and committed, but **not compiled and not run yet**: the main session as
 | 1 | `crates/tickora-project/src/wire.rs`, `difference.rs`, `Json::compact`, `ProjectFolder::changes` | `tests/commands.rs` (last test), `tests/difference.rs` |
 | 2 | `crates/tickora-link` | `tests/link.rs`, eight tests |
 | 3 | `crates/tickora-editor/src/linked.rs`, `Shared` for `OpenProject` in `open.rs`, the status bar and `listen` in `app.rs`, names of steps in `orders.rs` | `tests/linked.rs`, four tests; the first writes the three pictures to `work/live/` |
-| 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, five tests with the built server and a stand-in editor |
+| 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, seven tests with the built server and a stand-in editor |
 | 5 | Not started: the built server against the editor's own harness in one test | |
 | 6, 7, 8 | Not started | |
 

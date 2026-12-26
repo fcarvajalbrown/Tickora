@@ -1,6 +1,6 @@
 # tickora-render
 
-Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits and the card's own texture size. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, hemisphere light, baked light probes, ambient occlusion, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
+Draws Tickora scenes with wgpu, on DX12 or Vulkan, asking only for the wgpu downlevel default limits and the card's own texture size. `Scene3` is a first-person 3D scene of mesh instances, point and spot lights, shadows, textures, surfaces of metal and roughness, hemisphere light, baked light probes, ambient occlusion, fog, fog areas and post processing. `Scene` is a flat top view used for debugging. Frames can be drawn offscreen and read back as an `Image`, or presented to a window surface.
 
 Coordinates follow Unreal: centimetres, X forward, Y right, Z up.
 
@@ -79,7 +79,7 @@ A `GraphicsDevice` is the card opened once. `Renderer::on_device` makes a render
 
 `OffscreenSurface::view` lets another shader on the same device read the picture. `Renderer::submit3` draws like `draw3` but does not wait for the card. Work submitted to the same queue afterwards sees the finished picture. Nothing in `submit3` holds back a caller that draws faster than the card, so something else has to, such as presenting a window. Its last argument is an optional `Ground`, a grid with axes at height 0 that meshes hide, for tools. On a software adapter it does wait: with two renderers in flight, WARP drew the first with the uniforms of the second.
 
-A scene can hold more meshes than fit in one buffer of the card. Those that stand still for 30 frames stay on the card, up to 512 MB; the others are sent each frame, up to 1,024 MB. Beyond that the call returns an error and draws nothing.
+A scene can hold more meshes than fit in one buffer of the card. Each mesh is there once, however often it is placed, and only its place is sent when it moves. After 2 frames in use it stays on the card, up to 512 MB, until the game drops it; the others, such as a posed `SkinnedMesh`, are sent each frame, up to 1,024 MB. Beyond that the call returns an error and draws nothing.
 
 ```rust
 use tickora_render::{

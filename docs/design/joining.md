@@ -44,7 +44,7 @@ Mended here, to be taken back to the branch:
 | `objects` | `templates/starter/src/level.rs:490`, `:510` | It read kinds with `project_kinds`; the mend 232ca44 on `overnight/merge` uses `level_kinds`, so that a kind file that no longer fits is a warning. Joined: `level_kinds` for kinds, `scripts_for` for scripts |
 | `views-detail` | `crates/tickora-render/src/renderer.rs:10` | Nothing to mend on the branch. Joined with the surfaces, `NEAR_PLANE` must stay out of the import and `Post` in it; a wrong pick here is an unused import, which clippy refuses |
 | `live` | `crates/tickora-editor/src/linked.rs`, `serve_link` | Point 3 above: the selection of a level the agent removed stays |
-| `surfaces`, `detail`, `monsters`, `views`, `levels` | `CHANGELOG.md` | None of them wrote an entry. Not written here: the words are theirs to choose |
+| `surfaces`, `detail`, `monsters`, `views`, `levels` | `CHANGELOG.md` | None of them wrote an entry. Written on the joined branch, under Unreleased |
 | `monsters` | `crates/tickora-mine/src/creature.rs`, `appear` | A new posed mesh of up to 50,000 triangles is made every frame (`Arc::new(skin.posed(..))`), where it was under 6,000. By reading it is sent again each frame through the moving stream. Not mended; measure it with `creature_cost` |
 
 ## Build order for the joined branch
