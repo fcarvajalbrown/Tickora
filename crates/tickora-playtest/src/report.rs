@@ -7,9 +7,9 @@ use crate::stats::{self, Interval, Paired};
 const TICKS_PER_SECOND: u64 = 60;
 const MOST_PLACES: usize = 6;
 
-type Group<'a> = BTreeMap<(&'a str, &'a str), Vec<&'a Record>>;
+pub type Group<'a> = BTreeMap<(&'a str, &'a str), Vec<&'a Record>>;
 
-fn groups(records: &[Record]) -> Group<'_> {
+pub fn groups(records: &[Record]) -> Group<'_> {
     let mut groups = Group::new();
     for record in records {
         groups
@@ -186,7 +186,7 @@ fn pair_up(before: &[Record], after: &[Record]) -> BTreeMap<String, Paired> {
         .collect()
 }
 
-fn interval(of: Interval, scale: f64) -> String {
+pub fn interval(of: Interval, scale: f64) -> String {
     format!(
         "{:.1} ({:.1} to {:.1})",
         of.value * scale,
