@@ -274,6 +274,7 @@ fn every_type_of_setting_has_a_control_that_works() {
     desk.find(Role::TreeItem, "Cold");
 
     desk.choose("Lamp under the bulb");
+    desk.click(Role::Button, "When Something Happens");
     desk.click(Role::ComboBox, "Shadow Resolution");
     desk.window.get_by_label("Low").click();
     desk.window.run_steps(4);
