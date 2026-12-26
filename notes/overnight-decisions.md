@@ -1123,3 +1123,11 @@ Nothing of these is built or decided. Each plan assumes the recommended answer, 
 - 8. Does a crossing happen inside one running game? Yes, in one tick (recommended) / the window ends one level and starts the next. Becomes an ADR. Before step 5.
 - 9. Can the player carry a held thing through an exit? No, it is let go in front of the exit (recommended) / yes, the held one. The Bunker lets things thrown into the transfer area cross. Before step 6.
 - Smaller choice made in the plan, open to change: the controller's Back button opens the pack during play, and "Start again" moves to the pause menu; on the ending screen Back still starts again.
+
+## The press pictures of the creature (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What `creature.jpg` shows, which was the moment of the catch | the Stooper 4 m off with the shutter open, whole; the catch as the game draws it | the first. At the catch the picture edge cuts its hand and forearm, and the skin at its elbow and face looks torn so near | in `specs/brand.json`, the `creature.jpg` line: program `screens`, args `1080`, frame `target/audit/11-face-1080.png`; then `brand_kit.py shoot creature` and the caption in the fact sheet |
+| What `creature-tunnel.jpg` shows | hunting on the rails 6 m off, in the beam; the old view `near_quarter`; `listening`; `near_side` | the first: both hands and both feet are seen whole | `middle_lamp` in the same file |
+| Whether the README shows the creature | leave it out, as now; put one of the two in | leave it out | a line in the picture table of `README.md` |

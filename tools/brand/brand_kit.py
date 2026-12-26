@@ -138,6 +138,8 @@ def shoot(args):
     (work / "target").mkdir(parents=True, exist_ok=True)
     done = set()
     for shot in spec["screens"]:
+        if args.names and Path(shot["out"]).stem not in args.names:
+            continue
         command = [str(Path(args.bin_dir).resolve() / shot["program"]), *shot["args"]]
         if tuple(command) not in done:
             subprocess.run(command, cwd=work, check=True, stdout=subprocess.DEVNULL)
@@ -190,6 +192,7 @@ def main(argv=None):
     build_command.add_argument("names", nargs="*", help="only entries that mention one of these words")
     build_command.set_defaults(run=build)
     shoot_command = commands.add_parser("shoot", help="render the press screenshots with the demo's own programs; it uses the graphics card")
+    shoot_command.add_argument("names", nargs="*", help="only these pictures, such as gallery creature")
     shoot_command.add_argument("--bin-dir", required=True, help="folder with mine_shot and screens, such as target/release/examples")
     shoot_command.add_argument("--quality", type=int, default=88)
     shoot_command.set_defaults(run=shoot)
