@@ -1,7 +1,7 @@
 mod support;
 
 use support::{Closures, Game, at, read};
-use tickora_core::ecs::Component;
+use tickora_core::ecs::{Component, Entity};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
@@ -498,6 +498,170 @@ fn a_slow_door_waits_for_a_player_who_stands_still_and_never_pushes_him() {
         }
     }
     assert!(held > 40, "{held}");
+}
+
+#[test]
+fn a_slow_door_opens_before_a_player_who_leans_on_it() {
+    let mut stuck = Vec::new();
+    for (leaves, swing_time) in [
+        ("left", 12),
+        ("left", 20),
+        ("left", 30),
+        ("left", 60),
+        ("right", 30),
+        ("both", 30),
+    ] {
+        let set = format!(r#", "leaves": "{leaves}", "swing_time": {swing_time}"#);
+        let door = door(&set);
+        for y in (-15..=15).step_by(3) {
+            let mut walker = Walker::before(&door, at(60, y, 0));
+            walker.walk(180, 60);
+            walker.step(&CharacterInput::default(), Some("door-a"));
+            walker.walk(180, 60 * swing_time + 60);
+            let door = state(&walker.game);
+            if door.swing < 60 * swing_time {
+                stuck.push((leaves, swing_time, y, door.swing, walker.feet));
+            }
+        }
+    }
+    assert!(stuck.is_empty(), "{stuck:?}");
+}
+
+#[test]
+fn a_slow_door_goes_on_when_a_player_stops_leaning_on_it() {
+    let mut held = Vec::new();
+    for (leaves, swing_time) in [("left", 30), ("right", 30), ("left", 60)] {
+        let door = door(&format!(
+            r#", "leaves": "{leaves}", "swing_time": {swing_time}"#
+        ));
+        for (y, leans) in (-15..=15).flat_map(|y| [(y, 10), (y, 60), (y, 200)]) {
+            let mut walker = Walker::before(&door, at(60, y, 0));
+            walker.walk(180, 60);
+            walker.step(&CharacterInput::default(), Some("door-a"));
+            walker.walk(180, leans);
+            let (stopped_at, before) = (walker.feet, state(&walker.game).swing);
+            for _ in 0..120 {
+                walker.step(&CharacterInput::default(), None);
+            }
+            let moved = walker.feet.x - stopped_at.x;
+            assert!(moved.abs() < Fx::ONE, "{stopped_at:?} {:?}", walker.feet);
+            if state(&walker.game).swing != before + 120 {
+                held.push((leaves, swing_time, y, leans));
+            }
+        }
+    }
+    assert!(held.is_empty(), "{held:?}");
+}
+
+#[test]
+fn a_door_held_from_both_sides_goes_on_once_either_side_is_clear() {
+    for (leaves, swing_time) in [("left", 1), ("left", 30), ("both", 30)] {
+        let set = format!(r#", "leaves": "{leaves}", "swing_time": {swing_time}"#);
+        for the_player_leaves in [false, true] {
+            let mut walker = Walker::before(&door(&set), at(60, 0, 0));
+            walker.game.creatures = vec![("other".to_string(), in_the_way())];
+            walker.walk(180, 60);
+            let hold = |walker: &mut Walker, used: Option<&str>| {
+                walker.step(&CharacterInput::default(), used);
+                for _ in 0..60 * swing_time {
+                    let before = walker.feet.x;
+                    walker.walk(180, 1);
+                    assert!(walker.feet.x <= before + Fx::ONE / Fx::from_int(2));
+                    for feet in [walker.feet, in_the_way()] {
+                        assert!(!touches_a_door(&walker.game, up(feet), 34));
+                    }
+                }
+                let door = state(&walker.game);
+                assert!(
+                    door.waits && door.swing > 0,
+                    "{leaves} {swing_time}: {door:?}"
+                );
+            };
+            hold(&mut walker, Some("door-a"));
+            hold(&mut walker, Some("door-a"));
+            let wanted = if the_player_leaves {
+                walker.walk(0, 60 * swing_time as u32);
+                0
+            } else {
+                walker.game.creatures.clear();
+                walker.step(&CharacterInput::default(), Some("door-a"));
+                walker.walk(180, 60 * swing_time as u32 + 120);
+                60 * swing_time as u32
+            };
+            let door = state(&walker.game);
+            assert_eq!(door.swing, wanted, "{leaves} {swing_time}: {door:?}");
+        }
+    }
+}
+
+fn with_a_loose_crate(swing_time: i32, middle: Location, half: i32) -> (Walker, Entity) {
+    let door = door(&format!(r#", "swing_time": {swing_time}"#));
+    let mut walker = Walker::before(&door, at(300, 300, 0));
+    let shape = Shape::Box {
+        half: at(half, half, half),
+    };
+    let entity = walker.game.world.spawn();
+    let setup = BodySetup::loose(vec![Placed::from(shape)], Fx::from_int(10));
+    let place = Placement::at(middle);
+    walker
+        .game
+        .physics
+        .spawn_body(entity, setup, place)
+        .unwrap();
+    (walker, entity)
+}
+
+#[test]
+fn a_slow_door_opens_before_a_loose_thing_that_presses_on_it() {
+    for (swing_time, speed) in [12, 30, 60]
+        .into_iter()
+        .flat_map(|it| [(it, 60), (it, 200)])
+    {
+        for y in [-30, 0, 30] {
+            let (mut walker, loose) = with_a_loose_crate(swing_time, at(24, y, 20), 20);
+            for tick in 0..60 * swing_time + 300 {
+                let physics = &mut walker.game.physics;
+                let presses = at(-speed, 0, 0);
+                physics.set_speeds(loose, presses, at(0, 0, 0)).unwrap();
+                physics.step();
+                let used = (tick == 60).then_some("door-a");
+                walker.game.step(walker.feet, used);
+            }
+            let door = state(&walker.game);
+            let wanted = 60 * swing_time as u32;
+            assert_eq!(door.swing, wanted, "{swing_time} s, {speed}, y {y}");
+        }
+    }
+}
+
+#[test]
+fn a_slow_door_never_presses_a_loose_thing_through_a_wall_and_goes_on_without_it() {
+    for swing_time in [2, 12, 60] {
+        for (half, wall) in [(20, -50), (5, -30), (2, -14)] {
+            let middle = at(-5 - half, 0, half);
+            let (mut walker, loose) = with_a_loose_crate(swing_time, middle, half);
+            let game = &mut walker.game;
+            let shape = Shape::Box {
+                half: at(5, 60, 100),
+            };
+            let entity = game.world.spawn();
+            let setup = BodySetup::fixed(vec![Placed::from(shape)]);
+            let place = Placement::at(at(wall, 0, 100));
+            game.physics.spawn_body(entity, setup, place).unwrap();
+            for tick in 0..60 * swing_time + 300 {
+                game.physics.step();
+                game.step(walker.feet, (tick == 0).then_some("door-a"));
+                let at = game.physics.body(loose).unwrap().place.at;
+                let nearest = Fx::from_int(wall + 5 + half - 1);
+                assert!(at.x > nearest && at.x < Fx::ZERO, "tick {tick}: {at:?}");
+            }
+            let held = state(game);
+            assert!(held.waits, "{swing_time} s, half {half}: {held:?}");
+            game.physics.remove_body(loose);
+            game.stay(walker.feet, 60 * swing_time as u32);
+            assert_eq!(state(game).swing, 60 * swing_time as u32);
+        }
+    }
 }
 
 #[test]

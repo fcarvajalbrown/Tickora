@@ -165,12 +165,7 @@ impl Leaf {
         }
     }
 
-    fn meets(&self, one: &Standing) -> bool {
-        let low = self.middle.z - self.half.z;
-        let high = self.middle.z + self.half.z;
-        if one.feet.z >= high || one.feet.z + one.height <= low {
-            return false;
-        }
+    fn squared_gap(&self, one: &Standing) -> Fx {
         let x = one.feet.x - self.middle.x;
         let y = one.feet.y - self.middle.y;
         let beyond = |axis: Location, half: Fx| {
@@ -179,8 +174,22 @@ impl Leaf {
         };
         let across = beyond(self.axes.forward, self.half.x);
         let along = beyond(self.axes.right, self.half.y);
+        across * across + along * along
+    }
+
+    fn meets(&self, one: &Standing) -> bool {
+        let low = self.middle.z - self.half.z;
+        let high = self.middle.z + self.half.z;
+        if one.feet.z >= high || one.feet.z + one.height <= low {
+            return false;
+        }
         let radius = one.radius - TOUCHING;
-        across * across + along * along < radius * radius
+        self.squared_gap(one) < radius * radius
+    }
+
+    fn turns_into(&self, before: &Leaf, one: &Standing) -> bool {
+        let gap = self.squared_gap(one);
+        self.meets(one) && (gap == Fx::ZERO || gap < before.squared_gap(one))
     }
 
     fn meets_a_loose_thing(
@@ -298,9 +307,10 @@ impl DoorPlan {
             .floor_to_int()
             + 1;
         for turn in 1..=turns {
-            let degrees = from + (to - from) * Fx::from_ratio(turn, turns);
-            for leaf in self.leaves(degrees) {
-                if standing.iter().any(|one| leaf.meets(one))
+            let degrees_after = |turn| from + (to - from) * Fx::from_ratio(turn, turns);
+            let before = self.leaves(degrees_after(turn - 1));
+            for (leaf, before) in self.leaves(degrees_after(turn)).zip(before) {
+                if standing.iter().any(|one| leaf.turns_into(&before, one))
                     || leaf.meets_a_loose_thing(physics, door)?
                 {
                     return Ok(false);
