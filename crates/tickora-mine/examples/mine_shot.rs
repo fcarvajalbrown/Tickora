@@ -4,14 +4,15 @@ use tickora_core::input::InputLog;
 use tickora_core::rng::Rng;
 use tickora_core::sim::Runner;
 use tickora_mine::component::Generator;
-use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, creature, look};
+use tickora_mine::{Belt, Command, Dream, Grid, Mine, Outcome, Start, Tile, Tools, creature, look};
 use tickora_play::hunter;
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
+const MORE_LAMPS: &str = "TICKORA_MINE_MORE_LAMPS";
 const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
-lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+Set TICKORA_MINE_MORE_LAMPS to draw the two bulbs of the switch that is off. lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
 SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
@@ -147,7 +148,12 @@ fn scene(view: &View) -> Result<Scene3, String> {
 }
 
 fn staged(view: &View, staging: Staging) -> Result<Scene3, String> {
-    let grid = Grid::parse(&layout_with_monster(view.monster)?)?;
+    let more_lamps = std::env::var_os(MORE_LAMPS).is_some_and(|set| !set.is_empty());
+    let tools = Tools {
+        more_lamps,
+        ..Tools::ALL
+    };
+    let grid = Grid::parse(&tools.laid_out(&layout_with_monster(view.monster)?))?;
     let new_game = view.light == "new";
     let start = if new_game {
         Start::Surface

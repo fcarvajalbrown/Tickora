@@ -13,6 +13,7 @@ use super::trial::{self, Futures};
 use super::{Bot, Kit, Persona, ROSTER, Tool, mode};
 
 const ALL_TOOLS: &str = "all";
+const MORE_LAMPS: &str = "more-lamps";
 const FORBIDDEN: &str = "no-";
 const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
@@ -25,6 +26,10 @@ pub fn kit_of(variant: &str) -> Result<Kit, String> {
         return Ok(kit);
     }
     for part in variant.split('+') {
+        if part == MORE_LAMPS {
+            kit.placed.more_lamps = true;
+            continue;
+        }
         let named = |prefix: &str| {
             Tool::ALL
                 .into_iter()
