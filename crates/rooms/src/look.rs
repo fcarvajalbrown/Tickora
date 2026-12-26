@@ -1,5 +1,7 @@
 use tickora_core::noise::Location;
-use tickora_render::{MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution, SpotLight};
+use tickora_render::{
+    MeshInstance, PerspectiveCamera, PointLight, Rotator, Scene3, ShadowResolution, SpotLight,
+};
 
 use crate::assets::ASSETS;
 use crate::rooms::Rooms;
@@ -50,8 +52,10 @@ pub fn scene(rooms: &Rooms, tick: u64, eye: Eye) -> Scene3 {
 }
 
 fn place_the_bodies(scene: &mut Scene3, rooms: &Rooms) {
-    let drawn = rooms.climbs().map_or(&[][..], |climbs| &climbs.drawn.as_slice());
-    for (thing, model) in drawn {
+    let Some(climbs) = rooms.climbs() else {
+        return;
+    };
+    for (thing, model) in &climbs.drawn {
         let Some(body) = rooms.physics().body(*thing) else {
             continue;
         };

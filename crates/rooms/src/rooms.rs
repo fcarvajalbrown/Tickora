@@ -87,7 +87,10 @@ impl Rooms {
     }
 
     pub fn open(seed: u64, start: Option<&str>) -> Result<Rooms, String> {
-        Ok(Rooms::new(Arc::new(Plan::open(start)?), audio::audio_rng(seed)))
+        Ok(Rooms::new(
+            Arc::new(Plan::open(start)?),
+            audio::audio_rng(seed),
+        ))
     }
 
     pub fn plan(&self) -> &Plan {
@@ -207,9 +210,9 @@ impl Rooms {
         let gaze = Axes::from_degrees(look.pitch_degrees(), look.yaw_degrees(), Fx::ZERO).forward;
         let climbing = ClimbTuning::default();
         let sight = QueryParams::on(Channel::Sight);
-        let seen =
-            self.physics
-                .climb_in_sight(&climbs.areas, self.eye(), gaze, &climbing, &sight);
+        let seen = self
+            .physics
+            .climb_in_sight(&climbs.areas, self.eye(), gaze, &climbing, &sight);
         let Some(area) = seen.map(|index| climbs.areas[index]) else {
             self.send_the_lift();
             return;

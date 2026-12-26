@@ -4,8 +4,7 @@ use common::Walk;
 use rooms::climbs;
 use rooms::command::Command;
 use rooms::rooms::Rooms;
-use tickora_core::save::Origin;
-use tickora_core::sim::Runner;
+use tickora_core::sim::{Origin, Runner};
 use tickora_physics::Climbing;
 
 const NORTH: i32 = 9_000;

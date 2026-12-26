@@ -20,7 +20,12 @@ fn crowd(count: i32, tuning: CharacterTuning) -> Walker {
         let (x, y) = (index % 7 * 80 - 280, index / 7 % 7 * 80 - 280);
         let half = 16 + index % 3 * 4;
         let setup = crate_of(half, 6 + index % 5 * 8);
-        put(&mut world, 1 + index as u32, setup, at(x, y, half + index / 49 * 60));
+        put(
+            &mut world,
+            1 + index as u32,
+            setup,
+            at(x, y, half + index / 49 * 60),
+        );
     }
     steps(&mut world, 60);
     let mut walker = Walker::new(world, at(-40, -240, 0));

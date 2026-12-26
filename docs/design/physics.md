@@ -1,6 +1,6 @@
 # 3D collision and physics
 
-Status: steps 1 to 18, the solver, are built, and so are steps 22 to 25: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. Steps 23 and 25 have not been run on Linux, and Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
+Status: steps 1 to 18, the solver, are built, and so are steps 22 to 26 and 28: `tickora-physics`, collision from levels, the walking player, and the game `rooms`. Steps 23 and 25 have not been run on Linux, and Felipe has not walked through `rooms` yet. `rooms` and the levels of the starter with solid things use physics; the mine does not. Steps 30 to 32, the hand, hinges, slides and impact noise, are built for the starter and new games: "As built: the hand". Research: `docs/research/physics-solver.md` and `docs/research/physics-shapes.md`; what is said there is not repeated here.
 
 Decided:
 
@@ -162,7 +162,7 @@ The sample cannot be copied as it is. Its spring is in floats, it knows no step 
 
 Creatures use the same code with their own size, mass and limits.
 
-**As built in step 24** (`crates/tickora-physics/src/character/`): points 1 to 6 above. Points 7 to 11 are later steps, so a loose body stops the player and is not pushed.
+**As built in step 24** (`crates/tickora-physics/src/character/`): points 1 to 6 above. Points 7 to 10 came with steps 26 and 28, below.
 
 - Ported from `fixed3d`: `b3SolvePlanes` and `b3ClipVector`, as `mover.rs` in the solver. The rounds of `SolveMove` in `samples/mover.cpp` are followed in `motion.rs`. No code of HPL2 was ported.
 - The spring is a share: each tick the player covers two fifths of the way to the right height. The sample's spring at 4 Hz lags so far on stairs that the next step blocks.
@@ -178,6 +178,47 @@ Creatures use the same code with their own size, mass and limits.
 - One million random ticks in a full room took about 25 s in all, on a busy Ryzen 5 5500, or 25 microseconds a tick. That room has few triangles; step 29 measures properly.
 
 **As built in step 25** (`crates/rooms`): a crooked hall, a stair of 25 cm steps and a ramp of 30 degrees to a ledge 150 cm high, a doorway, a drop into a second room, and a passage 130 cm high back. The game reads `levels/rooms.tkc`, which is committed, and a test fails when it no longer belongs to the level. `scenarios/round.json` goes round once and holds the state and replay hashes from Windows.
+
+**As built in steps 26 and 28** (`climb.rs`, `riding.rs` and `pushing.rs` in `crates/tickora-physics/src/character/`, and `lift.rs`): points 7 to 10 above. All of it is off in `CharacterTuning::default()`, so the starter, new games and creatures walk as before and keep their hashes; `among_loose_things()` turns riding, weight and pushing on.
+
+| Part | From HPL2 | What was taken, and what is different |
+| --- | --- | --- |
+| Ladder | `LuxArea_Ladder.cpp`, `LuxPlayerState_Ladder.cpp` | He hangs 0.6 of his width from it, 5 cm above where he stood, at most 0.8 of his height below the top, higher by 10 cm at a time when that place is full. 0.5 s to take hold, 1.2 s from above. Then only up and down; it ends 5 cm above a floor, below its foot, or over the top, where he walks on for up to 2 s until there is floor. Jumping lets go with a jump. The view turns to it, then 120 degrees aside, 79 up and 60 down. Different: he goes out over the edge first and then down, and the body is tested all the way while he is carried, where HPL2 switches collisions off |
+| Marked ledge | HPL3's climb areas; `LuxMoveState_ClimbLedge.cpp` for no walking meanwhile | Up in front of the edge, then onto the marked place, in 1 s. He arrives crouched where he cannot stand. HPL2 finds ledges itself and moves the head after the body; we carry the body |
+| Weight | `cCharacterBodyCollideGravity` in `CharacterBody.cpp` | Mass times gravity at the point under the feet, and no landing blow. Different: a sleeping body is woken only when he moves on it or lands |
+| Riding | `UpdateGravityAttachment` in the same file | He moves with what is under his feet and keeps its speed when he jumps or walks off. Different: its speed at his feet is used, not the change of its place, and he does not turn with it |
+| Pushing | `cCharacterBodyCollidePush` in the same file | Sideways, at the middle of the points touched, never what is under him, none above a mass. Different: less force near walking speed, so a light thing does not fly off, no higher than the middle of the thing, so it slides and does not tip, and felt from 3 cm away, or he and the crate part and meet every other tick. Doors, drawers and lids are left out |
+| Lift | `UpdateLinearMoving` in `LuxProp.cpp` | Gains speed, slows with the distance left, and the last tick lands on the goal. Different: never under 5 cm/s before that. It wakes what sleeps on it, and stops for a player it would squeeze, below it or against a roof |
+
+- `Climbing` and `Lift` are components of their own, hashed and saved, registered only by games that use them. Nothing was added to `CharacterMovement` or to its hash.
+- Order of a tick: `Lift::drive`, `PhysicsWorld::step`, the player's step or the climb, then `press_down` and `push_what_is_ahead`, whose forces count in the next tick.
+- Bullet's character controller and the Rust crate `rapier3d` were not used: HPL2 had each rule, and both use floats.
+- `rooms` has a second level, `climbs` (`--start climbs`), so `rooms.level.json` and its hashes stay as they are.
+
+**Cost.** On a GitHub Linux machine, three runs each, `loose_things_cost` before and after: the same hashes and the same 0.27 ms median for 50 things all thrown up every second, 0.45 to 0.48 ms at the 99th percentile. With the player among 50 things and a lift, `cargo run --release -p tickora-physics --example riding_cost`: 0.007 ms median and 0.044 ms at the 99th percentile when he only walks around them, 0.018 and 0.088 ms when he pushes and stands on them, because more of them are awake.
+
+
+**Not built:** the player does not turn with a turning floor; a lift does not stop for a crate or a creature under it; things below 30 cm are stepped on and not pushed; creatures do not climb.
+
+**What the next job needs,** placing them in the editor and the starter:
+
+- Kinds `ladder` (place at the foot, turn towards the wall, width, height), `climb` (the same, and the place he is carried to) and `lift` (model, low and high place, speed, gain, how it is called), giving a `ClimbArea` and a `Lift` with a `Kinematic` body. `crates/rooms/src/climbs.rs` shows the numbers and `rooms.rs` the calls.
+- Events for a script: taken, let go, reached the top; sent, arrived, blocked. Sounds for each rung (`ClimbStep::at_a_rung`) and for the lift.
+- `Lift::drive` before the solver, `not_in_his_way` of the hand in the query of pushing and climbing, and letting go of what is held before a ladder is taken.
+- `among_loose_things()` in the starter changes the hashes of levels with loose things, so new recordings.
+
+**Open choices, for Felipe.** The first option of each is built.
+
+| Choice | Options | Why this one, and what Amnesia does | Undo |
+| --- | --- | --- | --- |
+| How a ladder is taken | a key while looking at it; by walking into it | Amnesia: the key | the caller of `climb_in_sight` |
+| Ledges | only where marked; any ledge in front of him | This page and HPL3: marked. Amnesia: any, found by itself | `ClimbWay::Ledge` |
+| Speeds on a ladder | 110 cm/s up, 140 down; others | Not found: Amnesia's are in a file that is not public | `ClimbTuning` |
+| Strength of a walking push | 100 N; more | The number of this page. On wood it moves about 17 kg, and heavier things are dragged by hand. Amnesia's is in the same file | `push_force` in `among_loose_things` |
+| Heaviest thing pushed by walking | 35 kg, as for lifting; a number of its own | One rule for the player to learn. Amnesia has a number of its own, not public | `heaviest_push` |
+| Doors when he walks into them | stay as they are; pushed open | They were built to stop him. Amnesia pushes any body light enough | the test of `hung` in `can_be_pushed` |
+| A lift that meets the player | stops until he is away; goes back; crushes him | Nobody is stuck or hurt by surprise. Amnesia: a moving thing can be set to check for collisions | `Passenger` in `Lift::drive` |
+| Levels of `rooms` | a second level; the ladder and lift in the first | The first keeps its recordings | `climbs` in `crates/rooms` |
 
 **As built in the starter** (`templates/starter/src/solid.rs`): a level with at least one solid mesh runs on physics; a level of letters alone runs on tiles as before, with the same hashes.
 
@@ -270,7 +311,7 @@ At 30 pictures a second two ticks run for each, so 50 moving things take about 1
 
 **Changed while the game plays:** `can_be_held` and `loudness` of a loose thing, `loudness` of a drawer and a lid, and of a door to drag all that a door takes. What makes the body or its hinge waits for the next Play, and Details names it: `acts_at_once` and `needs_another_body` in `changing.rs`.
 
-**Next step:** step 28, `character/pushing.rs`, and the scrape, from the speed at touching contacts.
+**Next step:** the scrape, from the speed at touching contacts. Pushing is built, in steps 26 and 28 above.
 
 **Open choices, for Felipe.** The first option of each is built.
 
