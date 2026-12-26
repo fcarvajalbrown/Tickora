@@ -686,15 +686,17 @@ mod tests {
         let mut truth = gait.current;
         let mut before = body_parts().skin.near.posed(&gait.current.layers());
         let mut quickest = (0.0, 0);
-        for tick in 0..400 {
+        for tick in 0..470 {
             truth.time += 1.0;
-            truth.listen = flag((100..200).contains(&tick));
-            truth.hunt = flag(tick > 260);
-            truth.low = flag((40..80).contains(&tick));
-            truth.burden = flag((210..250).contains(&tick));
-            truth.strain = flag((225..250).contains(&tick));
-            if !(100..200).contains(&tick) && !(210..240).contains(&tick) {
-                truth.at[0] += if tick > 260 { 4.0 } else { 2.0 };
+            let burdened = (210..280).contains(&tick);
+            let listens = (100..200).contains(&tick) || (280..330).contains(&tick);
+            truth.listen = flag(listens);
+            truth.hunt = flag(tick > 330);
+            truth.low = flag((40..80).contains(&tick) || burdened);
+            truth.burden = flag(burdened);
+            truth.strain = flag((225..240).contains(&tick));
+            if !listens && !(210..240).contains(&tick) {
+                truth.at[0] += if tick > 330 { 4.0 } else { 2.0 };
             }
             gait.follow(truth, false, false);
             let after = body_parts().skin.near.posed(&gait.current.layers());
