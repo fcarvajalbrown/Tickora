@@ -68,3 +68,7 @@ The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing
 
 - `starter-game.jpg` was not compared with the starter of today.
 - The help of the tool `tickora_reset` does not name the start `dream`.
+
+## Blocked on Felipe: the final Windows checks
+
+Auto mode refused two background commands on the final code, 09df766: the Windows debug build with `cargo fmt --check`, and the Python tests. First it could not judge them, because the hook that shows a message when a shell finishes rewrites the command. Sent again in the rewritten form as asked, they were denied. They are not to be run by another way. Nothing is published until these checks have run. The Linux pictures and the agent on `overnight/objects` go on.
