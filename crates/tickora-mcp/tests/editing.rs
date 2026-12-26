@@ -654,7 +654,7 @@ fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
 #[test]
 fn an_agent_makes_a_material_and_puts_it_on_a_wall() {
     let folder = Folder::new("materials");
-    let mut editor = Editor::new(&folder);
+    let mut editor = Editor::start(&folder.path());
     editor.done("tickora_open_project", json!({ "create": "Room" }));
     let known = editor.done("tickora_read_material", json!({}));
     assert_eq!(known["materials"], json!([]));
