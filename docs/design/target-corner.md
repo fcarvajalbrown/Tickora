@@ -271,6 +271,8 @@ Near The Bunker: none yet. What is missing most is light on the surfaces, not sh
 
 Measure again with nothing else running before any of this is decided.
 
+**Why the kit was dark in the game, and the mend,** are measured in `docs/design/mine-light.md` on `overnight/mine-new`: the bulbs light the floor alone, the lantern lights only what is straight ahead, and the surfaces give back a twentieth. `tools/mine_kit/albedo.py` measures the last. Item 1 below is answered there; items 2 to 5 stand.
+
 Still to do, in this order:
 
 1. Light: the kit's surfaces are darker than today's in the game. Either the lantern and bulbs get stronger for the kit, or walls and roofs get lighter still. Decide with both pictures side by side at 1920x1080 on the card.
