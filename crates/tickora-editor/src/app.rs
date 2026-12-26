@@ -635,7 +635,7 @@ impl EditorApp {
         }
         let shown = match self.view.dragged() {
             Some(edits) => Some(edits).filter(|edits| !edits.is_empty()),
-            None => self.details.preview(),
+            None => self.details.preview(project),
         };
         match shown {
             Some(edits) => {

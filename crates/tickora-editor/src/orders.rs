@@ -191,6 +191,7 @@ impl EditorApp {
             Act::Rename => {
                 self.open(Panel::Details);
                 self.bring_forward(Panel::Details);
+                self.selection = Selection::only(self.selection.main().cloned());
                 if let Some(target) = self.selection.main() {
                     self.details.rename(context, target);
                 }

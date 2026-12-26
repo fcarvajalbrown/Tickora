@@ -37,6 +37,7 @@ mod placing;
 pub mod play;
 pub mod selection;
 pub mod settings;
+mod several;
 pub mod sight;
 pub mod small;
 pub mod terminal;

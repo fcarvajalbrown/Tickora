@@ -5,7 +5,7 @@ use std::hash::Hash;
 use egui::color_picker::{Alpha, color_edit_button_hsva};
 use egui::ecolor::Hsva;
 use egui::{
-    Align, Align2, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key, Label,
+    Align, Align2, Checkbox, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key, Label,
     Layout as Flow, Margin, Popup, Rect, Response, Role, ScrollArea, Sense, StrokeKind, TextEdit,
     TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
@@ -13,12 +13,13 @@ use tickora_project::{Author, Command, Edit, Type, Unit, Value};
 
 use crate::fields::{
     Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
-    sections, target_name, title, typed, unit_text,
+    target_name, title, typed, unit_text,
 };
 use crate::icons;
 use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
+use crate::several::{DIFFERS, Shared, carried, value_of};
 
 const LABEL_SHARE: f32 = 0.36;
 const SLOWER: f64 = 0.1;
@@ -32,6 +33,7 @@ const COLORS: [Part; 3] = [(0, "Red"), (1, "Green"), (2, "Blue")];
 struct Typing {
     id: Id,
     target: Target,
+    others: Vec<Target>,
     entry: Entry,
     part: usize,
     started: String,
@@ -40,6 +42,7 @@ struct Typing {
 
 struct Held {
     target: Target,
+    others: Vec<Target>,
     entry: Entry,
     part: usize,
     exact: f64,
@@ -49,9 +52,18 @@ struct Held {
 
 struct Wish {
     target: Target,
+    others: Vec<Target>,
     slot: Slot,
     label: String,
     value: Option<Value>,
+    part: Option<usize>,
+}
+
+struct Shown {
+    at: (u64, u64),
+    main: Target,
+    others: Vec<Target>,
+    shared: Option<Shared>,
 }
 
 #[derive(Default)]
@@ -61,6 +73,8 @@ pub struct Details {
     wishes: Vec<Wish>,
     refused: Option<String>,
     closed: BTreeSet<String>,
+    others: Vec<Target>,
+    shown: Option<Shown>,
 }
 
 impl Typing {
@@ -70,7 +84,11 @@ impl Typing {
         }
         let value = typed(&self.entry, self.part, &self.text)
             .map_err(|reason| format!("{} {reason}", self.entry.label))?;
-        Ok(Some(Wish::new(&self.target, &self.entry, Some(value))))
+        Ok(Some(Wish {
+            others: self.others.clone(),
+            part: Some(self.part),
+            ..Wish::new(&self.target, &self.entry, Some(value))
+        }))
     }
 }
 
@@ -78,16 +96,44 @@ impl Held {
     fn is(&self, target: &Target, slot: &Slot) -> bool {
         self.target == *target && self.entry.slot == *slot
     }
+
+    fn wish(&self) -> Wish {
+        Wish {
+            others: self.others.clone(),
+            part: self.picked.is_none().then_some(self.part),
+            ..Wish::new(&self.target, &self.entry, Some(self.entry.value.clone()))
+        }
+    }
 }
 
 impl Wish {
     fn new(target: &Target, entry: &Entry, value: Option<Value>) -> Wish {
         Wish {
             target: target.clone(),
+            others: Vec::new(),
             slot: entry.slot.clone(),
             label: entry.label.clone(),
             value,
+            part: None,
         }
+    }
+
+    fn edits(&self, project: &OpenProject) -> Result<Vec<Edit>, String> {
+        let level = project
+            .level()
+            .ok_or("the level is no longer in the project")?;
+        let kinds = project.project().kinds();
+        let own = edit(&self.target, &self.slot, self.value.clone())?;
+        let mut edits = vec![own];
+        for other in &self.others {
+            let Some(own) = value_of(level, kinds, other, &self.slot) else {
+                continue;
+            };
+            let value = self.value.as_ref();
+            let value = value.map(|value| carried(&own, value, self.part));
+            edits.push(edit(other, &self.slot, value)?);
+        }
+        Ok(edits)
     }
 
     fn grant(self, project: &mut OpenProject) -> Result<(), String> {
@@ -95,15 +141,17 @@ impl Wish {
             return Err("the level is no longer in the project".to_string());
         };
         let does = if self.value.is_some() { "Set" } else { "Reset" };
-        let name = format!(
-            "{does} {} of {}",
-            self.label,
-            target_name(level, &self.target)
-        );
-        let edit = edit(&self.target, &self.slot, self.value)
+        let whose = match self.others.len() {
+            0 => target_name(level, &self.target),
+            others => format!("{} objects", others + 1),
+        };
+        let name = format!("{does} {} of {whose}", self.label);
+        let edits = self
+            .edits(project)
             .map_err(|reason| format!("{} {reason}", self.label))?;
+        let commands = edits.into_iter().map(|edit| Command::new(&file, edit));
         project
-            .run(Author::Person, &name, vec![Command::new(&file, edit)])
+            .run(Author::Person, &name, commands.collect())
             .map(|_| ())
             .map_err(|refusal| refusal.error.to_string())
     }
@@ -177,11 +225,9 @@ impl Details {
         }
     }
 
-    pub(crate) fn preview(&mut self) -> Option<Vec<Edit>> {
-        let held = self.held.as_ref()?;
-        let value = Some(held.entry.value.clone());
-        match edit(&held.target, &held.entry.slot, value) {
-            Ok(edit) => Some(vec![edit]),
+    pub(crate) fn preview(&mut self, project: &OpenProject) -> Option<Vec<Edit>> {
+        match self.held.as_ref()?.wish().edits(project) {
+            Ok(edits) => Some(edits),
             Err(reason) => {
                 self.refused = Some(reason);
                 None
@@ -202,9 +248,7 @@ impl Details {
 
     fn let_go(&mut self) {
         if let Some(held) = self.held.take() {
-            let value = Some(held.entry.value.clone());
-            self.wishes
-                .push(Wish::new(&held.target, &held.entry, value));
+            self.wishes.push(held.wish());
         }
     }
 
@@ -229,7 +273,25 @@ impl Details {
         let (Some(level), Some(target)) = (level, selection.main()) else {
             return false;
         };
-        let Some(sections) = sections(level, project.project().kinds(), target) else {
+        let is_there = |other: &&Target| match other {
+            Target::Object(id) => *other != target && level.object(id).is_some(),
+            Target::World => false,
+        };
+        let others: Vec<Target> = selection.targets().filter(is_there).cloned().collect();
+        let at = (project.revision(), project.previews());
+        let is_known =
+            |shown: &Shown| shown.at == at && shown.main == *target && shown.others == others;
+        if !self.shown.as_ref().is_some_and(is_known) {
+            self.others.clone_from(&others);
+            self.shown = Some(Shown {
+                at,
+                main: target.clone(),
+                shared: Shared::of(level, project.project().kinds(), target, &others),
+                others,
+            });
+        }
+        let shared = self.shown.as_ref().and_then(|shown| shown.shared.as_ref());
+        let Some(sections) = shared.map(|shared| shared.sections.clone()) else {
             return false;
         };
         let (what, id) = match target {
@@ -247,7 +309,7 @@ impl Details {
         });
         let chosen = selection.objects(level).count();
         if chosen > 1 {
-            ui.weak(format!("{chosen} selected; a change here is for this one"));
+            ui.weak(format!("{chosen} selected; a change goes to all of them"));
         }
         ScrollArea::vertical()
             .auto_shrink(false)
@@ -366,17 +428,27 @@ impl Details {
                 self.text(ui, place, target, shown, 0, &entry.label, text);
             }
         }
-        if entry
-            .default
-            .as_ref()
-            .is_some_and(|default| *default != entry.value)
-        {
+        let shared = self.shown.as_ref().and_then(|shown| shown.shared.as_ref());
+        if shared.is_some_and(|shared| shared.is_changed(entry)) {
             self.reset(ui, end, target, entry);
         }
     }
 
     fn wish(&mut self, target: &Target, entry: &Entry, value: Option<Value>) {
-        self.wishes.push(Wish::new(target, entry, value));
+        self.wishes.push(Wish {
+            others: self.others.clone(),
+            ..Wish::new(target, entry, value)
+        });
+    }
+
+    fn differs(&self, target: &Target, entry: &Entry, part: Option<usize>) -> bool {
+        let is_held = |held: &Held| held.is(target, &entry.slot);
+        let shared = self.shown.as_ref().and_then(|shown| shown.shared.as_ref());
+        !self.held.as_ref().is_some_and(is_held)
+            && shared.is_some_and(|shared| match part {
+                Some(part) => shared.differs(&entry.slot, part),
+                None => shared.differs_anywhere(&entry.slot),
+            })
     }
 
     fn reset(&mut self, ui: &mut Ui, place: Rect, target: &Target, entry: &Entry) {
@@ -401,10 +473,19 @@ impl Details {
     }
 
     fn flag(&mut self, ui: &mut Ui, place: Rect, target: &Target, entry: &Entry, on: bool) {
-        let mut next = on;
-        let response = inside(ui, place, target, entry, |ui| ui.checkbox(&mut next, ""));
+        let differs = self.differs(target, entry, None);
+        let before = on && !differs;
+        let mut next = before;
+        let response = inside(ui, place, target, entry, |ui| {
+            ui.add(Checkbox::new(&mut next, "").indeterminate(differs))
+        });
         call(ui, &response, &entry.label);
-        if next != on {
+        let response = if differs {
+            response.on_hover_text(DIFFERS)
+        } else {
+            response
+        };
+        if response.clicked() && next != before {
             self.wish(target, entry, Some(Value::Flag(next)));
         }
     }
@@ -418,13 +499,18 @@ impl Details {
         names: &[String],
         now: &str,
     ) {
+        let (now, words) = if self.differs(target, entry, None) {
+            ("", DIFFERS.to_string())
+        } else {
+            (now, title(now))
+        };
         let mut next = now;
         let response = inside(ui, place, target, entry, |ui| {
             ui.spacing_mut().button_padding.y = 0.0;
             ui.spacing_mut().interact_size.y = place.height();
             ComboBox::from_id_salt("choice")
                 .width(place.width())
-                .selected_text(title(now))
+                .selected_text(words)
                 .show_ui(ui, |ui| {
                     for name in names {
                         ui.selectable_value(&mut next, name.as_str(), title(name));
@@ -461,6 +547,7 @@ impl Details {
         if rounded(color) != rounded(before) {
             self.held = Some(Held {
                 target: target.clone(),
+                others: self.others.clone(),
                 entry: Entry {
                     value: Value::Color(rounded(color)),
                     ..entry.clone()
@@ -531,7 +618,9 @@ impl Details {
             let number = part_number(&entry.value, part);
             field.widget_info(|| WidgetInfo::drag_value(true, number));
             call(ui, &field, label);
-            if entry.unit != Unit::None && mark.is_none() {
+            if self.differs(target, entry, Some(part)) {
+                text = DIFFERS.to_string();
+            } else if entry.unit != Unit::None && mark.is_none() {
                 text = format!("{text} {}", unit_text(entry.unit));
             }
             ui.painter().rect_filled(place, round, look.colors.field);
@@ -568,6 +657,7 @@ impl Details {
             self.let_go();
             self.held = Some(Held {
                 target: target.clone(),
+                others: self.others.clone(),
                 entry: entry.clone(),
                 part,
                 exact: start,
@@ -605,6 +695,8 @@ impl Details {
         text: String,
     ) {
         let id = field_id(target, entry, part);
+        let differs = self.differs(target, entry, Some(part));
+        let text = if differs { String::new() } else { text };
         let focused = ui.memory(|memory| memory.has_focus(id));
         if focused && self.typing.as_ref().is_none_or(|typing| typing.id != id) {
             if let Some(before) = self.typing.take() {
@@ -614,6 +706,7 @@ impl Details {
             self.typing = Some(Typing {
                 id,
                 target: target.clone(),
+                others: self.others.clone(),
                 entry: entry.clone(),
                 part,
                 started: text.clone(),
@@ -629,6 +722,7 @@ impl Details {
             Type::Lines { .. } => TextEdit::multiline(buffer).font(TextStyle::Monospace),
             _ => TextEdit::singleline(buffer),
         };
+        let field = field.hint_text(if differs { DIFFERS } else { "" });
         let rows = place.height() / ui.text_style_height(&TextStyle::Monospace);
         let field = field
             .id(id)
