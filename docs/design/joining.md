@@ -255,3 +255,9 @@ The mine itself, `effect_cost`, whole frame of four views with every effect on, 
 | The first fright in the look of the mine | Drawn in `staged_supplied`, so every tool shows it | Only the game adds it | One line in `look/mod.rs` |
 
 The choices each branch brought stay with the branch and are kept outside git, in `work/night-builds/decisions`.
+
+### State and next step of the third join
+
+**Green.** Run 51966070225 passed all thirteen jobs on b6d07b56; what follows it on the branch is text. Nobody has played the joined mine with sound, and nobody but its makers has been frightened by it. The mine still has neither walls of layers nor stains; only the example draws them.
+
+Next step: fog and glow at the lamps themselves, step 7 of [bunker-look-order.md](bunker-look-order.md), so that the air under a bulb is seen again now that the dark is black.
