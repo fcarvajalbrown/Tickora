@@ -2,18 +2,19 @@ name: playtests
 
 on:
   push:
-    branches: [overnight/playtests]
+    branches: [overnight/playtests, overnight/mine-speed]
 
 permissions:
   contents: read
 
 concurrency:
-  group: playtests
+  group: playtests-${{ github.ref_name }}
   cancel-in-progress: true
 
 env:
   BOTS: straight,careless,careful,human,hurried,dawdler,timberman
   SEEDS: "1000"
+  TOOLS: all,more-lamps
 
 jobs:
   build:
@@ -127,7 +128,7 @@ jobs:
       - name: Play
         run: |
           chmod +x mine_bot
-          time ./mine_bot playtest runs --bots ${{ matrix.bots }} --seeds "$SEEDS" --threads 4 > /dev/null
+          time ./mine_bot playtest runs --bots ${{ matrix.bots }} --tools "$TOOLS" --seeds "$SEEDS" --threads 4 > /dev/null
           cat runs/rules.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -155,7 +156,7 @@ jobs:
           cp parts/runs-quick/rules.txt joined/
           cat parts/*/runs.jsonl > joined/runs.jsonl
           wc -l joined/runs.jsonl
-          ./mine_bot playtest joined --bots "$BOTS" --seeds "$SEEDS" --threads 4 | tee -a "$GITHUB_STEP_SUMMARY"
+          ./mine_bot playtest joined --bots "$BOTS" --tools "$TOOLS" --seeds "$SEEDS" --threads 4 | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p report
           cp joined/report.md joined/rules.txt report/
       - uses: actions/upload-artifact@v4
