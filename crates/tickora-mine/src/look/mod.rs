@@ -61,8 +61,8 @@ const POST: Post = Post {
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
-    vignette: 0.0,
-    saturation: 1.0,
+    vignette: 0.35,
+    saturation: 0.75,
     smooth_edges: false,
 };
 const TILE: f64 = TILE_CM as f64;
@@ -84,7 +84,7 @@ const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 165.0;
 const LAMP_CONE_FALLOFF: f32 = 0.8;
-const LAMP_HAZE: f32 = 0.0;
+const LAMP_HAZE: f32 = 0.007;
 const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;

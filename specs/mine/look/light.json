@@ -5,12 +5,12 @@
   "white_point": 1.137,
   "encode": "srgb",
   "bloom_threshold": 1.5,
-  "saturation": 1.0,
-  "vignette": 0.0,
+  "saturation": 0.75,
+  "vignette": 0.35,
   "kind": "exposure and white point are the game's formula in our form, sure as arithmetic; bloom threshold is a guess"
  },
  "bulb": {
-  "spot": {"intensity": 6.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "fov_until_step_3": 165, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0},
+  "spot": {"intensity": 6.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "fov_until_step_3": 165, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.007},
   "fill": {"intensity": 0.3, "radius": 400, "falloff_pow": 1.5, "color": [1.0, 0.92, 0.72]},
   "housing": {"intensity": 3.0, "radius": 27, "falloff_pow": 1.0},
   "glow_sprites_cm": [[20, 30], [50, 50]],
