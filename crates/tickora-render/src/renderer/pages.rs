@@ -119,7 +119,7 @@ impl Pages {
         }
         let held: u64 = self.pages.iter().map(|page| page.buffer.size()).sum();
         let bytes = size.max(self.page_bytes);
-        if held + bytes > self.budget {
+        if held + bytes > self.budget || bytes > device.limits().max_buffer_size {
             return None;
         }
         self.open(device, bytes, cost);
