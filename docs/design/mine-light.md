@@ -88,6 +88,8 @@ Five of the eight views under ground beat today's, one is even, two are worse. W
 
 ## Measured: the walk over 166 tiles
 
+**The slowest 1% in this table is not to be trusted:** the tool let the card fall asleep between jumps. The middle values and the triangles stand. [mine-speed.md](mine-speed.md) has the walk measured with the card awake: today's mine 10.8 to 12.8 ms and the kit 13.3 to 15.4 ms for a GTX 1080, both under 33.3.
+
 `mine_walk_cost 3 1920 1080`, RTX 3060, release build, every open tile under ground in four directions, generator running, lantern lit. Both runs carry the mend. "Before" is the kit of round twelve as measured in [target-corner.md](target-corner.md) on `overnight/kit`.
 
 | | Today's walls, mended | The kit before | The kit, mended |

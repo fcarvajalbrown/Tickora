@@ -45,7 +45,7 @@ What a stranger says first of view 6: "a wooden tunnel in a game, with fog", no 
 | Haze under every lit bulb | `LAMP_HAZE` 0.0018 in `look/mod.rs` | Mine-wide, with or without the kit |
 | Dust: 120 specks of 0.1 to 0.3 cm in a box of 2.4 m under the nearest lit bulb within 10 m, falling 0.035 cm a tick | `look/specks.rs` | Mine-wide |
 | A warm dark: fog (0.028, 0.018, 0.007) where it was black; the eye's own light warm and 0.09 where it was blue and 0.15; the fill under a bulb 0.8 where it was 1.2; vignette 0.5, saturation 0.95 | `FOG`, `EYE_COLOUR`, `EYE_INTENSITY`, `FILL_INTENSITY`, `POST` | Mine-wide |
-| One tile measured alone, each look apart | `mine_walk_cost FRAMES WIDTH HEIGHT ROW COLUMN` | Tool |
+| One tile measured alone, each look apart | `mine_walk_cost looks --tile ROW COLUMN` | Tool |
 
 The three that did most: the haze under the bulb, the floor without its cut-out path, and the eye's own light made warm and weak (it was what turned the cap overhead into a grey plate).
 

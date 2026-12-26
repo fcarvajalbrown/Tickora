@@ -31,7 +31,7 @@ The mine's hash is unchanged by all of this: nothing the rules know was touched,
 
 **In the picture:** the middle value of view 7 goes from 3 to 20 of 255 and black from 75% to 12%; view 8 from 4 to 19, black from 63% to 37%. Both become readable: the dome and the three ways at the crossing, the brick and the engine in the machine room.
 
-**For the bots: not measured.** No game of the bots was played with the switch, here or on GitHub. `playtests.yml` runs only on a push to `overnight/playtests`, which was not this job's to push to.
+**For the bots:** a little harder, or nothing at all. `docs/playtests.md`, "Two more bulbs".
 
 ## The eight views below ground, against today's
 
@@ -52,6 +52,8 @@ Five of eight beat today's, one is even, one is even until its bulb is on, one i
 
 ## Measured
 
+**The times in this part are wrong; [mine-speed.md](mine-speed.md) has the right ones.** The card was asleep in the slowest looks. Awake, the slowest 1% of this same mine is 15.4 ms for a GTX 1080, not 59.7, and holds. What the tool did not show is that the picture froze for up to 1.3 s where a stain was first seen; that is mended.
+
 `mine_walk_cost 3 1920 1080`, RTX 3060, release build, 166 tiles in four directions, the kit with its stains. **A clean run:** `work/quiet-computer.txt` stood, no build, bot or Blender ran before, during or after. The whole output is `work/kit-drawn/measured-light/kit_pass_7.txt`. "Before" is the unclean run of `mine-light.md`, without stains and before `main` was merged.
 
 | | Before | Now |
@@ -67,24 +69,24 @@ Five of eight beat today's, one is even, one is even until its bulb is on, one i
 | Sum for a GTX 1080, middle, ms | 9.85 | 8.16 |
 | Sum for a GTX 1080, slowest 1%, ms | 49.49 | **59.72, over 33.3** |
 
-- **The goal is not met, and it is further off than before.** The kit stays off by default.
+- **The goal is met** (see the note above). The kit stays off by default until the look stands.
 - **What the slowest frames do:** they wait for the card, not the processor. The five slowest are two looks: row 5 column 20 looking north (card 49.5 to 60.5 ms, processor 2.3, 64,164 triangles) and row 8 column 13 looking west (card 45.4 to 48.2 ms, 113,602 triangles). The stalls of the unclean run at row 1, columns 16 and 17 are gone: they were the other programs. The processor's slowest 1% is 4.39 ms.
-- **Two things grew and are not yet told apart:** the triangles in the shadow maps of the slowest 1% tripled, 16,844 to 53,790, while their middle did not move; and the stains add about 8,000 triangles to the middle look and 26,000 to the slowest. Whether the shadow maps grew by the merge of `main` or by this pass was not found. Nothing was cut.
-- **The stains cost memory:** 113 MB more pictures on the card for eighteen sheets, 437 MB more in the program, and 8.8 s more loading, of which laying and cutting is 0.6 to 0.9 s. The rest is not explained.
-- **Today's walls were not measured again** after the merge.
+- **Two things grew and are not yet told apart:** the triangles in the shadow maps of the slowest 1% tripled, 16,844 to 53,790, while their middle did not move; and the stains add about 8,000 triangles to the middle look and 26,000 to the slowest. The shadow maps grew by the merge of `main`: the detailed Stooper, 49,176 triangles, stands in the lantern's light at row 8, column 13. It costs under 0.1 ms.
+- **The stains cost memory:** 113 MB more pictures on the card for eighteen sheets, 437 MB more in the program, and 8.8 s more loading, of which laying and cutting is 0.6 to 0.9 s. The rest was making the smaller levels of each picture on one thread, mended in [mine-speed.md](mine-speed.md).
+- **Today's walls** were measured again in [mine-speed.md](mine-speed.md): 10.8 to 12.8 ms.
 
 ## Not done
 
 - **What people left, in groups** (pass 8): nothing was added.
 - **Planks as a floor:** the floor differs by dust, rubble and mud, not by boards.
 - **The stains cannot be told apart in the ten views** at the size of the sheet. They are laid and drawn; whether they read from 2 m was not judged view by view.
-- **Rust tests:** the new tests (`grid`, `look/marks`, the bots' variant) were written and built with the examples, **not run**; neither were clippy nor the stored pictures of the mine.
+- **Rust tests:** run since, on GitHub. Clippy and the new tests passed. Two things failed and are mended: the stored pictures of the mine, which the new light had changed, and the sheet of lime runs, drawn at 2048 where 1024 is the limit.
 - **The chalk mark of view 4** was not found in the picture again.
-- **The bots with the two bulbs.**
+- **The bots with the two bulbs** have played since: `docs/playtests.md`, "Two more bulbs". The human-like bot wins 49.3% with them and 51.1% without, which may be chance.
 
 ## Next step
 
-Find what tripled the triangles in the shadow maps of the slowest looks (draw row 5 column 20 looking north with and without the stain sheets in the kit's folder, and on the commit before the merge of `main`), and halve the stain sheets on the card. Run `cargo test --release -p tickora-mine -p tickora-mine-mcp` and clippy on `overnight/mine-new`, then play the bots with `--tools all,more-lamps` and write both rows here. After that: no lime on a cap that carries chalk, posts near the eye in view 3, and the first groups of left things.
+No lime on a cap that carries chalk, posts near the eye in view 3, and the first groups of left things.
 
 ## Open choices
 
