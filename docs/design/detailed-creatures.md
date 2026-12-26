@@ -149,7 +149,7 @@ One at a time, with `HITMAN3.exe` not running and the coordinator's word:
 
 1. `cargo test -p tickora-mine creature` and `cargo test -p tickora-mine --test dream`, then clippy, then the same with `--features creature-ideas`.
 2. The scenarios with stored pictures. Only `mine-dream` may differ, and only in the Mare's place; look before recording it again.
-3. `mine_shot --mare stable_5m at_02m_lantern_front`, and look at her neck.
+3. `mine_shot --mare stable_across_5m stable_5m at_02m_lantern_front`, and look at her neck in the first: in the other two she faces along her way, so nothing bends.
 4. `CREATURE_GPU=1 bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. `CREATURE_GPU=1` uses the graphics card, untested for baking.
 5. Keep today's `stooper.glb` in `work/before`. The same build without `--stage`, then `bash tools/creatures/animate.sh stooper`, then `judge.py` on `stooper.glb` and `stooper_far.glb` with `--like work/before/stooper.glb`.
 6. Step 1 again, then `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` against the old pictures in `work/before`, then `creature_cost 300`.
