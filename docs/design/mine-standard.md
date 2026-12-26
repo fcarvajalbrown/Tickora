@@ -33,7 +33,74 @@ What a stranger says first of view 6: "a wooden tunnel in a game, with fog", no 
 
 **In numbers** (`shot_luminance.py stats`): middle value 33 before, 28 after; red to blue 1.3 before, 1.56 after (The Bunker's dark is 3); saturation 0.24 before, 0.43 after.
 
-## What was built
+## The second half: does it stand now
+
+**No, but three of eight pictures do.** The sheet is `work/kit-drawn/mine_corner_2.jpg`: eight pictures at 1920x1080 (`work/corner/n8`), kit folder `work/kit-made-16`, kit branch `overnight/kit`. Five are the pictures above; three more were taken while walking and turning. Each was looked at whole and at a quarter of its size.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a. View 6, looking east | Nearly | Three dark shapes and one bright one now: the cap overhead is black with soot, the walls beside the eye are dark, the pool under the bulb is the one bright thing. The bulb is still a bare ball, and the far middle is a grey veil of haze |
+| b. From the other end, looking west | Yes | Dark frame, one pool, the spade against the light, coal at the foot of the wall |
+| c. Close to the south wall, lantern lit | Yes | Stained cloth on the arm, a tin shutter with seams, dark timber. The boards still end in straight saw cuts |
+| d. Down at the floor | No | Coal is black with lumps and the tools are scans, but the floor is one picture of gravel from wall to wall |
+| e. The bulb out, lantern alone | No | Caps are dark now; the posts further on still stand as pale stripes, one after another |
+| f. Turning to the south wall | No | A wall of dark planks and nothing else; no mark, nail or stain to rest the eye on |
+| g. Looking back west, a little up | Yes | Lagging, cable, cap and bulb read as built things |
+| h. Coming in round the corner | No | The damp floor shines over the whole foreground, and through the gap on the left the rock is a flat dark sheet |
+
+**Beside The Bunker** (`work/kit-drawn/mine_corner_bunker.jpg`, view 6 left, store picture 1 right, equal size). In numbers: mean 32 against 27, middle value 16 against 27, black 29% against 32%, saturation 0.41 against 0.18. What differs, in the order the eye finds it:
+
+1. Their lamps have shades that cut the light: the wall is black above a drawn edge and lit below it. Our bulb lights walls, roof and air alike.
+2. Their picture is nearly grey with one warm lamp and one red; ours is brown all over, twice as saturated.
+3. Their walls carry cracks, peeled plaster and stains at every size; our boards have tone and shape but no marks, and the floor none at all.
+4. Their floor is wet and gives the lamp back; ours cannot.
+5. Their haze is thin and holds bright specks; ours is a grey veil in the far middle.
+6. Their hand is a dark glove with stitching one can read; ours is cloth with folds, from pictures of 128 pixels.
+
+### What was built in the second half
+
+| What the eye found | What was done | Where |
+| --- | --- | --- |
+| The cap overhead, pale and flat | Every cap and lagging board is sooted from 176 cm up and darker underneath; squared caps have worn edges, a twist and ragged ends. The pale bar was limewash on two of five squared sets | `island_tone`, `worn`, `squared` in `tools/mine_kit/wood.py` |
+| The sleeve of rings, the black lantern | A wound wrap and a folded sleeve with cuff and seam in place of four rings; coal grime baked into both cloth pictures; the shutter is dented tin with three seams and brass lips, of rust where it was bare metal, which draws black without reflections | `tools/meshkit/hands.py`, `shutter` in `objects.py`, `specs/mine/psx_bake.json` |
+| Coal like grey foil | Matte black fines under about thirty faceted lumps a metre | `spill` in `road.py` |
+| Boards as prisms | Chamfered edges that wander and chip, a twist of up to 3 degrees, ragged ends; near level only | `board`, `worn` |
+| Things of one colour | Scans from Poly Haven: spade, pick, sledge, bucket, can, lantern, each with its own pictures at 512 or 256 pixels, toned down; helmet and tin taken out. Credited in `assets/gen/mine/CREDITS.md` from `specs/mine/cc0_models.json` | `leaned`, `things`, `scans` in `kit.json` |
+| Nothing wet | The road's floor is the kit's damp kind: dark patches that shine in the low places, by roughness alone. No post was made to shine | `place` h in `kit.json`, `laid.json` |
+| The ladder of pale frames | Sooted caps, squared posts that lean up to 3.4 degrees | `squared` |
+| Light on near and far walls alike | The fill under a bulb reaches 3.3 m where it reached 4.5, and falls off faster | `FILL_RADIUS_CM`, `FILL_FALLOFF` in `look/mod.rs` |
+
+Also mended: packing poles came up to 12 cm out of two boarded walls, through the boards; they stay behind them now.
+
+### Today's mine, without the kit
+
+The ten views of `views.json`, before the first half (`work/pass7/final/today`) and now (`work/corner/v_after`, the pairs in `work/corner/v_pairs_0.jpg` and `v_pairs_1.jpg`):
+
+| View | Now | |
+| --- | --- | --- |
+| 01 lamp room, 02 mine mouth, 05 horse road, 09 pillars, 10 cage | The same | The arm is better in each |
+| 04 crushed gallery | The same | The far end is brown-black where it was black |
+| 06 boarded road, 07 crossroads | Better | Walls beside the eye are darker, the bulb has air round it |
+| 08 machine room | The same, after the fog was darkened | With the first half's fog a brown sheet stood where black was; the fog is (0.006, 0.004, 0.0015) now |
+| 03 long haulage | **Worse, and not mended** | The black between the bulbs is gone: the darkest twentieth of the picture is 17 of 255 where it was 1. It is the haze of the bulb overhead, not the fog. A place cannot have its own value yet, so the old one could not be given back there alone |
+
+### What it costs now
+
+View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX 1080 10.00, 9.35, 9.95 and 10.57 ms, against 8.08 and 8.35 before the first half. **In the mean 1.75 ms more; one run of four is over the 2 ms.** The card alone is steady: 4.73 to 4.76 ms against 3.72 and 3.79, 1.0 ms more; the rest is the processor's time, which moved between 2.0 and 3.0 ms with the other build. Triangles 65,865 against 39,405. A run on a quiet machine is owed.
+
+Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
+
+### Is the standard ready to be given to other makers
+
+**No.** The numbers in the table below can be followed, and pictures b, c and g show what they give. But a maker who follows them gets picture d, f and h as well. Three things must come first:
+
+1. **Lamp shades that cut light,** a cone and its shadow for each lamp of a place. The bulb's light is one the rules know, so it was left alone.
+2. **Marks on boards and floor:** nails with rust under them, splits, stains and prints, as decals or a second picture mixed in. Stains belong to another worker today.
+3. **Light and grade by place:** haze, fill, fog and saturation are one number for the whole mine; the long haulage pays for the boarded road.
+
+After those: reflections for water, pictures larger than 128 pixels for the hand, a fitting for the bulb.
+
+## What was built in the first half
 
 | What | Where | Mine-wide or the corner |
 | --- | --- | --- |
@@ -90,7 +157,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-Mend point 2 in `crates/tickora-render/src/renderer/layers.rs` behind a material member that is nought by default, then point 4 in `ceiling_lamps`, and draw the five pictures again with `work/pass7/corner.sh`.
+Give a place its own haze and fill (a table by place letter beside `LAMP_HAZE` and `FILL_INTENSITY` in `crates/tickora-mine/src/look/mod.rs`), set the long haulage's haze to nought, and draw view 03 again against `work/pass7/final/today/03_long_haulage.png`. Then measure view 6 on a quiet machine: `mine_walk_cost 40 1920 1080 1 8` with `TICKORA_MINE_KIT`.
 
 ## Open choices
 
@@ -107,3 +174,11 @@ Each was taken as the recommended option and is still Felipe's to make.
 | These changes of light for the whole mine or one place | the whole mine; the boarded road alone | the whole mine: the numbers are constants, and a place has no light of its own yet | the constants above |
 | Floor tints, mine-wide | as pass 7; closer and neutral | closer and neutral | `floor_dirt`, `floor_rubble` in `kit.json` on `overnight/kit` |
 | Things of the corner | in the laying rule by lot; laid by hand in `dressed` | by hand, three tiles | `dressed` in `kit.json` |
+| The fill's reach | 4.5 m with falloff 1.0; 3.3 m with 1.7 | the second, mine-wide | `FILL_RADIUS_CM`, `FILL_FALLOFF` |
+| The fog's colour, again | (0.028, 0.018, 0.007); (0.006, 0.004, 0.0015); black | the middle one: the machine room kept its black | `FOG` |
+| Haze in the long haulage | leave it; halve the haze mine-wide; wait for values by place | left, and reported as worse | `LAMP_HAZE` |
+| Soot on caps | by the set's own style; every cap and lagging board black from 176 cm | the second, in every place of the kit | `CAP_SOOT`, `CAP_SOOT_FROM_CM` in `wood.py` on `overnight/kit` |
+| The road's floor | dry; damp | damp, the whole boarded road | `place` h in `kit.json`, then `lay.py` |
+| Things | made shapes; scans from Poly Haven | scans; helmet and tin taken out | `things` in `road.py` |
+| The arm | rings; wound wrap and folded sleeve, grime in both pictures | the second, for all three arms | `forearm` in `tools/meshkit/hands.py`, `psx_bake.json` |
+| The shutter's surface | iron; rust with brass lips | the second | `shutter` in `tools/meshkit/objects.py` |

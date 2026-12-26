@@ -1433,3 +1433,4 @@ Next step: when this branch is joined, take its name out of `branches` in `ci.ym
 ## The corner of the boarded road
 
 - **Open, nine choices:** the eye's own light, haze under bulbs, the fill, the fog's colour, vignette and saturation, specks, light for the whole mine or one place, floor tints, things laid by hand. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/mine-standard.md`.
+- **Open, eight more, from the second half:** the fill's reach, the fog's colour again, haze in the long haulage (view 03 is worse than before and was not mended), soot on every cap, a damp floor in the boarded road, scans in place of made things, the new arm, the shutter's surface. Same table.
