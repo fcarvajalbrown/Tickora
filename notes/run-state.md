@@ -33,7 +33,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 - May old build folders in `C:/Projects/Tickora/target` and finished worktrees be deleted (about 5 GB, each checked first).
 - May Rhai be offered the repair of the lost error line, once its contribution rules are read.
 - May wgpu be offered a lock around naming pipeline layouts, on the same terms (`tools/d3d12_name_race` proves the fault).
-- Play both demos in `C:/Projects/Tickora/play` with headphones and choose the game; try the editor in `work/trees/editor-terminal/work/editor-try/` (do not publish that exe); install Amnesia: The Bunker, whose research has to be redone because `research-private/` was lost.
+- Play both demos in `C:/Projects/Tickora/play` with headphones and choose the game; try the editor in `work/trees/editor-terminal/work/editor-try/` (do not publish that exe); install Amnesia: The Bunker, whose earlier research is not on this computer.
 - The open questions in `notes/open-questions.md`, four at a time, saying what Amnesia does.
 - README review, social preview picture, a GTX 1080 owner, price of the paid licence, tags and releases.
 
@@ -147,3 +147,8 @@ Next step: the README in `work/trees/readme`.
 - `~/.claude/hooks/task_board.py` runs at every start and after every compaction, in projects with `notes/task-board.md`. It names the skill, the newest rules and the board. `git config supervisor.tree` says which worktree holds the real board (`work/trees/merge`).
 - Tested with a real compaction in a separate session: the text arrived after it, and the session named the skill and the first job. Hook text must stay under 10,000 characters, or it is cut to a short preview.
 - Rules, board and notes go to `main` as soon as they change, without waiting for code.
+
+## Where the first study of The Bunker is
+
+- Not shown to be lost: nobody had checked. This checkout was cloned from GitHub on 2026-12-22 (reflog), and `research-private/` is ignored by git, so it never came along. A search of `C:/Projects`, `C:/work`, `C:/tools`, his Desktop, Documents and Downloads and the empty recycle bin did not find it.
+- The October work was measured on an RTX 2050 (7ea8a88), and this computer has an RTX 3060. So the first study was very likely made on another computer, probably his laptop. Look there for `research-private/bunker/NOTES.md` and `decompile/code/` before repeating it.
