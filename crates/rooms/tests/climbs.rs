@@ -8,6 +8,7 @@ use tickora_core::sim::{Origin, Runner};
 use tickora_physics::Climbing;
 
 const NORTH: i32 = 9_000;
+const DOWN: i32 = -3_000;
 
 fn climbing(walk: &Walk) -> bool {
     walk.runner.sim().player::<Climbing>().0.is_some()
@@ -23,7 +24,7 @@ fn body_at(walk: &Walk, index: usize) -> [f64; 3] {
 fn up_the_ladder(walk: &mut Walk) {
     walk.walk_to(500.0, 150.0);
     walk.walk_to(540.0, 225.0);
-    walk.face(0, 0);
+    walk.face(0, DOWN);
     walk.say(Command::Use);
     walk.rest(35);
     assert!(climbing(walk));
@@ -92,7 +93,7 @@ fn a_marked_ledge_is_climbed_and_a_ladder_let_go() {
     let mut walk = Walk::new(climbs::NAME);
     walk.walk_to(500.0, 150.0);
     walk.walk_to(540.0, 330.0);
-    walk.face(0, 0);
+    walk.face(0, DOWN);
     walk.say(Command::Use);
     walk.rest(70);
     assert!(!climbing(&walk));
@@ -103,7 +104,7 @@ fn a_marked_ledge_is_climbed_and_a_ladder_let_go() {
     let mut walk = Walk::new(climbs::NAME);
     walk.walk_to(500.0, 150.0);
     walk.walk_to(540.0, 225.0);
-    walk.face(0, 0);
+    walk.face(0, DOWN);
     walk.say(Command::Use);
     walk.rest(35);
     walk.forward(1);
@@ -120,7 +121,7 @@ fn a_game_saved_on_the_ladder_goes_on_the_same() {
     let mut walk = Walk::new(climbs::NAME);
     walk.walk_to(500.0, 150.0);
     walk.walk_to(540.0, 225.0);
-    walk.face(0, 0);
+    walk.face(0, DOWN);
     walk.say(Command::Use);
     walk.forward(1);
     walk.rest(50);
