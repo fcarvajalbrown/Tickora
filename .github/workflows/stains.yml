@@ -2,7 +2,7 @@ name: stains
 
 on:
   push:
-    branches: [overnight/stains]
+    branches: [overnight/stains, overnight/stains-2]
     paths: [".github/workflows/stains.yml", "crates/**", "Cargo.*"]
 
 permissions:
