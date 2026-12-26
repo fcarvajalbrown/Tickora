@@ -41,7 +41,7 @@ A change goes to the game in the 3D view as soon as it is made. `taken_while_pla
 | Speed of a door, colour and strength of a lamp, loudness, reach, the senses and speeds of a creature | Models, sound files, sizes of solid things |
 | Place and size of what has no body: triggers, ways out, checkpoints, sounds | Place of everything else; the settings of the world |
 
-Details names what waits for the selected object. A script that cannot be read changes nothing: the game goes on with the last good one, and Details says so with the line. The recording of such a session is marked with the tick of the first change, and `--replay` says that only what came before gives the same. A game takes part by writing `Game::change`; the starter does. One that does not is told to start again. *Play in Window* takes changes at its next start.
+Details names what waits for the selected object. A script that cannot be read changes nothing: the game goes on with the last good one, and Details says so with the line. The recording of such a session is marked with the tick of the first change, and `--replay` says that only what came before gives the same. A game takes part by writing `Game::change`; the starter does. One that does not is told to start again. *Play in Window* takes changes at its next start. In a game of several levels the running game takes the changes of the level it was started in; when the player is in another one, they are there when he comes back.
 
 ## The script in a panel
 
@@ -71,7 +71,9 @@ Each was built the way that comes first.
 - The functions of the folder `scripts/`, which every level shares, are named and chosen but not changed as steps.
 - *Or* between conditions, numbers such as how often a save place was used, and who came in.
 - A new name for something remembered is not followed by the steps that ask for it; they turn yellow and say so.
-- The key of a door is chosen by name and not yet by a click in the view.
+- The key of a door is chosen by name and not yet by a click in the view. The item under *Opens With* is typed, not chosen.
+- Changes to a level the running game was not started in wait for the next Play. Details says so.
+- An arrival is in no list of events: its kind has nothing that happens and nothing to do.
 - The glow of a lamp's model, the arc of a door and script files in the content browser.
 
 ## Next step
