@@ -186,6 +186,59 @@ pub fn approach(from: Location, to: Location, speed: Fx) -> Location {
     next
 }
 
+const LOOKS_AHEAD_CM: i32 = 300;
+const BODY_HALF_CM: i32 = 35;
+const SPARE_CM: i32 = 8;
+
+pub fn pass_beside(
+    grid: &Grid,
+    from: Location,
+    to: Location,
+    standing: Location,
+    room_cm: i32,
+) -> Location {
+    let stride = distance(from, to);
+    if stride == Fx::ZERO {
+        return to;
+    }
+    let [ahead_x, ahead_y] = [(to.x - from.x) / stride, (to.y - from.y) / stride];
+    let [apart_x, apart_y] = [standing.x - from.x, standing.y - from.y];
+    let along = apart_x * ahead_x + apart_y * ahead_y;
+    let across = apart_y * ahead_x - apart_x * ahead_y;
+    let room = Fx::from_int(room_cm);
+    if along <= Fx::ZERO || along > Fx::from_int(LOOKS_AHEAD_CM) || across.abs() >= room {
+        return to;
+    }
+    let lane = room + Fx::from_int(SPARE_CM);
+    let mut asides = [across - lane, across + lane];
+    asides.sort_by_key(|aside| aside.abs());
+    let beside = |aside: Fx| {
+        let mut at = from;
+        at.x += ahead_x * along - ahead_y * aside;
+        at.y += ahead_y * along + ahead_x * aside;
+        at
+    };
+    asides
+        .into_iter()
+        .map(beside)
+        .find(|at| is_free(grid, BODY_HALF_CM, at.x, at.y) && grid.line_clear(&from, at))
+        .map_or(to, |at| {
+            let next = approach(from, at, stride);
+            pushed_out(standing, next, room.min(distance(from, standing)))
+        })
+}
+
+fn pushed_out(standing: Location, at: Location, room: Fx) -> Location {
+    let apart = distance(standing, at);
+    if apart >= room || apart == Fx::ZERO {
+        return at;
+    }
+    let mut out = at;
+    out.x = standing.x + (at.x - standing.x) / apart * (room + Fx::ONE);
+    out.y = standing.y + (at.y - standing.y) / apart * (room + Fx::ONE);
+    out
+}
+
 pub fn footfall(stride: &mut Fx, travelled: Fx, length_cm: i32) -> bool {
     if travelled == Fx::ZERO {
         return false;
@@ -301,6 +354,32 @@ mod tests {
             assert!(x.is_none_or(|x| at.x == Fx::from_int(x)), "yaw {yaw}");
             assert!(y.is_none_or(|y| at.y == Fx::from_int(y)), "yaw {yaw}");
             assert!(!mover.step(&TUNING, &grid, at).footfall);
+        }
+    }
+
+    fn walked_past(aside_cm: i32) -> (Fx, bool) {
+        let legend = Legend::new(&[Cell::open(b' '), Cell::wall(b'H')], b'H', 300).unwrap();
+        let grid = Grid::parse(legend, "HHHHHHH\nH     H\nHHHHHHH").unwrap();
+        let mut standing = grid.centre(Tile::new(1, 3));
+        standing.x += Fx::from_int(aside_cm);
+        let mut at = grid.centre(Tile::new(1, 1));
+        let goal = grid.centre(Tile::new(1, 5));
+        let mut nearest = distance(at, standing);
+        for _ in 0..400 {
+            let next = grid.next_step(grid.tile_at(at.x, at.y), Tile::new(1, 5));
+            let to = approach(at, next.map_or(goal, |tile| grid.centre(tile)), Fx::from_int(4));
+            at = pass_beside(&grid, at, to, standing, 106);
+            nearest = nearest.min(distance(at, standing));
+        }
+        (nearest, at == goal)
+    }
+
+    #[test]
+    fn it_passes_somebody_who_stands_in_its_way_and_still_arrives() {
+        for aside in [-115, -60, -20, 0, 20, 60, 115] {
+            let (nearest, arrived) = walked_past(aside);
+            assert!(nearest >= Fx::from_int(106), "{aside}: {}", nearest.to_f64());
+            assert!(arrived, "{aside}");
         }
     }
 

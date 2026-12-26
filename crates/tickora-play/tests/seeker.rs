@@ -47,6 +47,10 @@ const TUNING: SeekerTuning = SeekerTuning {
     draws_among: 4,
     rears_again_after: u32::MAX,
     knocks_on_its_rounds: true,
+    mild_after_search: 0,
+    breath_rests: 0,
+    quiet_on_its_rounds: (0, 0),
+    hush_before_a_knock: (0, 0),
     sweep_spots: 2,
     stay_tiles: 3,
     stay_ticks: 1_800,
@@ -59,6 +63,7 @@ struct Trial {
     grid: Grid,
     seeker: Seeker,
     at: Location,
+    tuning: SeekerTuning,
 }
 
 impl Trial {
@@ -69,6 +74,7 @@ impl Trial {
         Trial {
             at: grid.centre(start),
             seeker: Seeker::at(start, Rng::new(seed, 7)),
+            tuning: TUNING,
             grid,
         }
     }
@@ -83,7 +89,7 @@ impl Trial {
             sounds,
             &mut self.seeker.dice,
         );
-        let did = self.seeker.step(&TUNING, &self.grid, self.at, felt, None);
+        let did = self.seeker.step(&self.tuning, &self.grid, self.at, felt, None);
         self.at = did.to;
         did
     }
@@ -253,10 +259,80 @@ fn a_saved_mind_goes_on_as_the_one_it_was_copied_from() {
         grid: trial.grid.clone(),
         seeker: trial.seeker.clone(),
         at: trial.at,
+        tuning: trial.tuning,
     };
     for _ in 0..500 {
         trial.tick(far, &[]);
         copy.tick(far, &[]);
     }
     assert_eq!(trial.hash(), copy.hash());
+}
+
+#[test]
+fn no_breath_comes_soon_after_the_last_and_no_catch_without_one() {
+    let mut trial = Trial::new(23);
+    trial.tuning.breath_rests = 600;
+    trial.tuning.rears_again_after = 150;
+    let mut last_breath = None;
+    let mut breaths = 0;
+    for tick in 0..20_000_u32 {
+        let steps = tick % 700 < 240;
+        let gone = trial.dark_at(5, 11);
+        let step = Sound {
+            at: trial.grid.centre(Tile::new(4, 4)),
+            loudness: 70,
+        };
+        let did = trial.tick(gone, if steps { std::slice::from_ref(&step) } else { &[] });
+        if did.reared {
+            assert!(last_breath.is_none_or(|last| tick - last >= 600));
+            last_breath = Some(tick);
+            breaths += 1;
+        }
+        if trial.seeker.may_catch() {
+            assert!(last_breath.is_some());
+        }
+        if last_breath != Some(tick) && trial.seeker.act == Act::Rear {
+            assert!(tick - last_breath.unwrap() <= trial.tuning.rear_ticks);
+        }
+    }
+    assert!(breaths >= 3, "{breaths} breaths");
+}
+
+#[test]
+fn its_touch_stays_light_for_a_while_after_a_search() {
+    let mut trial = Trial::new(13);
+    trial.tuning.mild_after_search = 300;
+    let gone = trial.dark_at(5, 11);
+    let step = Sound {
+        at: trial.grid.centre(Tile::new(1, 5)),
+        loudness: WALK,
+    };
+    trial.tick(gone, &[step]);
+    while !trial.tick(gone, &[]).gave_up {}
+    let mut light = 0;
+    while trial.seeker.touches_lightly() {
+        trial.tick(gone, &[]);
+        light += 1;
+    }
+    assert_eq!(light, 300);
+}
+
+#[test]
+fn on_its_rounds_it_is_quiet_for_a_drawn_time_between_knockings() {
+    let mut trial = Trial::new(29);
+    trial.tuning.quiet_on_its_rounds = (900, 2_400);
+    let far = trial.dark_at(5, 11);
+    let mut begins = Vec::new();
+    let mut before = trial.seeker.act;
+    for tick in 0..30_000_u32 {
+        trial.tick(far, &[]);
+        if trial.seeker.act == Act::Knock && before != Act::Knock {
+            begins.push(tick);
+        }
+        before = trial.seeker.act;
+    }
+    let gaps: Vec<u32> = begins.windows(2).map(|two| two[1] - two[0]).collect();
+    assert!(gaps.len() >= 8);
+    assert!(gaps.iter().all(|gap| (900..=2_402).contains(gap)), "{gaps:?}");
+    assert!(gaps.iter().max().unwrap() - gaps.iter().min().unwrap() > 300);
 }

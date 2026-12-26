@@ -31,6 +31,10 @@ pub struct SeekerTuning {
     pub draws_among: usize,
     pub rears_again_after: u32,
     pub knocks_on_its_rounds: bool,
+    pub mild_after_search: u32,
+    pub breath_rests: u32,
+    pub quiet_on_its_rounds: (u32, u32),
+    pub hush_before_a_knock: (u32, u32),
     pub sweep_spots: u32,
     pub stay_tiles: u32,
     pub stay_ticks: u32,
@@ -112,9 +116,26 @@ pub struct Seeker {
     pub post: Tile,
     pub stayed: u32,
     pub leaving: bool,
+    #[serde(default)]
+    pub mild_left: u32,
+    #[serde(default = "long_ago")]
+    pub since_breath: u32,
+    #[serde(default)]
+    pub quiet_left: u32,
     pub sent: Option<Order>,
     pub belief: Belief,
     pub dice: Rng,
+}
+
+fn long_ago() -> u32 {
+    u32::MAX
+}
+
+fn drawn_between((least, most): (u32, u32), dice: &mut Rng) -> u32 {
+    if most <= least {
+        return least;
+    }
+    least + dice.below(most - least + 1)
 }
 
 impl Seeker {
@@ -139,6 +160,9 @@ impl Seeker {
             post: tile,
             stayed: 0,
             leaving: false,
+            mild_left: 0,
+            since_breath: long_ago(),
+            quiet_left: 0,
             sent: None,
             belief: Belief::default(),
             dice,
@@ -147,6 +171,28 @@ impl Seeker {
 
     pub fn searches(&self) -> bool {
         self.search_left > 0
+    }
+
+    pub fn touches_lightly(&self) -> bool {
+        !self.act.hunts() && (self.searches() || self.mild_left > 0)
+    }
+
+    pub fn has_just_searched(&self) -> bool {
+        self.mild_left > 0
+    }
+
+    pub fn wanders(&self) -> bool {
+        !self.sure && !self.act.hunts() && self.act != Act::Answer
+    }
+
+    fn lost_for(&self, tuning: &SeekerTuning) -> u32 {
+        tuning.give_up_ticks.saturating_sub(self.search_left)
+    }
+
+    fn rests_after_its_breath(&self, tuning: &SeekerTuning) -> bool {
+        !self.act.hunts()
+            && self.since_breath < tuning.breath_rests
+            && (!self.reared || self.lost_for(tuning) >= tuning.rears_again_after)
     }
 
     pub fn mode(&self) -> Mode {
@@ -209,6 +255,14 @@ impl Seeker {
             lesson: Lesson::default(),
         };
         self.since_it_stood = self.since_it_stood.saturating_add(1);
+        self.since_breath = self.since_breath.saturating_add(1);
+        self.mild_left = self.mild_left.saturating_sub(1);
+        self.quiet_left = self.quiet_left.saturating_sub(1);
+        let rests = self.rests_after_its_breath(tuning);
+        let felt = Felt {
+            glimpse: felt.glimpse.filter(|_| !rests),
+            ..felt
+        };
         self.notice = match felt.glimpse {
             Some(_) if felt.glimpse_near => tuning.notice_full,
             Some(_) => (self.notice + 1).min(tuning.notice_full),
@@ -218,7 +272,7 @@ impl Seeker {
         let hunting = self.act.hunts();
         let by_ear = felt
             .heard
-            .filter(|heard| heard.near || hunting)
+            .filter(|heard| !rests && (heard.near || hunting))
             .map(|heard| heard.at);
         let sure_of = by_feel.or(by_ear).filter(|at| reached(place.tile_of(*at)));
         self.sure = sure_of.is_some();
@@ -232,7 +286,7 @@ impl Seeker {
             self.leaving = false;
             self.stands_for_it = false;
         }
-        let lost_for = tuning.give_up_ticks.saturating_sub(self.search_left);
+        let lost_for = self.lost_for(tuning);
         if self.sure && self.searches() && !hunting && lost_for >= tuning.rears_again_after {
             self.reared = false;
         }
@@ -245,6 +299,7 @@ impl Seeker {
         } else if self.sure && !self.reared {
             self.act = Act::Rear;
             self.ticks = tuning.rear_ticks;
+            self.since_breath = 0;
             did.reared = true;
         } else if self.sure {
             self.act = Act::Chase;
@@ -267,7 +322,7 @@ impl Seeker {
                 self.spread_in = tuning.spread_every;
             }
             if self.search_left == 0 {
-                self.give_up(&mut did);
+                self.give_up(tuning, &mut did);
                 self.next(tuning, grid, here, &reached, &mut did);
             }
         }
@@ -328,6 +383,7 @@ impl Seeker {
             return;
         }
         match self.act {
+            Act::Knock if self.ticks > tuning.knock_ticks => self.ticks -= 1,
             Act::Knock => {
                 let between = (tuning.knock_ticks / tuning.knocks.max(1)).max(1);
                 let done = tuning.knock_ticks - self.ticks;
@@ -352,15 +408,16 @@ impl Seeker {
                 }
                 self.knock(tuning, Act::Seek);
             }
-            Act::Seek if here == self.target => self.knock(tuning, Act::Seek),
-            Act::Prowl if here == self.target && tuning.knocks_on_its_rounds => {
+            Act::Seek if here == self.target => self.hush_and_knock(tuning, Act::Seek),
+            Act::Prowl if self.knocks_now(tuning, here) => {
+                self.quiet_left = drawn_between(tuning.quiet_on_its_rounds, &mut self.dice);
                 self.knock(tuning, Act::Prowl);
             }
             Act::Prowl if here == self.target => self.next(tuning, grid, here, reached, did),
             Act::Sweep if here == self.target => {
                 self.spots = self.spots.saturating_sub(1);
                 did.lesson.order_done = self.spots == 0;
-                self.knock(tuning, Act::Sweep);
+                self.hush_and_knock(tuning, Act::Sweep);
             }
             Act::Leave if here == self.target => {
                 self.leaving = false;
@@ -390,6 +447,18 @@ impl Seeker {
         }
     }
 
+    fn knocks_now(&self, tuning: &SeekerTuning, here: Tile) -> bool {
+        let by_the_clock = tuning.quiet_on_its_rounds.1 > 0;
+        tuning.knocks_on_its_rounds
+            && self.quiet_left == 0
+            && (by_the_clock || here == self.target)
+    }
+
+    fn hush_and_knock(&mut self, tuning: &SeekerTuning, then: Act) {
+        self.knock(tuning, then);
+        self.ticks += drawn_between(tuning.hush_before_a_knock, &mut self.dice);
+    }
+
     fn knock(&mut self, tuning: &SeekerTuning, then: Act) {
         self.act = Act::Knock;
         self.after_listening = then;
@@ -403,8 +472,9 @@ impl Seeker {
         self.knock(tuning, Act::Seek);
     }
 
-    fn give_up(&mut self, did: &mut Did) {
+    fn give_up(&mut self, tuning: &SeekerTuning, did: &mut Did) {
         self.search_left = 0;
+        self.mild_left = tuning.mild_after_search;
         self.belief.forget();
         self.reared = false;
         did.gave_up = true;
@@ -430,13 +500,13 @@ impl Seeker {
             self.target = pick(&far, &mut self.dice)
                 .or_else(|| pick(&all, &mut self.dice))
                 .unwrap_or(here);
-            self.end_the_search(did);
+            self.end_the_search(tuning, did);
             return;
         }
         if let Some(Order::Withdraw(to)) = self.sent {
             self.act = Act::Withdraw;
             self.target = if reached(to) { to } else { here };
-            self.end_the_search(did);
+            self.end_the_search(tuning, did);
             return;
         }
         if self.searches() {
@@ -448,7 +518,7 @@ impl Seeker {
                 self.target = tile;
                 return;
             }
-            self.give_up(did);
+            self.give_up(tuning, did);
         }
         if let Some(Order::Sweep(area)) = self.sent {
             let inside: Vec<Tile> = tiles()
@@ -468,9 +538,9 @@ impl Seeker {
         self.target = pick(&all, &mut self.dice).unwrap_or(here);
     }
 
-    fn end_the_search(&mut self, did: &mut Did) {
+    fn end_the_search(&mut self, tuning: &SeekerTuning, did: &mut Did) {
         if self.searches() {
-            self.give_up(did);
+            self.give_up(tuning, did);
         }
     }
 
@@ -502,6 +572,9 @@ impl Seeker {
             self.spread_in,
             self.spots,
             self.stayed,
+            self.mild_left,
+            self.since_breath,
+            self.quiet_left,
         ] {
             hasher.write_u32(count);
         }
