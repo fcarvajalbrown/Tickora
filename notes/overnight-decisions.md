@@ -1083,3 +1083,14 @@ Plan in `docs/design/objects.md`. None of these is decided.
 | An action on a kind that is not built yet, such as a door before step 11 | nothing happens and the trace says so; a mistake | does not apply | the trace says so | `Objects::act` in `stages.rs` |
 | A lamp that is lit or out came in step 9, not 12 | now, because the example of step 9 needs one; wait | does not apply | now, without reach or picture | `crates/tickora-objects/src/lamp.rs` |
 | Two faults of Rhai 1.27.0 | offer mends to its GitHub, after reading its rules on contributions; keep only our way around | does not apply | nothing sent. One: a function that is stopped gives no line. Two: `AST::clone_functions_only_filtered` ignores its filter when the target is empty; `uses.rs` goes around it | nothing to undo |
+
+## The mine's faults from the review before main (open, for Felipe)
+
+What Amnesia does was read in Frictional's public source of The Dark Descent. None of these is decided.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| What START on the title does after the dream was reached | a new game from the yard; the dream again; START for a new game and CONTINUE for the dream | Continue when there is a save and no level is open, and a separate Start Game (`LuxMainMenu.cpp`) | a new game, since the menu says before that the run will be lost. RESTART in the pause and after a death stays in the dream. A CONTINUE can be added when the mine saves | `Item::Start` in `crates/coal-mine/src/play.rs` |
+| Buttons that change tabs in the settings | the shoulder buttons; the triggers; both | the shoulder buttons are its "previous page" and "next page" (`LuxInputHandler.cpp`) | the shoulder buttons | `TAB_BUTTONS` in `crates/coal-mine/src/input.rs` |
+| The goal card in the dream | no card; a text of its own | not looked up | no card, because a new text is yours to write | `Hud::draw_in` in `crates/coal-mine/src/hud.rs` |
+| R during the last picture of the dream | waits like Enter and the mouse, about ten seconds; restarts at once; a shorter wait | its credits cannot be skipped in the first 3 seconds (`LuxCredits.cpp`) | waits like Enter. After a death R still restarts at once | `r_restarts` in `crates/coal-mine/src/play.rs` |
