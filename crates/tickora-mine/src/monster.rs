@@ -6,11 +6,11 @@ use tickora_core::noise::{self, Location, Noise};
 use tickora_core::rng::Rng;
 pub use tickora_play::stalker::advance;
 use tickora_play::{
-    Brief, Director, DirectorTuning, Heard, Hunter, HunterTuning, Mode, Pace, Report, Scene,
-    Senses, StalkerTuning, Temper, stalker,
+    Brief, Burden, Director, DirectorTuning, Heard, Hunter, HunterTuning, Mode, Pace, Report,
+    Scene, Senses, StalkerTuning, Temper, stalker,
 };
 
-use crate::component::Monster;
+use crate::component::{Act, Monster};
 use crate::grid::{Grid, Tile};
 
 pub const PATROL_CM_PER_TICK: i32 = 3;
@@ -32,6 +32,10 @@ pub const HUM_PICKS: u32 = 3;
 pub const NOTICE_TICKS: u32 = 30;
 pub const STAY_TICKS: u32 = 1_800;
 pub const CLEAR_TILES: u32 = 3;
+pub const PINNED_TICKS: u32 = 360;
+pub const STIRS_TICKS: u32 = 90;
+pub const PINNED_REACH_CM: i32 = 60;
+pub const BACKS_CM_PER_TICK: i32 = 4;
 pub const LOUD: Fx = Fx::from_raw(3_221_225_472);
 
 pub const TUNING: StalkerTuning = StalkerTuning {
@@ -73,6 +77,11 @@ pub const HUNTER: HunterTuning = HunterTuning {
     stay_ticks: STAY_TICKS,
     leave_tiles: 8,
     clear_tiles: CLEAR_TILES,
+    burden: Burden {
+        pinned_ticks: PINNED_TICKS,
+        reach_cm: PINNED_REACH_CM,
+        backs_cm_per_tick: Fx::from_int(BACKS_CM_PER_TICK),
+    },
 };
 
 pub const DIRECTOR: DirectorTuning = DirectorTuning {
@@ -117,7 +126,16 @@ impl Quarry {
 
 impl Monster {
     pub fn listens(&self) -> bool {
-        matches!(self.mode, Mode::Search | Mode::Patrol) && self.timer > 0
+        let searches = matches!(self.mode, Mode::Search | Mode::Patrol);
+        searches && self.timer > 0 && !self.hunter.is_burdened()
+    }
+
+    pub fn is_pinned(&self) -> bool {
+        self.hunter.act == Act::Pinned
+    }
+
+    pub fn stirs(&self) -> bool {
+        self.is_pinned() && self.timer <= STIRS_TICKS
     }
 }
 
@@ -200,6 +218,21 @@ pub fn step(
         .get_mut::<Location>(entity)
         .expect("the monster stands somewhere") = report.to;
     report
+}
+
+pub fn pin(world: &mut World, entity: Entity, under: Tile) {
+    let mut hunter = world
+        .get::<Monster>(entity)
+        .expect("the monster entity has its component")
+        .hunter;
+    let lesson = hunter.pin(&HUNTER, under);
+    world
+        .get_mut::<Director>(entity)
+        .expect("the monster has its director")
+        .learn(&DIRECTOR, lesson);
+    *world
+        .get_mut::<Monster>(entity)
+        .expect("the monster entity has its component") = hunter.into();
 }
 
 pub fn sees(grid: &Grid, monster: &Monster, from: Location, quarry: Quarry) -> bool {

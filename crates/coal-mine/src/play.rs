@@ -377,7 +377,9 @@ impl Play {
                 scene
             }
         };
-        self.settings()
+        let settings = self.settings();
+        scene.camera.fov = f64::from(settings.view_width);
+        settings
             .graphics
             .apply(&mut scene, &mut self.flattened.borrow_mut());
         let overlay = self.overlay(width, height, self.readout(&scene).as_ref());
@@ -949,17 +951,20 @@ mod tests {
         assert_eq!(play.settings().graphics, Preset::Low.graphics());
         click_tab(&mut play, Tab::Display);
         assert_eq!(open_tab(&mut play), Tab::Display);
-        point_at(&mut play, 2, Some(1));
+        point_at(&mut play, 2, Some(-1));
+        play.click();
+        assert_eq!(play.settings().value_text(Field::ViewWidth), "78");
+        point_at(&mut play, 3, Some(1));
         play.click();
         assert_eq!(play.settings().brightness, 1);
-        point_at(&mut play, 2, Some(-1));
+        point_at(&mut play, 3, Some(-1));
         play.click();
         play.click();
         assert_eq!(play.settings().brightness, -1);
-        point_at(&mut play, 3, None);
+        point_at(&mut play, 4, None);
         play.click();
         assert!(!play.settings().vsync);
-        point_at(&mut play, 4, Some(1));
+        point_at(&mut play, 5, Some(1));
         play.click();
         assert_eq!(play.settings().frame_limit, 30);
         click_tab(&mut play, Tab::Audio);
@@ -998,7 +1003,7 @@ mod tests {
                     panic!("row {index} of {expected:?} is not a setting");
                 };
                 let before = play.settings().value_text(field);
-                let key = if field == Field::Volume {
+                let key = if matches!(field, Field::Volume | Field::ViewWidth) {
                     KeyCode::ArrowLeft
                 } else {
                     KeyCode::ArrowRight
@@ -1018,6 +1023,22 @@ mod tests {
         tap(&mut play, KeyCode::Escape);
         assert_eq!(play.view(), View::Title);
         assert!(play.game().log().events().is_empty());
+    }
+
+    #[test]
+    fn the_width_of_the_view_changes_the_picture_and_not_the_rules() {
+        let mut play = Play::new(1, 1.0);
+        play.focus(true);
+        run(&mut play, 5);
+        let hash = play.game().summary().state_hash;
+        let (scene, _) = play.picture(1280, 720);
+        assert_eq!(scene.camera.fov, look::FOV);
+        for _ in 0..30 {
+            play.adjust(Field::ViewWidth, -1);
+        }
+        let (scene, _) = play.picture(1280, 720);
+        assert_eq!(scene.camera.fov, 60.0);
+        assert_eq!(play.game().summary().state_hash, hash);
     }
 
     #[test]
@@ -1285,6 +1306,21 @@ mod tests {
     fn moves(commands: &[Command]) -> Vec<Command> {
         let still = |command: &&Command| matches!(command, Command::Move { .. } | Command::Run(_));
         commands.iter().filter(still).copied().collect()
+    }
+
+    #[test]
+    fn a_controller_turns_the_width_of_the_view() {
+        let mut running = running(Mine::new(1));
+        push(&mut running, PadButton::Start);
+        running.game_mut().menu.open(Page::Settings(Tab::Display));
+        push(&mut running, PadButton::Down);
+        push(&mut running, PadButton::Down);
+        let field = Item::Set(Field::ViewWidth);
+        assert_eq!(running.game().selected(), Some(field));
+        push(&mut running, PadButton::Left);
+        assert_eq!(running.game().settings().view_width, 78);
+        push(&mut running, PadButton::Right);
+        assert_eq!(running.game().settings().view_width, 80);
     }
 
     #[test]
