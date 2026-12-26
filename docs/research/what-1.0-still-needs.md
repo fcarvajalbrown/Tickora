@@ -279,10 +279,6 @@ Each of these needs something run, which was not allowed while this was written.
 
 | Page | It says | What is true |
 | --- | --- | --- |
-| `README.md`, "What works today" | "MCP server with twenty-five tools, eleven of them for editing" | The pinned list in `tickora-mcp/tests/session.rs` has 29, and 15 work on project files |
-| `README.md`, "Limits" | "Nothing can be pushed or thrown by physics in a game yet" | The starter's workshop level has things to grab, drag and throw |
-| `README.md`, "Limits" | Stairs and slopes "are only in `rooms`"; the starter "walks on a flat grid" | Starter levels without letters use the physics walker and take steps. Jumping is still only in `rooms` |
-| `README.md`, "What works today" | Of baked light: "The coal mine uses only the fog areas so far" | The mine reads a baked light file (`tickora-mine/src/look/mod.rs`) |
 | `ROADMAP.md`, 0.11.0 | Events in the editor: "lines are shown, not edited" | They are made and changed with clicks, and in a script panel |
 | `ROADMAP.md`, 0.12.0 | "11 editing tools, none writes a script" | `tickora_write_script` and `tickora_set_event` exist |
 | `ROADMAP.md`, 0.13.0 | "no exit leads to another level"; the pack has "no screen or journal"; meters: "no game uses them" | All three are in the starter, with tests |

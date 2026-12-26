@@ -57,7 +57,7 @@ On Linux, games are silent unless you install the ALSA headers and add `--featur
 
 ## People and agents
 
-You can make a game without an agent. `tickora-new` gives you a small one that runs. In its editor you place rooms, a locked door and its key, lamps and a creature, and a short script says what happens. [docs/making-a-game.md](docs/making-a-game.md) goes from nothing to a small room you can win or lose, step by step.
+You can make a game without an agent. `tickora-new` gives you a small one that runs. In its editor you place rooms, a locked door and its key, lamps and a creature, and say with clicks what happens. A short script can say more. [docs/making-a-game.md](docs/making-a-game.md) goes from nothing to a small room you can win or lose, step by step.
 
 An agent works on that same game through the tool server. It can play the same twenty seconds again after every change and check that nothing else moved. It cannot tell you whether the game is frightening. For that, someone has to play it.
 
@@ -95,16 +95,20 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | What | Where to check it |
 | --- | --- |
 | Simulation with a fixed tick, fixed-point numbers, a seeded generator and input replay, checked with hashes | [tickora-core](crates/tickora-core/README.md) |
-| Renderer with HDR lighting, point and spot lights, spot light shadows, normal maps, surfaces of metal and roughness, contact shadows, distance fog, bloom and film grain | [tickora-render](crates/tickora-render/README.md), [golden frames](scenarios/goldens) |
-| Fog areas, exposure areas and baked light probes. The coal mine uses only the fog areas so far, for the dust of a falling roof | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
+| Renderer with HDR lighting, point and spot lights, spot light shadows, normal maps, surfaces of metal and roughness that can glow or have holes, stains on walls, contact shadows, distance fog, bloom and film grain | [tickora-render](crates/tickora-render/README.md), [golden frames](scenarios/goldens) |
+| Fog areas, exposure areas and baked light with bounces. The coal mine reads its baked light from a file and uses fog areas, for example for the dust of a falling roof. It has no exposure areas | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
 | Audio mixer with distance, panning and rock that muffles, and a text description of any stretch of sound | [tickora-audio](crates/tickora-audio/README.md) |
 | The editor: a 3D view that moves as in Unreal or Blender, undo, a browser for your files, Play inside the view and a terminal | [tickora-editor](crates/tickora-editor/README.md) |
 | Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC. A model with a skeleton loads standing still; moving it takes Rust code, as the mine's creatures do | [own files](docs/design/own-files.md) |
 | Physics with fixed-point numbers, and a player who takes stairs and slopes, jumps, crouches and falls. The small game `rooms` uses it | [physics](docs/design/physics.md) |
+| Things to pick up, turn, throw or drag, and drawers, lids and doors that follow the mouse, in the starter's workshop. The creature hears a thrown stone and comes to look | [the hand](docs/design/physics.md#as-built-the-hand) |
+| What happens in a level, set with clicks in the editor or written as a script: a trigger shuts a door, puts out a lamp and plays a sound. Steps changed during Play in the 3D view act at once | [events in the editor](docs/design/editor-events.md) |
+| Several levels in one game. The one you leave stands still and is as you left it when you come back. A creature that hunts you can follow you through the door | [levels that remember](docs/design/remembering.md) |
+| A title, a pause, settings, a pack where things are used and combined, and a journal of the notes you have read, in every new game | [the guide](docs/making-a-game.md#the-pack-the-journal-and-the-title) |
 | Saving at any tick and loading again. In the starter you save at a place in the level, a checkpoint saves by itself, and the menu loads | [tickora-core](crates/tickora-core/README.md) |
 | Controllers, and a page where the player changes every key and button | [tickora-app](crates/tickora-app/README.md) |
 | Creatures that hear noise and see better in the light, drawn with a skeleton and animations | [tickora-play](crates/tickora-play/src/stalker.rs), [scenarios/mine-noise.json](scenarios/mine-noise.json), [the mine's three](docs/design/creatures.md) |
-| MCP server with twenty-five tools, eleven of them for editing the level files of a project, and a command line runner for scenario files | [docs/mcp.md](docs/mcp.md), [docs/scenarios.md](docs/scenarios.md) |
+| MCP server with twenty-nine tools, fifteen of them for the levels and scripts of a project, and a command line runner for scenario files. While the editor has the project open, what the agent places shows there at once, and you can undo it | [docs/mcp.md](docs/mcp.md), [docs/scenarios.md](docs/scenarios.md) |
 | Window, menus, settings files, saved sessions and their replay | [tickora-app](crates/tickora-app/README.md) |
 | A command that writes a new game, with its own server and tests | [docs/making-a-game.md](docs/making-a-game.md) |
 | Scripts that build meshes, textures and sounds from JSON files | [docs/assets.md](docs/assets.md) |
@@ -153,11 +157,12 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 
 ![A stone cellar with a ladder in a shaft of pale light from a hatch](assets/brand/press/screens/starter-game.jpg)
 
-`tickora-new` writes a small horror game: a dark cellar, a lamp that runs down, a creature that comes to noise, a door and a way out. The map is in a level file, `levels/cellar.level.json`, where each character is a 2 m square, and the speeds and distances are in one file, `src/tuning.rs`. It comes with its own window, tool server, scenarios and tests. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
+`tickora-new` writes a small horror game: a dark cellar, a lamp that runs down, a creature that comes to noise, a door and a way out. The map is in a level file, `levels/cellar.level.json`, where each character is a 2 m square, and the speeds and distances are in one file, `src/tuning.rs`. Four more levels are made of placed objects: an empty room to build in, a small room you win with a key, the store room next to it, and a workshop with things to pick up, drag and throw. The game comes with its own window, tool server, scenarios and tests. [docs/making-a-game.md](docs/making-a-game.md) goes from there to a game you can give to someone.
 
 ## Limits
 
-- The coal mine still walks on a flat grid, and so does the starter, where placed models are solid as well. Stairs, slopes and jumping are only in `rooms`. Nothing can be pushed or thrown by physics in a game yet.
+- The player of the coal mine still walks on a flat grid. In the starter's levels without letters he walks with physics and takes steps up to 30 cm, but he cannot jump or crouch; that is only in `rooms`. Walking into a loose thing does not push it.
+- Only the coal mine has baked light. No command bakes a level made in the editor yet.
 - The only anti-aliasing is a last pass that smooths edges in the finished picture. It does nothing for a wire thinner than a pixel.
 - Game rules are written in Rust. Scripts of a level run in the starter, in its levels without letters; the coal mine has none.
 - The coal mine has no saved games. It is a short demo.
@@ -172,11 +177,11 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 | `crates/tickora-app`, `-play` | Window and menus; grid movement, creature senses, doors and prompts |
 | `crates/tickora-project`, `-level` | Level files with undo, and a level as a 3D scene |
 | `crates/tickora-link` | The local link that lets an agent's tools work inside an open editor |
-| `crates/tickora-solver`, `-physics`, `-collision` | The physics solver, bodies and the walking player, and solid shapes from a level's models |
+| `crates/tickora-solver`, `-physics`, `-collision` | The physics solver, bodies, the walking player and what his hand holds, and solid shapes from a level's models |
 | `crates/rooms` | A small game on physics |
 | `crates/tickora-playtest` | Bots that play a game many times and report how it went |
 | `crates/tickora-script` | The script language for objects, its words, and the check of a level's scripts; the starter runs them |
-| `crates/tickora-objects` | State, events and functions of placed objects: doors, keys, notes, creatures, lamps, triggers, exits, sounds, oil, save places and checkpoints; the starter plays them in levels without letters |
+| `crates/tickora-objects` | State, events and functions of placed objects: doors, keys, notes, creatures, lamps, triggers, exits, sounds, oil, save places, checkpoints, items, loose things, drawers and lids. Also the pack, the journal, meters and levels that remember; the starter plays them in levels without letters |
 | `crates/tickora-editor` | The visual editor |
 | `crates/tickora-mcp`, `-new` | Tool server and scenario runner; the new-game command |
 | `crates/tickora-mine`, `tickora-mine-mcp`, `coal-mine` | The demo: rules and look, tool server, screens |
