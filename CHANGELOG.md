@@ -107,6 +107,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- Creatures placed in a level no longer get stuck at very wide doors, in closets, at crates or in a door that shut on them; a level warns where a door leaves them no room.
+- Eight creatures in a hall of 96 m cost under 1 ms a tick at the 99th percentile, where it was 26 ms.
 - A flat or open model, and one marked double sided, stops the player from both sides; he walked through it from behind. `box` and `convex` work on flat models, and a start inside a closed model is refused by name.
 - A detailed model placed many times is stored once in the collision file. Twelve statues of 180,000 triangles take about a second and 4 MB. Models over 20,000 triangles are named, and long work shows its progress.
 - A game in a window could stop for a moment every 10 seconds, longer the more had been played, because it waited for the disk. Recordings and saved games are now written by threads of their own.
