@@ -369,7 +369,9 @@ impl Play {
                 let eye = self
                     .game
                     .eye(self.game.stage.alpha(), self.controls.pending_look());
-                let mut scene = look::scene3(self.game.mine(), self.game.ticks(), eye);
+                let supply = self.game.supply();
+                let mut scene =
+                    look::scene3_supplied(self.game.mine(), self.game.ticks(), eye, supply);
                 let alpha = self.game.stage.alpha();
                 creature::repose(&mut scene, &self.game.creature(alpha));
                 creature::hide::repose(&mut scene, self.game.hide(alpha).as_ref());
