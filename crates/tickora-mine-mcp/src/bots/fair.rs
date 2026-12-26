@@ -44,7 +44,7 @@ const PASSED_BY: &str = "hides that it passed by";
 const CAME_OUT: &str = "hides that he left";
 
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Moment {
+pub(super) struct Situation {
     breath: bool,
     sound: bool,
     sight: bool,
@@ -56,8 +56,8 @@ pub(super) struct Moment {
     outcome: Outcome,
 }
 
-impl Moment {
-    pub(super) fn of(mine: &Mine) -> Moment {
+impl Situation {
+    pub(super) fn of(mine: &Mine) -> Situation {
         let monster: &Monster = mine.get(mine.monster());
         let player: &Player = mine.get(mine.player());
         let at = mine.location(mine.player());
@@ -73,7 +73,7 @@ impl Moment {
                 && reaches_him(mine, play.sound, play.gain, play.location)
         });
         let has_light = mine.lamp_shining() || mine.stands_under_a_lamp();
-        Moment {
+        Situation {
             breath,
             sound,
             sight: sees_the_monster_lit(mine),
@@ -127,7 +127,7 @@ fn reaches_him(mine: &Mine, sound: SoundId, gain: Fx, from: Location) -> bool {
 
 #[derive(Default)]
 pub(super) struct Fair {
-    recent: VecDeque<(u64, Moment)>,
+    recent: VecDeque<(u64, Situation)>,
     sign_at: Option<u64>,
     quiet: u64,
     no_sign: bool,
@@ -141,19 +141,19 @@ pub(super) struct Fair {
 }
 
 impl Fair {
-    pub(super) fn note(&mut self, tick: u64, now: Moment) {
+    pub(super) fn note(&mut self, tick: u64, now: Situation) {
         self.follow_the_signs(tick, now);
         self.follow_the_hiding(tick, now);
     }
 
-    fn follow_the_signs(&mut self, tick: u64, now: Moment) {
+    fn follow_the_signs(&mut self, tick: u64, now: Situation) {
         self.quiet = self.quiet.max(tick - self.sign_at.unwrap_or(0));
         if now.is_a_sign() {
             self.sign_at = Some(tick);
         }
         if now.outcome == Outcome::Caught {
-            self.no_sign = !self.was_warned(tick, Moment::is_a_sign);
-            self.no_sign_but_breath = !self.was_warned(tick, Moment::is_more_than_breath);
+            self.no_sign = !self.was_warned(tick, Situation::is_a_sign);
+            self.no_sign_but_breath = !self.was_warned(tick, Situation::is_more_than_breath);
         }
         self.recent.push_back((tick, now));
         if self.recent.len() as u64 > WARNS_FROM_TICKS {
@@ -161,13 +161,13 @@ impl Fair {
         }
     }
 
-    fn was_warned(&self, tick: u64, warns: fn(&Moment) -> bool) -> bool {
+    fn was_warned(&self, tick: u64, warns: fn(&Situation) -> bool) -> bool {
         self.recent.iter().any(|(at, then)| {
             (WARNS_UNTIL_TICKS..=WARNS_FROM_TICKS).contains(&(tick - *at)) && warns(then)
         })
     }
 
-    fn follow_the_hiding(&mut self, tick: u64, now: Moment) {
+    fn follow_the_hiding(&mut self, tick: u64, now: Situation) {
         let stands_since = match self.stands {
             Some((at, since)) if at == now.at => since,
             _ => tick,
@@ -315,26 +315,26 @@ mod tests {
     const IN_A_ROW: &str = "#########\n#M....SG#\n#L#######\n#########\n";
     const BEHIND_ROCK: &str = "########\n#SF.GoL#\n########\n#M######\n########\n";
 
-    fn quiet() -> Moment {
-        Moment::default()
+    fn quiet() -> Situation {
+        Situation::default()
     }
 
-    fn step() -> Moment {
-        Moment {
+    fn step() -> Situation {
+        Situation {
             sound: true,
             ..quiet()
         }
     }
 
-    fn breath() -> Moment {
-        Moment {
+    fn breath() -> Situation {
+        Situation {
             breath: true,
             ..quiet()
         }
     }
 
-    fn catch() -> Moment {
-        Moment {
+    fn catch() -> Situation {
+        Situation {
             breath: true,
             sound: true,
             outcome: Outcome::Caught,
@@ -342,8 +342,8 @@ mod tests {
         }
     }
 
-    fn sought() -> Moment {
-        Moment {
+    fn sought() -> Situation {
+        Situation {
             sought: true,
             near: true,
             lies_low: true,
@@ -351,7 +351,7 @@ mod tests {
         }
     }
 
-    fn made_up(game: &[(u64, Moment)]) -> Fair {
+    fn made_up(game: &[(u64, Situation)]) -> Fair {
         let mut fair = Fair::default();
         let mut tick = 0;
         for (ticks, moment) in game {
@@ -363,7 +363,7 @@ mod tests {
         fair
     }
 
-    fn caught_after(before: &[(u64, Moment)]) -> Fair {
+    fn caught_after(before: &[(u64, Situation)]) -> Fair {
         let mut game = before.to_vec();
         game.push((1, catch()));
         made_up(&game)
@@ -395,7 +395,7 @@ mod tests {
 
     #[test]
     fn a_hide_that_ends_with_it_sure_of_him_was_found() {
-        let sure = Moment {
+        let sure = Situation {
             sure: true,
             ..sought()
         };
@@ -406,7 +406,7 @@ mod tests {
 
     #[test]
     fn a_hide_that_ends_with_it_calm_was_not_found() {
-        let calm = Moment {
+        let calm = Situation {
             sought: false,
             ..sought()
         };
@@ -417,7 +417,7 @@ mod tests {
 
     #[test]
     fn he_may_shift_in_his_hiding_place_but_not_walk_out_of_it() {
-        let at = |cm: i32| Moment {
+        let at = |cm: i32| Situation {
             at: Location::new(Fx::from_int(cm), Fx::ZERO, Fx::ZERO),
             ..sought()
         };
@@ -428,11 +428,11 @@ mod tests {
 
     #[test]
     fn nobody_hides_with_a_light_or_while_it_is_not_looking() {
-        let lit = Moment {
+        let lit = Situation {
             lies_low: false,
             ..sought()
         };
-        let calm = Moment {
+        let calm = Situation {
             sought: false,
             ..sought()
         };
@@ -443,7 +443,7 @@ mod tests {
     fn its_breath_is_heard_through_rock_beside_him_and_not_fifteen_metres_off() {
         let breath_in = |layout: &str| {
             let grid = Grid::parse(layout).unwrap();
-            Moment::of(&Mine::with_grid(grid, Rng::from_seed(9))).breath
+            Situation::of(&Mine::with_grid(grid, Rng::from_seed(9))).breath
         };
         assert!(breath_in(BEHIND_ROCK));
         assert!(!breath_in(IN_A_ROW));

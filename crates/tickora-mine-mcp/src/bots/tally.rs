@@ -13,7 +13,7 @@ use tickora_mine::grid::LIFT;
 use tickora_mine::movement::distance;
 use tickora_play::Grid;
 
-use super::fair::{Fair, Moment};
+use super::fair::{Fair, Situation};
 use super::{Tool, ground};
 
 const CHECK_EVERY_TICKS: u64 = 60;
@@ -118,7 +118,7 @@ impl Tally {
         self.follow_the_player(tick, mine);
         self.follow_the_dread(tick, mine);
         self.follow_the_hide(mine);
-        self.fair.note(tick, Moment::of(mine));
+        self.fair.note(tick, Situation::of(mine));
         if tick.is_multiple_of(CHECK_EVERY_TICKS) {
             let may_fetch = !forbidden.contains(&Tool::Cans);
             let dry = out_of_fuel(mine, may_fetch);
