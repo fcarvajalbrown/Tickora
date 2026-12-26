@@ -99,7 +99,7 @@ impl Picking {
                     Row::OnlyIf { test, otherwise } => {
                         let now = match &test.fact {
                             Fact::Reads { reading, .. } => Some(reading),
-                            Fact::Remembered(_) => None,
+                            Fact::Remembered(_) | Fact::Carries { .. } => None,
                         };
                         Row::OnlyIf {
                             test: ask(test.is, now)?,

@@ -6,7 +6,10 @@ use egui::{
     TextEdit, TextStyle, Ui, UiBuilder, vec2,
 };
 use tickora_core::path::AssetPath;
-use tickora_project::{Hundredths, Kind, Level, Object, ObjectId, Type, Unit, Value, Word, a};
+use tickora_project::{
+    Hundredths, Items, Kind, Level, Object, ObjectId, Type, Unit, Value, Warning, Word, a,
+    missing_item, project_items,
+};
 use tickora_script::rows::{Fact, Row, Test, Whom};
 use tickora_script::wiring::{self, Change, Happening, Owner, Steps, Wiring};
 
@@ -64,7 +67,10 @@ pub(crate) struct Wired {
     endings: Vec<Word>,
     earlier: Vec<Earlier>,
     remembered: BTreeSet<String>,
+    items: Items,
 }
+
+const MOST_TO_CHOOSE: u32 = 5;
 
 struct Earlier {
     owner: Owner,
@@ -154,8 +160,18 @@ fn happened(is: bool) -> &'static str {
     }
 }
 
+fn carried(least: u32, is: bool) -> String {
+    match (least, is) {
+        (0..=1, true) => "the player has it".to_string(),
+        (0..=1, false) => "the player does not have it".to_string(),
+        (_, true) => format!("the player has {least} or more"),
+        (_, false) => format!("the player has fewer than {least}"),
+    }
+}
+
 fn condition(test: &Test) -> String {
     match &test.fact {
+        Fact::Carries { item, least } => format!("{}: {}", title(item), carried(*least, test.is)),
         Fact::Remembered(name) => format!("{name} {}", happened(test.is)),
         Fact::Reads { whom, reading } => {
             let whom = match whom {
@@ -269,6 +285,7 @@ impl Wired {
         let (level, file) = (project.level()?, project.file());
         let wiring = Wiring::of(project.project(), file)?;
         let me = owner(chosen);
+        let (items, unread) = project_items(project.folder().root());
         let happenings = wiring.happenings(&me).into_iter().map(|happening| {
             let rows = match (&happening.steps, happening.place) {
                 (Steps::Rows(rows), Some(_)) => rows.as_slice(),
@@ -280,7 +297,12 @@ impl Wired {
                 let found = wiring::find(level, spoken_of(row)?).ok()?;
                 Some((spot, found.id().clone()))
             };
-            let trouble = |(spot, row)| Some((spot, wiring.trouble(&me, row)?));
+            let trouble = |(spot, row)| {
+                let trouble = wiring
+                    .trouble(&me, row)
+                    .or_else(|| no_item(&items, &unread, row));
+                Some((spot, trouble?))
+            };
             Told {
                 speaks_of: each(place, rows).filter_map(speaks_of).collect(),
                 troubles: each(place, rows).filter_map(trouble).collect(),
@@ -312,9 +334,20 @@ impl Wired {
             own_facts: kind_of(project, chosen).map(facts).unwrap_or_default(),
             earlier: earlier(&wiring, level),
             remembered: wiring.remembered(),
+            items,
             endings: project.project().kinds().world().actions().to_vec(),
         })
     }
+}
+
+fn no_item(items: &Items, unread: &[Warning], row: &Row) -> Option<String> {
+    let Row::OnlyIf { test, .. } = row else {
+        return None;
+    };
+    let Fact::Carries { item, .. } = &test.fact else {
+        return None;
+    };
+    missing_item(items, unread, item).map(|reason| format!("{reason}. Choose another."))
 }
 
 fn earlier(wiring: &Wiring, level: &Level) -> Vec<Earlier> {
@@ -900,6 +933,21 @@ impl Details {
                 test = Some(Test { fact, is });
             }
         }
+        if !wired.items.is_empty() {
+            ui.menu_button("The player carries", |ui| {
+                scrolled(ui, |ui| {
+                    for (item, about) in wired.items.iter() {
+                        if ui.button(&about.label).on_hover_text(item).clicked() {
+                            let fact = Fact::Carries {
+                                item: item.clone(),
+                                least: 1,
+                            };
+                            test = Some(Test { fact, is: true });
+                        }
+                    }
+                });
+            });
+        }
         let mut earlier = None;
         ui.menu_button("Something happened before", |ui| {
             scrolled(ui, |ui| {
@@ -1130,6 +1178,10 @@ fn tested(
     let now = match (&test.fact, known) {
         (Fact::Remembered(name), _) if wired.remembered.contains(name) => RichText::new(name),
         (Fact::Remembered(name), _) => RichText::new(name).color(warn),
+        (Fact::Carries { item, .. }, _) => match wired.items.get(item) {
+            Some(about) => RichText::new(&about.label),
+            None => RichText::new(item).color(warn),
+        },
         (Fact::Reads { whom, .. }, known) => match (whom, known) {
             (Whom::Me, _) => RichText::new("This object itself"),
             (Whom::Level, _) => RichText::new("The level").color(warn),
@@ -1165,9 +1217,27 @@ fn tested(
                 ui.close();
             }
         }
+        if !wired.items.is_empty() {
+            ui.separator();
+        }
+        for (item, about) in wired.items.iter() {
+            let least = match &test.fact {
+                Fact::Carries { least, .. } => *least,
+                _ => 1,
+            };
+            let fact = Fact::Carries {
+                item: item.clone(),
+                least,
+            };
+            let is_now = test.fact == fact;
+            if ui.selectable_label(is_now, &about.label).clicked() {
+                new = Some(Test { fact, is: test.is });
+                ui.close();
+            }
+        }
     });
     let answers: Vec<(Fact, String, &str)> = match &test.fact {
-        Fact::Remembered(_) => Vec::new(),
+        Fact::Remembered(_) | Fact::Carries { .. } => Vec::new(),
         Fact::Reads { whom, .. } => {
             let facts = match whom {
                 Whom::Object(_) => known.map_or(&[][..], |thing| &thing.facts),
@@ -1186,6 +1256,7 @@ fn tested(
     };
     let (shown, can) = match &test.fact {
         Fact::Remembered(_) => (happened(test.is).to_string(), true),
+        Fact::Carries { least, .. } => (carried(*least, test.is), true),
         Fact::Reads { reading, .. } => (
             asked(reading, test.is),
             answers.iter().any(|(fact, ..)| *fact == test.fact),
@@ -1211,6 +1282,14 @@ fn tested(
         for is in [true, false] {
             if matches!(test.fact, Fact::Remembered(_)) {
                 offer(ui, &test.fact, is, happened(is).to_string(), "");
+            }
+            if let Fact::Carries { item, least: now } = &test.fact {
+                let more = (*now > MOST_TO_CHOOSE).then_some(*now);
+                for least in (1..=MOST_TO_CHOOSE).chain(more) {
+                    let item = item.clone();
+                    let fact = Fact::Carries { item, least };
+                    offer(ui, &fact, is, carried(least, is), "");
+                }
             }
             for (fact, reading, help) in &answers {
                 offer(ui, fact, is, asked(reading, is), help);

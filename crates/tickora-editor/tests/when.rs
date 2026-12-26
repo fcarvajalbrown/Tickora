@@ -25,6 +25,7 @@ const DOOR: &str = "door-aaaa";
 const KEY: &str = "key-aaaa";
 const PROJECT: &str =
     r#"{"format": "tickora-project 0", "name": "Room", "first_level": "levels/room.level.json"}"#;
+const FUSE: &str = r#"{"format": "tickora-item 0", "label": "old fuse", "model": "meshes/fuse.glb", "at_most": 3}"#;
 const ENTERED: &str = "Entered: somebody came in while nobody was inside";
 const DO: &str = "+ Do something";
 const ONLY_IF: &str = "+ Only if";
@@ -48,6 +49,7 @@ fn level() -> Level {
         (DOOR, "Cellar door", Some(("model", "meshes/door.glb"))),
         (KEY, "Iron key", Some(("model", "meshes/key.glb"))),
         ("sound-aaaa", "Bang", Some(("sound", "audio/bang.wav"))),
+        ("item-aaaa", "Spare fuse", None),
     ]
     .into_iter()
     .enumerate()
@@ -71,6 +73,8 @@ impl Desk {
         std::fs::create_dir_all(folder.file("levels")).unwrap();
         std::fs::write(folder.file("tickora.json"), PROJECT).unwrap();
         std::fs::write(folder.file(LEVEL), level().write()).unwrap();
+        std::fs::create_dir_all(folder.file("items")).unwrap();
+        std::fs::write(folder.file("items/fuse.item.json"), FUSE).unwrap();
         let project = OpenProject::open(folder.path()).unwrap();
         let window = Harness::builder()
             .with_size(vec2(1920.0, 1080.0))
@@ -398,6 +402,34 @@ fn a_person_makes_steps_wait_for_a_lamp_with_something_else_if_not() {
     assert_eq!(desk.steps()[1], "Add Only If Lamp is lit to Half way");
     desk.run("Delete", vec![Edit::Delete(id(KEY))]);
     assert!(desk.sees("Nothing in this level is called \"Iron key\". Choose another."));
+}
+
+#[test]
+fn a_person_asks_what_is_in_the_pack_and_gives_and_takes_with_clicks() {
+    let mut desk = Desk::new("pack");
+    desk.press(&[EVENT, ENTERED]);
+    desk.press(&[ONLY_IF, "The player carries", "old fuse"]);
+    desk.press(&["Entered, step 1: if not", "Spare fuse", "Give"]);
+    desk.press(&[DO, "Spare fuse", "Take Away"]);
+    assert_eq!(
+        desk.script(),
+        "fn half_way_entered(me, who) {\n    if !has(\"fuse\") {\n        object(\"Spare fuse\").give();\n        return;\n    }\n    object(\"Spare fuse\").take_away();\n}\n"
+    );
+    desk.choose("Entered, step 1: is", "the player has 3 or more");
+    assert!(desk.script().contains("if count_of(\"fuse\") < 3 {"));
+    desk.choose("Entered, step 1: is", "the player has fewer than 2");
+    assert!(desk.script().contains("if count_of(\"fuse\") >= 2 {"));
+    desk.choose("Entered, step 1: object", "Lamp");
+    assert!(desk.script().contains("if object(\"Lamp\").is_lit {"));
+    desk.undo();
+    assert!(!desk.sees("There is no items/fuse.item.json"));
+    std::fs::remove_file(desk.folder.file("items/fuse.item.json")).unwrap();
+    desk.undo();
+    assert!(desk.sees("There is no items/fuse.item.json in this project."));
+    std::fs::write(desk.folder.file("items/fuse.item.json"), "{").unwrap();
+    desk.undo();
+    assert!(desk.sees("items/fuse.item.json is not read"));
+    assert!(desk.script().contains("if !has(\"fuse\") {"));
 }
 
 #[test]
