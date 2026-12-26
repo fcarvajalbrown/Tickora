@@ -13,32 +13,33 @@ Branch `overnight/objects`, plan in `docs/design/objects.md`.
 | 7 | Done | `crates/tickora-project/tests/kinds.rs`, `crates/tickora-editor/tests/kinds.rs`, `crates/tickora-mcp/tests/editing.rs`, `templates/starter/tests/levels.rs`: `iron_door` is found by the editor, the agent and the game; without its file, open and save leave the same bytes |
 | 8 | Done | `crates/tickora-objects/tests/order.rs`: 10,000 ticks with a fixed list, the same pinned hashes in debug and release, any order of the file, a load on every tick |
 | 9 | Done | `crates/tickora-objects/tests/scripts.rs`: the lamp out 1 tick after entering, `door_slams` 90 ticks later, both limits, `once` after a load, a load on every tick, a pinned hash in debug and release |
-| 10 | Written, not compiled | `looked_at` in `crates/tickora-play/src/interact.rs`, `crates/tickora-objects/tests/hand.rs`. The recordings of the mine still have to be run; its code did not change |
-| 11 | Written, not compiled | `crates/tickora-objects/tests/doors.rs`: the order of the events, `events` ignores Use, 100,000 random ticks and 40,000 more without an overlap, a load on every tick |
+| 10 | Done | `looked_at` in `crates/tickora-play/src/interact.rs`, `crates/tickora-objects/tests/hand.rs`: the one looked at wins, none through a wall |
+| 11 | Done | `crates/tickora-objects/tests/doors.rs`: the order of the events, `events` ignores Use, 140,000 random ticks without an overlap, 40,000 ticks of the real `CharacterMovement` that never goes through a shut door, a load on every tick, pinned hashes |
+| 12 | Done | `tests/lamps.rs`: a lamp put out by a function no longer lights the player, asked through `stalker::sees`; reach, wall, cone, fade, flicker. `tests/sounds.rs`: a missing sound finishes after 60 ticks, noises once a second, a load on every tick |
+| 13 | Done | `tests/notes.rs` and `tests/oil.rs`, each with `stops` and `goes_on`: 600 ticks of an open note change no hash with `stops`, and a waiting call keeps its ticks; pinned hashes for both ways |
 
-What steps 8 and 9 leave open: no game calls `tickora-objects` yet, the starter does so in step 17. The fingerprint of a recording holds the kind files but not yet the scripts, which belongs there too. Notes, sounds and creatures are placed and can be switched, and their other actions only leave a line in the trace.
+What steps 8 and 9 leave open: no game calls `tickora-objects` yet, the starter does so in step 17. The fingerprint of a recording holds the kind files but not yet the scripts, which belongs there too. Creatures, save places and checkpoints are placed and can be switched, and their other actions only leave a line in the trace.
 
 Not built yet, though the design puts it near: `tickora_read_script` and `tickora_write_script` (step 23), and the warnings that need the functions or the project file (steps 6 and 16). The warnings of a level reach an agent through `tickora_open_project` and `tickora_list_objects`; the editor does not show them yet (step 20).
 
-## Steps 10 and 11: written while a game ran, nothing compiled
+## What the first compile of steps 10 and 11 showed
 
-No cargo command was run on them, not even `fmt`. What to expect:
+They compiled and passed clippy as written; `cargo fmt` changed two files.
 
-- **Three pinned hashes are out of date for certain:** `SAME_SWITCHES` and `SAME_WALK` in `tests/order.rs`, `SAME_SCRIPTS` in `tests/scripts.rs`. The `World` hashes the name and count of every registered component, and step 11 registers two more, `placed_door` and `key`. Take the new values from the failing tests only after everything else passes, then see that debug, release and Linux give the same. Up to and with the commit of step 10 the old values should hold; running `order.rs` and `scripts.rs` there first tells the two apart.
-- `tests/doors.rs` has no pinned hash yet. Add one of `wander` once it passes.
-- The state of a door is called `placed_door`, because the grid door of `tickora-play` is `door` already. `lamp` is used twice in the same way, by `lamp.rs` here and by the starter's `parts.rs`; saves would clash when the starter calls this crate in step 17.
-- A test with the real `CharacterMovement` against a swinging door is not written. The 100,000 ticks use a walker that asks the physics whether it may stand there.
-- The lock file was edited by hand: `tickora-objects` now needs `tickora-play`.
+- Events of Use ran in the same tick, against rule 1 of the design. The two random tests of the doors failed because of it. Mended in `stages.rs`: only the events of the last tick run (`events_of_the_last_tick`).
+- The random test of the double door met the player too seldom for its own guard. The player now walks in a smaller room there; the guard is unchanged.
+- `after` did not count calls that a full tick had put off, and functions of events had no limit. Both have one now, 256 and 4,096, with a mistake in the trace. Tests: `calls_that_a_full_tick_put_off_count_as_waiting_calls` in `tests/scripts.rs`, `events_pile_up_to_a_limit_and_the_trace_says_what_is_dropped` in `tests/order.rs`.
+- The lamp is called `placed_lamp` in saves now, so it does not clash with the starter's `lamp`. Doors are `placed_door`, sounds `placed_sound`.
+- Six pinned hashes, the same in debug and release on Windows: `SAME_SWITCHES`, `SAME_WALK`, `SAME_SCRIPTS`, and new `SAME_WANDER`, `SAME_WALKERS`, `SAME_NOTES`. Linux has not been run.
 
-Run in this order, with the settings under "Next step" below:
+## What steps 12 and 13 leave to others
 
-```
-bash tools/build/gnu-env.sh cargo fmt
-bash tools/build/gnu-env.sh cargo clippy -p tickora-play -p tickora-objects -p tickora-project --all-targets -- -D warnings
-bash tools/build/gnu-env.sh cargo test --no-fail-fast -p tickora-play -p tickora-objects -p tickora-project
-bash tools/build/gnu-env.sh cargo test --release --no-fail-fast -p tickora-objects
-bash tools/build/gnu-env.sh cargo test --no-fail-fast -p tickora-mine -p starter-game -p tickora-script -p tickora-mcp -p tickora-editor
-```
+- No game draws, plays or fills anything yet: `brightness`, `playing`, `page` and `oil_ticks` are there for steps 17 and 18, `lights_the_player` for step 15.
+- The game has to leave out physics, player and creatures while `Objects::stands_still`, and hold the player still while `is_reading`. The tests drive a small game of their own.
+- `Setup::sound_ticks` has to come from the decoded files, through `ticks_of_samples`. No test reads a real sound file.
+- `NOT_PLAYED_YET` of the editor is unchanged until the starter plays the kinds.
+
+The debug tests of all crates that use the changed ones are running; see the next commit for the result.
 
 ## Checks of steps 2 to 5 together
 
@@ -69,12 +70,4 @@ On Windows, two builds at a time. All builds were stopped because Felipe's game 
 | All debug tests of the changed crates and their users, together | Stopped while it was building, no test ran |
 | `tickora-mine-mcp`, Linux | Not run |
 
-Next step: when `HITMAN3.exe` is gone, run these in order from this folder, with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/verify`, `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0` and 8 GB free. Then the commands of steps 10 and 11 above. After them comes step 12.
-
-```
-bash tools/build/gnu-env.sh cargo fmt --check
-bash tools/build/gnu-env.sh cargo test --no-fail-fast -p rooms -p tickora-assets -p tickora-collision -p tickora-editor -p tickora-level -p tickora-mcp -p tickora-objects -p tickora-project -p tickora-script -p starter-game
-bash tools/build/gnu-env.sh cargo test --no-fail-fast -p tickora-mine-mcp
-```
-
-Then the tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-level`, `tickora-mcp` and `tickora-editor` on Linux, through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`. The three pinned hashes of `tickora-objects` have to come out the same there. If `real_results_match_the_output_schemas` of `tickora-mine-mcp` fails again, time it alone here and at 0a3ce06, and mend it if it is ours.
+Next step: the Linux tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-level`, `tickora-mcp` and `tickora-editor` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the six pinned hashes of `tickora-objects` have to come out the same. Then step 14, points without letters.
