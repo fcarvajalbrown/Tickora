@@ -3,11 +3,11 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use tickora_render::{
-    AdapterChoice, Display, Effect, FrameCost, Mesh, MeshInstance, OffscreenSurface,
+    AdapterChoice, DetailView, Detailed, Display, Effect, FrameCost, Mesh, MeshInstance, OffscreenSurface,
     PerspectiveCamera, Primitive, Renderer, Rotator, Scene3, SpotLight, Ssao, ViewMode,
 };
 
-const USAGE: &str = "detail_cost [THOUSAND_TRIANGLES] [DIFFERENT_MESHES] [FRAMES] [still|walk]\n\
+const USAGE: &str = "detail_cost [THOUSAND_TRIANGLES] [DIFFERENT_MESHES] [FRAMES] [still|walk] [whole|simpler]\n\
 Times a hall of rocks at 1920x1080 with contact shadows, a lamp in the hand and two still lamps, all three throwing shadows. No window opens.";
 const WIDTH: u32 = 1920;
 const HEIGHT: u32 = 1080;
@@ -67,8 +67,8 @@ fn lamp(location: [f64; 3], pitch: f64, yaw: f64) -> SpotLight {
     spot
 }
 
-fn hall(count: usize, different: usize) -> Scene3 {
-    let meshes: Vec<_> = (0..different).map(rock).collect();
+fn hall(count: usize, meshes: &[Arc<Mesh>]) -> Scene3 {
+    let different = meshes.len();
     let instances = (0..count)
         .map(|index| {
             let (row, column) = (index / COLUMNS, index % COLUMNS);
@@ -133,7 +133,25 @@ fn main() -> Result<(), String> {
     let renderer = Renderer::new(AdapterChoice::from_env()?)?;
     let mut target = renderer.offscreen(WIDTH, HEIGHT)?;
     let timed = renderer.time_effects(&mut target)?;
-    let mut scene = hall(count, different);
+    let simpler = args.get(4).is_some_and(|word| word == "simpler");
+    let meshes: Vec<_> = (0..different).map(rock).collect();
+    let mut scene = hall(count, &meshes);
+    if simpler {
+        let start = Instant::now();
+        let detailed = meshes
+            .iter()
+            .cloned()
+            .map(Detailed::of)
+            .collect::<Result<Vec<_>, _>>()?;
+        println!(
+            "simpler meshes made in {:.0} ms",
+            start.elapsed().as_secs_f64() * 1000.0
+        );
+        let view = DetailView::of(&scene.camera, WIDTH);
+        for (index, instance) in scene.instances.iter_mut().enumerate() {
+            detailed[index % different].dress(instance, &view);
+        }
+    }
     let (first, _) = draw(&renderer, &mut target, &scene);
     let mut measured = Vec::with_capacity(frames);
     for frame in 0..WARM_UP + frames {
@@ -163,6 +181,11 @@ fn main() -> Result<(), String> {
         column(&|(_, cost)| cost.record_ms),
         column(&|(_, cost)| cost.gpu_wait_ms),
         column(&|(_, cost)| f64::from(cost.uploaded_kb)),
+    );
+    println!(
+        "triangles drawn: {:.0} for the view, {:.0} for shadows",
+        column(&|(_, cost)| f64::from(cost.triangles)),
+        column(&|(_, cost)| f64::from(cost.shadow_triangles)),
     );
     if timed {
         print!("on the graphics card:");
