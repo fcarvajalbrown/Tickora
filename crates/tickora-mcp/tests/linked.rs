@@ -345,3 +345,34 @@ fn a_closed_editor_leaves_the_files_and_a_crashed_one_leaves_its_levels_with_the
     assert_eq!(placed["editor"]["linked"], true);
     assert_eq!(stand.steps().len(), 1);
 }
+
+#[test]
+fn a_kind_file_that_no_longer_fits_does_not_keep_the_agent_out_of_the_editor() {
+    let folder = Folder::new("misfit");
+    let root = folder.path();
+    for (file, text) in [
+        (
+            "tickora.json",
+            r#"{"format": "tickora-project 0", "name": "Mine"}"#,
+        ),
+        (
+            LEVEL,
+            r#"{"format": "tickora-level 0", "objects": [{"id": "thing-a", "kind": "thing", "at": [0, 0, 0], "set": {"doses": 7}}]}"#,
+        ),
+        (
+            "kinds/thing.kind.json",
+            r#"{"format": "tickora-kind 0", "name": "thing", "from": "nothing", "settings": [{"name": "doses", "takes": "a whole number", "min": 1, "max": 5, "default": 3}]}"#,
+        ),
+    ] {
+        let path = root.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let stand = Stand::open(&root);
+    let mut agent = Agent(Client::start(SERVER, &[], &root));
+    agent.done("tickora_open_project", json!({}));
+    let (lamp, placed) = agent.places_a_lamp();
+    assert_eq!(placed["editor"]["linked"], true, "{placed}");
+    assert!(stand.has(&lamp));
+    assert!(stand.has("thing-a"));
+}
