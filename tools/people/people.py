@@ -260,6 +260,10 @@ def triangles_of(item):
 
 
 def named(item, name):
+    layers = item.data.uv_layers
+    for extra in [layer.name for layer in layers if layer != layers.active]:
+        layers.remove(layers[extra])
+    layers.active.name = "UVMap"
     item.data.materials.clear()
     item.data.materials.append(bpy.data.materials.get(name) or bpy.data.materials.new(name))
     item.data.polygons.foreach_set("material_index", np.zeros(len(item.data.polygons), np.int32))
@@ -307,6 +311,7 @@ def eyeball(name, centre, radius, turned):
             a, b = ring * EYE_SPOKES + spoke, ring * EYE_SPOKES + (spoke + 1) % EYE_SPOKES
             c, d = b + EYE_SPOKES, a + EYE_SPOKES
             faces += [(a, b, c), (a, c, d)] if ring else [(0, c, d)]
+    faces = [face[::-1] for face in faces]
     return mesh_item(name, points, faces, [uvs_at[index] for face in faces for index in face])
 
 
@@ -391,18 +396,6 @@ def outward(item, normal_of):
     return item
 
 
-def two_sided(item):
-    import bmesh
-
-    work = bmesh.new()
-    work.from_mesh(item.data)
-    copies = bmesh.ops.duplicate(work, geom=work.verts[:] + work.edges[:] + work.faces[:])["geom"]
-    bmesh.ops.reverse_faces(work, faces=[face for face in copies if isinstance(face, bmesh.types.BMFace)])
-    work.to_mesh(item.data)
-    work.free()
-    return item
-
-
 def worn_asset(folder, kind, name, body):
     from bl_ext.user_default.mpfb.services.humanservice import HumanService
 
@@ -463,6 +456,7 @@ def head_step(person, args):
         rest_normals = np.array([vertex.normal for vertex in rest_item.data.vertices])
         brow_rest = still(assets["brow"], "brow_rest")
         brow_points = points_of(brow_rest)
+        hair_rest = still(assets["hair"], "hair_rest") if "hair" in assets else None
         brow_rest.data.calc_loop_triangles()
         layer = brow_rest.data.uv_layers.active.data
         brow = {
@@ -500,6 +494,9 @@ def head_step(person, args):
         parts["eye_l"], parts["eye_r"] = eyes
         for part, item in assets.items():
             parts[part] = still(item, part)
+            if part == "hair":
+                hidden = tucked(person, points_of(hair_rest), rest, groups["scalp"], marks)
+                headless(parts[part], hidden)
             parts[part].data.transform(Matrix.Translation(lift))
         trees = [parts["skin"]] + ([parts["hair"]] if "hair" in parts else [])
         whole_head = dress.joined(trees, "whole_head")
@@ -518,9 +515,6 @@ def head_step(person, args):
         solid = [parts[part] for part in ("skin", "eye_l", "eye_r")]
         others = [parts[part] for part in ("wool", "moustache") if part in parts]
         shade = shaded(solid, others, AO_SIZE)
-        for part in ("brow", "lash", "hair"):
-            if part in parts:
-                two_sided(parts[part])
         listed = [(item, "eye_" + part[-1] if part.startswith("eye_") else part) for part, item in parts.items()]
         counts = {part: triangles_of(item) for part, item in parts.items()}
         stem = f"{name}_{look}"
@@ -546,6 +540,17 @@ def head_step(person, args):
         facts = {"triangles": counts, "head": sum(counts.values()), "eyes_m": round(eye_height, 3), "face": [round(float(v), 3) for v in face_at]}
         (folder / f"{stem}_head.json").write_text(json.dumps(facts, indent=1) + "\n", encoding="utf-8")
         print(stem, facts)
+
+
+def tucked(person, hair, rest, scalp, marks):
+    crown = rest[scalp]
+    top, middle = crown[:, 2].max(), (crown[:, 1].min() + crown[:, 1].max()) / 2
+    if "scarf" in person["wears"]:
+        return (hair[:, 1] > marks["eye_l"][1] + 0.055) | (hair[:, 2] < marks["eye_l"][2] - 0.02)
+    if "cap" in person["wears"]:
+        style = dress.STYLES["cap"]
+        return hair[:, 2] > top - style["brow"] + style["slope"] * (middle - hair[:, 1]) - 0.002
+    return np.zeros(len(hair), bool)
 
 
 def loose(item):
