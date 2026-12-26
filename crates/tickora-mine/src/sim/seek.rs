@@ -1,7 +1,7 @@
 use tickora_core::fx::Fx;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
-use tickora_play::seeker::Seeker;
+use tickora_play::seeker::{Act, Seeker};
 use tickora_play::{Body, Director, Hoist, Mode, Scene, Sound, senses};
 
 use super::Mine;
@@ -67,8 +67,9 @@ impl Mine {
             .clone();
         let seeker = &mut knocking.seeker;
         let ground: &tickora_play::Grid = &self.hunting_ground;
+        let searching = seeker.searches() && seeker.mode() != Mode::Hunt;
         let felt = senses::feel(
-            &trial::SENSES,
+            &trial::senses(searching),
             ground,
             from,
             seeker.ear(),
@@ -94,8 +95,9 @@ impl Mine {
             .get_mut::<Director>(self.monster)
             .expect("the monster has its director")
             .direct(&monster::DIRECTOR, &self.hunting_ground, scene, rng);
-        let did = seeker.step(&trial::SEEKER, ground, from, felt, order);
-        let caught = seeker.catches(&trial::SEEKER, ground, did.to, quarry);
+        let stood = matches!(seeker.act, Act::Knock | Act::Listen);
+        let did = seeker.step(&trial::seeker(), ground, from, felt, order);
+        let caught = seeker.catches(&trial::seeker(), ground, did.to, quarry);
         let shown = Monster {
             mode: seeker.mode(),
             target: seeker.target,
@@ -121,6 +123,21 @@ impl Mine {
             self.play(sounds::MONSTER_REAR, did.to);
         }
         self.monster_voice(did.before, did.after);
+        let stands = self
+            .knocking()
+            .is_some_and(|knocking| matches!(knocking.seeker.act, Act::Knock | Act::Listen));
+        if trial::holds_its_breath() && self.scape.on && stood != stands {
+            let breathes = self.is_looping(self.monster);
+            if stands && breathes {
+                self.stop_loop(self.monster);
+            } else if !stands && !breathes {
+                let breathing = match did.after {
+                    Mode::Hunt => sounds::MONSTER_HUNT_LOOP,
+                    _ => sounds::MONSTER_LOOP,
+                };
+                self.start_loop(self.monster, breathing);
+            }
+        }
         if caught {
             self.edit::<Player>(self.player).outcome = Outcome::Caught;
             self.play(sounds::CAUGHT, quarry);

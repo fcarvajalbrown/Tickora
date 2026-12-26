@@ -49,7 +49,7 @@ const AMBIENT: [(&str, i32); 5] = [
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Soundscape {
-    on: bool,
+    pub(super) on: bool,
     rng: Rng,
     takes: TakeHistory,
     tone: Entity,
@@ -205,7 +205,8 @@ impl Mine {
 
     pub(super) fn monster_taps(&mut self) {
         let monster: &Monster = self.get(self.monster);
-        if self.scape.on && monster.mode == Mode::Search && monster.listens() {
+        let taps = !crate::trial::holds_its_breath();
+        if self.scape.on && taps && monster.mode == Mode::Search && monster.listens() {
             let at = self.location(self.monster);
             self.cue(sounds::MONSTER_LISTEN, at, Fx::ONE);
         }

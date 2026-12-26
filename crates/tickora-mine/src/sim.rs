@@ -536,7 +536,12 @@ impl Mine {
         let burnt = self.edit::<Lamp>(self.player).burn(LAMP_NOISE_TICKS);
         if burnt.hisses {
             let at = self.location(self.player);
-            self.make_noise(at, LAMP_LOUDNESS);
+            let hiss = if trial::knocks() {
+                trial::loudness(trial::tune().lamp_hiss)
+            } else {
+                LAMP_LOUDNESS
+            };
+            self.make_noise(at, hiss);
         }
         if burnt.goes_out {
             self.stop_loop(self.player);
@@ -551,7 +556,12 @@ impl Mine {
         if wound.clicks {
             let at = self.location(self.player);
             self.play(sounds::WIND_RATCHET, at);
-            self.make_noise(at, WIND_LOUDNESS);
+            let ratchet = if trial::knocks() {
+                trial::loudness(trial::tune().winding)
+            } else {
+                WIND_LOUDNESS
+            };
+            self.make_noise(at, ratchet);
         }
         if wound.relights {
             self.start_loop(self.player, sounds::LAMP_LOOP);
