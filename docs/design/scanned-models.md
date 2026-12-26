@@ -251,11 +251,11 @@ Not run, because the computer was in use. In this order:
 
 **No Python at all until Felipe's game is closed and the word is given.** For the target corner, after that:
 
-1. Again, since the documents changed after them: `test_corner_kit.py`, `test_scan_import.py`, `test_surface_bake.py` and `test_mine_look_plan.py` in `tests/tools`. The first passed on the last script, 19 tests with one skipped. The one skipped needs pymeshlab and passed with the Python of `.venv` before the last change to the floor. The walls were tested in parts, because all of `test_scan_import.py` took ten seconds beside a game; not every wall test was run after the change to `walls.py`.
-2. `corner_kit.py --meshes-only`, with the Python of `.venv`, since it needs pymeshlab: 81 meshes, about ten seconds. The run made once into a scratch folder is older than the last change to the floor.
+1. Again, since the documents changed after them: `test_corner_kit.py`, `test_scan_import.py`, `test_surface_bake.py` and `test_mine_look_plan.py` in `tests/tools`. **The first has not run on the last script.** It passed before a reading of the code changed four things: how `slopes` measures a joint, the picture on cut wood, the ends of a split post, and the props of the bowed cap. It has 23 tests now; the one that needs pymeshlab is skipped without the Python of `.venv`. The walls were tested in parts, because all of `test_scan_import.py` took ten seconds beside a game; not every wall test was run after the change to `walls.py`.
+2. `corner_kit.py --measure`, with the Python of `.venv`: the joints and the triangles of the bowed and split sets in the table above are older than the script. Then `corner_kit.py --meshes-only`, with the Python of `.venv`, since it needs pymeshlab: 81 meshes, about ten seconds. The run made once into a scratch folder is older than the last change to the floor.
 3. `corner_kit.py --only look_floor_rock_a look_roof_shale_a`: the pictures `floor_rock` and `roof_shale`.
 4. `scan_import.py --only scan_post_a --again`: `pole` without its moss. Then `surface_bake.py --only cutwood iron steel`, once the 2k sources of iron and steel are there.
-5. **Look at the four tiles of `placed` in `corner.json` with walls:** the edge where floor and wall cross, the joints, the straight sides of the gap over the broken cap, and whether the grain of `cutwood` runs along a split post.
+5. **Look at the four tiles of `placed` in `corner.json` with walls:** the edge where floor and wall cross, the joints, the straight sides of the gap over the broken cap, and whether the grain of `cutwood` runs along a split post, whether the wedges can be seen at all beside a post as thick as they are long, and whether the first fallen plate is lost in the rising floor.
 6. The boot: `fetch_polyhaven_model.py` with `rubber_boots`, if it is to be tried.
 
 From a worktree, `corner_kit.py` needs `--sources <main folder>/work/models-in` and `--out <main folder>/work/corner-out`.
