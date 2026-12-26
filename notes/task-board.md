@@ -23,7 +23,6 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | Job | Done when | Waits for | Agent and branch | State |
 | --- | --- | --- | --- | --- |
 | README, rules and board on `main` (7c3ed17) | CI green, `main` moved | GitHub | main session, `docs/readme` | working. Then merge it here: conflicts in `README.md` and `gallery.jpg`, keep its two lines on the small creature and the dream |
-| New roadmap in place, one short list of open questions | `ROADMAP.md` replaced, `notes/open-questions.md` holds only what is open | | Opus, `docs/roadmap` | working |
 | Real surfaces | Before and after pictures, frame time, tests | builds, detail | `surfaces` 4bc489f | to build |
 | Live editing with an agent (ADR 0021) | An agent's object appears in the open editor, tests | builds | `live` | to build |
 | Polish the story version of El Chiflón: brackets are out | Builds, its tests and hashes pass, new pictures, then he plays it with headphones | builds | `pitch-mine`, list in its `docs/pitch-mine-polish.md` | to build |
@@ -33,6 +32,6 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | New games: plain letters, effects on, lamp settings for bulb and flicker | Starter tests and picture | objects | | ready |
 | Box around a lamp, every pixel of large screens | Tests, frame time | detail, surfaces | | ready |
 | Build times | Several runs here and on the laptop, table in `docs/` | quiet computer | `tools/build/build_times.py` | to build |
-| Study of The Bunker for the engine and the game | `docs/research/bunker-study.md`, private notes | public part now; Ghidra (`C:/tools/ghidra_12.1.4_PUBLIC`, Java `C:/tools/jdk-21.0.12.1+1`) when The Bunker is installed and he is away | Fable, `bunker-study` | working |
+| Study of The Bunker for the engine and the game | `docs/research/bunker-study.md`, private notes | public part now; Ghidra (`C:/tools/ghidra_12.1.4_PUBLIC`, Java `C:/tools/jdk-21.0.12.1+1`) on two cores at low priority when The Bunker is installed; he allowed it while he plays | Fable, `bunker-study` | working |
 | Plan for the whole mine's look, pass by pass | `docs/design/mine-look.md` | | Opus, `mine-look` | working |
 | Screenshots of The Bunker | About 10, outside the repository | The Bunker installed | | waiting for Felipe |
