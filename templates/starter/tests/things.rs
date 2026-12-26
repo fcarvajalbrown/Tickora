@@ -379,6 +379,24 @@ fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
 }
 
 #[test]
+fn a_noise_made_as_a_note_opens_is_heard_once_it_is_closed() {
+    let mut play = Play::new(open_ground(&[
+        r#"{"id": "note-a", "kind": "note", "at": [180, 300, 150], "set": {"text": ["Hush."]}}"#,
+    ]));
+    let heard = |play: &Play| play.things().objects().noises().len();
+    play.log.push(play.runner.tick(), Command::Lamp);
+    play.says(Command::Use);
+    assert!(play.things().objects().stands_still());
+    play.wait(20);
+    assert_eq!(heard(&play), 1);
+    play.says(Command::Use);
+    assert!(!play.things().objects().stands_still());
+    assert_eq!(heard(&play), 1);
+    play.wait(1);
+    assert_eq!(heard(&play), 0);
+}
+
+#[test]
 fn letters_say_which_settings_do_nothing_among_them() {
     const ROWS: [&str; 2] = ["#####", "SMDE#"];
     let told = |place: &str, checkpoint: &str, on: &str| -> Vec<String> {

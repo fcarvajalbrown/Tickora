@@ -579,6 +579,8 @@ impl Cellar {
         let physics = self.physics.as_ref().expect("things stand among solids");
         if goes_on {
             things.hunt(&mut self.world, physics, &player, lamp_shines);
+        } else {
+            things.hear_later(&self.world);
         }
         things.look_around(&mut self.world, physics, &player);
         things

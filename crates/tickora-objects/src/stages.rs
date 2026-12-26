@@ -479,6 +479,15 @@ impl Objects {
         Ok(())
     }
 
+    pub fn hear_later(&mut self, noises: &[Noise]) {
+        if self.stands_still() {
+            self.state.noises.extend(noises.iter().map(|noise| Noise {
+                instigator: None,
+                ..*noise
+            }));
+        }
+    }
+
     fn noises_held_back(&self) -> &[Noise] {
         if self.stands_still() {
             &self.state.noises

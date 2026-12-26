@@ -49,6 +49,10 @@ fn is_clear(physics: &PhysicsWorld, from: Location, to: Location) -> bool {
         .is_none_or(|hit| distance(hit.at, to) <= Fx::from_int(AT_THE_THING_ITSELF_CM))
 }
 
+fn noises_in(world: &World) -> Vec<Noise> {
+    world.query::<Noise>().iter().map(|it| *it.1).collect()
+}
+
 impl Player {
     fn sees<T>(
         &self,
@@ -167,6 +171,10 @@ impl Things {
             .expect("a door is a plain box");
     }
 
+    pub fn hear_later(&mut self, world: &World) {
+        self.objects.hear_later(&noises_in(world));
+    }
+
     pub fn hunt(
         &mut self,
         world: &mut World,
@@ -178,7 +186,7 @@ impl Things {
             || player.sees(physics, &[], |seen| {
                 self.objects.lights_the_player(world, seen)
             });
-        let noises: Vec<Noise> = world.query::<Noise>().iter().map(|it| *it.1).collect();
+        let noises = noises_in(world);
         let prey = Prey {
             feet: player.feet,
             is_lit,

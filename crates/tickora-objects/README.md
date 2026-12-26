@@ -21,6 +21,7 @@ What the rest of the game asks after the stages:
 | Call | What it tells |
 | --- | --- |
 | `stands_still` | A note is open and the project says `stops`. The game leaves out physics, player and creatures; the stages here leave themselves out |
+| `hear_later` | While a note stops the world: keeps the noises the player made in the tick in which it opened, for the creatures to hear when it is closed |
 | `is_reading`, `page` | A note is open, and what is on it. The player stands still. The next Use closes it |
 | `lights_the_player` | Whether a lit lamp shines on the player, for the eyes of a creature |
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
