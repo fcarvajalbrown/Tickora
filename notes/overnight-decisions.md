@@ -1180,3 +1180,7 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Limit of 25,000 triangles in a view | Raise it as far as speed allows: 30 frames a second at 1920x1080 on a GTX 1080 |
 | Where detailed models come from | First free scanned models with our own special things, then our own in Blender with sculpted detail |
 | What comes first | The looks, then the download. Objects finish alongside |
+| The Stooper, the Hide and the Mare | He loves all three. One fault: the Mare's head goes through a wooden post |
+| The Mare in high detail | Keep it strange, as it is |
+| The README on GitHub | A corrected one now, the new monsters when their code is published |
+| Where materials are kept | One small text file each (ADR 0016) |
