@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod decay;
 pub mod fft;
 pub mod filter;
 pub mod loudness;

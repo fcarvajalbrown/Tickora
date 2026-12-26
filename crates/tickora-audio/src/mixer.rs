@@ -9,9 +9,11 @@ use tickora_core::rng::Rng;
 use crate::bank::{Attenuation, Envelope, SoundBank, SoundDef, SoundId, Source};
 use crate::capture::BlockSummary;
 use crate::component::{Listener, PlaySound, SoundEmitter, audio_rng};
+use crate::echo::{Echo, Echoes, carried};
 use crate::format::{AudioFormat, MAX_SAMPLE};
 use crate::graph::{MixGraph, SubmixId};
 use crate::math::{QUARTER, cosine, isqrt, mul_fx, ratio_fx, sine, sine_table};
+use crate::music::{MUSIC, MusicCue, MusicPlayer};
 use crate::occlusion::{Muffle, Occluder, approach, duck};
 use crate::wav::middle;
 
@@ -26,6 +28,13 @@ pub struct Block {
     pub frames: Vec<[i32; 2]>,
     pub summary: BlockSummary,
     pub events: Vec<VoiceEvent>,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct Surroundings<'a> {
+    pub occluder: Option<&'a dyn Occluder>,
+    pub echo: Option<Echo>,
+    pub music: Option<MusicCue<'a>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,6 +81,7 @@ struct Voice {
     noise: Rng,
     held: i32,
     gains: [i64; 2],
+    sent: i64,
     occlusion: i64,
     muffle: Muffle,
 }
@@ -110,6 +120,7 @@ impl Voice {
             noise,
             held,
             gains: [0; 2],
+            sent: 0,
             occlusion: 0,
             muffle: Muffle::default(),
         };
@@ -300,6 +311,33 @@ pub fn listener_distance(listener: Option<&Listener>, location: Option<Location>
     Some(isqrt(squared) >> DISTANCE_SHIFT)
 }
 
+fn distance_gain(
+    attenuation: &Attenuation,
+    listener: Option<&Listener>,
+    location: Option<Location>,
+) -> i64 {
+    let Attenuation::Linear {
+        inner_radius,
+        falloff_distance,
+    } = *attenuation
+    else {
+        return UNITY;
+    };
+    let (Some(listener), Some(location)) = (listener, location) else {
+        return 0;
+    };
+    let at = listener.location;
+    let squared = [
+        delta(location.x, at.x),
+        delta(location.y, at.y),
+        delta(location.z, at.z),
+    ]
+    .iter()
+    .map(|d| d.unsigned_abs() * d.unsigned_abs())
+    .sum::<u128>();
+    linear_gain(inner_radius, falloff_distance, isqrt(squared))
+}
+
 pub fn spatial_gains(
     attenuation: &Attenuation,
     listener: Option<&Listener>,
@@ -349,6 +387,9 @@ pub struct Mixer {
     next_id: u64,
     events: Vec<VoiceEvent>,
     ramped: bool,
+    echoes: Echoes,
+    music: MusicPlayer,
+    music_feeds: SubmixId,
 }
 
 impl Mixer {
@@ -359,6 +400,8 @@ impl Mixer {
                 def.submix.0
             ));
         }
+        let music_feeds = graph.id(MUSIC).unwrap_or(SubmixId::MASTER);
+        let samples = format.samples_per_tick() as usize;
         Ok(Mixer {
             format,
             bank,
@@ -368,6 +411,9 @@ impl Mixer {
             next_id: 0,
             events: Vec::new(),
             ramped: false,
+            echoes: Echoes::new(format.sample_rate(), samples),
+            music: MusicPlayer::new(format.sample_rate()),
+            music_feeds,
         })
     }
 
@@ -393,14 +439,19 @@ impl Mixer {
     }
 
     pub fn render(&mut self, world: &World) -> Block {
-        self.render_through(world, None)
+        self.render_in(world, &Surroundings::default())
     }
 
     pub fn render_occluded(&mut self, world: &World, occluder: &dyn Occluder) -> Block {
-        self.render_through(world, Some(occluder))
+        let around = Surroundings {
+            occluder: Some(occluder),
+            ..Surroundings::default()
+        };
+        self.render_in(world, &around)
     }
 
-    fn render_through(&mut self, world: &World, occluder: Option<&dyn Occluder>) -> Block {
+    pub fn render_in(&mut self, world: &World, around: &Surroundings) -> Block {
+        let is_echoing = self.echoes.listen_in(around.echo);
         let mut dropped = self.start_plays(world);
         dropped += self.follow_emitters(world);
         let listener = world
@@ -422,7 +473,7 @@ impl Mixer {
                 Origin::Emitter(entity) => world.get::<Location>(entity).copied(),
             };
             let positional = matches!(def.attenuation, Attenuation::Linear { .. });
-            let muffler = occluder.filter(|_| positional);
+            let muffler = around.occluder.filter(|_| positional);
             let blocked = match (muffler, listener, location) {
                 (Some(occluder), Some(listener), Some(location)) => occluder
                     .occlusion(listener.location, location)
@@ -443,7 +494,26 @@ impl Mixer {
             } else {
                 to
             };
+            let sent_to = if is_echoing {
+                let near = distance_gain(&def.attenuation, listener.as_ref(), location);
+                [
+                    voice.gain.raw(),
+                    duck(occlusion_to),
+                    self.bank.echo(voice.sound).raw(),
+                    self.graph.gain_to_master(def.submix).raw(),
+                ]
+                .into_iter()
+                .fold(carried(near), mul_fx)
+            } else {
+                0
+            };
+            let sent_from = if self.ramped && !first {
+                voice.sent
+            } else {
+                sent_to
+            };
             voice.gains = to;
+            voice.sent = sent_to;
             voice.occlusion = occlusion_to;
             if first {
                 voice.reported = true;
@@ -485,6 +555,11 @@ impl Mixer {
                 }
                 frame[0] += mul_fx(sides[0], along(from[0], to[0]));
                 frame[1] += mul_fx(sides[1], along(from[1], to[1]));
+                if is_echoing {
+                    let both = (sides[0] + sides[1]) / 2;
+                    self.echoes
+                        .send(index, mul_fx(both, along(sent_from, sent_to)));
+                }
                 voice.played += 1;
             }
         }
@@ -495,6 +570,8 @@ impl Mixer {
             });
         }
         self.voices.retain(|voice| !voice.finished());
+        let music_bus = &mut buses[self.music_feeds.0 as usize];
+        self.music.play_into(around.music, music_bus);
         for (child, parent, gain) in self.graph.children_first() {
             let child = std::mem::take(&mut buses[child]);
             for (into, from) in buses[parent].iter_mut().zip(child) {
@@ -502,6 +579,7 @@ impl Mixer {
                 into[1] += mul_fx(from[1], gain.raw());
             }
         }
+        self.echoes.ring_into(&mut buses[0]);
         let master_gain = self
             .graph
             .gain(crate::graph::SubmixId::MASTER)
