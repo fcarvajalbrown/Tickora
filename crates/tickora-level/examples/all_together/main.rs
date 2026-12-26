@@ -11,6 +11,7 @@ use std::time::Instant;
 use serde_json::Value;
 use tickora_assets::{AssetSet, Folder};
 use tickora_render::decal::{DecalBox, bumps_picture_name};
+use tickora_render::light::glass_share;
 use tickora_render::marks::{self, Area, Place, Rules, Surface, Thing};
 use tickora_render::math::Vec3;
 use tickora_render::{
@@ -324,8 +325,13 @@ impl Stage {
                 scene.textures.insert(name, image.clone());
             }
         }
+        let glass = glass_share(length(below_the_roof(LAMP_DROP_CM), from));
         for piece in pieces {
             let mut instance = piece.instance.clone();
+            if instance.color == Some(GLASS) {
+                let [red, green, blue, _] = GLASS.map(|part| part * glass);
+                instance.color = Some([red, green, blue, 1.0]);
+            }
             piece.levels.dress(&mut instance, &view);
             scene.instances.push(instance);
         }
@@ -337,6 +343,11 @@ impl Stage {
         };
         Ok(scene)
     }
+}
+
+fn length(from: Vec3, to: Vec3) -> f64 {
+    let apart = [0, 1, 2].map(|axis| to[axis] - from[axis]);
+    apart.map(|part| part * part).iter().sum::<f64>().sqrt()
 }
 
 fn threads() -> usize {

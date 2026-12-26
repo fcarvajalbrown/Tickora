@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
+use tickora_render::light::glass_share;
 use tickora_render::{
     Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
     PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
@@ -418,7 +419,8 @@ impl Frame<'_> {
             if in_view(self.grid(), &self.sight, tile) {
                 self.place(&assets.gallery.lamp, [x, y, top], 0.0);
                 let bulb = if generator.running {
-                    let shine = power.max(0.05);
+                    let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
+                    let shine = power.max(0.05) * glass_share(away);
                     [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
                     [0.25, 0.25, 0.25, 1.0]
@@ -496,6 +498,12 @@ impl Frame<'_> {
             }
         }
     }
+}
+
+fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
+    (to[0] - from[0])
+        .hypot(to[1] - from[1])
+        .hypot(to[2] - from[2])
 }
 
 fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
