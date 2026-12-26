@@ -17,7 +17,7 @@ Everything else here is a choice that is still open. All are listed in `notes/ov
 - A level is put away whole and comes back whole. The proof is one number, the print, equal on both sides.
 - A door names a level and a place in it. Nothing else.
 - A creature that follows is **one creature with a body in each level it can visit**. It is in one place at a time, and the game knows which.
-- It needs as long to come as its way to the door takes, and never less than 3 seconds. Its steps are heard behind the door all that time, nearer and nearer, from where it really is.
+- It needs as long to come as its way to the door takes, and at least 3 seconds the first time. Its steps are heard behind the door all that time, nearer and nearer, from where it really is.
 - Nobody tells it where the player went. It knows the door he used, because it saw or heard him use it. The rest it finds out with its eyes and ears.
 - The director is one for the whole game and travels with the player. It decides when a calm creature comes to his level, and when it leaves him alone.
 - Nobody stands right behind a door when the player opens it.
