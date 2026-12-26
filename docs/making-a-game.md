@@ -137,22 +137,16 @@ Select the trigger again: these two functions are simple enough that Details sho
 
 ## 6. A surface for the walls
 
-A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
+1. Click a wall, then click it again. The panel **Material** opens beside Details. The walls use the material `rock`.
+2. If it says that the surface has no file yet, press *Make Its Material*. Nothing looks different: the file says what was there before.
+3. Drag *Color Green* up or *Color Red* down, and drag *Roughness* to about 0.3. The walls change while you drag, and so does the ball in the small view.
+4. Press Ctrl+S. It writes `assets/materials/rock.material.json`, a text file you can also change by hand.
 
-```json
-{
-  "format": "tickora-material",
-  "version": 0,
-  "color": [0.5, 0.75, 0.55],
-  "rough": 0.3
-}
-```
+**It worked when** the walls are greenish and shine wet near a lamp in the 3D view. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
 
-**It worked when** the walls are greenish and shine wet near a lamp in the 3D view, a moment after you are back in the editor. *Play in Window*, Alt+Shift+P, shows it in the game; Play in the 3D view needs the editor started again first.
+This changes everything made of `rock`, the walls of the other levels too. **For one wall that differs**, press *Copy*, give the copy a name, press *Create*, choose the wall and press *Put on Wall*. *Take Off* gives the wall its old surface back.
 
-**If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
-
-This changes everything made of `rock`, the walls of the other levels too. For one wall that differs, place a wall model of your own whose material has another name. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
+A picture of your own goes into `assets/textures`; then choose it under *Color Picture*. If a file you wrote by hand has a mistake, the panel shows the line. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, [materials-panel.md](design/materials-panel.md) what the panel does, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
 
 ## 7. A second level
 

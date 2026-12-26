@@ -62,7 +62,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 
 | # | Feature | State | What there is, what is missing |
 | --- | --- | --- | --- |
-| 41 | Metal and roughness, made with textures and sliders | Partly | Text files work; no panel with sliders |
+| 41 | Metal and roughness, made with textures and sliders | Done | Text files and a panel with sliders, `crates/tickora-editor/tests/material.rs` |
 | 42 | Cut-out and glowing materials | Done | `crates/tickora-render/tests/materials.rs`. A hole still throws a whole shadow |
 | 43 | Particles | None | |
 | 44 | Decals | Partly | joined-2: placed in the editor. Not on `main` |
