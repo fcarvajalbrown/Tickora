@@ -175,7 +175,7 @@ Every tile now belongs to a place: `specs/mine/look/places.txt` is the layout wi
 | i | Where all ways meet | A dome of fallen roof, black | 300 to 500, up to 370 | Coal, doubled sets | One bulb west; a drop falls long | The cage is seen from here |
 | j | The goal | Cage, bell, water in the shaft | 300, 280 | Wet brick | Blue from above; chain | Ring and wait |
 | k | Another part begins | The seam stops at a slanting crack | 240 to 300, 240 | Pale stone, no coal | Crack stays black; thin whistle | A roof can cut him off |
-| l | A human room | Bench with bottles and bread cloths | 230 to 400, 225 | Boards and rock | A dead candle; silence | Nothing, on purpose |
+| l | A human room | Bench with bottles and bread cloths | 230 to 400, 225 | Boards and rock | A dead candle; only a faint draught | Nothing, on purpose |
 | m | Home of the Stooper | Caps worn smooth, long palm prints above | 250 to 420, 240 | Glittering coal | One bulb at the east end; palms on wood | Its first full sight, against that bulb |
 | n | Safety that must be fed | Generator on a brick bed | 420 to 600, 270 | Oiled brick | Warm; the engine | Fuel in, lamps on |
 | o | Warns with its sound | Gutter that mirrors the bulb | 230 to 260, 220 | Brick to coal | Bulb in water; loud water | Steps carry farther |
@@ -189,7 +189,7 @@ Above ground the vault, the cutting, the shed and the lamp room keep their landm
 ### What the game depends on, and is kept
 
 - The grid, its lamps, cans, weak roofs, loose props, wet tiles and draughts. Tests in `test_mine_look_plan.py` hold the plan to them.
-- 115 cm free on each side of the middle, 192.9 cm free below caps, solid things within 35 cm of a wall. Sets stay 100 cm apart. Whether the Stooper's hands meet a leaning or bowed cap must be seen in a picture.
+- 115 cm free on each side of the middle, 192.9 cm free below caps, solid things within 35 cm of a wall. Sets stay 100 cm apart. The broken cap of e hangs across the way, so its V may come down only to 193 cm: 37 cm below a roof of 230, cap included. A deeper V needs the roof opened above it, as at the dome; that is an open choice. Whether the Stooper's hands meet a leaning or bowed cap must be seen in a picture.
 - Wider and higher places are made by going **into** the rock, never by moving the floor's edge. The player still walks 3 m wide tiles. Culling must learn of it: `ALCOVE_CM` (100) and `GALLERY_TOP_CM` (280) in `look/mod.rs` are too small for the slot (280 deep) and the dome (370 high).
 
 ### What would change the grid
@@ -236,7 +236,7 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 | 7. Breaking repetition | Turned and broken pieces; damp and dirt blended in; stains, cracks, soot, prints, wheel marks; water; fallen plates | `specs/mine/look/marks.json`, new | One artist agent | **Decals**, surfaces plan steps 11 and 12. Not started | Do two places still look the same? 3, 4, 5, 6, 9 side by side |
 | 8. Set dressing | About forty small things in groups of different size, from the `left_behind` lists, with empty stretches between; stove, desk and cart made again | `tools/meshkit/dressing.py`, `specs/mine/look/things.json`, new | One mesh agent | Pass 7 | What happened here, and can the eye rest? 1, 5, 6, 8, 9 |
 | 9. Final light | Contrast, probes for bounced light, exposure by place, fog, dust in the beam, drips, grading | `look/mod.rs`, a probe bake | One Rust agent | **Particles**, steps 13 to 15. **Grading**, in no plan yet | Does the important thing still read without colour? All ten in grey, then in colour beside The Bunker |
-| 10. Final sound | Steps for each surface, one tone for each place, near sounds, the room going quiet as the Stooper comes, silence at l | `synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 8 | Can the player hear where the danger is? No picture: eyes shut, with headphones, he points |
+| 10. Final sound | Steps for each surface, one tone for each place, near sounds, the room going quiet as the Stooper comes, near silence at l | `synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 8 | Can the player hear where the danger is? No picture: eyes shut, with headphones, he points |
 | 11. Speed and play test | Measure on a GTX 1080, mend, play it all again, then six invited people | `docs/playtests.md` | Felipe finds the people and the card | All | Is it still fast, clear and frightening? Only then a download |
 
 **Creatures and people** (sections 5 and 6) follow the skill's own order beside the passes: rough ones move in the game by pass 5, sculpture and skin are made during 6 to 8, and they are judged in the game's own light in pass 9.
