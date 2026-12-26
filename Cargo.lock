@@ -4094,6 +4094,7 @@ dependencies = [
 name = "tickora-level"
 version = "0.7.0"
 dependencies = [
+ "serde_json",
  "tickora-assets",
  "tickora-core",
  "tickora-project",

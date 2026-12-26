@@ -896,6 +896,61 @@ fn checkpoint() -> Result<Kind, String> {
     )
 }
 
+fn decal() -> Result<Kind, String> {
+    Kind::new("decal", "A stain on whatever its box touches")
+        .needs(
+            "material",
+            Type::Text,
+            Unit::None,
+            "The stain, as the name of a material that is drawn as a decal, such as marks/soot",
+        )?
+        .has(
+            "size",
+            box_size(),
+            Unit::Centimetres,
+            box_of(100, 100, 30),
+            "Width, height and depth of its box, around its place",
+        )?
+        .has(
+            "cell",
+            Type::Whole { min: 0, max: 4_095 },
+            Unit::None,
+            Value::Whole(0),
+            "Which stain of the sheet, counted from 0 at the top left, along the rows",
+        )?
+        .has(
+            "order",
+            Type::Whole {
+                min: -1_000,
+                max: 1_000,
+            },
+            Unit::None,
+            Value::Whole(0),
+            "Which stain lies on top where two meet: the higher one",
+        )?
+        .has(
+            "opacity",
+            share(1.0),
+            Unit::None,
+            Value::Real(1.0),
+            "How much of the wall it hides",
+        )?
+        .has(
+            "color",
+            Type::Color,
+            Unit::None,
+            Value::Color([1.0; 3]),
+            "Colour laid over its picture",
+        )?
+        .has(
+            "onto",
+            Type::Lines { most: None },
+            Unit::None,
+            Value::Lines(Vec::new()),
+            "Names of the materials it sticks to; empty means all",
+        )
+}
+
 pub(crate) fn all() -> Result<Kinds, String> {
     let mut kinds = Kinds::new(world()?);
     let scale = Type::Fixed {
@@ -944,6 +999,7 @@ pub(crate) fn all() -> Result<Kinds, String> {
             )?,
         light("point_light", "A light that shines in every direction")?,
         spot_light()?,
+        decal()?,
         Kind::new("area", "A box that a game can ask about").has(
             "size",
             box_size(),

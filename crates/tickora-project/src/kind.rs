@@ -738,6 +738,7 @@ mod tests {
                 "area",
                 "checkpoint",
                 "creature",
+                "decal",
                 "door",
                 "exit",
                 "key",

@@ -1,0 +1,22 @@
+{
+  "format": "tickora-marks",
+  "version": 0,
+  "rules": [
+    {"name": "coal dirt below the knee", "material": "marks/dirt", "on": ["wall_coal", "wall_shale", "wall_pale", "wall_ochre", "pole"], "faces": "side", "height": [0, 50], "each_square_metre": 4.5, "width": [150, 200], "ratio": 0.65, "turn": [-3, 3], "opacity": [0.8, 1.0], "apart": 45, "order": 0},
+    {"name": "soot in the hollows below", "material": "marks/soot", "on": ["wall_coal", "wall_shale", "wall_pale", "wall_ochre"], "faces": "side", "height": [60, 120], "each_square_metre": 0.8, "width": [120, 180], "ratio": 0.5, "turn": [-25, 25], "opacity": [0.7, 1.0], "apart": 60, "order": 0},
+    {"name": "coal dust in the hollows of the shale", "material": "marks/soot", "on": ["wall_coal", "wall_shale", "wall_pale", "wall_ochre"], "faces": "side", "height": [110, 215], "each_square_metre": 1.2, "width": [90, 130], "ratio": 0.5, "turn": [-25, 25], "opacity": [0.6, 1.0], "order": 0},
+    {"name": "pale dust on the coal", "material": "marks/dust", "on": ["wall_coal"], "faces": "side", "height": [0, 20], "each_square_metre": 2.5, "width": [120, 180], "ratio": 0.5, "turn": [-3, 3], "opacity": [0.4, 0.8], "order": 1},
+    {"name": "smoke on the roof", "material": "marks/soot", "on": ["roof_shale"], "faces": "down", "each_square_metre": 1.0, "width": [90, 130], "ratio": 0.5, "opacity": [0.7, 1.0], "order": 1},
+    {"name": "smoke on heads and caps", "material": "marks/soot", "on": ["pole"], "height": [165, 230], "each_square_metre": 1.6, "width": [90, 130], "ratio": 0.5, "turn": [-20, 20], "opacity": [0.7, 1.0], "order": 1},
+    {"name": "drying cracks up the posts", "material": "marks/split", "on": ["pole"], "faces": "side", "height": [35, 165], "each_square_metre": 4.5, "width": [6, 9], "ratio": 8.0, "turn": [-4, 4], "opacity": [0.7, 1.0], "apart": 9, "order": 2},
+    {"name": "drying cracks along the caps", "material": "marks/split", "on": ["pole"], "height": [198, 228], "each_square_metre": 2.5, "width": [6, 9], "ratio": 8.0, "turn": [87, 93], "opacity": [0.7, 1.0], "apart": 15, "order": 2},
+    {"name": "axe cuts", "material": "marks/axe", "on": ["pole"], "height": [25, 228], "each_square_metre": 0.9, "width": [15, 22], "ratio": 1.0, "turn": [-25, 25], "opacity": [0.4, 0.8], "order": 3},
+    {"name": "scratches by carts", "material": "marks/scratch", "on": ["pole"], "faces": "side", "height": [40, 95], "each_square_metre": 1.0, "width": [60, 110], "ratio": 0.25, "turn": [-12, 12], "opacity": [0.4, 0.8], "order": 3},
+    {"name": "black hands", "material": "marks/hand", "on": ["pole"], "faces": "side", "height": [110, 150], "each_square_metre": 1.0, "width": [20, 28], "ratio": 1.0, "turn": [-35, 35], "opacity": [0.5, 0.9], "apart": 60, "order": 4},
+    {"name": "damp runs", "material": "marks/damp", "on": ["wall_coal", "wall_shale", "wall_pale", "wall_ochre"], "faces": "side", "height": [90, 190], "each_square_metre": 0.6, "width": [50, 90], "ratio": 2.0, "turn": [-4, 4], "opacity": [0.8, 1.0], "order": 2},
+    {"name": "lime from the joints", "material": "marks/mineral", "on": ["wall_coal", "wall_shale", "wall_pale", "wall_ochre"], "faces": "side", "height": [80, 170], "each_square_metre": 0.15, "width": [30, 60], "ratio": 2.0, "turn": [-4, 4], "opacity": [0.4, 0.8], "order": 2},
+    {"name": "rust below irons", "material": "marks/rust", "on": ["pole"], "faces": "side", "height": [120, 200], "each_square_metre": 0.8, "width": [10, 18], "ratio": 2.0, "turn": [-3, 3], "opacity": [0.7, 1.0], "order": 3},
+    {"name": "cracks in the wall", "material": "marks/crack", "on": ["wall_shale", "roof_shale"], "each_square_metre": 0.25, "width": [80, 140], "ratio": 0.5, "opacity": [0.7, 1.0], "order": 1},
+    {"name": "tallies", "material": "marks/chalk", "on": ["pole", "wall_shale"], "faces": "side", "height": [120, 170], "each_square_metre": 0.12, "width": [18, 30], "ratio": 1.0, "turn": [-10, 10], "opacity": [0.6, 0.9], "order": 4}
+  ]
+}
