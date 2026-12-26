@@ -87,7 +87,7 @@ def sampled(field, x, y):
     return map_coordinates(field, [(1.0 - y / TILE_CM) * size - 0.5, x / TILE_CM * size - 0.5], order=1, mode="grid-wrap")
 
 
-def border_place(field, low, high):
+def border_place(field, low, high, steepness=1.0):
     size = len(field)
     step = TILE_CM / size
     tall = max(1, round((high - low) / step))
@@ -96,7 +96,7 @@ def border_place(field, low, high):
     steep = np.sqrt(uniform_filter(slope ** 2, (tall, max(1, round(CUT_TO_CM / step))), mode="wrap")) / max(float(slope.std()), 1e-6)
     turn = np.roll(field, -1, axis=1) - 2.0 * field + np.roll(field, 1, axis=1)
     bent = np.sqrt(uniform_filter(turn ** 2, (tall, 1), mode="wrap")) / max(float(turn.std()), 1e-6)
-    row, column = np.unravel_index(np.argmin(uneven + bent - steep), field.shape)
+    row, column = np.unravel_index(np.argmin(uneven + bent - steepness * steep), field.shape)
     return (column + 0.5) * step, TILE_CM - (row + 0.5) * step - (low + high) / 2.0
 
 

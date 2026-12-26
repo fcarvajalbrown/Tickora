@@ -233,7 +233,7 @@ def bent_cap(store, rng, piece, count, level):
             extra.append(carried(prop, None, (side * 19.0, 0.0, 0.0)))
     if shards:
         for way in (-1.0, 1.0):
-            extra.append(splinters(rng, shards // 2, (0.0, FREE_CM + 3.6, way * 4.0), (6.0, 1.2, 26.0), (0.0, -0.02, way), (14.0, 34.0)))
+            extra.append(splinters(rng, shards // 2, (0.0, FREE_CM + 4.6, way * 4.0), (6.0, 1.2, 26.0), (0.0, -0.02, way), (14.0, 34.0)))
     return joined(made, *built(parts), *extra)
 
 

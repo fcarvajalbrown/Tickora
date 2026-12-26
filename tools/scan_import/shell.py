@@ -1,10 +1,13 @@
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 
 import glb
 import walls
 
-LEVEL_FADE_CM = 40.0
+LEVEL_FADE_CM = 70.0
 STEEP = 0.55
+CALM_COLUMNS = 0.8
+OPEN_WANDER_CM = 10.0
 WARP_CM = 9.0
 BORDER_PLATE_CM = (14.0, 34.0)
 FOOT_WANDER_CM = 11.0
@@ -27,26 +30,29 @@ def field(spec, height, level):
 
 
 def place_of_border(finest):
-    return walls.border_place(finest, 0.0, walls.TILE_CM)
+    return walls.border_place(finest, 0.0, walls.TILE_CM, 0.0)
 
 
 def ground(spec, index, field, place, level, facing):
     columns = spec["columns"][level]
     spacing = walls.TILE_CM / columns
     along, across = np.meshgrid((np.arange(-1, columns + 2) - columns / 2.0) * spacing, stations(spec["bands"], level) * facing)
-    inside = walls.TILE_CM / 2.0 - np.abs(along)
+    inside = np.abs(walls.TILE_CM / 2.0 - np.abs(along))
     shared = (along + place[0], across + place[1])
     own = walls.posed(walls.pose(index, 0.0, walls.TILE_CM), along, across + walls.TILE_CM / 2.0)
-    near_border, far_from_it = walls.sampled(field, *shared), walls.sampled(field, *own)
+    calm = gaussian_filter1d(field, CALM_COLUMNS * len(field) / columns, axis=1, mode="wrap")
+    near_border, far_from_it = walls.sampled(calm, *shared), walls.sampled(field, *own)
     left, right = walls.cuts(near_border[:, 1:-1], far_from_it[:, 1:-1], spacing)
     column = np.arange(-1, columns + 2)[None, :]
     beyond = np.minimum(column - left[:, None], right[:, None] - column)
     part = np.clip((1.0 - beyond) / 2.0, 0.0, 1.0)
     window = walls.eased(inside, 0.0, LEVEL_FADE_CM)
+    alike = walls.CUT_FROM_COLUMN * spacing
+    own_part = walls.eased(inside, alike, alike + walls.FADE_CM)
     relief = near_border * part + far_from_it * (1.0 - part) - walls.CREVICE_CM * (beyond == 0)
     relief -= near_border[:, 1:2] * (1.0 - window)
-    relief += spec["form_cm"] * walls.form(spec["seed"] + index, along, across + walls.WALL_CM / 2.0) * window
-    return {"along": along, "across": across, "inside": inside, "relief": relief, "beyond": beyond, "shared": shared, "own": own}
+    relief += spec["form_cm"] * walls.form(spec["seed"] + index, along, across + walls.WALL_CM / 2.0) * own_part
+    return {"along": along, "across": across, "alike": alike, "own_part": own_part, "relief": relief, "beyond": beyond, "shared": shared, "own": own}
 
 
 def whole(made, height, picture):
@@ -59,7 +65,7 @@ def whole(made, height, picture):
 def floor(spec, piece, field, place, level):
     made = ground(spec, piece["index"], field, place, level, 1.0)
     away = np.abs(made["across"])
-    wander = FOOT_WANDER_CM * walls.form(spec["seed"] + 50 + piece["index"], made["along"] * 2.0, made["across"] * 0.5) * walls.eased(made["inside"], 0.0, LEVEL_FADE_CM)
+    wander = FOOT_WANDER_CM * walls.form(spec["seed"] + 50 + piece["index"], made["along"] * 2.0, made["across"] * 0.5) * made["own_part"]
     toe = np.clip(away - wander, None, spec["bands"]["knots_cm"][-1])
     start, end = piece["raised"]
     raised = start + (end - start) * walls.eased(made["along"], -walls.TILE_CM / 2.0, walls.TILE_CM / 2.0)
@@ -68,10 +74,11 @@ def floor(spec, piece, field, place, level):
     rough = spec["trodden"] + (1.0 - spec["trodden"]) * walls.eased(away, spec["trodden_to_cm"], edge)
     relief = made["relief"] * rough
     relief = np.where(away < edge, np.minimum(relief, spec["most_in_middle_cm"]), relief)
-    return whole(made, rise + relief, spec["picture"])
+    height = rise + relief
+    return whole(made, np.where(away > edge, np.maximum(height, 0.0), height), spec["picture"])
 
 
-def plate_levels(spec, piece, along, across):
+def plate_levels(spec, piece, along, across, alike):
     rng = np.random.default_rng(spec["seed"] + 100 + piece["index"])
     columns, rows = spec["plates"]
     half = walls.TILE_CM / 2.0
@@ -83,16 +90,16 @@ def plate_levels(spec, piece, along, across):
     nearest = ((np.stack(warped, axis=-1)[..., None, :] - sites) ** 2).sum(axis=-1).argmin(axis=-1)
     low, high = BORDER_PLATE_CM
     border = low + (high - low) * (walls.form(spec["seed"] + 300 + piece["index"], across * 4.0, across) + 1.0) / 2.0
-    return np.where(half - np.abs(along) < border, 0.0, steps[nearest])
+    return np.where(half - np.abs(along) < np.maximum(border, alike - 1e-6), 0.0, steps[nearest])
 
 
 def roof(spec, piece, field, place, level):
     made = ground(spec, piece["index"] + 4, field, place, level, -1.0)
     along = made["along"]
-    plates = spec["level_cm"] - plate_levels(spec, piece, along, made["across"])
+    plates = spec["level_cm"] - plate_levels(spec, piece, along, made["across"], made["alike"])
     height = plates - made["relief"]
     if "open_within_cm" in piece:
-        opened = np.abs(along) < piece["open_within_cm"]
+        opened = np.abs(along) < piece["open_within_cm"] + OPEN_WANDER_CM * walls.form(spec["seed"] + 500, made["across"] * 3.0, along)
         height = np.where(opened, np.clip(spec["highest_cm"] - 1.5 - made["relief"], spec["highest_cm"] - 2.5, None), height)
     for cap in spec["caps_cm"]:
         if cap == 0 and ("open_within_cm" in piece or "level_within_cm" in piece):

@@ -11,6 +11,18 @@
   "iron": {"size": 1024, "state": "shared, made by surface_bake.py"},
   "steel": {"size": 1024, "state": "shared, made by surface_bake.py"}
  },
+ "placed": {
+  "note": "from the camera on; the pieces run along x, which points up the column; a mark after the name turns the piece by half a turn",
+  "from_row": 12,
+  "levels_cm": [800, 1800, 3600],
+  "others": {"look_wall_shale_low": [8120, 1972, 416], "gallery_bank": [2500, 600, 100]},
+  "tiles": {
+   "12,7": ["look_floor_rock_end_a", "look_roof_shale_a", "look_set_leaning_a", "look_set_split_post_a", "look_set_leaning_b", "look_shale_lean_a", "look_shale_lean_b", "look_shale_fallen_a"],
+   "11,7": ["look_floor_rock_a", "look_roof_shale_lamp", "look_set_bent_cap_a", "look_set_leaning_c", "look_shale_lean_c", "look_shale_lean_a", "look_screw_jack"],
+   "10,7": ["look_floor_rock_b", "look_roof_shale_break", "look_set_bent_cap_b", "look_broken_cap", "look_set_split_post_b", "look_shale_lean_b", "look_shale_lean_c", "look_shale_fallen_b", "look_boot"],
+   "9,7": ["look_floor_rock_end_b", "look_roof_shale_b", "look_set_leaning_c turned", "look_set_split_post_a turned", "look_set_leaning_a turned", "look_shale_lean_a", "look_shale_lean_b", "look_shale_fallen_a"]
+  }
+ },
  "floor": {
   "picture": "floor_rock",
   "seed": 71,
@@ -79,7 +91,7 @@
   "source": "modular_wooden_pier/modular_wooden_pier.gltf",
   "part": "modular_wooden_pier_poles",
   "origin": "middle of the gallery, on the walked floor",
-  "fits_cm": [90, 236, 312],
+  "fits_cm": [90, 243, 312],
   "pieces": {
    "look_set_sound_a": {"kind": "sound", "index": 0, "triangles": [1400, 500, 100]},
    "look_set_sound_b": {"kind": "sound", "index": 1, "triangles": [1400, 500, 100]},
@@ -99,7 +111,7 @@
   "seed": 127,
   "origin": "under the middle of its foot, on the floor",
   "fits_cm": [40, 46, 40],
-  "pieces": {"look_screw_jack": {"triangles": [2600, 700, 120]}},
+  "pieces": {"look_screw_jack": {"triangles": [2600, 700, 180]}},
   "differ_by": "one is enough: it is a thing to find, and it stands at one place"
  },
  "asked": {
