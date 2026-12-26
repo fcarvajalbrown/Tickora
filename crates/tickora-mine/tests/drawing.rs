@@ -1,5 +1,6 @@
 use tickora_mine::component::Generator;
-use tickora_mine::{Mine, Start, creature, look};
+use tickora_mine::{Dream, Mine, Start, Tile, creature, look};
+use tickora_play::hunter::Act;
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
 const WIDTH: u32 = 160;
@@ -92,5 +93,75 @@ fn a_preloaded_walk_uploads_nothing_new_and_draws_what_a_fresh_renderer_draws() 
                 assert_eq!(seen, drawn(&uncached, scene), "step {step} frame {frame}");
             }
         }
+    }
+}
+
+fn first_meetings() -> Vec<(&'static str, Scene3, Scene3)> {
+    let running = Generator {
+        running: true,
+        fuel: 1_000,
+    };
+    let place = Tile::new(9, 7);
+    let mine = Mine::starting(1, Start::Underground).with_the_hide_at(place);
+    let eye = look::eye_at(mine.grid(), (13.0, 7.0), 0.0, -4.0);
+    let mut gallery = look::staged(&mine, 0, eye, running, true);
+    creature::vanish(&mut gallery);
+    creature::hide::vanish(&mut gallery);
+    let ahead = eye.yaw.to_radians();
+    let near = [
+        eye.location[0] + ahead.cos() * 200.0,
+        eye.location[1] + ahead.sin() * 200.0,
+    ];
+
+    let mut with_the_stooper = gallery.clone();
+    let mut stooper = creature::Body::of(&mine, 0, eye.location);
+    (stooper.at, stooper.heading) = (near, eye.yaw + 180.0);
+    creature::appear(&mut with_the_stooper, &stooper);
+
+    let mut with_the_hide = gallery.clone();
+    let mut hide = creature::hide::Body::of(&mine, 0, eye.location).unwrap();
+    hide.at = [near[0], near[1], eye.location[2]];
+    creature::hide::appear(&mut with_the_hide, &hide);
+
+    let (his, hers) = (Tile::new(60, 12), Tile::new(57, 12));
+    let asleep = Mine::starting(1, Start::Dream)
+        .dreaming(Dream::already_in_the_stable)
+        .dreaming(|dream| dream.standing_at(his, 0, 0))
+        .dreaming(|dream| dream.with_the_mare_at(hers, his, Act::Prowl));
+    let with_the_mare = look::scene3(&asleep, 40, look::eye(&asleep));
+    let mut stable = with_the_mare.clone();
+    assert!(creature::mare::vanish(&mut stable));
+    vec![
+        ("stooper", gallery.clone(), with_the_stooper),
+        ("hide", gallery, with_the_hide),
+        ("mare", stable, with_the_mare),
+    ]
+}
+
+#[test]
+fn a_monster_seen_for_the_first_time_finds_everything_it_needs_on_the_card() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(WIDTH, HEIGHT).unwrap();
+    let meetings = first_meetings();
+    let mut everything = meetings[0].1.clone();
+    look::stock(&mut everything);
+    renderer
+        .preload_offscreen(&mut target, &everything, &Display::default())
+        .unwrap();
+    for (name, empty, with_it) in &meetings {
+        let mut draw = |scene: &Scene3| {
+            let (camera, plain) = (&scene.camera, Display::default());
+            renderer
+                .draw3(&mut target, scene, camera, ViewMode::Lit, &plain, &[])
+                .unwrap();
+            target.cost()
+        };
+        for _ in 0..HELD_FRAMES {
+            draw(empty);
+        }
+        let first = draw(with_it);
+        assert_eq!(first.textures_uploaded, 0, "{name}");
+        assert_eq!(first.pipelines_created, 0, "{name}");
+        assert_eq!(first.allocations, 0, "{name}");
     }
 }
