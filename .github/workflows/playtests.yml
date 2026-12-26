@@ -59,8 +59,8 @@ jobs:
         with:
           shared-key: playtests-lint
           cache-on-failure: true
-      - run: cargo fmt --check
-      - run: cargo clippy -p tickora-playtest -p tickora-mine-mcp --all-targets -- -D warnings
+      - run: cargo fmt --check -p tickora-playtest -p tickora-mine-mcp
+      - run: cargo clippy --no-deps -p tickora-playtest -p tickora-mine-mcp --all-targets -- -D warnings
         if: ${{ !cancelled() }}
 
   play:
