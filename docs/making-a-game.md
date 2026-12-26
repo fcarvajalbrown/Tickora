@@ -249,6 +249,20 @@ python -I tools/package/package.py ../drowned-chapel
 
 **It worked when** it prints the name of an archive in `drowned-chapel/target/package`. Unpacked, it is a folder with the game, its levels and a readme, and it runs without Rust.
 
+It also prints how large the game is and what takes the room, and which files in `assets` it left out because the engine does not read them.
+
+**If it says "the game names files it does not have"**, a level or an item asks for a model or a sound that is gone. The line names both. Bring the file back or choose another in the editor.
+
+4. Try it as a player would. This unpacks the archive elsewhere and plays it without a window:
+
+```
+python -I tools/package/smoke.py ../drowned-chapel/target/package/<the archive>
+```
+
+**It worked when** the last line is `passed`. Then unpack it yourself on another computer and play it: only a person can say whether the window opens and the sound is heard.
+
+The archive is for the system you made it on. A Windows game is made on Windows, a Linux game on Linux.
+
 **If a player lands in the cellar**, `first_level` was not changed. After changing it, some tests of `cargo test --release` fail, because they were written for the cellar as the first level.
 
 [packaging.md](packaging.md) says what is in the archive, how to check it and where to put your icon.

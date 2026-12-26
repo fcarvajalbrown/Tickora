@@ -20,11 +20,11 @@ On Windows without the Visual Studio tools, run it through `bash tools/build/gnu
 | `README.txt` | How to start, the game's own `--help`, where its files are, how to register the server |
 | `CREDITS.md` | The makers of the sounds and pictures |
 | `licences/` | The licences of the engine and the notices of every Rust crate in the programs, of the Rust standard library and of the font |
-| `assets/` | Only for a game that loads its files from a folder |
-| `tickora.json`, `levels/`, `kinds/`, `scripts/` | Only for a game with levels in files; `kinds/` and `scripts/` only when it has any |
+| `assets/` | Only for a game that loads its files from a folder, and in it only what the engine reads. The command lists what it left out |
+| `tickora.json`, `levels/`, `scripts/`, `kinds/`, `items/`, `meters/` | Only for a game with levels in files; all but `levels/` only when it has any |
 | `package.json` | Name, version and revision, which the server's `doctor` compares with its own |
 
-A game's credits are packed as written. The archive names the engine and where its code is, and holds its licences in `licences/tickora`; [LICENSING.md](../LICENSING.md) says which one a game needs. The command stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
+A game's credits are packed as written. The archive names the engine and where its code is, and holds its licences in `licences/tickora`; [LICENSING.md](../LICENSING.md) says which one a game needs. The command stops before it builds when a level, item, kind or meter names a model or sound that the game does not have. It also stops when a crate ships no licence text it can use, and when a program holds a folder name of the computer it was built on.
 
 Building the same commit again on the same computer, with the same toolchain, gives the same archive byte for byte. Another toolchain, folder or version of Python's zlib can change it.
 
@@ -38,9 +38,10 @@ title = "The Drowned Chapel"
 credits = "assets/CREDITS.md"
 server = "drowned-chapel-mcp"
 host = "drowned-chapel"
+also = ["voices/*.csv"]
 ```
 
-`credits` is relative to the game's folder. `server` is the program with the tool server, by default the game's name with `-mcp`. `host` is the simulation the server opens first, needed only when it has several. The icon is `icon.ico` in a new game, put in by its `build.rs`.
+`credits` is relative to the game's folder. `server` is the program with the tool server, by default the game's name with `-mcp`. `host` is the simulation the server opens first, needed only when it has several. `also` names files inside `assets` that the engine does not read but your own code does; without it they are left out. The icon is `icon.ico` in a new game, put in by its `build.rs`.
 
 ## Check an archive
 
@@ -48,13 +49,15 @@ host = "drowned-chapel"
 python -I tools/package/smoke.py target/package/coal-mine-0.7.0-windows-x86_64.zip
 ```
 
-This unpacks it into a temporary folder with a space and an accent in its name and runs the programs from another folder, with an empty home folder and only the system's own folders on the path. It opens no window and plays nothing. It checks the files, `--help`, the server's `doctor`, a headless `--measure`, and a session that the packaged server plays and the packaged game replays.
+This unpacks it into a temporary folder with a space and an accent in its name and runs the programs from another folder, with an empty home folder and only the system's own folders on the path. It opens no window and plays nothing. It checks the files, that nothing else is in the folder, that the Windows programs need no library a new Windows lacks, `--help`, the server's `doctor`, a headless `--measure`, and a session that the packaged server plays and the packaged game replays.
+
+To play recordings of your own as well, make them with `--record <scenario files> --recordings <folder>`, and check another copy of the game, on another computer if you like, with `--recordings <folder>`. `--clean` refuses a computer that has Rust.
 
 It cannot check what needs a desktop: the window, the sound device and the message box.
 
 ## On GitHub
 
-The workflow `package` (`.github/workflows/package.yml`) is started by hand from the Actions page. It packages the coal mine and the starter game on Windows and Ubuntu 22.04, uploads the archives as workflow artifacts and smoke tests them on fresh machines. It makes no tag and no release.
+The workflow `package` (`.github/workflows/package.yml`) is started by hand from the Actions page, or with `gh workflow run package.yml --ref <branch>`. It packages the coal mine and the starter game on Windows and Ubuntu 22.04 and keeps the archives with the run for three days. Then it plays them on computers that have neither the repository nor Rust: Windows with Rust taken off, and the plain images of Ubuntu 22.04 and Debian 13. Recordings made on each system must end with the same hashes on both. The sizes are on the summary page of the run. It makes no tag and no release. [design/packages.md](design/packages.md) says why it is built this way and what is missing.
 
 A Linux program needs a glibc at least as new as the one it was built with, so build on an old system. 22.04 has 2.35.
 
