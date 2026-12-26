@@ -525,6 +525,7 @@ mod tests {
                 let log = tickora_core::input::InputLog::new();
                 let eye = [0.0, 0.0, 170.0];
                 let mut gait = Gait::new(runner.sim().dream(), 0, eye);
+                let before = looks;
                 for tick in 0..600 {
                     runner.step(&log);
                     let dream = runner.sim().dream();
@@ -545,6 +546,7 @@ mod tests {
                         deepest = (depth, format!("seed {seed} tick {tick} {body:?}"));
                     }
                 }
+                assert!(looks > before, "seed {seed} {from:?} was never looked at");
             }
         }
         println!("{sunk} of {looks} looks in the wall, deepest {deepest:?}");
