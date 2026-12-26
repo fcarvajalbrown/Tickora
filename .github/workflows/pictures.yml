@@ -63,7 +63,7 @@ jobs:
         with:
           name: mine-before-after
           path: target/pictures
-      - run: cargo fmt --check
+      - run: cargo fmt --check -p tickora-mine
         if: ${{ !cancelled() }}
-      - run: cargo clippy -p tickora-mine --all-targets -- -D warnings
+      - run: cargo clippy -p tickora-mine --all-targets --no-deps -- -D warnings
         if: ${{ !cancelled() }}

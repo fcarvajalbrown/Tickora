@@ -5,12 +5,13 @@
   "white_point": 1.137,
   "encode": "srgb",
   "bloom_threshold": 1.5,
-  "saturation": 0.75,
+  "bloom_strength": 2.0,
+  "saturation": 0.8,
   "vignette": 0.35,
   "kind": "exposure and white point are the game's formula in our form, sure as arithmetic; bloom threshold is a guess"
  },
  "bulb": {
-  "spot": {"intensity": 6.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "fov_until_step_3": 165, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.007},
+  "spot": {"intensity": 6.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "fov_until_step_3": 165, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.002},
   "fill": {"intensity": 0.3, "radius": 400, "falloff_pow": 1.5, "color": [1.0, 0.92, 0.72]},
   "housing": {"intensity": 3.0, "radius": 27, "falloff_pow": 1.0},
   "glow_sprites_cm": [[20, 30], [50, 50]],
@@ -20,7 +21,7 @@
  "lantern": {
   "shut": {"intensity": 2.5, "radius": 1300, "falloff_pow": 0.5, "fov": 53, "shadow": "high", "color": [1.0, 0.73, 0.43]},
   "open": {"intensity": 0.8, "radius": 900, "falloff_pow": 0.5, "fov": 124, "shadow": "medium", "color": [1.0, 0.73, 0.43]},
-  "round": {"shut": {"intensity": 0.75, "radius": 400}, "open": {"intensity": 0.75, "radius": 400}, "falloff_pow": 2.0},
+  "round": {"shut": {"intensity": 0.25, "radius": 400}, "open": {"intensity": 0.75, "radius": 400}, "falloff_pow": 2.0},
   "kind": "shut and round are the game's hand lantern; open is ours, scaled by the same factor as shut"
  },
  "shadows": {"bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side": 256, "kept": true},

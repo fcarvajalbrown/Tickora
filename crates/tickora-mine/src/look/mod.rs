@@ -55,14 +55,14 @@ pub const CONTACT_SHADOWS: Ssao = Ssao {
 };
 const POST: Post = Post {
     bloom: Bloom {
-        strength: 12.0,
+        strength: 2.0,
         threshold: 1.5,
         width: 1.5,
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
     vignette: 0.35,
-    saturation: 0.75,
+    saturation: 0.8,
     smooth_edges: false,
 };
 const TILE: f64 = TILE_CM as f64;
@@ -84,7 +84,7 @@ const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 165.0;
 const LAMP_CONE_FALLOFF: f32 = 0.8;
-const LAMP_HAZE: f32 = 0.007;
+const LAMP_HAZE: f32 = 0.002;
 const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
@@ -97,7 +97,7 @@ const LANTERN: Lantern = Lantern {
     shut_colour: [1.0, 0.73, 0.43],
     shut_intensity: 2.5,
     shut_radius_cm: 1_300.0,
-    shut_round_intensity: 0.75,
+    shut_round_intensity: 0.25,
     shut_round_radius_cm: 400.0,
     open_colour: [1.0, 0.73, 0.43],
     open_intensity: 0.8,
@@ -380,7 +380,7 @@ impl Frame<'_> {
                 self.place(&assets.gallery.lamp, [x, y, top], 0.0);
                 let bulb = if generator.running {
                     let shine = power.max(0.05);
-                    [30.0 * shine, 22.0 * shine, 12.0 * shine, 1.0]
+                    [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
                     [0.25, 0.25, 0.25, 1.0]
                 };
