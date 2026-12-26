@@ -16,9 +16,8 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
 use tickora_render::{
-    Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight,
-    Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
+    Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};

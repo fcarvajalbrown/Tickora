@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use tickora_assets::AssetSet;
+use tickora_level::view::SHADOWED_SPOTS;
 use tickora_level::{Lens, LevelView, NOTHING_ADDED, Source};
 use tickora_project::{Hundredths, Kind, Kinds, Level, Object, ObjectId, Type, Value};
-use tickora_level::view::SHADOWED_SPOTS;
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
 use tickora_render::{
     AdapterChoice, Display, PerspectiveCamera, Renderer, Rotator, Scene3, SpotLight, ViewMode,

@@ -1,6 +1,8 @@
 use tickora_project::{Hundredths, Kind, Object, Settings, Value};
 use tickora_render::math::Vec3;
-use tickora_render::{Bloom, Encode, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight};
+use tickora_render::{
+    Bloom, Encode, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight,
+};
 
 #[derive(Clone, Copy)]
 pub(crate) struct Table<'a> {

@@ -4,8 +4,8 @@ use tickora_play::collapse::Stage;
 use tickora_play::{Collapse, Tile};
 use tickora_render::mesh::vertex_tangents;
 use tickora_render::{
-    Bloom, Encode, Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Post, Rotator, Scene3,
-    ShadowResolution, SpotLight,
+    Bloom, Encode, Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Post, Rotator,
+    Scene3, ShadowResolution, SpotLight,
 };
 
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};

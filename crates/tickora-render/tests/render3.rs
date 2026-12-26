@@ -3,8 +3,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use tickora_render::{
-    AdapterChoice, Display, Encode, GoboAnim, GoboRef, Image, Mesh, MeshInstance, PerspectiveCamera,
-    PointLight, Renderer, Rotator, Scene3, SpotLight, SpotShape, ViewMode, light, tone,
+    AdapterChoice, Display, Encode, GoboAnim, GoboRef, Image, Mesh, MeshInstance,
+    PerspectiveCamera, PointLight, Renderer, Rotator, Scene3, SpotLight, SpotShape, ViewMode,
+    light, tone,
 };
 
 const BACKGROUND: [u8; 4] = [24, 24, 28, 255];
@@ -348,7 +349,14 @@ fn the_srgb_encode_holds_black_where_the_power_lifts_it_and_bends_with_the_playe
         ..Display::default()
     };
     let (image, _) = renderer()
-        .render3(&scene, &scene.camera, ViewMode::Lit, &display, WIDTH, HEIGHT)
+        .render3(
+            &scene,
+            &scene.camera,
+            ViewMode::Lit,
+            &display,
+            WIDTH,
+            HEIGHT,
+        )
         .unwrap();
     let centre = pixel_at(&image, 0.0, 0.05);
     assert!(within_one(centre, srgb(0.25, 1.8)), "{centre:?}");
@@ -518,9 +526,7 @@ fn spot_light(spot: &SpotLight, point: [f64; 3], gobo: [f64; 3]) -> [f64; 3] {
     let shape = match (&spot.gobo, spot.shape) {
         (Some(_), _) => gobo,
         (None, SpotShape::Cone) => [light::spot_cone(cos_theta, spot.fov, power); 3],
-        (None, SpotShape::Square) => {
-            [light::spot_square(&spot.view_projection(), point, power); 3]
-        }
+        (None, SpotShape::Square) => [light::spot_square(&spot.view_projection(), point, power); 3],
     };
     shape.map(|s| AMBIENT + f64::from(spot.intensity) * lambert * falloff * s)
 }
