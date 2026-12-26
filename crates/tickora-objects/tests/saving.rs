@@ -481,3 +481,39 @@ fn a_save_from_a_level_without_the_checkpoint_is_refused_with_its_name() {
     let said = now.load(before.save()).unwrap_err().to_string();
     assert!(said.contains("checkpoint"), "{said}");
 }
+
+#[test]
+fn a_function_that_saves_and_shows_a_note_saves_with_the_note_open() {
+    const NOTE: &str =
+        r#"{"id": "note-a", "kind": "note", "at": [80, 0, 150], "set": {"text": ["Run."]}}"#;
+    for actions in [[0, 1], [1, 0]] {
+        let functions = || {
+            Closures::default().with(
+                "begin",
+                move |room: &mut Room, _: &Thing, _: Option<&Thing>| {
+                    for action in actions {
+                        let (name, action) =
+                            [("checkpoint-a", "save_now"), ("note-a", "show")][action];
+                        act_on(name, action)(room)?;
+                    }
+                    Ok(())
+                },
+            )
+        };
+        let level = || level_with(STARTED, &[&checkpoint(""), NOTE]);
+        let mut game = Game::reading(level(), WhileReading::Stops, functions());
+        game.step(here(), None);
+        assert!(game.objects.stands_still());
+        assert_eq!(game.objects.wanted_saves(), [Wanted::Checkpoint]);
+        let save = game.save();
+        game.step(here(), None);
+        assert_eq!(game.objects.wanted_saves(), []);
+        let mut loaded = Game::reading(level(), WhileReading::Stops, functions());
+        loaded.load(save).unwrap();
+        assert_eq!(loaded.objects.page().unwrap().text, ["Run."]);
+        loaded.step(here(), Some("note-a"));
+        assert!(!loaded.objects.is_reading());
+        loaded.step(here(), None);
+        assert_eq!(loaded.objects.wanted_saves(), []);
+    }
+}
