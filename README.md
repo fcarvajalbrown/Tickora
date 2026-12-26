@@ -95,7 +95,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | What | Where to check it |
 | --- | --- |
 | Simulation with a fixed tick, fixed-point numbers, a seeded generator and input replay, checked with hashes | [tickora-core](crates/tickora-core/README.md) |
-| Renderer with HDR lighting, point and spot lights, spot light shadows, normal maps, specular, contact shadows, distance fog, bloom and film grain | [tickora-render](crates/tickora-render/README.md), [golden frames](scenarios/goldens) |
+| Renderer with HDR lighting, point and spot lights, spot light shadows, normal maps, surfaces of metal and roughness, contact shadows, distance fog, bloom and film grain | [tickora-render](crates/tickora-render/README.md), [golden frames](scenarios/goldens) |
 | Fog areas, exposure areas and baked light probes. The coal mine uses only the fog areas so far, for the dust of a falling roof | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
 | Audio mixer with distance, panning and rock that muffles, and a text description of any stretch of sound | [tickora-audio](crates/tickora-audio/README.md) |
 | The editor: a 3D view that moves as in Unreal or Blender, undo, a browser for your files, Play inside the view and a terminal | [tickora-editor](crates/tickora-editor/README.md) |
@@ -156,8 +156,8 @@ Settings and sessions are saved in `%LOCALAPPDATA%\Tickora\coal-mine` on Windows
 ## Limits
 
 - The coal mine still walks on a flat grid, and so does the starter, where placed models are solid as well. Stairs, slopes and jumping are only in `rooms`. Nothing can be pushed or thrown by physics in a game yet.
-- Anti-aliasing is not built.
-- Game rules are written in Rust. The script language is chosen and tested, but levels cannot run scripts yet.
+- The only anti-aliasing is a last pass that smooths edges in the finished picture. It does nothing for a wire thinner than a pixel.
+- Game rules are written in Rust. Scripts of a level run in the starter, in its levels without letters; the coal mine has none.
 - The coal mine has no saved games. It is a short demo.
 - The engine is meant to run on an NVIDIA GTX 1080, and asks the graphics card only for wgpu's downlevel default limits and the texture size it already supports. Nobody has tested it on that card yet.
 - It is not on crates.io, and until 1.0 anything can change in any release. [docs/compatibility.md](docs/compatibility.md) has a proposal for what would stay stable after that.
