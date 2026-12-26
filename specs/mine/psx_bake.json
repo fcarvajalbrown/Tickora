@@ -137,7 +137,11 @@
     0.62,
     0.56,
     0.48
-   ]
+   ],
+   "grime": {
+    "asset": "rocks_ground_02",
+    "strength": 0.5
+   }
   },
   "wrap": {
    "asset": "rough_linen",
@@ -146,10 +150,14 @@
    "contrast": 1.4,
    "ao": 0.6,
    "tint": [
-    0.6,
-    0.55,
-    0.46
-   ]
+    0.47,
+    0.42,
+    0.34
+   ],
+   "grime": {
+    "asset": "rocks_ground_02",
+    "strength": 0.65
+   }
   },
   "nail": {
    "asset": "leather_white",

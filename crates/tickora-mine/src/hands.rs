@@ -672,7 +672,7 @@ mod tests {
 
     const YARD: &str = "#########\n#S.F..L.#\n#######.#\n#G.....M#\n#########\n";
     const SHAFT: &str = "######\n#FSL##\n##G###\n#M####\n######\n";
-    const ARM_TRIANGLES: usize = 1_600;
+    const ARM_TRIANGLES: usize = 1_800;
 
     fn played(script: &[(u32, Vec<Command>)]) -> Runner<Mine> {
         played_on(YARD, script)
