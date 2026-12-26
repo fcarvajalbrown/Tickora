@@ -7,8 +7,8 @@ use std::time::Instant;
 use tickora_render::mesh::vertex_tangents;
 use tickora_render::surface::{SMOOTHNESS, bumps_picture_name, layer_name, surface_picture_name};
 use tickora_render::{
-    AdapterChoice, Bloom, Display, Effect, Fog, FrameCost, Image, Indirect, Irradiance, Material,
-    Mesh, MeshInstance, NormalMap, OffscreenSurface, PerspectiveCamera, PointLight, Post,
+    AdapterChoice, Bloom, Display, Effect, Encode, Fog, FrameCost, Image, Indirect, Irradiance,
+    Material, Mesh, MeshInstance, NormalMap, OffscreenSurface, PerspectiveCamera, PointLight, Post,
     Primitive, Probe, ProbeBox, Renderer, Rotator, Sampling, Scene3, ShadowResolution, SpotLight,
     Ssao, ViewMode, skipped,
 };
@@ -561,6 +561,7 @@ fn tunnel(setting: &Setting, pictures: &Pictures) -> Result<Scene3, String> {
             vignette: 0.35,
             saturation: 0.75,
             smooth_edges: true,
+            encode: Encode::Srgb,
         },
         ..Scene3::new(PerspectiveCamera::new(EYE, Rotator::default(), 80.0)?)
     })
