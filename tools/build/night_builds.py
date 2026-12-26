@@ -273,6 +273,12 @@ def counted(text):
     return f"{python[-1]} tests run" if python else ""
 
 
+def ran_no_test(command, text):
+    asked = "unittest" in command or ("test" in command and "--no-run" not in command)
+    run = sum(int(passed) + int(failed) for passed, failed, _ in COUNTS.findall(text)) + sum(map(int, PYTHON_COUNT.findall(text)))
+    return asked and not run
+
+
 class Night:
     def __init__(self, plan, computer, folder, say=print):
         self.plan, self.computer, self.folder, self.say = plan, computer, folder, say
@@ -414,6 +420,8 @@ class Night:
             worked, peak = running.close()
         seconds = max(self.computer.now() - start, 0.001)
         text = log.read_text(encoding="utf-8", errors="replace")
+        if state == "passed" and ran_no_test(step["command"], text):
+            state, why = "failed", "ran no test"
         if state == "failed" and peak > 0.9 * most:
             state, why = "not run", f"{why}, after it filled the {most:.1f} GB of memory it may take"
         if state in ("passed", "failed") and (moved := self.tree_problem(step["tree"])):

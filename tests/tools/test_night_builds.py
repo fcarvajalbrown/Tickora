@@ -265,6 +265,15 @@ class NightBuilds(unittest.TestCase):
         self.assertEqual(night_builds.counted(text), "7 passed, 1 failed, 1 ignored")
         self.assertEqual(night_builds.counted("Ran 255 tests in 40.4s"), "255 tests run")
 
+    def test_a_test_step_that_ran_no_test_fails(self):
+        none = "test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured\n"
+        some = none + "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured\n"
+        for command, text, expected in (("cargo test x", none, "failed"), ("cargo test y", some, "passed"), ("cargo test --no-run z", "", "passed")):
+            name = command.split()[-1]
+            self.computer.work[name] = (60, 0, text)
+            self.assertEqual(self.run_night(step(name, command=command))[name]["state"], expected, command)
+        self.assertTrue(night_builds.ran_no_test(["python", "-m", "unittest"], "Ran 0 tests in 0.0s"))
+
     def test_the_list_can_be_pasted_in_powershell(self):
         night = self.night(step("one", command="{python} -I -m unittest discover -p test_*.py"))
         text = night_builds.listed(night.plan, night.plan["steps"])
