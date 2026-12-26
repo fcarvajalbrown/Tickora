@@ -87,7 +87,7 @@ def sampled(field, x, y):
     return map_coordinates(field, [(1.0 - y / TILE_CM) * size - 0.5, x / TILE_CM * size - 0.5], order=1, mode="grid-wrap")
 
 
-def border_place(field, low, high):
+def border_place(field, low, high, steepness=1.0):
     size = len(field)
     step = TILE_CM / size
     tall = max(1, round((high - low) / step))
@@ -96,7 +96,7 @@ def border_place(field, low, high):
     steep = np.sqrt(uniform_filter(slope ** 2, (tall, max(1, round(CUT_TO_CM / step))), mode="wrap")) / max(float(slope.std()), 1e-6)
     turn = np.roll(field, -1, axis=1) - 2.0 * field + np.roll(field, 1, axis=1)
     bent = np.sqrt(uniform_filter(turn ** 2, (tall, 1), mode="wrap")) / max(float(turn.std()), 1e-6)
-    row, column = np.unravel_index(np.argmin(uneven + bent - steep), field.shape)
+    row, column = np.unravel_index(np.argmin(uneven + bent - steepness * steep), field.shape)
     return (column + 0.5) * step, TILE_CM - (row + 0.5) * step - (low + high) / 2.0
 
 
@@ -208,31 +208,37 @@ def surface(spec, kind, fields, places, index, columns, rows):
     return {"points": points[:, 1:-1], "normals": normals[:, 1:-1], "beyond": beyond[:, 1:-1], "shared": shared, "own": own, "marks": layer_rows(kind, rows)}
 
 
-def wall(spec, kind, fields, places, index, columns, rows):
-    made = surface(spec, kind, fields, places, index, columns, rows)
-    grid = np.concatenate([made["points"] / 100.0, made["normals"]], axis=-1)
-    beyond = made["beyond"]
+def woven(points, normals, beyond, pictures):
+    grid = np.concatenate([points / 100.0, normals], axis=-1)
+    rows, columns = beyond.shape[0] - 1, beyond.shape[1] - 1
     low, left = np.indices((rows, columns)).reshape(2, -1)
     ring = [(low, left), (low + 1, left), (low + 1, left + 1), (low, left + 1)]
     a, b, c, d = (grid[at] for at in ring)
     side_a, side_b, side_c, side_d = (np.sign(beyond[at]) for at in ring)
-    shorter = np.abs(a[:, 0] - c[:, 0]) <= np.abs(b[:, 0] - d[:, 0])
+    shorter = np.linalg.norm(a[:, :3] - c[:, :3], axis=1) <= np.linalg.norm(b[:, :3] - d[:, :3], axis=1)
     across = np.where(side_a * side_c < 0, False, np.where(side_b * side_d < 0, True, shorter))[:, None]
     order = np.where(across, [[0, 1, 2, 0, 2, 3]], [[0, 1, 3, 1, 2, 3]]).reshape(-1, 2, 3)
-    corners = np.stack([a, b, c, d], axis=1)[np.arange(len(a))[:, None, None], order]
-    sides = np.stack([side_a, side_b, side_c, side_d], axis=1)[np.arange(len(a))[:, None, None], order]
+    taken = (np.arange(len(a))[:, None, None], order)
+    corners = np.stack([a, b, c, d], axis=1)[taken]
+    sides = np.stack([side_a, side_b, side_c, side_d], axis=1)[taken]
     is_own = (sides.sum(axis=-1) > 0)[..., None, None]
     if (np.abs(sides.sum(axis=-1)) != np.abs(sides).sum(axis=-1)).any():
         raise ValueError("a triangle lies across the cut")
 
-    def picked(rock):
-        uv = {name: np.stack([made[name][rock][0] / TILE_CM, 1.0 - made[name][rock][1] / TILE_CM], axis=-1)[:, 1:-1] for name in ("shared", "own")}
-        shared, own = (np.stack([uv[name][at] for at in ring], axis=1)[np.arange(len(a))[:, None, None], order] for name in ("shared", "own"))
+    def picked(at):
+        uv = {name: np.stack([at[name][0] / TILE_CM, 1.0 - at[name][1] / TILE_CM], axis=-1)[:, 1:-1] for name in ("shared", "own")}
+        shared, own = (np.stack([uv[name][at_corner] for at_corner in ring], axis=1)[taken] for name in ("shared", "own"))
         return np.where(is_own, own, shared)
 
+    return corners, [picked(at) for at in pictures], low
+
+
+def wall(spec, kind, fields, places, index, columns, rows):
+    made = surface(spec, kind, fields, places, index, columns, rows)
+    pictures = [{name: made[name][rock] for name in ("shared", "own")} for rock in ROCKS]
+    corners, (coal, shale), low = woven(made["points"], made["normals"], made["beyond"], pictures)
     layer = np.searchsorted(made["marks"], low, side="right")
-    uv = np.where((layer == 0)[:, None, None, None], picked("coal"), picked("shale"))
-    whole = np.concatenate([corners, uv], axis=-1)
+    whole = np.concatenate([corners, np.where((layer == 0)[:, None, None, None], coal, shale)], axis=-1)
     return {name: whole[layer == at].reshape(-1, 3, 8) for at, name in enumerate(LAYERS) if (layer == at).any()}
 
 

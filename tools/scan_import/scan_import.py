@@ -153,10 +153,16 @@ def with_normals(small, whole):
     return small
 
 
-def put_picture(source, target, role, size):
+def without_green(values):
+    values = values.copy()
+    values[..., 1] = np.minimum(values[..., 1], (values[..., 0] + values[..., 2]) / 2.0)
+    return values
+
+
+def put_picture(source, target, role, size, dead=False):
     with Image.open(source) as opened:
         wide = max(opened.size) > size
-    if not wide:
+    if not wide and not dead:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         return
@@ -165,18 +171,19 @@ def put_picture(source, target, role, size):
         values = surface_bake.bumps(source, size)
     else:
         with Image.open(source) as opened:
-            values = np.asarray(opened.convert("RGB").resize((size, size), Image.Resampling.BOX), dtype=np.float32) / 255.0
+            values = np.asarray(opened.convert("RGB").resize((min(size, opened.width), min(size, opened.height)), Image.Resampling.BOX), dtype=np.float32) / 255.0
+        values = without_green(values) if dead else values
     surface_bake.saved(values, target, quality)
 
 
-def put_pictures(out, name, source, material, size):
+def put_pictures(out, name, source, material, size, dead=False):
     pictures, metal, rough = source.pictures(material)
     members = {"metal": float(metal), "rough": float(rough)}
     for role, folder, ending, member in (("color", "textures", "", "color_picture"), ("surface", "textures", "_surface", "surface_picture"), ("bumps", "normals", "", "bumps_picture")):
         if role not in pictures:
             continue
         served = f"{folder}/{name}{ending}{pictures[role].suffix.lower()}"
-        put_picture(pictures[role], out / served, role, size)
+        put_picture(pictures[role], out / served, role, size, dead and role == "color")
         members[member] = served
     material_file.write(out, name, members)
 
@@ -214,11 +221,11 @@ def import_pieces(spec, sources, out, only, largest, again):
         if not again and material_there(out, name):
             continue
         entry = spec["pictures"][name]
-        put_pictures(out, name, glb.Source(sources / entry["file"]), entry["material"], min(entry["size"], largest))
+        put_pictures(out, name, glb.Source(sources / entry["file"]), entry["material"], min(entry["size"], largest), entry.get("moss") == "dead")
 
 
-def put_rock(entry, root, sources, out, rock, size):
-    name = f"wall_{rock}"
+def put_rock(entry, root, sources, out, rock, size, name=None):
+    name = name or f"wall_{rock}"
     made = walls.skin(entry, root, sources, rock, size)
     surface_bake.saved(made["color"], out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
     surface_bake.saved(made["surface"], out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)

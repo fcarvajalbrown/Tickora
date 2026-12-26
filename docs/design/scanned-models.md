@@ -162,6 +162,44 @@ In the look plan's map, no two of the four kinds made here meet along a straight
 
 `wood_trunk_wall` has a visible step in height at its side border (4 times the step inside). It needs a blend, or a post in front of the seam.
 
+## The kit of the target corner
+
+`tools/scan_import/corner_kit.py` makes what no scan gives whole, from `specs/mine/look/corner.json`. It writes to `work/corner-out`, refuses folders and names of the game, and goes on where it stopped. `--measure` writes nothing and prints the numbers below.
+
+| Piece | Variants, and by what they differ | Triangles at most, near / middle / far | Largest size, cm | Origin | Picture |
+| --- | --- | --- | --- | --- | --- |
+| `look_floor_rock` | 4 and 2 ends: another strip of the scan, turned or mirrored | 7,936 / 1,920 / 288 | 300 x 15 x 320 | Middle of the tile, walked floor | `floor_rock` 2048 |
+| `look_roof_shale` | 4: where plates break; one level for the lamp, one open over the broken cap | 5,936 / 1,456 / 288 | 300 x 32 x 320 | The same | `roof_shale` 1024 |
+| `look_shale_lean` | 3: outline, lean, depth | 1,680 / 420 / 96 | 39 x 43 x 70 | On the wall's plane, floor, between two sets | `wall_shale`, shared |
+| `look_shale_fallen` | 2: outline and heap | 2,240 / 560 / 128 | 35 x 27 x 90 | On the wall's plane, floor | `wall_shale`, shared |
+| `look_set_sound`, `look_set_leaning` | 3 each: which pole stands where, turn, thickness; lean of 5, 7.5 and 6 degrees the other way | 1,380 / 478 / 72 | 47 x 224 x 309 | Middle of the gallery, walked floor | `pole`, `cutwood`, shared |
+| `look_set_bent_cap` | 2: bow of 9 and 6.5 cm | 2,144 / 646 / 108 | 51 x 227 x 303 | The same | The same |
+| `look_set_split_post` | 2: split from 105 and from 80 cm, on the other side | 1,956 / 658 / 120 | 35 x 224 x 308 | The same | The same, and `iron` |
+| `look_broken_cap` | 1 | 4,984 / 1,470 / 216 | 30 x 242 x 302 | The same | The same, and `iron` |
+| `look_screw_jack` | 1 | 2,328 / 564 / 176 | 28 x 46 x 22 | Under its foot | `iron`, `steel`, shared |
+
+- **Floor and roof are made as the walls are:** the same strip at both ends, a crooked cut to the piece's own rock, even grids. Two galleries that should differ take other variants. All 27 pieces at three levels are 4.2 MB.
+- **They meet the walls by running on behind them,** 10 cm past the plane, deeper than any wall lies. Any height at the edge closes, and no trim is needed. The line where they cross is a hard edge; dirt and the banks have to soften it.
+- **Joints, real scans, near level:** straight floors and roofs meet with no step in height, normal or picture in the test with made-up rock. **The change of slope at a joint has to be measured again:** the numbers taken so far compared heights in order of size, not along the gallery.
+- **The floor rises 10 cm to the wall** and stays under 3 cm where the rail lies. The two ends run out level, for a crossing; the picture does not run on there.
+- **Every roof ends at 220,** as today's do, so old and new can stand side by side.
+- **The head stays free:** nothing of a set, the roof or the shale hangs below 192.9 cm within 115 cm of the middle. The script lifts each cap until that holds.
+- **All but floor and roof are closed.** Those two are single sheets like the walls, with no hole inside their outline.
+- **Poles are bent, split and cut before their triangles are taken away.** Fresh breaks and lids show `cutwood`. From 18 m on they have six sides. The green moss is taken out of their picture.
+- **Memory:** one new picture set, `roof_shale`, 16 MiB plain and 4 packed. A boot would add as much. With `wall_shale` for the roof, one word in `corner.json`, the roof adds nothing and is sharper.
+- **Seen so far:** plain grey shapes of some near pieces, outside the engine. No picture, no light.
+
+What others do:
+
+| Found | Source | What it means here |
+| --- | --- | --- |
+| Dirt decals on floor and walls, welders in corners, repeated pieces turned and scaled a little; nothing on caves | [HPL2, level design](https://wiki.frictionalgames.com/page/HPL2/Tutorials/Level_Design) | Turning and mirroring are taken; decals over the edge of floor and wall come with the stains. The HPL2 tutorial on sizes could not be read, and the HPL3 tips leave static objects empty |
+| Blend from floor to wall by painted corners | [80 Level, Crumpler](https://80.lv/articles/clinton-crumpler-closed-quaters-environmen-design), read through a search | Needs a blend of two pictures in the engine |
+| Collars and connecting pieces hide seams | [Polycount](https://polycount.com/discussion/90233/organic-environment-where-to-begin), read through a search | Not needed where borders are the same |
+| Rubble to hide the seam of the floor, asked for in a review of a cave kit on CGTrader | read through a search | Fallen plates and banks do this |
+
+**Jack and boot.** No free jack was found; the one railway jack that turned up is offered on Fab, its terms not read. So the jack is our own turned shape. For the boot, Poly Haven has [rubber_boots](https://polyhaven.com/a/rubber_boots), CC0, 35,004 triangles for the pair, not downloaded: green rubber with a raised name, so only a part of it could show. A search named costume and ski boots at the Smithsonian, which do not fit. A leather boot has to be made; `asked` in `corner.json` says how.
+
 ## The first pieces
 
 `tools/scan_import/scan_import.py --spec specs/mine/scans.json` makes them. They come out under their own names and replace nothing.
@@ -210,6 +248,17 @@ Not run, because the computer was in use. In this order:
 4. The frame time of a gallery with four materials for each wall against one.
 5. `surface_bake.py --only gravel culm`, once the 2k sources are there, and a look at a bank beside the floor.
 6. The same walls at 2048 pixels.
+
+**No Python at all until Felipe's game is closed and the word is given.** For the target corner, after that:
+
+1. Again, since the documents changed after them: `test_corner_kit.py`, `test_scan_import.py`, `test_surface_bake.py` and `test_mine_look_plan.py` in `tests/tools`. **The first has not run on the last script.** It passed before a reading of the code changed four things: how `slopes` measures a joint, the picture on cut wood, the ends of a split post, and the props of the bowed cap. It has 23 tests now; the one that needs pymeshlab is skipped without the Python of `.venv`. The walls were tested in parts, because all of `test_scan_import.py` took ten seconds beside a game; not every wall test was run after the change to `walls.py`.
+2. `corner_kit.py --measure`, with the Python of `.venv`: the joints and the triangles of the bowed and split sets in the table above are older than the script. Then `corner_kit.py --meshes-only`, with the Python of `.venv`, since it needs pymeshlab: 81 meshes, about ten seconds. The run made once into a scratch folder is older than the last change to the floor.
+3. `corner_kit.py --only look_floor_rock_a look_roof_shale_a`: the pictures `floor_rock` and `roof_shale`.
+4. `scan_import.py --only scan_post_a --again`: `pole` without its moss. Then `surface_bake.py --only cutwood iron steel`, once the 2k sources of iron and steel are there.
+5. **Look at the four tiles of `placed` in `corner.json` with walls:** the edge where floor and wall cross, the joints, the straight sides of the gap over the broken cap, and whether the grain of `cutwood` runs along a split post, whether the wedges can be seen at all beside a post as thick as they are long, and whether the first fallen plate is lost in the rising floor.
+6. The boot: `fetch_polyhaven_model.py` with `rubber_boots`, if it is to be tried.
+
+From a worktree, `corner_kit.py` needs `--sources <main folder>/work/models-in` and `--out <main folder>/work/corner-out`.
 
 `python -m unittest tests/tools/test_scan_import.py tests/tools/test_surface_bake.py` takes about four seconds and passes. The test that needs pymeshlab was skipped, as it is not in the Python that ran it.
 
