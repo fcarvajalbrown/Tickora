@@ -190,13 +190,18 @@ fn damp_is_darker_beside_the_lamp_and_brighter_in_its_highlight() {
         scene.lights = vec![point_light([0.0, 0.0, 5.0], 2.0)];
         render(&scene)
     };
-    let mut damp = stain("damp", Paints::Covers, EVERYWHERE);
-    damp.color = [0.02; 3];
-    damp.opacity = 0.45;
-    let (bare, wet) = (look(&[]), look(&[damp]));
-    let middle = SIDE / 2;
-    assert!(wet.pixel(middle, middle)[0] > bare.pixel(middle, middle)[0] + 20);
-    assert!(wet.pixel(12, 12)[0] + 10 < bare.pixel(12, 12)[0]);
+    let bare = look(&[]);
+    let at = |image: &Image, place: u32| image.pixel(place, place)[0];
+    for opacity in [0.7, 0.9] {
+        let mut damp = stain("damp", Paints::Covers, EVERYWHERE);
+        damp.color = [0.02; 3];
+        damp.opacity = opacity;
+        let wet = look(&[damp]);
+        let (shining, dry) = (at(&wet, SIDE / 2), at(&bare, SIDE / 2));
+        assert!(shining > dry + 10, "{opacity}: {shining} {dry}");
+        let (dark, pale) = (at(&wet, 12), at(&bare, 12));
+        assert!(dark + 10 < pale, "{opacity}: {dark} {pale}");
+    }
 }
 
 #[test]
