@@ -206,23 +206,21 @@ The last row is a sum. No GTX 1080 has run it, and there is one bulb in this gal
 
 Next step: draw the ladder of light with a map of 512 for the nearest bulb, and give the bulb's glass a lower number, both in `all_together` first.
 
-## The third join: bounced light, stains by rules, the first fright
+## The third join: bounced light, stains by rules, the first fright, a man
 
-First `overnight/joined-2` took `origin/main` (5a735c43): the test that plays the mine to its ends while it is drawn, and the window that outlives a refused picture. Then `overnight/joined-3` took three branches, one at a time. The step is step 7, production, for the joining; the picture is still judged as step 4, the target picture.
+First `overnight/joined-2` took `origin/main` (5a735c43): the test that plays the mine to its ends while it is drawn, and the window that outlives a refused picture. Then `overnight/joined-3` took four branches, one at a time. The step is step 7, production, for the joining; the picture is still judged as step 4, the target picture.
 
-None of the three branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of each branch came in: 4, 6 and 13.
+None of the four branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of the first three came in: 4, 6 and 13.
 
 | Order | Piece | Text conflicts | What two pieces broke together |
 | --- | --- | --- | --- |
 | 1 | Bounced light, `look-3` | `bake.rs` | The bake took a surface's colour in two ways. One rule now: picture, times the colour of the piece, times the colour of its material, times the paint of its corners; walls of layers mix their three materials. The test of the light's numbers still asked for the ambient of before the bake |
 | 2 | Stains by rules, `stains-2` | the example `stains`, its rules, a test | The rules know shale and coal by name, and a wall of layers has one name for both. `all_together` lets each rule for shale lie on layers too; the rules file is left as its author made it. The nails, lamp, rails and way that rules ask for are in `examples/stains/places.rs`, used by both examples |
 | 3 | The first fright, `mine-scares` | `game.rs`, stored pictures | The look of the mine draws what crosses the crossing by itself (`creature::passing::join` in `staged_supplied`), so the tool server no longer adds it. The game takes it out and puts it back between two ticks, as it does with the other creatures |
-| - | `origin/main` | `ci.yml`, `CHANGELOG.md`, `window.rs` | Test meshes without the colour of corners |
+| 0 | `origin/main` | `ci.yml`, `CHANGELOG.md`, `window.rs` | Test meshes without the colour of corners |
+| 4 | The miner, `miner-body` | None | Nothing: he is in no level |
 
-**Left out.**
-
-- `miner-body`: its page needs a decision about what it may say in public. Nothing of it was joined or pushed from here.
-- `new-monsters`: no run of it on GitHub was found, so it waits for its owner.
+**Left out:** `new-monsters`. No run of it on GitHub was found, so it waits for its owner.
 
 A fault found on the way: two plays begun in the editor in the same second could ask for the same folder, and one failed. The second now takes the next number.
 
