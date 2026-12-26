@@ -89,6 +89,11 @@ const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 135.0;
 const LAMP_CONE_FALLOFF: f32 = 0.5;
 const LAMP_HAZE: f32 = 0.0;
+const LAMP_SHADOW_SIDES: [ShadowResolution; 3] = [
+    ShadowResolution::High,
+    ShadowResolution::Medium,
+    ShadowResolution::Low,
+];
 const LAMP_SHADOW_REACH_CM: f64 = 1_800.0;
 const LAMP_SHADOW_FADE_FROM_CM: f64 = 1_400.0;
 const GLOW_DROP_CM: f64 = 31.0;
@@ -433,7 +438,7 @@ impl Frame<'_> {
             let (mut spot, glow) = lamp_lights([x, y, top], power);
             spot.shadow_fade = lamp_shadow(self.grid(), self.eye, tile);
             spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
-            spot.shadow_resolution = ShadowResolution::Low;
+            spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
             self.lights.push(glow);

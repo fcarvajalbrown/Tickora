@@ -100,7 +100,7 @@ fn light_a_bulb(scene: &mut Scene3, told: &Value) {
     let mut lamp = spot(&bulb["spot"], below_the_roof(LAMP_DROP_CM), down);
     lamp.shape = SpotShape::Square;
     lamp.spot_falloff_pow = number(&bulb["spot"]["spot_falloff_pow"]) as f32;
-    lamp.shadow_resolution = ShadowResolution::Low;
+    lamp.shadow_resolution = ShadowResolution::High;
     let fill = &bulb["fill"];
     let at = below_the_roof(GLOW_DROP_CM);
     let glow = point(fill, color(&fill["color"]), &fill["falloff_pow"], at);

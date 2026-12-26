@@ -25,7 +25,7 @@
   "round": {"shut": {"intensity": 0.25, "radius": 400}, "open": {"intensity": 0.75, "radius": 400}, "falloff_pow": 2.0},
   "kind": "shut and round are the game's hand lantern; open is ours, scaled by the same factor as shut"
  },
- "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side": 256, "kept": true},
+ "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side_nearest_first": [1024, 512, 256], "kept": true},
  "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],

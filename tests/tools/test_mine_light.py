@@ -70,8 +70,10 @@ class MineLightTest(unittest.TestCase):
         self.assertEqual(self.constant("SHADOWED_LAMPS"), shadows["bulbs_with_shadow_at_most"])
         self.assertEqual(self.constant("LAMP_SHADOW_REACH_CM"), shadows["within"])
         self.assertEqual(self.constant("LAMP_SHADOW_FADE_FROM_CM"), shadows["fade_from"])
-        self.assertEqual(shadows["map_side"], 256)
-        self.assertIn("spot.shadow_resolution = ShadowResolution::Low;", self.code)
+        sides = {"High": 1024, "Medium": 512, "Low": 256}
+        written = re.search(r"const LAMP_SHADOW_SIDES: .+? = \[(.+?)\];", self.code, re.DOTALL)
+        found = [sides[name] for name in re.findall(r"ShadowResolution::(\w+)", written[1])]
+        self.assertEqual(found, shadows["map_side_nearest_first"])
 
     def test_the_lantern_is_the_one_written_down(self):
         lantern = self.light["lantern"]
