@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/loading]
+    branches: [main, overnight/editor-events, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/loading]
   pull_request:
 
 permissions:
@@ -122,7 +122,7 @@ jobs:
         shell: bash
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
-          cargo test --release -p starter-game --features editor --test editor
+          cargo test --release -p starter-game --features editor --test editor --test wiring
       - name: Create a new game, build it, play it and take its picture
         if: ${{ !cancelled() }}
         run: cargo test --release -p tickora-new -- --ignored

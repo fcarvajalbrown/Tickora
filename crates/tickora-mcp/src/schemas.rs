@@ -22,6 +22,10 @@ pub fn output(tool: &str) -> Option<Value> {
         | "tickora_set_object"
         | "tickora_set_level"
         | "tickora_delete_object" => linkable(level_step()),
+        "tickora_set_event" => linkable(event_step()),
+        "tickora_read_script" => linkable(script()),
+        "tickora_write_script" => linkable(script_step()),
+        "tickora_check" => linkable(checked()),
         "tickora_undo" | "tickora_redo" => linkable(taken_step()),
         "tickora_save_project" => linkable(saved_project()),
         "tickora_level_picture" => linkable(level_picture()),
@@ -593,6 +597,69 @@ fn level_step() -> Value {
             "object": changed,
             "unsaved": list(text()),
         }),
+        &[],
+    )
+}
+
+fn event_step() -> Value {
+    let step = object(
+        json!({
+            "object": text(),
+            "action": text(),
+            "say": text(),
+            "wait": number(),
+            "then": text(),
+        }),
+        &["object", "action", "say", "wait", "then"],
+    );
+    let mut steps = list(step);
+    steps["description"] = json!("Left out for a function that is more than a list of steps.");
+    let event = object(
+        json!({ "when": text(), "once": flag(), "function": text(), "do": steps }),
+        &["do"],
+    );
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "events": list(event),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn script() -> Value {
+    let shown = json!({ "level": text(), "file": text(), "text": nullable(text()) });
+    object(shown, &[])
+}
+
+fn script_step() -> Value {
+    object(
+        json!({
+            "step": nullable(text()),
+            "level": text(),
+            "file": text(),
+            "mistakes": list(text()),
+            "unsaved": list(text()),
+        }),
+        &[],
+    )
+}
+
+fn checked() -> Value {
+    let function = object(
+        json!({
+            "name": text(),
+            "file": text(),
+            "line": nullable(count()),
+            "run_by": list(text()),
+        }),
+        &[],
+    );
+    object(
+        json!({ "level": text(), "mistakes": list(text()), "functions": list(function) }),
         &[],
     )
 }

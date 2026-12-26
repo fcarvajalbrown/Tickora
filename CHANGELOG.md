@@ -6,6 +6,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Added
 
+- **When Something Happens** in the editor's Details panel: a trigger, door, lamp or any other working object is told with clicks what to do to others, with undo and without a script. **Changed By** says who tells an object to do something, a dashed line shows it in the 3D view, and what is missing is told in plain words (`docs/making-a-game.md`).
+- `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
+- The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
+- A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.
 - A game can have several levels. An exit leads to an arrival in another level; the level that is left stands still and comes back as it was, proved by a hash of it. Saves and checkpoints hold every level. The starter has a store room behind a door of the small room.
 - A creature with a name under "comes along" follows the player through the door while it hunts him. Its steps are heard first.
 - Items: a thing to take that goes with the player into every level, and doors that open with it. Notes read and meters come along too. There is no picture of the pack yet.

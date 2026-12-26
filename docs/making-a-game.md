@@ -1,6 +1,6 @@
 # Making a game
 
-This page takes you from a copy of the engine to a small room that can be won and lost, and then to a folder you can give to someone. You place things in the editor and write one script of ten lines. No Rust.
+This page takes you from a copy of the engine to a small room that can be won and lost, and then to a folder you can give to someone. You place things in the editor and say with clicks what happens. A script is only needed for more than that. No Rust.
 
 You need [Rust](https://rustup.rs) 1.96 or newer; on Windows that includes the Visual Studio C++ Build Tools. The last step also needs Python 3.11 or newer.
 
@@ -36,6 +36,27 @@ The cellar is drawn with letters, and in such a level doors, keys and creatures 
 
 To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F goes to what is selected. F1 lists every key.
 
+## A first scare, with clicks only
+
+The player walks in, the door falls shut, the lamp goes out and something sounds. No text file is touched.
+
+What you add lands where the middle of the 3D view looks, or under the mouse with a right click on that place.
+
+1. Look at the floor two metres from where the player starts. *Add > Trigger*. An orange box shows: nobody sees it in the game, and it notices who walks into it. Press F2 and name it `Trap`.
+2. *Add > Door > meshes/door_leaf.glb*, on the floor elsewhere in the room. In Details, name it `Door` and tick *Starts Open*. The lamp called `Light` is there already.
+3. *Add > Sound > audio/lamp.wav*, anywhere. Name it `Bang`.
+4. Select `Trap`. In Details, under **When Something Happens**, press **+ Add an event** and choose *Entered*. Tick *Only the first time*.
+5. Press **+ Do something**, then *Door > Shut*. Again **+ Do something**, *Light > Put Out*. Again, *Bang > Play*.
+6. Press Play and walk into the box.
+
+**It worked when** the door swings shut, the room goes dark and the sound plays as you walk in. In the 3D view, a dashed line goes from the selected trigger to each thing it changes, with what it does written on it.
+
+![The trigger Trap in the editor, with its steps in Details and a line to each thing it changes](design/editor-events.png)
+
+The steps run from top to bottom. *Wait* puts off all that stands below it, *Show words* shows the player a line for 4 seconds, and *The player* ends the game. Both lists of a step can be changed, the small arrow moves it up and the cross removes it. Select the door, and *Changed By* says who moves it; a click there goes to it. Ctrl+Z takes back one change at a time.
+
+**If a step is yellow**, what it names is no longer in the level, and the words under it say so. Choose another in its list. A new name for an object is followed by itself.
+
 ## 3. A door with a key, a way out, a creature and a trigger
 
 *Add* in the right-click menu lists all of these. A door, a key, a note, lamp oil and a sound ask for their file first, and the rest is set in Details. To save you some clicks, paste them this time. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
@@ -70,7 +91,7 @@ To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F g
 
 **It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
 
-Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door holds the id of its key, and the top of the Details of a key says that id, such as `key-x7mp`.
+Every paste gives each object a new id. A door that is copied together with its key opens with the new key; a door that is copied alone keeps the key it had. *Key* in the Details of a door lists the keys of the level by name.
 
 **If the passage stands a little beside the gap**, the old wall was still there. Ctrl+Z, delete the wall, paste again.
 
@@ -88,7 +109,7 @@ Every paste gives each object a new id. A door that is copied together with its 
 
 ## 5. A script
 
-The trigger already runs a function called `darkness` when the player enters. Now write it.
+The trigger already runs steps called `darkness` when the player enters, and Details says that they are in no script yet. *Start them here* begins them with clicks, as in the first scare. This time write them as text, which can also say *if* and count.
 
 1. Press Ctrl+S.
 2. In a text program, make the file `levels/flooded_room.rhai`, beside the level and with the same name:
@@ -112,7 +133,7 @@ fn it_wakes(me, who) {
 
 **If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. A script changed while the game runs counts from the next Play.
 
-The last lines in the Details of the trigger say what it runs: "Entered" and "runs darkness, once". You read it there and change it in the level file, under `on` of the trigger, with the editor closed. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+Select the trigger again: these two functions are simple enough that Details shows them as steps, and you can go on there. A function with an `if` in it is only named there, with its file and line, and never rewritten. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
 ## 6. A surface for the walls
 
@@ -181,7 +202,7 @@ cargo build --release --target-dir target/mcp --bin drowned-chapel-mcp
 
 **If the agent has no such tools**, build the server and start the agent again. **If it says that it is done and you see nothing**, it probably worked in the first level of the game, the cellar: name the level file in the request.
 
-The agent can also set `on`. It writes script files itself, and the editor reads them by itself. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
+The agent can also say what happens, with `tickora_set_event`, and you see its steps in Details as if you had chosen them. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
 
 ## 9. Make the folder to share
 

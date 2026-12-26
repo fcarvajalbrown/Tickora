@@ -4,13 +4,14 @@ use std::hash::Hash;
 
 use egui::color_picker::{Alpha, color_edit_button_hsva};
 use egui::ecolor::Hsva;
+use egui::style::ScrollStyle;
 use egui::{
     Align, Align2, Checkbox, Color32, ComboBox, Context, CornerRadius, CursorIcon, Id, Key, Label,
-    Layout as Flow, Margin, Popup, Rect, Response, Role, ScrollArea, Sense, StrokeKind, TextEdit,
-    TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Layout as Flow, Margin, Popup, Rect, Response, RichText, Role, ScrollArea, Sense, StrokeKind,
+    TextEdit, TextStyle, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
-use tickora_core::path::AssetPath;
-use tickora_project::{Author, Command, Edit, Type, Unit, Value};
+use tickora_project::{Author, Command, Edit, Object, Type, Unit, Value};
+use tickora_script::wiring;
 
 use crate::fields::{
     Entry, GENERAL, Section, Slot, Target, about, dragged, edit, part_number, part_text, per_point,
@@ -22,8 +23,10 @@ use crate::look;
 use crate::open::OpenProject;
 use crate::selection::Selection;
 use crate::several::{DIFFERS, Shared, carried, value_of};
+use crate::when::{self, Asked, Wired};
 
 const LABEL_SHARE: f32 = 0.36;
+const SCROLL_BAR: f32 = 8.0;
 const SLOWER: f64 = 0.1;
 const PICKED_DECIMALS: f64 = 10_000.0;
 
@@ -77,6 +80,9 @@ pub struct Details {
     closed: BTreeSet<String>,
     others: Vec<Target>,
     shown: Option<Shown>,
+    pub(crate) asked: Vec<Asked>,
+    pub(crate) wired: Option<Wired>,
+    pub(crate) goes_to: Option<Target>,
 }
 
 impl Typing {
@@ -121,6 +127,9 @@ impl Wish {
     }
 
     fn edits(&self, project: &OpenProject) -> Result<Vec<Edit>, String> {
+        if matches!(self.slot, Slot::Step(..)) {
+            return Ok(Vec::new());
+        }
         let level = project
             .level()
             .ok_or("the level is no longer in the project")?;
@@ -139,6 +148,10 @@ impl Wish {
     }
 
     fn grant(self, project: &mut OpenProject) -> Result<(), String> {
+        if let Slot::Step(place, at) = self.slot {
+            let value = self.value.as_ref();
+            return when::write_step(project, &self.target, (place, at), value);
+        }
         let (Some(level), file) = (project.level(), project.file().clone()) else {
             return Err("the level is no longer in the project".to_string());
         };
@@ -217,7 +230,7 @@ impl Details {
         if self.held.as_ref().is_some_and(|held| !down && !held.keep) {
             self.let_go();
         }
-        if !self.wishes.is_empty() {
+        if !self.wishes.is_empty() || !self.asked.is_empty() {
             self.refused = None;
             self.grant(project);
             context.request_repaint();
@@ -258,6 +271,12 @@ impl Details {
         let mut all = true;
         for wish in std::mem::take(&mut self.wishes) {
             if let Err(reason) = wish.grant(project) {
+                self.refused = Some(reason);
+                all = false;
+            }
+        }
+        for asked in std::mem::take(&mut self.asked) {
+            if let Err(reason) = when::grant(project, asked) {
                 self.refused = Some(reason);
                 all = false;
             }
@@ -318,21 +337,30 @@ impl Details {
         if chosen > 1 {
             ui.weak(format!("{chosen} selected; a change goes to all of them"));
         }
+        ui.spacing_mut().scroll = ScrollStyle {
+            bar_width: SCROLL_BAR,
+            ..ScrollStyle::solid()
+        };
         ScrollArea::vertical()
             .auto_shrink(false)
             .id_salt(target)
             .show(ui, |ui| {
-                for section in &sections {
-                    self.section(ui, target, section, project.file());
+                let (own, about) = sections.split_last().expect("there is a section");
+                for section in about {
+                    self.section(ui, target, section, project);
                 }
+                if chosen <= 1 {
+                    self.wire(ui, project, target);
+                }
+                self.section(ui, target, own, project);
             });
         true
     }
 
-    fn section(&mut self, ui: &mut Ui, target: &Target, section: &Section, file: &AssetPath) {
+    pub(crate) fn heading(&mut self, ui: &mut Ui, title: &str, help: &str) -> bool {
         let look = look::of(ui.ctx());
         let (colors, sizes) = (&look.colors, &look.sizes);
-        let open = !self.closed.contains(&section.title);
+        let open = !self.closed.contains(title);
         let size = vec2(ui.available_width(), sizes.row);
         let (place, header) = ui.allocate_exact_size(size, Sense::click());
         let fill = if header.hovered() {
@@ -352,19 +380,25 @@ impl Details {
         ui.painter().text(
             place.left_center() + vec2(20.0, 0.0),
             Align2::LEFT_CENTER,
-            &section.title,
+            title,
             TextStyle::Button.resolve(ui.style()),
             colors.bright_text,
         );
-        header.widget_info(|| WidgetInfo::labeled(Role::Button, true, &section.title));
-        if header.on_hover_text(&section.help).clicked() && !self.closed.remove(&section.title) {
-            self.closed.insert(section.title.clone());
+        header.widget_info(|| WidgetInfo::labeled(Role::Button, true, title));
+        if header.on_hover_text(help).clicked() && !self.closed.remove(title) {
+            self.closed.insert(title.to_string());
         }
-        if !open {
+        open
+    }
+
+    fn section(&mut self, ui: &mut Ui, target: &Target, section: &Section, project: &OpenProject) {
+        if !self.heading(ui, &section.title, &section.help) {
             return;
         }
+        let look = look::of(ui.ctx());
+        let (colors, sizes) = (&look.colors, &look.sizes);
         for entry in &section.entries {
-            self.entry(ui, target, entry);
+            self.entry(ui, target, entry, project);
         }
         for (name, value) in &section.unknown {
             let row = row(ui, name, sizes.field, 1, 0.0);
@@ -372,18 +406,10 @@ impl Details {
             words(ui, row.label, name, colors.text);
             words(ui, row.value, value, warn).on_hover_text("Not known here. It is kept as it is.");
         }
-        for (when, run) in &section.runs {
-            let row = row(ui, when, sizes.field, 1, 0.0);
-            words(ui, row.label, when, colors.text);
-            words(ui, row.value, run, colors.text).on_hover_text(run);
-        }
-        if !section.runs.is_empty() {
-            ui.weak(format!("Written under \"on\" in {file}"));
-        }
         ui.add_space(sizes.between_high);
     }
 
-    fn entry(&mut self, ui: &mut Ui, target: &Target, entry: &Entry) {
+    fn entry(&mut self, ui: &mut Ui, target: &Target, entry: &Entry, project: &OpenProject) {
         let look = look::of(ui.ctx());
         let sizes = &look.sizes;
         let height = match &entry.value {
@@ -404,6 +430,20 @@ impl Details {
             end,
         } = row(ui, &entry.label, height, numbers, before);
         words(ui, label, &entry.label, look.colors.text).on_hover_text(about(entry));
+        if let Type::Object { kinds, optional } = &entry.takes {
+            self.object(ui, place, target, entry, (kinds, *optional), project);
+        } else {
+            self.value(ui, place, target, entry);
+        }
+        let shared = self.shown.as_ref().and_then(|shown| shown.shared.as_ref());
+        if shared.is_some_and(|shared| shared.is_changed(entry)) {
+            self.reset(ui, end, target, entry);
+        }
+    }
+
+    pub(crate) fn value(&mut self, ui: &mut Ui, place: Rect, target: &Target, entry: &Entry) {
+        let look = look::of(ui.ctx());
+        let sizes = &look.sizes;
         let shown = match self
             .held
             .as_ref()
@@ -443,9 +483,70 @@ impl Details {
                 self.text(ui, place, target, shown, 0, &entry.label, text);
             }
         }
-        let shared = self.shown.as_ref().and_then(|shown| shown.shared.as_ref());
-        if shared.is_some_and(|shared| shared.is_changed(entry)) {
-            self.reset(ui, end, target, entry);
+    }
+
+    fn object(
+        &mut self,
+        ui: &mut Ui,
+        place: Rect,
+        target: &Target,
+        entry: &Entry,
+        (kinds, optional): (&[String], bool),
+        project: &OpenProject,
+    ) {
+        let (Value::Text(now), Some(level)) = (&entry.value, project.level()) else {
+            return;
+        };
+        let known = project.project().kinds();
+        let fits = |object: &&Object| kinds.iter().any(|it| it == object.base_kind(known));
+        let label = |object: &Object| {
+            let called = wiring::called(level, object);
+            match object.name.as_str() {
+                "" => called,
+                name if name == called => called,
+                name => format!("{name} ({called})"),
+            }
+        };
+        let mut choices: Vec<(String, String)> = level
+            .objects()
+            .filter(fits)
+            .map(|object| (label(object), object.id().to_string()))
+            .collect();
+        choices.sort();
+        if optional {
+            choices.insert(0, ("None".to_string(), String::new()));
+        }
+        let differs = self.differs(target, entry, None);
+        let shown = choices.iter().find(|(_, id)| id == now);
+        let shown = match shown {
+            _ if differs => RichText::new(DIFFERS),
+            Some((label, _)) => RichText::new(label),
+            None => {
+                let words = format!("{now} is not in this level");
+                RichText::new(words).color(ui.visuals().warn_fg_color)
+            }
+        };
+        let mut next = None;
+        let response = inside(ui, place, target, entry, |ui| {
+            ui.spacing_mut().button_padding.y = 0.0;
+            ui.spacing_mut().interact_size.y = place.height();
+            ComboBox::from_id_salt("object")
+                .width(place.width())
+                .truncate()
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    for (label, id) in &choices {
+                        let is_now = !differs && id == now;
+                        if ui.selectable_label(is_now, label).clicked() {
+                            next = Some(id.clone());
+                        }
+                    }
+                })
+                .response
+        });
+        call(ui, &response, &entry.label);
+        if let Some(next) = next.filter(|next| differs || next != now) {
+            self.wish(target, entry, Some(Value::Text(next)));
         }
     }
 
@@ -762,7 +863,7 @@ fn field_id(target: &Target, entry: &Entry, part: impl Hash + Debug) -> Id {
     Id::unique(("details", target, &entry.slot, part))
 }
 
-fn call(ui: &Ui, response: &Response, label: &str) {
+pub(crate) fn call(ui: &Ui, response: &Response, label: &str) {
     ui.ctx()
         .accesskit_node_builder(response.id, |node| node.set_label(label));
 }
@@ -821,10 +922,10 @@ fn row(ui: &mut Ui, name: &str, height: f32, numbers: usize, before: f32) -> Row
     }
 }
 
-fn words(ui: &mut Ui, place: Rect, text: &str, color: Color32) -> Response {
+pub(crate) fn words(ui: &mut Ui, place: Rect, text: &str, color: Color32) -> Response {
     let left = Flow::left_to_right(Align::Center);
     let builder = UiBuilder::new().max_rect(place).layout(left);
-    let text = egui::RichText::new(text).color(color);
+    let text = RichText::new(text).color(color);
     ui.scope_builder(builder, |ui| {
         ui.set_clip_rect(ui.clip_rect().intersect(place));
         ui.add(Label::new(text).truncate().selectable(false))

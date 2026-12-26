@@ -727,6 +727,8 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 
 ### The section When
 
+As built, with the choices made on the way, in [editor-events.md](editor-events.md).
+
 The Details panel of a working object gets a section **When**, and so does the level when nothing is selected.
 
 1. Select the trigger "Half way", press **+** under When.

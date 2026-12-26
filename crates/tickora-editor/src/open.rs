@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -9,6 +10,8 @@ use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, MODELS, ObjectId, Project, ProjectFolder,
     Refusal, SCRIPT_ENDING, Step, level_of,
 };
+use tickora_script::check;
+use tickora_script::wiring::keeping_names;
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -29,6 +32,7 @@ pub struct OpenProject {
     added: Added,
     added_at: Option<(u64, u64)>,
     assets_read: u64,
+    mistakes: OnceCell<Vec<String>>,
 }
 
 impl OpenProject {
@@ -55,6 +59,7 @@ impl OpenProject {
             added: Added::default(),
             added_at: None,
             assets_read: 0,
+            mistakes: OnceCell::new(),
         })
     }
 
@@ -68,6 +73,11 @@ impl OpenProject {
 
     pub fn file(&self) -> &AssetPath {
         &self.file
+    }
+
+    fn is_another(&mut self) {
+        self.revision += 1;
+        self.mistakes = OnceCell::new();
     }
 
     pub fn revision(&self) -> u64 {
@@ -138,7 +148,7 @@ impl OpenProject {
         if *file != self.file {
             self.stop_preview();
             self.file = file.clone();
-            self.revision += 1;
+            self.is_another();
         }
         Ok(())
     }
@@ -224,14 +234,27 @@ impl OpenProject {
         self.added_at = Some(now);
     }
 
+    fn mistakes(&self) -> &[String] {
+        self.mistakes.get_or_init(|| {
+            let saving = self.folder.about().saving.unwrap_or_default();
+            let checked = check(&self.project, &self.file, saving);
+            checked.found.iter().map(ToString::to_string).collect()
+        })
+    }
+
     pub fn warnings(&self) -> impl Iterator<Item = String> {
         let folder = self.folder.warnings().iter().map(ToString::to_string);
+        let mistakes = self.mistakes().iter().cloned();
         let files = self.project.levels().map(|(file, _)| file);
         let ways = files.flat_map(|file| {
             let warnings = self.project.way_warnings(file).into_iter();
             warnings.map(move |warning| format!("{file}: {warning}"))
         });
-        self.assets.warnings().chain(folder).chain(ways)
+        self.assets
+            .warnings()
+            .chain(folder)
+            .chain(ways)
+            .chain(mistakes)
     }
 
     pub fn run(
@@ -240,6 +263,7 @@ impl OpenProject {
         name: &str,
         commands: Vec<Command>,
     ) -> Result<Option<&Step>, Refusal> {
+        let commands = keeping_names(&self.project, commands);
         let ran = self
             .project
             .run(by, name, commands)
@@ -307,7 +331,7 @@ impl OpenProject {
     }
 
     fn changed(&mut self) {
-        self.revision += 1;
+        self.is_another();
         self.unsaved_files = self.folder.unsaved(&self.project);
     }
 }
@@ -318,7 +342,7 @@ impl OpenProject {
         let took = takes(self);
         if took && self.project.level(&shown).is_some() && self.file != shown {
             self.file = shown;
-            self.revision += 1;
+            self.is_another();
         }
         took
     }

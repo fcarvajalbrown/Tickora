@@ -26,8 +26,10 @@ tickora-core = { version = "0.7.0", path = "../tickora-core" }
 tickora-level = { version = "0.7.0", path = "../tickora-level" }
 tickora-link = { version = "0.7.0", path = "../tickora-link" }
 tickora-new = { version = "0.7.0", path = "../tickora-new" }
+tickora-objects = { version = "0.7.0", path = "../tickora-objects" }
 tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
+tickora-script = { version = "0.7.0", path = "../tickora-script" }
 
 [target.'cfg(windows)'.dependencies]
 win32job = "2.1.0"
