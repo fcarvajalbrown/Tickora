@@ -890,6 +890,7 @@ impl EditorApp {
         };
         self.leaving = next;
         if next == Leaving::Yes {
+            self.link = None;
             context.send_viewport_cmd(ViewportCommand::Close);
         }
     }
@@ -1311,6 +1312,7 @@ impl eframe::App for EditorApp {
     }
 
     fn on_exit(&mut self) {
+        self.link = None;
         self.file.keep(&self.seen);
         self.terminals.end_all();
     }
