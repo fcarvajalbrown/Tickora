@@ -50,6 +50,7 @@ const RIM_FROM_CM: f64 = 420.0;
 const FAR_FROM_CM: f64 = 900.0;
 const FAR_SHINE: f64 = 4.5;
 const GLEAMS: f64 = 3.0;
+const GLEAMS_BEHIND: f64 = 0.3;
 const CLIPS: [&str; 6] = ["stand", "listen", "walk", "hunt", "strike", "fall"];
 const STAND: usize = 0;
 const LISTEN: usize = 1;
@@ -361,7 +362,7 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let mut instance = MeshInstance::new(Arc::new(mesh), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
     instance.scale = SCALE;
-    instance.color = body.backdrop.map(|_| SHADE);
+    instance.color = (body.backdrop == Some(Backdrop::Lamp)).then_some(SHADE);
     scene.instances.push(instance);
     if body.backdrop == Some(Backdrop::Lamp) {
         return;
@@ -373,7 +374,7 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let far = away[0].hypot(away[1]);
     let across = smooth((far - FAR_FROM_CM) / 600.0);
     let (strength, side) = if let Some(Backdrop::Gleam(part)) = body.backdrop {
-        (GLEAMS * part, 1.0)
+        (GLEAMS * part, GLEAMS_BEHIND)
     } else if across > lit {
         (across * FAR_SHINE, -1.0)
     } else {
