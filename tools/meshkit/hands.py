@@ -243,42 +243,79 @@ def finger(points, girth, blend):
     return chain(points, [1.18 * girth, 1.0 * girth, 0.92 * girth, 0.72 * girth], blend)
 
 
-def band(centre, axis, radius, half_width, thickness, lean, sides=11):
-    axis = np.array(axis, dtype=float)
-    axis /= math.sqrt(float(axis @ axis))
-    helper = np.array([0.0, 0.0, 1.0]) if abs(axis[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
-    side = np.cross(axis, helper)
+def cloth_tube(wrist, elbow, spans, around, radius):
+    wrist, elbow = np.array(wrist, dtype=float), np.array(elbow, dtype=float)
+    axis = elbow - wrist
+    along = axis / math.sqrt(float(axis @ axis))
+    helper = np.array([0.0, 0.0, 1.0]) if abs(along[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    side = np.cross(along, helper)
     side /= math.sqrt(float(side @ side))
-    lift = np.cross(axis, side)
-    section = ((-half_width, -0.3), (-half_width * 0.6, thickness), (half_width * 0.6, thickness), (half_width, -0.3))
-    loops = []
-    for index in range(sides):
-        angle = 2.0 * math.pi * index / sides
-        out = side * math.cos(angle) + lift * math.sin(angle)
-        along = lean * math.sin(angle)
-        loops.append([np.array(centre) + out * (radius + push) + axis * (offset + along) for offset, push in section])
+    lift = np.cross(along, side)
+    angles = [2.0 * math.pi * index / around for index in range(around)]
+    rings = [[wrist + axis * t + (side * math.cos(angle) + lift * math.sin(angle)) * radius(t, angle) for angle in angles] for t in spans]
     triangles = []
-    for index in range(sides):
-        here, there = loops[index], loops[(index + 1) % sides]
-        for k in range(len(section)):
-            j = (k + 1) % len(section)
-            triangles += [(here[k], there[j], there[k]), (here[k], here[j], there[j])]
+    for here, there in zip(rings, rings[1:]):
+        for index in range(around):
+            after = (index + 1) % around
+            triangles += [(here[index], there[after], there[index]), (here[index], here[after], there[after])]
     triangles = np.array(triangles)
+    centre = triangles.reshape(-1, 3).mean(axis=0)
     a, b, c = triangles[:, 0] - centre, triangles[:, 1] - centre, triangles[:, 2] - centre
-    volume = float(np.sum(a * np.cross(b, c)))
-    return triangles if volume > 0 else triangles[:, ::-1]
+    return triangles if float(np.sum(a * np.cross(b, c))) > 0 else triangles[:, ::-1]
+
+
+def wound(t, angle):
+    if t <= WRAP_SPAN[0] or t >= WRAP_SPAN[1]:
+        return WRAP_TUCKED
+    part = (t - WRAP_SPAN[0]) / (WRAP_SPAN[1] - WRAP_SPAN[0])
+    turn = part * WRAP_TURNS + angle / (2.0 * math.pi) + 0.11 * math.sin(3.0 * angle + 9.0 * part) + 0.07 * math.sin(11.0 * part)
+    step = turn - math.floor(turn)
+    loose = 0.14 * math.sin(2.0 * angle + 5.0 * part) * part
+    return 2.9 + 0.45 * part + WRAP_STEP * (1.0 - step) ** 2.4 + loose
+
+
+def folded(t, angle):
+    if t <= SLEEVE_SPAN[0]:
+        return SLEEVE_TUCKED
+    part = (t - SLEEVE_SPAN[0]) / (SLEEVE_SPAN[1] - SLEEVE_SPAN[0])
+    cuff = CUFF_THICK * math.exp(-((part - 0.07) / 0.05) ** 2) * (1.0 + 0.22 * math.sin(3.0 * angle + 1.0) + 0.12 * math.sin(7.0 * angle))
+    hang = 0.55 * part * max(0.0, -math.sin(angle)) ** 2
+    out = 3.75 + 1.7 * part ** 0.8 + cuff + hang
+    for middle, slope, high, wide, towards in SLEEVE_FOLDS:
+        along = part - middle - slope * math.sin(angle - towards)
+        facing = max(0.0, math.cos((angle - towards) / 2.0)) ** 2
+        out += high * facing * (math.exp(-((along / wide) ** 2)) - 0.55 * math.exp(-(((along - 1.5 * wide) / wide) ** 2)))
+    return out + SEAM_HIGH * math.exp(-((math.remainder(angle - SEAM_AT, 2.0 * math.pi) / 0.16) ** 2))
+
+
+WRAP_SPAN = (0.04, 0.6)
+WRAP_TURNS = 3.7
+WRAP_STEP = 0.62
+WRAP_TUCKED = 2.3
+SLEEVE_SPAN = (0.52, 1.3)
+SLEEVE_TUCKED = 3.0
+CUFF_THICK = 1.15
+SEAM_AT = 2.2
+SEAM_HIGH = 0.16
+SLEEVE_FOLDS = (
+    (0.2, 0.05, 0.71, 0.035, 0.6),
+    (0.29, -0.07, 0.85, 0.045, 2.4),
+    (0.41, 0.09, 1.05, 0.05, 4.4),
+    (0.5, 0.03, 0.61, 0.03, 1.3),
+    (0.6, -0.1, 1.19, 0.06, 3.3),
+    (0.72, 0.07, 0.94, 0.05, 5.5),
+    (0.82, -0.04, 1.02, 0.055, 0.9),
+    (0.93, 0.08, 0.85, 0.05, 2.9),
+)
 
 
 def forearm(mesh, wrist, elbow, triangles):
     at = lambda t: lerp(wrist, elbow, t)
-    axis = [elbow[i] - wrist[i] for i in range(3)]
     skin(mesh, "flesh", [chain([at(-0.04), at(0.11)], [2.55, 2.3], 0.5)], 0.45, triangles // 10)
-    skin(mesh, "wrap", [chain([at(0.05), at(0.25), at(0.48)], [2.95, 3.15, 3.3], 0.15)], 0.5, triangles // 4)
-    for index, (t, radius) in enumerate(((0.05, 2.95), (0.15, 3.1), (0.255, 3.15), (0.36, 3.35))):
-        mesh.add("wrap", band(np.array(at(t)), axis, radius, 0.95, 0.42, 0.45 if index % 2 else -0.45) * CM)
-    roll = chain([at(0.6), at(0.64)], [4.3, 4.55], 0.0)
-    cloth = chain([at(0.68), at(0.9), at(1.3)], [3.9, 4.7, 5.4], 0.35)
-    skin(mesh, "sleeve", [roll, cloth], 0.6, triangles // 2)
+    wrap_rings = [WRAP_SPAN[0] - 0.012] + [WRAP_SPAN[0] + (WRAP_SPAN[1] - WRAP_SPAN[0]) * index / 16.0 for index in range(17)]
+    mesh.add("wrap", cloth_tube(wrist, elbow, wrap_rings, 12, wound) * CM)
+    sleeve_rings = [SLEEVE_SPAN[0] - 0.01] + [SLEEVE_SPAN[0] + 0.004 + (SLEEVE_SPAN[1] - SLEEVE_SPAN[0]) * (index / 17.0) ** 1.25 for index in range(18)]
+    mesh.add("sleeve", cloth_tube(wrist, elbow, sleeve_rings, 16, folded) * CM)
 
 
 def nail(mesh, at, along, out, length, width):

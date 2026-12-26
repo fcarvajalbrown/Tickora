@@ -1274,7 +1274,7 @@
    ],
    "name": "hand_can",
    "piece": "hand_can",
-   "triangles": 1734
+   "triangles": 2036
   },
   "hand_lamp": {
    "collision": "none",
@@ -1293,7 +1293,7 @@
    ],
    "name": "hand_lamp",
    "piece": "hand_lamp",
-   "triangles": 2410
+   "triangles": 2742
   },
   "hand_lamp_flame": {
    "collision": "none",
@@ -1315,11 +1315,12 @@
    ],
    "instance": false,
    "materials": [
-    "iron"
+    "brass",
+    "rust"
    ],
    "name": "hand_lamp_shutter",
    "piece": "hand_lamp_shutter",
-   "triangles": 36
+   "triangles": 384
   },
   "hand_reach": {
    "collision": "none",
@@ -1335,7 +1336,7 @@
    ],
    "name": "hand_reach",
    "piece": "hand_reach",
-   "triangles": 1736
+   "triangles": 2038
   },
   "lift": {
    "collision": "none",
