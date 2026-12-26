@@ -8,7 +8,9 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 - A game can have several levels. An exit leads to an arrival in another level; the level that is left stands still and comes back as it was, proved by a hash of it. Saves and checkpoints hold every level. The starter has a store room behind a door of the small room.
 - A creature with a name under "comes along" follows the player through the door while it hunts him. Its steps are heard first.
-- Items: a thing to take that goes with the player into every level, and doors that open with it. Notes read and meters come along too. There is no picture of the pack yet.
+- Items: a thing to take that goes with the player into every level, and doors that open with it. Notes read and meters come along too.
+- Every new game has its screens: a title, a pause, settings that are kept (volume, brightness, width of the view, screen, mouse), a pack and a journal. The pack uses, combines and drops things; the journal shows every note again, and a row `[new_page]` starts a new sheet. All by keys, mouse and controller. `docs/making-a-game.md` says how to change them.
+- `has`, `count_of`, `give` and `take_away` in scripts.
 - "Loading" is drawn before a level is changed, so the picture never stands still without a word.
 - In the editor, the level and the arrival of an exit are chosen from lists.
 - Stains (`docs/design/bunker-air.md`). A `decal` in a level lays a stain on every wall, post or box its own box touches, clipped to the surface and with its bumps. A stain darkens, or covers with its own colour, bumps and roughness, as its material file says (`"drawn": "decal"`, `paints`, `opacity`, `cells`). No game uses them yet.

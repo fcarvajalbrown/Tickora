@@ -154,11 +154,44 @@ This changes everything made of `rock`, the walls of the other levels too. For o
 
 **If the exit says "It will not open."**, it leads nowhere. The status bar of the editor counts it as a warning, and the warning says why: no such level, or no arrival with that name and which there are.
 
-**To take something along**, make an item: `items/fuse.item.json` with `{"format": "tickora-item 0", "label": "fuse", "model": "meshes/flask.glb"}`. Place an *Item* and write `fuse` in its *Item*; give a locked door in any level `fuse` under *Opens With*. A key works only in its own level. The game has no picture yet of what is carried.
+**To take something along**, make an item: `items/fuse.item.json` with `{"format": "tickora-item 0", "label": "fuse", "model": "meshes/flask.glb"}`. Place an *Item* and write `fuse` in its *Item*; give a locked door in any level `fuse` under *Opens With*. A key works only in its own level. [The pack](#the-pack-the-journal-and-the-title) shows what is carried.
 
 **To be followed**, give a creature in each of the two levels the same name under *Comes Along*. They are then one creature. If it hunts you when you leave, you hear its steps behind the door, and then it is there. Where no creature of that name stands, it cannot come. *Followed* of the exit switches it off for one door, such as a ladder.
 
 `levels/small_room.level.json` and `levels/store_room.level.json` are joined in this way; play them with `--start small_room`.
+
+### The pack, the journal and the title
+
+Your game has them already. Tab opens the pack, J the journal, Esc the pause, and a game begins at its title.
+
+1. In `items/fuse.item.json` add `"text": "It is still good."`, which is shown under the list, and `"at_most": 3`.
+2. To make it usable, add `"run": "try_the_fuse"` and write the function in the script of the level. Using it closes the pack and runs it:
+
+```rust
+fn try_the_fuse(me, who) {
+    if has("fuse") {
+        take_away("fuse", 1);
+        say("It fits.");
+    }
+}
+```
+
+3. `"made_from": [{"of": ["wire", "glass"]}]` lets the player combine two other items into it. `"can_drop": false` keeps him from putting it down.
+4. Place a *Note*. A row of its text that is only `[new_page]` starts a new sheet. Once read, it stays in the journal.
+
+**It worked when** Play shows the fuse in the pack, and Enter on *Use* says "It fits."
+
+**If Use is grey**, the item has neither `run` nor `gives`. Then it is only for doors and for combining.
+
+What the title says is `"name"` in `tickora.json`. Whether the pause offers *Save* is `"saving": "menu"` there. Colours and the list of settings are in `src/screens.rs`, a short file of Rust: take a line out of `SETTINGS` and that setting is gone.
+
+| To change | Where |
+| --- | --- |
+| The name on the title | `name` in `tickora.json` |
+| Whether time stands still while the pack or a note is open | `"reading": "stops"` or `"goes_on"` in `tickora.json` |
+| Colours, which settings are offered, how wide the view can be | `src/screens.rs` |
+| Keys and buttons at the start | `KEYS` and `LAYOUTS` of `Key` in `src/game.rs` |
+| A screen of your own | Draw it in `write` of `src/game.rs`; `tickora_app::list_page` is a list with actions |
 
 To begin in a level without the editor, name it:
 

@@ -460,10 +460,12 @@ Built and tested in `tickora-project`, `tickora-objects`, `tickora-app` and the 
 | Levels put away with their prints, in the hash and in a save | `shelf.rs`, `away.rs` | `tests/crossing.rs`, the starter's `tests/store_room.rs` |
 | Pack, pages read and meters of the player, in every level; the kind `item`; a door that `opens_with` an item | `item.rs`, `journal.rs`, `meter.rs` | the starter's `tests/carried.rs` |
 | A creature that comes along while it hunts, heard before it is there; nobody behind the door | `coming.rs`, `following.rs` | the starter's `tests/follower.rs` |
+| Use, combine, drop, read again; what is open on the screen; `has`, `count_of`, `give`, `take_away` | `tickora-objects`: `carry.rs`, `dropped.rs`; `tickora-script`: `words.rs` | `tests/carry.rs` |
+| Title, pause, saves, settings, pack, journal, sheets of a letter, by keys, mouse and controller | `tickora-app`: `front.rs`, `settings.rs`, `pack_page.rs`, `journal_page.rs`, `sheet.rs`, `screens.rs`; the starter's `screens.rs` and `game.rs` | the starter's `tests/screens.rs` |
 | "Loading", drawn before the long tick; no tick caught up after it | `tickora-app`: `game.rs`, `stage.rs` | `running.rs` |
 | The lists for level and arrival in Details | `tickora-editor`: `leads.rs`, and the two lines in `details.rs` that call it | `tests/details.rs` |
 
-**Not built:** pictures of the pack and the journal, using, combining and dropping by hand, what a meter shows on the screen, words of a script for items and meters, values of the whole game, tasks, the calm creature that a director sends (`comes_along_when`), its breath behind the door, the doors it opened on its way in the level it left, "Go back further", joints in the print, loading ahead.
+**Not built:** groups and marks for new pages, the voice of a page read again, a limit of places set by the maker, item names in scripts checked before play, what a meter shows on the screen, words of a script for meters, values of the whole game, tasks, the calm creature that a director sends (`comes_along_when`), its breath behind the door, the doors it opened on its way in the level it left, "Go back further", joints in the print, loading ahead.
 
 ## Choices left open
 
@@ -481,6 +483,25 @@ Each was taken by the recommended way, so that work could go on. None is decided
 | 8 | A checkpoint on arrival | Yes, unless the project saves only from the menu; it waits for the end of a hunt | Only where the maker placed one | `saves` in `go_to_another_level` |
 | 9 | A key | It opens doors of its own level only, also when the player comes back with it. For another level there is `opens_with` and an item | Keys work everywhere | nothing to undo |
 
+### Choices about the screens
+
+Taken by the recommended way as well. None is decided. Amnesia's public source was read first: its inventory stops the world, one double click uses a thing, dragging one onto another combines them, and nothing can be dropped.
+
+| # | Question | Taken, and why | Others | To undo |
+| --- | --- | --- | --- | --- |
+| 10 | **Architecture.** Is an open pack or journal part of the simulation? | Yes, as an open note is: a recording has it, an agent sees it, and `reading` decides whether the world stops. It is hashed and saved only while open | The window stops the game, as in Amnesia; then an agent and a recording know nothing of it | `on_screen` in `stages.rs`, and seven commands at the end of the starter's `Command` |
+| 11 | What does the chosen row belong to? | The window. Moving through a list changes no hash | State, so that an agent sees the choice | `Hints` in the starter's `game.rs` |
+| 12 | A list of words or pictures? | Words, as planned; pictures need art for each item | A picture of the model beside the list | `pack_page.rs` |
+| 13 | How is a thing used and combined? | Choose a row, then Use, Combine, Drop or Close. The same for keys, mouse and controller | Double click and dragging, as in Amnesia | `pack_page.rs` |
+| 14 | Using an item with a function | Closes the pack, so that what happens is seen | It stays open and the function waits | `use_carried` in `carry.rs` |
+| 15 | How many are dropped? | One, 70 cm ahead, or at his feet if a wall is there. It lies still | The whole row; a loose body | `drop_carried`, `place_to_drop` |
+| 16 | The View button | Opens the pack; at the end it starts again. R stays | Start again on the button, the pack elsewhere | `LAYOUTS` in the starter's `game.rs` |
+| 17 | Leaving a run | Start again, Main menu and Quit ask once, as in the mine | Quit at once, as before | `Page::Ask` in `front.rs` |
+| 18 | Continue on the title | Goes on from the newest of the two saves; not shown without one | Always the checkpoint | `Saves::newest` |
+| 19 | Does a new game begin at its title? | Yes. With `--start`, `--seed` or `--skip-menu`, and in the editor, it begins at once | Only when switched on in `tickora.json` | `HAS_MENU` and `opened` in the starter's `game.rs` |
+| 20 | What does the starter carry? | A flask of oil that lights a lamp again and an empty one, both in the store room, because the only small model is a flask | Nothing, and an empty pack | `items/`, `store_room.level.json` |
+| 21 | Items in a level drawn with letters | None: its player has no pack, so its recordings keep their hashes | A pack there too | `in_level` in the starter's `cellar.rs` |
+
 ## What a change of level costs
 
 Measured with `what_a_change_of_level_costs` in the starter's `tests/store_room.rs`, release build, 1920x1080, on the development machine and not on a weak one. "Large" is two levels of 1,600 floors, 200 crates, 200 lamps and a creature.
@@ -497,4 +518,4 @@ The limit in the plan is 250 ms for the tick. Before the ways of the creatures w
 
 ## Next step
 
-The pack and the journal on the screen, with using and dropping by hand (step 13 of the plan), then `has`, `give` and `take_away` for scripts. After that a scene with models of its own on each side, to measure the first picture.
+What a meter shows on the screen, with a bar and the effects of `shows` (step 11 of the plan), then `meter` and `move_meter` for scripts, and item names in scripts checked before play. After that a scene with models of its own on each side, to measure the first picture.
