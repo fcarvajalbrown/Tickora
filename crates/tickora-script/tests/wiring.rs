@@ -466,6 +466,7 @@ fn an_exit_and_an_item_are_asked_told_and_wired_like_every_other_object() {
 #[test]
 fn what_the_hand_does_is_asked_told_and_wired() {
     let mut room = Room::new("");
+    room.change(TRIGGER, whole("entered", vec![told("Lamp", "light")]));
     let kinds = Kinds::engine();
     let things = [
         ("loose_thing-aaaa", "Crate"),
