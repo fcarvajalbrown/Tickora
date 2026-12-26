@@ -14,6 +14,7 @@ pub mod registry;
 pub mod saved;
 pub mod scenario;
 pub mod schemas;
+pub mod scripts;
 pub mod server;
 pub mod session;
 pub mod shot;

@@ -4084,8 +4084,10 @@ dependencies = [
  "tickora-level",
  "tickora-link",
  "tickora-new",
+ "tickora-objects",
  "tickora-project",
  "tickora-render",
+ "tickora-script",
  "win32job",
  "winresource",
 ]
@@ -4123,6 +4125,7 @@ dependencies = [
  "tickora-link",
  "tickora-project",
  "tickora-render",
+ "tickora-script",
  "winresource",
 ]
 

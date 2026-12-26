@@ -506,6 +506,75 @@ fn an_agent_finds_and_places_a_kind_of_the_project() {
 }
 
 #[test]
+fn an_agent_wires_a_trigger_to_a_door_a_lamp_and_a_sound_with_the_checks_of_a_person() {
+    let folder = Folder::new("events");
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({ "create": "Cellar" }));
+    let mut place = |kind: &str, name: &str, set: Value| {
+        let wanted = json!({ "kind": kind, "name": name, "at": [0, 0, 0], "set": set });
+        editor.id_of("tickora_place_object", wanted)
+    };
+    let trigger = place("trigger", "Half way", json!({}));
+    let door = place("door", "Cellar door", json!({ "model": "meshes/door.glb" }));
+    let lamp = place("point_light", "Lamp", json!({}));
+    place("sound", "Bang", json!({ "sound": "audio/bang.wav" }));
+    let steps = json!([
+        { "object": door, "action": "shut" },
+        { "wait": 0.5 },
+        { "object": "Lamp", "action": "put_out" },
+        { "object": "Bang", "action": "play" },
+    ]);
+    let event = json!({ "id": trigger, "when": "entered", "once": true, "do": steps });
+    let done = editor.done("tickora_set_event", event);
+    let told = &done["events"][0]["do"];
+    assert_eq!(
+        told[0],
+        json!({ "object": "Cellar door", "action": "shut" })
+    );
+    assert_eq!(told[1], json!({ "wait": 0.5 }));
+    assert_eq!(told.as_array().unwrap().len(), 4);
+    let checked = editor.done("tickora_check", json!({}));
+    let mistakes = checked["mistakes"].to_string();
+    assert!(!mistakes.contains("Half way"), "{mistakes}");
+    assert_eq!(checked["functions"][0]["run_by"], json!(["\"Half way\""]));
+
+    let mut refused = |when: &str, step: Value| {
+        let event = json!({ "id": trigger, "when": when, "do": [step] });
+        editor.refused("tickora_set_event", event)
+    };
+    let gone = refused("left", json!({ "object": "Lamb", "action": "put_out" }));
+    assert!(
+        gone.contains("Nothing in this level is called \"Lamb\""),
+        "{gone}"
+    );
+    let cannot = refused("left", json!({ "object": "Lamp", "action": "shut" }));
+    assert!(cannot.contains("cannot shut"), "{cannot}");
+    let never = refused("opened", json!({ "say": "No." }));
+    assert!(never.contains("which a trigger does not have"), "{never}");
+
+    editor.done(
+        "tickora_set_object",
+        json!({ "id": lamp, "name": "Old lamp" }),
+    );
+    let script = editor.done("tickora_read_script", json!({}));
+    let text = script["text"].as_str().unwrap();
+    assert!(text.contains("object(\"Old lamp\").put_out()"), "{text}");
+    let broken = json!({ "text": "fn half_way_entered(me, who) {" });
+    let broken = editor.refused("tickora_write_script", broken);
+    assert!(broken.starts_with("levels/main.rhai line 1"), "{broken}");
+    let function = "fn half_way_entered(me, who) { object(\"Nobody\").shut(); }";
+    let write = json!({ "function": "half_way_entered", "text": function });
+    let written = editor.done("tickora_write_script", write);
+    let mistakes = written["mistakes"].to_string();
+    assert!(mistakes.contains("no object is called"), "{mistakes}");
+    editor.done("tickora_undo", json!({}));
+    let remove = json!({ "id": trigger, "when": "entered", "remove": true });
+    let removed = editor.done("tickora_set_event", remove);
+    assert_eq!(removed["events"], json!([]));
+    assert_eq!(editor.done("tickora_read_script", json!({}))["text"], "");
+}
+
+#[test]
 fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
     let folder = Folder::new("two-levels");
     let level = |objects: &str| {

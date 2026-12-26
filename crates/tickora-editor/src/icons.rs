@@ -37,6 +37,7 @@ pub const FOLDER: &str = sign::FOLDER;
 pub const OPEN_FOLDER: &str = sign::FOLDER_OPEN;
 pub const TERMINAL: &str = sign::TERMINAL;
 pub const ADD: &str = sign::PLUS;
+pub const EARLIER: &str = sign::CARET_UP;
 pub const CLOSE: &str = sign::X;
 
 pub fn of_kind(kind: &str) -> &'static str {
@@ -53,6 +54,14 @@ pub fn of_kind(kind: &str) -> &'static str {
         "checkpoint" => sign::FLAG_CHECKERED,
         "tiles" => sign::SQUARES_FOUR,
         "prefab" => sign::PACKAGE,
+        "item" => sign::BACKPACK,
+        "door" => sign::DOOR,
+        "key" => sign::KEY,
+        "note" => sign::NOTE,
+        "sound" => sign::SPEAKER_HIGH,
+        "trigger" => sign::TARGET,
+        "creature" => sign::GHOST,
+        "lamp_oil" => sign::DROP,
         _ => sign::QUESTION,
     }
 }

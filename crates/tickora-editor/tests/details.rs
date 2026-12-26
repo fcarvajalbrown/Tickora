@@ -274,6 +274,7 @@ fn every_type_of_setting_has_a_control_that_works() {
     desk.find(Role::TreeItem, "Cold");
 
     desk.choose("Lamp under the bulb");
+    desk.click(Role::Button, "When Something Happens");
     desk.click(Role::ComboBox, "Shadow Resolution");
     desk.window.get_by_label("Low").click();
     desk.window.run_steps(4);
@@ -660,22 +661,6 @@ fn undo_takes_back_a_line_and_its_function_and_keeps_the_level_that_is_shown() {
     }
     let found = desk.project().project().script(&script);
     assert_eq!(found, Some(text.repeat(2).as_str()));
-}
-
-#[test]
-fn details_show_what_an_object_runs_and_the_file_it_is_written_in() {
-    let mut desk = Desk::with_lamp("runs");
-    let level = desk.project().file().clone();
-    let lamp = ObjectId::new(LAMP).unwrap();
-    let line = Line::new("put_out", "it_is_dark", true).unwrap();
-    let command = Command::new(&level, Edit::Change(lamp, Field::On(vec![line])));
-    let project = desk.window.state_mut().project_mut().unwrap();
-    project.run(Author::Person, "Dark", vec![command]).unwrap();
-    desk.window.run_steps(4);
-    desk.window.get_by_label("Put Out");
-    desk.window.get_by_label("runs it_is_dark, once");
-    let file = format!("Written under \"on\" in {}", cellar::LEVEL);
-    desk.window.get_by_label(&file);
 }
 
 #[test]

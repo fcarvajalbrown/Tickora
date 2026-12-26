@@ -19,6 +19,7 @@ use crate::fields::{Target, shown_name};
 use crate::flight::{FlyCamera, Push};
 use crate::handles::{Grip, Handle, Motion, can_be_sized};
 use crate::legend;
+use crate::links::Links;
 use crate::look;
 use crate::marks::{Drawings, Marks};
 use crate::moves::{Buttons, Way};
@@ -125,6 +126,7 @@ pub struct View {
     problem: Option<String>,
     level: Option<LevelView>,
     icons: Vec<Icon>,
+    links: Links,
     drag: Option<Drag>,
     placing: Option<Placing>,
     deed: Option<Deed>,
@@ -623,6 +625,8 @@ impl View {
         if desk.tools.icons {
             overlay::draw_icons(&painter, &sight, &self.icons, desk.selection);
         }
+        self.links
+            .draw(&painter, &sight, project, source, desk.selection);
         let measured = self.canvas.as_ref().and_then(Canvas::measured);
         let mut rows = shades::legend(desk.tools.shade, measured);
         rows.extend(self.drawings.legend(desk.tools.marks));

@@ -29,7 +29,7 @@ fn the_same_seeds_give_the_same_report_on_one_thread_and_on_three() {
     let [one, three] = [1, 3].map(|threads| {
         let campaign = Campaign::open(&folder(&format!("bots-{threads}")), "same").unwrap();
         let records = campaign.run(&jobs, threads, play).unwrap();
-        report::summary(&records) + &fairness(&records)
+        report::summary(&records) + fairness(&records).as_str()
     });
     assert_eq!(one, three);
     assert!(!one.contains("crashed"), "{one}");
