@@ -15,7 +15,8 @@ const DEBRIS_CM: f64 = 900.0;
 const TIMBER_CM: f64 = 1_800.0;
 const ALWAYS_CM: f64 = f64::INFINITY;
 const CAP_MIDDLE_CM: f64 = 207.0;
-const KIT_CAP_CM: std::ops::Range<f64> = 193.0..214.0;
+const KIT_CAP_CM: std::ops::Range<f64> = 188.0..220.0;
+const KIT_CAP_SPANS_CM: f64 = 100.0;
 const KIT_CAP_HALF_CM: f64 = 45.0;
 const KIT_FACE_CM: f64 = 4.0;
 const SIGN_CM: [f64; 2] = [12.5, 176.0];
@@ -654,14 +655,22 @@ type Cap = Option<([f64; 2], f64, f64)>;
 
 fn cap_face(set: &Mesh, flipped: bool) -> Option<(f64, f64)> {
     let towards = if flipped { -1.0 } else { 1.0 };
-    let on_the_cap = |p: &&[f32; 3]| {
-        KIT_CAP_CM.contains(&f64::from(p[2])) && f64::from(p[1]).abs() < KIT_CAP_HALF_CM
-    };
-    let cap: Vec<[f64; 2]> = (set.primitives.iter())
-        .flat_map(|part| &part.positions)
-        .filter(on_the_cap)
-        .map(|p| [f64::from(p[0]) * towards, f64::from(p[2])])
-        .collect();
+    let mut cap: Vec<[f64; 2]> = Vec::new();
+    for part in &set.primitives {
+        for triangle in part.indices.chunks_exact(3) {
+            let corners = [0, 1, 2].map(|at| part.positions[triangle[at] as usize]);
+            let across = corners.map(|p| f64::from(p[1]));
+            let wide = across.iter().fold(f64::MIN, |most, at| most.max(*at))
+                - across.iter().fold(f64::MAX, |least, at| least.min(*at));
+            let in_the_middle = across.iter().all(|at| at.abs() < KIT_CAP_HALF_CM);
+            let high_enough = corners
+                .iter()
+                .all(|p| KIT_CAP_CM.contains(&f64::from(p[2])));
+            if high_enough && (in_the_middle || wide > KIT_CAP_SPANS_CM) {
+                cap.extend(corners.map(|p| [f64::from(p[0]) * towards, f64::from(p[2])]));
+            }
+        }
+    }
     let depth = cap.iter().map(|p| p[0]).reduce(f64::max)?;
     let face = cap.iter().filter(|p| p[0] > depth - KIT_FACE_CM);
     let (low, high) = face.fold((f64::MAX, f64::MIN), |(low, high), p| {

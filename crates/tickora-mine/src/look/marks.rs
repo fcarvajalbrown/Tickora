@@ -165,7 +165,11 @@ mod tests {
         for rule in &rules.rules {
             assert!(rule.material.starts_with("marks/"), "{}", rule.name);
             assert!(!rule.on.is_empty(), "{}", rule.name);
-            assert!(rule.on.iter().all(|on| on.starts_with("look_")), "{}", rule.name);
+            assert!(
+                rule.on.iter().all(|on| on.starts_with("look_")),
+                "{}",
+                rule.name
+            );
         }
     }
 
@@ -199,6 +203,10 @@ mod tests {
         assert_eq!(of("spot_light"), 1);
         assert_eq!(of("way"), 13);
         assert_eq!(of("rail"), 8);
-        assert!(found.iter().all(|thing| (thing.2[1] - 600.0).abs() <= RAIL_CM));
+        assert!(
+            found
+                .iter()
+                .all(|thing| (thing.2[1] - 600.0).abs() <= RAIL_CM)
+        );
     }
 }
