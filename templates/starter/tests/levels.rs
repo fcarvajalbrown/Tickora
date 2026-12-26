@@ -456,7 +456,6 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         runner.step(&InputLog::new());
         runner.sim().wanted_saves().len()
     };
-    let there = Location::new(Fx::from_int(180), Fx::from_int(100), Fx::ZERO);
     let small = open(place).unwrap();
     let print = starter_game::level::saved_with(place);
     let told: Vec<String> = small.warnings.iter().map(ToString::to_string).collect();
@@ -475,7 +474,7 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         said.starts_with("kinds/iron_door.kind.json is not used"),
         "{said}"
     );
-    assert!(plan.checkpoints[0].holds(there));
+    assert_eq!(saves(), 1);
     assert!(starter_game::level::saved_with(place).is_some());
     let _ = std::fs::remove_dir_all(&root);
 }
