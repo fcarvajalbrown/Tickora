@@ -44,17 +44,26 @@ jobs:
         run: |
           set -o pipefail
           python -I tools/package/package.py crates/coal-mine --out archives | tee mine.txt
+      - name: Make a new game beside the engine and package it, as a maker does
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo run -q --release -p tickora-new -- drowned-chapel
+          cargo fetch --manifest-path ../drowned-chapel/Cargo.toml
+          python -I tools/package/package.py ../drowned-chapel --out archives | tee new.txt
       - name: Write down the sizes
         if: ${{ !cancelled() }}
         shell: bash
         run: |
-          for told in starter.txt mine.txt; do
+          for told in starter.txt mine.txt new.txt; do
             printf '```\n%s\n```\n' "$(cat "$told")" >> "$GITHUB_STEP_SUMMARY"
           done
       - name: Record scenarios with the packaged tool servers
         shell: bash
         run: |
           python -I tools/package/smoke.py archives/starter-game-* --recordings recordings --record templates/starter/scenarios/{win,lose,small_room_win,small_room_lose}.json
+          python -I tools/package/smoke.py archives/drowned-chapel-* --recordings recordings --record ../drowned-chapel/scenarios/{win,small_room_win}.json
           python -I tools/package/smoke.py archives/coal-mine-* --recordings recordings --record scenarios/mine-{surface-win,lose,dream}.json
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
