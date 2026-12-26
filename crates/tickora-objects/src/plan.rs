@@ -13,9 +13,11 @@ use tickora_script::{Kept, Thing};
 use crate::creature::{CreaturePlan, CreatureState};
 use crate::door::{DoorPlan, DoorState};
 use crate::exit::{ExitPlan, ExitState};
+use crate::hung::{HungPlan, HungState};
 use crate::item::{ItemPlan, ItemState};
 use crate::key::{KeyPlan, KeyState};
 use crate::lamp::{LampPlan, LampState};
+use crate::loose::{LoosePlan, LooseState};
 use crate::note::{NotePlan, NoteState};
 use crate::oil::{OilPlan, OilState};
 use crate::saving::{CheckpointPlan, CheckpointState, SavePlacePlan, SavePlaceState};
@@ -60,6 +62,8 @@ pub(crate) enum Body {
     Creature(CreaturePlan),
     SavePlace(SavePlacePlan),
     Checkpoint(CheckpointPlan),
+    Loose(LoosePlan),
+    Hung(Box<HungPlan>),
     Other,
 }
 
@@ -175,6 +179,9 @@ impl Row {
             "creature" => Body::Creature(CreaturePlan::new(object, &row)),
             "save_place" => Body::SavePlace(SavePlacePlan::new(object, &row, setup.saving)),
             "checkpoint" => Body::Checkpoint(CheckpointPlan::new(object, &row)),
+            "loose_thing" => Body::Loose(LoosePlan::new(&row)),
+            "drawer" => Body::Hung(Box::new(HungPlan::drawer(&row))),
+            "lid" => Body::Hung(Box::new(HungPlan::lid(&row))),
             _ => Body::Other,
         };
         row
@@ -190,7 +197,17 @@ impl Row {
         match &self.body {
             Body::Trigger(_) => drop(world.insert(entity, TriggerState::default())?),
             Body::Exit(_) => drop(world.insert(entity, ExitState::new(self.flag("locked")))?),
-            Body::Door(door) => drop(world.insert(entity, door.at_start(self))?),
+            Body::Door(door) => {
+                world.insert(entity, door.at_start(self))?;
+                if let Some(hung) = &door.hung {
+                    world.insert(entity, hung.at_start())?;
+                }
+            }
+            Body::Hung(hung) => drop(world.insert(entity, hung.at_start())?),
+            Body::Loose(loose) => {
+                world.insert(entity, LooseState::default())?;
+                world.insert(entity, loose.pose_at_start())?;
+            }
             Body::Key(_) => drop(world.insert(entity, KeyState::default())?),
             Body::Lamp(lamp) => drop(world.insert(entity, lamp.at_start(self))?),
             Body::Sound(_) => drop(world.insert(entity, SoundState::at_start(self))?),
@@ -323,6 +340,17 @@ impl Plan {
             .any(|row| matches!(row.body, Body::Checkpoint(_)))
         {
             world.register::<CheckpointState>();
+        }
+        if rows.iter().any(|row| matches!(row.body, Body::Loose(_))) {
+            world.register::<LooseState>();
+            world.register::<tickora_physics::Body>();
+        }
+        let hangs = |row: &Row| match &row.body {
+            Body::Door(door) => door.hung.is_some(),
+            body => matches!(body, Body::Hung(_)),
+        };
+        if rows.iter().any(hangs) {
+            world.register::<HungState>();
         }
         let working = rows.iter().filter(|row| row.kind.is_working()).count();
         if working > MOST_WORKING_OBJECTS {

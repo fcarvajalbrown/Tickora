@@ -196,7 +196,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | `opens_to` | degrees, 5 to 170 | 96 | How far it swings |
 | `swing_time` | seconds, 0.05 to 60 | 0.67 | Time from shut to open |
 | `starts_open` | yes or no | no | |
-| `opens_by` | `hand`, `events` | `hand` | `hand`: the player opens and shuts it with Use. `events`: only a function or the creature moves it, such as a gate with a lever. A third value, `drag`, comes with the hinge |
+| `opens_by` | `hand`, `drag`, `events` | `hand` | `hand`: one press of Use opens or shuts it. `drag`: the player takes hold of it and moves it with the mouse, for a door of one leaf; a double door set to `drag` opens by a press. `events`: only a function or the creature moves it, such as a gate with a lever |
 | `locked` | yes or no | no | |
 | `key` | a key in this level | none | The key that unlocks it. None: no key is needed, and if it is locked only a function can unlock it. Several doors may name the same key |
 | `opens_with` | name of an item | empty | An item in the pack that unlocks it. It works in every level, a `key` only in its own |
@@ -226,7 +226,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 
 The creature stops at a locked door unless that door is set to `breaks`. When it can see over the door, it comes up to it and reaches over: a player within `catches_at` of it is caught (Felipe's answer, `tile_to_reach_over_a_door` in `creature.rs`). A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
 
-In the first build the leaf moves on a set path and is solid. With physics step 31 it gets a real hinge and `opens_by` gets `drag`. The other settings, events and state names stay.
+A door that opens by a press moves on a set path and is solid. With `drag` it hangs on a real hinge: `docs/design/physics.md`, "As built: the hand". The other settings, events and state names are the same.
 
 ### Key
 
@@ -439,6 +439,52 @@ A thing for the pack: a fuse, a crowbar, a piece of cloth. What it is stands in 
 
 What fits is taken and the rest stays. The pack goes with the player into every level. There is no picture of the pack yet, and nothing in it can be used by hand, combined or dropped in the game; a door that `opens_with` it finds it by itself.
 
+### Loose thing
+
+A crate, a brick, a bottle. It falls, tumbles and comes to rest, and the player picks it up, turns it, throws it or drags it. `docs/design/physics.md` says how.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of its underside |
+| `shape` | `box`, `barrel`, `ball` | `box` | Its simple outline, which is what falls and rolls |
+| `size` | three lengths, cm | 30, 30, 30 | Full size of the outline: depth, width, height |
+| `weight` | kilograms, 0.05 to 1,000 | 5 | Up to 35 it is carried, above that dragged |
+| `physical_material` | `default`, `wood`, `stone`, `metal`, `flesh` | `default` | Grip, bounce and how loud it lands |
+| `can_be_held` | yes or no | yes | |
+| `hit_sound` | sound file | none | When it strikes something, louder the harder it does |
+| `hard_hit_sound` | sound file | none | In its place for a hard blow |
+| `loudness` | percent, 0 to 100 | 100 | To the creature, beside what weight, speed and material give |
+
+### Drawer
+
+It slides out along its forward arrow. What lies in it moves along.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of its underside |
+| `size` | three lengths, cm | 50, 45, 16 | Full size of the open box: depth, width, height |
+| `opens_to` | cm, 1 to 300 | 35 | How far it slides out |
+| `weight` | kilograms | 4 | |
+| `starts_open` | yes or no | no | |
+| `open_sound` | sound file | none | |
+| `shut_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 40 | Opened or shut hard; gently is a fifth of it |
+
+### Lid
+
+It turns around the edge its place lies on and falls shut when it is let go before it stands upright.
+
+| Setting | Takes | Default | Meaning |
+| --- | --- | --- | --- |
+| `model` | model file | needed | Origin in the middle of the edge with the hinge |
+| `size` | three lengths, cm | 50, 80, 4 | Full size: depth from the hinge, width, thickness |
+| `opens_to` | degrees, 5 to 170 | 100 | Past 90 it stays open |
+| `weight` | kilograms | 6 | |
+| `starts_open` | yes or no | no | |
+| `open_sound` | sound file | none | |
+| `shut_sound` | sound file | none | |
+| `loudness` | percent, 0 to 100 | 40 | Opened or shut hard; gently is a fifth of it |
+
 ### Lamp oil
 
 | Setting | Takes | Default | Meaning |
@@ -621,6 +667,8 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
+| `loose_thing` | `grabbed`, `let_go`, `thrown`, `hit_hard` | none | `is_held` |
+| `drawer`, `lid` | `grabbed`, `let_go`, `thrown`, `opened`, `shut` | `open`, `shut` | `is_held`, `is_open` |
 | `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |

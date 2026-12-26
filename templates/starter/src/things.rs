@@ -12,7 +12,7 @@ use tickora_objects::{
     Arrival, Arriving, Away, Crossing, Doing, Ending, Entry, Objects, OnScreen, OpenLevel, Prey,
     Prompt, Scripts, Seen, Shelf, Standing, Wanted,
 };
-use tickora_physics::{Channel, PhysicsWorld, QueryParams};
+use tickora_physics::{Channel, Eye, PhysicsWorld, QueryParams};
 use tickora_play::mover::distance;
 use tickora_project::Meters;
 
@@ -59,6 +59,8 @@ pub struct Player {
     pub feet: Location,
     pub eye: Location,
     pub gaze: Location,
+    pub view: Eye,
+    pub stands_on: Option<Entity>,
 }
 
 fn is_clear(physics: &PhysicsWorld, from: Location, to: Location) -> bool {
@@ -168,11 +170,25 @@ impl Things {
         }
     }
 
-    pub fn begins_to_sound(&self) -> Vec<(SoundId, Location)> {
+    pub fn grab(&mut self, world: &mut World, physics: &mut PhysicsWorld, player: &Player) -> bool {
+        let looked_at = player.sees(physics, &[], |seen| self.objects.in_hand(world, seen));
+        looked_at.is_some_and(|(id, _)| {
+            let stands = (player.feet, player.stands_on);
+            self.objects.grab(world, physics, &id, &player.view, stands)
+        })
+    }
+
+    pub fn begins_to_sound(&self) -> Vec<(SoundId, Location, Fx)> {
         let heard = self.objects.sounds().iter();
         let reach = Fx::from_int(THINGS_ARE_HEARD_TO_CM);
         heard
-            .filter_map(|heard| Some((sounds::placed(&heard.file, reach, false)?, heard.at)))
+            .filter_map(|heard| {
+                Some((
+                    sounds::placed(&heard.file, reach, false)?,
+                    heard.at,
+                    heard.strength,
+                ))
+            })
             .collect()
     }
 

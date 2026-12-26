@@ -1,0 +1,173 @@
+use serde::{Deserialize, Serialize};
+use tickora_core::ecs::{Component, Entity, FieldValue, Fields, World};
+use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
+use tickora_core::noise::Location;
+use tickora_physics::{
+    Body as Pose, BodySetup, PhysicalMaterial, PhysicsError, PhysicsWorld, Placed, Placement,
+    Rotation, Shape,
+};
+use tickora_play::Prompt;
+
+use crate::hand::Offer;
+use crate::plan::Row;
+use crate::volume::Volume;
+
+const FALLEN_OUT_CM: i32 = 3_000;
+const SLOW: Fx = Fx::from_int(300);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LooseState {
+    pub flies: bool,
+    pub leaves_the_hand: bool,
+    pub ticks_until_heard: u32,
+    pub ticks_until_sound: u32,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LoosePlan {
+    setup: BodySetup,
+    place: Placement,
+    half: Location,
+    pub can_be_held: bool,
+    pub weight: Fx,
+    pub loudness: Fx,
+    pub hit_sound: String,
+    pub hard_hit_sound: String,
+}
+
+impl Component for LooseState {
+    const NAME: &'static str = "loose_thing";
+
+    fn hash_into(&self, hasher: &mut StateHasher) {
+        hasher.write_bool(self.flies);
+        hasher.write_bool(self.leaves_the_hand);
+        hasher.write_u32(self.ticks_until_heard);
+        hasher.write_u32(self.ticks_until_sound);
+    }
+
+    fn fields(&self) -> Fields {
+        vec![
+            ("flies", FieldValue::Bool(self.flies)),
+            ("leaves_the_hand", FieldValue::Bool(self.leaves_the_hand)),
+            (
+                "ticks_until_heard",
+                FieldValue::Int(self.ticks_until_heard.into()),
+            ),
+            (
+                "ticks_until_sound",
+                FieldValue::Int(self.ticks_until_sound.into()),
+            ),
+        ]
+    }
+}
+
+impl LoosePlan {
+    pub fn new(row: &Row) -> LoosePlan {
+        let two = Fx::from_int(2);
+        let [x, y, z] = row.size().map(|side| side.to_fx() / two);
+        let half = Location::new(x, y, z);
+        let shape = match row.text("shape").as_str() {
+            "ball" => Shape::Sphere { radius: z },
+            "barrel" => Shape::Cylinder {
+                radius: x.min(y),
+                half_height: z,
+            },
+            _ => Shape::Box { half },
+        };
+        let middle = Placement::at(Location::new(Fx::ZERO, Fx::ZERO, z));
+        let shapes = vec![Placed {
+            shape,
+            place: middle,
+        }];
+        let weight = row.number("weight").to_fx();
+        let material = PhysicalMaterial::known(&row.text("physical_material"));
+        let [pitch, yaw, roll] = row.turn;
+        LoosePlan {
+            setup: BodySetup {
+                material: material.unwrap_or_default(),
+                ..BodySetup::loose(shapes, weight)
+            },
+            place: Placement {
+                at: row.at,
+                turn: Rotation::from_degrees(pitch, yaw, roll),
+            },
+            half,
+            can_be_held: row.flag("can_be_held"),
+            weight,
+            loudness: row.share("loudness"),
+            hit_sound: row.text("hit_sound"),
+            hard_hit_sound: row.text("hard_hit_sound"),
+        }
+    }
+
+    pub fn pose_at_start(&self) -> Pose {
+        Pose {
+            place: self.place,
+            velocity: Location::default(),
+            spin: Location::default(),
+            asleep: false,
+        }
+    }
+
+    fn volume(&self, pose: &Pose) -> Volume {
+        let axes = pose.place.turn.axes();
+        let up = axes.turn(Location::new(Fx::ZERO, Fx::ZERO, self.half.z));
+        let at = pose.place.at;
+        let middle = Location::new(at.x + up.x, at.y + up.y, at.z + up.z);
+        Volume::around(middle, axes, self.half)
+    }
+
+    fn put_down(&self, entity: Entity, physics: &mut PhysicsWorld) -> Result<(), PhysicsError> {
+        physics.spawn_body(entity, self.setup.clone(), self.place)?;
+        physics.listen_to(entity)
+    }
+
+    pub fn stand(&self, row: &Row, physics: &mut PhysicsWorld) -> Result<(), PhysicsError> {
+        match row.entity.filter(|it| physics.setup(*it).is_none()) {
+            Some(entity) => self.put_down(entity, physics),
+            None => Ok(()),
+        }
+    }
+
+    pub fn follow(
+        &self,
+        world: &mut World,
+        entity: Entity,
+        physics: &mut PhysicsWorld,
+    ) -> Result<(), PhysicsError> {
+        let lowest = self.place.at.z - Fx::from_int(FALLEN_OUT_CM);
+        if physics
+            .body(entity)
+            .is_some_and(|it| it.place.at.z < lowest)
+        {
+            physics.remove_body(entity);
+            self.put_down(entity, physics)?;
+        }
+        let Some(pose) = physics.body(entity) else {
+            return Ok(());
+        };
+        if let Some(state) = world.get_mut::<LooseState>(entity) {
+            state.ticks_until_heard = state.ticks_until_heard.saturating_sub(1);
+            state.ticks_until_sound = state.ticks_until_sound.saturating_sub(1);
+            let speed = pose.velocity;
+            let squared = speed.x * speed.x + speed.y * speed.y + speed.z * speed.z;
+            if state.flies && squared < SLOW * SLOW {
+                state.flies = false;
+                physics.is_fast(entity, false);
+            }
+        }
+        if let Some(kept) = world.get_mut::<Pose>(entity) {
+            *kept = pose;
+        }
+        Ok(())
+    }
+}
+
+pub(crate) fn offer(world: &World, row: &Row, plan: &LoosePlan, is_heavy: bool) -> Option<Offer> {
+    let pose = world.get::<Pose>(row.entity?)?;
+    plan.can_be_held.then(|| Offer {
+        prompt: Prompt::offer(if is_heavy { "drag" } else { "pick up" }),
+        volumes: vec![plan.volume(pose)],
+    })
+}

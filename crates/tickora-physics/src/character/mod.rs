@@ -154,7 +154,7 @@ impl CharacterInput {
         self.lean.is_some() || self.forward != 0 || self.right != 0
     }
 
-    fn direction(&self) -> Location {
+    pub fn direction(&self) -> Location {
         let (sin, cos) = sin_cos(self.yaw);
         let share = if self.forward != 0 && self.right != 0 {
             HALF_SQRT_2

@@ -28,6 +28,7 @@ const DRAG_FARTHER: Fx = Fx::from_raw(Fx::ONE.raw() / 5 * 6);
 const DRAG_AND_MORE: Fx = Fx::from_int(30);
 const DRAG_BY_ERROR: Fx = Fx::from_int(15);
 const CENTIMETRES_IN_A_METRE: Fx = Fx::from_int(100);
+const PUSHES_LESS_FROM: Fx = Fx::from_raw(Fx::ONE.raw() / 5);
 const NO_NEARER_THAN: Fx = Fx::from_int(10);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -304,20 +305,23 @@ impl PhysicsWorld {
             wanted = Location::default();
         }
         let mass = self.setup(hold.entity).map_or(Fx::ONE, |it| it.mass);
-        let error = level(minus(wanted, self.speed_there(hold.entity, point)));
+        let speed = self.speed_there(hold.entity, point);
+        let error = level(minus(wanted, speed));
         if wanted == Location::default() && length(error) < Fx::ONE {
             return true;
         }
-        let held_down = at_most(
-            plus(
-                times(error, DRAG_BY_ERROR * mass),
-                times(wanted, tuning.drag_force),
-            ),
-            tuning.drag_force * CENTIMETRES_IN_A_METRE,
+        let most = tuning.drag_force * CENTIMETRES_IN_A_METRE;
+        let fast = length(wanted).max(Fx::ONE);
+        let short_of_it = Fx::ONE - along(speed, wanted) / (fast * fast);
+        let share = (short_of_it / PUSHES_LESS_FROM).clamp(Fx::ZERO, Fx::ONE);
+        let push = plus(
+            times(error, DRAG_BY_ERROR * mass),
+            times(wanted, most / fast * share),
         );
+        let push = at_most(push, most);
         let id = self.bodies[&hold.entity].id;
         let low = Location::new(point.x, point.y, middle.z.min(point.z));
-        body_apply_force(&mut self.solver, id, metres(held_down), metres(low), true);
+        body_apply_force(&mut self.solver, id, metres(push), metres(low), true);
         true
     }
 

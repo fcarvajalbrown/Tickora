@@ -5,7 +5,7 @@ use tickora_app::Place;
 use tickora_app::canvas::Canvas;
 use tickora_app::pack_page::{Carried, Contents};
 use tickora_assets::AssetSet;
-use tickora_audio::component::{self as audio, Listener, SoundEmitter};
+use tickora_audio::component::{self as audio, Listener, PlaySound, SoundEmitter};
 use tickora_audio::{Block, Mixer, SoundId, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
@@ -19,11 +19,12 @@ use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
 use tickora_objects::way::{Around, Muffling};
 use tickora_objects::{
-    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, Placed, Shelf, Words,
-    place_to_drop,
+    Arrival, Arriving, Crossing, Journal, MeterStates, OnScreen, Pack, Page, Placed, Shelf, Walk,
+    Words, place_to_drop,
 };
 use tickora_physics::{
-    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
+    Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, Eye, PhysicsWorld,
+    QueryParams, Struck,
 };
 use tickora_play::interact::choose;
 use tickora_play::mover::{footfall, is_free, leaning};
@@ -325,10 +326,18 @@ impl Cellar {
     fn looks(&self) -> things::Player {
         let mover = self.player::<Mover>();
         let [pitch, yaw] = [mover.pitch, mover.yaw].map(|turn| Fx::from_ratio(turn.into(), 100));
+        let at = self.eye();
+        let movement = self.world.get::<CharacterMovement>(self.player);
+        let floor = movement.and_then(|it| it.floor).map(|floor| floor.struck);
         things::Player {
             feet: *self.player(),
-            eye: self.eye(),
+            eye: at,
             gaze: Axes::from_degrees(pitch, yaw, Fx::ZERO).forward,
+            view: Eye { at, pitch, yaw },
+            stands_on: match floor {
+                Some(Struck::Body(entity)) => Some(entity),
+                _ => None,
+            },
         }
     }
 
@@ -427,10 +436,10 @@ impl Cellar {
         self.play_from_the_bank(id, at);
     }
 
-    fn play_from_the_bank(&mut self, id: SoundId, at: Location) {
+    fn play_from_the_bank(&mut self, id: SoundId, at: Location) -> Entity {
         let (world, rng) = (&mut self.world, &mut self.sound_rng);
         audio::play(world, &sounds::BANK, rng, &mut self.takes, id, at)
-            .expect("the sound is in the bank");
+            .expect("the sound is in the bank")
     }
 
     fn play_forever(&mut self, sound: &str, source: Entity) {
@@ -447,8 +456,12 @@ impl Cellar {
         things.keep_what_is_said();
         let begins = things.begins_to_sound();
         let around = things.goes_on_sounding(&self.world);
-        for (id, at) in begins {
-            self.play_from_the_bank(id, at);
+        for (id, at, strength) in begins {
+            let sound = self.play_from_the_bank(id, at);
+            if strength < Fx::ONE {
+                let sound = self.edit::<PlaySound>(sound);
+                sound.gain *= strength;
+            }
         }
         let placed = self.world.query::<Placed>().into_iter();
         let wanted = placed.map(|(entity, placed)| {
@@ -497,6 +510,12 @@ impl Cellar {
         if self.is_leaving() && command == Command::Use {
             return;
         }
+        if let (Command::Look { yaw, pitch }, Some(things)) = (command, &mut self.things)
+            && things.objects().is_handling()
+        {
+            things.objects_mut().move_hand(yaw, pitch);
+            return;
+        }
         let mover = self.edit::<Mover>(self.player);
         match command {
             Command::Move { forward, right } => {
@@ -530,6 +549,9 @@ impl Cellar {
             }
             Command::UseItem(_) | Command::Combine { .. } | Command::Drop(_) => {
                 self.handle(command);
+            }
+            Command::LetGo | Command::Throw | Command::Turn { .. } | Command::Farther { .. } => {
+                self.move_what_he_holds(command);
             }
         }
     }
@@ -569,8 +591,33 @@ impl Cellar {
         }
     }
 
+    fn move_what_he_holds(&mut self, command: Command) {
+        let view = self.looks().view;
+        let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) else {
+            return;
+        };
+        let (objects, world) = (things.objects_mut(), &mut self.world);
+        match command {
+            Command::LetGo => objects.let_go(world, physics),
+            Command::Throw => objects.throw(world, physics, &view),
+            Command::Turn { yaw, pitch } => objects.turn_held(yaw, pitch),
+            Command::Farther { notches } => objects.hold_farther(notches),
+            _ => {}
+        }
+    }
+
+    pub fn holds(&self) -> Option<&str> {
+        self.things.as_ref()?.objects().in_his_hand()
+    }
+
     fn use_nearby(&mut self) {
         let player = self.looks();
+        if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut())
+            && !self.world.query::<Placed>().is_empty()
+            && things.grab(&mut self.world, physics, &player)
+        {
+            return;
+        }
         if let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_ref()) {
             let oil = things.use_looked_at(&mut self.world, physics, &player);
             self.edit::<Charge>(self.player).fill(oil);
@@ -656,10 +703,43 @@ impl Cellar {
             running: mover.running,
             ..CharacterInput::default()
         };
+        let view = self.looks().view;
         let physics = self.physics.as_mut().expect("the level has solid things");
+        let mut objects = self.things.as_mut().map(Things::objects_mut);
+        let speed = if input.running {
+            body.run_speed
+        } else {
+            body.walk_speed
+        };
+        let way = input.direction();
+        let [ahead, aside] = input.lean.unwrap_or([
+            Fx::from_int(input.forward.into()),
+            Fx::from_int(input.right.into()),
+        ]);
+        let walk = Walk {
+            feet,
+            forward: ahead,
+            right: aside,
+            wanted: Location::new(way.x * speed, way.y * speed, Fx::ZERO),
+        };
+        if let Some(objects) = &mut objects {
+            objects.hold_on(&mut self.world, physics, &view, &walk);
+        }
         physics.step();
-        let on = QueryParams::on(Channel::Characters);
-        let step = movement.step(physics, &body, &mut feet, &input, &on);
+        let slowed = objects.as_ref();
+        let slowed = slowed.map_or(body, |it| it.slowed(physics, body, walk.wanted));
+        let passes = objects.as_ref();
+        let passes = passes.map_or_else(Vec::new, |it| it.not_in_his_way(&self.world));
+        let on = QueryParams {
+            channel: Channel::Characters,
+            ignore: &passes,
+        };
+        let step = movement.step(physics, &slowed, &mut feet, &input, &on);
+        if let Some(objects) = &mut objects {
+            objects
+                .after_physics(&mut self.world, physics, &body, feet)
+                .expect("a loose thing was put down before");
+        }
         if movement.fall_speed >= body.fastest_fall {
             feet = self.plan.start;
             movement = CharacterMovement::standing(&body, feet);
@@ -782,9 +862,10 @@ impl Cellar {
     }
 
     fn go_to_another_level(&mut self, rng: &mut Rng) {
-        let Some(things) = &mut self.things else {
+        let Some((things, physics)) = self.things.as_mut().zip(self.physics.as_mut()) else {
             return;
         };
+        things.objects_mut().let_go(&mut self.world, physics);
         let Some(crossing) = things.run_on_leaving(&mut self.world, rng) else {
             return;
         };
