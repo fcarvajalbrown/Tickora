@@ -96,6 +96,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- The engine now owns the kinds `door`, `key`, `note`, `sound`, `trigger`, `exit`, `creature` and `lamp_oil`. It also owns the settings `enabled`, `lit`, `fade`, `flicker`, `model`, `glow`, `by_hand`, `light_sound` and `out_sound` of lights, `enabled`, `model`, `times` and `sound` of `save_place`, and `enabled` and `once` of `checkpoint`. A level or game that used one of these names for something of its own has to rename it, for example `door` to `my_door`. A level that cannot be read for this reason says what to rename and is not changed. One whose values happen to fit opens with the engine's meaning.
 - Spot light shadows use a new percentage-closer filter and bias, derived and measured for Tickora (`docs/design/phase-8-shadows-specular.md`). The three qualities stay; shadow edges change by a few pixels. The `shadow_bias` example repeats the bias measurement and `lighting_shots` draws the shadow views.
 - Building Tickora needs Rust 1.96 or newer; 1.88 was enough before. The editor's libraries ask for it, and there is one version for the whole project.
 - `tickora_screenshot` writes only to a path that ends in `.png`, and `tickora_listen` only to a `.wav` and a `.png` sheet. `tickora_export_scenario` refuses `tickora.json` and level files. Before, any of them could replace a file of the project.
@@ -107,6 +108,11 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- Save Level As in the editor refuses a name whose script is already there. It wrote over that script without asking.
+- A kind file that no longer fits an object of a level is a warning, and the project and the game open. It stopped both.
+- A script file with an unsuitable name is a warning and no longer stops the project from opening.
+- An object added in the editor keeps the `rows` that its kind brings.
+- The check of scripts follows helper functions of any number of values, so a win or an unlock in one counts, and the second value of a helper is what its callers give. It keeps the lines of functions after a text with `${...}`.
 - A flat or open model, and one marked double sided, stops the player from both sides; he walked through it from behind. `box` and `convex` work on flat models, and a start inside a closed model is refused by name.
 - A detailed model placed many times is stored once in the collision file. Twelve statues of 180,000 triangles take about a second and 4 MB. Models over 20,000 triangles are named, and long work shows its progress.
 - A game in a window could stop for a moment every 10 seconds, longer the more had been played, because it waited for the disk. Recordings and saved games are now written by threads of their own.

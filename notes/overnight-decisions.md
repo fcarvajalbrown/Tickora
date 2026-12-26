@@ -1083,3 +1083,14 @@ Plan in `docs/design/objects.md`. None of these is decided.
 | An action on a kind that is not built yet, such as a door before step 11 | nothing happens and the trace says so; a mistake | does not apply | the trace says so | `Objects::act` in `stages.rs` |
 | A lamp that is lit or out came in step 9, not 12 | now, because the example of step 9 needs one; wait | does not apply | now, without reach or picture | `crates/tickora-objects/src/lamp.rs` |
 | Two faults of Rhai 1.27.0 | offer mends to its GitHub, after reading its rules on contributions; keep only our way around | does not apply | nothing sent. One: a function that is stopped gives no line. Two: `AST::clone_functions_only_filtered` ignores its filter when the target is empty; `uses.rs` goes around it | nothing to undo |
+
+## Mends before the publish (open, for Felipe)
+
+The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes/review-before-main.md`. None of these is decided. "Not looked up" means that Frictional's source was not read for it.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| Save Level As with a name whose script is already there | refuse and ask for another name; ask whether to write over it; use the script that is there | not looked up; maps and scripts are copied by hand | refuse, also when the open level has no script | the check at the start of `name_level` in `crates/tickora-editor/src/orders.rs` |
+| How a project from before keeps its own meaning of a name the engine took, such as `door` | say what to rename and open nothing until then; raise the level format to 1 and read format 0 with the old names; let a project list its own names in `tickora.json`; put the engine's names in a space of their own | not looked up | the first, with no change to the format. A level whose values fit, such as an own `creature` without settings, opens with the engine's meaning and cannot be told apart. The advice also shows when an engine door is written wrongly | `crates/tickora-project/src/taken.rs` and its call in `Level::read` |
+| A kind file that no longer fits one object | the whole kind is not used until one is mended; only that object is set aside; the value is brought into range | not looked up | the whole kind, as with a kind file that cannot be read. Nothing in the level changes | `read_fitting` in `crates/tickora-project/src/folder.rs` |
+| Two script files whose names differ only in capitals, on Linux | the one that belongs to a level is read, or else the first by name, and the other is told; neither is read; the project does not open | not looked up | the first | `readable` in `crates/tickora-project/src/script.rs` |
