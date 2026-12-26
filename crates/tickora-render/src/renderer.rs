@@ -1697,10 +1697,11 @@ impl Renderer {
             Sampling::Nearest => (1, image.pixels.clone()),
             Sampling::Trilinear { .. } => {
                 let chain = texture::mip_chain(image, content);
-                let pixels = chain
-                    .iter()
-                    .flat_map(|level| level.pixels.iter().copied())
-                    .collect();
+                let mut pixels =
+                    Vec::with_capacity(chain.iter().map(|level| level.pixels.len()).sum());
+                for level in &chain {
+                    pixels.extend_from_slice(&level.pixels);
+                }
                 (chain.len() as u32, pixels)
             }
         };
