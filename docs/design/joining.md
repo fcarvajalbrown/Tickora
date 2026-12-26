@@ -205,7 +205,7 @@ None of the first four branches stood on the clean history. Each went through `t
 | 3 | The first fright, `mine-scares` | `game.rs`, stored pictures | The look of the mine draws what crosses the crossing by itself (`creature::passing::join` in `staged_supplied`), so the tool server no longer adds it. The game takes it out and puts it back between two ticks, as it does with the other creatures |
 | 0 | `origin/main` | `ci.yml`, `CHANGELOG.md`, `window.rs` | Test meshes without the colour of corners |
 | 4 | The miner, `miner-body` | None | Nothing: he is in no level |
-| 5 | The three monsters in detail, `new-monsters` | `CHANGELOG.md`, a test | Their stored pictures, see below |
+| 5 | The three monsters in detail, `new-monsters` | `CHANGELOG.md`, a test | Their stored pictures, see below. Two Python tools were both called `surface`; the one that looks at skin is `skin_surface` now |
 
 The mouth of the detailed Hide read as a dull ring. Its wet parts now shine about twice as much (`hide_wet` in `look/real.rs` and `creature/hide.rs`): gums and the roots of the teeth glisten. The points of the teeth share the material of the gums; light of their own needs a material of their own in `tools/creatures/hide.py` and a new build.
 
@@ -227,7 +227,7 @@ The sheets are in `work/mine-look/joined-3`, outside git: `all_together.jpg` (se
 
 ### Recorded again
 
-`walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, on both systems, after a look at each. The first fright changed the way of the recorded games, so `walk-1` to `walk-3` and both pictures of the Hide show other places and moments. In `walk-0`, `walk-4` and `monster` the light changed: the brown of the far dark is gone, the shadow under the monster is sharper, the bulb is smaller. All other stored pictures of the arena, the light room and the dream are the same, byte for byte, as those GitHub drew of the second join.
+`walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, on both systems, after a look at each. The first fright changed the way of the recorded games, so `walk-1` to `walk-3` and both pictures of the Hide show other places and moments. In `walk-0`, `walk-4` and `monster` the light changed: the brown of the far dark is gone, the shadow under the monster is sharper, the bulb is smaller. With the monsters in detail, `monster`, `hide-hangs`, `hide-bursts`, `dream-mare` and `dream-mare-falls` were recorded once more, each looked at beside the one before: only the monsters differ. All other stored pictures of the arena, the light room and the dream are the same, byte for byte, as those GitHub drew of the second join.
 
 ### Open choices of the third join
 
