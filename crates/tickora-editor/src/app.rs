@@ -12,6 +12,7 @@ use tickora_app::PadEvent;
 use tickora_app::pacing::TICK_RATE;
 use tickora_core::path::AssetPath;
 use tickora_level::Surface;
+use tickora_link::{Listener, Made};
 use tickora_project::{Author, Command, ObjectId};
 
 use crate::acts::{self, Act, Typed};
@@ -119,6 +120,10 @@ pub struct EditorApp {
     apart: Option<Apart>,
     shown_apart: Shown,
     tray_widths: [f32; TRAYS.len()],
+    pub(crate) link: Option<Listener>,
+    pub(crate) links_wanted: bool,
+    pub(crate) link_problem: Option<String>,
+    pub(crate) agent: Option<Made>,
 }
 
 impl EditorApp {
@@ -165,6 +170,10 @@ impl EditorApp {
             apart: None,
             shown_apart: UNSEEN,
             tray_widths: [0.0; TRAYS.len()],
+            link: None,
+            links_wanted: false,
+            link_problem: None,
+            agent: None,
         }
     }
 
@@ -268,7 +277,9 @@ impl EditorApp {
         if self.project.is_some() {
             self.terminals.end_with_the_project();
         }
+        self.link = None;
         self.project = project;
+        self.listen();
         self.see_what_can_be_played();
         self.browser.forget_project();
         self.view.forget_project();
@@ -522,6 +533,7 @@ impl EditorApp {
     }
 
     pub fn show(&mut self, ui: &mut Ui) {
+        self.serve_link(ui.ctx());
         self.run_game(ui.ctx());
         self.watch_apart(ui.ctx());
         self.terminal_keys(ui.ctx());
@@ -542,7 +554,9 @@ impl EditorApp {
             self.follow(ui.ctx(), order);
         }
         self.show_what_the_game_adds();
-        self.status(ui);
+        if self.status(ui) {
+            self.show_agent_step(ui.ctx());
+        }
         let style = look::of(ui.ctx()).dock(ui.style());
         self.view.begin();
         self.browser.begin();
@@ -1052,8 +1066,9 @@ impl EditorApp {
         }
     }
 
-    fn status(&self, ui: &mut Ui) {
+    fn status(&self, ui: &mut Ui) -> bool {
         let look = look::of(ui.ctx());
+        let mut show = false;
         Bar::bottom("status")
             .exact_size(look.sizes.status)
             .show_separator_line(false)
@@ -1066,11 +1081,20 @@ impl EditorApp {
                         self.theme_problem.as_deref(),
                         self.file.problem(),
                         self.settings.problem(),
+                        self.link_problem(),
                     ]
                     .into_iter()
                     .flatten();
                     if let Some(message) = self.message(warn) {
                         ui.label(message);
+                        if self.agent_step().is_some() {
+                            let undo = Act::Undo.known().keys_text(ui.ctx());
+                            let button = ui.small_button("Show");
+                            let button = button.on_hover_text(format!(
+                                "Select what the agent changed and go to it. {undo} takes it back"
+                            ));
+                            show = button.clicked();
+                        }
                     } else if let Some(problem) = problems.next() {
                         ui.colored_label(warn, problem);
                     } else if warnings.is_empty() {
@@ -1087,8 +1111,18 @@ impl EditorApp {
                         let shown = ui.colored_label(warn, count);
                         shown.on_hover_text(warnings.join("\n"));
                     }
+                    match self.links() {
+                        0 => {}
+                        1 => {
+                            ui.weak("Agent linked");
+                        }
+                        count => {
+                            ui.weak(format!("{count} agents linked"));
+                        }
+                    }
                 });
             });
+        show
     }
 
     fn message(&self, warn: Color32) -> Option<RichText> {

@@ -3,6 +3,7 @@ use std::path::Path;
 
 use tickora_core::path::AssetPath;
 use tickora_level::{Added, ProjectAssets, Source};
+use tickora_link::Shared;
 use tickora_project::folder::ASSET_FOLDER;
 use tickora_project::{
     Author, Command, Edit, Kinds, Level, LevelError, ObjectId, Project, ProjectFolder, Refusal,
@@ -268,5 +269,49 @@ impl OpenProject {
     fn changed(&mut self) {
         self.revision += 1;
         self.unsaved_files = self.folder.unsaved(&self.project);
+    }
+}
+
+impl OpenProject {
+    fn unseen(&mut self, takes: fn(&mut OpenProject) -> bool) -> bool {
+        let shown = self.file.clone();
+        let took = takes(self);
+        if took && self.project.level(&shown).is_some() && self.file != shown {
+            self.file = shown;
+            self.revision += 1;
+        }
+        took
+    }
+}
+
+impl Shared for OpenProject {
+    fn project(&self) -> &Project {
+        &self.project
+    }
+
+    fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    fn unsaved(&self) -> Vec<AssetPath> {
+        self.unsaved_files.clone()
+    }
+
+    fn run(&mut self, by: Author, name: &str, commands: Vec<Command>) -> Result<bool, String> {
+        OpenProject::run(self, by, name, commands)
+            .map(|step| step.is_some())
+            .map_err(|refusal| refusal.to_string())
+    }
+
+    fn undo(&mut self) -> bool {
+        self.unseen(|project| OpenProject::undo(project).is_some())
+    }
+
+    fn redo(&mut self) -> bool {
+        self.unseen(|project| OpenProject::redo(project).is_some())
+    }
+
+    fn save(&mut self) -> Result<Vec<AssetPath>, String> {
+        OpenProject::save(self)
     }
 }

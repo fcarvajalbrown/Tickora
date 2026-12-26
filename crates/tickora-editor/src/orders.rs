@@ -9,6 +9,7 @@ use crate::app::{EditorApp, Said};
 use crate::clip;
 use crate::deeds::{self, Deed};
 use crate::fields::Target;
+use crate::linked::named;
 use crate::look::ThemeFile;
 use crate::moves::MouseStyle;
 use crate::naming::Naming;
@@ -262,10 +263,10 @@ impl EditorApp {
         let before = project.file().clone();
         self.said = if act == Act::Undo {
             let step = project.undo();
-            step.map(|step| Said::Done(format!("Undone: {}", step.name())))
+            step.map(|step| Said::Done(format!("Undone: {}", named(step))))
         } else {
             let step = project.redo();
-            step.map(|step| Said::Done(format!("Done again: {}", step.name())))
+            step.map(|step| Said::Done(format!("Done again: {}", named(step))))
         };
         if *project.file() != before {
             self.change_level_from(before);
@@ -445,11 +446,11 @@ impl EditorApp {
             Act::Save if !changing && !project.has_unsaved_changes() => Err("Everything is saved"),
             Act::Undo if changing => Ok("Undo".to_string()),
             Act::Undo => match project.project().done().next_back() {
-                Some(step) => Ok(format!("Undo: {}", step.name())),
+                Some(step) => Ok(format!("Undo: {}", named(step))),
                 None => Err("There is nothing to undo"),
             },
             Act::Redo | Act::RedoToo => match project.project().undone().next() {
-                Some(step) => Ok(format!("Redo: {}", step.name())),
+                Some(step) => Ok(format!("Redo: {}", named(step))),
                 None => Err("There is nothing to redo"),
             },
             Act::ShowAll if !project.hides_something() => Err("Nothing is hidden"),
