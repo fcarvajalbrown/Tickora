@@ -326,6 +326,15 @@ pub(super) fn stock(scene: &mut Scene3) {
     scene
         .instances
         .extend(meshes.map(|mesh| MeshInstance::new(mesh.clone(), [0.0; 3])));
+    for piece in kit.table.tiles.values().flatten() {
+        for level in 0..marks::STAINED_LEVELS.min(piece.levels.len()) {
+            let mut stained = MeshInstance::new(piece.mesh(level).clone(), [0.0; 3]);
+            stained.marks = piece.marks(level).cloned();
+            scene
+                .instances
+                .extend(stained.marks.is_some().then_some(stained));
+        }
+    }
 }
 
 #[cfg(test)]

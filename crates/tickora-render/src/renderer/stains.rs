@@ -590,6 +590,14 @@ impl Stains {
             })
             .collect();
         cost.textures_ms += cost::milliseconds(started);
+        let probed = scene.indirect.active();
+        if textures.is_empty() {
+            return Ok(None);
+        }
+        let built = self.built(renderer, occluded, cost);
+        if unders.iter().any(|under| matches!(under, Under::Layers(_))) {
+            self.over_layers(renderer, probed, occluded, cost);
+        }
         if wanted.is_empty() {
             return Ok(None);
         }
@@ -598,8 +606,6 @@ impl Stains {
             (cut.order, cut.material.clone(), cut.paints, one.under)
         };
         wanted.sort_by_cached_key(layer);
-        let built = self.built(renderer, occluded, cost);
-        let probed = scene.indirect.active();
         let covers = if probed {
             &built.covers_probed
         } else {
