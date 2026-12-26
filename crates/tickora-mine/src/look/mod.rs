@@ -829,7 +829,10 @@ fn load_assets() -> Assets {
         objects: objects::load(),
         textures: BTreeMap::from([texture!("paint"), texture!("rust")]),
         materials: BTreeMap::from([material("rust", 0.08, 0.55), material("paint", 0.1, 0.55)]),
-        gobos: BTreeMap::from([(TORCH_GOBO.to_string(), vec![gobo::image()])]),
+        gobos: BTreeMap::from([
+            (TORCH_GOBO.to_string(), vec![gobo::image()]),
+            dream::gate_gobo(),
+        ]),
     };
     assets.textures.extend(gallery::textures());
     assets.materials.extend(gallery::materials());
