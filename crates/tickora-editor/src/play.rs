@@ -304,7 +304,10 @@ impl Play {
                 let shift = modifiers.matches_exact(Modifiers::SHIFT);
                 match key {
                     Key::F1 if shift && *pressed => self.detach(context),
-                    Key::Escape if shift && *pressed => self.end = Some(End::Stopped),
+                    Key::Escape if *pressed && modifiers.is_none() => {
+                        self.end = Some(End::Stopped);
+                    }
+                    Key::Escape => {}
                     _ => {
                         if let Some(code) = keys::code(physical_key.unwrap_or(*key)) {
                             self.press(context, code, *pressed, *repeat);

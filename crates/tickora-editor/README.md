@@ -4,7 +4,7 @@ The Tickora editor's window: menus, a toolbar and five panels that can be moved,
 
 - `cargo run --release -p tickora-editor -- FOLDER` opens it with the project in that folder, or with none when left out. Then it shows the last projects, and buttons to make or open one.
 - `cargo run --release -p tickora-editor --example cellar -- work/cellar` writes a small project to try.
-- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` and `--lit` draw the level without its lights or with them and `--folder assets/meshes` opens that folder in the Content Browser, `--terminal "Command Prompt" --line "cargo test"` shows that shell after that line, and `--menu` opens the menu of the selected object.
+- `cargo run --release -p tickora-editor -- --picture editor.png --size 1920x1080` writes a picture of it and opens no window. With a project, `--select ID` chooses an object in it and `--tool move`, `turn` or `size` its handles, `--unlit` and `--lit` draw the level without its lights or with them, `--view light_only` in one of the other views, `--mark triggers` outlines something in it and `--folder assets/meshes` opens that folder in the Content Browser, `--terminal "Command Prompt" --line "cargo test"` shows that shell after that line, and `--menu` opens the menu of the selected object.
 
 The mouse in the 3D view works as in Unreal:
 
@@ -27,13 +27,13 @@ The view is drawn again only when the level, the camera or its size changed.
 
 The Outliner shows the objects in their folders; Search looks in names, kinds and ids. Its first line is the level itself, with fog, ambient light and exposure. Details is made from the kinds, so a setting that a kind adds appears by itself. Click a number to write a new one, or drag it sideways, slower with Shift. Enter, Tab or a click elsewhere makes the change, Escape drops it. The arrow at the end of a line puts the default back.
 
-Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes one away, Shift adds. W, E and R show the handles that move, turn and size it. Drag one, with Alt to move a copy; Escape drops the drag. The toolbar has the steps of each handle, and whether they follow the axes of the world or of the object. Ctrl+D copies, Delete deletes, End drops to the floor. Objects without a model have an icon; G hides the icons, and what has no icon is not selected by a click.
+Click an object in the 3D view or the Outliner to select it; Ctrl adds or takes one away, Shift adds. W, E and R show the handles that move, turn and size it. With several objects selected, Details shows the settings they all have, and a change goes to all of them in one step. *Multiple Values* stands where they differ. Drag a handle, with Alt to move a copy; Escape drops the drag. The toolbar has the steps of each handle, and whether they follow the axes of the world or of the object. Ctrl+D copies, Delete deletes, End drops to the floor. Objects without a model have an icon; G hides the icons, and what has no icon is not selected by a click.
 
 The Content Browser shows the folders `assets` and `levels`. A double click opens a folder, a click on a name above the files goes back to it, and Search looks for names and types in the folder shown and all below it. Meshes and textures have a small picture, sounds and levels a sign with their type. Files of other types are only counted.
 
 Drag a mesh into the 3D view to add it. It rests on the surface under the mouse, on a floor, a wall or a ceiling, and goes in the steps of the move handle along it. Where there is no surface it stands on the ground at height 0, or 3 m in front of the camera. A mesh whose top is at its origin, such as a floor, lies level with that ground instead of on it. The whole drag is one step; Escape gives it up. Any GLB or glTF file under `assets/meshes` can be dragged; it needs no line in `assets/manifest.json`.
 
-A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed. Each level keeps its own camera, and whether it is lit, while the project is open.
+A double click on a level opens it. When the level that is open has unsaved changes, the editor asks first. All levels share one list of steps, so undo goes to the level that the step changed. Each level keeps its own camera, view, grid and step sizes, also after the editor is closed.
 
 The Terminal opens a shell in the project's folder the first time it is shown. The plus sign, *Terminal > New Terminal* and Ctrl+Shift+` open more, the arrow beside the plus sign has every shell the computer has: PowerShell 7, Windows PowerShell, the command prompt, Git Bash and the WSL systems, or `$SHELL` and `/etc/shells` on Linux, without `screen` and `tmux`, which hold other shells. On a keyboard without that key, Ctrl+Shift and the key right of L do the same. A double click on a name changes it, the cross or a click with the middle button closes it, and the editor asks first while a program still runs. Ctrl+` shows the panel, and hides it again; its shells go on. Opening another project ends them, and leaving the editor does too; both ask first while a program runs.
 
@@ -57,9 +57,9 @@ tickora_editor::run_adding::<MyGame>(&folder_of_the_project, my_game::added::to_
 
 The game must set `HAS_PROJECT` and read its levels from `Place::project`, see the README of `tickora-app`.
 
-Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Shift+Esc or the button stops it. Escape belongs to the game. While the game has the mouse it hears every mouse button and the wheel, as in its own window; a controller plays as soon as the game runs. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was. Play opens the 3D view when it was closed.
+Play in the toolbar, or Alt+P, plays the open level in the 3D view as it is now, saved or not. The game runs at once and gets the mouse and the keyboard with a click in the view. Shift+F1 gives both back while the game goes on, Esc or the button stops it, also while the game has the keyboard. The game never gets Esc here, so its own pause menu is tested with Play in Window. While the game has the mouse it hears every mouse button and the wheel, as in its own window; a controller plays as soon as the game runs. What is changed in the level meanwhile shows at the next Play. The editor's camera stays where it was. Play opens the 3D view when it was closed.
 
-While a game plays, the rest of the editor works: the level can be changed, saved and undone, another level opened or made, and the terminal used. A question, such as the name of a new level, holds the game in the view, and a click in the view lets it go on; a game in its own window is not held. Opening another project ends the game. The game fills the view, so Lit, Grid and Icons wait until it stops.
+While a game plays, the rest of the editor works: the level can be changed, saved and undone, another level opened or made, and the terminal used. A question, such as the name of a new level, holds the game in the view, and a click in the view lets it go on; a game in its own window is not held. Opening another project ends the game. The game fills the view, so the views, Grid and Icons wait until it stops.
 
 Each Play writes the whole project as text to `work/editor/play/NUMBER`: `tickora.json`, all levels and the recording `session.tkil`. Saved games and changed keys of that Play stay there too, so a test never touches those of a player. The newest 20 are kept, and git ignores them. To run one again and compare its hashes, from the game's folder:
 
@@ -69,7 +69,7 @@ cargo run --release -- --project work/editor/play/NUMBER --replay work/editor/pl
 
 A game that panics is stopped, and the status bar shows its words and the line of code. Its recording runs into the same panic when it is replayed. A game that never returns from a tick freezes the editor; play such a game in its own window.
 
-Play in Window beside it, or Alt+Shift+P, plays the same copy of the level in a window of its own, with the settings and the sound of the game. It is a second process, so whatever happens to it does not touch the editor, and the level can be changed meanwhile. It ends when its window is closed, or with Shift+Esc or the Stop button in the editor, or with the editor. A game that has not ended 3 seconds after Stop is ended by force and loses what it played since the last save, at most 10 seconds. Only one game runs at a time. What the game printed is in `output.txt` beside the recording.
+Play in Window beside it, or Alt+Shift+P, plays the same copy of the level in a window of its own, with the settings and the sound of the game. It is a second process, so whatever happens to it does not touch the editor, and the level can be changed meanwhile. It ends when its window is closed, or with the Stop button in the editor, or with the editor. A game that has not ended 3 seconds after Stop is ended by force and loses what it played since the last save, at most 10 seconds. Only one game runs at a time. What the game printed is in `output.txt` beside the recording.
 
 The second process is the editor's own program with `--game` as its first word, followed by the options of the game. So `cargo editor --game --headless --ticks 600` plays 10 seconds with no window and prints the hashes.
 
@@ -77,7 +77,23 @@ The second process is the editor's own program with `--game` as its first word, 
 
 ## The view
 
-The button Lit or Unlit, or Alt+3 and Alt+4, shows a dark level without its lights. A level that its game calls too dark opens that way, and the status bar says so. Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
+A level opens as the game draws it, dark when the game is dark; Alt+3 shows it without its lights and Alt+4 with them. When its game calls it too dark to be edited, the status bar says so the first time. The button that names the view, and the View menu, have the others:
+
+| View | Shows |
+| --- | --- |
+| Lit, Alt+4 | The level as the game draws it |
+| Unlit, Alt+3 | Colours and textures without lights |
+| Wireframe, Alt+2 | Only the edges of the triangles |
+| Lit Wireframe | Lit, with the edges that are in sight |
+| Triangles | Each object in the colour of its number of triangles, with a key |
+| Light Only, Alt+6 | Grey surfaces with the real light |
+| Graphics Cost, Alt+8 | Brighter where the graphics card draws a pixel more often, and the milliseconds of each part of the lit picture |
+
+*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Culling*, which keeps what the engine skips in red, appears once the renderer skips something, and *Creature Senses* once creatures play.
+
+How each level was left is kept in `work/editor/levels/views.json` in the project, which git ignores: the view, what is outlined, grid, icons, step sizes and the camera. The file can be deleted at any time.
+
+Grid shows the ground at height 0: a line for each metre, a stronger one each ten, X in red and Y in green.
 
 Ctrl+S saves, Ctrl+Z takes back the last step, Ctrl+Y or Ctrl+Shift+Z does it again. While a text is being written, Ctrl+Z belongs to that text. Closing the window with unsaved changes asks first.
 

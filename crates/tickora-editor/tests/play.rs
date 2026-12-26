@@ -234,7 +234,7 @@ fn the_same_keys_give_the_same_hash_in_the_editor_and_with_no_window() {
     desk.key(Key::W, false, Modifiers::NONE);
     desk.idle(2);
     let ticks = desk.play().ticks();
-    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    desk.key(Key::Escape, true, Modifiers::NONE);
     assert!(!desk.is_playing());
     let in_the_editor = summary(&played);
 
@@ -288,7 +288,7 @@ fn every_button_the_wheel_and_a_controller_reach_the_game_as_in_its_own_window()
         desk.controller(event);
     }
     desk.idle(1);
-    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    desk.key(Key::Escape, true, Modifiers::NONE);
 
     let options = Options {
         seed: Some(7),
@@ -426,24 +426,39 @@ fn a_click_gives_the_mouse_and_the_keys_and_shift_f1_takes_them_back() {
     desk.idle(3);
     assert!(desk.play().ticks() > ticks);
     let played = desk.play().folder().to_path_buf();
-    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    desk.key(Key::Escape, true, Modifiers::NONE);
     assert_eq!(done(&played), [Does::Walk(1), Does::Walk(0)]);
     assert_eq!(desk.project().project().done().count(), steps);
 }
 
 #[test]
-fn escape_pauses_the_game_and_a_click_goes_on() {
-    let mut desk = Desk::new("play-pause");
-    desk.start();
+fn escape_stops_the_game_with_or_without_the_keyboard() {
+    let mut desk = Desk::new("play-escape");
+    let played = desk.start();
     desk.click_the_view();
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    assert!(desk.is_playing(), "Shift+Esc has no job");
+    assert!(desk.play().has_the_mouse());
     let commands = desk.key(Key::Escape, true, Modifiers::NONE);
     assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::None)));
-    let ticks = desk.play().ticks();
-    desk.idle(3);
-    assert_eq!(desk.play().ticks(), ticks);
-    assert!(desk.play().has_the_keyboard() && !desk.play().has_the_mouse());
+    assert!(!desk.is_playing());
+    assert_eq!(done(&played), []);
+
+    desk.start();
     desk.click_the_view();
-    assert!(desk.play().has_the_mouse() && desk.play().ticks() > ticks);
+    desk.key(Key::F1, true, Modifiers::SHIFT);
+    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    assert!(desk.is_playing());
+    desk.key(Key::Escape, true, Modifiers::NONE);
+    assert!(!desk.is_playing());
+}
+
+#[test]
+fn another_window_takes_the_mouse_and_the_keys_from_the_game() {
+    let mut desk = Desk::new("play-focus");
+    desk.start();
+    desk.click_the_view();
+    assert!(desk.play().has_the_mouse());
     let commands = desk.does(Event::WindowFocused(false));
     assert!(commands.contains(&ViewportCommand::CursorGrab(CursorGrab::None)));
     assert!(!desk.play().has_the_keyboard());
@@ -468,7 +483,6 @@ fn a_click_beside_the_view_gives_the_keys_to_the_editor() {
     let mut desk = Desk::new("play-beside");
     desk.start();
     desk.click_the_view();
-    desk.key(Key::Escape, true, Modifiers::NONE);
     assert!(desk.play().has_the_keyboard());
     desk.click(pos2(SIZE.0 as f32 - 20.0, SIZE.1 as f32 / 2.0));
     assert!(!desk.play().has_the_keyboard());
@@ -534,7 +548,7 @@ fn the_game_gets_the_pointer_in_its_own_pixels() {
     desk.does(Event::PointerMoved(place.min + vec2(7.25, 90.25)));
     desk.key(Key::P, true, Modifiers::NONE);
     desk.idle(1);
-    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    desk.key(Key::Escape, true, Modifiers::NONE);
     let points = [(80.0, 60.0), (14.0, 180.0)].map(points_at);
     assert_eq!(done(&played), points);
 }
@@ -552,7 +566,7 @@ fn a_key_counts_by_its_place_and_not_by_its_letter() {
         modifiers: Modifiers::NONE,
     });
     desk.idle(1);
-    desk.key(Key::Escape, true, Modifiers::SHIFT);
+    desk.key(Key::Escape, true, Modifiers::NONE);
     assert_eq!(done(&played), [Does::Walk(1)]);
 }
 

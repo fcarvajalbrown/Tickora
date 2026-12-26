@@ -16,6 +16,7 @@ use crate::open::OpenProject;
 use crate::panel::Panel;
 use crate::placing;
 use crate::selection::Selection;
+use crate::shades::Shade;
 use crate::tools::Tool;
 use crate::windows::Window;
 
@@ -226,8 +227,21 @@ impl EditorApp {
             Act::MoveTool => self.tools.tool = Tool::Move,
             Act::TurnTool => self.tools.tool = Tool::Turn,
             Act::SizeTool => self.tools.tool = Tool::Size,
-            Act::Lit => self.tools.unlit = false,
-            Act::Unlit => self.tools.unlit = true,
+            Act::Lit
+            | Act::Unlit
+            | Act::Wireframe
+            | Act::LitWireframe
+            | Act::Triangles
+            | Act::LightOnly
+            | Act::Culling
+            | Act::Cost => {
+                self.tools.shade = Shade::of(act).unwrap_or_default().or_lit();
+            }
+            Act::Collision | Act::Triggers | Act::Senses => {
+                if let Some(on) = self.tools.marks.switch(act) {
+                    *on = !*on;
+                }
+            }
             Act::Grid => self.tools.grid = !self.tools.grid,
             Act::Icons => self.tools.icons = !self.tools.icons,
             Act::Preferences => self.dialog = Some(Window::Preferences),
@@ -413,9 +427,13 @@ impl EditorApp {
     }
 
     pub(crate) fn is_on(&self, act: Act) -> Option<bool> {
+        if let Some(shade) = Shade::of(act) {
+            return Some(self.tools.shade == shade);
+        }
         match act {
-            Act::Lit => Some(!self.tools.unlit),
-            Act::Unlit => Some(self.tools.unlit),
+            Act::Collision => Some(self.tools.marks.collision),
+            Act::Triggers => Some(self.tools.marks.triggers),
+            Act::Senses => Some(self.tools.marks.senses),
             Act::Grid => Some(self.tools.grid),
             Act::Icons => Some(self.tools.icons),
             Act::MoveTool => Some(self.tools.tool == Tool::Move),
@@ -440,9 +458,7 @@ impl EditorApp {
             Act::Stop if self.is_ending_apart() => return Err("The game is ending"),
             Act::Stop if !self.is_playing() => return Err("The game is not running"),
             Act::Stop => return fine,
-            Act::Lit | Act::Unlit | Act::Grid | Act::Icons if self.play.is_some() => {
-                return Err(GAME_FILLS_THE_VIEW);
-            }
+            _ if act.changes_the_view() && self.play.is_some() => return Err(GAME_FILLS_THE_VIEW),
             _ => {}
         }
         let level = project.level().ok_or("No level is open")?;

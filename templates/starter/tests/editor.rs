@@ -21,6 +21,7 @@ use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
 use tickora_editor::picture::Screenless;
 use tickora_editor::play::SESSION;
+use tickora_editor::shades::Shade;
 use tickora_project::{Author, Edit, Kinds, Level, ObjectId};
 use tickora_render::camera::DEFAULT_FOV;
 use tickora_render::{AdapterChoice, GraphicsDevice, PerspectiveCamera, Rotator};
@@ -99,7 +100,7 @@ fn walk(editor: &mut Screenless) -> (PathBuf, Summary) {
     for _ in 0..4 {
         editor.frame(Vec::new());
     }
-    editor.frame(vec![key(Key::Escape, true, Modifiers::SHIFT)]);
+    editor.frame(vec![key(Key::Escape, true, Modifiers::NONE)]);
     assert!(editor.app().play().is_none());
     let (log, summary) = session::load::<Command>(&folder.join(SESSION)).unwrap();
     assert!(
@@ -201,8 +202,11 @@ fn the_cellar_opens_with_its_rooms_and_can_be_seen() {
         editor.frame(Vec::new());
     }
     assert_eq!(editor.app().view().warnings(), []);
-    assert!(editor.app().tools().unlit);
+    assert_eq!(editor.app().tools().shade, Shade::Lit);
     assert!(text(&editor, "This level is dark").is_some());
+    let with_lights = lit_part(&editor);
+    editor.app_mut().tools_mut().shade = Shade::Unlit;
+    editor.frame(Vec::new());
     let part = lit_part(&editor);
     let sight = editor.app().view().sight().unwrap();
     let floor = sight.point([1300.0, 1300.0, 0.0]).unwrap();
@@ -215,25 +219,21 @@ fn the_cellar_opens_with_its_rooms_and_can_be_seen() {
     };
     assert_eq!(id.as_str(), "tiles-abqy");
     editor.app_mut().select(None);
-    editor.app_mut().tools_mut().unlit = false;
-    editor.frame(Vec::new());
-    let with_lights = lit_part(&editor);
     assert!(
         part > 0.03 && part > 3.0 * with_lights,
         "{part} {with_lights}"
     );
-    assert!(!editor.app().tools().unlit);
     let show = |editor: &mut Screenless, level: &str| {
         let file = AssetPath::new(&format!("levels/{level}.level.json")).unwrap();
         editor.app_mut().show_level(&file);
         editor.frame(Vec::new());
-        editor.app().tools().unlit
+        editor.app().tools().shade
     };
-    assert!(!show(&mut editor, "empty_room"));
+    assert_eq!(show(&mut editor, "empty_room"), Shade::Lit);
     assert!(lit_part(&editor) > 0.1);
-    editor.app_mut().tools_mut().unlit = true;
-    assert!(!show(&mut editor, "cellar"));
-    assert!(show(&mut editor, "empty_room"));
+    editor.app_mut().tools_mut().shade = Shade::Wireframe;
+    assert_eq!(show(&mut editor, "cellar"), Shade::Unlit);
+    assert_eq!(show(&mut editor, "empty_room"), Shade::Wireframe);
 }
 
 #[test]
@@ -295,7 +295,7 @@ fn farthest_east_on_a_floor(editor: &mut Screenless) -> f64 {
             farthest = farthest.max(x);
         }
     }
-    editor.frame(vec![key(Key::Escape, true, Modifiers::SHIFT)]);
+    editor.frame(vec![key(Key::Escape, true, Modifiers::NONE)]);
     std::fs::remove_dir_all(folder).unwrap();
     farthest
 }

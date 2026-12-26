@@ -17,6 +17,7 @@ use tickora_editor::moves::MouseStyle;
 use tickora_editor::orders::FolderFor;
 use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
+use tickora_editor::shades::Shade;
 use tickora_editor::tools::Tool;
 use tickora_project::{Hundredths, Kinds, Level, Value};
 
@@ -374,7 +375,7 @@ fn switches_and_choices_in_a_menu_show_what_is_on() {
     assert_ne!(grid(&hands), before);
     assert!(!hands.shows("Paste Here"), "the menu stayed open");
     hands.choose(&["View", "Unlit"]);
-    assert!(hands.app().tools().unlit);
+    assert_eq!(hands.app().tools().shade, Shade::Unlit);
     hands.choose(&["View"]);
     hands.keep_picture("view-menu");
     hands.choose(&["Turn"]);
@@ -426,7 +427,9 @@ fn every_key_of_the_table_does_its_act() {
         Act::SelectNothing => hands.selected().is_none(),
         Act::Hide => hands.app().project().unwrap().hides_something(),
         Act::ShowAll => !hands.app().project().unwrap().hides_something(),
-        Act::Unlit => hands.app().tools().unlit,
+        Act::Lit | Act::Unlit | Act::Wireframe | Act::LightOnly | Act::Cost => {
+            hands.app().tools().shade.act() == act
+        }
         Act::Icons => !hands.app().tools().icons,
         Act::Duplicate => hands.steps().last().is_some_and(|step| step == "Copy Head"),
         Act::Delete => hands

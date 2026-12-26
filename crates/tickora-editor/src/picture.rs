@@ -17,8 +17,10 @@ use crate::fields::Target;
 use crate::game::LinkedGame;
 use crate::layout::LayoutFile;
 use crate::look::ThemeFile;
+use crate::marks::Marks;
 use crate::open::OpenProject;
 use crate::settings::SettingsFile;
+use crate::shades::Shade;
 use crate::terminal::Terminals;
 use crate::terminal::shells::{Shell, Shells};
 use crate::tools::Tools;
@@ -56,7 +58,8 @@ pub struct Wanted {
     pub selected: Option<Target>,
     pub folder: Option<String>,
     pub tools: Tools,
-    pub unlit: Option<bool>,
+    pub shade: Option<Shade>,
+    pub marks: Marks,
     pub shell: Option<Shell>,
     pub lines: Vec<String>,
     pub menu: bool,
@@ -87,9 +90,9 @@ pub fn picture(graphics: &GraphicsDevice, wanted: Wanted) -> Result<Image, Strin
     }
     for _ in 0..FRAMES {
         screenless.frame(Vec::new());
-        if let Some(unlit) = wanted.unlit {
-            screenless.app_mut().tools_mut().unlit = unlit;
-        }
+        let tools = screenless.app_mut().tools_mut();
+        tools.shade = wanted.shade.unwrap_or(tools.shade);
+        tools.marks = wanted.marks;
     }
     if let Some(shell) = wanted.shell {
         screenless = screenless.with_system_fonts();
@@ -162,6 +165,12 @@ impl Screenless {
         if let Some(folder) = folder.map(std::path::Path::to_path_buf) {
             self.app.remember(&folder);
         }
+        self
+    }
+
+    pub fn remembering_the_levels_of(mut self, project: OpenProject) -> Screenless {
+        self.app.remember_the_levels();
+        self.app = self.app.with_project(Some(project));
         self
     }
 

@@ -3,9 +3,11 @@ use egui_wgpu::{RenderState, wgpu};
 use tickora_app::Picture;
 use tickora_level::{Lens, LevelView, Source};
 use tickora_render::{
-    Display, GraphicsDevice, Ground, OffscreenSurface, PerspectiveCamera, Renderer, ViewMode,
-    surface_size,
+    Display, EffectCost, GraphicsDevice, Ground, Inspector, Lines, OffscreenSurface,
+    PerspectiveCamera, Renderer, ViewMode, surface_size,
 };
+
+use crate::shades::{self, EDGES, Shade};
 
 #[derive(Clone)]
 pub struct Graphics {
@@ -19,6 +21,16 @@ pub struct Canvas {
     surface: OffscreenSurface,
     texture: TextureId,
     pixels: (u32, u32),
+    inspector: Inspector,
+    timed: Option<OffscreenSurface>,
+}
+
+pub struct Shot<'a> {
+    pub camera: PerspectiveCamera,
+    pub seen_from: PerspectiveCamera,
+    pub shade: Shade,
+    pub ground: Option<&'a Ground>,
+    pub lines: &'a [Lines],
 }
 
 fn filter(drawn: (u32, u32), shown: (u32, u32)) -> wgpu::FilterMode {
@@ -50,6 +62,8 @@ impl Canvas {
             surface,
             texture,
             pixels,
+            inspector: Inspector::new(&graphics.device),
+            timed: None,
         })
     }
 
@@ -97,23 +111,63 @@ impl Canvas {
         )
     }
 
-    pub fn draw(
+    pub fn measured(&self) -> Option<EffectCost> {
+        self.timed.as_ref()?.cost().effects
+    }
+
+    fn draw_the_cost(
         &mut self,
-        source: Source,
-        camera: PerspectiveCamera,
-        view_mode: ViewMode,
-        ground: Option<&Ground>,
-    ) -> Result<LevelView, String> {
+        level: &LevelView,
+        camera: &PerspectiveCamera,
+    ) -> Result<(), String> {
         let (width, height) = self.surface.size();
-        let level = LevelView::new(source, Lens::new(camera, width, height));
-        self.renderer.submit3(
-            &mut self.surface,
+        let mut timed = match self.timed.take() {
+            Some(timed) => timed,
+            None => {
+                let mut timed = self.renderer.offscreen(width, height)?;
+                self.renderer.time_effects(&mut timed)?;
+                timed
+            }
+        };
+        self.renderer.resize_offscreen(&mut timed, width, height)?;
+        self.renderer.draw3(
+            &mut timed,
             level.scene(),
-            &camera,
-            view_mode,
+            camera,
+            ViewMode::Lit,
             &Display::default(),
-            ground,
+            &[],
         )?;
+        self.timed = Some(timed);
+        self.inspector.layers(&self.surface, level.scene(), camera);
+        Ok(())
+    }
+
+    pub fn draw(&mut self, source: Source, shot: &Shot<'_>) -> Result<LevelView, String> {
+        let (width, height) = self.surface.size();
+        let camera = shot.camera;
+        let level = LevelView::new(source, Lens::new(camera, width, height));
+        if shot.shade == Shade::Cost {
+            self.draw_the_cost(&level, &camera)?;
+        } else {
+            self.timed = None;
+            let altered =
+                shades::altered(shot.shade, level.scene(), &shot.seen_from, (width, height));
+            self.renderer.submit3(
+                &mut self.surface,
+                altered.as_ref().unwrap_or(level.scene()),
+                &camera,
+                shot.shade.view_mode(),
+                &Display::default(),
+                shot.ground,
+            )?;
+        }
+        if shot.shade == Shade::LitWireframe {
+            self.inspector
+                .edges(&self.surface, level.scene(), &camera, EDGES);
+        }
+        self.inspector
+            .lines(&self.surface, level.scene(), &camera, shot.lines);
         Ok(level)
     }
 }

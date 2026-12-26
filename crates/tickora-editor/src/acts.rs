@@ -1,5 +1,8 @@
 use egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
 
+use crate::marks::shows_senses;
+use crate::shades::Shade;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
     NewProject,
@@ -34,6 +37,15 @@ pub enum Act {
     SizeTool,
     Lit,
     Unlit,
+    Wireframe,
+    LitWireframe,
+    Triangles,
+    LightOnly,
+    Culling,
+    Cost,
+    Collision,
+    Triggers,
+    Senses,
     Grid,
     Icons,
     Play,
@@ -108,7 +120,7 @@ impl Known {
     }
 }
 
-pub const ACTS: [Known; 40] = {
+pub const ACTS: [Known; 49] = {
     use Act as A;
     use Needs::{Nothing, Objects, Project};
     use Part::{Edit, File, Help, Play, Select, View};
@@ -252,7 +264,7 @@ pub const ACTS: [Known; 40] = {
             "Play the level as it is now in a window of its own",
         )
         .on(Modifiers::ALT.plus(Modifiers::SHIFT), Key::P),
-        known(A::Stop, Play, Project, "Stop", "Stop the game").on(Modifiers::SHIFT, Key::Escape),
+        known(A::Stop, Play, Project, "Stop", "Stop the game").on(PLAIN, Key::Escape),
         known(
             A::Preferences,
             Edit,
@@ -350,6 +362,72 @@ pub const ACTS: [Known; 40] = {
         )
         .on(Modifiers::ALT, Key::Num3),
         known(
+            A::Wireframe,
+            View,
+            Project,
+            "Wireframe",
+            "Draw only the edges of the triangles, also those behind others",
+        )
+        .on(Modifiers::ALT, Key::Num2),
+        known(
+            A::LitWireframe,
+            View,
+            Project,
+            "Lit Wireframe",
+            "Draw the level as the game does, with the edges of its triangles",
+        ),
+        known(
+            A::Triangles,
+            View,
+            Project,
+            "Triangles",
+            "Colour each object by how many triangles it has",
+        ),
+        known(
+            A::LightOnly,
+            View,
+            Project,
+            "Light Only",
+            "Grey surfaces with the real light",
+        )
+        .on(Modifiers::ALT, Key::Num6),
+        known(
+            A::Culling,
+            View,
+            Project,
+            "Culling",
+            "Keep what the engine skips from here in red, then fly around to see it",
+        ),
+        known(
+            A::Cost,
+            View,
+            Project,
+            "Graphics Cost",
+            "Brighter where the graphics card draws a pixel more often, with the time of each part",
+        )
+        .on(Modifiers::ALT, Key::Num8),
+        known(
+            A::Collision,
+            View,
+            Project,
+            "Collision",
+            "Outline what is solid",
+        ),
+        known(
+            A::Triggers,
+            View,
+            Project,
+            "Triggers",
+            "Outline areas, triggers, checkpoints and exits",
+        ),
+        known(
+            A::Senses,
+            View,
+            Project,
+            "Creature Senses",
+            "Show how far each creature sees and hears",
+        ),
+        known(
             A::Grid,
             View,
             Project,
@@ -390,7 +468,21 @@ impl Act {
     }
 
     pub fn is_a_switch(self) -> bool {
-        matches!(self, Act::Grid | Act::Icons)
+        matches!(
+            self,
+            Act::Grid | Act::Icons | Act::Collision | Act::Triggers | Act::Senses
+        )
+    }
+
+    pub fn is_offered(self) -> bool {
+        match Shade::of(self) {
+            Some(shade) => shade.is_offered(),
+            None => self != Act::Senses || shows_senses(),
+        }
+    }
+
+    pub fn changes_the_view(self) -> bool {
+        self.is_a_switch() || Shade::of(self).is_some()
     }
 
     pub fn works_while_writing(self) -> bool {
@@ -447,11 +539,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn no_two_acts_have_the_same_key_and_every_act_is_there_once() {
+    fn only_stop_and_select_nothing_share_a_key_and_every_act_is_there_once() {
         for (at, one) in ACTS.iter().enumerate() {
             for other in &ACTS[..at] {
                 assert_ne!(one.act, other.act);
-                assert!(one.keys.is_none() || one.keys != other.keys, "{}", one.name);
+                let of_escape = [one.act, other.act];
+                let either =
+                    of_escape.contains(&Act::Stop) && of_escape.contains(&Act::SelectNothing);
+                let differ = one.keys.is_none() || one.keys != other.keys;
+                assert!(differ || either, "{}", one.name);
             }
             assert!(!one.about.is_empty() && !one.name.is_empty());
         }
