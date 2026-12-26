@@ -1,10 +1,11 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tickora_assets::{AssetError, AssetPath, AssetSet, Folder, Problem, pack};
 use tickora_audio::Pick;
-use tickora_render::Material;
+use tickora_render::{Image, Material};
 
 type Files = BTreeMap<AssetPath, Vec<u8>>;
 
@@ -635,4 +636,98 @@ fn two_models_with_a_material_of_one_name_keep_their_own_pictures() {
     };
     assert_eq!(set.faults, []);
     assert_ne!(picture("one"), picture("two"));
+}
+
+fn material_of(members: &str) -> Vec<u8> {
+    format!(r#"{{"format": "tickora-material", "version": 0, {members}}}"#).into_bytes()
+}
+
+#[test]
+fn materials_that_name_one_picture_share_it_whatever_they_use_it_for() {
+    let mut files = whole();
+    let stone = files[&path("textures/stone.png")].clone();
+    files.insert(path("textures/copy.png"), stone);
+    for (name, members) in [
+        (
+            "red",
+            r#""color": [1, 0, 0], "color_picture": "textures/stone.png""#,
+        ),
+        (
+            "blue",
+            r#""color": [0, 0, 1], "color_picture": "textures/stone.png""#,
+        ),
+        (
+            "lit",
+            r#""rough": 1, "glow_picture": "textures/copy.png", "surface_picture": "textures/stone.png""#,
+        ),
+    ] {
+        let file = format!("materials/{name}.material.json");
+        files.insert(path(&file), material_of(members));
+    }
+    let root = on_disk("shared", &files);
+    let load = || AssetSet::load_what_works(&Folder::open(&root).unwrap());
+    let users = ["stone", "blue", "lit#glow", "lit#surface"];
+    let same = |set: &AssetSet| {
+        assert_eq!(set.warnings().collect::<Vec<_>>(), Vec::<String>::new());
+        let red = set.texture("red").unwrap().image.clone();
+        for user in users {
+            assert!(
+                Arc::ptr_eq(&red, &set.texture(user).unwrap().image),
+                "{user}"
+            );
+        }
+        red
+    };
+    let set = load();
+    let before = same(&set);
+    assert_eq!(set.material("red").unwrap().color, [1.0, 0.0, 0.0]);
+    assert_eq!(set.material("blue").unwrap().color, [0.0, 0.0, 1.0]);
+    let changed = Image::new(1, 1, vec![9, 8, 7, 255]).unwrap();
+    for file in ["textures/stone.png", "textures/copy.png"] {
+        fs::write(root.join(file), changed.to_png().unwrap()).unwrap();
+    }
+    let after = same(&load());
+    fs::remove_dir_all(&root).unwrap();
+    assert_ne!(before, after);
+    assert_eq!(*after, changed);
+}
+
+#[test]
+fn a_picture_that_cannot_be_used_is_told_once_and_harms_only_its_users() {
+    let set = forgiven("told-once", |files| {
+        files.insert(path("textures/broken.png"), b"nonsense".to_vec());
+        for (name, picture) in [
+            ("a", "gone"),
+            ("b", "gone"),
+            ("c", "broken"),
+            ("d", "broken"),
+            ("e", "stone"),
+        ] {
+            let members = format!(r#""color_picture": "textures/{picture}.png""#);
+            let file = format!("materials/{name}.material.json");
+            files.insert(path(&file), material_of(&members));
+        }
+    });
+    assert_eq!(set.faults.len(), 2, "{:?}", set.faults);
+    told(
+        &set.faults,
+        &[
+            "textures/gone.png",
+            "materials/a.material",
+            "materials/b.material",
+        ],
+    );
+    told(
+        &set.faults,
+        &[
+            "textures/broken.png",
+            "materials/c.material",
+            "materials/d.material",
+        ],
+    );
+    for name in ["a", "b", "c", "d"] {
+        assert!(set.texture(name).is_err() && set.material(name).is_ok());
+    }
+    let stone = &set.texture("stone").unwrap().image;
+    assert!(Arc::ptr_eq(stone, &set.texture("e").unwrap().image));
 }

@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::Arc;
@@ -87,7 +87,8 @@ impl AssetSet {
         let loader = Loader {
             source,
             manner,
-            maps: Vec::new(),
+            pictures_read: HashMap::new(),
+            pictures_kept: Vec::new(),
             set: AssetSet::default(),
         };
         loader.load()
@@ -256,7 +257,8 @@ enum Manner {
 struct Loader<'a> {
     source: &'a dyn AssetSource,
     manner: Manner,
-    maps: Vec<Arc<Image>>,
+    pictures_read: HashMap<(AssetPath, Content), Arc<Image>>,
+    pictures_kept: Vec<Arc<Image>>,
     set: AssetSet,
 }
 
@@ -393,10 +395,10 @@ impl Loader<'_> {
     }
 
     fn share(&mut self, image: Arc<Image>) -> Arc<Image> {
-        match self.maps.iter().find(|known| **known == image) {
+        match self.pictures_kept.iter().find(|known| **known == image) {
             Some(known) => known.clone(),
             None => {
-                self.maps.push(image.clone());
+                self.pictures_kept.push(image.clone());
                 image
             }
         }
@@ -427,8 +429,9 @@ impl Loader<'_> {
             ];
             for (theirs, ours) in names {
                 if let Some(picture) = imported.pictures.get(&theirs) {
+                    let image = self.share(picture.clone());
                     self.set.textures.entry(ours).or_insert_with(|| Texture {
-                        image: picture.clone(),
+                        image,
                         alpha: false,
                         tile_m: None,
                     });
@@ -483,12 +486,8 @@ impl Loader<'_> {
             let picture = known(path).and_then(|path| self.image(&path, content));
             let image = match picture {
                 Ok(image) => image,
-                Err(mut error) => {
-                    error.reason = format!(
-                        "{}, named by {file}. Material {name:?} is drawn without it",
-                        error.reason
-                    );
-                    self.fault(error)?;
+                Err(error) => {
+                    self.picture_fault(error, file, &name)?;
                     if slot == Slot::Glow {
                         material.glow = [0.0; 3];
                     }
@@ -513,7 +512,6 @@ impl Loader<'_> {
                     self.set.textures.insert(glow, texture(image));
                 }
                 Slot::Bumps => {
-                    let image = self.share(image);
                     self.set.normal_maps.insert(name.clone(), image);
                 }
             }
@@ -616,7 +614,35 @@ impl Loader<'_> {
         Ok(())
     }
 
+    fn picture_fault(
+        &mut self,
+        mut error: AssetError,
+        named_by: &AssetPath,
+        material: &str,
+    ) -> Result<(), AssetError> {
+        let mut faults = self.set.faults.iter_mut();
+        let told = faults.find(|told| told.file == error.file && told.problem == error.problem);
+        let Some(told) = told else {
+            error.reason = format!(
+                "{}, named by {named_by}. Material {material:?} is drawn without it",
+                error.reason
+            );
+            return self.fault(error);
+        };
+        if !told.reason.contains(named_by.as_str()) {
+            told.reason = format!(
+                "{}. {named_by} names it too: material {material:?} is drawn without it",
+                told.reason
+            );
+        }
+        Ok(())
+    }
+
     fn image(&mut self, file: &AssetPath, content: Content) -> Result<Arc<Image>, AssetError> {
+        let key = (file.clone(), content);
+        if let Some(known) = self.pictures_read.get(&key) {
+            return Ok(known.clone());
+        }
         let source = self.source;
         let bytes = source.read(file)?;
         let picture = guarded(|| image::read(file, &bytes, content))
@@ -630,7 +656,9 @@ impl Loader<'_> {
                 ),
             );
         }
-        Ok(Arc::new(picture.image))
+        let image = self.share(Arc::new(picture.image));
+        self.pictures_read.insert(key, image.clone());
+        Ok(image)
     }
 
     fn pictures(&mut self, folder: &str) -> Result<Vec<AssetPath>, AssetError> {
@@ -643,7 +671,6 @@ impl Loader<'_> {
         for file in self.pictures("normals")? {
             match self.image(&file, Content::Normal) {
                 Ok(image) => {
-                    let image = self.share(image);
                     self.set.normal_maps.insert(file.stem().to_string(), image);
                 }
                 Err(error) => self.fault(error)?,
