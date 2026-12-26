@@ -2,10 +2,11 @@ import argparse
 import sys
 
 import numpy as np
-import pymeshlab
 
 
 def even(points, faces, triangles):
+    import pymeshlab
+
     meshes = pymeshlab.MeshSet(verbose=False)
     meshes.add_mesh(pymeshlab.Mesh(points, faces))
     for count in (max(40000, triangles * 3), triangles):
