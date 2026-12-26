@@ -10,6 +10,7 @@ RING_DEPTHS = (0.0, 0.22, 0.75, 1.9, 4.2, 8.0, 14.0)
 RING_WIDTHS = (1.0, 1.03, 0.94, 0.86, 0.78, 0.86, 1.02)
 SPAN = 0.82
 BOARDS = 6
+ROPE_STRAIGHT = 18
 
 
 def facing(triangles, away_from):
@@ -201,37 +202,50 @@ def winch_board(p):
     return mesh
 
 
+def bed(rng, middle, thick, slope, columns):
+    phase, turn = rng.uniform(0.0, 6.3), rng.uniform(0.0, 6.3)
+    edges = []
+    for y in columns:
+        centre = middle + slope * y + 0.45 * math.sin(y * 0.19 + phase)
+        half = thick / 2 * (1.0 + 0.3 * math.sin(y * 0.31 + turn))
+        edges.append((centre - half + rng.uniform(-0.1, 0.1), centre + half + rng.uniform(-0.1, 0.1)))
+    return edges
+
+
 def cliff(p):
     rng = random.Random(int(p["seed"]))
     wide, low, high = p["half_width"], p["low"], p["high"]
     half, foot, head = p["opening"]
     back = float(p.get("back", 0.0))
-    side = list(np.linspace(half + 1.1, wide, int(p.get("columns", 5))))
+    side = list(np.linspace(half + 1.1, wide, int(p.get("columns", 7))))
     across = [-value for value in reversed(side)] + [-half, half] + side
-    below = list(np.linspace(low, foot - 1.2, 3))
-    above = list(np.linspace(head + 1.2, high, 5))
-    heights = below + [foot, head] + above
-    hole = (len(side), len(below))
+    slate = bed(rng, (low + foot) / 2 + 0.6, 2.4, 0.03, across)
+    coal = bed(rng, head + 2.6, 1.7, 0.045, across)
+    hole = (len(side), 3)
+    materials = {1: "slate", 5: "coal"}
     grid = []
     for i, y in enumerate(across):
+        over = coal[i][1]
+        heights = [low, *slate[i], foot, head, *coal[i], over + (high - over) * 0.35, over + (high - over) * 0.68, high]
         line = []
         for j, z in enumerate(heights):
-            beside = i in (hole[0], hole[0] + 1) and j in (hole[1], hole[1] + 1)
-            near = abs(y) <= half + 1.2 and foot - 1.3 <= z <= head + 1.3
-            depth = 0.0 if beside else rng.uniform(-0.25, 0.05) if near else rng.uniform(-0.9, 0.1)
+            at_the_hole = i in (hole[0], hole[0] + 1)
+            beside = at_the_hole and j in (hole[1], hole[1] + 1)
+            near = abs(y) <= half + 1.2 and j in range(hole[1], hole[1] + 2)
             edge = i in (0, len(across) - 1) or j in (0, len(heights) - 1)
-            shift = 0.0 if beside or edge else 0.3 if near or abs(y) <= half + 1.2 else 0.95
-            line.append((depth, y + rng.uniform(-shift, shift), z + rng.uniform(-shift, shift)))
+            bedded = j in (1, 2, 5, 6)
+            depth = 0.0 if beside else rng.uniform(-0.25, 0.05) if near else rng.uniform(-0.55, 0.1)
+            aside = 0.0 if beside or edge or at_the_hole else 0.3 if near or bedded else 0.6
+            up = 0.0 if beside or edge or bedded else 0.3 if near else 0.6
+            line.append((depth, y + rng.uniform(-aside, aside), z + rng.uniform(-up, up)))
         grid.append(line)
     mesh = mk.Mesh()
     by_material = {}
     for i in range(len(across) - 1):
-        for j in range(len(heights) - 1):
+        for j in range(len(grid[0]) - 1):
             if (i, j) != hole:
                 a, b, c, d = grid[i][j], grid[i + 1][j], grid[i + 1][j + 1], grid[i][j + 1]
-                seam = j - hole[1] - (i > hole[0])
-                material = {1: "coal", -2: "slate"}.get(seam, "rock")
-                by_material.setdefault(material, []).extend([(a, b, c), (a, c, d)])
+                by_material.setdefault(materials.get(j, "rock"), []).extend([(a, b, c), (a, c, d)])
     for material, triangles in by_material.items():
         mesh.add(material, facing(triangles, (1, 0, 0)))
     if back > 0.0:
@@ -315,14 +329,16 @@ def halter(mesh, rng, y):
 def dropped_halter(p):
     rng = random.Random(p["seed"])
     mesh = mk.Mesh()
-    noseband = [(math.cos(a) * 0.13, math.sin(a) * 0.17, 0.02 + 0.05 * max(0.0, math.sin(a))) for a in (2 * math.pi * k / 18 for k in range(19))]
-    mesh.tube("cable", noseband, [0.017] * len(noseband), 5)
-    cheek = [(-0.12 - math.sin(a) * 0.34, -0.05 + math.cos(a) * 0.15, 0.02 + 0.03 * math.sin(a)) for a in (math.pi * k / 9 for k in range(10))]
-    mesh.tube("cable", cheek, [0.016] * len(cheek), 5)
-    mesh.tube("cable", [(-0.3, -0.17, 0.035), (-0.34, 0.0, 0.05), (-0.3, 0.08, 0.035)], [0.015] * 3, 5)
-    ring = [(0.17 + math.cos(a) * 0.035, math.sin(a) * 0.035, 0.03) for a in (2 * math.pi * k / 8 for k in range(9))]
-    mesh.tube("brass", ring, [0.008] * len(ring), 4)
-    mesh.tube("cable", fallen_rope(rng), [0.016] * 41, 5)
+    noseband = [(math.cos(a) * 0.13, math.sin(a) * 0.17, 0.02 + 0.05 * max(0.0, math.sin(a))) for a in (2 * math.pi * k / 12 for k in range(13))]
+    mesh.tube("cable", noseband, [0.017] * len(noseband), 4, False)
+    cheek = [(-0.12 - math.sin(a) * 0.34, -0.05 + math.cos(a) * 0.15, 0.02 + 0.03 * math.sin(a)) for a in (math.pi * k / 7 for k in range(8))]
+    mesh.tube("cable", cheek, [0.016] * len(cheek), 4, False)
+    mesh.tube("cable", [(-0.3, -0.17, 0.035), (-0.34, 0.0, 0.05), (-0.3, 0.08, 0.035)], [0.015] * 3, 4, False)
+    ring = [(0.17 + math.cos(a) * 0.035, math.sin(a) * 0.035, 0.03) for a in (2 * math.pi * k / 7 for k in range(8))]
+    mesh.tube("brass", ring, [0.008] * len(ring), 3, False)
+    rope = fallen_rope(rng)
+    rope = rope[:ROPE_STRAIGHT:3] + rope[ROPE_STRAIGHT::2]
+    mesh.tube("cable", rope, [0.016] * len(rope), 5)
     return mesh
 
 
