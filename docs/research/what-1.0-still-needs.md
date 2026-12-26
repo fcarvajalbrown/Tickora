@@ -68,7 +68,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 44 | Decals | Partly | joined-2: placed in the editor. Not on `main` |
 | 45 | Glass | None | Drawn solid, with a note |
 | 46 | Baked light with bounces | Partly | Engine on `main`, the mine on joined-3; no level can be baked |
-| 47 | Basic mirrors and reflections | None | |
+| 47 | Basic mirrors and reflections | Begun: a `mirror` number in a material and a pass that traces the screen's own picture (`renderer/mirror.rs`); nothing off the screen is mirrored, and no flat mirror with a second drawing | See the fifth part of `docs/design/mine-standard.md` |
 | 48 | Echo zones | None | |
 | 49 | Music that reacts | None | |
 | 50 | Mixer with sliders | Partly | Mixer yes, sliders no |

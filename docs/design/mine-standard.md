@@ -90,6 +90,67 @@ View 6, RTX 3060, 40 frames, four runs, while one other build ran: sum for a GTX
 
 Tests: `cargo test --release -p tickora-mine --lib -- look:: hands::` 46 of 46, `tests/tools/test_mine_assets.py` 15 of 15, `cargo fmt --check`. The arm and the shutter first went over the frame limit of 25,000 triangles; they now have fewer triangles than before this work (hand with lantern 2,250 against 2,410). **Not run:** clippy, the other tests of the workspace, the kit's own tests, and the stored pictures of the mine.
 
+## The fifth part: water that mirrors. Does it stand now
+
+**No. Four of eight stand (a, b, c, g). The floor is no longer worse than before the fourth part, but no picture of the corner shows the lamp in the water yet.** The sheet is `work/kit-drawn/mine_corner_5.jpg`, beside The Bunker in `mine_corner_bunker_5.jpg` (`work/corner/water/w5`), kit folder `work/kit-made-19`, kit branch `overnight/kit` 3f98f4bc. Each was looked at whole; b, d and h also at full size. The work stopped when a game started on the machine, so the last tuning and every measurement in the corner are owed.
+
+**The fourth part's sheet, looked at again.** Its report counted a, b, c and g as standing and was written before the final sheet was looked at. On the sheet the floor was worse than in the third part: the hollows and the sleepers read as ragged black holes and black bars in a, b, d and h, and small in f and g. Only c and g stood. Two causes, both seen at full size in `work/corner/marks/m11/d_floor.png`: the sleepers stood 5 cm over the ground and the lamp's shadow picture drew each as a broad bar, and the water was painted full inside a hollow with no damp ground round it, so its outline followed the floor's triangles and its dark stood against pale dry mud.
+
+| Picture | Answer | Why |
+| --- | --- | --- |
+| a. View 6, looking east | Yes | The bars and holes are gone. Two damp wheel lines run to the lamp, darker where water stands |
+| b. From the other end | Yes | The same; the wheel lines can be followed into the dark |
+| c. Close to the south wall | Yes | Unchanged |
+| d. Down at the floor | No | Reads as damp ground with wet patches, no longer as holes. But the lamp is over the head and off the picture, so nothing of it is in the water, and the wet reads as a stain, not as a pool |
+| e. The bulb out | No | Not worked on |
+| f. Turning to the south wall | No | Not worked on; the small black patches are gone |
+| g. Looking back west | Yes | Unchanged |
+| h. Coming in round the corner | No, close | Two pools near the eye have a bright shore and give back the posts; the wheel lines read. The pools' outline still follows the triangles in places, a sleeper's end stands in one as a block, and the rock through the gap is still a flat sheet |
+
+**Why the lamp is in no picture's water.** Two things, found by working out where its mirror point lies. The lamp hangs over the middle of the road and the water lies in the wheel lines 38 cm to each side, so the point where the lamp would be seen is on dry mud. And with the eye at 160 cm and the bulb at about 200 cm the point lies 0.44 of the way to the lamp: under the lower edge of the picture in a and b, behind the hand. A trial with pools in the trodden middle (`work/corner/water/w7/d_floor.png`) put water there but it did not stand: the pale mud picture is brighter than the level reaches, so the patch is damp and matte. That trial is not in the kit.
+
+### How HPL3 reflects, found
+
+The third part did five searches and did not find it. Found now, in Frictional's own pages:
+
+- **Water draws the world a second time.** "Water that uses reflections require the game to render twice" ([Indoor Level Performance](https://wiki.frictionalgames.com/page/HPL3/SOMA/Level_Design/Indoor_Level_Performance)). The material has `HasReflection`, `ReflectionFadeStart`, `ReflectionFadeEnd` (the farthest thing the water gives back), `OcclusionCullWorldReflection` and `LargeSurface`, and the page warns: "When using world refection, it is extremely demanding, so make sure there is not more than one visible at any time" ([Engine Materials](https://wiki.frictionalgames.com/page/HPL3/Materials/Engine_Materials)). The same members and the same code are in the public HPL2 source, `MaterialType_Water.cpp`.
+- **Or a cube map made by hand.** A water material that names a cube map uses it "instead of the world reflection, thus making the water rendering ALOT faster". Solid and translucent materials have only this: a cube map, a mask for it (`CubeMapAlpha`), and a Fresnel bias and power. The cube map is a blurred picture of "some environment that looks sort of like what the object can be found in" ([Translucent](https://wiki.frictionalgames.com/page/HPL3/Materials/Types/Translucent)): it is not made from the level and does not follow its lamps.
+- **Not found, in seventeen searches and nine pages:** any reflection read from the screen's own picture, and any cube map that the engine bakes from a place or corrects for a room's walls. What only the game's files could answer: whether The Bunker's flooded rooms use the world reflection or a cube map, with which fade distance, and at what size the second drawing is made. That is written down in `research-private/bunker/NOTES.md` as a question; nothing was opened for it.
+
+### The three ways, and the one taken
+
+| Way | Follows a lamp that moves or goes out | Cost | What it cannot do |
+| --- | --- | --- | --- |
+| A second drawing of the room in the water's plane. HPL3's way | Yes | The room's surfaces again, on card and processor. Frictional calls it extremely demanding and allows one at a time. Not built, not measured here | More than one plane in view; a floor that is not flat |
+| A baked picture round a place, corrected for the walls | No: the lamp and the walls it lights stay in the water when it goes out, unless the picture is made again | One cube picture a place, one read a pixel, a baker and an object in the level | A lantern carried through the room; a bulb that flickers |
+| Tracing in the screen's own picture | Yes, in the same frame | Only pixels that mirror are traced, 32 steps and 5 halvings each, and one copy of the picture | Anything off the screen, behind the eye or hidden behind something else |
+
+**Taken: tracing in the screen's own picture,** as the open choice below says. It is the only one of the three that is both cheap and never shows a lamp that is out, and a mine has few wet pixels. It goes against HPL3 first: HPL3's own way is the second drawing. What it lacks is seen in d: a lamp over the head is not in the water. The lamp's own highlight on still water is still drawn by the light itself, on or off the screen.
+
+### What was built
+
+| Piece | What it is | Where |
+| --- | --- | --- |
+| **`mirror` in a material** | From 0 to 1, in `.material.json`: how much of what lies in the mirrored direction a smooth surface gives back, weighed by its own Fresnel share. For a material of metal, rough and shine, and for layers; with `pools`, only still water mirrors, the damp ground round it does not. No object in the level is needed | `surface.rs`, `renderer/layers.rs`, `lit_skin` in `renderer.rs` |
+| **The mirror pass** | After the surfaces and before the air: a pixel that mirrors takes its place from the depth picture, its facing from its neighbours, and walks the mirrored ray through the depth picture. A hit adds that pixel's light. Fades at the screen's edge and at the end of its reach | `renderer/mirror.rs` |
+| **`Mirrors` in a scene's post settings** | `steps` (32, 0 switches it off), `reach_cm` (1500), `thick_cm` (12). A scene with no mirroring material does not run the pass and draws as before, to the pixel | `atmosphere.rs` |
+| **A puddle in the test tunnel** | `gallery_cost puddle=1`: still water under the second lamp; `puddle=2` the same with mirrors off | `examples/gallery_cost.rs`, pictures `work/corner/water/gallery_p1.png`, `gallery_p2.png` |
+
+In the kit (`overnight/kit`): water along both wheel lines and not only in hollows (`line`), a damp shore round every pool (`shore`), hollows 1 cm deep and wider (`hollow_cm`, `pool_wide`), sleepers sunk so that their top is 1.4 to 2 cm over the ground, and `mirror` 1 for `look_floor`.
+
+### Cost
+
+**Not measured quietly, and not measured in the corner.**
+
+- Before this part, view 6 with `work/kit-made-18`, `mine_walk_cost look 1 8 90 --frames 100`, three runs (`work/corner/water/measure_base.txt`). **Another maker's build ran during all three**, so they are not the quiet run that was owed: the card 5.48 to 5.75 ms a picture (5.15 to 5.23 in the third part), sum for a GTX 1080 middle 11.1 to 11.8 ms, slowest 1% 12.7, 13.9 and 15.0 ms; 91,944 triangles where the third part had 65,801. The card's 0.3 ms is real and comes with the triangles of the fourth part; the slowest 1% moves with the processor and cannot be told from the other build.
+- The mirror pass, in the test tunnel at 1920x1080 on the RTX 3060, one run of a second each: the card 6.24 ms with the puddle mirroring and 6.03 with mirrors off, so about 0.2 ms, which is about 0.3 ms by the factor for a GTX 1080. The limit is 1 ms. In the corner: owed, with `mine_walk_cost parts`, which has a part `mirrors` now.
+
+**Without the kit:** views 03, 06 and 07 drawn by the build before this part and by this one are the same to the pixel (`work/corner/water/nokit_base`, `nokit_new`).
+
+**Tests.** `cargo test --release -p tickora-render --lib --test mirror --test layers --test surface --test materials`: 233, 3, 8, 3 and 10 pass. The three new ones: still water gives back a lit wall, a wall gone dark does not stay in the water, too many steps are refused. `test_mine_kit.PiecesTest` failed in its set-up because of the test's code, not the machine: it builds a kit with no folder of scans and gave stand-ins for rock and poles only, not for the scanned things of the second part. With stand-ins for those it runs, and shows two failures that were hidden since then: `look_roof_boards_open_0001_c` has 2,576 triangles where 1,500 are allowed, and the roofs of tiles (1, 8) and (1, 9) do not meet along their edge. Neither is mended. **Not run:** clippy, the other crates' tests, the kit's other tests after the floor's change, the stored pictures of the mine.
+
+**Worse than before:** nothing was found worse on the sheet. Not looked at: the eighteen other places of the kit, whose floors got the same wheel lines and shore.
+
 ## The fourth part: marks, floor and warmth. Does it stand now
 
 **No. Four of eight still stand (a, b, c, g); d and h are close and are written as no; e and f are no.** The sheet is `work/kit-drawn/mine_corner_4.jpg`, beside The Bunker in `mine_corner_bunker_4.jpg` (`work/corner/marks/m11`), kit folder `work/kit-made-18`.
@@ -264,7 +325,7 @@ A script or a maker can check each line. Distances are in the tile's frame, 300 
 
 ## Next step
 
-Measure view 6 on a quiet machine (`mine_walk_cost look 1 8 90 --frames 100`, `work/kit-made-18`); if the slowest 1% is over 12.4 ms, lower `each_square_metre` of "nails and the rust below them". Then marks that read from 5 m: a sheet of pale and black marks drawn for timber. Then a baked cube map for standing water, and a finer shadow picture or no shadow for the sleepers.
+When the machine is free: remake the floors (`bash work/corner/kit19.sh --only look_floor --again --meshes-only`, the folder on disk still holds a trial), then measure view 6 quietly with `work/kit-made-19` (`mine_walk_cost look 1 8 90 --frames 100`, then `parts` for `mirrors`), three runs with no other build. Then make water stand where the lamp's mirror point falls: a pool in the trodden middle under each lamp, with `pools` of `look_floor` raised until it stands on the pale mud (1.1 does not reach), and draw d and h. If a lamp over the head must be in the water, the mirror pass needs a second source for what is off the screen: HPL3's second drawing of the room, for one plane.
 
 ## Open choices
 
@@ -308,3 +369,8 @@ Each was taken as the recommended option and is still Felipe's to make.
 | Sleepers | sunk under the floor; 2 cm higher, as bars across the road | the second | `sleepers` in `road.py` |
 | Marks on timber | none; eight rules, thinned for cost | the second | the rules named in the fourth part |
 | Where a pool's height comes from | the colour picture, sharp; the same, sampled wider | the second | `POOL_BLUR` in `renderer/layers.rs` to 0 |
+| How water mirrors | a second drawing of the room, as HPL3; a baked cube picture of a place; tracing in the screen's own picture | the third: cheap, and a lamp that goes out leaves the water at once. Against HPL3 first; a lamp off the screen is not mirrored | `mirror` of `look_floor` in `kit.json` to 0, or `Mirrors::OFF` in a scene's post settings |
+| How a maker asks for it | an object in the level; a number in the material | the number, `mirror`, from 0 to 1; no object is needed for this way | the member in `surface.rs` |
+| Where the kit's water lies | in hollows only; along both wheel lines too, with a damp shore | the second | `line`, `shore` in `ruts` of `kit.json` to 0 |
+| Sleepers, again | 5 cm over the ground as bars; sunk to 1.4 to 2 cm | sunk: the bars' shadows read as black holes | `sleepers` in `road.py` |
+| The hollows | 2 cm deep and narrow; 1 cm and wider | the second | `hollow_cm`, `pool_wide` in `ruts` |
