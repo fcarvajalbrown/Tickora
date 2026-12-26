@@ -1,8 +1,8 @@
 # Scanned models in the mine
 
-A plan for replacing the mine's simple shapes with free scans. Nothing here is in the game yet. The scripts for larger pictures and for the first pieces are written but have not been run, and neither have their tests: Felipe was playing on the computer.
+A plan for replacing the mine's simple shapes with free scans. Nothing here is in the game yet. The scripts for larger pictures and for the first pieces are written and their tests pass. The five pieces that are not walls were made once, into a scratch folder, and only measured: nobody has looked at them. The walls were built in memory at half picture size. The 24 larger surfaces have not been made.
 
-Decided by Felipe: scans first for rock, wood, metal, floors and props; our own models only for special things (creatures, lantern, lift). The detail in view rises to about a million triangles.
+Decided by Felipe: pictures of 2048 pixels for walls and floor, 1024 for the rest; scans first for rock, wood, metal, floors and props; our own models only for special things (creatures, lantern, lift). The detail in view rises to about a million triangles.
 
 ## Short answer
 
@@ -99,12 +99,14 @@ What must stay true comes from the tests in `crates/tickora-mine/src/look/galler
 1. **One picture for all walls.** `dark_rock` and `dark_rock_02` are laid on 3 m, so they repeat exactly once per tile. Measured on the 2k files, the step across the border is no larger than between neighbouring pixels inside for the colour of `dark_rock`, `dark_rock_02` and `rocky_trail` (0.88 to 1.06 times), and 0.7 to 1.2 times for the height. The colour runs on from tile to tile without a seam. Today's walls cannot do that: their picture repeats every 2 m on a 3 m tile.
 2. **The layers are in the picture.** Coal below, the pale and ochre bands, shale above. The borders wander by 5 cm and follow the relief. Each layer keeps the average light of today's small picture, so the mine does not become darker or brighter.
 3. **Height becomes shape,** from 6 cm behind the wall's plane to 8 cm in front of it. Towards both sides it runs out to the plane, so all walls keep one straight edge and corners stay closed. It is not pressed behind the plane at the floor and the roof, where a gap would open.
-4. **Five walls, one rock.** Each adds its own broad swelling of up to 2 cm. The small stones are the same in all five; timber sets, banks, planks and later decals hide that.
+4. **Five walls, one rock.** Each adds its own broad swelling of up to 2 cm. The small stones are the same in all five; timber sets, banks, planks and later decals hide part of that. In shape the walls are close to each other: compared at the same places, their depths correlate at 0.61 to 0.95. Turning the second and fourth wall left to right, shape and picture together, brings those two to about zero against the other three and leaves no seam, because both sides of the picture are the same column of rock. Proposed, not built.
 5. **Three levels on even grids.** The edge is straight at each level, so no gap opens between near and far. No reducing program is needed for walls.
 6. **What became shape leaves the bump picture,** or the light would count it twice.
 7. **Break the repetition** with `rock_face_01` and `rock_face_02`, let into the rock behind the wall, in alcoves and dead ends only.
 
-To look at first when it runs: whether the smooth run to the side edges shows as an upright line every 3 m, and whether five walls with the same stones are recognised.
+To look at first when it runs: whether the smooth run to the side edges shows as an upright line every 3 m, and whether five walls with the same stones are recognised. The line is likely. The slopes in the outer 10 cm of a wall are about half as steep as in its middle, the bump picture no longer holds the larger bumps there, and the timber sets stand 50 cm to either side of the border, so nothing covers it.
+
+The mine moves the picture of each wall sideways when it loads (`WALL_TEXTURE_STEP` in `look/gallery.rs`). For these walls it must not: the picture would slide off the stones it belongs to, and the seam would come back.
 
 `wood_trunk_wall` has a visible step in height at its side border (4 times the step inside). It needs a blend, or a post in front of the seam.
 
@@ -115,30 +117,33 @@ To look at first when it runs: whether the smooth run to the side edges shows as
 | Piece | From | Triangles, near / middle / far |
 | --- | --- | --- |
 | `scan_wall_a` to `scan_wall_e` | `dark_rock`, `dark_rock_02` | 8,120 / 1,972 / 416 |
-| `scan_post_a`, `scan_post_b` | two poles of the pier, 205 cm cut from each | at most 480 / 170 / 34 |
-| `scan_cap` | the third pole, 304 cm of it, laid down | at most 480 / 170 / 34 |
-| `scan_lantern` | `Lantern_01` without its glass | at most 3,000 / 800 / 150 |
-| `scan_jerrycan` | `metal_jerrycan` | at most 6,000 / 1,500 / 200 |
+| `scan_post_a`, `scan_post_b` | two poles of the pier, 205 cm cut from each | 440 / 192 / 42 and 400 / 196 / 42 |
+| `scan_cap` | the third pole, 304 cm of it, laid down | 514 / 186 / 40 |
+| `scan_lantern` | `Lantern_01` without its glass | 3,000 / 800 / 500; it does not go below about 460 |
+| `scan_jerrycan` | `metal_jerrycan` | 6,000 / 1,500 / 199 |
 
 - Each is a plain GLB, which the mine's strict loader accepts, with pictures and a [material file](surfaces.md#material-file) beside it. The site's third picture already holds corners, roughness and metal in the order the engine reads.
 - The file format is the one on `overnight/surfaces`. Until that is merged, this branch's engine ignores the material files.
-- Triangles are removed with pymeshlab, which `tools/creatures` uses already. It is not in `tools/requirements.txt`; the other tools and the walls work without it.
+- Triangles are removed with pymeshlab, which `tools/creatures` uses already. It is not in `tools/requirements.txt`, but it is in the `.venv` of the main folder; the other tools and the walls work without it. The model goes to it as an OBJ file, because it refuses to reduce a textured model handed over in memory.
+- The poles are cut at both ends. The cuts are shut with flat lids, so the poles are closed for shadows; the lids are counted in the table. The wood on a lid is only streaks from its rim, and floor, cap and wall should hide it. The lantern and the can have open edges in the files as they come.
+- A run goes on where it stopped and leaves what is there. After a change to the list, `--again` remakes it.
 - A round cap has no flat face. The chalk marks and hung signs lie on that face (`cap_depth` in `look/dressing.rs`), so they must be moved when the caps change.
 - The can keeps the 20L pressed in its side. Smoothing it away is not written.
 
 ## The same surfaces, larger
 
-`tools/surface_bake/surface_bake.py` remakes 24 repeating surfaces from their sources at up to 2048 pixels: colour, roughness and metal, bumps, height for rock and gravel, and a material file. Tint, contrast and patches come from `specs/mine/psx_bake.json`, so there is one place for the look. Which surface gets which size is in `specs/mine/large_surfaces.json`.
+`tools/surface_bake/surface_bake.py` remakes 24 repeating surfaces from their sources at 2048 pixels for what lies on walls and floors (brick, coal, earth, gravel, ochre, olive, pale, rock), 512 for dial and nail, and 1024 for the rest: colour, roughness and metal, bumps, height for rock and gravel, and a material file. Tint, contrast and patches come from `specs/mine/psx_bake.json`, so there is one place for the look. Which surface gets which size is in `specs/mine/large_surfaces.json`.
 
 ```
 python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.json --sources
 python -I tools/cc0_textures/fetch_polyhaven.py --normals --resolution 2k --dest work/cc0-2k --manifest work/cc0-2k/sources.json <the names it gives as missing>
 python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.json
-python -I tools/surface_bake/surface_bake.py --spec specs/mine/large_surfaces.json --largest 1024
 ```
 
-- The eleven sources at 2k are not downloaded yet: about 100 MB.
-- It writes to `work/surfaces-out/2048` or `1024`, never into the game, and goes on where it stopped.
+- The eleven sources at 2k are not downloaded yet: about 110 MB, judged from their 1k files.
+- It writes to `work/surfaces-out/2048`, or to the folder given with `--out`, and goes on where it stopped. `--largest 1024` makes a smaller set beside it.
+- `work` is in the main folder, not in a worktree. From a worktree, add `--root` or `--sources` and `--out`.
+- `culm`, the coal on the banks, has no entry. It would keep its 128 pixel picture.
 - The yard's brick with soot and moss, its boards, steps and painted signs are made by `tools/signs/paint.py` and are not covered. Only earth and cut wood are.
 - Brass and steel are metal; iron and rust are not, because they are covered in rust.
 
@@ -153,7 +158,7 @@ Relief lost at each spacing of an even grid, measured on `dark_rock`: 13 percent
 | Floor | 44 / 6 | 8,000 | 2,000 | 300 |
 | Bank | 40 / 20 | 2,500 | 600 | 100 |
 | Timber set | 72 / 36 | 1,400 | 500 | 100 |
-| Lantern on the rack | 132 | 3,000 | 800 | 150 |
+| Lantern on the rack | 132 | 3,000 | 800 | 500 |
 | Heap of a roof fall | 298 | 20,000 | 5,000 | 800 |
 | Shovel, can | 52, 768 | 3,000, 6,000 | 800, 1,500 | 150, 200 |
 
@@ -163,34 +168,34 @@ The distances are the ones the mine already uses where it has them: 8 m between 
 
 ## Memory on the graphics card
 
-From `surface_bake.py --budget`. The list holds the 24 surfaces above and 16 sets for scans, each with colour, surface and bumps and all smaller levels.
+From `surface_bake.py --budget`. The list holds the 24 surfaces above and 16 sets for scans, each with colour, surface and bumps and all smaller levels. Eleven are 2048 pixels wide (the eight surfaces above, the new wall, the new floor and the mossy brick), 27 are 1024 and two are 512. The roof, timber, boards, boulders and the cliffs of the dream are among the 1024.
 
-| Largest picture | Plain RGBA, as today | BC7 for colour and surface, BC5 for bumps |
+| Largest picture allowed | Plain RGBA, as today | BC7 for colour and surface, BC5 for bumps |
 | ---: | ---: | ---: |
-| 2048 | 1,552 MB | 388 MB |
+| 2048, as decided | 1,200 MB | 300 MB |
 | 1024 | 646 MB | 161 MB |
 | 512 | 168 MB | 42 MB |
 
-- A GTX 1080 has 8 GB, so even plain pictures at 2048 fit. Compression is still worth it: a quarter of the memory to read for every pixel, a shorter load, and room for games larger than the mine.
-- Proposed limit: 1 GB of pictures for a game, an eighth of the card, so that models, shadows and the desktop have room. The mine at 2048 meets it only when compressed; at 1024 it meets it either way.
+- A GTX 1080 has 8 GB, so even plain pictures fit: 15 percent of the card. Compression is still worth it: a quarter of the memory to read for every pixel, a shorter load, and room for games larger than the mine.
+- Proposed limit: 1 GB of pictures for a game, an eighth of the card, so that models, shadows and the desktop have room. The mine meets it only when compressed.
 - The renderer asks for no optional features and allows pictures up to 2048 pixels (`downlevel_defaults`). BC pictures need the optional feature `TEXTURE_COMPRESSION_BC`, and plain pictures where it is missing.
 - BC5 keeps two channels of the bumps; the third is worked out in the shader. HPL3 also keeps two.
 - Compression belongs in the packing step, not at start. The encoder is not chosen; the reuse rule asks for a comparison first.
 
 ## Size of the game after it
 
-Estimates, from the sizes of the downloaded files. Not measured, because nothing was baked.
+Estimates. The sets of pole, can, lantern and wall were made at 1024 pixels and take 1.9, 2.5, 0.6 and 1.2 MB; the rest is judged from them and from the downloaded files.
 
-| | Now | After, at 2048 | After, at 1024 |
-| --- | ---: | ---: | ---: |
-| Pictures of the mine, the yard and the dream | small | about 200 MB as JPEG | about 80 MB |
-| Models | small | about 17 MB, for 500,000 triangles | the same |
-| `mine`, `surface` and `dream` together | 19 MB, sound included | about 235 MB | about 115 MB |
-| Creatures | 11 MB | unchanged | unchanged |
+| | Now | After |
+| --- | ---: | ---: |
+| Pictures of the mine, the yard and the dream | small | about 130 MB as JPEG, between 90 and 160 |
+| Models | small | about 17 MB, for 500,000 triangles |
+| `mine`, `surface` and `dream` together | 19 MB, sound included | about 165 MB |
+| Creatures | 11 MB | unchanged |
 
 JPEG hardly shrinks in a zip, so the download grows by nearly as much. Shipping BC pictures instead of JPEG would make the unpacked game larger.
 
-Git should not take such pictures, which change with every bake. Where they live is an open question.
+Git should not take such pictures, which change with every bake: each bake would add about 130 MB to a repository whose history is 184 MB today. Made by the script, they add nothing. Where they live is an open question.
 
 ## What the importer and the renderer lack
 
@@ -204,7 +209,7 @@ The importer is `crates/tickora-render/src/import.rs`. It was read against these
 | Glass is drawn solid | the same | The lantern comes without its glass until 0.17.0 |
 | All parts of a file become one mesh | `Reader::scene` | The pier and the pipes are kits. `tools/scan_import` takes one part by name |
 | No levels of detail | the mine swaps two sets by hand at 8 m | Three levels per piece need a common way to choose |
-| No compressed pictures on the card | `renderer.rs` uploads plain RGBA with its levels | 1.5 GB instead of 390 MB |
+| No compressed pictures on the card | `renderer.rs` uploads plain RGBA with its levels | 1.2 GB instead of 300 MB |
 | Smaller picture levels are made on the processor at start | `texture.rs` | Forty sets will lengthen the start. Better made in the bake |
 
 Our own checks must change with it: the limit of 25,000 triangles in `look/mod.rs`, the wall and roof tests that look for backs at a fixed depth, and `tests/tools/test_mine_assets.py`, which rebuilds the meshes byte for byte.
