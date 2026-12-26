@@ -3,8 +3,9 @@ use std::time::Instant;
 
 use super::{
     AdapterChoice, FORMAT, Frame3, FrameCost, GraphicsDevice, Ground, Renderer, Surfaced,
-    TonePipeline, VERTEX_SIZE, check_exposure, check_size, choose_adapter, cost, new_instance,
-    pipeline, shade,
+    TonePipeline, VERTEX_SIZE, air, check_size, choose_adapter, cost, new_instance, pipeline,
+    scratch::Slot,
+    shade,
     shelf::Shelf,
     stream::Stream,
     timer::{Effect, Timer},
@@ -19,6 +20,10 @@ use crate::tone::Display;
 use crate::{MAX_SIZE, MIN_SIZE};
 
 const OVERLAY_BYTES: u64 = 256 << 10;
+const LIGHT_PIXEL_BYTES: u32 = 8;
+const HALF_WITHOUT_SIGN: u16 = 0x7FFF;
+const HALF_WITHOUT_END: u16 = 0x7C00;
+const MOST_LIGHT_AS_HALF: u16 = 0x7B53;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Presented {
@@ -263,7 +268,7 @@ impl Renderer {
         let Some((width, height)) = window.size else {
             return Ok(Presented::Skipped);
         };
-        check_exposure(scene, display)?;
+        scene.check_settings(display)?;
         self.acquire(window)?;
         let Some(Acquired { texture, stale }) = window.acquired.take() else {
             return Ok(Presented::Skipped);
@@ -431,7 +436,7 @@ impl Renderer {
     }
 
     fn paint_offscreen(&self, target: &mut OffscreenSurface, view: View<'_>) -> Result<(), String> {
-        check_exposure(view.scene, view.display)?;
+        view.scene.check_settings(view.display)?;
         let size = target.size();
         self.paint(&mut target.painter, &target.view, size, view)
     }
@@ -444,6 +449,49 @@ impl Renderer {
                 label: Some("tickora offscreen readback"),
             });
         self.read_back(encoder, &target.texture, target.width, target.height)
+    }
+
+    pub fn unusable_light(
+        &self,
+        target: &OffscreenSurface,
+        scene: &Scene3,
+        view_mode: ViewMode,
+    ) -> Result<usize, String> {
+        let _frame = self.graphics.lock_frame();
+        let aired = view_mode == ViewMode::Lit && air::needed(scene);
+        let mut most = self.count_unusable(target, Slot::Light, MOST_LIGHT_AS_HALF)?;
+        if aired {
+            most = most.max(self.count_unusable(target, Slot::Aired, HALF_WITHOUT_END)?);
+        }
+        Ok(most)
+    }
+
+    fn count_unusable(
+        &self,
+        target: &OffscreenSurface,
+        slot: Slot,
+        from: u16,
+    ) -> Result<usize, String> {
+        let light = self
+            .scratch
+            .made(slot, target.size())
+            .ok_or("nothing was drawn at this size")?;
+        let encoder = self
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("tickora light readback"),
+            });
+        let bytes = self.read_bytes(encoder, light.texture(), target.size(), LIGHT_PIXEL_BYTES)?;
+        let unusable = |pixel: &&[u8]| {
+            pixel
+                .chunks_exact(2)
+                .take(3)
+                .any(|half| u16::from_le_bytes([half[0], half[1]]) & HALF_WITHOUT_SIGN >= from)
+        };
+        Ok(bytes
+            .chunks_exact(LIGHT_PIXEL_BYTES as usize)
+            .filter(unusable)
+            .count())
     }
 
     fn painter(&self, format: wgpu::TextureFormat) -> Painter {
@@ -606,7 +654,7 @@ impl Renderer {
         scene: &Scene3,
         display: &Display,
     ) -> Result<(), String> {
-        check_exposure(scene, display)?;
+        scene.check_settings(display)?;
         let _frame = self.graphics.lock_frame();
         let hidden = self.target(
             "tickora preload",

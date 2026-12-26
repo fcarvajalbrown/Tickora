@@ -6,7 +6,7 @@ use std::time::Instant;
 use wgpu::util::DeviceExt;
 
 use crate::ambient::AMBIENT_BYTES_SIZE;
-use crate::atmosphere::{Post, check_fog_areas};
+use crate::atmosphere::Post;
 use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
@@ -989,7 +989,7 @@ impl Renderer {
         height: u32,
     ) -> Result<(Image, usize), String> {
         check_size(width, height)?;
-        check_exposure(scene, display)?;
+        scene.check_settings(display)?;
         let _frame = self.graphics.lock_frame();
         let frame = self.target(
             "tickora frame",
@@ -1049,12 +1049,6 @@ impl Renderer {
             cost,
         } = frame;
         let recording = Instant::now();
-        scene.sampling.check()?;
-        scene.fog.check()?;
-        check_fog_areas(&scene.fog_areas)?;
-        scene.indirect.check()?;
-        scene.ssao.check()?;
-        scene.post.check()?;
         let mut retained = self.retained.lock().unwrap_or_else(|e| e.into_inner());
         let Retained {
             geometry,
@@ -1821,12 +1815,23 @@ impl Renderer {
 
     fn read_back(
         &self,
-        mut encoder: wgpu::CommandEncoder,
+        encoder: wgpu::CommandEncoder,
         texture: &wgpu::Texture,
         width: u32,
         height: u32,
     ) -> Result<Image, String> {
-        let row_bytes = width * 4;
+        let pixels = self.read_bytes(encoder, texture, (width, height), 4)?;
+        Image::new(width, height, pixels)
+    }
+
+    fn read_bytes(
+        &self,
+        mut encoder: wgpu::CommandEncoder,
+        texture: &wgpu::Texture,
+        (width, height): (u32, u32),
+        pixel_bytes: u32,
+    ) -> Result<Vec<u8>, String> {
+        let row_bytes = width * pixel_bytes;
         let padded_row = row_bytes.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT)
             * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let readback = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -1878,7 +1883,7 @@ impl Renderer {
             }
         }
         readback.unmap();
-        Image::new(width, height, pixels)
+        Ok(pixels)
     }
 }
 
@@ -1889,12 +1894,6 @@ fn check_size(width: u32, height: u32) -> Result<(), String> {
         }
     }
     Ok(())
-}
-
-fn check_exposure(scene: &Scene3, display: &Display) -> Result<(), String> {
-    tone::check_positive("exposure", f64::from(scene.exposure))?;
-    tone::check_positive("white_point", f64::from(scene.white_point))?;
-    tone::check_positive("gamma", f64::from(display.gamma))
 }
 
 fn new_instance() -> wgpu::Instance {

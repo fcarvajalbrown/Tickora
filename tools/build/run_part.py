@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 PARTS = {
-    "dream": {"tickora-mine-mcp/dream", "tickora-mine/drawing", "tickora-mine/events"},
+    "dream": {"tickora-mine-mcp/dream", "tickora-mine-mcp/through", "tickora-mine/drawing", "tickora-mine/events"},
     "scenarios": {"tickora-mine-mcp/scenario", "tickora-editor/look", "tickora-mcp/scenario"},
     "editor": {
         "tickora-editor/select",

@@ -1410,6 +1410,22 @@ Only proposed, not done:
 
 - `overnight/joined` has the story pages in its history through `overnight/merge`. Before the joined version goes to `main`, either he has said that they may be public, or the joined version is built again from the pieces on top of `main`.
 
+## Playing while drawing (open, for Felipe)
+
+A bot now plays the mine from the lamp room to the morning, through both endings and every death, while its pictures are drawn as the window draws them. With the code before the mend of the dream it stops at "the dream begins, tick 7292: exposure must be finite and above 0, got 0".
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What the window does when a picture is refused | a. Keep the last good picture, write the reason to the log at most once a second and to the console once, end the game only after a whole second of refused pictures (recommended: one bad picture is not worth a lost game, and a frozen window must not last). b. End at once, as before. c. Draw a plain error picture | a. A stall counts for at most a tenth of a second of the whole second. A first picture that is refused no longer stops the window from opening | `crates/tickora-app/src/refusals.rs` and `refused` in `window.rs` |
+| Where the function for other games lives | a. `tickora_app::pictures`, which every game already uses (recommended: no new crate to name). b. A crate of its own, only for tests | a. The game's program holds the code but never calls it | Move `pictures.rs` |
+| How a refused picture between two drawn ones is found | a. Ask the renderer about every tick, draw 12 to 20 ticks before and after each change and one in 60 or 120 elsewhere (recommended). b. Draw every tick | a. A fault that only shows in the drawn pixels of a quiet stretch can be missed | `Showing` |
+| Faster drawing tests in debug | a. `tickora-render`, `tickora-app`, `coal-mine` and `tickora-mine-mcp` at `opt-level = 2` in debug, with every check on, as core, play and mine already are (recommended). b. Leave them | a. On this PC playing and drawing the mine took 93 s in place of 199 s, with the same pictures | The last eight tables of `Cargo.toml` |
+| The most lights in one picture of the mine | a. The glow of the lamp in the hand takes the place of the last light when there are already 16 (recommended: one more is refused). b. Leave it | a. No place in the mine was found where it happens; 14 lights and the two of the monster are the most counted in the code | One line in `hands.rs` |
+
+On GitHub, with software drawing, the test of the mine runs in the part `dream` of the debug job and takes 134 s on Windows (run 51948146664). The software drawing of this PC loses its device, so here it was only run on the graphics card.
+
+Next step: when this branch is joined, take its name out of `branches` in `ci.yml`; it is there only so that GitHub tests it.
+
 ## Answered by Felipe before he went to sleep
 
 | Question | His answer |

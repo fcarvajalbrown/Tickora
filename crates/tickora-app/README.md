@@ -216,6 +216,12 @@ A game that reads its levels from files can set `HAS_PROJECT`. `--project FOLDER
 
 The same keys and frame times give the same hashes in a window and here.
 
+## A picture the renderer refuses
+
+`Scene3::check` says what the renderer refuses, such as an exposure of 0. When a game hands one over, the window keeps the last good picture and the game goes on. The reason goes to the console once and to `log.txt` at most once a second. After a whole second with nothing but refused pictures the game ends and says why.
+
+`pictures::play_in_pictures` finds such a picture before a player does: it plays a game with a bot, asks about every tick and draws those around each change. [Making a game](../../docs/making-a-game.md#10-see-that-every-picture-can-be-drawn) shows it.
+
 ## Command line
 
 | Option | Effect |
