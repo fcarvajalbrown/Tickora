@@ -9,7 +9,7 @@ Decided by Felipe and fixed here: ADR 0014 (saving), ADR 0015 (functions on obje
 - A door, a key, a note, a trigger, a creature and the rest are **placed objects**, like a mesh is today. Any number of each. The usual cases need settings only: a locked door names its key.
 - Each kind of object has a short list of **events** (a door was opened), **actions** (open, lock, light) and **readings** (is it locked).
 - For everything else an object names a **function** to run on an event: when *entered*, run `lights_out`. This is Amnesia's way.
-- A function is a script in Rhai, from 0.18.0, or a drawn graph, from 0.20.0. Both live side by side in one level and use the same events, actions and readings. Neither turns into the other.
+- A function is a script in Rhai, from 0.11.0, or a drawn graph, from 0.17.0. Both live side by side in one level and use the same events, actions and readings. Neither turns into the other.
 - The object stores only the event and the function's name. What happens, and to which object, is in the function.
 - A person can make simple functions from lists without typing. An agent writes the text.
 - Everything runs in ticks, in fixed point and in one fixed order, so a recording plays back the same and a save holds everything.
@@ -129,7 +129,7 @@ These hold for every kind below, so the kinds only state what differs.
 
 **Use.** The player can use an object that is on, within 130 cm, no more than 30 degrees from the middle of the view, with nothing solid between. When several qualify, the one nearest the middle of the view wins, then the nearest, then the lowest id. One button, one prompt.
 
-**Prompts.** An `exit` and a `trigger` have a `prompt` setting. The prompts of the other kinds are fixed words of the engine for now: a door alone has five, and another language is the work of the language files of 0.16.0.
+**Prompts.** An `exit` and a `trigger` have a `prompt` setting. The prompts of the other kinds are fixed words of the engine for now: a door alone has five, and another language is the work of the language files of 0.15.0.
 
 **State, hash and save.** State lives in components of the `World`. Entities are made in the order of the ids, and each carries a component `placed` with its id. Each tick hashes the state, never the settings: the level has its own fingerprint in the recording. `World::save` writes the components as it does today.
 
@@ -280,7 +280,7 @@ When physics makes it a loose thing, it returns to its first place if it is lost
 
 Every test of a note runs both ways. Which of the two holds when the member is missing is open question 5.
 
-The inventory and journal of 0.19.0 collect every note that was read, from the same state.
+The inventory and journal of 0.13.0 collect every note that was read, from the same state.
 
 ### Sound
 
@@ -478,8 +478,8 @@ A new member of an object, beside `set`, and of the level itself, beside `object
 | --- | --- | --- |
 | `levels/cellar.rhai` | Script functions of that one level | Yes |
 | `scripts/<any name>.rhai` | Script functions for every level and for kind files | No, only `me` and `who` |
-| `graphs/cellar.graph.json`, 0.20.0 | Graph functions of that one level | Yes |
-| `graphs/<any name>.graph.json`, 0.20.0 | Graph functions for every level and for kind files | No |
+| `graphs/cellar.graph.json`, 0.17.0 | Graph functions of that one level | Yes |
+| `graphs/<any name>.graph.json`, 0.17.0 | Graph functions for every level and for kind files | No |
 
 A level sees its own functions and all shared ones as one list of names. Two with the same name are a mistake. A graph file whose name is that of a level belongs to that level.
 
@@ -546,7 +546,7 @@ A script file holds functions and nothing else. A function that an object runs t
 | `cancel("door_slams")` | Drops every waiting call of that function |
 | `run("door_slams")` | Runs a function of another file, or a graph, there and then with the same `me` and `who` |
 | `get("levers", 0)`, `set("levers", 2)` | The table of the level. `get` names what to answer when nothing is there |
-| `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.16.0), a text found there as a key is translated |
+| `say("It is locked.")` | A line of text for 4 seconds. When games have language files (0.15.0), a text found there as a key is translated |
 | `dice(6)` | 1 to 6, from the game's seed |
 | `round(x)`, `floor(x)`, `min`, `max`, `abs` | |
 
@@ -685,7 +685,7 @@ The Details panel of a working object gets a section **When**, and so does the l
 
 1. Select the trigger "Half way", press **+** under When.
 2. Pick *entered* from the list of this kind's events.
-3. Pick a function that exists, or **New function**, and give it a name. Until 0.20.0 it is a script; then the maker picks Script or Graph.
+3. Pick a function that exists, or **New function**, and give it a name. Until 0.17.0 it is a script; then the maker picks Script or Graph.
 4. The function opens below as rows. Each row is picked from lists: *Corridor lamp*, *put out*. Then *wait*, *1.5* seconds. Then *Cellar door*, *shut*. Or *say*, with a text. An object is chosen by name with a search, or with a pointer button and a click in the view.
 5. Tick *only once* if wanted.
 
@@ -840,7 +840,7 @@ An agent does the same with `tickora_place_object`, `tickora_set_object` and `ti
 
 To lose there too, place a creature, or a trigger whose function calls `level().lose()`.
 
-## Graphs, 0.20.0
+## Graphs, 0.17.0
 
 A graph is a file that is the graph itself (ADR 0009). Boxes first, wires in their own list, places of the boxes at the end, so git shows a change of logic apart from a moved box.
 
@@ -874,7 +874,7 @@ A graph is a file that is the graph itself (ADR 0009). Boxes first, wires in the
 ```
 
 - Objects are held by id, so renaming one changes nothing here. The panel and the messages show the name.
-- Boxes of the first version: an action, a reading with yes and no, wait, say, set, compare a value of the table, and run a function. More comes with 0.21.0.
+- Boxes of the first version: an action, a reading with yes and no, wait, say, set, compare a value of the table, and run a function. More comes with 0.18.0.
 - A wait box writes a waiting call that holds the graph's function and the box that comes next. If that box is gone after a change, the call is dropped with a message.
 - Boxes count as operations, against the same limits. A ring of wires without a wait is therefore stopped like an endless loop.
 - Graph and script share the lines, the names, the table, the waiting list, the order and the messages. `run` goes both ways.
@@ -886,7 +886,7 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 - `crates/tickora-script`: Rhai, numbers, the words of the language, the checks. It knows kinds and levels but no game.
 - `crates/tickora-objects`: state, order, what each kind does. On top of `tickora-core`, `tickora-physics`, `tickora-project` and `tickora-script`; `tickora-audio` and `tickora-play` join with the steps that need them. Why a crate: `tickora-play` must not read levels, `tickora-level` needs the renderer, and leaving it in the starter would copy it into every new project.
 
-### 0.18.0: objects and scripts
+### 0.11.0: objects and scripts
 
 | Step | After | What, and which files | The check that can fail |
 | --- | --- | --- | --- |
@@ -919,7 +919,7 @@ Each fits one agent sitting. "After" is what must be finished and merged. Two ne
 | 27 | 26, question 8 | **Letters go.** Delete `templates/starter/src/layout.rs` and what reads letters in `level.rs`, `solid.rs`, `cellar.rs`, `look.rs`, `added.rs` and the starter's tests. If question 8 says so, also the kind in `tickora-project`, its mentions in `tickora-collision`, `tickora-level` and the editor's `icons.rs`, and the `tiles` object of the sample level with its tests | No `tiles` is left in the starter. A new project from `tickora-new` builds, plays and packages. The mine's hashes are unchanged |
 | 28 | 19, 21, 23, 27 | **The second cellar and the small room by hand.** The cellar's level, script and scenarios, `README.md`, `AGENTS.md` of the starter | A scenario wins by key, dies, returns to the checkpoint and wins. A person builds the small room and the minutes are written here. Over ten, the slowest part is fixed |
 
-### 0.20.0: graphs
+### 0.17.0: graphs
 
 | Step | After | What, and which files | The check that can fail |
 | --- | --- | --- | --- |
