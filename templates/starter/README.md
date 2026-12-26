@@ -104,7 +104,7 @@ A level without letters plays all of these, and its functions too:
 | `trigger`, `sound` | Run the functions named under `on`. A sound calls the creature, though you do not hear it yet |
 | `save_place`, `checkpoint` | As above, but a save place is reached from 1.3 m, a checkpoint may be turned, and it waits with saving while a creature hunts |
 
-The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. The game draws the 12 nearest lights of each kind, two of them with shadows.
+The functions are in a file beside the level with the same name, such as `levels/small_room.rhai`, and those for every level in `scripts/`. A function that fails while you play is named in the terminal and in `log.txt`, once for each mistake, and the game goes on. The game draws the 12 nearest lights of each kind, two of them with shadows.
 
 ## Where things are
 

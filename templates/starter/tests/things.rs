@@ -408,3 +408,20 @@ fn letters_say_which_settings_do_nothing_among_them() {
     }
     assert!(all.contains("of the level"), "{all}");
 }
+
+#[test]
+fn a_function_that_fails_while_playing_is_told_once() {
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { after(1, "begin"); object("Nobody").open(); }"#;
+    let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
+    let mut play = Play::new(project("a_mistake", "", on, &[light], script));
+    play.wait(200);
+    let told: Vec<&str> = play.things().mistakes().collect();
+    let [mistake, ..] = told.as_slice() else {
+        panic!("nothing is told");
+    };
+    assert!(told.len() <= 2, "{told:?}");
+    for word in ["begin", "Nobody"] {
+        assert!(mistake.contains(word), "{mistake}");
+    }
+}

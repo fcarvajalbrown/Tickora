@@ -1,10 +1,13 @@
+use std::collections::BTreeSet;
+
+use tickora_app::report::tell;
 use tickora_core::ecs::World;
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Ending, Objects, Prey, Prompt, Scripts, Seen, Standing, Wanted};
+use tickora_objects::{Ending, Entry, Objects, Prey, Prompt, Scripts, Seen, Standing, Wanted};
 use tickora_physics::{Channel, PhysicsWorld, QueryParams};
 use tickora_play::mover::distance;
 
@@ -12,10 +15,25 @@ use crate::level::Plan;
 use crate::tuning;
 
 const AT_THE_THING_ITSELF_CM: i32 = 5;
+const MOST_MISTAKES_TOLD: usize = 100;
 
 pub struct Things {
     objects: Objects,
     scripts: Scripts,
+    level: String,
+    tick: u64,
+    mistakes: BTreeSet<String>,
+}
+
+fn in_words(mistake: &Entry) -> String {
+    let mut words = mistake.object.clone();
+    if let Some(event) = &mistake.event {
+        words += &format!(", {event}");
+    }
+    if let Some(function) = &mistake.function {
+        words += &format!(", function {function:?}");
+    }
+    format!("{words}: {}", mistake.what)
 }
 
 pub struct Player {
@@ -69,6 +87,9 @@ impl Things {
         let things = Things {
             objects,
             scripts: Scripts::read(plan.project(), plan.file()),
+            level: plan.level().name.clone(),
+            tick: 0,
+            mistakes: BTreeSet::new(),
         };
         things.make_solid(world, physics);
         Some(things)
@@ -90,7 +111,22 @@ impl Things {
     }
 
     pub fn begin_tick(&mut self, tick: u64) {
+        self.tick = tick;
         self.objects.begin_tick(tick);
+    }
+
+    pub fn mistakes(&self) -> impl Iterator<Item = &str> {
+        self.mistakes.iter().map(String::as_str)
+    }
+
+    fn tell_each_mistake_once(&mut self) {
+        let entries = self.objects.trace();
+        let new = entries.filter(|entry| entry.is_mistake && entry.tick == self.tick);
+        for mistake in new.map(in_words) {
+            if self.mistakes.len() < MOST_MISTAKES_TOLD && self.mistakes.insert(mistake.clone()) {
+                tell(format!("{}: {mistake}", self.level));
+            }
+        }
     }
 
     pub fn prompt(&self, world: &World, physics: &PhysicsWorld, player: &Player) -> Option<Prompt> {
@@ -119,6 +155,7 @@ impl Things {
         rng: &mut Rng,
     ) {
         self.objects.run_functions(world, rng, &mut self.scripts);
+        self.tell_each_mistake_once();
         let body = tuning::body();
         let standing = Standing {
             feet,
