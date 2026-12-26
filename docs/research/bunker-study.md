@@ -2,7 +2,7 @@
 
 Question: what does The Bunker do, in numbers, that our coal mine does not, so that a renderer programmer, a level artist and a gameplay programmer can each start work.
 
-State: step 1 of 3 (public sources) is written. Step 2 (the game's own text files) and step 3 (the program) wait for the download to finish; the ranking below is a first one.
+State: steps 1 (public sources) and 2 (the game's text files) are written. Step 3 (the program) has not started; its questions are at the end.
 
 ## How each finding is marked
 
@@ -75,40 +75,135 @@ Observed by players, not confirmed by Frictional (community wiki and Steam guide
 
 Searched and not found: any Frictional post or talk on The Bunker's rendering, any published breakdown of its creature's states or numbers, any artist's breakdown of its props with triangle counts. Nordic Game lists a talk by Fredrik Olsson, "With challenge comes reward"; no recording or text was found. The game's own files answer most of this in step 2.
 
-## The ten changes, first ranking
+## Step 2: the game's own text files
 
-Made from step 1 alone, so it is a first ranking and not the final one: steps 2 and 3 replace guesses with the game's own numbers and may change the order. Cost is the work, then the frame time where one is known. None of these has been rendered.
+Read in place in the installed game, build 13346472: the shaders (the game ships all of them as text), the creature's script, the generator and lantern scripts, the difficulty file, one level (the maintenance wing) and its wall kit. All TXT and sure, unless said. Nothing was copied; these are numbers and our own words. Distances are metres as the game stores them.
 
-| # | Change | Why it is the Bunker and not Amnesia 1 | Cost |
+### For the renderer programmer
+
+**It is deferred shading now.** The light shader reads a G-buffer (colour with a translucency amount, normal, specular colour, specular power, depth) and writes finished light. The 2010 pre-pass design in `bunker-look.md` is not what ships.
+
+| Piece | What the game does | Ours today |
+| --- | --- | --- |
+| Tone values | Key 0.5, exposure 0, white cut 3.5 in the level read; the same three numbers as SOMA's first level, so they are the engine's defaults. No exposure area in this level | White point 11.2, exposure 1 |
+| Tone formula | `out = hable(1.5 x light x key x exposure) x 2 / hable(2 x white_cut x key)`, Hable's constants as we have them. By our arithmetic, with the defaults a lit value of about 1.5 is already full white, where ours needs 11.2; and a dark value of 0.1 comes out about 2.2 times brighter than ours | `hable(c x exposure) / hable(white)` |
+| Exposure scale | The shader multiplies by the exposure it is handed. The level stores 0 as neutral, so the program turns the stored value into a factor first. Which function is not in the text | A plain factor |
+| Encode | The exact sRGB curve, fixed | A 2.2 power with a player gamma |
+| Grading | After the encode, on display values: a 16x16x16 lookup read at `(c + 1/32) / (1 + 1/32)`, up to 8 lookups in a row, each mixed in by its own strength. That is how places fade into one another. This level has one | None |
+| Bloom | A bright pass (`max(0, c - threshold)`, faded to zero at the screen's border), three blurred copies of growing size joined by three weights, square root of their mean, times a tint, added before exposure. Taps are jittered by noise and 1/128 of triangular noise is added against banding | Three levels, no square root, no dither |
+| Light distance | `pow(1 - min(d / radius, 1), falloff power)`, as we have | Same |
+| Spot shape | Without a gobo: `pow(max(0, 1 - 2 x distance from the centre of the projected square), spot falloff power)`. With a gobo: no angular falloff at all, only the picture | We built the cosine form. The game's is the other one |
+| Diffuse | `albedo x N.L x colour`, no division by pi | Same |
+| Specular | Blinn-Phong, `power = 2^(10 x gloss) + 1`, normalised by `(power + 8) / (8 pi)`, Schlick Fresnel that rises to white at grazing angles, held to 1, not tinted by the surface. A gobo's alpha shapes it. A light can be specular only | GGX for new materials (ADR 0011) |
+| Shadows | Spot only. Receiver moved 0.5 cm along its normal (HPL2: 3 cm). 2x2, 4x4 or 6x6 filtered taps for low, medium, high. Each light fades its shadow out by distance from the eye | Jittered disk of 16 |
+| Light box mask | Tested for each pixel in world space, hard edge; a box can also shut light out | None |
+| SSAO | Radius 2 m, power 4.4, half size. A spiral of taps in fours, turned by a random angle for each pixel and by time; far taps read coarser depth. Each tap adds `max(0, 1 - length / radius)` along its direction. Gone beyond 64 m, fading from 32. Blur of 3 taps each side (0.93, 0.77, 0.56), a pass that reuses the last frame, then `occlusion ^ (power / 2.2)` | 1.5 m, 16 taps, no time pass, by choice |
+| Probes | A box light with 9 coefficients for each colour. Overlapping boxes are joined as a weighted mean (sum of colour x weight, divided by the sum of weights). The same probe gives a dull reflection: higher bands are dimmed as gloss falls, and it is scaled by `diffuse / (diffuse + specular)` so dark places do not shine. The normal is tilted a quarter toward the box's edge "for more detail" | Weighted mean too; reflection planned |
+| Fog | Four kinds: linear with an eased start, exponential, by height, and both. Colour's alpha caps it. Noise is a 3D picture read at four points in the first 8 m. A second fog can lie under the first. Fog areas are the same shader in a box | Distance and height, areas built |
+| Decals | Blended by their alpha into all four buffers: colour, normal, specular colour and gloss. So a stain changes how the wall shines. Lifted 1 cm from the wall. No triangle limit set in the level | Planned as lit meshes; lift 0.2 cm |
+| Relief | 2 to 14 steps, more at flat angles (`2 + 12 x (1 - z^2)`), then 3 refinements. Height scale 0.05 on the walls | Planned: 8 to 24 |
+| Lamp beam and glow | No volumetric pass. A cone is 3 or 4 flat billboards along the beam with brightness 0.01 to 0.1, and a fog box of the lamp's size where light should hang in the air | Haze marched in the cone |
+| Player defaults | Trilinear, anisotropy 16, SSAO, bloom, parallax and shadows on | |
+
+### For the level artist
+
+One wing of the bunker, counted:
+
+| Thing | Number |
+| --- | --- |
+| Spot lights | 74, of which 43 cast shadows: 28 at low, 6 at medium, 9 at high resolution |
+| Point lights | 116, none with shadows, 26 without highlight |
+| Probe boxes | 37, plus 3 plain ambient boxes |
+| Light boxes (masks) | 5 |
+| Fog areas | 28 |
+| Decals | 406, of 29 kinds |
+| Static pieces | 1,391, of only 59 kinds |
+| Entities (props, doors, lamps, things to pick up) | 2,037 |
+| Particle systems | 48, of which 47 are dust in a lamp's light |
+| Openings for the creature | about 25 |
+
+- **A room lamp** is a spot of 3.5 m radius (most are 3.5 to 5), about 100 degrees wide, brightness 6, distance falloff power 0.5, with a low-resolution shadow that fades out 18 m from the eye. Lamps are short and strong: light does not reach from one lamp to the next. Point lights are fill: 4 m, brightness 0.3, falloff power 1.5. Colours are warm white, about (1, 0.92, 0.72) to (0.97, 0.82, 0.70).
+- **Ambient is nearly black and warm.** Probe boxes carry brightness 0.025 and values near 0.01, red about three times blue. The level's fog is a dark warm brown (0.14, 0.09, 0.03), exponential, out to 40 m.
+- **The lamp fixture itself** has a 27 cm point light of brightness 3, two 4 cm lights of brightness 35 that only make sparks on the glass, two glow billboards of 20 to 50 cm, and its own dust.
+- **Dust is local, not everywhere.** Each lamp has 80 specks of 2 to 3 cm that live 4 s in a 2.4 m box, and 5 soft clouds of 2 m at a fifth of full strength. The box wrapped round the eye is switched off in this level.
+- **Darkness is placed.** 26 small black fog boxes of about 1 x 1.3 x 1.4 m, opaque after half a metre: by size and count they plug the creature's openings, so a hole in the wall is a black mouth, never a lit tunnel.
+- **Walls are three layers painted with vertex colour.** One material mixes clean concrete, damaged concrete and dirt, each with colour, shine and bumps, by the red, green and blue painted on the wall's corners. Clean and dirt are 2048 pixels, damaged 1024, the floor 2048 with a height map, trim strips 2048 by 256. That, not more geometry, is what stops a corridor from repeating: the straight wall piece has 274 polygons, the median piece of the kit 332.
+- **Decals by kind:** 157 light blood splatters, 61 rock debris, 57 grunge, 35 painted signs, 14 scratches, then dirt, damage patches, leaks, oil, splinters and paper. About three for every wall piece.
+- **The kit is small and reused**, some of it from the studio's earlier game: 331 straight walls, 239 scaffolding beams, 98 girders, 78 heaps of concrete dust, 52 pipes.
+
+### For the gameplay programmer
+
+The creature is one script of about 21,000 lines: a state machine of some 25 states under two modes, with a shared board that other things read.
+
+**The rule that makes the generator matter.** While it wants the player (mode Active) and is in the walls: generator on, it only travels inside the walls to the opening nearest its interest and waits; generator off, it comes out. With the generator on, only the loudest sounds bring it out.
+
+**Presence, the gauge that sends it away.**
+
+| | Number |
+| --- | --- |
+| Fills while Active, each second | 1/210, doubled when it is right beside the player (falls to nothing at 30 m), plus 1/60 while on the screen, plus 1/30 while attacking or hunting |
+| Generator on | fills 1.5 times faster, so visits are shorter |
+| Generator off | fills at half speed, so visits are twice as long |
+| Full | it turns Passive and walks to the nearest opening |
+| Drains while Passive, only once it is inside the walls | 1/240 a second; 0.75 of that with the generator on, twice that with it off |
+| So one rest lasts about | 320 s with light, 120 s in the dark |
+| The safe room | it never turns Active while the player is in it, and hears nothing |
+
+**Interest, how sound becomes a place.** One circle with a centre and a radius, starting as wide as the level.
+
+- Each sound it accepts moves the centre to the sound and shrinks the radius by a fixed step, sized so that the loudest sounds alert at once, the next class after 2, then 8, 10 and 12 sounds.
+- Steps count half. Winding the lantern counts 1.5 times with the generator on and a quarter with it off. Dragging a thing counts up to double by its weight (full at 15 kg). Walking is not heard at all.
+- At 15 m radius it is alerted: it draws a wait of 9 to 15 s, and the next sound after that brings it out.
+- Silence lets the circle grow back: nothing for 5 s, then slowly until 30 s, then fast.
+- In the walls it listens from one metre in front of its opening, ignores what a wall hides unless it is within 4 m, and hears running only within 8 m. In Passive mode it needs several sounds in a few seconds before it looks.
+- It ignores its own noise: things it bumped in the last 4 s and anything within 2 m of them.
+
+**Lamps tell where it is.** One lamp is checked each frame. A lamp flickers when the creature is within 25 m walking, or 15 m inside the walls, in three stages that get more frantic at 70 and 40 percent of that distance.
+
+**Other numbers.** It runs at 6.2 m/s. One or two shots drive it off. An alert lasts 8 s. It searches up to 6 places. It cuts through the walls when the way round is over 30 m. Player within 2.25 m in front of the opening it comes out of: struck down. The generator runs 3.5 minutes on one can and holds 5; lamps flicker on the last can. Winding the lantern is heard within 15 m. The hand lantern is a 60 degree spot of 12 m and brightness 2.5 with a gobo and a sharp shadow, a faint 85 degree spill without shadow, and two small fill lights round the hand.
+
+### What this answers in our plans
+
+| Our guess | The Bunker |
+| --- | --- |
+| `bunker-air.md`: white point 3.5 is SOMA's | It is The Bunker's too. But the formula has a gain ours lacks; port the formula, not only the number |
+| Exposure is a power of two | Still not seen; 0 is neutral, and the shader multiplies. The program decides |
+| Where grading sits | After the encode, on display values |
+| How probes join | Weighted mean |
+| Dust: a 4 m box round the eye, specks of 0.15 to 0.4 cm | Dust at each lamp, specks of 2 to 3 cm, 80 of them, plus soft clouds |
+| Decal lift 0.2 cm | 1 cm |
+| Relief of 8 to 24 steps | 2 to 14, then 3 refinements |
+| `hunter-mind.md`: presence 30 percent, longest quiet 120 s | By our arithmetic from the rates: it wants the player for 70 to 140 s with the generator on (spent inside the walls) and 210 to 420 s with it off, less while it is seen; then it is away for about 320 s with light and 120 s in the dark |
+| A hit shortens the next rest | A hit makes it leave, and the rest after it is tuned apart, by difficulty |
+| `frame-time.md`: one shadowed lantern and a few lamps | 43 shadowed spots in one wing, two thirds at low resolution, all fading out at 18 m |
+
+## The ten changes, ranked
+
+Ranked by how much of The Bunker each brings for its work, now from the game's own numbers. None has been rendered here, so the frame times are our earlier estimates.
+
+| # | Change | From | Cost |
 | --- | --- | --- | --- |
-| 1 | Stains, cracks, damp and dirt as decals on every wall, floor and prop | HPL writes decals into the surface before the lights, so each one is lit, shines and takes shadow. This is the largest part of "flat and painted" | Middle. Planned in `docs/design/surfaces.md`, not built. A mesh's cost each |
-| 2 | Bounced light in the mine: probes for each tile, sky and ground colours | HPL3 lights rooms with box lights that carry probes; Amnesia 1 had one flat ambient | Small. Built in the renderer, the mine does not use it. About 0.4 to 0.5 ms (`phase-8-ambient-probes.md`) |
-| 3 | Every lamp as four things (glowing bulb, glow billboard, small point light, shadowed spot with a gobo), kept in its room by a light box, with flicker that has an off colour and an off radius | Frictional's own rule for a lamp. Ours are a glow and a light | Small to middle. Billboards and light boxes are new |
-| 4 | Tone: white point near 3.5 instead of 11.2, exposure set for each place, one 16x16x16 grading lookup for each place | SOMA's stored values; a low white point gives the hard, burnt highlights of the Bunker's lamps. Grading was listed as "formula not found" and is a plain lookup | Small. Exposure areas are built; the lookup is one texture read |
-| 5 | SSAO on in the mine, darkening ambient and probe light, not the lamps | HPL3 keeps occlusion in the light buffer's alpha and each light chooses to be affected | Small. Built; cost in `phase-8-ssao.md` |
-| 6 | Dust in the air: a box of some 3,000 small particles wrapped round the eye, lit by probes | HPL3's environment particles; draws the beam and gives depth | Middle. Planned in `surfaces.md` |
-| 7 | Walls with a specular map, a tiling detail map that fades with distance, and depth from a height map | HPL3's solid material. Breaks the repeat and gives wet and dry | Middle. Needs new texture slots; height mapping is not planned yet |
-| 8 | Clutter in saved groups (a desk with its drawers), with small things faded out by their size on screen | HPL3's combos and distance culling: how a room holds hundreds of things inside 400 draw calls | Middle |
-| 9 | Places that differ: rooms apart on two axes, bent links, one landmark each, different widths and heights | Frictional's level rules, and the skill's passes 5 to 7 | Large. A level pass, not code |
-| 10 | The creature lives in the walls, comes out of the opening nearest a sound, and makes lamps flicker when near | The developers' own words | Large. Item 12 of `bunker-comparison.md` |
+| 1 | The tone formula with its gain, white cut 3.5, and the sRGB encode | Tone pass | Small: one shader. Every stored picture changes |
+| 2 | Lamps short and strong: radius 3.5 to 5 m, brightness about 6, falloff power 0.5, wide, with low-resolution shadows that fade at 18 m; ambient nearly black and warm | Level's lights | Small: numbers in the mine. Needs more than 4 shadowed spots in a frame, at low size |
+| 3 | Walls from three layers mixed by vertex colour: clean, broken, dirty | Wall material | Middle: one new material kind, painted by rule in the generator |
+| 4 | Decals that change colour, bumps and shine, about three a wall piece, in some 30 kinds | Decal track | Middle; planned in `surfaces.md`. Our lit-mesh plan must also carry shine |
+| 5 | Probes in every room of the mine, with their dull reflection | Box lights | Small: built, unused |
+| 6 | Dust at each lamp (80 specks and 5 clouds) and a fog box where light hangs; black fog plugs in every hole | Particle and fog tracks | Middle: particles are planned; fog boxes are built |
+| 7 | Lamp fixtures: spark lights on the glass, two glow billboards, cone billboards for the hand lantern | Lamp entities | Small to middle: billboards are new |
+| 8 | One grading lookup for each place | Tone pass | Small |
+| 9 | The creature's two gauges, presence and the interest circle, with the generator rule | Creature script | Large: replaces parts of the director; whole numbers needed |
+| 10 | Lamps that flicker by its distance, in three stages | Creature script | Small once lamps can flicker by script |
 
-## Step 2: what is read in the game's folder, in this order
+Left out on purpose: SSAO's time pass (our pictures must not depend on earlier frames), and more triangles (the kit is low in polygons).
 
-1. Shader source, which the game ships as text: the tone curve and how exposure becomes a factor, light falloff and specular on the GPU, SSAO, fog, decals into the G-buffer, probes, grading, bloom.
-2. Configuration: default graphics values and quality levels.
-3. One hub level and one corridor level: count of lights by kind, their colours, radius, brightness and shadows, light boxes, probes, fog and exposure areas, decals, static objects, entities, the level's tone and grading settings.
-4. Materials and textures of a wall, a floor and a prop: which maps, which sizes.
-5. The creature's and the generator's scripts and settings: hearing, openings, alert, patrol, light, flicker, fuel.
+## Step 3: what only the program can answer
 
-## Step 3: questions for the program
-
-Asked only where step 2 leaves a gap. The first study already answered the main loop, the distance and spot falloff on the processor, the spot defaults and that only spot lights cast shadows (`notes/sessions/chat-2.md`, `chat-17.md`, `chat-19.md`). Its two open points are which path the graphics card runs for the spot falloff, and the global shadow bias; the shader text should answer both.
-
-1. Tone curve, exposure and white point, if the shader text hides them behind values set by the program.
-2. Shadow map sizes for each quality, the bias numbers, how still shadow maps are kept, and whether there is a limit on shadowed lights.
-3. How probes are baked and joined.
-4. SSAO, fog, bloom and grading values set from the program and not from files.
-5. Anything of the creature that is in the program and not in script.
+1. How the stored exposure (-10 to 10, 0 neutral) becomes the factor the shader multiplies by.
+2. Where occlusion is multiplied in: ambient only, or the lamps too.
+3. Shadow map sizes for low, medium and high, the bias numbers, how many shadowed lights are drawn in a frame and how still ones are kept.
+4. Bloom's threshold, its three weights and blur widths.
+5. How probes are baked.
+6. How a sound's loudness class and its reach are given to a listener, and how a wall counts as hiding a sound.
 
 ## Sources
 
