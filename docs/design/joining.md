@@ -210,7 +210,7 @@ Next step: draw the ladder of light with a map of 512 for the nearest bulb, and 
 
 First `overnight/joined-2` took `origin/main` (5a735c43): the test that plays the mine to its ends while it is drawn, and the window that outlives a refused picture. Then `overnight/joined-3` took three branches, one at a time. The step is step 7, production, for the joining; the picture is still judged as step 4, the target picture.
 
-None of the branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of each branch came in: 4, 6 and 13.
+None of the three branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of each branch came in: 4, 6 and 13.
 
 | Order | Piece | Text conflicts | What two pieces broke together |
 | --- | --- | --- | --- |
@@ -237,3 +237,22 @@ A fault found on the way: two plays begun in the editor in the same second could
 | With the lamp out the Hide is barely seen | Not changed | A darker and a brighter variant are drawn side by side, see the choice below |
 
 New in the same pictures and not mended: pale runs of lime on the left of the near view stand in the lantern like stripes of paint.
+
+The sheets are in `work/mine-look/joined-3`, outside git: `all_together.jpg` (second join, third join, mended), `ladder_256_512_1024.jpg`, `hide_in_the_dark.png`, `mine_old_new_linux.jpg`.
+
+### Recorded again
+
+`walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, on both systems, after a look at each. The first fright changed the way of the recorded games, so `walk-1` to `walk-3` and both pictures of the Hide show other places and moments. In `walk-0`, `walk-4` and `monster` the light changed: the brown of the far dark is gone, the shadow under the monster is sharper, the bulb is smaller. All other stored pictures of the arena, the light room and the dream are the same, byte for byte, as those GitHub drew of the second join.
+
+### Open choices of the third join
+
+| Choice | Taken | Other ways | To undo |
+| --- | --- | --- | --- |
+| How much of the Hide is seen with the lamp out | As it is: at 2 m a dim shape, at 5 m nothing. Recommended for a player to judge: twice the light at the eye | Half: nothing at 2 m either. Twice: its folds can be told at 2 m, still nothing at 5. Four times: plain at 2 m, and the dark is grey | `EYE_INTENSITY` in `look/mod.rs`, 0.15. `mine_shot --eye-light 2 --hide` draws it |
+| Colour of the fog underground | Black | The warm hue of The Bunker only near lit bulbs, as boxes of fog at lamps, step 7 of `bunker-look-order.md` (recommended next); the hue everywhere, as before | `FOG` in `look/mod.rs` and `light.json` |
+| Where the glass of a bulb begins to dim | At 6 m, down to a twenty-fifth | Another distance; a glow drawn as a picture at the lamp, as The Bunker does, step 7 | `GLASS_FULL_FROM_CM`, `GLASS_LEAST` in `tickora-render/src/light.rs` |
+| Shadow maps of the bulbs | 1024, 512, then 256 | 256 for all, as The Bunker has for most lamps: the ladder comes back. 512 for the first two: weaker ladder, cheaper | `LAMP_SHADOW_SIDES` in `look/mod.rs` |
+| Rules for shale on a wall of layers | Every rule for shale also takes the wall of layers, coal and pale rock alike | A rules file of its own for walls of layers, or rules that read the painted layer | `on_layers_too` in `all_together` |
+| The first fright in the look of the mine | Drawn in `staged_supplied`, so every tool shows it | Only the game adds it | One line in `look/mod.rs` |
+
+The choices each branch brought stay with the branch and are kept outside git, in `work/night-builds/decisions`.
