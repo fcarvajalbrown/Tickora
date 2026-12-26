@@ -1,4 +1,4 @@
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{Ipv4Addr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -186,6 +186,30 @@ fn a_stranger_gets_no_answer_and_the_right_secret_gets_in() {
     let client = Client::connect(&file).unwrap();
     assert_eq!(listener.links(), 1);
     drop(client);
+}
+
+#[test]
+fn a_stranger_that_sends_its_first_line_slowly_is_closed_too() {
+    let folder = Folder::new("slow");
+    let (listener, _) = listen(&folder);
+    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, listener.port())).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    let began = Instant::now();
+    loop {
+        assert!(began.elapsed() < Duration::from_secs(6), "it is still open");
+        if stream.write_all(b"a").is_err() {
+            break;
+        }
+        match stream.read(&mut [0u8; 8]) {
+            Ok(0) => break,
+            Ok(_) => panic!("a stranger got an answer"),
+            Err(error) if error.kind() == ErrorKind::WouldBlock => {}
+            Err(error) if error.kind() == ErrorKind::TimedOut => {}
+            Err(_) => break,
+        }
+    }
 }
 
 #[test]

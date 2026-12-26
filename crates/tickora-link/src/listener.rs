@@ -12,9 +12,7 @@ use crate::VERSION;
 use crate::client::Client;
 use crate::file::LinkFile;
 use crate::serve::Request;
-use crate::wire::{
-    LONGEST_FIRST_LINE, LONGEST_LINE, Line, is_same, member, number, object, refused,
-};
+use crate::wire::{LONGEST_LINE, Line, is_same, member, number, object, refused};
 
 pub const MOST_LINKS: usize = 8;
 pub const FIRST_LINE_WITHIN: Duration = Duration::from_secs(2);
@@ -146,7 +144,7 @@ fn accept(listener: &TcpListener, common: &Arc<Common>, tell: &Sender<Asked>) {
 }
 
 fn greeted(line: &mut Line, common: &Common) -> bool {
-    let Ok(Some(hello)) = line.read(LONGEST_FIRST_LINE) else {
+    let Ok(Some(hello)) = line.read_first(FIRST_LINE_WITHIN) else {
         return false;
     };
     let version = member(&hello, "tickora_link").and_then(number);
@@ -160,13 +158,12 @@ fn greeted(line: &mut Line, common: &Common) -> bool {
         let _ = line.write(&refused(&why));
         return false;
     }
-    line.write(&object(vec![("ok", Json::Flag(true))])).is_ok()
+    true
 }
 
 fn serve(stream: &TcpStream, common: &Arc<Common>, tell: &Sender<Asked>) -> std::io::Result<()> {
     stream.set_nonblocking(false)?;
     stream.set_nodelay(true)?;
-    stream.set_read_timeout(Some(FIRST_LINE_WITHIN))?;
     let mut line = Line::on(stream)?;
     if !greeted(&mut line, common) {
         return Ok(());
@@ -178,7 +175,9 @@ fn serve(stream: &TcpStream, common: &Arc<Common>, tell: &Sender<Asked>) -> std:
     }
     common.links.fetch_add(1, Ordering::SeqCst);
     (common.wake)();
-    let served = talk(&mut line, common, tell);
+    let welcome = object(vec![("ok", Json::Flag(true))]);
+    let welcomed = line.write(&welcome);
+    let served = welcomed.and_then(|()| talk(&mut line, common, tell));
     common.links.fetch_sub(1, Ordering::SeqCst);
     if let Ok(mut streams) = common.streams.lock() {
         streams.retain(|(known, _)| *known != number);

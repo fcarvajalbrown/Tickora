@@ -1,5 +1,6 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
+use std::time::{Duration, Instant};
 
 use tickora_project::Json;
 
@@ -53,6 +54,19 @@ pub fn is_same(one: &str, other: &str) -> bool {
     differs == 0
 }
 
+fn parsed(bytes: &[u8]) -> Result<Option<Json>, String> {
+    if bytes.is_empty() {
+        return Ok(None);
+    }
+    if bytes.last() != Some(&b'\n') {
+        return Err("the line has no end, or is too long".to_string());
+    }
+    let line = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    Json::parse(line.trim_end())
+        .map(Some)
+        .map_err(|fault| fault.reason)
+}
+
 pub struct Line {
     reader: BufReader<TcpStream>,
 }
@@ -67,19 +81,32 @@ impl Line {
     pub fn read(&mut self, longest: usize) -> Result<Option<Json>, String> {
         let mut bytes = Vec::new();
         let mut limited = (&mut self.reader).take(longest as u64 + 1);
-        let read = limited.read_until(b'\n', &mut bytes);
-        match read {
-            Ok(0) => return Ok(None),
-            Ok(_) => {}
-            Err(error) => return Err(error.to_string()),
+        limited
+            .read_until(b'\n', &mut bytes)
+            .map_err(|error| error.to_string())?;
+        parsed(&bytes)
+    }
+
+    pub fn read_first(&mut self, within: Duration) -> Result<Option<Json>, String> {
+        let ends = Instant::now() + within;
+        let mut bytes = Vec::new();
+        while bytes.last() != Some(&b'\n') && bytes.len() < LONGEST_FIRST_LINE {
+            let left = ends.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err("the first line took too long".to_string());
+            }
+            let stream = self.reader.get_ref();
+            stream
+                .set_read_timeout(Some(left))
+                .map_err(|error| error.to_string())?;
+            let mut byte = [0u8];
+            match self.reader.read(&mut byte) {
+                Ok(0) => break,
+                Ok(_) => bytes.push(byte[0]),
+                Err(error) => return Err(error.to_string()),
+            }
         }
-        if bytes.last() != Some(&b'\n') {
-            return Err("the line has no end, or is too long".to_string());
-        }
-        let line = std::str::from_utf8(&bytes).map_err(|error| error.to_string())?;
-        Json::parse(line.trim_end())
-            .map(Some)
-            .map_err(|fault| fault.reason)
+        parsed(&bytes)
     }
 
     pub fn write(&mut self, json: &Json) -> std::io::Result<()> {

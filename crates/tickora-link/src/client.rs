@@ -8,7 +8,7 @@ use tickora_project::{Command, Json};
 use crate::VERSION;
 use crate::file::LinkFile;
 use crate::serve::Request;
-use crate::wire::{LONGEST_FIRST_LINE, LONGEST_LINE, Line, member, number, object, text};
+use crate::wire::{LONGEST_LINE, Line, member, number, object, text};
 
 const CONNECTS_WITHIN: Duration = Duration::from_millis(500);
 const GREETS_WITHIN: Duration = Duration::from_secs(2);
@@ -123,9 +123,6 @@ impl Client {
         let stream = TcpStream::connect_timeout(&home, CONNECTS_WITHIN).map_err(failed)?;
         stream.set_nodelay(true).map_err(failed)?;
         stream
-            .set_read_timeout(Some(GREETS_WITHIN))
-            .map_err(failed)?;
-        stream
             .set_write_timeout(Some(ANSWERS_WITHIN))
             .map_err(failed)?;
         let mut line = Line::on(&stream).map_err(failed)?;
@@ -134,7 +131,7 @@ impl Client {
             ("secret", text(&file.secret)),
         ]);
         line.write(&hello).map_err(failed)?;
-        let greeting = line.read(LONGEST_FIRST_LINE);
+        let greeting = line.read_first(GREETS_WITHIN);
         let greeting =
             greeting.map_err(|reason| format!("the editor does not answer: {reason}"))?;
         let greeting = greeting.ok_or("the editor closed the link")?;
