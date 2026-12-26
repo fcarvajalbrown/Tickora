@@ -10,7 +10,7 @@ use tickora_mine::grid::{
 use tickora_mine::{
     Command, ENTRANCE_WARNING_TICKS, FIRST_BELL_TICKS, GIVE_WAY_TICKS, Grid, LAST_WARNING_TICKS,
     Mine, Mode, Monster, Outcome, Player, ROOF_LOUDNESS, SETTLE_WARNING_TICKS, Start, Tile,
-    WEAK_WARNING_TICKS, look, movement, power, sounds,
+    WEAK_WARNING_TICKS, look, monster, movement, power, sounds,
 };
 
 const AHEAD: Command = Command::Move {
@@ -27,6 +27,7 @@ const EAST: Command = Command::Look {
 };
 const WEAK_HALL: &str =
     "##############\n#S....w.....L#\n##############\n#M........G###\n##############\n";
+const HELD_HALL: &str = "##########\n#SPM...LG#\n##########\n";
 const FALLING_GALLERY: &str = "########\n#Sw.M..#\n#G####L#\n########\n";
 
 struct Game {
@@ -188,7 +189,7 @@ fn walking_out_from_under_a_cracking_roof_is_always_in_time() {
 }
 
 #[test]
-fn a_monster_under_a_falling_roof_steps_out_of_the_rubble() {
+fn a_monster_is_never_inside_the_rubble() {
     for wait in 0..40 {
         let mut game = Game::on(FALLING_GALLERY);
         game.wait(wait);
@@ -200,6 +201,29 @@ fn a_monster_under_a_falling_roof_steps_out_of_the_rubble() {
             assert!(!mine.grid().blocks_walking(mine.grid().tile_at(at.x, at.y)));
         }
     }
+}
+
+#[test]
+fn a_prop_knocked_out_at_the_right_moment_pins_the_monster_and_is_heard() {
+    let mut game = Game::on(HELD_HALL);
+    game.press(&[Command::Use]);
+    assert!(game.heard(sounds::PROP_KNOCK));
+    let pinned = |game: &Game| {
+        let mine = game.mine();
+        mine.get::<Monster>(mine.monster()).is_pinned()
+    };
+    assert!(game.until(90, pinned));
+    assert!(game.heard(sounds::ROOF_FALL) && game.heard(sounds::MONSTER_EXHALE));
+    assert_eq!(game.loop_gain(sounds::MONSTER_HUNT_LOOP), Fx::ZERO);
+    let quiet = u64::from(monster::PINNED_TICKS - monster::STIRS_TICKS);
+    assert!(!game.until(quiet - 2, |game| game.heard(sounds::MONSTER_GROWL)));
+    assert!(game.until(2, |game| game.heard(sounds::MONSTER_GROWL)));
+    let wakes = u64::from(monster::STIRS_TICKS) + 1;
+    assert!(game.until(wakes, |game| game.heard(sounds::ROCK_SCRAPE)));
+    assert!(!pinned(&game));
+    assert!(game.until(60, |game| game.heard(sounds::ROOF_FALL)));
+    assert_eq!(game.mine().grid().cell(Tile::new(1, 2)), FALLEN_ROOF);
+    assert_eq!(game.mine().outcome(), Outcome::Playing);
 }
 
 #[test]

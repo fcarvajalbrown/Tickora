@@ -13,6 +13,7 @@ use tickora_script::Thing;
 use crate::events::hash_text;
 use crate::hand::Offer;
 use crate::plan::Row;
+use crate::shine::{Shine, fixed};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
 use crate::waiting::ticks;
@@ -38,6 +39,7 @@ pub(crate) struct LampPlan {
     flicker: Fx,
     may_light: bool,
     may_put_out: bool,
+    shine: Shine,
     volume: Volume,
     light_sound: String,
     out_sound: String,
@@ -65,10 +67,18 @@ impl LampPlan {
         let width = row.number("fov").to_fx();
         let half_width = width / Fx::from_int(2);
         let by_hand = row.text("by_hand");
+        let at = Volume::place_of(object);
+        let reach = row.number("attenuation_radius").to_fx();
         LampPlan {
-            at: Volume::place_of(object),
+            at,
+            shine: Shine {
+                at,
+                color: row.color("color").map(fixed),
+                strength: fixed(row.real("intensity")),
+                reach,
+            },
             forward: Axes::from_degrees(pitch, yaw, roll).forward,
-            reach: row.number("attenuation_radius").to_fx(),
+            reach,
             cosine_of_the_cone: (width > Fx::ZERO).then(|| sin_cos(half_width).1),
             has_strength: row.is_above_zero("intensity"),
             fade_ticks: ticks(row.number("fade")),
@@ -129,6 +139,25 @@ pub(crate) fn lights(world: &World, row: &Row, plan: &LampPlan, seen: &Seen) -> 
     [seen.eye, chest]
         .into_iter()
         .any(|at| plan.reaches(at) && (seen.is_clear)(plan.at, at))
+}
+
+pub(crate) fn light_at(
+    world: &World,
+    row: &Row,
+    plan: &LampPlan,
+    at: Location,
+    is_clear: &dyn Fn(Location, Location) -> bool,
+) -> [Fx; 3] {
+    let state = row.entity.and_then(|it| world.get::<LampState>(it));
+    let Some(state) = state.filter(|_| plan.reaches(at) && is_clear(plan.at, at)) else {
+        return Shine::DARK;
+    };
+    let share = if plan.fade_ticks == 0 {
+        Fx::from_int(state.lit.into())
+    } else {
+        Fx::from_ratio(state.fade.into(), plan.fade_ticks.into()).min(Fx::ONE)
+    };
+    plan.shine.falls_on(at).map(|part| part * share)
 }
 
 pub(crate) fn brightness(world: &World, row: &Row, plan: &LampPlan, tick: u64) -> Option<Fx> {

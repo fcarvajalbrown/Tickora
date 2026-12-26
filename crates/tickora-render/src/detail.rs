@@ -12,7 +12,8 @@ const FEWEST_TRIANGLES: usize = 64;
 const LARGEST_ERROR: f64 = 0.1;
 const LEAST_SAVING: f64 = 0.25;
 const SHADING: usize = 5;
-const SHADING_WEIGHTS: [f32; SHADING] = [0.5; SHADING];
+const PAINT: usize = 4;
+const WEIGHTS: [f32; SHADING + PAINT] = [0.5; SHADING + PAINT];
 const ACCEPTED_PIXELS: f64 = 1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -91,6 +92,10 @@ impl Detailed {
             .map(|level| (&level.mesh, level.error_cm))
     }
 
+    pub fn meshes(&self) -> Vec<Arc<Mesh>> {
+        self.levels.iter().map(|level| level.mesh.clone()).collect()
+    }
+
     pub fn dress(&self, instance: &mut MeshInstance, view: &DetailView) {
         let [x, y, z] = self.centre;
         let centre = instance.model().apply([x, y, z, 1.0]);
@@ -118,11 +123,14 @@ fn simplified(mesh: &Mesh, share: f64, most_error: f64) -> Result<(Mesh, f64), S
             continue;
         }
         let positions = primitive.positions.as_flattened();
-        let shading: Vec<f32> = primitive
-            .normals
-            .iter()
-            .zip(&primitive.uvs)
-            .flat_map(|(normal, uv)| normal.iter().chain(uv).copied())
+        let told = SHADING + if primitive.is_painted() { PAINT } else { 0 };
+        let shading: Vec<f32> = (0..primitive.positions.len())
+            .flat_map(|at| {
+                let [x, y, z] = primitive.normals[at];
+                let [u, v] = primitive.uvs[at];
+                let [r, g, b, a] = primitive.color_at(at).map(|part| f32::from(part) / 255.0);
+                [x, y, z, u, v, r, g, b, a].into_iter().take(told)
+            })
             .collect();
         let wanted = (primitive.indices.len() as f64 / 3.0 * share).ceil() as usize * 3;
         let mut indices = vec![0; primitive.indices.len()];
@@ -135,9 +143,9 @@ fn simplified(mesh: &Mesh, share: f64, most_error: f64) -> Result<(Mesh, f64), S
             primitive.positions.len(),
             3 * size_of::<f32>(),
             &shading,
-            SHADING * size_of::<f32>(),
-            &SHADING_WEIGHTS,
-            SHADING,
+            told * size_of::<f32>(),
+            &WEIGHTS[..told],
+            told,
             None,
             wanted.min(primitive.indices.len()),
             most_error as f32,
@@ -173,6 +181,10 @@ fn only_used(primitive: &Primitive, indices: &[u32]) -> Primitive {
         positions: used.iter().map(|&at| primitive.positions[at]).collect(),
         normals: used.iter().map(|&at| primitive.normals[at]).collect(),
         uvs: used.iter().map(|&at| primitive.uvs[at]).collect(),
+        colors: match primitive.is_painted() {
+            true => used.iter().map(|&at| primitive.colors[at]).collect(),
+            false => Vec::new(),
+        },
         indices,
         normal_map: primitive.normal_map.as_ref().map(|map| NormalMap {
             image: map.image.clone(),
@@ -207,6 +219,7 @@ mod tests {
                 normals: vec![[0.0, 0.0, 1.0]; points.len()],
                 uvs: points.iter().map(|p| p.map(|v| v / SIDE as f32)).collect(),
                 indices,
+                colors: Vec::new(),
                 normal_map: Some(NormalMap {
                     image: Arc::new(crate::Image::new(1, 1, vec![128, 128, 255, 255]).unwrap()),
                     scale: 1.0,

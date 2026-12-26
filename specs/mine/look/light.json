@@ -1,32 +1,35 @@
 {
- "about": "The mine's light after The Bunker's own numbers. docs/design/mine-look.md, 'The light, in numbers', explains each one. The game reads none of it yet; step 1 of docs/design/bunker-look-order.md copies it into crates/tickora-mine/src/look/mod.rs. Lengths in cm, angles in degrees.",
+ "about": "The mine's light after The Bunker's own numbers. docs/design/mine-look.md, 'The light, in numbers', explains each one, and docs/design/bunker-look-order.md says what the pictures showed. Steps 1 to 3 are built: tone and encode, bulb spot with its form and shadows, fill, lantern, eye, ambient and fog stand as constants in crates/tickora-mine/src/look/mod.rs, and tests/tools/test_mine_light.py holds the two equal. Housing, sprites, fog boxes, dust and wall layers wait for their steps. Lengths in cm, angles in degrees.",
  "tone": {
   "exposure": 0.75,
   "white_point": 1.137,
   "encode": "srgb",
-  "bloom_threshold": 1.5,
-  "saturation": 1.0,
-  "vignette": 0.0,
-  "kind": "exposure and white point are the game's formula in our form, sure as arithmetic; bloom threshold is a guess"
+  "bloom_threshold_in_light": 2.6,
+  "bloom_threshold": 1.95,
+  "bloom_strength": 2.0,
+  "saturation": 0.8,
+  "vignette": 0.35,
+  "kind": "exposure and white point are the game's formula in our form, and stored exposure 0 is a factor of 1, read from the program. The game's bloom starts at 0.75 of the white cut, 2.6 in light before exposure; ours compares after exposure, so 2.6 x 0.75. Its bright pass is half size with blurs at a quarter, an eighth and a sixteenth, all weighted 1: ours has three levels of its own and strength 2, by picture. Saturation and vignette are ours, kept for the menu"
  },
  "bulb": {
-  "spot": {"intensity": 6.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0},
+  "spot": {"intensity": 10.0, "radius": 500, "falloff_pow": 0.5, "fov": 135, "spot_falloff_pow": 0.5, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0, "occlusion": true},
   "fill": {"intensity": 0.3, "radius": 400, "falloff_pow": 1.5, "color": [1.0, 0.92, 0.72]},
   "housing": {"intensity": 3.0, "radius": 27, "falloff_pow": 1.0},
   "glow_sprites_cm": [[20, 30], [50, 50]],
   "glow_sprite_brightness": 0.1,
-  "kind": "the game's room lamp and wall lamp; radius is the top of its usual range and fov its widest, chosen for our low roof"
+  "kind": "the game's room lamp and wall lamp; radius is the top of its usual range. Fov 135 and form power 0.5 are ours, by picture: at the plan's 150 and 0.8 the pool had no edge, and 135 is the narrowest that still lights the floor to the 450 cm the rules count as lit"
  },
  "lantern": {
   "shut": {"intensity": 2.5, "radius": 1300, "falloff_pow": 0.5, "fov": 53, "shadow": "high", "color": [1.0, 0.73, 0.43]},
   "open": {"intensity": 0.8, "radius": 900, "falloff_pow": 0.5, "fov": 124, "shadow": "medium", "color": [1.0, 0.73, 0.43]},
-  "round": {"intensity": 0.75, "radius": 400, "falloff_pow": 2.0},
+  "round": {"shut": {"intensity": 0.25, "radius": 400}, "open": {"intensity": 0.75, "radius": 400}, "falloff_pow": 2.0},
   "kind": "shut and round are the game's hand lantern; open is ours, scaled by the same factor as shut"
  },
- "shadows": {"bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side": 256, "kept": true},
+ "shadows": {"the_game_at_most": {"low_256": 16, "medium_512": 12, "high_1024": 4}, "bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side_nearest_first": [1024, 512, 256], "kept": true},
+ "eye": {"intensity": 0.15, "radius": 550, "color": [0.55, 0.65, 0.85], "kind": "ours: the little the eye sees with no lamp at all"},
  "ambient_until_baked": [0.003, 0.002, 0.001],
  "ambient_after_bake": [0.0, 0.0, 0.0],
- "fog": {"color": [0.006, 0.0038, 0.0014], "kind": "the game's hue at our own strength; a guess, see the page"},
+ "fog": {"color": [0.0, 0.0, 0.0], "kind": "ours: distance takes light away and gives none, so the end of a gallery is black. The game's warm hue, (0.006, 0.0038, 0.0014) at our strength, showed the end as a brown square where no lamp burns; it belongs in lamp_fog_box, at lit lamps"},
  "lamp_fog_box": {"size": [1000, 300, 220], "color": [0.03, 0.02, 0.008], "end": 1000, "kind": "guess"},
  "dark_plug": {"color": [0, 0, 0], "opaque_after": [50, 75]},
  "lamp_dust": {"specks": 80, "speck_size": [2, 3], "box": 240, "life_s": 4, "drift_cm_s": 1, "clouds": 5, "cloud_size": [200, 250], "cloud_alpha": 0.2, "cloud_life_s": 10, "kind": "the game's"},

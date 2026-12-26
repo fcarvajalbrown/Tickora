@@ -4,8 +4,6 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 
 `(C)` after a file means its line is counted on `origin/overnight/creatures` at 5135736, which has been merged since. All other lines are on `overnight/merge` at 91cd4cf. Choices still open are in `notes/overnight-decisions.md`, "The mine's first download".
 
-**Two games share this title.** This page is about `crates/coal-mine`. The program in `play/1 - El Chiflon del Diablo` is `pitch-mine`, the other mine, with the rope and the tokens. Playing that one does not check this release.
-
 ## 1. What blocks the release
 
 ### No person has played or heard it

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use tickora_app::store::{self, Stored, flag, listed, turned, within};
 use tickora_app::{Options, Preferences, data, report};
-use tickora_mine::{Language, Words};
+use tickora_mine::{Language, Words, look};
 use tickora_render::{ShadowQuality, ViewMode, tone};
 
 use crate::graphics::{self, FILTERING, Graphics, Preset};
@@ -12,6 +12,8 @@ pub const FILE: &str = "settings.txt";
 pub const BRIGHTNESS: (i32, i32) = (-5, 5);
 pub const VOLUME_STEPS: u32 = 10;
 pub const HEAD_BOB_STEPS: u32 = 10;
+pub const VIEW_WIDTH: (i32, i32) = (60, look::FOV as i32);
+const VIEW_WIDTH_STEP: i32 = 2;
 pub const SENSITIVITY: (f64, f64) = (0.1, 5.0);
 const SENSITIVITY_STEP: f64 = 0.1;
 const GAMMA_STEP: f64 = 0.1;
@@ -43,6 +45,7 @@ pub enum Field {
     BeamPattern,
     Language,
     Fullscreen,
+    ViewWidth,
     Brightness,
     VSync,
     FrameLimit,
@@ -55,7 +58,7 @@ pub enum Field {
 }
 
 impl Field {
-    pub const ALL: [Field; 27] = [
+    pub const ALL: [Field; 28] = [
         Field::Quality,
         Field::Shadows,
         Field::ShadowFilter,
@@ -74,6 +77,7 @@ impl Field {
         Field::BeamPattern,
         Field::Language,
         Field::Fullscreen,
+        Field::ViewWidth,
         Field::Brightness,
         Field::VSync,
         Field::FrameLimit,
@@ -105,6 +109,7 @@ impl Field {
             Field::BeamPattern => Words::new("Beam pattern", "Dibujo del haz"),
             Field::Language => Words::new("Language", "Idioma"),
             Field::Fullscreen => Words::new("Fullscreen", "Pantalla completa"),
+            Field::ViewWidth => Words::new("Width of the view", "Ancho de la vista"),
             Field::Brightness => Words::new("Brightness", "Brillo"),
             Field::VSync => Words::same("VSync"),
             Field::FrameLimit => Words::new("Frame limit", "Límite de cuadros"),
@@ -184,6 +189,10 @@ impl Field {
                 Words::new("Menus, prompts and endings.", "Menús, avisos y finales.")
             }
             Field::Fullscreen => Words::new("Fill the screen.", "Ocupa toda la pantalla."),
+            Field::ViewWidth => Words::new(
+                "Degrees you see from left to right.",
+                "Grados que ves de izquierda a derecha.",
+            ),
             Field::Brightness => Words::new(
                 "Left mark barely there, right mark clear.",
                 "Izquierda apenas visible, derecha clara.",
@@ -224,7 +233,10 @@ impl Field {
     }
 
     pub fn is_switch(self) -> bool {
-        !matches!(self, Field::Brightness | Field::Volume | Field::Sensitivity)
+        !matches!(
+            self,
+            Field::ViewWidth | Field::Brightness | Field::Volume | Field::Sensitivity
+        )
     }
 }
 
@@ -246,6 +258,7 @@ pub struct Settings {
     pub run_toggle: bool,
     pub head_bob: u32,
     pub fullscreen: bool,
+    pub view_width: i32,
     pub vsync: bool,
     pub frame_limit: u32,
     pub graphics: Graphics,
@@ -264,6 +277,7 @@ impl Default for Settings {
             run_toggle: false,
             head_bob: HEAD_BOB_STEPS,
             fullscreen: false,
+            view_width: VIEW_WIDTH.1,
             vsync: true,
             frame_limit: 0,
             graphics: Graphics::default(),
@@ -298,6 +312,10 @@ impl Settings {
 
     pub fn adjust(&mut self, field: Field, direction: i32) {
         match field {
+            Field::ViewWidth => {
+                self.view_width = (self.view_width + direction * VIEW_WIDTH_STEP)
+                    .clamp(VIEW_WIDTH.0, VIEW_WIDTH.1);
+            }
             Field::Brightness => {
                 self.brightness = (self.brightness + direction).clamp(BRIGHTNESS.0, BRIGHTNESS.1);
             }
@@ -362,6 +380,7 @@ impl Settings {
         let off = Words::new("Off", "No");
         let switch = |on: bool| say(if on { Words::new("On", "Sí") } else { off });
         match field {
+            Field::ViewWidth => self.view_width.to_string(),
             Field::Brightness => format!("{:+}", self.brightness).replace("+0", "0"),
             Field::Volume => self.volume.to_string(),
             Field::Sensitivity => format!("{:.1}", self.sensitivity),
@@ -404,6 +423,9 @@ impl Settings {
 
     pub fn filled(&self, field: Field) -> Option<f64> {
         match field {
+            Field::ViewWidth => Some(
+                f64::from(self.view_width - VIEW_WIDTH.0) / f64::from(VIEW_WIDTH.1 - VIEW_WIDTH.0),
+            ),
             Field::Brightness => Some(
                 f64::from(self.brightness - BRIGHTNESS.0) / f64::from(BRIGHTNESS.1 - BRIGHTNESS.0),
             ),
@@ -422,7 +444,7 @@ impl Stored for Settings {
         let mut text = String::new();
         let _ = write!(
             text,
-            "language={}\nbrightness={}\nvolume={}\nsensitivity={}\ninvert_y={}\nrun_toggle={}\nhead_bob={}\nfullscreen={}\n",
+            "language={}\nbrightness={}\nvolume={}\nsensitivity={}\ninvert_y={}\nrun_toggle={}\nhead_bob={}\nfullscreen={}\nview_width={}\n",
             self.language.code(),
             self.brightness,
             self.volume,
@@ -431,6 +453,7 @@ impl Stored for Settings {
             self.run_toggle,
             self.head_bob,
             self.fullscreen,
+            self.view_width,
         );
         let graphics = self.graphics;
         let _ = write!(
@@ -470,6 +493,7 @@ impl Stored for Settings {
             "run_toggle" => flag(value, &mut self.run_toggle),
             "head_bob" => within(value, 0, HEAD_BOB_STEPS, &mut self.head_bob),
             "fullscreen" => flag(value, &mut self.fullscreen),
+            "view_width" => within(value, VIEW_WIDTH.0, VIEW_WIDTH.1, &mut self.view_width),
             "vsync" => flag(value, &mut self.vsync),
             "frame_limit" => listed(value, &FRAME_LIMITS, &mut self.frame_limit),
             "stats" => flag(value, &mut self.stats),
@@ -618,6 +642,7 @@ mod tests {
             run_toggle: true,
             head_bob: 2,
             fullscreen: true,
+            view_width: 66,
             vsync: false,
             frame_limit: 120,
             graphics: Preset::Low.graphics(),
@@ -698,6 +723,7 @@ mod tests {
             (settings.vsync, settings.frame_limit, settings.view),
             (true, 0, ViewMode::Lit)
         );
+        assert_eq!(f64::from(settings.view_width), look::FOV);
     }
 
     #[test]

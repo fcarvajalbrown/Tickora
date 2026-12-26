@@ -9,7 +9,7 @@ use tickora_render::{
 
 use crate::component::{Mode, Monster, Outcome, Player};
 use crate::grid::{Grid, WEAK_ROOF};
-use crate::look::sags;
+use crate::look::{load_mesh, sags};
 use crate::shared;
 use crate::sim::Mine;
 
@@ -17,6 +17,7 @@ pub mod hide;
 #[cfg(feature = "creature-ideas")]
 pub mod ideas;
 pub mod mare;
+pub mod passing;
 mod room;
 
 pub const MOST_TRIANGLES_NEAR: usize = 50_000;
@@ -24,6 +25,13 @@ pub const MOST_TRIANGLES_FAR: usize = 7_000;
 const STOOPER_FAR_FROM_CM: f64 = 800.0;
 pub const CYCLE_CM: f64 = 160.0;
 const MESH_PREFIX: &str = "monster_";
+type Slab = ([f64; 2], f64, [f64; 3], f64);
+const SLABS_ON_IT: [Slab; 2] = [
+    ([58.0, -4.0], -2.0, [-9.0, 100.0, 4.0], 1.0),
+    ([66.0, 6.0], 22.0, [7.0, 215.0, -6.0], 0.6),
+];
+const RESTS_WITHIN_CM: f64 = 32.0;
+const FALLS_FROM_CM: f64 = 205.0;
 const LOOKS_AHEAD_CM: f64 = 90.0;
 const TICKS_A_SECOND: f64 = 60.0;
 const SETS_OFF: f64 = 1.0 / 26.0;
@@ -31,6 +39,10 @@ const BENDS: f64 = 1.0 / 42.0;
 const DROPS_TO_A_CHASE: f64 = 1.0 / 76.0;
 const MOVING_CM: f64 = 0.5;
 const JUMP_CM: f64 = 60.0;
+const HEAVES: f64 = 1.0 / 30.0;
+const BENT_STEP: f64 = 0.25;
+const TREMBLES: f64 = 0.004;
+const STRAINS: f64 = 0.03;
 const TURN_DEGREES: f64 = 8.0;
 const SNAP_DEGREES: f64 = 24.0;
 const LUNGE_FROM_CM: f64 = 270.0;
@@ -58,6 +70,9 @@ pub struct Body {
     pub low: f64,
     pub hunt: f64,
     pub listen: f64,
+    pub burden: f64,
+    pub laden: bool,
+    pub strain: f64,
     pub lunge: f64,
     pub flare: f64,
     pub time: f64,
@@ -83,9 +98,12 @@ impl Body {
             heading: heading.to_degrees(),
             walked: monster.stride.to_f64(),
             pace: 0.0,
-            low: flag(under_a_low_roof(mine.grid(), at, heading)),
+            low: flag(monster.hunter.is_burdened() || under_a_low_roof(mine.grid(), at, heading)),
             hunt: flag(monster.mode == Mode::Hunt),
             listen: flag(monster.listens()),
+            burden: flag(monster.hunter.is_burdened()),
+            laden: monster.hunter.is_burdened(),
+            strain: flag(monster.stirs()),
             lunge: lunge_goal(mine, tick, at, eye),
             flare: flare_at(mine, tick),
             time: tick as f64,
@@ -97,17 +115,25 @@ impl Body {
         self.pace = 1.0;
     }
 
-    pub fn layers(&self) -> [Layer; 6] {
+    fn bent_step(&self) -> f64 {
+        let shakes = mix(TREMBLES, STRAINS, self.strain);
+        BENT_STEP + shakes * (self.time * 0.9).sin() * (self.time * 0.23).cos()
+    }
+
+    pub fn layers(&self) -> [Layer; 7] {
         let body = body_parts();
         let step = (self.walked / CYCLE_CM).rem_euclid(1.0);
         let [pace, low, hunt, listen] = [self.pace, self.low, self.hunt, self.listen].map(smooth);
+        let bowed = smooth(self.burden);
         let (still, calm, free) = (1.0 - pace, 1.0 - hunt, 1.0 - self.lunge);
+        let upright = still * (1.0 - bowed);
         [
             body.stepping(body.walk, step, free * pace * calm * (1.0 - low)),
             body.stepping(body.low, step, free * pace * calm * low),
             body.stepping(body.hunt, step, free * pace * hunt),
-            body.breathing(body.stand, self.time, free * still * (1.0 - listen)),
-            body.breathing(body.listen, self.time, free * still * listen),
+            body.breathing(body.stand, self.time, free * upright * (1.0 - listen)),
+            body.breathing(body.listen, self.time, free * upright * listen),
+            body.stepping(body.low, self.bent_step(), free * still * bowed),
             body.stepping(body.attack, self.lunge, self.lunge),
         ]
     }
@@ -149,7 +175,8 @@ impl Gait {
         }
         self.previous = self.current;
         let body = &mut self.current;
-        let wanted = if moved > MOVING_CM && !watching && !caught {
+        let burdened = truth.burden > 0.0;
+        let wanted = if moved > MOVING_CM && !watching && !caught && !burdened {
             delta[1].atan2(delta[0]).to_degrees()
         } else {
             truth.heading
@@ -161,10 +188,15 @@ impl Gait {
         body.flare = truth.flare;
         body.hunt = towards(body.hunt, truth.hunt, DROPS_TO_A_CHASE);
         body.listen = towards(body.listen, truth.listen, 0.04);
+        body.burden = towards(body.burden, truth.burden, BENDS);
+        body.laden = truth.laden;
+        body.strain = towards(body.strain, truth.strain, HEAVES);
         body.lunge = towards(body.lunge, truth.lunge, 1.0 / LUNGE_TICKS);
         body.pace = towards(body.pace, flag(moved > MOVING_CM), SETS_OFF);
         body.low = towards(body.low, truth.low, BENDS);
-        body.walked += moved;
+        let (sin, cos) = body.heading.to_radians().sin_cos();
+        let backwards = burdened && delta[0] * cos + delta[1] * sin < 0.0;
+        body.walked += if backwards { -moved } else { moved };
     }
 
     pub fn sample(&self, alpha: f64) -> Body {
@@ -178,6 +210,9 @@ impl Gait {
             low: value(from.low, to.low),
             hunt: value(from.hunt, to.hunt),
             listen: value(from.listen, to.listen),
+            burden: value(from.burden, to.burden),
+            laden: to.laden,
+            strain: value(from.strain, to.strain),
             lunge: value(from.lunge, to.lunge),
             flare: value(from.flare, to.flare),
             time: value(from.time, to.time),
@@ -385,7 +420,12 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let root = Joint::ground(body.at, body.heading).child([-LUNGE_BACK_CM * body.lunge, 0.0, 0.0]);
     let layers = body.layers();
     let skin = parts.skin.seen_from(apart(scene, body.at));
-    let mut instance = MeshInstance::new(Arc::new(skin.posed(&layers)), root.origin);
+    let mesh = Arc::new(skin.posed(&layers));
+    if body.burden > 0.0 {
+        let head = parts.skin.near.bone_at(&layers, parts.head).map(f64::from);
+        load(scene, body, root, &mesh, head[0]);
+    }
+    let mut instance = MeshInstance::new(mesh, root.origin);
     instance.rotation = root.rotation();
     scene.instances.push(instance);
     rim(scene, body.at, shine, distance);
@@ -393,6 +433,42 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
         let head = parts.skin.near.bone_at(&layers, parts.head).map(f64::from);
         flare(scene, root.child(add(head, FLARE_FACE)), body.flare);
     }
+}
+
+fn load(scene: &mut Scene3, body: &Body, root: Joint, mesh: &Mesh, head: f64) {
+    let eased = smooth(body.burden);
+    for ([back, aside], lift, turned, scale) in SLABS_ON_IT {
+        let at = [head - back, aside];
+        let rests = lift + highest_near(mesh, at);
+        let height = if body.laden {
+            mix(FALLS_FROM_CM, rests, eased)
+        } else {
+            rests * eased
+        };
+        let spot = root.child([at[0], at[1], height]);
+        let mut slab = MeshInstance::new(slab().clone(), spot.origin);
+        slab.rotation = Rotator::new(turned[0], body.heading + turned[1], turned[2]);
+        slab.scale = scale;
+        scene.instances.push(slab);
+    }
+}
+
+fn highest_near(mesh: &Mesh, at: [f64; 2]) -> f64 {
+    mesh.primitives
+        .iter()
+        .flat_map(|part| &part.positions)
+        .map(|point| point.map(f64::from))
+        .filter(|point| (point[0] - at[0]).hypot(point[1] - at[1]) < RESTS_WITHIN_CM)
+        .map(|point| point[2])
+        .fold(0.0, f64::max)
+}
+
+fn slab() -> &'static Arc<Mesh> {
+    static SLAB: OnceLock<Arc<Mesh>> = OnceLock::new();
+    SLAB.get_or_init(|| {
+        let bytes = include_bytes!("../../../assets/gen/mine/meshes/rubble_slab.glb");
+        load_mesh(&format!("{MESH_PREFIX}load"), bytes)
+    })
 }
 
 pub fn repose(scene: &mut Scene3, body: &Body) {
@@ -416,6 +492,8 @@ pub(crate) fn stock(scene: &mut Scene3) {
     let parts = body_parts();
     parts.dress(scene);
     parts.skin.stock(scene);
+    let load = MeshInstance::new(slab().clone(), [0.0; 3]);
+    scene.instances.push(load);
 }
 
 fn apart(scene: &Scene3, at: [f64; 2]) -> f64 {
@@ -657,20 +735,14 @@ mod tests {
         );
     }
 
-    #[test]
-    fn poses_change_little_from_one_tick_to_the_next() {
+    fn quickest(ticks: usize, script: impl Fn(usize, &mut Body)) -> (f32, usize) {
         let mut gait = standing(0.0);
         let mut truth = gait.current;
         let mut before = body_parts().skin.near.posed(&gait.current.layers());
         let mut quickest = (0.0, 0);
-        for tick in 0..400 {
+        for tick in 0..ticks {
             truth.time += 1.0;
-            truth.listen = flag((100..200).contains(&tick));
-            truth.hunt = flag(tick > 260);
-            truth.low = flag((40..80).contains(&tick));
-            if !(100..200).contains(&tick) {
-                truth.at[0] += if tick > 260 { 4.0 } else { 2.0 };
-            }
+            script(tick, &mut truth);
             gait.follow(truth, false, false);
             let after = body_parts().skin.near.posed(&gait.current.layers());
             let farthest = before
@@ -685,7 +757,64 @@ mod tests {
             }
             before = after;
         }
+        quickest
+    }
+
+    #[test]
+    fn poses_change_little_from_one_tick_to_the_next() {
+        let quickest = quickest(400, |tick, truth| {
+            truth.listen = flag((100..200).contains(&tick));
+            truth.hunt = flag(tick > 260);
+            truth.low = flag((40..80).contains(&tick));
+            if !(100..200).contains(&tick) {
+                truth.at[0] += if tick > 260 { 4.0 } else { 2.0 };
+            }
+        });
         assert!(quickest.0 < 16.0, "{quickest:?}");
+    }
+
+    #[test]
+    fn a_roof_bends_it_without_a_jump_whatever_it_was_doing() {
+        let from = [("walk", 0.0, 0.0), ("hunt", 1.0, 0.0), ("listen", 0.0, 1.0)];
+        let speeds = from.map(|(name, hunt, listen)| {
+            let quickest = quickest(300, |tick, truth| {
+                let burdened = (100..190).contains(&tick);
+                let free = tick < 100;
+                truth.hunt = flag(free && hunt > 0.0);
+                truth.listen = flag(free && listen > 0.0 || tick >= 190);
+                truth.burden = flag(burdened);
+                truth.low = flag(burdened);
+                truth.strain = flag((130..150).contains(&tick));
+                if free && listen == 0.0 {
+                    truth.at[0] += 2.0 + 2.0 * hunt;
+                } else if (150..190).contains(&tick) {
+                    truth.at[0] -= 4.0;
+                }
+            });
+            (name, quickest)
+        });
+        assert!(speeds.iter().all(|(_, (cm, _))| *cm < 20.0), "{speeds:?}");
+    }
+
+    #[test]
+    fn a_roof_bows_it_and_it_backs_out_without_turning_round() {
+        let mut gait = standing(0.0);
+        let mut truth = gait.current;
+        (truth.burden, truth.low) = (1.0, 1.0);
+        let tall = top(&body_parts().skin.near.posed(&gait.current.layers()));
+        for _ in 0..60 {
+            truth.time += 1.0;
+            gait.follow(truth, false, false);
+        }
+        let bowed = top(&body_parts().skin.near.posed(&gait.current.layers()));
+        assert!(bowed < tall - 5.0, "{bowed} under {tall}");
+        let walked = gait.current.walked;
+        for _ in 0..40 {
+            truth.at[0] -= 4.0;
+            gait.follow(truth, false, false);
+        }
+        assert_eq!(gait.current.heading, 0.0);
+        assert!((gait.current.walked - (walked - 160.0)).abs() < 1e-6);
     }
 
     #[test]

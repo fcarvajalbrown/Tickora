@@ -1,5 +1,7 @@
 use tickora_render::math::Vec3;
-use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
+use tickora_render::scene3::{MAX_LIGHTS, MAX_SPOTS};
+
+use crate::view::SHADOWED_SPOTS;
 use tickora_render::{PointLight, SpotLight};
 
 use crate::lens::Lens;
@@ -62,7 +64,7 @@ pub(crate) fn spots(lights: Vec<SpotLight>, lens: &Lens) -> (Chosen<SpotLight>, 
         .lights
         .iter_mut()
         .filter(|(_, light)| light.cast_shadows)
-        .skip(MAX_SHADOW_SPOTS)
+        .skip(SHADOWED_SPOTS)
     {
         light.cast_shadows = false;
         without_shadows += 1;

@@ -2,12 +2,12 @@ import numpy as np
 
 from detail import folds, hollows, pucker, threads
 from rig import Skeleton
-from sdf import Field, Noise, smoothstep, spline, taper, to_path, unit, vertex_normals
+from sdf import Field, Noise, nearest_on, side_of_a_box, smoothstep, spline, taper, to_path, unit, vertex_normals
 
 NAME = "stooper"
 STEP = 0.003
 ROUNDS = 1
-TRIANGLES = 40000
+TRIANGLES = 45000
 FAR = 6000
 MAP = 2048
 PORES = ((0.0042, 0.00022), (0.0017, 0.00010))
@@ -26,8 +26,47 @@ CLAY_VIEWS = [
     ("head", (0.12, 0, 2.5), 1.1, 25),
     ("hand", (0.05, 1.5, 1.5), 1.2, 40),
 ]
+CLOSE_VIEWS = {
+    "upper": [
+        ("face", "stand", "head", (0.05, 0, 0.0), 0.85, 5, -0.05),
+        ("face_side", "stand", "head", (0.05, 0, 0.0), 0.75, -85, 0.0),
+        ("mouth", "attack", "jaw", (0.05, 0, 0.0), 0.45, 25, -0.08),
+        ("mouth_side", "attack", "jaw", (0.05, 0, 0.0), 0.50, 80, 0.05),
+        ("neck_side", "shy", "neck1", (0.05, 0, 0.0), 0.75, 70, 0.10),
+        ("neck_below", "stand", "neck1", (0.05, 0, 0.0), 0.80, 20, -0.50),
+        ("chest", "attack", "cage", (0.05, 0, 0.12), 1.00, 0, -0.10),
+        ("ribs", "search", "cage", (0.0, 0, 0.0), 0.95, 60, -0.05),
+        ("waist", "search", "waist", (0.0, 0, 0.0), 0.80, 40, 0.0),
+        ("back", "stand", "top", (-0.05, 0, 0.0), 1.20, 205, 0.45),
+        ("armpit", "search", "arm_l", (0.0, 0, -0.02), 0.65, 15, -0.20),
+        ("shoulder", "walk", "arm_r", (0.0, 0, 0.0), 0.65, 250, 0.25),
+    ],
+    "lower": [
+        ("palm", "search", "f11_l", (0, 0, 0.03), 0.70, 5, 0.0),
+        ("back_of_the_hand", "search", "f11_l", (0, 0, 0.03), 0.70, 185, 0.05),
+        ("fingers", "stand", "f22_l", (0, 0, 0), 0.45, 60, 0.05),
+        ("claws", "stand", "f23_l", (0, 0, -0.02), 0.22, 60, 0.0),
+        ("elbow", "stand", "fore_l", (0, 0, 0), 0.50, 160, 0.10),
+        ("elbow_inside", "attack", "fore_l", (0, 0, 0), 0.50, 10, 0.20),
+        ("forearm", "search", "palm_l", (0, 0, -0.14), 0.60, 100, 0.0),
+        ("hips", "walk", "pelvis", (0, 0, 0.05), 0.95, 50, 0.05),
+        ("knee", "stand", "shin_l", (0, 0, 0), 0.55, 60, 0.05),
+        ("knee_behind", "stand", "shin_l", (0, 0, 0), 0.55, 150, 0.0),
+        ("ankle", "walk", "foot_l", (0, 0, 0), 0.50, 100, 0.05),
+        ("toes", "stand", "toes_l", (0.03, 0, 0), 0.42, 40, 0.22),
+    ],
+}
+PAIR_VIEWS = [
+    ("whole_front", "stand", "pelvis", (0.25, 0, 0.15), 4.20, 20, 0.15),
+    ("whole_side", "walk", "pelvis", (0.25, 0, 0.05), 4.20, 75, 0.15),
+    ("whole_attack", "attack", "pelvis", (0.25, 0, 0.15), 4.20, 35, 0.15),
+    ("head", "stand", "head", (0.05, 0, 0.0), 1.00, 25, -0.05),
+    ("chest", "attack", "cage", (0.05, 0, 0.12), 1.20, 15, -0.10),
+    ("hand", "search", "f11_l", (0, 0, 0.03), 0.80, 10, 0.0),
+]
 SIDES = {"l": 1, "r": -1}
 FINGERS = 4
+LOWER_RIBS = {6: 0.92, 7: 0.78, 8: 0.66}
 
 
 def build_joints():
@@ -113,28 +152,34 @@ def build_bones():
 
 J = {name: np.array(at, float) for name, at in build_joints().items()}
 SKELETON = Skeleton(J, build_bones())
-WARPS = []
+SKULL = np.array((0.08, 0, 2.55))
+
+
+def toe_path(side, n):
+    ankle, ball, y = J[f"ankle_{side}"], J[f"ball_{side}"], (n - 1.5) / 1.5
+    start = ankle * 0.45 + ball * 0.55 + (0, y * 0.028, 0.004)
+    knuckle = ball + (0.005 - abs(y) * 0.012, y * 0.043, 0.0)
+    end = knuckle + (0.105 - abs(y) * 0.012, y * 0.02, -0.013)
+    return [start, knuckle, knuckle * 0.5 + end * 0.5 + (0, 0, 0.012), end]
+
+
+FINGER_TIPS = [[J[f"f{_f}{_k}_{_s}"] for _k in "bcd"] for _s in SIDES for _f in range(FINGERS)] + [[J[f"t{_k}_{_s}"] for _k in "bcd"] for _s in SIDES]
+WARPS = [{"path": _path, "inner": 0.012, "outer": 0.024, "scale": 1.45} for _path in FINGER_TIPS]
+WARPS += [{"path": toe_path(_s, _n)[2:], "inner": 0.012, "outer": 0.021, "scale": 1.35} for _s in SIDES for _n in range(4)]
+WARPS += [{"centre": J[f"f1b_{_s}"], "inner": 0.23, "outer": 0.98, "scale": 2.2} for _s in SIDES]
+WARPS += [{"centre": J[f"ankle_{_s}"] * 0.4 + J[f"ball_{_s}"] * 0.6, "inner": 0.17, "outer": 0.38, "scale": 1.35} for _s in SIDES]
+WARPS += [{"centre": (J[f"ball_{_s}"] + J[f"toe_{_s}"]) / 2, "inner": 0.09, "outer": 0.36, "scale": 1.6} for _s in SIDES]
 for _s in SIDES:
-    WARPS.append(
-        {
-            "centre": J[f"wrist_{_s}"],
-            "path": [J[f"wrist_{_s}"] + (J[f"f1a_{_s}"] - J[f"wrist_{_s}"]) * 0.8, J[f"f1c_{_s}"]],
-            "inner": 0.17,
-            "outer": 0.30,
-            "scale": 3.3,
-        }
-    )
-for _s in SIDES:
-    for _path, _scale in (((f"shoulder_{_s}", f"elbow_{_s}", f"wrist_{_s}"), 1.9), ((f"knee_{_s}", f"ankle_{_s}"), 1.7)):
+    for _path, _scale, _outer in (((f"shoulder_{_s}", f"elbow_{_s}", f"wrist_{_s}"), 1.75, 0.25), ((f"knee_{_s}", f"ankle_{_s}"), 1.35, 0.14)):
         _line = [J[_name] for _name in _path]
         _line[0] = _line[0] * 0.85 + _line[1] * 0.15
         _line[-1] = _line[-1] * 0.92 + _line[-2] * 0.08
-        WARPS.append({"path": _line, "inner": 0.05, "outer": 0.085, "scale": _scale})
-WARPS.append({"path": [J["belly"], J["chest"]], "inner": 0.12, "outer": 0.30, "scale": 0.75})
-WARPS.append({"centre": J["skull"], "path": [J["skull"] + (0.03, 0, 0.02), J["crown"]], "inner": 0.13, "outer": 0.26, "scale": 1.5})
-CLOSER = [{"centre": J["skull"], "path": [J["skull"] + (0.05, 0, 0.0), J["crown"]], "inner": 0.15, "outer": 0.30, "scale": 1.7}]
-for _s in SIDES:
-    CLOSER.append({"centre": J[f"wrist_{_s}"], "path": [J[f"f1a_{_s}"], J[f"f1c_{_s}"]], "inner": 0.24, "outer": 0.42, "scale": 1.35})
+        WARPS.append({"path": _line, "inner": 0.05, "outer": _outer, "scale": _scale})
+WARPS.append({"centre": (J["shoulder_l"] + J["shoulder_r"]) / 2, "inner": 0.27, "outer": 0.85, "scale": 1.4})
+WARPS.append({"path": [J["nape"], J["throat"], J["skull"]], "inner": 0.08, "outer": 0.32, "scale": 1.5})
+WARPS.append({"centre": SKULL, "inner": 0.16, "outer": 0.50, "scale": 1.5})
+CLOSER = [{"centre": SKULL, "inner": 0.15, "outer": 0.50, "scale": 1.7}]
+CLOSER += [{"centre": J[f"f1b_{_s}"], "inner": 0.21, "outer": 0.60, "scale": 1.35} for _s in SIDES]
 MOUTH = np.array((0.178, 0, 2.425))
 SOCKETS = [np.array((0.150, y * 0.039, 2.553)) for y in (1, -1)]
 CREASED = (("elbow", "arm", 0.085, 0.0075), ("wrist", "fore", 0.055, 0.0055), ("knee", "thigh", 0.095, 0.0085), ("ankle", "shin", 0.070, 0.0065))
@@ -142,6 +187,17 @@ CREASED = (("elbow", "arm", 0.085, 0.0075), ("wrist", "fore", 0.055, 0.0055), ("
 
 def mirrored(point):
     return np.array(point) * (1, -1, 1)
+
+
+def on_the_belly(point):
+    x, y, z = point
+    ball = np.sqrt(max(1 - ((z - 1.90) / 0.24) ** 2, 0.0))
+    waist = np.interp(z, (1.36, 1.55, 1.74), (0.092, 0.066, 0.088))
+    middle = np.interp(z, (1.36, 1.55, 1.74), (-0.01, -0.02, 0.0))
+    deep, wide = max(0.122 * ball, waist), max(0.156 * ball, waist * 1.18)
+    far = np.hypot((x - middle) / deep, y / wide)
+    inward = min(1.0, 1.0 / far) if far > 0 else 1.0
+    return np.array((middle + (x - middle) * inward, y * inward, z))
 
 
 def sculpt(step):
@@ -159,9 +215,10 @@ def sculpt(step):
     for y in (1, -1):
         for i in range(9):
             top = 2.065 - i * 0.043
-            wide = 0.146 * np.sqrt(max(1 - ((top - 0.05 - 1.90) / 0.27) ** 2, 0.1)) + 0.008
+            hug = LOWER_RIBS.get(i, 1.0)
+            wide = (0.146 * np.sqrt(max(1 - ((top - 0.05 - 1.90) / 0.27) ** 2, 0.1)) + 0.008) * hug
             drop = 0.045 + 0.011 * i
-            front = 0.115 if i < 7 else 0.085
+            front = 0.115 * hug
             inner = 0.022 if i < 7 else 0.05 + 0.02 * (i - 7)
             path = [
                 (-0.115, 0.02 * y, top),
@@ -170,12 +227,15 @@ def sculpt(step):
                 (front * 0.72, wide * 0.72 * y, top - drop),
                 (front, inner * y, top - drop * 0.86),
             ]
-            f.tube(path, [0.009, 0.0125, 0.012, 0.0115, 0.009], 0.013)
+            if i >= 6:
+                path[-2:] = [on_the_belly(point) for point in path[-2:]]
+            f.tube(path, [0.009, 0.0125, 0.012, 0.0115, 0.009 if i < 6 else 0.006], 0.013)
         s = "l" if y > 0 else "r"
         f.tube([(0.075, 0.014 * y, 2.075), (0.055, 0.10 * y, 2.105), (-0.02, 0.19 * y, 2.105)], [0.013, 0.011, 0.014], 0.016)
         f.tube([(-0.115, 0.05 * y, 2.09), (-0.135, 0.105 * y, 1.99), (-0.112, 0.10 * y, 1.86)], [0.018, 0.03, 0.012], 0.02, flat=(0.6, 1.3), up=(1, 0, 0))
         f.tube([(-0.115, 0.055 * y, 2.075), (-0.085, 0.15 * y, 2.10), (-0.035, 0.205 * y, 2.095)], [0.013, 0.015, 0.018], 0.02)
-        f.tube([(0.03, 0.10 * y, 1.40), (-0.02, 0.135 * y, 1.375), (-0.075, 0.075 * y, 1.36)], [0.014, 0.017, 0.012], 0.02)
+        f.ball((-0.022, 0.150 * y, 2.082), (0.050, 0.050, 0.014), 0.015)
+        f.tube([(0.03, 0.09 * y, 1.40), (-0.02, 0.118 * y, 1.375), (-0.075, 0.075 * y, 1.36)], [0.014, 0.017, 0.012], 0.02)
         f.tube([(0.07, 0.06 * y, 2.0), (0.035, 0.14 * y, 2.0), (-0.03, 0.215 * y, 2.03)], [0.012, 0.026, 0.02], 0.03)
         f.ball(J[f"shoulder_{s}"], (0.042, 0.045, 0.042), 0.04)
         shoulder, elbow, wrist = J[f"shoulder_{s}"], J[f"elbow_{s}"], J[f"wrist_{s}"]
@@ -199,14 +259,16 @@ def sculpt(step):
             f.tube([root + lift * 0.012, a + lift * 0.010], [0.004, 0.0045], 0.006, count=5)
             f.cone(a, b, 0.0125, 0.0098, 0.010)
             f.cone(b, c, 0.0098, 0.0085, 0.006)
-            f.cone(c, d, 0.0085, 0.0058, 0.006)
+            f.cone(c, d, 0.0085, 0.0070, 0.006)
+            f.ball(d - unit(d - c) * 0.003, 0.0080, 0.004)
             f.ball(a + lift * 0.005, 0.0155, 0.008)
             f.ball(b + lift * 0.002, 0.0132, 0.007)
             f.ball(c + lift * 0.001, 0.0112, 0.006)
         a, b, c, d = (J[f"t{k}_{s}"] for k in "abcd")
         f.cone(a, b, 0.018, 0.0125, 0.016)
         f.cone(b, c, 0.0115, 0.0095, 0.008)
-        f.cone(c, d, 0.0095, 0.006, 0.006)
+        f.cone(c, d, 0.0095, 0.0072, 0.006)
+        f.ball(d - unit(d - c) * 0.003, 0.0082, 0.004)
         f.ball(b, 0.0155, 0.008)
         f.ball(c, 0.0125, 0.007)
         hip, knee, ankle = J[f"hip_{s}"], J[f"knee_{s}"], J[f"ankle_{s}"]
@@ -222,12 +284,9 @@ def sculpt(step):
         ball = J[f"ball_{s}"]
         f.tube([ankle + (0, 0, -0.02), ankle * 0.5 + ball * 0.5 + (0, 0, 0.018), ball], [0.03, 0.026, 0.022], 0.03, flat=(0.8, 1.35), up=(0, 0, 1))
         for n in range(4):
-            spread = (n - 1.5) / 1.5
-            start = ankle * 0.45 + ball * 0.55 + (0, spread * 0.028, 0.004)
-            knuckle = ball + (0.005 - abs(spread) * 0.012, spread * 0.043, 0.0)
-            end = knuckle + (0.105 - abs(spread) * 0.012, spread * 0.02, -0.013)
-            f.tube([start, knuckle, knuckle * 0.5 + end * 0.5 + (0, 0, 0.012), end], [0.013, 0.0145, 0.0125, 0.0085], 0.012)
+            f.tube(toe_path(s, n), [0.013, 0.0145, 0.0125, 0.0085], 0.012)
     f.tube([(-0.03, 0, 2.12), (0.02, 0, 2.27), (0.055, 0, 2.43)], [0.055, 0.047, 0.046], 0.045)
+    f.tube([(0.040, 0, 2.09), (0.046, 0, 2.17), (0.054, 0, 2.28)], [0.020, 0.022, 0.016], 0.015)
     f.tube([(0.068, 0, 2.15), (0.082, 0, 2.27), (0.088, 0, 2.40)], [0.012, 0.018, 0.012], 0.016)
     for y in (1, -1):
         f.tube([(0.075, 0.012 * y, 2.09), (0.062, 0.035 * y, 2.24), (0.03, 0.066 * y, 2.45)], [0.008, 0.0115, 0.010], 0.011)
@@ -365,7 +424,7 @@ def extras():
                 a, way = at + (-0.004, 0, 2.399), np.array((rng.uniform(-0.05, 0.2), rng.uniform(-0.2, 0.2), 1))
             side = np.array((rng.uniform(-0.002, 0.002), rng.uniform(-0.002, 0.002), 0))
             path = spline([a - way * 0.006, a + way * length * 0.4 + side, a + way * length * 0.75 + side * 0.6, a + way * length], 9)
-            verts, faces = taper(path, np.array([0.0050, 0.0054, 0.0052, 0.0047, 0.0041, 0.0034, 0.0025, 0.0014]), 12)
+            verts, faces = taper(path, np.array([0.0050, 0.0054, 0.0052, 0.0047, 0.0041, 0.0034, 0.0025, 0.0014]), 8)
             out.append({"verts": verts, "faces": faces, "colour": (0.30, 0.22, 0.10), "bones": {bone: 1.0}, "material": "wet"})
     for s in SIDES:
         tips = [(f"f{f}c_{s}", f"f{f}d_{s}", f"f{f}3_{s}") for f in range(FINGERS)] + [(f"tc_{s}", f"td_{s}", f"t3_{s}")]
@@ -373,9 +432,40 @@ def extras():
             way = unit(J[end] - J[start])
             curl = np.array((0, 0, -1.0))
             path = [J[end] - way * 0.012, J[end] + way * 0.010, J[end] + way * 0.026 + curl * 0.004, J[end] + way * 0.044 + curl * 0.013]
-            verts, faces = taper(spline(path, 11), np.interp(np.linspace(0, 1, 10), [0, 0.4, 0.75, 1], [0.0056, 0.0052, 0.0036, 0.0010]), 14)
+            verts, faces = taper(spline(path, 11), np.interp(np.linspace(0, 1, 10), [0, 0.2, 0.4, 0.75, 1], [0.0030, 0.0056, 0.0052, 0.0036, 0.0010]), 10)
             out.append({"verts": verts, "faces": faces, "colour": (0.05, 0.036, 0.024), "bones": {bone: 1.0}, "material": "wet"})
     return out
+
+
+def shells():
+    front, left, up = np.array((1.0, 0, 0)), np.array((0, 1.0, 0)), np.array((0, 0, 1.0))
+    found = [("trunk", [start, end], front) for start, end in (("root", "belly"), ("belly", "ribs"), ("ribs", "chest"), ("chest", "nape"))]
+    found += [("neck", ["nape", "throat"], left), ("neck", ["throat", "skull"], left), ("head", ["skull", "crown"], front), ("jaw", ["hinge", "chin"], left)]
+    for s in SIDES:
+        reach = unit(J[f"f1a_{s}"] - J[f"wrist_{s}"])
+        lift = unit(np.cross(reach, (1, 0, 0)))
+        found += [("arm", [f"shoulder_{s}", f"elbow_{s}"], front), ("fore", [f"elbow_{s}", f"wrist_{s}"], front), ("palm", [f"wrist_{s}", f"f1a_{s}"], lift), ("palm", [f"wrist_{s}", f"f2a_{s}"], lift)]
+        found += [("finger", [f"f{f}{k}_{s}" for k in "abcd"], lift) for f in range(FINGERS)] + [("finger", [f"t{k}_{s}" for k in "abcd"], lift)]
+        found += [("thigh", [f"hip_{s}", f"knee_{s}"], front), ("shin", [f"knee_{s}", f"ankle_{s}"], front), ("foot", [f"ankle_{s}", f"ball_{s}", f"toe_{s}"], up)]
+    return [(name, np.array([J[at] for at in path]), facing) for name, path, facing in found]
+
+
+SHELL_WIDTH = {"trunk": 2.6, "head": 1.8, "neck": 1.2, "jaw": 0.9, "thigh": 1.3, "palm": 1.4}
+
+
+def shell_of(centres, normals):
+    parts = shells()
+    away = np.stack([to_path(centres, path) / SHELL_WIDTH.get(name, 1.0) for name, path, _ in parts], axis=1)
+    nearest = away.argmin(axis=1)
+    side = np.zeros(len(centres), int)
+    for index, (_, path, facing) in enumerate(parts):
+        mine = nearest == index
+        side[mine] = (centres[mine] - nearest_on(centres[mine], path)) @ facing > 0
+    labels = nearest * 2 + side
+    jaw = next(index for index, part in enumerate(parts) if part[0] == "jaw")
+    labels = np.where(nearest == jaw, 2 * len(parts) + 2 + side_of_a_box(normals), labels)
+    mouth = inside_mouth(centres)
+    return np.where(mouth, 2 * len(parts) + (centres[:, 2] > 2.424), labels)
 
 
 def material_of(centres):

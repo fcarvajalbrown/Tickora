@@ -10,6 +10,10 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.
 - The editor draws the models of placed doors, keys, notes, lamps and save places, and has an icon for every kind. The key of a door is chosen by name.
 - A script follows an object that gets another name, and an object whose name is given to a second one, in the same step.
+- Stains (`docs/design/bunker-air.md`). A `decal` in a level lays a stain on every wall, post or box its own box touches, clipped to the surface and with its bumps. A stain darkens, or covers with its own colour, bumps and roughness, as its material file says (`"drawn": "decal"`, `paints`, `opacity`, `cells`). No game uses them yet.
+- `Objects::light_at` tells a game what light the lit lamps of a level throw on a place, as red, green and blue, so that a rule can depend on it. `Shine::falls_on` is the same rule for a light the game carries itself.
+- In the mine, a roof that comes down on the Stooper stops on its back and holds it for six seconds. Then it backs out and the tunnel shuts behind it. `tickora-play` has the rule for any hunter (`Burden`, `Hunter::pin`).
+- A slider for the width of the view in the settings of the mine, from 60 to 80 degrees.
 - `docs/build-times.md` shows how long clean builds of the mine and the editor take on 2, 4 and 6 cores. `tools/build/build_times.py --shapes 2x2,4x2` times builds on smaller processors, imitated by hiding cores from the build.
 - `tickora_app::pictures::play_in_pictures` plays a game with a bot while its pictures are drawn. It fails when a picture is refused, holds a value that is not a number, or stays one flat colour for too long. The mine is played with it from the lamp room to both endings, through every death, and through every menu page and setting in both languages; the starter and the rooms use it too.
 - `Scene3::check` says whether the renderer would accept a scene, without drawing it, and `Renderer::unusable_light` counts the pixels whose light is not a number.
@@ -19,6 +23,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - When the editor closes, the agent's program goes on with the files on disk; when the editor stops without closing, it keeps the levels it last saw as unsaved changes and gives them to the next editor as one step.
 - Surfaces of metal and roughness (`docs/design/surfaces.md`). A material says how metallic, rough and shiny it is, whether it glows and whether its picture has holes, in code or in a text file of its own, `materials/<name>.material.json`. A glow lights nothing around it, and a surface with holes still throws a whole shadow.
 - GLB and glTF models bring their own metal, roughness, shaded corners, glow and holes. Glass is still drawn solid, with a note.
+- Colours painted on the corners of a model (`COLOR_0`) are drawn: they tint its picture, and their fourth part takes shine away. `paint` in a material file switches them off.
+- A material file can be made of three others: `"drawn": "layers"`. The colour of each corner chooses between them, with colour, roughness and bumps, so one wall can be clean rock, broken rock and dust (`docs/design/surfaces.md`). A layer that is missing is named and another stands in.
 - Smooth edges: a last pass that softens the stair steps along edges, off unless a game sets `Post::smooth_edges`.
 - Two more switches in the settings of the mine: "Real surfaces" for wet rock, metal and skin, and "Smooth edges". Only the low preset has them off.
 - `tickora_render::Detailed` makes simpler versions of a still mesh and takes the simplest that looks the same from where the camera is. `MeshInstance::hides` is a solid box inside a wall or door, and what lies behind it is not drawn. No game uses them yet (`docs/design/detail.md`).
@@ -124,6 +130,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- The light of the mine: lamps with an edge, up to five of them with shadows, a warmer lantern, and black that is black. A game can use the same with `SpotShape::Square`, `SpotLight::shadow_fade` and `Encode::Srgb`; without them its pictures stay as they were. Six spot lights can cast shadows in a picture, where it was four.
+- The mine's three monsters have detailed skin, faces, hands and claws, with up to 50,000 triangles from near and a lighter mesh from afar. How they move, hear and hunt is the same.
 - A mesh placed many times is on the graphics card once, and so is a picture that several materials use. What neither the camera nor a lamp reaches is not drawn, and the shadows of a lamp are drawn again only when the lamp or something in its light changed.
 - Esc stops a game that plays in the editor, also while the game has the keyboard; Shift+Esc no longer does. The pause menu of a game is tried with Play in Window.
 - The editor opens a dark level dark, as the game draws it, where it opened without lights before. Alt+3 shows it without lights.

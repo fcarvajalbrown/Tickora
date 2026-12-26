@@ -72,6 +72,7 @@ fn wall() -> Mesh {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0; 2]; 4],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: None,
         }],
     }

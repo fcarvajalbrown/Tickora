@@ -1,6 +1,6 @@
 # A game that remembers
 
-Plan for 0.13.0: inventory, combining, journal, meters, separate levels, moving between them, and checkpoints. No game uses any of it yet; what is written and what was never compiled is at the end of `levels.md`. It stands on `docs/design/objects.md`, `docs/design/saving.md`, ADR 0010 (separate levels), ADR 0014 (where one saves) and ADR 0015 (functions).
+Plan for 0.13.0: inventory, combining, journal, meters, separate levels, moving between them, and checkpoints. No game uses any of it yet; what is written ahead is at the end of `levels.md`. It stands on `docs/design/objects.md`, `docs/design/saving.md`, ADR 0010 (separate levels), ADR 0014 (where one saves) and ADR 0015 (functions).
 
 Questions 1, 5 and 8 at the end are answered, by ADR 0018 and ADR 0019. **Its second half is `docs/design/levels.md`:** the creature that follows, items and meters by exact example, notes in other languages, and which code exists. Where a section here is short on one of these, that page counts.
 
@@ -480,7 +480,7 @@ Each fits one sitting. "O" before a number is a step of `objects.md`. Each step 
 
 Step 18 is blocked on Felipe: `ROADMAP.md` asks which game proves 1.0.0 before 0.13.0 starts.
 
-**Written ahead, never compiled:** 1, 2, 3 (without the commands and undo), 5 (without joints), and the rules alone of 9, 11 and 17b. **They have to compile and pass before anything is built on them.**
+**Written ahead, built and tested:** 1, 2, 3 (without the commands and undo), 5 (without joints), and the rules alone of 9, 11 and 17b.
 
 **Side by side:** 1, 2 and 4 at once. After 2, 3 beside 5. After 6, 7 beside 9. After 7, 8 beside 12. After 9, 10 beside 11. 7 and 9 to 12 all change `stages.rs`, the kinds or the words, so they are merged one at a time. 15, 16 and 17 at once, when what each names is done.
 

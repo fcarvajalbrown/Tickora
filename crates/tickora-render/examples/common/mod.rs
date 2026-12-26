@@ -16,6 +16,7 @@ pub fn block(material: &str, low: [i32; 3], high: [i32; 3]) -> MeshInstance {
         normals: Vec::new(),
         uvs: Vec::new(),
         indices: Vec::new(),
+        colors: Vec::new(),
         normal_map: None,
     };
     for axis in 0..3 {

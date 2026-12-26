@@ -2,7 +2,7 @@ use tickora_core::area::AreaBox;
 use tickora_core::noise::Location;
 
 use crate::math::Vec3;
-use crate::tone;
+use crate::tone::{self, Encode};
 
 pub const HAZE_STEPS: u32 = 8;
 pub const MAX_FOG_AREAS: usize = 8;
@@ -256,6 +256,7 @@ pub struct Post {
     pub vignette: f32,
     pub saturation: f32,
     pub smooth_edges: bool,
+    pub encode: Encode,
 }
 
 impl Default for Post {
@@ -266,6 +267,7 @@ impl Default for Post {
             vignette: 0.0,
             saturation: 1.0,
             smooth_edges: false,
+            encode: Encode::default(),
         }
     }
 }

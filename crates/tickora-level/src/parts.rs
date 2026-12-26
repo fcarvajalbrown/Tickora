@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use tickora_project::{ObjectId, Warning};
 use tickora_render::{Fog, MeshInstance, PerspectiveCamera, PointLight, Scene3, SpotLight};
 
+use crate::decals;
 use crate::objects::{self, Table};
 use crate::view::{Part, Source, part};
 
@@ -44,6 +45,7 @@ fn about(object: Option<&ObjectId>, reason: impl Into<String>) -> Warning {
 impl Source<'_> {
     pub fn parts(self) -> Parts {
         let mut parts = Parts::default();
+        let mut decals = Vec::new();
         for object in self.level.objects() {
             if self.hidden.contains(object.id()) {
                 continue;
@@ -83,9 +85,13 @@ impl Source<'_> {
                     }
                     parts.spots.push((id.clone(), light));
                 }
+                Part::Decal(decal) => decals.push((id.clone(), decal)),
                 Part::Nothing => {}
             }
             parts.without_mesh.push(id.clone());
+        }
+        for (id, reason) in decals::stick(&mut parts.meshes, &decals, self.assets) {
+            parts.warnings.push(about(Some(&id), reason));
         }
         parts.warnings.extend(self.added.warnings.iter().cloned());
         parts
@@ -117,6 +123,7 @@ impl Source<'_> {
             .iter()
             .map(|(name, texture)| (name.clone(), texture.image.clone()))
             .collect();
+        scene.textures.extend(decals::bumps(self.assets));
         (scene, warnings)
     }
 }

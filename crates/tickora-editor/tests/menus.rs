@@ -273,6 +273,7 @@ fn the_ground_menu_adds_every_kind_the_engine_has_where_the_click_was() {
     let floor = [-100.0, 0.0, 0.0];
     for (kind, words) in [
         ("area", vec!["Add", "Area"]),
+        ("decal", vec!["Add", "Decal"]),
         ("start", vec!["Add", "Start"]),
         ("point_light", vec!["Add", "Point Light"]),
         ("spot_light", vec!["Add", "Spot Light"]),

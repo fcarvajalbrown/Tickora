@@ -39,6 +39,7 @@ fn floor(normal: [f32; 3], normal_map: Option<NormalMap>) -> MeshInstance {
             normals: vec![normal; 4],
             uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map,
         }],
     };

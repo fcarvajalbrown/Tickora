@@ -24,6 +24,7 @@ What the rest of the game asks after the stages:
 | `hear_later` | While a note stops the world: keeps the noises the player made in the tick in which it opened, for the creatures to hear when it is closed |
 | `is_reading`, `page` | A note is open, and what is on it. The player stands still. The next Use closes it |
 | `lights_the_player` | Whether a lit lamp shines on the player, for the eyes of a creature |
+| `light_at` | The light that the lit lamps throw on a place, as red, green and blue: each lamp gives its colour times its strength, less with distance and nothing at its reach, outside its cone or behind something solid. A lamp that fades counts by how far it has faded; the flicker is left out, so the answer may decide the game. `Shine::falls_on` is the same rule for a light the game carries itself, and `shine::add` sums them |
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
 | `sounds` | The files that begin to sound in this tick, each with its place |
 | `drawn` | Every model to draw with its place and turn: the frame and leaves of a door, what still lies about, a lamp and, while it is lit, its glow with how bright it is |
@@ -42,6 +43,6 @@ What the rest of the game asks after the stages:
 
 ## Many levels
 
-Written, not used by any game yet, and never compiled: see the end of `docs/design/levels.md`.
+Built and tested, not used by any game yet: see the end of `docs/design/levels.md`.
 
 `Away::put_away` lifts the player out and turns the rest of a level into bytes with a print, its hash. `Away::take_out` puts it back into a level just built from its files and refuses when the print differs; then `World::put_in` returns the player to his seat. Call `place_solids` after it. `Pack` is what the player carries, `MeterStates` his meters, both components of the player. `following::Beings` knows in which level each creature with a name is, and which are on their way through a door.

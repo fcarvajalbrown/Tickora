@@ -178,6 +178,12 @@ pub(super) struct Asked<'a> {
 }
 
 impl Geometry {
+    pub(super) fn reserve_casters(&mut self, device: &wgpu::Device) {
+        for caster in &mut self.casters {
+            caster.stream.reserve(device);
+        }
+    }
+
     fn begin(&mut self) {
         self.make_room();
         self.frame += 1;
@@ -495,6 +501,7 @@ mod tests {
                 normals: vec![[1.0, 0.0, 0.0]; 3],
                 uvs: vec![[0.0; 2]; 3],
                 indices: vec![0, 1, 2],
+                colors: Vec::new(),
                 normal_map: None,
             }],
         })

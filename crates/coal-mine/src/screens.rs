@@ -475,7 +475,17 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
             _ => None,
         })
         .collect();
-    let step = (body * 7 / 4).min(height * 60 / 100 / fields.len().max(1) as i32);
+    let side_x = (width * 61 / 100).max(value_x + group + body * 2);
+    let side_width = (width * 93 / 100 - side_x).min(metrics.unit as i32 / 2);
+    let beside = side_width >= metrics.unit as i32 * 36 / 100;
+    let box_height = metrics.unit as i32 * if beside { 30 } else { 19 } / 100;
+    let below = if tab == Tab::Display && !beside {
+        box_height
+    } else {
+        0
+    };
+    let room = height * 60 / 100 - below;
+    let step = (body * 7 / 4).min(room / fields.len().max(1) as i32);
     let top = height * 26 / 100;
     let above = (step - face.cap as i32) / 2;
     for (index, &field) in fields.iter().enumerate() {
@@ -517,10 +527,6 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
     let rows_end = top + fields.len() as i32 * step;
     let mut back_y = rows_end + metrics.body as i32 / 2;
     if tab == Tab::Display {
-        let side_x = (width * 61 / 100).max(value_x + group + body * 2);
-        let side_width = (width * 93 / 100 - side_x).min(metrics.unit as i32 / 2);
-        let beside = side_width >= metrics.unit as i32 * 36 / 100;
-        let box_height = metrics.unit as i32 * if beside { 30 } else { 19 } / 100;
         let panel = if beside {
             (side_x, top - above, side_width, box_height)
         } else {

@@ -31,6 +31,17 @@ impl Stream {
         self.buffer.clone()
     }
 
+    pub(super) fn reserve(&mut self, device: &wgpu::Device) {
+        if self.buffer.is_none() {
+            self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(self.label),
+                size: self.least.next_power_of_two(),
+                usage: self.usage | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            }));
+        }
+    }
+
     pub(super) fn upload(
         &mut self,
         device: &wgpu::Device,

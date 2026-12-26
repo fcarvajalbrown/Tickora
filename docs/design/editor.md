@@ -1,6 +1,6 @@
 # The Tickora editor: first steps
 
-Status: steps 1 to 15 and 17 are built, and step 16, the live link, is written and never compiled ([live-editing.md](live-editing.md)). The first 13 are in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp`, `crates/tickora-editor`, `crates/tickora-app` and `templates/starter`; some checks of step 11 are still open, and `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
+Status: steps 1 to 17 are built; step 16, the live link, has a page of its own ([live-editing.md](live-editing.md)). The first 13 are in `crates/tickora-project`, `crates/tickora-render`, `crates/tickora-level`, `crates/tickora-mcp`, `crates/tickora-editor`, `crates/tickora-app` and `templates/starter`; some checks of step 11 are still open, and `notes/editor-progress.md` has the state of each step. It follows `docs/research/engine-1.0-answers.md`, which is fixed. Progress: 37 searches done, versions read from crates.io and GitHub; nine more searches on HPL3's map files.
 
 Words used: a *level* is one place in a game, an *object* is one thing in a level, a *command* is one change to a project, a *kind* is a type of object with its list of settings, a *tick* is one simulation step (60 a second), the *agent* is a coding agent such as the one in the terminal panel.
 
@@ -254,7 +254,7 @@ Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDesce
 
 ### To build and check
 
-Nothing of this section has been compiled. `rustfmt` has read every file, which proves the grammar and nothing more.
+This section is built, and its tests pass on Windows and Linux.
 
 1. `cargo clippy --workspace --all-targets`. `Cargo.lock` was changed by hand: `tickora-editor` now needs `tickora-collision`.
 2. `cargo test -p tickora-physics outline`, `-p tickora-collision`, `-p tickora-render --test inspect` and its unit tests.

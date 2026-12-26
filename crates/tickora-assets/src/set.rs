@@ -10,10 +10,11 @@ use tickora_audio::wav::{READ_SAMPLE_RATE, Recording};
 use tickora_audio::{Pick, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
 use tickora_render::surface::{
-    MATERIAL_FILE_ENDING, MaterialFile, Slot, glow_picture_name, surface_picture_name,
+    LAYERS, MATERIAL_FILE_ENDING, MaterialFile, Slot, bumps_picture_name, glow_picture_name,
+    layer_name, surface_picture_name,
 };
 use tickora_render::texture::Content;
-use tickora_render::{Image, Imported, Material, Mesh, MeshInstance, Rotator};
+use tickora_render::{DecalLook, Drawn, Image, Imported, Material, Mesh, MeshInstance, Rotator};
 
 use crate::error::{AssetError, Problem};
 use crate::image;
@@ -32,6 +33,12 @@ const MATERIAL_FOLDER: &str = "materials";
 
 type MeshesByName = BTreeMap<String, Arc<Mesh>>;
 type Materials = BTreeMap<String, Material>;
+
+struct LayersFile {
+    file: AssetPath,
+    material: String,
+    names: [String; LAYERS],
+}
 
 pub const MESH_ENDINGS: [&str; 2] = ["glb", "gltf"];
 const UNREAD_MESH_ENDINGS: [&str; 9] = [
@@ -57,6 +64,7 @@ pub struct AssetSet {
     pub gobos: BTreeMap<String, Vec<Arc<Image>>>,
     pub materials: BTreeMap<String, Material>,
     pub sounds: BTreeMap<String, Recording>,
+    pub decals: BTreeMap<String, DecalLook>,
     pub sound_files: BTreeSet<AssetPath>,
     pub layout: Option<Layout>,
     pub faults: Vec<AssetError>,
@@ -89,6 +97,7 @@ impl AssetSet {
             manner,
             pictures_read: HashMap::new(),
             pictures_kept: Vec::new(),
+            layered: Vec::new(),
             set: AssetSet::default(),
         };
         loader.load()
@@ -259,6 +268,7 @@ struct Loader<'a> {
     manner: Manner,
     pictures_read: HashMap<(AssetPath, Content), Arc<Image>>,
     pictures_kept: Vec<Arc<Image>>,
+    layered: Vec<LayersFile>,
     set: AssetSet,
 }
 
@@ -418,7 +428,17 @@ impl Loader<'_> {
                 map.image = self.share(map.image.clone());
             }
             let label = primitive.material.clone();
-            let own = match imported.pictures.contains_key(&label) {
+            let listed = self.set.materials.get(&label).copied();
+            let layered = listed.is_some_and(|material| material.drawn == Drawn::Layers);
+            if layered && !primitive.is_painted() {
+                self.drop_part(
+                    file,
+                    format!(
+                        "has no colour painted on its corners, so material {label:?} shows its three layers evenly mixed"
+                    ),
+                );
+            }
+            let own = match imported.pictures.contains_key(&label) && !layered {
                 true => format!("{file}/{label}"),
                 false => label.clone(),
             };
@@ -437,7 +457,6 @@ impl Loader<'_> {
                     });
                 }
             }
-            let listed = self.set.materials.get(&label).copied();
             if let Some(material) = listed.or(imported.materials.get(&label).copied()) {
                 self.set.materials.entry(own.clone()).or_insert(material);
             }
@@ -454,6 +473,84 @@ impl Loader<'_> {
                 self.fault(error)?;
             }
         }
+        for layers in std::mem::take(&mut self.layered) {
+            self.layers_file(&layers)?;
+        }
+        Ok(())
+    }
+
+    fn cannot_be_a_layer(&self, name: &str) -> Option<&'static str> {
+        match self.set.materials.get(name) {
+            Some(material) if material.drawn == Drawn::Layers => {
+                Some("which is made of layers itself")
+            }
+            Some(_) => None,
+            None if self.set.textures.contains_key(name) => None,
+            None => Some("which does not exist"),
+        }
+    }
+
+    fn layers_file(&mut self, layers: &LayersFile) -> Result<(), AssetError> {
+        let LayersFile {
+            file,
+            material,
+            names,
+        } = layers;
+        let stand_in = names
+            .iter()
+            .find(|name| self.cannot_be_a_layer(name).is_none());
+        for (at, name) in names.iter().enumerate() {
+            let mut shown = Some(name);
+            if let Some(reason) = self.cannot_be_a_layer(name) {
+                shown = stand_in;
+                let instead = match stand_in {
+                    Some(other) => format!("{other:?} is shown in its place"),
+                    None => "that part is drawn white".to_string(),
+                };
+                self.fault(AssetError::malformed(
+                    file,
+                    format!(
+                        "its layer {} is the material {name:?}, {reason}; {instead}",
+                        at + 1
+                    ),
+                ))?;
+            }
+            let Some(shown) = shown else {
+                continue;
+            };
+            let own = layer_name(material, at);
+            let set = &mut self.set;
+            let numbers = set.materials.get(shown).copied().unwrap_or_default();
+            set.materials.insert(own.clone(), numbers);
+            for (theirs, ours) in [
+                (shown.clone(), own.clone()),
+                (surface_picture_name(shown), surface_picture_name(&own)),
+            ] {
+                if let Some(texture) = set.textures.get(&theirs).cloned() {
+                    set.textures.insert(ours, texture);
+                }
+            }
+            if let Some(image) = set.normal_maps.get(shown).cloned() {
+                set.normal_maps
+                    .entry(material.clone())
+                    .or_insert_with(|| image.clone());
+                let texture = Texture {
+                    image,
+                    alpha: false,
+                    tile_m: None,
+                };
+                set.textures.insert(bumps_picture_name(&own), texture);
+            }
+        }
+        let flat = Image {
+            width: 1,
+            height: 1,
+            pixels: vec![128, 128, 255, 255],
+        };
+        self.set
+            .normal_maps
+            .entry(material.clone())
+            .or_insert_with(|| Arc::new(flat));
         Ok(())
     }
 
@@ -471,6 +568,9 @@ impl Loader<'_> {
             .unwrap_or(file.stem())
             .to_string();
         let mut material = read.material();
+        if let Ok(Some(look)) = read.decal() {
+            self.set.decals.insert(name.clone(), look);
+        }
         for note in read.notes() {
             self.drop_part(file, note);
         }
@@ -515,6 +615,13 @@ impl Loader<'_> {
                     self.set.normal_maps.insert(name.clone(), image);
                 }
             }
+        }
+        if let Some(names) = read.layers() {
+            self.layered.push(LayersFile {
+                file: file.clone(),
+                material: name.clone(),
+                names,
+            });
         }
         self.set.materials.insert(name, material);
         Ok(())

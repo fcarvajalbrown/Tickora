@@ -12,6 +12,7 @@ tickora-project = { version = "0.7.0", path = "../tickora-project" }
 tickora-render = { version = "0.7.0", path = "../tickora-render" }
 
 [dev-dependencies]
+serde_json = "1.0.154"
 tickora-core = { version = "0.7.0", path = "../tickora-core" }
 
 [lints]

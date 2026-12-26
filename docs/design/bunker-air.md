@@ -1,6 +1,6 @@
 # What the mine's look still needs from the engine
 
-A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Nothing here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
+A plan for five parts that `mine-look.md` names and the engine lacks: stains, bounced light in use, colour grading, depth in walls, and dust with drips. **Stains are begun, see "What is built, and what it costs"; nothing else here is built, drawn or measured.** It serves step 4 of the production steps, the target picture, and passes 6, 7 and 9.
 
 It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (commit `fee0e05`) and does not repeat it. Where the two disagree, this page is right; the list for that file is under "To correct in other pages".
 
@@ -145,7 +145,7 @@ pub struct Effects {
 - **Place one:** drop a stain on a wall. The box turns itself so that its up axis stands off the surface. Settings: `material`, `size` (width, height, depth), `cell`, `order`, `opacity`, `color`, `onto`.
 - **By rule:** place a `stains` box over a room and give it a rules file. Moving the box, a wall or a slider shows the new stains at once. Settings: `size`, `rules`, `seed`, `amount` (0 to 2).
 - **Take over:** a button turns the stains of a box into placed ones, as one step of undo, so that a single one can be moved.
-- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fourteen. Sources are found and the script is written, see "The pictures"; **the full sheets are not made yet**. A1 makes do with a soft round spot drawn in code.
+- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fourteen. The sheets are in `assets/gen/stains`, see "The pictures". A1 makes do with a soft round spot drawn in code.
 - Cells of a sheet count from 0, left to right, then down, as in HPL3. A placed stain without `cell` takes 0.
 
 ### Files
@@ -290,9 +290,85 @@ Draw calls: a wall with two stain materials adds two. Of at most 44 tiles in sig
 
 If it is over: stains that cover fade out beyond 10 m; then `covers` drops the wall's bumps.
 
+### What is built, and what it costs
+
+Steps A1 and A2, and of A6 the kind `decal` with its place in the editor's *Add* menu. The code: `crates/tickora-render/src/decal.rs` (the cut), `renderer/stains.rs` (the drawing), `look_numbers.rs`; `crates/tickora-level/src/decals.rs` (from the level file). Steps A3 and A4 are built too, see "Levels of detail and rules" below. Not built: the mine's own files (A5), the kind `stains`, the button that takes stains over and the panel of A6.
+
+Where it differs from this page:
+
+| Point | Built | Why |
+| --- | --- | --- |
+| Depth of the box | A stain also fades over the last tenth of its box, on both sides | A rough wall would cut it off in a hard line |
+| Roughness | The stain's own, mixed with the wall's by opacity before the light is worked out, on top of the mix of the two lights | With 0.15 alone, damp was a white spot with the outline of its sheet. The game mixes gloss too. Only the wall's `rough` is known there, not its picture |
+| Triangles | 2,000 for one stain on one mesh | With 500, 577 triangles of the 459 stains on the corner were left out |
+| `onto` | Names of materials | As `on` in the rules |
+| Pictures of stains | Kept on the card while any stain of the scene uses them, in view or not | Turning round would load them again |
+
+**Measured** on an RTX 3060 at 1920x1080, release build, other builds running, with `cargo run --release -p tickora-level --example stains -- cost`: four tiles of the target corner with real sheets, contact shadows and two shadow maps, each setting drawn in shuffled order, median of 150. What a setting adds:
+
+| Stains in view, 8 lamps | Triangles | Draws at most | Card ms | Processor ms | GTX 1080, sum of both |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 1,293 | 11 | +0.02 | +0.17 | +0.24 |
+| 90 | 17,597 | 83 | +0.07 | +0.33 | +0.51 |
+| 300 | 54,037 | 136 | +0.20 | +0.48 | +0.89 |
+
+The last column is a sum, card x 1.43 and processor x 1.25. No GTX 1080 has run it. Cutting 300 stains took 67 ms on one thread.
+
+What is dear is not the number but a stain that covers, close to the eye. From 130 cm, over the whole picture, with 8 lamps:
+
+| | Card ms | GTX 1080, card only |
+| --- | --- | --- |
+| Dirt that darkens, 1 deep | +0.06 | +0.09 |
+| Dirt that darkens, 3 deep | +0.19 | +0.27 |
+| Damp that covers, 1 deep | +0.89 | +1.27 |
+| Damp that covers, 3 deep | +2.67 | +3.82 |
+
+So the 86 stains a tile of the preview fit the 1.0 ms, if stains that cover stay small or few. Rule for A4 and A5: never lay two large ones that cover (damp, dust, plaster) over each other. If a view still passes the limit, first fade stains that cover beyond 10 m, then let dust darken or leave it to the wall's own layer.
+
+**What the pictures show,** five rounds in the target corner: soot, dirt, rust, cracks and chalk sit in the surface, take its bumps and never glow in the dark. Weak: nothing dark shows on coal; under the lantern alone most stains are faint, under a bulb they are clear; damp at the 0.45 of `stains.json` is darker even in its highlight (105 against 119 of 255 for the dry wall in the test), and brighter from 0.7 on (137), so its number in the list must rise; dirt whose foot is not below the floor shows a straight line; a stain ends hard at a sharp edge of a box, as in HPL2.
+
+#### Levels of detail and rules
+
+`crates/tickora-render/src/marks.rs`: `Rules::parse` reads the file, `lay` places the stains, `stick` cuts them for every level of each mesh. `Detailed::meshes` gives the levels. `without_a_cut` names each mesh that is drawn at a level nobody cut; such a mesh shows no stain.
+
+New members of a rule, beside those of the table above:
+
+| Member | Takes | Left out |
+| --- | --- | --- |
+| `hangs` | true: the stain begins at its point and runs down | false: the point is its middle |
+| `rests` | 0 to 1: this share of the surface stays empty, in patches of about 170 cm. All rules of an area share the same patches, so empty places are empty of all that rest | 0 |
+| `share` | 0 to 1: how many of the things of `one_for_each` get their stain | 1 |
+
+`near` works without `one_for_each` too: then the rule counts by area, but only within that distance. The gallery uses it with points along the middle of the way, kind `way`, so that hands and carts mark the side of a post they can reach.
+
+A stain that falls outside its height, distance or area is dropped and not tried again, so the number for a square metre stays true on large triangles; only `apart` is tried eight times.
+
+**What the tests hold:** one seed gives the same bytes on 1, 2, 5 and 12 threads and in any order of the objects; a crate that comes in moves no other stain; height, face, material, distance, `apart` and size are kept; a stain over the seam of two tiles has one colour on both sides; a stain turns with its door; at every level, from 30 cm to 20 m and from 90 down to 5 degrees, no wall shows through. In that last test the eye stays at least 10 cm from the wall, which is where the picture begins: at 5 degrees the nearest view is 115 cm along the line of sight, not 30.
+
+**The gallery with its rules,** `crates/tickora-level/examples/stains/gallery.marks.json`, 22 rules, 546 stains on four tiles, 60,376 triangles near. RTX 3060, 1920x1080, release build, 8 lamps, other builds running, median of 150. What the rules add:
+
+| View | Card ms | Processor ms | GTX 1080, card | GTX 1080, sum of both |
+| --- | --- | --- | --- | --- |
+| Down the way | +0.34 | +0.54 | +0.49 | +1.16 |
+| Wall at 3 m | +0.48 | +0.38 | +0.69 | +1.16 |
+| Wall at 1 m, damp in the middle | +0.73 | +0.34 | +1.04 | +1.47 |
+| Post at 1 m | +0.34 | +0.24 | +0.49 | +0.79 |
+
+The last two columns are sums, card x 1.43 and processor x 1.25; no GTX 1080 has run it. **The wall at 1 m is over the 1.0 ms of the budget, and the sum of both is over it in three of four views.** First to give way: fewer axe cuts and cracks on the caps (draws), then damp of `opacity` below 0.9 that fades beyond 10 m.
+
+**Loading,** the same four tiles, other builds running: laying takes 21 to 25 ms on one thread and 12 to 17 on twelve, cutting all levels 70 to 94 and 12 to 31; two runs of six were slower on one thread, 187 and 1,186 ms for laying. Reading all 18 sheets takes about 0.14 s. The mine has 166 tiles; as dense as this, by sum, it needs about 1 to 2 s on twelve threads and 4 to 5 on one. A5 asks for under 1 s, so the mine's places must be thinner, or the pieces that repeat share their cuts.
+
+**The sheets** are in `assets/gen/stains`, 18 kinds, at most 1,024 pixels a side, 8 MB. New: `grease`; `scratch` is torn wood now; `damp` has bumps; `rust` covers. Dirt, dust, plaster, oil and drips are the sheets of the GitHub run at half size, because their photographs are not here. The rest is made anew:
+
+```
+python -I tools/stain_sheets/stain_sheets.py --largest 1024 --out assets/gen/stains
+```
+
+**What one sees,** seven rounds: damp runs from under the roof are what the eye keeps, dark from the side and shining from the front; lime, tallies and coal dirt read at 2 to 4 m under lantern and bulb; rust below nails is small and brown. Three tiles in a row show no repeat, once one white run of lime was taken out. Still weak: posts. Grease, cracks and hands are dark on dark wood, so the pale scratches and cuts carry them. The pale bed of rock still runs through every tile as one stripe; stains only break it in places. Torn paper is not in this page's list for the gallery, and none is laid. In the lantern alone everything stays dark; that is the light's part.
+
 ### The pictures
 
-**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests. **What does not:** the sheets at full size. The script was tried on the site's small previews, at an eighth of the size, only to choose pictures and crops. Those trials are not kept.
+**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests; and the sheets at 1,024 pixels in `assets/gen/stains`. The mine does not use them yet.
 
 112 variants of fourteen kinds, 54 from photographs and 58 drawn. No colour in this list is measured from The Bunker.
 
@@ -870,7 +946,7 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | "The drop and its sound disagree" | One function for both; in the mine the puddle is picked earlier |
 | "Relief at arm's length will boil" | `from_eye` in the vertex stage. Still to be seen in D1 |
 | "The budget only works on paper" | Yes. Each step has a limit that fails, and the order of what gives way is written |
-| "Five new effects on code that has never compiled" | B and C do not need that code; A, D and E wait for it |
+| "Five new effects on code that has never compiled" | That code is built since |
 | "Dust in a mine at rest looks like snow" | Possible. `dust` is one slider, the mine starts at 0.3, and Felipe judges E1 before it goes in |
 
 ## Risks

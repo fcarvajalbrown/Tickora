@@ -50,6 +50,7 @@ fn rock(number: usize) -> Arc<Mesh> {
             normals,
             uvs,
             indices,
+            colors: Vec::new(),
             normal_map: None,
         }],
     })
