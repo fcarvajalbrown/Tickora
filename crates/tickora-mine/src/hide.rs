@@ -6,28 +6,30 @@ use tickora_core::rng::Rng;
 use tickora_play::mover::{approach, distance, heading, slide};
 
 use crate::component::Hide;
-use crate::grid::{Grid, LIFT, START, Start, Tile, WEAK_ROOF};
+use crate::grid::{Grid, LIFT, START, Tile, WEAK_ROOF};
 use crate::lantern::Lantern;
 use crate::look::sags;
 
 pub const COMES_AT_MOST: u32 = 3;
-pub const REST_TICKS: u32 = 5_400;
-pub const FIRST_REST_TICKS: u32 = 900;
-pub const HUNTER_AT_LEAST_TILES: u32 = 14;
+pub const AFTER_THE_CAN_TICKS: u32 = 240;
+pub const RETURNS_TICKS: u32 = 1_200;
+pub const HUNTER_AT_LEAST_TILES: u32 = 6;
+pub const WARNS_TICKS: u32 = 120;
+pub const HEARD_WITHIN_CM: i32 = 1_000;
+pub const CALM_TICKS: u32 = 1_800;
 pub const FEELS_CM: i32 = 150;
 pub const DROP_TICKS: u32 = 16;
 pub const BURST_TICKS: u32 = 34;
 pub const SHIES_AFTER_TICKS: u32 = 90;
-pub const TAP_TICKS: u32 = 170;
+pub const TAP_TICKS: u32 = 40;
 pub const FLAP_TICKS: u32 = 15;
 pub const ROOF_CM: i32 = 219;
 pub const HANGS_BELOW_CM: i32 = 38;
-const PLACES: usize = 14;
-const PLACES_APART: i32 = 3;
-const PLACE_FROM_START: i32 = 5;
 const LOOKS_AGAIN_TICKS: u32 = 30;
-const NEAREST_TILES: u32 = 4;
-const FARTHEST_TILES: u32 = 8;
+const NEAREST_TILES: u32 = 3;
+const FARTHEST_TILES: u32 = 6;
+const CLOSE_TILES: u32 = 4;
+const DARK_VIEW_CM: i32 = 450;
 const LIGHT_REACH_CM: i32 = 600;
 const EYE_CM: i32 = 170;
 const FACE_AHEAD_CM: i32 = 66;
@@ -125,6 +127,18 @@ impl Felt {
             .any(|part| grid.line_clear(&self.player, &part))
     }
 
+    fn would_notice(&self, grid: &Grid, at: Location) -> bool {
+        let near = distance(self.player, at) <= Fx::from_int(DARK_VIEW_CM);
+        let lit = self
+            .lantern
+            .is_some_and(|lantern| lantern.lights(grid, at, -HANGS_BELOW_CM));
+        (near || lit) && self.sees(grid, at)
+    }
+
+    fn hears(&self, at: Location) -> bool {
+        distance(self.player, at) <= Fx::from_int(HEARD_WITHIN_CM)
+    }
+
     fn leaves_room(&self, grid: &Grid, tile: Tile) -> bool {
         let from = grid.tile_at(self.hunter.x, self.hunter.y);
         !self.hunting
@@ -143,20 +157,13 @@ pub fn perch(grid: &Grid, tile: Tile) -> Location {
 pub fn draw_places(grid: &Grid, lamplight: &BTreeSet<Tile>, rng: &mut Rng) -> Vec<Tile> {
     let mut free = where_it_may_hang(grid, lamplight);
     let mut places = Vec::new();
-    while places.len() < PLACES && !free.is_empty() {
-        let place = free[rng.below(free.len() as u32) as usize];
-        free.retain(|tile| apart(*tile, place) >= PLACES_APART);
-        places.push(place);
+    while !free.is_empty() {
+        places.push(free.swap_remove(rng.below(free.len() as u32) as usize));
     }
     places
 }
 
-fn apart(a: Tile, b: Tile) -> i32 {
-    (a.row - b.row).abs() + (a.column - b.column).abs()
-}
-
 pub fn where_it_may_hang(grid: &Grid, lamplight: &BTreeSet<Tile>) -> Vec<Tile> {
-    let start = grid.start_tile(Start::Underground);
     grid.tiles()
         .filter(|tile| {
             !grid.blocks_walking(*tile)
@@ -167,7 +174,6 @@ pub fn where_it_may_hang(grid: &Grid, lamplight: &BTreeSet<Tile>) -> Vec<Tile> {
                 && [LIFT, WEAK_ROOF, START]
                     .iter()
                     .all(|mark| !grid.has_mark(*tile, mark))
-                && apart(*tile, start) >= PLACE_FROM_START
         })
         .collect()
 }
@@ -175,7 +181,6 @@ pub fn where_it_may_hang(grid: &Grid, lamplight: &BTreeSet<Tile>) -> Vec<Tile> {
 impl Hide {
     pub fn with_places(places: Vec<Tile>) -> Hide {
         Hide {
-            timer: FIRST_REST_TICKS,
             places,
             ..Hide::default()
         }
@@ -191,7 +196,34 @@ impl Hide {
         }
     }
 
+    pub fn the_can_is_taken(&mut self) {
+        self.since_can = self.since_can.max(1);
+    }
+
+    pub fn is_awaited(&self) -> bool {
+        !self.startled && self.comings < COMES_AT_MOST
+    }
+
+    fn follow_him(&mut self, grid: &Grid, felt: Felt) {
+        let here = grid.tile_at(felt.player.x, felt.player.y);
+        if here != self.he_is_at {
+            self.he_was_at = self.he_is_at;
+            self.he_is_at = here;
+        }
+    }
+
+    fn lies_ahead(&self, grid: &Grid, tile: Tile) -> Option<u32> {
+        let tiles = grid.distance_in(&grid.walking_distances(self.he_is_at), tile)?;
+        let from_behind = grid.distance_in(&grid.walking_distances(self.he_was_at), tile);
+        from_behind
+            .is_none_or(|behind| behind > tiles)
+            .then_some(tiles)
+    }
+
     pub fn step(&mut self, grid: &Grid, at: &mut Location, felt: Felt) -> Option<Cue> {
+        self.calm = self.calm.saturating_sub(1);
+        self.since_can = self.since_can.saturating_add(u32::from(self.since_can > 0));
+        self.follow_him(grid, felt);
         match self.stage {
             Stage::Away => {
                 self.wait_out_of_sight(grid, at, felt);
@@ -212,23 +244,14 @@ impl Hide {
 
     fn wait_out_of_sight(&mut self, grid: &Grid, at: &mut Location, felt: Felt) {
         self.timer = self.timer.saturating_sub(1);
-        if self.timer > 0 || self.comings >= COMES_AT_MOST || !felt.below {
+        let too_soon = self.timer > 0 || self.since_can < AFTER_THE_CAN_TICKS;
+        if too_soon || !self.is_awaited() || !felt.below || felt.hunting {
             return;
         }
         self.timer = LOOKS_AGAIN_TICKS;
-        let from = grid.tile_at(felt.player.x, felt.player.y);
-        let steps = grid.walking_distances(from);
-        let near = self
-            .places
-            .iter()
-            .filter_map(|place| Some((grid.distance_in(&steps, *place)?, *place)))
-            .filter(|(tiles, place)| {
-                (NEAREST_TILES..=FARTHEST_TILES).contains(tiles)
-                    && !felt.sees(grid, perch(grid, *place))
-                    && felt.leaves_room(grid, *place)
-            })
-            .min();
-        if let Some((_, place)) = near {
+        let place = self.place_within(grid, felt, CLOSE_TILES);
+        let place = place.or_else(|| self.place_within(grid, felt, FARTHEST_TILES));
+        if let Some(place) = place {
             self.tile = place;
             self.next = place
                 .neighbours()
@@ -236,8 +259,19 @@ impl Hide {
                 .find(|next| !grid.blocks_walking(*next))
                 .unwrap_or(place);
             *at = perch(grid, place);
+            self.warned = 0;
             self.enter(Stage::Hanging);
         }
+    }
+
+    fn place_within(&self, grid: &Grid, felt: Felt, farthest: u32) -> Option<Tile> {
+        self.places.iter().copied().find(|place| {
+            !sags(grid, *place)
+                && !felt.would_notice(grid, perch(grid, *place))
+                && self
+                    .lies_ahead(grid, *place)
+                    .is_some_and(|tiles| (NEAREST_TILES..=farthest).contains(&tiles))
+        })
     }
 
     fn hang(&mut self, grid: &Grid, at: &Location, felt: Felt) -> Option<Cue> {
@@ -254,20 +288,26 @@ impl Hide {
         }
         let under = distance(felt.player, *at) <= Fx::from_int(FEELS_CM)
             && grid.line_clear(&felt.player, at);
-        if under && felt.leaves_room(grid, self.tile) {
+        if under && self.warned >= WARNS_TICKS && felt.leaves_room(grid, self.tile) {
             self.comings += 1;
+            self.calm = CALM_TICKS;
             self.enter(Stage::Dropping);
             return Some(Cue::LetsGo);
         }
-        if self.timer.is_multiple_of(LOOKS_AGAIN_TICKS) && !felt.sees(grid, *at) {
-            let from = grid.tile_at(felt.player.x, felt.player.y);
-            let steps = grid.distance_in(&grid.walking_distances(from), self.tile);
-            if steps.is_none_or(|tiles| tiles > FARTHEST_TILES) {
-                self.enter(Stage::Away);
-                return None;
-            }
+        if self.timer.is_multiple_of(LOOKS_AGAIN_TICKS)
+            && !felt.would_notice(grid, *at)
+            && self
+                .lies_ahead(grid, self.tile)
+                .is_none_or(|tiles| tiles > FARTHEST_TILES)
+        {
+            self.enter(Stage::Away);
+            return None;
         }
-        self.timer.is_multiple_of(TAP_TICKS).then_some(Cue::Taps)
+        if !felt.hears(*at) {
+            return None;
+        }
+        self.warned += 1;
+        (self.warned % TAP_TICKS == 1).then_some(Cue::Taps)
     }
 
     fn drop_on(&mut self, grid: &Grid, at: &mut Location, felt: Felt) -> Option<Cue> {
@@ -288,6 +328,7 @@ impl Hide {
         if self.timer < DROP_TICKS {
             return None;
         }
+        self.startled = true;
         self.enter(Stage::Bursting);
         Some(Cue::Screams)
     }
@@ -342,7 +383,7 @@ impl Hide {
         at.z += (Fx::from_int(height) - at.z).clamp(-climb, climb);
         if !felt.sees(grid, *at) {
             self.enter(Stage::Away);
-            self.timer = REST_TICKS;
+            self.timer = RETURNS_TICKS;
             return None;
         }
         if at.x == to.x && at.y == to.y {

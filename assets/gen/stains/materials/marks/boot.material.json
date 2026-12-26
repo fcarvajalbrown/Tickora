@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/boot.png",
+  "paints": "darkens",
+  "opacity": 0.7,
+  "cells": [4, 2]
+}

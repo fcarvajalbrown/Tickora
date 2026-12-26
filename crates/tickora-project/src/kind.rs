@@ -747,6 +747,7 @@ mod tests {
                 "arrival",
                 "checkpoint",
                 "creature",
+                "decal",
                 "door",
                 "exit",
                 "item",

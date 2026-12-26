@@ -23,11 +23,14 @@ const FLOOR_SLACK_CM: f64 = 0.001;
 fn area_size(object: &Object, source: Source) -> Option<Vec3> {
     if !matches!(
         object.base_kind(source.kinds),
-        "area" | "checkpoint" | "exit" | "trigger"
+        "area" | "checkpoint" | "decal" | "exit" | "trigger"
     ) {
         return None;
     }
     match object.get(source.kinds, "size")? {
+        Value::Vector([width, height, depth]) if object.base_kind(source.kinds) == "decal" => {
+            Some([*height, *width, *depth].map(Hundredths::to_f64))
+        }
         Value::Vector(size) => Some(size.map(Hundredths::to_f64)),
         _ => None,
     }
@@ -68,7 +71,7 @@ pub fn corners(object: &Object, source: Source) -> Option<[Vec3; 8]> {
     extent(&around).map(|(low, high)| box_corners(low, high))
 }
 
-fn corners_of(instance: &MeshInstance) -> Option<[Vec3; 8]> {
+pub(crate) fn corners_of(instance: &MeshInstance) -> Option<[Vec3; 8]> {
     let (low, high) = instance.mesh.bounds()?;
     let around = box_corners(low.map(f64::from), high.map(f64::from));
     let model = instance.model();

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use tickora_render::Material;
 
-const BY_NAME: [(&str, Material); 31] = [
+const BY_NAME: [(&str, Material); 32] = [
     ("brass", Material::surface(1.0, 0.32)),
     ("brick", Material::surface(0.0, 0.8).shining(0.45)),
     ("cable", Material::surface(0.0, 0.5)),
@@ -32,6 +32,7 @@ const BY_NAME: [(&str, Material); 31] = [
     ("wet", Material::surface(0.0, 0.18)),
     ("wrap", Material::surface(0.0, 0.95).shining(0.2)),
     ("yellow", Material::surface(0.0, 0.5)),
+    ("hide_wet", Material::surface(0.0, 0.15).shining(1.0)),
     ("stooper_skin", Material::surface(0.0, 0.55).shining(0.45)),
     ("stooper_wet", Material::surface(0.0, 0.2).shining(0.55)),
 ];

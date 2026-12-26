@@ -1,3 +1,4 @@
+pub mod bounce;
 pub mod dream;
 mod dressing;
 mod ending;
@@ -7,6 +8,7 @@ mod real;
 mod surface;
 mod tools;
 
+pub use bounce::Supply;
 pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
 pub use real::{real_surface, real_surfaces};
@@ -15,9 +17,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
+use tickora_render::light::glass_share;
 use tickora_render::{
-    Bloom, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight, Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, Ssao,
+    Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Post, Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};
@@ -34,10 +37,12 @@ pub const EYE_HEIGHT_CM: f64 = 170.0;
 pub const FOV: f64 = 80.0;
 pub const DRAW_DISTANCE_CM: f64 = 3_600.0;
 pub const MAX_LIT_LAMPS: usize = 9;
-pub const SHADOWED_LAMPS: usize = 1;
+pub const SHADOWED_LAMPS: usize = 5;
 pub const SAMPLING: Sampling = Sampling::Trilinear { anisotropy: 8 };
 
-const AMBIENT: [f32; 3] = [0.003, 0.003, 0.004];
+const EXPOSURE: f32 = 0.75;
+const WHITE_POINT: f32 = 1.137;
+const AMBIENT: [f32; 3] = [0.0, 0.0, 0.0];
 const FOG: Fog = Fog {
     start: 250.0,
     end: 2_200.0,
@@ -45,7 +50,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0021, 0.0020, 0.0024],
+    color: [0.0, 0.0, 0.0],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -53,15 +58,16 @@ pub const CONTACT_SHADOWS: Ssao = Ssao {
 };
 const POST: Post = Post {
     bloom: Bloom {
-        strength: 12.0,
-        threshold: 11.2,
+        strength: 2.0,
+        threshold: 1.95,
         width: 1.5,
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
     vignette: 0.35,
-    saturation: 0.75,
+    saturation: 0.8,
     smooth_edges: false,
+    encode: Encode::Srgb,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
@@ -76,27 +82,65 @@ const YARD_TOP_CM: f64 = 1_060.0;
 const YARD_FOOT_CM: f64 = 440.0;
 
 const LAMP_DROP_CM: f64 = 27.0;
-const LAMP_RADIUS_CM: f64 = 520.0;
-const LAMP_INTENSITY: f32 = 22.0;
+const LAMP_COLOUR: [f32; 3] = [1.0, 0.92, 0.72];
+const LAMP_INTENSITY: f32 = 10.0;
+const LAMP_RADIUS_CM: f64 = 500.0;
+const LAMP_FALLOFF: f32 = 0.5;
+const LAMP_FOV: f64 = 135.0;
+const LAMP_CONE_FALLOFF: f32 = 0.5;
+const LAMP_HAZE: f32 = 0.0;
+const LAMP_SHADOW_SIDES: [ShadowResolution; 3] = [
+    ShadowResolution::High,
+    ShadowResolution::Medium,
+    ShadowResolution::Low,
+];
+const LAMP_SHADOW_REACH_CM: f64 = 1_800.0;
+const LAMP_SHADOW_FADE_FROM_CM: f64 = 1_400.0;
 const GLOW_DROP_CM: f64 = 31.0;
-const GLOW_RADIUS_CM: f64 = 520.0;
-const GLOW_INTENSITY: f32 = 3.6;
+const GLOW_INTENSITY: f32 = 0.3;
+const GLOW_RADIUS_CM: f64 = 400.0;
+const GLOW_FALLOFF: f32 = 1.5;
+pub const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
+const EYE_INTENSITY: f32 = 0.15;
+const EYE_RADIUS_CM: f64 = 550.0;
 
+const LANTERN: Lantern = Lantern {
+    shut_colour: [1.0, 0.73, 0.43],
+    shut_intensity: 2.5,
+    shut_radius_cm: 1_300.0,
+    shut_round_intensity: 0.25,
+    shut_round_radius_cm: 400.0,
+    open_colour: [1.0, 0.73, 0.43],
+    open_intensity: 0.8,
+    open_radius_cm: 900.0,
+    open_round_intensity: 0.75,
+    open_round_radius_cm: 400.0,
+    falloff: 0.5,
+    round_falloff: 2.0,
+    occluded: true,
+};
 const TORCH_AIM_CM: f64 = 700.0;
-const TORCH_RADIUS_CM: f64 = 1_300.0;
-const TORCH_INTENSITY: f64 = 8.0;
 const TORCH_FOV: f64 = 53.0;
-const OPEN_COLOUR: [f32; 3] = [1.0, 0.84, 0.62];
-const OPEN_INTENSITY: f64 = 2.6;
-const OPEN_RADIUS_CM: f64 = 900.0;
 const OPEN_FOV: f64 = 124.0;
-const ROUND_INTENSITY: f64 = 1.3;
-const ROUND_RADIUS_CM: f64 = 800.0;
-const TORCH_COLOUR: [f32; 3] = [1.0, 0.95, 0.86];
 const TORCH_GOBO: &str = "torch";
 const MUTED: [(&str, i32); 1] = [("timber", 100)];
 const TORCH_HAZE: f64 = 0.0004;
-const LAMP_HAZE: f32 = 0.007;
+
+struct Lantern {
+    shut_colour: [f32; 3],
+    shut_intensity: f64,
+    shut_radius_cm: f64,
+    shut_round_intensity: f64,
+    shut_round_radius_cm: f64,
+    open_colour: [f32; 3],
+    open_intensity: f64,
+    open_radius_cm: f64,
+    open_round_intensity: f64,
+    open_round_radius_cm: f64,
+    falloff: f32,
+    round_falloff: f32,
+    occluded: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -141,12 +185,36 @@ pub fn scene3(mine: &Mine, tick: u64, eye: Eye) -> Scene3 {
         return dream::scene(asleep, tick, eye);
     }
     let generator: &Generator = mine.get(mine.generator());
+    scene3_supplied(mine, tick, eye, Supply::of(generator.running))
+}
+
+pub fn scene3_supplied(mine: &Mine, tick: u64, eye: Eye, supply: Supply) -> Scene3 {
+    if let Some(asleep) = mine.dream() {
+        return dream::scene(asleep, tick, eye);
+    }
+    let generator: &Generator = mine.get(mine.generator());
     let lamp: &Lamp = mine.get(mine.player());
     let eye = events::shaken(mine, tick, eye);
-    staged(mine, tick, eye, *generator, lamp.on)
+    staged_supplied(mine, tick, eye, *generator, lamp.on, supply)
 }
 
 pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: bool) -> Scene3 {
+    let supply = Supply::of(generator.running);
+    staged_supplied(mine, tick, eye, generator, lamp_on, supply)
+}
+
+pub fn staged_supplied(
+    mine: &Mine,
+    tick: u64,
+    eye: Eye,
+    machine: Generator,
+    lamp_on: bool,
+    supply: Supply,
+) -> Scene3 {
+    let generator = Generator {
+        running: supply.part() > 0.0,
+        ..machine
+    };
     let assets = assets();
     let lamp_on = lamp_on && mine.has_lamp();
     let seen = tiles_shown_from(mine.grid(), eye);
@@ -155,12 +223,13 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         mine,
         eye,
         sight: Sight::of(eye),
+        supply: supply.part(),
         instances: Vec::new(),
         lights: Vec::new(),
         spots: Vec::new(),
     };
     let lamps = lamps_by_distance(mine.grid(), &seen, eye);
-    let casting = casting_lamps(&lamps, generator);
+    let casting = casting_lamps(mine.grid(), eye, &lamps, generator);
     let mut shown = Vec::new();
     for tile in mine.grid().tiles() {
         let in_view = seen.contains(&tile) && in_view(mine.grid(), &frame.sight, tile);
@@ -178,11 +247,15 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     frame.torch(tick, lamp_on);
     frame.ceiling_lamps(&lamps, generator, tick);
     frame.vault(&seen, &lamps, generator, tick);
-    frame.generator(&seen, generator);
+    frame.generator(&seen, machine);
     frame.lift(&seen);
     frame.cans(&seen);
     frame.tools(&seen);
     let sight = frame.sight;
+    let indirect = bounce::baked(mine.grid()).map_or_else(Default::default, |bounce| {
+        bounce.indirect(mine.grid(), &seen, eye, &frame.spots, &frame.lights)
+    });
+    bounce::keep_the_glass(&mut frame.instances, &indirect);
     let daylight = surface::daylight(eye);
     let outside = seen.iter().any(|tile| mine.grid().on_surface(*tile));
     let mut scene = Scene3 {
@@ -192,8 +265,8 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
             [0, 0, 0, 255]
         },
         ambient: surface::ambient(AMBIENT, daylight),
-        exposure: 1.0,
-        white_point: 11.2,
+        exposure: EXPOSURE,
+        white_point: WHITE_POINT,
         instances: frame.instances,
         lights: frame.lights,
         spots: frame.spots,
@@ -203,6 +276,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
         sampling: SAMPLING,
         fog: surface::fog(FOG, daylight),
         fog_areas: events::dust(mine, &seen),
+        indirect,
         post: POST,
         ssao: CONTACT_SHADOWS,
         tick,
@@ -221,6 +295,7 @@ pub fn staged(mine: &Mine, tick: u64, eye: Eye, generator: Generator, lamp_on: b
     if let Some(body) = hanging {
         creature::hide::appear(&mut scene, &body);
     }
+    creature::passing::join(&mut scene, creature::passing::body_of(mine, tick));
     hands::add(&mut scene, mine, tick, eye, lamp_on);
     scene
 }
@@ -231,7 +306,7 @@ pub fn can_show_the_monster(grid: &Grid, eye: Eye, generator: Generator) -> bool
     let sight = Sight::of(eye);
     let mut shown = seen.clone();
     shown.retain(|tile| in_view(grid, &sight, *tile));
-    let casting = casting_into_view(grid, casting_lamps(&lamps, generator), &shown);
+    let casting = casting_into_view(grid, casting_lamps(grid, eye, &lamps, generator), &shown);
     seen.iter()
         .any(|&lair| !grid.on_surface(lair) && monster_shows(grid, &sight, &shown, &casting, lair))
 }
@@ -276,6 +351,7 @@ struct Frame<'a> {
     mine: &'a Mine,
     eye: Eye,
     sight: Sight,
+    supply: f32,
     instances: Vec<MeshInstance>,
     lights: Vec<PointLight>,
     spots: Vec<SpotLight>,
@@ -300,12 +376,23 @@ impl Frame<'_> {
     }
 
     fn point(&mut self, location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) {
+        self.fading(location, color, intensity, radius, 1.0);
+    }
+
+    fn fading(
+        &mut self,
+        location: [f64; 3],
+        color: [f32; 3],
+        intensity: f32,
+        radius: f64,
+        falloff_pow: f32,
+    ) {
         self.lights.push(PointLight {
             location,
             color,
             intensity,
             attenuation_radius: radius,
-            falloff_pow: 1.0,
+            falloff_pow,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: true,
@@ -314,12 +401,12 @@ impl Frame<'_> {
 
     fn torch(&mut self, tick: u64, on: bool) {
         let eye = self.eye;
-        self.point(eye.location, [0.55, 0.65, 0.85], 0.16, 550.0);
+        self.point(eye.location, EYE_COLOUR, EYE_INTENSITY, EYE_RADIUS_CM);
         let charge = lamp_brightness(self.mine.lamp_charge().0);
         if !on || charge <= 0.0 {
             return;
         }
-        let (beam, glow) = beam(self.mine, tick, eye, charge);
+        let (beam, glow) = beam(self.mine, tick, eye, charge, &LANTERN);
         self.spots.push(beam);
         self.lights.push(glow);
     }
@@ -330,15 +417,16 @@ impl Frame<'_> {
             let [x, y] = centre(self.grid(), tile);
             let top = roof_cm(self.grid(), tile);
             let power = if index < MAX_LIT_LAMPS {
-                lamp_power(generator, tile, tick)
+                lamp_power(generator, tile, tick) * self.supply
             } else {
                 0.0
             };
             if in_view(self.grid(), &self.sight, tile) {
                 self.place(&assets.gallery.lamp, [x, y, top], 0.0);
                 let bulb = if generator.running {
-                    let shine = power.max(0.05);
-                    [30.0 * shine, 22.0 * shine, 12.0 * shine, 1.0]
+                    let away = apart([x, y, top - LAMP_DROP_CM], self.eye.location);
+                    let shine = power.max(0.05) * glass_share(away);
+                    [120.0 * shine, 96.0 * shine, 60.0 * shine, 1.0]
                 } else {
                     [0.25, 0.25, 0.25, 1.0]
                 };
@@ -347,23 +435,13 @@ impl Frame<'_> {
             if power <= 0.0 {
                 continue;
             }
-            let mut spot =
-                SpotLight::new([x, y, top - LAMP_DROP_CM], Rotator::new(-90.0, 0.0, 0.0));
-            spot.color = [1.0, 0.78, 0.45];
-            spot.intensity = LAMP_INTENSITY * power;
-            spot.attenuation_radius = LAMP_RADIUS_CM;
-            spot.fov = 165.0;
-            spot.spot_falloff_pow = 1.1;
-            spot.cast_shadows = index < SHADOWED_LAMPS;
-            spot.shadow_resolution = ShadowResolution::Low;
+            let (mut spot, glow) = lamp_lights([x, y, top], power);
+            spot.shadow_fade = lamp_shadow(self.grid(), self.eye, tile);
+            spot.cast_shadows = index < SHADOWED_LAMPS && spot.shadow_fade > 0.0;
+            spot.shadow_resolution = LAMP_SHADOW_SIDES[index.min(LAMP_SHADOW_SIDES.len() - 1)];
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
-            self.point(
-                [x, y, top - GLOW_DROP_CM],
-                [1.0, 0.75, 0.4],
-                GLOW_INTENSITY * power,
-                GLOW_RADIUS_CM,
-            );
+            self.lights.push(glow);
         }
     }
 
@@ -387,7 +465,7 @@ impl Frame<'_> {
             .collect();
         let mouth = run.remove(0);
         let lit = if generator.running { lamps.len() } else { 0 };
-        let power = lamp_power(generator, foot, tick);
+        let power = lamp_power(generator, foot, tick) * self.supply;
         let vault = gallery::vault(mouth, &run, 0.0, power, lit);
         self.instances.extend(vault.instances);
         self.lights.extend(vault.lights);
@@ -427,11 +505,46 @@ impl Frame<'_> {
     }
 }
 
+fn apart(from: [f64; 3], to: [f64; 3]) -> f64 {
+    (to[0] - from[0])
+        .hypot(to[1] - from[1])
+        .hypot(to[2] - from[2])
+}
+
+fn lamp_lights([x, y, top]: [f64; 3], power: f32) -> (SpotLight, PointLight) {
+    let mut spot = SpotLight::new([x, y, top - LAMP_DROP_CM], Rotator::new(-90.0, 0.0, 0.0));
+    spot.color = LAMP_COLOUR;
+    spot.intensity = LAMP_INTENSITY * power;
+    spot.attenuation_radius = LAMP_RADIUS_CM;
+    spot.falloff_pow = LAMP_FALLOFF;
+    spot.fov = LAMP_FOV;
+    spot.spot_falloff_pow = LAMP_CONE_FALLOFF;
+    spot.shape = SpotShape::Square;
+    spot.affected_by_ssao = true;
+    let glow = PointLight {
+        location: [x, y, top - GLOW_DROP_CM],
+        color: LAMP_COLOUR,
+        intensity: GLOW_INTENSITY * power,
+        attenuation_radius: GLOW_RADIUS_CM,
+        falloff_pow: GLOW_FALLOFF,
+        specular_color: None,
+        cast_specular: true,
+        affected_by_ssao: true,
+    };
+    (spot, glow)
+}
+
 fn blend(from: [f32; 3], to: [f32; 3], part: f32) -> [f32; 3] {
     [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * part)
 }
 
-fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotLight, PointLight) {
+fn beam(
+    bearer: &impl hands::Bearer,
+    tick: u64,
+    eye: Eye,
+    charge: f32,
+    lantern: &Lantern,
+) -> (SpotLight, PointLight) {
     let location = hands::beam_origin(bearer, tick, eye);
     let [forward, _, _] = Rotator::new(eye.pitch, eye.yaw, 0.0).axes();
     let to = [0, 1, 2].map(|i| eye.location[i] + forward[i] * TORCH_AIM_CM - location[i]);
@@ -443,23 +556,26 @@ fn beam(bearer: &impl hands::Bearer, tick: u64, eye: Eye, charge: f32) -> (SpotL
     let shut = bearer.lamp().shut_part();
     let shut = shut * shut * (3.0 - 2.0 * shut);
     let between = |open: f64, closed: f64| open + (closed - open) * shut;
-    let tint = |open: [f32; 3]| blend(open, TORCH_COLOUR, shut as f32);
+    let colour = blend(lantern.open_colour, lantern.shut_colour, shut as f32);
     let mut beam = SpotLight::new(location, aim);
-    beam.color = tint(OPEN_COLOUR);
-    beam.intensity = between(OPEN_INTENSITY, TORCH_INTENSITY) as f32 * charge;
-    beam.attenuation_radius = between(OPEN_RADIUS_CM, TORCH_RADIUS_CM);
+    beam.color = colour;
+    beam.intensity = between(lantern.open_intensity, lantern.shut_intensity) as f32 * charge;
+    beam.attenuation_radius = between(lantern.open_radius_cm, lantern.shut_radius_cm);
+    beam.falloff_pow = lantern.falloff;
     beam.fov = between(OPEN_FOV, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
+    beam.affected_by_ssao = lantern.occluded;
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;
     let glow = PointLight {
         location: eye.location,
-        color: tint(OPEN_COLOUR),
-        intensity: between(ROUND_INTENSITY, 0.08) as f32 * charge,
-        attenuation_radius: between(ROUND_RADIUS_CM, 420.0),
-        falloff_pow: 1.0,
+        color: colour,
+        intensity: between(lantern.open_round_intensity, lantern.shut_round_intensity) as f32
+            * charge,
+        attenuation_radius: between(lantern.open_round_radius_cm, lantern.shut_round_radius_cm),
+        falloff_pow: lantern.round_falloff,
         specular_color: None,
         cast_specular: true,
         affected_by_ssao: true,
@@ -582,11 +698,20 @@ fn casting_into_view(grid: &Grid, mut casting: Vec<Tile>, shown: &[Tile]) -> Vec
     casting
 }
 
-fn casting_lamps(lamps: &[Tile], generator: Generator) -> Vec<Tile> {
+fn casting_lamps(grid: &Grid, eye: Eye, lamps: &[Tile], generator: Generator) -> Vec<Tile> {
     if !generator.running {
         return Vec::new();
     }
-    lamps.iter().take(SHADOWED_LAMPS).copied().collect()
+    let near = lamps.iter().take(SHADOWED_LAMPS).copied();
+    near.filter(|lamp| lamp_shadow(grid, eye, *lamp) > 0.0)
+        .collect()
+}
+
+fn lamp_shadow(grid: &Grid, eye: Eye, lamp: Tile) -> f32 {
+    let [x, y] = centre(grid, lamp);
+    let away = (x - eye.location[0]).hypot(y - eye.location[1]);
+    let left = (LAMP_SHADOW_REACH_CM - away) / (LAMP_SHADOW_REACH_CM - LAMP_SHADOW_FADE_FROM_CM);
+    left.clamp(0.0, 1.0) as f32
 }
 
 fn lamps_by_distance(grid: &Grid, seen: &[Tile], eye: Eye) -> Vec<Tile> {

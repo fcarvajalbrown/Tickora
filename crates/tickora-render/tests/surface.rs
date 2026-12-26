@@ -39,6 +39,7 @@ fn wall(sampling: Sampling, texture: Arc<Image>) -> Scene3 {
             normals: vec![[-1.0, 0.0, 0.0]; 4],
             uvs: vec![[0.0, 3.0], [3.0, 3.0], [3.0, 0.0], [0.0, 0.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: None,
         }],
     };

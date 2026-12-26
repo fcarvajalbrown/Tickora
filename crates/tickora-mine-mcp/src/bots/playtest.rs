@@ -5,6 +5,10 @@ use std::thread;
 use tickora_mine::{Mode, Outcome};
 use tickora_playtest::{Job, Record};
 
+use super::dreamer::Dreamer;
+use super::fair::{
+    CHASED, HIDES, MET_ALL_THREE, MET_THE_HIDE, MET_THE_MARE, MET_THE_STOOPER, WARNED,
+};
 use super::trial::{self, Futures};
 use super::{Bot, Kit, Persona, ROSTER, Tool, mode};
 
@@ -13,6 +17,7 @@ const FORBIDDEN: &str = "no-";
 const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
 const SAMPLE_THREADS: usize = 6;
+const MEASURES: &str = "signs-chases-and-the-fright";
 
 pub fn kit_of(variant: &str) -> Result<Kit, String> {
     let mut kit = Kit::default();
@@ -98,7 +103,7 @@ pub fn fingerprint() -> String {
     for hash in hashes.into_inner().expect("no bot panics here") {
         all = (all ^ hash).wrapping_mul(0x0000_0100_0000_01b3);
     }
-    format!("{all:016x}")
+    format!("{all:016x}-{MEASURES}")
 }
 
 fn record(job: &Job, mut bot: Bot) -> Record {
@@ -118,22 +123,46 @@ fn record(job: &Job, mut bot: Bot) -> Record {
     let last = bot.tile();
     bot.tally.add("fuel left in ticks", left);
     bot.tally.add("closest approach in cm", closest);
+    let won = outcome == Outcome::Escaped;
+    let (ticks, hash) = (bot.tick(), bot.runner.state_hash());
+    let mut tally = bot.tally;
+    let fair = std::mem::take(&mut tally.fair);
+    fair.write_to(&mut tally);
+    let stooper = tally.has("encounters");
+    let comings = tally.counts.get("comings of the hide");
+    let hide = comings.is_some_and(|comings| *comings > 0);
+    let mare = won && Dreamer::goes_on_to_meet_the_mare(job.seed, bot.runner, bot.log);
+    for (name, met) in [
+        (MET_THE_STOOPER, stooper),
+        (MET_THE_HIDE, hide),
+        (MET_THE_MARE, mare),
+        (MET_ALL_THREE, stooper && hide && mare),
+    ] {
+        tally.add(name, i64::from(met));
+    }
     Record {
         bot: job.bot.clone(),
         variant: job.variant.clone(),
         seed: job.seed,
-        won: outcome == Outcome::Escaped,
+        won,
         result: result.to_string(),
         cause,
         place: format!("row {} column {}", last.row, last.column),
-        ticks: bot.tick(),
-        hash: bot.runner.state_hash(),
-        counts: bot
-            .tally
+        ticks,
+        hash,
+        counts: tally
             .counts
             .iter()
             .map(|(name, count)| (name.to_string(), *count))
             .collect(),
+        spans: [
+            (HIDES, fair.hides),
+            (WARNED, fair.warned),
+            (CHASED, fair.chased),
+        ]
+        .into_iter()
+        .map(|(name, lengths)| (name.to_string(), lengths))
+        .collect(),
     }
 }
 

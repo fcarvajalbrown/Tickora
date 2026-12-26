@@ -1,6 +1,6 @@
 # Real surfaces and air
 
-The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. What is written so far is under "What is built"; none of it has been compiled. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
+The build plan for 0.8.0 (steps 1 to 8 and 11 to 15) and 0.16.0 (the rest): PBR, cut-out, glow, glass, decals, particles and basic mirrors. What is written so far is under "What is built"; its tests pass on Windows and Linux. It answers those rows of `ROADMAP.md`, steps 17.1 to 17.8 of `docs/research/roadmap-draft.md` and the missing glass, cut-out and metal in charge 13 of `docs/research/engine-verdict.md`.
 
 Fixed by Felipe and not reopened here: materials with metal and roughness, made with textures and sliders ([ADR 0011](../adr/0011-metal-and-roughness-materials.md)); no material graph and no polished mirrors before 2.0.0; HPL3 first; at least 30 frames a second at 1920x1080 on a GTX 1080. Everything he has not decided is under "Open questions for Felipe", and the plan assumes the recommended answer there.
 
@@ -57,7 +57,7 @@ The pass is a port of FXAA 3.11 in its common cleaned form (the one in [Rendu](h
 
 | Needed | State | Why |
 | --- | --- | --- |
-| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Written in `overnight/detail`, not compiled. Shadow casters still have no UVs | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
+| Renderer base: corners moved on the card, index buffers, nothing drawn that is out of view (`ROADMAP.md`, 0.8.0, "Far more triangles") | Built. Shadow casters still have no UVs | Shadow casters are clip positions made on the processor, without UVs (`crates/tickora-render/src/renderer/geometry.rs:241`, `:296`). A cut-out shadow needs UVs, and a mirror view needs its own culling |
 | Picture tests that see in the dark | See `ROADMAP.md` | This work changes most pictures. A test that passes a black creature cannot guard it |
 | Time for each effect on the card, with a limit that fails (`ROADMAP.md`, 0.8.0) | The timer is built (`renderer/timer.rs:8`); the ROADMAP lists the limit as not started | Every budget below is a limit in a test |
 | Objects steps 8 to 12 (`docs/design/objects.md`) | In work | Step 7a waits for its step 12 and step 13 too, and what builds on them |
@@ -235,7 +235,11 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | Member | Takes | When left out | Meaning |
 | --- | --- | --- | --- |
 | `format`, `version` | `"tickora-material"`, `0` | The file is refused | Both are needed |
-| `drawn` | `"solid"`, `"cut_out"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported |
+| `drawn` | `"solid"`, `"cut_out"`, `"layers"` | `"solid"` | `"glass"` and `"mirror"` are read, drawn solid, and reported. `"layers"` is under "Layers and corner colours" |
+| `layers` | names of three materials | the file is refused | `layers`: what red, green and blue corners show |
+| `smoothness` | 0 to 1 | 0.25 | `layers`: how wide the layers fade into each other. 0 is a hard edge |
+| `repeats` | three numbers above 0, to 64 | 1, 1, 1 | `layers`: how often the pictures of each layer repeat on the mesh's UVs |
+| `paint` | 0 to 1 | 1 | How much the colours painted on the mesh's corners count. 0 switches them off for a model that carries stray ones |
 | `color` | three numbers from 0 | white | Multiplies the colour picture |
 | `color_picture` | path in the assets folder | the picture in `textures/` with the material's name, or the model's own | Colour, with alpha for `cut_out` |
 | `metal` | 0 to 1 | 0 | 1 is bare metal |
@@ -243,7 +247,7 @@ Decided in [ADR 0016](../adr/0016-one-text-file-per-material.md): one small text
 | `shine` | 0 to 1 | 0.5 | Highlight of what is not metal; 0.5 is the usual 4 percent |
 | `surface_picture` | path | none | Shaded corners in red, roughness in green, metal in blue, as glTF lays them out. Green and blue multiply `rough` and `metal` |
 | `corners` | 0 to 1 | 1 | How much the red channel darkens the light of the room. Lamps are not darkened |
-| `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is read and kept; the strength drawn is still 1 |
+| `bumps_picture`, `bumps` | path, 0 to 4 | none, 1 | Normal map. `bumps` is drawn for a layer; for a material on its own it is read and kept, and the strength drawn is still 1 |
 | `glow`, `glow_strength` | colour, 0 to 100 | black, 1; white when there is a `glow_picture` | Light given off to the eye |
 | `glow_picture` | path | none | Multiplies `glow` |
 | `cut_at` | 0 to 1 | 0.5 | `cut_out`: where the colour picture's alpha is below this, there is a hole |
@@ -265,6 +269,35 @@ Rules:
 - **Old shine.** `specular` and `specular_power` are still read and turned into `rough` and `shine`. From equal peaks of the two curves: `n = 2^(10 * power) + 1`, `rough = (2 / (n + 2))^(1/4)`, `shine = sqrt(specular * 4 * rough^4 / 0.16)`, held to 1. A coloured shine takes its strongest channel and gives a note. Power 0.5 becomes 0.49 and 0.7 becomes 0.35.
 - **Old shine that is too strong.** Where `specular` is above `0.02 * (n + 2)`, `shine` stops at 1 and the highlight loses strength: above 0.22 at power 0.3, 0.38 at 0.4, 0.70 at 0.5. The reader gives a note with both peaks.
 - The old tables themselves (`manifest.json`, `textures/materials.json`, and materials made in code with `specular`) keep the old formula until step 6, so no stored picture changes by itself.
+
+### Layers and corner colours
+
+**Corner colours.** `COLOR_0` of a GLB or glTF, in every form the format has, comes in as four bytes a corner, linear. Red, green and blue multiply the colour picture. The fourth part is how much shine is left (soot 0.1, clean rock 1); in a `cut_out` it counts for the holes, as glTF says. A mesh without them is white and draws the same bytes as before. The 50 stored pictures of the arena, the lighting and the mine are identical before and after on an RTX 3060.
+
+- **Memory:** a corner is 52 bytes with a normal map and 36 without one, where it was 48 and 32. Every mesh pays the 4 bytes, painted or not: 4 MB for a million corners.
+- **Dark paint has steps.** One byte in linear light is coarse below 0.05: from 0.03 to 0.034 is 13 percent. Over a picture it does not show; on a bare colour it may.
+- Kept by the simpler levels of `Detailed`, which also counts them as shape, by skinned meshes, by meshes whose normals the importer makes, and by baked light. The editor's Light Only, Triangles and Culling views leave them out.
+
+**Layers.** `materials/wall.material.json`:
+
+```json
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "layers",
+  "layers": ["solid_rock", "broken_rock", "coal_dust"],
+  "smoothness": 0.25
+}
+```
+
+Each layer is a material file of its own: colour, roughness, metal, shine, corners, bumps and their pictures. Glow, holes and further layers inside a layer do not count. Here the fourth part of the corner colour darkens the whole wall, because each layer brings its own shine.
+
+- **How they mix,** after the shader The Bunker ships as text (`deferred_projected_blendweight_frag.hpsl`): each colour plus 2/255, less the strongest times (1 - smoothness), held at 0, divided by the sum. So at 0.25 a layer shows only where its colour is above three quarters of the strongest. Bumps are added by weight and made one long again. Colours are mixed in linear light. A layer of weight 0 is not read.
+- **What is not taken from it:** mapping by place in the world, so that one wall piece never repeats its picture, layers that depend on which way a face looks, and relief. The first is the most useful next step.
+- **Pictures at once:** 9, with 3 of the frame, 12 of the 16 that `downlevel_defaults` allows. Relief would take one more, light in the walls the rest.
+- **Mistakes, in words:** `its layer 2 is the material "gone", which does not exist; "rock" is shown in its place`. The same for a layer that is made of layers. A mesh without corner colours gives a note and shows the three evenly mixed.
+- **In the renderer:** `renderer/layers.rs`. In a scene the layers of `wall` are the materials `wall#layer1` to `wall#layer3`, with `#surface` and `#bumps` behind the name for pictures. A mesh made in code needs a `normal_map` for its tangents; without one it shows the first layer.
+- **Compared:** [bevy](https://docs.rs/bevy/latest/src/vertex_colors/vertex_colors.rs.html) and [rend3](https://github.com/BVE-Reborn/rend3/blob/trunk/rend3-routine/shaders/src/opaque.wgsl) multiply the vertex colour with the base colour, as here; rend3's shader has no layers, and for bevy none was looked for beyond that. HPL2's public source has no material of layers that was found; the rule is HPL3's.
 
 ### In the renderer
 
@@ -510,11 +543,24 @@ Question 1 is answered. None of the others is decided. The recommended answer co
 
 ## Measured so far
 
-Nothing. While this was written the computer was short of memory and no build, test or picture was allowed, so none of the code named under "What is built" has been compiled. The budget table above still holds only estimates.
+**Corner colours and layers,** `gallery_cost` on an RTX 3060 at 1920x1080, release build, before and after in turn, median of three runs. Another program was compiling, so only the card's times are of use; they differ by less than 0.1 ms from run to run.
+
+| Walls, eight lamps | Before | Corner colours alone | Layers, one or two at most places | Layers, all three on every pixel |
+| --- | ---: | ---: | ---: | ---: |
+| 8,000 triangles, card ms | 7.33 | 7.24 | 6.85 | 7.05 |
+| 2,000 triangles, card ms | 6.44 | 6.39 | 6.31 | 6.47 |
+
+- The four bytes cost nothing that can be measured. Layers cost nothing either: lamps are the price of a pixel, not pictures. That layers are cheaper than one plain material is likely because their shader has no old shine and no glow to read; it was not looked into.
+- On a GTX 1080, times 1.43: 9.0 ms for 2,000 triangles in layers against 10.4 ms for 8,000 without. A sum, not a measurement.
+- **The gallery itself,** `two_walls`, eight walls: layers 15,776 triangles, 8 draws, 0.7 MB; dense 64,960 triangles, 32 draws, 2.5 MB. The nine pictures of three layers were in the scene already. Card in lantern light, one run at 1920x1080: middle view 1.75 against 2.08 ms, far view 1.84 against 1.96.
+- `cargo run --release -p tickora-assets --example two_walls` says what it needs. Its walls are painted by a rule in the example; the tool that makes the walls does not paint layers yet.
+- **Beside the Blender preview:** shapes, dark wood, dirt at the foot and smoke at the head agree. The preview leaves out the `color` of a material file, so the pale and ochre bands of the dense wall, which the files ask for, show only in the engine. The engine has no stains yet, and no bounced light in this scene.
+
+**Everything else:** nothing; the budget table above still holds only estimates. Measured times of the renderer are in [frame-time.md](frame-time.md).
 
 ## State and next step
 
-On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawing was not compiled either):
+Built, on `main`:
 
 - `crates/tickora-render/src/surface.rs`: `Material`, the formula in f64 with its tests, the material file.
 - `renderer/shelf.rs`: each picture once on the card.
@@ -525,8 +571,6 @@ On `overnight/surfaces`, with `overnight/detail` joined in (its instanced drawin
 
 Next step, in this order:
 
-1. `cargo check -p tickora-render --tests`, then `-p coal-mine --tests --examples`, and mend what the compiler says. Expect faults from both this work and the detail work.
-2. `cargo test -p tickora-render surface` and `--test materials`, then all of `tickora-render`, `tickora-assets`, `tickora-mine`, `coal-mine`. A stored picture that changes without its material having changed is a fault of the shader's old path, not a picture to replace.
-3. `cargo run --release -p coal-mine --example graphics_shots -- --out work/surfaces 60` writes each view with every switch turned once and prints its median frame time. `view*-epic.png` against `view*-realsurfaces-off.png` and `view*-smoothedges-off.png` are the before and after. Put the times under "Measured so far".
-4. Look at the pictures, correct the table in `look/real.rs`, and write "What still looks false".
-5. Then: UVs for shadow casters so that cut-outs cast their holes; `bumps` from the material file; `smooth_edges` as a setting of a level's `world`, so the starter has it; material files written by the project with undo (step 5 of the table, the part in `tickora-project`).
+1. `cargo run --release -p coal-mine --example graphics_shots -- --out work/surfaces 60` writes each view with every switch turned once and prints its median frame time. `view*-epic.png` against `view*-realsurfaces-off.png` and `view*-smoothedges-off.png` are the before and after. Put the times under "Measured so far".
+2. Look at the pictures, correct the table in `look/real.rs`, and write "What still looks false".
+3. Then: UVs for shadow casters so that cut-outs cast their holes; `bumps` from the material file; `smooth_edges` as a setting of a level's `world`, so the starter has it; material files written by the project with undo (step 5 of the table, the part in `tickora-project`).

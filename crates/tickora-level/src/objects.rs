@@ -1,6 +1,10 @@
 use tickora_project::{Hundredths, Kind, Object, Settings, Value};
 use tickora_render::math::Vec3;
-use tickora_render::{Bloom, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight};
+use tickora_render::{
+    Bloom, DecalBox, Encode, Fog, PointLight, Post, Rotator, Scene3, ShadowResolution, SpotLight,
+};
+
+use crate::decals::Decal;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Table<'a> {
@@ -30,6 +34,13 @@ impl<'a> Table<'a> {
     fn color(&self, name: &str) -> Option<[f32; 3]> {
         match self.value(name)? {
             Value::Color(parts) => Some(parts.map(|part| part as f32)),
+            _ => None,
+        }
+    }
+
+    fn whole(&self, name: &str) -> Option<i64> {
+        match self.value(name)? {
+            Value::Whole(number) => Some(*number),
             _ => None,
         }
     }
@@ -93,6 +104,28 @@ pub(crate) fn spot_light(object: &Object, table: Table) -> Option<SpotLight> {
     })
 }
 
+pub(crate) fn decal(object: &Object, table: Table) -> Option<Decal> {
+    let Value::Vector([width, height, depth]) = table.value("size")? else {
+        return None;
+    };
+    let Value::Lines(onto) = table.value("onto")? else {
+        return None;
+    };
+    Some(Decal {
+        material: table.text("material")?.to_string(),
+        bounds: DecalBox {
+            centre: place(object),
+            rotation: turn(object),
+            size: [width, height, depth].map(|side| side.to_f64()),
+        },
+        cell: u32::try_from(table.whole("cell")?).ok()?,
+        order: i16::try_from(table.whole("order")?).ok()?,
+        opacity: table.real("opacity")?,
+        color: table.color("color")?,
+        onto: onto.clone(),
+    })
+}
+
 pub(crate) fn set_world(scene: &mut Scene3, table: Table) -> Option<()> {
     scene.ambient = table.color("ambient")?;
     scene.exposure = table.real("exposure")?;
@@ -116,6 +149,7 @@ pub(crate) fn set_world(scene: &mut Scene3, table: Table) -> Option<()> {
         vignette: table.real("vignette")?,
         saturation: table.real("saturation")?,
         smooth_edges: false,
+        encode: Encode::Power,
     };
     Some(())
 }

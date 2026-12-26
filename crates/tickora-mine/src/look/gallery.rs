@@ -622,7 +622,7 @@ pub fn vault(mouth: [f64; 2], run: &[[f64; 2]], yaw: f64, power: f32, lamps_lit:
         vault.lights.push(PointLight {
             location: [x, y, VAULT_CROWN_CM - VAULT_BULB_DROP_CM],
             color: [1.0, 0.72, 0.4],
-            intensity: 4.5 * power,
+            intensity: 2.0 * power,
             attenuation_radius: 560.0,
             falloff_pow: 1.0,
             specular_color: None,

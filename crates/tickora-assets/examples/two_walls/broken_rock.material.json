@@ -1,0 +1,10 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [1.5, 1.4, 1.3],
+  "color_picture": "textures/wall_coal.jpg",
+  "rough": 0.8,
+  "surface_picture": "textures/wall_coal_surface.jpg",
+  "bumps_picture": "normals/wall_coal.jpg",
+  "bumps": 1.6
+}

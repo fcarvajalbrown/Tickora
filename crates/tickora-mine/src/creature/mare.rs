@@ -42,12 +42,15 @@ const STRIKES_FROM_CM: f64 = 330.0;
 const STRIKES_FULL_CM: f64 = 170.0;
 const STRIKES_TICKS: f64 = 14.0;
 const PITCHES_A_TICK: f64 = 0.55;
+const SHADE: [f32; 4] = [0.16, 0.16, 0.18, 1.0];
 const RIM_COLOUR: [f32; 3] = [0.56, 0.68, 0.86];
 const RIM_INTENSITY: f32 = 2.4;
 const RIM_RADIUS_CM: f64 = 520.0;
 const RIM_FROM_CM: f64 = 420.0;
 const FAR_FROM_CM: f64 = 900.0;
 const FAR_SHINE: f64 = 4.5;
+const GLEAMS: f64 = 3.0;
+const GLEAMS_BEHIND: f64 = 0.3;
 const CLIPS: [&str; 6] = ["stand", "listen", "walk", "hunt", "strike", "fall"];
 const STAND: usize = 0;
 const LISTEN: usize = 1;
@@ -55,6 +58,12 @@ const WALK: usize = 2;
 const HUNT: usize = 3;
 const STRIKE: usize = 4;
 const FALL: usize = 5;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Backdrop {
+    Lamp,
+    Gleam(f64),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body {
@@ -69,6 +78,7 @@ pub struct Body {
     pub aside: [f64; 2],
     way: Option<f64>,
     caught: bool,
+    backdrop: Option<Backdrop>,
 }
 
 impl Body {
@@ -128,6 +138,7 @@ impl Body {
             bend,
             aside: [0.0; 2],
             way,
+            backdrop: None,
             weights,
             gait: mare.gait.to_f64(),
             strike,
@@ -142,6 +153,41 @@ impl Body {
             room::aside(dream.grid(), tile, [at[0], at[1]], heading, &neck)
         };
         Some(Body { aside, ..body })
+    }
+
+    pub fn walking_by(at: [f64; 3], heading: f64, gait: f64, tick: u64) -> Body {
+        let mut weights = [0.0; CLIPS.len()];
+        weights[WALK] = 1.0;
+        Body {
+            at,
+            heading,
+            weights,
+            gait,
+            strike: 0.0,
+            pitch: 0.0,
+            time: tick as f64,
+            bend: 0.0,
+            aside: [0.0; 2],
+            way: None,
+            caught: false,
+            backdrop: None,
+        }
+    }
+
+    pub fn against(self, backdrop: Backdrop) -> Body {
+        Body {
+            backdrop: Some(backdrop),
+            ..self
+        }
+    }
+
+    pub fn stepping_to(self, next: Body, along: f64) -> Body {
+        let stepped = (next.gait - self.gait).rem_euclid(1.0);
+        let next = Body {
+            gait: self.gait + stepped,
+            ..next
+        };
+        self.between(next, along)
     }
 
     pub fn posed_as(mut self, clip: &str, along: f64) -> Body {
@@ -316,14 +362,20 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let mut instance = MeshInstance::new(Arc::new(mesh), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
     instance.scale = SCALE;
+    instance.color = (body.backdrop == Some(Backdrop::Lamp)).then_some(SHADE);
     scene.instances.push(instance);
+    if body.backdrop == Some(Backdrop::Lamp) {
+        return;
+    }
     let chest = [stood[0], stood[1], body.at[2] + 150.0];
     let (shine, distance) = beam_on(scene, chest);
     let lit = shine * smooth((distance - RIM_FROM_CM) / 350.0);
     let away = sub(chest, scene.camera.location);
     let far = away[0].hypot(away[1]);
     let across = smooth((far - FAR_FROM_CM) / 600.0);
-    let (strength, side) = if across > lit {
+    let (strength, side) = if let Some(Backdrop::Gleam(part)) = body.backdrop {
+        (GLEAMS * part, GLEAMS_BEHIND)
+    } else if across > lit {
         (across * FAR_SHINE, -1.0)
     } else {
         (lit, 1.0)

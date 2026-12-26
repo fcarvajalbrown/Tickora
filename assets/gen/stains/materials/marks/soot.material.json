@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/soot.png",
+  "paints": "darkens",
+  "opacity": 0.95,
+  "cells": [2, 4]
+}

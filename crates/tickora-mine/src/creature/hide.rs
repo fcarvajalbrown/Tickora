@@ -217,7 +217,7 @@ fn materials() -> [(String, Material); 3] {
     [
         material("hide_skin", 0.34, 0.62),
         material("hide_belly", 0.20, 0.60),
-        material("hide_wet", 0.75, 0.80),
+        material("hide_wet", 1.6, 0.65),
     ]
 }
 

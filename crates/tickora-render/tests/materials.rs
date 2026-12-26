@@ -35,6 +35,7 @@ fn plate(half: f32, z: f32, material: &str) -> Arc<Mesh> {
             normals: vec![[0.0, 0.0, 1.0]; 4],
             uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: None,
         }],
     })

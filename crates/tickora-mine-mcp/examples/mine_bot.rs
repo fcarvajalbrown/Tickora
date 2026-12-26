@@ -1118,6 +1118,7 @@ fn playtest(args: &[String]) -> Result<(), String> {
     let campaign = Campaign::open(&wanted.folder, &fingerprint())?;
     let records = campaign.run(&jobs, wanted.threads, bots::play)?;
     let text = report::summary(&records)
+        + &bots::fairness(&records)
         + &report::variants(&records, "all")
         + &report::examples(&records, WATCH_EACH);
     let path = wanted.folder.join("report.md");

@@ -11,16 +11,17 @@ use tickora_core::hash::StateHasher;
 use tickora_core::path::AssetPath;
 use tickora_level::AssetFile;
 use tickora_project::folder::ASSET_FOLDER;
+use tickora_render::surface::{LAYERS, bumps_picture_name, layer_name, surface_picture_name};
 use tickora_render::{
-    Display, GraphicsDevice, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight,
-    Renderer, Rotator, Scene3, ViewMode,
+    Display, Drawn, GraphicsDevice, Image, Material, Mesh, MeshInstance, PerspectiveCamera,
+    PointLight, Renderer, Rotator, Scene3, ViewMode,
 };
 
 use crate::content::{Content, ContentFile, Sort};
 
 pub const SIDE: u32 = 128;
 pub const KEPT_IN: &str = "work/editor/pictures";
-const DRAWN_AS: u32 = 1;
+const DRAWN_AS: u32 = 2;
 const DRAWN_SIDE: u32 = 256;
 const LARGEST_TEXTURE: u32 = 512;
 const MOST_IN_MEMORY: usize = 1000;
@@ -283,11 +284,19 @@ impl SmallPictures {
                 let mesh = assets.mesh_in(&inside).map_err(|error| error.to_string())?;
                 let mut textures = BTreeMap::new();
                 let mut materials = BTreeMap::new();
-                for part in &mesh.primitives {
+                let names = mesh.primitives.iter().flat_map(|part| {
                     let name = &part.material;
+                    let made_of = assets
+                        .materials
+                        .get(name)
+                        .filter(|material| material.drawn == Drawn::Layers)
+                        .map(|_| layer_pictures(name));
+                    std::iter::once(name.clone()).chain(made_of.into_iter().flatten())
+                });
+                for name in &names.collect::<Vec<String>>() {
                     state.write_len_prefixed(name.as_bytes());
                     if let Some(texture) = assets.textures.get(name) {
-                        if name.contains('/') {
+                        if name.contains(['/', '#']) {
                             state.write_u64(texture.image.pixel_hash());
                         }
                         textures.insert(name.clone(), texture.image.clone());
@@ -595,6 +604,13 @@ fn shrunk(image: &Image, side: u32) -> Result<Image, String> {
         }
     }
     Image::new(width, height, pixels)
+}
+
+fn layer_pictures(material: &str) -> impl Iterator<Item = String> + use<> {
+    let names: Vec<String> = (0..LAYERS).map(|at| layer_name(material, at)).collect();
+    names
+        .into_iter()
+        .flat_map(|name| [surface_picture_name(&name), bumps_picture_name(&name), name])
 }
 
 #[cfg(test)]

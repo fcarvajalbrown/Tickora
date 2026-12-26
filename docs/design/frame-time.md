@@ -4,7 +4,7 @@ Can the new mine hold 33.3 ms at 1920x1080 on a GTX 1080? This page follows one 
 
 **Read "After The Bunker's numbers" at the end first:** the tables below assumed one bulb with a shadow and walls of 8,000 triangles, and both have changed.
 
-**Nothing here is a new measurement.** It is reading, counting and arithmetic. The renderer meant is the one on `overnight/surfaces`, which contains `overnight/detail` and has never been compiled. No GTX 1080 has run anything. The numbers are in `specs/mine/look/budget.json`; `python tools/look_budget/look_budget.py` adds them up, and `python tools/look_budget/frame_work.py` counts lamps, draws and shaded pixels over the map.
+**Nothing here is a new measurement.** It is reading, counting and arithmetic. The renderer meant is the one on `overnight/surfaces`, which contains `overnight/detail` and is on `main` now. No GTX 1080 has run anything. The numbers are in `specs/mine/look/budget.json`; `python tools/look_budget/look_budget.py` adds them up, and `python tools/look_budget/frame_work.py` counts lamps, draws and shaded pixels over the map.
 
 ## Measured: the dense tunnel and the price of a triangle
 

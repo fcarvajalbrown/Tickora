@@ -1,0 +1,11 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/plaster.png",
+  "rough": 0.95,
+  "bumps_picture": "normals/marks/plaster.png",
+  "paints": "covers",
+  "opacity": 1.0,
+  "cells": [4, 2]
+}

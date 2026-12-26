@@ -2,16 +2,17 @@ import numpy as np
 
 from detail import folds, hollows, pucker, threads
 from rig import Skeleton
-from sdf import Field, Noise, orb, smoothstep, spline, taper, to_path, unit, vertex_normals
+from sdf import Field, Noise, nearest_on, orb, orb_line, side_of_a_box, smoothstep, spline, taper, to_path, unit, vertex_normals
 
 NAME = "mare"
 STEP = 0.004
 ROUNDS = 1
-TRIANGLES = 27500
+TRIANGLES = 33500
 FAR = 6000
 MAP = 2048
 PORES = ((0.0060, 0.00028), (0.0026, 0.00012))
 CAGE = 0.016
+STRAY = 0.015
 SHIPS_STILLS = True
 SHADE = 0.75
 BUMP = 0.0028
@@ -26,6 +27,41 @@ CLAY_VIEWS = [
     ("back", (0.0, 0, 1.0), 6.0, 235),
     ("head", (1.42, 0, 1.5), 1.9, 55),
     ("foot", (0.4, 0.15, 0.2), 1.5, 40),
+]
+CLOSE_VIEWS = {
+    "upper": [
+        ("face", "stand", "head", (0.10, 0, -0.10), 1.30, 10, 0.05),
+        ("face_side", "stand", "head", (0.10, 0, -0.15), 1.30, 80, 0.05),
+        ("mouth", "attack", "jaw", (0.15, 0, -0.10), 0.90, 30, -0.05),
+        ("eye", "stand", "head", (0.05, 0.05, -0.12), 0.60, 60, 0.05),
+        ("neck_side", "attack", "neck2", (0, 0, 0), 1.40, 85, 0.10),
+        ("neck_below", "walk", "neck2", (0, 0, 0), 1.40, 50, -0.50),
+        ("mane", "stand", "neck3", (0, 0, 0), 1.10, 120, 0.40),
+        ("chest", "stand", "base", (0, 0, -0.15), 1.40, 15, 0.0),
+        ("ribs", "walk", "loins", (0, 0, -0.20), 1.80, 90, 0.10),
+        ("belly", "walk", "loins", (0, 0, -0.30), 1.60, 80, -0.45),
+        ("back", "stand", "loins", (0, 0, 0), 1.80, 120, 0.90),
+        ("rump", "stand", "pelvis", (0, 0, -0.10), 1.60, 160, 0.20),
+    ],
+    "lower": [
+        ("shoulder", "attack", "upper_l", (0, 0, 0), 1.10, 70, 0.10),
+        ("elbow", "attack", "fore_l", (0, 0, 0), 0.90, 60, 0.05),
+        ("knee", "walk", "cannon_l", (0, 0, 0), 0.80, 60, 0.05),
+        ("fetlock", "walk", "pastern_l", (0, 0, 0), 0.55, 70, 0.08),
+        ("hoof", "stand", "pastern_r", (0.05, 0, -0.08), 0.60, 30, 0.20),
+        ("groin", "walk", "thigh_l", (0, 0, -0.10), 1.20, 100, 0.0),
+        ("stifle", "attack", "gaskin_l", (0, 0, 0), 0.90, 70, 0.05),
+        ("hock", "walk", "hcannon_l", (0, 0, 0), 0.80, 110, 0.05),
+        ("tail", "stand", "tail2", (0, 0, -0.10), 1.40, 150, 0.10),
+    ],
+}
+PAIR_VIEWS = [
+    ("whole_front", "stand", "loins", (0.30, 0, -0.20), 5.00, 25, 0.15),
+    ("whole_side", "walk", "loins", (0.30, 0, -0.20), 5.00, 90, 0.15),
+    ("whole_attack", "attack", "loins", (0.30, 0, -0.20), 5.00, 40, 0.15),
+    ("head", "stand", "head", (0.10, 0, -0.15), 1.50, 50, 0.05),
+    ("flank", "walk", "loins", (0, 0, -0.20), 2.00, 80, 0.10),
+    ("leg", "walk", "cannon_l", (0, 0, 0), 1.10, 60, 0.05),
 ]
 SIDES = {"l": 1, "r": -1}
 POLL = np.array((1.24, 0, 1.72))
@@ -128,10 +164,12 @@ def build_bones():
 
 J = {name: np.array(at, float) for name, at in build_joints().items()}
 SKELETON = Skeleton(J, build_bones())
-CLOSER = [{"centre": on_head(0.5, 0), "path": [POLL, NOSE], "inner": 0.18, "outer": 0.38, "scale": 1.6}]
+CLOSER = [{"centre": on_head(0.5, 0), "path": [POLL, NOSE], "inner": 0.18, "outer": 0.42, "scale": 1.6}]
 EYES = [on_head(0.34, 0.026, 0.07 * y) for y in (1, -1)]
 CREASED = (("elbow", "fore", 0.11, 0.011), ("knee", "cannon", 0.075, 0.008), ("fet", "pastern", 0.055, 0.007), ("stifle", "gaskin", 0.12, 0.012), ("hock", "hcannon", 0.085, 0.009), ("hfet", "hpastern", 0.055, 0.007))
-WARPS = [{"centre": on_head(0.4, 0), "path": [POLL, NOSE], "inner": 0.16, "outer": 0.34, "scale": 1.5}]
+WARPS = [{"path": [J[f"ear0_{_s}"], J[f"ear1_{_s}"]], "inner": 0.035, "outer": 0.10, "scale": 1.7} for _s in SIDES]
+WARPS += [{"path": [J["t0"], J["t1"], J["t1"] * 0.7 + J["t2"] * 0.3], "inner": 0.035, "outer": 0.12, "scale": 1.6}]
+WARPS += [{"centre": on_head(0.4, 0), "path": [POLL, NOSE], "inner": 0.16, "outer": 0.34, "scale": 1.5}]
 for _s in SIDES:
     for _name in ("fet", "hfet"):
         WARPS.append({"centre": J[f"{_name}_{_s}"], "path": [J[f"{_name}_{_s}"], J[f"{_name}_{_s}"] + (0.03, 0, -0.08)], "inner": 0.09, "outer": 0.30, "scale": 1.45})
@@ -153,8 +191,8 @@ def head(f):
         f.tube([on_head(0.985, 0.022, 0.033 * y), on_head(0.93, 0.010, 0.051 * y), on_head(0.90, -0.012, 0.048 * y)], [0.013, 0.019, 0.010], 0.008, carve=True)
         ear0, ear1 = J["ear0_l" if y > 0 else "ear0_r"], J["ear1_l" if y > 0 else "ear1_r"]
         mid = ear0 * 0.5 + ear1 * 0.5 + np.array((0, 0.012 * y, 0))
-        f.tube([ear0, mid, ear1], [0.026, 0.028, 0.007], 0.014, flat=(0.75, 1.0), up=FACE)
-        f.tube([ear0 + FACE * 0.024 + BROW * 0.012, mid + FACE * 0.024, ear1 * 0.85 + mid * 0.15 + FACE * 0.014], [0.012, 0.018, 0.003], 0.006, carve=True)
+        f.tube([ear0, mid, ear1 * 0.50 + mid * 0.50], [0.026, 0.028, 0.009], 0.014, flat=(0.75, 1.0), up=FACE)
+        f.tube([ear0 + FACE * 0.024 + BROW * 0.012, mid + FACE * 0.024, ear1 * 0.55 + mid * 0.45 + FACE * 0.022], [0.010, 0.013, 0.003], 0.006, carve=True)
     f.ball(on_head(0.92, -0.082), (0.055, 0.034, 0.026), 0.02, forward=FACE, up=BROW)
     f.tube([on_head(0.50, -0.060, 0.058), on_head(0.75, -0.056, 0.056), on_head(1.04, -0.052, 0.036), on_head(1.10, -0.052, 0), on_head(1.04, -0.052, -0.036), on_head(0.75, -0.056, -0.056), on_head(0.50, -0.060, -0.058)], [0.004, 0.012, 0.021, 0.023, 0.021, 0.012, 0.004], 0.008, count=31, carve=True)
     f.tube([on_head(0.46, -0.060), on_head(0.8, -0.054), on_head(1.0, -0.052)], [0.008, 0.020, 0.024], 0.008, flat=(0.9, 1.5), up=BROW, carve=True)
@@ -162,6 +200,15 @@ def head(f):
 
 def neck_path():
     return [J["withers"] + (-0.05, 0, -0.02), J["n0"] + (0.0, 0, 0.0), J["n1"], J["n2"], J["n3"], on_head(0.03, -0.01)]
+
+
+def behind_the_rib(point):
+    point = np.asarray(point, float)
+    return point + unit(np.array((point[0], 0.0, 1.03)) - point) * 0.024
+
+
+def ham(y):
+    return [(-0.69, 0.085 * y, 1.07), (-0.62, 0.13 * y, 0.90), (-0.50, 0.155 * y, 0.74), (-0.50, 0.15 * y, 0.64)]
 
 
 def sculpt(step):
@@ -187,6 +234,7 @@ def sculpt(step):
                 (x - 0.07, wide * 0.86 * y, 0.88),
                 (x - 0.045, wide * 0.42 * y, low),
             ]
+            f.tube([behind_the_rib(point) for point in path], [0.022, 0.028, 0.028, 0.027, 0.020], 0.018)
             f.tube(path, [0.010, 0.0155, 0.0155, 0.014, 0.009], 0.015)
         f.tube([(-0.36, 0.05 * y, 1.255), (-0.36, 0.165 * y, 1.225), (-0.40, 0.185 * y, 1.17)], [0.022, 0.028, 0.022], 0.03)
         f.tube([(-0.36, 0.165 * y, 1.21), (-0.55, 0.14 * y, 1.17), (-0.72, 0.075 * y, 1.10)], [0.026, 0.035, 0.03], 0.035)
@@ -203,11 +251,16 @@ def sculpt(step):
         shank(f, knee, J[f"fet_{s}"], J[f"hoof_{s}"])
         hip, stifle, hock = J[f"hip_{s}"], J[f"stifle_{s}"], J[f"hock_{s}"]
         f.tube([hip + (0.03, 0.01 * y, 0.02), hip * 0.5 + stifle * 0.5 + (-0.01, 0.008 * y, 0), stifle], [0.10, 0.082, 0.055], 0.06, flat=(1.25, 0.72), up=(1, 0, 0.4))
-        f.tube([(-0.69, 0.085 * y, 1.07), (-0.62, 0.13 * y, 0.90), (-0.50, 0.155 * y, 0.74), (-0.50, 0.15 * y, 0.64)], [0.036, 0.055, 0.036, 0.016], 0.035)
+        f.ball((-0.43, 0.125 * y, 1.175), (0.095, 0.045, 0.050), 0.03)
+        f.ball((-0.41, 0.172 * y, 1.132), (0.060, 0.030, 0.045), 0.03)
+        f.ball((-0.36, 0.066 * y, 1.220), (0.032, 0.030, 0.026), 0.02)
+        f.ball((-0.605, 0.092 * y, 0.985), (0.036, 0.030, 0.045), 0.02)
+        f.tube(ham(y), [0.036, 0.055, 0.036, 0.016], 0.035)
         f.tube([(-0.38, 0.165 * y, 1.16), (-0.27, 0.165 * y, 0.98), stifle + (0.03, 0, 0.03)], [0.02, 0.034, 0.02], 0.03)
         f.ball(stifle + (0.025, 0, 0), (0.036, 0.034, 0.045), 0.03)
         f.tube([stifle, stifle * 0.6 + hock * 0.4, hock], [0.055, 0.042, 0.030], 0.03, flat=(1.2, 0.85), up=(1, 0, 1))
-        f.tube([(-0.50, 0.15 * y, 0.70), hock + (-0.028, 0, 0.10), hock + (-0.052, 0, 0.035)], [0.012, 0.0095, 0.015], 0.012)
+        f.tube([(-0.50, 0.15 * y, 0.70), hock + (-0.023, 0, 0.10), hock + (-0.048, 0, 0.035)], [0.014, 0.015, 0.018], 0.012)
+        f.tube([(-0.465, 0.155 * y, 0.690), (-0.575, 0.152 * y, 0.605), hock + (-0.028, 0, 0.040)], [0.028, 0.040, 0.034], 0.014, flat=(0.65, 1.0), up=(0, 1, 0))
         f.ball(hock + (0.004, 0, 0), (0.038, 0.034, 0.046), 0.02)
         f.ball(hock + (-0.045, 0, 0.03), (0.018, 0.017, 0.028), 0.016)
         shank(f, hock, J[f"hfet_{s}"], J[f"hhoof_{s}"])
@@ -223,7 +276,7 @@ def sculpt(step):
     for y in (1, -1):
         cord = [p + unit((0.6, 0, -0.8)) * w + (0, 0.040 * y, 0) for p, w in zip(path[1:], (0.11, 0.064, 0.050, 0.045, 0.045))]
         f.tube(cord, [0.018, 0.013, 0.012, 0.012, 0.012], 0.012)
-    f.tube([J["t0"] + (0.04, 0, 0), J["t0"], J["t1"], J["t1"] * 0.7 + J["t2"] * 0.3], [0.034, 0.030, 0.021, 0.010], 0.03)
+    f.tube([J["t0"] + (0.04, 0, 0), J["t0"], J["t1"], J["t1"] * 0.7 + J["t2"] * 0.3], [0.034, 0.030, 0.023, 0.016], 0.03)
     head(f)
     points, faces = f.surface()
     normals = vertex_normals(points, faces)
@@ -264,7 +317,7 @@ def grain_of(points):
 
 def shank(f, knee, fetlock, hoof):
     f.tube([knee, knee * 0.5 + fetlock * 0.5, fetlock], [0.026, 0.0195, 0.024], 0.02)
-    f.tube([knee + (-0.02, 0, -0.03), knee * 0.5 + fetlock * 0.5 + (-0.026, 0, 0), fetlock + (-0.02, 0, 0.01)], [0.009, 0.008, 0.010], 0.009)
+    f.tube([knee + (-0.02, 0, -0.03), knee * 0.5 + fetlock * 0.5 + (-0.019, 0, 0), fetlock + (-0.017, 0, 0.01)], [0.012, 0.015, 0.014], 0.012)
     f.ball(fetlock, (0.030, 0.031, 0.030), 0.018)
     f.ball(fetlock + (-0.022, 0, -0.012), 0.015, 0.014)
     f.tube([fetlock, fetlock * 0.4 + hoof * 0.6, hoof], [0.024, 0.024, 0.030], 0.018, flat=(0.9, 1.15), up=(0, 0, 1))
@@ -332,7 +385,7 @@ def locks(rng, strand, spread, count):
         shift = rng.uniform(-1, 1, (len(strand), 3)) * spread * np.linspace(0.25, 0.9, len(strand))[:, None]
         path = spline(strand + shift, 13)
         path = path[: rng.integers(10, 14)]
-        yield taper(path, np.interp(np.linspace(0, 1, len(path) - 1), [0, 0.35, 1], [0.0065, 0.0060, 0.0018]), 5, 0.2)
+        yield taper(path, np.interp(np.linspace(0, 1, len(path) - 1), [0, 0.35, 1], [0.0065, 0.0060, 0.0018]), 4, 0.2)
 
 
 def extras():
@@ -354,7 +407,7 @@ def extras():
             out.append({"verts": verts, "faces": faces, "colour": (0.34, 0.25, 0.12), "bones": {bone: 1.0}, "material": "wet"})
     for y in (1, -1):
         verts, faces = orb(on_head(0.34, 0.026, 0.054 * y), 0.0265, 28, 18)
-        out.append({"verts": verts, "faces": faces, "colour": (0.62, 0.60, 0.50), "bones": {"head": 1.0}, "material": "eye"})
+        out.append({"verts": verts, "faces": faces, "colour": (0.62, 0.60, 0.50), "bones": {"head": 1.0}, "material": "eye", "seam": orb_line(len(verts), 28)})
     for s, y in SIDES.items():
         for name, bone in (("hoof", "pastern"), ("hhoof", "hpastern")):
             hoof = J[f"{name}_{s}"]
@@ -366,7 +419,8 @@ def extras():
                 verts, faces = taper(spline(path, 10), np.linspace(0.0235, 0.0060, 9), 14)
                 out.append({"verts": verts, "faces": faces, "colour": (0.055, 0.042, 0.028), "bones": {f"{bone}_{s}": 1.0}, "material": "wet"})
     for i, strand in enumerate(MANE):
-        for verts, faces in locks(hair, strand, 0.018, 5):
+        over_the_skin = np.array((0, 0.006 * np.sign(strand[-1][1]), 0.008))
+        for verts, faces in locks(hair, strand + over_the_skin, 0.018, 5):
             out.append({"verts": verts, "faces": faces, "colour": (0.012, 0.010, 0.009), "bones": {f"mane{i}": 1.0}, "material": "skin"})
     for i in range(5):
         turn = 2 * np.pi * i / 5
@@ -378,10 +432,68 @@ def extras():
     return out
 
 
+SHELL_WIDTH = {"trunk": 2.6, "thigh": 1.6, "ham": 0.9, "shoulder": 1.4, "neck": 1.6, "head": 1.3, "jaw": 0.8, "ear": 0.7}
+
+
+def shells():
+    ahead, left = np.array((1.0, 0, 0)), np.array((0, 1.0, 0))
+    found = [("trunk", [J[start] - (0, 0, 0.16), J[end] - (0, 0, 0.20)], left) for start, end in (("root", "loin"), ("loin", "back"), ("back", "withers"))]
+    found += [("neck", [J[start], J[end]], left) for start, end in (("n0", "n1"), ("n1", "n2"), ("n2", "n3"))]
+    found += [("head", [POLL, on_head(0.5, 0)], BROW), ("head", [on_head(0.5, 0), NOSE], BROW), ("jaw", [J["hinge"], J["chin"]], BROW), ("tail", [J["t0"], J["t1"]], left)]
+    for s in SIDES:
+        found += [("ear", [J[f"ear0_{s}"], J[f"ear1_{s}"]], FACE), ("ham", [np.array(at) for at in ham(SIDES[s])], left), ("shoulder", [J[f"shoulder_{s}"], J[f"elbow_{s}"]], ahead), ("thigh", [J[f"hip_{s}"], J[f"stifle_{s}"]], ahead)]
+        found += [("leg", [J[f"{start}_{s}"], J[f"{end}_{s}"]], ahead) for start, end in (("elbow", "knee"), ("knee", "fet"), ("fet", "hoof"), ("stifle", "hock"), ("hock", "hfet"), ("hfet", "hhoof"))]
+    return found
+
+
+def shell_of(centres, normals):
+    parts = shells()
+    away = np.stack([to_path(centres, path) / SHELL_WIDTH.get(name, 1.0) for name, path, _ in parts], axis=1)
+    nearest = away.argmin(axis=1)
+    side = np.zeros(len(centres), int)
+    for index, (_, path, facing) in enumerate(parts):
+        mine = nearest == index
+        side[mine] = (centres[mine] - nearest_on(centres[mine], path)) @ facing > 0
+    jaw = next(index for index, part in enumerate(parts) if part[0] == "jaw")
+    labels = np.where(nearest == jaw, 2 * len(parts) + 2 + side_of_a_box(normals), nearest * 2 + side)
+    return np.where(inside_mouth(centres), 2 * len(parts) + (head_axes(centres)[1] > -0.054), labels)
+
+
 def material_of(centres):
     along, up, _ = head_axes(centres)
     lips = (on_face(centres) > 0.5) & (np.abs(up + 0.053) < 0.022) & (along > 0.5)
     return (inside_mouth(centres) | lips).astype(int)
+
+
+LIMBS = (
+    (("upper", "fore"), ("shoulder", "elbow", "knee"), 0.07, 0.19),
+    (("thigh", "gaskin"), ("hip", "stifle", "hock"), 0.10, 0.44),
+)
+SPINE = {"pelvis": -0.55, "loins": -0.20, "chest": 0.20}
+
+
+def off_the_mane(table, order):
+    table = table.copy()
+    for name, parent, _, _ in SKELETON.bones:
+        if name.startswith("mane"):
+            table[:, order[parent]] += table[:, order[name]]
+            table[:, order[name]] = 0
+    return table
+
+
+def belly_off_the_legs(points, table, order):
+    spine = [order[name] for name in SPINE]
+    closest = np.stack([(0.05 + np.abs(points[:, 0] - x)) ** -2 for x in SPINE.values()], axis=1)
+    for side, y in SIDES.items():
+        for bones, joints, inner, outer in LIMBS:
+            columns = [order[f"{bone}_{side}"] for bone in bones]
+            path = [J[f"{joint}_{side}"] for joint in joints]
+            keep = (1 - smoothstep(inner, outer, to_path(points, path))) * smoothstep(0.0, 0.06, points[:, 1] * y)
+            freed = (table[:, columns] * (1 - keep[:, None])).sum(axis=1)
+            table[:, columns] *= keep[:, None]
+            share = table[:, spine] + closest * 0.001
+            table[:, spine] += freed[:, None] * share / share.sum(axis=1, keepdims=True)
+    return table
 
 
 def weigh(points, table, order):
@@ -390,13 +502,21 @@ def weigh(points, table, order):
     ears = np.max([1 - smoothstep(0.03, 0.06, to_path(points, [J[f"ear0_{s}"] * 0.6 + J[f"ear1_{s}"] * 0.4, J[f"ear1_{s}"]])) for s in SIDES], axis=0)
     jaw = face * smoothstep(0.053, 0.060, -up) * smoothstep(0.16, 0.40, along)
     rest = face * (1 - smoothstep(0.050, 0.056, -up)) * smoothstep(0.05, 0.2, along) * (1 - ears)
+    table = belly_off_the_legs(points, off_the_mane(table, order), order)
     for mask, bone in ((rest, "head"), (jaw, "jaw")):
         table = table * (1 - mask[:, None])
         table[:, order[bone]] += mask
     return table
 
 
-SMOOTH_WEIGHTS = 1
+def trunk_of(points):
+    x, _, z = points.T
+    withers = smoothstep(1.02, 1.16, z) * smoothstep(0.05, 0.20, x)
+    return smoothstep(0.62, 0.78, z) * (1 - withers) * (1 - smoothstep(0.45, 0.60, x)) * (1 - on_face(points))
+
+
+SMOOTH_TRUNK = 36
+SMOOTH_WEIGHTS = 4
 
 
 def neck(pose, ways, face, jaw=0.0, roll=0.0):

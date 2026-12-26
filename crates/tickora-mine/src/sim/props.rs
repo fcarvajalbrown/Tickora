@@ -35,6 +35,7 @@ impl Mine {
     pub(super) fn weak_roofs(&self) -> Vec<Collapse> {
         self.roofs()
             .filter(|roof| self.grid.has_mark(roof.tile, WEAK_ROOF))
+            .filter(|roof| !self.lies_on_the_monster(roof.tile))
             .copied()
             .collect()
     }

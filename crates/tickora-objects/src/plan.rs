@@ -238,6 +238,20 @@ impl Row {
         }
     }
 
+    pub fn real(&self, name: &str) -> f64 {
+        match self.settings.get(name) {
+            Some(Value::Real(number)) => *number,
+            _ => 0.0,
+        }
+    }
+
+    pub fn color(&self, name: &str) -> [f64; 3] {
+        match self.settings.get(name) {
+            Some(Value::Color(parts)) => *parts,
+            _ => [0.0; 3],
+        }
+    }
+
     pub fn is_above_zero(&self, name: &str) -> bool {
         matches!(self.settings.get(name), Some(Value::Real(number)) if *number > 0.0)
     }

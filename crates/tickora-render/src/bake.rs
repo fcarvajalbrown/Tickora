@@ -3,18 +3,22 @@ use std::ops::Range;
 
 use tickora_core::hash::StateHasher;
 
-use crate::ambient::{COEFFICIENTS, Indirect, Irradiance, Probe, ProbeBox, basis};
+use crate::ambient::{COEFFICIENTS, COVERAGE_GAIN, Hemisphere, Irradiance, ProbeBox, basis};
 use crate::image::Image;
+use crate::light::SpotShape;
 use crate::math::Vec3;
+use crate::mesh::Primitive;
 use crate::portable::{power, sin_cos_degrees};
+use crate::probes::{ProbeField, ProbeSet};
 use crate::scene3::{PointLight, Scene3, SpotLight};
+use crate::surface::{Drawn, LAYERS, layer_name, layer_weights};
 use crate::tone::CONTENT_GAMMA;
 
 pub const MIN_RAYS: u32 = 64;
 pub const MAX_RAYS: u32 = 65_536;
 pub const MAX_PASSES: u32 = 16;
 pub const MAX_ALBEDO: f64 = 0.95;
-pub const BAKER_VERSION: u32 = 1;
+pub const BAKER_VERSION: u32 = 2;
 
 const GOLDEN_TURN: f64 = 0.618_033_988_749_894_9;
 const LEAF_TRIANGLES: usize = 4;
@@ -150,6 +154,50 @@ fn mean_albedo(image: &Image) -> [f64; 3] {
     })
 }
 
+struct LayerAlbedos {
+    each: [[f64; 3]; LAYERS],
+    smoothness: f32,
+}
+
+fn layer_albedos(
+    scene: &Scene3,
+    means: &BTreeMap<&str, [f64; 3]>,
+    material: &str,
+) -> Option<LayerAlbedos> {
+    let mixing = scene.material(material);
+    (mixing.drawn == Drawn::Layers).then(|| LayerAlbedos {
+        each: std::array::from_fn(|at| {
+            let name = layer_name(material, at);
+            let mean = means.get(name.as_str()).copied().unwrap_or([1.0; 3]);
+            let tint = scene.material(&name).color;
+            [0, 1, 2].map(|channel| mean[channel] * f64::from(tint[channel]))
+        }),
+        smoothness: mixing.smoothness,
+    })
+}
+
+impl LayerAlbedos {
+    fn mixed(&self, [red, green, blue, shade]: [f64; 4], color: [f32; 4]) -> [f64; 3] {
+        let weights = layer_weights([red, green, blue], self.smoothness);
+        [0, 1, 2].map(|channel| {
+            let mixed: f64 = weights
+                .iter()
+                .zip(&self.each)
+                .map(|(weight, albedo)| weight * albedo[channel])
+                .sum();
+            (mixed * shade * f64::from(color[channel])).clamp(0.0, MAX_ALBEDO)
+        })
+    }
+}
+
+fn mean_paint(part: &Primitive, corners: [usize; 3]) -> [f64; 4] {
+    let paints = corners.map(|corner| part.color_at(corner));
+    [0, 1, 2, 3].map(|at| {
+        let sum: f64 = paints.iter().map(|paint| f64::from(paint[at])).sum();
+        sum / 3.0 / 255.0
+    })
+}
+
 fn triangles(scene: &Scene3) -> Vec<Triangle> {
     let means: BTreeMap<&str, [f64; 3]> = scene
         .textures
@@ -168,10 +216,25 @@ fn triangles(scene: &Scene3) -> Vec<Triangle> {
                 .copied()
                 .unwrap_or([1.0; 3]);
             let color = instance.color.unwrap_or(part.base_color);
-            let albedo = [0, 1, 2]
-                .map(|channel| (mean[channel] * f64::from(color[channel])).clamp(0.0, MAX_ALBEDO));
+            let material = scene.material(&part.material);
+            let unpainted = [0, 1, 2].map(|channel| {
+                mean[channel] * f64::from(color[channel]) * f64::from(material.color[channel])
+            });
+            let layers = layer_albedos(scene, &means, &part.material);
             for corners in part.indices.chunks_exact(3) {
                 let corners = [0, 1, 2].map(|at| corners[at] as usize);
+                let albedo = match (&layers, part.is_painted()) {
+                    (None, false) => unpainted.map(|value| value.clamp(0.0, MAX_ALBEDO)),
+                    (None, true) => {
+                        let share = f64::from(material.paint);
+                        let paint = mean_paint(part, corners);
+                        [0, 1, 2].map(|at| {
+                            let seen = 1.0 + share * (paint[at] - 1.0);
+                            (unpainted[at] * seen).clamp(0.0, MAX_ALBEDO)
+                        })
+                    }
+                    (Some(layers), _) => layers.mixed(mean_paint(part, corners), color),
+                };
                 let [a, b, c] = corners.map(|at| place(part.positions[at].map(f64::from)));
                 let normals = corners.map(|at| {
                     let turned = turn(part.normals[at].map(f64::from));
@@ -367,6 +430,53 @@ struct Cone {
     cos_half: f64,
     falloff_pow: f64,
     near_plane: f64,
+    square: Option<Square>,
+}
+
+struct Square {
+    right: Vec3,
+    up: Vec3,
+    across: f64,
+    upright: f64,
+}
+
+impl Square {
+    fn of(light: &SpotLight) -> Self {
+        let [_, right, up] = light.rotation.axes_with(sin_cos_degrees);
+        let (sin, cos) = sin_cos_degrees(light.fov / 2.0);
+        let half = sin / cos;
+        Square {
+            right,
+            up,
+            across: light.aspect * half,
+            upright: half,
+        }
+    }
+
+    fn off_centre(&self, from_light: Vec3, ahead: f64) -> f64 {
+        let x = dot(from_light, self.right) / (ahead * self.across);
+        let y = dot(from_light, self.up) / (ahead * self.upright);
+        (x * x + y * y).sqrt()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LightSet {
+    pub name: String,
+    pub lights: Vec<usize>,
+    pub spots: Vec<usize>,
+    pub open: bool,
+}
+
+impl LightSet {
+    pub fn everything(name: &str, scene: &Scene3) -> Self {
+        LightSet {
+            name: name.to_string(),
+            lights: (0..scene.lights.len()).collect(),
+            spots: (0..scene.spots.len()).collect(),
+            open: true,
+        }
+    }
 }
 
 fn glow(color: [f32; 3], intensity: f32) -> [f64; 3] {
@@ -395,6 +505,7 @@ impl Source {
                 cos_half: sin_cos_degrees(light.fov / 2.0).1,
                 falloff_pow: f64::from(light.spot_falloff_pow),
                 near_plane: light.near_plane,
+                square: (light.shape == SpotShape::Square).then(|| Square::of(light)),
             }),
         }
     }
@@ -415,10 +526,15 @@ impl Source {
             None => (1.0, 0.0),
             Some(cone) => {
                 let cos_theta = -dot(direction, cone.forward);
-                if cos_theta <= cone.cos_half {
+                let edge = match &cone.square {
+                    Some(_) if cos_theta <= 0.0 => return 0.0,
+                    Some(square) => square.off_centre(scaled(direction, -1.0), cos_theta),
+                    None if cos_theta <= cone.cos_half => return 0.0,
+                    None => ((1.0 - cos_theta) / (1.0 - cone.cos_half)).max(0.0).sqrt(),
+                };
+                if edge >= 1.0 {
                     return 0.0;
                 }
-                let edge = ((1.0 - cos_theta) / (1.0 - cone.cos_half)).max(0.0).sqrt();
                 (
                     power(1.0 - edge, cone.falloff_pow),
                     cone.near_plane / cos_theta,
@@ -439,16 +555,46 @@ impl Source {
 
 struct Bounce {
     shares: [f64; COEFFICIENTS],
-    point: Vec3,
-    normal: Vec3,
+    facing: [f64; COEFFICIENTS],
+    open: [f64; 3],
     albedo: [f64; 3],
+    reached: Range<usize>,
 }
 
 type Sums = [[f64; 3]; COEFFICIENTS];
 
 struct Sight {
-    direct: Sums,
+    direct: Vec<Sums>,
     bounces: Vec<Bounce>,
+    reached: Vec<(usize, f64)>,
+}
+
+impl Sight {
+    fn bounced(&self, bounce: &Bounce, lights: &[Irradiance], open: bool) -> [f64; 3] {
+        let mut sum = [0.0; 3];
+        let mut total = 0.0;
+        for &(probe, weight) in &self.reached[bounce.reached.clone()] {
+            total += weight;
+            let mut light = [0.0; 3];
+            for (term, share) in lights[probe].0.iter().zip(bounce.facing) {
+                for (light, value) in light.iter_mut().zip(term) {
+                    *light += f64::from(*value) * share;
+                }
+            }
+            for (sum, light) in sum.iter_mut().zip(light) {
+                *sum += light * weight;
+            }
+        }
+        let outside = if open { bounce.open } else { [0.0; 3] };
+        if total == 0.0 {
+            return outside;
+        }
+        let coverage = (COVERAGE_GAIN * total).min(1.0);
+        [0, 1, 2].map(|channel| {
+            let covered = (sum[channel] / total).max(0.0);
+            outside[channel] + (covered - outside[channel]) * coverage
+        })
+    }
 }
 
 fn gather(sums: &mut Sums, shares: &[f64; COEFFICIENTS], light: [f64; 3]) {
@@ -515,6 +661,23 @@ fn check(scene: &Scene3, boxes: &[ProbeBox], settings: &Bake) -> Result<(), Stri
     Ok(())
 }
 
+fn check_sets(scene: &Scene3, sets: &[LightSet]) -> Result<(), String> {
+    for set in sets {
+        let name = &set.name;
+        if let Some(at) = set.lights.iter().find(|at| **at >= scene.lights.len()) {
+            return Err(format!(
+                "light set {name:?} names point light {at}, which the scene lacks"
+            ));
+        }
+        if let Some(at) = set.spots.iter().find(|at| **at >= scene.spots.len()) {
+            return Err(format!(
+                "light set {name:?} names spot light {at}, which the scene lacks"
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn input_hash(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<u64, String> {
     check(scene, boxes, &settings)?;
     let mut hasher = StateHasher::new();
@@ -555,15 +718,80 @@ pub fn input_hash(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<
     Ok(hasher.finish())
 }
 
+pub fn sets_hash(
+    scene: &Scene3,
+    boxes: &[ProbeBox],
+    sets: &[LightSet],
+    settings: Bake,
+) -> Result<u64, String> {
+    check_sets(scene, sets)?;
+    let mut hasher = StateHasher::new();
+    hasher.write_u64(input_hash(scene, boxes, settings)?);
+    hasher.write_u64(sets.len() as u64);
+    for set in sets {
+        hasher.write_u64(set.name.len() as u64);
+        for byte in set.name.bytes() {
+            hasher.write_u32(u32::from(byte));
+        }
+        hasher.write_u32(u32::from(set.open));
+        for members in [&set.lights, &set.spots] {
+            hasher.write_u64(members.len() as u64);
+            for member in members {
+                hasher.write_u64(*member as u64);
+            }
+        }
+    }
+    Ok(hasher.finish())
+}
+
 pub fn bake(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<Vec<Irradiance>, String> {
-    check(scene, boxes, &settings)?;
-    let tree = Tree::new(triangles(scene));
-    let sources: Vec<Source> = scene
-        .lights
+    let all = LightSet::everything("all", scene);
+    let mut baked = bake_sets(scene, boxes, &[all], settings)?;
+    Ok(baked.remove(0))
+}
+
+pub fn bake_field(
+    scene: &Scene3,
+    boxes: &[ProbeBox],
+    sets: &[LightSet],
+    settings: Bake,
+) -> Result<ProbeField, String> {
+    let hash = sets_hash(scene, boxes, sets, settings)?;
+    let baked = bake_sets(scene, boxes, sets, settings)?;
+    let sets = sets
         .iter()
-        .map(Source::point)
-        .chain(scene.spots.iter().map(Source::spot))
+        .zip(baked)
+        .map(|(set, lights)| ProbeSet {
+            name: set.name.clone(),
+            lights,
+        })
         .collect();
+    ProbeField::new(hash, boxes.to_vec(), sets)
+}
+
+pub fn bake_sets(
+    scene: &Scene3,
+    boxes: &[ProbeBox],
+    sets: &[LightSet],
+    settings: Bake,
+) -> Result<Vec<Vec<Irradiance>>, String> {
+    check(scene, boxes, &settings)?;
+    check_sets(scene, sets)?;
+    let tree = Tree::new(triangles(scene));
+    let hemisphere: Hemisphere = scene.indirect.hemisphere;
+    let points: Vec<Source> = scene.lights.iter().map(Source::point).collect();
+    let spots: Vec<Source> = scene.spots.iter().map(Source::spot).collect();
+    let used = |sources: usize, members: fn(&LightSet) -> &Vec<usize>| {
+        let mut used = vec![false; sources];
+        for set in sets {
+            for member in members(set) {
+                used[*member] = true;
+            }
+        }
+        used
+    };
+    let points_used = used(points.len(), |set| &set.lights);
+    let spots_used = used(spots.len(), |set| &set.spots);
     let rays: Vec<(Vec3, [f64; COEFFICIENTS])> = ray_directions(settings.rays)
         .into_iter()
         .map(|direction| {
@@ -577,14 +805,21 @@ pub fn bake(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<Vec<Ir
     let look = |probe: usize| -> Result<Sight, String> {
         let origin = boxes[probe].probe_location();
         let mut sight = Sight {
-            direct: Sums::default(),
+            direct: vec![Sums::default(); sets.len()],
             bounces: Vec::new(),
+            reached: Vec::new(),
         };
         let mut backs = 0;
+        let mut point_strengths = vec![0.0; points.len()];
+        let mut spot_strengths = vec![0.0; spots.len()];
         for &(direction, shares) in &rays {
             let Some(hit) = tree.nearest(&Ray::new(origin, direction), f64::INFINITY) else {
-                let sky = scene.indirect.hemisphere.light(direction);
-                gather(&mut sight.direct, &shares, sky);
+                let sky = hemisphere.light(direction);
+                for (set, direct) in sets.iter().zip(&mut sight.direct) {
+                    if set.open {
+                        gather(direct, &shares, sky);
+                    }
+                }
                 continue;
             };
             let triangle = &tree.triangles[hit.triangle];
@@ -594,21 +829,53 @@ pub fn bake(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<Vec<Ir
             }
             let point = add(origin, scaled(direction, hit.distance));
             let normal = triangle.normal(hit.across);
-            let mut light = scene.ambient.map(f64::from);
-            for source in &sources {
-                let strength = source.strength(point, normal, &tree);
-                for (light, color) in light.iter_mut().zip(source.light) {
-                    *light += color * strength;
+            let albedo = triangle.albedo;
+            let strengths = |sources: &[Source], used: &[bool], strengths: &mut [f64]| {
+                for ((source, used), strength) in sources.iter().zip(used).zip(strengths) {
+                    *strength = if *used {
+                        source.strength(point, normal, &tree)
+                    } else {
+                        0.0
+                    };
+                }
+            };
+            strengths(&points, &points_used, &mut point_strengths);
+            strengths(&spots, &spots_used, &mut spot_strengths);
+            for (set, direct) in sets.iter().zip(&mut sight.direct) {
+                let mut light = if set.open {
+                    scene.ambient.map(f64::from)
+                } else {
+                    [0.0; 3]
+                };
+                let members = set
+                    .lights
+                    .iter()
+                    .map(|at| (&points[*at], point_strengths[*at]));
+                let spot_members = set
+                    .spots
+                    .iter()
+                    .map(|at| (&spots[*at], spot_strengths[*at]));
+                for (source, strength) in members.chain(spot_members) {
+                    for (light, color) in light.iter_mut().zip(source.light) {
+                        *light += color * strength;
+                    }
+                }
+                let seen = [0, 1, 2].map(|channel| light[channel] * albedo[channel]);
+                gather(direct, &shares, seen);
+            }
+            let first = sight.reached.len();
+            for (index, bounds) in boxes.iter().enumerate() {
+                let weight = bounds.weight(point);
+                if weight > 0.0 {
+                    sight.reached.push((index, weight));
                 }
             }
-            let albedo = triangle.albedo;
-            let seen = [0, 1, 2].map(|channel| light[channel] * albedo[channel]);
-            gather(&mut sight.direct, &shares, seen);
             sight.bounces.push(Bounce {
                 shares,
-                point,
-                normal,
+                facing: basis(normal),
+                open: hemisphere.light(normal),
                 albedo,
+                reached: first..sight.reached.len(),
             });
         }
         if f64::from(backs) > BURIED_SHARE * f64::from(settings.rays) {
@@ -623,32 +890,29 @@ pub fn bake(scene: &Scene3, boxes: &[ProbeBox], settings: Bake) -> Result<Vec<Ir
     let sights = in_parallel(boxes.len(), settings.threads, look)
         .into_iter()
         .collect::<Result<Vec<Sight>, String>>()?;
-    let mut lights = vec![Irradiance::default(); boxes.len()];
-    for _ in 0..settings.passes {
-        let before = Indirect {
-            enabled: true,
-            hemisphere: scene.indirect.hemisphere,
-            probes: boxes
-                .iter()
-                .zip(&lights)
-                .map(|(bounds, light)| Probe {
-                    bounds: *bounds,
-                    light: *light,
-                })
-                .collect(),
-        };
-        lights = in_parallel(boxes.len(), settings.threads, |probe| {
-            let sight = &sights[probe];
-            let mut sums = sight.direct;
-            for bounce in &sight.bounces {
-                let light = before.light_at(bounce.point, bounce.normal);
-                let seen = [0, 1, 2].map(|channel| light[channel] * bounce.albedo[channel]);
-                gather(&mut sums, &bounce.shares, seen);
+    let baked = sets
+        .iter()
+        .enumerate()
+        .map(|(at, set)| {
+            let mut lights = vec![Irradiance::default(); boxes.len()];
+            for _ in 0..settings.passes {
+                let before = &lights;
+                let after = in_parallel(boxes.len(), settings.threads, |probe| {
+                    let sight = &sights[probe];
+                    let mut sums = sight.direct[at];
+                    for bounce in &sight.bounces {
+                        let light = sight.bounced(bounce, before, set.open);
+                        let seen = [0, 1, 2].map(|channel| light[channel] * bounce.albedo[channel]);
+                        gather(&mut sums, &bounce.shares, seen);
+                    }
+                    Irradiance(sums.map(|term| term.map(|v| v as f32 + 0.0)))
+                });
+                lights = after;
             }
-            Irradiance(sums.map(|term| term.map(|v| v as f32 + 0.0)))
-        });
-    }
-    Ok(lights)
+            lights
+        })
+        .collect();
+    Ok(baked)
 }
 
 #[cfg(test)]
@@ -661,7 +925,7 @@ mod tests {
     use crate::light;
     use crate::mesh::{Mesh, Primitive};
     use crate::probes::{ProbeField, ProbeSet};
-    use crate::scene3::{GoboRef, MeshInstance};
+    use crate::scene3::{GoboRef, Material, MeshInstance};
 
     const FEW: Bake = Bake {
         rays: 1_024,
@@ -680,6 +944,7 @@ mod tests {
                     normals: vec![normal; 4],
                     uvs: vec![[0.0; 2]; 4],
                     indices: vec![0, 1, 2, 0, 2, 3],
+                    colors: Vec::new(),
                     normal_map: None,
                 }],
             }),
@@ -842,6 +1107,49 @@ mod tests {
             close(f64::from(term[0]), wanted, 0.02 * largest);
             close(f64::from(term[2]), wanted * 0.25, 0.005 * largest);
         }
+    }
+
+    #[test]
+    fn painted_corners_and_layers_give_back_the_light_of_their_colour() {
+        let half = 128.0 / 255.0;
+        let baked = |change: &dyn Fn(&mut Scene3)| {
+            let mut scene = scene(closed_box(200.0, [1.0, 1.0, 1.0, 1.0]));
+            scene.lights = vec![bulb([60.0, -30.0, 90.0])];
+            change(&mut scene);
+            bake(&scene, &[around([0.0; 3])], FEW).unwrap()[0].light([0.0, 0.0, 1.0])
+        };
+        let paint = |scene: &mut Scene3, color: [u8; 4]| {
+            for instance in &mut scene.instances {
+                for part in &mut Arc::make_mut(&mut instance.mesh).primitives {
+                    part.colors = vec![color; part.positions.len()];
+                }
+            }
+        };
+        let grey = baked(&|scene| {
+            for instance in &mut scene.instances {
+                instance.color = Some([half, half, half, 1.0]);
+            }
+        });
+        let painted = baked(&|scene| paint(scene, [128, 128, 128, 0]));
+        let layered = baked(&|scene| {
+            paint(scene, [0, 255, 0, 255]);
+            let name = scene.instances[0].mesh.primitives[0].material.clone();
+            let mixing = Material::default().layered(0.25);
+            scene.materials.insert(name.clone(), mixing);
+            let dark = Material {
+                color: [half; 3],
+                ..Material::default()
+            };
+            scene.materials.insert(layer_name(&name, 1), dark);
+        });
+        for found in [painted, layered] {
+            for channel in 0..3 {
+                assert!(
+                    (found[channel] - grey[channel]).abs() < 1e-5 * grey[channel].abs().max(1.0)
+                );
+            }
+        }
+        assert!(baked(&|_| {})[0] > 1.5 * grey[0]);
     }
 
     #[test]
@@ -1024,7 +1332,7 @@ mod tests {
         hasher.write_bytes(&one);
         assert_eq!(
             (one.len(), hasher.finish()),
-            (477, 4_353_041_512_885_510_855)
+            (493, 12_718_751_579_410_497_045)
         );
     }
 
@@ -1075,5 +1383,137 @@ mod tests {
         let flat = ProbeBox::new([0.0; 3], [0.0; 3], 1.0);
         assert!(bake(&good, &[flat], FEW).is_err());
         assert_eq!(bake(&good, &[], FEW).unwrap(), []);
+    }
+
+    fn lamps_in_a_box() -> (Scene3, Vec<ProbeBox>) {
+        let mut scene = scene(closed_box(300.0, [0.6, 0.5, 0.4, 1.0]));
+        scene.lights = vec![bulb([120.0, 0.0, 100.0]), bulb([-150.0, 60.0, -40.0])];
+        let mut spot = SpotLight::new([0.0, 0.0, 250.0], Rotator::new(-90.0, 0.0, 0.0));
+        spot.intensity = 6.0;
+        spot.attenuation_radius = 700.0;
+        spot.fov = 120.0;
+        spot.shape = SpotShape::Square;
+        scene.spots = vec![spot];
+        let boxes = vec![
+            ProbeBox::new([-150.0, 0.0, 0.0], [200.0, 320.0, 320.0], 80.0),
+            ProbeBox::new([150.0, 0.0, 0.0], [200.0, 320.0, 320.0], 80.0),
+        ];
+        (scene, boxes)
+    }
+
+    fn alone(name: &str, lights: &[usize], spots: &[usize]) -> LightSet {
+        LightSet {
+            name: name.to_string(),
+            lights: lights.to_vec(),
+            spots: spots.to_vec(),
+            open: false,
+        }
+    }
+
+    #[test]
+    fn sets_of_single_lamps_add_up_to_all_lamps_at_once() {
+        let (scene, boxes) = lamps_in_a_box();
+        let settings = Bake { passes: 3, ..FEW };
+        let whole = bake(&scene, &boxes, settings).unwrap();
+        let sets = [
+            alone("a", &[0], &[]),
+            alone("b", &[1], &[]),
+            alone("c", &[], &[0]),
+        ];
+        let parts = bake_sets(&scene, &boxes, &sets, settings).unwrap();
+        for (probe, whole) in whole.iter().enumerate() {
+            let most = whole
+                .0
+                .as_flattened()
+                .iter()
+                .fold(0.0_f32, |a, b| a.max(b.abs()));
+            assert!(most > 0.01);
+            for (at, wanted) in whole.0.as_flattened().iter().enumerate() {
+                let sum: f32 = parts
+                    .iter()
+                    .map(|set| set[probe].0.as_flattened()[at])
+                    .sum();
+                close(f64::from(sum), f64::from(*wanted), f64::from(most) * 1e-5);
+            }
+            for set in &parts {
+                assert!(set[probe].0[0][0] > 0.0);
+            }
+        }
+        let one_thread = Bake {
+            threads: 1,
+            ..settings
+        };
+        assert_eq!(bake_sets(&scene, &boxes, &sets, one_thread).unwrap(), parts);
+    }
+
+    #[test]
+    fn a_set_that_is_not_open_takes_no_ambient_and_no_sky() {
+        let (mut scene, boxes) = lamps_in_a_box();
+        scene.instances.truncate(3);
+        let lit = bake_sets(&scene, &boxes, &[alone("a", &[0], &[])], FEW).unwrap();
+        scene.ambient = [0.2; 3];
+        scene.indirect.hemisphere = Hemisphere {
+            sky: [0.5; 3],
+            ground: [0.1; 3],
+        };
+        let sets = [alone("a", &[0], &[]), LightSet::everything("all", &scene)];
+        let both = bake_sets(&scene, &boxes, &sets, FEW).unwrap();
+        assert_eq!(both[0], lit[0]);
+        assert!(both[1][0].0[0][0] > both[0][0].0[0][0] + 0.05);
+    }
+
+    #[test]
+    fn a_square_spot_lights_what_the_renderer_lights() {
+        let mut spot = SpotLight::new([10.0, -20.0, 250.0], Rotator::new(-70.0, 30.0, 0.0));
+        spot.fov = 110.0;
+        spot.spot_falloff_pow = 0.5;
+        spot.shape = SpotShape::Square;
+        spot.attenuation_radius = 900.0;
+        spot.falloff_pow = 0.5;
+        let source = Source::spot(&spot);
+        let tree = Tree::new(Vec::new());
+        let matrix = spot.view_projection();
+        let up = [0.0, 0.0, 1.0];
+        let mut lit = 0;
+        for step in 0..400 {
+            let point = [
+                f64::from(step % 20) * 40.0 - 400.0,
+                f64::from(step / 20) * 40.0 - 400.0,
+                0.0,
+            ];
+            let to_light = sub(spot.location, point);
+            let distance = dot(to_light, to_light).sqrt();
+            let lambert = dot(up, scaled(to_light, 1.0 / distance)).max(0.0);
+            let wanted = lambert
+                * light::distance_falloff(distance, spot.attenuation_radius, 0.5)
+                * light::spot_square(&matrix, point, 0.5);
+            let found = source.strength(point, up, &tree);
+            close(found, wanted, 1e-9);
+            lit += usize::from(found > 0.0);
+        }
+        assert!(lit > 40 && lit < 360, "{lit}");
+    }
+
+    #[test]
+    fn a_field_names_its_sets_and_its_hash_follows_them() {
+        let (scene, boxes) = lamps_in_a_box();
+        let sets = [alone("a", &[0], &[]), alone("b", &[1], &[0])];
+        let field = bake_field(&scene, &boxes, &sets, FEW).unwrap();
+        assert_eq!(field.set_names().collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!(
+            field.input_hash(),
+            sets_hash(&scene, &boxes, &sets, FEW).unwrap()
+        );
+        let other = [alone("a", &[0], &[0]), alone("b", &[1], &[])];
+        assert_ne!(
+            field.input_hash(),
+            sets_hash(&scene, &boxes, &other, FEW).unwrap()
+        );
+        assert_eq!(ProbeField::read(&field.write()).unwrap(), field);
+        let both = field.lit(0, &[(0, 1.0), (1, 0.5)]);
+        let named = field.probe(0, &[("a", 1.0), ("b", 0.5)]).unwrap();
+        assert_eq!(both, named);
+        assert!(bake_sets(&scene, &boxes, &[alone("a", &[2], &[])], FEW).is_err());
+        assert!(bake_sets(&scene, &boxes, &[alone("a", &[], &[1])], FEW).is_err());
     }
 }

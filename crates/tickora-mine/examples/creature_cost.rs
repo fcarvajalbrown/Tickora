@@ -3,15 +3,22 @@ use std::time::Instant;
 use tickora_mine::component::Generator;
 use tickora_mine::{Dream, Mine, Start, Tile, creature, look};
 use tickora_play::hunter::Act;
-use tickora_render::{AdapterChoice, Display, OffscreenSurface, Renderer, Scene3, ViewMode};
+use tickora_render::{
+    AdapterChoice, Display, Effect, OffscreenSurface, Renderer, Scene3, ViewMode,
+};
 
-const USAGE: &str = "creature_cost [hide|dream] [FRAMES [WIDTH HEIGHT]]\n\
+const USAGE: &str = "creature_cost [hide|dream|chase] [FRAMES [WIDTH HEIGHT]]\n\
 Draws one gallery headless, in turn without the hunter, with it held still and with it walking in a new pose every frame, \
-at two distances, and prints the median and 99th percentile frame time of each and of posing alone. With hide it measures the hide instead: hanging held still, and flapping. With dream it draws one gallery of the mine and views of the dream in turn instead.";
+at two distances, and prints the median and 99th percentile frame time of each and of posing alone. With hide it measures the hide instead: hanging held still, and flapping. With dream it draws one gallery of the mine and views of the dream in turn instead. \
+With chase it draws each of the three monsters coming at the player from 2 m in a new pose every frame, beside the same view without it, and prints the time of the processor and of the card apart, with the sums for a GTX 1080.";
 const EYE: (f64, f64) = (13.0, 7.0);
 const AWAY_CM: [f64; 2] = [250.0, 800.0];
 const HIDE_AWAY_CM: [f64; 2] = [66.0, 250.0];
 const HIDE_FLAP_FRAMES: f64 = 15.0;
+const CHASE_CM: f64 = 200.0;
+const CHASE_CYCLE_FRAMES: f64 = 24.0;
+const GTX_1080_CARD: f64 = 1.43;
+const GTX_1080_PROCESSOR: f64 = 1.25;
 const WARMING_FRAMES: usize = 60;
 const STEP_CM: f64 = 5.0;
 
@@ -83,12 +90,149 @@ fn compare_the_dream(
     Ok(())
 }
 
+type Shown = Box<dyn Fn(&mut Scene3, f64)>;
+
+fn chases(gallery: &Scene3) -> Result<Vec<(&'static str, Scene3, Shown)>, String> {
+    let ahead_of = |scene: &Scene3, away: f64| {
+        let eye = scene.camera.location;
+        let yaw = scene.camera.rotation.yaw;
+        let (sine, cosine) = yaw.to_radians().sin_cos();
+        ([eye[0] + cosine * away, eye[1] + sine * away], yaw + 180.0)
+    };
+    let mine = Mine::starting(1, Start::Underground);
+    let mut stooper = creature::Body::of(&mine, 0, gallery.camera.location);
+    (stooper.at, stooper.heading) = ahead_of(gallery, CHASE_CM);
+    stooper.hunt = 1.0;
+    let hanging = Mine::starting(1, Start::Underground).with_the_hide_at(Tile::new(9, 7));
+    let mut hide =
+        creature::hide::Body::of(&hanging, 0, gallery.camera.location).ok_or("the hide hangs")?;
+    let ([x, y], heading) = ahead_of(gallery, CHASE_CM);
+    (hide.at, hide.heading) = ([x, y, gallery.camera.location[2]], heading);
+    let (his, hers) = (Tile::new(60, 12), Tile::new(57, 12));
+    let awake = Mine::starting(1, Start::Dream)
+        .dreaming(Dream::already_in_the_stable)
+        .dreaming(|dream| dream.standing_at(his, 0, 0))
+        .dreaming(|dream| dream.with_the_mare_at(hers, his, Act::Prowl));
+    let mut stable = look::scene3(&awake, 40, look::eye(&awake));
+    creature::mare::vanish(&mut stable);
+    let dream = awake.dream().ok_or("it is the dream")?;
+    let mut mare =
+        creature::mare::Body::of(dream, 40, stable.camera.location).ok_or("the mare is there")?;
+    let ([x, y], heading) = ahead_of(&stable, CHASE_CM);
+    (mare.at, mare.heading) = ([x, y, mare.at[2]], heading);
+    Ok(vec![
+        (
+            "stooper",
+            gallery.clone(),
+            Box::new(move |scene, along| {
+                let mut body = stooper;
+                body.stride(along * creature::CYCLE_CM);
+                creature::appear(scene, &body);
+            }),
+        ),
+        (
+            "hide",
+            gallery.clone(),
+            Box::new(move |scene, along| {
+                creature::hide::appear(scene, &hide.posed_as("fly", along))
+            }),
+        ),
+        (
+            "mare",
+            stable,
+            Box::new(move |scene, along| {
+                creature::mare::appear(scene, &mare.posed_as("hunt", along))
+            }),
+        ),
+    ])
+}
+
+fn compare_the_chases(
+    renderer: &Renderer,
+    target: &mut OffscreenSurface,
+    gallery: &Scene3,
+    frames: usize,
+) -> Result<(), String> {
+    if !renderer.time_effects(target)? {
+        return Err("this card does not time its passes".to_string());
+    }
+    for (name, empty, show) in chases(gallery)? {
+        let mut times = [const { [Vec::new(), Vec::new()] }; 2];
+        let mut posing_alone = Vec::new();
+        let mut triangles = 0;
+        for frame in 0..WARMING_FRAMES + frames {
+            for (with_it, times) in times.iter_mut().enumerate() {
+                let mut scene = empty.clone();
+                let start = Instant::now();
+                if with_it == 1 {
+                    show(&mut scene, frame as f64 / CHASE_CYCLE_FRAMES);
+                }
+                let posing = start.elapsed().as_secs_f64() * 1_000.0;
+                let start = Instant::now();
+                renderer.draw3(
+                    target,
+                    &scene,
+                    &scene.camera,
+                    ViewMode::Lit,
+                    &Display::default(),
+                    &[],
+                )?;
+                let whole = start.elapsed().as_secs_f64() * 1_000.0;
+                let cost = target.cost();
+                let Some(effects) = cost.effects.filter(|_| frame >= WARMING_FRAMES) else {
+                    continue;
+                };
+                let card: f64 = Effect::ALL
+                    .iter()
+                    .map(|&one| effects.milliseconds(one))
+                    .sum();
+                times[0].push(posing + whole - cost.gpu_wait_ms);
+                times[1].push(card);
+                if with_it == 1 {
+                    posing_alone.push(posing);
+                    let shown = scene.instances.last().ok_or("nothing was shown")?;
+                    triangles = shown.mesh.triangle_count();
+                }
+            }
+        }
+        let [
+            [without_processor, without_card],
+            [with_processor, with_card],
+        ] = &mut times;
+        let (without_processor, _) = sorted(without_processor);
+        let (without_card, _) = sorted(without_card);
+        let (processor, slow_processor) = sorted(with_processor);
+        let (card, slow_card) = sorted(with_card);
+        let own = [processor - without_processor, card - without_card];
+        let old = own[0] * GTX_1080_PROCESSOR + own[1] * GTX_1080_CARD;
+        println!("{name}, {triangles} triangles, {CHASE_CM} cm away, {frames} frames");
+        println!("  without it   processor {without_processor:6.3}  card {without_card:6.3}");
+        println!("  chasing      processor {processor:6.3}  card {card:6.3}");
+        println!("  slowest 1%   processor {slow_processor:6.3}  card {slow_card:6.3}");
+        println!(
+            "  posing alone processor {:6.3}",
+            sorted(&mut posing_alone).0
+        );
+        println!(
+            "  the monster  processor {:6.3}  card {:6.3}",
+            own[0], own[1]
+        );
+        println!("  on a GTX 1080, the monster, summed {old:6.3}");
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), String> {
     let what = std::env::args().nth(1);
     let of_the_hide = what.as_deref() == Some("hide");
     let of_the_dream = what.as_deref() == Some("dream");
+    let of_the_chase = what.as_deref() == Some("chase");
     let numbers: Vec<u32> = std::env::args()
-        .skip(if of_the_hide || of_the_dream { 2 } else { 1 })
+        .skip(if of_the_hide || of_the_dream || of_the_chase {
+            2
+        } else {
+            1
+        })
         .map(|arg| arg.parse().map_err(|_| USAGE.to_string()))
         .collect::<Result<_, _>>()?;
     let frames = numbers.first().copied().unwrap_or(600).max(1) as usize;
@@ -113,6 +257,9 @@ fn main() -> Result<(), String> {
     println!("{} ({}), {}x{}", info.name, info.backend, size.0, size.1);
     if of_the_dream {
         return compare_the_dream(&renderer, &mut target, &empty, frames);
+    }
+    if of_the_chase {
+        return compare_the_chases(&renderer, &mut target, &empty, frames);
     }
     let ahead = eye.yaw.to_radians();
     let hanging = Mine::starting(1, Start::Underground).with_the_hide_at(Tile::new(9, 7));

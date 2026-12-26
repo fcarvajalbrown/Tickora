@@ -1,0 +1,10 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/dust.png",
+  "rough": 1.0,
+  "paints": "covers",
+  "opacity": 0.55,
+  "cells": [2, 4]
+}

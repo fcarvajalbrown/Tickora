@@ -5,7 +5,7 @@ use crate::mesh::Primitive;
 use crate::scene3::{self, Material, MeshInstance};
 
 pub(super) const POSITION_BYTES: u64 = 12;
-pub(super) const SHADING_BYTES: u64 = 20;
+pub(super) const SHADING_BYTES: u64 = 24;
 pub(super) const INDEX_BYTES: u64 = 4;
 pub(super) const PLACED_BYTES: u64 = 144;
 pub(super) const CASTER_BYTES: u64 = 112;
@@ -64,6 +64,7 @@ pub(super) fn mesh_bytes(primitive: &Primitive, lines: bool) -> Vec<u8> {
     for at in 0..primitive.positions.len() {
         let (normal, uv) = (primitive.normals[at], primitive.uvs[at]);
         put(&mut bytes, normal.into_iter().chain(uv));
+        bytes.extend_from_slice(&primitive.color_at(at));
     }
     if let Some(map) = &primitive.normal_map {
         put(&mut bytes, map.tangents.iter().flatten().copied());
@@ -145,6 +146,7 @@ mod tests {
             normals: vec![[0.0, 0.0, 1.0]; 4],
             uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
             indices: vec![0, 1, 2, 0, 2, 3],
+            colors: Vec::new(),
             normal_map: Some(NormalMap {
                 image: Arc::new(Image::new(1, 1, vec![128, 128, 255, 255]).unwrap()),
                 scale: 0.5,
@@ -156,8 +158,11 @@ mod tests {
     #[test]
     fn the_parts_of_a_mesh_follow_each_other_and_cover_its_bytes() {
         for lines in [false, true] {
-            for bumped in [false, true] {
+            for (bumped, painted) in [(false, false), (false, true), (true, false), (true, true)] {
                 let mut primitive = leaf();
+                if painted {
+                    primitive.colors = vec![[0; 4], [10, 20, 30, 40], [0; 4], [0; 4]];
+                }
                 if !bumped {
                     primitive.normal_map = None;
                 }
@@ -173,7 +178,9 @@ mod tests {
                 assert_eq!(shape.indices, if lines { 10 } else { 6 });
                 let from = parts.shading.start as usize - 100;
                 let second = &bytes[from + SHADING_BYTES as usize..][..SHADING_BYTES as usize];
-                assert_eq!(floats(second), [0.0, 0.0, 1.0, 1.0, 0.0]);
+                assert_eq!(floats(second)[..5], [0.0, 0.0, 1.0, 1.0, 0.0]);
+                let wanted = if painted { [10, 20, 30, 40] } else { [255; 4] };
+                assert_eq!(second[20..], wanted);
             }
         }
     }

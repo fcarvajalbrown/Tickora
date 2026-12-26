@@ -4,8 +4,9 @@ use std::sync::Arc;
 use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post, check_fog_areas};
 use crate::camera::{PerspectiveCamera, Rotator};
+use crate::decal::Marks;
 use crate::image::Image;
-use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
+use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, SpotShape};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
@@ -22,9 +23,9 @@ pub const MAX_GOBO_FRAMES: usize = 64;
 pub const MIN_GOBO_SIDE: u32 = 16;
 pub const MAX_GOBO_SIDE: u32 = 256;
 pub const DEFAULT_SPOT_RADIUS: f64 = 10000.0;
-pub const MAX_SHADOW_SPOTS: usize = 4;
+pub const MAX_SHADOW_SPOTS: usize = 6;
 pub const POINT_LIGHT_SIZE: usize = 64;
-pub const SPOT_LIGHT_SIZE: usize = 160;
+pub const SPOT_LIGHT_SIZE: usize = 176;
 pub const LIGHT_BYTES_SIZE: usize =
     48 + MAX_LIGHTS * POINT_LIGHT_SIZE + MAX_SPOTS * SPOT_LIGHT_SIZE;
 
@@ -128,11 +129,13 @@ pub struct SpotLight {
     pub aspect: f64,
     pub near_plane: f64,
     pub spot_falloff_pow: f32,
+    pub shape: SpotShape,
     pub gobo: Option<GoboRef>,
     pub cast_shadows: bool,
     pub shadow_resolution: ShadowResolution,
     pub shadow_bias_mul: f32,
     pub shadow_slope_bias_mul: f32,
+    pub shadow_fade: f32,
     pub specular_color: Option<[f32; 3]>,
     pub cast_specular: bool,
     pub affected_by_ssao: bool,
@@ -152,11 +155,13 @@ impl SpotLight {
             aspect: light::DEFAULT_SPOT_ASPECT,
             near_plane: light::DEFAULT_SPOT_NEAR_PLANE,
             spot_falloff_pow: light::DEFAULT_SPOT_FALLOFF_POW as f32,
+            shape: SpotShape::default(),
             gobo: None,
             cast_shadows: false,
             shadow_resolution: ShadowResolution::default(),
             shadow_bias_mul: 1.0,
             shadow_slope_bias_mul: 1.0,
+            shadow_fade: 1.0,
             specular_color: None,
             cast_specular: true,
             affected_by_ssao: false,
@@ -243,6 +248,9 @@ impl SpotLight {
                 "a shadow-casting spot light needs near_plane below attenuation_radius".to_string(),
             );
         }
+        if !(self.shadow_fade.is_finite() && (0.0..=1.0).contains(&self.shadow_fade)) {
+            return Err("spot light shadow_fade must be from 0 to 1".to_string());
+        }
         if !(self.haze.is_finite() && self.haze >= 0.0) {
             return Err("spot light haze must be finite and at least 0".to_string());
         }
@@ -272,6 +280,7 @@ pub struct MeshInstance {
     pub scale: f64,
     pub color: Option<[f32; 4]>,
     pub hides: Option<[Vec3; 2]>,
+    pub marks: Option<Arc<Marks>>,
 }
 
 impl MeshInstance {
@@ -283,6 +292,7 @@ impl MeshInstance {
             scale: 1.0,
             color: None,
             hides: None,
+            marks: None,
         }
     }
 
@@ -301,7 +311,7 @@ impl MeshInstance {
         ])
     }
 
-    fn corners(&self) -> Vec<[f64; 4]> {
+    pub(crate) fn corners(&self) -> Vec<[f64; 4]> {
         let Some((low, high)) = self.mesh.bounds() else {
             return Vec::new();
         };
@@ -669,6 +679,10 @@ impl Scene3 {
                         spot.shadow_resolution.side() as f32,
                         spot.shadow_texel_slope() as f32,
                         spot.attenuation_radius as f32,
+                        f32::from(u8::from(spot.shape == SpotShape::Square)),
+                        spot.shadow_fade,
+                        0.0,
+                        0.0,
                     ]);
                 }
                 None => put(&[0.0; SPOT_LIGHT_SIZE / 4]),
@@ -829,6 +843,7 @@ mod tests {
                 normals: vec![[-1.0, 0.0, 0.0]; 4],
                 uvs: vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
                 indices: vec![0, 1, 2, 0, 2, 3],
+                colors: Vec::new(),
                 normal_map: None,
             }],
         })
@@ -1049,10 +1064,18 @@ mod tests {
         assert_eq!(values[12..16], [1.0, 4.0, -1.0, 10.0]);
         assert_eq!(values[16..20], [0.25, 0.5, 0.75, 0.0]);
         assert_eq!(
-            values[20..],
+            values[20..24],
             [0.0, 256.0, lamp.shadow_texel_slope() as f32, 800.0]
         );
+        assert_eq!(values[24..], [0.0, 1.0, 0.0, 0.0]);
         assert!(bytes[spots + SPOT_LIGHT_SIZE..].iter().all(|&b| b == 0));
+        scene.spots[0].shape = SpotShape::Square;
+        scene.spots[0].shadow_fade = 0.25;
+        let bytes = scene
+            .light_bytes(&scene.camera, ShadowQuality::High)
+            .unwrap();
+        let values = floats(&bytes[spots + 64..spots + SPOT_LIGHT_SIZE]);
+        assert_eq!(values[24..], [1.0, 0.25, 0.0, 0.0]);
     }
 
     #[test]
@@ -1087,7 +1110,7 @@ mod tests {
         let layers = scene.shadow_layers().unwrap();
         assert_eq!(
             (layers.side, layers.sides, layers.count),
-            (1024, [256, 1024, 0, 0], 2)
+            (1024, [256, 1024, 0, 0, 0, 0], 2)
         );
         let bytes = packed(&scene).unwrap();
         let shadow = |index: usize| {
