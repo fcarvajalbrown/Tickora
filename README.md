@@ -57,7 +57,7 @@ On Linux, games are silent unless you install the ALSA headers and add `--featur
 
 ## People and agents
 
-You can make a game without an agent. `tickora-new` gives you a small one that runs. The map is a text file, the speeds and distances are numbers in one file, and the rules are Rust. [docs/making-a-game.md](docs/making-a-game.md) goes through it step by step.
+You can make a game without an agent. `tickora-new` gives you a small one that runs. In its editor you place rooms, a locked door and its key, lamps and a creature, and a short script says what happens. [docs/making-a-game.md](docs/making-a-game.md) goes from nothing to a small room you can win or lose, step by step.
 
 An agent works on that same game through the tool server. It can play the same twenty seconds again after every change and check that nothing else moved. It cannot tell you whether the game is frightening. For that, someone has to play it.
 

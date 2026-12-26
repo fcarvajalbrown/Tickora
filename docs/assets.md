@@ -219,6 +219,34 @@ python -I tools/credits/build_credits.py --spec specs/mine/credits.json --out wo
 
 Then look at the result in the engine. `docs/scenarios.md` covers golden screenshots and audio checks, and `docs/screenshots.md` the camera.
 
+## The art of a new game
+
+A game made with `tickora-new` has its own lists in `art/`, and these tools work on them. Run them from the engine's folder; `drowned-chapel` stands for your game. Meshes come from `art/meshes/pieces.json`:
+
+```
+python -I tools/interior_kit/build_interior.py --spec ../drowned-chapel/art/meshes --out ../drowned-chapel/assets
+```
+
+Download the photographs of the textures into the game's `work/` folder and bake them:
+
+```
+python -I tools/cc0_textures/fetch_polyhaven.py --normals --dest ../drowned-chapel/work/cc0 --manifest ../drowned-chapel/art/cc0_textures.json plastered_stone_wall medieval_blocks_02 monastery_stone_floor weathered_brown_planks rough_linen rusty_metal_04
+python -I tools/cc0_textures/psx_bake.py --spec ../drowned-chapel/art/psx_bake.json --root ../drowned-chapel
+```
+
+`art/bigsoundbank.json` lists the page of each recording. Download those you use, then level them, which needs Keel:
+
+```
+python -I tools/cc0_audio/fetch_bigsoundbank.py --dest ../drowned-chapel/work/bigsoundbank --manifest ../drowned-chapel/art/bigsoundbank.json <page> <page>
+python -I tools/audio_bake/bake.py --root ../drowned-chapel --spec ../drowned-chapel/art/bake.json --out ../drowned-chapel/assets/audio
+```
+
+Write the credits again after changing a source:
+
+```
+python -I tools/credits/build_credits.py --root ../drowned-chapel --spec ../drowned-chapel/art/credits.json --out ../drowned-chapel/assets/CREDITS.md
+```
+
 ## Test the committed assets
 
 ```

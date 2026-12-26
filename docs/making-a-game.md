@@ -1,140 +1,194 @@
 # Making a game
 
-This page takes you from a copy of the engine to a small horror game of your own. You need [Rust](https://rustup.rs) 1.96 or newer. On Windows that includes the Visual Studio C++ Build Tools. Changing the art and sound also needs Python; nothing else here does.
+This page takes you from a copy of the engine to a small room that can be won and lost, and then to a folder you can give to someone. You place things in the editor and write one script of ten lines. No Rust.
 
-## 1. Create it
+You need [Rust](https://rustup.rs) 1.96 or newer; on Windows that includes the Visual Studio C++ Build Tools. The last step also needs Python 3.11 or newer.
+
+**One rule saves you most trouble:** the editor reads files when it starts. After you change a script, a material or a model outside it, save, close the editor and start it again.
+
+## 1. Make the game and open it
 
 From the engine's folder:
 
 ```
 cargo run -p tickora-new -- drowned-chapel
-```
-
-This writes a folder `drowned-chapel` beside the engine's. `--path <folder>` puts it somewhere else. The command never writes into a folder that exists.
-
-The new game is a workspace of its own. It uses this copy of the engine by path, so a change in the engine reaches the game on its next build. To use the engine from git instead, name the repository and the commit to stay on:
-
-```
-cargo run -p tickora-new -- drowned-chapel --git <repository url> --rev <commit>
-```
-
-## 2. Run it
-
-```
 cd ../drowned-chapel
-cargo run --release
+cargo editor
 ```
 
-The first build compiles the engine and takes some minutes. Later ones take seconds. The game is one cellar: a lamp that runs down, a creature that comes to noise, a door, and a hatch out. `README.md` in the new folder has the keys.
+The first command writes the folder `drowned-chapel` beside the engine's. The last one builds the engine and the editor, which takes some minutes the first time, and opens the game's own editor.
 
-Then run its tests, which play one game that is won and one that is lost:
+**It worked when** a window shows a stone cellar in the 3D view, the list of its objects (the Outliner) and the settings of what is selected (Details).
+
+**If Play is grey** and says "Only the editor of a game can play it", you opened `tickora-editor`, which knows no game. A game made with its *New Project...* is a normal one: close the window and run `cargo editor` in the game's folder.
+
+## 2. Take the empty room as your own
+
+The cellar is drawn with letters, and in such a level doors, keys and creatures that you place do nothing. Start from the empty room instead.
+
+1. *File > Open Level > levels/empty_room.level.json*.
+2. *File > Save Level As...*, name it `Flooded room`, press Enter.
+3. Press Play, or Alt+P, and click in the view. Walk with W A S D and the mouse. Esc stops the game.
+
+**It worked when** the status bar says "Saved levels/flooded_room.level.json" and you can walk in a lit room of 8 by 8 metres.
+
+**If the keys do nothing** while the game runs, click in the view. Shift+F1 gives you the mouse back without stopping the game.
+
+To fly in the 3D view, hold the right mouse button and use W A S D, E and Q. F goes to what is selected. F1 lists every key.
+
+## 3. A door with a key, a way out, a creature and a trigger
+
+*Add* in the right-click menu does not list these kinds, so paste them. What you copy in the editor is text, and this is such a text: a short passage behind the east wall, a locked door, a key in the far corner, a way out, a sleeping creature, and a box around the key that notices the player.
+
+1. Type `smc7` in the Outliner's search field. Select the one wall it finds and press Delete. Clear the search.
+2. Copy this whole block, click in the 3D view, and press Ctrl+V:
+
+```json
+{
+  "format": "tickora-level 0",
+  "objects": [
+    {"id": "mesh-aaaa", "kind": "mesh", "name": "Doorway", "folder": "Passage", "at": [800, 300, 0], "set": {"mesh": "meshes/doorway.glb"}},
+    {"id": "mesh-aaab", "kind": "mesh", "name": "Floor", "folder": "Passage", "at": [900, 300, 0], "set": {"mesh": "meshes/floor.glb"}},
+    {"id": "mesh-aaac", "kind": "mesh", "name": "Floor", "folder": "Passage", "at": [1100, 300, 0], "set": {"mesh": "meshes/floor.glb"}},
+    {"id": "mesh-aaad", "kind": "mesh", "name": "Ceiling", "folder": "Passage", "at": [900, 300, 0], "set": {"mesh": "meshes/ceiling.glb"}},
+    {"id": "mesh-aaae", "kind": "mesh", "name": "Ceiling", "folder": "Passage", "at": [1100, 300, 0], "set": {"mesh": "meshes/ceiling.glb"}},
+    {"id": "mesh-aaaf", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [900, 200, 0], "turn": [0, 90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
+    {"id": "mesh-aaag", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1100, 200, 0], "turn": [0, 90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
+    {"id": "mesh-aaah", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [900, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
+    {"id": "mesh-aaaj", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1100, 400, 0], "turn": [0, -90, 0], "set": {"mesh": "meshes/wall_a.glb"}},
+    {"id": "mesh-aaak", "kind": "mesh", "name": "Wall", "folder": "Passage", "at": [1200, 300, 0], "turn": [0, 180, 0], "set": {"mesh": "meshes/wall_a.glb"}},
+    {"id": "door-aaaa", "kind": "door", "name": "Door", "at": [800, 300, 0], "turn": [0, 180, 0], "set": {"model": "meshes/door_leaf.glb", "leaves": "both", "width": 172, "height": 212, "locked": true, "open_sound": "audio/door_open.wav", "shut_sound": "audio/door_close.wav"}},
+    {"id": "key-aaaa", "kind": "key", "name": "Door key", "at": [650, 650, 5], "set": {"model": "meshes/flask.glb", "label": "door key"}},
+    {"id": "exit-aaaa", "kind": "exit", "name": "Way out", "at": [1140, 300, 100]},
+    {"id": "creature-aaaa", "kind": "creature", "name": "Sleeper", "at": [120, 680, 0], "turn": [0, -45, 0], "set": {"asleep": true, "alert_sound": "audio/creature_alert.wav", "breath_sound": "audio/creature_breath.wav", "step_sound": "audio/creature_step_1.wav", "step_sound_2": "audio/creature_step_2.wav", "step_sound_3": "audio/creature_step_3.wav"}},
+    {"id": "trigger-aaaa", "kind": "trigger", "name": "Around the key", "at": [650, 650, 100], "set": {"size": [300, 300, 200]}, "on": [{"when": "entered", "run": "darkness", "once": true}]}
+  ]
+}
+```
+
+3. Tell the door which key opens it. Select "Door key" in the Outliner: the top of Details says "Key" and its id, such as `key-x7mp`. Select "Door", write that id in its field *Key*, press Enter.
+4. Press Play. Walk to the door and press E, take the key in the far corner, come back, press E, go to the end of the passage and press E.
+
+**It worked when** the door first says "It is locked.", then opens, and the end screen says "You are out." The key looks like a flask, because the game has no model of a key.
+
+**If the door stays locked with the key in your hand**, the id in *Key* is wrong. Every paste gives each object a new id, so the door cannot know its key before you tell it.
+
+**If the passage stands a little beside the gap**, the old wall was still there. Ctrl+Z, delete the wall, paste again.
+
+`levels/small_room.level.json` is almost the same room, finished, to compare with. Every kind and setting is in [objects.md](design/objects.md#the-kinds); the help of each field shows when the mouse rests on its name.
+
+## 4. A lamp
+
+1. Right-click the floor near the key, *Add > Point Light*. It hangs one metre above that place.
+2. Press F2 and name it `Corner lamp`.
+3. In Details, pick a *Color* and raise *Intensity* to 3.
+
+**It worked when** the corner takes that colour at once.
+
+**If nothing changes**, the view is drawn without lights: Alt+4 brings them back.
+
+## 5. A script
+
+The trigger already runs a function called `darkness` when the player enters. Now write it.
+
+1. Ctrl+S, then close the editor.
+2. Make the file `levels/flooded_room.rhai`, beside the level and with the same name:
+
+```rust
+fn darkness(me, who) {
+    object("Light").put_out();
+    object("Corner lamp").put_out();
+    say("The lamps are out.");
+    after(4, "it_wakes");
+}
+
+fn it_wakes(me, who) {
+    object("Sleeper").wake();
+}
+```
+
+3. `cargo editor`, open the level again with *File > Open Level*, press Play and go to the key.
+
+**It worked when** both lamps go out, the line shows for 4 seconds, and then the creature wakes. F lights your own lamp, E on the door still gets you out, and if it catches you the end screen says "It found you."
+
+**If nothing happens**, read the terminal in which you typed `cargo editor`. It names the file, the line and what is wrong. The usual one is a name: `object("Corner lamp")` needs an object with exactly that name, and `Light` is the lamp that was in the room from the start. The other is a script changed while the editor was open.
+
+What an object runs is not shown in Details. It is the `on` of the trigger in the level file. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
+
+## 6. A surface for the walls
+
+A surface is one text file for each material. The walls use the material `rock`. With the editor closed, make the folder `assets/materials` and in it `rock.material.json`:
+
+```json
+{
+  "format": "tickora-material",
+  "version": 0,
+  "color": [0.5, 0.75, 0.55],
+  "rough": 0.3
+}
+```
+
+**It worked when** the walls are greenish and shine wet near a lamp after you start the editor again.
+
+**If they look as before**, the name is wrong: the file is called after the material, not after the model. A file with a mistake in it is counted as a warning in the status bar; rest the mouse there to read it.
+
+This changes everything made of `rock`, the walls of the other levels too. For one wall that differs, place a wall model of your own whose material has another name. [surfaces.md](design/surfaces.md#material-file) lists what the file can say, and [own-files.md](design/own-files.md) which models, pictures and sounds load.
+
+## 7. A second level
+
+1. With your room open, press Ctrl+S, then *File > Save Level As...*, name it `Dry room`. Its script is copied with it.
+2. Change something you will recognise. Select "Way out" and write another *Ending*, such as `The air is cold here.`
+3. Ctrl+S and Play. Play always plays the level that is open.
+
+**It worked when** that ending shows after you leave through the passage.
+
+**If you began with *New Level...*** instead, the level is empty and the game cannot play it before it has a *Start* from the *Add* menu and a floor.
+
+An exit ends the game; it does not lead to another level. To begin in a level without the editor, name it:
 
 ```
-cargo test --release
+cargo run --release -- --start dry_room
 ```
 
-## 3. Change the map
+## 8. Let a coding agent place something while you watch
 
-Open `levels/cellar.level.json` and find `rows`. Each character is a 2 m square, and `README.md` lists what they mean. Turn some `#` into `.` and run the game again. Nothing has to be compiled.
-
-The lamps and the fog are in the same file. To begin from nothing instead, start the second level, an empty room:
-
-```
-cargo run --release -- --start empty_room
-```
-
-If the map has a mistake, the game stops and says which: a missing start, a second door, an unknown character. `cargo test --release` also checks that there is a way out, that the door is in it, and that the creature can reach the start once the door is open. The creature may start behind the door.
-
-A new map can break the two recorded games in `scenarios/`, because they are steps through the old one. Step 5 shows how to record new ones.
-
-## 4. Change the numbers
-
-Open `src/tuning.rs`. Good ones to start with:
-
-- `LAMP_SECONDS` and `LAMP_STARTS_WITH_SECONDS`: how long the light lasts
-- `WALK_LOUDNESS` and `RUN_LOUDNESS`: how far your steps carry, as a share of `CREATURE_HEARS_CM`
-- `hunt_cm_per_tick` in `CREATURE`: 6.5 cm a tick is slower than running and faster than walking
-- `sight_lit_cm`: how far it sees you in the light
-
-The lamp in the player's hand and the light from the hatch are at the top of `src/look.rs`. The fog and the hanging lamps are in the level.
-
-## 5. See and hear it without playing
-
-The game comes with a second program that runs the same rules with no window. It draws pictures from a list in `scenarios/look.json`:
-
-```
-cargo run --release --bin drowned-chapel-mcp -- scenario --record scenarios/look.json
-```
-
-The pictures are in `work/look/`. It also describes the sound of a recorded game in words:
-
-```
-cargo run --release --bin drowned-chapel-mcp -- scenario --listen scenarios/lose.json
-```
-
-A coding agent works the same way through MCP. The game's `.mcp.json` registers the server, and `AGENTS.md` explains the loop: step, look, listen, prove. Build the server once before the agent starts it:
+1. Build the game's tool server once, in the game's folder. An agent started before that may give up while it compiles:
 
 ```
 cargo build --release --target-dir target/mcp --bin drowned-chapel-mcp
 ```
 
-The agent can play a game, save it with `tickora_export_scenario` and add what must be true at the end. That file is then a test. The format is in [scenarios.md](scenarios.md).
+2. Open `flooded_room` in the editor. Click the Terminal panel, which the *Window* menu also lists, and start your coding agent there. It finds the server in the game's `.mcp.json`; say yes if it asks whether to use it.
+3. Ask it: "Open this project with tickora_open_project. In levels/flooded_room.level.json place meshes/crates.glb near the start, but not in the way to the door."
 
-## 6. Change the art and sound
+**It worked when** the crates appear by themselves, and the status bar says "Agent:" with the name of the step, a *Show* button and "Agent linked". Ctrl+Z takes the step back like one of yours.
 
-The game loads what is in `assets/`. Drop in your own files and they are found: GLB or glTF models in `assets/meshes`, PNG or JPEG pictures in `assets/textures`, and WAV, OGG, MP3 or FLAC sounds in `assets/audio`. A file that cannot be used is named when the game starts, and a chequered cube, a chequered picture or silence takes its place.
+**If the agent has no such tools**, build the server and start the agent again. **If it says that it is done and you see nothing**, it probably worked in the first level of the game, the cellar: name the level file in the request.
 
-The files that come with the game are generated from the lists in `art/` by the engine's Python tools. Set them up once, as [assets.md](assets.md) describes, and run these from the engine's folder. Meshes come from `art/meshes/pieces.json`:
+The agent can also place the kinds that *Add* does not list, and set `on`. It writes script files itself, so those need the editor started again. [mcp.md](mcp.md#with-the-editor-open) says who saves what. `AGENTS.md` in the game's folder tells the agent how to play and test the game.
 
-```
-python -I tools/interior_kit/build_interior.py --spec ../drowned-chapel/art/meshes --out ../drowned-chapel/assets
-```
+## 9. Make the folder to share
 
-Textures and sounds are made from CC0 recordings and photographs. Download the photographs into the game's `work/` folder and bake them:
-
-```
-python -I tools/cc0_textures/fetch_polyhaven.py --normals --dest ../drowned-chapel/work/cc0 --manifest ../drowned-chapel/art/cc0_textures.json plastered_stone_wall medieval_blocks_02 monastery_stone_floor weathered_brown_planks rough_linen rusty_metal_04
-python -I tools/cc0_textures/psx_bake.py --spec ../drowned-chapel/art/psx_bake.json --root ../drowned-chapel
-```
-
-For the sounds, `art/bigsoundbank.json` lists the page of each recording. Download those you use, then level them. This step needs Keel, which [assets.md](assets.md) explains:
-
-```
-python -I tools/cc0_audio/fetch_bigsoundbank.py --dest ../drowned-chapel/work/bigsoundbank --manifest ../drowned-chapel/art/bigsoundbank.json <page> <page>
-python -I tools/audio_bake/bake.py --root ../drowned-chapel --spec ../drowned-chapel/art/bake.json --out ../drowned-chapel/assets/audio
-```
-
-Write the credits again after changing a source:
-
-```
-python -I tools/credits/build_credits.py --root ../drowned-chapel --spec ../drowned-chapel/art/credits.json --out ../drowned-chapel/assets/CREDITS.md
-```
-
-## 7. Give it to someone
-
-From the engine's folder:
+1. In `tickora.json`, let the game begin in your room: `"first_level": "levels/flooded_room.level.json"`.
+2. Run `cargo run --release` once. This also writes `levels/flooded_room.tkc`, the solid shapes of the level. Do the same with `--start` for each other level you changed.
+3. From the engine's folder:
 
 ```
 python -I tools/package/package.py ../drowned-chapel
-python -I tools/package/smoke.py ../drowned-chapel/target/package/drowned-chapel-0.1.0-windows-x86_64.zip
 ```
 
-The first command writes one archive for the system you are on, with the game, its tool server, `assets`, `levels`, a readme with the controls, the credits and the third-party notices. The second unpacks it elsewhere and runs it without a window. [packaging.md](packaging.md) says what else is in it and where the game keeps its files. The icon is `icon.ico`; put your own there.
+**It worked when** it prints the name of an archive in `drowned-chapel/target/package`. Unpacked, it is a folder with the game, its levels and a readme, and it runs without Rust.
 
-## How it is put together
+**If a player lands in the cellar**, `first_level` was not changed. After changing it, some tests of `cargo test --release` fail, because they were written for the cellar as the first level.
 
-| Crate | What the game gets from it |
+[packaging.md](packaging.md) says what is in the archive, how to check it and where to put your icon.
+
+## Where to go next
+
+| You want to | Read |
 | --- | --- |
-| `tickora-app` | The window, the loop, keys and mouse, text, saved sessions |
-| `tickora-play` | The map, walking, the creature's senses, prompts |
-| `tickora-core` | State, fixed point numbers, noise, replay |
-| `tickora-render` | Drawing |
-| `tickora-audio` | Sound |
-| `tickora-assets` | Loading `assets/` |
-| `tickora-project` | Reading `tickora.json` and the levels |
-| `tickora-level` | The lights, meshes and fog of a level, ready to draw |
-| `tickora-mcp` | The tool server and the scenario runner |
-
-The rules are one type, `Cellar`, with two traits. `Sim` steps it and hashes its state. `Playable` says how to start, draw and hear it, and with that `GameHost` serves it to the tools. Its `overlay` gives the text on the screen, so an agent's screenshot shows it; the window and `overlay` both call `words` in `src/game.rs`. `Game`, in `src/game.rs`, puts it in a window.
-
-What the template does not have: a title menu, slopes and stairs, more than one door, and moving meshes other than stiff parts.
+| Change speeds, the player's lamp and other numbers, or the cellar's map | `README.md` in the game's folder |
+| Know the editor better | [its README](../crates/tickora-editor/README.md) |
+| Test the game without playing it | `AGENTS.md` in the game's folder, and [scenarios.md](scenarios.md) |
+| Rebuild or change the art and sound that came with the game | [assets.md](assets.md#the-art-of-a-new-game) |
+| Use the engine from git instead of a folder | `cargo run -p tickora-new -- --help` |
