@@ -232,9 +232,19 @@ impl Senses {
     }
 }
 
+pub(super) fn sees_the_monster_lit(mine: &Mine) -> bool {
+    let grid = ground(mine);
+    let (eye, at) = (mine.location(mine.player()), mine.location(mine.monster()));
+    let yaw = mine.get::<Player>(mine.player()).yaw;
+    in_front(yaw, eye, at) && lit(mine, grid, eye, at) && grid.line_clear(&eye, &at)
+}
+
 fn visible(mine: &Mine, grid: &Grid, eye: Location, at: Location) -> bool {
-    near(eye, at, DARK_VIEW_CM)
-        || mine.lantern().lights(grid, at, LOOKS_AT_CM)
+    near(eye, at, DARK_VIEW_CM) || lit(mine, grid, eye, at)
+}
+
+fn lit(mine: &Mine, grid: &Grid, eye: Location, at: Location) -> bool {
+    mine.lantern().lights(grid, at, LOOKS_AT_CM)
         || mine.lamps_powered() && near(eye, at, LIT_VIEW_CM) && power::is_lit(grid, &at)
 }
 

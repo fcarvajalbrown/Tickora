@@ -1,4 +1,5 @@
 pub mod dreamer;
+mod fair;
 mod navigate;
 mod plan;
 mod playtest;
@@ -19,6 +20,7 @@ use tickora_mine::{
     Command, Generator, Grid, Mine, Mode, Monster, Outcome, Player, Start, Tile, Tools,
 };
 
+pub use fair::fairness;
 pub use playtest::{diary, fingerprint, kit_of, play};
 pub use roster::{Persona, ROSTER, careful, careless};
 use senses::Senses;

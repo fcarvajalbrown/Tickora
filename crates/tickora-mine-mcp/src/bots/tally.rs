@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use tickora_core::fx::Fx;
-use tickora_core::noise::Noise;
+use tickora_core::noise::{Location, Noise};
 use tickora_mine::{
     Act, BELL_LOUDNESS, CLICK_LOUDNESS, CRANK_LOUDNESS, FuelCan, GENERATOR_START_LOUDNESS,
     Generator, LAMP_LOUDNESS, Mine, Mode, Monster, Outcome, PICKUP_LOUDNESS, POUR_LOUDNESS,
@@ -11,7 +11,9 @@ use tickora_mine::{
 
 use tickora_mine::grid::LIFT;
 use tickora_mine::movement::distance;
+use tickora_play::Grid;
 
+use super::fair::{Fair, Moment};
 use super::{Tool, ground};
 
 const CHECK_EVERY_TICKS: u64 = 60;
@@ -49,6 +51,7 @@ pub(super) struct Tally {
     pub hunt_from: Option<&'static str>,
     pub dry_at: Option<u64>,
     pub stranded: bool,
+    pub fair: Fair,
     before: Mode,
     acted: Act,
     hide_was: hide::Stage,
@@ -115,6 +118,7 @@ impl Tally {
         self.follow_the_player(tick, mine);
         self.follow_the_dread(tick, mine);
         self.follow_the_hide(mine);
+        self.fair.note(tick, Moment::of(mine));
         if tick.is_multiple_of(CHECK_EVERY_TICKS) {
             let may_fetch = !forbidden.contains(&Tool::Cans);
             let dry = out_of_fuel(mine, may_fetch);
@@ -275,10 +279,14 @@ impl Tally {
 fn is_felt(mine: &Mine) -> bool {
     let monster: &Monster = mine.get(mine.monster());
     let (player, hunter) = (mine.location(mine.player()), mine.location(mine.monster()));
-    let apart = distance(player, hunter);
-    monster.mode == Mode::Hunt
+    meets(ground(mine), monster.mode == Mode::Hunt, player, hunter)
+}
+
+pub(super) fn meets(grid: &Grid, hunts: bool, player: Location, creature: Location) -> bool {
+    let apart = distance(player, creature);
+    hunts
         || apart <= Fx::from_int(FELT_CM)
-        || apart <= Fx::from_int(SEEN_CM) && ground(mine).line_clear(&player, &hunter)
+        || apart <= Fx::from_int(SEEN_CM) && grid.line_clear(&player, &creature)
 }
 
 const NAMED_NOISES: [(Fx, &str); 13] = [
@@ -363,7 +371,6 @@ fn out_of_fuel(mine: &Mine, may_fetch: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tickora_core::noise::Location;
 
     #[test]
     fn every_noise_the_report_names_has_a_loudness_of_its_own() {
