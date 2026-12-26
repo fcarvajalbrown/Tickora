@@ -200,7 +200,7 @@ Card, in ms, slowest frame, before the savings:
 | Bulb maps drawn again | 0.2 to 1.0 | 0.2 to 1.2 | A creature can stand in the reach of two bulbs at once; each map is 256 wide over fewer triangles | Guess |
 | Glow sprites, fog boxes in place of marched haze, dust at lamps in place of the box round the eye | 1.3 to 2.5 | 1.3 to 2.6 | About 340 specks and 20 soft clouds in sight where 3,000 motes were planned; the clouds are the cost | Guess |
 | Stains | 1.0 to 1.7 | 1.0 to 1.7 | Fewer triangles under each, but most now cover and are lit again | Guess |
-| **Card, slowest** | **12.2 to 26.2** | **11.8 to 23.9** | | |
+| **Card, slowest** | **12.2 to 26.2** | **11.7 to 23.9** | | |
 | **Processor, slowest** | **7.7 to 25.8** | **7.2 to 23.8** | One material for a wall in place of up to four pictures: 0.5 to 2 ms of draw calls | Guess |
 
 **So the time still holds as it held before, and for the same reason:** each part is under 33.3 ms, the two in turn are not, and a queue of two frames is what makes it fit. Many shadows cost little here because bulbs are far apart and their maps are kept; they would cost much in a level with lamps every 3 m, which the mine is not. The denser walls were the larger risk, and they are gone.
