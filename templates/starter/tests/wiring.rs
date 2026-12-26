@@ -155,6 +155,8 @@ fn a_trigger_made_with_clicks_alone_shuts_a_door_puts_out_a_lamp_and_plays_a_sou
     let mut hand = Hand::at(&root);
     hand.look_down_at(600.0, 650.0);
     hand.click(&["Add", "Door", "meshes/door_leaf.glb"]);
+    let above = ["General", "Transform", "When Something Happens"];
+    hand.click(&above);
     let field = hand.find("Starts Open");
     let value = hand.find("Swing Time").x - field.x;
     assert!(value.abs() < 40.0);
@@ -162,6 +164,7 @@ fn a_trigger_made_with_clicks_alone_shuts_a_door_puts_out_a_lamp_and_plays_a_sou
     let of_the_value = box_at.iter().rev().find(|text| text.text == "0.67 s");
     let left = of_the_value.unwrap().place.left();
     hand.click_at(Pos2::new(left + 4.0, field.y));
+    hand.click(&above);
     hand.look_down_at(650.0, 200.0);
     hand.click(&["Add", "Sound", "audio/lamp.wav"]);
     hand.look_down_at(500.0, 400.0);

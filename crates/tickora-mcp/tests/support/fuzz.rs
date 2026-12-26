@@ -264,6 +264,13 @@ fn tool_call(rng: &mut Rng, tools: &[Value]) -> (Value, String) {
     if name == "tickora_open_project" && rng.chance(1, 2) {
         arguments = json!({ "path": "game", "discard": true });
     }
+    if name == "tickora_set_event" && rng.chance(1, 2) {
+        let steps = json!([{ "say": pick(rng, &TEXTS) }, { "wait": rng.below(9) }]);
+        arguments = json!({ "when": "started", "do": steps });
+    }
+    if name == "tickora_write_script" && rng.chance(1, 2) {
+        arguments = json!({ "text": "fn by_hand(me, who) { if true { say(\"a\"); } }" });
+    }
     let mut params = json!({ "name": name, "arguments": arguments });
     if rng.chance(1, 2) {
         params["_meta"] = modern_meta();

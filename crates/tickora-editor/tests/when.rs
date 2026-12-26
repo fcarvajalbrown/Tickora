@@ -78,7 +78,7 @@ impl Desk {
             });
         let mut desk = Desk {
             window,
-            folder: folder,
+            folder,
         };
         desk.select(TRIGGER);
         desk
