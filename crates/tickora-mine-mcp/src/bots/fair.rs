@@ -25,6 +25,7 @@ const ITS_SOUNDS: [&str; 5] = [
     sounds::MONSTER_LISTEN,
 ];
 const HEARD_ABOVE_ONE_PART_IN: i64 = 10;
+const GAIN_DISTANCE_FRACTION_BITS: u32 = 16;
 const WARNS_FROM_TICKS: u64 = 180;
 const WARNS_UNTIL_TICKS: u64 = 45;
 const STANDS_STILL_TICKS: u64 = 60;
@@ -113,9 +114,10 @@ fn reaches_him(mine: &Mine, sound: SoundId, gain: Fx, from: Location) -> bool {
     else {
         return false;
     };
-    let Some(away) = listener_distance(Some(ears), Some(from)) else {
+    let Some(away_cm) = listener_distance(Some(ears), Some(from)) else {
         return false;
     };
+    let away = away_cm << GAIN_DISTANCE_FRACTION_BITS;
     let near = linear_gain(inner_radius, falloff_distance, away);
     let open = mul_fx(near, gain.raw());
     let is_heard = |level: i64| level * HEARD_ABOVE_ONE_PART_IN > UNITY;
