@@ -311,6 +311,7 @@ fn noted(act: Act) -> Option<&'static str> {
         Act::Lurk => Some("times it lay in wait"),
         Act::Withdraw => Some("times it was called off"),
         Act::Leave => Some("times it had stayed too long"),
+        Act::Pinned => Some("times a roof pinned it"),
         _ => None,
     }
 }
