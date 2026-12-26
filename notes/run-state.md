@@ -120,3 +120,9 @@ Felipe was back for a moment and plays Hitman again: no builds, tests, renders o
 - Questions still to ask: items and meters one file each, how levels change, graphs, low locked doors, checkpoints while hunted, where the mine is published. He says when to stop.
 
 Next step: the README in `work/trees/readme`.
+
+## The computer nearly ran out of memory
+
+- Seen while Felipe was at the PC: 6.0 of 31.8 GB RAM free, 5.2 of 36.5 GB commit free, 18.9 GB disk free. WSL held 14.3 GB, and three cargo builds and one Blender render ran at once, with six agents at work.
+- All six agents were told to start no build, test, render or WSL command until the main Windows build and tests are done. Then lift it one agent at a time: at most two builds at once while he is at the PC.
+- He asked for build times by number of cores, for us and for people who build from source. To do: a script in `tools/build/` that times a clean build at several `-j` values with nothing else running, and a table in `docs/`. The build that started at 01:24:58 shared the computer, so its time is only an upper bound.
