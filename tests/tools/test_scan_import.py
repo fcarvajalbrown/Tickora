@@ -1,3 +1,6 @@
+import contextlib
+import importlib.util
+import io
 import json
 import sys
 import tempfile
@@ -5,6 +8,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "scan_import"))
@@ -28,7 +32,65 @@ def post(height=4.0, half=0.1, at=(0.0, 0.0)):
     return np.concatenate([points, np.repeat(flat[:, None], 3, axis=1), points[..., [0, 1]]], axis=-1)
 
 
+def open_edges(corners):
+    _, faces = scan_import.points_of(corners)
+    edges = [(face[side], face[(side + 1) % 3]) for face in faces.tolist() for side in range(3)]
+    return sum((b, a) not in set(edges) for a, b in edges)
+
+
 class ScanImportTest(unittest.TestCase):
+    def test_the_holes_a_cut_leaves_are_shut_and_face_outwards(self):
+        standing = scan_import.placed(post(), {"stand": True, "keep_cm": [60, 265], "thick_cm": 20})
+        self.assertGreater(open_edges(standing), 0)
+        whole = scan_import.closed(standing)
+        self.assertEqual(open_edges(whole), 0)
+        lids = whole[len(standing):]
+        self.assertEqual({tuple(normal) for normal in lids[..., 3:6].reshape(-1, 3).round(6) + 0.0}, {(0.0, 1.0, 0.0), (0.0, -1.0, 0.0)})
+        volume = (whole[:, 0, :3] * np.cross(whole[:, 1, :3], whole[:, 2, :3])).sum() / 6.0
+        self.assertAlmostEqual(volume, 0.2 * 0.2 * 2.05)
+
+    @unittest.skipUnless(importlib.util.find_spec("pymeshlab"), "pymeshlab is not installed")
+    def test_triangles_go_and_the_skin_stays_in_place(self):
+        line = np.linspace(0.0, 1.0, 21)
+        grid = np.stack(np.meshgrid(line, line, indexing="ij"), axis=-1)
+        flat = np.concatenate([grid, 0.1 * np.sin(6.0 * grid[..., :1]), np.zeros_like(grid), np.ones_like(grid[..., :1]), grid], axis=-1)
+        a, b, c, d = flat[:-1, :-1], flat[1:, :-1], flat[1:, 1:], flat[:-1, 1:]
+        sheet = np.concatenate([np.stack([a, b, c], axis=2), np.stack([a, c, d], axis=2)]).reshape(-1, 3, 8)
+        small = scan_import.reduced(sheet, 100)
+        self.assertLessEqual(len(small), 110)
+        np.testing.assert_allclose(small[..., 6:8], small[..., :2], atol=0.03)
+        np.testing.assert_allclose(np.linalg.norm(small[..., 3:6], axis=-1), 1.0, atol=1e-6)
+
+    def test_a_picture_larger_than_asked_is_made_smaller_and_another_is_copied(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "skin.jpg"
+            Image.new("RGB", (64, 64), (128, 200, 128)).save(source)
+            for role in ("color", "bumps"):
+                scan_import.put_picture(source, Path(folder) / role / "small.jpg", role, 32)
+                with Image.open(Path(folder) / role / "small.jpg") as made:
+                    self.assertEqual(made.size, (32, 32))
+            scan_import.put_picture(source, Path(folder) / "same.jpg", "color", 64)
+            self.assertEqual((Path(folder) / "same.jpg").read_bytes(), source.read_bytes())
+
+    def test_a_second_run_leaves_what_is_there_and_an_unknown_name_is_told(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            root = Path(folder)
+            (root / "post.glb").write_bytes(glb.written("post", {"wood": post()}))
+            spec = {"source_root": ".", "out": "made", "levels": [""], "pictures": {}, "pieces": {"pole": {"file": "post.glb", "part": "post", "picture": "wood", "triangles": [8]}}}
+            (root / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
+            made = root / "made" / "meshes" / "pole.glb"
+            made.parent.mkdir(parents=True)
+            (root / "made" / "materials").mkdir()
+            (root / "made" / "materials" / "wood.material.json").write_text("{}", encoding="utf-8")
+            order = ["--spec", str(root / "spec.json"), "--root", folder, "--only", "pole"]
+            scan_import.main(order)
+            self.assertEqual(len(glb.Source(made).corners()), 8)
+            made.write_bytes(b"kept")
+            scan_import.main(order)
+            self.assertEqual(made.read_bytes(), b"kept")
+            with self.assertRaises(SystemExit):
+                scan_import.main([*order[:-1], "poles"])
+
     def test_a_written_model_reads_back_the_same(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "post.glb"
