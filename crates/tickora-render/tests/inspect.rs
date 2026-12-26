@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use tickora_render::{
     AdapterChoice, Display, GraphicsDevice, Image, Inspector, Lines, Mesh, MeshInstance,
-    OffscreenSurface, PerspectiveCamera, Renderer, Rotator, Scene3, ViewMode, layer_color,
+    OffscreenSurface, PerspectiveCamera, Renderer, Rotator, Scene3, ViewMode, layer_color, skipped,
 };
 
 const SIDE: u32 = 128;
@@ -141,4 +141,28 @@ fn a_moved_mesh_is_seen_in_its_new_place() {
         .inspector
         .layers(&table.surface, &table.scene, &camera);
     assert_ne!(table.picture(), first);
+}
+
+#[test]
+fn what_is_said_to_be_skipped_is_what_the_renderer_does_not_draw() {
+    let mut table = Table::new(vec![
+        cube(300.0, 0.0),
+        cube(600.0, 0.0),
+        cube(600.0, 400.0),
+        cube(-300.0, 0.0),
+        cube(300.0, 900.0),
+    ]);
+    let camera = table.scene.camera;
+    let mut check = |wanted: [bool; 5]| {
+        table.draw();
+        let skipped = skipped(&table.scene, &camera, (SIDE, SIDE));
+        assert_eq!(skipped, wanted);
+        let drawn = table.scene.instances.iter().zip(&skipped);
+        let drawn = drawn.filter(|(_, skipped)| !**skipped);
+        let triangles: usize = drawn.map(|(cube, _)| cube.mesh.triangle_count()).sum();
+        assert_eq!(table.surface.cost().triangles as usize, triangles);
+        table.scene.instances[0].hides = Some([[-49.0, -49.0, 1.0], [49.0, 49.0, 99.0]]);
+    };
+    check([false, false, false, true, true]);
+    check([false, true, false, true, true]);
 }

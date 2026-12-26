@@ -241,13 +241,13 @@ Read in [HPL2's viewport](https://github.com/FrictionalGames/AmnesiaTheDarkDesce
 
 - Triangles, Light Only and Culling draw the same scene with other colours and no textures (`shades.rs`).
 - Lit Wireframe, Graphics Cost and the outlines are drawn over the finished picture by `Inspector` in `tickora-render` (`renderer/inspect.rs`). It keeps its own copy of the positions, made again only when a mesh moved.
-- Graphics Cost counts how often each pixel is really coloured, with the depth test and the order of the engine. The times come from the card's own clock for the lit picture. It waits for the card, in this view only.
+- Graphics Cost counts how often each pixel is really coloured, with the depth test and the order of the objects in the level. The engine draws repeated meshes together and leaves out what a wall hides, so its own count can be a little different. The times come from the card's own clock for the lit picture. It waits for the card, in this view only.
+- Culling asks the renderer's own test. `skipped` in `renderer/skipped.rs` and `record3` both use `Sight::of` and `Solid::of`, walls that hide included. The camera is held from the moment the view is chosen, and is not remembered.
 - Collision reads the same parts as the game's collision file (`tickora_collision::parts`), so it shows the solid shapes and not the models. It is made again after a step, not during a drag.
 - Creature Senses draws `sees_lit_to`, `sees_dark_to`, `sees_wide`, `hears_to` and `catches_at` where the creature starts, as if there were no walls.
 
 **Left out until they are true.** `Shade::is_offered` and `Act::is_offered` keep a view out of every menu.
 
-- *Culling* waits for `overnight/detail`. When it is merged, `renderer/skipped.rs` sets `CULLS` to `true` and `skipped` asks the renderer's own test: for each instance, `!sight.reaches(&solid.placed(&instance.model()))` for every primitive, with the same `Sight` that `record3` makes, walls included. It must share that code, not repeat it.
 - *Creature Senses* waits until `creature` leaves `NOT_PLAYED_YET` in `fields.rs`. Then the help of `--mark` in `command.rs` gets the word `senses`.
 
 **What is remembered** is in `work/editor/levels/views.json` in the project (`remembered.rs`), written half a second after the last change and on leaving. Pictures and tests write nothing unless they ask for it.

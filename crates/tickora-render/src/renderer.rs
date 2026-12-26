@@ -7,7 +7,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::check_fog_areas;
-use crate::camera::{NEAR_PLANE, OrthoCamera, PerspectiveCamera};
+use crate::camera::{OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
@@ -974,15 +974,7 @@ impl Renderer {
                 }
             })
             .collect();
-        let projection = camera.view_projection(width, height);
-        let mut view = sight::Sight::through(&projection);
-        if view_mode != ViewMode::Wireframe {
-            view = view.behind(sight::screens(
-                &scene.instances,
-                camera.location,
-                sight::near_corner(&projection, NEAR_PLANE),
-            ));
-        }
+        let view = sight::Sight::of(scene, camera, (width, height), view_mode);
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()

@@ -1,5 +1,8 @@
+use crate::camera::{NEAR_PLANE, PerspectiveCamera};
 use crate::math::{Mat4, Vec3};
-use crate::scene3::MeshInstance;
+use crate::mesh::Primitive;
+use crate::scene::ViewMode;
+use crate::scene3::{MeshInstance, Scene3};
 
 const WIDER: f64 = 1.05;
 const MOST_SCREENS: usize = 32;
@@ -26,6 +29,11 @@ impl Solid {
             centre: [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0),
             half: [0, 1, 2].map(|axis| (high[axis] - low[axis]) / 2.0),
         })
+    }
+
+    pub(super) fn of(primitive: &Primitive) -> Option<Solid> {
+        let points = primitive.positions.iter().map(|p| p.map(f64::from));
+        Solid::around(points).filter(|_| !primitive.indices.is_empty())
     }
 
     pub(super) fn placed(&self, model: &Mat4) -> Solid {
@@ -64,6 +72,24 @@ impl Sight {
             ],
             screens: Vec::new(),
         }
+    }
+
+    pub(super) fn of(
+        scene: &Scene3,
+        camera: &PerspectiveCamera,
+        (width, height): (u32, u32),
+        view_mode: ViewMode,
+    ) -> Sight {
+        let projection = camera.view_projection(width, height);
+        let view = Sight::through(&projection);
+        if view_mode == ViewMode::Wireframe {
+            return view;
+        }
+        view.behind(screens(
+            &scene.instances,
+            camera.location,
+            near_corner(&projection, NEAR_PLANE),
+        ))
     }
 
     pub(super) fn behind(self, screens: Vec<Screen>) -> Sight {

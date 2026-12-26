@@ -87,9 +87,10 @@ A level opens as the game draws it, dark when the game is dark; Alt+3 shows it w
 | Lit Wireframe | Lit, with the edges that are in sight |
 | Triangles | Each object in the colour of its number of triangles, with a key |
 | Light Only, Alt+6 | Grey surfaces with the real light |
+| Culling | Red for what the engine left out of the picture where this view was chosen, green for the rest; fly around to see it. What is red can still throw a shadow |
 | Graphics Cost, Alt+8 | Brighter where the graphics card draws a pixel more often, and the milliseconds of each part of the lit picture |
 
-*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Culling*, which keeps what the engine skips in red, appears once the renderer skips something, and *Creature Senses* once creatures play.
+*Collision* outlines what is solid and *Triggers* outlines areas, triggers, checkpoints and exits, over any view. An outline is faint where a surface hides it. *Creature Senses* appears once creatures play.
 
 How each level was left is kept in `work/editor/levels/views.json` in the project, which git ignores: the view, what is outlined, grid, icons, step sizes and the camera. The file can be deleted at any time.
 

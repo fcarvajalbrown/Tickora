@@ -36,7 +36,7 @@ The editor of a game opens that game when PROJECT is left out.
   --play TICKS     play the level that many ticks, 60 a second, before that picture
   --unlit, --lit   draw the level in that picture without its lights or with them
   --view NAME      how the level is drawn in that picture: lit, unlit, wireframe,
-                   lit_wireframe, triangles, light_only or cost
+                   lit_wireframe, triangles, light_only, culling or cost
   --mark NAME      what is outlined in that picture: collision or triggers; once for each
   --size WxH       size of that picture, 1920x1080 when left out
   --scale N        points of that picture are N pixels wide, as on a display with that
