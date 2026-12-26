@@ -1131,3 +1131,17 @@ Nothing of these is built or decided. Each plan assumes the recommended answer, 
 | What `creature.jpg` shows, which was the moment of the catch | the Stooper 4 m off with the shutter open, whole; the catch as the game draws it | the first. At the catch the picture edge cuts its hand and forearm, and the skin at its elbow and face looks torn so near | in `specs/brand.json`, the `creature.jpg` line: program `screens`, args `1080`, frame `target/audit/11-face-1080.png`; then `brand_kit.py shoot creature` and the caption in the fact sheet |
 | What `creature-tunnel.jpg` shows | hunting on the rails 6 m off, in the beam; the old view `near_quarter`; `listening`; `near_side` | the first: both hands and both feet are seen whole | `middle_lamp` in the same file |
 | Whether the README shows the creature | leave it out, as now; put one of the two in | leave it out | a line in the picture table of `README.md` |
+
+## The dream's cliffs, the chalk and the rope (open, for Felipe)
+
+- The patchwork had three causes, all in the dream. `cliff` in `tools/meshkit/dream.py` gave the coal one row of large cells and moved it up a whole row on one side of the opening. Every face of the rock was flat, so each took its own brightness. The light from the gate reached the opposite cliff through the square opening with a hard edge, at full strength.
+- The two pale bars in `creature.jpg` and `creature-tunnel.jpg` are no fault. They are the lower halves of the chalk mark on a cap, a 7 for the gallery and an arrow to the lift. The cap in front, or the top of the picture, hides the upper halves. From nearer the whole mark is seen on its cap.
+- What Amnesia does: Frictional's level guide prefers a gobo over a shadow where possible (`docs/research/bunker-look.md`, point 5), so the soft edge of the gate's light is a gobo. Nothing was found on how it draws seams or chalk.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The light from the gate on the opposite cliff | a soft pool that fades sooner; the hard square of the opening, dimmer; no light there | the soft pool. The bars still throw shadows on the ground by the gate; the side walls of the gate's passage are darker than before | `gate_gobo` and `falloff_pow` in `daylight` in `look/dream.rs` |
+| The coal in the cliffs | one seam that runs through with a slight dip; steps, as a fault in the rock | one seam | `bed` and `cliff` in `tools/meshkit/dream.py` |
+| Rounded rock in the mine's own walls | leave them flat-faced; round them as in the dream | leave them. Their band runs through from tile to tile and no patchwork shows by lantern light; rounding them would change every picture of the mine | use `rounded` from `look/dream.rs` on the walls in `look/gallery.rs` |
+| The half-hidden chalk in the press pictures | leave both pictures; move the camera until the mark is whole or out of view; no chalk in the middle of a tile | leave them, because the mark is right | the two lines in `specs/brand.json` |
+| The rope of 802 triangles where the limit is 400 | fewer sides and steps, 390 triangles; a higher limit | fewer. The coil keeps its steps closer than the straight part | `dropped_halter` in `tools/meshkit/dream.py` |
