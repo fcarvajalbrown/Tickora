@@ -1,4 +1,4 @@
-use egui::{Context, Event, Key, KeyboardShortcut, Modifiers};
+use egui::{Context, Event, InputState, Key, KeyboardShortcut, Modifiers};
 
 use crate::shades::Shade;
 
@@ -504,6 +504,18 @@ pub enum Typed {
     Paste(String),
 }
 
+fn is_plain_escape(input: &InputState) -> bool {
+    input.events.iter().any(|event| match event {
+        Event::Key {
+            key: Key::Escape,
+            pressed: true,
+            modifiers,
+            ..
+        } => modifiers.is_none(),
+        _ => false,
+    })
+}
+
 pub fn typed(context: &Context, allowed: impl Fn(Act) -> bool) -> Option<Typed> {
     let mut known: Vec<(Act, KeyboardShortcut)> = ACTS
         .iter()
@@ -525,7 +537,10 @@ pub fn typed(context: &Context, allowed: impl Fn(Act) -> bool) -> Option<Typed> 
             known
                 .into_iter()
                 .filter(|(act, _)| allowed(*act))
-                .find_map(|(act, keys)| input.consume_shortcut(&keys).then_some(Typed::Act(act)))
+                .find_map(|(act, keys)| {
+                    let is_meant = keys.logical_key != Key::Escape || is_plain_escape(input);
+                    (is_meant && input.consume_shortcut(&keys)).then_some(Typed::Act(act))
+                })
         })
     })
 }
