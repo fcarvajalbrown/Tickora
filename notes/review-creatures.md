@@ -40,18 +40,18 @@ Found on the way: beside the edge of a wide opening a creature could walk to and
 
 ## Cost, before and after
 
-`cargo run --release -p tickora-objects --example creature_cost`, about 45 s before and 15 s after, on the Ryzen 5 5500. Eight creatures, 1,000 ticks: 700 of prowling, 300 of all eight following a noise that moves a point every 10 ticks. The level ends in the same state hash before and after, in all six halls measured both times.
+`cargo run --release -p tickora-objects --example placed_creature_cost`, about 45 s before and 15 s after, on the Ryzen 5 5500. Eight creatures, 1,000 ticks: 700 of prowling, 300 of all eight following a noise that moves a point every 10 ticks. The level ends in the same state hash before and after, in all six halls measured both times.
 
 | Hall | Doors | Median before | p99 before | Median after | p99 after | Worst after |
 | --- | --- | --- | --- | --- | --- | --- |
-| 20 m | 0 | 0.83 ms | 1.70 ms | 0.23 ms | 0.50 ms | 0.60 ms |
-| 20 m | 50 | 0.82 ms | 1.87 ms | 0.31 ms | 0.70 ms | 0.81 ms |
-| 50 m | 0 | 3.08 ms | 6.71 ms | 0.30 ms | 0.63 ms | 0.74 ms |
-| 50 m | 50 | 3.04 ms | 5.37 ms | 0.34 ms | 0.43 ms | 0.55 ms |
-| 96 m | 0 | 15.01 ms | 26.51 ms | 0.30 ms | 0.65 ms | 2.16 ms |
-| 96 m | 50 | 11.34 ms | 19.01 ms | 0.39 ms | 0.67 ms | 1.94 ms |
-| 96 m | 50, one locked or unlocked every second | not measured | not measured | 0.39 ms | 2.36 ms | 3.85 ms |
+| 20 m | 0 | 0.83 ms | 1.70 ms | 0.21 ms | 0.30 ms | 0.34 ms |
+| 20 m | 50 | 0.82 ms | 1.87 ms | 0.28 ms | 0.53 ms | 0.59 ms |
+| 50 m | 0 | 3.08 ms | 6.71 ms | 0.29 ms | 0.34 ms | 0.65 ms |
+| 50 m | 50 | 3.04 ms | 5.37 ms | 0.34 ms | 0.42 ms | 0.54 ms |
+| 96 m | 0 | 15.01 ms | 26.51 ms | 0.29 ms | 0.54 ms | 1.64 ms |
+| 96 m | 50 | 11.34 ms | 19.01 ms | 0.39 ms | 0.60 ms | 2.09 ms |
+| 96 m | 50, one locked or unlocked every second | not measured | not measured | 0.39 ms | 2.17 ms | 3.78 ms |
 
-Locking a door on the 96 m hall costs up to 4 ms in that one tick, because the joined points and the distances are worked out again. Opening the level is not faster: 1.7 s, and 2.8 s with 50 doors.
+Locking a door on the 96 m hall costs up to 4 ms in that one tick, because the joined points and the distances are worked out again. Opening the level is not faster: 1.5 s, and 2.4 s with 50 doors.
 
 How others do it: HPL2 runs A* once, when an enemy gets a new goal, over nodes joined to at most six others within 5 m, keeps the list and saves it (`AStar.cpp`, `LuxEnemyPathfinder.cpp`); a stuck counter of 2 seconds ends the path. Detour (C++, `findPath`) and the `pathfinding` crate (Rust, `astar`, `bfs`) also find one way for one walker. We search from the goal and keep the distances, because eight creatures often share a goal, every step asks again, and ties fall as before, so no way that a creature takes has changed.

@@ -1,6 +1,5 @@
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
-use std::rc::Rc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
@@ -18,15 +17,15 @@ const MOST_WAYS_CLOSED: usize = 8;
 #[derive(Debug)]
 pub struct Nodes {
     grid: Grid,
-    points: Rc<BTreeMap<Tile, Location>>,
-    worked_out: RefCell<WorkedOut>,
+    points: Arc<BTreeMap<Tile, Location>>,
+    worked_out: Mutex<WorkedOut>,
 }
 
 #[derive(Debug, Default)]
 struct WorkedOut {
-    zones: Option<Rc<Zones>>,
+    zones: Option<Arc<Zones>>,
     floods: Vec<Flood>,
-    with_closed: Vec<(BTreeSet<Tile>, Rc<Nodes>)>,
+    with_closed: Vec<(BTreeSet<Tile>, Arc<Nodes>)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,13 +33,13 @@ pub struct Gates {
     all: Nodes,
     closes: Vec<BTreeSet<Tile>>,
     shut: Vec<bool>,
-    left: Rc<Nodes>,
+    left: Arc<Nodes>,
 }
 
 impl Gates {
     pub fn new(all: Nodes) -> Gates {
         Gates {
-            left: Rc::new(all.clone()),
+            left: Arc::new(all.clone()),
             all,
             closes: Vec::new(),
             shut: Vec::new(),
@@ -184,8 +183,8 @@ impl Clone for Nodes {
     fn clone(&self) -> Nodes {
         Nodes {
             grid: self.grid.clone(),
-            points: Rc::clone(&self.points),
-            worked_out: RefCell::default(),
+            points: Arc::clone(&self.points),
+            worked_out: Mutex::default(),
         }
     }
 }
@@ -233,8 +232,8 @@ impl Nodes {
             .collect();
         Ok(Nodes {
             grid,
-            points: Rc::new(points),
-            worked_out: RefCell::default(),
+            points: Arc::new(points),
+            worked_out: Mutex::default(),
         })
     }
 
@@ -261,25 +260,30 @@ impl Nodes {
         left
     }
 
-    pub fn with_closed(&self, closed: &BTreeSet<Tile>) -> Rc<Nodes> {
-        let known = &mut self.worked_out.borrow_mut().with_closed;
+    pub fn with_closed(&self, closed: &BTreeSet<Tile>) -> Arc<Nodes> {
+        let known = &mut self.worked_out().with_closed;
         let nodes = match known.iter().position(|(tiles, _)| tiles == closed) {
             Some(index) => known.remove(index),
-            None => (closed.clone(), Rc::new(self.without(closed))),
+            None => (closed.clone(), Arc::new(self.without(closed))),
         };
-        let left = Rc::clone(&nodes.1);
+        let left = Arc::clone(&nodes.1);
         known.insert(0, nodes);
         known.truncate(MOST_WAYS_CLOSED);
         left
+    }
+
+    fn worked_out(&self) -> MutexGuard<'_, WorkedOut> {
+        let worked_out = self.worked_out.lock();
+        worked_out.unwrap_or_else(PoisonError::into_inner)
     }
 
     fn is_open(&self, tile: Tile) -> bool {
         !self.grid.blocks_walking(tile)
     }
 
-    fn zones(&self) -> Rc<Zones> {
-        let zones = &mut self.worked_out.borrow_mut().zones;
-        Rc::clone(zones.get_or_insert_with(|| Rc::new(Zones::of(&self.grid))))
+    fn zones(&self) -> Arc<Zones> {
+        let zones = &mut self.worked_out().zones;
+        Arc::clone(zones.get_or_insert_with(|| Arc::new(Zones::of(&self.grid))))
     }
 
     pub fn joined(&self, here: Tile) -> impl Fn(Tile) -> bool + use<> {
@@ -300,7 +304,7 @@ impl Nodes {
             return None;
         }
         let goal = zones.index(goal)?;
-        let floods = &mut self.worked_out.borrow_mut().floods;
+        let floods = &mut self.worked_out().floods;
         match floods.iter().position(|flood| flood.goal() == goal) {
             Some(0) => {}
             Some(index) => {
@@ -479,7 +483,7 @@ mod tests {
         }
         let all = Nodes::new(40, &points).unwrap();
         let closed: BTreeSet<Tile> = all.tiles_where(|_| true).into_iter().step_by(9).collect();
-        for nodes in [Rc::new(all.clone()), all.with_closed(&closed)] {
+        for nodes in [Arc::new(all.clone()), all.with_closed(&closed)] {
             assert_eq!(*nodes, *nodes.with_closed(&BTreeSet::new()));
             let grid = nodes.grid();
             for _ in 0..300 {
