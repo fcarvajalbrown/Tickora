@@ -268,7 +268,7 @@ At 30 pictures a second two ticks run for each, so 50 moving things take about 1
 
 **Not there yet:** the player does not push a loose thing by walking into it (step 28); nothing scrapes; levers and wheels; the distance of a held thing has no button on a controller, only the wheel of the mouse; a thing pulled out of the hand by a creature; a lock on a drawer or a lid. Nobody has played it by hand: every proof is a bot, a test or a picture.
 
-**Next step:** step 28, `character/pushing.rs`, then the scrape, from the speed at touching contacts.
+**Next step:** `crates/tickora-editor/tests/content.rs` counts 19 files in the folder `meshes` of the starter; there are 26 now, and that number is for whoever has the editor to change. It is the only test that fails. Then an icon for the three new kinds in `icons.rs` of the editor, which shows a question mark for them. After that step 28, `character/pushing.rs`, and the scrape, from the speed at touching contacts.
 
 **Open choices, for Felipe.** The first option of each is built.
 
