@@ -11,7 +11,7 @@ use tickora_render::{Mesh, MeshInstance, NormalMap, Primitive, Rotator};
 const TILE_CM: f64 = 300.0;
 const FIRST_ROW: f64 = 12.0;
 const WALL_AT_CM: f64 = 150.0;
-const LAYERED: &str = "rock_layers";
+pub const LAYERED: &str = "rock_layers";
 const PICTURE_CM: f32 = 260.0;
 const LAYER_FILES: [(&str, &str); 4] = [
     ("solid_rock", include_str!("solid_rock.material.json")),

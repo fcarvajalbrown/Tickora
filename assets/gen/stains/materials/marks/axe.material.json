@@ -1,0 +1,11 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/axe.png",
+  "rough": 0.95,
+  "bumps_picture": "normals/marks/axe.png",
+  "paints": "covers",
+  "opacity": 0.9,
+  "cells": [4, 2]
+}

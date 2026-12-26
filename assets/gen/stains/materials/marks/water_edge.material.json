@@ -1,0 +1,9 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/water_edge.png",
+  "paints": "darkens",
+  "opacity": 0.8,
+  "cells": [2, 2]
+}
