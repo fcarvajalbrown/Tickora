@@ -15,9 +15,7 @@ use tickora_project::{
     material_name,
 };
 use tickora_render::material_members::{Takes, Usual};
-use tickora_render::{
-    Material, MaterialFile, MeshInstance, PerspectiveCamera, Rotator, Shading,
-};
+use tickora_render::{Material, MaterialFile, MeshInstance, PerspectiveCamera, Rotator, Shading};
 
 use crate::canvas::{Canvas, Graphics};
 use crate::details::{Details, call};
@@ -529,7 +527,8 @@ impl MaterialPanel {
 
     fn without_file(&mut self, ui: &mut Ui, project: &OpenProject, name: &str) {
         ui.label(format!("This surface is {name:?}. It has no file yet"));
-        let about = "Write a file for it that begins with the look it has now, so that you can change it";
+        let about =
+            "Write a file for it that begins with the look it has now, so that you can change it";
         if ui
             .button("Make Its Material")
             .on_hover_text(about)
