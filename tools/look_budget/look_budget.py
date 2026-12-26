@@ -133,11 +133,34 @@ def meshes(root):
     return listed, listed * joined / MIB, listed * apart / MIB
 
 
-def times(budget, seen):
-    share = seen / 1_000_000
-    low = sum(row["ms"][0] * (share if row["for_each_million"] else 1.0) for row in budget["time"])
-    high = sum(row["ms"][1] * (share if row["for_each_million"] else 1.0) for row in budget["time"])
-    return low, high
+def times(budget, moment, drawn):
+    found = {"card": [0.0, 0.0], "processor": [0.0, 0.0]}
+    for row in budget["time"]:
+        if "for_each_million_drawn" in row:
+            span = [each * drawn / 1_000_000 for each in row["for_each_million_drawn"]]
+        else:
+            again = row.get("times_shaded", {}).get(moment, [1.0, 1.0])
+            span = [each * more for each, more in zip(row[moment], again)]
+        found[row["where"]] = [had + new for had, new in zip(found[row["where"]], span)]
+    return found
+
+
+def saved(budget, moment, found):
+    left = {where: list(span) for where, span in found.items()}
+    for row in budget["saves"]:
+        left[row["where"]] = [had - less for had, less in zip(left[row["where"]], row[moment])]
+    return left
+
+
+def frame(found):
+    pairs = list(zip(found["card"], found["processor"]))
+    return [sum(pair) for pair in pairs], [max(pair) for pair in pairs]
+
+
+def tell(moment, what, found):
+    in_turn, at_once = frame(found)
+    parts = (("card", found["card"]), ("processor", found["processor"]), ("in turn", in_turn), ("at once", at_once))
+    print(f"{moment}, {what}: " + ", ".join(f"{name} {low:.1f} to {high:.1f} ms" for name, (low, high) in parts))
 
 
 def main():
@@ -152,8 +175,16 @@ def main():
     for name, view in (("median", found[len(found) // 2]), ("95 of 100", found[len(found) * 95 // 100]), ("heaviest", found[-1])):
         seen = view["seen"] + creature
         passes = 2 * seen + view["lantern"] + view["lamp"] + 2 * creature
-        low, high = times(budget, seen)
-        print(f"{name}: {seen:,} triangles in view, {passes:,} over all passes, slowest frame {low:.1f} to {high:.1f} ms, at row {view['eye'][0]} column {view['eye'][1]} yaw {view['yaw']}")
+        print(f"{name}: {seen:,} triangles in view, {passes:,} over all passes, at row {view['eye'][0]} column {view['eye'][1]} yaw {view['yaw']}")
+    usual, heaviest = found[len(found) // 2], found[-1]
+    drawn = {
+        "usual": 2 * usual["seen"] + usual["lantern"],
+        "slowest": 2 * heaviest["seen"] + heaviest["lantern"] + heaviest["lamp"] + 4 * creature,
+    }
+    for moment, triangles in drawn.items():
+        spent = times(budget, moment, triangles)
+        tell(moment, "as planned", spent)
+        tell(moment, "with the savings", saved(budget, moment, spent))
     total = [0.0, 0.0]
     for what, plain, packed, kind in pictures(budget):
         total = [total[0] + plain, total[1] + packed]

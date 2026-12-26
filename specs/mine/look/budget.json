@@ -25,12 +25,24 @@
   {"what": "Frame, depth, shadow maps, bloom", "mib": 150, "kind": "guess"}
  ],
  "time": [
-  {"what": "The mine today, slowest of 100", "ms": [13.7, 13.7], "for_each_million": false, "kind": "measured on an RTX 3060, times 1.43"},
-  {"what": "One creature as it is today", "ms": [5.0, 5.0], "for_each_million": false, "kind": "measured on an RTX 3060, times 1.43"},
-  {"what": "Light formula, cut-outs, glow, glass, reflections", "ms": [4.4, 4.4], "for_each_million": false, "kind": "guess"},
-  {"what": "Smooth edges", "ms": [0.3, 0.3], "for_each_million": false, "kind": "guess"},
-  {"what": "Stains, bounced light, grading, relief, dust", "ms": [4.9, 4.9], "for_each_million": false, "kind": "guess, bounced light measured"},
-  {"what": "A creature of 48,000 in place of 6,000: posing", "ms": [1.5, 2.5], "for_each_million": false, "kind": "guess from 0.2 ms for 5,960"},
-  {"what": "Denser walls, timber and things, in all passes", "ms": [6.4, 22.5], "for_each_million": true, "kind": "guess from two measured rows of a million, times 1.43"}
+  {"what": "Triangles, each time one is drawn", "where": "card", "for_each_million_drawn": [0.5, 2.1], "kind": "guess; 2.1 is all 4.5 ms of an old row laid on 3 million triangles, times 1.43"},
+  {"what": "Surfaces, their pixels", "where": "card", "usual": [3.3, 4.0], "slowest": [4.0, 5.6], "times_shaded": {"usual": [1.3, 1.9], "slowest": [1.6, 2.5]}, "kind": "today's pass measured at 1.15 on an RTX 3060, bounced light at 0.40; the rest guessed, times shaded partly counted"},
+  {"what": "Contact shadows, their pixels", "where": "card", "usual": [0.75, 0.75], "slowest": [0.75, 0.9], "kind": "measured at 0.52 on an RTX 3060, times 1.43"},
+  {"what": "Stains", "where": "card", "usual": [0.5, 1.0], "slowest": [1.0, 1.7], "kind": "guess"},
+  {"what": "Relief", "where": "card", "usual": [1.0, 1.5], "slowest": [1.0, 1.5], "kind": "guess, weak"},
+  {"what": "Fog and haze", "where": "card", "usual": [0.32, 0.32], "slowest": [0.5, 1.0], "kind": "usual measured at 0.23 on an RTX 3060, times 1.43; slowest guessed for eight lamps"},
+  {"what": "Dust, falls, drops", "where": "card", "usual": [0.5, 1.5], "slowest": [0.8, 1.5], "kind": "guess"},
+  {"what": "Bloom, grading, smooth edges, text", "where": "card", "usual": [0.73, 0.73], "slowest": [0.73, 0.8], "kind": "bloom, film and text measured, 0.23 with the ratio; grading and edges guessed"},
+  {"what": "Glass and cut-outs", "where": "card", "usual": [0.0, 0.0], "slowest": [0.0, 0.5], "kind": "guess; no plan of the mine names either"},
+  {"what": "Rules, scene, culling, lists", "where": "processor", "usual": [2.0, 4.3], "slowest": [3.5, 9.4], "kind": "whole frames measured on a quiet and on a busy Ryzen 5 5500, less 2.1 for the card, times 1.25"},
+  {"what": "Draw calls", "where": "processor", "usual": [0.4, 1.8], "slowest": [1.6, 7.5], "kind": "calls counted by frame_work.py, 1 to 3 microseconds each guessed, times 1.25"},
+  {"what": "A creature of 48,000 posed and packed", "where": "processor", "usual": [0.0, 0.0], "slowest": [2.6, 3.9], "kind": "posing scaled from 0.2 ms for 5,960, packing guessed, times 1.25"},
+  {"what": "Meshes seen for the first time", "where": "processor", "usual": [0.0, 0.0], "slowest": [0.0, 5.0], "kind": "guess"}
+ ],
+ "saves": [
+  {"what": "Keep the depth of the contact shadow pass", "where": "card", "usual": [0.0, 2.4], "slowest": [0.0, 4.5]},
+  {"what": "Skip a lamp beyond its reach", "where": "card", "usual": [0.1, 0.3], "slowest": [0.5, 1.5]},
+  {"what": "Pose creatures on the card", "where": "processor", "usual": [0.0, 0.0], "slowest": [2.2, 3.5]},
+  {"what": "Settle every mesh while loading", "where": "processor", "usual": [0.0, 0.0], "slowest": [0.0, 5.0]}
  ]
 }
