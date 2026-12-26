@@ -143,7 +143,7 @@ These hold for every kind below, so the kinds only state what differs.
 
 ## The kinds
 
-New kinds: `exit`, `door`, `key`, `note`, `sound`, `trigger`, `creature`, `lamp_oil`. Changed kinds: `point_light`, `spot_light`, `save_place`, `checkpoint`. `area` stays what it is, a named box for rules of place such as "no creature here".
+New kinds: `exit`, `door`, `key`, `note`, `sound`, `animated_mesh`, `trigger`, `creature`, `lamp_oil`. Changed kinds: `point_light`, `spot_light`, `save_place`, `checkpoint`. `area` stays what it is, a named box for rules of place such as "no creature here".
 
 `lamp_oil` is not on the list in the verdict, but the cellar has flasks and cannot become placed objects without it. A button or switch is not a kind of its own: it is a trigger with a prompt, placed over a model.
 
@@ -461,7 +461,7 @@ The hunter of the starter, with its numbers as settings. ADR 0012 asks for a rea
 | At a loose thing | It does not push it. Held up as long as at a door, it leaves the blocked points alone in the same way and takes another way or goes elsewhere |
 | Touching a door or a loose thing | It walks out to the nearest free place on its own side |
 | Solid | A door waits for it. The player does not bump into it |
-| Its look | The starter draws its own creature in every one of them. A model setting comes with moving skeletons |
+| Its look | The starter draws its own creature in every one of them. A model setting can come now that placed models move, see "Animated mesh" |
 | Editor | A figure of its size, a fan for what it sees and a ring for what it hears |
 | Messages | "stands where it cannot walk, so it never moves" (warning). "is slower than a walking player and will not catch anyone" (warning, when `hunt_speed` is under 240). "stands in a shut door with no room beside it, so it does not move until that opens" (warning) |
 
@@ -1070,6 +1070,20 @@ Each is easy to turn round before its step is built.
 | `reading` is one setting for the project | Also a setting on each note |
 | An event acts one tick later | In the same tick, with a guard against circles |
 | One file for each project kind | One file for all |
+
+### Open choices about animated meshes
+
+Built as recommended and open for Felipe. What Amnesia does is from its public source, HPL2.
+
+| Choice | Built | Other options | Why | What Amnesia does | To undo |
+| --- | --- | --- | --- | --- | --- |
+| A kind of its own, or the kind `mesh` (architecture) | A kind `animated_mesh` | `mesh` gains the settings and becomes a working object | A working `mesh` would change the hash and the saves of every level, and a level holds 1,000 working objects at most | Every entity can play the animations of its model | Rename the kind in the levels that use it; the state and the drawing stay |
+| How an action says which animation | Three numbered ones, each with settings: `play`, `play_2`, `play_3` | Actions with a value, `play("walk")`; or a list of any length | Actions take no values anywhere yet, and the editor and the agent offer these by themselves | The script names it: `PlayPropAnimation(prop, animation, fade, loop, callback)` | Add an action with a value beside them; `play` keeps its meaning |
+| Where a loop begins | At a moment made from the object's id, `starts_anywhere` on | From the seed of the game; or at `starts_at`, with the flag off | Two copies are out of step without a thought, and the same in every run and in the editor | At random, `RandomizeAnimationStart` on by default | Change the default in `animated_kind.rs` |
+| The pose after the end and after `stop` | It keeps the pose it has | Back to the pose of the file | Nothing jumps, and a lid that opened stays open | At its end the same. There is no action to stop a prop | One line in `animation.rs` |
+| How many moments are told | One for each animation, set on the object | Moments written into the model or into a file beside it | Nothing else to edit | A list for each animation, in the file of the entity | The setting stays when a list comes |
+| Whether it is solid | No | Its first pose as a solid shape; or boxes on its bones | Solid shapes that move with bones are work on physics | Bodies in the file of the entity, joined to bones | Nothing to undo |
+| A model with animations placed as a `mesh` | A warning names the other kind | The editor places an animated mesh by itself when such a file is dropped in | The editor was being changed by someone else | Does not come up | Nothing to undo |
 
 ## Open questions for Felipe
 

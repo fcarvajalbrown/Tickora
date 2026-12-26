@@ -103,6 +103,7 @@ A level without letters plays all of these, and its functions too. The *Add* men
 | `door`, `key` | Opened, shut and unlocked with E. A door swings away from its front, where its arrow points |
 | `exit` | Wins the game, or leads to the `arrival` of another level when `leads_to` names one. `levels/small_room.level.json` and `store_room.level.json` are joined like this |
 | `item` | Goes into the pack, which comes along into every level. A door with `opens_with` finds it there. There is no picture of the pack yet |
+| `animated_mesh` | A model that moves with the animations in its file. You walk through it. `levels/hanging_room.level.json` has two: `--start hanging_room`, and walk under the nearer one. Its model is the far mesh of the bat of the engine's mine, made with `tools/creatures` there |
 | `creature` | Hunts, and reaches over a low locked door. Caught is lost. Up to 8. Two with the same `comes_along` in two levels are one, which follows you through the door |
 | `note` | E reads it and closes it, the wheel or the arrow keys scroll it. `reading` in `tickora.json` says whether the world stops meanwhile. Its `voice` is not heard yet |
 | `lamp_oil` | Fills the lamp |

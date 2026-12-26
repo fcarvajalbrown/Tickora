@@ -6,7 +6,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 - **Partly:** some of it works or is written; the rest is named. **None:** no code for it.
 - **joined-2, joined-3:** on the branches `overnight/joined-2` and `overnight/joined-3`, not on `main` yet.
 
-**Count: 72 features. 10 Done (14%), 25 Partly (35%), 37 None (51%).** Features differ much in size, so this is no measure of work left.
+**Count: 72 features. 11 Done (15%), 24 Partly (33%), 37 None (51%).** Features differ much in size, so this is no measure of work left.
 
 ## Editor and agent
 
@@ -51,7 +51,7 @@ Every feature of [engine-1.0-answers.md](engine-1.0-answers.md), without those m
 | 32 | Construction scripts | None | |
 | 33 | Functions and macros | None | |
 | 34 | Menu and HUD graphs | None | |
-| 35 | Characters from glTF | Partly | Skeletons move from Rust; a placed one stands still |
+| 35 | Characters from glTF | Done | A placed `animated_mesh` plays the animations of its model and fades between them; it is not solid |
 | 36 | Characters from FBX | None | The file is refused by name |
 | 37 | State machines and blending, as a graph | Partly | Clips blend in Rust; no state machine |
 | 38 | Behaviour trees as graph or text | Partly | A short tree in Rust code |
@@ -109,7 +109,7 @@ Beside the engine, 1.0.0 needs a game worth 5 USD and a measurement on a real GT
 | 4 | Grab, hinges, impacts (26) | 18, 23, 24, 27 | Nothing |
 | 5 | Title and settings in every game | 34, 50, 53, 55, 58, 59 | Nothing |
 | 6 | Any font and words in files (53, 55) | 54, 56, 58, 21 in two languages | 5 |
-| 7 | Skeletons on placed models (35) | 36, 37, 39, 40 when they move, 72 | Nothing |
+| 7 | Skeletons on placed models (35): built | 36, 37, 39, 40 when they move, 72 | Nothing |
 | 8 | Packages with pack files (63) | 64, 66, 67, and the mine's download | A first run of the workflow |
 | 9 | A panel for materials (41) | The panels of 43, 45 and 52 | Nothing |
 | 10 | Glass (45) | The look of 23, 47 by the roadmap's version | Nothing |

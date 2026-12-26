@@ -99,7 +99,7 @@ To connect a client, register the built server. On Windows the file ends in `.ex
 | Fog areas, exposure areas and baked light probes. The coal mine uses only the fog areas so far, for the dust of a falling roof | [fog and exposure](docs/design/phase-8-exposure-fog-volumes.md), [probes](docs/design/phase-8-ambient-probes.md) |
 | Audio mixer with distance, panning and rock that muffles, and a text description of any stretch of sound | [tickora-audio](crates/tickora-audio/README.md) |
 | The editor: a 3D view that moves as in Unreal or Blender, undo, a browser for your files, Play inside the view and a terminal | [tickora-editor](crates/tickora-editor/README.md) |
-| Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC. A model with a skeleton loads standing still; moving it takes Rust code, as the mine's creatures do | [own files](docs/design/own-files.md) |
+| Your own models, pictures and sounds: GLB, glTF, PNG, JPEG, WAV, OGG, MP3 and FLAC. A model with animations moves where it is placed, without code | [own files](docs/design/own-files.md) |
 | Physics with fixed-point numbers, and a player who takes stairs and slopes, jumps, crouches and falls. The small game `rooms` uses it | [physics](docs/design/physics.md) |
 | Saving at any tick and loading again. In the starter you save at a place in the level, a checkpoint saves by itself, and the menu loads | [tickora-core](crates/tickora-core/README.md) |
 | Controllers, and a page where the player changes every key and button | [tickora-app](crates/tickora-app/README.md) |

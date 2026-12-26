@@ -9,6 +9,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - **When Something Happens** in the editor's Details panel: a trigger, door, lamp or any other working object is told with clicks what to do to others, with undo and without a script. **Changed By** says who tells an object to do something, a dashed line shows it in the 3D view, and what is missing is told in plain words (`docs/making-a-game.md`).
 - **Only if** in the steps of an event: a lamp is lit, the player has the key or carries an item, something happened before, with what is done if not. A step can take its object from a click in the 3D view or the Outliner.
 - **Changes while the game plays** in the 3D view act at once: steps, names, prompts, lamps, speeds. Details names what waits for the next Play. A game takes part with `Game::change`, and a recording says in which tick it was changed (`docs/design/editor-events.md`).
+- **Models that move.** An *Animated Mesh* in a level plays the animations in its GLB or glTF file, once or in a loop, and one fades into the next. Events and scripts play and stop them and are told of a marked moment and of the end. No Rust. The starter shows it in `levels/hanging_room.level.json`.
 - A **Script** panel in the editor with colours, the line of a mistake, and undo together with the level.
 - Sounds and models in Details are chosen from lists, where a sound can be heard and a model seen.
 - `tickora_set_event`, `tickora_read_script`, `tickora_write_script` and `tickora_check`: an agent does the same through the same checks.

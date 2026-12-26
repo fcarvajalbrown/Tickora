@@ -135,6 +135,35 @@ fn it_wakes(me, who) {
 
 Select the trigger again: these two functions are simple enough that Details shows them as steps, and you can go on there. A function that says more than steps can, such as a sum, is only named there, with its file and line, and never rewritten. The words of a script are in [objects.md](design/objects.md#the-words-of-a-script), and what each kind can do and tell in [this table](design/objects.md#every-event-action-and-reading).
 
+### Something that moves
+
+A model whose file holds animations moves where you place it. It needs no script, and no bones either: a lid that turns is enough. In Blender, give each animation a name and export as GLB.
+
+1. *Add > Animated Mesh > meshes/moving/bundle.glb*, and drag it up under the ceiling. Set *Scale* to 0.4. In *Animation* write `hang`. Name it `Bundle`.
+2. Press Play. It breathes there.
+3. In *Animation 2* write `shrink`. That one plays once.
+4. *Add > Trigger* on the floor below it. *+ Add an event*, *Entered*, *+ Do something*, *Bundle > Play 2*.
+5. Select `Bundle`. *+ Add an event*, *Finished 2*, *+ Do something*, *Bundle > Play*.
+6. Press Play and walk under it.
+
+**It worked when** the bundle pulls itself together as you come, and then goes back to hanging, without a jump.
+
+| Setting | What it does |
+| --- | --- |
+| *Animation*, *Animation 2*, *Animation 3* | The names in the file. Empty in the first is the one that comes first there |
+| *Loop* | Whether it starts again when it ends. The first does unless you change it, the others do not |
+| *Speed* | In percent |
+| *Mark* | A moment in seconds at which *Marked* happens: a foot comes down, a hand reaches the lamp |
+| *Starts Playing*, *Starts At* | Whether the first plays from the start, and how far in it begins. A lever waits with *Starts Playing* off |
+| *Starts Anywhere* | Copies of one model are not in step. Switch it off when two should be |
+| *Fade* | Seconds in which one goes over into the next. 0 is at once |
+
+In a script the same is `object("Bundle").play_2()`, `.stop()` and `object("Bundle").is_playing`.
+
+**If it stands still**, rest the mouse on the warnings in the status bar. They name an animation that is not in the file, and which there are, and a model that was placed as a *Mesh*, which never moves.
+
+You walk through it. Put a *Mesh* or a door where the player has to stop. `levels/hanging_room.level.json` is this scene, finished, with a lamp that goes out at a marked moment.
+
 ## 6. A surface for the walls
 
 A surface is one text file for each material. The walls use the material `rock`. Make the folder `assets/materials` and in it `rock.material.json`:
