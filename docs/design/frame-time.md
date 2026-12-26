@@ -2,6 +2,8 @@
 
 Can the new mine hold 33.3 ms at 1920x1080 on a GTX 1080? This page follows one frame through the renderer, says what to save first, what to measure, and what to cut if the measurements are bad. It serves step 4 of the production steps: "can we finish art this good, **and does it run?**"
 
+**Read "After The Bunker's numbers" at the end first:** the tables below assumed one bulb with a shadow and walls of 8,000 triangles, and both have changed.
+
 **Nothing here is a new measurement.** It is reading, counting and arithmetic. The renderer meant is the one on `overnight/surfaces`, which contains `overnight/detail` and has never been compiled. No GTX 1080 has run anything. The numbers are in `specs/mine/look/budget.json`; `python tools/look_budget/look_budget.py` adds them up, and `python tools/look_budget/frame_work.py` counts lamps, draws and shaded pixels over the map.
 
 ## Short answer
@@ -162,3 +164,47 @@ After savings 1 to 5, in this order. The card's and the processor's cuts do not 
 | "One number costs nothing, so why was it 1?" | For the mouse. In a game where a creature hunts you, that matters, so it is Felipe's choice |
 
 **How sure:** that waiting and shaded pixels are the two largest parts, fairly sure, since the first is documented and the second leads at both ends. That the slowest frame stays under 33.3 with savings 1 to 5: likely, about four in five by my own judgement. That it stays under without a queue of two: about even.
+
+## After The Bunker's numbers
+
+`docs/research/bunker-study.md` counted 43 spots with shadows in one wing of the game, where this page assumed the lantern and one bulb. And [bunker-look-order.md](bunker-look-order.md) takes walls of 2,000 triangles in one material of three layers, where this page assumed 8,000 in up to four pictures. **This section is the one place for the shadows of many lamps and for what both changes do to the time.** It is arithmetic by hand on the rows above; `look_budget.py` and `frame_work.py` have not been run since, and nothing is measured.
+
+### How many shadows the mine needs
+
+| | The game, one wing | The mine |
+| --- | --- | --- |
+| Lamps | 74 spots, 43 with a shadow: 28 low, 6 middle, 9 high | 22 bulbs on 161 tiles, the nearest pair 8.5 m apart, and the lantern |
+| Shadow ends | 18 m from the eye, fading | The same: 18 m, fading from 14 m, so none pops |
+| In one frame | Not read; the program decides | **The lantern and at most 5 bulbs.** Counted by hand on `layout.txt`: 5 bulbs lie within 18 m of the eye at the densest place (row 8, column 14), 3 or 4 of them in sight. `frame_work.py` must count it for every tile |
+| Size | Low, middle, high; sizes not read | Bulbs 256, lantern open 512, lantern shut 1,024 |
+| Kept or drawn again | A lamp not needed for play is drawn once and kept; in this wing all shadowed lamps were set to see moving things | **Bulbs are kept.** A bulb's map is drawn again only when a creature or a moved thing is inside its 500 cm. The lantern's is drawn in every frame in which the player moves |
+
+Three things have to change in the code for that, all small:
+
+1. `MAX_SHADOW_SPOTS` from 4 to 6, and `SHADOWED_LAMPS` in the mine from 1 to "every bulb within 1,800 cm, the nearest 5".
+2. A shadow that fades with distance from the eye, one number for each spot, as the game has it.
+3. **A kept map is drawn from one fixed level of each mesh,** the middle one. Today a map is drawn again when a piece in its reach changes its level of detail, which with five kept maps would happen at every few steps. It is saving 7, for another reason.
+
+Lamps of other kinds stay inside the limits of a scene: with fill and housing light, a bulb is one spot and two round lights, so five bulbs and the lantern are 6 of 16 spots and 11 of 16 round lights. Fog boxes do not: five lit bulbs, the dark plugs and the dust of a fall can pass `MAX_FOG_AREAS` of 8, so the mine sends the nearest 8, or the limit goes to 16. That is counted in step 7 of the order.
+
+### What it does to the slowest frame
+
+Card, in ms, slowest frame, before the savings:
+
+| Row | Was | Now | Why | Kind |
+| --- | ---: | ---: | --- | --- |
+| Triangles, all passes | 1.0 to 4.0 | 0.6 to 2.4 | Walls, roof and floor of a near tile fall from 30,000 to 7,500, a near tile with its things to about six tenths | Counted from the table of triangles; the rate is the old guess |
+| Surfaces, their pixels | 6.4 to 14.0 | 5.6 to 11.2 | Coarser triangles: a pixel is shaded 1.4 to 2.0 times in place of 1.6 to 2.5 | Guess |
+| Three layers on walls, roof and floor | 0 | 0.5 to 1.2 | Six more picture reads on most pixels | Guess, weak |
+| Shadow taps of up to 5 bulbs | in the row above for one | 0.2 to 0.6 | Four taps for each bulb that reaches the pixel; at most two reach one pixel, since bulbs are 8.5 m apart and reach 5 m | Guess |
+| Bulb maps drawn again | 0.2 to 1.0 | 0.2 to 1.2 | A creature can stand in the reach of two bulbs at once; each map is 256 wide over fewer triangles | Guess |
+| Glow sprites, fog boxes in place of marched haze, dust at lamps in place of the box round the eye | 1.3 to 2.5 | 1.3 to 2.6 | About 340 specks and 20 soft clouds in sight where 3,000 motes were planned; the clouds are the cost | Guess |
+| Stains | 1.0 to 1.7 | 1.0 to 1.7 | Fewer triangles under each, but most now cover and are lit again | Guess |
+| **Card, slowest** | **12.2 to 26.2** | **11.7 to 23.9** | | |
+| **Processor, slowest** | **7.7 to 25.8** | **7.2 to 23.8** | One material for a wall in place of up to four pictures: 0.5 to 2 ms of draw calls | Guess |
+
+**So the time still holds as it held before, and for the same reason:** each part is under 33.3 ms, the two in turn are not, and a queue of two frames is what makes it fit. Many shadows cost little here because bulbs are far apart and their maps are kept; they would cost much in a level with lamps every 3 m, which the mine is not. The denser walls were the larger risk, and they are gone.
+
+- **Run 2,** `gallery_cost`, gets other choices: near triangles 2,000, 4,000 and 8,000; one layer and three; one shadowed spot and six.
+- **"What to save first" stays,** in its order. Saving 8, a kept map with the creature drawn over a copy, now serves five maps and moves up beside 7.
+- **If Felipe keeps the dense walls,** the first two rows of the table go back to "Was", and the card's high end is about 28.
