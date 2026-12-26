@@ -88,3 +88,5 @@ The replayed sound and the slow door are mended (`overnight/objects`, 62b7beb); 
 Build folders: worktrees that share one can test each other's older crates, because cargo goes by file times. From now on one folder serves one worktree: `merge` for merge, `verify` for base, `creatures` for mends. When a folder changes worktree, delete its build output first. The Linux copies are not affected in this way: `tickora-check` serves merge and `tickora-base` serves base.
 
 Linux debug on 62b7beb (sound and slow door): 339 passed, 0 failed, 1 ignored. Next step: join the creature mends when their agent reports, then objects step 16.
+
+The creature mends are read and joined with the door and sound mends: `overnight/objects` at 0495fa0. Running: Linux debug tests of the join (`work/trees/base/work/checks/linux-join.log`), and an agent on objects step 16, then 17, in `work/trees/base`. `work/trees/mends` is finished and merged.
