@@ -21,12 +21,15 @@ What the rest of the game asks after the stages:
 | Call | What it tells |
 | --- | --- |
 | `stands_still` | A note is open and the project says `stops`. The game leaves out physics, player and creatures; the stages here leave themselves out |
+| `hear_later` | While a note stops the world: keeps the noises the player made in the tick in which it opened, for the creatures to hear when it is closed |
 | `is_reading`, `page` | A note is open, and what is on it. The player stands still. The next Use closes it |
 | `lights_the_player` | Whether a lit lamp shines on the player, for the eyes of a creature |
 | `brightness` | How bright a lamp is drawn, with fade and flicker. Never hashed |
 | `sounds` | The files that begin to sound in this tick, each with its place |
+| `drawn` | Every model to draw with its place and turn: the frame and leaves of a door, what still lies about, a lamp and, while it is lit, its glow with how bright it is |
 | `playing` | The placed sounds that play, with place, volume and reach |
 | `wanted_saves` | The saves to write once this tick is over: `ByHand` at a save place, `Checkpoint` by itself. The crate writes no file. Ask after `look_around`, also while `stands_still` |
+| `used_places`, `give_back_a_use` | The save places used in this tick, by number. When the file cannot be written the game gives the use back, through a recorded input of its own, so that a replay never asks the disk |
 | `oil_ticks` | Light poured into the player's lamp in this tick; the game fills its `Charge` with it right after Use, in stage 1, because a note that opens in the same tick would make it leave out its lamp |
 
 ## Creatures

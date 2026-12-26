@@ -423,7 +423,6 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
         start("start-a", 100, 100),
         r#"{"id": "door-a", "kind": "iron_door", "at": [900, 0, 0]}"#.to_string(),
         r#"{"id": "checkpoint-a", "kind": "shrine", "at": [220, 100, 0]}"#.to_string(),
-        r#"{"id": "exit-a", "kind": "exit", "at": [180, 100, 100]}"#.to_string(),
     ];
     let objects = objects.join(",");
     write(
@@ -459,7 +458,8 @@ fn a_kind_of_the_project_plays_as_the_kind_it_is_built_on() {
     };
     let small = open(place).unwrap();
     let print = starter_game::level::saved_with(place);
-    assert_eq!(small.warnings, []);
+    let told: Vec<String> = small.warnings.iter().map(ToString::to_string).collect();
+    assert_eq!(told, ["This level cannot be won. Place an exit."]);
     assert_eq!(saves(), 0);
     shrine(300);
     assert_eq!(saves(), 1);

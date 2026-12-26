@@ -673,6 +673,7 @@ impl<'a> Check<'a> {
         };
         if objects.any(is_working)
             && of_base("exit").next().is_none()
+            && of_base("tiles").next().is_none()
             && !self.may_do("win", &Caller::Level)
         {
             let reason = "This level cannot be won. Place an exit.".to_string();

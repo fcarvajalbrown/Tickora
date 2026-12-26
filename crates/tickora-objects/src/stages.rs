@@ -14,6 +14,7 @@ use tickora_script::{Hands, Kept, Thing};
 
 use crate::creature::{Creature, CreatureState, Ground, Prey};
 use crate::door::{DoorState, Standing};
+use crate::drawn::{self, Drawn};
 use crate::events::{Event, hash_text, name_of};
 use crate::exit::ExitState;
 use crate::key::KeyState;
@@ -100,6 +101,7 @@ struct Told {
     sounds: Vec<Heard>,
     oil_ticks: u32,
     wanted: Vec<Wanted>,
+    used_places: Vec<u16>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -156,6 +158,7 @@ impl Objects {
         }
         self.told.oil_ticks = 0;
         self.told.wanted.clear();
+        self.told.used_places.clear();
         self.events_of_the_last_tick = self.state.events.len();
     }
 
@@ -359,6 +362,10 @@ impl Objects {
         }
     }
 
+    pub fn drawn<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Drawn> + 'a {
+        drawn::all(world, &self.plan.rows, self.tick)
+    }
+
     pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {
         self.plan.rows.iter().filter_map(|row| match &row.body {
             Body::Sound(plan) => sound::playing(world, row, plan),
@@ -368,6 +375,14 @@ impl Objects {
 
     pub fn wanted_saves(&self) -> &[Wanted] {
         &self.told.wanted
+    }
+
+    pub fn used_places(&self) -> &[u16] {
+        &self.told.used_places
+    }
+
+    pub fn give_back_a_use(&mut self, world: &mut World, place: u16) {
+        saving::give_back_a_use(self, world, place);
     }
 
     pub fn oil_ticks(&self) -> u32 {
@@ -479,6 +494,15 @@ impl Objects {
         Ok(())
     }
 
+    pub fn hear_later(&mut self, noises: &[Noise]) {
+        if self.stands_still() {
+            self.state.noises.extend(noises.iter().map(|noise| Noise {
+                instigator: None,
+                ..*noise
+            }));
+        }
+    }
+
     fn noises_held_back(&self) -> &[Noise] {
         if self.stands_still() {
             &self.state.noises
@@ -549,6 +573,12 @@ impl Objects {
 
     pub(crate) fn want(&mut self, save: Wanted) {
         self.told.wanted.push(save);
+    }
+
+    pub(crate) fn place_was_used(&mut self, row: &Row) {
+        let place = self.plan.rows.iter().position(|it| it.id == row.id);
+        let place = place.and_then(|place| u16::try_from(place).ok());
+        self.told.used_places.extend(place);
     }
 
     pub(crate) fn open_note(&mut self, id: &str) {

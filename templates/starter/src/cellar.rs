@@ -4,8 +4,8 @@ use std::sync::Arc;
 use tickora_app::Place;
 use tickora_app::canvas::Canvas;
 use tickora_assets::AssetSet;
-use tickora_audio::component::{self as audio, Listener};
-use tickora_audio::{Block, Mixer, TakeHistory};
+use tickora_audio::component::{self as audio, Listener, SoundEmitter};
+use tickora_audio::{Block, Mixer, SoundId, TakeHistory};
 use tickora_core::ecs::{Component, Entity, World};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
@@ -16,6 +16,7 @@ use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
+use tickora_objects::{Page, Placed};
 use tickora_objects::way::{Around, Muffling};
 use tickora_physics::{
     Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
@@ -203,6 +204,27 @@ impl Cellar {
         }
     }
 
+    pub fn page(&self) -> Option<Page<'_>> {
+        self.things.as_ref()?.objects().page()
+    }
+
+    pub fn message(&self) -> Option<(&str, u64)> {
+        self.things.as_ref()?.message()
+    }
+
+    pub fn ending_text(&self) -> Option<&str> {
+        let ending = self.things.as_ref()?.ending()?;
+        Some(ending.text.as_str()).filter(|text| !text.is_empty())
+    }
+
+    pub fn what_there_is(&self) -> &World {
+        &self.world
+    }
+
+    pub fn used_places(&self) -> &[u16] {
+        self.things.as_ref().map_or(&[], Things::used_places)
+    }
+
     pub fn things(&self) -> Option<&Things> {
         self.things.as_ref()
     }
@@ -316,6 +338,10 @@ impl Cellar {
 
     fn play(&mut self, sound: &str, at: Location) {
         let id = sounds::BANK.id(sound).expect("the sound is in the table");
+        self.play_from_the_bank(id, at);
+    }
+
+    fn play_from_the_bank(&mut self, id: SoundId, at: Location) {
         let (world, rng) = (&mut self.world, &mut self.sound_rng);
         audio::play(world, &sounds::BANK, rng, &mut self.takes, id, at)
             .expect("the sound is in the bank");
@@ -326,6 +352,43 @@ impl Cellar {
         let emitter = audio::emitter(&sounds::BANK, &mut self.sound_rng, id)
             .expect("a loop is one recording");
         put(&mut self.world, source, emitter);
+    }
+
+    fn sound_the_things(&mut self) {
+        let Some(things) = &mut self.things else {
+            return;
+        };
+        things.keep_what_is_said();
+        let begins = things.begins_to_sound();
+        let around = things.goes_on_sounding(&self.world);
+        for (id, at) in begins {
+            self.play_from_the_bank(id, at);
+        }
+        let placed = self.world.query::<Placed>().into_iter();
+        let wanted = placed.map(|(entity, placed)| {
+            let sounding = around.iter().position(|it| it.id == placed.id);
+            (entity, sounding)
+        });
+        let wanted: Vec<(Entity, Option<usize>)> = wanted.collect();
+        for (entity, sounding) in wanted {
+            let now = self.world.get::<SoundEmitter>(entity).map(|it| it.sound);
+            let Some(wanted) = sounding.map(|place| &around[place]) else {
+                if now.is_some() {
+                    self.world
+                        .remove::<SoundEmitter>(entity)
+                        .expect("Cellar::new registers every component");
+                }
+                continue;
+            };
+            put(&mut self.world, entity, wanted.at);
+            if now != Some(wanted.sound) {
+                let mut emitter =
+                    audio::emitter(&sounds::BANK, &mut self.sound_rng, wanted.sound)
+                        .expect("a placed sound is one recording");
+                emitter.gain = wanted.volume;
+                put(&mut self.world, entity, emitter);
+            }
+        }
     }
 
     fn make_noise(&mut self, loudness: Fx) {
@@ -362,6 +425,11 @@ impl Cellar {
                 self.make_noise(tuning::LAMP_LOUDNESS);
             }
             Command::Use => self.use_nearby(),
+            Command::NotSaved { place } => {
+                if let Some(things) = &mut self.things {
+                    things.give_back_a_use(&mut self.world, place);
+                }
+            }
             Command::Restart => {}
         }
     }
@@ -579,6 +647,8 @@ impl Cellar {
         let physics = self.physics.as_ref().expect("things stand among solids");
         if goes_on {
             things.hunt(&mut self.world, physics, &player, lamp_shines);
+        } else {
+            things.hear_later(&self.world);
         }
         things.look_around(&mut self.world, physics, &player);
         things
@@ -619,6 +689,7 @@ impl Sim for Cellar {
                 let things = self.play_things(things, rng);
                 let ending = things.ending().map(|ending| ending.won);
                 self.things = Some(things);
+                self.sound_the_things();
                 match ending {
                     Some(true) => self.end(Outcome::Escaped, "escaped"),
                     Some(false) => self.end(Outcome::Caught, "caught"),

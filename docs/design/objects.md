@@ -449,7 +449,7 @@ Where the player saves by hand (ADR 0014). The kind exists without settings; eve
 | Prompt | "save the game", or "it has burned out" when `times` is reached |
 | When | As built: the simulation only says that a save is wanted, and the window writes it after the tick. So the save holds a finished tick. A function on `saved` runs in the next tick, and so it also runs right after that save is loaded: at the moment it holds, the function had not run yet |
 | Creature | Does not stop the player from saving. Saving while hunted is allowed, as built |
-| Seen and heard | "Saved" for 2 seconds. If the file cannot be written, the reason. The use stays counted, because a full disk must not change a recording |
+| Seen and heard | "Saved" for 2 seconds. If the file cannot be written, the reason. A save that fails gives its use back: the window puts "not saved" into the recorded input, so a replay does the same without asking the disk. What `saved` set off is not taken back |
 | Messages | "does nothing: this project saves from the menu", or "saves only by itself" (warnings of `check`, which is given the `saving` of the project) |
 
 ### Checkpoint
@@ -773,7 +773,7 @@ As built, `tickora_script::check(project, level, saving)` gives all of this toge
 - Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
 - `me` is followed through `after`, `run` and a direct call. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
 - It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
-- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
+- "This level cannot be won" is never said of a level with `tiles`, whose letters may hold a way out. It and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
 
 While running:
 

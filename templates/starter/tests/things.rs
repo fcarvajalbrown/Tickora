@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use starter_game::cellar::{Cellar, Wanted};
@@ -52,6 +53,39 @@ fn open_ground(more: &[&str]) -> Cellar {
     );
     let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
     Cellar::new(Arc::new(plan), audio_rng(SEED))
+}
+
+const NO_SHAPE: &str = r#", "collision": "none""#;
+
+fn project(name: &str, floor: &str, on: &str, more: &[&str], script: &str) -> Cellar {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let floors = [100, 300, 500].map(|x| {
+        format!(
+            r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"{floor}}}}}"#
+        )
+    });
+    let start = r#"{"id": "start-a", "kind": "start", "at": [100, 100, 0]}"#;
+    let objects: Vec<&str> = floors
+        .iter()
+        .map(String::as_str)
+        .chain([start])
+        .chain(more.iter().copied())
+        .collect();
+    let level = format!(
+        r#"{{"format": "tickora-level 0"{on}, "objects": [{}]}}"#,
+        objects.join(",")
+    );
+    let about = r#"{"format": "tickora-project 0", "name": "Test"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    std::fs::write(root.join("levels/hall.level.json"), level).unwrap();
+    std::fs::write(root.join("levels/hall.rhai"), script).unwrap();
+    let place = Place {
+        project: Some(&root),
+        start: None,
+    };
+    Cellar::at(SEED, place).unwrap_or_else(|error| panic!("{error}"))
 }
 
 impl Play {
@@ -326,4 +360,110 @@ fn letters_say_that_other_things_do_nothing_among_them() {
             .things()
             .is_none()
     );
+}
+
+#[test]
+fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
+    let checkpoint = r#"{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]}"#;
+    let mut play = Play::new(project("only_a_checkpoint", NO_SHAPE, "", &[checkpoint], ""));
+    assert_eq!(play.cellar().plan().warnings, []);
+    play.wait(1);
+    assert_eq!(play.cellar().wanted_saves(), [Wanted::Checkpoint]);
+
+    let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { say("It is dark."); }"#;
+    let mut play = Play::new(project("only_a_light", NO_SHAPE, on, &[light], script));
+    play.wait(1);
+    assert_eq!(play.said(), Some("It is dark."));
+}
+
+#[test]
+fn a_noise_made_as_a_note_opens_is_heard_once_it_is_closed() {
+    let mut play = Play::new(open_ground(&[
+        r#"{"id": "note-a", "kind": "note", "at": [180, 300, 150], "set": {"model": "meshes/flask.glb", "text": ["Hush."]}}"#,
+    ]));
+    let heard = |play: &Play| play.things().objects().noises().len();
+    play.log.push(play.runner.tick(), Command::Lamp);
+    play.says(Command::Use);
+    assert!(play.things().objects().stands_still());
+    play.wait(20);
+    assert_eq!(heard(&play), 1);
+    play.says(Command::Use);
+    assert!(!play.things().objects().stands_still());
+    assert_eq!(heard(&play), 1);
+    play.wait(1);
+    assert_eq!(heard(&play), 0);
+}
+
+#[test]
+fn letters_say_which_settings_do_nothing_among_them() {
+    const ROWS: [&str; 2] = ["#####", "SMDE#"];
+    let told = |place: &str, checkpoint: &str, on: &str| -> Vec<String> {
+        let text = format!(
+            r#"{{"format": "tickora-level 0"{on}, "objects": [
+                {{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": {ROWS:?}}}}},
+                {{"id": "save_place-a", "kind": "save_place", "at": [100, 100, 0]{place}}},
+                {{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]{checkpoint}}}]}}"#
+        );
+        let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
+        plan.warnings.iter().map(ToString::to_string).collect()
+    };
+    assert_eq!(told("", r#", "set": {"size": [100, 100, 100]}"#, ""), [""; 0]);
+    let told = told(
+        r#", "set": {"times": 2, "enabled": false}, "on": [{"when": "saved", "run": "f"}]"#,
+        r#", "set": {"once": false}, "on": [{"when": "reached", "run": "f"}]"#,
+        r#", "on": [{"when": "started", "run": "f"}]"#,
+    );
+    let all = told.join("\n");
+    assert_eq!(told.len(), 3, "{all}");
+    for (id, names) in [
+        ("save_place-a", &["\"enabled\"", "\"times\"", "\"on\""][..]),
+        ("checkpoint-a", &["\"once\"", "\"on\""]),
+    ] {
+        let line = told.iter().find(|line| line.contains(id)).expect(&all);
+        assert!(names.iter().all(|name| line.contains(name)), "{line}");
+    }
+    assert!(all.contains("of the level"), "{all}");
+}
+
+#[test]
+fn starting_again_runs_what_started_runs_and_can_be_saved() {
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { say("Again."); after(1, "later"); } fn later(me, who) { say("Later."); }"#;
+    let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
+    let cellar = || project("again", "", on, &[light], script);
+    let mut play = Play::new(cellar());
+    play.wait(1);
+    assert_eq!(play.said(), Some("Again."));
+    play.wait(30);
+    play.says(Command::Restart);
+    play.wait(1);
+    assert_eq!(play.said(), Some("Again."));
+    play.wait(10);
+    let save = play.runner.save(Origin::default(), &play.log).unwrap();
+    let (mut loaded, log) = Runner::load(cellar(), &save).unwrap();
+    for _ in 0..80 {
+        play.wait(1);
+        loaded.step(&log);
+        assert_eq!(loaded.state_hash(), play.runner.state_hash());
+    }
+    assert!(play.things().objects().waiting().is_empty());
+}
+
+#[test]
+fn a_function_that_fails_while_playing_is_told_once() {
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { after(1, "begin"); object("Nobody").open(); }"#;
+    let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
+    let mut play = Play::new(project("a_mistake", "", on, &[light], script));
+    play.wait(200);
+    let told: Vec<&str> = play.things().mistakes().collect();
+    let [mistake, ..] = told.as_slice() else {
+        panic!("nothing is told");
+    };
+    assert!(told.len() <= 2, "{told:?}");
+    for word in ["begin", "Nobody"] {
+        assert!(mistake.contains(word), "{mistake}");
+    }
 }

@@ -8,10 +8,10 @@ use tickora_app::game::menu_key;
 use tickora_app::input::{Held, MouseLook};
 use tickora_app::paint::{DIM, Metrics, TEXT, centred, faded};
 use tickora_app::report::note;
-use tickora_app::saves::Kept;
+use tickora_app::saves::{Kept, Written};
 use tickora_app::{
     Action, ButtonInput, Controls, ControlsPage, Device, Game, KeyCode, KeyInput, MouseButton,
-    Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font, store,
+    MouseScrollDelta, Options, PadButton, PadInput, Picture, Place, Saves, Sound, Stage, font, store,
 };
 use tickora_core::noise::Location;
 use tickora_mcp::Playable;
@@ -21,6 +21,7 @@ use tickora_project::Saving;
 use crate::cellar::{Cellar, Wanted};
 use crate::command::Command;
 use crate::layout::EXIT;
+use crate::page;
 use crate::parts::{Outcome, Player};
 use crate::pause::{BY_HAND, CHECKPOINT, Pause, Pick, SAVES};
 use crate::tuning::{TICKS_PER_SECOND, WALKER};
@@ -30,6 +31,8 @@ const A_WAY_OUT: &str = "Get out through the hatch.";
 const A_CREATURE: &str = "It can hear you.";
 const SAVED: &str = "Saved.";
 const SAVING: &str = "Saving...";
+const FROM_BEFORE_A_CHANGE: &str =
+    "This save is from before the level or the game was changed, so it cannot be loaded.";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
@@ -118,6 +121,7 @@ pub struct Hints {
     pub act: String,
     pub again: String,
     pub menu: String,
+    pub scrolled: usize,
 }
 
 impl Hints {
@@ -130,6 +134,7 @@ impl Hints {
             act: controls.shown(Key::Use, device),
             again: controls.shown(Key::Restart, device),
             menu: menu.to_string(),
+            scrolled: 0,
         }
     }
 }
@@ -158,9 +163,11 @@ pub struct Window {
     before: Positions,
     began: u64,
     saves: Option<Saves>,
+    uses_unsaved: Vec<(u64, u16)>,
     pause: Pause,
     pointer: f64,
     notice: Option<(String, u64)>,
+    scrolled: usize,
     loaded: bool,
 }
 
@@ -220,9 +227,11 @@ impl Game for Window {
                 .data
                 .as_deref()
                 .map(|data| Saves::new(data, Self::NAME)),
+            uses_unsaved: Vec::new(),
             pause: Pause::default(),
             pointer: 0.0,
             notice: None,
+            scrolled: 0,
             loaded: false,
         }
         .with_saves()
@@ -260,8 +269,25 @@ impl Game for Window {
             let pick = self.pause.key(input.code, saving, playing);
             return pick.map_or(Action::Stay, |pick| self.picked(pick));
         }
+        if input.pressed && self.page_is_open() {
+            match input.code {
+                KeyCode::ArrowDown => self.scroll(1),
+                KeyCode::ArrowUp => self.scroll(-1),
+                _ => {}
+            }
+        }
         self.pressed(press, input.pressed, fresh);
         Action::Stay
+    }
+
+    fn wheel(&mut self, turn: MouseScrollDelta) {
+        let down = match turn {
+            MouseScrollDelta::LineDelta(_, y) => -f64::from(y),
+            MouseScrollDelta::PixelDelta(at) => -at.y,
+        };
+        if self.running() && self.page_is_open() && down != 0.0 {
+            self.scroll(if down > 0.0 { 1 } else { -1 });
+        }
     }
 
     fn button(&mut self, input: ButtonInput) -> Action {
@@ -356,7 +382,7 @@ impl Game for Window {
         }
         let written = self.saves.as_mut().map(Saves::written);
         for one in written.unwrap_or_default() {
-            self.say_saved(one.result);
+            self.settle(one);
         }
     }
 
@@ -366,6 +392,8 @@ impl Game for Window {
         if restarted {
             (self.walking, self.lean, self.running) = ((0, 0), [0, 0], false);
             self.began = self.stage.ticks();
+            self.uses_unsaved.clear();
+            commands.retain(|command| !matches!(command, Command::NotSaved { .. }));
         }
         let down = |key| i8::from(self.controls.is_down(&self.held, key));
         let walking = (
@@ -401,6 +429,9 @@ impl Game for Window {
         self.stage.step(commands);
         if restarted {
             self.before = places(self.stage.sim());
+        }
+        if !self.page_is_open() {
+            self.scrolled = 0;
         }
         self.save_what_is_wanted();
         std::mem::take(&mut self.loaded) || restarted
@@ -448,6 +479,16 @@ impl Window {
         let cellar = self.stage.sim();
         let playing = cellar.outcome() == Outcome::Playing;
         (cellar.plan().saving, playing)
+    }
+
+    fn page_is_open(&self) -> bool {
+        self.stage.sim().page().is_some()
+    }
+
+    fn scroll(&mut self, lines: isize) {
+        let page = self.stage.sim().page();
+        let farthest = page.map_or(0, |page| page::farthest(&page, self.stage.size()));
+        self.scrolled = self.scrolled.saturating_add_signed(lines).min(farthest);
     }
 
     pub fn said(&self) -> Option<&str> {
@@ -539,6 +580,10 @@ impl Window {
     }
 
     fn save_what_is_wanted(&mut self) {
+        let tick = self.stage.ticks();
+        let places = self.stage.sim().used_places().iter();
+        let used = places.map(|place| (tick, *place));
+        self.uses_unsaved.extend(used);
         let names = self.stage.sim().wanted_saves().iter();
         let names: Vec<&str> = names
             .map(|wanted| match wanted {
@@ -548,9 +593,28 @@ impl Window {
             .collect();
         for name in names {
             if let Err(reason) = self.save(name) {
-                self.say_saved(Err(reason));
+                self.settle(Written {
+                    name: name.to_string(),
+                    tick,
+                    result: Err(reason),
+                });
             }
         }
+    }
+
+    fn settle(&mut self, written: Written) {
+        if written.name == BY_HAND {
+            let uses = std::mem::take(&mut self.uses_unsaved).into_iter();
+            let (settled, waiting): (Vec<_>, Vec<_>) =
+                uses.partition(|(tick, _)| *tick <= written.tick);
+            self.uses_unsaved = waiting;
+            if written.result.is_err() {
+                let lost = settled.into_iter();
+                let given_back = lost.map(|(_, place)| Command::NotSaved { place });
+                self.pressed.extend(given_back);
+            }
+        }
+        self.say_saved(written.result);
     }
 
     fn say_saved(&mut self, result: Result<(), String>) {
@@ -578,7 +642,10 @@ impl Window {
         };
         let cellar = Cellar::at(save.seed, place)?;
         let loaded = self.stage.load(cellar, &save);
-        loaded.map_err(|error| format!("{name}: {error}"))?;
+        loaded.map_err(|error| {
+            note(format!("{name} cannot be loaded: {error}"));
+            FROM_BEFORE_A_CHANGE.to_string()
+        })?;
         let cellar = self.stage.sim();
         let mover = cellar.player::<Mover>();
         (self.walking, self.running) = ((mover.forward, mover.right), mover.running);
@@ -587,6 +654,7 @@ impl Window {
         self.held.release_all();
         self.look.take();
         self.pressed.clear();
+        self.uses_unsaved.clear();
         self.notice = None;
         self.began = 0;
         self.loaded = true;
@@ -607,7 +675,10 @@ impl Window {
             self.pause.draw(canvas, saving, playing);
             return;
         }
-        let hints = Hints::new(&self.controls, self.stage.device());
+        let hints = Hints {
+            scrolled: self.scrolled,
+            ..Hints::new(&self.controls, self.stage.device())
+        };
         words(canvas, cellar, self.stage.ticks(), self.began, &hints);
         if cellar.outcome() != Outcome::Playing {
             return;
@@ -633,17 +704,18 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
         Outcome::Escaped => Some("You are out."),
         Outcome::Caught => Some("It found you."),
     };
+    let of_the_level = cellar.ending_text();
+    let ending = ending.map(|usual| of_the_level.unwrap_or(usual));
+    let room = canvas.width * 4 / 5;
     if let Some(ending) = ending {
         let shown = f64::from(ended.ended_ticks) / f64::from(2 * TICKS_PER_SECOND);
         canvas.veil(faded([0, 0, 0, 215], shown));
-        centred(
-            canvas,
-            heading,
-            ending,
-            height * 2 / 5,
-            0,
-            faded(TEXT, shown),
-        );
+        let lines = page::wrapped(heading, ending, room);
+        let above = heading.line as i32 * (lines.len() as i32 - 1);
+        for (row, text) in (0..).zip(&lines) {
+            let y = height * 2 / 5 - above + row * heading.line as i32;
+            centred(canvas, heading, text, y, 0, faded(TEXT, shown));
+        }
         let again = format!("{} to start again", hints.again);
         centred(canvas, body, &again, height * 3 / 5, 0, faded(DIM, shown));
         let menu = format!("{} for the menu", hints.menu);
@@ -656,6 +728,17 @@ pub fn words(canvas: &mut Canvas, cellar: &Cellar, tick: u64, began: u64, hints:
             faded(DIM, shown),
         );
         return;
+    }
+    if let Some(page) = cellar.page() {
+        page::draw(canvas, &page, hints.scrolled, &hints.act);
+        return;
+    }
+    if let Some((message, ticks_left)) = cellar.message() {
+        let left = ticks_left as f64 / f64::from(TICKS_PER_SECOND);
+        for (row, text) in (0..).zip(page::wrapped(body, message, room)) {
+            let y = height * 27 / 40 + row * line;
+            centred(canvas, body, &text, y, 0, faded(TEXT, left));
+        }
     }
     if let Some(prompt) = cellar.prompt() {
         let (text, color) = if prompt.usable {

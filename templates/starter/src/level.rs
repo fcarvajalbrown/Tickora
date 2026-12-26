@@ -13,7 +13,6 @@ use tickora_level::{NOTHING_ADDED, Parts, Source};
 use tickora_objects::{Objects, Setup, check};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
-use tickora_play::mover::is_free;
 use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::{
@@ -26,12 +25,26 @@ use crate::assets::{self, ASSETS};
 use crate::layout::{self, START};
 use crate::solid::Solids;
 use crate::sounds;
-use crate::tuning::{START_YAW, TILE_CM, WALKER};
+use crate::tuning::{START_YAW, TILE_CM};
 
 const FLOOR: &str = "meshes/floor.glb";
 const A_STEP_CM: i64 = 10;
 const UNNAMED: &str = "unnamed";
 const PLAYED_AMONG_LETTERS: [&str; 4] = ["point_light", "spot_light", "save_place", "checkpoint"];
+const QUIET_AMONG_LETTERS: [&str; 12] = [
+    "enabled",
+    "times",
+    "once",
+    "sound",
+    "model",
+    "glow",
+    "lit",
+    "fade",
+    "flicker",
+    "by_hand",
+    "light_sound",
+    "out_sound",
+];
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
@@ -106,24 +119,16 @@ impl Plan {
             (None, None) => return Err("the level has no start".to_string()),
         };
         let has_letters = only(&level, "tiles")?.is_some();
-        let has_things = level
-            .objects()
-            .any(|it| plays_only_without_letters(it, &kinds));
         let has_shapes = solid.is_some();
         let is_drawn = has_letters || solid.is_none();
-        let solid = solid.or_else(|| (has_things && !has_letters).then(CollisionLevel::default));
+        let solid = solid.or_else(|| (!has_letters).then(CollisionLevel::default));
         let (start, solids) = match solid {
             Some(solid) => {
                 let (solids, start) =
                     Solids::new(solid, is_drawn.then_some(&grid), has_letters, start)?;
                 (start, Some(solids))
             }
-            None if is_free(&grid, WALKER.half_width_cm, start.x, start.y) => {
-                (Location::new(start.x, start.y, Fx::ZERO), None)
-            }
-            None => {
-                return Err("the player starts inside a wall or beside the floor".to_string());
-            }
+            None => (Location::new(start.x, start.y, Fx::ZERO), None),
         };
         let lights = level
             .objects()
@@ -267,14 +272,45 @@ fn plays_only_without_letters(object: &Object, kinds: &Kinds) -> bool {
     kind.is_some_and(|kind| kind.is_working() && !PLAYED_AMONG_LETTERS.contains(&kind.base()))
 }
 
+fn quiet_parts(object: &Object, kinds: &Kinds) -> Vec<String> {
+    let base = kinds.get(object.base_kind(kinds));
+    let differs = |name: &&str| {
+        let plain = base.and_then(|kind| kind.setting(name)?.default.as_ref());
+        plain.is_some_and(|plain| object.get(kinds, name) != Some(plain))
+    };
+    let settings = QUIET_AMONG_LETTERS.into_iter().filter(differs);
+    let has_lines = object.lines(kinds).next().is_some();
+    settings
+        .chain(has_lines.then_some("on"))
+        .map(|name| format!("{name:?}"))
+        .collect()
+}
+
 fn without_effect(level: &Level, kinds: &Kinds) -> Vec<Warning> {
-    let things = level.objects();
-    let things = things.filter(|it| plays_only_without_letters(it, kinds));
-    let warnings = things.map(|thing| Warning {
-        object: Some(thing.id().to_string()),
-        reason: "does nothing here: a level drawn with letters plays only its letters, lights, save places and checkpoints".to_string(),
+    let about = |object: &Object| {
+        if plays_only_without_letters(object, kinds) {
+            return Some("does nothing here: a level drawn with letters plays only its letters, lights, save places and checkpoints".to_string());
+        }
+        let is_played = PLAYED_AMONG_LETTERS.contains(&object.base_kind(kinds));
+        let quiet = quiet_parts(object, kinds);
+        (is_played && !quiet.is_empty()).then(|| {
+            format!(
+                "is played here without its {}, which work only in a level without letters",
+                quiet.join(", ")
+            )
+        })
+    };
+    let warnings = level.objects().filter_map(|object| {
+        Some(Warning {
+            object: Some(object.id().to_string()),
+            reason: about(object)?,
+        })
     });
-    warnings.collect()
+    let of_the_level = (!level.on().is_empty()).then(|| Warning {
+        object: None,
+        reason: "the functions under \"on\" of the level do not run here: a level drawn with letters runs no functions".to_string(),
+    });
+    warnings.chain(of_the_level).collect()
 }
 
 fn project(

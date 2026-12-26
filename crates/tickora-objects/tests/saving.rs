@@ -481,3 +481,57 @@ fn a_save_from_a_level_without_the_checkpoint_is_refused_with_its_name() {
     let said = now.load(before.save()).unwrap_err().to_string();
     assert!(said.contains("checkpoint"), "{said}");
 }
+
+#[test]
+fn a_function_that_saves_and_shows_a_note_saves_with_the_note_open() {
+    const NOTE: &str =
+        r#"{"id": "note-a", "kind": "note", "at": [80, 0, 150], "set": {"model": "page.glb", "text": ["Run."]}}"#;
+    for actions in [[0, 1], [1, 0]] {
+        let functions = || {
+            Closures::default().with(
+                "begin",
+                move |room: &mut Room, _: &Thing, _: Option<&Thing>| {
+                    for action in actions {
+                        let (name, action) =
+                            [("checkpoint-a", "save_now"), ("note-a", "show")][action];
+                        act_on(name, action)(room)?;
+                    }
+                    Ok(())
+                },
+            )
+        };
+        let level = || level_with(STARTED, &[&checkpoint(""), NOTE]);
+        let mut game = Game::reading(level(), WhileReading::Stops, functions());
+        game.step(here(), None);
+        assert!(game.objects.stands_still());
+        assert_eq!(game.objects.wanted_saves(), [Wanted::Checkpoint]);
+        let save = game.save();
+        game.step(here(), None);
+        assert_eq!(game.objects.wanted_saves(), []);
+        let mut loaded = Game::reading(level(), WhileReading::Stops, functions());
+        loaded.load(save).unwrap();
+        assert_eq!(loaded.objects.page().unwrap().text, ["Run."]);
+        loaded.step(here(), Some("note-a"));
+        assert!(!loaded.objects.is_reading());
+        loaded.step(here(), None);
+        assert_eq!(loaded.objects.wanted_saves(), []);
+    }
+}
+
+#[test]
+fn a_use_that_was_given_back_can_be_made_again() {
+    let mut game = game(&[&checkpoint(""), &save_place(r#", "times": 1"#)]);
+    assert_eq!(saves_by_hand(&mut game, 1), 1);
+    let [place] = *game.objects.used_places() else {
+        panic!("one place was used");
+    };
+    assert_eq!(saves_by_hand(&mut game, 2), 0);
+    assert_eq!(game.objects.used_places(), []);
+    game.objects.give_back_a_use(&mut game.world, place);
+    assert_eq!(times_used(&game), 0);
+    for nothing_happens in [place, place - 1, place + 1] {
+        game.objects.give_back_a_use(&mut game.world, nothing_happens);
+    }
+    assert_eq!(times_used(&game), 0);
+    assert_eq!(saves_by_hand(&mut game, 2), 1);
+}

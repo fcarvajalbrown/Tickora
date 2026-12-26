@@ -129,6 +129,21 @@ pub(crate) fn act_used(objects: &mut Objects, world: &mut World, row: &Row, plan
     objects.raise(row, "saved", Some(Thing::Player));
     objects.sound(&plan.sound, plan.volume.middle());
     objects.want(Wanted::ByHand);
+    objects.place_was_used(row);
+}
+
+pub(crate) fn give_back_a_use(objects: &mut Objects, world: &mut World, place: u16) {
+    let plan = objects.plan();
+    let Some(row) = plan.rows.get(usize::from(place)) else {
+        return;
+    };
+    let state = row
+        .entity
+        .and_then(|it| world.get_mut::<SavePlaceState>(it));
+    if let Some(state) = state.filter(|state| state.times_used > 0) {
+        state.times_used -= 1;
+        objects.note(row, None, "has a use given back: the game was not saved");
+    }
 }
 
 fn is_hunted(objects: &Objects, world: &World) -> bool {
