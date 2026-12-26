@@ -62,7 +62,41 @@ impl Call {
 
 #[cfg(test)]
 mod tests {
+    use tickora_core::save::Parts;
+
     use super::*;
+
+    #[test]
+    fn a_call_saved_before_boxes_were_known_loads_and_is_saved_with_the_same_bytes() {
+        #[derive(Serialize)]
+        struct Before {
+            ticks_left: u32,
+            function: String,
+            me: Thing,
+            who: Option<Thing>,
+            line: Option<CalledBy>,
+        }
+        let before = Before {
+            ticks_left: 3,
+            function: "f".to_string(),
+            me: Thing::Level,
+            who: None,
+            line: None,
+        };
+        let mut old = Parts::default();
+        old.put("waiting", &vec![before]).unwrap();
+        let mut calls: Vec<Call> = old.clone().take("waiting").unwrap();
+        assert_eq!(calls[0].at, None);
+        let mut new = Parts::default();
+        new.put("waiting", &calls).unwrap();
+        assert_eq!(new, old);
+        calls[0].at = Some("wait-a2b3".to_string());
+        let mut with_a_box = Parts::default();
+        with_a_box.put("waiting", &calls).unwrap();
+        assert_ne!(with_a_box, old);
+        let back: Vec<Call> = with_a_box.take("waiting").unwrap();
+        assert_eq!(back, calls);
+    }
 
     #[test]
     fn a_call_without_a_box_is_hashed_and_saved_as_before_boxes_were_known() {
