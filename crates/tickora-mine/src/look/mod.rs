@@ -100,7 +100,7 @@ const GLOW_DROP_CM: f64 = 31.0;
 const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
-const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
+pub const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
 const EYE_INTENSITY: f32 = 0.15;
 const EYE_RADIUS_CM: f64 = 550.0;
 
