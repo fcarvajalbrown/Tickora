@@ -428,6 +428,29 @@ fn letters_say_which_settings_do_nothing_among_them() {
 }
 
 #[test]
+fn starting_again_runs_what_started_runs_and_can_be_saved() {
+    let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
+    let script = r#"fn begin(me, who) { say("Again."); after(1, "later"); } fn later(me, who) { say("Later."); }"#;
+    let light = r#"{"id": "point_light-a", "kind": "point_light", "at": [300, 100, 180]}"#;
+    let cellar = || project("again", "", on, &[light], script);
+    let mut play = Play::new(cellar());
+    play.wait(1);
+    assert_eq!(play.said(), Some("Again."));
+    play.wait(30);
+    play.says(Command::Restart);
+    assert_eq!(play.said(), Some("Again."));
+    play.wait(10);
+    let save = play.runner.save(Origin::default(), &play.log).unwrap();
+    let (mut loaded, log) = Runner::load(cellar(), &save).unwrap();
+    for _ in 0..80 {
+        play.wait(1);
+        loaded.step(&log);
+        assert_eq!(loaded.state_hash(), play.runner.state_hash());
+    }
+    assert!(play.things().objects().waiting().is_empty());
+}
+
+#[test]
 fn a_function_that_fails_while_playing_is_told_once() {
     let on = r#", "on": [{"when": "started", "run": "begin"}]"#;
     let script = r#"fn begin(me, who) { after(1, "begin"); object("Nobody").open(); }"#;
