@@ -375,7 +375,7 @@ fn light_level(scene: &mut Scene3, assets: &AssetSet, cellar: &Cellar, tick: u64
     points.retain(|(id, _)| is_lit(id));
     points.sort_by(|(_, a), (_, b)| away(a.location).total_cmp(&away(b.location)));
     for (id, light) in points.into_iter().take(MOST_LEVEL_LIGHTS) {
-        let mut light = light.clone();
+        let mut light = *light;
         light.intensity *= brightness(id).unwrap_or(1.0) as f32;
         scene.lights.push(light);
     }

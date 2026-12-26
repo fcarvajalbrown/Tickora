@@ -14,7 +14,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). The starter runs them in a level without letters.
 - `tickora-objects`: triggers, exits and lamps of a level act, and its scripts run, with delays, kept values and saving. The starter uses it.
 - Save places that can burn out after a number of uses, and checkpoints that save at the first visit or at every one and wait while a creature hunts, in `tickora-objects`.
-- The starter plays the objects of a level without letters: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are not drawn or heard yet.
+- The starter plays the objects of a level without letters: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are drawn and heard, a note opens as a sheet of paper, and what is said stays on the screen for 4 seconds.
 - A scenario of a game made from the starter can name its level with `start`.
 - A project can have kinds of its own in files under `kinds/`, and a level's scripts are checked before play.
 - Three creatures in the mine, made for it (`docs/design/creatures.md`). The Stooper hunts, comes to noise and learns what you get away with. The Hide, small and hung from the roof, startles you, puts your lantern out and calls the Stooper; it cannot kill. The Blind Mare hunts by ear in the dream.

@@ -16,7 +16,7 @@ use tickora_core::save::{Parts, SaveError};
 use tickora_core::sim::Sim;
 use tickora_mcp::Playable;
 pub use tickora_objects::Wanted;
-use tickora_objects::Placed;
+use tickora_objects::{Page, Placed};
 use tickora_objects::way::{Around, Muffling};
 use tickora_physics::{
     Axes, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, QueryParams,
@@ -202,6 +202,19 @@ impl Cellar {
             Some(things) => things.wanted_saves(),
             None => &self.wanted,
         }
+    }
+
+    pub fn page(&self) -> Option<Page<'_>> {
+        self.things.as_ref()?.objects().page()
+    }
+
+    pub fn message(&self) -> Option<(&str, u64)> {
+        self.things.as_ref()?.message()
+    }
+
+    pub fn ending_text(&self) -> Option<&str> {
+        let ending = self.things.as_ref()?.ending()?;
+        Some(ending.text.as_str()).filter(|text| !text.is_empty())
     }
 
     pub fn what_there_is(&self) -> &World {

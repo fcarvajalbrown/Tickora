@@ -6,6 +6,7 @@ pub mod game;
 pub mod layout;
 pub mod level;
 pub mod look;
+pub mod page;
 pub mod parts;
 pub mod pause;
 pub mod solid;
