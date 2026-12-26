@@ -504,3 +504,44 @@ fn an_agent_finds_and_places_a_kind_of_the_project() {
     assert!(id.starts_with("iron_door-"));
     assert!(editor.0.finish().success());
 }
+
+#[test]
+fn an_agent_leads_an_exit_to_an_arrival_of_another_level() {
+    let folder = Folder::new("two-levels");
+    let level = |objects: &str| {
+        format!(r#"{{"format": "tickora-level 0", "name": "Room", "objects": [{objects}]}}"#)
+    };
+    fs::create_dir_all(folder.path().join("levels")).unwrap();
+    for (file, text) in [
+        (
+            "tickora.json",
+            r#"{"format": "tickora-project 0", "name": "House"}"#.to_string(),
+        ),
+        (LEVEL, level("")),
+        ("levels/attic.level.json", level("")),
+    ] {
+        fs::write(folder.path().join(file), text).unwrap();
+    }
+    let mut editor = Editor::start(&folder.path());
+    editor.done("tickora_open_project", json!({}));
+    let way = json!({ "leads_to": "levels/attic.level.json", "arrives_at": "Top" });
+    editor.id_of(
+        "tickora_place_object",
+        json!({ "level": LEVEL, "kind": "exit", "at": [0, 0, 0], "set": way }),
+    );
+    let exits = json!({ "level": LEVEL, "kind": "exit" });
+    let told = editor.done("tickora_list_objects", exits.clone());
+    assert_eq!(told["levels"], json!(["levels/attic.level.json", LEVEL]));
+    let warning = told["warnings"][0].as_str().unwrap();
+    assert!(
+        warning.contains("attic has no arrival with that name; it has none"),
+        "{warning}"
+    );
+    editor.id_of(
+        "tickora_place_object",
+        json!({ "level": "levels/attic.level.json", "kind": "arrival", "name": "Top", "at": [0, 0, 0] }),
+    );
+    let told = editor.done("tickora_list_objects", exits);
+    assert_eq!(told["warnings"], json!([]));
+    assert!(editor.0.finish().success());
+}
