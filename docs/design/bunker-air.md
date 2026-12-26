@@ -12,7 +12,7 @@ It builds on [surfaces.md](surfaces.md) in its form on `overnight/surfaces` (com
 | 2 | **Bounced light** | Light falls off into warm dark, not into an even grey | Small: the engine has it, the mine does not use it | Use ours, mend three gaps |
 | 3 | **Colour grading** with exposure for each place | Places differ; blacks get black | Small | HPL3's lookup, mixed on the processor |
 | 4 | **Depth in walls** (relief) | Joints, chips and pebbles move as the eye moves | Middle | Port of Bevy's relief loop |
-| 5 | **Dust and drips** | The beam has air in it, a fall leaves coal dust | Middle | HPL3's box round the eye; paths from formulas |
+| 5 | **Dust and drips** | Each pool of light has air in it, a fall leaves coal dust | Middle | The game's dust at each lamp; paths from formulas |
 
 All five get **4.9 ms** on a GTX 1080 at 1920x1080. The mine with everything then stands at 28.3 ms of 33.3 in the slowest frame of a hundred, on paper. No GTX 1080 has run it. That sum mixes processor and card and leaves out denser walls and creatures; [frame-time.md](frame-time.md) replaces it.
 
@@ -28,28 +28,58 @@ This is the order of worth. "Build steps" follows it, but says which parts can g
 
 ## What is known about The Bunker, and the numbers to change later
 
-The values of the game itself are not read yet. Each number that will be replaced stands **once**, here, and in code once, in `crates/tickora-render/src/look_numbers.rs` (new). Other sections use the name.
+**The game's own files have been read since** (`docs/research/bunker-study.md`); the rows marked "the game's" below are corrected from them, and "What The Bunker's files change here" says what else moved. Each number that will be replaced stands **once**, here, and in code once, in `crates/tickora-render/src/look_numbers.rs` (new). Other sections use the name.
 
-Sureness: "sure" means read on Frictional's own page or in its source, for the game named. None is The Bunker's own value.
+Sureness: "sure" means read on Frictional's own page, in its source, or in the game's own files.
 
 | Name | Value now | From | Sure? |
 | --- | --- | --- | --- |
 | `GRADE_STRIP` | 16 cells a side, stored as 256 by 16 pixels | [HPL3, colour grading](https://wiki.frictionalgames.com/page/HPL3/Color_Grading) | Sure for the engine |
-| `WHITE_POINT` | 11.2 stays the default. The mine tries **3.5** | SOMA's first level stores white cut 3.5, key 0.5, exposure 0 (`bunker-study.md`) | Sure for SOMA |
-| `EXPOSURE_AT_LOW_WHITE` | 0.66 | Our calculation: with white 3.5, light of 0.05 and 0.2 comes out as bright as today at 0.67 and 0.66 | Sure as arithmetic. HPL3's own scale runs from -10 to 10; that it is a power of two is a guess |
-| `DUST_COUNT` | 3,000 | SOMA's Delta, [environment particles](https://wiki.frictionalgames.com/page/HPL3/SOMA/Level_Design/Environment_Particles) | Sure for Delta, which is under water |
-| `DUST_BOX` | 400 cm. Delta: 1,000 | Ours: the same count in a smaller box, because air dust is seen only near the eye | Guess |
-| `DUST_SIZE` | 0.15 to 0.4 cm. Delta: 8 cm | Ours; Delta's are flakes in water | Guess |
-| `DUST_FADE` | in from 15 to 40 cm, out from 150 to 200 cm. Delta: in 10 to 100, out 1,000 to 1,600 | Ours, to fit the box | Guess |
-| `DECAL_LIFT` | 0.2 cm. HPL2's editor: 0.5 to 1 | Ours: our depth is finer, and 1 cm shows at an edge | Guess until drawn |
-| `DECAL_TRIANGLES` | 2,000 for one stain. HPL2: 250 in the creator, 300 in the editor | Our scanned wall has a corner every 4.3 cm: a stain of 60 by 60 cm already takes about 400 | Counted from the wall's grid |
-| `RELIEF_STEPS` | 8 to 24, then 4 halvings | HPL2 has a simple and a relief method but its shader is not in the public source. GPU Gems 3 uses [15 and 6](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-18-relaxed-cone-stepping-relief-mapping) for its cone version | Guess |
+| `WHITE_POINT` | **1.137** for the mine; 11.2 stays the engine's default | The one place is "The light, in numbers" in [mine-look.md](mine-look.md): the game's formula with white cut 3.5 is ours with this number | Sure as arithmetic |
+| `EXPOSURE_AT_LOW_WHITE` | **0.75**, same place. The earlier 0.66 with white 3.5 is withdrawn | The game multiplies light by 1.5 and by its key of 0.5 | Sure as arithmetic; that stored exposure 0 is a factor of 1 is a guess |
+| `DUST_COUNT` | **80 specks and 5 soft clouds at each lamp**; no box round the eye | The game's lamp dust; its box round the eye is switched off in the level read | Sure for that level |
+| `DUST_BOX` | **240 cm, at the lamp** | The game's | Sure |
+| `DUST_SIZE` | **2 to 3 cm** for specks, 200 to 250 cm for clouds at a fifth of full strength | The game's. Ours was 0.15 to 0.4 cm, ten times too small | Sure |
+| `DUST_FADE` | A speck lives 4 s, a cloud 10 s, each fading in and out; drift 1 cm a second | The game's | Sure |
+| `DECAL_LIFT` | **1 cm** | The game's. Our 0.2 cm was a guess | Sure; judge at an edge in A1 |
+| `DECAL_TRIANGLES` | **500** for one stain. HPL2: 250 and 300; the game sets no limit in its level | Walls are now 2,000 triangles, a corner about every 9 cm: a stain of 60 by 60 cm takes about 100 | Counted from the wall's grid |
+| `RELIEF_STEPS` | **2 to 14**, more at flat angles (`2 + 12 x (1 - z^2)`), then 3 refinements; height scale 0.05 | The game's | Sure |
 | `RELIEF_FADE` | full to 600 cm, gone at 900 | Ours | Guess |
 | `PROBE_RAYS`, `PROBE_PASSES` | 1,024 and 3 | Our own bake | Ours |
 
 Also from the study, and used below: a lamp is four parts (glowing bulb, billboard, small point light, shadowed spot); light boxes keep light in a room; an indoor level of SOMA stays at about 1.0 million triangles and 400 draw calls, 500 at most.
 
-**Not found:** how HPL3 marches its relief, bakes or joins probes, places its grading in the frame, or limits decals. Earlier work ran 21 searches on the probes; this page added sixteen searches and read thirteen pages. The Bunker ships its shaders as text, so step 2 of the study should answer the first three. Whoever builds a part reads `docs/research/bunker-study.md` first.
+**Since found in the game's files:** how it marches relief, joins probes and places its grading. **Still not found:** how it bakes probes, and bloom's threshold. Before that, not found was: how HPL3 marches its relief, bakes or joins probes, places its grading in the frame, or limits decals. Earlier work ran 21 searches on the probes; this page added sixteen searches and read thirteen pages. The Bunker ships its shaders as text, so step 2 of the study should answer the first three. Whoever builds a part reads `docs/research/bunker-study.md` first.
+
+## What The Bunker's files change here
+
+Read this before the five parts: where a part below still says otherwise, this section is right. The order of work is [bunker-look-order.md](bunker-look-order.md); light and tone numbers stand in [mine-look.md](mine-look.md), "The light, in numbers"; data in `specs/mine/look/light.json`.
+
+**Stains change shine too.** The game blends a stain by its alpha into colour, bumps, shine colour and gloss, so a stain changes how the wall shines. Ours has two ways to paint, and only one can do that:
+
+| Way | Colour | Bumps | Shine | Use |
+| --- | --- | --- | --- | --- |
+| `darkens` | Multiplies the wall's | The wall's | The wall's, unchanged | Only where shine does not differ: a shadow of dirt on dull shale |
+| `covers` | Its own, by opacity | The wall's, or its own | **Its own `rough`, mixed by the same opacity** | Everything else: soot and dust on coal (rough 0.9 on a wall that shines), damp (0.15), oil, lime, rust runs |
+
+So most of the mine's stains cover, where this page planned most to darken. `stains.json` must give every kind a `rough`, or say that it keeps the wall's. The stain's lift is `DECAL_LIFT`. The cost row stays at 1.0 ms and is the first thing A1 measures, since a stain that covers is lit a second time.
+
+**Dust is at the lamps.** The game switches the box round the eye off in the level read and gives each lamp 80 specks of 2 to 3 cm in a box of 240 cm, and 5 soft clouds of 2 m at a fifth of full strength. "Dust in the beam" below keeps its method (a place from a seed and a time, lit in the vertex stage) and changes its box: one fixed box at each lit bulb within 18 m, with no wrap, and one that rides on the lantern's beam 150 cm in front of the hand (that distance is ours, a guess). The level's four `dust` settings become a `dust` setting of the lamp. In sight at once: about 340 specks and 20 clouds, where 3,000 motes were planned.
+
+**Light hangs in a fog box, and dark is placed.** The game has no pass that marches light through air. Under a lamp where light should hang it lays a fog box of the lamp's size, and its hand lantern shows its beam with four flat sprites of brightness 0.01 to 0.1. And it plugs 26 wall openings with black fog boxes of about 1 by 1.3 by 1.4 m, opaque after half a metre.
+
+- Each lit bulb gets a fog box of 1,000 by 300 by 220 cm along its gallery, colour (0.03, 0.02, 0.008), ending at 10 m as the game's. Size and colour are guesses.
+- Black plugs go in every roof gap the Stooper uses and in the deep slot: a box the size of the opening, opaque after 50 to 75 cm.
+- Our marched haze is built and cheap. It stays for the lantern and as a setting for bulbs, off in this set, because the mine shows what the engine does and the player may switch it.
+- Fog boxes are built (`MAX_FOG_AREAS` is 8); see [frame-time.md](frame-time.md) for the count.
+
+**A lamp is a fixture.** For each bulb: the glowing bulb (built), two glow sprites of 20 by 30 and 50 by 50 cm at brightness 0.1, a housing light of 27 cm and brightness 3, the fill light and the shadowed spot of `light.json`, its dust and its fog box. The game also puts two lights of 4 cm and brightness 35 on the glass, which give only a highlight; we have no light that gives only a highlight, so those are left out. Sprites that always face the eye are new and small; `Effects::sprites` below is their place.
+
+**Grading stands where this page put it:** after the encode, on screen values. The game mixes up to eight lookups, each by its own strength; ours are mixed on the processor into one, which gives the same picture. The encode is the exact sRGB curve from step 3 of the order, so "values raised to 1/2.2" below reads "encoded values". `Post::saturation` and the vignette go to 1.0 and 0 for the whole mine: a place's grade does that work, and five looks come first.
+
+**Relief** takes `RELIEF_STEPS`, and one picture holds the three heights of a wall's three layers, so a step is one read.
+
+**Bounced light:** confirmed as built. The game joins probes that overlap as a weighted mean, as ours does, and uses the same probe for a dull reflection scaled by `diffuse / (diffuse + specular)`, so that dark places do not shine. That scale goes into the reflection of `surfaces.md` when it is built.
 
 ## Shared by all five
 
@@ -513,7 +543,7 @@ pub fn mixed(tables: &[(&GradeTable, f32)]) -> GradeTable;
 
 The grade is not the place to repair exposure. For the mine:
 
-- Try a `WHITE_POINT` of 3.5 with `EXPOSURE_AT_LOW_WHITE` on the ten pictures. Parts lit between 0.05 and 0.2 stay as they are; what shines burns out at light 5.3 instead of 11.2. That is the hard lamp of the store pictures.
+- `WHITE_POINT` and `EXPOSURE_AT_LOW_WHITE` are set with the lamps in one step, step 1 of [bunker-look-order.md](bunker-look-order.md); the reasons and the sums are in "The light, in numbers" of [mine-look.md](mine-look.md). What shines burns out at light 1.5 instead of 11.2.
 - Bloom's threshold follows the white point, as [phase-8-exposure-fog-volumes.md](phase-8-exposure-fog-volumes.md) asks.
 - Each place of `places.json` gets one look; tiles are the boxes. Fades take 1.5 seconds. Start with five looks (brick, coal, lime, machine room, wet) and not nineteen.
 
@@ -783,7 +813,7 @@ Before all of them: `overnight/surfaces` with `overnight/detail` compiles, passe
 | B3 | **Gobos and new hollows.** `R/bake.rs`, boxes for the slot | A slotted lamp on a floor; the slot's back | A half covered gobo gives half the bounce within 3%. Old bakes without gobos keep their bytes |
 | B4 | **For levels.** Kind `light_box`, laying, baking in the editor, `near`, the error when packing | Before and after in the editor | An old file is named. With 200 boxes a walk shows no jump above 1 of 255 |
 | **C1** | **One grade for the picture.** `R/grade.rs`, `R/renderer/post.rs`, `Effects` | One view with five grades, side by side | A neutral grade changes no pixel by more than 1, no grade changes none. Every graded pixel is within 1 of the f64 formula, within 3 beside a clamp |
-| C2 | **White point and exposure on the ten pictures** | A sheet: 11.2 and 1.0 against 3.5 and 0.66, with the share of black | Light of 0.05 and of 0.2 stays within 2 of 255. Felipe picks |
+| C2 | **White point and exposure on the ten pictures.** Now a check of step 1 of the order, not a choice between two sets | A sheet: today's set against 1.137 and 0.75 with the new lamps, with the share of black | The wall point of "The light, in numbers" comes out within 3 of 255 of its three sums. At least 15% black with bulbs on |
 | C3 | **Strips.** Reading, writing, finding | A screenshot changed in paint.net, and the game with it | An unpainted strip is neutral within 1. A turned or scaled one is refused |
 | C4 | **Looks for places.** `tickora-core/src/area.rs`, the mine's five looks | A walk from coal to lime, nine frames | Weights sum to 1 at each tick, turning back never jumps. Save and load in the middle of a fade: same hash and picture |
 | C5 | **In levels and the editor.** `grade` of the world, `look_area`, the panel | Wheels moving the picture | A level without `look_area` keeps its hash |
@@ -791,7 +821,7 @@ Before all of them: `overnight/surfaces` with `overnight/detail` compiles, passe
 | D2 | **Stains move with it** | A chalk cross on brick, from two sides | The cross stays on its brick within 1 pixel |
 | D3 | **Height pictures from the scans.** `tools/surface_bake`, `tools/scan_import/walls.py` | Camera 4: shape only, relief only, both | What the wall's grid already has is gone from the height: their correlation is under 0.1 |
 | D4 | **Setting and limit.** Off, simple, full | The three side by side | Under the limit |
-| **E1** | **Dust.** `R/renderer/dust.rs`, bindings visible to vertices | The beam in a black tunnel, without and with | Outside the cone and in shadow byte for byte as without. Moving 10 m shows no jump. Tick 0 equals tick 16384. The same tick gives the same bytes |
+| **E1** | **Dust at a lamp and in the beam.** `R/renderer/dust.rs`, bindings visible to vertices; boxes fixed at lamps, sizes of `DUST_SIZE` | A bulb's pool and the beam in a black tunnel, without and with | Outside the cone and in shadow byte for byte as without. Moving 10 m shows no jump. Tick 0 equals tick 16384. The same tick gives the same bytes |
 | E2 | **Particles as numbers.** `crates/tickora-particles` | A sheet of the cloud at 12 ages | Tick 600 alone equals tick 600 after 599 others |
 | E3 | **Falls in the mine.** `R/renderer/clear.rs` | A roof falling, in nine frames | No hard line at a wall. The mine's hash is unchanged |
 | E4 | **Drops.** `tickora_core::drip`, the kind, the mine's puddles | A drop from hanging to ring | The sound's tick is the tick it lands. A note that stops the world stops it |
@@ -817,6 +847,12 @@ Each step ends with its picture beside the one before, opened for Felipe, and wi
 | Steps 13 to 15 | Dust waits for particles and objects step 12 | Dust, falls and `drip` wait for neither. Only the kind `particles` does |
 | Time budget | Decals 0.6 ms | 1.0 ms |
 | "Particles", why no bouncing | Drips are one of six ready emitters | Drops are a kind of their own, tied to their sound |
+| Materials | Four kinds of drawing | A fifth, `layers`: three layers of colour, surface and bumps mixed by the corner colour, blend smoothness 0.25, for walls, roofs and floors. Open choice, see [bunker-look-order.md](bunker-look-order.md) |
+| "Decals", the matte part | A decal shows the wall's highlight through as far as it is clear | A stain that covers brings its own `rough`, mixed by opacity, as the game blends gloss |
+| Dust | A box round the eye, 2,000 motes | Boxes at lamps, 80 specks and 5 clouds each; no box round the eye |
+| Limits | Decals of 300 triangles, 2,000 by setting | 500 |
+| Reflections from probes | As planned | Scaled by `diffuse / (diffuse + specular)`, as the game does |
+| Encode | A 2.2 power | The exact sRGB curve as a setting of the scene; the player's gamma on top |
 
 `mine-look.md` is corrected. `phase-8-ambient-probes.md`: a mine whose bulbs have gobos cannot be baked before B3.
 
