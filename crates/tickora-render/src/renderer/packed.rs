@@ -66,9 +66,7 @@ pub(super) fn mesh_bytes(primitive: &Primitive, lines: bool) -> Vec<u8> {
         put(&mut bytes, normal.into_iter().chain(uv));
     }
     if let Some(map) = &primitive.normal_map {
-        for at in 0..primitive.positions.len() {
-            put(&mut bytes, map.tangents[at]);
-        }
+        put(&mut bytes, map.tangents.iter().flatten().copied());
     }
     let edges;
     let indices = if lines {
