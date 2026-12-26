@@ -655,7 +655,10 @@ mod tests {
             .to_vec();
         crowded.instances[0].location = [100.0, 100.0, 0.0];
         assert!(gathered(&mut geometry, &renderer, &crowded).is_err());
-        assert_eq!(geometry.casters[0].uploaded.len() as u64, packed::CASTER_BYTES);
+        assert_eq!(
+            geometry.casters[0].uploaded.len() as u64,
+            packed::CASTER_BYTES
+        );
         assert!(geometry.drawn.iter().all(|drawn| drawn.map.is_none()));
     }
 

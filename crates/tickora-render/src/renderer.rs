@@ -502,11 +502,10 @@ const WHERE_OCCLUSION_GOES: [(&str, &str); 4] = [
 
 fn mesh_shader(occluded: bool) -> String {
     let binding = if occluded { OPENNESS_BINDING } else { "" };
-    WHERE_OCCLUSION_GOES
-        .into_iter()
-        .fold([PLACE_SHADER, MESH_SHADER, binding].concat(), |source, (mark, code)| {
-            source.replace(mark, if occluded { code } else { "" })
-        })
+    WHERE_OCCLUSION_GOES.into_iter().fold(
+        [PLACE_SHADER, MESH_SHADER, binding].concat(),
+        |source, (mark, code)| source.replace(mark, if occluded { code } else { "" }),
+    )
 }
 
 const SHADOW_SHADER: &str = "
