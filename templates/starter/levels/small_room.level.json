@@ -42,10 +42,7 @@
       "id": "exit-e4ut",
       "kind": "exit",
       "name": "Way out",
-      "at": [1140, 300, 100],
-      "set": {
-        "ending": "You are out."
-      }
+      "at": [1140, 300, 100]
     },
     {
       "id": "key-x7mp",
