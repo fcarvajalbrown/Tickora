@@ -750,6 +750,7 @@ mod tests {
                 "decal",
                 "door",
                 "drawer",
+                "echo_zone",
                 "exit",
                 "item",
                 "key",
