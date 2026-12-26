@@ -309,7 +309,7 @@ def squared(store, rng, piece, count, level):
         over[..., 1] += max(0.0, (FREE_CM + 0.2) / shapes.METRE - float(over_way[..., 1].min()))
     wood, iron = [over], []
     for side in (-1.0, 1.0):
-        lean = rng.uniform(-1.2, 1.2)
+        lean = rng.uniform(-3.4, 3.4)
         post = board(rng, FREE_CM + 4.0, side_cm * rng.uniform(0.95, 1.08), side_cm * rng.uniform(0.95, 1.08), rows)
         post = shapes.moved(post, shapes.turn("z", lean) @ shapes.turn("y", rng.uniform(-6.0, 6.0)), np.array([0.0, -3.0, side * (POST_OUT_CM - 1.0)]) / shapes.METRE)
         wood.append(post)

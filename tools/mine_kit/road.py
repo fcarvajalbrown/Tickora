@@ -21,11 +21,13 @@ FLOOR = "look_floor"
 IRON = "iron"
 GLOSS = "road_gloss"
 DULL = "road_dull"
+SCAN = "scan_"
+BOARD_FACE_CM = 138.5
 PLAIN = {GLOSS: {"color": [1.0, 1.0, 1.0], "rough": 0.16}, DULL: {"color": [1.0, 1.0, 1.0], "rough": 0.95}}
 HALF = 150.0
 BOARD_STYLES = (("sawn", 0.17), ("old", 0.52), ("tarred", 0.26), ("new", 0.05))
 BOARD_SHADE = 0.8
-SLEEPER_SHADE = 0.4
+SLEEPER_SHADE = 0.8
 LAGGING_STYLES = (("old", 0.55), ("tarred", 0.3), ("sawn", 0.15))
 WIDTHS_CM = ((8.0, 13.0, 0.28), (14.0, 22.0, 0.47), (23.0, 31.0, 0.25))
 LOST = 0.1
@@ -41,12 +43,11 @@ ENAMEL_DARK = (0.03, 0.05, 0.04)
 ROPE = (0.13, 0.1, 0.065)
 GLASS = (0.012, 0.03, 0.015)
 RUST = (0.3, 0.17, 0.1)
-STEEL = (0.3, 0.29, 0.27)
 CABLE = (0.035, 0.032, 0.03)
 HEAP_OUT_CM = 34.0
-FINES_SHADE = 0.2
+FINES_SHADE = 0.1
 COAL_LUMPS = (30, 5, 0)
-COAL_SHADE = (0.45, 0.95)
+COAL_SHADE = (0.1, 0.26)
 
 
 def pick(rng, choices):
@@ -229,8 +230,8 @@ def sleepers(rng, found, key, places, level):
         long = rng.uniform(100.0, 122.0) * (0.55 if rng.uniform() < 0.25 else 1.0)
         one = wood.board(rng, long, rng.uniform(11.0, 15.0), 8.0, (2, 1, 1)[level])
         one = wood.lying(one, "z", [0.0, 0.0, 0.0], rng.uniform(-9.0, 9.0), long)
-        made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-3.6, -2.2), rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
-    toned = wood.toned(np.concatenate(made), [*key, 1], "tarred")
+        made.append(at(one, [along + rng.uniform(-9.0, 9.0), rng.uniform(-6.6, -5.2), rng.uniform(-12.0, 12.0)], shapes.turn("x", rng.uniform(-1.5, 1.5))))
+    toned = wood.toned(np.concatenate(made), [*key, 1], "old")
     toned[..., 11] *= SLEEPER_SHADE
     join(found, TIMBER, toned)
 
@@ -260,53 +261,24 @@ def spill(rng, found, start, end, side, level):
         join(found, SEAM, np.concatenate([lump, np.broadcast_to([1.0, 0.0, 0.0, rng.uniform(*COAL_SHADE)], (*lump.shape[:2], 4))], axis=-1))
 
 
-def spade(rng, found, foot, side, level):
-    sections = SECTIONS[level]
-    lean = math.degrees(math.atan2(26.0, 104.0))
-    shaft = spun([(1.9, 0.0), (1.8, 60.0), (1.9, 84.0)], sections)
-    grip = wood.lying(spun([(1.7, 0.0), (1.7, 13.0)], sections), "x", [-6.5, 85.0, 0.0])
-    blade_x, blade_y = grid_of(np.linspace(-10.0, 10.0, 5), np.linspace(-27.0, 1.0, 5))
-    curve = 2.2 * (blade_x / 10.0) ** 2
-    taper = 1.0 - 0.25 * np.clip(-blade_y - 16.0, 0.0, 12.0) / 12.0
-    blade = np.stack([blade_x * taper, blade_y, curve], axis=-1)
-    plate = np.concatenate([sheet(blade, np.stack([blade_x, blade_y], axis=-1) / 30.0, np.zeros((*blade_x.shape, 0)), towards) for towards in ((0.0, 0.0, 1.0), (0.0, 0.0, -1.0))])
-    socket = spun([(2.3, -4.0), (2.1, 9.0)], sections)
-    turn = shapes.turn("x", -side * lean) @ shapes.turn("y", rng.uniform(-25.0, 25.0))
-    place = [foot[0], 27.0, foot[1]]
-    join(found, TIMBER, wood.toned(at(np.concatenate([shaft, grip]), place, turn), [61, int(foot[0]) + 1000], "old"))
-    join(found, IRON, tinted(at(np.concatenate([plate, socket]), place, turn), STEEL, 0.6, rng, 0.45, 0.4))
-
-
-def lantern(rng, found, place, level):
-    sections = SECTIONS[level]
-    body = spun([(6.2, 0.0), (6.4, 0.6), (6.2, 4.6), (4.6, 5.4), (4.6, 6.0)], sections)
-    cap = spun([(5.0, 18.0), (5.2, 18.6), (3.2, 21.5), (1.8, 23.0), (1.2, 24.2)], sections)
-    glass = spun([(3.6, 6.0), (4.4, 9.0), (4.4, 15.0), (3.4, 18.0)], sections)
-    bars = [rod([[4.8 * math.cos(angle), 5.6, 4.8 * math.sin(angle)], [4.8 * math.cos(angle), 18.4, 4.8 * math.sin(angle)]], 0.25, 4) for angle in np.arange(4) * math.pi / 2.0 + 0.4]
-    bail = rod([[5.4 * math.cos(angle), 19.0 + 9.0 * math.sin(angle), 0.0] for angle in np.linspace(0.0, math.pi, 9)], 0.22, 4)
-    turn = shapes.turn("y", rng.uniform(0.0, 360.0))
-    join(found, IRON, tinted(at(np.concatenate([body, cap, bail, *bars]), place, turn), (0.2, 0.19, 0.18), 0.5, rng, 0.55, 0.4))
-    join(found, GLOSS, tinted(at(glass, place, turn), (0.06, 0.05, 0.035), 1.0, rng, 0.0, 0.5))
-
-
-def tin(rng, found, place, level):
-    sections = SECTIONS[level]
-    side = spun([(5.6, 0.0), (5.6, 9.5), (5.9, 9.8), (5.3, 9.8), (5.2, 1.0), (0.1, 1.0)], sections, 30.0)
-    join(found, IRON, tinted(at(side, place), (0.34, 0.32, 0.29), 0.7, rng, 0.5, 0.3))
+def leaned(scans, found, name, level, along, side, lean=0.0, yaw=0.0, upside_down=False, size=1.0, out_cm=None):
+    turn = shapes.turn("x", -side * lean) @ shapes.turn("y", yaw) @ (shapes.turn("z", 180.0) if upside_down else np.eye(3))
+    whole = scans(name, level)
+    if whole is None:
+        return
+    made = shapes.moved(whole, turn * size)
+    made[..., 3:6] = glb.unit(made[..., 3:6])
+    made[..., 1] -= made[..., 1].min() + 0.006
+    reach = BOARD_FACE_CM if out_cm is None else out_cm
+    made[..., 2] += side * reach / shapes.METRE - (made[..., 2].max() if side > 0 else made[..., 2].min())
+    made[..., 0] += along / shapes.METRE - (made[..., 0].max() + made[..., 0].min()) / 2.0
+    join(found, SCAN + name, made)
 
 
 def bottle(rng, found, place, yaw, level):
     made = spun([(3.4, 0.0), (3.7, 1.0), (3.7, 13.0), (2.6, 16.5), (1.4, 19.0), (1.3, 24.0), (1.7, 24.4), (1.7, 25.4)], SECTIONS[level])
     made = at(made, place, shapes.turn("y", yaw) @ shapes.turn("x", 90.0))
     join(found, GLOSS, tinted(made, GLASS, 1.0, rng, 0.0, 0.35))
-
-
-def helmet(rng, found, place, side, level):
-    sections = SECTIONS[level]
-    rows = [(10.6 * math.cos(angle), 12.5 * math.sin(angle)) for angle in np.linspace(0.0, math.pi / 2.0 - 0.08, 5)]
-    made = spun([(13.6, -0.6), (14.0, 0.0), *rows, (0.2, 12.6)], sections)
-    made = at(made, place, shapes.turn("x", side * 62.0) @ shapes.turn("z", rng.uniform(-12.0, 12.0)))
-    join(found, DULL, tinted(made, (0.07, 0.055, 0.04), 0.3, rng, 0.0, 0.5))
 
 
 def notice(rng, found, along, side, up, level):
@@ -389,7 +361,7 @@ def lamp(spec, index, level):
     return joined(found)
 
 
-def things(spec, index, level):
+def things(spec, index, level, scans):
     rng = np.random.default_rng([SEED, 79, index])
     found = {}
     small = level < SMALL_FROM_LEVEL
@@ -399,31 +371,34 @@ def things(spec, index, level):
         spill(rng, found, 60.0, 150.0, -1.0, level)
         if small:
             rope(rng, found, 118.0, -1.0, 172.0, level)
+            leaned(scans, found, "sledge", level, -58.0, 1.0, 13.0, 70.0, True)
+            leaned(scans, found, "bucket", level, -96.0, 1.0, 0.0, 40.0, False, 0.72, 132.0)
     elif index == 1:
         sleepers(rng, found, [79, index], (-10.0, 62.0, 128.0), level)
         spill(rng, found, 72.0, 150.0, 1.0, level)
         spill(rng, found, -150.0, -96.0, -1.0, level)
         if small:
-            spade(rng, found, (-22.0, 119.0), 1.0, level)
-            lantern(rng, found, [8.0, 0.5, 127.0], level)
-            tin(rng, found, [34.0, 0.2, 131.0], level)
+            leaned(scans, found, "spade", level, -22.0, 1.0, 15.0, 12.0)
+            leaned(scans, found, "lantern", level, 8.0, 1.0, 0.0, 250.0, False, 1.0, 132.0)
+            leaned(scans, found, "can", level, 34.0, 1.0, 0.0, 30.0, False, 1.0, 134.0)
             bottle(rng, found, [58.0, 4.2, 126.0], 24.0, level)
             notice(rng, found, -52.0, -1.0, 148.0, level)
-            helmet(rng, found, [112.0, 158.0, -137.5], -1.0, level)
+            leaned(scans, found, "pick", level, 96.0, -1.0, 17.0, 82.0, True)
     else:
         sleepers(rng, found, [79, index], (-36.0, 30.0, 118.0), level)
         spill(rng, found, -150.0, -30.0, 1.0, level)
         if small:
             bottle(rng, found, [70.0, 4.2, 128.0], 140.0, level)
-            tin(rng, found, [96.0, 0.2, 133.0], level)
+            leaned(scans, found, "can", level, 96.0, 1.0, 84.0, 140.0, False, 1.0, 126.0)
+            leaned(scans, found, "bucket", level, 24.0, -1.0, 0.0, 200.0, False, 0.72, 132.0)
     return joined(found)
 
 
-def piece(spec, name, level):
+def piece(spec, name, level, scans):
     parts = name.split("_")[1:]
     index = ord(parts[-1]) - ord("a")
     if parts[:2] == ["road", "things"]:
-        return things(spec, index, level)
+        return things(spec, index, level, scans)
     if parts[:2] == ["hung", "lamp"]:
         return lamp(spec, index, level)
     if parts[:2] == ["hung", "cable"]:

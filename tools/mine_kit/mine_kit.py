@@ -13,6 +13,7 @@ import corner_kit
 import glb
 import grime
 import lay
+import material_file
 import road
 import rock
 import scan_import
@@ -57,6 +58,14 @@ class Kit:
 
         return self.once("old", make)
 
+    def scan(self, name, level):
+        entry = self.spec["scans"][name]
+        if level >= len(entry["triangles"]):
+            return None
+        source = lambda: glb.Source(self.sources / entry["file"])
+        whole = self.once(("scan", name), lambda: np.concatenate([source().corners(part) for part in entry["parts"]]))
+        return self.once(("scan", name, level), lambda: self.shrink(whole, entry["triangles"][level]))
+
     def piece(self, name, level):
         parts = name.split("_")[1:]
         made = self.rock()
@@ -89,7 +98,7 @@ class Kit:
         if parts[0] == "shale":
             return grime.dusty_rock("shale", corner_kit.listed(self.corner)[name][2], self.old().piece(name, level))
         if parts[0] in ("road", "hung"):
-            return road.piece(self.spec, name, level)
+            return road.piece(self.spec, name, level, self.scan)
         if parts[0] == "rail":
             return wood.rail(self.spec, level)
         if parts[0] == "jack":
@@ -118,7 +127,7 @@ def budget(spec, name):
         return corner_kit.listed(json.loads(Path("specs/mine/look/corner.json").read_text(encoding="utf-8")))[name][3]
     if parts[0] == "rail":
         return spec["rail"]["triangles"]
-    return [3600, 800, 300]
+    return [4500, 1000, 300]
 
 
 def wanted(spec, root):
@@ -175,6 +184,10 @@ def put_material(out, name, members):
     path.write_text(material_text(members), encoding="utf-8", newline="\n")
 
 
+def material_there(out, name):
+    return (out / "materials" / f"{name}.material.json").exists()
+
+
 def toned_to(path, tone):
     mean = surface_bake.mean_light(path).mean(axis=(0, 1))
     wanted = (np.array(tone, dtype=np.float64) / 255.0) ** surface_bake.DECODE
@@ -204,6 +217,11 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = entry["color"] if "color" in entry else toned_to(out / "textures" / f"{picture}.jpg", entry["tone"])
         members = {"color": color, "color_picture": f"textures/{picture}.jpg", "rough": entry["rough"], "surface_picture": f"textures/{picture}_surface.jpg", "bumps_picture": f"normals/{picture}.jpg"}
         put_material(out, name, members | ({"bumps": entry["bumps"]} if "bumps" in entry else {}))
+    for name, entry in spec["scans"].items():
+        if again or not material_there(out, road.SCAN + name):
+            scan_import.put_pictures(out, road.SCAN + name, glb.Source(sources / entry["file"]), entry["material"], entry["size"])
+            path = out / "materials" / f"{road.SCAN + name}.material.json"
+            material_file.write(out, road.SCAN + name, {key: value for key, value in json.loads(path.read_text(encoding="utf-8")).items() if key in material_file.ORDER} | {"color": entry["color"]})
     for name, members in road.PLAIN.items():
         put_material(out, name, members)
     for name, entry in spec["materials"]["layers"].items():
