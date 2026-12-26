@@ -686,10 +686,17 @@ impl Kinds {
             ));
         }
         if self.kinds.contains_key(&kind.name) {
-            return Err(format!("the kind {:?} is there twice", kind.name));
+            return Err(format!(
+                "there is a kind {:?} already; choose another name, for example \"my_{}\"",
+                kind.name, kind.name
+            ));
         }
         self.kinds.insert(kind.name.clone(), kind);
         Ok(())
+    }
+
+    pub(crate) fn forget(&mut self, name: &str) {
+        self.kinds.remove(name);
     }
 
     pub fn world(&self) -> &Kind {

@@ -7,6 +7,7 @@ use crate::kind::{Kinds, vector};
 use crate::level::{Level, Object};
 use crate::line::Line;
 use crate::settings::Settings;
+use crate::taken;
 use crate::write::{FORMAT, VERSION};
 
 const BYTE_ORDER_MARK: &str = "\u{feff}";
@@ -179,6 +180,19 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Json, LevelError> {
     Json::parse(text).map_err(|fault| broken(text, fault))
 }
 
+pub(crate) fn kind_of(bytes: &[u8], id: &str) -> Option<String> {
+    let json = parse(bytes).ok()?;
+    let Json::List(items) = Members::of(&json).ok()?.take("objects")? else {
+        return None;
+    };
+    items.iter().find_map(|item| {
+        let mut members = Members::of(item).ok()?;
+        let is_it = members.text("id").ok()? == id;
+        let kind = members.text("kind").ok()?;
+        is_it.then(|| kind.to_string())
+    })
+}
+
 impl Level {
     pub fn read(kinds: &Kinds, bytes: &[u8]) -> Result<Level, LevelError> {
         let json = parse(bytes)?;
@@ -199,9 +213,17 @@ impl Level {
         for (position, item) in items.iter().enumerate() {
             let id = read_id(item)
                 .map_err(|reason| LevelError::about(describe(position, item), reason))?;
-            let object = read_object(kinds, id.clone(), item)
-                .map_err(|reason| LevelError::about(&id, reason))?;
-            level.insert(kinds, object)?;
+            let is_new = level.object(&id).is_none();
+            let read = read_object(kinds, id.clone(), item);
+            read.map_err(|reason| LevelError::about(&id, reason))
+                .and_then(|object| level.insert(kinds, object))
+                .map_err(|error| match taken::what_to_rename(kinds, item) {
+                    Some(advice) if is_new => LevelError {
+                        reason: format!("{}. {advice}", error.reason),
+                        ..error
+                    },
+                    _ => error,
+                })?;
         }
         if let Some(name) = json.repeated_name() {
             return Err(LevelError::new(format!("has {name:?} twice")));

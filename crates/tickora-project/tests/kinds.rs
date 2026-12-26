@@ -253,3 +253,131 @@ fn a_kind_file_with_a_mistake_is_told_and_the_project_opens() {
     }
     assert_eq!(scratch.warnings().len(), 1);
 }
+
+const THING: &str = r#"{"id": "thing-a", "kind": "thing", "at": [0, 0, 0], "set": {"doses": 7}}"#;
+
+fn thing_file(max: u32, more: &str) -> String {
+    format!(
+        r#"{{"format": "tickora-kind 0", "name": "thing", "from": "nothing", "settings": [
+        {{"name": "doses", "takes": "a whole number", "min": 1, "max": {max}, "default": 3}}{more}]}}"#
+    )
+}
+
+fn level_of(objects: &str) -> String {
+    format!(r#"{{"format": "tickora-level 0", "objects": [{objects}]}}"#)
+}
+
+#[test]
+fn a_kind_file_that_no_longer_fits_an_object_is_told_and_the_project_opens() {
+    let scratch = Scratch::new("misfit");
+    let file = "kinds/thing.kind.json";
+    let other = "levels/attic.level.json";
+    let mild = r#"{"id": "thing-b", "kind": "thing", "at": [0, 0, 0], "set": {"doses": 3}}"#;
+    scratch.write(LEVEL, &level_of(THING));
+    scratch.write(other, &level_of(mild));
+    scratch.write(DOOR_FILE, IRON_DOOR);
+    scratch.write(file, &thing_file(9, ""));
+    assert_eq!(scratch.warnings(), [""; 0]);
+    let mood = r#", {"name": "mood", "takes": "the name of a choice", "choices": ["calm"]}"#;
+    let told = |name: &str, reason: &str| {
+        format!(
+            "{file} is not used, because {name} does not fit it: {reason}. Mend one of them; until then its objects are kept as they are"
+        )
+    };
+    let low = told(LEVEL, "thing-a: \"doses\" should be from 1 to 5, found 7");
+    let needs = told(
+        other,
+        "thing-b: has no \"mood\", which should be the name of a choice",
+    );
+    for (text, said) in [(thing_file(5, ""), low), (thing_file(9, mood), needs)] {
+        scratch.write(file, &text);
+        let (folder, project) = scratch.open();
+        let warnings: Vec<String> = folder.warnings().iter().map(ToString::to_string).collect();
+        assert_eq!(warnings, [said]);
+        assert!(project.kinds().get("thing").is_none());
+        assert!(project.kinds().get("iron_door").is_some());
+        assert!(folder.unsaved(&project).is_empty());
+        for (path, level) in project.levels() {
+            let level = level.write();
+            let doses = if path.as_str() == LEVEL { 7 } else { 3 };
+            assert!(level.contains(&format!("\"doses\": {doses}")), "{level}");
+        }
+        let copy = Scratch::new("misfit-copy");
+        folder.write_copy(&project, &copy.0).unwrap();
+        assert_eq!(copy.read(file), text.as_bytes());
+        assert_eq!(copy.warnings(), warnings);
+    }
+}
+
+#[test]
+fn a_level_that_fails_for_another_reason_still_stops_the_project() {
+    let scratch = Scratch::new("not-the-kind");
+    scratch.write("kinds/thing.kind.json", &thing_file(5, ""));
+    for (objects, reason) in [
+        (format!("{THING}, {THING}"), "thing-a: is there twice"),
+        (
+            format!(r#"{THING}, {{"id": "mesh-a", "kind": "mesh", "at": [0, 0, 0]}}"#),
+            "mesh-a: has no \"mesh\"",
+        ),
+    ] {
+        scratch.write(LEVEL, &level_of(&objects));
+        let said = ProjectFolder::open(&scratch.0, Kinds::engine()).unwrap_err();
+        assert!(said.contains(reason), "{said}");
+    }
+}
+
+#[test]
+fn an_object_of_a_name_the_engine_took_says_what_to_rename() {
+    let scratch = Scratch::new("taken");
+    let object = |kind: &str, set: &str| {
+        level_of(&format!(
+            r#"{{"id": "it-a", "kind": "{kind}", "at": [0, 0, 0], "set": {{{set}}}}}"#
+        ))
+    };
+    let kind = |name: &str| {
+        format!(
+            "\"{name}\" is a kind of the engine now; if this object is your game's own, rename its kind here and in the game, for example to \"my_{name}\""
+        )
+    };
+    let setting = |name: &str| {
+        format!(
+            "\"{name}\" is a setting of the engine now; if this one is your game's own, rename it here and in the game, for example to \"my_{name}\""
+        )
+    };
+    for (name, set, said) in [
+        ("door", "", kind("door")),
+        ("key", "", kind("key")),
+        ("note", "", kind("note")),
+        ("sound", "", kind("sound")),
+        ("lamp_oil", "", kind("lamp_oil")),
+        ("trigger", r#""size": 3"#, kind("trigger")),
+        ("exit", r#""ending": 3"#, kind("exit")),
+        ("creature", r#""asleep": "deeply""#, kind("creature")),
+        ("point_light", r#""model": "lamp""#, setting("model")),
+        ("spot_light", r#""fade": "slow""#, setting("fade")),
+        ("save_place", r#""times": "often""#, setting("times")),
+        ("checkpoint", r#""once": 1"#, setting("once")),
+    ] {
+        scratch.write(LEVEL, &object(name, set));
+        let told = ProjectFolder::open(&scratch.0, Kinds::engine()).unwrap_err();
+        assert!(told.starts_with(&format!("{LEVEL}: it-a: ")), "{told}");
+        assert!(told.ends_with(&said), "{told}");
+        assert_eq!(scratch.read(LEVEL), object(name, set).as_bytes());
+    }
+    for (name, set) in [
+        ("mesh", ""),
+        ("point_light", r#""intensity": "strong""#),
+        ("my_door", ""),
+    ] {
+        scratch.write(LEVEL, &object(name, set));
+        if let Err(told) = ProjectFolder::open(&scratch.0, Kinds::engine()) {
+            assert!(!told.contains("of the engine now"), "{told}");
+        }
+    }
+    let mut kinds = Kinds::engine();
+    let said = kinds.add(Kind::new("creature", "It hunts")).unwrap_err();
+    assert_eq!(
+        said,
+        "there is a kind \"creature\" already; choose another name, for example \"my_creature\""
+    );
+}

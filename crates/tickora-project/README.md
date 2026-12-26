@@ -60,7 +60,7 @@ Each `Step` has its name, who made it, and for every change the command and the 
 
 ## Kinds of a project
 
-`kinds/<name>.kind.json` makes a new kind out of one of the engine: its own defaults, lines and settings. `ProjectFolder::open` reads them and a file with a mistake is a warning; a game that reads levels without a project calls `project_kinds`. `Kind::base` says what a kind is built on.
+`kinds/<name>.kind.json` makes a new kind out of one of the engine: its own defaults, lines and settings. `ProjectFolder::open` reads them and a file with a mistake is a warning; a kind that no longer fits an object of a level is not used, also with a warning. A game that reads a level without a project calls `level_kinds`. `Kind::base` says what a kind is built on.
 
 ## Kinds
 
@@ -75,3 +75,5 @@ let bat = Kind::new("bat", "It hunts by sound")
     .unwrap();
 kinds.add(bat).unwrap();
 ```
+
+A kind of a game cannot have the name of one of the engine. A level that uses such a name for its own object, and does not fit the engine's kind, fails and says what to rename.
