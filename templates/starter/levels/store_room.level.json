@@ -210,7 +210,7 @@
       "name": "Shut door",
       "folder": "Walls",
       "at": [386, 400, 0],
-      "turn": [0, 90, 0],
+      "turn": [0, -90, 0],
       "set": {
         "mesh": "meshes/door_leaf.glb"
       }
@@ -221,7 +221,7 @@
       "name": "Shut door",
       "folder": "Walls",
       "at": [214, 400, 0],
-      "turn": [0, -90, 0],
+      "turn": [0, 90, 0],
       "set": {
         "mesh": "meshes/door_leaf.glb"
       }

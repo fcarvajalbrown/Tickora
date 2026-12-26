@@ -1,3 +1,6 @@
+use std::path::PathBuf;
+use std::time::Instant;
+
 use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::parts::Outcome;
@@ -7,13 +10,15 @@ use tickora_core::input::InputLog;
 use tickora_core::noise::Location;
 use tickora_core::save::Save;
 use tickora_core::sim::{Origin, Runner};
+use tickora_mcp::Playable;
 use tickora_objects::{Drawn, Entry};
 use tickora_play::{Charge, Mover};
+use tickora_render::{AdapterChoice, Display, Renderer, ViewMode};
 
 const SEED: u64 = 1;
 const STORE: &str = "levels/store_room.level.json";
 const SMALL_ROOM: &str = "levels/small_room.level.json";
-const HASH_ON_EVERY_SYSTEM: u64 = 8_223_870_158_703_043_464;
+const HASH_ON_EVERY_SYSTEM: u64 = 2_846_966_866_229_716_403;
 const STAND: Command = Command::Move {
     forward: 0,
     right: 0,
@@ -223,4 +228,111 @@ fn coming_in_asks_for_a_checkpoint_and_starting_again_goes_back_to_the_first_lev
     assert_eq!(bot.here(), SMALL_ROOM);
     assert!(bot.cellar().shelf().is_empty());
     assert_eq!(bot.at(), [150, 400]);
+}
+
+fn large_levels() -> PathBuf {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("large_levels");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let mut objects = Vec::new();
+    for tile in 0..1_600 {
+        let (x, y) = (100 + tile % 40 * 200, 100 + tile / 40 * 200);
+        objects.push(format!(
+            r#"{{"id": "mesh-{tile}", "kind": "mesh", "at": [{x}, {y}, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
+        ));
+        if tile % 8 == 0 {
+            objects.push(format!(
+                r#"{{"id": "mesh-c{tile}", "kind": "mesh", "at": [{x}, {y}, 0], "set": {{"mesh": "meshes/crates.glb"}}}}"#
+            ));
+            objects.push(format!(
+                r#"{{"id": "point_light-{tile}", "kind": "point_light", "at": [{x}, {y}, 200]}}"#
+            ));
+        }
+    }
+    objects.push(
+        r#"{"id": "creature-a", "kind": "creature", "at": [4300, 4300, 0], "set": {"asleep": true}}"#
+            .to_string(),
+    );
+    objects.push(r#"{"id": "start-a", "kind": "start", "at": [500, 300, 0]}"#.to_string());
+    for (here, there) in [("one", "two"), ("two", "one")] {
+        let exit = format!(
+            r#"{{"id": "exit-a", "kind": "exit", "at": [560, 300, 150], "set": {{"leads_to": "levels/{there}.level.json"}}}}"#
+        );
+        let text = format!(
+            r#"{{"format": "tickora-level 0", "objects": [{}, {exit}]}}"#,
+            objects.join(",")
+        );
+        std::fs::write(root.join(format!("levels/{here}.level.json")), text).unwrap();
+    }
+    let about = r#"{"format": "tickora-project 0", "name": "Large"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    root
+}
+
+#[test]
+#[ignore = "a measurement, to be read by a person"]
+fn what_a_change_of_level_costs() {
+    let large = large_levels();
+    let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let mut target = renderer.offscreen(1_920, 1_080).unwrap();
+    for (name, project, start, turn) in [
+        ("starter", None, "small_room", -9_000),
+        ("large", Some(large.as_path()), "one", 0),
+    ] {
+        let place = Place {
+            project,
+            start: Some(start),
+        };
+        Cellar::at(SEED, place).unwrap();
+        let ms = |since: Instant| since.elapsed().as_secs_f64() * 1_000.0;
+        let since = Instant::now();
+        let cellar = Cellar::at(SEED, place).unwrap();
+        println!("{name}: both levels opened in {:.1} ms", ms(since));
+        let mut bot = Bot {
+            runner: Runner::new(cellar, SEED),
+            log: InputLog::new(),
+            hashes: Vec::new(),
+        };
+        if project.is_none() {
+            bot.turn_to(-9_800, 0);
+            bot.walk(80);
+        }
+        bot.turn_to(turn, 0);
+        for change in ["there", "back", "there again"] {
+            let mut draw = |bot: &Bot| {
+                let since = Instant::now();
+                let scene = bot.cellar().picture(bot.runner.tick());
+                let display = Display::default();
+                renderer
+                    .draw3(
+                        &mut target,
+                        &scene,
+                        &scene.camera,
+                        ViewMode::Lit,
+                        &display,
+                        &[],
+                    )
+                    .unwrap();
+                ms(since)
+            };
+            let usual = [draw(&bot), draw(&bot)][1];
+            let from = bot.here().to_string();
+            bot.says(Command::Use);
+            let since = Instant::now();
+            bot.wait(1);
+            let crossing = ms(since);
+            assert_ne!(bot.here(), from);
+            let first = draw(&bot);
+            println!(
+                "{name}, {change}: the tick {crossing:.1} ms, the first picture {first:.1} ms, a usual one {usual:.1} ms"
+            );
+            if change == "there" && project.is_none() {
+                bot.turn_to(9_000, 0);
+            } else if project.is_none() {
+                bot.turn_to(-9_000, 0);
+            }
+        }
+        let bytes = bot.save().to_bytes().unwrap().len();
+        println!("{name}: a save of both levels holds {} KB", bytes / 1_024);
+    }
 }

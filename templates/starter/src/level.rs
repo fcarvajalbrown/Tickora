@@ -221,6 +221,19 @@ impl Plan {
         &self.file
     }
 
+    fn find_the_ways_of_the_creatures(&self) -> Result<(), String> {
+        let solids = self.solids.as_ref().filter(|_| !self.has_letters);
+        let Some(solids) = solids else {
+            return Ok(());
+        };
+        let mut world = World::new();
+        let mut objects = Objects::open(&self.setup(), &mut world)?;
+        if let Err(reason) = objects.place_creatures(&mut world, solids.way(), 0) {
+            eprintln!("{}: no creature moves: {reason}", self.level().name);
+        }
+        Ok(())
+    }
+
     pub fn setup(&self) -> Setup<'_> {
         Setup {
             level: self.level(),
@@ -655,6 +668,9 @@ pub fn open_all(place: Place) -> Result<Levels, String> {
         )
     })?;
     know_where_the_exits_lead(&mut plans, &torn);
+    for plan in plans.values() {
+        plan.find_the_ways_of_the_creatures()?;
+    }
     let first = plans.remove(&first).ok_or("the first level is gone")?;
     let others = plans.into_iter();
     Ok(Levels {
