@@ -105,6 +105,17 @@ pub trait Functions {
         me: &Thing,
         who: Option<&Thing>,
     ) -> Result<(), String>;
+
+    fn run_from(
+        &mut self,
+        name: &str,
+        _at: Option<&str>,
+        room: &mut Room,
+        me: &Thing,
+        who: Option<&Thing>,
+    ) -> Result<(), String> {
+        self.run(name, room, me, who)
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -751,6 +762,7 @@ impl Objects {
             me: Thing::Level,
             who: Some(Thing::Player),
             line: None,
+            at: None,
         });
         self.calls_put_off += 1;
     }
@@ -1098,6 +1110,7 @@ impl Room {
                         once: line.once,
                         is_of_the_kind: line.is_of_the_kind,
                     }),
+                    at: None,
                 });
             }
         }
@@ -1151,7 +1164,8 @@ impl Room {
             self.objects.caller = Some((call.me.clone(), call.who.clone()));
             let what = "runs".to_string();
             self.objects.enter(owner.clone(), event, Some(call), what);
-            functions.run(&call.function, self, &call.me, call.who.as_ref())
+            let at = call.at.as_deref();
+            functions.run_from(&call.function, at, self, &call.me, call.who.as_ref())
         } else {
             Err(format!(
                 "{:?} is in no script that it may use",
@@ -1198,21 +1212,18 @@ impl Hands for Room {
     }
 
     fn after(&mut self, seconds: Hundredths, function: &str) -> Result<(), String> {
-        let Some((me, who)) = self.objects.caller.clone() else {
-            return Err("nothing runs, so nothing can wait".to_string());
-        };
-        let waiting = &mut self.objects.state.waiting;
-        if waiting.len() + self.objects.calls_put_off >= MOST_WAITING {
-            return Err(format!("{MOST_WAITING} calls are waiting already"));
+        self.wait_for(seconds, function, None)
+    }
+
+    fn wait(&mut self, seconds: Hundredths, function: &str, at: &str) -> Result<(), String> {
+        self.wait_for(seconds, function, Some(at))
+    }
+
+    fn object_by_id(&mut self, id: &str) -> Result<Thing, String> {
+        match self.objects.plan.row(id) {
+            Some(row) => Ok(Thing::Object(row.id.clone())),
+            None => Err(format!("no object has the id {id:?}")),
         }
-        waiting.push(Call {
-            ticks_left: ticks(seconds).max(1),
-            function: function.to_string(),
-            me,
-            who,
-            line: None,
-        });
-        Ok(())
     }
 
     fn cancel(&mut self, function: &str) {
@@ -1252,5 +1263,31 @@ impl Hands for Room {
 
     fn dice(&mut self, sides: u32) -> u32 {
         self.rng.below(sides) + 1
+    }
+}
+
+impl Room {
+    fn wait_for(
+        &mut self,
+        seconds: Hundredths,
+        function: &str,
+        at: Option<&str>,
+    ) -> Result<(), String> {
+        let Some((me, who)) = self.objects.caller.clone() else {
+            return Err("nothing runs, so nothing can wait".to_string());
+        };
+        let waiting = &mut self.objects.state.waiting;
+        if waiting.len() + self.objects.calls_put_off >= MOST_WAITING {
+            return Err(format!("{MOST_WAITING} calls are waiting already"));
+        }
+        waiting.push(Call {
+            ticks_left: ticks(seconds).max(1),
+            function: function.to_string(),
+            me,
+            who,
+            line: None,
+            at: at.map(str::to_string),
+        });
+        Ok(())
     }
 }
