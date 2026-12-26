@@ -1,0 +1,38 @@
+{
+  "name": "take the key, go into the store room, take the oil and come back",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "small_room",
+  "inputs": [
+    {"at": 0, "inputs": [{"type": "look", "yaw": 2660, "pitch": 0}]},
+    {"at": 1, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 123, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 124, "inputs": [{"type": "look", "yaw": 0, "pitch": -6500}]},
+    {"at": 125, "inputs": [{"type": "use"}]},
+    {"at": 126, "inputs": [{"type": "look", "yaw": -15810, "pitch": 6500}]},
+    {"at": 127, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 299, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 300, "inputs": [{"type": "look", "yaw": 4150, "pitch": 0}]},
+    {"at": 301, "inputs": [{"type": "use"}]},
+    {"at": 304, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 329, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 330, "inputs": [{"type": "look", "yaw": 0, "pitch": -5000}]},
+    {"at": 331, "inputs": [{"type": "use"}]},
+    {"at": 332, "inputs": [{"type": "look", "yaw": 18000, "pitch": 5000}]},
+    {"at": 333, "inputs": [{"type": "move", "forward": 1, "right": 0}]},
+    {"at": 358, "inputs": [{"type": "move", "forward": 0, "right": 0}]},
+    {"at": 359, "inputs": [{"type": "use"}]},
+    {"at": 380, "inputs": [{"type": "look", "yaw": 4000, "pitch": 0}]}
+  ],
+  "run_to": 384,
+  "expect": [
+    {"at": 120, "screenshot": "../work/look/key", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 300, "screenshot": "../work/look/to_the_store_room", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 303, "screenshot": "../work/look/store_room", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 330, "screenshot": "../work/look/oil", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 332, "screenshot": "../work/look/oil_taken", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 359, "screenshot": "../work/look/way_back", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 362, "screenshot": "../work/look/as_he_left_it", "width": 960, "height": 540, "tolerance": "low"},
+    {"at": 382, "screenshot": "../work/look/the_room", "width": 960, "height": 540, "tolerance": "low"}
+  ]
+}

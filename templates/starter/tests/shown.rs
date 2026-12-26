@@ -82,7 +82,7 @@ fn a_locked_door_a_key_and_a_sleeper_are_drawn_and_the_message_fades() {
     let mut play = Play::new();
     play.wait(1);
     let shut = play.yaws_of("door_leaf");
-    assert_eq!(shut.len(), 2);
+    assert_eq!(shut.len(), 4);
     assert_eq!(play.yaws_of("creature_head").len(), 1);
     let flasks = play.yaws_of("flask").len();
     play.takes_the_key();
