@@ -124,6 +124,14 @@ Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks th
 - All 2,000 seeds: 41.6% (39.5 to 43.8) with it, 45.5% (43.3 to 47.7) without. `careful` wins 93.4% of seeds 0 to 999. Before the shutter: 45.0% and 43.2%, `careful` 93.9%. Nothing was retuned.
 - For this bot the glow costs more than it finds: it cannot feel lost or look round a room, which is what the glow is for. Only a person can say whether it earns its place.
 
+## Faults of the mine mended after the review before main
+
+`mine 0` to `mine 8` and `determinism 0` of `notes/review-before-main.md` are mended, each with a test that fails without its mend.
+
+- START on the title sends a new command, `begin`, which also leaves the dream; `restart` in the dream still wakes him in the stable. The mine's tools take `{"type":"begin"}`.
+- The hash of the dream now holds the shutter he wakes with. Hashes of runs that reach the dream differ from before; no scenario holds one, so none was recorded again, and every picture still matches on Windows.
+- Not tried with a real controller or by a person.
+
 ## Next step
 
 **Close the checks of the shutter.** They stopped, first for a full disk and then because Felipe was playing. The crates touched are tested one by one; still to run:

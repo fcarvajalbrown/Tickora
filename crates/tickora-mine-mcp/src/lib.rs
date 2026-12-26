@@ -18,7 +18,7 @@ use tickora_render::{PixelRect, Scene3, Viewport};
 pub fn registry() -> Registry {
     Registry::builtin().with(
         "mine",
-        "the coal-mine game, with move, run, look, lamp, wind, use, hold, shutter and restart inputs",
+        "the coal-mine game, with move, run, look, lamp, wind, use, hold, shutter, restart and begin inputs",
         MineHost::new,
     )
 }
@@ -36,10 +36,10 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "run" => &["on"],
         "look" => &["yaw", "pitch"],
         "wind" | "hold" => &["on"],
-        "lamp" | "shutter" | "use" | "restart" => &[],
+        "lamp" | "shutter" | "use" | "restart" | "begin" => &[],
         other => {
             return Err(format!(
-                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"shutter\", \"use\", \"restart\", \"wind\" or \"hold\""
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"shutter\", \"use\", \"restart\", \"begin\", \"wind\" or \"hold\""
             ));
         }
     };
@@ -81,6 +81,7 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "lamp" => Command::Lamp,
         "shutter" => Command::Shutter,
         "use" => Command::Use,
+        "begin" => Command::Begin,
         _ => Command::Restart,
     })
 }
@@ -109,6 +110,7 @@ pub fn to_json(command: Command) -> Value {
         Command::Shutter => json!({ "type": "shutter" }),
         Command::Use => json!({ "type": "use" }),
         Command::Restart => json!({ "type": "restart" }),
+        Command::Begin => json!({ "type": "begin" }),
         Command::Wind(on) => json!({ "type": "wind", "on": on }),
         Command::Hold(on) => json!({ "type": "hold", "on": on }),
     }
@@ -187,6 +189,7 @@ impl Host for MineHost {
             plain("shutter"),
             plain("use"),
             plain("restart"),
+            plain("begin"),
             with("wind", json!({ "on": { "type": "boolean" } })),
             with("hold", json!({ "on": { "type": "boolean" } })),
         ] })
@@ -216,7 +219,7 @@ impl Host for MineHost {
 
     fn step(&mut self, inputs: &[Value]) -> Result<(), String> {
         let commands = inputs.iter().map(command).collect::<Result<Vec<_>, _>>()?;
-        let restarted = commands.contains(&Command::Restart);
+        let restarted = commands.iter().any(|command| command.starts_over());
         for input in commands {
             self.log.push(self.runner.tick(), input);
         }
@@ -243,7 +246,7 @@ impl Host for MineHost {
         (self.runner, self.log) = loaded.map_err(|error| error.to_string())?;
         self.seed = save.seed;
         let mut restarts = self.log.events().iter().rev();
-        let restart = restarts.find(|event| event.input == Command::Restart);
+        let restart = restarts.find(|event| event.input.starts_over());
         let began = restart.map_or(0, |event| event.tick + 1);
         self.seen = seen.resumed(self.runner.sim(), save.tick, began);
         self.mixer = sounds::mixer();
@@ -336,6 +339,7 @@ mod tests {
             Command::Shutter,
             Command::Use,
             Command::Restart,
+            Command::Begin,
             Command::Wind(true),
             Command::Hold(true),
         ] {
@@ -399,6 +403,7 @@ mod tests {
             Command::Shutter,
             Command::Use,
             Command::Restart,
+            Command::Begin,
             Command::Wind(true),
             Command::Wind(false),
             Command::Hold(true),
@@ -428,6 +433,7 @@ mod tests {
                 Command::Shutter => "shutter",
                 Command::Use => "use",
                 Command::Restart => "restart",
+                Command::Begin => "begin",
                 Command::Wind(_) => "wind",
                 Command::Hold(_) => "hold",
             });

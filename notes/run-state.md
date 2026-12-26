@@ -58,7 +58,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 | Windows debug at c407834: 2,371 passed, 2 failed (`tickora-render --test dark`, stale Linux pictures), 4 ignored. The slow `real_results_match_the_output_schemas` passed. Python at b2e780c: 259 run, 1 failed (the rope); `test_audio_listen` not run | `work/checks/full-*.log` | Repeat on the joined code |
 | The mine's Linux pictures drawn again | `work/checks/linux-record.log`, `work/linux-goldens` | Copy into `scenarios/goldens`, after the mine's faults are mended draw the changed ones again |
 | Agent: objects steps 10 to 13, and review fault scripts 0 | `work/trees/base`, `overnight/objects` | Audit, merge after the publish |
-| Agent: review faults mine 0 to 8, determinism 0 | `work/trees/creatures`, `overnight/creatures` | Audit, merge before the publish |
+| Merged: review faults mine 0 to 8, determinism 0 (8f9e008), read by me, 370 debug tests passed on Windows | `notes/creatures.md` | `rooms`, `starter-game` and the editor use the changed `tickora-app`: tested in the joined run. Linux after the walls are mended |
 | Agent: review faults files 0 to 4, scripts 1 to 3 | `work/trees/fixes`, `overnight/fixes` | Audit, merge before the publish |
 
 The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing goes to `main` before the three mending agents are merged and the full checks pass on both systems.

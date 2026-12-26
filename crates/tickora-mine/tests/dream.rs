@@ -1,11 +1,13 @@
 use tickora_audio::component::PlaySound;
+use tickora_core::hash::StateHasher;
 use tickora_core::input::InputLog;
 use tickora_core::sim::Runner;
+use tickora_mine::component::Player;
 use tickora_mine::dream::mare::{self, Stage};
 use tickora_mine::dream::place::Node;
 use tickora_mine::dream::words::Line;
 use tickora_mine::dream::{GATE_TICKS, in_the_cage};
-use tickora_mine::sim::{KNOCK_WARNING_TICKS, WEAK_WARNING_TICKS};
+use tickora_mine::sim::{DREAM_AFTER_TICKS, KNOCK_WARNING_TICKS, WEAK_WARNING_TICKS};
 use tickora_mine::{Command, Dream, Mine, Outcome, Start, Tile};
 use tickora_mine::{look, sounds};
 use tickora_play::hunter::Act;
@@ -276,6 +278,39 @@ fn whoever_falls_wakes_in_the_stable_of_the_same_dream() {
     assert_eq!(dream.place().links, layout);
     assert_eq!(dream.sleep().deaths, 1);
     assert!(!dream.is_arriving() && dream.gangways().all(|state| state.fall.is_propped()));
+}
+
+#[test]
+fn beginning_again_leaves_the_dream_and_restarting_does_not() {
+    let boarded = || Night::of(Mine::starting(1, Start::Surface).escaped());
+    let mut night = boarded();
+    night.go(&[], DREAM_AFTER_TICKS as u32 + 1);
+    assert!(night.runner.sim().dream().is_some());
+    night.go(&[Command::Restart], 1);
+    assert!(night.runner.sim().dream().is_some());
+    night.go(&[Command::Begin, AHEAD], 1);
+    let mine = night.runner.sim();
+    assert!(mine.dream().is_none() && mine.on_surface() && !mine.has_lamp());
+    assert_eq!(mine.story(), Outcome::Playing);
+    let player: &Player = mine.get(mine.player());
+    assert_eq!(player.forward, 1);
+
+    let mut asleep = Night::at(1, |dream| dream);
+    asleep.go(&[Command::Begin], 1);
+    assert!(asleep.dream().is_arriving());
+}
+
+#[test]
+fn the_shutter_he_wakes_with_is_part_of_the_state() {
+    let hash = |dream: Dream| {
+        let mut hasher = StateHasher::new();
+        dream.hash_state(&mut hasher);
+        hasher.finish()
+    };
+    let open = || Dream::new(5, 1_000, false);
+    let shut = Dream::new(5, 1_000, true);
+    assert_eq!(hash(open()), hash(open()));
+    assert_ne!(hash(open().with_the_shutter(true)), hash(shut));
 }
 
 #[test]

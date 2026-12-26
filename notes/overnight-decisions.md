@@ -1131,3 +1131,14 @@ Nothing of these is built or decided. Each plan assumes the recommended answer, 
 | What `creature.jpg` shows, which was the moment of the catch | the Stooper 4 m off with the shutter open, whole; the catch as the game draws it | the first. At the catch the picture edge cuts its hand and forearm, and the skin at its elbow and face looks torn so near | in `specs/brand.json`, the `creature.jpg` line: program `screens`, args `1080`, frame `target/audit/11-face-1080.png`; then `brand_kit.py shoot creature` and the caption in the fact sheet |
 | What `creature-tunnel.jpg` shows | hunting on the rails 6 m off, in the beam; the old view `near_quarter`; `listening`; `near_side` | the first: both hands and both feet are seen whole | `middle_lamp` in the same file |
 | Whether the README shows the creature | leave it out, as now; put one of the two in | leave it out | a line in the picture table of `README.md` |
+
+## The mine's faults from the review before main (open, for Felipe)
+
+What Amnesia does was read in Frictional's public source of The Dark Descent. None of these is decided.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| What START on the title does after the dream was reached | a new game from the yard; the dream again; START for a new game and CONTINUE for the dream | Continue when there is a save and no level is open, and a separate Start Game (`LuxMainMenu.cpp`) | a new game, since the menu says before that the run will be lost. RESTART in the pause and after a death stays in the dream. A CONTINUE can be added when the mine saves | `Item::Start` in `crates/coal-mine/src/play.rs` |
+| Buttons that change tabs in the settings | the shoulder buttons; the triggers; both | the shoulder buttons are its "previous page" and "next page" (`LuxInputHandler.cpp`) | the shoulder buttons | `TAB_BUTTONS` in `crates/coal-mine/src/input.rs` |
+| The goal card in the dream | no card; a text of its own | not looked up | no card, because a new text is yours to write | `Hud::draw_in` in `crates/coal-mine/src/hud.rs` |
+| R during the last picture of the dream | waits like Enter and the mouse, about ten seconds; restarts at once; a shorter wait | its credits cannot be skipped in the first 3 seconds (`LuxCredits.cpp`) | waits like Enter. After a death R still restarts at once | `r_restarts` in `crates/coal-mine/src/play.rs` |

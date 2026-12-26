@@ -96,7 +96,8 @@ Inputs are strict: every listed key is required, any other key is rejected, and 
 | Wind the lamp, held | `{"type":"wind","on":true}` |
 | Hold the use key, for the lift's crank | `{"type":"hold","on":true}` |
 | Use | `{"type":"use"}` |
-| New attempt | `{"type":"restart"}` |
+| New attempt, in the dream from the stable | `{"type":"restart"}` |
+| New game from the start of the run, out of the dream too | `{"type":"begin"}` |
 
 Walking covers one 3 m tile in 75 ticks and running in 40, so routes can be written tile by tile.
 

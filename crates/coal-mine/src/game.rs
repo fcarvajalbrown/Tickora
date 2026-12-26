@@ -23,7 +23,12 @@ impl Game {
     }
 
     pub fn starting(seed: u64, start: Start) -> Self {
-        let stage = Stage::new(Mine::starting(seed, start), seed).started_at(start.name());
+        Game::of(Mine::starting(seed, start), seed)
+    }
+
+    pub fn of(mine: Mine, seed: u64) -> Self {
+        let start = mine.start();
+        let stage = Stage::new(mine, seed).started_at(start.name());
         let previous = look::eye(stage.sim());
         let cans = remaining_cans(stage.sim());
         let creature = creature::Gait::new(stage.sim(), 0, previous.location);
@@ -62,7 +67,7 @@ impl Game {
     }
 
     pub fn step(&mut self, commands: &[Command]) -> bool {
-        let restarted = commands.contains(&Command::Restart);
+        let restarted = commands.iter().any(|command| command.starts_over());
         self.previous = look::eye(self.mine());
         self.stage.step(commands.iter().copied());
         if self.mine().story() == Outcome::Playing {

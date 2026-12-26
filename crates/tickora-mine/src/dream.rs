@@ -566,7 +566,8 @@ impl Dream {
             Command::Lamp if !arriving => self.toggle_lamp(),
             Command::Use if !arriving => self.use_nearby(),
             Command::Shutter if !arriving => self.turn_the_shutter(),
-            Command::Lamp | Command::Shutter | Command::Use | Command::Restart => {}
+            Command::Lamp | Command::Shutter | Command::Use | Command::Restart | Command::Begin => {
+            }
         }
     }
 
@@ -835,6 +836,7 @@ impl Dream {
         self.world.hash_into(hasher);
         hasher.write_u64(self.seed);
         hasher.write_u32(self.charge);
+        hasher.write_bool(self.shut);
         self.place.grid.hash_changes(hasher);
         let (state, increment) = self.audio_rng.raw_parts();
         hasher.write_u64(state);

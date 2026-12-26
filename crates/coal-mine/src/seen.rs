@@ -61,7 +61,7 @@ impl Seen {
             canvas.veil([0, 0, 0, (dark * 255.0) as u8]);
         }
         if mine.story() == Outcome::Playing {
-            self.hud.draw(&mut canvas, run_ticks);
+            self.hud.draw_in(&mut canvas, mine, run_ticks, 0);
         } else if since_end >= END_DELAY_TICKS {
             let info = Info {
                 view: View::End(mine.story()),

@@ -19,7 +19,7 @@ use tickora_render::{PixelRect, Scene3, ViewMode};
 use crate::game::Game;
 use crate::graphics::Flattened;
 use crate::hud::Hud;
-use crate::input::{Controls, KEYS, Key, PAD};
+use crate::input::{Controls, KEYS, Key, PAD, TAB_BUTTONS};
 use crate::menu::{Ask, Item, Menu, Page, Tab, View};
 use crate::screens::{self, Hit, Info, Summary};
 use crate::settings::{Config, Field, Overrides, Settings};
@@ -34,7 +34,7 @@ const HELP: &str = "
 Keys: WASD move, Shift run, mouse look, F lamp, Q or the right mouse button for its shutter, hold R to wind the lamp, E use, hold E to turn a crank.
 Controller: sticks move and look, LT run, X lamp, LB shutter, hold Y to wind the lamp, A or RB use, Menu pause.
 Menus: arrows or W and S, Enter, Esc, or the mouse.
-In the settings, Q and E or Tab change tabs.
+In the settings, Q and E or Tab change tabs, LB and RB on a controller.
 Esc pauses; while paused, Esc resumes, R restarts and Q quits, both after asking.
 Settings are saved and kept for the next time; these options win over them.";
 
@@ -165,10 +165,14 @@ impl Play {
     }
 
     fn restart(&mut self) {
+        self.start_over(Key::Restart);
+    }
+
+    fn start_over(&mut self, key: Key) {
         self.resume();
         self.controls.release_all();
-        self.controls.press(Key::Restart, true);
-        self.controls.release(Key::Restart);
+        self.controls.press(key, true);
+        self.controls.release(key);
         self.restarting = true;
         self.hud = Hud::speaking(self.settings().language);
     }
@@ -188,6 +192,10 @@ impl Play {
         self.game.ticks_since_end() >= END_DELAY_TICKS + ready
     }
 
+    fn r_restarts(&self) -> bool {
+        self.ending().is_none() || self.end_ready()
+    }
+
     fn activate(&mut self, item: Item) {
         let ended = matches!(self.view(), View::End(_));
         if ended && !self.end_ready() {
@@ -196,7 +204,7 @@ impl Play {
         match item {
             Item::Start => {
                 if self.game.ticks() > 0 {
-                    self.restart();
+                    self.start_over(Key::Begin);
                 } else {
                     self.resume();
                 }
@@ -244,7 +252,7 @@ impl Play {
                 self.controls.release(Key::Restart);
             } else if playing {
                 self.controls.press(Key::Wind, fresh);
-            } else if fresh {
+            } else if fresh && self.r_restarts() {
                 self.restart();
             }
             return;
@@ -298,7 +306,7 @@ impl Play {
             KeyCode::KeyR if fresh && view == View::Pause => {
                 self.menu.open(Page::Confirm(Ask::Restart));
             }
-            KeyCode::KeyR if fresh && ended => self.restart(),
+            KeyCode::KeyR if fresh && ended && self.r_restarts() => self.restart(),
             _ => {}
         }
     }
@@ -397,7 +405,8 @@ impl Play {
                 } else {
                     self.game.run_ticks()
                 };
-                self.hud.draw_below(&mut canvas, ticks, taken);
+                self.hud
+                    .draw_in(&mut canvas, self.game.mine(), ticks, taken);
             }
         } else {
             screens::draw(&mut canvas, &info);
@@ -486,7 +495,11 @@ impl tickora_app::Game for Play {
     fn tick(&mut self) -> bool {
         let before = self.view();
         let commands = self.controls.take_tick();
+        let awake = self.game.mine().dream().is_none();
         let restarted = self.game.step(&commands);
+        if awake && self.game.mine().dream().is_some() {
+            self.controls.send_again();
+        }
         if restarted {
             self.restarting = false;
             self.hud = Hud::speaking(self.settings().language);
@@ -558,6 +571,16 @@ impl tickora_app::Game for Play {
         if let (Some(key), false) = (bound, input.pressed) {
             self.controls.release(key);
         }
+        if let View::Page(Page::Settings(tab)) = before
+            && let Some((_, turn)) = TAB_BUTTONS
+                .into_iter()
+                .find(|(button, _)| *button == input.button)
+        {
+            if input.pressed {
+                self.menu.turn_to(Page::Settings(tab.beside(turn)));
+            }
+            return Action::Stay;
+        }
         if let Some(code) = menu_key(input.button, before == View::Playing) {
             return self.key(KeyInput {
                 code,
@@ -570,6 +593,12 @@ impl tickora_app::Game for Play {
             self.controls.press(key, true);
         }
         Action::Stay
+    }
+
+    fn unplugged(&mut self) {
+        if !self.game.stage.never_pauses() {
+            self.pause();
+        }
     }
 
     fn mouse(&mut self, dx: f64, dy: f64) {
@@ -638,8 +667,10 @@ impl tickora_app::Game for Play {
 
 #[cfg(test)]
 mod tests {
+    use tickora_app::pad::Axis;
     use tickora_app::readout::ReadoutWords;
-    use tickora_app::{Game as _, advance, session};
+    use tickora_app::{Device, Game as _, Names, PadButton, PadEvent, Running, advance, session};
+    use tickora_mine::sim::DREAM_AFTER_TICKS;
 
     use super::*;
     use crate::graphics::Preset;
@@ -879,7 +910,7 @@ mod tests {
         assert_eq!(play.view(), View::Title);
         assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
         run(&mut play, 5);
-        assert_eq!(commands(&play), [Command::Restart]);
+        assert_eq!(commands(&play), [Command::Begin]);
     }
 
     fn click_tab(play: &mut Play, tab: Tab) {
@@ -1221,6 +1252,179 @@ mod tests {
         let (after, _) = play.picture(1280, 720);
         assert_ne!(before.camera, after.camera);
         assert!(!hint.is_empty());
+    }
+
+    fn running(mine: Mine) -> Running<Play> {
+        let mut running = Running::<Play>::start(1, &Options::default()).unwrap();
+        running.game_mut().game = Game::of(mine, 1);
+        running.game_mut().resume();
+        running.focus(true);
+        running.hold_mouse(true);
+        running
+    }
+
+    fn frames(running: &mut Running<Play>, count: u64) {
+        for _ in 0..count {
+            running.frame(Duration::from_millis(20));
+        }
+    }
+
+    fn push(running: &mut Running<Play>, button: PadButton) {
+        running.pad(0, PadEvent::Button(button, true));
+        running.pad(0, PadEvent::Button(button, false));
+    }
+
+    fn asleep() -> Mine {
+        Mine::starting(1, Start::Dream)
+    }
+
+    fn morning() -> Mine {
+        asleep().dreaming(|dream| dream.won(true))
+    }
+
+    fn moves(commands: &[Command]) -> Vec<Command> {
+        let still = |command: &&Command| matches!(command, Command::Move { .. } | Command::Run(_));
+        commands.iter().filter(still).copied().collect()
+    }
+
+    #[test]
+    fn a_controller_unplugged_in_play_opens_the_pause() {
+        let mut running = running(Mine::new(1));
+        push(&mut running, PadButton::West);
+        frames(&mut running, 5);
+        assert_eq!(running.pad(0, PadEvent::Unplugged), Action::ReleaseMouse);
+        assert_eq!(running.game().view(), View::Pause);
+        let ticks = running.game().game().ticks();
+        assert!(ticks > 0);
+        frames(&mut running, 5);
+        assert_eq!(running.game().game().ticks(), ticks);
+        assert_eq!(running.key(key(KeyCode::Escape, true)), Action::TakeMouse);
+    }
+
+    #[test]
+    fn the_shoulder_buttons_turn_the_tabs_of_the_settings() {
+        let mut running = running(Mine::new(1));
+        push(&mut running, PadButton::Start);
+        for button in [PadButton::Down, PadButton::Down, PadButton::South] {
+            push(&mut running, button);
+        }
+        for tab in [Tab::Display, Tab::Audio, Tab::Controls, Tab::Engine] {
+            push(&mut running, PadButton::RightShoulder);
+            assert_eq!(open_tab(running.game_mut()), tab);
+        }
+        push(&mut running, PadButton::RightShoulder);
+        push(&mut running, PadButton::LeftShoulder);
+        assert_eq!(open_tab(running.game_mut()), Tab::Engine);
+        assert_eq!(running.game().game.stage.device(), Device::Pad(Names::Xbox));
+        push(&mut running, PadButton::Start);
+        push(&mut running, PadButton::Start);
+        assert_eq!(running.game().view(), View::Playing);
+        frames(&mut running, 5);
+        assert!(commands(running.game()).is_empty());
+    }
+
+    #[test]
+    fn start_on_the_title_leaves_the_dream_and_restart_does_not() {
+        let mut play = Play::new(1, 1.0);
+        play.game = Game::of(Mine::new(1).escaped(), 1);
+        play.focus(true);
+        run(&mut play, 2 * DREAM_AFTER_TICKS as u32);
+        assert!(play.game().mine().dream().is_some());
+        play.pause();
+        play.activate(Item::Restart);
+        play.activate(Item::Yes);
+        run(&mut play, 5);
+        assert!(play.game().mine().dream().is_some());
+        play.pause();
+        play.activate(Item::MainMenu);
+        play.activate(Item::Yes);
+        assert_eq!(play.view(), View::Title);
+        assert_eq!(tap(&mut play, KeyCode::Enter), Action::TakeMouse);
+        run(&mut play, 5);
+        assert_eq!(commands(&play).last(), Some(&Command::Begin));
+        let mine = play.game().mine();
+        assert!(mine.dream().is_none() && mine.on_surface());
+        assert!(play.game().run_ticks() < 10 && !play.restarting);
+    }
+
+    #[test]
+    fn the_goal_of_the_mine_is_not_shown_in_the_dream() {
+        let on_the_card = |mine: Mine| {
+            let mut play = Play::new(1, 1.0);
+            play.game = Game::of(mine, 1);
+            play.focus(true);
+            let card = 720 * 22 / 100..720 * 40 / 100;
+            let rects = play.picture(1280, 720).1;
+            let shown = rects.iter().filter(|rect| card.contains(&rect.y0));
+            shown.count()
+        };
+        assert!(on_the_card(Mine::new(1)) > 0);
+        assert_eq!(on_the_card(asleep()), 0);
+    }
+
+    #[test]
+    fn what_he_holds_goes_with_him_into_the_dream() {
+        let mut play = Play::new(1, 1.0);
+        play.adjust(Field::Run, 1);
+        play.game = Game::of(Mine::new(1).escaped(), 1);
+        play.focus(true);
+        tap(&mut play, KeyCode::ShiftLeft);
+        play.key(key(KeyCode::KeyW, true));
+        run(&mut play, 2 * DREAM_AFTER_TICKS as u32);
+        let ahead = Command::Move {
+            forward: 1,
+            right: 0,
+        };
+        assert_eq!(
+            moves(&commands(&play)),
+            [Command::Run(true), ahead, ahead, Command::Run(true)]
+        );
+        let dream = play.game().mine().dream().expect("he is asleep");
+        let player: &tickora_mine::component::Player = dream.get(dream.player());
+        assert!(player.forward == 1 && player.run);
+        tap(&mut play, KeyCode::ShiftLeft);
+        run(&mut play, 5);
+        assert_eq!(moves(&commands(&play)).last(), Some(&Command::Run(false)));
+    }
+
+    #[test]
+    fn r_waits_for_the_last_picture_and_then_restarts() {
+        let mut play = Play::new(1, 1.0);
+        play.game = Game::of(morning(), 1);
+        play.focus(true);
+        run(&mut play, 5);
+        tap(&mut play, KeyCode::KeyR);
+        run(&mut play, 200);
+        assert_eq!(play.view(), View::End(Outcome::Escaped));
+        tap(&mut play, KeyCode::KeyR);
+        assert_eq!(play.view(), View::End(Outcome::Escaped));
+        while !play.end_ready() {
+            run(&mut play, 1);
+        }
+        assert!(commands(&play).is_empty());
+        assert_eq!(tap(&mut play, KeyCode::KeyR), Action::TakeMouse);
+        run(&mut play, 5);
+        assert_eq!(commands(&play), [Command::Restart]);
+    }
+
+    #[test]
+    fn r_after_a_death_restarts_at_once() {
+        let mut play = caught();
+        tap(&mut play, KeyCode::KeyR);
+        assert_eq!(play.view(), View::Playing);
+    }
+
+    #[test]
+    fn the_stick_moves_the_choice_on_an_end_screen() {
+        let mut running = running(morning());
+        frames(&mut running, END_DELAY_TICKS + 5);
+        assert_eq!(running.game().view(), View::End(Outcome::Escaped));
+        assert_eq!(running.game().selected(), Some(Item::Restart));
+        running.pad(0, PadEvent::Axis(Axis::MoveUp, -1.0));
+        assert_eq!(running.game().selected(), Some(Item::MainMenu));
+        running.pad(0, PadEvent::Axis(Axis::MoveUp, 0.0));
+        running.pad(0, PadEvent::Axis(Axis::MoveUp, 1.0));
+        assert_eq!(running.game().selected(), Some(Item::Restart));
     }
 
     #[test]
