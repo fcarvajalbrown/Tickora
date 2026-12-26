@@ -30,7 +30,7 @@ pub use compare::{Comparison, DARK_STRENGTH, Tolerance, compare, compare_brighte
 pub use detail::{DetailView, Detailed};
 pub use image::Image;
 pub use import::{CollisionKind, CollisionPiece, Imported, import};
-pub use light::{GoboAnim, ShadowQuality, ShadowResolution};
+pub use light::{GoboAnim, ShadowQuality, ShadowResolution, SpotShape};
 pub use mesh::{Mesh, NormalMap, Primitive};
 pub use occlusion::Ssao;
 pub use probes::{ProbeField, ProbeSet};

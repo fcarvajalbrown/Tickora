@@ -4,7 +4,7 @@ use std::sync::{Arc, OnceLock};
 
 use tickora_render::{
     AdapterChoice, Display, GoboAnim, GoboRef, Image, Mesh, MeshInstance, PerspectiveCamera,
-    PointLight, Renderer, Rotator, Scene3, SpotLight, ViewMode, light, tone,
+    PointLight, Renderer, Rotator, Scene3, SpotLight, SpotShape, ViewMode, light, tone,
 };
 
 const BACKGROUND: [u8; 4] = [24, 24, 28, 255];
@@ -474,9 +474,13 @@ fn spot_light(spot: &SpotLight, point: [f64; 3], gobo: [f64; 3]) -> [f64; 3] {
         spot.attenuation_radius,
         f64::from(spot.falloff_pow),
     );
-    let shape = match spot.gobo {
-        Some(_) => gobo,
-        None => [light::spot_cone(cos_theta, spot.fov, f64::from(spot.spot_falloff_pow)); 3],
+    let power = f64::from(spot.spot_falloff_pow);
+    let shape = match (&spot.gobo, spot.shape) {
+        (Some(_), _) => gobo,
+        (None, SpotShape::Cone) => [light::spot_cone(cos_theta, spot.fov, power); 3],
+        (None, SpotShape::Square) => {
+            [light::spot_square(&spot.view_projection(), point, power); 3]
+        }
     };
     shape.map(|s| AMBIENT + f64::from(spot.intensity) * lambert * falloff * s)
 }
@@ -543,6 +547,34 @@ fn spot_falloff_power_tightens_the_pool() {
         spot_light(&spot, wall_point(pixel), [1.0; 3]),
     );
     assert!(luma(tight.pixel(pixel.0, pixel.1)) < luma(soft.pixel(pixel.0, pixel.1)));
+}
+
+#[test]
+fn the_square_form_lights_by_the_place_in_the_projected_square_and_the_cone_is_the_default() {
+    let mut spot = spot_at_eye();
+    assert_eq!(spot.shape, SpotShape::Cone);
+    spot.shape = SpotShape::Square;
+    spot.spot_falloff_pow = 0.8;
+    let square = render_lit(&wall(vec![spot.clone()], Vec::new()));
+    let cone = render_lit(&wall(vec![spot_at_eye()], Vec::new()));
+    let dark = render_lit(&wall(Vec::new(), Vec::new()));
+    for (ndc_x, ndc_y) in [(0.0, 0.05), (0.2, 0.05), (-0.35, 0.3), (0.5, -0.6)] {
+        let pixel = pixel_of(ndc_x, ndc_y);
+        expect_pixel(
+            &square,
+            pixel,
+            spot_light(&spot, wall_point(pixel), [1.0; 3]),
+        );
+    }
+    let inside = pixel_of(0.3, 0.05);
+    assert_ne!(
+        square.pixel(inside.0, inside.1),
+        cone.pixel(inside.0, inside.1)
+    );
+    for ndc_x in [0.8, -0.8] {
+        let (x, y) = pixel_of(ndc_x, 0.05);
+        assert_eq!(square.pixel(x, y), dark.pixel(x, y), "ndc {ndc_x}");
+    }
 }
 
 #[test]

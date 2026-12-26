@@ -128,6 +128,7 @@ struct Spot {
     falloff_cone_layer_near: vec4<f32>,
     specular: vec4<f32>,
     shadow_layer_side_texel_far: vec4<f32>,
+    square_fade: vec4<f32>,
 }
 
 struct Frame {
@@ -227,6 +228,14 @@ fn spot_cone(spot: Spot, from_light: vec3<f32>) -> vec3<f32> {
     let cos_theta = dot(from_light, spot.forward_cos_half.xyz);
     let t = saturate((1.0 - cos_theta) / (1.0 - spot.forward_cos_half.w));
     return vec3<f32>(raised(1.0 - sqrt(t), spot.falloff_cone_layer_near.y));
+}
+
+fn spot_square(spot: Spot, world: vec3<f32>) -> vec3<f32> {
+    let clip = spot.view_projection * vec4<f32>(world, 1.0);
+    if clip.w <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    return vec3<f32>(raised(1.0 - length(clip.xy / clip.w), spot.falloff_cone_layer_near.y));
 }
 
 fn filter_below(texels: vec3<f32>, reach: f32) -> vec3<f32> {
@@ -363,10 +372,12 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
         let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
         let lambert = max(dot(normal, direction), 0.0);
         var shape: vec3<f32>;
-        if spot.falloff_cone_layer_near.z < 0.0 {
-            shape = spot_cone(spot, -direction);
-        } else {
+        if spot.falloff_cone_layer_near.z >= 0.0 {
             shape = spot_gobo(spot, input.world);
+        } else if spot.square_fade.x > 0.5 {
+            shape = spot_square(spot, input.world);
+        } else {
+            shape = spot_cone(spot, -direction);
         }
         if spot.shadow_layer_side_texel_far.x >= 0.0 {
             shape = shape * spot_shadow(spot, input.world, geometric);

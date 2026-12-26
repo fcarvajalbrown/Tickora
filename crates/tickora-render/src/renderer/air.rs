@@ -84,7 +84,7 @@ fn haze_shadow(spot: Spot, point: vec3<f32>) -> f32 {
 fn cone_span(spot: Spot, origin: vec3<f32>, direction: vec3<f32>, span: vec2<f32>) -> vec2<f32> {
     let axis = spot.forward_cos_half.xyz;
     var cosine = spot.forward_cos_half.w;
-    if spot.falloff_cone_layer_near.z >= 0.0 {
+    if spot.falloff_cone_layer_near.z >= 0.0 || spot.square_fade.x > 0.5 {
         let slope = 1.0 / max(cosine * cosine, 0.0001) - 1.0;
         cosine = 1.0 / sqrt(1.0 + 2.0 * slope);
     }
@@ -154,10 +154,12 @@ fn scattered(spot: Spot, direction: vec3<f32>, reach: f32) -> vec3<f32> {
         let distance = length(to_light);
         let toward = to_light / max(distance, 0.0001);
         var shape: vec3<f32>;
-        if spot.falloff_cone_layer_near.z < 0.0 {
-            shape = spot_cone(spot, -toward);
-        } else {
+        if spot.falloff_cone_layer_near.z >= 0.0 {
             shape = spot_gobo(spot, point);
+        } else if spot.square_fade.x > 0.5 {
+            shape = spot_square(spot, point);
+        } else {
+            shape = spot_cone(spot, -toward);
         }
         if all(shape <= vec3<f32>(0.0)) {
             continue;

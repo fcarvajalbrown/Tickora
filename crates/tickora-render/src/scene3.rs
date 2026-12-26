@@ -5,7 +5,7 @@ use crate::ambient::Indirect;
 use crate::atmosphere::{Fog, FogArea, Post};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::image::Image;
-use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution};
+use crate::light::{self, GoboAnim, RasterBias, ShadowQuality, ShadowResolution, SpotShape};
 use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
@@ -23,7 +23,7 @@ pub const MAX_GOBO_SIDE: u32 = 256;
 pub const DEFAULT_SPOT_RADIUS: f64 = 10000.0;
 pub const MAX_SHADOW_SPOTS: usize = 4;
 pub const POINT_LIGHT_SIZE: usize = 64;
-pub const SPOT_LIGHT_SIZE: usize = 160;
+pub const SPOT_LIGHT_SIZE: usize = 176;
 pub const LIGHT_BYTES_SIZE: usize =
     48 + MAX_LIGHTS * POINT_LIGHT_SIZE + MAX_SPOTS * SPOT_LIGHT_SIZE;
 
@@ -127,6 +127,7 @@ pub struct SpotLight {
     pub aspect: f64,
     pub near_plane: f64,
     pub spot_falloff_pow: f32,
+    pub shape: SpotShape,
     pub gobo: Option<GoboRef>,
     pub cast_shadows: bool,
     pub shadow_resolution: ShadowResolution,
@@ -151,6 +152,7 @@ impl SpotLight {
             aspect: light::DEFAULT_SPOT_ASPECT,
             near_plane: light::DEFAULT_SPOT_NEAR_PLANE,
             spot_falloff_pow: light::DEFAULT_SPOT_FALLOFF_POW as f32,
+            shape: SpotShape::default(),
             gobo: None,
             cast_shadows: false,
             shadow_resolution: ShadowResolution::default(),
@@ -646,6 +648,10 @@ impl Scene3 {
                         spot.shadow_resolution.side() as f32,
                         spot.shadow_texel_slope() as f32,
                         spot.attenuation_radius as f32,
+                        f32::from(u8::from(spot.shape == SpotShape::Square)),
+                        0.0,
+                        0.0,
+                        0.0,
                     ]);
                 }
                 None => put(&[0.0; SPOT_LIGHT_SIZE / 4]),
