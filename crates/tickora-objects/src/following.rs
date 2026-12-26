@@ -98,7 +98,7 @@ impl Beings {
     }
 
     pub fn is_hunted(&self) -> bool {
-        self.on_the_way.iter().any(|it| it.mode == Mode::Hunt)
+        !self.on_the_way.is_empty()
     }
 
     pub fn enter(&mut self, level: &str, bodies: &BTreeSet<String>) {
@@ -231,6 +231,17 @@ mod tests {
             follower.ticks_left -= 1;
         }
         assert_eq!(follower.heard_at(arrival, Fx::ZERO), arrival);
+    }
+
+    #[test]
+    fn one_that_only_searches_on_its_way_still_hunts_him() {
+        let mut beings = beings();
+        assert!(!beings.is_hunted());
+        beings.sets_out(Follower {
+            mode: Mode::Search,
+            ..mare(2)
+        });
+        assert!(beings.is_hunted());
     }
 
     #[test]
