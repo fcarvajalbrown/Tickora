@@ -106,9 +106,43 @@ Her rules, speeds and the bot's results are in `docs/design/creatures.md` under 
 - Pictures: `mine_shot --mare [NAME...]`. Cost: `creature_cost dream`. Scenario: `mine_bot scenarios dream`, seed 3, in which she falls with a gangway.
 - What the pictures show: at 2, 5 and 10 m, in front, from the side and at a quarter, she reads as a pale starved horse first and wrong second. Across the chasm she can be made out at 25 m. At 48 m the haze leaves only a pale mark, and she is found by ear.
 
+## The endings, step 9
+
+Built as `docs/design/creatures.md` says. `mine_shot --dream ending` draws both last pictures, and `both_endings_are_reached_from_the_first_step_in_the_mine_to_the_last_picture` in `tickora-mine-mcp/tests/dream.rs` plays from the first step to each. The menus, prompts and endings exist in English and Spanish, chosen on the Display page; the `screens` example of `coal-mine` draws every screen with `en` or `es`. Nobody has played either ending by hand.
+
+## The lantern's shutter
+
+`lantern.rs` says what each light reaches, and every creature asks it. The state is part of `Lamp`, so it is hashed and saved. The agent sends `{"type": "shutter"}`. `mine_shot NAME ROW COLUMN YAW PITCH glow` draws the open lamp and `lamp` the beam. `mine_bot scenarios light` writes the same place with the glow, the beam and the dark.
+
+Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks the Stooper is far and closes it when it is near; `no-shutter` keeps the beam:
+
+| Bot | Seeds | With the shutter | Never touching it |
+| --- | --- | --- | --- |
+| `human` | 0 to 999 | 40.9% | 45.2% |
+| `human` | 1000 to 1999 | 42.3% | 45.8% |
+
+- All 2,000 seeds: 41.6% (39.5 to 43.8) with it, 45.5% (43.3 to 47.7) without. `careful` wins 93.4% of seeds 0 to 999. Before the shutter: 45.0% and 43.2%, `careful` 93.9%. Nothing was retuned.
+- For this bot the glow costs more than it finds: it cannot feel lost or look round a room, which is what the glow is for. Only a person can say whether it earns its place.
+
+## Faults of the mine mended after the review before main
+
+`mine 0` to `mine 8` and `determinism 0` of `notes/review-before-main.md` are mended, each with a test that fails without its mend.
+
+- START on the title sends a new command, `begin`, which also leaves the dream; `restart` in the dream still wakes him in the stable. The mine's tools take `{"type":"begin"}`.
+- The hash of the dream now holds the shutter he wakes with. Hashes of runs that reach the dream differ from before; no scenario holds one, so none was recorded again, and every picture still matches on Windows.
+- Not tried with a real controller or by a person.
+
 ## Next step
 
-**Step 9, both endings and the words in two languages.** `Dream::beast_fell` tells the endings apart. Still to make: the last picture for each (his lantern lit on its hook at dawn; silence if she fell, a halter and wet hoof marks if she did not), the words of each in `dream/words.rs`, and a language setting, since the game shows English only. Then a person has to play it from start to finish and listen to her.
+**Close the checks of the shutter.** They stopped, first for a full disk and then because Felipe was playing. The crates touched are tested one by one; still to run:
+
+1. The debug tests of the whole workspace on Windows. The last run was stopped part of the way: its failures were a full disk (three in `tickora-collision`, not run again) and a mesh that is now baked.
+2. On Linux, first record the goldens again (`scenario --record` with `mine-look`, `mine-look-monster`, `mine-hide` and `mine-dream`): they show the shutter before it became a closed, wider mesh. Then test `tickora-app`, `tickora-mine`, `tickora-mine-mcp`, `tickora-assets` and `coal-mine` on Linux.
+3. `effect_cost --lantern 100 1920 1080` on a quiet PC: the lantern out, its beam and its glow. Never measured.
+4. `screens 720 work/shots/endings/es es` and the same with `en`: the Spanish pictures are older than the shutter, and both show the old prints of the ending.
+5. The hoofprints could be brighter: they are wet, but still nearly black on the ground.
+
+Then a person plays the mine from start to finish, with the shutter and a controller, in both languages, and listens to the Mare, the shutter and the endings.
 
 ## How to see the Mare
 

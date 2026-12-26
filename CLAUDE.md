@@ -40,8 +40,11 @@ Read `PRD.md` first.
 ## Subagents and decisions
 
 - Hard rule (Felipe), overriding the global "never launch subagents" rule in this project: always launch subagents and workflows without asking him first, Opus 5.6 only, for research, building and review, so the main session keeps its context. Workflows already running are left to finish.
+- Hard rule (Felipe), an exception to "Opus 5.6 only": always keep subagents of the strongest model at work on the most important tasks (Mythos where it is offered, otherwise Fable 5.2), prompted after `notes/strongest-model-prompts.md`. When one finishes, audit its work and give the next most important task to a new one.
+- Hard rule (Felipe): at least 4 and at most 8 subagents work at all times, and the main session only supervises: it plans, briefs, audits, merges and asks. While he is away they take the recommended option on small choices and log each one as open, so he decides them one by one later.
 - Hard rule (Felipe): every choice he has not made is his, technical ones too. Do not wait for him: build the recommended option, log it in `notes/overnight-decisions.md` as open, with the options, the choice and how to undo it, and ask him about every open one through the UI when he is back. Never report such a choice as decided, and never say there are no questions while one is open.
 - Still only with Felipe: architecture decisions (his answer becomes an ADR), tags and releases, the licence, the project name, the scope of 1.0, and moving the mine to physics.
+- Hard rule (Felipe): once he says he is out, leaving or playing, never stop for a question. No question through the UI, no reply that waits for an answer, whatever a hook asks, until he says he is back. Log the question as open in `notes/overnight-decisions.md`, take the recommended option where these rules allow it, and go on with other work. Why: a question on the screen stopped the work while he was away.
 
 ## Decision records (ADRs)
 
@@ -57,6 +60,7 @@ Read `PRD.md` first.
 
 ## Long sessions (from Quillay)
 
+- Hard rule (Felipe): long sessions work as planner, workers and checker, after the `supervised-agents` skill. `notes/task-board.md` is the plan: read it first after a compaction, and keep it current.
 - Long sessions are allowed here: the main session plans, delegates, audits and merges, and may take several tasks in order.
 - `notes/run-state.md` holds the current job, what is running, results not yet written elsewhere, and one "Next step" line. Update and push it before starting anything long, after each finished piece, and during research every 20 or so searches, so a compaction in the middle loses nothing.
 - After any compaction, before anything else: read `notes/run-state.md`, run `git status` and `git log --oneline -10`, and check which agents and processes still run. Never start a second copy of work in flight.

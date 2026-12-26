@@ -978,3 +978,238 @@ The cause is in msys, see `docs/research/terminal-resize.md`.
 | What the editor does about it | leave it, the next resize repairs it; send one more real resize, a line more and back, when a pull ends | left: it needs a busy PC or a program that just starts, every Windows terminal has it, and the extra resize makes every program draw twice | Nothing to undo |
 | How the live test meets it | prove that only vim missed the size, resize once more, ask for the same picture; run vim from another system; skip | the first: it hides no fault of ours | `only_vim_missed_the_last_size` in `tests/terminal.rs` |
 | Whether to tell msys or Cygwin | tell them, with `tools/terminal_resize/signals.pl` as proof; leave it | nothing sent. Recommended: tell Cygwin, whose code it is | Nothing to undo |
+
+## The README says what the engine does now (open, for Felipe)
+
+- **What changed:** facts only. It said there was no editor, no physics, no saving and no skeletons; all are there now. What games do not use yet is named under "Limits".
+- **Open: how the new lines are worded.** Options: keep them plain as written (taken); `humanizer` over them; `humanizer`, then `voz-de-felipe`. Undo: revert the commit.
+
+## The mine's first download (open, for Felipe)
+
+The papers are in `docs/release/mine-0.10.0.md`. Nothing was tagged, uploaded or published. All rows are open; the first option is the recommended one and the papers assume it.
+
+What Frictional did, with sources in section 5 of that page: a small tech demo of its engine on its own site in 2006, a demo of The Dark Descent five days before the game, and a demo of The Bunker on Steam two weeks before the game. Where a row does not name Amnesia, nothing was found or it does not apply.
+
+| Question | Options | Taken on paper, and why | Undo |
+| --- | --- | --- | --- |
+| Where the mine goes | itch.io, with the same zip on GitHub Releases; GitHub alone; Steam | itch.io and GitHub: a page for players, no fee, updates from the command line. The Bunker's demo was on Steam, but a Steam demo needs a base game, which does not exist yet | Section 5, and steps 16 to 19 of section 2 |
+| What 0.10.0 must contain | only packages built on GitHub (10.1), with 10.2 to 10.5 moved to later versions; all five steps, as ROADMAP line 67 says | only 10.1. ROADMAP line 28 says the mine goes out soon, and a player notices nothing of pack files, encryption or a copied engine. A crash leaves `log.txt` today, without PC details | Move the steps back in `ROADMAP.md` |
+| The number after 0.7.0 | 0.10.0 at once, 0.8.0 and 0.9.0 left out; tag 0.8.0 and 0.9.0 first; call it 0.8.0, the next free number | 0.10.0, as ROADMAP names it. The open steps of 0.8.0 and 0.9.0 move to later versions | The number in 18 `Cargo.toml` files, before the tag |
+| Systems | Windows first, Linux when a person has played it there; both at once | Windows. No person has run the Linux package in a window, and itch.io asks to mark only tested systems. The Dark Descent and The Bunker demos found were for PC | Upload the `.tar.gz` as a second file |
+| Strangers | five play the zip before it is public; publish and learn from comments | before. A first page is judged by its first players. Proposed limit: all five start it, nobody crashes or gets stuck, three find out how to call the lift | Step 6 of section 2 |
+| GTX 1080 | publish and say that nobody has tried it; wait for a measurement | publish. ROADMAP asks for the measurement before 0.17.0 ends | One line of the page |
+| Payments | no payments; the player may donate; a price | no payments: one click to the file, and no promise for a demo that nobody has timed | "Pricing" on the page |
+| itch.io's question whether the project contains generative AI output | yes, with the kinds that apply; no; leave it empty | yes. The README already says that agents help build the code and the scripts that make the assets. The page's text names no tool, as he wants. Only he can answer the form | The same field on the page |
+| Page languages | one page, English first and Spanish below; two pages; English only | one page: one address and one place for comments | Cut the page's text in two |
+| Which writing pass goes over the page | `humanizer`; `humanizer`, then `voz-de-felipe` with a register; none | none was run. Recommended: `humanizer`, because the text speaks for the game and not for him | Text of section 3 |
+| Do the pictures and the clip show the Mare or an ending | no; the Mare from far away; both | no, so the end stays a surprise. The hunter is shown once, from far | Section 4 |
+| Who makes the clip | he records his own play; a new tool draws a saved session frame by frame | he records, since he has to play it anyway. The tool is worth building when a second clip is needed | Section 4 |
+| The unsigned program | publish unsigned and explain Windows' warning; sign it first | unsigned. ROADMAP puts signed programs in 0.31.0. Some Windows 11 PCs may refuse it | Sign the `.exe` before packing |
+| The tool server inside the player's zip | keep it; leave it out of the zip for players | keep it for now: `smoke.py` uses it to check the archive, and `README.txt` explains it. It is one more program that a player does not need | A setting in `tools/package/package.py` |
+| Two games called El Chiflón del Diablo | this one keeps the title and the pitch is renamed if it becomes the game; this one gets another title | this one keeps it, because cover, menu and banner carry it | `TITLE` in `crates/coal-mine/src/play.rs`, `title` in its `Cargo.toml`, cover and banner |
+| Start the last part from the command line | offer `--start dream`; only by winning the mine | offer it, so both endings can be tested without winning first. Built: `coal-mine --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
+
+Two older questions must be answered before this download, because players keep what they get: 5.1, the folder for settings and sessions, and 5.2, one or two programs of the same name, both in `notes/open-questions.md`. His view on 1.10, a slider for the angle of view, is worth having before strangers play.
+
+## The two endings (open, for Felipe)
+
+Amnesia: The Bunker lets the player win by dropping the beast with a bridge or by getting past it, and shows one last picture, a crater with the enemy's lights coming nearer (`docs/design/creatures.md`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Words when she fell | "The morning is yours. She went down with the gangway, into the black water. Your lantern hangs on its hook. You did not hang it there."; only the title; no words | the first | `SHE_FELL` in `crates/tickora-mine/src/words.rs` |
+| Words when she did not | "She came up with you. You left her below, listening. The halter is empty, and the tracks are still wet."; only the title; no words | the first | `SHE_FOLLOWED` in the same file |
+| Where the cage stands | in the shed beside the lamp room, where no shaft is, so it still feels like a dream; at the landing, far from the lantern | the shed: cage, lantern, halter and tracks fit in one picture | `CAGE` in `look/ending.rs` |
+| The prints when she followed | horseshoes of 13 cm that walk from the cage round to the lamp room; the marks of her split hooves, which read as leaves | the horseshoes, though her own hooves are split into fingers | `TRACKS` in the same file, `hoof_mark` in `tools/meshkit/dream.py` |
+| How the picture moves | a slow step towards the lantern; still | the slow step | `APPROACH_CM` in the same file |
+| When the choices appear | 9 s after the black, or at once with R; at once | after 9 s | `SUMMARY_AT` in `crates/coal-mine/src/screens.rs` |
+| What is heard | nothing if she fell; twelve steps going away and a snort if not; music | the first two, with sounds the game already has | `be_heard_in_the_last_picture` in `dream.rs` |
+
+## English and Spanish (open, for Felipe)
+
+He asked for both, chosen in the settings. Frictional's public HPL2 source reads its texts from one file for each language, chosen in the options menu. Here both languages stand side by side in the code, so a missing one does not build.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The language of a first start | English; the one Windows uses | English, as before. The setting is the first line of the Display page and is kept in `settings.txt` | `Settings::default` in `crates/coal-mine/src/settings.rs` |
+| Who the Spanish speaks to | "tú", as in Chile between two people; "usted" | "tú" | the words in `settings.rs`, `menu.rs`, `screens.rs`, `hud.rs` and `words.rs` |
+| Words of the mine in Spanish | jaula, puntal, pasarela, reja, bidones, lámpara; more formal ones such as ascensor | the first | the same files |
+| What a creature is called | "it" is "él" and the Mare is "ella"; no pronoun | the first | the same files |
+| What the agent reads | always English, so its scripts do not depend on the player's setting | that | `Mine::prompt` in `sim.rs` |
+
+## The lantern's shutter (open, for Felipe)
+
+He asked for a round glow and a beam, switched by the player. In Amnesia: The Bunker the lamp is a flashlight wound by hand: one dim, narrow, uneven beam, loud to wind (`docs/research/bunker-look.md`). It has no second light. On Amnesia's controller X is the lantern and the right shoulder interacts (`docs/research/amnesia-controls.md`).
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| Key for the shutter | Q and the right mouse button; only one of them; the wheel | both, one press for each change | `KEYS` in `crates/coal-mine/src/input.rs` and `Play::button` |
+| Controller | left shoulder; Y; the direction pad | left shoulder. The mine had no controls for a controller outside its menus, so it got all of them: sticks, LT run, X lamp, LB shutter, Y wind, A or RB use, Menu pause | `PAD` in the same file |
+| Walking with the stick | eight directions at the speed of the keys; a speed for each push, as the starter game has | eight directions: the mine's inputs carry no slower walk | `pushed` in the same file |
+| How a new game starts | with the beam, as The Bunker and as the mine looked; with the glow | the beam | `shut: true` in `Mine::with_grid_from`, `sim.rs` |
+| The two shapes | the glow reaches 8 m all round and is soft and warm; the beam reaches 15 m ahead, has hard shadows, rings and a rough edge | that | `OPEN_*`, `ROUND_*` and `TORCH_*` in `look/mod.rs`, `GLOW_REACH_CM` and `BEAM_REACH_CM` in `lantern.rs` |
+| What the Stooper feels | the glow gives him away 15 m off from any side, the beam only when it falls on the Stooper; both the same | the first | `Mine::hunt` in `sim.rs` |
+| What the Hide shrinks from | whichever light really falls on it within 6 m; only the beam | the first | `shines_on` in `hide.rs` |
+| Winding time and charge | the same for both; the glow burns faster | the same | nothing to undo |
+
+## Objects that do something, steps 2 to 5 (open, for Felipe)
+
+Plan in `docs/design/objects.md`. The first two are questions 1 and 5 of its last section.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| When an exit can lead to another level | later, with the work on several levels; in this work | a door to another map is its own kind of object and names the map and the place of arrival | later: an exit wins the game. A setting can be added then without changing a level | a setting on `exit` in `crates/tickora-project/src/engine_kinds.rs` |
+| Whether the world stops while a note is read, when the project does not say | it stops; it goes on | it switches to the journal and pauses the voices | it stops. `"reading"` in `tickora.json` takes `stops` or `goes_on` | `#[default]` of `WhileReading` in `crates/tickora-project/src/folder.rs` |
+| What the creature does with a door when its maker sets nothing | opens it unless it is locked; stops at every shut door. This is question 2, needed only before step 15, but the setting has to have a default | an enemy goes over to breaking a door in its way, locked or not, if it can break | `opens` | the default of `creature` in `door()`, same file |
+| What saving does with a script file that this project wrote and that was undone since | take it away again; leave it and refuse to save, as with levels | does not apply | taken away, when nobody else changed it, so undo leaves the folder as it was. A script from before is never deleted | `NoScript` in `crates/tickora-project/src/folder.rs` |
+| Whether Save As in the editor copies the script of a level | with it, in the same step; the level alone, whose lines then name functions it does not have | maps and scripts are copied by hand | with it | `name_level` in `crates/tickora-editor/src/orders.rs` |
+| Which objects have a `prompt` setting | exit and trigger only, as in the tables of the design; all that can be used, as one sentence of it said | fixed words from its language files | exit and trigger; the sentence was mended. A setting can be added later | `engine_kinds.rs` |
+| Whether the Add menu of the editor offers the new kinds before they work in a game | not until they play; at once, though they do nothing | does not apply | not until they play. The same for the new settings of lights, save places and checkpoints, unless a level already sets one. An agent can place and set all of them, and a level that has them opens | `NOT_PLAYED_YET` and `SETTINGS_NOT_PLAYED_YET` in `crates/tickora-editor/src/fields.rs` |
+
+## Objects that do something, steps 6 to 9 (open, for Felipe)
+
+Plan in `docs/design/objects.md`. None of these is decided.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| What a trigger does when it is switched off and on with the player inside | keeps what it knew, so he does not enter again; forgets, so he enters again | keeps it: `CheckCollisionCallback` in `LuxTypes.cpp` passes over an entity that is not active | keeps it | `Objects::act` in `crates/tickora-objects/src/stages.rs` |
+| Two functions with the same name in two script files of a level | a mistake, and neither runs; the level's own wins | one script file for each map, so it cannot happen | neither runs | `Scripts::read` in `crates/tickora-objects/src/functions.rs`, `check.rs` in `tickora-script` |
+| Where the functions of a project's own kind may be | in `scripts/` only; in a level's script too | code of a kind of object is C++, not script | `scripts/` only, so the kind works in every level | `knows` in the same file |
+| A kind file with a mistake | the kind is not known, its objects stay in the level untouched and do nothing; the project does not open | not looked up | the first, with a warning | `kinds_in` in `crates/tickora-project/src/folder.rs` |
+| An object repeats a line of its kind | it runs once, as the kind says; twice | does not apply | once | `Object::lines` in `crates/tickora-project/src/level.rs` |
+| What happens to functions a full tick has no room for | they run first in the next tick, saved with the game; they are dropped | not looked up | next tick | `Room::run_functions` in `stages.rs` |
+| A level with more than 1,000 working objects | does not play and says the count; plays with the first 1,000 | not looked up | does not play | `MOST_WORKING_OBJECTS` in `crates/tickora-objects/src/plan.rs` |
+| When the `message` of a trigger shows | when the player enters or uses it, not for a creature; on every entry | a script function shows a message when the maker calls it | the player only | `crates/tickora-objects/src/trigger.rs` |
+| An action on a kind that is not built yet, such as a door before step 11 | nothing happens and the trace says so; a mistake | does not apply | the trace says so | `Objects::act` in `stages.rs` |
+| A lamp that is lit or out came in step 9, not 12 | now, because the example of step 9 needs one; wait | does not apply | now, without reach or picture | `crates/tickora-objects/src/lamp.rs` |
+| Two faults of Rhai 1.27.0 | offer mends to its GitHub, after reading its rules on contributions; keep only our way around | does not apply | nothing sent. One: a function that is stopped gives no line. Two: `AST::clone_functions_only_filtered` ignores its filter when the target is empty; `uses.rs` goes around it | nothing to undo |
+
+## Plans for 0.17.0, 0.19.0 and 0.20.0 (open, for Felipe)
+
+Nothing of these is built or decided. Each plan assumes the recommended answer, and holds the options, what Amnesia does and the reasons. Those marked as an ADR shape file formats or structure and are only his.
+
+### The first Blueprint, 0.20.0: `docs/design/graphs.md`
+
+- 1. What draws the boxes and wires? Recommended: egui-snarl. Others: our own drawing; port egui_graph. Before G8.
+- 2. Where does a level's graph file lie? Recommended: beside the level, levels/cellar.graph.json. Other: in graphs/. Before G2.
+- 3. Do wires carry values in 0.20.0? Recommended: no, only order; values in 0.21.0. Other: yes, now. Before G1.
+- 4. A wait is entered again while counting: what happens? Recommended: it counts twice. Others: ignore the second; start again. Before G6.
+- 5. When does a changed graph reach the running game? Recommended: at once, which HPL3 can also do for scripts. Other: on pressing Apply. Before G13.
+- 6. What runs a graph? Recommended: our own small runner. Others: embed a C++ one (Breadboard, VisualScriptEngine); gantz in Rust. Before G5.
+- 7. Where does the runner lie? Recommended: tickora-script. Other: tickora-objects, as objects.md has it. Before G5.
+- 8. What form does the graph file have? Recommended: boxes and wires by name, places apart. Others: lists, as in objects.md; wires inside boxes. Before G1.
+- 9. What does a wait keep in the save and the hash? Recommended: the wait box. Others: the next box, as in objects.md; the whole graph as it was. Before G6.
+
+### Real surfaces and air, 0.17.0: `docs/design/surfaces.md`
+
+- 1. Where are materials kept? Assumed: one small text file for each material. Needed before step 5.
+- 2. What do metal, glass and bottles reflect? Assumed: a picture taken once at a chosen place. Needed before step 17.
+- 3. What does a mirror show while the player has no body? Assumed: the room without the player, until 0.22.0. Needed before step 16.
+- 4. May sparks and drops bounce off the floor? Assumed: no. Needed before step 13.
+- 5. How are stains put on walls? Assumed: cut from the wall once, when the level loads. Needed before step 11.
+- 6. How many mirrors are drawn at once? Assumed: one, the largest in view. Needed before step 16.
+- 7. What if nobody with a GTX 1080 is found? Assumed: 0.17.0 waits for the card. Needed before step 23.
+- 8. New: does 'at least 30 frames a second' mean 99 of 100 frames or the median? Assumed: 99 of 100 frames under 33.3 ms. On paper the mine passes and a game using everything at once does not. SOMA was aimed at 30 on the PlayStation 4 for steadiness; no percentile from Frictional was found. Needed before step 23.
+
+### A game that remembers, 0.19.0: `docs/design/remembering.md`
+
+- 1. Does anything happen in a level while the player is in another? It stands still, but a creature the maker marks comes along, as in The Bunker (recommended, assumed) / it stands still and nothing comes along / it stands still, and creatures are switched off on return, as in The Dark Descent. Before step 5.
+- 2. How much can the player carry when the maker says nothing? Everything (recommended) / six places. Before step 9.
+- 3. Does going to another level save by itself? Yes, as a checkpoint, unless the project saves only from the menu (recommended) / only at placed checkpoints. Before step 14.
+- 4. Does the world stop while the pack or journal is open? Same as the project's `reading` setting (recommended) / a setting of its own for the pack. Before step 9.
+- 5. Where are items and meters described? One small file for each (recommended) / one list for the project. Becomes an ADR. Before step 2.
+- 6. Does every item in the pack work by itself on things in the world, as keys do? Yes (recommended) / the player chooses the item, then the thing. Before step 10.
+- 7. Does the journal also hold tasks? Yes, when a function adds one (recommended) / only pages. Before step 12.
+- 8. Does a crossing happen inside one running game? Yes, in one tick (recommended) / the window ends one level and starts the next. Becomes an ADR. Before step 5.
+- 9. Can the player carry a held thing through an exit? No, it is let go in front of the exit (recommended) / yes, the held one. The Bunker lets things thrown into the transfer area cross. Before step 6.
+- Smaller choice made in the plan, open to change: the controller's Back button opens the pack during play, and "Start again" moves to the pause menu; on the ending screen Back still starts again.
+
+## The press pictures of the creature (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What `creature.jpg` shows, which was the moment of the catch | the Stooper 4 m off with the shutter open, whole; the catch as the game draws it | the first. At the catch the picture edge cuts its hand and forearm, and the skin at its elbow and face looks torn so near | in `specs/brand.json`, the `creature.jpg` line: program `screens`, args `1080`, frame `target/audit/11-face-1080.png`; then `brand_kit.py shoot creature` and the caption in the fact sheet |
+| What `creature-tunnel.jpg` shows | hunting on the rails 6 m off, in the beam; the old view `near_quarter`; `listening`; `near_side` | the first: both hands and both feet are seen whole | `middle_lamp` in the same file |
+| Whether the README shows the creature | leave it out, as now; put one of the two in | leave it out | a line in the picture table of `README.md` |
+
+## The mine's faults from the review before main (open, for Felipe)
+
+What Amnesia does was read in Frictional's public source of The Dark Descent. None of these is decided.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| What START on the title does after the dream was reached | a new game from the yard; the dream again; START for a new game and CONTINUE for the dream | Continue when there is a save and no level is open, and a separate Start Game (`LuxMainMenu.cpp`) | a new game, since the menu says before that the run will be lost. RESTART in the pause and after a death stays in the dream. A CONTINUE can be added when the mine saves | `Item::Start` in `crates/coal-mine/src/play.rs` |
+| Buttons that change tabs in the settings | the shoulder buttons; the triggers; both | the shoulder buttons are its "previous page" and "next page" (`LuxInputHandler.cpp`) | the shoulder buttons | `TAB_BUTTONS` in `crates/coal-mine/src/input.rs` |
+| The goal card in the dream | no card; a text of its own | not looked up | no card, because a new text is yours to write | `Hud::draw_in` in `crates/coal-mine/src/hud.rs` |
+| R during the last picture of the dream | waits like Enter and the mouse, about ten seconds; restarts at once; a shorter wait | its credits cannot be skipped in the first 3 seconds (`LuxCredits.cpp`) | waits like Enter. After a death R still restarts at once | `r_restarts` in `crates/coal-mine/src/play.rs` |
+
+## Mends before the publish (open, for Felipe)
+
+The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes/review-before-main.md`. None of these is decided. "Not looked up" means that Frictional's source was not read for it.
+
+| Question | Options | What Amnesia does | Taken | Undo |
+| --- | --- | --- | --- | --- |
+| Save Level As with a name whose script is already there | refuse and ask for another name; ask whether to write over it; use the script that is there | not looked up; maps and scripts are copied by hand | refuse, also when the open level has no script | the check at the start of `name_level` in `crates/tickora-editor/src/orders.rs` |
+| How a project from before keeps its own meaning of a name the engine took, such as `door` | say what to rename and open nothing until then; raise the level format to 1 and read format 0 with the old names; let a project list its own names in `tickora.json`; put the engine's names in a space of their own | not looked up | the first, with no change to the format. A level whose values fit, such as an own `creature` without settings, opens with the engine's meaning and cannot be told apart. The advice also shows when an engine door is written wrongly | `crates/tickora-project/src/taken.rs` and its call in `Level::read` |
+| A kind file that no longer fits one object | the whole kind is not used until one is mended; only that object is set aside; the value is brought into range | not looked up | the whole kind, as with a kind file that cannot be read. Nothing in the level changes | `read_fitting` in `crates/tickora-project/src/folder.rs` |
+| Two script files whose names differ only in capitals, on Linux | the one that belongs to a level is read, or else the first by name, and the other is told; neither is read; the project does not open | not looked up | the first | `readable` in `crates/tickora-project/src/script.rs` |
+
+## The dream's cliffs, the chalk and the rope (open, for Felipe)
+
+- The patchwork had three causes, all in the dream. `cliff` in `tools/meshkit/dream.py` gave the coal one row of large cells and moved it up a whole row on one side of the opening. Every face of the rock was flat, so each took its own brightness. The light from the gate reached the opposite cliff through the square opening with a hard edge, at full strength.
+- The two pale bars in `creature.jpg` and `creature-tunnel.jpg` are no fault. They are the lower halves of the chalk mark on a cap, a 7 for the gallery and an arrow to the lift. The cap in front, or the top of the picture, hides the upper halves. From nearer the whole mark is seen on its cap.
+- What Amnesia does: Frictional's level guide prefers a gobo over a shadow where possible (`docs/research/bunker-look.md`, point 5), so the soft edge of the gate's light is a gobo. Nothing was found on how it draws seams or chalk.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| The light from the gate on the opposite cliff | a soft pool that fades sooner; the hard square of the opening, dimmer; no light there | the soft pool. The bars still throw shadows on the ground by the gate; the side walls of the gate's passage are darker than before | `gate_gobo` and `falloff_pow` in `daylight` in `look/dream.rs` |
+| The coal in the cliffs | one seam that runs through with a slight dip; steps, as a fault in the rock | one seam | `bed` and `cliff` in `tools/meshkit/dream.py` |
+| Rounded rock in the mine's own walls | leave them flat-faced; round them as in the dream | leave them. Their band runs through from tile to tile and no patchwork shows by lantern light; rounding them would change every picture of the mine | use `rounded` from `look/dream.rs` on the walls in `look/gallery.rs` |
+| The half-hidden chalk in the press pictures | leave both pictures; move the camera until the mark is whole or out of view; no chalk in the middle of a tile | leave them, because the mark is right | the two lines in `specs/brand.json` |
+| The rope of 802 triangles where the limit is 400 | fewer sides and steps, 390 triangles; a higher limit | fewer. The coil keeps its steps closer than the straight part | `dropped_halter` in `tools/meshkit/dream.py` |
+
+## Answered by Felipe before Hitman
+
+| Question | His answer |
+| --- | --- |
+| The agents' small choices | He wants to decide each one, after Hitman. Work goes on with other things until then |
+| What 0.10.0 must contain | Only the zip built on GitHub. 10.2 to 10.5 move to later versions |
+| Settings folder and programs of the mine | A folder with the game's name, and one program |
+| A crate in a creature's way | It looks for another way or leaves, as built |
+| The Stooper | "much better". He finds that everything looks low-poly; the published monster is the old one |
+| Limit of 25,000 triangles in a view | Raise it as far as speed allows: 30 frames a second at 1920x1080 on a GTX 1080 |
+| Where detailed models come from | First free scanned models with our own special things, then our own in Blender with sculpted detail |
+| What comes first | The looks, then the download. Objects finish alongside |
+| The Stooper, the Hide and the Mare | He loves all three. One fault: the Mare's head goes through a wooden post |
+| The Mare in high detail | Keep it strange, as it is |
+| The README on GitHub | A corrected one now, the new monsters when their code is published |
+| Where materials are kept | One small text file each (ADR 0016) |
+| How the 5 USD game is made | In the editor; today's mine stays the free demo (ADR 0017). It goes to Steam with Steam Deck approval |
+| Which features move after 1.0 | He picks them one by one, after Hitman: car, outdoor plants, Git panel, Workshop, plugins, modelling tools, rare file types, signed programs |
+| Moving between levels | The others stand still and remember, a marked creature follows (ADR 0018) |
+| Items and meters | One small text file each (ADR 0019) |
+| Small choices while he is away | Agents take the recommended one and log it |
+| 4.2 Lamps that shine through walls | A box around the lamp that its light cannot leave |
+| 4.1 Pictures wider than 2048 | Every pixel of the screen, with a setting to lower it |
+| 4.3 How a new game looks | Like the mine, with the effects on. Later several templates, as Unreal has, mixed with Frictional's way first |
+| 3.3 Hanging bulb and flicker | Settings on the lamp |
+| 2.3 Several objects selected | A change goes to all of them, as in Unreal |
+| 2.6 A dark level in the editor | Dark at first, then as he left it |
+| Views in the editor | All of them: wireframe, lit wireframe, triangles by colour, light only, culling, cost, collision, triggers, what a creature sees and hears |
+| 2.5 Key that stops Play | Esc, as in Unreal. The game's own pause menu is tested only with Play in Window |
+| 2.10 Fog and light of a level | First line of the object list, called World |
+| 1.1 Calling the lift | Ring and go |
+| 1.3 Cracked roof | It can kill, after a written warning and a groan |
+| 1.10 Width of the view | A slider in the settings |
+| Every slider, in games and in the editor | It always shows its number, or what the value means |
+| 1.11 Letters | Typewriter in the mine, a plain one in new games |
+| 1.8 A roof falls on the creature | It is stunned for some seconds (now it steps aside). Needs new balance runs |
+| 3.1 Cans knocked over by a thrown brick | All of the noise is the player's |
+| Graphs | Own small runner, `egui-snarl` draws (ADR 0020) |
+| A checkpoint while a creature hunts | It waits until the hunt is over |
+| A low locked door | The creature reaches over it. Creatures follow the way of Alien: Isolation's AI |
+| Where the mine's first download goes | itch.io and GitHub, Windows first |
+| Where the full game goes | Steam |
+| Way of working for long sessions with one supervisor | Planner, workers and checker on our own files, also as a global skill |
+| Live editing with the agent | Right after placed objects are drawn and heard |
+| The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
