@@ -35,6 +35,8 @@ pub struct Around {
     pub sound: SoundId,
     pub volume: Fx,
     pub at: Location,
+    pub starts: bool,
+    pub is_loop: bool,
 }
 
 fn in_words(mistake: &Entry) -> String {
@@ -157,12 +159,17 @@ impl Things {
     }
 
     pub fn goes_on_sounding(&self, world: &World) -> Vec<Around> {
-        let placed = self.objects.playing(world).filter_map(|it| {
+        let stands_still = self.objects.stands_still();
+        let placed = self.objects.playing(world);
+        let placed = placed.filter(move |it| it.is_loop || !stands_still);
+        let placed = placed.filter_map(|it| {
             Some(Around {
                 id: it.id.to_string(),
                 sound: sounds::placed(it.file, it.reach, it.is_loop)?,
                 volume: it.volume,
                 at: it.at,
+                starts: it.ticks_played == 1,
+                is_loop: it.is_loop,
             })
         });
         let breaths = self.objects.creatures(world).filter_map(|it| {
@@ -171,6 +178,8 @@ impl Things {
                 sound: sounds::placed(it.breath, Fx::from_int(BREATH_IS_HEARD_TO_CM), true)?,
                 volume: Fx::ONE,
                 at: it.at,
+                starts: false,
+                is_loop: true,
             })
         });
         placed.chain(breaths).collect()

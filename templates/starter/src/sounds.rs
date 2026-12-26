@@ -2,8 +2,8 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use tickora_audio::{
-    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, SubmixId,
-    Variation,
+    Attenuation, AudioFormat, Envelope, MixGraph, Mixer, Pick, SoundBank, SoundDef, SoundId,
+    SubmixId, Variation,
 };
 use tickora_core::fx::Fx;
 use tickora_objects::ticks_of_samples;
@@ -23,7 +23,7 @@ const ONCE: [(&str, i32); 9] = [
     ("caught", EVERYWHERE),
     ("escaped", EVERYWHERE),
 ];
-const PLACED_REACHES: [i32; 4] = [600, 1_200, 2_400, 4_800];
+const PLACED_REACHES: [i32; 5] = [EVERYWHERE, 600, 1_200, 2_400, 4_800];
 const LOOPS: [(&str, i32); 2] = [("cellar", EVERYWHERE), ("creature_breath", 1_400)];
 
 pub static BANK: LazyLock<Arc<SoundBank>> = LazyLock::new(|| {

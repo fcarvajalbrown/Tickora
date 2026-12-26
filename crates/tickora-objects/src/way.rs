@@ -177,7 +177,17 @@ impl Around<'_> {
         to: Location,
         is_one: impl Fn(Entity) -> bool,
     ) -> bool {
-        let [from, to] = [from, to].map(|at| above(at, self.person.chest_cm));
+        self.crosses_at(self.person.chest_cm, from, to, is_one)
+    }
+
+    pub(crate) fn crosses_at(
+        &self,
+        height_cm: i32,
+        from: Location,
+        to: Location,
+        is_one: impl Fn(Entity) -> bool,
+    ) -> bool {
+        let [from, to] = [from, to].map(|at| above(at, height_cm));
         let characters = on(Channel::Characters);
         let hits = self.physics.line_trace_all(from, to, &characters);
         hits.iter().any(|hit| match hit.struck {
