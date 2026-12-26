@@ -5,8 +5,8 @@ How it works: the `supervised-agents` skill. States: ready, working, to check, t
 | Job | Done when | Waits for | Agent and branch | State |
 | --- | --- | --- | --- | --- |
 | Final code for `main` (eb44377) | Windows debug and release tests, clippy, starter editor, `tickora-new`, Python and Linux release tests pass | Felipe's game to end | main session, `merge` | to build, about 80 of 173 test programs exist |
-| README for `main` | Every claim checked against 0a3ce06, then CI green | | Opus, `docs/readme` | working |
-| Roadmap draft, pages for the 1.0 choices | `notes/roadmap-draft.md` and `notes/one-point-zero-choices.md` exist | | Opus, `docs/roadmap` | working |
+| README, rules and board on `main` (7c3ed17) | CI green, `main` moved | GitHub | main session, `docs/readme` | working. Then merge it here: conflicts in `README.md` and `gallery.jpg`, keep its two lines on the small creature and the dream |
+| Roadmap draft, pages for the 1.0 choices | He has seen `notes/roadmap-draft.md` and picked from `notes/one-point-zero-choices.md` | his return | `docs/roadmap` | waiting for Felipe |
 | Real surfaces | Before and after pictures, frame time, tests | builds | Fable, `surfaces` | working, code written |
 | Live editing with an agent | An agent's object appears in the open editor, tests | builds | Fable, `live` | working |
 | Levels that remember, inventory, notes | Design with the first slices written | | Opus, `levels` | working |
