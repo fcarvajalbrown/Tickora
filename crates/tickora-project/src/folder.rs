@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::ffi::OsString;
+use std::fmt::Display;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -13,7 +14,7 @@ use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
 use crate::level::Level;
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project};
 use crate::read;
-use crate::script::{SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
+use crate::script::{self, SCRIPT_ENDING, SCRIPT_FOLDER, level_of, script_of};
 use crate::write;
 
 pub const PROJECT_FILE: &str = "tickora.json";
@@ -357,6 +358,42 @@ pub fn project_kinds(root: &Path, engine: Kinds) -> (Kinds, Vec<Warning>) {
     (kinds, warnings)
 }
 
+fn read_fitting(
+    kinds: &mut Kinds,
+    engine: &Kinds,
+    files: &[(impl Display, impl AsRef<[u8]>)],
+) -> (Vec<Result<Level, LevelError>>, Vec<Warning>) {
+    let mut warnings = Vec::new();
+    loop {
+        let bytes = files.iter().map(|(_, bytes)| bytes.as_ref());
+        let read: Vec<_> = bytes.map(|bytes| Level::read(kinds, bytes)).collect();
+        let misfit = files.iter().zip(&read).find_map(|((file, bytes), read)| {
+            let error = read.as_ref().err()?;
+            let kind = read::kind_of(bytes.as_ref(), error.object.as_ref()?)?;
+            let is_of_the_project = kinds.get(&kind).is_some() && engine.get(&kind).is_none();
+            is_of_the_project.then(|| (kind, format!("{file} does not fit it: {error}")))
+        });
+        let Some((kind, why)) = misfit else {
+            return (read, warnings);
+        };
+        kinds.forget(&kind);
+        let file = kind_file::kind_file(&kind);
+        warnings.push(Warning {
+            object: None,
+            reason: format!(
+                "{file} is not used, because {why}. Mend one of them; until then its objects are kept as they are"
+            ),
+        });
+    }
+}
+
+pub fn level_kinds(root: &Path, engine: Kinds, file: &str, level: &[u8]) -> (Kinds, Vec<Warning>) {
+    let (mut kinds, mut warnings) = project_kinds(root, engine.clone());
+    let (_, told) = read_fitting(&mut kinds, &engine, &[(file, level)]);
+    warnings.extend(told);
+    (kinds, warnings)
+}
+
 pub fn level_names(root: &Path) -> Result<Vec<String>, String> {
     let files = files_in(root, LEVEL_FOLDER, &[LEVEL_ENDING], &mut Vec::new())?;
     Ok(files
@@ -420,26 +457,29 @@ impl ProjectFolder {
         }
     }
 
-    fn read_levels(&mut self, kinds: Kinds) -> Result<Project, String> {
-        let kinds = self.read_kinds(kinds);
+    fn read_levels(&mut self, engine: Kinds) -> Result<Project, String> {
+        let mut kinds = self.read_kinds(engine.clone());
         let endings = [LEVEL_ENDING, SCRIPT_ENDING];
         let files = files_in(&self.root, LEVEL_FOLDER, &endings, &mut self.warnings)?;
         let (mut scripts, files): (Vec<AssetPath>, Vec<AssetPath>) = files
             .into_iter()
             .partition(|file| file.as_str().ends_with(SCRIPT_ENDING));
         let mut faults = Vec::new();
+        let mut found = Vec::new();
         for file in files {
-            let read = contents(&place(&self.root, &file)?, &file)?
-                .ok_or_else(|| format!("{file} went away while it was read"))
-                .and_then(|bytes| match Level::read(&kinds, &bytes) {
-                    Ok(level) => Ok(Saved { bytes, level }),
-                    Err(error) => Err(format!("{file}: {error}")),
-                });
-            match read {
-                Ok(saved) => {
-                    self.saved.insert(file, saved);
+            match contents(&place(&self.root, &file)?, &file)? {
+                Some(bytes) => found.push((file, bytes)),
+                None => faults.push(format!("{file} went away while it was read")),
+            }
+        }
+        let (levels, told) = read_fitting(&mut kinds, &engine, &found);
+        self.warnings.extend(told);
+        for ((file, bytes), level) in found.into_iter().zip(levels) {
+            match level {
+                Ok(level) => {
+                    self.saved.insert(file, Saved { bytes, level });
                 }
-                Err(fault) => faults.push(fault),
+                Err(error) => faults.push(format!("{file}: {error}")),
             }
         }
         if !faults.is_empty() {
@@ -450,13 +490,6 @@ impl ProjectFolder {
             .iter()
             .map(|(file, saved)| (file.clone(), saved.level.clone()));
         let project = Project::new(kinds, levels).map_err(|refusal| refusal.to_string())?;
-        for script in &scripts {
-            if level_of(script).is_none_or(|level| project.level(&level).is_none()) {
-                self.warn(format!(
-                    "{script} belongs to no level; functions for every level go in {SCRIPT_FOLDER}"
-                ));
-            }
-        }
         match files_in(
             &self.root,
             SCRIPT_FOLDER,
@@ -465,6 +498,20 @@ impl ProjectFolder {
         ) {
             Ok(shared) => scripts.extend(shared),
             Err(reason) => self.warn(reason),
+        }
+        let has_a_level = |script: &AssetPath| {
+            level_of(script).is_some_and(|level| project.level(&level).is_some())
+        };
+        let (scripts, refused) = script::readable(scripts, has_a_level);
+        for reason in refused {
+            self.warn(reason);
+        }
+        for script in &scripts {
+            if script.as_str().starts_with(LEVEL_FOLDER) && !has_a_level(script) {
+                self.warn(format!(
+                    "{script} belongs to no level; functions for every level go in {SCRIPT_FOLDER}"
+                ));
+            }
         }
         self.read_scripts(scripts);
         let texts = self.scripts.iter();

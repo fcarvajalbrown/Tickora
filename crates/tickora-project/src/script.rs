@@ -1,6 +1,7 @@
 use tickora_core::path::AssetPath;
 
-use crate::project::{LEVEL_ENDING, LEVEL_FOLDER};
+use crate::error::LevelError;
+use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, check_not_taken};
 
 pub const SCRIPT_FOLDER: &str = "scripts/";
 pub const SCRIPT_ENDING: &str = ".rhai";
@@ -35,6 +36,26 @@ pub(crate) fn check_name(file: &AssetPath) -> Result<(), String> {
     }
 }
 
+pub(crate) fn readable(
+    mut files: Vec<AssetPath>,
+    has_a_level: impl Fn(&AssetPath) -> bool,
+) -> (Vec<AssetPath>, Vec<String>) {
+    files.sort_by_key(|file| (!has_a_level(file), file.clone()));
+    let mut kept: Vec<AssetPath> = Vec::new();
+    let mut refused = Vec::new();
+    for file in files {
+        let fits = check_name(&file)
+            .map_err(LevelError::new)
+            .and_then(|()| check_not_taken(&file, kept.iter()));
+        match fits {
+            Ok(()) => kept.push(file),
+            Err(reason) => refused.push(format!("{file} is not read: {reason}")),
+        }
+    }
+    kept.sort();
+    (kept, refused)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -51,6 +72,29 @@ mod tests {
         assert_eq!(level_of(&script), Some(level));
         assert_eq!(level_of(&path("scripts/doors.rhai")), None);
         assert_eq!(script_of(&script), None);
+    }
+
+    #[test]
+    fn of_two_names_that_differ_in_case_one_is_read_and_a_level_keeps_its_own() {
+        let files = [
+            "levels/Cellar",
+            "levels/cellar",
+            "scripts/Doors",
+            "scripts/doors",
+        ];
+        let files = files.map(|name| path(&format!("{name}.rhai")));
+        let cellar = path("levels/cellar.level.json");
+        let (kept, refused) = readable(files.to_vec(), |file| {
+            level_of(file).as_ref() == Some(&cellar)
+        });
+        assert_eq!(kept, [files[1].clone(), files[2].clone()]);
+        assert_eq!(
+            refused,
+            [
+                r#"levels/Cellar.rhai is not read: the name "levels/Cellar.rhai" is taken by "levels/cellar.rhai""#,
+                r#"scripts/doors.rhai is not read: the name "scripts/doors.rhai" is taken by "scripts/Doors.rhai""#,
+            ]
+        );
     }
 
     #[test]

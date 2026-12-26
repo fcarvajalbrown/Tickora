@@ -378,7 +378,7 @@ impl Project {
     }
 }
 
-fn check_not_taken<'a>(
+pub(crate) fn check_not_taken<'a>(
     file: &AssetPath,
     mut others: impl Iterator<Item = &'a AssetPath>,
 ) -> Result<(), LevelError> {

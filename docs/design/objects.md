@@ -624,7 +624,7 @@ One file for each kind, in the project folder: `kinds/<name>.kind.json`. One fil
 - `"settings"` adds settings of its own, for a script to read with `me.setting(...)` or for a game's Rust code: name, `takes`, `unit`, `default`, `help`, in the words `tickora_describe_kind` already uses.
 - `"from": "nothing"` makes a kind that only has its own settings. The engine keeps and shows it, and the game's code gives it meaning.
 - A kind cannot build on another project kind in the first version.
-- As built: the file is named after its kind, or it is told and not read. Wherever the engine asks what an object is, such as a door that takes a key or the limit of 8 creatures, it asks what the kind is built on. `ProjectFolder::open` reads the files, so the editor and the agent have them without a change; a game calls `project_kinds`. Copies of a project for playing and the package of a game take `kinds/` along, and the print of a level in a recording holds the files of the kinds it uses.
+- As built: the file is named after its kind, or it is told and not read. Wherever the engine asks what an object is, such as a door that takes a key or the limit of 8 creatures, it asks what the kind is built on. `ProjectFolder::open` reads the files, so the editor and the agent have them without a change; a game calls `level_kinds`. Copies of a project for playing and the package of a game take `kinds/` along, and the print of a level in a recording holds the files of the kinds it uses.
 - `takes` in `"settings"` is one of the phrases of `tickora_describe_kind`, with `min`, `max`, `choices`, `endings` or `kinds` beside it. A file or an object may be left empty when its default is `""`.
 
 | Mistake | What happens |
@@ -633,6 +633,7 @@ One file for each kind, in the project folder: `kinds/<name>.kind.json`. One fil
 | The name of an engine kind | "door is a kind of the engine; choose another name" |
 | `from` an unknown kind | Lists the kinds of the engine |
 | A default that is not allowed | Names the setting and what is accepted |
+| A file that no longer fits an object already in a level, such as a lower `max` or a new setting without a default | Warning with the file, the level, the object and the reason. The kind is not used, its objects are kept as an unknown kind in every level, and the project opens |
 
 ## The order inside a tick
 
@@ -745,9 +746,9 @@ On loading, the level opens, the line or call does nothing, and the message name
 As built, `tickora_script::check(project, level)` gives all of this together with the warnings of the level, and for each function who runs it.
 
 - Two functions with one name in two files count as a mistake only when both take two values, because only those can be named by a line, `run` or `after`. Neither runs.
-- `me` is followed through `after`, `run` and a direct call. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
+- `me` is followed through `after`, `run` and a direct call. The second value of a function that another calls directly is what the caller gives, so it counts as `who` only when every caller gives `who`. An object kept in a variable is followed as long as the variable is given one value. What cannot be followed, such as a value of the table, is a mistake only when no kind has that word.
 - It also tells a word that does not exist, a wrong number of values, a setting that is not there or is an ordinary float, and a reading that a script tries to change.
-- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, and stay silent while a script cannot be read.
+- "This level cannot be won" and "nobody can open it" count only functions that something in the level runs, directly or through other functions of any number of values, and stay silent while a script cannot be read.
 
 While running:
 

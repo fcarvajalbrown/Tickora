@@ -242,3 +242,24 @@ fn a_script_with_a_wrong_or_taken_name_is_refused() {
     let none = Command::new(&path("scripts/a.rhai"), Edit::Script(None));
     assert_eq!(project.run(Author::Agent, "Test", vec![none]), Ok(None));
 }
+
+#[test]
+fn a_script_file_with_an_unsuitable_name_is_told_and_the_project_opens() {
+    let scratch = Scratch::new("unsuitable");
+    for file in ["scripts/.rhai", "levels/.rhai", SHARED] {
+        scratch.write(file, b"fn rattle(me, who) {}");
+    }
+    let before = scratch.files();
+    let (mut folder, project) = scratch.open();
+    let told: Vec<String> = folder.warnings().iter().map(ToString::to_string).collect();
+    let said = |file: &str| {
+        format!(
+            "{file} is not read: a script is a file like levels/cellar.rhai or scripts/doors.rhai, found {file:?}"
+        )
+    };
+    assert_eq!(told, [said("levels/.rhai"), said("scripts/.rhai")]);
+    let scripts: Vec<&str> = project.scripts().map(|(file, _)| file.as_str()).collect();
+    assert_eq!(scripts, [SHARED]);
+    folder.save(&project).unwrap();
+    assert_eq!(scratch.files(), before);
+}

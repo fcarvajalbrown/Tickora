@@ -18,7 +18,7 @@ use tickora_editor::orders::FolderFor;
 use tickora_editor::panel::Panel;
 use tickora_editor::settings::SettingsFile;
 use tickora_editor::tools::Tool;
-use tickora_project::{Hundredths, Kinds, Level};
+use tickora_project::{Hundredths, Kinds, Level, Value};
 
 const HEAD: &str = "mesh-head";
 const FLASK: &str = "mesh-flsk";
@@ -573,6 +573,66 @@ fn new_level_and_save_as_write_what_they_say() {
     hands.key(Modifiers::NONE, Key::Escape);
     hands.key(Modifiers::COMMAND, Key::Z);
     assert!(!hands.objects().is_empty(), "after undo no level is shown");
+}
+
+#[test]
+fn save_as_never_writes_over_a_script_that_is_already_there() {
+    let folder = Folder::new("menus-orphan");
+    cellar::write(folder.path()).unwrap();
+    let own = folder.file(&cellar::LEVEL.replace(".level.json", ".rhai"));
+    let orphan = folder.file("levels/attic.rhai");
+    std::fs::write(&orphan, "fn mine(me, who) {}").unwrap();
+    for with_a_script in [false, true] {
+        if with_a_script {
+            std::fs::write(&own, "fn f(me, who) {}").unwrap();
+        }
+        let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
+        hands.choose(&["File", "Save Level As..."]);
+        hands.key(Modifiers::COMMAND, Key::A);
+        hands.writes("Attic");
+        hands.key(Modifiers::NONE, Key::Enter);
+        assert!(hands.shows("Save Level As"), "the window closed");
+        let texts = hands.all_texts();
+        let told = texts
+            .iter()
+            .any(|it| it.contains("levels/attic.rhai is already there"));
+        assert!(told, "{texts:?}");
+        assert!(hands.steps().is_empty());
+        assert!(!folder.file("levels/attic.level.json").exists());
+        let kept = std::fs::read_to_string(&orphan).unwrap();
+        assert_eq!(kept, "fn mine(me, who) {}");
+    }
+}
+
+#[test]
+fn an_added_object_keeps_the_rows_its_kind_brings() {
+    let folder = Folder::new("menus-rows");
+    cellar::write(folder.path()).unwrap();
+    std::fs::create_dir_all(folder.file("kinds")).unwrap();
+    for (name, set) in [
+        ("cell", r#", "set": {"rows": ["..#", ".#."]}"#),
+        ("hall", ""),
+    ] {
+        let text =
+            format!(r#"{{"format": "tickora-kind 0", "name": "{name}", "from": "tiles"{set}}}"#);
+        std::fs::write(folder.file(&format!("kinds/{name}.kind.json")), text).unwrap();
+    }
+    for (words, rows) in [("Cell", None), ("Hall", Some("#"))] {
+        let mut hands = Hands::with(Some(folder.path()), SettingsFile::default(), (1280, 720));
+        let at = hands.at([-100.0, 0.0, 0.0]);
+        hands.right_click(at);
+        hands.choose(&["Add", words]);
+        let Some(tickora_editor::fields::Target::Object(id)) = hands.selected() else {
+            panic!("the new {words} is not selected");
+        };
+        let object = hands.object(id.as_str());
+        let written = object
+            .settings()
+            .written()
+            .find(|(name, _)| *name == "rows");
+        let wanted = rows.map(|row| Value::Lines(vec![row.to_string()]));
+        assert_eq!(written.map(|(_, value)| value), wanted.as_ref(), "{words}");
+    }
 }
 
 #[test]

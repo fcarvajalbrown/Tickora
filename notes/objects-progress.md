@@ -56,3 +56,20 @@ bash tools/build/gnu-env.sh cargo test --no-fail-fast -p tickora-mine-mcp
 ```
 
 Then the tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-level`, `tickora-mcp` and `tickora-editor` on Linux, through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`. The three pinned hashes of `tickora-objects` have to come out the same there. If `real_results_match_the_output_schemas` of `tickora-mine-mcp` fails again, time it alone here and at 0a3ce06, and mend it if it is ours.
+
+## Mends of the review before main
+
+On `overnight/fixes`, for "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes/review-before-main.md`. "scripts 0" is not part of it. Each test failed before its mend.
+
+| Fault | Test |
+| --- | --- |
+| files 0 | `save_as_never_writes_over_a_script_that_is_already_there`, `crates/tickora-editor/tests/menus.rs` |
+| files 1 | `a_kind_file_that_no_longer_fits_an_object_is_told_and_the_project_opens`, `crates/tickora-project/tests/kinds.rs`; the game in `templates/starter/tests/levels.rs` |
+| files 2 | `an_object_of_a_name_the_engine_took_says_what_to_rename`, `crates/tickora-project/tests/kinds.rs` |
+| files 3 | `a_script_file_with_an_unsuitable_name_is_told_and_the_project_opens`, `crates/tickora-project/tests/scripts.rs`. Two names that differ in case are tested in `src/script.rs` without a disk |
+| files 4 | `an_added_object_keeps_the_rows_its_kind_brings`, `crates/tickora-editor/tests/menus.rs` |
+| scripts 1 | `a_helper_that_a_running_function_calls_wins_and_unlocks`, `crates/tickora-script/tests/check.rs` |
+| scripts 2 | `the_second_value_of_a_helper_is_what_its_callers_give` and `an_object_given_to_a_helper_may_be_what_it_unlocks`, same file |
+| scripts 3 | `functions_keep_their_lines_after_a_text_with_a_value_inside`, same file |
+
+Debug tests on Windows of `tickora-project`, `tickora-script`, `tickora-editor`, `tickora-mcp`, `tickora-level` and `starter-game`: 599 pass, 1 fails, `ctrl_c_stops_a_program`, because the shell that ran them ignores Ctrl+C. Run directly under `tools/build/with_ctrl_c.py` it passes. `tickora-objects`, `tickora-collision` and `rooms`: 42 pass. Clippy with `-D warnings` on the changed crates and the starter, and `cargo fmt --check`, pass. Linux and release builds were not run.

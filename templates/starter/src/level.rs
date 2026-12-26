@@ -15,7 +15,7 @@ use tickora_project::folder::PROJECT_FILE;
 use tickora_project::project::{LEVEL_ENDING, LEVEL_FOLDER};
 use tickora_project::{
     Hundredths, Kinds, Level, Object, ObjectId, ProjectFile, Saving, Value, Warning, kind_file,
-    level_file, level_names, project_kinds,
+    level_file, level_kinds, level_names,
 };
 use tickora_render::{PerspectiveCamera, Scene3};
 
@@ -366,7 +366,7 @@ fn solid_file(level: &str) -> String {
 pub fn saved_with(place: Place) -> Option<Vec<u8>> {
     let (file, mut bytes) = bytes(place).ok()?;
     let engine = Kinds::engine();
-    let (kinds, _) = project_kinds(&folder(place.project), engine.clone());
+    let (kinds, _) = level_kinds(&folder(place.project), engine.clone(), &file, &bytes);
     let level = Level::read(&kinds, &bytes).ok()?;
     if tickora_collision::has_solids(&level, &kinds) {
         bytes.extend(read(place.project, &solid_file(&file)).unwrap_or_default());
@@ -381,7 +381,7 @@ pub fn saved_with(place: Place) -> Option<Vec<u8>> {
 pub fn open(place: Place) -> Result<Plan, String> {
     let (file, bytes) = bytes(place)?;
     let solids = folder(place.project).join(solid_file(&file));
-    let (kinds, told) = project_kinds(&folder(place.project), Kinds::engine());
+    let (kinds, told) = level_kinds(&folder(place.project), Kinds::engine(), &file, &bytes);
     let plan = Plan::kept_in(&bytes, kinds, Some(&solids));
     let mut plan = plan.map_err(|error| format!("{file}: {error}"))?;
     plan.warnings.extend(told);

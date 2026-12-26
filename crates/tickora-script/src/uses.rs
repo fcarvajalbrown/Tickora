@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use rhai::{AST, ASTNode, Engine, Expr, FnCallExpr, Position, Stmt, Token};
+use rhai::{
+    AST, ASTNode, Engine, Expr, FnCallExpr, Position, Stmt, Token, TokenIterator, TokenizerControl,
+};
 
 use crate::Language;
 use crate::check::Found;
@@ -36,6 +38,7 @@ pub(crate) enum What {
         word: String,
         given: usize,
         first: Thing,
+        second: Thing,
     },
     Change,
 }
@@ -114,6 +117,7 @@ impl Body {
 
     fn call(&mut self, call: &FnCallExpr, at: Position) {
         let first = call.args.first();
+        let second = call.args.get(1);
         let name = || first.and_then(text);
         let word = call.name.to_string();
         if call.op_token.is_some() {
@@ -125,6 +129,7 @@ impl Body {
                 word: word.clone(),
                 given: call.args.len(),
                 first: first.map_or(Thing::Unknown, thing),
+                second: second.map_or(Thing::Unknown, thing),
             },
         );
         let function = match word.as_str() {
@@ -203,9 +208,13 @@ impl Body {
 
     fn settled(self) -> Vec<Use> {
         let settle = |mut one: Use| {
-            if let What::Member { of: thing, .. } | What::Call { first: thing, .. } = &mut one.what
-            {
-                *thing = self.known(thing);
+            match &mut one.what {
+                What::Member { of, .. } => *of = self.known(of),
+                What::Call { first, second, .. } => {
+                    *first = self.known(first);
+                    *second = self.known(second);
+                }
+                _ => {}
             }
             one
         };
@@ -213,10 +222,43 @@ impl Body {
     }
 }
 
+struct Tokens<'a> {
+    tokens: TokenIterator<'a>,
+    control: TokenizerControl,
+    open_braces: Vec<usize>,
+}
+
+impl Iterator for Tokens<'_> {
+    type Item = (Token, Position);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let (token, at) = self.tokens.next()?;
+        match (&token, self.open_braces.last_mut()) {
+            (Token::EOF, _) => return None,
+            (Token::InterpolatedString(_), _) => self.open_braces.push(0),
+            (Token::LeftBrace | Token::MapStart, Some(open)) => *open += 1,
+            (Token::RightBrace, Some(open)) => {
+                *open = open.saturating_sub(1);
+                if *open == 0 {
+                    self.open_braces.pop();
+                    self.control.borrow_mut().is_within_text = true;
+                }
+            }
+            _ => {}
+        }
+        Some((token, at))
+    }
+}
+
 fn places(engine: &Engine, text: &str) -> BTreeMap<(String, usize), usize> {
     let mut places = BTreeMap::new();
-    let (tokens, _) = engine.lex([&text]);
-    let mut tokens = tokens.take_while(|(token, _)| *token != Token::EOF);
+    let texts = [text];
+    let (tokens, control) = engine.lex(&texts);
+    let mut tokens = Tokens {
+        tokens,
+        control,
+        open_braces: Vec::new(),
+    };
     while let Some((token, _)) = tokens.next() {
         if token != Token::Fn {
             continue;

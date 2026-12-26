@@ -422,10 +422,8 @@ fn the_text_of_a_note_has_a_longest_length() {
         .trim_start_matches(", ")
         .replace("Hello", &"a".repeat(4_001));
     let said = read(&room(&long)).unwrap_err();
-    assert_eq!(
-        said,
-        "note-42aa: \"text\" is longer than 4000 letters, found 4001"
-    );
+    let wanted = "note-42aa: \"text\" is longer than 4000 letters, found 4001. ";
+    assert!(said.starts_with(wanted), "{said}");
 }
 
 #[test]
