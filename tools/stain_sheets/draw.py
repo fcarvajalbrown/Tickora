@@ -93,13 +93,20 @@ def lime_run(shape, rng, runs=5):
     across = (np.arange(wide) + 0.5) / wide
     alpha = np.zeros(shape)
     for run in range(runs):
-        middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.14, 0.86) + np.interp(down, np.linspace(0, 1, 13), np.cumsum(rng.normal(0.0, 0.008, 13)))
+        drift = np.interp(down, np.linspace(0, 1, 9), np.cumsum(rng.normal(0.0, 0.022, 9)))
+        wobble = np.interp(down, np.linspace(0, 1, 41), rng.normal(0.0, 0.006, 41))
+        middle = np.clip(0.5 + rng.normal(0.0, 0.15), 0.18, 0.82) + drift + wobble
         length = rng.uniform(0.3, 0.95) ** 1.2
-        thick = np.interp(down, [0.0, 0.08, length * 0.6, length], [0.03, rng.uniform(0.012, 0.04), rng.uniform(0.008, 0.022), 0.003])
-        body = np.exp(-np.abs((across[None, :] - middle[:, None]) / thick[:, None]) ** 3)
-        alpha = np.maximum(alpha, rng.uniform(0.35, 1.0) * body * (1.0 - ramp(length * 0.5, length, down))[:, None])
-    crust = ramp(0.25, 0.7, 0.5 * noise(shape, rng, 40, 3) + 0.6 * noise(shape, rng, 7, 4))
-    alpha *= crust * ramp(0.0, 0.1, down)[:, None]
+        thick = np.interp(down, [0.0, 0.08, length * 0.6, length], [0.04, rng.uniform(0.016, 0.05), rng.uniform(0.01, 0.03), 0.004])
+        thick = thick * (0.7 + 0.6 * np.interp(down, np.linspace(0, 1, 17), rng.random(17)))
+        away = np.abs(across[None, :] - middle[:, None]) / thick[:, None]
+        body = 0.75 * np.exp(-(away ** 1.5)) + 0.25 * np.exp(-((away / 3.5) ** 1.2))
+        strength = rng.uniform(0.3, 0.85) * (0.55 + 0.45 * np.interp(down, np.linspace(0, 1, 11), rng.random(11)))
+        alpha = np.maximum(alpha, strength[:, None] * body * (1.0 - ramp(length * 0.35, length, down))[:, None])
+    crust = ramp(0.2, 0.85, 0.45 * noise(shape, rng, 30, 3) + 0.65 * noise(shape, rng, 6, 5))
+    alpha *= crust * ramp(0.0, 0.12, down)[:, None]
+    edge = ramp(0.0, 0.1, across) * ramp(0.0, 0.1, 1.0 - across)
+    alpha = soft(alpha * edge[None, :], max(shape) / 300.0)
     return {"alpha": alpha, "height": alpha * (0.6 + 0.4 * noise(shape, rng, 30, 3))}
 
 
