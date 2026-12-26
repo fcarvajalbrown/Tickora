@@ -11,6 +11,7 @@ WOOD_TILE = 0.5
 ROCK_TILE = walls.TILE_CM / METRE
 SAME_POINT = 5
 MOST_SHELVES = 3
+END_GRAIN = 0.9
 
 
 def turn(axis, degrees):
@@ -64,8 +65,12 @@ def box_uv(points, tile):
 
 def grain_uv(points, grain, tile):
     grain = np.asarray(grain, dtype=float) / np.linalg.norm(grain)
-    side = glb.unit(np.cross(flat_normals(points), grain))
-    return np.stack([np.einsum("ijk,ik->ij", points, side), points @ grain], axis=-1) / tile
+    flat = flat_normals(points)
+    first = glb.unit(np.cross(grain, np.eye(3)[np.abs(grain).argmin()]))
+    cut_across = np.abs(flat @ grain)[:, None] > END_GRAIN
+    side = np.where(cut_across, first, glb.unit(np.cross(flat, grain)))
+    along = np.where(cut_across, np.cross(grain, first), grain)
+    return np.stack([np.einsum("ijk,ik->ij", points, axis) for axis in (side, along)], axis=-1) / tile
 
 
 def quads(ring_a, ring_b):

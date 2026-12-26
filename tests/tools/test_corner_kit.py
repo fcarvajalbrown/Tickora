@@ -140,6 +140,14 @@ class CornerKitTest(unittest.TestCase):
                     self.assertFalse(np.isnan(part).any())
                     np.testing.assert_allclose(np.linalg.norm(part[..., 3:6], axis=-1), 1.0, atol=1e-5)
 
+    def test_the_picture_of_fresh_wood_is_not_drawn_out_to_a_line_where_a_log_is_cut_across(self):
+        for corners in (shapes.wedge((20.0, 5.0, 8.0)), self.made["look_broken_cap", 0]["cutwood"], self.made["look_set_split_post_a", 0]["cutwood"]):
+            points, uv = corners[..., :3], corners[..., 6:8]
+            size = np.linalg.norm(np.cross(points[:, 1] - points[:, 0], points[:, 2] - points[:, 0]), axis=1)
+            one, other = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
+            shown = np.abs(one[:, 0] * other[:, 1] - one[:, 1] * other[:, 0]) * shapes.WOOD_TILE ** 2
+            self.assertTrue((shown >= 0.4 * size - 1e-9).all())
+
     def test_nothing_hangs_or_stands_in_the_way_of_the_player(self):
         for (name, level), made in self.made.items():
             kind, group = PIECES[name][:2]
