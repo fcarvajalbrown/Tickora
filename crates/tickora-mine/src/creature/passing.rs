@@ -40,7 +40,12 @@ pub fn body_of(mine: &Mine, tick: u64) -> Option<Body> {
     let way = [(to.x - at.x).to_f64(), (to.y - at.y).to_f64()];
     let at = [at.x.to_f64(), at.y.to_f64(), at.z.to_f64()];
     let heading = way[1].atan2(way[0]).to_degrees();
-    Some(Body::walking_by(at, heading, passing.gait.to_f64(), tick))
+    let body = Body::walking_by(at, heading, passing.gait.to_f64(), tick);
+    Some(if passing.under_a_lamp {
+        body.in_her_own_shadow()
+    } else {
+        body
+    })
 }
 
 pub fn join(scene: &mut Scene3, body: Option<Body>) {

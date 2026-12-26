@@ -42,6 +42,7 @@ const STRIKES_FROM_CM: f64 = 330.0;
 const STRIKES_FULL_CM: f64 = 170.0;
 const STRIKES_TICKS: f64 = 14.0;
 const PITCHES_A_TICK: f64 = 0.55;
+const SHADE: [f32; 4] = [0.16, 0.16, 0.18, 1.0];
 const RIM_COLOUR: [f32; 3] = [0.56, 0.68, 0.86];
 const RIM_INTENSITY: f32 = 2.4;
 const RIM_RADIUS_CM: f64 = 520.0;
@@ -69,6 +70,7 @@ pub struct Body {
     pub aside: [f64; 2],
     way: Option<f64>,
     caught: bool,
+    shaded: bool,
 }
 
 impl Body {
@@ -128,6 +130,7 @@ impl Body {
             bend,
             aside: [0.0; 2],
             way,
+            shaded: false,
             weights,
             gait: mare.gait.to_f64(),
             strike,
@@ -159,6 +162,14 @@ impl Body {
             aside: [0.0; 2],
             way: None,
             caught: false,
+            shaded: false,
+        }
+    }
+
+    pub fn in_her_own_shadow(self) -> Body {
+        Body {
+            shaded: true,
+            ..self
         }
     }
 
@@ -343,7 +354,11 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let mut instance = MeshInstance::new(Arc::new(mesh), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
     instance.scale = SCALE;
+    instance.color = body.shaded.then_some(SHADE);
     scene.instances.push(instance);
+    if body.shaded {
+        return;
+    }
     let chest = [stood[0], stood[1], body.at[2] + 150.0];
     let (shine, distance) = beam_on(scene, chest);
     let lit = shine * smooth((distance - RIM_FROM_CM) / 350.0);

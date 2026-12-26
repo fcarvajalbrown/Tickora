@@ -16,7 +16,7 @@ Plays one game of a bot, or the first game of the human-like bot that has the wh
 --pinned draws the hunter under a roof that a prop was knocked out of, seen from two tiles away.";
 const SIZE: (u32, u32) = (960, 540);
 const SEEDS: u64 = 60;
-const HELD_HALL: &str = "############\n#...SPM...LG#\n############\n";
+const HELD_HALL: &str = "##########\n#SPM...LG#\n##########\n";
 const PINNED_AT: [u64; 5] = [1, 30, 120, 300, 345];
 const PINNED_FROM_CM: i32 = 560;
 
@@ -114,11 +114,7 @@ fn pinned() -> Result<Vec<(String, Scene3)>, String> {
     let grid = Grid::parse(HELD_HALL)?;
     let mut runner = Runner::new(Mine::with_grid(grid, Rng::from_seed(1)), 1);
     let mut log = InputLog::new();
-    let east = Command::Look {
-        yaw: 9_000,
-        pitch: 0,
-    };
-    for command in [Command::Lamp, east, Command::Use] {
+    for command in [Command::Use, Command::Lamp] {
         log.push(0, command);
     }
     let is_pinned = |mine: &Mine| mine.get::<Monster>(mine.monster()).is_pinned();
@@ -137,6 +133,7 @@ fn pinned() -> Result<Vec<(String, Scene3)>, String> {
         if PINNED_AT.contains(&since) {
             for (name, back) in [("far", PINNED_FROM_CM), ("near", PINNED_FROM_CM / 2)] {
                 let mut eye = look::eye(mine);
+                eye.yaw = 90.0;
                 eye.location[1] = mine.location(mine.monster()).y.to_f64() - f64::from(back);
                 let mut scene = look::scene3(mine, runner.tick(), eye);
                 creature::repose(&mut scene, &gait.sample(1.0));

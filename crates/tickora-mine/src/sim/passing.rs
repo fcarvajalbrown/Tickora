@@ -37,7 +37,7 @@ impl Mine {
             player: self.location(self.player),
             yaw: player.yaw,
             below: player.descended && !self.on_surface(),
-            lantern: self.lamp_shining(),
+            lantern: self.lantern(),
             lamps: self.lamps_powered(),
             hunter: self.location(self.monster),
             hunting: self.get::<Monster>(self.monster).mode == Mode::Hunt,

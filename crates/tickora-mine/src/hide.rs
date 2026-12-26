@@ -13,7 +13,7 @@ use crate::look::sags;
 pub const COMES_AT_MOST: u32 = 3;
 pub const AFTER_THE_CAN_TICKS: u32 = 240;
 pub const RETURNS_TICKS: u32 = 1_200;
-pub const HUNTER_AT_LEAST_TILES: u32 = 8;
+pub const HUNTER_AT_LEAST_TILES: u32 = 6;
 pub const WARNS_TICKS: u32 = 120;
 pub const HEARD_WITHIN_CM: i32 = 1_000;
 pub const CALM_TICKS: u32 = 1_800;
@@ -28,6 +28,7 @@ pub const HANGS_BELOW_CM: i32 = 38;
 const LOOKS_AGAIN_TICKS: u32 = 30;
 const NEAREST_TILES: u32 = 3;
 const FARTHEST_TILES: u32 = 6;
+const CLOSE_TILES: u32 = 4;
 const DARK_VIEW_CM: i32 = 450;
 const LIGHT_REACH_CM: i32 = 600;
 const EYE_CM: i32 = 170;
@@ -248,14 +249,8 @@ impl Hide {
             return;
         }
         self.timer = LOOKS_AGAIN_TICKS;
-        let place = self.places.iter().copied().find(|place| {
-            !sags(grid, *place)
-                && !felt.would_notice(grid, perch(grid, *place))
-                && felt.leaves_room(grid, *place)
-                && self
-                    .lies_ahead(grid, *place)
-                    .is_some_and(|tiles| (NEAREST_TILES..=FARTHEST_TILES).contains(&tiles))
-        });
+        let place = self.place_within(grid, felt, CLOSE_TILES);
+        let place = place.or_else(|| self.place_within(grid, felt, FARTHEST_TILES));
         if let Some(place) = place {
             self.tile = place;
             self.next = place
@@ -267,6 +262,16 @@ impl Hide {
             self.warned = 0;
             self.enter(Stage::Hanging);
         }
+    }
+
+    fn place_within(&self, grid: &Grid, felt: Felt, farthest: u32) -> Option<Tile> {
+        self.places.iter().copied().find(|place| {
+            !sags(grid, *place)
+                && !felt.would_notice(grid, perch(grid, *place))
+                && self
+                    .lies_ahead(grid, *place)
+                    .is_some_and(|tiles| (NEAREST_TILES..=farthest).contains(&tiles))
+        })
     }
 
     fn hang(&mut self, grid: &Grid, at: &Location, felt: Felt) -> Option<Cue> {

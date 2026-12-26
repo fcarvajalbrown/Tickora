@@ -9,6 +9,7 @@ use crate::component::Hide;
 use crate::dream::mare::{ANSWER_CM_PER_TICK, PROWL_CM_PER_TICK, walks};
 use crate::grid::{Grid, Tile};
 use crate::hide;
+use crate::lantern::Lantern;
 
 pub const HOOVES_AFTER_TICKS: u32 = hide::BURST_TICKS + 150;
 pub const HOOVES_AT_LATEST_TICKS: u32 = 3_600;
@@ -16,10 +17,11 @@ pub const HOOVES_LAST_TICKS: u32 = 300;
 pub const HOOVES_TILES: (u32, u32) = (4, 7);
 pub const CROSSES_TILES: (i32, i32) = (4, 6);
 pub const FACES_WITHIN: i32 = 2_500;
-pub const HUNTER_AT_LEAST_TILES: u32 = 8;
+pub const HUNTER_AT_LEAST_TILES: u32 = 6;
 const COMES_FROM_CM: i32 = 400;
 const GOES_TO_CM: i32 = 450;
 const QUARTER: i32 = 9_000;
+const BODY_CM: i32 = 120;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Stage {
@@ -49,6 +51,7 @@ pub struct Passing {
     pub timer: u32,
     pub gait: Fx,
     pub to: Location,
+    pub under_a_lamp: bool,
     rng: Rng,
 }
 
@@ -57,7 +60,7 @@ pub struct Seen {
     pub player: Location,
     pub yaw: i32,
     pub below: bool,
-    pub lantern: bool,
+    pub lantern: Lantern,
     pub lamps: bool,
     pub hunter: Location,
     pub hunting: bool,
@@ -82,6 +85,7 @@ impl Passing {
             timer: 0,
             gait: Fx::ZERO,
             to: Location::default(),
+            under_a_lamp: false,
             rng,
         }
     }
@@ -185,7 +189,9 @@ impl Passing {
         let Some((middle, sides)) = crossing_ahead(grid, seen) else {
             return;
         };
-        if !seen.lantern && !(seen.lamps && lit(grid.centre(middle))) {
+        self.under_a_lamp = seen.lamps && lit(grid.centre(middle));
+        let in_the_beam = seen.lantern.lights(grid, grid.centre(middle), BODY_CM);
+        if !self.under_a_lamp && !in_the_beam {
             return;
         }
         let first = self.rng.below(2) as usize;
@@ -258,6 +264,7 @@ impl Component for Passing {
         for part in [self.gait, self.to.x, self.to.y, self.to.z] {
             part.hash_into(hasher);
         }
+        hasher.write_bool(self.under_a_lamp);
         let (state, increment) = self.rng.raw_parts();
         hasher.write_u64(state);
         hasher.write_u64(increment);

@@ -11,6 +11,7 @@ const STARTLED: &str = "startled by the hide";
 const WAITED: &str = "ticks from the can to the fright";
 const HEARD: &str = "heard the mare";
 const GLIMPSED: &str = "glimpsed the mare";
+const FOLLOWED: &str = "ticks from the fright to the glimpse";
 const HUNTED: &str = "hunts that began within 30 s of the fright";
 const CAUGHT: &str = "caught within 30 s of the fright";
 const CAUGHT_AT_ONCE: &str = "caught within 2 s of the fright";
@@ -41,7 +42,8 @@ impl Fright {
         if !matches!(passing, passing::Stage::Waiting) {
             tally.mark(HEARD);
         }
-        if matches!(passing, passing::Stage::Crossing) {
+        if matches!(passing, passing::Stage::Crossing) && !tally.has(GLIMPSED) {
+            tally.add(FOLLOWED, self.dropped_at.map_or(0, |at| (tick - at) as i64));
             tally.mark(GLIMPSED);
         }
         let since = self.dropped_at.map(|at| tick - at);
