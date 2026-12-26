@@ -66,12 +66,16 @@ impl Situation {
             .world()
             .get::<SoundEmitter>(mine.monster())
             .is_some_and(|voice| reaches_him(mine, voice.sound, voice.gain, hunter));
-        let sound = mine.world().query::<PlaySound>().into_iter().any(|(_, play)| {
-            let name = sounds::sound_bank().name(play.sound);
-            name.is_some_and(|name| ITS_SOUNDS.contains(&name))
-                && (play.location.x, play.location.y) == (hunter.x, hunter.y)
-                && reaches_him(mine, play.sound, play.gain, play.location)
-        });
+        let sound = mine
+            .world()
+            .query::<PlaySound>()
+            .into_iter()
+            .any(|(_, play)| {
+                let name = sounds::sound_bank().name(play.sound);
+                name.is_some_and(|name| ITS_SOUNDS.contains(&name))
+                    && (play.location.x, play.location.y) == (hunter.x, hunter.y)
+                    && reaches_him(mine, play.sound, play.gain, play.location)
+            });
         let has_light = mine.lamp_shining() || mine.stands_under_a_lamp();
         Situation {
             breath,
@@ -224,7 +228,8 @@ pub fn fairness(records: &[Record]) -> String {
     let groups = groups(&played);
     let mut out = String::from("\n## Fair, and how tense\n\n");
     out += "What each number means is in `docs/playtests.md`. Shares are percent with their 95% interval.\n\n";
-    out += "| Bot | Tools | Deaths by the hunter | Without a sign | Without a sign but its breath |\n";
+    out +=
+        "| Bot | Tools | Deaths by the hunter | Without a sign | Without a sign but its breath |\n";
     out += "| --- | --- | --- | --- | --- |\n";
     for ((bot, variant), runs) in &groups {
         let caught = Outcome::Caught.name();
