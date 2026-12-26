@@ -3,6 +3,7 @@ use std::time::Instant;
 
 use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
+use starter_game::level::home;
 use starter_game::parts::Outcome;
 use tickora_app::Place;
 use tickora_core::fx::Fx;
@@ -13,6 +14,7 @@ use tickora_core::sim::{Origin, Runner};
 use tickora_mcp::Playable;
 use tickora_objects::{Drawn, Entry};
 use tickora_play::{Charge, Mover};
+use tickora_project::{Kinds, Level, Object};
 use tickora_render::{AdapterChoice, Display, Renderer, ViewMode};
 
 const SEED: u64 = 1;
@@ -335,4 +337,37 @@ fn what_a_change_of_level_costs() {
         let bytes = bot.save().to_bytes().unwrap().len();
         println!("{name}: a save of both levels holds {} KB", bytes / 1_024);
     }
+}
+
+#[test]
+fn a_change_of_the_first_level_waits_for_the_player_who_is_in_another_one() {
+    let mut bot = Bot::new();
+    bot.takes_the_key();
+    bot.goes_to_the_store_room();
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("changed-from-the-store");
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let text = std::fs::read_to_string(home().join(SMALL_ROOM)).unwrap();
+    let kinds = Kinds::engine();
+    let mut level = Level::read(&kinds, text.as_bytes()).unwrap();
+    let is_lamp = |object: &&Object| object.kind() == "point_light";
+    let lamp = level.objects().find(is_lamp).unwrap().id().clone();
+    level.object_mut(&lamp).unwrap().name = "Torch".to_string();
+    std::fs::write(root.join(SMALL_ROOM), level.write()).unwrap();
+    let script = std::fs::read(home().join("levels/small_room.rhai")).unwrap();
+    std::fs::write(root.join("levels/small_room.rhai"), script).unwrap();
+    let before = bot.runner.state_hash();
+    let place = Place {
+        project: Some(&root),
+        start: Some("small_room"),
+    };
+    bot.runner.sim_mut().change(place).unwrap();
+    assert_eq!(bot.here(), STORE);
+    assert_eq!(bot.runner.state_hash(), before);
+    assert!(bot.cellar().plan().level().object(&lamp).is_none());
+    bot.takes_the_oil();
+    bot.goes_back();
+    let there = bot.cellar().plan().level().object(&lamp).unwrap();
+    assert_eq!(there.name, "Torch");
+    assert_eq!(bot.cellar().things().unwrap().mistakes().count(), 0);
+    std::fs::remove_dir_all(root).unwrap();
 }

@@ -227,9 +227,14 @@ impl Cellar {
     pub fn change(&mut self, place: Place) -> Result<(), String> {
         let refused = || "This level takes changes when it starts".to_string();
         let things = self.things.as_mut().ok_or_else(refused)?;
-        let plan = Arc::get_mut(&mut self.plan).ok_or_else(refused)?;
-        plan.change(place)?;
-        things.change(plan);
+        let first = self.levels.first();
+        let is_here = first.file() == self.plan.file();
+        let plan = Arc::new(first.changed(place)?);
+        self.levels = Arc::new(self.levels.with_first(plan.clone()));
+        if is_here {
+            things.change(&plan);
+            self.plan = plan;
+        }
         Ok(())
     }
 

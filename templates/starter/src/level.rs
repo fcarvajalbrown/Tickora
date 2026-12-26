@@ -53,19 +53,21 @@ const QUIET_AMONG_LETTERS: [&str; 12] = [
 
 static NOTHING_HIDDEN: BTreeSet<ObjectId> = BTreeSet::new();
 
+#[derive(Clone)]
 pub struct Checkpoint {
     pub id: String,
     middle: Location,
     half: [Fx; 3],
 }
 
+#[derive(Clone)]
 pub struct Plan {
     pub grid: Grid,
     pub start: Location,
     pub facing: i32,
     pub lamps: Vec<Location>,
     pub has_letters: bool,
-    pub solids: Option<Solids>,
+    pub solids: Option<Arc<Solids>>,
     pub saving: Saving,
     pub reading: WhileReading,
     pub save_places: Vec<Location>,
@@ -79,6 +81,7 @@ pub struct Plan {
     parts: OnceLock<Parts>,
 }
 
+#[derive(Clone)]
 pub struct Levels {
     first: Arc<Plan>,
     others: BTreeMap<String, Arc<Plan>>,
@@ -94,6 +97,13 @@ impl Levels {
 
     pub fn are_several(&self) -> bool {
         !self.others.is_empty()
+    }
+
+    pub fn with_first(&self, first: Arc<Plan>) -> Levels {
+        Levels {
+            first,
+            others: self.others.clone(),
+        }
     }
 
     pub fn first(&self) -> &Arc<Plan> {
@@ -163,7 +173,7 @@ impl Plan {
             Some(solid) => {
                 let (solids, start) =
                     Solids::new(solid, is_drawn.then_some(&grid), has_letters, start)?;
-                (start, Some(solids))
+                (start, Some(Arc::new(solids)))
             }
             None => (Location::new(start.x, start.y, Fx::ZERO), None),
         };
@@ -208,15 +218,17 @@ impl Plan {
         Ok(plan)
     }
 
-    pub fn change(&mut self, place: Place) -> Result<(), String> {
+    pub fn changed(&self, place: Place) -> Result<Plan, String> {
         let (file, bytes) = bytes(place)?;
         let kinds = self.project.kinds().clone();
         let wanted = Level::read(&kinds, &bytes).map_err(|error| error.to_string())?;
         let (level, _) = taken_while_playing(self.level(), &wanted, &kinds);
         let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file)?);
-        self.project = project(kinds, self.file.clone(), level, scripts)?;
-        self.parts = OnceLock::new();
-        Ok(())
+        Ok(Plan {
+            project: project(kinds, self.file.clone(), level, scripts)?,
+            parts: OnceLock::new(),
+            ..self.clone()
+        })
     }
 
     pub fn level(&self) -> &Level {
