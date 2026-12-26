@@ -181,3 +181,28 @@ All without a window.
 | 6 | Questions to the person for deleting files and project settings | A tool that deletes a level waits for the answer |
 | 7 | A journal of steps on disk, so a crash of the editor loses nothing of either author | A killed editor brings every step back when it opens again |
 | 8 | Files changed by another program become a step (step 18 of the editor design), using the difference of step 1 | A level edited as text while the editor is open shows as one step |
+
+## State of the build
+
+Written and committed, but **not compiled and not run yet**: the main session asked for no cargo, test or render on the shared PC while it was short of memory, and that had not been lifted when this was written. Nothing below may be called working until the checks under "Next step" have passed.
+
+| Build step | Code | Tests written |
+| --- | --- | --- |
+| 1 | `crates/tickora-project/src/wire.rs`, `difference.rs`, `Json::compact`, `ProjectFolder::changes` | `tests/commands.rs` (last test), `tests/difference.rs` |
+| 2 | `crates/tickora-link` | `tests/link.rs`, six tests |
+| 3 | `crates/tickora-editor/src/linked.rs`, `Shared` for `OpenProject` in `open.rs`, the status bar and `listen` in `app.rs`, names of steps in `orders.rs` | `tests/linked.rs`, four tests; the first writes the three pictures to `work/live/` |
+| 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, three tests with the built server and a stand-in editor |
+| 5 | Not started: the built server against the editor's own harness in one test | |
+| 6, 7, 8 | Not started | |
+
+Also not confirmed: why `.mcp.json` did not connect. What is known without building: it ran `cargo run -q --release -p tickora-mine-mcp`, the default toolchain of this PC is `stable-x86_64-pc-windows-msvc`, and its linker lives on drive D:, which is not connected (`notes/overnight-decisions.md`, "Drive D: is not connected"); every build here goes through `tools/build/gnu-env.sh`. So that command most likely fails at the first link and the client sees the connection close. `.mcp.json` now starts a built copy, `work/mcp/tickora-mine-mcp`, which `tools/mcp/install.py` builds and copies; neither has been run.
+
+### Next step
+
+In `work/trees/live`, with the cargo line of the task (`CARGO_TARGET_DIR=C:/Projects/Tickora/target/live`, through `tools/build/gnu-env.sh`):
+
+1. `cargo test -p tickora-project`, then `-p tickora-link`, and mend what does not compile. Then `cargo fmt` and clippy with `-D warnings` on both.
+2. `cargo test -p tickora-mcp --test linked` and the unit tests of `desk.rs`, then `cargo test -p tickora-editor --test linked`. In the editor's test, the words in the status bar may be hidden by what the 3D view says; look at `message` in `app.rs` if "Agent: Place" is not found. `tests/libraries.rs` of the editor may ask for `getrandom` in `src/libraries.txt`.
+3. Look at `work/live/1-before.png`, `2-agent-placed.png` and `3-undone.png`.
+4. Confirm the cause of `.mcp.json`: run `cargo run -q --release -p tickora-mine-mcp < /dev/null` without the wrapper and read the error. Then `bash tools/build/gnu-env.sh python tools/mcp/install.py`, start `work/mcp/tickora-mine-mcp` from the repository's folder the way a client does, send `initialize`, and see that it answers. Update `docs/mcp.md`, whose step 4 still shows an absolute path.
+5. The wider tests of `tickora-mcp` and `tickora-editor`, then build step 5.
