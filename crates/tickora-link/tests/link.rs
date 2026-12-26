@@ -217,6 +217,8 @@ fn another_secret_each_time_and_the_file_goes_with_the_listener() {
     let folder = Folder::new("file");
     let (listener, _) = listen(&folder);
     let first = LinkFile::read(folder.path()).unwrap().unwrap();
+    let ignored = folder.path().join("work/editor/.gitignore");
+    assert_eq!(std::fs::read_to_string(ignored).unwrap(), "*\n");
     assert!(matches!(
         Listener::open(folder.path(), || {}).unwrap(),
         Opened::Taken

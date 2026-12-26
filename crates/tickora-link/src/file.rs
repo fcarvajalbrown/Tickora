@@ -7,6 +7,8 @@ use tickora_project::Json;
 use crate::wire::{member, number, object, text};
 
 pub const LINK_FILE: &str = "work/editor/link.json";
+const IGNORED: &str = ".gitignore";
+const EVERYTHING: &str = "*\n";
 const FORMAT: &str = "tickora-link 1";
 const SECRET_BYTES: usize = 32;
 
@@ -68,6 +70,10 @@ impl LinkFile {
             |error: std::io::Error| format!("{} cannot be written: {error}", path.display());
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder).map_err(failed)?;
+            let ignored = folder.join(IGNORED);
+            if !ignored.exists() {
+                fs::write(&ignored, EVERYTHING).map_err(failed)?;
+            }
         }
         let _ = fs::remove_file(&path);
         let json = object(vec![
