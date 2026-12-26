@@ -4,6 +4,7 @@ use support::{Closures, Game, at, four_rooms, level_with, read};
 use tickora_audio::Mood;
 use tickora_core::fx::Fx;
 use tickora_core::noise::Noise;
+use tickora_objects::Hands;
 
 fn zone(id: &str, x: i32, set: &str) -> String {
     format!(r#"{{"id": "{id}", "kind": "echo_zone", "at": [{x}, 0, 100], "set": {{{set}}}}}"#)

@@ -33,3 +33,5 @@ jobs:
         with:
           name: sound-samples-${{ runner.os }}
           path: target/sound-samples
+      - name: Measure the sound again in the tests
+        run: cargo test --release -p tickora-audio --no-fail-fast
