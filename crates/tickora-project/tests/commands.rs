@@ -622,7 +622,9 @@ fn commands_sent_as_one_line_of_text_do_what_the_commands_did() {
         assert!(!line.contains('\n'), "{line}");
         let mut here = project.clone();
         let ran = here.run(Author::Agent, "Here", group);
-        let ran = ran.map(|step| step.is_some()).map_err(|refusal| refusal.position);
+        let ran = ran
+            .map(|step| step.is_some())
+            .map_err(|refusal| refusal.position);
         let read = tickora_project::Json::parse(&line)
             .map_err(|fault| fault.reason)
             .and_then(|json| Command::read_list(&project, &json));
@@ -630,7 +632,9 @@ fn commands_sent_as_one_line_of_text_do_what_the_commands_did() {
             Ok(commands) => {
                 let mut there = project.clone();
                 let far = there.run(Author::Agent, "There", commands);
-                let far = far.map(|step| step.is_some()).map_err(|refusal| refusal.position);
+                let far = far
+                    .map(|step| step.is_some())
+                    .map_err(|refusal| refusal.position);
                 assert_eq!(ran, far, "{line}");
                 assert_eq!(bytes(&here), bytes(&there), "{line}");
                 sent += 1;
@@ -640,5 +644,8 @@ fn commands_sent_as_one_line_of_text_do_what_the_commands_did() {
         }
         project = here;
     }
-    assert!(sent > 1_200 && changed > 600, "{sent} sent, {changed} changed");
+    assert!(
+        sent > 1_200 && changed > 600,
+        "{sent} sent, {changed} changed"
+    );
 }

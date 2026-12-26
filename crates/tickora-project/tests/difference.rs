@@ -58,7 +58,11 @@ fn the_difference_of_two_levels_run_on_the_first_gives_the_bytes_of_the_second()
         let commands = edits.into_iter().map(|edit| Command::new(&file, edit));
         let step = project.run(Author::Outside, "Difference", commands.collect());
         steps += usize::from(step.unwrap().is_some());
-        assert_eq!(project.level(&file).unwrap().write(), to.write(), "seed {seed}");
+        assert_eq!(
+            project.level(&file).unwrap().write(),
+            to.write(),
+            "seed {seed}"
+        );
         assert!(to.difference(&to).is_empty());
     }
     assert!(steps > 290, "{steps}");

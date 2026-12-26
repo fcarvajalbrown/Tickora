@@ -110,7 +110,9 @@ fn state(shared: &impl Shared, have: Option<u64>) -> Json {
     }
     let project = shared.project();
     let levels = project.levels().map(|(file, level)| (file, level.write()));
-    let scripts = project.scripts().map(|(file, script)| (file, script.to_string()));
+    let scripts = project
+        .scripts()
+        .map(|(file, script)| (file, script.to_string()));
     ok(
         vec![("levels", texts(levels)), ("scripts", texts(scripts))],
         shared,
@@ -120,7 +122,11 @@ fn state(shared: &impl Shared, have: Option<u64>) -> Json {
 fn touched(step: &Step, undone: bool) -> Vec<(AssetPath, Option<ObjectId>)> {
     let mut touched = Vec::new();
     for change in step.changes() {
-        let command = if undone { change.undone() } else { change.done() };
+        let command = if undone {
+            change.undone()
+        } else {
+            change.done()
+        };
         let id = match &command.edit {
             Edit::Create(object) => Some(object.id().clone()),
             Edit::Change(id, _) => Some(id.clone()),
@@ -135,7 +141,10 @@ fn touched(step: &Step, undone: bool) -> Vec<(AssetPath, Option<ObjectId>)> {
 }
 
 fn step_json(step: &Step) -> Vec<(&'static str, Json)> {
-    let all = step.changes().iter().map(|change| change.done().file.clone());
+    let all = step
+        .changes()
+        .iter()
+        .map(|change| change.done().file.clone());
     let mut all: Vec<AssetPath> = all.collect();
     all.dedup();
     let (scripts, levels): (Vec<AssetPath>, Vec<AssetPath>) = all

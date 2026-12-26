@@ -41,7 +41,8 @@ impl Shared for Stage {
     fn run(&mut self, by: Author, name: &str, commands: Vec<Command>) -> Result<bool, String> {
         let ran = self.project.run(by, name, commands);
         self.revision += 1;
-        ran.map(|step| step.is_some()).map_err(|refusal| refusal.to_string())
+        ran.map(|step| step.is_some())
+            .map_err(|refusal| refusal.to_string())
     }
 
     fn undo(&mut self) -> bool {
@@ -114,7 +115,8 @@ impl Stand {
     fn steps(&self) -> Vec<(Author, String)> {
         let stage = self.stage.lock().unwrap();
         let done = stage.project.done();
-        done.map(|step| (step.by(), step.name().to_string())).collect()
+        done.map(|step| (step.by(), step.name().to_string()))
+            .collect()
     }
 
     fn person(&self, name: &str, edit: Edit) {
@@ -197,9 +199,15 @@ fn with_an_editor_open_the_agent_works_in_the_editor_s_list_of_steps() {
     let stand = Stand::open(&folder.path());
     let (lamp, placed) = agent.places_a_lamp();
     assert_eq!(placed["editor"]["linked"], true);
-    assert!(news(&placed).contains("An editor has this project open"), "{placed}");
+    assert!(
+        news(&placed).contains("An editor has this project open"),
+        "{placed}"
+    );
     assert_eq!(placed["unsaved"], json!([LEVEL]));
-    assert_eq!(stand.steps(), vec![(Author::Agent, format!("Place {lamp}"))]);
+    assert_eq!(
+        stand.steps(),
+        vec![(Author::Agent, format!("Place {lamp}"))]
+    );
     assert_eq!(on_disk(&folder), empty);
 
     let to = [100, 50, 0].map(Hundredths::whole);
@@ -211,12 +219,18 @@ fn with_an_editor_open_the_agent_works_in_the_editor_s_list_of_steps() {
     assert_eq!(news(&listed), "[]");
 
     let why = agent.refused("tickora_undo", json!({}));
-    assert!(why.contains("Move the lamp") && why.contains("only a person"), "{why}");
+    assert!(
+        why.contains("Move the lamp") && why.contains("only a person"),
+        "{why}"
+    );
     assert_eq!(stand.steps().len(), 2);
     stand.person_undoes();
     let taken = agent.done("tickora_undo", json!({}));
     assert_eq!(taken["step"], format!("Place {lamp}"));
-    assert_eq!((&taken["steps_to_undo"], &taken["steps_to_redo"]), (&json!(0), &json!(2)));
+    assert_eq!(
+        (&taken["steps_to_undo"], &taken["steps_to_redo"]),
+        (&json!(0), &json!(2))
+    );
     assert!(!stand.has(&lamp));
     agent.done("tickora_redo", json!({}));
     assert!(stand.has(&lamp));
@@ -241,7 +255,10 @@ fn unsaved_changes_of_the_agent_go_to_an_editor_that_opens_later() {
     assert!(!stand.has(&lamp));
     let (ids, listed) = agent.ids();
     assert_eq!(ids, vec![lamp.clone()]);
-    assert!(news(&listed).contains("went to the editor as one step"), "{listed}");
+    assert!(
+        news(&listed).contains("went to the editor as one step"),
+        "{listed}"
+    );
     assert_eq!(listed["name"], "Cellar by night");
     assert!(stand.has(&lamp));
     let steps = stand.steps();
@@ -266,14 +283,20 @@ fn a_closed_editor_leaves_the_files_and_a_crashed_one_leaves_its_levels_with_the
     let stand = Stand::open(&folder.path());
     let (second, _) = agent.places_a_lamp();
     let lamp = ObjectId::new(&second).unwrap();
-    stand.person("Name it", Edit::Change(lamp, Field::Name("By the stairs".to_string())));
+    stand.person(
+        "Name it",
+        Edit::Change(lamp, Field::Name("By the stairs".to_string())),
+    );
     agent.ids();
     stand.crash();
     let (ids, listed) = agent.ids();
     assert_eq!(ids, vec![second.clone()]);
     assert_eq!(listed["objects"][0]["name"], "By the stairs");
     assert_eq!(listed["editor"]["linked"], false);
-    assert!(news(&listed).contains("stopped without closing"), "{listed}");
+    assert!(
+        news(&listed).contains("stopped without closing"),
+        "{listed}"
+    );
     assert_eq!(listed["unsaved"], json!([LEVEL]));
     let (_, quiet) = agent.ids();
     assert!(quiet.get("editor").is_none(), "{quiet}");

@@ -6,9 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use tickora_core::path::AssetPath;
-use tickora_link::{
-    Client, Failed, Found, LinkFile, Listener, Made, Opened, Shared, What, answer,
-};
+use tickora_link::{Client, Failed, Found, LinkFile, Listener, Made, Opened, Shared, What, answer};
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, Level, Object, ObjectId, Project,
 };
@@ -35,7 +33,9 @@ impl Shared for Desk {
 
     fn run(&mut self, by: Author, name: &str, commands: Vec<Command>) -> Result<bool, String> {
         let ran = self.project.run(by, name, commands);
-        let ran = ran.map(|step| step.is_some()).map_err(|refusal| refusal.to_string())?;
+        let ran = ran
+            .map(|step| step.is_some())
+            .map_err(|refusal| refusal.to_string())?;
         self.revision += u64::from(ran);
         Ok(ran)
     }
@@ -150,7 +150,9 @@ fn serving<T: Send>(
 
 fn silent(port: u16, sent: &[u8]) -> bool {
     let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
-    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
     stream.write_all(sent).unwrap();
     let mut answer = Vec::new();
     let _ = stream.read_to_end(&mut answer);
@@ -167,7 +169,10 @@ fn a_stranger_gets_no_answer_and_the_right_secret_gets_in() {
     assert_eq!(file.secret.len(), 64);
     let wrong = format!("{{\"tickora_link\":1,\"secret\":\"{}\"}}\n", "0".repeat(64));
     assert!(silent(port, wrong.as_bytes()));
-    assert!(silent(port, b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n{}\n"));
+    assert!(silent(
+        port,
+        b"POST / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n{}\n"
+    ));
     assert!(silent(port, b"{\"ask\":\"state\"}\n"));
     assert!(silent(port, &vec![b'a'; 10_000]));
     assert!(silent(port, b""));
@@ -192,7 +197,10 @@ fn another_secret_each_time_and_the_file_goes_with_the_listener() {
         Listener::open(folder.path(), || {}).unwrap(),
         Opened::Taken
     ));
-    assert_eq!(LinkFile::read(folder.path()).unwrap().as_ref(), Some(&first));
+    assert_eq!(
+        LinkFile::read(folder.path()).unwrap().as_ref(),
+        Some(&first)
+    );
     drop(listener);
     assert_eq!(LinkFile::read(folder.path()).unwrap(), None);
     assert!(matches!(Client::find(folder.path()), Found::Nothing));
@@ -245,13 +253,19 @@ fn the_agent_makes_steps_reads_the_person_s_and_takes_back_only_its_own() {
     let (seen, _) = serving(&listener, &mut desk, || client.state(Some(ran.1.revision)));
     let seen = seen.unwrap().content.unwrap();
     let level = Level::read(desk.project.kinds(), seen.levels[0].1.as_bytes()).unwrap();
-    assert_eq!(level.object(&id("lamp-a")).unwrap().at[0], Hundredths::whole(250));
+    assert_eq!(
+        level.object(&id("lamp-a")).unwrap().at[0],
+        Hundredths::whole(250)
+    );
 
     let (refused, made) = serving(&listener, &mut desk, || client.undo());
     let Err(Failed::Refused(why)) = refused else {
         panic!("the agent took back a person's step");
     };
-    assert!(why.contains("Move lamp-a") && why.contains("only a person"), "{why}");
+    assert!(
+        why.contains("Move lamp-a") && why.contains("only a person"),
+        "{why}"
+    );
     assert!(made.is_empty());
     assert_eq!(desk.project.done().len(), 2);
 
@@ -281,7 +295,8 @@ fn a_command_that_no_longer_fits_changes_nothing_and_says_why() {
         client.run("Place lamp-a", &[lamp("lamp-a")]).unwrap()
     });
     let delete = Command::new(&file(), Edit::Delete(id("lamp-a")));
-    desk.run(Author::Person, "Delete lamp-a", vec![delete]).unwrap();
+    desk.run(Author::Person, "Delete lamp-a", vec![delete])
+        .unwrap();
     let before = desk.project.clone();
     let both = [lamp("lamp-b"), moved("lamp-a", 100)];
     let (refused, made) = serving(&listener, &mut desk, || client.run("Two", &both));

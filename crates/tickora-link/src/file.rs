@@ -64,7 +64,8 @@ impl LinkFile {
 
     pub fn write(&self, root: &Path) -> Result<(), String> {
         let path = LinkFile::place(root);
-        let failed = |error: std::io::Error| format!("{} cannot be written: {error}", path.display());
+        let failed =
+            |error: std::io::Error| format!("{} cannot be written: {error}", path.display());
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder).map_err(failed)?;
         }

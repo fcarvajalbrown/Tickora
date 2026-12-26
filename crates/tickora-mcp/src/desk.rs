@@ -105,7 +105,10 @@ fn mirror(kinds: &Kinds, content: &Content) -> Result<Project, String> {
     let mut levels = Vec::with_capacity(content.levels.len());
     for (file, text) in &content.levels {
         let level = Level::read(kinds, text.as_bytes());
-        levels.push((file.clone(), level.map_err(|error| format!("{file}: {error}"))?));
+        levels.push((
+            file.clone(),
+            level.map_err(|error| format!("{file}: {error}"))?,
+        ));
     }
     Project::new(kinds.clone(), levels)
         .and_then(|project| project.with_scripts(content.scripts.clone()))
@@ -169,7 +172,8 @@ impl OpenProject {
                 self.take(state);
             }
             Err(Failed::Refused(why) | Failed::Lost(why)) => {
-                self.news.push(format!("The editor did not give its levels: {why}"));
+                self.news
+                    .push(format!("The editor did not give its levels: {why}"));
             }
         }
     }
@@ -214,7 +218,8 @@ impl OpenProject {
             match mirror(self.project.kinds(), &content) {
                 Ok(project) => self.project = project,
                 Err(reason) => {
-                    self.news.push(format!("The editor's levels cannot be read here: {reason}"));
+                    self.news
+                        .push(format!("The editor's levels cannot be read here: {reason}"));
                     self.lost();
                 }
             }
@@ -242,7 +247,8 @@ impl OpenProject {
                 self.news.push(CLOSED.to_string());
             }
             (None, Err(reason)) => {
-                self.news.push(format!("{CLOSED}. They cannot be read: {reason}"));
+                self.news
+                    .push(format!("{CLOSED}. They cannot be read: {reason}"));
             }
         }
     }

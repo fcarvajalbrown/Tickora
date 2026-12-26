@@ -112,11 +112,15 @@ impl Desk {
 
     fn steps(&self) -> Vec<(Author, String)> {
         let done = self.project().project().done();
-        done.map(|step| (step.by(), step.name().to_string())).collect()
+        done.map(|step| (step.by(), step.name().to_string()))
+            .collect()
     }
 
     fn shows(&self, part: &str) -> bool {
-        self.editor.texts().iter().any(|text| text.text.contains(part))
+        self.editor
+            .texts()
+            .iter()
+            .any(|text| text.text.contains(part))
     }
 
     fn new_head(&self) -> Command {
@@ -129,7 +133,9 @@ impl Desk {
     fn person_moves(&mut self, name: &str, to: [Hundredths; 3]) {
         let project = self.editor.app_mut().project_mut().unwrap();
         let moved = Command::new(&file(), Edit::Change(id(name), Field::At(to)));
-        project.run(Author::Person, &format!("Move {name}"), vec![moved]).unwrap();
+        project
+            .run(Author::Person, &format!("Move {name}"), vec![moved])
+            .unwrap();
         self.idle(3);
     }
 }
@@ -142,7 +148,11 @@ fn pictures() -> PathBuf {
 
 fn read(client_levels: &[(AssetPath, String)], desk: &Desk) -> Level {
     let kinds = desk.project().project().kinds();
-    let text = &client_levels.iter().find(|(known, _)| *known == file()).unwrap().1;
+    let text = &client_levels
+        .iter()
+        .find(|(known, _)| *known == file())
+        .unwrap()
+        .1;
     Level::read(kinds, text.as_bytes()).unwrap()
 }
 
@@ -170,7 +180,10 @@ fn what_the_agent_places_shows_at_once_and_the_person_takes_it_back() {
     assert!(object(desk.level(), NEW).is_some());
     assert_eq!(desk.steps(), vec![(Author::Agent, name.clone())]);
     assert!(desk.shows(NAME), "the Outliner lists it");
-    assert!(desk.shows(&format!("Agent: {name}")), "the status bar names the author");
+    assert!(
+        desk.shows(&format!("Agent: {name}")),
+        "the status bar names the author"
+    );
     assert!(desk.shows("Show"));
     assert!(desk.project().has_unsaved_changes());
     let after = desk.editor.picture().unwrap();
@@ -181,7 +194,11 @@ fn what_the_agent_places_shows_at_once_and_the_person_takes_it_back() {
     desk.idle(4);
     assert!(desk.shows(NEW), "Details shows its id");
     let selected = desk.editor.picture().unwrap();
-    std::fs::write(folder.join("2b-agent-placed-selected.png"), selected.to_png().unwrap()).unwrap();
+    std::fs::write(
+        folder.join("2b-agent-placed-selected.png"),
+        selected.to_png().unwrap(),
+    )
+    .unwrap();
     desk.editor.app_mut().select(None);
     desk.idle(2);
 

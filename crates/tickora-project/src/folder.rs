@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 
 use tickora_core::path::AssetPath;
 
+use crate::command::{Command, Edit};
 use crate::error::{LevelError, Warning};
 use crate::json::Json;
 use crate::kind::Kinds;
 use crate::kind_file::{self, KIND_ENDING, KIND_FOLDER};
-use crate::command::{Command, Edit};
 use crate::level::Level;
 use crate::project::{LEVEL_ENDING, LEVEL_FOLDER, Project};
 use crate::read;

@@ -70,7 +70,9 @@ fn list(json: &Json, name: &str) -> Vec<String> {
 
 fn paths(json: &Json, name: &str) -> Vec<AssetPath> {
     let all = list(json, name);
-    all.iter().filter_map(|file| AssetPath::new(file).ok()).collect()
+    all.iter()
+        .filter_map(|file| AssetPath::new(file).ok())
+        .collect()
 }
 
 fn contents(json: &Json, name: &str) -> Option<Vec<(AssetPath, String)>> {
@@ -120,8 +122,12 @@ impl Client {
         let failed = |error: std::io::Error| format!("the editor does not answer: {error}");
         let stream = TcpStream::connect_timeout(&home, CONNECTS_WITHIN).map_err(failed)?;
         stream.set_nodelay(true).map_err(failed)?;
-        stream.set_read_timeout(Some(GREETS_WITHIN)).map_err(failed)?;
-        stream.set_write_timeout(Some(ANSWERS_WITHIN)).map_err(failed)?;
+        stream
+            .set_read_timeout(Some(GREETS_WITHIN))
+            .map_err(failed)?;
+        stream
+            .set_write_timeout(Some(ANSWERS_WITHIN))
+            .map_err(failed)?;
         let mut line = Line::on(&stream).map_err(failed)?;
         let hello = object(vec![
             ("tickora_link", Json::Number(VERSION.to_string())),
@@ -129,13 +135,16 @@ impl Client {
         ]);
         line.write(&hello).map_err(failed)?;
         let greeting = line.read(LONGEST_FIRST_LINE);
-        let greeting = greeting.map_err(|reason| format!("the editor does not answer: {reason}"))?;
+        let greeting =
+            greeting.map_err(|reason| format!("the editor does not answer: {reason}"))?;
         let greeting = greeting.ok_or("the editor closed the link")?;
         if member(&greeting, "ok") != Some(&Json::Flag(true)) {
             let why = member(&greeting, "why").and_then(Json::text);
             return Err(why.unwrap_or("the editor refused the link").to_string());
         }
-        stream.set_read_timeout(Some(ANSWERS_WITHIN)).map_err(failed)?;
+        stream
+            .set_read_timeout(Some(ANSWERS_WITHIN))
+            .map_err(failed)?;
         Ok(Client { stream, line })
     }
 
@@ -166,7 +175,9 @@ impl Client {
 
     fn take(&mut self, request: &Request) -> Result<Taken, Failed> {
         let answer = self.ask(request)?;
-        let step = member(&answer, "step").and_then(Json::text).unwrap_or_default();
+        let step = member(&answer, "step")
+            .and_then(Json::text)
+            .unwrap_or_default();
         Ok(Taken {
             step: step.to_string(),
             levels: list(&answer, "levels"),

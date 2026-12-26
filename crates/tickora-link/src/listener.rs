@@ -12,7 +12,9 @@ use crate::VERSION;
 use crate::client::Client;
 use crate::file::LinkFile;
 use crate::serve::Request;
-use crate::wire::{LONGEST_FIRST_LINE, LONGEST_LINE, Line, is_same, member, number, object, refused};
+use crate::wire::{
+    LONGEST_FIRST_LINE, LONGEST_LINE, Line, is_same, member, number, object, refused,
+};
 
 pub const MOST_LINKS: usize = 8;
 pub const FIRST_LINE_WITHIN: Duration = Duration::from_secs(2);

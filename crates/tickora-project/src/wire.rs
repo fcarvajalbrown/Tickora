@@ -171,7 +171,12 @@ fn read_command(
             let field = if let Some(name) = members.take("name") {
                 Field::Name(name.text().ok_or("\"name\" should be text")?.to_string())
             } else if let Some(folder) = members.take("folder") {
-                Field::Folder(folder.text().ok_or("\"folder\" should be text")?.to_string())
+                Field::Folder(
+                    folder
+                        .text()
+                        .ok_or("\"folder\" should be text")?
+                        .to_string(),
+                )
             } else if let Some(at) = members.take("at") {
                 Field::At(read_place("at", at)?)
             } else if let Some(turn) = members.take("turn") {
