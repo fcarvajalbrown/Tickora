@@ -8,9 +8,9 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "creatures"))
 
 import judge
-import surface
+import skin_surface
 
-surface.SAMPLES = 400
+skin_surface.SAMPLES = 400
 
 MODELS = ROOT / "assets" / "gen" / "creatures"
 

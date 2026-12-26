@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import TYPES, WIDTHS, report
-from surface import black_patches, blurred, buried_or_inside_out, colour_steps, cross_and_area, tunnels, turned_by_a_pose
+from skin_surface import black_patches, blurred, buried_or_inside_out, colour_steps, cross_and_area, tunnels, turned_by_a_pose
 
 NORMALS = {5121: 255, 5123: 65535}
 WORSE = 1.15

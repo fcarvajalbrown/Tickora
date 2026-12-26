@@ -152,7 +152,7 @@ Nothing is built now: no remedy is both small and safe. At the estimate, one nea
 
 `tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, black or empty pictures, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound.
 
-`surface.py` looks at the skin itself, and no older model excuses a fault it finds:
+`skin_surface.py` looks at the skin itself, and no older model excuses a fault it finds:
 
 | Measure | Found by | Fails over |
 | --- | --- | --- |
