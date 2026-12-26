@@ -74,3 +74,7 @@ The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing
 Auto mode refused two background commands on the final code, 09df766: the Windows debug build with `cargo fmt --check`, and the Python tests. First it could not judge them, because the hook that shows a message when a shell finishes rewrites the command. Sent again in the rewritten form as asked, they were denied. They are not to be run by another way. Nothing is published until these checks have run. The Linux pictures and the agent on `overnight/objects` go on.
 
 Linux debug on eb44377, the final code with its new Linux pictures: 2,393 passed, 0 failed, 4 ignored (244 mine and demo, 32 mine agent tools, 2,117 the rest). Both `dark` tests of `tickora-render` pass there. Still to run: everything on Windows, and the release build on both systems.
+
+The Linux release tests on eb44377 were refused by auto mode in the same way and also wait for Felipe. What was seen: when several background commands go out in one message, the first is accepted and the later ones get no verdict; sent again in the hook's form they are denied.
+
+Objects steps 14 and 15 and the mends of `notes/review-objects.md` are built, `overnight/objects` at 713ea85, by the agent's own report. Running on them: two read-only reviewers (mends; creatures) and the Linux debug tests (`work/trees/base/work/checks/linux-steps-14-15.log`). Not merged until both have reported.
