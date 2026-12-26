@@ -51,6 +51,91 @@ What the human-like bots still know without seeing it: that a known tile has bee
 
 The runner, statistics and report are in `crates/tickora-playtest` and know nothing about the mine. A game gives them a function that plays one seed and returns a `Record`.
 
+## Fair, and how tense
+
+The report has a part of this name, for each kind of bot. It measures the hunter as it is, before its new mind (`docs/design/hunter-mind.md`, step 0). The bots' side does all of it, in `crates/tickora-mine-mcp/src/bots/fair.rs`; the mine does not know it is watched. Each game's lines are in `runs.jsonl` as soon as it ends, like the rest.
+
+**A sign** is what tells the player that the hunter is there. Today these are all:
+
+| Sign | Counts when |
+| --- | --- |
+| Its step, its growl, its cry when it begins a chase, the breath it lets out when it gives up, the taps when it stops to listen | It comes from where the hunter stands and reaches his ears above 10 percent of its full loudness, with distance and rock taken off |
+| Its breathing, calm or hunting, which never stops | The same. In the open that is about 13.6 m calm and 16.3 m hunting |
+| The sight of it | It is in the quarter of the view ahead of him, nothing stands between, and light falls on it: his lamp's, or a burning ceiling lamp's within 24 m |
+
+No lamp is a sign today: lamps flicker when the fuel runs low, never because it is near. His own heartbeat and held breath, the growl from far off that is played when the entrance falls, and anything the Hide does are not counted.
+
+| Number | In plain words |
+| --- | --- |
+| Without a sign | Of the times the hunter caught him, how many came with no sign between 3 s and 0.75 s before. A later one is too late to answer |
+| Without a sign but its breath | The same, with the breathing left out. The breathing is nearly always there close by, so this is the harder test |
+| Warned before the catch | How long before a catch its steps, voice or sight had already been reaching him, with no gap over 3 s. Its breathing is left out |
+| Chased before the catch | How long the last hunt had lasted when it caught him: his time to get away. Under 0.75 s nobody can answer |
+| Hides | He has stood still for 1 s without light, winding or cranking, while it hunts, comes to look or searches within 15 m and is not sure of him. The hide lasts from then until one of the next three |
+| Found | It became sure of him, or caught him |
+| Passed by | It gave up and went back to its rounds |
+| He left | He went more than 3 m from the spot, lit a light, wound the lamp or cranked |
+| Longest stretch without a sign | The longest time in a game in which nothing told him it was there. The older `longest quiet stretch` goes by distance and sight, not by what reaches him |
+| Met the Stooper, the Mare | It was within 9 m, or within 24 m with nothing between, or hunted him |
+| Met the Hide | It let go of the roof over him, or his lamp drove it off |
+| Met all three | All of these in one game. Only a winner falls asleep and can meet the Mare, so this can never be above the share of wins. After a win the bot of the dream plays on until it meets her or the dream ends; result, time and hash are those of the mine |
+
+A hide cut off by a roof fall or by the end of the time is not counted.
+
+```
+cargo run --release -p tickora-mine-mcp --example mine_bot -- playtest work/playtests/hunter-today --bots straight,careless,careful,human,hurried,dawdler,timberman --seeds 1000
+```
+
+Folders written before these numbers existed are refused, because their games do not hold them; `compare` still reads them.
+
+### Today's hunter
+
+7,000 games on GitHub's Linux computers, 1,000 for each bot, seeds 0 to 999, rules `96f5814636a9baba`. A push to `overnight/playtests` plays them again (`.github/workflows/playtests.yml`) and keeps the report and every game's line as artifacts of the run. Two runs of the same rules gave the same results in every count they share. No older folder of runs has these rules, so they were not compared with a run on Windows.
+
+| Bot | Wins | Deaths by the hunter | Without a sign | Without a sign but its breath | Warned before the catch, median | Chased before the catch, median | Caught within 0.75 s of the chase |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `straight` | 0% | 1,000 | 0 | 0 | 3.8 s | 1.1 s | 38.0% |
+| `careless` | 0% | 1,000 | 0 | 0 | 2.6 s | 0.8 s | 43.6% |
+| `careful` | 93.4% | 60 | 0 | 0 | 6.3 s | 0.4 s | 83.3% |
+| `human` | 40.9% | 569 | 0 | 0 | 7.8 s | 1.0 s | 43.6% |
+| `hurried` | 4.8% | 861 | 0 | 0 | 20.7 s | 0.4 s | 54.0% |
+| `dawdler` | 62.4% | 350 | 0 | 0 | 7.9 s | 0.4 s | 59.7% |
+| `timberman` | 90.4% | 79 | 0 | 0 | 8.1 s | 0.4 s | 70.9% |
+
+| Bot | Hides | Found | Passed by | He left | A hide lasts, median | Longest stretch without a sign, median | Met all three |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `straight` | 0 | | | | | 5.8 s | 0% |
+| `careless` | 0 | | | | | 9.3 s | 0% |
+| `careful` | 13 | 76.9% | 23.1% | 0% | 0.2 s | 42.6 s | 39.5% |
+| `human` | 691 | 32.7% | 17.8% | 49.5% | 2.3 s | 38.9 s | 24.4% |
+| `hurried` | 288 | 76.7% | 4.2% | 19.1% | 1.3 s | 10.7 s | 3.0% |
+| `dawdler` | 315 | 17.5% | 65.7% | 16.8% | 0.7 s | 111.8 s | 60.7% |
+| `timberman` | 42 | 31.0% | 28.6% | 40.5% | 1.8 s | 48.1 s | 65.6% |
+
+**In plain words:**
+
+- **You always hear it coming.** Not one of 3,919 deaths came without a step, a cry or a sight of it in good time. It walks all the time and its steps carry about 18 m in the open, so it cannot surprise anybody by being silent.
+- **When it makes up its mind, it is often over at once.** Of the 569 deaths of the human-like bot, 248 (43.6%) came less than 0.75 s after its last hunt began. 59 of those were its first hunt of the game; in the other 189 it had hunted him before, lost him and got him again. You know that it is near, but not that it has seen you.
+- **Standing still in the dark is a short gamble, not a hiding game.** The human-like bot did it 0.7 times a game, for about 2 s after the first second. It was found in a third of them and passed by in a sixth; in half the bot itself moved on.
+- **Quiet is never long.** In half of the human-like bot's games the longest time without any sign of it was under 39 s, and in 9 of 10 under 65 s.
+
+**What the new mind has to beat**, with the human-like bot unless another is named. The goals are those of `docs/design/hunter-mind.md`.
+
+| Number | Today | Goal |
+| --- | --- | --- |
+| Caught within 0.75 s of the chase | 43.6% (39.6 to 47.7), every bot 38% or more | 0 |
+| Deaths without a sign | 0 of 569 (at most 0.7%) | Stay under 1 in 100. Today's hunter already does; a mind that stops, lurks and climbs can lose it |
+| Wins | 40.9% (37.9 to 44.0) | 40 to 70%. It stands at the lower edge |
+| Hides found | 32.7% (29.3 to 36.3) | 5 to 15% where the player keeps the rules, a guess of the plan |
+| A hide lasts, middle half | 1.3 to 3.4 s | 20 to 45 s, a guess of the plan |
+
+**Read with care:**
+
+- The plan's step 1 names 47.7% as today's wins of the human-like bot. On today's mine it is 40.9%, so that step is compared with 40.9%. Which change took the difference was not looked for.
+- `Found` and the length of a hide depend on the bots as much as on the hunter: no bot plans to hide in one place and wait. They need a bot that does before the goals of the plan can be tested.
+- `careful` with 13 hides and `timberman` with 42 say little about hiding. Those that passed the `dawdler` by come from only 67 of its 1,000 games.
+- The intervals treat every hide as independent, though some are from the same game.
+
 ## Results with the tools
 
 The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.
