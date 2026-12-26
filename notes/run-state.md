@@ -92,3 +92,15 @@ Linux debug on 62b7beb (sound and slow door): 339 passed, 0 failed, 1 ignored. N
 The creature mends are read and joined with the door and sound mends: `overnight/objects` at 0495fa0. Running: Linux debug tests of the join (`work/trees/base/work/checks/linux-join.log`), and an agent on objects step 16, then 17, in `work/trees/base`. `work/trees/mends` is finished and merged.
 
 Linux debug on the join, 0495fa0: 569 passed, 2 failed, 1 ignored. The two are save tests of `starter-game` (`using_the_save_place_writes_a_file_that_loads_back`, `a_save_that_ends_while_the_game_is_paused_appears_in_the_menu`); both waited about 10 seconds for "Saved." and gave up. Run again alone at once: 11 of 11 pass. The same file took 5 seconds alone and 14 in the failed run, while Windows builds ran. A save waits in `File::sync_all` until the disk has it, so a busy disk is the likely cause; not proven. The game goes on meanwhile. To do after step 16: let `until_it_says` in `templates/starter/tests/saving.rs` wait 60 seconds by the clock, and repeat the join's Linux tests with no build beside them.
+
+Objects steps 16 and 17 are built (c514594) and reviewed by reading. The save tests wait a minute by the clock now. Full Linux debug run on that code: `work/trees/base/work/checks/linux-steps-16-17.log`, nothing else building. To mend next, before step 18, paths under `templates/starter/`:
+
+1. `src/level.rs:109-114`, `143`: a level without letters, all floors `collision: none`, with a checkpoint but no door, key or exit: the checkpoint never saves, without a warning. Scripts of a level with only lights or save places there do not run. `exit-a` in `tests/levels.rs:426` hides it; take it out again.
+2. `level.rs:481`: a key or sound in a level of letters brings "This level cannot be won. Place an exit", though the letter X wins.
+3. `cellar.rs:387`, `587`: in a level of letters `times`, `enabled`, `once` and `on` of save places and checkpoints do nothing, and nothing says so.
+4. Older saves of `empty_room` are refused; the README blames only changes of the map.
+5. A script that fails during play is told only to `trace()`, which the starter never prints.
+6. CHANGELOG 14-15 still says no game uses these objects. README and AGENTS.md do not say what is not drawn or heard yet; Use on the note stops the player with nothing on the screen until step 18.
+7. Lamp and Use in one tick on a note with `stops`: the noise of the click is lost.
+8. Mine: with `times` set, a use is spent even when the disk refuses the file.
+9. Tests that lack: `save_now` with a note opened by the same function; `started` after Restart; a save after Restart.
