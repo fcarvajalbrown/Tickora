@@ -204,7 +204,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 
 | | |
 | --- | --- |
-| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a loose thing, it waits and tries again next tick. The level itself does not stop it, or a frame that is a little too narrow would jam it. A quick door is checked every 2 degrees on its way, so it cannot jump over anybody. A wide leaf is checked more often still, so its tip never moves further than it is thick. Both leaves of a double door wait together. Use turns a door that waits back, or the player could be shut in with it for good |
+| Each tick | A moving leaf turns one step towards its goal. If the step would push into the player, a creature or a loose thing, it waits and tries again next tick. Somebody who leans on the side it turns away from does not hold it. A slow leaf moves a loose thing aside when there is room, and waits when there is none. The level itself does not stop it, or a frame that is a little too narrow would jam it. A quick door is checked every 2 degrees on its way, so it cannot jump over anybody. A wide leaf is checked more often still, so its tip never moves further than it is thick. Both leaves of a double door wait together. Use turns a door that waits back, or the player could be shut in with it for good |
 | Events | `opened` (starts to open), `shut` (fully closed), `unlocked`, `tried_locked`, `broken` |
 | Actions | `open`, `shut`, `toggle`, `lock`, `unlock`, common. `open` on a locked door does nothing and says so in `tickora_object_events`. `lock` on an open door locks it once it has shut |
 | Readings | `is_open` (not fully shut), `is_locked`, `is_broken` |

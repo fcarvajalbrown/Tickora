@@ -105,4 +105,10 @@ On Windows, two builds at a time. All builds were stopped because Felipe's game 
 | All debug tests of the changed crates and their users, together | Stopped while it was building, no test ran |
 | `tickora-mine-mcp`, Linux | Not run |
 
+## Mends after the second review
+
+The two faults and their causes are in `notes/review-objects.md`. A door held from both sides at once, and slow doors against loose things, are now tried in `crates/tickora-objects/tests/doors.rs`. On Windows `cargo fmt --check` and clippy of `tickora-objects` pass, the debug tests of `tickora-objects`, `tickora-script`, `tickora-project` and `starter-game` pass (270, 1 ignored), and `tickora-objects` in release (94, 1 ignored), with no pinned hash changed. Linux was not run.
+
+`C:/Projects/Tickora/target/verify` is shared by several worktrees, and cargo may take a crate that another tree compiled there for this one's. It happened here: tests ran against an older `sound.rs`. Touch the `src/lib.rs` of the crates before a build there, or give each tree a target folder of its own.
+
 Next step: the Linux tests of `tickora-project`, `tickora-script`, `tickora-objects`, `tickora-play`, `tickora-physics`, `tickora-level`, `tickora-mcp` and `tickora-editor` through `tools/build/linux-check.sh` with `TICKORA_LINUX_TREE=tickora-base`; the seven pinned hashes of `tickora-objects` have to come out the same. Then step 16.

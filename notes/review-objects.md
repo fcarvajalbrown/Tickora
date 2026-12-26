@@ -4,7 +4,17 @@ Range 14d0e71..a8befe9. Each claim was then checked by a second reader. Nothing 
 
 ## What was done with each
 
-Each mend has a test that failed before it. The pinned hashes of the levels with a door changed, because a door now also remembers who shuts it.
+Each mend has a test that failed before it. The pinned hashes of the levels with a door changed, for two reasons. This was measured by taking each change out again and running the tests:
+
+- A door now also remembers who shuts it (`shut_by`), and that is hashed. This alone explains `SAME_WANDER`, `SAME_WALK` and `SAME_SCRIPTS`: without it in the hash their old values come back.
+- Use now turns a waiting door back, where it did nothing before. Both hashes of `SAME_WALKERS` changed for this reason too: their old values come back only when both changes are taken out.
+
+A second review then found two more faults, both mended with no pinned hash changed:
+
+| Fault | Cause | Mended |
+| --- | --- | --- |
+| A sound played again or stopped in the tick after its last one never raised `finished` | `finished` came only from `step`, and `act` had set the ticks back to 0 before it ran | `act` raises it for a sound that is over. `a_sound_played_again_the_moment_it_is_over_has_finished_each_time` |
+| A slow door jams on a player who leans on the side it turns away from | He comes to rest 0.503 cm deep in the leaf, a little more than the 0.5 cm of `TOUCHING`. A slow leaf turns less than that difference in a tick, so its next step still met him and it waited for good | Somebody holds a leaf only when the step brings it nearer to him. `a_slow_door_opens_before_a_player_who_leans_on_it`, `a_slow_door_goes_on_when_a_player_stops_leaning_on_it` |
 
 | Claim | Done |
 | --- | --- |
