@@ -6,7 +6,8 @@ What the engine does with models, pictures and sounds that its own tools did not
 
 - GLB and glTF, with every buffer and picture inside the file, beside it or written into the text. `crates/tickora-render/src/import.rs` reads them. PNG and JPEG pictures are read, up to 8192 pixels a side; anything over 2048 is halved until it fits.
 - A picture belongs to its model: it is kept as `<file>/<material>`, so two models that both call a material "wood" do not mix. A material without a picture of its own takes the texture of that name in `assets/textures`.
-- What the renderer cannot show is left out with a note that names the file and the thing: skeleton, animation, shape keys (morph targets), holes and glass, glow, pictures of metal and roughness, vertex colours. The mesh stands still in the pose it was saved in.
+- What the renderer cannot show is left out with a note that names the file and the thing: skeleton, animation, shape keys (morph targets), glass, the picture of the older specular and glossiness extension, vertex colours. The mesh stands still in the pose it was saved in.
+- Metal, roughness, shaded corners, glow and holes are read from the model, as numbers and pictures. A text file in `assets/materials` can say something else ([surfaces.md](surfaces.md), "Material file").
 - Compressed models (Draco, meshopt) are refused, with the way to save them so that they load.
 
 ## Sounds
@@ -16,7 +17,7 @@ What the engine does with models, pictures and sounds that its own tools did not
 
 ## Finding files
 
-- Everything under `assets/meshes`, `textures`, `normals`, `gobos` and `audio` is found, subfolders too. The lists (`manifest.json`, `materials.json`) are only needed for extra values, such as shine.
+- Everything under `assets/meshes`, `textures`, `materials`, `normals`, `gobos` and `audio` is found, subfolders too. The lists (`manifest.json`, `materials.json`) are only needed for extra values, such as shine.
 - A file is called by its name without the ending. If two share a name, the second is called by its path.
 
 ## Bad files
