@@ -134,6 +134,8 @@ Playtest after it, 1,000 seeds each. The bot opens the shutter when it thinks th
 
 ## Next step
 
+The detailed models: `docs/design/detailed-creatures.md`, under "To run, in this order".
+
 **Close the checks of the shutter.** They stopped, first for a full disk and then because Felipe was playing. The crates touched are tested one by one; still to run:
 
 1. The debug tests of the whole workspace on Windows. The last run was stopped part of the way: its failures were a full disk (three in `tickora-collision`, not run again) and a mesh that is now baked.

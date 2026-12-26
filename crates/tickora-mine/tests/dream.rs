@@ -8,12 +8,12 @@ use tickora_mine::dream::place::Node;
 use tickora_mine::dream::words::Line;
 use tickora_mine::dream::{GATE_TICKS, in_the_cage};
 use tickora_mine::sim::{DREAM_AFTER_TICKS, KNOCK_WARNING_TICKS, WEAK_WARNING_TICKS};
-use tickora_mine::{Command, Dream, Mine, Outcome, Start, Tile};
+use tickora_mine::{Command, Dream, Mine, Outcome, Start, Tile, creature};
 use tickora_mine::{look, sounds};
 use tickora_play::hunter::Act;
 use tickora_render::Scene3;
 
-const MOST_TRIANGLES: usize = 25_000;
+const MOST_TRIANGLES: usize = 25_000 + creature::MOST_TRIANGLES_NEAR;
 
 struct Night {
     runner: Runner<Mine>,

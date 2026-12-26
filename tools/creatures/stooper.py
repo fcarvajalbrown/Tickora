@@ -1,15 +1,19 @@
 import numpy as np
 
+from detail import folds, hollows, pucker, threads
 from rig import Skeleton
-from sdf import Field, Noise, smoothstep, taper, to_path, unit, vertex_normals
+from sdf import Field, Noise, smoothstep, spline, taper, to_path, unit, vertex_normals
 
 NAME = "stooper"
-STEP = 0.006
-TRIANGLES = 5320
-MAP = 1024
-CAGE = 0.022
+STEP = 0.003
+ROUNDS = 1
+TRIANGLES = 40000
+FAR = 6000
+MAP = 2048
+PORES = ((0.0042, 0.00022), (0.0017, 0.00010))
+CAGE = 0.012
 SHADE = 0.95
-BUMP = 0.003
+BUMP = 0.0022
 TEXTURE = "leather_white"
 TEXTURE_SIZE = 0.55
 TEXTURE_MIX = 0.75
@@ -128,7 +132,12 @@ for _s in SIDES:
         WARPS.append({"path": _line, "inner": 0.05, "outer": 0.085, "scale": _scale})
 WARPS.append({"path": [J["belly"], J["chest"]], "inner": 0.12, "outer": 0.30, "scale": 0.75})
 WARPS.append({"centre": J["skull"], "path": [J["skull"] + (0.03, 0, 0.02), J["crown"]], "inner": 0.13, "outer": 0.26, "scale": 1.5})
+CLOSER = [{"centre": J["skull"], "path": [J["skull"] + (0.05, 0, 0.0), J["crown"]], "inner": 0.15, "outer": 0.30, "scale": 1.7}]
+for _s in SIDES:
+    CLOSER.append({"centre": J[f"wrist_{_s}"], "path": [J[f"f1a_{_s}"], J[f"f1c_{_s}"]], "inner": 0.24, "outer": 0.42, "scale": 1.35})
 MOUTH = np.array((0.178, 0, 2.425))
+SOCKETS = [np.array((0.150, y * 0.039, 2.553)) for y in (1, -1)]
+CREASED = (("elbow", "arm", 0.085, 0.0075), ("wrist", "fore", 0.055, 0.0055), ("knee", "thigh", 0.095, 0.0085), ("ankle", "shin", 0.070, 0.0065))
 
 
 def mirrored(point):
@@ -142,8 +151,6 @@ def sculpt(step):
     f.tube([(0.0, 0, 1.74), (-0.02, 0, 1.55), (-0.01, 0, 1.36)], [0.088, 0.066, 0.092], 0.07, flat=(1.0, 1.18), up=(1, 0, 0))
     f.ball((-0.01, 0, 1.31), (0.078, 0.118, 0.085), 0.05)
     back = [(-0.075, 0, 1.30), (-0.082, 0, 1.52), (-0.115, 0, 1.76), (-0.135, 0, 1.95), (-0.105, 0, 2.12), (-0.03, 0, 2.27), (0.0, 0, 2.42)]
-    from sdf import spline
-
     f.ball((-0.055, 0, 1.93), (0.085, 0.10, 0.20), 0.04)
     f.tube(back, [0.026, 0.024, 0.022, 0.022, 0.022, 0.018, 0.012], 0.03)
     for i, at in enumerate(spline(back, 23)):
@@ -244,10 +251,50 @@ def sculpt(step):
     points, faces = f.surface()
     normals = vertex_normals(points, faces)
     fold = Noise(4).layers(points, (0.05, 0.05, 0.012), 3) * 0.0016
-    vein = 1 - np.abs(Noise(9).layers(points, 0.09, 2)) * 9
-    vein = np.clip(vein, 0, 1) * 0.0014 * limb_mask(points)
     lump = Noise(2).layers(points, 0.11, 2) * 0.004 * (1 - near_hands(points))
-    return points + normals * (fold * (1 - 0.6 * near_hands(points)) * (1 - 0.9 * limb_mask(points)) + vein + lump)[:, None], faces
+    return points + normals * (fold * (1 - 0.6 * near_hands(points)) * (1 - 0.9 * limb_mask(points)) + lump)[:, None], faces
+
+
+def relief(points):
+    limbs = limb_mask(points)
+    hands = near_hands(points)
+    skull = 1 - smoothstep(0.10, 0.17, np.linalg.norm(points - (0.08, 0, 2.52), axis=1))
+    heads = {name: (np.array(J[a]), np.array(J[b])) for name, _, a, b in SKELETON.bones}
+    out = np.zeros(len(points))
+    for s in SIDES:
+        for joint, bone, reach, spacing in CREASED:
+            start, end = heads[f"{bone}_{s}"]
+            along = (points - J[f"{joint}_{s}"]) @ unit(end - start)
+            near = 1 - smoothstep(reach * 0.35, reach, np.linalg.norm(points - J[f"{joint}_{s}"], axis=1))
+            out += np.clip(folds(points, along, 61, spacing, 0.05), -0.4, 1) * near * 0.0014
+        for finger in range(FINGERS):
+            for before, joint in (("a", "b"), ("b", "c")):
+                at = J[f"f{finger}{joint}_{s}"]
+                along = (points - at) @ unit(at - J[f"f{finger}{before}_{s}"])
+                near = 1 - smoothstep(0.006, 0.020, np.linalg.norm(points - at, axis=1))
+                out += np.clip(folds(points, along, 71, 0.0034, 0.02), -0.4, 1) * near * 0.0007
+    trunk = (1 - limbs) * (1 - hands) * (1 - skull)
+    low = smoothstep(1.28, 1.42, points[:, 2]) * (1 - smoothstep(1.62, 1.78, points[:, 2]))
+    throat = smoothstep(2.10, 2.18, points[:, 2]) * (1 - smoothstep(2.36, 2.42, points[:, 2]))
+    sag = folds(points, points[:, 2] + points[:, 0] * 0.5, 81, 0.016, 0.09)
+    out += np.clip(sag, -0.5, 1) * trunk * (0.0007 + 0.0022 * low + 0.0010 * throat)
+    veins = threads(points, 9, 0.085, 0.055) * smoothstep(-0.1, 0.35, Noise(29).layers(points, 0.12, 2))
+    thin = threads(points, 19, 0.042, 0.075)
+    out += veins * (0.0013 * limbs + 0.0006 * trunk + 0.0008 * skull) * (1 - 0.7 * hands)
+    out += thin * (0.0005 * limbs + 0.0005 * skull)
+    brow = smoothstep(2.575, 2.60, points[:, 2]) * (1 - smoothstep(2.63, 2.67, points[:, 2])) * smoothstep(0.08, 0.12, points[:, 0])
+    out += np.clip(folds(points, points[:, 2], 91, 0.0085, 0.06), -0.6, 1) * brow * 0.0015
+    for socket in SOCKETS:
+        out += pucker(points, socket, (1, 0.25 * np.sign(socket[1]), 0), 101, 17, 0.004, 0.040) * 0.0020
+        out -= (1 - smoothstep(0.0015, 0.0055, np.abs(points[:, 2] - socket[2] + 0.002 * np.sin(points[:, 1] * 420)))) * (1 - smoothstep(0.012, 0.019, np.linalg.norm(points - socket, axis=1))) * 0.0022
+    out += pucker(points, MOUTH, (1, 0, 0), 111, 26, 0.026, 0.085) * 0.0022 * (~inside_mouth(points))
+    out += Noise(121).layers(points, 0.014, 3) * 0.0007
+    out += hands * (threads(points, 131, 0.020, 0.10) * 0.0005 + Noise(133).layers(points, 0.006, 2) * 0.0004)
+    return out
+
+
+def grain_of(points):
+    return np.where(inside_mouth(points), 0.0, 1.0 - 0.35 * near_hands(points))
 
 
 def limb_mask(points):
@@ -268,6 +315,7 @@ def inside_mouth(points):
 
 def paint(points, faces):
     normals = vertex_normals(points, faces)
+    cavity = hollows(points, faces, 6, 0.0006)
     pale = np.array((0.235, 0.185, 0.130))
     bruise = np.array((0.17, 0.085, 0.085))
     dust = np.array((0.022, 0.020, 0.019))
@@ -288,6 +336,14 @@ def paint(points, faces):
     grime = np.maximum(grime, 0.85 * smoothstep(0.02, 0.5, Noise(7).layers(points, 0.3, 3)))
     grime = np.maximum(grime, 0.55 * smoothstep(0.35, 1.0, normals[:, 2]) * smoothstep(1.7, 2.1, points[:, 2]))[:, None]
     tone = tone * (1 - grime) + dust * grime
+    shown = smoothstep(-0.1, 0.35, Noise(29).layers(points, 0.12, 2)) * (0.35 + 0.65 * limb_mask(points))
+    vein = (threads(points, 9, 0.085, 0.09) * shown)[:, None] * 0.28
+    tone = tone * (1 - vein) + np.array((0.060, 0.062, 0.078)) * vein
+    speckle = smoothstep(0.25, 0.75, Noise(23).layers(points, 0.012, 2))[:, None] * 0.30
+    tone = tone * (1 - speckle) + bruise * 0.7 * speckle
+    settled = np.clip(cavity, 0, 1)[:, None] * 0.65
+    tone = tone * (1 - settled) + dust * settled
+    tone = tone * (1 + 0.45 * np.clip(-cavity, 0, 1)[:, None])
     lips = np.linalg.norm((points - MOUTH) * (0.8, 0.55, 1.5), axis=1)
     wound = (1 - smoothstep(0.022, 0.05, lips))[:, None] * 0.85
     tone = tone * (1 - wound) + raw * wound
@@ -307,7 +363,9 @@ def extras():
                 a, way = at + (0, 0, 2.4445), np.array((rng.uniform(-0.15, 0.1), rng.uniform(-0.2, 0.2), -1))
             else:
                 a, way = at + (-0.004, 0, 2.399), np.array((rng.uniform(-0.05, 0.2), rng.uniform(-0.2, 0.2), 1))
-            verts, faces = taper([a - way * 0.006, a + way * length * 0.6, a + way * length], [0.0052, 0.0040], 5)
+            side = np.array((rng.uniform(-0.002, 0.002), rng.uniform(-0.002, 0.002), 0))
+            path = spline([a - way * 0.006, a + way * length * 0.4 + side, a + way * length * 0.75 + side * 0.6, a + way * length], 9)
+            verts, faces = taper(path, np.array([0.0050, 0.0054, 0.0052, 0.0047, 0.0041, 0.0034, 0.0025, 0.0014]), 12)
             out.append({"verts": verts, "faces": faces, "colour": (0.30, 0.22, 0.10), "bones": {bone: 1.0}, "material": "wet"})
     for s in SIDES:
         tips = [(f"f{f}c_{s}", f"f{f}d_{s}", f"f{f}3_{s}") for f in range(FINGERS)] + [(f"tc_{s}", f"td_{s}", f"t3_{s}")]
@@ -315,7 +373,7 @@ def extras():
             way = unit(J[end] - J[start])
             curl = np.array((0, 0, -1.0))
             path = [J[end] - way * 0.012, J[end] + way * 0.010, J[end] + way * 0.026 + curl * 0.004, J[end] + way * 0.044 + curl * 0.013]
-            verts, faces = taper(path, [0.0052, 0.0050, 0.0034], 5)
+            verts, faces = taper(spline(path, 11), np.interp(np.linspace(0, 1, 10), [0, 0.4, 0.75, 1], [0.0056, 0.0052, 0.0036, 0.0010]), 14)
             out.append({"verts": verts, "faces": faces, "colour": (0.05, 0.036, 0.024), "bones": {bone: 1.0}, "material": "wet"})
     return out
 

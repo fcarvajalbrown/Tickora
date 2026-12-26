@@ -1,8 +1,8 @@
 use std::sync::{Arc, OnceLock};
 
-use tickora_render::{Image, Layer, Material, MeshInstance, Scene3, SkinnedMesh};
+use tickora_render::{Image, Layer, Material, MeshInstance, Scene3};
 
-use super::{Joint, TICKS_A_SECOND, flag, material, mix, put_relief, smooth, towards, turn};
+use super::{Detailed, Joint, TICKS_A_SECOND, apart, flag, material, mix, smooth, towards, turn};
 use crate::component::Hide;
 use crate::hide::{DROP_TICKS, Stage};
 use crate::shared;
@@ -10,6 +10,7 @@ use crate::sim::Mine;
 
 pub const MESH_NAME: &str = "hide_body";
 pub const SCALE: f64 = 0.32;
+const FAR_MESH_FROM_CM: f64 = 400.0;
 const CRAWL_CYCLE_CM: f64 = 46.0;
 const SHRINKS_TICKS: f64 = 20.0;
 const CHANGES_A_TICK: f64 = 1.0 / 6.0;
@@ -75,7 +76,8 @@ impl Body {
             .unwrap_or_else(|| panic!("the hide has no clip {clip}"));
         self.weights = [0.0; CLIPS.len()];
         self.weights[clip] = 1.0;
-        self.time = along * f64::from(parts().skin.seconds(parts().clips[clip])) * TICKS_A_SECOND;
+        self.time =
+            along * f64::from(parts().skin.near.seconds(parts().clips[clip])) * TICKS_A_SECOND;
         self.crawled = along * CRAWL_CYCLE_CM;
         self.dropped = along;
         self
@@ -84,7 +86,7 @@ impl Body {
     pub fn layers(&self) -> [Layer; CLIPS.len()] {
         let parts = parts();
         std::array::from_fn(|clip| {
-            let length = f64::from(parts.skin.seconds(parts.clips[clip]));
+            let length = f64::from(parts.skin.near.seconds(parts.clips[clip]));
             let along = match clip {
                 CRAWL => (self.crawled / CRAWL_CYCLE_CM).rem_euclid(1.0),
                 DROP => self.dropped.clamp(0.0, 1.0),
@@ -169,7 +171,8 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     let parts = parts();
     parts.dress(scene);
     let root = Joint::ground([body.at[0], body.at[1]], body.heading);
-    let mut instance = MeshInstance::new(Arc::new(parts.skin.posed(&body.layers())), body.at);
+    let skin = parts.skin.seen_from(apart(scene, [body.at[0], body.at[1]]));
+    let mut instance = MeshInstance::new(Arc::new(skin.posed(&body.layers())), body.at);
     instance.rotation = root.rotation();
     instance.scale = SCALE;
     scene.instances.push(instance);
@@ -192,12 +195,11 @@ pub fn vanish(scene: &mut Scene3) -> bool {
 pub(crate) fn stock(scene: &mut Scene3) {
     let parts = parts();
     parts.dress(scene);
-    let rest = Arc::new(parts.skin.mesh.clone());
-    scene.instances.push(MeshInstance::new(rest, [0.0; 3]));
+    parts.skin.stock(scene);
 }
 
 struct Parts {
-    skin: SkinnedMesh,
+    skin: Detailed,
     image: Arc<Image>,
     clips: [usize; CLIPS.len()],
 }
@@ -222,30 +224,30 @@ fn materials() -> [(String, Material); 3] {
 fn parts() -> &'static Parts {
     static PARTS: OnceLock<Parts> = OnceLock::new();
     PARTS.get_or_init(|| {
-        let bytes = include_bytes!("../../../../assets/gen/creatures/hide.glb");
-        let mut skin = SkinnedMesh::from_glb(MESH_NAME, bytes)
-            .unwrap_or_else(|e| panic!("embedded hide.glb: {e}"));
         let relief = shared::png(
             "hide normal",
             include_bytes!("../../../../assets/gen/creatures/hide_normal.png"),
         );
-        put_relief(&mut skin.mesh, &relief);
+        let skin = Detailed::read(
+            MESH_NAME,
+            include_bytes!("../../../../assets/gen/creatures/hide.glb"),
+            include_bytes!("../../../../assets/gen/creatures/hide_far.glb"),
+            &relief,
+            FAR_MESH_FROM_CM,
+        );
         Parts {
             image: shared::png(
                 "hide skin",
                 include_bytes!("../../../../assets/gen/creatures/hide_skin.png"),
             ),
-            clips: CLIPS.map(|name| {
-                skin.clip(name)
-                    .unwrap_or_else(|| panic!("hide.glb has no clip {name}"))
-            }),
+            clips: CLIPS.map(|name| skin.clip(name)),
             skin,
         }
     })
 }
 
 pub fn triangle_count() -> usize {
-    parts().skin.mesh.triangle_count()
+    parts().skin.near.mesh.triangle_count()
 }
 
 #[cfg(test)]
@@ -261,7 +263,7 @@ mod tests {
     }
 
     fn bounds(body: &Body) -> [[f64; 3]; 2] {
-        let mesh = parts().skin.posed(&body.layers());
+        let mesh = parts().skin.near.posed(&body.layers());
         let (low, high) = mesh.bounds().unwrap();
         [low, high].map(|corner| corner.map(|part| f64::from(part) * SCALE))
     }
@@ -271,7 +273,7 @@ mod tests {
         let open = bounds(&body().posed_as("fly", 0.0));
         let span = open[1][1] - open[0][1];
         assert!((45.0..85.0).contains(&span), "{span} cm");
-        assert!(triangle_count() <= 2_500, "{}", triangle_count());
+        parts().skin.is_light_enough();
     }
 
     #[test]
@@ -292,7 +294,7 @@ mod tests {
     #[test]
     fn every_material_of_its_body_is_dressed() {
         let known = materials().map(|(name, _)| name);
-        for primitive in &parts().skin.mesh.primitives {
+        for primitive in &parts().skin.near.mesh.primitives {
             assert!(
                 known.contains(&primitive.material),
                 "{}",

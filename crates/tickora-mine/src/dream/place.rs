@@ -20,7 +20,7 @@ pub const RANKS: i32 = 4;
 pub const HALF_WAY_RANK: i32 = 2;
 pub const PILLAR_TILES: i32 = 3;
 
-const ROCK_CELL: u8 = b'#';
+pub const ROCK_CELL: u8 = b'#';
 pub const VOID_CELL: u8 = b'~';
 pub const RAISED_GATE: u8 = b'e';
 const SHUT_GATE: u8 = b'g';

@@ -57,7 +57,7 @@ def report(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Check creature GLBs: closed surface, one winding, triangle budget, largest fan and needle count.")
     parser.add_argument("files", nargs="+", type=Path)
-    parser.add_argument("--budget", type=int, default=6000)
+    parser.add_argument("--budget", type=int, default=50000)
     args = parser.parse_args(argv)
     failed = False
     for path in args.files:

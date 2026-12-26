@@ -17,7 +17,11 @@ pub mod hide;
 #[cfg(feature = "creature-ideas")]
 pub mod ideas;
 pub mod mare;
+mod room;
 
+pub const MOST_TRIANGLES_NEAR: usize = 50_000;
+pub const MOST_TRIANGLES_FAR: usize = 7_000;
+const STOOPER_FAR_FROM_CM: f64 = 800.0;
 pub const CYCLE_CM: f64 = 160.0;
 const MESH_PREFIX: &str = "monster_";
 const LOOKS_AHEAD_CM: f64 = 90.0;
@@ -380,12 +384,13 @@ pub fn appear(scene: &mut Scene3, body: &Body) {
     parts.dress(scene);
     let root = Joint::ground(body.at, body.heading).child([-LUNGE_BACK_CM * body.lunge, 0.0, 0.0]);
     let layers = body.layers();
-    let mut instance = MeshInstance::new(Arc::new(parts.skin.posed(&layers)), root.origin);
+    let skin = parts.skin.seen_from(apart(scene, body.at));
+    let mut instance = MeshInstance::new(Arc::new(skin.posed(&layers)), root.origin);
     instance.rotation = root.rotation();
     scene.instances.push(instance);
     rim(scene, body.at, shine, distance);
     if body.flare > 0.0 {
-        let head = parts.skin.bone_at(&layers, parts.head).map(f64::from);
+        let head = parts.skin.near.bone_at(&layers, parts.head).map(f64::from);
         flare(scene, root.child(add(head, FLARE_FACE)), body.flare);
     }
 }
@@ -410,12 +415,85 @@ pub fn vanish(scene: &mut Scene3) -> bool {
 pub(crate) fn stock(scene: &mut Scene3) {
     let parts = body_parts();
     parts.dress(scene);
-    let rest = Arc::new(parts.skin.mesh.clone());
-    scene.instances.push(MeshInstance::new(rest, [0.0; 3]));
+    parts.skin.stock(scene);
+}
+
+fn apart(scene: &Scene3, at: [f64; 2]) -> f64 {
+    let eye = scene.camera.location;
+    (at[0] - eye[0]).hypot(at[1] - eye[1])
+}
+
+struct Detailed {
+    near: SkinnedMesh,
+    far: SkinnedMesh,
+    far_from_cm: f64,
+}
+
+impl Detailed {
+    fn read(name: &str, near: &[u8], far: &[u8], relief: &Arc<Image>, far_from_cm: f64) -> Self {
+        let read = |bytes| {
+            let mut skin = SkinnedMesh::from_glb(name, bytes)
+                .unwrap_or_else(|e| panic!("embedded mesh of {name}: {e}"));
+            put_relief(&mut skin.mesh, relief);
+            skin
+        };
+        Detailed {
+            near: read(near),
+            far: read(far),
+            far_from_cm,
+        }
+    }
+
+    fn seen_from(&self, apart: f64) -> &SkinnedMesh {
+        if apart < self.far_from_cm {
+            &self.near
+        } else {
+            &self.far
+        }
+    }
+
+    fn clip(&self, name: &str) -> usize {
+        let found = [&self.near, &self.far].map(|skin| skin.clip(name));
+        match found {
+            [Some(near), Some(far)] if near == far => near,
+            _ => panic!("{} has the clip {name} at {found:?}", self.near.mesh.name),
+        }
+    }
+
+    fn bone(&self, name: &str) -> usize {
+        let found = [&self.near, &self.far].map(|skin| skin.bone(name));
+        match found {
+            [Some(near), Some(far)] if near == far => near,
+            _ => panic!("{} has the bone {name} at {found:?}", self.near.mesh.name),
+        }
+    }
+
+    fn stock(&self, scene: &mut Scene3) {
+        for skin in [&self.near, &self.far] {
+            let rest = Arc::new(skin.mesh.clone());
+            scene.instances.push(MeshInstance::new(rest, [0.0; 3]));
+        }
+    }
+
+    #[cfg(test)]
+    fn is_light_enough(&self) {
+        let [near, far] = [&self.near, &self.far].map(|skin| skin.mesh.triangle_count());
+        assert!(near <= MOST_TRIANGLES_NEAR, "{near} triangles from near");
+        assert!(far <= MOST_TRIANGLES_FAR, "{far} triangles from afar");
+        assert!(
+            far <= near,
+            "{far} triangles from afar and {near} from near"
+        );
+        assert!(std::ptr::eq(
+            self.seen_from(self.far_from_cm - 1.0),
+            &self.near
+        ));
+        assert!(std::ptr::eq(self.seen_from(self.far_from_cm), &self.far));
+    }
 }
 
 struct BodyParts {
-    skin: SkinnedMesh,
+    skin: Detailed,
     image: Arc<Image>,
     head: usize,
     walk: usize,
@@ -440,13 +518,13 @@ impl BodyParts {
     fn stepping(&self, clip: usize, along: f64, weight: f64) -> Layer {
         Layer {
             clip,
-            seconds: along as f32 * self.skin.seconds(clip),
+            seconds: along as f32 * self.skin.near.seconds(clip),
             weight: weight as f32,
         }
     }
 
     fn breathing(&self, clip: usize, ticks: f64, weight: f64) -> Layer {
-        let length = f64::from(self.skin.seconds(clip));
+        let length = f64::from(self.skin.near.seconds(clip));
         self.stepping(
             clip,
             (ticks / TICKS_A_SECOND / length).rem_euclid(1.0),
@@ -459,24 +537,24 @@ fn body_parts() -> &'static BodyParts {
     static PARTS: OnceLock<BodyParts> = OnceLock::new();
     PARTS.get_or_init(|| {
         let name = format!("{MESH_PREFIX}stooper");
-        let bytes = include_bytes!("../../../assets/gen/creatures/stooper.glb");
-        let mut skin = SkinnedMesh::from_glb(&name, bytes)
-            .unwrap_or_else(|e| panic!("embedded stooper.glb: {e}"));
         let relief = shared::png(
             "stooper normal",
             include_bytes!("../../../assets/gen/creatures/stooper_normal.png"),
         );
-        put_relief(&mut skin.mesh, &relief);
-        let clip = |name| {
-            skin.clip(name)
-                .unwrap_or_else(|| panic!("stooper.glb has no clip {name}"))
-        };
+        let skin = Detailed::read(
+            &name,
+            include_bytes!("../../../assets/gen/creatures/stooper.glb"),
+            include_bytes!("../../../assets/gen/creatures/stooper_far.glb"),
+            &relief,
+            STOOPER_FAR_FROM_CM,
+        );
+        let clip = |name| skin.clip(name);
         BodyParts {
             image: shared::png(
                 "stooper skin",
                 include_bytes!("../../../assets/gen/creatures/stooper_skin.png"),
             ),
-            head: skin.bone("head").expect("stooper.glb has a head"),
+            head: skin.bone("head"),
             walk: clip("walk"),
             low: clip("low"),
             hunt: clip("hunt"),
@@ -542,12 +620,12 @@ mod tests {
         let parts = body_parts();
         for (name, hunt, low) in [("walk", 0.0, 0.0), ("low", 0.0, 1.0), ("hunt", 1.0, 0.0)] {
             for (foot, ahead) in [("foot_l", 0.0), ("foot_r", 0.5)] {
-                let bone = parts.skin.bone(foot).unwrap();
+                let bone = parts.skin.near.bone(foot).unwrap();
                 let world = |walked: f64| {
                     let mut body = standing(0.0).current;
                     body.stride(walked);
                     (body.hunt, body.low) = (hunt, low);
-                    walked + f64::from(parts.skin.bone_at(&body.layers(), bone)[0])
+                    walked + f64::from(parts.skin.near.bone_at(&body.layers(), bone)[0])
                 };
                 let from = CYCLE_CM * (1.0 - ahead);
                 let places: Vec<f64> = (1..12)
@@ -569,7 +647,7 @@ mod tests {
                 heights.iter_mut().zip([(0.0, 0.0), (1.0, 0.0), (0.0, 1.0)])
             {
                 (body.hunt, body.low) = (hunt, low);
-                *height = height.max(top(&body_parts().skin.posed(&body.layers())));
+                *height = height.max(top(&body_parts().skin.near.posed(&body.layers())));
             }
         }
         let [walk, hunt, low] = heights;
@@ -583,7 +661,7 @@ mod tests {
     fn poses_change_little_from_one_tick_to_the_next() {
         let mut gait = standing(0.0);
         let mut truth = gait.current;
-        let mut before = body_parts().skin.posed(&gait.current.layers());
+        let mut before = body_parts().skin.near.posed(&gait.current.layers());
         let mut quickest = (0.0, 0);
         for tick in 0..400 {
             truth.time += 1.0;
@@ -594,7 +672,7 @@ mod tests {
                 truth.at[0] += if tick > 260 { 4.0 } else { 2.0 };
             }
             gait.follow(truth, false, false);
-            let after = body_parts().skin.posed(&gait.current.layers());
+            let after = body_parts().skin.near.posed(&gait.current.layers());
             let farthest = before
                 .primitives
                 .iter()
@@ -639,8 +717,17 @@ mod tests {
     }
 
     #[test]
-    fn the_monster_costs_under_six_thousand_triangles() {
-        let total = body_parts().skin.mesh.triangle_count();
-        assert!(total < 6_000, "{total} triangles");
+    fn the_monster_is_light_and_lighter_from_afar() {
+        body_parts().skin.is_light_enough();
+    }
+
+    #[test]
+    fn the_far_mesh_stands_as_the_near_one_does() {
+        let Detailed { near, far, .. } = &body_parts().skin;
+        let layers = standing(0.0).current.layers();
+        let head = body_parts().head;
+        assert_eq!(near.bone_at(&layers, head), far.bone_at(&layers, head));
+        let [tall, short] = [near, far].map(|skin| top(&skin.posed(&layers)));
+        assert!((tall - short).abs() < 3.0, "{tall} and {short}");
     }
 }

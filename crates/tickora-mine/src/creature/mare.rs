@@ -1,10 +1,13 @@
 use std::sync::{Arc, OnceLock};
 
+use tickora_play::Grid;
 use tickora_render::scene3::MAX_LIGHTS;
-use tickora_render::{Image, Layer, MeshInstance, PointLight, Rotator, Scene3, SkinnedMesh};
+use tickora_render::{Image, Layer, Mesh, MeshInstance, PointLight, Rotator, Scene3};
 
+use super::room::{self, NECK_JOINTS};
 use super::{
-    Joint, TICKS_A_SECOND, beam_on, material, mix, put_relief, smooth, sub, towards, turn, unit,
+    Detailed, Joint, TICKS_A_SECOND, apart, beam_on, material, mix, smooth, sub, towards, turn,
+    unit,
 };
 use crate::component::{Outcome, Player};
 use crate::dream::Dream;
@@ -20,6 +23,11 @@ const STRIKES_BACK_CM: f64 = 95.0;
 const TURNS_DEGREES: f64 = 5.0;
 const SNAPS_DEGREES: f64 = 20.0;
 const JUMP_CM: f64 = 60.0;
+const BENDS_A_TICK: f64 = 2.5;
+const STEPS_ASIDE_CM: f64 = 20.0;
+const COMES_BACK_CM: f64 = 8.0;
+const FAR_MESH_FROM_CM: f64 = 1_000.0;
+const NECK_BONES: [&str; NECK_JOINTS] = ["neck1", "neck2", "neck3", "neck4", "head"];
 const MOVING_CM: f64 = 0.5;
 const CHANGES_A_TICK: f64 = 1.0 / 16.0;
 const STRIKES_FROM_CM: f64 = 330.0;
@@ -49,6 +57,9 @@ pub struct Body {
     pub strike: f64,
     pub pitch: f64,
     pub time: f64,
+    pub bend: f64,
+    pub aside: [f64; 2],
+    way: Option<f64>,
     caught: bool,
 }
 
@@ -97,9 +108,23 @@ impl Body {
             weights[clip] = 1.0 - strike;
             weights[STRIKE] = strike;
         }
+        let tile = dream.mare_tile()?;
+        let wanted = toward[1].atan2(toward[0]).to_degrees();
+        let free = caught || mare.stage == Stage::Fallen;
+        let way = room::way_along(tile).filter(|_| !free);
+        let heading = room::heading_along(way, wanted, wanted, true);
+        let bend = room::bend_to(way, heading, wanted);
+        let aside = if free {
+            [0.0; 2]
+        } else {
+            room::aside(dream.grid(), tile, [at[0], at[1]], heading, bend)
+        };
         Some(Body {
             at,
-            heading: toward[1].atan2(toward[0]).to_degrees(),
+            heading,
+            bend,
+            aside,
+            way,
             weights,
             gait: mare.gait.to_f64(),
             strike,
@@ -116,7 +141,8 @@ impl Body {
             .unwrap_or_else(|| panic!("the mare has no clip {clip}"));
         self.weights = [0.0; CLIPS.len()];
         self.weights[clip] = 1.0;
-        self.time = along * f64::from(parts().skin.seconds(parts().clips[clip])) * TICKS_A_SECOND;
+        self.time =
+            along * f64::from(parts().skin.near.seconds(parts().clips[clip])) * TICKS_A_SECOND;
         self.gait = along;
         self.strike = along;
         self
@@ -125,7 +151,7 @@ impl Body {
     pub fn layers(&self) -> [Layer; CLIPS.len()] {
         let parts = parts();
         std::array::from_fn(|clip| {
-            let length = f64::from(parts.skin.seconds(parts.clips[clip]));
+            let length = f64::from(parts.skin.near.seconds(parts.clips[clip]));
             let along = match clip {
                 WALK | HUNT => self.gait.rem_euclid(1.0),
                 STRIKE => self.strike.clamp(0.0, 1.0),
@@ -139,25 +165,42 @@ impl Body {
         })
     }
 
-    fn after(self, truth: Body) -> Body {
+    fn after(self, truth: Body, grid: &Grid) -> Body {
         let moves = [truth.at[0] - self.at[0], truth.at[1] - self.at[1]];
         let moved = moves[0].hypot(moves[1]);
         if moved > JUMP_CM {
             return truth;
         }
-        let wanted = if moved > MOVING_CM && !truth.caught {
-            moves[1].atan2(moves[0]).to_degrees()
+        let stands = moved <= MOVING_CM;
+        let wanted = if stands || truth.caught {
+            truth.heading + truth.bend
         } else {
-            truth.heading
+            moves[1].atan2(moves[0]).to_degrees()
         };
+        let along = room::heading_along(truth.way, self.heading, wanted, stands);
         let limit = if truth.caught {
             SNAPS_DEGREES
         } else {
             TURNS_DEGREES
         };
+        let heading = self.heading + turn(self.heading, along).clamp(-limit, limit);
+        let bend = towards(
+            self.bend,
+            room::bend_to(truth.way, heading, wanted),
+            BENDS_A_TICK,
+        );
+        let (aside, step) = if truth.caught || truth.weights[FALL] > 0.0 {
+            ([0.0; 2], COMES_BACK_CM)
+        } else {
+            let at = [truth.at[0], truth.at[1]];
+            let tile = room::tile_under(grid, at);
+            (room::aside(grid, tile, at, heading, bend), STEPS_ASIDE_CM)
+        };
         let stepped = (truth.gait - self.gait).rem_euclid(1.0);
         Body {
-            heading: self.heading + turn(self.heading, wanted).clamp(-limit, limit),
+            heading,
+            bend,
+            aside: std::array::from_fn(|axis| towards(self.aside[axis], aside[axis], step)),
             weights: std::array::from_fn(|clip| {
                 towards(self.weights[clip], truth.weights[clip], CHANGES_A_TICK)
             }),
@@ -176,6 +219,8 @@ impl Body {
             gait: value(self.gait, next.gait),
             strike: value(self.strike, next.strike),
             pitch: value(self.pitch, next.pitch),
+            bend: value(self.bend, next.bend),
+            aside: std::array::from_fn(|i| value(self.aside[i], next.aside[i])),
             time: value(self.time, next.time),
             ..next
         }
@@ -201,7 +246,10 @@ impl Gait {
         self.previous = self.current;
         let truth = dream.and_then(|dream| Body::of(dream, tick, eye));
         self.current = truth.map(|truth| match self.current {
-            Some(body) => body.after(truth),
+            Some(body) => match dream {
+                Some(dream) => body.after(truth, dream.grid()),
+                None => truth,
+            },
             None => truth,
         });
     }
@@ -217,16 +265,17 @@ impl Gait {
 pub fn appear(scene: &mut Scene3, body: &Body) {
     let parts = parts();
     parts.dress(scene);
-    let mut root = Joint::ground([body.at[0], body.at[1]], body.heading);
+    let stood = [body.at[0] + body.aside[0], body.at[1] + body.aside[1]];
+    let mut root = Joint::ground(stood, body.heading);
     root.origin[2] = body.at[2];
     let back = STANDS_BACK_CM + STRIKES_BACK_CM * body.weights[STRIKE] * body.strike;
     let root = root.child([-back, 0.0, 0.0]);
-    let skin = parts.skin.posed(&body.layers());
-    let mut instance = MeshInstance::new(Arc::new(skin), root.origin);
+    let mesh = parts.posed(body, apart(scene, stood));
+    let mut instance = MeshInstance::new(Arc::new(mesh), root.origin);
     instance.rotation = Rotator::new(body.pitch, body.heading, 0.0);
     instance.scale = SCALE;
     scene.instances.push(instance);
-    let chest = [body.at[0], body.at[1], body.at[2] + 150.0];
+    let chest = [stood[0], stood[1], body.at[2] + 150.0];
     let (shine, distance) = beam_on(scene, chest);
     let lit = shine * smooth((distance - RIM_FROM_CM) / 350.0);
     let away = sub(chest, scene.camera.location);
@@ -274,17 +323,50 @@ pub fn vanish(scene: &mut Scene3) -> bool {
 pub(crate) fn stock(scene: &mut Scene3) {
     let parts = parts();
     parts.dress(scene);
-    let rest = Arc::new(parts.skin.mesh.clone());
-    scene.instances.push(MeshInstance::new(rest, [0.0; 3]));
+    parts.skin.stock(scene);
 }
 
 struct Parts {
-    skin: SkinnedMesh,
+    skin: Detailed,
     image: Arc<Image>,
     clips: [usize; CLIPS.len()],
+    neck: [usize; NECK_JOINTS],
 }
 
 impl Parts {
+    fn posed(&self, body: &Body, apart: f64) -> Mesh {
+        let skin = self.skin.seen_from(apart);
+        let layers = body.layers();
+        let mut mesh = skin.posed(&layers);
+        if body.bend == 0.0 {
+            return mesh;
+        }
+        let pivots = self.neck.map(|bone| skin.bone_at(&layers, bone));
+        let each = body.bend / NECK_JOINTS as f64;
+        for (part, rest) in mesh.primitives.iter_mut().zip(&skin.mesh.primitives) {
+            for (vertex, rest) in rest.positions.iter().enumerate() {
+                if room::neck_share(0, f64::from(rest[0])) == 0.0 {
+                    continue;
+                }
+                for (joint, pivot) in pivots.iter().enumerate().rev() {
+                    let share = room::neck_share(joint, f64::from(rest[0]));
+                    let (sine, cosine) = ((each * share).to_radians() as f32).sin_cos();
+                    let turned = |x: f32, y: f32| [x * cosine - y * sine, x * sine + y * cosine];
+                    let at = &mut part.positions[vertex];
+                    let [x, y] = turned(at[0] - pivot[0], at[1] - pivot[1]);
+                    [at[0], at[1]] = [x + pivot[0], y + pivot[1]];
+                    let normal = &mut part.normals[vertex];
+                    [normal[0], normal[1]] = turned(normal[0], normal[1]);
+                    if let Some(map) = &mut part.normal_map {
+                        let tangent = &mut map.tangents[vertex];
+                        [tangent[0], tangent[1]] = turned(tangent[0], tangent[1]);
+                    }
+                }
+            }
+        }
+        mesh
+    }
+
     fn dress(&self, scene: &mut Scene3) {
         for (name, shine) in [
             material("mare_skin", 0.12, 0.45),
@@ -300,23 +382,24 @@ impl Parts {
 fn parts() -> &'static Parts {
     static PARTS: OnceLock<Parts> = OnceLock::new();
     PARTS.get_or_init(|| {
-        let bytes = include_bytes!("../../../../assets/gen/creatures/mare.glb");
-        let mut skin = SkinnedMesh::from_glb(MESH_NAME, bytes)
-            .unwrap_or_else(|e| panic!("embedded mare.glb: {e}"));
         let relief = shared::png(
             "mare normal",
             include_bytes!("../../../../assets/gen/creatures/mare_normal.png"),
         );
-        put_relief(&mut skin.mesh, &relief);
+        let skin = Detailed::read(
+            MESH_NAME,
+            include_bytes!("../../../../assets/gen/creatures/mare.glb"),
+            include_bytes!("../../../../assets/gen/creatures/mare_far.glb"),
+            &relief,
+            FAR_MESH_FROM_CM,
+        );
         Parts {
             image: shared::png(
                 "mare skin",
                 include_bytes!("../../../../assets/gen/creatures/mare_skin.png"),
             ),
-            clips: CLIPS.map(|name| {
-                skin.clip(name)
-                    .unwrap_or_else(|| panic!("mare.glb has no clip {name}"))
-            }),
+            clips: CLIPS.map(|name| skin.clip(name)),
+            neck: NECK_BONES.map(|name| skin.bone(name)),
             skin,
         }
     })
@@ -352,13 +435,16 @@ mod tests {
 
     #[test]
     fn she_stands_as_high_as_a_horse_and_is_light_to_draw() {
-        let mesh = parts().skin.posed(&body().posed_as("stand", 0.0).layers());
+        let mesh = parts()
+            .skin
+            .near
+            .posed(&body().posed_as("stand", 0.0).layers());
         let (low, high) = mesh.bounds().unwrap();
         let [low, high] = [low, high].map(|corner| corner.map(|part| f64::from(part) * SCALE));
         assert!((190.0..260.0).contains(&high[2]), "{high:?}");
         assert!(low[2].abs() < 6.0, "{low:?}");
         assert!(high[0] - low[0] > 1.5 * (high[1] - low[1]));
-        assert!(mesh.triangle_count() <= 6_000, "{}", mesh.triangle_count());
+        parts().skin.is_light_enough();
     }
 
     #[test]
@@ -366,12 +452,12 @@ mod tests {
         let parts = parts();
         for (clip, cycle) in [("walk", WALK_CYCLE_CM), ("hunt", HUNT_CYCLE_CM)] {
             for hoof in ["pastern_l", "pastern_r", "hpastern_l", "hpastern_r"] {
-                let bone = parts.skin.bone(hoof).unwrap();
+                let bone = parts.skin.bone(hoof);
                 let places: Vec<[f64; 2]> = (0..48)
                     .map(|part| {
                         let along = f64::from(part) / 24.0;
                         let layers = body().posed_as(clip, along).layers();
-                        let at = parts.skin.bone_at(&layers, bone);
+                        let at = parts.skin.near.bone_at(&layers, bone);
                         let ahead = f64::from(at[0]) * SCALE + along * f64::from(cycle);
                         [ahead, f64::from(at[2]) * SCALE]
                     })
@@ -390,5 +476,135 @@ mod tests {
                 );
             }
         }
+    }
+
+    const MOST_SUNK_CM: f64 = 12.0;
+
+    fn sunk_in_the_walls(body: &Body, grid: &Grid) -> f64 {
+        let back = STANDS_BACK_CM + STRIKES_BACK_CM * body.weights[STRIKE] * body.strike;
+        let (sine, cosine) = body.heading.to_radians().sin_cos();
+        parts()
+            .posed(body, f64::MAX)
+            .primitives
+            .iter()
+            .flat_map(|part| part.positions.iter().step_by(3))
+            .map(|point| {
+                let [ahead, right] = [0, 1].map(|axis| f64::from(point[axis]) * SCALE);
+                let ahead = ahead - back;
+                room::sunk_in_rock(
+                    grid,
+                    [
+                        body.at[0] + body.aside[0] + ahead * cosine - right * sine,
+                        body.at[1] + body.aside[1] + ahead * sine + right * cosine,
+                    ],
+                )
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn she_keeps_out_of_the_walls_wherever_she_stops_and_turns() {
+        let his = Tile::new(38, 6);
+        let (mut deepest, mut looks, mut sunk) = ((0.0, String::new()), 0, 0);
+        for (from, facing) in [
+            (Tile::new(56, 12), Tile::new(57, 12)),
+            (Tile::new(56, 13), Tile::new(56, 12)),
+            (Tile::new(53, 12), Tile::new(53, 13)),
+            (Tile::new(39, 12), Tile::new(38, 12)),
+            (Tile::new(39, 16), Tile::new(39, 17)),
+        ] {
+            for seed in 0..3 {
+                let mine = Mine::starting(seed, Start::Dream)
+                    .dreaming(Dream::already_in_the_stable)
+                    .dreaming(|dream| {
+                        dream
+                            .standing_at(his, 9_000, 0)
+                            .with_the_mare_at(from, facing, Act::Prowl)
+                    });
+                let mut runner = tickora_core::sim::Runner::new(mine, seed);
+                let log = tickora_core::input::InputLog::new();
+                let eye = [0.0, 0.0, 170.0];
+                let mut gait = Gait::new(runner.sim().dream(), 0, eye);
+                let before = looks;
+                for tick in 0..600 {
+                    runner.step(&log);
+                    let dream = runner.sim().dream();
+                    gait.step(dream, runner.tick(), eye);
+                    let (Some(dream), Some(body)) = (dream, gait.sample(1.0)) else {
+                        break;
+                    };
+                    if body.caught || body.weights[FALL] > 0.0 {
+                        break;
+                    }
+                    if tick % 5 != 0 {
+                        continue;
+                    }
+                    let depth = sunk_in_the_walls(&body, dream.grid());
+                    looks += 1;
+                    sunk += u32::from(depth > 1.0);
+                    if depth > deepest.0 {
+                        deepest = (depth, format!("seed {seed} tick {tick} {body:?}"));
+                    }
+                }
+                assert!(looks > before, "seed {seed} {from:?} was never looked at");
+            }
+        }
+        println!("{sunk} of {looks} looks in the wall, deepest {deepest:?}");
+        assert!(deepest.0 < MOST_SUNK_CM, "{sunk} of {looks}, {deepest:?}");
+    }
+
+    #[test]
+    fn standing_across_the_stable_would_put_her_in_the_wall_without_the_mend() {
+        let mine = asleep().dreaming(|dream| {
+            dream.with_the_mare_at(Tile::new(56, 12), Tile::new(56, 11), Act::Prowl)
+        });
+        let dream = mine.dream().unwrap();
+        let mended = Body::of(dream, 0, [0.0, 0.0, 170.0]).unwrap();
+        let across = Body {
+            heading: -90.0,
+            bend: 0.0,
+            aside: [0.0; 2],
+            ..mended
+        };
+        assert!(sunk_in_the_walls(&across, dream.grid()) > 40.0);
+        assert!(sunk_in_the_walls(&mended, dream.grid()) < MOST_SUNK_CM);
+        assert!(mended.bend.abs() > 40.0, "{mended:?}");
+    }
+
+    #[test]
+    fn a_bent_neck_moves_the_head_and_leaves_the_legs() {
+        let straight = Body {
+            bend: 0.0,
+            ..body().posed_as("stand", 0.0)
+        };
+        let bent = Body {
+            bend: room::BENDS_DEGREES,
+            ..straight
+        };
+        let [before, after] = [straight, bent].map(|body| parts().posed(&body, 0.0));
+        let rest = &parts().skin.near.mesh;
+        let (mut head, mut legs) = (0.0f32, 0.0f32);
+        for ((before, after), rest) in before
+            .primitives
+            .iter()
+            .zip(&after.primitives)
+            .zip(&rest.primitives)
+        {
+            for ((a, b), rest) in before
+                .positions
+                .iter()
+                .zip(&after.positions)
+                .zip(&rest.positions)
+            {
+                let moved = (a[0] - b[0]).hypot(a[1] - b[1]);
+                if rest[0] > 150.0 {
+                    head = head.max(b[1] - a[1]);
+                } else if rest[0] < 55.0 {
+                    legs = legs.max(moved);
+                }
+            }
+        }
+        assert!(head > 25.0, "{head}");
+        assert_eq!(legs, 0.0);
     }
 }

@@ -528,6 +528,10 @@ fn mare_views() -> Vec<(String, Scene3)> {
     }
     let mine = night(Tile::new(54, 12), Tile::new(58, 12), 0, 0, true);
     views.push(("stable_5m".to_string(), shown(&mine, &|_| {})));
+    let across = mine.dreaming(|dream| {
+        dream.with_the_mare_at(Tile::new(54, 12), Tile::new(54, 11), hunter::Act::Prowl)
+    });
+    views.push(("stable_across_5m".to_string(), shown(&across, &|_| {})));
     for (clip, frames) in [
         ("stand", 2),
         ("listen", 4),

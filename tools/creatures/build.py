@@ -13,15 +13,28 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
+MOST_MISSED = 0.002
+SAME_SHAPE_CAGE = 0.0006
 PYTHON = os.environ["CREATURE_PYTHON"]
 sys.path.insert(0, str(HERE))
 
+from detail import fine, kept, key_of
 from sdf import nearest_on, smoothstep, to_path
 
 
 def mesh_object(name, points, faces):
     mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata([tuple(p) for p in points], [], [tuple(int(i) for i in f) for f in faces])
+    if isinstance(faces, np.ndarray):
+        faces = faces.astype(np.int32)
+        mesh.vertices.add(len(points))
+        mesh.vertices.foreach_set("co", np.asarray(points, np.float32).ravel())
+        mesh.loops.add(faces.size)
+        mesh.loops.foreach_set("vertex_index", faces.ravel())
+        mesh.polygons.add(len(faces))
+        mesh.polygons.foreach_set("loop_start", np.arange(0, faces.size, faces.shape[1], dtype=np.int32))
+        mesh.update(calc_edges=True)
+    else:
+        mesh.from_pydata([tuple(p) for p in points], [], [tuple(int(i) for i in f) for f in faces])
     mesh.validate()
     item = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(item)
@@ -180,6 +193,40 @@ def skin(item, rig, creature):
             group.add([int(index)], float(table[index, column]), "REPLACE")
 
 
+def grain(item, values):
+    layer = item.data.attributes.new("grain", "FLOAT", "POINT")
+    layer.data.foreach_set("value", np.asarray(values, np.float32))
+
+
+def pores(tree, creature):
+    where = tree.nodes.new("ShaderNodeTexCoord")
+    strength = tree.nodes.new("ShaderNodeAttribute")
+    strength.attribute_name = "grain"
+    total = None
+    for size, depth in creature.PORES:
+        cells = tree.nodes.new("ShaderNodeTexVoronoi")
+        cells.feature = "DISTANCE_TO_EDGE"
+        cells.inputs["Scale"].default_value = 1 / size
+        tree.links.new(where.outputs["Object"], cells.inputs["Vector"])
+        rise = tree.nodes.new("ShaderNodeMapRange")
+        rise.interpolation_type = "SMOOTHSTEP"
+        rise.inputs["From Max"].default_value = 0.28
+        rise.inputs["To Max"].default_value = depth
+        tree.links.new(cells.outputs["Distance"], rise.inputs["Value"])
+        if total is None:
+            total = rise.outputs["Result"]
+        else:
+            both = tree.nodes.new("ShaderNodeMath")
+            tree.links.new(total, both.inputs[0])
+            tree.links.new(rise.outputs["Result"], both.inputs[1])
+            total = both.outputs[0]
+    scaled = tree.nodes.new("ShaderNodeMath")
+    scaled.operation = "MULTIPLY"
+    tree.links.new(total, scaled.inputs[0])
+    tree.links.new(strength.outputs["Fac"], scaled.inputs[1])
+    return scaled.outputs[0]
+
+
 def colour(item, values):
     layer = item.data.color_attributes.new("col", "FLOAT_COLOR", "POINT")
     layer.data.foreach_set("color", np.column_stack([values, np.ones(len(values))]).astype(np.float32).ravel())
@@ -237,29 +284,90 @@ def high_material(creature, textures):
     bump = tree.nodes.new("ShaderNodeBump")
     bump.inputs["Distance"].default_value = creature.BUMP
     tree.links.new(height.outputs["Color"], bump.inputs["Height"])
+    if hasattr(creature, "PORES"):
+        close = tree.nodes.new("ShaderNodeBump")
+        close.inputs["Distance"].default_value = 1.0
+        tree.links.new(pores(tree, creature), close.inputs["Height"])
+        tree.links.new(bump.outputs["Normal"], close.inputs["Normal"])
+        bump = close
     plain = tree.nodes.new("ShaderNodeBsdfDiffuse")
     tree.links.new(bump.outputs["Normal"], plain.inputs["Normal"])
     tree.links.new(glow.outputs[0], out.inputs["Surface"])
     return material, tree, out, glow, plain
 
 
-def bake(high, low, creature, textures, size, folder):
-    scene = bpy.context.scene
+def cycles(scene):
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
+    if os.environ.get("CREATURE_GPU") == "1":
+        options = bpy.context.preferences.addons["cycles"].preferences
+        options.compute_device_type = "OPTIX"
+        options.get_devices()
+        for device in options.devices:
+            device.use = device.type == "OPTIX"
+        scene.cycles.device = "GPU"
+
+
+def part_of(item, name, first, last):
+    part = item.copy()
+    part.data = item.data.copy()
+    part.name = name
+    bpy.context.collection.objects.link(part)
+    work = bmesh.new()
+    work.from_mesh(part.data)
+    work.faces.ensure_lookup_table()
+    bmesh.ops.delete(work, geom=[face for face in work.faces if not first <= face.index < last], context="FACES")
+    work.to_mesh(part.data)
+    work.free()
+    return part
+
+
+def covered(item, size):
+    data = item.data
+    data.calc_loop_triangles()
+    places = np.empty(len(data.loops) * 2, np.float32)
+    data.uv_layers.active.data.foreach_get("uv", places)
+    loops = np.empty(len(data.loop_triangles) * 3, np.int32)
+    data.loop_triangles.foreach_get("loops", loops)
+    mask = np.zeros((size, size), bool)
+    for corners in places.reshape(-1, 2)[loops].reshape(-1, 3, 2) * size - 0.5:
+        low = np.clip(np.floor(corners.min(0)).astype(int), 0, size - 1)
+        high = np.clip(np.ceil(corners.max(0)).astype(int), 0, size - 1)
+        x, y = np.meshgrid(np.arange(low[0], high[0] + 1), np.arange(low[1], high[1] + 1))
+        a, b, c = corners
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(area) < 1e-9:
+            continue
+        u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area
+        v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area
+        mask[y, x] |= (u >= 0) & (v >= 0) & (u + v <= 1)
+    return mask[::-1]
+
+
+def widened(mask, rounds):
+    for _ in range(rounds):
+        mask = mask | np.roll(mask, 1, 0) | np.roll(mask, -1, 0) | np.roll(mask, 1, 1) | np.roll(mask, -1, 1)
+    return mask
+
+
+def bake(pairs, creature, textures, size, folder, work, key):
+    scene = bpy.context.scene
+    cycles(scene)
     scene.cycles.samples = 1
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 6
     material, tree, out, glow, plain = high_material(creature, textures)
-    high.data.materials.clear()
-    high.data.materials.append(material)
+    for high, _, _ in pairs:
+        high.data.materials.clear()
+        high.data.materials.append(material)
     receiver = bpy.data.materials.new("receiver")
     receiver.use_nodes = True
     node = receiver.node_tree.nodes.new("ShaderNodeTexImage")
     receiver.node_tree.nodes.active = node
-    kept = [slot.material for slot in low.material_slots]
-    for slot in low.material_slots:
-        slot.material = receiver
+    for _, low, _ in pairs:
+        for index in range(len(low.data.materials)):
+            low.data.materials[index] = receiver
+    masks = [covered(low, size) for _, low, _ in pairs]
     results = {}
     for kind, passes, samples in (("colour", "EMIT", 4), ("normal", "NORMAL", 4), ("shade", "AO", 48)):
         picture = bpy.data.images.new(kind, size, size, float_buffer=True)
@@ -267,18 +375,33 @@ def bake(high, low, creature, textures, size, folder):
         node.image = picture
         tree.links.new((glow if passes == "EMIT" else plain).outputs[0], out.inputs["Surface"])
         scene.cycles.samples = samples
-        activate(high, low)
-        bpy.ops.object.bake(
-            type=passes,
-            use_selected_to_active=True,
-            cage_extrusion=creature.CAGE,
-            max_ray_distance=creature.CAGE * 2,
-            margin=12,
-            normal_space="TANGENT",
-        )
-        results[kind] = np.array(picture.pixels[:]).reshape(size, size, 4)[::-1, :, :3]
-    for slot, original in zip(low.material_slots, kept):
-        slot.material = original
+
+        def baked():
+            whole = None
+            for (high, low, cage), mask in zip(pairs, masks):
+                for _, other, _ in pairs:
+                    other.hide_render = other is not low
+                activate(high, low)
+                bpy.ops.object.bake(
+                    type=passes,
+                    use_selected_to_active=True,
+                    cage_extrusion=cage,
+                    max_ray_distance=cage * 2,
+                    margin=12,
+                    normal_space="TANGENT",
+                )
+                pixels = np.empty(size * size * 4, np.float32)
+                picture.pixels.foreach_get(pixels)
+                found = pixels.reshape(size, size, 4)[::-1, :, :3].copy()
+                whole = found if whole is None else np.where(widened(mask, 2)[..., None], found, whole)
+            return {"picture": whole}
+
+        results[kind] = kept(work, f"bake_{kind}", key_of(key, kind, size, samples), baked)["picture"]
+    missed = sum(int((mask & (results["normal"].max(axis=2) == 0)).sum()) for mask in masks)
+    drawn = sum(int(mask.sum()) for mask in masks)
+    print(f"baked {drawn} pixels, {missed} of them missed the sculpture")
+    if missed > drawn * MOST_MISSED:
+        raise SystemExit(f"{missed} of {drawn} pixels found no sculpture: widen CAGE")
     shade = results["shade"][..., :1]
     albedo = np.clip(results["colour"] * (1 - creature.SHADE + creature.SHADE * shade), 0, 1)
     encoded = np.where(albedo <= 0.0031308, albedo * 12.92, 1.055 * albedo ** (1 / 2.4) - 0.055)
@@ -343,8 +466,7 @@ def light_and_camera(target, distance, side):
 def render(path, target, distance, side=90.0, size=(620, 620), samples=12):
     light_and_camera(target, distance, side)
     scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.device = "CPU"
+    cycles(scene)
     scene.render.threads_mode = "FIXED"
     scene.render.threads = 6
     scene.cycles.samples = samples
@@ -400,9 +522,32 @@ def add_extras(low, high, colours, creature):
                     values = np.broadcast_to(weight, len(extra["verts"]))
                     for index, value in enumerate(values):
                         group.add([index], float(value), "REPLACE")
+            if target.startswith("xh"):
+                grain(item, np.zeros(len(extra["verts"])))
+                item.data.polygons.foreach_set("use_smooth", np.ones(len(item.data.polygons), bool))
         tint = np.asarray(extra["colour"], float)
         tints.append(np.broadcast_to(tint, (len(extra["verts"]), 3)))
     return lows, highs, np.vstack(tints)
+
+
+def make_far(low, triangles):
+    far = low.copy()
+    far.data = low.data.copy()
+    far.name = "far"
+    bpy.context.collection.objects.link(far)
+    for modifier in list(far.modifiers):
+        if modifier.type != "ARMATURE":
+            far.modifiers.remove(modifier)
+    now = sum(len(polygon.vertices) - 2 for polygon in far.data.polygons)
+    fewer = far.modifiers.new("fewer", "DECIMATE")
+    fewer.ratio = triangles / now
+    fewer.use_collapse_triangulate = True
+    activate(far)
+    bpy.ops.object.modifier_move_to_index(modifier="fewer", index=0)
+    bpy.ops.object.modifier_apply(modifier="fewer")
+    print("far", len(far.data.polygons), "triangles")
+    far.hide_render = True
+    return far
 
 
 def materials(low, creature):
@@ -431,13 +576,29 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     creature = importlib.import_module(args.creature)
     views = [float(v) for v in args.views.split(",")]
-    points, faces = creature.sculpt(args.step or creature.STEP)
-    points, faces = largest_piece(points, faces)
-    print("high", len(points), "points", points.min(0).round(2), points.max(0).round(2))
-    high = mesh_object("high", points, faces)
-    for polygon in high.data.polygons:
-        polygon.use_smooth = True
-    colours = creature.paint(points, faces)
+    step = args.step or creature.STEP
+    sources = [HERE / name for name in (f"{args.creature}.py", "sdf.py", "rig.py", "detail.py")]
+    shape = key_of(*sources, step)
+
+    def sculpted():
+        points, faces = largest_piece(*creature.sculpt(step))
+        return {"points": points, "faces": faces}
+
+    def detailed():
+        made = kept(args.work, "shape", shape, sculpted)
+        points, faces = made["points"], made["faces"]
+        if hasattr(creature, "relief"):
+            points, faces = fine(points, faces, creature.relief, creature.ROUNDS)
+        return {"points": points, "faces": faces, "colours": creature.paint(points, faces)}
+
+    made = kept(args.work, "shape", shape, sculpted)
+    points, faces = made["points"], made["faces"]
+    made = kept(args.work, "fine", shape, detailed)
+    colours = made["colours"]
+    print("high", len(made["points"]), "points", points.min(0).round(2), points.max(0).round(2))
+    high = mesh_object("high", made["points"], made["faces"])
+    high.data.polygons.foreach_set("use_smooth", np.ones(len(high.data.polygons), bool))
+    grain(high, creature.grain_of(made["points"]) if hasattr(creature, "grain_of") else np.ones(len(made["points"])))
     if args.stage == "clay":
         colour(high, colours)
         material, tree, out, glow, plain = high_material(creature, args.textures)
@@ -447,8 +608,12 @@ def main():
         for i, extra in enumerate(creature.extras()):
             item = mesh_object(f"x{i}", extra["verts"], extra["faces"])
             colour(item, np.broadcast_to(np.asarray(extra["colour"], float), (len(extra["verts"]), 3)))
+            grain(item, np.zeros(len(extra["verts"])))
             item.data.materials.append(material)
+        wanted = args.poses.split(",") if args.poses else None
         for view in creature.CLAY_VIEWS:
+            if wanted and view[0] not in wanted:
+                continue
             render(args.work / f"{creature.NAME}_clay_{view[0]}.png", *view[1:])
         return
     if hasattr(creature, "low"):
@@ -459,10 +624,13 @@ def main():
     materials(low, creature)
     rig = armature(creature.SKELETON)
     skin(low, rig, creature)
+    body_faces = len(low.data.polygons)
     lows, highs, tints = add_extras(low, high, colours, creature)
-    activate(*reversed(highs))
+    colour(high, colours)
+    trimmings = highs[1]
+    activate(*reversed(highs[1:]))
     bpy.ops.object.join()
-    colour(high, tints)
+    colour(trimmings, tints[len(colours):])
     activate(*reversed(lows))
     bpy.ops.object.join()
     for polygon in low.data.polygons:
@@ -470,24 +638,43 @@ def main():
     activate(low)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=np.radians(75), island_margin=0.006, area_weight=0.6)
     bpy.ops.object.mode_set(mode="OBJECT")
+    places = points_of(low)
+    if hasattr(creature, "CLOSER"):
+        low.data.vertices.foreach_set("co", swell(places, creature.CLOSER).ravel())
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.smart_project(angle_limit=np.radians(creature.UV_ANGLE if hasattr(creature, "UV_ANGLE") else 75), island_margin=12 / creature.MAP / 2, area_weight=0.6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    low.data.vertices.foreach_set("co", places.ravel())
+    low.data.update()
     for modifier in low.modifiers:
         modifier.show_viewport = modifier.show_render = False
         modifier.use_deform_preserve_volume = True
-    bake(high, low, creature, args.textures, creature.MAP, args.out)
+    unwrapped = np.empty(len(low.data.loops) * 2, np.float32)
+    low.data.uv_layers.active.data.foreach_get("uv", unwrapped)
+    key = key_of(shape, HERE / "build.py", unwrapped, points_of(low))
+    body, rest = part_of(low, "body", 0, body_faces), part_of(low, "rest", body_faces, len(low.data.polygons))
+    low.hide_render = True
+    bake([(high, body, creature.CAGE), (trimmings, rest, SAME_SHAPE_CAGE)], creature, args.textures, creature.MAP, args.out, args.work, key)
+    for item in (body, rest, trimmings):
+        bpy.data.objects.remove(item)
+    low.hide_render = False
     for modifier in low.modifiers:
         modifier.show_viewport = modifier.show_render = True
     high.hide_render = True
     high.hide_set(True)
     preview_materials(low, creature, args.out)
+    if hasattr(creature, "FAR"):
+        still = make_far(low, creature.FAR)
+    else:
+        still = low
     report = {"triangles": sum(len(p.vertices) - 2 for p in low.data.polygons), "poses": {}}
     wanted = args.poses.split(",") if args.poses else None
     for name, pose in creature.poses().items():
         if wanted and name not in wanted:
             continue
         pose_rig(rig, pose.matrices())
-        report["poses"][name] = export(low, args.out / f"{creature.NAME}_{name}.glb")
+        report["poses"][name] = export(still, (args.out if getattr(creature, "SHIPS_STILLS", False) else args.work) / f"{creature.NAME}_{name}.glb")
         if not args.no_preview:
             for view in views:
                 render(args.work / f"{creature.NAME}_{name}_{int(view)}.png", *creature.POSE_VIEW, view)
