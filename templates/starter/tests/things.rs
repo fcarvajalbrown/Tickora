@@ -377,3 +377,34 @@ fn a_checkpoint_saves_and_a_function_runs_where_no_floor_is_solid() {
     play.wait(1);
     assert_eq!(play.said(), Some("It is dark."));
 }
+
+#[test]
+fn letters_say_which_settings_do_nothing_among_them() {
+    const ROWS: [&str; 2] = ["#####", "SMDE#"];
+    let told = |place: &str, checkpoint: &str, on: &str| -> Vec<String> {
+        let text = format!(
+            r#"{{"format": "tickora-level 0"{on}, "objects": [
+                {{"id": "tiles-a", "kind": "tiles", "at": [0, 0, 0], "set": {{"rows": {ROWS:?}}}}},
+                {{"id": "save_place-a", "kind": "save_place", "at": [100, 100, 0]{place}}},
+                {{"id": "checkpoint-a", "kind": "checkpoint", "at": [100, 100, 0]{checkpoint}}}]}}"#
+        );
+        let plan = Plan::read(text.as_bytes()).unwrap_or_else(|error| panic!("{error}"));
+        plan.warnings.iter().map(ToString::to_string).collect()
+    };
+    assert_eq!(told("", r#", "set": {"size": [100, 100, 100]}"#, ""), [""; 0]);
+    let told = told(
+        r#", "set": {"times": 2, "enabled": false}, "on": [{"when": "saved", "run": "f"}]"#,
+        r#", "set": {"once": false}, "on": [{"when": "reached", "run": "f"}]"#,
+        r#", "on": [{"when": "started", "run": "f"}]"#,
+    );
+    let all = told.join("\n");
+    assert_eq!(told.len(), 3, "{all}");
+    for (id, names) in [
+        ("save_place-a", &["\"enabled\"", "\"times\"", "\"on\""][..]),
+        ("checkpoint-a", &["\"once\"", "\"on\""]),
+    ] {
+        let line = told.iter().find(|line| line.contains(id)).expect(&all);
+        assert!(names.iter().all(|name| line.contains(name)), "{line}");
+    }
+    assert!(all.contains("of the level"), "{all}");
+}

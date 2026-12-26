@@ -90,7 +90,7 @@ The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again
 
 In a level without letters you fall where there is no floor, and after a long fall you are back at the start.
 
-The creature sees you from far when you stand near any light of the level. In a level drawn with letters, a creature, a door, oil and a way out come only from the letters, and the game names every other thing that does nothing there.
+The creature sees you from far when you stand near any light of the level. In a level drawn with letters, a creature, a door, oil and a way out come only from the letters, and no function runs. A save place there works without its `times`, `sound` and `enabled`, a checkpoint saves once whatever `once` says, and a light is always lit. The game names every thing and every setting that does nothing there.
 
 A level without letters plays all of these, and its functions too:
 
