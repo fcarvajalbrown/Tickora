@@ -51,12 +51,17 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 - Tests that press Ctrl+C run through `tools/build/with_ctrl_c.py`.
 - Format with `cargo fmt --check`, as GitHub does, not `--all`: that one also takes the terminal library in `third_party` and stops.
 
-## No builds while Hitman runs
+## Running now, Hitman closed
 
-Felipe said Hitman is too slow, and to work on something else. Until `HITMAN3.exe` is gone: no cargo, tests or renders, only reading and writing. The agent on `overnight/objects` was told the same, so its newest code is not compiled.
+| What | Where | Then |
+| --- | --- | --- |
+| Full Windows debug tests at c407834 | `work/checks/full-*.log` | Read the failures |
+| The mine's Linux pictures drawn again | `work/checks/linux-record.log`, `work/linux-goldens` | Copy into `scenarios/goldens`, after the mine's faults are mended draw the changed ones again |
+| Agent: objects steps 10 to 13, and review fault scripts 0 | `work/trees/base`, `overnight/objects` | Audit, merge after the publish |
+| Agent: review faults mine 0 to 8, determinism 0 | `work/trees/creatures`, `overnight/creatures` | Audit, merge before the publish |
+| Agent: review faults files 0 to 4, scripts 1 to 3 | `work/trees/fixes`, `overnight/fixes` | Audit, merge before the publish |
+| Agent: review faults docs 0 to 9, press pictures | `work/trees/release`, `overnight/release` | Look at the pictures, merge before the publish |
+| Workflow wf_d335b34c-67f: plans for graphs, surfaces and remembering | `docs/design/graphs.md`, `surfaces.md`, `remembering.md`, uncommitted in this folder | Read, log the open questions, commit |
 
-Measured, cause not proven: one reading just after his message had the disk swamped (831% busy, 9 waiting) with no build in the list, Windows Defender at 7% of the processor and the graphics card at 93%. A 16-second reading soon after had the disk 88 to 99% idle and 11.5 GB of memory free. The Linux machine (`vmmem`) holds 5 GB; the `hunt_loop.sh` in it is not ours, so it was left alone.
+The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing goes to `main` before the three mending agents are merged and the full checks pass on both systems.
 
-## Objects steps 10 and 11, written and never compiled
-
-On `overnight/objects` at 64bf547, not merged: reach of the hand, doors and keys. No build, format check or test has run. The commands, in order, are at the end of `notes/objects-progress.md` there. Three pinned hashes are expected to change, because the World hashes two more components; renew them only after everything else passes. Read the code before merging. `overnight/merge` is tested and published first, without these steps.
