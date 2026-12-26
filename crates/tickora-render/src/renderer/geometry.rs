@@ -176,6 +176,12 @@ pub(super) struct Asked<'a> {
 }
 
 impl Geometry {
+    pub(super) fn reserve_casters(&mut self, device: &wgpu::Device) {
+        for caster in &mut self.casters {
+            caster.stream.reserve(device);
+        }
+    }
+
     fn begin(&mut self) {
         self.make_room();
         self.frame += 1;

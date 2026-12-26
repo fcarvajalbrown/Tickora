@@ -13,7 +13,7 @@ use super::{
 use crate::camera::PerspectiveCamera;
 use crate::image::Image;
 use crate::scene::{PixelRect, ViewMode};
-use crate::scene3::Scene3;
+use crate::scene3::{MAX_SHADOW_SPOTS, Scene3};
 use crate::texture::Sampling;
 use crate::tone::Display;
 use crate::{MAX_SIZE, MIN_SIZE};
@@ -630,6 +630,16 @@ impl Renderer {
         )?;
         for cached in painter.textures.values_mut() {
             cached.pinned = cached.surfaced.held.iter().any(Option::is_some);
+        }
+        let shadows = scene.shadow_layers()?;
+        if shadows.count > 0 {
+            self.scratch
+                .shadow_maps(&self.device, shadows.side, MAX_SHADOW_SPOTS as u32);
+            self.retained
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .geometry
+                .reserve_casters(&self.device);
         }
         self.device
             .poll(wgpu::PollType::wait_indefinitely())
