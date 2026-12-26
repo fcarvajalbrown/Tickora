@@ -66,6 +66,48 @@ pub const CONTROLS: [(Words, Words); 10] = [
         ),
     ),
 ];
+const TRIAL_KEYS: [(Words, Words); 9] = [
+    (Words::same("W A S D"), Words::new("Walk", "Caminar")),
+    (Words::new("Mouse", "Ratón"), Words::new("Look", "Mirar")),
+    (
+        Words::new("Hold C", "Mantén C"),
+        Words::new("Creep", "Ir con sigilo"),
+    ),
+    (
+        Words::new("Hold Shift", "Mantén Shift"),
+        Words::new("Run", "Correr"),
+    ),
+    (
+        Words::same("F"),
+        Words::new("Lamp on or off", "Encender o apagar la lámpara"),
+    ),
+    (
+        Words::same("Q"),
+        Words::new("Lamp all round or as a beam", "Lámpara abierta o en haz"),
+    ),
+    (
+        Words::new("Hold R", "Mantén R"),
+        Words::new("Wind the lamp up again", "Dar cuerda a la lámpara"),
+    ),
+    (
+        Words::same("E"),
+        Words::new(
+            "Take a can, pour it, call the lift",
+            "Tomar un bidón, echarlo, llamar la jaula",
+        ),
+    ),
+    (Words::same("Esc"), Words::new("Pause", "Pausa")),
+];
+const TRIAL_GOAL: [Words; 2] = [
+    Words::new(
+        "Take the fuel cans to the generator.",
+        "Lleva los bidones al generador.",
+    ),
+    Words::new(
+        "Call the lift and get out.",
+        "Llama la jaula y sal de aquí.",
+    ),
+];
 const PAD_NAMES: [PadName; 10] = [
     PadName::Stick(Words::new("Left stick", "Palanca izq.")),
     PadName::Stick(Words::new("Right stick", "Palanca der.")),
@@ -342,6 +384,39 @@ fn title(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit
         height * 52 / 100,
         hits,
     );
+    if tickora_mine::trial::knocks() {
+        trial_goal(canvas, info, metrics, (width * 60 / 100, height * 20 / 100));
+        trial_keys(canvas, info, metrics, (width * 44 / 100, height * 52 / 100));
+    }
+}
+
+fn trial_goal(canvas: &mut Canvas, info: &Info, metrics: &Metrics, (left, top): (i32, i32)) {
+    let room = (canvas.width as i32 - left - metrics.margin / 2).max(1) as u32;
+    for (index, line) in TRIAL_GOAL.iter().enumerate() {
+        let line = info.say(*line);
+        let face = font::fitted(metrics.small, line, 0, room);
+        let y = top + index as i32 * metrics.small as i32 * 3 / 2;
+        shadowed(canvas, face, line, (left, y), 0, TEXT);
+    }
+}
+
+fn trial_keys(canvas: &mut Canvas, info: &Info, metrics: &Metrics, (left, top): (i32, i32)) {
+    let face = font::face(metrics.small);
+    let step = face.size as i32 * 3 / 2;
+    let rows = TRIAL_KEYS.map(|(key, does)| (info.say(key), info.say(does)));
+    let widest = rows
+        .iter()
+        .map(|(key, _)| face.width(key, 0))
+        .max()
+        .unwrap_or(0) as i32;
+    let second = left + widest + face.size as i32;
+    let room = (canvas.width as i32 - second - metrics.margin / 2).max(1) as u32;
+    for (index, (key, does)) in rows.into_iter().enumerate() {
+        let y = top + index as i32 * step;
+        shadowed(canvas, face, key, (left, y), 0, DIM);
+        let fitted = font::fitted(metrics.small, does, 0, room);
+        shadowed(canvas, fitted, does, (second, y), 0, TEXT);
+    }
 }
 
 fn pause(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<Hit>) {
@@ -660,6 +735,12 @@ fn controls(canvas: &mut Canvas, info: &Info, metrics: &Metrics, hits: &mut Vec<
         info.say(Item::Controls.label()),
         height * 10 / 100,
     );
+    if tickora_mine::trial::knocks() {
+        trial_goal(canvas, info, metrics, (metrics.margin, height * 24 / 100));
+        trial_keys(canvas, info, metrics, (metrics.margin, height * 38 / 100));
+        back(canvas, info, metrics, height * 90 / 100, hits);
+        return;
+    }
     let face = font::face(metrics.small);
     let mut rows = CONTROLS;
     if info.settings.run_toggle {
