@@ -268,12 +268,14 @@ When physics makes it a loose thing, it returns to its first place if it is lost
 | Events | `read` (opened), `closed` |
 | Actions | `show`, common |
 | Readings | `is_read` |
-| State | read or not, gone or not. Which note is open is state of the player |
+| State | read or not, gone or not. A note that does not stay is gone when it opens; `show` still opens it. Which note is open is the part `open_note`, because the crate does not know the player's entity |
+| Several | One is open at a time. Another that is shown closes the first; with `stops` the functions wait, so notes shown by two functions follow each other |
+| At the end of the game | An ending closes the note without `closed`, and none opens after it |
 | Seen and heard | A sheet of paper over a dimmed picture, title and text, scrolled with the wheel or the arrow keys. Use closes it |
 | While open | The project decides, see below |
 | Prompt | "read the letter" |
 | Creature | Does not notice it |
-| Without a model | The stand-in, 20 cm wide |
+| Without a model | The stand-in, 20 cm wide. That is also the box that Use reaches |
 | Editor | Page icon. The text is a large box in the Details panel |
 | Messages | "its text is longer than 4,000 letters" (refused) |
 
@@ -305,13 +307,14 @@ The inventory and journal of 0.19.0 collect every note that was read, from the s
 | Events | `started`, `finished` (never for a loop) |
 | Actions | `play` (from the start), `stop`, common |
 | Readings | `is_playing` |
-| State | playing or not, ticks played |
+| State | playing or not, ticks played. One that is switched off is silent, stands still, and goes on from there |
+| `started` | Comes with the first tick that it is heard, with nobody as `who`. Played and stopped in one function, it raises nothing |
 | Creature | Goes to look when it hears one. This is how a maker lures it |
 | With a missing file | Silence. It counts as 1 second long, so `finished` still happens |
 | Editor | Speaker icon and a ring for the reach. A play button in the Details panel |
 | Messages | "loops, so \"finished\" never happens, but \"next_song\" waits for it" (warning) |
 
-Its length comes from the file in whole ticks. Changing the file can change how an old recording plays, as changing a model's collision does.
+Its length comes from the file in whole ticks, rounded up. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
 
 Today the stalker hears only noises made by the player. It needs one change: a sound object counts as somebody worth a look.
 
@@ -362,8 +365,10 @@ A box nobody sees that notices things.
 | Events | `lit`, `put_out` |
 | Actions | `light`, `put_out`, `toggle`, common |
 | Readings | `is_lit` |
-| State | lit or not, ticks of fade |
+| State | lit or not, ticks of fade. The fade also ends while the lamp is switched off as an object |
 | Prompt | "light the lamp", "put out the lamp" |
+| Reach | A box of 20 cm at its place |
+| Who stands in its light | A lit lamp lights the player when his eyes or the middle of his body are within `attenuation_radius`, inside the cone of a `spot_light`, with nothing solid between. A light with an `intensity` of 0 lights nobody |
 | Creature | A player standing in the light of a lit lamp is seen from far, as in the cellar now. A light out does not count |
 | Editor | As now. A light that starts out shows a crossed icon, and its light is off in the view |
 
@@ -412,7 +417,7 @@ It finds its way on points, never on letters. On `overnight/base` the hunter of 
 | `seconds` | seconds, 1 to 36,000 | 60 | Light it gives. The starter's lamp holds 60 |
 | `sound`, `loudness` | as for a key | none, 15 | |
 
-Event `taken`. Actions common. Reading `is_taken`. State: there or gone. Prompt "fill the lamp". Used up at once, never carried. More than the lamp holds is lost.
+Event `taken`. Actions common. Reading `is_taken`. State: there or gone. Prompt "fill the lamp". Used up at once, never carried. More than the lamp holds is lost. The box that Use reaches is 20 cm. The lamp belongs to the player of the game: `Objects::oil_ticks` says how much light was poured in this tick, and the game fills its `Charge` with it.
 
 ### Save place
 
@@ -657,10 +662,11 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 | 9 | The end of the game, if any. The state is hashed. A save that was asked for is written |
 
 - Events go into one list in the order they happened. Those raised in stages 3 to 8 come by id, because the stages go by id. The next tick's stage 2 reads that list. The list is state.
+- What the player does with Use in stage 1 happens at once, but its events are new: stage 2 of the same tick passes over them and the next tick's reads them. So rule 1 holds for them too.
 - A call made with `after` inside stage 2 waits for the next tick at least, even with 0. HPL2 does the same.
 - `cancel` drops calls that `after` made, those put off to the next tick included, and never the lines of an event.
 - The first ending stands. A player who uses the exit in the tick in which the creature would catch him has won.
-- While a note is open and `reading` is `stops`, only stages 1 and 9 run. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
+- While a note is open and `reading` is `stops`, only stages 1 and 9 run. A function that opens one ends stage 2 there; the functions after it wait in `late`. Waiting calls hold the ticks they have **left** and not the tick at which they are due, or a delay would run out while the player reads.
 - Nothing depends on the order of the file, the time of day, the number of threads or on how a hash table is laid out.
 
 ## State that is hashed and saved
@@ -674,7 +680,7 @@ It keeps the order that the starter and `physics.md` have and adds stages 2 and 
 | Used-up lines | The part `used_once` | Object id, event, function, sorted |
 | Late calls | The part `late` | What the limit of a tick put off, in order. The next tick begins with it, before the calls that are due |
 | The ending | The part `ending` | Won or lost, with its text. The first stands |
-| Note and keys | Components of the player | Which note is open. What is carried is state of the key |
+| Open note | The part `open_note` | The id of the note that is open, if any. What is carried is state of the key |
 
 - Hashed in this order each tick. All of it but the list of the last 256 traces for the agent, which is not state.
 - **Never in it:** the text of a script or graph, compiled scripts, the points the creature may walk on. They come from the files again.
@@ -781,7 +787,8 @@ First values, chosen by judgement. Step 24 measures them, and they change if the
 | Expressions and blocks inside each other | 32, about 8 `if` | Refused on reading, with the line |
 | Variables of one function | 256 | It is stopped |
 | Text inside a script | 4,000 bytes; ñ takes two | It is stopped |
-| Waiting calls | 256 | `after` is a mistake while running |
+| Waiting calls | 256, those that a full tick put off included | `after` is a mistake while running |
+| Functions of events that a full tick put off | 4,096, as many as a level may have lines | The newest are dropped and never run. One mistake a tick says how many and names the first |
 | Entries in the table | 256, a text up to 200 letters | `set` is a mistake while running |
 | Creatures | 8 | The ninth is refused, in a file and in the editor |
 | Text of a note | 4,000 letters | Refused |

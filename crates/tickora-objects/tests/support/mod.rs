@@ -8,9 +8,9 @@ use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
-use tickora_objects::{Functions, Objects, Prompt, Room, Seen, Standing, Thing};
+use tickora_objects::{Functions, Objects, Prompt, Room, Seen, Setup, Standing, Thing};
 use tickora_physics::PhysicsWorld;
-use tickora_project::{Kinds, Level};
+use tickora_project::{Kinds, Level, WhileReading};
 
 pub type Function = Box<dyn FnMut(&mut Room, &Thing, Option<&Thing>) -> Result<(), String>>;
 
@@ -47,6 +47,7 @@ impl Functions for Closures {
 pub struct Game<F> {
     level: Level,
     kinds: Kinds,
+    reading: WhileReading,
     pub world: World,
     pub objects: Objects,
     pub physics: PhysicsWorld,
@@ -57,6 +58,11 @@ pub struct Game<F> {
     pub gaze: Location,
     pub is_dark: bool,
     pub wall: Option<i32>,
+}
+
+pub fn sound_ticks(file: &str) -> Option<u32> {
+    let ticks = file.strip_suffix("_ticks.wav")?;
+    ticks.parse().ok()
 }
 
 pub fn at(x: i32, y: i32, z: i32) -> Location {
@@ -107,13 +113,28 @@ impl<F: Functions> Game<F> {
     }
 
     pub fn with_kinds(level: Level, kinds: Kinds, functions: F) -> Game<F> {
+        Game::open(level, kinds, WhileReading::default(), functions)
+    }
+
+    pub fn reading(level: Level, reading: WhileReading, functions: F) -> Game<F> {
+        Game::open(level, Kinds::engine(), reading, functions)
+    }
+
+    fn open(level: Level, kinds: Kinds, reading: WhileReading, functions: F) -> Game<F> {
         let mut world = World::new();
-        let objects = Objects::open(&level, &kinds, &mut world).unwrap();
+        let setup = Setup {
+            level: &level,
+            kinds: &kinds,
+            reading,
+            sound_ticks: &sound_ticks,
+        };
+        let objects = Objects::open(&setup, &mut world).unwrap();
         let mut physics = PhysicsWorld::new();
         objects.place_solids(&world, &mut physics).unwrap();
         Game {
             level,
             kinds,
+            reading,
             world,
             objects,
             physics,
@@ -140,6 +161,13 @@ impl<F: Functions> Game<F> {
         });
         self.go_on(feet);
         used
+    }
+
+    pub fn is_player_lit(&self, feet: Location) -> bool {
+        let sight = (self.is_dark, self.wall);
+        look(feet, self.gaze, &self.creatures, sight, |seen| {
+            self.objects.lights_the_player(&self.world, seen)
+        })
     }
 
     pub fn prompt(&self, feet: Location) -> Option<(String, Prompt)> {
@@ -196,7 +224,13 @@ impl<F: Functions> Game<F> {
 
     pub fn load(&mut self, mut parts: Parts) -> Result<(), SaveError> {
         self.world = World::new();
-        self.objects = Objects::open(&self.level, &self.kinds, &mut self.world).unwrap();
+        let setup = Setup {
+            level: &self.level,
+            kinds: &self.kinds,
+            reading: self.reading,
+            sound_ticks: &sound_ticks,
+        };
+        self.objects = Objects::open(&setup, &mut self.world).unwrap();
         self.physics = PhysicsWorld::new();
         self.world.load(&mut parts)?;
         self.objects.load(&mut parts, &self.world)?;

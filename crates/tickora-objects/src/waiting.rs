@@ -6,6 +6,7 @@ use tickora_script::Thing;
 use crate::events::{hash_text, hash_thing};
 
 pub const MOST_WAITING: usize = 256;
+pub const MOST_PUT_OFF: usize = 4_096;
 pub const TICKS_PER_SECOND: i64 = 60;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

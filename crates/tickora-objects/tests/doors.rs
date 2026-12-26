@@ -1,12 +1,20 @@
 mod support;
 
 use support::{Closures, Game, at, read};
+use tickora_core::ecs::Component;
 use tickora_core::fx::Fx;
+use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::rng::Rng;
 use tickora_core::save::Parts;
 use tickora_objects::{DoorState, Hands, KeyState, Prompt};
-use tickora_physics::{BodySetup, Channel, PhysicsWorld, Placed, Placement, QueryParams, Shape};
+use tickora_physics::{
+    BodySetup, Channel, CharacterInput, CharacterMovement, CharacterTuning, PhysicsWorld, Placed,
+    Placement, QueryParams, Shape,
+};
+
+const SAME_WANDER: u64 = 9_787_428_153_222_145_454;
+const SAME_WALKERS: [u64; 2] = [17_477_496_315_436_095_881, 14_685_134_142_562_248_711];
 
 const KEY: &str = r#"{"id": "key-a", "kind": "key", "name": "cellar key", "at": [100, 40, 0],
     "set": {"model": "key.glb", "sound": "key.wav"}}"#;
@@ -262,14 +270,21 @@ fn a_broken_door_is_gone() {
     assert_eq!(game.happened(), []);
 }
 
-fn wander(door: &str, ticks: u32, with_loads: bool) -> (Game<Closures>, u32, u32) {
+fn whole_hash(game: &Game<Closures>) -> u64 {
+    let mut hasher = StateHasher::new();
+    hasher.write_u64(game.hash());
+    hasher.write_u64(game.physics.state_hash());
+    hasher.finish()
+}
+
+fn wander(door: &str, ticks: u32, room: i32, with_loads: bool) -> (Game<Closures>, u32, u32) {
     let mut game = game(&[door, KEY]);
     let mut steps = Rng::from_seed(23);
     let mut feet = at(120, 120, 0);
     let (mut opened, mut waited) = (0, 0);
     for tick in 0..ticks {
         let [x, y] = [0; 2].map(|_| Fx::from_int(steps.below(19) as i32 - 9));
-        let most = Fx::from_int(140);
+        let most = Fx::from_int(room);
         let next = Location::new(
             (feet.x + x).clamp(-most, most),
             (feet.y + y).clamp(-most, most),
@@ -295,13 +310,13 @@ fn wander(door: &str, ticks: u32, with_loads: bool) -> (Game<Closures>, u32, u32
 
 #[test]
 fn a_door_never_overlaps_the_player_in_a_hundred_thousand_random_ticks() {
-    for (yaw, leaves, ticks) in [
-        (0, "left", 100_000),
-        (37, "right", 20_000),
-        (-120, "both", 20_000),
+    for (yaw, leaves, ticks, room) in [
+        (0, "left", 100_000, 140),
+        (37, "right", 20_000, 140),
+        (-120, "both", 20_000, 100),
     ] {
         let door = turned_door(yaw, &format!(r#", "leaves": "{leaves}""#));
-        let (_, opened, waited) = wander(&door, ticks, false);
+        let (_, opened, waited) = wander(&door, ticks, room, false);
         assert!(opened > ticks / 200, "{leaves}: opened {opened} times");
         assert!(waited > ticks / 200, "{leaves}: waited {waited} ticks");
     }
@@ -310,9 +325,144 @@ fn a_door_never_overlaps_the_player_in_a_hundred_thousand_random_ticks() {
 #[test]
 fn saving_and_loading_a_door_on_every_tick_changes_nothing() {
     let door = door("");
-    let (plain, opened, waited) = wander(&door, 2_000, false);
-    let (loaded, again, waited_again) = wander(&door, 2_000, true);
+    let (plain, opened, waited) = wander(&door, 2_000, 140, false);
+    let (loaded, again, waited_again) = wander(&door, 2_000, 140, true);
     assert!(opened > 0 && waited > 0);
     assert_eq!((opened, waited), (again, waited_again));
     assert_eq!(plain.hash(), loaded.hash());
+    assert_eq!(whole_hash(&plain), SAME_WANDER);
+}
+
+struct Walker {
+    game: Game<Closures>,
+    tuning: CharacterTuning,
+    movement: CharacterMovement,
+    feet: Location,
+}
+
+impl Walker {
+    fn before(door: &str, feet: Location) -> Walker {
+        let mut game = game(&[door, KEY]);
+        for (middle, half) in [
+            (at(0, 0, -10), at(600, 600, 10)),
+            (at(0, 332, 150), at(5, 267, 150)),
+            (at(0, -332, 150), at(5, 267, 150)),
+            (at(605, 0, 150), at(5, 600, 150)),
+            (at(-605, 0, 150), at(5, 600, 150)),
+            (at(0, 605, 150), at(600, 5, 150)),
+            (at(0, -605, 150), at(600, 5, 150)),
+        ] {
+            let entity = game.world.spawn();
+            let setup = BodySetup::fixed(vec![Placed::from(Shape::Box { half })]);
+            let place = Placement::at(middle);
+            game.physics.spawn_body(entity, setup, place).unwrap();
+        }
+        let tuning = CharacterTuning::default();
+        Walker {
+            game,
+            tuning,
+            movement: CharacterMovement::standing(&tuning, feet),
+            feet,
+        }
+    }
+
+    fn step(&mut self, input: &CharacterInput, used: Option<&str>) {
+        self.game.step(self.feet, used);
+        let params = QueryParams::on(Channel::Characters);
+        let physics = &self.game.physics;
+        self.movement
+            .step(physics, &self.tuning, &mut self.feet, input, &params);
+    }
+
+    fn walk(&mut self, yaw: i32, ticks: u32) {
+        let input = CharacterInput {
+            forward: 1,
+            yaw: Fx::from_int(yaw),
+            ..CharacterInput::default()
+        };
+        for _ in 0..ticks {
+            self.step(&input, None);
+        }
+    }
+}
+
+#[test]
+fn a_walking_player_is_stopped_by_a_shut_door_and_goes_through_an_open_one() {
+    let mut walker = Walker::before(&door(""), at(150, 0, 0));
+    walker.walk(180, 120);
+    let stopped_at = walker.feet.x;
+    assert!(stopped_at >= Fx::from_int(37) && stopped_at < Fx::from_int(40));
+    walker.step(&CharacterInput::default(), Some("door-a"));
+    walker.walk(180, 180);
+    assert_eq!(state(&walker.game).swing, 40);
+    assert!(walker.feet.x < Fx::from_int(-200), "{:?}", walker.feet);
+}
+
+#[test]
+fn a_door_that_waits_for_a_walking_player_lets_him_walk_away_from_it() {
+    let mut walker = Walker::before(&door(""), at(-60, 0, 0));
+    walker.step(&CharacterInput::default(), Some("door-a"));
+    walker.walk(0, 60);
+    assert!(state(&walker.game).waits);
+    assert!(!touches_a_door(&walker.game, up(walker.feet), 34));
+    walker.walk(180, 90);
+    let free = state(&walker.game);
+    assert!(!free.waits && free.swing == 40, "{free:?}");
+    assert!(walker.feet.x < Fx::from_int(-200), "{:?}", walker.feet);
+}
+
+#[test]
+fn a_player_who_walks_at_random_never_ends_up_in_a_door_nor_beyond_a_shut_one() {
+    let walkers = [("left", 3), ("both", 4)].map(|(leaves, seed)| {
+        let door = door(&format!(r#", "leaves": "{leaves}""#));
+        let mut walker = Walker::before(&door, at(150, 0, 0));
+        let mut chance = Rng::from_seed(seed);
+        let mut input = CharacterInput::default();
+        let (mut waited, mut crossed) = (0, 0);
+        for tick in 0..20_000 {
+            if chance.chance(1, 20) {
+                let goal = at(
+                    chance.below(361) as i32 - 180,
+                    chance.below(81) as i32 - 40,
+                    0,
+                );
+                let [x, y] = [goal.x - walker.feet.x, goal.y - walker.feet.y];
+                let far = (x * x + y * y).sqrt().max(Fx::ONE);
+                input = CharacterInput {
+                    lean: Some([x / far, y / far]),
+                    running: chance.chance(1, 3),
+                    crouching: chance.chance(1, 5),
+                    ..CharacterInput::default()
+                };
+            }
+            let was_beyond = walker.feet.x < Fx::ZERO;
+            let used = chance.chance(1, 40).then_some("door-a");
+            walker.step(&input, used);
+            let door = state(&walker.game);
+            let is_beyond = walker.feet.x < Fx::ZERO;
+            assert!(
+                was_beyond == is_beyond || door.is_open(),
+                "{leaves}, tick {tick}: went through a shut door, {:?}",
+                walker.feet
+            );
+            crossed += u32::from(was_beyond != is_beyond);
+            waited += u32::from(door.waits);
+            assert!(
+                !touches_a_door(&walker.game, up(walker.feet), 34),
+                "{leaves}, tick {tick}, {:?}, {door:?}",
+                walker.feet
+            );
+        }
+        assert!(crossed > 10 && waited > 10, "{crossed} {waited}");
+        let mut hasher = StateHasher::new();
+        hasher.write_u64(whole_hash(&walker.game));
+        walker.movement.hash_into(&mut hasher);
+        Component::hash_into(&walker.feet, &mut hasher);
+        hasher.finish()
+    });
+    assert_eq!(walkers, SAME_WALKERS);
+}
+
+fn up(feet: Location) -> Location {
+    Location::new(feet.x, feet.y, feet.z + Fx::ONE)
 }

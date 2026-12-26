@@ -4,7 +4,7 @@ use tickora_play::interact::{Prompt, View, looked_at};
 use crate::plan::{Body, Plan, Row};
 use crate::stages::{Objects, Seen};
 use crate::volume::Volume;
-use crate::{door, exit, key, trigger};
+use crate::{door, exit, key, lamp, note, oil, trigger};
 
 pub(crate) struct Offer {
     pub prompt: Prompt,
@@ -20,13 +20,16 @@ fn offer(world: &World, plan: &Plan, row: &Row) -> Option<Offer> {
         Body::Exit(exit) => exit::offer(exit),
         Body::Door(door) => door::offer(world, plan, row, door),
         Body::Key(key) => key::offer(world, row, key),
-        Body::Lamp | Body::Other => None,
+        Body::Lamp(lamp) => lamp::offer(world, row, lamp),
+        Body::Note(note) => note::offer(world, row, note),
+        Body::Oil(oil) => oil::offer(world, row, oil),
+        Body::Sound(_) | Body::Other => None,
     }
 }
 
 impl Objects {
     pub fn in_hand(&self, world: &World, seen: &Seen) -> Option<(String, Prompt)> {
-        if self.has_ended() {
+        if self.has_ended() || self.is_reading() {
             return None;
         }
         let plan = self.plan();
@@ -53,7 +56,11 @@ impl Objects {
     }
 
     pub fn use_looked_at(&mut self, world: &mut World, seen: &Seen) -> Option<String> {
-        let (id, _) = self.in_hand(world, seen)?;
+        let open = self.page().map(|page| page.id.to_string());
+        let id = match open {
+            Some(id) => id,
+            None => self.in_hand(world, seen)?.0,
+        };
         self.use_object(world, &id);
         Some(id)
     }

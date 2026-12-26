@@ -9,7 +9,7 @@ use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
 use tickora_core::save::{Parts, SaveError};
 use tickora_physics::{PhysicsError, PhysicsWorld};
-use tickora_project::{Hundredths, Kinds, Level};
+use tickora_project::{Hundredths, Kinds, Level, WhileReading};
 use tickora_script::{Hands, Kept, Thing};
 
 use crate::door::{DoorState, Standing};
@@ -17,15 +17,19 @@ use crate::events::{Event, hash_text};
 use crate::exit::ExitState;
 use crate::key::KeyState;
 use crate::lamp::LampState;
+use crate::note::{NoteState, Page};
+use crate::oil::OilState;
 use crate::plan::{Body, Plan, Row, Switched};
+use crate::sound::{Playing, SoundState};
 use crate::table::{self, Table};
 use crate::trace::{Entry, Trace};
 use crate::trigger::TriggerState;
-use crate::waiting::{Call, CalledBy, MOST_WAITING, ticks};
-use crate::{door, exit, key, lamp, trigger};
+use crate::waiting::{Call, CalledBy, MOST_PUT_OFF, MOST_WAITING, ticks};
+use crate::{door, exit, key, lamp, note, oil, sound, trigger};
 
 const CREATURE: &str = "creature";
 const STARTED: &str = "started";
+const OPEN_NOTE: &str = "open_note";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ending {
@@ -39,6 +43,13 @@ pub struct Seen<'a> {
     pub gaze: Location,
     pub creatures: &'a [(String, Location)],
     pub is_clear: &'a dyn Fn(Location, Location) -> bool,
+}
+
+pub struct Setup<'a> {
+    pub level: &'a Level,
+    pub kinds: &'a Kinds,
+    pub reading: WhileReading,
+    pub sound_ticks: &'a dyn Fn(&str) -> Option<u32>,
 }
 
 pub trait Functions {
@@ -67,6 +78,7 @@ struct State {
     table: Table,
     used_once: BTreeSet<(String, String, String)>,
     ending: Option<Ending>,
+    open_note: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -75,6 +87,7 @@ struct Told {
     said: Option<String>,
     sounds: Vec<String>,
     noises: Vec<Noise>,
+    oil_ticks: u32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -84,6 +97,9 @@ pub struct Objects {
     told: Told,
     tick: u64,
     caller: Option<(Thing, Option<Thing>)>,
+    reading: WhileReading,
+    events_of_the_last_tick: usize,
+    calls_put_off: usize,
 }
 
 pub struct Room {
@@ -111,10 +127,11 @@ fn key(thing: &Thing) -> String {
 }
 
 impl Objects {
-    pub fn open(level: &Level, kinds: &Kinds, world: &mut World) -> Result<Objects, String> {
-        let plan = Plan::open(level, kinds, world)?;
+    pub fn open(setup: &Setup, world: &mut World) -> Result<Objects, String> {
+        let plan = Plan::open(setup, world)?;
         let mut objects = Objects {
             plan: Rc::new(plan),
+            reading: setup.reading,
             ..Objects::default()
         };
         objects.state.events.push(Event {
@@ -130,9 +147,14 @@ impl Objects {
         self.told.said = None;
         self.told.sounds.clear();
         self.told.noises.clear();
+        self.told.oil_ticks = 0;
+        self.events_of_the_last_tick = self.state.events.len();
     }
 
     pub fn use_object(&mut self, world: &mut World, id: &str) {
+        if note::close(self, world, Some(Thing::Player)) {
+            return;
+        }
         let plan = Rc::clone(&self.plan);
         let Some(row) = plan.row(id) else {
             return;
@@ -146,7 +168,10 @@ impl Objects {
             Body::Exit(plan) => exit::act_used(self, world, row, plan),
             Body::Door(plan) => door::act_used(self, world, row, plan),
             Body::Key(plan) => key::act_used(self, world, row, plan),
-            Body::Lamp | Body::Other => self.note(row, None, "cannot be used"),
+            Body::Lamp(plan) => lamp::act_used(self, world, row, plan),
+            Body::Note(plan) => note::act_used(self, world, row, plan),
+            Body::Oil(plan) => oil::act_used(self, world, row, plan),
+            Body::Sound(_) | Body::Other => self.note(row, None, "cannot be used"),
         }
     }
 
@@ -160,6 +185,9 @@ impl Objects {
         rng: &mut Rng,
         functions: &mut dyn Functions,
     ) {
+        if self.stands_still() {
+            return;
+        }
         let mut room = Room {
             objects: std::mem::take(self),
             world: std::mem::take(world),
@@ -177,12 +205,17 @@ impl Objects {
         physics: &mut PhysicsWorld,
         standing: &[Standing],
     ) -> Result<(), PhysicsError> {
+        if self.stands_still() {
+            return Ok(());
+        }
         let plan = Rc::clone(&self.plan);
         for row in &plan.rows {
-            if let Body::Door(plan) = &row.body {
-                if row.is_on(world) {
-                    door::step(self, world, row, plan, physics, standing)?;
-                }
+            match &row.body {
+                Body::Lamp(plan) => lamp::step(world, row, plan),
+                _ if !row.is_on(world) => {}
+                Body::Door(plan) => door::step(self, world, row, plan, physics, standing)?,
+                Body::Sound(plan) => sound::step(self, world, row, plan),
+                _ => {}
             }
         }
         self.place_solids(world, physics)
@@ -202,6 +235,9 @@ impl Objects {
     }
 
     pub fn look_around(&mut self, world: &mut World, seen: &Seen) {
+        if self.stands_still() {
+            return;
+        }
         let plan = Rc::clone(&self.plan);
         for row in &plan.rows {
             if !row.is_on(world) {
@@ -210,9 +246,51 @@ impl Objects {
             match &row.body {
                 Body::Trigger(plan) => trigger::look(self, world, row, plan, seen),
                 Body::Exit(plan) => exit::look(self, world, row, plan, seen),
-                Body::Door(_) | Body::Key(_) | Body::Lamp | Body::Other => {}
+                _ => {}
             }
         }
+    }
+
+    pub fn page(&self) -> Option<Page<'_>> {
+        let row = self.plan.row(self.state.open_note.as_deref()?)?;
+        match &row.body {
+            Body::Note(note) => Some(note.page(row)),
+            _ => None,
+        }
+    }
+
+    pub fn is_reading(&self) -> bool {
+        self.state.open_note.is_some()
+    }
+
+    pub fn stands_still(&self) -> bool {
+        self.is_reading() && self.reading == WhileReading::Stops
+    }
+
+    pub fn lights_the_player(&self, world: &World, seen: &Seen) -> bool {
+        self.plan.rows.iter().any(|row| match &row.body {
+            Body::Lamp(plan) => lamp::lights(world, row, plan, seen),
+            _ => false,
+        })
+    }
+
+    pub fn brightness(&self, world: &World, id: &str) -> Option<Fx> {
+        let row = self.plan.row(id)?;
+        match &row.body {
+            Body::Lamp(plan) => lamp::brightness(world, row, plan, self.tick),
+            _ => None,
+        }
+    }
+
+    pub fn playing<'a>(&'a self, world: &'a World) -> impl Iterator<Item = Playing<'a>> {
+        self.plan.rows.iter().filter_map(|row| match &row.body {
+            Body::Sound(plan) => sound::playing(world, row, plan),
+            _ => None,
+        })
+    }
+
+    pub fn oil_ticks(&self) -> u32 {
+        self.told.oil_ticks
     }
 
     pub fn ending(&self) -> Option<&Ending> {
@@ -247,6 +325,10 @@ impl Objects {
         &self.state.waiting
     }
 
+    pub fn put_off(&self) -> impl ExactSizeIterator<Item = &Call> {
+        self.state.late.iter()
+    }
+
     pub fn hash_into(&self, hasher: &mut StateHasher) {
         let state = &self.state;
         hasher.write_u64(state.events.len() as u64);
@@ -273,6 +355,10 @@ impl Objects {
             hasher.write_bool(ending.won);
             hash_text(hasher, &ending.text);
         }
+        hasher.write_bool(state.open_note.is_some());
+        if let Some(note) = &state.open_note {
+            hash_text(hasher, note);
+        }
     }
 
     pub fn save(&self, parts: &mut Parts) -> Result<(), SaveError> {
@@ -282,7 +368,8 @@ impl Objects {
         parts.put("late", &state.late)?;
         parts.put("table", &state.table)?;
         parts.put("used_once", &state.used_once)?;
-        parts.put("ending", &state.ending)
+        parts.put("ending", &state.ending)?;
+        parts.put(OPEN_NOTE, &state.open_note)
     }
 
     pub fn load(&mut self, parts: &mut Parts, world: &World) -> Result<(), SaveError> {
@@ -294,7 +381,14 @@ impl Objects {
             table: parts.take("table")?,
             used_once: parts.take("used_once")?,
             ending: parts.take("ending")?,
+            open_note: parts.take(OPEN_NOTE)?,
         };
+        if let Some(id) = &self.state.open_note
+            && self.page().is_none()
+        {
+            let reason = format!("{id} is no note of this level");
+            return Err(SaveError::misfit(OPEN_NOTE, reason));
+        }
         self.told = Told::default();
         Ok(())
     }
@@ -341,12 +435,29 @@ impl Objects {
         }
     }
 
+    pub(crate) fn pour(&mut self, ticks: u32) {
+        self.told.oil_ticks = self.told.oil_ticks.saturating_add(ticks);
+    }
+
+    pub(crate) fn open_note(&mut self, id: &str) {
+        self.state.open_note = Some(id.to_string());
+    }
+
+    pub(crate) fn close_note(&mut self) -> Option<String> {
+        self.state.open_note.take()
+    }
+
+    pub(crate) fn has_open(&self, id: &str) -> bool {
+        self.state.open_note.as_deref() == Some(id)
+    }
+
     pub(crate) fn end(&mut self, won: bool, text: &str) {
         if self.has_ended() {
             let what = "nothing changes: the game has ended already";
             self.enter(key(&Thing::Level), None, None, what.to_string());
             return;
         }
+        self.close_note();
         self.state.ending = Some(Ending {
             won,
             text: text.to_string(),
@@ -401,14 +512,23 @@ impl Objects {
                 let changed = exit::act(world, row, action);
                 self.note_action(row, action, changed);
             }
-            Body::Lamp => {
-                let event = lamp::act(world, row, action);
-                self.note_action(row, action, event.is_some());
-                if let Some(event) = event {
-                    self.raise(row, event, who);
-                }
+            Body::Lamp(plan) => {
+                let changed = lamp::act(self, world, row, plan, action, who);
+                self.note_action(row, action, changed);
             }
-            Body::Trigger(_) | Body::Other => {
+            Body::Sound(_) => {
+                let changed = sound::act(world, row, action);
+                self.note_action(row, action, changed);
+            }
+            Body::Note(_) if self.has_ended() => {
+                let what = format!("{action}: nothing happens, the game has ended");
+                self.note(row, None, &what);
+            }
+            Body::Note(plan) => {
+                let changed = note::open(self, world, row, plan, who);
+                self.note_action(row, action, changed);
+            }
+            Body::Trigger(_) | Body::Oil(_) | Body::Other => {
                 let what = format!(
                     "{action}: nothing happens, a {} cannot do that yet",
                     row.kind.name()
@@ -448,7 +568,10 @@ impl Objects {
             ("is_carried" | "is_taken", Body::Key(_)) => {
                 world.get::<KeyState>(entity).map(|it| it.answer(reading))
             }
+            ("is_taken", Body::Oil(_)) => world.get::<OilState>(entity).map(|it| it.taken),
             ("is_lit", _) => world.get::<LampState>(entity).map(|it| it.lit),
+            ("is_playing", _) => world.get::<SoundState>(entity).map(|it| it.playing),
+            ("is_read", _) => world.get::<NoteState>(entity).map(|it| it.read),
             _ => None,
         };
         answer
@@ -475,8 +598,21 @@ impl Room {
             .partition(|call| call.ticks_left == 0);
         state.waiting = waiting;
         state.late.extend::<Vec<Call>>(due);
-        for Event { object, event, who } in std::mem::take(&mut state.events) {
+        let mut lines = state.late.iter().filter(|call| call.line.is_some()).count();
+        self.objects.calls_put_off = state.late.len() - lines;
+        let is_old = self.objects.events_of_the_last_tick.min(state.events.len());
+        let new = state.events.split_off(is_old);
+        let mut dropped = 0;
+        let mut first_dropped = None;
+        for Event { object, event, who } in std::mem::replace(&mut state.events, new) {
             for line in self.objects.plan.lines(&object, &event) {
+                if lines == MOST_PUT_OFF {
+                    dropped += 1;
+                    first_dropped
+                        .get_or_insert_with(|| (key(&object), event.clone(), line.run.clone()));
+                    continue;
+                }
+                lines += 1;
                 state.late.push_back(Call {
                     ticks_left: 0,
                     function: line.run.clone(),
@@ -490,12 +626,27 @@ impl Room {
                 });
             }
         }
+        if let Some((object, event, function)) = first_dropped {
+            self.objects.told.trace.add(Entry {
+                tick: self.objects.tick,
+                object,
+                event: Some(event),
+                function: Some(function),
+                what: format!(
+                    "is dropped and will not run, {dropped} in all: {MOST_PUT_OFF} functions of events wait already"
+                ),
+                is_mistake: true,
+            });
+        }
     }
 
     fn run_functions(&mut self, functions: &mut dyn Functions) {
         functions.begin_tick();
         self.gather();
         while let Some(call) = self.objects.state.late.front().cloned() {
+            if self.objects.stands_still() {
+                break;
+            }
             if !functions.has_room_in_tick() {
                 let what = "waits for the next tick: the functions of this one did all they may";
                 self.objects
@@ -503,6 +654,7 @@ impl Room {
                 break;
             }
             self.objects.state.late.pop_front();
+            self.objects.calls_put_off -= usize::from(call.line.is_none());
             self.run(&call, functions);
         }
         self.objects.caller = None;
@@ -575,7 +727,7 @@ impl Hands for Room {
             return Err("nothing runs, so nothing can wait".to_string());
         };
         let waiting = &mut self.objects.state.waiting;
-        if waiting.len() >= MOST_WAITING {
+        if waiting.len() + self.objects.calls_put_off >= MOST_WAITING {
             return Err(format!("{MOST_WAITING} calls are waiting already"));
         }
         waiting.push(Call {
@@ -594,6 +746,8 @@ impl Hands for Room {
         state
             .late
             .retain(|call| call.line.is_some() || call.function != function);
+        let calls = state.late.iter().filter(|call| call.line.is_none());
+        self.objects.calls_put_off = calls.count();
     }
 
     fn get(&self, name: &str) -> Option<Kept> {
