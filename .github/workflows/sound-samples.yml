@@ -1,0 +1,35 @@
+name: sound samples
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["check/echo-music"]
+
+permissions:
+  contents: read
+
+jobs:
+  samples:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: What the formatter would change
+        if: runner.os == 'Linux'
+        run: cargo fmt --check || true
+      - name: Write the samples and measure them
+        shell: bash
+        run: |
+          cargo run --release -p tickora-audio --example echo_and_music -- templates/starter/assets/audio target/sound-samples | tee sound-samples.txt
+          mv sound-samples.txt target/sound-samples/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sound-samples-${{ runner.os }}
+          path: target/sound-samples
