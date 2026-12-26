@@ -1,12 +1,11 @@
-use crate::ambient::{COEFFICIENTS, Irradiance, Probe, ProbeBox};
+use crate::ambient::{Irradiance, Probe, ProbeBox};
 
-pub const MAX_PROBE_SETS: usize = 4;
+pub const MAX_PROBE_SETS: usize = 64;
 pub const MAX_SET_NAME: usize = 64;
-pub const FORMAT_VERSION: u32 = 1;
+pub const FORMAT_VERSION: u32 = 2;
 
 const MAGIC: &[u8; 4] = b"TKPR";
 const BOX_VALUES: usize = 10;
-const LIGHT_VALUES: usize = COEFFICIENTS * 3;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProbeSet {
@@ -119,12 +118,8 @@ impl ProbeField {
                 .map_err(|e| format!("probe set name is not text: {e}"))?;
             names.push(name.to_string());
         }
-        let expected = (BOX_VALUES + LIGHT_VALUES * set_count) as u64 * 4 * probe_count as u64;
-        if reader.rest.len() as u64 != expected {
-            return Err(format!(
-                "probe file has {} bytes of probes; {probe_count} probes in {set_count} sets take {expected}",
-                reader.rest.len()
-            ));
+        if (reader.rest.len() / (BOX_VALUES * 4)) < probe_count {
+            return Err("probe file ends too early".to_string());
         }
         let mut boxes = Vec::with_capacity(probe_count);
         for _ in 0..probe_count {
@@ -138,15 +133,36 @@ impl ProbeField {
         }
         let mut sets = Vec::with_capacity(set_count);
         for name in names {
-            let mut lights = Vec::with_capacity(probe_count);
-            for _ in 0..probe_count {
-                let mut light = Irradiance::default();
-                for term in &mut light.0 {
+            let lit = reader.count()?;
+            if lit > probe_count {
+                return Err(format!(
+                    "probe set {name:?} lights {lit} probes of {probe_count}"
+                ));
+            }
+            let mut lights = vec![Irradiance::default(); probe_count];
+            let mut next = 0;
+            for _ in 0..lit {
+                let probe = reader.count()?;
+                if probe < next || probe >= probe_count {
+                    return Err(format!(
+                        "probe set {name:?} names probe {probe} out of order"
+                    ));
+                }
+                next = probe + 1;
+                for term in &mut lights[probe].0 {
                     *term = reader.floats()?;
                 }
-                lights.push(light);
+                if lights[probe] == Irradiance::default() {
+                    return Err(format!("probe set {name:?} stores a dark probe {probe}"));
+                }
             }
             sets.push(ProbeSet { name, lights });
+        }
+        if !reader.rest.is_empty() {
+            return Err(format!(
+                "probe file has {} bytes after its last set",
+                reader.rest.len()
+            ));
         }
         ProbeField::new(input_hash, boxes, sets)
     }
@@ -161,15 +177,24 @@ impl ProbeField {
             bytes.extend((set.name.len() as u32).to_le_bytes());
             bytes.extend(set.name.as_bytes());
         }
-        let mut put = |values: &[f32]| bytes.extend(values.iter().flat_map(|v| v.to_le_bytes()));
         for bounds in &self.boxes {
-            put(&bounds.centre);
-            put(&bounds.half);
-            put(&[bounds.bevel]);
-            put(&bounds.probe_offset);
+            let values = bounds.centre.iter().chain(&bounds.half);
+            let values = values.chain([&bounds.bevel]).chain(&bounds.probe_offset);
+            bytes.extend(values.flat_map(|v| v.to_le_bytes()));
         }
-        for light in self.sets.iter().flat_map(|set| &set.lights) {
-            put(light.0.as_flattened());
+        for set in &self.sets {
+            let dark = Irradiance::default();
+            let lit = set
+                .lights
+                .iter()
+                .enumerate()
+                .filter(|(_, light)| **light != dark);
+            let count = lit.clone().count() as u32;
+            bytes.extend(count.to_le_bytes());
+            for (probe, light) in lit {
+                bytes.extend((probe as u32).to_le_bytes());
+                bytes.extend(light.0.as_flattened().iter().flat_map(|v| v.to_le_bytes()));
+            }
         }
         bytes
     }
@@ -192,6 +217,34 @@ impl ProbeField {
 
     pub fn set_names(&self) -> impl Iterator<Item = &str> {
         self.sets.iter().map(|set| set.name.as_str())
+    }
+
+    pub fn set_index(&self, name: &str) -> Option<usize> {
+        self.sets.iter().position(|set| set.name == name)
+    }
+
+    pub fn lit(&self, index: usize, levels: &[(usize, f32)]) -> Probe {
+        let mut light = Irradiance::default();
+        for &(set, level) in levels {
+            let terms = light.0.as_flattened_mut();
+            let stored = self.sets[set].lights[index].0.as_flattened();
+            for (sum, value) in terms.iter_mut().zip(stored) {
+                *sum += value * level;
+            }
+        }
+        Probe {
+            bounds: self.boxes[index],
+            light,
+        }
+    }
+
+    pub fn without_faint(mut self, below: f32) -> Self {
+        for light in self.sets.iter_mut().flat_map(|set| &mut set.lights) {
+            if light.0.as_flattened().iter().all(|v| v.abs() < below) {
+                *light = Irradiance::default();
+            }
+        }
+        self
     }
 
     pub fn probe(&self, index: usize, levels: &[(&str, f32)]) -> Result<Probe, String> {
@@ -250,7 +303,7 @@ mod tests {
     fn a_written_file_reads_back_the_same() {
         let field = field();
         let bytes = field.write();
-        assert_eq!(bytes.len(), 24 + 2 * 9 + 3 * (40 + 2 * 108));
+        assert_eq!(bytes.len(), 24 + 2 * 9 + 3 * 40 + 2 * 4 + 6 * 112);
         let back = ProbeField::read(&bytes).unwrap();
         assert_eq!(back, field);
         assert_eq!(back.input_hash(), 77);
@@ -288,9 +341,9 @@ mod tests {
         };
         assert!(changed(0, b"X").is_err());
         assert!(
-            changed(4, &2_u32.to_le_bytes())
+            changed(4, &3_u32.to_le_bytes())
                 .unwrap_err()
-                .contains("version 2")
+                .contains("version 3")
         );
         assert!(changed(16, &u32::MAX.to_le_bytes()).is_err());
         assert!(changed(20, &u32::MAX.to_le_bytes()).is_err());
@@ -313,6 +366,28 @@ mod tests {
         assert!(made(vec![set("a", 2)]).is_err());
         assert!(made(vec![set("", 1)]).is_err());
         assert!(made(vec![set("a", 1), set("a", 1)]).is_err());
-        assert!(made(["a", "b", "c", "d", "e"].map(|n| set(n, 1)).into()).is_err());
+        let many = |count: usize| (0..count).map(|n| set(&format!("s{n}"), 1)).collect();
+        assert!(made(many(MAX_PROBE_SETS)).is_ok());
+        assert!(made(many(MAX_PROBE_SETS + 1)).is_err());
+    }
+
+    #[test]
+    fn dark_probes_take_no_room_and_faint_ones_can_be_dropped() {
+        let boxes = vec![ProbeBox::new([0.0; 3], [100.0; 3], 10.0); 4];
+        let lights = [0.0, 0.5, 0.000_01, 0.0].map(|v| Irradiance::flat([v, 0.0, 0.0]));
+        let set = ProbeSet {
+            name: "a".to_string(),
+            lights: lights.to_vec(),
+        };
+        let field = ProbeField::new(1, boxes, vec![set]).unwrap();
+        let bytes = field.write();
+        assert_eq!(bytes.len(), 24 + 5 + 4 * 40 + 4 + 2 * 112);
+        assert_eq!(ProbeField::read(&bytes).unwrap(), field);
+        let kept = field.without_faint(0.000_02);
+        assert_eq!(kept.write().len(), bytes.len() - 112);
+        assert_eq!(kept.lit(1, &[(0, 2.0)]).light.0[0], [1.0, 0.0, 0.0]);
+        assert_eq!(kept.lit(2, &[(0, 2.0)]).light, Irradiance::default());
+        assert_eq!(kept.set_index("a"), Some(0));
+        assert_eq!(kept.set_index("b"), None);
     }
 }
