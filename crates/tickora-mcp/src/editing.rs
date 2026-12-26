@@ -15,7 +15,7 @@ use crate::shot::{self, Shot, View};
 use crate::tools::{
     Args, DEFAULT_QUERY_LIMIT, image_block, only, output_file, required, tool, typed,
 };
-use crate::{paths, saved};
+use crate::{paths, saved, scripts};
 
 pub type Answer = Result<(Value, Option<Value>), String>;
 
@@ -63,7 +63,7 @@ pub fn definitions() -> Vec<Value> {
     };
     let id = text("The id of an object, as tickora_list_objects gives it.");
     let size = json!({ "type": "integer", "minimum": MIN_SIZE, "maximum": MAX_SIZE, "default": DEFAULT_SIZE });
-    vec![
+    let mut tools = vec![
         tool(
             "tickora_open_project",
             "Open a project folder to edit its levels: tickora.json and every levels/*.level.json. The other editing tools work on the open project, and nothing reaches the disk before tickora_save_project. With create, a name, a folder that has no tickora.json yet becomes a new project, with an empty level levels/main.level.json when it has none. A project with unsaved changes is only replaced with discard true, which drops them. path must be relative and stay inside the server's working directory.",
@@ -175,7 +175,9 @@ pub fn definitions() -> Vec<Value> {
             }),
             &[],
         ),
-    ]
+    ];
+    tools.extend(scripts::definitions());
+    tools
 }
 
 pub fn call(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
@@ -207,11 +209,11 @@ fn call_alone(desk: &mut Desk, name: &str, args: &Args) -> Option<Answer> {
         "tickora_redo" => again(desk, args, OpenProject::redo).map(plain),
         "tickora_save_project" => save(desk, args).map(plain),
         "tickora_level_picture" => picture(desk, args),
-        _ => return None,
+        _ => return scripts::call(desk, name, args).map(|answer| answer.map(plain)),
     })
 }
 
-fn to_json(value: &Value) -> Result<Json, String> {
+pub(crate) fn to_json(value: &Value) -> Result<Json, String> {
     Json::parse(&value.to_string()).map_err(|fault| fault.reason)
 }
 
@@ -281,7 +283,7 @@ fn texts(items: impl IntoIterator<Item = impl ToString>) -> Vec<String> {
     items.into_iter().map(|item| item.to_string()).collect()
 }
 
-fn unsaved(open: &OpenProject) -> Vec<String> {
+pub(crate) fn unsaved(open: &OpenProject) -> Vec<String> {
     open.unsaved()
 }
 
@@ -320,7 +322,7 @@ fn open(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     }))
 }
 
-fn chosen(open: &OpenProject, args: &Args) -> Result<AssetPath, String> {
+pub(crate) fn chosen(open: &OpenProject, args: &Args) -> Result<AssetPath, String> {
     let wanted: Option<String> = typed(args, "level")?;
     open.file(wanted.as_deref())
 }
@@ -510,7 +512,7 @@ fn place(desk: &mut Desk, args: &Args) -> Result<Value, String> {
     Ok(step_result(open, &file, Some(&step), Some(&id)))
 }
 
-fn known_object(level: &Level, args: &Args) -> Result<ObjectId, String> {
+pub(crate) fn known_object(level: &Level, args: &Args) -> Result<ObjectId, String> {
     let text: String = required(args, "id")?;
     ObjectId::new(&text)
         .ok()

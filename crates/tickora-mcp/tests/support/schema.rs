@@ -231,6 +231,20 @@ pub fn real_results_match(binary: &str, args: &[&str], host: &str, input: Value)
             json!({ "name": "Hall", "set": { "fog_density": 0.5 } }),
         ),
         ("tickora_set_level", json!({ "name": "Hall" })),
+        ("tickora_read_script", json!({})),
+        (
+            "tickora_set_event",
+            json!({
+                "when": "started", "once": true,
+                "do": [{ "say": "Run." }, { "wait": 1.5 }, { "object": "level", "action": "lose" }],
+            }),
+        ),
+        ("tickora_read_script", json!({})),
+        ("tickora_check", json!({})),
+        (
+            "tickora_write_script",
+            json!({ "text": "fn level_started(me, who) { if true { say(\"No.\"); } }" }),
+        ),
         (
             "tickora_place_object",
             json!({

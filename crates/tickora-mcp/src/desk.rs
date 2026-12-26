@@ -11,6 +11,7 @@ use tickora_project::{
     Author, Command, Kinds, Level, ObjectId, Project, ProjectFolder, SCRIPT_ENDING, Step,
     project_kinds,
 };
+use tickora_script::wiring::keeping_names;
 
 const NOT_YOURS: &str = "a person made it, so only a person may";
 const HANDED_OVER: &str = "Changes from before the editor opened";
@@ -373,6 +374,7 @@ impl OpenProject {
 
     pub fn run(&mut self, name: &str, commands: Vec<Command>) -> Result<bool, String> {
         let Some(linked) = &mut self.link else {
+            let commands = keeping_names(&self.project, commands);
             return self
                 .project
                 .run(Author::Agent, name, commands)
