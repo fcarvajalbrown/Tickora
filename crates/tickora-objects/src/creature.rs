@@ -36,6 +36,7 @@ const HEADWAY_CM: i32 = 60;
 const NODE_BY_NODE_CM: i32 = 400;
 const MOST_TILES_LEFT_ALONE: usize = 64;
 const PARTS_OF_ONE: u16 = 10_000;
+const ANKLES_CM: i32 = 10;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CreatureState {
@@ -114,6 +115,7 @@ struct Among<'a> {
     points: &'a Points,
     plan: &'a Plan,
     nodes_ahead: usize,
+    catch_cm: i32,
     held_up_by: RefCell<Option<HeldUp>>,
 }
 
@@ -425,6 +427,35 @@ impl Among<'_> {
         found
     }
 
+    fn tile_to_reach_over_a_door(&self) -> Option<Tile> {
+        let Around {
+            nodes,
+            creature,
+            player,
+            person,
+            ..
+        } = self.around;
+        let is_reached = self.around.reached_from(self.around.tile_of(creature));
+        if is_reached(self.around.tile_of(player)) {
+            return None;
+        }
+        let is_door = |entity: Entity| self.is_door(entity);
+        let near = nodes.near(player, self.catch_cm + person.node_cm, person.arms_cm);
+        let over_a_door = near.filter(|(tile, point)| {
+            is_reached(*tile)
+                && self.around.crosses_at(ANKLES_CM, *point, player, is_door)
+                && self.around.clear(point, &player)
+        });
+        let nearest = over_a_door.min_by_key(|(tile, point)| (distance(*point, player), *tile));
+        nearest.map(|(tile, _)| tile)
+    }
+
+    fn lean_over_the_door(&self, from: Location, speed: Fx) -> Location {
+        let nearer = [speed, speed.min(Fx::ONE)].map(|by| approach(from, self.around.player, by));
+        let mut free = nearer.into_iter().filter(|to| self.around.fits(*to));
+        free.next().unwrap_or(from)
+    }
+
     fn goes_through_a_door(&self, from: Location, to: Location) -> bool {
         from != to && self.around.crosses(from, to, |entity| self.is_door(entity))
     }
@@ -436,7 +467,10 @@ impl Place for Among<'_> {
     }
 
     fn tile_of(&self, at: Location) -> Tile {
-        self.around.tile_of(at)
+        let over_a_door = (at == self.around.player)
+            .then(|| self.tile_to_reach_over_a_door())
+            .flatten();
+        over_a_door.unwrap_or_else(|| self.around.tile_of(at))
     }
 
     fn centre(&self, tile: Tile) -> Location {
@@ -468,6 +502,9 @@ impl Place for Among<'_> {
             }
         }
         let here = self.around.tile_of(from);
+        if here == target && self.tile_to_reach_over_a_door() == Some(target) {
+            return self.lean_over_the_door(from, speed);
+        }
         let to = match self.door_ahead(here, target) {
             Some((door, route)) => self.step_to_the_door(door, from, &route, speed),
             None => self.walk(from, target, speed, |_| false),
@@ -633,6 +670,7 @@ pub(crate) fn step(
         points: ground.points,
         plan: ground.plan,
         nodes_ahead: state.headway.nodes_ahead(),
+        catch_cm: creature.tuning.catch_cm,
         held_up_by: RefCell::new(None),
     };
     let of_nobody_like_it = objects.noises().iter().filter(|it| it.instigator.is_none());

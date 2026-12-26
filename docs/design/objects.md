@@ -219,7 +219,7 @@ The place of a door is the middle of its doorway, on the floor. Its front is the
 | Editor | The leaf where it starts, and an arc on the floor for the swing. An open lock or a shut lock beside the icon |
 | Messages | "locked, but it has no key and no function unlocks it, so nobody can open it" (warning). "has a key but is not locked" (warning). "its key is \"key-x7mp\", which is not in this level". "its key is \"note-42aa\", which is a note; a door takes a key". "swings over all the room on one side, so a creature shut in there has no place to stand while it opens, and breaks it" (warning, when the level has a creature that can get there) |
 
-The creature stops at a locked door unless that door is set to `breaks`. A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
+The creature stops at a locked door unless that door is set to `breaks`. When it can see over the door, it comes up to it and reaches over: a player within `catches_at` of it is caught (Felipe's answer, `tile_to_reach_over_a_door` in `creature.rs`). A creature whose way ends at such a door searches there and prowls on, as `Stalker` does today when its target is cut off.
 
 In the first build the leaf moves on a set path and is solid. With physics step 31 it gets a real hinge and `opens_by` gets `drag`. The other settings, events and state names stay.
 
@@ -461,9 +461,9 @@ A box that saves by itself. The kind exists with `size`.
 | `size` | width, depth, height in cm | 300, 300, 300, as built | |
 | `once` | yes or no | yes, as built | No: at every visit |
 
-Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. Whether it saves while a creature is hunting is open question 6. Blue outline, flag icon.
+Event `reached`. Actions `save_now`, common. Reading `is_reached`. State: reached or not, player inside or not. It writes `checkpoint.tksave`, apart from the player's own save, after the tick as above. It does not save while a creature is hunting (question 6, answered by Felipe). Blue outline, flag icon.
 
-As built, until he answers: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit.
+As built: `reached` happens at once, and a save that falls into a hunt waits until no creature hunts, wherever the player is by then. That a save waits is state, so it is still made after a load. `save_now` waits in the same way and does not count as a visit. In a level of letters the starter waits too, in `pass_checkpoints` of `cellar.rs`.
 
 ## When something happens: `on`
 
@@ -1000,7 +1000,7 @@ Each is easy to turn round before its step is built.
 
 ## Open questions for Felipe
 
-None of these is decided. The recommended answer comes first.
+Question 6 is answered: a checkpoint waits until the hunt is over. The others are not decided. The recommended answer comes first.
 
 | # | Question | Options | What Amnesia does |
 | --- | --- | --- | --- |
