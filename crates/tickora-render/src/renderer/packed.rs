@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::math::Mat4;
+use crate::math::{Mat4, Vec3};
 use crate::mesh::Primitive;
 use crate::scene3::{self, Material, MeshInstance};
 
@@ -107,12 +107,18 @@ pub(super) fn placed_bytes(
     put(bytes, [bump, hand, 0.0, 0.0]);
 }
 
-pub(super) fn caster_bytes(bytes: &mut Vec<u8>, model: &Mat4, light: &Mat4) {
-    put(bytes, model_rows(model));
-    put(
-        bytes,
-        light.rows().into_iter().flatten().map(|value| value as f32),
-    );
+pub(super) fn caster_bytes(bytes: &mut Vec<u8>, model: &Mat4, light: &Mat4, lamp: Vec3) {
+    let mut from_the_lamp = model.rows();
+    for (row, at) in from_the_lamp.iter_mut().zip(lamp) {
+        row[3] -= at;
+    }
+    let [x, y, z] = lamp;
+    let mut rows = light.rows();
+    for (row, at_the_lamp) in rows.iter_mut().zip(light.apply([x, y, z, 1.0])) {
+        row[3] = at_the_lamp;
+    }
+    put(bytes, model_rows(&Mat4::from_rows(from_the_lamp)));
+    put(bytes, rows.into_iter().flatten().map(|value| value as f32));
 }
 
 #[cfg(test)]
@@ -120,8 +126,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
+    use crate::light::shadow_depth;
     use crate::mesh::NormalMap;
-    use crate::{Image, Mesh, Rotator};
+    use crate::{Image, Mesh, Rotator, SpotLight};
 
     fn floats(bytes: &[u8]) -> Vec<f32> {
         bytes
@@ -216,8 +223,32 @@ mod tests {
         assert_eq!(floats(&flat)[12..16], [1.0; 4]);
         assert_eq!(floats(&flat)[32..34], [0.0, 1.0]);
         let mut caster = Vec::new();
-        caster_bytes(&mut caster, &model, &Mat4::IDENTITY);
+        caster_bytes(&mut caster, &model, &Mat4::IDENTITY, [0.0; 3]);
         assert_eq!(caster.len() as u64, CASTER_BYTES);
         assert_eq!(caster[..48], bytes[..48]);
+    }
+
+    #[test]
+    fn a_caster_far_from_the_middle_of_the_level_keeps_the_depth_of_its_lamp() {
+        let mut spot = SpotLight::new([-1_800.0, -250.0, 50.0], Rotator::default());
+        spot.attenuation_radius = 600.0;
+        let model = Mat4::from_rows([
+            [1.0, 0.0, 0.0, -1_500.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ]);
+        let projection = spot.shadow_projection();
+        let mut bytes = Vec::new();
+        caster_bytes(&mut bytes, &model, &projection, spot.location);
+        let values = floats(&bytes);
+        let world = [values[3], values[7], values[11], 1.0];
+        let along = |row: &[f32]| row.iter().zip(world).map(|(a, b)| a * b).sum::<f32>();
+        let depth = along(&values[20..24]) / along(&values[24..28]);
+        let wanted = shadow_depth(300.0, spot.near_plane, spot.attenuation_radius);
+        assert!(
+            (f64::from(depth) - wanted).abs() < 1.2e-7,
+            "{depth} {wanted}"
+        );
     }
 }

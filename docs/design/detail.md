@@ -50,6 +50,8 @@ HPL2's way, plus instancing from Bevy.
 
 **Why not matrices in uniforms:** WARP drew every batch with the last batch's uniform (`docs/design/phase-8-shadows-specular.md`). The lamp's matrix therefore sits in each caster's instance record of 112 bytes. This also avoids new pipeline layouts, which matter to `docs/research/renderer-heap-corruption.md`; pipelines are still built under the same lock.
 
+**A lamp measures from itself.** Both matrices in a caster's record count from the lamp, worked out in 64 bits. Counted from the middle of the level, a wall 18 m away can lose about 7 steps of depth in 32 bits by arithmetic, more than the bias of 2, and shaded itself: the stored picture `lighting/shadow-gobo` lost its lit wall.
+
 **Pictures:** world positions are now computed in 32 bits on the card, not in 64 on the processor. For meshes unscaled and turned by right angles the result should be equal; elsewhere the last bits can differ. Order inside a material changes when a mesh repeats, which matters only where two surfaces share a depth. The goldens must pass unchanged; this is not yet checked.
 
 ## Limits used
