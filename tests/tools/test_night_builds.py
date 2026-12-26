@@ -47,7 +47,7 @@ class FakeComputer:
         self.started, self.ended, self.closed = [], [], []
         self.disk, self.memory = 50, 20
         self.branch, self.changed, self.known = "side", "", True
-        self.unreadable, self.filled_until = False, 0
+        self.unreadable, self.filled_until, self.asked = False, 0, []
 
     def now(self):
         return self.clock
@@ -76,6 +76,7 @@ class FakeComputer:
         return self.memory
 
     def git(self, folder, *arguments):
+        self.asked.append(arguments[0])
         if arguments[0] == "branch":
             return self.branch
         if arguments[0] == "rev-parse":
@@ -297,6 +298,7 @@ class NightBuilds(unittest.TestCase):
         night = self.night(step("one"), step("two", "one"))
         text = night_builds.rehearsed(night, night.plan["steps"])
         self.assertIn("two: would run if one passed", text)
+        self.assertEqual(self.computer.asked.count("branch"), 1)
         self.assertEqual(self.names(), [])
 
     def test_new_heads_are_taken_only_where_the_code_changed(self):

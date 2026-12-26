@@ -318,6 +318,10 @@ class Night:
         same = [r for r in self.records if [r["step"], r["head"], r["command"]] == key and r["state"] in ("passed", "failed")]
         return same[-1] if same else None
 
+    def settled(self, step, again, forced):
+        earlier = self.latest(step)
+        return earlier if earlier and not forced and (earlier["state"] == "passed" or not again) else None
+
     def passed(self, step):
         record = self.latest(step)
         return bool(record) and record["state"] == "passed"
@@ -376,9 +380,7 @@ class Night:
             return f"{folder.name} differs from {tree['head'][:9]} in {files[0]}" + (f" and {len(files) - 1} more" if files[1:] else "")
         return None
 
-    def lacking(self, step):
-        if problem := self.tree_problem(step["tree"]):
-            return problem
+    def short_of(self, step):
         disk, memory = self.computer.free_disk(step["tree"]["target"]), self.computer.free_memory()
         if disk < step["disk_gb"]:
             return f"needs {step['disk_gb']} GB of free disk, there are {disk:.1f}"
@@ -458,7 +460,7 @@ class Night:
         stops = 0
         while True:
             self.wait()
-            if why := self.lacking(step):
+            if why := self.tree_problem(step["tree"]) or self.short_of(step):
                 return {"step": step["name"], "state": "not run", "why": why}
             record = self.once(step)
             self.write(record)
@@ -475,8 +477,7 @@ class Night:
         outcome = {step["name"]: {"state": "not run", "why": "not reached"} for step in chosen}
         try:
             for step in chosen:
-                earlier = self.latest(step)
-                if earlier and not forced and (earlier["state"] == "passed" or not again):
+                if earlier := self.settled(step, again, forced):
                     outcome[step["name"]] = earlier
                     continue
                 unmet = [name for name in step["needs"] if not self.passed(self.steps[name])]
@@ -533,11 +534,11 @@ def listed(plan, steps):
 
 def rehearsed(night, steps, again=False, forced=False):
     lines = [f"now: {night.busy() or 'free to start'}"]
+    problems = {tree["folder"]: night.tree_problem(tree) for tree in night.plan["trees"].values()}
     for step in steps:
-        earlier = night.latest(step)
-        if earlier and not forced and (earlier["state"] == "passed" or not again):
+        if earlier := night.settled(step, again, forced):
             lines.append(f"{step['name']}: {earlier['state']} earlier, left out")
-        elif why := night.lacking(step):
+        elif why := problems[step["tree"]["folder"]] or night.short_of(step):
             lines.append(f"{step['name']}: would not run, {why}")
         else:
             lines.append(f"{step['name']}: would run" + (f" if {', '.join(step['needs'])} passed" if step["needs"] else ""))
