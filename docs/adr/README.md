@@ -21,3 +21,4 @@
 | [0017](0017-the-paid-game-is-made-in-the-editor.md) | The game worth 5 USD is made in the editor | Accepted |
 | [0018](0018-levels-stand-still-and-a-marked-creature-follows.md) | Levels left behind stand still, and a marked creature follows | Accepted |
 | [0019](0019-one-text-file-per-item-and-meter.md) | One small text file for each item and each meter | Accepted |
+| [0020](0020-graphs-run-by-our-own-runner.md) | Graphs run in our own small runner, and a free library draws them | Accepted |
