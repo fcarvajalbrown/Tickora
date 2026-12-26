@@ -9,6 +9,15 @@ pub trait ErasedStore: Any {
     fn name(&self) -> &'static str;
     fn len(&self) -> usize;
     fn remove_entity(&mut self, index: u32);
+    fn save_one(&self, index: u32, part: &str, parts: &mut Parts) -> Result<(), SaveError>;
+    fn lift(&mut self, index: u32) -> Option<u32>;
+    fn put_in(
+        &mut self,
+        index: u32,
+        seat: u32,
+        part: &str,
+        parts: &mut Parts,
+    ) -> Result<(), SaveError>;
     fn has(&self, index: u32) -> bool;
     fn indices(&self) -> Vec<u32>;
     fn fields_of(&self, index: u32) -> Option<Fields>;
@@ -96,6 +105,35 @@ impl<T> SparseSet<T> {
         Some(value)
     }
 
+    pub fn take_out(&mut self, index: u32) -> Option<(usize, T)> {
+        let position = self.position(index)?;
+        self.entities.remove(position);
+        let value = self.data.remove(position);
+        self.sparse[index as usize] = ABSENT;
+        self.number_from(position);
+        Some((position, value))
+    }
+
+    pub fn insert_at(&mut self, position: usize, index: u32, value: T) -> bool {
+        if self.contains(index) {
+            return false;
+        }
+        if self.sparse.len() <= index as usize {
+            self.sparse.resize(index as usize + 1, ABSENT);
+        }
+        let position = position.min(self.data.len());
+        self.entities.insert(position, index);
+        self.data.insert(position, value);
+        self.number_from(position);
+        true
+    }
+
+    fn number_from(&mut self, first: usize) {
+        for (position, index) in self.entities.iter().enumerate().skip(first) {
+            self.sparse[*index as usize] = position as u32;
+        }
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (u32, &T)> + '_ {
         self.entities.iter().copied().zip(self.data.iter())
     }
@@ -116,6 +154,29 @@ impl<T: Component> ErasedStore for SparseSet<T> {
 
     fn remove_entity(&mut self, index: u32) {
         self.remove(index);
+    }
+
+    fn save_one(&self, index: u32, part: &str, parts: &mut Parts) -> Result<(), SaveError> {
+        self.get(index).map_or(Ok(()), |value| parts.put(part, value))
+    }
+
+    fn lift(&mut self, index: u32) -> Option<u32> {
+        self.take_out(index).map(|(position, _)| position as u32)
+    }
+
+    fn put_in(
+        &mut self,
+        index: u32,
+        seat: u32,
+        part: &str,
+        parts: &mut Parts,
+    ) -> Result<(), SaveError> {
+        let value: T = parts.take(part)?;
+        if self.insert_at(seat as usize, index, value) {
+            Ok(())
+        } else {
+            Err(SaveError::misfit(part, "it is there already"))
+        }
     }
 
     fn has(&self, index: u32) -> bool {
@@ -200,6 +261,26 @@ mod tests {
         assert_eq!(set.get(3), Some(&'c'));
         assert_eq!(set.get(2), Some(&'b'));
         assert_eq!(set.remove(1), None);
+    }
+
+    #[test]
+    fn what_is_taken_out_leaves_the_others_in_order_and_goes_back_to_its_seat() {
+        let mut set = SparseSet::new();
+        for (index, value) in [(4, 'a'), (1, 'b'), (9, 'c')] {
+            set.insert(index, value);
+        }
+        let order = |set: &SparseSet<char>| set.iter().map(|(i, v)| (i, *v)).collect::<Vec<_>>();
+        let before = order(&set);
+        assert_eq!(set.take_out(4), Some((0, 'a')));
+        assert_eq!(set.take_out(4), None);
+        assert_eq!(order(&set), [(1, 'b'), (9, 'c')]);
+        assert_eq!((set.get(1), set.get(9)), (Some(&'b'), Some(&'c')));
+        assert!(set.insert_at(0, 4, 'a'));
+        assert!(!set.insert_at(0, 4, 'd'));
+        assert_eq!(order(&set), before);
+        assert_eq!((set.get(4), set.get(9)), (Some(&'a'), Some(&'c')));
+        assert!(set.insert_at(99, 12, 'e'));
+        assert_eq!(set.iter().last(), Some((12, &'e')));
     }
 
     #[test]
