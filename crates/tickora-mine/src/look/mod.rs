@@ -109,6 +109,7 @@ const LANTERN: Lantern = Lantern {
     open_round_radius_cm: 400.0,
     falloff: 0.5,
     round_falloff: 2.0,
+    occluded: true,
 };
 const TORCH_AIM_CM: f64 = 700.0;
 const TORCH_FOV: f64 = 53.0;
@@ -130,6 +131,7 @@ struct Lantern {
     open_round_radius_cm: f64,
     falloff: f32,
     round_falloff: f32,
+    occluded: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -508,7 +510,7 @@ fn beam(
     beam.fov = between(OPEN_FOV, TORCH_FOV);
     beam.gobo = (shut > 0.5).then(|| GoboRef::still(TORCH_GOBO));
     beam.cast_shadows = true;
-    beam.affected_by_ssao = true;
+    beam.affected_by_ssao = lantern.occluded;
     beam.near_plane = hands::BEAM_NEAR_CM;
     beam.shadow_resolution = ShadowResolution::Medium;
     beam.haze = between(0.0, TORCH_HAZE) as f32;

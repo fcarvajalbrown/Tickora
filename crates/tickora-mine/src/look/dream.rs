@@ -88,6 +88,7 @@ const LANTERN: Lantern = Lantern {
     open_round_radius_cm: 800.0,
     falloff: 1.0,
     round_falloff: 1.0,
+    occluded: false,
 };
 
 struct Pieces {
