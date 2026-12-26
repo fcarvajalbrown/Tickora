@@ -60,8 +60,8 @@ The editor needs no part of `tickora-mcp`. Both use a new crate, `tickora-link`,
 
 ## How they find each other and talk
 
-1. When the editor opens a project it listens on `127.0.0.1` at a port the system picks, makes a secret word of 32 random bytes, and writes both to `work/editor/link.json` with its process number. `work/` is ignored by git in every project made by `tickora-new`.
-2. Before each tool call the server looks for that file. If it is there, it connects and sends one line with the link's version, the secret and the project's folder. The editor answers yes or closes.
+1. When the editor opens a project it listens on `127.0.0.1` at a port the system picks, makes a secret word of 32 random bytes, and writes both to `work/editor/link.json` with its process number. It also puts a `.gitignore` in `work/editor/`, so git ignores the file in every project.
+2. Before each tool call the server looks for that file. If it is there, it connects and sends one line with the link's version and the secret. The editor answers yes or closes.
 3. After that the server asks and the editor answers, one line of JSON each way, never the other way round:
 
 | The server asks | The editor answers |
@@ -81,7 +81,7 @@ The editor reads the link on its own thread and makes the change on its main thr
 - **Every command is checked where it is made,** against the project as it is at that moment, not as the server last saw it. One that no longer fits (the object was deleted, the id is taken) changes nothing, and the agent gets the reason and can look again.
 - **The last change to a setting wins,** and a step stores the value it replaced at the moment it ran. So if the agent moves a lamp while the person drags it, the person's drag lands on top when the button is released, and undoing the drag brings back the agent's place.
 - **Changes to different objects, or different settings of one object, never clash.**
-- **Ids are made by the server** from its copy. If the same id was made on both sides in the same moment, which needs the same four random letters, the command is refused and the server makes another.
+- **Ids are made by the server** from its copy. If the same id was made on both sides in the same moment, which needs the same four random letters, the command is refused and the agent has to place the object again.
 - **A whole tool call is one step,** as today: if one part is refused, nothing changes.
 - **Saving** is done by the editor, for both. The file on disk then matches what the editor knows, so the editor no longer meets "another program changed" because of its own agent.
 - **A file changed by yet another program** (a text editor, git) is still refused at saving and not overwritten. Turning such a change into a step is step 18 of the editor design and not part of this work.
@@ -99,12 +99,13 @@ The editor reads the link on its own thread and makes the change on its main thr
 | What happens | The other side | What is lost |
 | --- | --- | --- |
 | The server ends or crashes | The editor closes that connection. Every step the agent made stays in the list | Nothing |
-| The agent's call arrives while the editor is busy for more than 8 seconds (a game stuck in a tick, a system dialog) | The editor drops the request unmade; the server waits 10 seconds and tells the agent that nothing was changed | Nothing |
-| The connection breaks in the middle of a call | The server tells the agent that the step may or may not have been made, and looks again before the next call | Nothing; the agent must look |
+| The agent's call arrives while the editor is busy for more than 8 seconds (a game stuck in a tick, a system dialog) | The editor drops the request unmade, and the agent is told that nothing was changed. A request the editor already took is never called unmade: after 10 seconds the server says it may or may not have been made | Nothing |
+| The connection breaks in the middle of a call | The server tells the agent that the step may or may not have been made. When the same editor still answers, it links again at once | Nothing; the agent must look |
 | The person closes the editor and saves | `link.json` is removed. The server finds no editor, opens the project from disk and goes on alone | Nothing |
 | The person closes the editor and chooses not to save | The same. The agent is told that the editor closed and that it now works from the files on disk | What the person chose to drop, the agent's unsaved steps among them. They share one document, and the question at closing counts them |
-| The editor crashes | `link.json` is still there but nobody answers. The server keeps its copy of the levels as its own project: everything either author had done up to the agent's last call is in it, unsaved. The agent can save it | The undo list, and what the person did after the agent's last call |
+| The editor crashes | `link.json` is still there but nobody answers. The server keeps its copy of the levels as its own project: everything either author had done up to the agent's last call is in it, unsaved. The agent can save it, unless a person saved the same file after the agent's last call: then saving is refused and the file stays | The undo list, and what the person did after the agent's last call |
 | An editor opens the project while the server has unsaved changes of its own (from working alone, or kept after a crash) | The server compares its levels with the files on disk and sends the difference as one step, "Changes from before the editor opened". Parts that no longer fit are refused and reported | Nothing |
+| The editor went away and another opened before the agent's next call | The server cannot tell a crash from a closing here. It takes it for a closing, opens the files and links to the new editor | After a crash, the copy of the unsaved levels |
 | A second editor opens the same project | It finds a live link, does not listen, and says so in the status bar | Nothing; the agent stays with the first |
 
 A crash of the editor still loses the person's newest work. A journal of steps on disk, written by the editor and read back when it starts, would close that gap for both authors; it is the last build step below.
@@ -140,6 +141,8 @@ Wanted: only this computer, only this user, no way in for a web page.
 - Kinds of a project are read from its `kinds/` folder by both programs. A kind that only a game's Rust code adds is known to the game's own editor and its own `-mcp` program, not to the plain `tickora-mcp`.
 - Two agents can link at once; each undoes only when the last step is an agent's, so one agent can take back the other's step. Telling agents apart is not built.
 
+- When the editor opens a project whose `link.json` was left by a crash, its window waits up to half a second for an answer, and up to 2.5 seconds when another program now has that port.
+
 ## What changes in the editor design
 
 - Step 16 said the server "passes its calls on". It passes on commands and keeps its own copy for reading, so the editor does not need `tickora-mcp`.
@@ -166,8 +169,8 @@ All without a window.
 - `tickora-project`: every command written as text and read back is the same command, for 2,000 random commands from a seed; the difference between two random levels, run on the first, gives the bytes of the second.
 - `tickora-link`: over a real port, in one test program with two threads: a wrong secret, a first line that is too long, HTTP and silence are all closed without an answer; `run` makes a step by the agent; the agent's undo is refused after a person's step and allowed after its own; a second `run` with a deleted object is refused and changes nothing; the state is "the same" until something changes.
 - `tickora-mcp`, two processes (the built server and a listener in the test): place, set, list, undo and save go through the link; killing the listener and leaving `link.json` keeps the copy; removing it reopens from disk; a listener that appears while the server has unsaved changes receives them as one step.
-- `tickora-editor`, with egui_kittest: a linked client places an object and the Outliner lists it and Details shows it; the test drags it and the client reads the new place; Ctrl+Z removes the agent's object; the client's undo is refused after the person's step; the status bar names the agent; dropping the client leaves the editor's list as it was; closing the editor removes `link.json`.
-- Pictures: `work/live/1-before.png`, `2-agent-placed.png`, `3-undone.png`, written by an ignored test of `tickora-editor`.
+- `tickora-editor`, with its own editor without a window (`Screenless`): a linked client places an object and the Outliner lists it and Details shows it; the test moves it as the person and the client reads the new place; Ctrl+Z removes the agent's object; the client's undo is refused after the person's step; the status bar names the agent; dropping the client leaves the editor's list as it was; closing the editor removes `link.json`.
+- Pictures: `work/live/1-before.png`, `2-agent-placed.png`, `3-undone.png`, written by the first test of `crates/tickora-editor/tests/linked.rs` each time it runs.
 
 ## Build steps
 
@@ -189,9 +192,9 @@ Written and committed, but **not compiled and not run yet**: the main session as
 | Build step | Code | Tests written |
 | --- | --- | --- |
 | 1 | `crates/tickora-project/src/wire.rs`, `difference.rs`, `Json::compact`, `ProjectFolder::changes` | `tests/commands.rs` (last test), `tests/difference.rs` |
-| 2 | `crates/tickora-link` | `tests/link.rs`, six tests |
+| 2 | `crates/tickora-link` | `tests/link.rs`, eight tests |
 | 3 | `crates/tickora-editor/src/linked.rs`, `Shared` for `OpenProject` in `open.rs`, the status bar and `listen` in `app.rs`, names of steps in `orders.rs` | `tests/linked.rs`, four tests; the first writes the three pictures to `work/live/` |
-| 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, three tests with the built server and a stand-in editor |
+| 4 | `crates/tickora-mcp/src/desk.rs`, `editing.rs` | `tests/linked.rs`, five tests with the built server and a stand-in editor |
 | 5 | Not started: the built server against the editor's own harness in one test | |
 | 6, 7, 8 | Not started | |
 

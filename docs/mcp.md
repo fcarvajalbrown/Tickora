@@ -53,7 +53,7 @@ Register a built binary, not `cargo run`. With `cargo run` a fresh clone compile
 
 A packaged game brings its server already built; its `README.txt` has the entry.
 
-The repository's own `.mcp.json` still starts the server through `cargo run`. Replace its `command` and `args` as above if the client times out.
+The repository's own `.mcp.json` starts the copy in `work/mcp`, which is not in git: `python tools/mcp/install.py` builds it and puts it there.
 
 ## Updating on Windows: a running server locks its exe
 
@@ -81,7 +81,7 @@ A result holds `editor` when there is something to say: `linked` is true while a
 
 - Changes the agent made before an editor opened go to that editor as one step, "Changes from before the editor opened". A part that no longer fits is named in `news`.
 - After the editor was closed, the server opens the files on disk again.
-- After the editor stopped without closing, the server keeps the levels as it last saw them, as unsaved changes. `tickora_save_project` writes them.
+- After the editor stopped without closing, the server keeps the levels as it last saw them, as unsaved changes. `tickora_save_project` writes them, and refuses when a person saved the same file after the server last looked.
 
 The link is on `127.0.0.1` only and needs the secret word from `link.json`, which is new each time the editor opens a project. `docs/design/live-editing.md` says how it works and what its limits are.
 
