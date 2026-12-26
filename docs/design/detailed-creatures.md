@@ -149,7 +149,7 @@ Nothing is built now: no remedy is both small and safe on code that was never co
 
 ## Checking without eyes
 
-`tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound. What it found in them, not mended because the clips stay as they are:
+`tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, black or empty pictures, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound. What it found in them, not mended because the clips stay as they are:
 
 - The Stooper's fingers go up to 23.7 cm through the floor in `hunt` and `low`, where the hand is planted with the palm straight down.
 - Skin stretches 4.4 times in the Mare's `fall`, 3.5 in `strike`, and 3.7 in the Hide's `drop`.
@@ -159,7 +159,9 @@ Nothing is built now: no remedy is both small and safe on code that was never co
 | Fault | Mend |
 | --- | --- |
 | Teeth, claws and hair were baked together with the body from 2 to 3 cm outside, so a tooth could take the colour of the lip and a finger that of the next | Baked apart, with rays from 0.6 mm; the body from 12 to 18 mm |
-| A pixel that missed the sculpture stayed black in silence | Counted; more than 0.2% stops the build |
+| A pixel that missed the sculpture stayed black in silence | Counted in the colour, right after its bake; more than 0.2% stops the build. It was first counted in the normal map, where a miss is flat blue, so it always found none |
+| The build wrote its pictures over the ones the game loads, before the new mesh existed | It writes to `work/creatures/NAME/made` |
+| `judge.py` never opened the pictures | It fails on black, empty and turned ones |
 | Teeth and claws baked with flat faces | Smooth |
 | The Mare had about 53,000 triangles with her hair, the Hide about 24,000 | 27,500 and hair, about 48,000; about 18,000 |
 | The still poses were written from the near mesh, five files of many megabytes each | From the far mesh, and only the Mare's go to `assets` |
@@ -173,13 +175,39 @@ In the clay the eyes, brow, lips and throat of the Stooper read as skin. Its han
 
 ## To run, in this order
 
-One at a time, with `HITMAN3.exe` not running and the coordinator's word:
+One at a time, with `HITMAN3.exe` not running and the coordinator's word. Nothing here writes over what the game loads: builds go to `work/creatures/NAME/made`, and step 6 copies them.
 
-1. `cargo test -p tickora-mine creature` and `cargo test -p tickora-mine --test dream`, then clippy, then the same with `--features creature-ideas`.
-2. The scenarios with stored pictures. Only `mine-dream` may differ, and only in the Mare's place; look before recording it again.
-3. `mine_shot --mare stable_across_5m stable_5m at_02m_lantern_front`, and look at her neck in the first: in the other two she faces along her way, so nothing bends.
-4. `CREATURE_GPU=1 bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. `CREATURE_GPU=1` uses the graphics card, untested for baking.
-5. Keep today's `stooper.glb` in `work/before`. The same build without `--stage`, then `bash tools/creatures/animate.sh stooper`, then `judge.py` on `stooper.glb` and `stooper_far.glb` with `--like work/before/stooper.glb`.
-6. Step 1 again, then `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` against the old pictures in `work/before`, then `creature_cost 300`.
-7. Steps 4 to 6 for the Mare, then for the Hide.
+1. **The small trial.** The whole chain on the Stooper, coarse: sculpture, game mesh, skeleton weights, baking, far mesh, clips, judge. An estimated 3 to 5 minutes.
+
+   ```bash
+   export CREATURE_WORK="$(pwd -W)/work/trial"
+   bash tools/creatures/build.sh stooper --step 0.006 --triangles 20000 --map 512 --poses stand --views 90
+   bash tools/creatures/animate.sh stooper
+   C:/Projects/Tickora/.venv/Scripts/python.exe tools/creatures/judge.py work/trial/stooper/made/stooper.glb work/trial/stooper/made/stooper_far.glb --like assets/gen/creatures/stooper.glb
+   ```
+
+   Good when the build prints few missed pixels and three `made bake_` lines, and the judge says `ok` twice. Look at `work/trial/stooper/stooper_stand_90.png` and `made/stooper_skin.png`. Run the build line again: it must print `kept bake_colour`, or a stopped build bakes anew. Then `unset CREATURE_WORK`.
+2. `cargo test -p tickora-mine creature` and `cargo test -p tickora-mine --test dream`, then clippy, then the same with `--features creature-ideas`.
+3. The scenarios with stored pictures. Only `mine-dream` may differ, and only in the Mare's place; look before recording it again.
+4. `mine_shot --mare stable_across_5m stable_5m at_02m_lantern_front`, and look at her neck in the first: in the other two she faces along her way, so nothing bends.
+5. `bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. Then the same without `--stage` and `--poses`, then `animate.sh stooper`, then `judge.py` on both files of `work/creatures/stooper/made` as in step 1.
+6. Take the old pictures of the game with `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` into `work/before`. Copy `work/creatures/stooper/made/*` to `assets/gen/creatures`, all four files together, because the pictures only fit their own mesh. Step 2 again, the same `mine_shot`, side by side, then `creature_cost 300`. To go back: `git restore assets/gen/creatures`.
+7. Steps 5 and 6 for the Mare, whose five still poses are copied too, then for the Hide.
 8. `python -m unittest tests.tools.test_creature_judge`.
+
+### Time and size, estimated
+
+| | Build | Why |
+| --- | --- | --- |
+| Stooper | 8 to 12 minutes | The clay took 4 min 45 s. The old build went from game mesh to finished pictures in 19 s at 1024; four times the pixels and a sculpture 16 times as dense make that a few minutes |
+| Mare | 6 to 12 minutes | A quarter of the Stooper's field, but hundreds of scraps of hair to lay out |
+| Hide | 4 to 8 minutes | No field; about 930,000 points |
+
+- **Device:** the processor, six threads, as the old builds. `CREATURE_GPU=1` asks for OptiX, stops when no card answers, and saves little: most of the time is not baking.
+- **Memory:** the Stooper's field alone is 1.2 GB and is copied while it is cut, so about 4 to 5 GB of RAM. On the card, 3.5 million triangles and small pictures stay under 2 GB.
+- **Download:** about 10 to 15 MB a creature, from 3.3 MB for the Stooper today: pictures of four times the pixels, and about 3 MB of mesh and clips.
+
+### What the judge does not see
+
+- A picture shifted by a few pixels, or a finger that took the colour of the next. The rays start 12 mm outside the Stooper and its knuckles stand about 11 mm apart, and Blender takes the first surface a ray meets, from either side. Look between the fingers; if it shows, lower `CAGE`.
+- Seams. Today's picture of the Stooper is cut into hundreds of scraps, and the new one is laid out the same way.
