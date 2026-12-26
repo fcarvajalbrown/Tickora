@@ -141,3 +141,9 @@ Next step: the README in `work/trees/readme`.
 - The disk was the slow part (111% busy while builds ran, 7% after). One build at a time while he is at the PC. C: has 14 GB free, so free space before the next big build.
 - Eight agents work by reading and writing only: surfaces, live, objects, detail, monsters, models, levels (`work/trees/levels`), README with roadmap and 1.0 pages (`readme`, `roadmap`).
 - Questions: 20 promised, 4 asked. Next: editor, then the mine.
+
+## Nothing is lost at a compaction
+
+- `~/.claude/hooks/task_board.py` runs at every start and after every compaction, in projects with `notes/task-board.md`. It names the skill, the newest rules and the board. `git config supervisor.tree` says which worktree holds the real board (`work/trees/merge`).
+- Tested with a real compaction in a separate session: the text arrived after it, and the session named the skill and the first job. Hook text must stay under 10,000 characters, or it is cut to a short preview.
+- Rules, board and notes go to `main` as soon as they change, without waiting for code.

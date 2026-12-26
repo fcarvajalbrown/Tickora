@@ -1185,7 +1185,6 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | The README on GitHub | A corrected one now, the new monsters when their code is published |
 | Where materials are kept | One small text file each (ADR 0016) |
 | How the 5 USD game is made | In the editor; today's mine stays the free demo (ADR 0017). It goes to Steam with Steam Deck approval |
-| Which features move after 1.0 | He picks them one by one, after Hitman: car, outdoor plants, Git panel, Workshop, plugins, modelling tools, rare file types, signed programs |
 | Moving between levels | The others stand still and remember, a marked creature follows (ADR 0018) |
 | Items and meters | One small text file each (ADR 0019) |
 | Small choices while he is away | Agents take the recommended one and log it |
@@ -1210,8 +1209,12 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | A low locked door | The creature reaches over it. Creatures follow the way of Alien: Isolation's AI |
 | Where the mine's first download goes | itch.io and GitHub, Windows first |
 | Where the full game goes | Steam |
-| Way of working for long sessions with one supervisor | To be proposed, he chooses before he plays |
+| Way of working for long sessions with one supervisor | Planner, workers and checker on our own files, also as a global skill |
+| What moves after 1.0 | All eight: car, outdoor ground and plants, Git panel, Steam Workshop, plugins, modelling tools, rare file types, signed programs. Staying in 1.0: carts and trolleys, the mods folder, automatic backups, FBX, OBJ, `.blend`, fonts, walls with holes |
+| The new roadmap | Replaces the old one |
+| Size of the mine's textures | 2048 for walls and floor, 1024 for the rest |
 | Live editing with the agent | Right after placed objects are drawn and heard |
+<<<<<<< HEAD
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
 
 ## The new roadmap and the README for main (open, for Felipe)
@@ -1225,3 +1228,5 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | The tunnel in the README for `main` | a frame of an earlier test run, 960x540, with the braces and debris of today and the lamp of `main`; the old press picture without them; the new one with the shutter | the first, compared with the new one: only the lamp and small light differences | `gallery.jpg` on `docs/readme` |
 | The agent's run in the README for `main` | values that a scenario of that code checks (hunt at tick 1141); the values of 88afaf9; the old values | the first, because neither set can be proved for `main` by reading | "How an agent uses it" on `docs/readme` |
 | The dream and the small creature in the README | say they exist, as on `docs/readme`; keep them as a surprise | say it, on `docs/readme` only | two lines in "The coal mine" |
+=======
+>>>>>>> overnight/merge
