@@ -20,11 +20,12 @@ class SurfaceBakeTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        rng = np.random.default_rng(1)
+        self.turns = np.arange(SIDE) / SIDE * 2.0 * np.pi
         source = self.root / "cc0" / "rock"
         source.mkdir(parents=True)
         for role, shape in (("Color", (SIDE, SIDE, 3)), ("Roughness", (SIDE, SIDE)), ("Displacement", (SIDE, SIDE)), ("AmbientOcclusion", (SIDE, SIDE))):
-            Image.fromarray(rng.integers(60, 200, shape, dtype=np.uint8)).save(source / f"rock_{role}.png")
+            wave = 130.0 + 35.0 * np.sin(3.0 * self.turns)[:, None] + 35.0 * np.cos(5.0 * self.turns)[None, :]
+            Image.fromarray(np.broadcast_to(wave[..., None] if len(shape) == 3 else wave, shape).astype(np.uint8)).save(source / f"rock_{role}.png")
         Image.new("RGB", (SIDE, SIDE), (128, 128, 255)).save(source / "rock_NormalGL.png")
         (self.root / "small").mkdir()
         Image.new("RGB", (8, 8), (90, 70, 50)).save(self.root / "small" / "stone.png")
@@ -44,6 +45,21 @@ class SurfaceBakeTest(unittest.TestCase):
         members = json.loads((out / "materials" / "stone.material.json").read_text(encoding="utf-8"))
         self.assertEqual((members["format"], members["version"], members["rough"]), ("tickora-material", 0, 0.5))
         self.assertTrue((out / members["surface_picture"]).exists())
+
+    def test_a_source_that_is_not_square_gets_square_bumps_of_length_one(self):
+        source = self.root / "cc0" / "rock" / "rock_NormalGL.png"
+        Image.new("RGB", (SIDE, SIDE + 2), (188, 100, 200)).save(source)
+        vectors = surface_bake.bumps(source, 128) * 2.0 - 1.0
+        self.assertEqual(vectors.shape, (128, 128, 3))
+        np.testing.assert_allclose(np.linalg.norm(vectors, axis=-1), 1.0, atol=1e-5)
+        self.assertGreater(vectors[..., 0].min(), 0.4)
+        self.assertLess(vectors[..., 1].max(), -0.1)
+        surface_bake.bake(self.root, self.spec, "stone", 2048, self.root / "made")
+
+    def test_a_source_without_its_bumps_counts_as_missing(self):
+        self.assertEqual(surface_bake.fetched(self.root, self.spec), (["rock"], []))
+        (self.root / "cc0" / "rock" / "rock_NormalGL.png").unlink()
+        self.assertEqual(surface_bake.fetched(self.root, self.spec), (["rock"], ["rock"]))
 
     def test_the_largest_size_holds_and_a_small_source_is_refused(self):
         self.assertEqual(surface_bake.bake(self.root, self.spec, "stone", 128, self.root / "made"), 128)

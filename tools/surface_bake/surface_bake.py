@@ -17,13 +17,19 @@ LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 COLOUR_QUALITY, BUMP_QUALITY = 90, 94
 LEVELS = 4.0 / 3.0
 MEGABYTE = 1_000_000
+ROLES = ("Color", "AmbientOcclusion", "Displacement", "Roughness", "NormalGL")
 BYTES = {"plain": {"color": 4, "surface": 4, "bumps": 4}, "packed": {"color": 1, "surface": 1, "bumps": 1}}
 
 
-def picture(folder, role, mode, size):
+def needed(folder, role):
     path = psx_bake.find_map(folder, role)
     if path is None:
         raise SystemExit(f"{folder}: no {role} map")
+    return path
+
+
+def picture(folder, role, mode, size):
+    path = needed(folder, role)
     with Image.open(path) as opened:
         if min(opened.size) < size:
             raise SystemExit(f"{path} is {opened.size[0]} pixels wide, fewer than the {size} asked for; fetch a larger one")
@@ -31,6 +37,13 @@ def picture(folder, role, mode, size):
         if found.size != (size, size):
             found = found.resize((size, size), Image.Resampling.BOX)
         return np.asarray(found, dtype=np.float32) / 255.0
+
+
+def bumps(path, size):
+    with Image.open(path) as opened:
+        channels = [Image.fromarray(channel) for channel in np.moveaxis(np.asarray(opened.convert("RGB"), dtype=np.float32) / 127.5 - 1.0, -1, 0)]
+    vectors = np.stack([np.asarray(channel.resize((size, size), Image.Resampling.BOX)) for channel in channels], axis=-1)
+    return vectors / np.maximum(np.linalg.norm(vectors, axis=-1, keepdims=True), 1e-6) * 0.5 + 0.5
 
 
 def enlarged(mask, size):
@@ -106,9 +119,7 @@ def bake(root, spec, name, most, out):
         rgb = as_bright_as(rgb, mean_light(today).mean(axis=(0, 1)))
     saved(rgb, out / "textures" / f"{name}.jpg", COLOUR_QUALITY)
     saved(surface(picture(folder, "Roughness", "L", size)), out / "textures" / f"{name}_surface.jpg", COLOUR_QUALITY)
-    bumps = out / "normals" / f"{name}.jpg"
-    bumps.parent.mkdir(parents=True, exist_ok=True)
-    psx_bake.bake_normal(folder, size).save(bumps, quality=BUMP_QUALITY, subsampling=0, optimize=False)
+    saved(bumps(needed(folder, "NormalGL"), size), out / "normals" / f"{name}.jpg", BUMP_QUALITY)
     if entry["height"]:
         saved(picture(folder, "Displacement", "L", size), out / "heights" / f"{name}.png")
     members = {"color_picture": f"textures/{name}.jpg", "surface_picture": f"textures/{name}_surface.jpg", "bumps_picture": f"normals/{name}.jpg", "rough": float(entry["rough"])}
@@ -125,7 +136,7 @@ def fetched(root, spec):
     for name, entry in spec["materials"].items():
         look = {**looks.get(name, {}), **entry.get("look", {})}
         wanted |= {look["asset"], *(patch["asset"] for patch in look.get("patches", [])), *([look["grime"]["asset"]] if "grime" in look else [])}
-    missing = sorted(asset for asset in wanted if psx_bake.find_map(folder / asset, "Roughness") is None)
+    missing = sorted(asset for asset in wanted if any(psx_bake.find_map(folder / asset, role) is None for role in ROLES))
     return sorted(wanted), missing
 
 
