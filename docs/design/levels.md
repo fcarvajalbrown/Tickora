@@ -165,6 +165,7 @@ A hunting or searching one, worked out once, in the tick of the crossing, before
 3. Its way to the exit is found on its own points, with the doors as they stand. No way, because a door is locked against it: it does not come. A low locked door is no shelter from its arms, but it still does not let it through.
 4. Ticks = length of the way divided by its speed: `hunt_speed` when it hunts, `search_speed` when it searches. For each door on the way that it has to break, `holds_for` is added.
 5. Never less than `comes_after`. More than 60 seconds: it lost the trail and does not come.
+6. `comes_after` is a head start, and he gets it once. If the same creature set out after him less than 30 seconds ago, through any door, it needs only as long as its way takes, and at least 61 ticks, so that the door is heard one second before. Each time it sets out, the 30 seconds begin anew.
 
 A calm one with `always`: nothing happens at the crossing. When the director, by its ordinary count of quiet ticks, wants to send it, and it is in another level, it sets out from where it stands. Its way is then the one noted at the crossing, to the exit the player left by, at `prowl_speed`, however long that takes. It never appears out of nothing: Alien: Isolation's creature moves without a jump all game but for two cutscenes, and so does ours.
 
@@ -384,6 +385,7 @@ Beside the parts of the plan (`where`, `levels`):
 | --- | --- |
 | `beings` | For each name: the file of the level it is in |
 | `on_the_way` | For each creature that follows: name, mode, ticks left, speed, and the level it goes to, sorted by name |
+| `head_starts_spent` | Inside `Beings`: for each name that set out lately, the ticks until `comes_after` counts again |
 | `ways_out` | For each creature with a name in a level that was left: the length of its way to the exit he used, and the doors on it |
 | `directors` | For each name: the director, with its menace, its rest and what it learned |
 
@@ -421,7 +423,7 @@ What an unfriendly reader found in the first draft, and what became of it.
 | Steps from "behind the door" sound from inside the room if the arrow is wrong | A warning before play |
 | A shut locked door in the old level would stop it there, yet it came through | The way is found with the doors as they stand |
 | Combining with a full pack could eat both parts | It works on a copy |
-| A player can step to and fro through one door and gain 3 seconds each time | **Not mended.** He gains no ground, and going back meets it. Bots should measure whether it is a way to win. If so, `comes_after` halves with each crossing within 30 seconds |
+| A player can step to and fro through one door and gain 3 seconds each time | The head start is given once in 30 seconds: point 6 of "Does it come, and when". Bots should still measure whether it is a way to win |
 | A maker changes one level and every save is refused | **Not mended here.** Question 7 of `objects.md` |
 | Two bodies of one creature can have different speeds | Allowed. The old body's speed counts until it is through |
 | A calm creature sent after an hour would have to open doors in a level that stands still, which breaks ADR 0018 and the print | Its way is noted at the crossing; doors are opened on return, after the prints agreed |
@@ -439,6 +441,7 @@ What an unfriendly reader found in the first draft, and what became of it.
 | A meter that loses 0.01 a second for 100 minutes | Anything but exactly 60 less |
 | 1,000 random item and meter files, written and read | Other bytes |
 | Hunted at 20 m and 390 cm a second | It comes in any tick but the 308th. At 5 m: any but the 180th |
+| To and fro through one door, five times | It needs 3 seconds again before 30 seconds have passed |
 | Steps on the way, tick by tick | One that is farther than the one before, or none in the last second |
 | The follower is given nothing but the arrival and an area. The player hides out of sight and hearing | It hunts, or its goal is ever his place |
 | Slip past, go on, come back | It is anywhere but where it was; it is drawn or heard in two levels |
@@ -448,7 +451,7 @@ What an unfriendly reader found in the first draft, and what became of it.
 
 ## What was never compiled
 
-**All of this code was written while no build was allowed. It was read, not compiled, not formatted by `cargo fmt`, not run through clippy, and none of its tests has ever run.** Expect small mistakes of types and borrowing first. Until it compiles and passes, nothing is built on it.
+**All of this code was written while no build was allowed. It was read twice, the second time by somebody else, and formatted file by file. It was not compiled, not run through clippy, and none of its tests has ever run.** Expect small mistakes of types and borrowing first. Until it compiles and passes, nothing is built on it.
 
 | Step | File | New or changed | Its tests |
 | --- | --- | --- | --- |
@@ -469,7 +472,9 @@ No game calls any of it. The starter, the mine and their hashes should be unchan
 
 - R2 and R3: an open project does not hold items and meters yet, so there are no commands with undo. A copy of a project and a package leave `items/` and `meters/` behind, and the fingerprint of a recording does not know them.
 - R5: joints are not in the print, and what has to fit is found only when a level is taken out, not when a save is opened.
-- R17b: `Beings` knows no third level yet, `ways_out` and `directors` are not written, and no creature asks it anything.
+- R17b: `Beings` knows no third level yet, `ways_out` and `directors` are not written, and no creature asks it anything. `WayOut` refuses every way over 60 seconds, also that of a calm creature, which this page lets take as long as it needs. With `comes_after` and a way of 1 second or less the door is not heard.
+- R6: `CharacterMovement` of the player names the body he stands on and the one that blocks him (`floor`, `blocked_by`), by their number in the level he leaves. `World::lift` takes them along as they are. The crossing has to clear them before he is put in, and nothing checks it yet.
+- R6: `World::put_in` does not know whether it is given the player. The crossing has to give it the first entity, in every world.
 - Nothing of R4 is written. It changes `engine_kinds.rs`, the tables in `objects.md` and the test that compares both word for word, so it waits for a session that can run that test.
 
-**Next step:** `cargo test -p tickora-core -p tickora-project -p tickora-objects`, mend what it finds, then `cargo fmt` and clippy, then R4.
+**Next step:** `cargo check` and then `cargo test` of `tickora-core`, `tickora-project` and `tickora-objects`, one after the other in this order, mend what they find, then `cargo fmt --check` and clippy, then R4.

@@ -13,6 +13,8 @@ use crate::waiting::TICKS_PER_SECOND;
 pub const LONGEST_TICKS: u32 = 60 * TICKS_PER_SECOND as u32;
 pub const DOOR_SOUND_TICKS: u32 = TICKS_PER_SECOND as u32;
 pub const MOST_ON_THE_WAY: usize = 8;
+pub const HEAD_START_COMES_BACK_TICKS: u32 = 30 * TICKS_PER_SECOND as u32;
+const LEAST_WITHOUT_A_HEAD_START: u32 = DOOR_SOUND_TICKS + 1;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WayOut {
@@ -35,6 +37,7 @@ pub struct Follower {
 pub struct Beings {
     whereabouts: BTreeMap<String, String>,
     on_the_way: Vec<Follower>,
+    head_starts_spent: BTreeMap<String, u32>,
 }
 
 impl WayOut {
@@ -50,7 +53,7 @@ impl WayOut {
         (ticks <= LONGEST_TICKS).then_some(ticks)
     }
 
-    pub fn sets_out(&self, name: &str, into: &str, mode: Mode) -> Option<Follower> {
+    fn sets_out(&self, name: &str, into: &str, mode: Mode) -> Option<Follower> {
         let ticks_left = self.ticks()?;
         let ticks = Fx::from_int(ticks_left.max(1) as i32);
         Some(Follower {
@@ -113,7 +116,26 @@ impl Beings {
         elsewhere || self.on_the_way.iter().any(|it| it.name == name)
     }
 
-    pub fn sets_out(&mut self, follower: Follower) -> bool {
+    pub fn follows(&mut self, name: &str, into: &str, mode: Mode, way: &WayOut) -> bool {
+        let least_ticks = if self.head_starts_spent.contains_key(name) {
+            way.least_ticks.min(LEAST_WITHOUT_A_HEAD_START)
+        } else {
+            way.least_ticks
+        };
+        let way = WayOut {
+            least_ticks,
+            ..*way
+        };
+        let follower = way.sets_out(name, into, mode);
+        let has_set_out = follower.is_some_and(|it| self.sets_out(it));
+        if has_set_out {
+            self.head_starts_spent
+                .insert(name.to_string(), HEAD_START_COMES_BACK_TICKS);
+        }
+        has_set_out
+    }
+
+    fn sets_out(&mut self, follower: Follower) -> bool {
         let is_known = self.whereabouts(&follower.name).is_some();
         let is_going = self.on_the_way.iter().any(|it| it.name == follower.name);
         if !is_known || is_going || !self.has_room_for(&follower) {
@@ -145,6 +167,10 @@ impl Beings {
     }
 
     pub fn tick(&mut self) -> Vec<Follower> {
+        self.head_starts_spent.retain(|_, ticks_left| {
+            *ticks_left = ticks_left.saturating_sub(1);
+            *ticks_left > 0
+        });
         for follower in &mut self.on_the_way {
             follower.ticks_left = follower.ticks_left.saturating_sub(1);
         }
@@ -176,6 +202,11 @@ impl Beings {
             hash_text(hasher, follower.mode.name());
             hasher.write_u32(follower.ticks_left);
             follower.cm_a_tick.hash_into(hasher);
+        }
+        hasher.write_u64(self.head_starts_spent.len() as u64);
+        for (name, ticks_left) in &self.head_starts_spent {
+            hash_text(hasher, name);
+            hasher.write_u32(*ticks_left);
         }
     }
 }
@@ -304,6 +335,43 @@ mod tests {
         assert_eq!(beings.on_the_way().len(), MOST_ON_THE_WAY);
         assert!(!beings.is_absent("mare_7", CELLAR));
         assert!(beings.is_absent("mare_9", CELLAR));
+    }
+
+    #[test]
+    fn stepping_to_and_fro_through_a_door_gains_one_head_start_and_no_more() {
+        let mut beings = beings();
+        let near = way(400, 390);
+        let sets_out = |beings: &mut Beings| {
+            assert!(beings.follows("mare", ATTIC, Mode::Hunt, &near));
+            beings.on_the_way()[0].ticks_left
+        };
+        assert_eq!(sets_out(&mut beings), 180);
+        for _ in 0..5 {
+            beings.tick();
+            beings.turns_back("mare").unwrap();
+            assert_eq!(sets_out(&mut beings), 62);
+        }
+        beings.turns_back("mare").unwrap();
+        for _ in 1..HEAD_START_COMES_BACK_TICKS {
+            beings.tick();
+        }
+        assert_eq!(sets_out(&mut beings), 62);
+        beings.turns_back("mare").unwrap();
+        for _ in 0..HEAD_START_COMES_BACK_TICKS {
+            beings.tick();
+        }
+        assert_eq!(sets_out(&mut beings), 180);
+    }
+
+    #[test]
+    fn without_a_head_start_the_door_is_still_heard_before_it_comes() {
+        let mut beings = beings();
+        let beside = way(0, 390);
+        assert!(beings.follows("mare", ATTIC, Mode::Hunt, &beside));
+        beings.turns_back("mare").unwrap();
+        assert!(beings.follows("mare", ATTIC, Mode::Hunt, &beside));
+        beings.tick();
+        assert!(beings.on_the_way()[0].opens_the_door());
     }
 
     #[test]
