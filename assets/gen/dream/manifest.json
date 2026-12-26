@@ -41,7 +41,7 @@
    ],
    "name": "dream_dropped_halter",
    "piece": "dream_dropped_halter",
-   "triangles": 802
+   "triangles": 390
   },
   "dream_far_cliff": {
    "collision": "none",
@@ -57,7 +57,7 @@
    ],
    "name": "dream_far_cliff",
    "piece": "dream_far_cliff",
-   "triangles": 204
+   "triangles": 276
   },
   "dream_gangway_a": {
    "collision": "none",
@@ -172,7 +172,7 @@
    ],
    "name": "dream_near_cliff",
    "piece": "dream_near_cliff",
-   "triangles": 196
+   "triangles": 268
   },
   "dream_pillar_a": {
    "collision": "none",

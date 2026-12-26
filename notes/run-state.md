@@ -56,21 +56,15 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 | What | Where | Then |
 | --- | --- | --- |
 | Windows debug at c407834: 2,371 passed, 2 failed (`tickora-render --test dark`, stale Linux pictures), 4 ignored. The slow `real_results_match_the_output_schemas` passed. Python at b2e780c: 259 run, 1 failed (the rope); `test_audio_listen` not run | `work/checks/full-*.log` | Repeat on the joined code |
-| The mine's Linux pictures drawn again | `work/checks/linux-record.log`, `work/linux-goldens` | Copy into `scenarios/goldens`, after the mine's faults are mended draw the changed ones again |
-| Agent: objects steps 10 to 13, and review fault scripts 0 | `work/trees/base`, `overnight/objects` | Audit, merge after the publish |
 | Merged: review faults mine 0 to 8, determinism 0 (8f9e008), read by me, 370 debug tests passed on Windows | `notes/creatures.md` | `rooms`, `starter-game` and the editor use the changed `tickora-app`: tested in the joined run. Linux after the walls are mended |
-| Agent: review faults files 0 to 4, scripts 1 to 3 | `work/trees/fixes`, `overnight/fixes` | Audit, merge before the publish |
+
+| All mends of the review are merged, with the dream's cliffs and the lighter rope. The final checks run on this code: Linux pictures, Windows debug and release, Linux debug, new game, starter editor, Python | `work/checks/final-*` | All green: publish with `tools/build/main-when-green.sh` |
+| Agent: faults of `notes/review-objects.md`, then objects steps 14 and 15 | `work/trees/base`, `overnight/objects` | Audit, merge after the publish |
 
 The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing goes to `main` before the three mending agents are merged and the full checks pass on both systems.
 
 
-## The dream's rock walls look like a patchwork
-
-Seen in `scenarios/goldens/mine/dream-mare` on both systems: the far wall is made of squares of plainly different brightness, the shiny coal band jumps in height from one square to the next, and the lit side is nearly white. The code is `crates/tickora-mine/src/look/dream.rs`. To mend after the agent on `overnight/creatures` has finished, then draw the dream's pictures again on both systems. Until then the Linux pictures in `work/linux-goldens` are not copied, because they would be drawn twice.
-
 ## Left over from the documents and pictures, merged
 
-- `tests/tools/test_dream_assets.py` fails: `dream_dropped_halter.glb` has 802 triangles and the limit is 400. It came with the endings and GitHub would fail on it, so it is mended before the publish: lighten the rope, not the limit.
-- Two pale bars hang under the ceiling with nothing below them, in `creature.jpg` and `creature-tunnel.jpg` above the ASCENSOR sign. Find what they are; if they are a fault, mend it and draw both pictures again.
 - `starter-game.jpg` was not compared with the starter of today.
 - The help of the tool `tickora_reset` does not name the start `dream`.

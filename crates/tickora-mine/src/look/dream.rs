@@ -4,7 +4,8 @@ use tickora_play::collapse::Stage;
 use tickora_play::{Collapse, Tile};
 use tickora_render::mesh::vertex_tangents;
 use tickora_render::{
-    Fog, FogArea, Mesh, MeshInstance, PointLight, Rotator, Scene3, ShadowResolution, SpotLight,
+    Fog, FogArea, GoboRef, Image, Mesh, MeshInstance, PointLight, Rotator, Scene3,
+    ShadowResolution, SpotLight,
 };
 
 use super::gallery::{Detail, Normals, ROOF_CM, pick, timber_set};
@@ -46,6 +47,10 @@ const WAVES: [[f32; 4]; 3] = [
     [-0.0035, 0.0088, 15.0, 1.7],
     [0.0117, -0.0072, 8.0, 2.4],
 ];
+const GATE_GOBO: &str = "gate";
+const GATE_GOBO_SIDE: u32 = 256;
+const THROUGH_THE_GATE: [[f64; 2]; 2] = [[-0.2, 0.2], [-0.7, 0.4]];
+const GATE_EDGE: f64 = 0.2;
 const LEDGE_MIDDLES: [i32; 6] = [5, 8, 11, 14, 17, 20];
 const FOG: Fog = Fog {
     start: 500.0,
@@ -100,6 +105,36 @@ macro_rules! piece {
     }};
 }
 
+fn rounded(mesh: Arc<Mesh>) -> Arc<Mesh> {
+    let mut mesh = Arc::unwrap_or_clone(mesh);
+    let positions: Vec<[f32; 3]> = mesh
+        .primitives
+        .iter()
+        .flat_map(|primitive| primitive.positions.iter().copied())
+        .collect();
+    let mut normals: Vec<[f32; 3]> = mesh
+        .primitives
+        .iter()
+        .flat_map(|primitive| primitive.normals.iter().copied())
+        .collect();
+    hands::smooth_normals(&positions, &mut normals);
+    let mut smoothed = normals.into_iter();
+    for primitive in &mut mesh.primitives {
+        for (normal, smooth) in primitive.normals.iter_mut().zip(&mut smoothed) {
+            *normal = smooth;
+        }
+        if let Some(map) = &mut primitive.normal_map {
+            map.tangents = vertex_tangents(
+                &primitive.positions,
+                &primitive.normals,
+                &primitive.uvs,
+                &primitive.indices,
+            );
+        }
+    }
+    Arc::new(mesh)
+}
+
 fn pieces() -> &'static Pieces {
     static PIECES: OnceLock<Pieces> = OnceLock::new();
     PIECES.get_or_init(|| {
@@ -131,13 +166,13 @@ fn pieces() -> &'static Pieces {
             winch_board: piece!(normals, "dream_winch_board"),
             halter: piece!(normals, "dream_dropped_halter"),
             hoof_mark: piece!(normals, "dream_hoof_mark"),
-            far_cliff: piece!(normals, "dream_far_cliff"),
-            near_cliff: piece!(normals, "dream_near_cliff"),
+            far_cliff: rounded(piece!(normals, "dream_far_cliff")),
+            near_cliff: rounded(piece!(normals, "dream_near_cliff")),
             sea: piece!(normals, "dream_sea"),
             track_bed: piece!(normals, "dream_track_bed"),
             daylight: piece!(normals, "dream_daylight"),
             giant_frame: piece!(normals, "dream_giant_frame"),
-            giant_wall: piece!(normals, "dream_giant_wall"),
+            giant_wall: rounded(piece!(normals, "dream_giant_wall")),
             giant_roof: piece!(normals, "dream_giant_roof"),
             reflected: Detail {
                 walls: [0, 1, 2, 3, 4].map(|i| reflected(&far.walls[i])),
@@ -679,10 +714,42 @@ fn daylight() -> SpotLight {
     light.attenuation_radius = 9_000.0;
     light.fov = 60.0;
     light.cast_shadows = true;
+    light.falloff_pow = 1.6;
+    light.gobo = Some(GoboRef::still(GATE_GOBO));
     light.near_plane = BEHIND_THE_GATE_CM - 300.0;
     light.shadow_resolution = ShadowResolution::High;
     light.haze = 0.00012;
     light
+}
+
+fn gate_glow(across: f64, up: f64) -> f64 {
+    [across, up]
+        .into_iter()
+        .zip(THROUGH_THE_GATE)
+        .map(|(at, [low, high])| {
+            let inside = ((at - low).min(high - at) / GATE_EDGE).clamp(0.0, 1.0);
+            inside * inside * (3.0 - 2.0 * inside)
+        })
+        .product()
+}
+
+pub(super) fn gate_gobo() -> (String, Vec<Arc<Image>>) {
+    let half = f64::from(GATE_GOBO_SIDE) / 2.0;
+    let pixels = (0..GATE_GOBO_SIDE)
+        .flat_map(|row| (0..GATE_GOBO_SIDE).map(move |column| (row, column)))
+        .flat_map(|(row, column)| {
+            let across = (f64::from(column) + 0.5 - half) / half;
+            let up = (half - f64::from(row) - 0.5) / half;
+            let byte = (gate_glow(across, up).powf(1.0 / 2.2) * 255.0).round() as u8;
+            [byte, byte, byte, 255]
+        })
+        .collect();
+    let image = Image {
+        width: GATE_GOBO_SIDE,
+        height: GATE_GOBO_SIDE,
+        pixels,
+    };
+    (GATE_GOBO.to_string(), vec![Arc::new(image)])
 }
 
 fn fill(location: [f64; 3], color: [f32; 3], intensity: f32, radius: f64) -> PointLight {
