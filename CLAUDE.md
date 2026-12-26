@@ -11,6 +11,12 @@ Read `PRD.md` first.
 - Hard rule (Felipe): the coal mine demo exists to showcase the engine, and that comes first in every decision about it. Between two options, take the one that shows more of what Tickora really does, and let the player see and switch it.
 - Show only what works today: no option, label or claim for something the engine cannot do.
 
+## The look and the steps of a game
+
+- Hard rule (Felipe): the target is Amnesia: The Bunker, not Amnesia: The Dark Descent. No download goes out before the mine looks close to The Bunker: real surfaces, varied shapes, stains and clutter, dust, depth in walls, bounced light, colour grading.
+- Hard rule (Felipe): every game is made in the steps of the `game-production-steps` skill, which is mandatory. Read it before any work on the mine or a game. The mine is improved as a whole, one pass after another.
+- No text on screen describes a sound or a thing, in brackets or otherwise. Every slider shows its number.
+
 ## What makes 1.0.0
 
 - Hard rule (Felipe): 1.0.0 is approved when every feature in `docs/research/engine-1.0-answers.md` passes its tests and a game made with Tickora is worth at least 5 USD on Steam. A small game counts. The El Chiflón del Diablo demo, grown into a full small game, meets this; see `docs/research/five-dollar-game.md`.

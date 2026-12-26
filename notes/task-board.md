@@ -1,5 +1,7 @@
 # Task board
 
+**Target: Amnesia: The Bunker's look. Read the `game-production-steps` skill before any work on a game.**
+
 How it works: the `supervised-agents` skill. States: ready, working, to check, to build, to merge, done, waiting for Felipe. Branches are `overnight/<name>` unless written.
 
 **A lot of code has never been compiled. No new features until it is built, in the order below, one build at a time, never while Felipe plays, only while he plays nothing and is away (his answer).**
@@ -13,7 +15,7 @@ How it works: the `supervised-agents` skill. States: ready, working, to check, t
 | 5 | Creatures, `monsters` | 916ce28 | "To run, in this order" in `docs/design/detailed-creatures.md`: Rust, then bakes one at a time | `judge.py`, pictures for Felipe, merge |
 | 6 | Textures and scans, `models` | 7fd47cf | tests, 2k sources, `rock` | picture for Felipe, merge |
 | 7 | Editor views, `views` | 264983f | "To build and check" in `docs/design/editor.md` | conflicts with detail and live, merge |
-| 8 | Levels, items, meters, `levels` | e7d3980 | `cargo test -p tickora-core -p tickora-project -p tickora-objects` | plan step 4 |
+| 8 | Levels, items, meters, `levels` | 4d1ad83 | `cargo test -p tickora-core -p tickora-project -p tickora-objects` | plan step 4 |
 | 9 | Live editing, `live` | 56a35d8 | its design page | merge |
 
 Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tickora/target/verify`: touch the `lib.rs` files, `cargo fmt --check`, clippy and tests of tickora-app, -objects, -script, -project and starter-game with `-j 2`, release tests of -objects, `git status`, then Linux with `tickora-base`.
@@ -25,11 +27,12 @@ Objects, first build in `work/trees/base` with `CARGO_TARGET_DIR=C:/Projects/Tic
 | Real surfaces | Before and after pictures, frame time, tests | builds | Fable, `surfaces` | working |
 | Live editing with an agent (ADR 0021) | An agent's object appears in the open editor, tests | builds | Opus checker, `live` | working |
 | Polish the story version of El Chiflón: no descriptions in brackets | Page `docs/pitch-mine-polish.md`, texts and timing mended | | Opus, `pitch-mine` | working |
-| Check of levels, items, meters | Report, plain faults mended | | Opus checker, `levels` | working |
 | Check of editor views | Report, plain faults mended | | Opus checker, `views` | working |
 | Both game ideas, side by side | `docs/games/` holds a plan Felipe can choose from | | Opus, `games` | working |
 | Mine: stunned by a falling roof, slider for the view with its number | Tests and bot runs | final code published | | ready |
 | New games: plain letters, effects on, lamp settings for bulb and flicker | Starter tests and picture | objects | | ready |
 | Box around a lamp, every pixel of large screens | Tests, frame time | detail, surfaces | | ready |
 | Build times | Several runs here and on the laptop, table in `docs/` | quiet computer | `tools/build/build_times.py` | to build |
-| Amnesia research again | Findings for the open choices | The Bunker installed | | waiting for Felipe |
+| Study of The Bunker for the engine and the game | `docs/research/bunker-study.md`, private notes | public part now; the program when it is installed and builds are allowed | Fable, `bunker-study` | working |
+| Plan for the whole mine's look, pass by pass | `docs/design/mine-look.md` | | Opus, `mine-look` | working |
+| Screenshots of The Bunker | About 10, outside the repository | The Bunker installed | | waiting for Felipe |
