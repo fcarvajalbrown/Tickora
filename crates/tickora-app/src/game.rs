@@ -122,6 +122,10 @@ pub trait Game: Sized {
 
     fn new(seed: u64, options: &Options) -> Self;
 
+    fn change(&mut self, _place: Place) -> Result<(), String> {
+        Err(format!("{} takes changes when it starts", Self::TITLE))
+    }
+
     fn stage(&self) -> &Stage<Self::Sim>;
 
     fn stage_mut(&mut self) -> &mut Stage<Self::Sim>;

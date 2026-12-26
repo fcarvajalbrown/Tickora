@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 mod away;
+mod changing;
 mod creature;
 mod door;
 mod drawn;
@@ -29,6 +30,7 @@ pub mod waiting;
 pub mod way;
 
 pub use away::{Away, put_in_for_the_first_time};
+pub use changing::{IS_NEW, Waits, taken_while_playing, waiting};
 pub use creature::{Creature, CreatureState, GaveUp, Prey};
 pub use door::{DoorState, Standing};
 pub use drawn::Drawn;

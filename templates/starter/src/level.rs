@@ -10,7 +10,7 @@ use tickora_core::fx::Fx;
 use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_level::{NOTHING_ADDED, Parts, Source};
-use tickora_objects::{Objects, Setup, check};
+use tickora_objects::{Objects, Setup, check, taken_while_playing};
 use tickora_physics::CollisionLevel;
 use tickora_play::Grid;
 use tickora_project::folder::PROJECT_FILE;
@@ -166,6 +166,17 @@ impl Plan {
             Objects::open(&plan.setup(), &mut World::new())?;
         }
         Ok(plan)
+    }
+
+    pub fn change(&mut self, place: Place) -> Result<(), String> {
+        let (file, bytes) = bytes(place)?;
+        let kinds = self.project.kinds().clone();
+        let wanted = Level::read(&kinds, &bytes).map_err(|error| error.to_string())?;
+        let (level, _) = taken_while_playing(self.level(), &wanted, &kinds);
+        let (scripts, _) = scripts_for(&folder(place.project), &AssetPath::new(&file)?);
+        self.project = project(kinds, self.file.clone(), level, scripts)?;
+        self.parts = OnceLock::new();
+        Ok(())
     }
 
     pub fn level(&self) -> &Level {

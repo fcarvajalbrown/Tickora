@@ -129,6 +129,11 @@ impl Things {
         &self.objects
     }
 
+    pub fn change(&mut self, plan: &Plan) {
+        self.objects.change(&plan.setup());
+        self.scripts = Scripts::read(plan.project(), plan.file());
+    }
+
     pub fn begin_tick(&mut self, tick: u64) {
         self.tick = tick;
         self.objects.begin_tick(tick);

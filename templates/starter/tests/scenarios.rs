@@ -77,6 +77,7 @@ fn the_tools_show_the_text_of_the_window_to_the_ending_and_the_words_follow_the_
         seed,
         start: None,
         broke: None,
+        changed: None,
         level: None,
         ticks,
         state_hash: host.state_hash(),

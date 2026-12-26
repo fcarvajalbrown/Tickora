@@ -33,6 +33,7 @@ fn played(scenario: &str) -> (InputLog<starter_game::command::Command>, Summary)
         seed,
         start: start.map(str::to_string),
         broke: None,
+        changed: None,
         level: None,
         ticks,
         state_hash: host.state_hash(),

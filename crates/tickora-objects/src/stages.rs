@@ -213,6 +213,10 @@ impl Objects {
         Rc::clone(&self.plan)
     }
 
+    pub(crate) fn take_plan(&mut self, plan: Rc<Plan>) {
+        self.plan = plan;
+    }
+
     pub fn run_functions(
         &mut self,
         world: &mut World,

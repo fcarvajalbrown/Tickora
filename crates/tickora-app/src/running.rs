@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 use winit::event::{MouseButton, MouseScrollDelta};
 
 use crate::device::Audio;
-use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, advance};
+use crate::game::{Action, ButtonInput, Game, KeyInput, Picture, Place, advance};
 use crate::input::Held;
 use crate::options::Options;
 use crate::pad::{Device, PadEvent, Pads, Sticks};
@@ -39,6 +39,12 @@ impl<G: Game> Running<G> {
             pads: Pads::default(),
             game,
         })
+    }
+
+    pub fn change(&mut self, place: Place) -> Result<(), String> {
+        self.game.change(place)?;
+        self.game.stage_mut().was_changed();
+        Ok(())
     }
 
     pub fn open_sound(&mut self) {

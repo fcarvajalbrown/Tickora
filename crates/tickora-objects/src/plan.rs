@@ -7,7 +7,7 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_core::save::SaveError;
-use tickora_project::{Hundredths, Kind, Line, Object, Type, Value};
+use tickora_project::{Hundredths, Kind, Line, Object, ObjectId, Type, Value};
 use tickora_script::{Kept, Thing};
 
 use crate::creature::{CreaturePlan, CreatureState};
@@ -332,6 +332,26 @@ impl Plan {
             level: Some((Rc::new(world_kind.clone()), settings.collect())),
             level_lines: level.on().iter().map(|line| run(line, false)).collect(),
         })
+    }
+
+    pub fn changed(&self, setup: &Setup) -> Plan {
+        let new = |row: &Row| {
+            let id = ObjectId::new(&row.id).ok()?;
+            let object = setup.level.object(&id)?;
+            (object.kind() == row.kind.name()).then(|| Row {
+                entity: row.entity,
+                ..Row::new(object, &row.kind, setup)
+            })
+        };
+        Plan {
+            rows: self
+                .rows
+                .iter()
+                .map(|row| new(row).unwrap_or_else(|| row.clone()))
+                .collect(),
+            level: self.level.clone(),
+            level_lines: setup.level.on().iter().map(|it| run(it, false)).collect(),
+        }
     }
 
     pub fn row(&self, id: &str) -> Option<&Row> {

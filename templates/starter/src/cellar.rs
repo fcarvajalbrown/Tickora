@@ -197,6 +197,15 @@ impl Cellar {
         Ok(Cellar::new(plan, audio::audio_rng(seed)))
     }
 
+    pub fn change(&mut self, place: Place) -> Result<(), String> {
+        let refused = || "This level takes changes when it starts".to_string();
+        let things = self.things.as_mut().ok_or_else(refused)?;
+        let plan = Arc::get_mut(&mut self.plan).ok_or_else(refused)?;
+        plan.change(place)?;
+        things.change(plan);
+        Ok(())
+    }
+
     pub fn plan(&self) -> &Plan {
         &self.plan
     }
