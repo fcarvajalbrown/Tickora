@@ -115,7 +115,7 @@ pub struct Effects {
 - **Place one:** drop a stain on a wall. The box turns itself so that its up axis stands off the surface. Settings: `material`, `size` (width, height, depth), `cell`, `order`, `opacity`, `color`, `onto`.
 - **By rule:** place a `stains` box over a room and give it a rules file. Moving the box, a wall or a slider shows the new stains at once. Settings: `size`, `rules`, `seed`, `amount` (0 to 2).
 - **Take over:** a button turns the stains of a box into placed ones, as one step of undo, so that a single one can be moved.
-- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. **Their pictures do not exist yet** and no source was looked for. A2 needs them: found free, or made by a script under `tools/`. A1 makes do with a soft round spot drawn in code.
+- Six stain materials come with the engine: soot, damp, crack, dirt, rust run, chalk. The mine has fourteen. Sources are found and the script is written, see "The pictures"; **the full sheets are not made yet**. A1 makes do with a soft round spot drawn in code.
 - Cells of a sheet count from 0, left to right, then down, as in HPL3. A placed stain without `cell` takes 0.
 
 ### Files
@@ -259,6 +259,108 @@ Budget **1.0 ms** (limit on the RTX 3060: 0.70). Worst case: `darkens` one and a
 Draw calls: a wall with two stain materials adds two. Of at most 44 tiles in sight about a third are in the picture, so 100 to 150 more, inside SOMA's 400. Memory: 1,300 stains of 400 triangles near, less for the simpler levels, is about 25 MB. Cutting at load is not measured; the target is under one second for the mine.
 
 If it is over: stains that cover fade out beyond 10 m; then `covers` drops the wall's bumps.
+
+### The pictures
+
+**What exists:** the list with every size, source and crop, `specs/mine/look/stains.json`; the script, `tools/stain_sheets/`; its tests. **What does not:** the sheets at full size. The script was tried on the site's small previews, at an eighth of the size, only to choose pictures and crops. Those trials are not kept.
+
+112 variants of fourteen kinds, 54 from photographs and 58 drawn. No colour in this list is measured from The Bunker.
+
+| Kind | Variants | Width, cm | Paints | By rule | By hand |
+| --- | --- | --- | --- | --- | --- |
+| Soot (`soot`) | 8, drawn | 90 to 130, height times 0.5 | darkens | over each lamp and over the stove, on what faces down or the wall just above | the dome, the burned out lantern at h |
+| Coal dust and dirt at the foot (`dirt`) | 8, photographs | 120 to 180, height times 0.5 | darkens | walls and timber with the middle at most 20 cm above the floor, so that the cut lower side stays below it; on floors in narrow boxes along each wall | corners and heaps, turned so that the lower side meets the wall |
+| Damp runs (`damp`) | 8, photographs | 50 to 90, height times 2.0 | covers | walls in wet places, upright within 5 degrees, the upper third of the wall | under each crack that drips and at the caps that drip |
+| Lime and mineral runs (`mineral`) | 4, 2 photographs, 2 drawn | 30 to 70, height times 2.0 | covers, bumps | brick only, upright, seldom | below cracks and joints at j, o and v |
+| Rust runs (`rust`) | 8, photographs | 25 to 60, height times 2.0 | darkens | below straps, pipes, nails and hooks, upright, one for each | the slanting crack at k, below the iron wheels at b |
+| Oil (`oil`) | 8, 4 photographs, 4 drawn | 30 to 120, height times 1.0 | covers | the floor within 200 cm of the generator | under the fuel cans, at the stove, on the brick bed |
+| Cracks (`crack`) | 8, photographs | 80 to 140, height times 0.5 | darkens | brick, plaster and roof, any turn | the weak roofs, so that they can be read; never where a roof holds |
+| Broken plaster (`plaster`) | 8, photographs | 40 to 90, height times 1.0 | covers, bumps | limewash and pale plaster only, any turn | the end of the brick at a and o |
+| Scratches by carts (`scratch`) | 8, drawn | 60 to 110, height times 0.25 | covers, bumps | posts and boards along the rails, 40 to 90 cm up, level within 8 degrees | beside the cart on its side at g and the loaded cart at b |
+| Chalk: tallies, arrows, rings, crosses, numbers (`chalk`) | 16, drawn | 18 to 45, height times 1.0 | covers | tallies on caps and posts at 120 to 180 cm, upright within 10 degrees, few | the wall of counts at a, arrows and rings on the way to the cage, the cage board |
+| Hand prints, two of them too long (`hand`) | 8, drawn | 20 to 28, height times 1.0 | darkens | posts and door edges at 110 to 150 cm, the tips up within 35 degrees | the row on the lime at c and the long prints above the caps at m; never two of the same beside each other |
+| Boot marks, nailed, plain and wrapped (`boot`) | 8, drawn | 14 to 17, height times 2.0 | darkens | nowhere: a print without a next one looks wrong | trails of left and right 60 to 70 cm apart: out of the puddles, to the lamp board, to the bench |
+| Water edges (`water_edge`) | 4, drawn | 100 to 135, height times 1.0 | darkens | nowhere | round each of the six puddles, two or three that overlap where the water is wide, and one at the drain |
+| Drips on the floor (`drip`) | 8, photographs | 4 to 12, height times 1.0 | darkens | the floor under each drip, three to seven | below the caps at i and at the bucket at o |
+
+**Why these counts.** At about eight stains a tile and some fifteen tiles in the picture, about 120 are in sight, eight or nine of each kind. So eight variants with a random size and turn show each about once. That is arithmetic, not a look. Tallies are seen side by side on the wall of counts, so chalk has sixteen. Upright runs cannot be turned, and will be the first to repeat. `places` in the same file gives each of the 23 places its own mix: how many a square metre by rule, how many by hand. It is what the rules files of A5 are written from.
+
+**Three rules the format does not say, and how they are met without a new member:**
+
+- *Dirt stands on the floor.* Its lower side is cut straight. A rule with `height` 0 to 20 keeps the middle so low that this side is always below the floor.
+- *Dust along walls.* `near` knows objects, not walls. Lay narrow `stains` boxes, about 40 cm, along each wall.
+- *Triangles.* On a wall with a corner every 4.3 cm, 2,000 triangles are a stain of about 1.8 square metres. The largest here stay below, and a test holds them. So a wide puddle takes two or three edges that overlap.
+
+#### Sources
+
+| Source | Author | What it gives | Size | Used |
+| --- | --- | --- | --- | --- |
+| [Texture Ninja](https://texture.ninja/) | Joost Vanhoutte, one photographer | 35 walls with leaks, 248 cracks, 43 walls dirty at the foot, 108 of broken plaster, 74 cut out drops and spatters | Photographs, the four opened 3,400 to 6,000 pixels on the long side, 4 to 22 MB each | **51 files, 552 MB** |
+| [ambientCG](https://ambientcg.com/list?type=Decal) | Lennart Demes | Decals with opacity, bumps and roughness: `Leaking001` to `011` (damp fringes, a rust run, runs from a hole), `Leaking012` to `019` (water on metal), `AsphaltDamageSet001`, `Footsteps003` to `006`, `Fingerprints001` to `004` | 2 to 18 MB each at 2k | Spare. `Leaking007` to `009` are the first to add if dirt repeats |
+| [Poly Haven](https://polyhaven.com/textures) | Several, named on each page | Whole surfaces, not stains: `damaged_plaster`, `cracked_concrete_wall`, `concrete_wall_007` | 1k to 8k | Spare, for plaster with measured height |
+| [Horror Texture Pack](https://screamingbrainstudios.itch.io/horror-texture-pack) | Screaming Brain Studios | 15 stains with clear ground, made by formula | 512 pixels, 65 MB for all | No: too coarse |
+| [Grunge brushstrokes and splatters](https://opengameart.org/content/100-grunge-brushstrokes-and-splatters-set) | Dino0040 | About 100 scanned strokes and splatters, as a search summary says; the page refused to open | Not known | Spare |
+
+**From pictures we have:** the eleven surfaces in `work/cc0` hold a few: dark runs in `rusty_painted_metal`, a scratch with rust below it in `green_metal_rust`, cracks in `rock_face_03`. They are 1,024 pixels for a whole wall, and they already show on the surfaces they come from. None is used.
+
+**Drawn, because it is simple in nature:** soot, chalk, scratches, water edges, pools of oil, half of the lime runs. **Drawn, because nothing was found:** hand prints and boot marks. Eight searches on Wikimedia Commons and three on Openverse gave no black hand and no nailed sole that could be cut out; Openverse then refused more for the day. The drawn hands are the weakest pieces. A real hand in coal dust or black paint on white paper, photographed from above, would beat them: put the picture under `work/cc0`, name it in `stains.json` with `"cut": "darker"`.
+
+The blood of Texture Ninja lends only its outline to oil and drips; no red is kept. Numbers in chalk are invented, and no word or name is written.
+
+#### How a photograph becomes a stain
+
+| Way | For | What it does |
+| --- | --- | --- |
+| `darker` | dirt, damp, rust | Divides by the clean wall in linear light. What is left is what the stain takes away, which is what `darkens` multiplies with. `warm` keeps only what is redder than the wall |
+| `lines` | cracks | Compares with the middle value around each pixel, so broad shadows stay out |
+| `patch` | plaster | Everything whose colour is far from the paint's |
+| `paler` | lime | Everything brighter than the wall |
+| `shape` | drops | Only the outline of a picture that has clear ground |
+
+- **Edges** fade unevenly on every side, except the foot of dirt. Colour runs on past the edge, so no pale rim shows when the picture is made smaller.
+- **Colour** pictures are sRGB with straight opacity; opacity and bumps are linear. Bumps have green up, as in our other pictures.
+- **Bumps** exist for lime, plaster and scratches. They come from the outline and from light and dark in the photograph, so they are a guess at depth, not a measurement.
+- **Room:** each cell keeps 1/32 of its shorter side clear on each side, 8 to 16 pixels. Cells stay apart down to the third or fourth smaller picture; smaller than that, a cell is under 64 pixels wide.
+
+#### Memory and download
+
+| Largest side | Pictures | Plain RGBA on the card | Packed as BC7 |
+| ---: | ---: | ---: | ---: |
+| 2048 | 17 | 204 MB | 51 MB |
+| 1024 | 17 | 70 MB | 17 MB |
+| 512 | 17 | 17 MB | 4 MB |
+
+Counted from the sizes, with all smaller pictures. 204 MB is a tenth of the 2 GB at which `surfaces.md` warns. Not every sheet is 2048: soot, damp, boots and water edges are soft and take 1024.
+
+**In the game's download:** at most about 33 MB as PNG, scaled up from the trial at an eighth; real grain may pack worse. The run prints the true size of each. The photographs (552 MB) are only for making the sheets.
+
+#### To run later
+
+From the repository root, Python as in [assets.md](../assets.md). Each command goes on where it stopped when given again.
+
+```
+python -I tools/stain_sheets/stain_sheets.py --sources
+python -I tools/stain_sheets/stain_sheets.py --fetch
+python -I tools/stain_sheets/stain_sheets.py --look
+```
+
+1. The first names what is missing. In the working tree of `overnight/bunker-air` 25 of the 51 photographs are there already, so 179 MB are left to fetch.
+2. The second fetches one at a time and notes address, author and checksum in `specs/mine/look/stains_cc0.json`. Commit that file.
+3. The third makes the sheets in `work/stains/made/`, with `look/` showing each on coal, brick, wood and lime, unlit. Use `--only rust crack` for some and `--largest 1024` for smaller ones.
+4. After a yes to the pictures, copy `textures/marks`, `normals/marks` and `materials/marks` to `assets/gen/mine/`, add this line to `specs/mine/credits.json`, and build the credits:
+
+```
+{"title": "Textures", "from": "textures", "path": "specs/mine/look/stains_cc0.json"}
+python -I tools/credits/build_credits.py --spec specs/mine/credits.json --out assets/gen/mine/CREDITS.md
+```
+
+#### What only a look can settle
+
+- Whether dirt and soot can be seen at all on coal. On the trial's coal colour they nearly vanish. There, damp by its shine, chalk and rust must carry the picture.
+- The strength of each kind (`opacity`), and whether rust is too orange beside The Bunker's.
+- Hands and boots: near enough to real at an arm's length, or only for the dark.
+- Whether bumps guessed from light and dark help plaster, or make it noisy under a moving lantern.
+- Dirt from walls outdoors is a little green. If it shows, give the kind a fixed `color`.
 
 ## 2. Bounced light
 
