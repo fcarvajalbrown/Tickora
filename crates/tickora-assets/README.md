@@ -23,6 +23,7 @@ assert!(from_folder.mesh("room").is_ok());
 | `audio/*.wav`, `*.ogg`, `*.mp3`, `*.flac` | you, or `tools/audio_bake` | `sounds`, by file name |
 | `manifest.json` | `tools/interior_kit` | `pieces` and `materials`, extra values for the meshes |
 | `textures/materials.json` | `tools/cc0_textures/psx_bake.py` | extra values for the textures |
+| `materials/**/*.material.json` | you, or `tools/surface_bake/material_file.py` | one material each, with its pictures; it counts before the two tables |
 | `normals/*.png` | `tools/cc0_textures/psx_bake.py` | `normal_maps`, by file name |
 | `gobos/*.png` | `tools/checker_maps` | `gobos`, by file name; `flicker_0.png`, `flicker_1.png` are the frames of `flicker` |
 | `audio/manifest.json` | `tools/audio_bake` | extra values for the sounds |
@@ -35,6 +36,8 @@ Everything may be absent, and files are found in subfolders without a list. `doc
 `with_normal_maps()` gives every surface the normal map of the same name, unless its mesh already carries one. Ten meshes of the same stone then share one map instead of holding a copy each.
 
 ### Material values
+
+A material file says everything about its material: metal, roughness, shine, glow, holes and pictures. `docs/design/surfaces.md`, "Material file", lists its members. Without one, the two tables described here count, and then what the model itself says.
 
 `specular` is one number of at least 0 or three, `specular_power` is from 0 to 1. They come from the `materials` section of `manifest.json`, which `tools/interior_kit` copies from a `materials.json` beside the pieces when there is one. Without that section, they come from the entries of `textures/materials.json` that have them, as `tools/signs/paint.py` writes. `alpha` and `tile_m` in that table are optional:
 
