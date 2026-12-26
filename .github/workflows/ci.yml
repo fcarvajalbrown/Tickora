@@ -5,81 +5,129 @@ on:
     branches: [main, overnight/playable-mine]
   pull_request:
 
+permissions:
+  contents: read
+  actions: read
+
+env:
+  TICKORA_ADAPTER: software
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
 jobs:
-  test:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.compare.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with the last code that passed
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && github.event.before) || 'main' }}
+        run: bash tools/build/code-changed.sh "$BASE" >> "$GITHUB_OUTPUT"
+
+  lint:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        build: [debug, release]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    env:
-      TICKORA_ADAPTER: software
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Install Mesa lavapipe
-        if: runner.os == 'Linux'
-        shell: bash
-        env:
-          MESA_VERSION: 26.1.3
-          CI_BINARY_BUILD: build29
-        run: |
-          set -e
-          sudo apt-get update -y -qq
-          sudo apt-get install -y -qq libvulkan1 libllvm18 libudev-dev pkg-config
-          curl -L --retry 5 -o mesa.tar.xz "https://github.com/gfx-rs/ci-build/releases/download/$CI_BINARY_BUILD/mesa-$MESA_VERSION-linux-x86_64.tar.xz"
-          mkdir mesa
-          tar xpf mesa.tar.xz -C mesa
-          cat > icd.json <<EOF
-          {
-            "ICD": {
-              "api_version": "1.4.348",
-              "library_arch": "64",
-              "library_path": "$PWD/mesa/lib/x86_64-linux-gnu/libvulkan_lvp.so"
-            },
-            "file_format_version": "1.0.1"
-          }
-          EOF
-          find mesa -name 'libvulkan_lvp.so*'
-          ldd "$PWD/mesa/lib/x86_64-linux-gnu/libvulkan_lvp.so" | grep -i "not found" || true
-          echo "VK_DRIVER_FILES=$PWD/icd.json" >> "$GITHUB_ENV"
-          echo "LD_LIBRARY_PATH=$PWD/mesa/lib/x86_64-linux-gnu/:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup
         with:
-          components: clippy, rustfmt
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - run: python -m pip install -q -r tools/requirements.txt
+          cache: lint
       - name: Python tool tests
-        if: matrix.build == 'debug'
         shell: bash
         run: |
           python -I -m unittest discover -s tests/tools -p 'test_*.py'
       - run: cargo fmt --check
-        if: matrix.build == 'debug'
+        if: ${{ !cancelled() }}
       - run: cargo clippy --all-targets -- -D warnings
-        if: matrix.build == 'debug'
+        if: ${{ !cancelled() }}
       - name: Lint and test the controllers on Linux
-        if: matrix.build == 'debug' && runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
           cargo clippy -p tickora-app -p coal-mine -p rooms -p starter-game --all-targets --features controllers -- -D warnings
           python tools/build/with_ctrl_c.py cargo test -p tickora-app --features controllers --no-fail-fast
+
+  debug:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            parts: dream
+          - os: windows-latest
+            parts: scenarios
+          - os: windows-latest
+            parts: editor
+          - os: windows-latest
+            parts: rest
+          - os: ubuntu-latest
+            parts: dream editor
+          - os: ubuntu-latest
+            parts: scenarios rest
+    name: debug (${{ matrix.os }}, ${{ matrix.parts }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: debug
       - run: python tools/build/with_ctrl_c.py cargo test --workspace --no-fail-fast
-        if: matrix.build == 'debug'
+        env:
+          TICKORA_TEST_PARTS: ${{ matrix.parts }}
+          CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUNNER: python ${{ github.workspace }}/tools/build/run_part.py
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: python ${{ github.workspace }}/tools/build/run_part.py
+
+  release:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
       - run: python tools/build/with_ctrl_c.py cargo test --workspace --release --no-fail-fast
-        if: matrix.build == 'release'
+
+  games:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache: games
+      - run: cargo fetch --locked
       - name: Play the starter in its editor
-        if: matrix.build == 'release'
+        shell: bash
         run: |
           cargo clippy -p starter-game --all-targets --features editor -- -D warnings
           cargo test --release -p starter-game --features editor --test editor
       - name: Create a new game, build it, play it and take its picture
-        if: matrix.build == 'release'
+        if: ${{ !cancelled() }}
         run: cargo test --release -p tickora-new -- --ignored
       - name: Render scenario screenshots
-        if: always() && matrix.build == 'release'
+        if: always()
         shell: bash
         run: |
           rm -rf target/ci-shots
@@ -89,7 +137,7 @@ jobs:
           cargo run -q --release -p tickora-mcp -- scenario --record target/ci-shots/scenarios/arena.json target/ci-shots/scenarios/lighting.json
           cargo run -q --release -p tickora-mine-mcp -- scenario --record target/ci-shots/scenarios/mine-look.json target/ci-shots/scenarios/mine-look-monster.json target/ci-shots/scenarios/mine-hide.json target/ci-shots/scenarios/mine-dream.json
       - name: Upload scenario screenshots
-        if: always() && matrix.build == 'release'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: scenario-shots-${{ runner.os }}

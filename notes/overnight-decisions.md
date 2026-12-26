@@ -1213,3 +1213,36 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | Way of working for long sessions with one supervisor | Planner, workers and checker on our own files, also as a global skill |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
+
+## A faster CI (open, for Felipe)
+
+Measured on runs 51900421225, 51800980404 and 51790577044 (`gh run view <id> --json jobs`) and on the job logs of the first. The new workflow has not run on GitHub yet, so every time marked "expected" is arithmetic from these numbers.
+
+| Job before | Whole job | Compiling | Tests |
+| --- | --- | --- | --- |
+| Windows debug | 84 to 85 min | 10 min | 67 min; Python tests 4 and clippy 2 more |
+| Windows release | 37 to 47 min | 12 min | 10 min; the starter's editor 6, a new game 6, scenario pictures 2.5 more |
+| Linux debug | 35 to 40 min | 4 min | 32 min |
+| Linux release | 17 to 28 min | not split out | not split out |
+
+- Five programs are half of the Windows debug tests: `tickora-mine-mcp` dream 691 s, scenario 605 s and playtest 226 s, `tickora-editor` look 310 s and select 310 s. All 185 programs together take 4,019 s.
+- There was no cache at all (`actions/cache/usage` says 0). The last crate from outside compiles 3 min 45 s into the 10 minutes, so a cache saves less than that in each job.
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| How the debug tests are split | by program, each machine building everything; by crate with `-p`; one build handed to `cargo-nextest` on several machines | by program: `tools/build/run_part.py` is Cargo's runner and skips what another part runs. Four parts on Windows, two on Linux, expected 29 and 22 min. A program nobody listed runs in `rest`. With `-p` Cargo may choose other features, and nextest gives each test its own process, so both change what is tested | the `debug` job in `ci.yml` |
+| The release job | leave it whole; put the starter's editor, the new game and the pictures in a job of their own | their own job, `games`. Expected on Windows: release 23 to 30 min, games at most 32 | the `games` job |
+| Python tests, format and clippy | in the debug job; a job of their own | their own, `lint`, expected 8 min on Windows | the `lint` job |
+| Debug information in CI | full; lines only; none | none. A panic still names its file and line; a backtrace has no line numbers. The saving is not measured | `CARGO_PROFILE_DEV_DEBUG` in `ci.yml` |
+| Cache of compiled crates | none; `Swatinem/rust-cache`; the whole `target` | rust-cache, crates from outside only. It is saved on `main` alone, because other branches can read that one and the limit is 10 GB, so the first hits come after the first run on `main`. A new Rust release or a change of `Cargo.lock` or a `Cargo.toml` changes its key | the last step of `.github/actions/setup/action.yml` |
+| A push that changes only text | run everything; skip the workflow; skip only the code jobs | `changes` compares with `main` (on `main`, with the commit before) and skips debug, release and games when only `.md` files of `docs`, `notes` and the root differ and that commit has a passed run. `lint` always runs. The run still ends in success, which `main-when-green.sh` needs | `tools/build/code-changed.sh` |
+
+Only proposed, not done:
+
+| Proposal | Saves | Risk, and whether a check is lost |
+| --- | --- | --- |
+| Bring over 5a11ef1 of `overnight/merge` (core, play and mine at `opt-level = 2` in debug) | most: measured on this PC, dream tests 231 to 28 s and playtest 212 to 41 s | the build may take longer. All checks stay. It changes one line of the old `ci.yml`, the limit of 90 minutes, so that line will conflict: keep the new file. Balance the parts again afterwards |
+| No second run on `main` for a commit that already passed | about 85 min of machines for each publish, no waiting | loses a second try: e8b3e74 passed on the branch and failed on `main` |
+| `rust-lld` as the linker on Windows | not measured; about 190 programs are linked | crashes and symbols may differ from what players get. Try it in one part first |
+| Fewer, larger test programs in one crate | not measured; fewer links | tests that count on a process of their own, such as saving and many renderers, would share one |
+| The five slowest debug programs only in release | 36 min of Windows machine time | loses the overflow checks and debug assertions in those tests |
