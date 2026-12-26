@@ -29,7 +29,7 @@ fn up_the_ladder(walk: &mut Walk) {
     walk.rest(35);
     assert!(climbing(walk));
     walk.forward(1);
-    walk.rest(150);
+    walk.rest(100);
     walk.forward(0);
     walk.rest(20);
     assert!(!climbing(walk));
