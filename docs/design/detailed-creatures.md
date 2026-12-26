@@ -68,19 +68,19 @@ Each stage is kept in `work/creatures/NAME` under a key made from its sources, s
 | --- | --- | --- | --- |
 | Stooper | 5,960 | 40,000 and teeth and claws | 6,000 |
 | Mare | 5,918 | about 48,000, of them 13,000 in mane and tail | 6,000 |
-| Hide | 2,416 | 15,000, and claws and teeth | 2,400 |
+| Hide | 2,416 | about 18,000 | 2,400 |
 | Pictures | 1024, two each | 2048, two each | the same two |
 | Memory of pictures, each creature | 10.7 MiB | 42.7 MiB | none more |
 
-The far mesh takes over at 8 m. Skeletons, bone names, clips, times and sizes in centimetres do not change, so no rule and no hash of the game does either.
+The far mesh takes over at 8 m, for the Mare at 10 m and for the Hide at 4 m. Skeletons, bone names, clips, times and sizes in centimetres do not change, so no rule and no hash of the game does either.
 
 ## Steps and their checks
 
 | Step | Check |
 | --- | --- |
 | 1. Sculpture | The clay views of front, side, back, head and hand are looked at |
-| 2. Game mesh and baking | `check.py --budget`: closed, no crowded or flipped edge. No hole or crack in the still poses |
-| 3. Skeleton and clips | `animate.sh`: the same bones and clips by name, and heights within 1 cm of today's |
+| 2. Game mesh and baking | `judge.py`: closed, no crowded or flipped edge. No hole or crack in the still poses |
+| 3. Skeleton and clips | `judge.py --like`: the same bones and clips, and every reach within 2 cm of today's |
 | 4. In the game | `mine_shot --creature` before and after at 2, 5 and 10 m under the lantern, side by side. The tests of `tickora-mine` for planted feet and height pass |
 | 5. Cost | `creature_cost 300`, before and after, on a quiet PC |
 | 6. The Mare, then the Hide | The same checks |
@@ -90,34 +90,68 @@ The far mesh takes over at 8 m. Skeletons, bone names, clips, times and sizes in
 The picture he saw stands her across a gallery of the mine by hand, and the game never puts her there. The dream has a gallery of the same width, the stable, and there **it can happen in the game**. This was read in the code and measured on the still poses; the test has not been run.
 
 - The gallery is two tiles of 1.5 m, so 3 m wide. She walks along the middle of a tile, 75 cm from the near wall and 225 cm from the far one.
-- Standing, she reaches 131 cm ahead of her place and 179 cm behind it: 310 cm, longer than the gallery is wide. Searching, her head also goes 104 cm to one side.
-- When she stops, `turned` in `tickora-play` gives her a quarter turn every 60 ticks, and `Body::of` turns the whole body to it. Across the gallery she is then about 56 cm in the near wall with her head, or 104 cm with her rump. Searching along the gallery, her head can be 29 cm in the wall.
+- Standing, she reaches 131 cm ahead of her place and 179 cm behind it: 310 cm, longer than the gallery is wide.
+- When she stops, `turned` in `tickora-play` gives her a quarter turn every 60 ticks, and `Body::of` turns the whole body to it. Across the gallery she is then about 56 cm in the near wall with her head, or 104 cm with her rump. An earlier version of this page also gave 29 cm for her listening pose; that was wrong, because `under_a_roof` turns the pose off there.
 - Nothing checks her body against walls. The rules move a point, with no width, from tile to tile.
 - The stalls are open for 1.5 m behind their line, with a post at the middle of each, so in a stall's row it is the post she would go through.
-
-`she_keeps_out_of_the_walls_of_the_stable` in `creature/mare.rs` walks her about the stable with twelve seeds and three starts, and measures how far any point of her is behind the line of the walls. It is marked `ignore` because it is expected to fail until the mend.
 
 Three mends, for Felipe:
 
 | Mend | For | Against |
 | --- | --- | --- |
-| **Recommended.** Only the drawing: in a gallery her body keeps along it while she stands, and only neck and head turn, as far as the wall allows. To turn round she is drawn at the middle of the gallery and turns about the middle of her body | No rule, hash or bot result changes. A horse in a narrow way does stand so. Half her length is 155 cm against 150, so about 5 cm remain at the worst moment | The drawn body leaves her true place by up to 75 cm while she turns |
+| **Recommended.** Only the drawing: in a gallery her body keeps along it while she stands, and only neck and head turn, as far as the wall allows. To turn round she is drawn at the middle of the gallery and turns about the middle of her body | No rule, hash or bot result changes. A horse in a narrow way does stand so. Half her length is 155 cm against 150, so about 5 cm remain at the worst moment | The drawn body leaves her true place by up to about 1 m while she turns |
 | The rules never face her across a narrow gallery | The rules and the picture agree | Changes the hash and the bots' results, and the engine's hunter for every game |
 | Make her smaller, 1.0 in place of 1.25 | One number | She loses the size he likes, and at 248 cm she still does not fit across from the middle of a tile |
 
+The first is written, in `creature/room.rs` and `creature/mare.rs`, and **has never been compiled**:
+
+- In the stable, the cage and the gate's passage her body keeps along the way; in a stall it keeps into the stall. While she stands or steps across, only the neck turns, by at most 50 degrees over its five joints.
+- Her outline, nine discs, is pushed out of the rock on both sides, so in a turn she comes to the middle by herself. This also keeps her rump out of the cliff on the ledge.
+- When she catches him all of it is let go, so the picture of the catch is as before.
+- A copy of the sums in Python, for a plain gallery, turned her all the way round with at most 1.3 cm in the wall.
+- **Left over:** at a gallop her tail streams and she is about 4.2 m long, so a turn in the hunt can still put tail or nose in the wall. The post in the middle of a stall is not looked at. The stored picture of the dream may change where she is near a wall; the rules and their hashes do not.
+
+Tests: `she_keeps_out_of_the_walls_wherever_she_stops_and_turns` allows 12 cm, `standing_across_the_stable_would_put_her_in_the_wall_without_the_mend` shows the fault, and `a_bent_neck_moves_the_head_and_leaves_the_legs`.
+
+## Near and far in the game
+
+`overnight/detail` was read first. It has no simpler meshes with distance: its page keeps them for later, for Felipe. So the mine's own way is used, the one its stalls and rails have, where a farther mesh is picked by distance. `Detailed` in `creature.rs` holds both meshes; the Stooper changes at 8 m, the Mare at 10 m, the Hide at 4 m because it is small. If the renderer gets a way of its own, only `seen_from` has to go.
+
+The far files are copies of today's models until the new ones are built, so nothing changes in the picture now. Limits in the tests: 50,000 triangles near, 7,000 far, and 25,000 for a view plus the near limit where a creature stands in it. The million of `overnight/detail` can replace the last.
+
+## Checking without eyes
+
+`tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound. What it found in them, not mended because the clips stay as they are:
+
+- The Stooper's fingers go up to 23.7 cm through the floor in `hunt` and `low`, where the hand is planted with the palm straight down.
+- Skin stretches 4.4 times in the Mare's `fall`, 3.5 in `strike`, and 3.7 in the Hide's `drop`.
+
+## What the review of the scripts found
+
+| Fault | Mend |
+| --- | --- |
+| Teeth, claws and hair were baked together with the body from 2 to 3 cm outside, so a tooth could take the colour of the lip and a finger that of the next | Baked apart, with rays from 0.6 mm; the body from 12 to 18 mm |
+| A pixel that missed the sculpture stayed black in silence | Counted; more than 0.2% stops the build |
+| Teeth and claws baked with flat faces | Smooth |
+| The Mare had about 53,000 triangles with her hair, the Hide about 24,000 | 27,500 and hair, about 48,000; about 18,000 |
+| The still poses were written from the near mesh, five files of many megabytes each | From the far mesh, and only the Mare's go to `assets` |
+| The rim of the Hide's sculpture fell together into flat faces at 680 columns | The rim keeps its rings |
+
 ## State
 
-Written: `detail.py`, the new path through `build.py`, `animate.py` and `remesh.py`, and all three creature files. Only the clay views of the Stooper were run, twice; the first showed a broken surface, from vertex numbers that overflowed 32 bits, and the second is right. It took 4 min 45 s with other builds running, and has 1,739,254 points. Since that run its hands got more relief and its veins became fainter, not looked at yet. **The Mare, the Hide, every bake, every game mesh and every GLB of this page are not run.** The models in `assets/gen/creatures` are still the old ones.
+**Never run: the Mare, the Hide, every bake, every new GLB, and all Rust of this page.** The Rust was only formatted with `rustfmt`. Only the clay views of the Stooper were run, before the review; the first showed a broken surface, from vertex numbers that overflowed 32 bits, and the second is right. It took 4 min 45 s with other builds running, and has 1,739,254 points.
 
 In the clay the eyes, brow, lips and throat of the Stooper read as skin. Its hands were still smooth.
 
 ## To run, in this order
 
-Nothing was started after the coordinator asked for the computer's memory back. One at a time, with `HITMAN3.exe` not running:
+One at a time, with `HITMAN3.exe` not running and the coordinator's word:
 
-1. `cargo test --release -p tickora-mine creature::mare -- --ignored --nocapture` for the depth in the walls. The test has never been compiled.
-2. `CREATURE_GPU=1 bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both pictures. `CREATURE_GPU=1` draws and bakes on the graphics card, untested for baking.
-3. The same for the Stooper without `--stage`, then `bash tools/creatures/animate.sh stooper`, which writes `stooper.glb` and `stooper_far.glb`, then `check.py` on both.
-4. **Next in code:** in `creature.rs`, read `stooper_far.glb` and draw it from 8 m; raise the limits of 6,000 and 25,000 triangles in the tests together with the new limit for views.
-5. `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` against the pictures of the old model in `work/before`, then `creature_cost 300`.
-6. Clay, bake, clips and pictures for the Mare, then for the Hide.
+1. `cargo test -p tickora-mine creature` and `cargo test -p tickora-mine --test dream`, then clippy, then the same with `--features creature-ideas`.
+2. The scenarios with stored pictures. Only `mine-dream` may differ, and only in the Mare's place; look before recording it again.
+3. `mine_shot --mare stable_5m at_02m_lantern_front`, and look at her neck.
+4. `CREATURE_GPU=1 bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. `CREATURE_GPU=1` uses the graphics card, untested for baking.
+5. Keep today's `stooper.glb` in `work/before`. The same build without `--stage`, then `bash tools/creatures/animate.sh stooper`, then `judge.py` on `stooper.glb` and `stooper_far.glb` with `--like work/before/stooper.glb`.
+6. Step 1 again, then `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` against the old pictures in `work/before`, then `creature_cost 300`.
+7. Steps 4 to 6 for the Mare, then for the Hide.
+8. `python -m unittest tests.tools.test_creature_judge`.
