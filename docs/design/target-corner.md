@@ -166,3 +166,18 @@ Four bytes a corner: three for the colour, one for how much shine is left (soot 
 4. A test that a mesh without paint gives the same picture byte for byte, and the frame time before and after. The card reads four more bytes a corner; that cost is not measured.
 
 **Stains are not in the engine either:** steps A1 and A2 of [bunker-air.md](bunker-air.md). Without them the wood is dark and uneven, but has no cracks, cuts or hands.
+
+### What the fifth round shows
+
+Drawn on `overnight/art-wood`, in Blender, beside the third round of the corner. The wood is dark and old at a glance, no log is alike in tone or cut, the boards no longer look new, the roof plates have lost their facets, and rock has dirt at its foot and smoke at its head. All 81 meshes stay inside their triangle limits. 342 stains of 41,279 triangles lie on the four tiles, about 86 a tile where `bunker-air.md` planned eight: **the engine must be measured with that, or the list shortened.**
+
+Still wrong:
+
+- The wood is soft up close: 1024 pixels for a whole pole. A larger picture, or a fine second one laid over it, is the cure; no paint is.
+- Everything turns orange in the lantern of the preview, so grey and brown logs come closer together than in even light. The game has another light.
+- Two splinters on the first bowed cap lie on it like chips of plywood: flat triangles.
+- Scratches by carts still run round a post like a string, as their sheet was made for a flat wall.
+- The roof is drawn out where it steps down over a cap, seen from right below.
+- Rail, sleepers and jack are as clean as before.
+
+Next step: `COLOR_0` in the engine, points 1 to 4 above, then these sets in the game.
