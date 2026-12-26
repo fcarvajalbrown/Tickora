@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -100,18 +101,23 @@ fn new_folder(root: &Path) -> Result<PathBuf, String> {
     let failed = |error: std::io::Error| format!("{KEPT_IN} cannot be written: {error}");
     std::fs::create_dir_all(&all).map_err(failed)?;
     std::fs::write(all.join(IGNORE_FILE), IGNORE_ALL).map_err(failed)?;
-    let number = |entry: std::fs::DirEntry| entry.file_name().to_str()?.parse::<u64>().ok();
+    let numbered = |entry: std::fs::DirEntry| entry.file_name().to_str()?.parse::<u64>().ok();
     let entries = std::fs::read_dir(&all).map_err(failed)?;
-    let mut numbers: BTreeSet<u64> = entries.flatten().filter_map(number).collect();
+    let mut numbers: BTreeSet<u64> = entries.flatten().filter_map(numbered).collect();
     while numbers.len() >= MOST_KEPT
         && let Some(oldest) = numbers.pop_first()
     {
         let _ = std::fs::remove_dir_all(all.join(oldest.to_string()));
     }
     let after_the_last = numbers.last().map_or(0, |last| last + 1);
-    let folder = all.join(since_1970().as_secs().max(after_the_last).to_string());
-    std::fs::create_dir(&folder).map_err(failed)?;
-    Ok(folder)
+    let mut number = since_1970().as_secs().max(after_the_last);
+    loop {
+        let folder = all.join(number.to_string());
+        match std::fs::create_dir(&folder) {
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
+            made => return made.map(|()| folder).map_err(failed),
+        }
+    }
 }
 
 pub(crate) struct Handover {
