@@ -39,7 +39,18 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - `Setup::sound_ticks` has to come from the decoded files, through `ticks_of_samples`. No test reads a real sound file.
 - `NOT_PLAYED_YET` of the editor is unchanged until the starter plays the kinds.
 
-The debug tests of all crates that use the changed ones are running; see the next commit for the result.
+## Checks of steps 10 to 13
+
+On Windows, at the code of 2a9bcb7; only notes changed after it.
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
+| `tickora-objects`, debug and release | 65 pass in each, with the same pinned hashes |
+| Debug tests of `rooms`, `starter-game`, `tickora-assets`, `-collision`, `-editor`, `-level`, `-mcp`, `-mine`, `-objects`, `-play`, `-project`, `-script` | 938 pass, 2 fail, 2 ignored. The recordings of the mine are among those that pass |
+| `ctrl_c_stops_a_program` of `tickora-editor`, one of the two | Passes through `tools/build/with_ctrl_c.py`; the shell of the first run ignored Ctrl+C |
+| `using_the_save_place_writes_a_file_that_loads_back` of `starter-game`, the other | Not mended. Failed once at line 394 while other builds ran, then passed 8 times out of 8 run by itself. It compares how much text is on the screen before and after a save of unknown length; the likely cause is that other text faded meanwhile. The starter does not use `tickora-objects` |
+| `tickora-mine-mcp`, Linux | Not run |
 
 ## Checks of steps 2 to 5 together
 
