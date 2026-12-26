@@ -1,0 +1,4 @@
+[submodule "story"]
+	path = story
+	url = https://github.com/fcarvajalbrown/Tickora-story.git
+	update = none

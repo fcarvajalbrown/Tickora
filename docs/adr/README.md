@@ -23,3 +23,4 @@
 | [0019](0019-one-text-file-per-item-and-meter.md) | One small text file for each item and each meter | Accepted |
 | [0020](0020-graphs-run-by-our-own-runner.md) | Graphs run in our own small runner, and a free library draws them | Accepted |
 | [0021](0021-the-open-editor-holds-the-level.md) | The open editor holds the level that a person and an agent share | Accepted |
+| [0022](0022-the-story-lives-in-a-private-submodule.md) | The story of the games lives in a private submodule | Accepted |

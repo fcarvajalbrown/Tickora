@@ -17,6 +17,7 @@ Read `PRD.md` first.
 - Hard rule (Felipe): every game is made in the steps of the `game-production-steps` skill, which is mandatory. Read it before any work on the mine or a game. The mine is improved as a whole, one pass after another.
 - A hook (`~/.claude/hooks/game_steps_lock.py`) refuses changes to the game's files, and briefs about the game, until that skill is open; a compaction locks it again. `git config --get-all game.path` lists the files: add the folder of every new game.
 - No text on screen describes a sound or a thing, in brackets or otherwise. Every slider shows its number.
+- Hard rule (Felipe): plots, turns, endings and pages that give them away go only into `story/`, the private submodule (ADR 0022), never into a public file, commit message or branch. After changing it, push there first, then commit the new pointer here.
 
 ## What makes 1.0.0
 

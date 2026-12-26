@@ -2,7 +2,7 @@
 
 Felipe on what he saw: "it looks like amnesia 1 not amnesia the bunker". He picked flat, painted surfaces, too simple shapes, empty and clean rooms and wrong light, and added that all tunnels look the same and that the people look like placeholders, though he loves that they appear in a different light. Nothing is offered for download before the mine looks close to The Bunker.
 
-This page is the plan. The data that goes with it is in `specs/mine/look/`. The game reads none of it yet. Everything about the layout, the rooms and what men left in them is invented for the game unless a source is named.
+This page is the plan. **Start at [bunker-look-order.md](bunker-look-order.md):** it gives the order of work after The Bunker's own files were read, and says which numbers of this page changed. The data that goes with it is in `specs/mine/look/`. The game reads none of it yet. Everything about the layout, the rooms and what men left in them is invented for the game unless a source is named.
 
 ## The step it is in
 
@@ -65,6 +65,58 @@ Looked at: the press pictures, all stored pictures of the mine, five from the st
 
 So we are **not** simply too bright, and colour strength underground is about the same (0.13 to 0.27 against 0.09 to 0.38; the lamp room has 0.43). What differs is where the light goes. In The Bunker a cone with a clear edge falls on a rough wall and dies in black, and small things on the floor throw shadows. Ours is spread evenly, and there is nothing to throw a shadow.
 
+### The light, in numbers
+
+**This is the one place for the mine's tone, lamp, ambient and fog numbers.** Other pages point here. The data is `specs/mine/look/light.json`; the order of work is [bunker-look-order.md](bunker-look-order.md). The game's values are from `docs/research/bunker-study.md`. All sums below were worked out by hand, because no program could be run while this was written: `tools/shot_luminance` and a short script must repeat them in step 1.
+
+**Why ours reads as Amnesia 1, in numbers.**
+
+1. Our curve keeps white at light 11.2 and then raises the result to 1/2.2. The game's curve reaches white at light 1.5, lifts a dark value of 0.1 about 2.2 times higher than ours, and then uses the exact sRGB curve, which holds near-black down where ours lifts it. So ours is grey in the middle and grey in the dark.
+2. Our bulb is one light of brightness 22 that fades in a straight line over 520 cm, with a second light of 3.6 on everything round it. The game's lamp has brightness 6, keeps most of it to the edge of 350 to 500 cm (falloff power 0.5), then stops. Ours is a long soft slope, theirs a pool with an edge.
+3. Our dark is cold and even: ambient (0.003, 0.003, 0.004), blue-grey fog, saturation 0.75, vignette 0.35, and one bulb with a shadow. The game's dark is warm, red about three times blue, and 43 lamps of one wing throw shadows.
+
+**The game's curve is ours with two other numbers.** The game computes `hable(1.5 x light x key x exposure) x 2 / hable(2 x white cut x key)`. With key 0.5 and white cut 3.5 that is `hable(0.75 x light) / hable(1.137)`, because `hable(3.5) / 2 = hable(1.137)`. So nothing is ported: `exposure` 0.75 and `white_point` 1.137 in our own `tone_map`. The earlier plan, white 3.5 with exposure 0.66, was three times too high in the white.
+
+| | Today | After | The game | Kind |
+| --- | --- | --- | --- | --- |
+| Exposure | 1.0 | **0.75** | 1.5 x key 0.5, stored exposure 0 | Sure as arithmetic; that stored 0 means a factor of 1 is a guess |
+| White point | 11.2 | **1.137** | white cut 3.5 through its formula | Sure as arithmetic |
+| Encode | power 1/2.2, player gamma | **exact sRGB**, player gamma on top, 1.0 neutral | exact sRGB, fixed | Sure |
+| Bloom threshold | 11.2 | **1.5**, the light that reaches white | not read | Guess |
+| Saturation, vignette | 0.75, 0.35 | **1.0, 0**; a place's grade does both | neither in its tone pass | Ours |
+| Bulb, spot | 22, 520 cm, power 1, 165 degrees, cone power 1.1, (1, 0.78, 0.45) | **6, 500 cm, power 0.5, 150 degrees, cone power 0.8, square shape, (1, 0.92, 0.72)** | 6, 350 cm (350 to 500), power 0.5, 100 degrees (20 to 150), cone power 0.8 | The game's, but see below for radius and width |
+| Bulb, light round it | 3.6, 520 cm, power 1 | **0.3, 400 cm, power 1.5** | 0.3, 400 cm, power 1.5 | The game's fill light |
+| Bulbs with a shadow | 1 | **every one within 18 m of the eye, 5 at most**, 256 wide, fading out from 14 m | 43 in a wing, most at low size, fading at 18 m | [frame-time.md](frame-time.md) |
+| Lantern, shut | 8, 1,300 cm, power 1, 53 degrees, (1, 0.95, 0.86) | **2.5, 1,300 cm, power 0.5, 53 degrees, (1, 0.73, 0.43)** | 2.5, 1,200 cm, power 0.5, 60 degrees, (1, 0.73, 0.43) | The game's |
+| Lantern, open | 2.6, 900 cm, 124 degrees | **0.8, 900 cm, power 0.5** | has no open lantern | Ours, by the factor 2.5 / 8 |
+| Light round the hand | 1.3, 800 cm, power 1 | **0.75, 400 cm, power 2** | 0.75, 400 cm, power 2 | The game's |
+| Ambient underground | (0.003, 0.003, 0.004), flat | **(0.003, 0.002, 0.001)** until the bake, then **0** and probes | probes with values near 0.01, brightness 0.025, red three times blue | Level is ours; whether the game multiplies the two is not known |
+| Fog colour | (0.0021, 0.0020, 0.0024) | **(0.006, 0.0038, 0.0014)** | (0.14, 0.09, 0.03), capped at 0.78 | The hue is the game's, the strength ours: see below |
+
+**Why 500 cm and 150 degrees.** Our bulb hangs 193 cm over the floor in a gallery 230 cm wide. The game's usual lamp of 100 degrees, hung there and pointing down, lights the floor to 230 cm and no wall above 97 cm. A cone as wide as its reach needs 150 degrees, the widest the game uses. 500 cm is the top of the game's usual range, and it keeps the ring of 450 cm that the rules count as lit.
+
+**Why the fog is not the game's 0.14.** The game's file gives the colour but not how thick it is at a distance: its density is in a unit the text does not explain. Its store picture 1 is 32% black, so at the length of a corridor it adds almost nothing. Taken at full strength, 0.14 would paint the far end of our 36 m views at about 86 of 255 and end the dark. So we take the hue and set the strength so that the far end of an unlit gallery reads about 14 of 255 in red: an edge to see timber against, not a glow.
+
+**One wall point, before and after.** Shale (74 of 255, so 0.066 in light), 100 cm up the wall, at 1, 3 and 6 m along the gallery from the bulb. Light before the surface, then the value on the screen from 0 to 255.
+
+| | 1 m | 3 m | 6 m | Floor under the bulb |
+| --- | ---: | ---: | ---: | ---: |
+| Today: spot + light round it | 2.09 + 1.55 = 3.64 | 0.19 + 0.45 = 0.63 | 0 | 16.1 |
+| Today, on the screen | 85 | 39 | 3 | 152 |
+| After: spot + fill | 1.95 + 0.08 = 2.03 | 0.15 + 0.01 = 0.16 | 0 | 4.7 |
+| After, on the screen | **95** | **24** | **1** | **138** |
+| The game's usual lamp (350 cm, 100 degrees) in our place | 0 + 0.08 | 0 + 0.01 | 0 | 4.0 |
+| The same, on the screen | 15 | 2 | 1 | 129 |
+
+- **What changes:** from 1 m to 3 m the wall falls by 4 to 1 where it fell by 2 to 1, and black is black. The brightest place stays where it was.
+- **The game's numbers do not paste.** Its usual lamp gives our walls 15 of 255. Radius and width are ours for that reason; brightness, falloff and tone are the game's.
+- **Coal is nearly black whatever the lamp:** 22 of 255 is 0.005 in light, which comes to 39 on the screen right under the new bulb. Coal is seen by its shine and by the dust on it. That is why the shine formula and the dust layer of the walls matter more here than in a concrete bunker.
+- **Along the lantern's beam** on shale: 96 and 63 today at 5 and 10 m, 93 and 74 after. As bright near, brighter far, then a harder end.
+
+**The order in which to set them,** because one alone makes the picture worse: tone and all lamp numbers in one step; then judge the black share and the brightest 5% of "Dark, wet, dirty" below; then, if the pool is dull, raise the bulb toward 12, the game's highest, before touching the tone; ambient and fog last.
+
+**If Felipe chooses otherwise.** With the cosine shape kept for spots, `fov` and cone power of the bulb are found again by picture, and the game's values for them cannot be used. With Blinn-Phong for shine, nothing in this section changes: these are matte sums.
+
 ## 2. The art bible
 
 ### References
@@ -119,14 +171,14 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 ### Sharpness and triangles
 
 - Walls and floor: 2048 pixels over 2 to 3 m, 7 to 10 pixels a centimetre. Everything else 1024, roof and timber too, which is 3 to 5 a centimetre there. Felipe's decision. A [help page of Cinema 4D](https://help.maxon.net/c4d/en-us/Content/html/Texel_Density.html.md) gives about 10 for first person, read as a search summary.
-- Each surface has colour, roughness and bumps, and rock has height made into real shape. Depth above 2.5 cm is shape; joints and chips of 0.3 to 2.5 cm are planned as relief in [bunker-air.md](bunker-air.md), which the engine does not have yet.
+- Each surface has colour, roughness and bumps. **Changed after The Bunker's files:** the mesh of a wall carries only shape above 10 cm (hollows and blocks), at 2,000 triangles; what is finer is bumps and relief, and what stops a wall from repeating is three layers mixed by vertex colour, see "Walls" in [bunker-look-order.md](bunker-look-order.md). Before, depth above 2.5 cm was shape; joints and chips of 0.3 to 2.5 cm are planned as relief in [bunker-air.md](bunker-air.md), which the engine does not have yet.
 - **Rock walls share two pictures,** coal and shale, as `docs/design/scanned-models.md` on `overnight/models` builds them: a kind is only a set of heights for its layers. Four of the nine rock walls here come out of its tool so far, twelve pieces each: `coal_two_sides`, `coal_under_shale`, `coal_glitter` and `shale_low`. Still missing in all four are the half metre hollows, in `coal_glitter` the cubes, in `shale_low` the shale that leans in at the top.
 
 | Piece | Near, to 8 m | To 18 m | To 36 m |
 | --- | ---: | ---: | ---: |
-| Wall | 8,000 | 2,000 | 400 |
-| Roof | 6,000 | 1,500 | 300 |
-| Floor | 8,000 | 2,000 | 300 |
+| Wall | 2,000 | 800 | 400 |
+| Roof | 1,500 | 600 | 300 |
+| Floor | 2,000 | 800 | 300 |
 | Timber set | 900 to 2,600 | 300 to 900 | 80 to 180 |
 | Landmark | up to 20,000 | up to 5,000 | up to 800 |
 | Things in one tile, together | 10,000 | 2,500 | 0 |
@@ -148,6 +200,7 @@ Lights: lantern and bulbs warm (about 2,000 to 2,700 K), sky and shaft cold blue
 
 - **Memory holds.** Plain pictures alone are 1.6 GB, over the 1 GB that `scanned-models.md` proposes. No encoder is chosen and nothing packs them yet.
 - **Time holds only if processor and card work at once.** [frame-time.md](frame-time.md) goes through the frame pass by pass, corrects the earlier 32 to 43 ms, and lists what to save, what to measure first and what to cut. The median column is a frame without a creature; the heaviest has one under a lamp.
+- **The triangle and time rows above were added up for walls of 8,000 triangles.** `budget.json` and `assets.json` now hold 2,000; `look_budget.py` has not been run since, so the true sums are lower than printed here. [frame-time.md](frame-time.md), "After The Bunker's numbers", has the estimate.
 - **Almost everything is still a guess.** Measured on an RTX 3060: today's mine, contact shadows, fog, bloom and bounced light. No GTX 1080 has run anything, and all of it needs the drawing of `overnight/detail`, which has never been compiled.
 - **Draw calls:** 104 to 162 for one pass at the median, 327 to 503 at most, counted with guessed materials. SOMA stayed at 400 for a view. A scanned wall in four pictures is four draws in each pass.
 
@@ -257,33 +310,6 @@ First the **target corner**, then the passes of the skill, with its numbers and 
 - **Speed** is measured at the ten places and on a recorded walk, against the pass before. A pass that breaks the limit is mended before the next one.
 - **Bots** play 1,000 games: 40 to 70% wins for the human-like one, no dead end.
 
-### One command for the fixed pictures
-
-`tools/shot_luminance/mine_views.py` draws every camera of `specs/mine/look/views.json` at 1920x1080: the ten places, and two more under `pair_views` that only exist to stand beside a picture of The Bunker. Ten of the twelve have a partner there; `07_crossroads` and `10_cage` wait for one. Run it only when no game runs, in a new folder for each pass:
-
-```
-cargo build --release -p tickora-mine --example mine_shot
-python tools/shot_luminance/mine_views.py C:/Projects/Tickora/work/mine-look/pass-1
-```
-
-**The pictures from before** come from the free mine of today, on `overnight/merge`. Build the same example in its tree, `work/trees/merge`, then run the command here with that program, so that both sets share their cameras:
-
-```
-python tools/shot_luminance/mine_views.py C:/Projects/Tickora/work/mine-look/pass-0 --mine C:/Projects/Tickora/work/trees/merge/target/release/examples/mine_shot.exe
-```
-
-- Pictures are drawn one after another, without a window. Each is saved when it is done, and the same command goes on where it stopped. A folder refuses a second build or changed cameras.
-- `mine_shot` starts every picture from seed 1 at tick 0, so film grain and flicker stand still. Two runs should give the same bytes on the same card and driver. **Not run yet:** draw into two folders and compare them with `git diff --no-index`.
-- The Stooper starts at (9,7), inside the crushed gallery and in front of camera 4. `creature_away` puts it at (10,2) in the white gallery, which no camera sees.
-
-| Added camera | Stands | Light | Why there |
-| --- | --- | --- | --- |
-| `09_pillars_dark` | Where `09_pillars` stands, same direction | `dark`: lantern and generator off | Stop 2 of The Bunker is stop 3 without the flashlight |
-| `04_crushed_gallery_close` | (11.0, 6.833), looking east and 20 degrees down | `lamp`: the shut lantern's narrow beam, generator off | 2 m from the rock line. At the lamp the middle timber set is missing, so 2 m of wall lie free, about as wide as the beam. Our picture is only 50 degrees high, so without looking down no floor would show |
-
-- **`09_pillars` is not a fair partner yet.** Its light is `torch`, so the generator and two bulbs burn, while The Bunker's stop 3 has the generator off. `lamp` would be fair. Open choice, best made before the first pictures.
-- What lies on the wall of the close view is still drawn by lot. If boards or a hollow cover it, use the west wall: column 7.167, yaw 270.
-
 ### The target corner (step 4)
 
 The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at final quality: sets, scanned walls, roof and floor, the broken cap, stains, dust, things on the floor, light. What the engine cannot do yet, decals and dust, is made by hand there as thin meshes, and is named on the sheet as made by hand. Step A5 of `bunker-air.md` replaces them later. Every piece, picture and sound of the corner is in [target-corner.md](target-corner.md).
@@ -297,7 +323,7 @@ The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at 
 | --- | --- | --- | --- | --- | --- |
 | 1. Purpose | Done here: section 3 and `places.json` | `specs/mine/look` | Done; Felipe reads it | - | Why is this level in the game? For each place, its row in section 3 |
 | 2. Blockout | Today's grid stays. Only culling learns of depth and height, for the slot and the dome | `look/mod.rs` | One Rust agent | Builds | Is the way clear, and can the monster and player both move? Cameras 4, 7, 9; the tests for paths |
-| 3. Rough light | Each lamp gets a height, a shade and a cone; a sharper edge for the lantern; ambient light and fog lowered. **Lamps stay on their tiles** | `look/mod.rs`, `tests/drawing.rs` | One Rust agent | Pass 2 | Does the light lead the player? All ten, in grey: 15 to 50% black, one thing that draws the eye |
+| 3. Rough light | The numbers of "The light, in numbers", steps 1 to 3 of [bunker-look-order.md](bunker-look-order.md). Each lamp gets a height, a shade and a cone; a sharper edge for the lantern; ambient light and fog made warm. **Lamps stay on their tiles** | `look/mod.rs`, `tests/drawing.rs` | One Rust agent | Pass 2 | Does the light lead the player? All ten, in grey: 15 to 50% black, one thing that draws the eye |
 | 4. Play and correct | A person plays it from start to end; the first meetings of section 6; rough sound for each place | `hide.rs`, `sim/`, `dream.rs`, `specs/mine/synth.json` | One Rust agent; Felipe plays | Pass 3 | Does it work before any art? No picture: a played game, and the bots |
 | 5. Art blockout | 13 walls, 8 kinds of timber set, 17 landmarks, in one plain material. Each place's own list replaces the drawing of lots. Rough creatures and men move in it. Then it is played again | `tools/meshkit`, `tools/scan_import/walls.py`, a new `look/places.rs`, `look/gallery.rs`, `look/dressing.rs` | One mesh agent, then one Rust agent | The corner's yes; pass 4 | Is it striking with no detail at all? All ten, without names: does Felipe know each place? |
 | 6. Architecture | 24 surfaces at 2048 or 1024; scans on walls, roof, floor and timber; roughness and metal; new brass, sleeve and hands; boards and brick above ground | `large_surfaces.json`, `scans.json`, `look/real.rs`, `hands.rs` | One agent bakes, one places | Pictures packed on the card, or 1024 | Can few pieces build all of it? Cameras 1, 2, 4, 8 from an arm's length: does anything look painted? |
@@ -413,7 +439,6 @@ That is why somebody can play and see only one: all three are met in 25% of thes
 
 1. `python -m unittest tests.tools.test_mine_look_plan` after every change of the data. It passes and takes two seconds.
 2. Take the ten pictures as they are today, into `work/mine-look/pass-0`, with `mine_shot NAME ROW COLUMN YAW PITCH LIGHT` from `views.json`.
-   The command that does this is in section 4, "One command for the fixed pictures".
 3. Merge and mend `overnight/surfaces` with `overnight/detail`, then `overnight/models`.
 4. The target corner, camera 4, with its frame time. Then Felipe judges it.
 5. Beside it, passes 2 to 4, which add no art. Pass 5 after the corner's yes, places e, h, i, p and c first: they differ most.

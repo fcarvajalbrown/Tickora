@@ -6,7 +6,6 @@ What 1.0.0 contains: `docs/research/engine-1.0-answers.md`. Finished work: `docs
 
 ## Open items for Felipe
 
-- The open questions, sorted by what waits for them: `notes/open-questions.md`.
 - Which idea becomes the paid game, before its first part in 0.13.0 (ADR 0017).
 - Play the mine in its window with headphones and with a real controller (0.9.0).
 - Find a person with a GTX 1080, at the latest before 0.16.0 ends.
