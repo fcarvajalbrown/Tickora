@@ -29,7 +29,7 @@
    "look_timber": {"layers": ["wood_grey", "wood_brown", "wood_black"], "repeats": [1.0, 1.0, 1.0]}
   },
   "one": {
-   "seam_coal": {"picture": "wall_coal", "color": [6.0, 5.8, 5.8], "rough": 0.28, "bumps": 1.8},
+   "seam_coal": {"picture": "wall_coal", "color": [14.0, 13.6, 13.6], "rough": 0.4, "bumps": 1.8},
    "seam_shale": {"picture": "wall_shale", "color": [1.0, 0.95, 0.88], "rough": 1.0, "bumps": 1.6},
    "seam_pale": {"picture": "floor_rock", "color": [1.1, 0.98, 0.8], "rough": 1.0, "bumps": 0.6},
    "lime_white": {"picture": "kit_lime", "color": [0.92, 0.9, 0.82], "rough": 1.0},
