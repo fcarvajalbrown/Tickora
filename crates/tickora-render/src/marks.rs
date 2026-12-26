@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::{Map, Value};
 use tickora_core::rng::Rng;
@@ -530,6 +531,7 @@ impl Face {
 
 struct Ground<'a> {
     id: &'a str,
+    around: Extent,
     materials: Vec<&'a str>,
     faces: Vec<Face>,
 }
@@ -567,6 +569,7 @@ fn ground<'a>(surface: &Surface<'a>) -> Ground<'a> {
     let primitives = mesh.primitives.iter();
     Ground {
         id: surface.id,
+        around: extent(faces.iter().flat_map(|face| face.corners)),
         materials: primitives.map(|part| part.material.as_str()).collect(),
         faces,
     }
@@ -616,17 +619,25 @@ impl<'a> Hand<'a> {
         })
     }
 
-    fn fits(&self, rule: &Rule, ground: &Ground<'_>, face: &Face) -> bool {
+    fn fitting<'f>(&self, rule: &Rule, ground: &'f Ground<'_>) -> Vec<&'f Face> {
         let [low, high] = self.heights(rule);
-        let [lowest, highest] = face.lowest_and_highest();
+        let [lowest, highest] = ground.around.map(|corner| corner[2]);
         let on = &rule.on;
-        rule.faces.take(face.normal)
-            && lowest <= high
-            && highest >= low
-            && (on.is_empty()
-                || on
-                    .iter()
-                    .any(|name| name == ground.materials[face.material]))
+        let materials = ground.materials.iter();
+        let wanted: Vec<bool> = materials
+            .map(|&material| on.is_empty() || on.iter().any(|name| name == material))
+            .collect();
+        if lowest > high || highest < low || !wanted.contains(&true) {
+            return Vec::new();
+        }
+        let fits = |face: &&Face| {
+            let [lowest, highest] = face.lowest_and_highest();
+            wanted[face.material]
+                && rule.faces.take(face.normal)
+                && lowest <= high
+                && highest >= low
+        };
+        ground.faces.iter().filter(fits).collect()
     }
 
     fn takes(&self, rule: &Rule, point: Vec3) -> bool {
@@ -666,16 +677,18 @@ impl<'a> Hand<'a> {
 
     fn scattered(&self, number: usize, rule: &Rule, ground: &Ground<'_>) -> Vec<Laid> {
         let look = &self.looks[&rule.material];
-        let mut all = 0.0;
-        let mut up_to = Vec::new();
-        let mut fitting = Vec::new();
-        for face in &ground.faces {
-            if self.fits(rule, ground, face) {
-                all += face.area;
-                up_to.push(all);
-                fitting.push(face);
-            }
+        let fitting = self.fitting(rule, ground);
+        if fitting.is_empty() {
+            return Vec::new();
         }
+        let mut all = 0.0;
+        let up_to: Vec<f64> = fitting
+            .iter()
+            .map(|face| {
+                all += face.area;
+                all
+            })
+            .collect();
         let mut rng = drawn_for(self.area.seed, &rule.name, ground.id);
         let wanted = all / 10_000.0 * rule.each_square_metre * self.area.amount;
         let count = wanted.floor() as usize + usize::from(share(&mut rng) < wanted.fract());
@@ -721,6 +734,11 @@ impl<'a> Hand<'a> {
             return Vec::new();
         };
         let look = &self.looks[&rule.material];
+        let grounds: Vec<(&Ground<'_>, Vec<&Face>)> = grounds
+            .iter()
+            .map(|ground| (ground, self.fitting(rule, ground)))
+            .filter(|(_, fitting)| !fitting.is_empty())
+            .collect();
         let things = self.things.iter().filter(|thing| thing.kind == near.kind);
         things
             .filter_map(|thing| {
@@ -729,11 +747,11 @@ impl<'a> Hand<'a> {
                     return None;
                 }
                 let mut best: Option<(f64, &Ground<'_>, &Face, [f64; 2], Vec3)> = None;
-                for ground in grounds {
-                    for face in &ground.faces {
-                        if !self.fits(rule, ground, face) {
-                            continue;
-                        }
+                for (ground, fitting) in &grounds {
+                    if away_from(&ground.around, thing.at) > near.within {
+                        continue;
+                    }
+                    for face in fitting {
                         let shares = face.nearest(thing.at);
                         let point = Face::mix(&face.corners, shares);
                         let away = length(less(point, thing.at));
@@ -757,21 +775,36 @@ impl<'a> Hand<'a> {
 }
 
 fn shared<T: Sync, R: Send>(threads: usize, items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let each = items.len().div_ceil(threads.max(1)).max(1);
-    if each >= items.len() {
+    let threads = threads.min(items.len());
+    if threads <= 1 {
         return items.iter().map(work).collect();
     }
-    std::thread::scope(|scope| {
-        let work = &work;
-        let running: Vec<_> = items
-            .chunks(each)
-            .map(|part| scope.spawn(move || part.iter().map(work).collect::<Vec<R>>()))
-            .collect();
+    let next = AtomicUsize::new(0);
+    let one = || {
+        let take = || {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            items.get(at).map(|item| (at, item))
+        };
+        let made = std::iter::from_fn(take).map(|(at, item)| (at, work(item)));
+        made.collect::<Vec<_>>()
+    };
+    let mut made: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let running: Vec<_> = (0..threads).map(|_| scope.spawn(one)).collect();
         running
             .into_iter()
             .flat_map(|one| one.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
             .collect()
-    })
+    });
+    made.sort_by_key(|(at, _)| *at);
+    made.into_iter().map(|(_, one)| one).collect()
+}
+
+fn away_from([low, high]: &Extent, point: Vec3) -> f64 {
+    length([0, 1, 2].map(|axis| {
+        (low[axis] - point[axis])
+            .max(point[axis] - high[axis])
+            .max(0.0)
+    }))
 }
 
 pub fn lay(rules: &Rules, area: &Area, place: &Place<'_>, threads: usize) -> Layout {
@@ -808,12 +841,8 @@ pub fn lay(rules: &Rules, area: &Area, place: &Place<'_>, threads: usize) -> Lay
     laid.sort_by_key(|one| one.rule);
     for (number, rule) in &sound {
         let laid_by_it = laid.iter().any(|one| one.rule == *number);
-        let faces = || {
-            grounds
-                .iter()
-                .flat_map(|g| g.faces.iter().map(move |f| (g, f)))
-        };
-        if !laid_by_it && !faces().any(|(ground, face)| hand.fits(rule, ground, face)) {
+        let fits = |ground: &Ground<'_>| !hand.fitting(rule, ground).is_empty();
+        if !laid_by_it && !grounds.iter().any(fits) {
             told(
                 rule,
                 format!("no surface fits. Nothing here{}", rule.faces.says()),

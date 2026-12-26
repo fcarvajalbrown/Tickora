@@ -82,8 +82,12 @@ struct Shelf {
 impl Shelf {
     fn open(paths: &[PathBuf]) -> Result<Shelf, String> {
         let read = |path: &Path| {
+            let start = Instant::now();
             let folder = Folder::open(path).map_err(|e| e.to_string())?;
-            Ok::<_, String>(AssetSet::load_what_works(&folder).with_normal_maps())
+            let set = AssetSet::load_what_works(&folder).with_normal_maps();
+            let took = start.elapsed().as_secs_f64() * 1e3;
+            println!("{} read in {took:.0} ms", path.display());
+            Ok::<_, String>(set)
         };
         Ok(Shelf {
             pieces: read(&paths[0])?,
