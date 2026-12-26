@@ -263,4 +263,21 @@ fn what_a_wall_hides_is_left_out_and_the_picture_stays_the_same() {
     let shut = draw(&renderer, &mut target, &scene);
     assert_eq!((open.triangles, shut.triangles), (6, 4));
     assert!(renderer.read_offscreen(&target).unwrap() == before);
+    let camera = scene.camera;
+    let mut lines = |scene: &Scene3| {
+        renderer
+            .draw3(
+                &mut target,
+                scene,
+                &camera,
+                ViewMode::Wireframe,
+                &Display::default(),
+                &[],
+            )
+            .unwrap();
+        renderer.read_offscreen(&target).unwrap()
+    };
+    let through_the_wall = lines(&scene);
+    scene.instances[0].hides = None;
+    assert!(through_the_wall == lines(&scene));
 }
