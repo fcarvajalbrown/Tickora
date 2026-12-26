@@ -1200,5 +1200,10 @@ The eight faults "files 0" to "files 4" and "scripts 1" to "scripts 3" of `notes
 | 2.10 Fog and light of a level | First line of the object list, called World |
 | 1.1 Calling the lift | Ring and go |
 | 1.3 Cracked roof | It can kill, after a written warning and a groan |
+| 1.10 Width of the view | A slider in the settings |
+| Every slider, in games and in the editor | It always shows its number, or what the value means |
+| 1.11 Letters | Typewriter in the mine, a plain one in new games |
+| 1.8 A roof falls on the creature | It is stunned for some seconds (now it steps aside). Needs new balance runs |
+| 3.1 Cans knocked over by a thrown brick | All of the noise is the player's |
 | Live editing with the agent | Right after placed objects are drawn and heard |
 | The roadmap | Rewrite as one list: looks, download, objects, live editing, levels that remember. He sees it before it replaces the old one |
