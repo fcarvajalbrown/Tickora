@@ -1113,10 +1113,10 @@ Nothing of these is built or decided. Each plan assumes the recommended answer, 
 
 ### A game that remembers, 0.19.0: `docs/design/remembering.md`
 
-- 1. Does anything happen in a level while the player is in another? No, it stands still (recommended, assumed) / hunters come after you / it stands still, but creatures are switched off on return, as in The Dark Descent. Before step 5; 20 HPL3 searches owed first.
+- 1. Does anything happen in a level while the player is in another? It stands still, but a creature the maker marks comes along, as in The Bunker (recommended, assumed) / it stands still and nothing comes along / it stands still, and creatures are switched off on return, as in The Dark Descent. Before step 5.
 - 2. How much can the player carry when the maker says nothing? Everything (recommended) / six places. Before step 9.
 - 3. Does going to another level save by itself? Yes, as a checkpoint, unless the project saves only from the menu (recommended) / only at placed checkpoints. Before step 14.
-- 4. Does the world stop while the pack or journal is open? Same as the project's `reading` setting (recommended) / a setting of its own for the pack. Before step 9; HPL3 research owed first.
+- 4. Does the world stop while the pack or journal is open? Same as the project's `reading` setting (recommended) / a setting of its own for the pack. Before step 9.
 - 5. Where are items and meters described? One small file for each (recommended) / one list for the project. Becomes an ADR. Before step 2.
 - 6. Does every item in the pack work by itself on things in the world, as keys do? Yes (recommended) / the player chooses the item, then the thing. Before step 10.
 - 7. Does the journal also hold tasks? Yes, when a function adds one (recommended) / only pages. Before step 12.
