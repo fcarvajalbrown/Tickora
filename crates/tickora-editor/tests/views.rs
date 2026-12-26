@@ -20,6 +20,7 @@ use tickora_render::Image;
 const LAMPS: [&str; 2] = ["point_light-cld4", "point_light-new2"];
 const HEAD: &str = "mesh-head";
 const SIZE: (u32, u32) = (1280, 960);
+const TALL: (u32, u32) = (1280, 1300);
 const SHARE_ABOVE: f32 = 0.55;
 
 fn room(name: &str) -> (Folder, Hands) {
@@ -61,6 +62,7 @@ fn two_lamps(name: &str) -> (Folder, Hands) {
         .run(tickora_project::Author::Person, "Add", vec![command])
         .unwrap();
     let ids = LAMPS.map(|id| ObjectId::new(id).unwrap());
+    hands.editor.resize(TALL);
     hands.editor.app_mut().select_all(&ids);
     hands.idle(4);
     (folder, hands)
