@@ -1,4 +1,5 @@
 mod scatter;
+mod timing;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,10 +10,12 @@ use tickora_core::rng::Rng;
 use tickora_render::decal::{Reached, bumps_picture_name, cell_of};
 use tickora_render::math::Vec3;
 use tickora_render::{
-    AdapterChoice, DecalBox, Display, Effect, FrameCost, Marks, Mesh, MeshInstance,
-    OffscreenSurface, PerspectiveCamera, PointLight, Post, Primitive, Renderer, Rotator, Sampling,
-    Scene3, SpotLight, Ssao, Stain, ViewMode,
+    AdapterChoice, DecalBox, Display, Marks, Mesh, MeshInstance, OffscreenSurface,
+    PerspectiveCamera, PointLight, Post, Primitive, Renderer, Rotator, Sampling, Scene3, SpotLight,
+    Ssao, Stain, ViewMode,
 };
+
+use timing::{Variant, timed};
 
 const USAGE: &str = "stains look|cost PIECES SHEETS RULES GAME OUT\n\
 PIECES holds the meshes, pictures and materials of the target corner, SHEETS the stain sheets of tools/stain_sheets, RULES is a .marks.json file, GAME is assets/gen/mine and OUT the folder for the pictures. No window opens.";
@@ -21,8 +24,6 @@ const EYE: f64 = 160.0;
 const WARM: [f32; 3] = [1.0, 0.73, 0.43];
 const BULB: [f32; 3] = [1.0, 0.92, 0.72];
 const WET: f32 = 0.75;
-const WARM_UP: usize = 30;
-const ROUNDS: usize = 150;
 const WOOD: [f32; 4] = [0.34, 0.31, 0.27, 1.0];
 
 const CORNER: [(&[&str], &[&str]); 4] = [
@@ -465,64 +466,6 @@ fn in_view(scene: &Scene3, stain: &Stain) -> bool {
         .view_projection(1920, 1080)
         .apply([x, y, z, 1.0]);
     clip[3] > 0.0 && clip[0].abs() < clip[3] && clip[1].abs() < clip[3]
-}
-
-fn middle(mut values: Vec<f64>) -> f64 {
-    values.sort_by(f64::total_cmp);
-    values[values.len() / 2]
-}
-
-fn processor(cost: &FrameCost) -> f64 {
-    cost.geometry_ms
-        + cost.shadows_ms
-        + cost.textures_ms
-        + cost.pipelines_ms
-        + cost.record_ms
-        + cost.submit_ms
-}
-
-type Variant = (String, Scene3);
-
-fn timed(renderer: &Renderer, title: &str, variants: &[Variant]) -> Result<(), String> {
-    let display = Display::default();
-    let mut rng = Rng::from_seed(7);
-    let mut target = renderer.offscreen(1920, 1080)?;
-    renderer.time_effects(&mut target)?;
-    for (_, scene) in variants {
-        renderer.preload_offscreen(&mut target, scene, &display)?;
-    }
-    let mut spent: Vec<Vec<[f64; 3]>> = vec![Vec::new(); variants.len()];
-    let mut order: Vec<usize> = (0..variants.len()).collect();
-    for round in 0..WARM_UP + ROUNDS {
-        for last in (1..order.len()).rev() {
-            order.swap(last, rng.below(last as u32 + 1) as usize);
-        }
-        for &at in &order {
-            let scene = &variants[at].1;
-            for repeat in 0..4 {
-                let camera = &scene.camera;
-                renderer.draw3(&mut target, scene, camera, ViewMode::Lit, &display, &[])?;
-                if round < WARM_UP || repeat < 3 {
-                    continue;
-                }
-                let cost = target.cost();
-                let effects = cost.effects.unwrap_or_default();
-                let card: f64 = Effect::ALL
-                    .map(|one| effects.milliseconds(one))
-                    .iter()
-                    .sum();
-                let surfaces = effects.milliseconds(Effect::Surfaces);
-                spent[at].push([card, surfaces, processor(&cost)]);
-            }
-        }
-    }
-    println!("\n| {title} | Card ms | Surfaces ms | Processor ms |");
-    for ((name, _), rows) in variants.iter().zip(&spent) {
-        let column = |at: usize| middle(rows.iter().map(|row| row[at]).collect());
-        let [card, surfaces, processor] = [column(0), column(1), column(2)];
-        println!("| {name} | {card:.2} | {surfaces:.2} | {processor:.2} |");
-    }
-    Ok(())
 }
 
 fn counted(base: &Scene3, stains: &[Stain]) -> Vec<Variant> {
