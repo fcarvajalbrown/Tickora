@@ -30,6 +30,8 @@ const A_WAY_OUT: &str = "Get out through the hatch.";
 const A_CREATURE: &str = "It can hear you.";
 const SAVED: &str = "Saved.";
 const SAVING: &str = "Saving...";
+const FROM_BEFORE_A_CHANGE: &str =
+    "This save is from before the level or the game was changed, so it cannot be loaded.";
 const NOTICE_TICKS: u64 = 3 * TICKS_PER_SECOND as u64;
 const OPENING_TICKS: u64 = 6 * TICKS_PER_SECOND as u64;
 
@@ -578,7 +580,10 @@ impl Window {
         };
         let cellar = Cellar::at(save.seed, place)?;
         let loaded = self.stage.load(cellar, &save);
-        loaded.map_err(|error| format!("{name}: {error}"))?;
+        loaded.map_err(|error| {
+            note(format!("{name} cannot be loaded: {error}"));
+            FROM_BEFORE_A_CHANGE.to_string()
+        })?;
         let cellar = self.stage.sim();
         let mover = cellar.player::<Mover>();
         (self.walking, self.running) = ((mover.forward, mover.right), mover.running);

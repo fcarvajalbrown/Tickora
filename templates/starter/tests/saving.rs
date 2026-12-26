@@ -437,3 +437,33 @@ fn a_save_that_ends_while_the_game_is_paused_appears_in_the_menu() {
     key(&mut game, KeyCode::Enter);
     assert_eq!(game.offers(), [Pick::Open(BY_HAND.into()), Pick::Back]);
 }
+
+#[test]
+fn a_save_from_before_a_change_is_refused_in_plain_words() {
+    let data = folder("before_a_change");
+    let mut game = window(&data);
+    let runner = Runner::new(
+        Cellar::new(Arc::new(hall(true, Saving::Places)), audio_rng(1)),
+        1,
+    );
+    let origin = Origin {
+        game: Window::NAME,
+        start: None,
+        seed: 1,
+    };
+    let old = runner.save(origin, &InputLog::new()).unwrap();
+    Saves::new(&data, Window::NAME)
+        .write(BY_HAND, &old)
+        .unwrap();
+    run(&mut game, 5);
+    let before = game.stage().state_hash();
+    key(&mut game, KeyCode::Escape);
+    for code in [KeyCode::ArrowDown, KeyCode::Enter, KeyCode::Enter] {
+        assert_eq!(key(&mut game, code), Action::Stay);
+    }
+    assert_eq!(
+        game.said(),
+        Some("This save is from before the level or the game was changed, so it cannot be loaded.")
+    );
+    assert_eq!(game.stage().state_hash(), before);
+}

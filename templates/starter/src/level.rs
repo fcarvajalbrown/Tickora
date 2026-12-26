@@ -278,10 +278,9 @@ fn quiet_parts(object: &Object, kinds: &Kinds) -> Vec<String> {
         let plain = base.and_then(|kind| kind.setting(name)?.default.as_ref());
         plain.is_some_and(|plain| object.get(kinds, name) != Some(plain))
     };
-    let settings = QUIET_AMONG_LETTERS.iter().filter(differs);
+    let settings = QUIET_AMONG_LETTERS.into_iter().filter(differs);
     let has_lines = object.lines(kinds).next().is_some();
     settings
-        .copied()
         .chain(has_lines.then_some("on"))
         .map(|name| format!("{name:?}"))
         .collect()

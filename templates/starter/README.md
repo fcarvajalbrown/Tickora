@@ -84,7 +84,7 @@ You walk round what you place, slide along it, step onto things up to 30 cm high
 | `"menu"` | from the menu, at any time while he lives |
 | `"automatic"` | never himself |
 
-Checkpoints save in all three. A game saved before you changed the map or a solid thing in the level does not load, and the menu says why. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
+Checkpoints save in all three. A saved game fits only the level and the game it was made with. It does not load after you changed the map or a solid thing, or added or took away a door, a key, a light or any other object that acts, and neither does one made before the game itself began to keep something new, as it did when levels without letters got doors, keys and functions. The menu says that the save is from before a change, and `log.txt` in the folder below names the part that no longer fits. If you add a value to a component, give it `#[serde(default)]` and older saves still load.
 
 The game keeps the solid shapes in `levels/<name>.tkc` and makes that file again when the level or a model changed. Keep it with the level: start the game once in a level you changed before you share it. The crates, barrels and walls that come from letters stop you by whole squares, as before. A level with letters and no solid `mesh` uses only those squares.
 
