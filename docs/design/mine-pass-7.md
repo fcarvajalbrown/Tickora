@@ -80,7 +80,7 @@ Five of eight beat today's, one is even, one is even until its bulb is on, one i
 - **What people left, in groups** (pass 8): nothing was added.
 - **Planks as a floor:** the floor differs by dust, rubble and mud, not by boards.
 - **The stains cannot be told apart in the ten views** at the size of the sheet. They are laid and drawn; whether they read from 2 m was not judged view by view.
-- **Rust tests:** run since, on GitHub. Clippy and the new tests passed. Two things failed and are mended: the stored pictures of the mine, which the new light had changed, and the sheet of lime runs, drawn at 2048 where 1024 is the limit.
+- **Rust tests:** run since, on GitHub. Clippy and the new tests passed. The sheet of lime runs, drawn at 2048 where 1024 is the limit, failed and is mended. The stored pictures of the mine fail because the light was changed, and stay as they were until the look is decided: [mine-speed.md](mine-speed.md), "Tests".
 - **The chalk mark of view 4** was not found in the picture again.
 - **The bots with the two bulbs** have played since: `docs/playtests.md`, "Two more bulbs". The human-like bot wins 49.3% with them and 51.1% without, which may be chance.
 

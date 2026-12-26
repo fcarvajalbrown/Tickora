@@ -11,7 +11,7 @@ Pass 11 of `game-production-steps`, measured after pass 7. It corrects the numbe
 | 1st to 3rd after a jump | 240 to 380 MHz | 45 to 49 |
 | 200th | 1,912 MHz | **4.4** |
 
-Every pass is about ten times slower at the low clock, bloom and grading too, which draw no mesh. The old tool jumped from tile to tile, drew one picture that it did not count and then counted three. Where a jump met a stain for the first time, the processor worked for up to 1.3 s while the card had nothing to do and went to sleep, and those three pictures were measured before it woke. With the old tool run once more beside `nvidia-smi`, the clock was under 1,000 MHz in 55% of the samples after loading: that tool also dropped and sent most pictures again at each jump, 3.4 GB in all, which the game does not.
+This one table was taken beside other programs; the quiet run below gives 4.36 ms for the same look. Every pass is about ten times slower at the low clock, bloom and grading too, which draw no mesh. The old tool jumped from tile to tile, drew one picture that it did not count and then counted three. Where a jump met a stain for the first time, the processor worked for up to 1.3 s while the card had nothing to do and went to sleep, and those three pictures were measured before it woke. With the old tool run once more beside `nvidia-smi`, the clock was under 1,000 MHz in 55% of the samples after loading: that tool also dropped and sent most pictures again at each jump, 3.4 GB in all, which the game does not.
 
 **What a player feels was not in the old numbers at all: the picture froze.** The uncounted first picture was the bad one. A walk through all 166 tiles and back at walking speed, looking left and right, 12,540 pictures for 7 minutes of play: **41 freezes of 0.4 to 1.3 s, 31 s in all.** Today's mine has none.
 
@@ -97,7 +97,7 @@ The same walk with the newer look of [mine-standard.md](mine-standard.md) (haze,
 
 ## Tests
 
-On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and Windows failed in one test, the size of the sheet of lime runs, mended since. All tests and stored pictures of `tickora-render` passed. With the newer look of the boarded road taken in, these fail and are the look's to mend:
+On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and Windows failed in one test, the size of the sheet of lime runs, mended since, and in the stored pictures of the mine (last row). All tests and stored pictures of `tickora-render` passed. With the newer look of the boarded road taken in, these fail and are the look's to mend. The last of them failed before too, with the mine of pass 7:
 
 | Test | Why |
 | --- | --- |
@@ -106,7 +106,15 @@ On the mine of pass 7 with every mend but the last, GitHub's runs on Linux and W
 | `every_tile_and_heading_stays_inside_the_renderer_limits_and_is_cheap`, `a_mine_with_every_roof_down_and_the_cage_landed_is_as_cheap` | 25,758 and 25,960 triangles, where 25,000 is allowed |
 | `the_mine_folder_gives_every_mesh_the_mine_draws` | `dust_specks` is made in code and is in no folder |
 | `test_the_bulb_is_the_one_written_down`, `test_the_dark_is_the_one_written_down` | haze and the colour of the fog were changed in the code and not in the page of numbers the test reads |
-| `every_mine_scenario_has_its_expected_outcome` | the stored pictures of the mine are to be recorded again once the look stands still |
+| `every_mine_scenario_has_its_expected_outcome` | the light of the mine was changed on purpose; see below |
+
+**Which change alters the stored pictures.** Not one of speed: the test failed before any of them. The pictures were drawn on both sides of 93bf061e, the light that reaches walls and roof, on the RTX 3060:
+
+- **One line in `beam`** moved the lantern's round light from the eye to the lantern. It darkens the hands and the can in `hide-hangs`, `hide-bursts` and `walk-1`. With that line put back, `hide-hangs` goes from 37,095 pixels that differ by more than 8 to 1,374, and before the whole change it was 1,381.
+- **The rest of that commit,** the fill under each near bulb and the stronger light round a shut lantern, changes `walk-0`, `walk-2`, `walk-3` and most of `monster`.
+- **5a4c5936,** the shaft's light without shine, changes `walk-4`.
+
+The old pictures are not wrong, they show the old light. They were not recorded again: both changes are open choices in [mine-light.md](mine-light.md) and [mine-pass-7.md](mine-pass-7.md).
 
 ## Open choices
 
