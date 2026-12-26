@@ -47,7 +47,21 @@ They compiled and passed clippy as written; `cargo fmt` changed two files.
 - `Objects::sounds` names files without a place. Doors and creatures need one once the starter plays them, so step 17 has to add it.
 - The warnings of `place_creatures` reach the game only. The editor and an agent see them when the points are found there too.
 - What the review of steps 10 to 13 found is mended, see the table in `notes/review-objects.md`. `using_the_save_place_writes_a_file_that_loads_back` was a fault of the test alone: "Saved." is said only after the file is whole, but the test counted all text on the screen, and the opening words, 6 seconds long, were gone when a loaded computer wrote slowly. It now looks only where the words about a save are written.
-- Eight creatures cost 0.14 ms a tick in release on the Ryzen 5 5500, in four rooms of about 900 points in all, while other work ran (`what_eight_creatures_cost_in_a_tick`). The cost grows with the points of a level, because each creature looks over all of them.
+- Eight creatures cost 0.14 ms a tick in release on the Ryzen 5 5500, in four rooms of 1,000 squares in all, while other work ran (`what_eight_creatures_cost_in_a_tick`). The cost grows with the points of a level, because each creature looks over all of them.
+
+## Checks of steps 14 and 15
+
+On Windows, at the code of ae4e945; only notes changed after it.
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` | Pass |
+| Debug tests of `rooms`, `starter-game`, `coal-mine`, `tickora-assets`, `-collision`, `-editor`, `-level`, `-mcp`, `-mine`, `-objects`, `-physics`, `-play`, `-project`, `-script` | 1,098 pass, 1 fails, 3 ignored |
+| `ctrl_c_stops_a_program` of `tickora-editor`, the one | Passes when `tools/build/with_ctrl_c.py` starts the test program itself; through `bash` and `cargo` it still fails from a shell that ignores Ctrl+C |
+| Debug tests of `tickora-app`, `-playtest`, `-mine-mcp` | 133 pass, 1 ignored |
+| `tickora-objects` in release | 87 pass, 1 ignored, with the same pinned hashes as in debug |
+| `tests/tools/test_package.py` | 10 pass |
+| Linux | Not run |
 
 ## Checks of steps 10 to 13
 
