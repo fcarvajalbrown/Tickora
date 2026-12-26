@@ -243,9 +243,17 @@ impl HungPlan {
         self.shut.turn.axes().turn(self.hang.along)
     }
 
-    pub fn volume(&self, state: &HungState) -> Volume {
+    fn where_it_is_gripped(&self, state: &HungState) -> Volume {
         let axes = self.place(state).turn.axes();
-        Volume::around(self.middle(state), axes, self.half)
+        let middle = self.middle(state);
+        if self.hang.joint == Joint::Hinge {
+            return Volume::around(middle, axes, self.half);
+        }
+        let front = Fx::from_int(WALL_CM);
+        let ahead = axes.turn(Location::new(self.half.x - front, Fx::ZERO, Fx::ZERO));
+        let middle = Location::new(middle.x + ahead.x, middle.y + ahead.y, middle.z + ahead.z);
+        let half = Location::new(front, self.half.y, self.half.z);
+        Volume::around(middle, axes, half)
     }
 
     pub fn stand(&self, row: &Row, physics: &mut PhysicsWorld) -> Result<(), PhysicsError> {
@@ -275,7 +283,7 @@ pub(crate) fn offer(world: &World, row: &Row, plan: &HungPlan) -> Option<Offer> 
     let state = world.get::<HungState>(row.entity?)?;
     Some(Offer {
         prompt: Prompt::offer(plan.prompt),
-        volumes: vec![plan.volume(state)],
+        volumes: vec![plan.where_it_is_gripped(state)],
     })
 }
 

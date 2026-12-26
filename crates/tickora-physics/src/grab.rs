@@ -4,8 +4,8 @@ use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_core::noise::Location;
 use tickora_solver::body::{
-    body_apply_force, body_get_world_center, body_get_world_point_velocity, body_set_bullet,
-    body_set_gravity_scale,
+    body_apply_force, body_get_world_center, body_get_world_point_velocity, body_set_awake,
+    body_set_bullet, body_set_gravity_scale,
 };
 use tickora_solver::real::Real;
 
@@ -189,6 +189,9 @@ impl PhysicsWorld {
         if let Some(entry) = self.bodies.get(&entity) {
             let scale = if is_so { Real::ZERO } else { Real::ONE };
             body_set_gravity_scale(&mut self.solver, entry.id, scale);
+            body_set_awake(&mut self.solver, entry.id, true);
+            let index = entry.id.index1 - 1;
+            self.solver.bodies[index as usize].sleep_time = Real::ZERO;
         }
     }
 

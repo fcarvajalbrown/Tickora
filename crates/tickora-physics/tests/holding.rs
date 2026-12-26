@@ -58,6 +58,7 @@ fn a_held_crate_follows_the_view_turns_with_it_and_falls_when_let_go() {
     hold.turn_by(cm(40), Fx::ZERO);
     assert!(carry(&mut world, &mut hold, eye(0, 90), 90));
     assert_ne!(world.body(entity(1)).unwrap().place.turn, before);
+    assert!(carry(&mut world, &mut hold, eye(0, 90), 400));
     world.let_go(&hold, &GrabTuning::default());
     steps(&mut world, 180);
     assert!(height(&world, 1) < 25.0);
