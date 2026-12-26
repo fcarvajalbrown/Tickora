@@ -6,12 +6,15 @@ This page is the plan. The data that goes with it is in `specs/mine/look/`. The 
 
 ## The step it is in
 
-First playable, step 5 of the `game-production-steps` skill. **Two answers are missing:**
+**Step 4, the target picture,** of the `game-production-steps` skill. The prototype can be played. What is not answered:
 
-- Step 4: no corner of the mine has ever stood beside a picture of The Bunker and held.
-- Step 5: no stranger has played it, so nobody knows whether a stranger wants to go on.
+| Step | Question | State |
+| --- | --- | --- |
+| 4. Target picture | Can we really finish art this good, and does it run? | **Missing.** No corner of the mine has stood beside a picture of The Bunker and held |
+| 5. Macro plan | Can the work be counted? | Partly: this page counts the demo's art, not the whole game |
+| 6. Vertical slice | Do outsiders get scared early and want more? | **Missing.** Only bots and agents have played it. The question decides whether the game goes on |
 
-So pass 1 below changes only large shapes, and one corner, the crushed gallery, goes ahead to final quality as the target picture. No other place gets final surfaces before that corner is judged.
+So one corner, the crushed gallery, goes first to final quality. The passes over the whole mine start when Felipe has said yes to that corner. Until then only lists, specs and tests are made.
 
 There are two mines. The **demo** (`crates/tickora-mine`, one drawn map) has the Stooper, the Hide and the Mare. The **story version** (`crates/pitch-mine` on `overnight/pitch-mine`, dug levels) has the men and the Blackened One. They share walls, timber and hands, so a better kit serves both. Sections 3 and 6 are about the demo, section 5 about the story version.
 
@@ -204,22 +207,46 @@ Its levels are dug from numbers, so no map can be drawn, but each level already 
 
 ## 4. The passes
 
-Each pass goes over the **whole** mine, then ten pictures are taken from the same ten places (`specs/mine/look/views.json`): lamp room, mine mouth, long haulage, crushed gallery, horse road, boarded road, crossroads, machine room, pillars, cage. Each is put beside a picture of the same kind of place in The Bunker. The next pass waits for the answer.
+First the **target corner**, then the passes of the skill, with its numbers and questions. Each goes over the **whole** mine.
 
-| Pass | Work | Files | Who | Waits for | Question before the next |
+**After every pass, without exception:**
+
+- **Ten pictures** from the same ten places (`specs/mine/look/views.json`): lamp room, mine mouth, long haulage, crushed gallery, horse road, boarded road, crossroads, machine room, pillars, cage. They go to `work/mine-look/pass-N`, each beside a picture of the same kind of place in The Bunker, in one sheet for Felipe.
+- **Light** is set again for what has changed. It has its own passes, 3 and 9, and is touched in all others.
+- **Speed** is measured at the ten places and on a recorded walk, against the pass before. A pass that breaks the limit is mended before the next one.
+- **Bots** play 1,000 games: 40 to 70% wins for the human-like one, no dead end.
+
+### The target corner (step 4)
+
+The crushed gallery, tiles 9 to 12 of column 7, seen by camera 4. Everything at final quality: sets, scanned walls, roof and floor, the broken cap, stains, dust, things on the floor, light. What the engine cannot do yet, decals and dust, is made by hand there as thin meshes, and is named on the sheet as made by hand.
+
+- **Files:** `specs/mine/look`, `scans.json`, `large_surfaces.json`, `look/real.rs`, `look/gallery.rs`. **Who:** one agent. **Waits for:** `overnight/surfaces`, `overnight/detail` and `overnight/models` built and merged.
+- **Question:** can we really finish art this good, and does it run? Answered by camera 4 beside The Bunker's store picture 1, and by its frame time.
+
+### The passes
+
+| Pass | Exact work | Files | Who | Waits for | Question, and the pictures that answer it |
 | --- | --- | --- | --- | --- | --- |
-| 1. Large shapes | 13 walls, 8 kinds of timber set, 17 landmarks in one plain material. The drawing of lots is replaced by each place's own list. Culling learns of depth and height | `specs/mine/look`, `tools/meshkit`, `tools/scan_import/walls.py`, a new `look/places.rs`, `look/gallery.rs`, `look/dressing.rs` | One mesh agent, then one Rust agent | Builds allowed. The scan tools of `overnight/models` merged | Shown ten grey pictures without names, does Felipe know which place each one is? |
-| 2. Dark and light | Every lamp gets a height, a shade and a cone; the lantern a sharper edge; ambient light and fog lowered. **Lamps stay on their tiles** | `look/mod.rs`, `tests/drawing.rs` | One Rust agent | Pass 1 | In all ten, is 15 to 50% black, and does one thing draw the eye? Can a bot still win 40 to 70%? |
-| Target corner | The crushed gallery, tiles 9 to 12, with passes 3 to 7 done by hand | The same | One agent, after pass 2 | `overnight/surfaces` and `overnight/detail` built and merged | Does camera 4 stand beside The Bunker's store picture 1? |
-| 3. Surfaces | 24 surfaces at 2048 or 1024, scans on walls, roof, floor and timber; roughness and metal; new brass, sleeve and hands | `specs/mine/large_surfaces.json`, `scans.json`, `look/real.rs`, `hands.rs` | One agent bakes, one places | Target corner said yes. Pictures packed on the card, or 1024 | At arm's length, does anything look painted? Frame time under the limit? |
-| 4. Breaking repetition | Stains, cracks, soot, runs, prints, wheel marks; water; plates fallen from the roof | `specs/mine/look/marks.json`, new | One artist agent | **Decals**, surfaces plan steps 11 and 12. Not started | Can anyone point at the same patch twice in one picture? |
-| 5. What men left | About forty small things in groups, from the `left_behind` lists; stove, desk and cart made again | `tools/meshkit/dressing.py`, `specs/mine/look/things.json`, new | One mesh agent | Pass 3 | Can a stranger say what men did in each place? |
-| 6. Creatures and people | Sections 5 and 6 | `tools/creatures`, `tools/meshkit/figure.py` | One agent each | Builds; Blender on a free computer | At the distance and in the light he is seen, does anyone take him for real? |
-| 7. Air and last light | Probes for bounced light, exposure by place, dust in the beam, drips and smoke, grading | `look/mod.rs`, a probe bake | One Rust agent | **Particles**, steps 13 to 15; **grading**, not in any plan yet | Do all ten stand beside The Bunker? |
-| 8. Sound | One tone for each place, near sounds, silence at l | `specs/mine/synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 5 | With eyes shut, does a listener know the place? |
-| 9. Speed and strangers | Measure, cut, then five people who have never seen it | `docs/playtests.md` | Felipe finds the people | All passes | 30 frames a second on a real GTX 1080? Do they want to go on? Only then a download |
+| 1. Purpose | Done here: section 3 and `places.json` | `specs/mine/look` | Done; Felipe reads it | - | Why is this level in the game? For each place, its row in section 3 |
+| 2. Blockout | Today's grid stays. Only culling learns of depth and height, for the slot and the dome | `look/mod.rs` | One Rust agent | Builds | Is the way clear, and can the monster and player both move? Cameras 4, 7, 9; the tests for paths |
+| 3. Rough light | Each lamp gets a height, a shade and a cone; a sharper edge for the lantern; ambient light and fog lowered. **Lamps stay on their tiles** | `look/mod.rs`, `tests/drawing.rs` | One Rust agent | Pass 2 | Does the light lead the player? All ten, in grey: 15 to 50% black, one thing that draws the eye |
+| 4. Play and correct | A person plays it from start to end; the first meetings of section 6; rough sound for each place | `hide.rs`, `sim/`, `dream.rs`, `specs/mine/synth.json` | One Rust agent; Felipe plays | Pass 3 | Does it work before any art? No picture: a played game, and the bots |
+| 5. Art blockout | 13 walls, 8 kinds of timber set, 17 landmarks, in one plain material. Each place's own list replaces the drawing of lots. Rough creatures and men move in it. Then it is played again | `tools/meshkit`, `tools/scan_import/walls.py`, a new `look/places.rs`, `look/gallery.rs`, `look/dressing.rs` | One mesh agent, then one Rust agent | The corner's yes; pass 4 | Is it striking with no detail at all? All ten, without names: does Felipe know each place? |
+| 6. Architecture | 24 surfaces at 2048 or 1024; scans on walls, roof, floor and timber; roughness and metal; new brass, sleeve and hands; boards and brick above ground | `large_surfaces.json`, `scans.json`, `look/real.rs`, `hands.rs` | One agent bakes, one places | Pictures packed on the card, or 1024 | Can few pieces build all of it? Cameras 1, 2, 4, 8 from an arm's length: does anything look painted? |
+| 7. Breaking repetition | Turned and broken pieces; damp and dirt blended in; stains, cracks, soot, prints, wheel marks; water; fallen plates | `specs/mine/look/marks.json`, new | One artist agent | **Decals**, surfaces plan steps 11 and 12. Not started | Do two places still look the same? 3, 4, 5, 6, 9 side by side |
+| 8. Set dressing | About forty small things in groups of different size, from the `left_behind` lists, with empty stretches between; stove, desk and cart made again | `tools/meshkit/dressing.py`, `specs/mine/look/things.json`, new | One mesh agent | Pass 7 | What happened here, and can the eye rest? 1, 5, 6, 8, 9 |
+| 9. Final light | Contrast, probes for bounced light, exposure by place, fog, dust in the beam, drips, grading | `look/mod.rs`, a probe bake | One Rust agent | **Particles**, steps 13 to 15. **Grading**, in no plan yet | Does the important thing still read without colour? All ten in grey, then in colour beside The Bunker |
+| 10. Final sound | Steps for each surface, one tone for each place, near sounds, the room going quiet as the Stooper comes, silence at l | `synth.json`, `sim/soundscape.rs`; levels with Keel | One agent, then ears | Pass 8 | Can the player hear where the danger is? No picture: eyes shut, with headphones, he points |
+| 11. Speed and play test | Measure on a GTX 1080, mend, play it all again, then six invited people | `docs/playtests.md` | Felipe finds the people and the card | All | Is it still fast, clear and frightening? Only then a download |
 
-Each pass keeps its ten pictures in `work/mine-look/pass-N`, and one sheet goes to Felipe.
+**Creatures and people** (sections 5 and 6) follow the skill's own order beside the passes: rough ones move in the game by pass 5, sculpture and skin are made during 6 to 8, and they are judged in the game's own light in pass 9.
+
+### Testing with people
+
+- **Six invited for each round,** five are enough. They are watched, not helped. The question is written down before.
+- **After pass 4,** two or three people: do they find the way, the fuel and the cage, and do they understand what the Stooper does? Fear is not asked yet.
+- **After pass 9 and 10,** a full round: where were you afraid, which place do you remember, which creatures did you meet, do you want more? This is also the question of the vertical slice.
+- Felipe plays alone at night with headphones before each round. That does not replace them. Bots and agents cannot say whether it frightens.
 
 **Two gaps in the engine found while writing:**
 
@@ -227,6 +254,8 @@ Each pass keeps its ten pictures in `work/mine-look/pass-N`, and one sheet goes 
 - **A scene holds 96 probes, the mine has 166 tiles.** Either only near probes are sent, or straight galleries share one box over two tiles. The second needs no change in the engine and is taken first.
 
 ## 5. The people
+
+The order of the skill: first the rough figure in the game with its behaviour, then its skin. How the men come and go is built and loved, so for them that first half is done; the shape and the skin are what is missing. Darkness, flicker and half views stay honest tools: a man half behind a post needs less than one in the open.
 
 Seen in the story version: seated men in blue light for some seconds at a time (the gauze is red after about 6 s), out to 10 m, near ones at an arm's length when a token is taken; and the Blackened One.
 
@@ -292,7 +321,7 @@ That is why somebody can play and see only one.
 | Simpler meshes with distance, hiding behind walls | `overnight/detail`. Its page lists what to build and measure | Use for walls, sets, seated men |
 | Larger pictures of 24 surfaces, the first scanned walls, posts, can and lantern | Scripts on `overnight/models`, 15 sources in `work/models-in`. **Never run** | Run, about 100 MB more to fetch |
 | Bounced light | Probes and their bake in `tickora-render`; the mine uses none | A bake for the mine, 96 probes at most |
-| Exposure areas and fog areas | In the renderer; no use in the mine | One for each place in pass 7 |
+| Exposure areas and fog areas | In the renderer; no use in the mine | One for each place in pass 9 |
 | Lamps with a pattern in the light (gobo) | The lantern uses one | Boards at h, cage at j, shade for each bulb |
 | Detailed creatures, the Mare kept out of walls | `overnight/monsters`. The Rust was never compiled, the sculptures of the Mare and the Hide never run | Its page has the order |
 | Limewash, scorched, sodden, slick, charred surfaces; high halls; water that mirrors; a shaft of light; straw | Story version, `specs/pitch-mine/skin.json`, `look/hall.rs` | Lime for c, water for o, straw for f |
@@ -303,7 +332,8 @@ That is why somebody can play and see only one.
 1. `python -m unittest tests.tools.test_mine_look_plan`. It has never been run.
 2. Take the ten pictures as they are today, into `work/mine-look/pass-0`, with `mine_shot NAME ROW COLUMN YAW PITCH LIGHT` from `views.json`.
 3. Merge and mend `overnight/surfaces` with `overnight/detail`, then `overnight/models`.
-4. Pass 1, places first: e, h, i, p, c. These five differ most and already break the sameness.
+4. The target corner, camera 4, with its frame time. Then Felipe judges it.
+5. Beside it, passes 2 to 4, which add no art. Pass 5 after the corner's yes, places e, h, i, p and c first: they differ most.
 
 ## Open choices
 
