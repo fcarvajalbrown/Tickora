@@ -111,9 +111,9 @@ impl Walls<'_> {
                 continue;
             }
             let push = self.out_of(tile, centre, radius);
-            for axis in 0..2 {
-                pushes[0][axis] = pushes[0][axis].min(push[axis]);
-                pushes[1][axis] = pushes[1][axis].max(push[axis]);
+            for (axis, part) in push.into_iter().enumerate() {
+                pushes[0][axis] = pushes[0][axis].min(part);
+                pushes[1][axis] = pushes[1][axis].max(part);
             }
         }
         pushes
@@ -173,8 +173,8 @@ pub fn aside(grid: &Grid, tile: Tile, at: [f64; 2], heading: f64, bend: f64) -> 
                 both[1][axis] = both[1][axis].max(most[axis]);
             }
         }
-        for axis in 0..2 {
-            moved[axis] += (both[0][axis] + both[1][axis]) * SETTLES_BY;
+        for (axis, part) in moved.iter_mut().enumerate() {
+            *part += (both[0][axis] + both[1][axis]) * SETTLES_BY;
         }
     }
     moved
