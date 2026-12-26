@@ -255,6 +255,7 @@ pub struct Post {
     pub grain: f32,
     pub vignette: f32,
     pub saturation: f32,
+    pub smooth_edges: bool,
 }
 
 impl Default for Post {
@@ -264,6 +265,7 @@ impl Default for Post {
             grain: 0.0,
             vignette: 0.0,
             saturation: 1.0,
+            smooth_edges: false,
         }
     }
 }

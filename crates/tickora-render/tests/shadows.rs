@@ -503,6 +503,7 @@ fn lamp() -> PointLight {
 const GLOSS: Material = Material {
     specular: [0.5, 0.5, 0.5],
     specular_power: 0.4,
+    ..Material::MATTE
 };
 
 fn floor_point(camera: &PerspectiveCamera, pixel: [u32; 2]) -> Vec3 {
@@ -635,10 +636,12 @@ fn two_gloss_materials_in_one_frame_each_match_their_own_reference() {
     let dull = Material {
         specular: [0.3, 0.3, 0.3],
         specular_power: 0.3,
+        ..Material::MATTE
     };
     let sharp = Material {
         specular: [0.6, 0.6, 0.6],
         specular_power: 0.7,
+        ..Material::MATTE
     };
     let mut scene = scene(&[], Vec::new(), camera);
     scene.instances = vec![
@@ -725,18 +728,22 @@ fn bad_shadow_and_specular_inputs_are_errors() {
         Material {
             specular: [-1.0, 0.0, 0.0],
             specular_power: 0.5,
+            ..Material::MATTE
         },
         Material {
             specular: [f32::INFINITY, 0.0, 0.0],
             specular_power: 0.5,
+            ..Material::MATTE
         },
         Material {
             specular: [1.0; 3],
             specular_power: 1.01,
+            ..Material::MATTE
         },
         Material {
             specular: [1.0; 3],
             specular_power: -0.01,
+            ..Material::MATTE
         },
     ] {
         assert!(fails(&gloss_floor(lamp(), Some(bad))), "{bad:?}");

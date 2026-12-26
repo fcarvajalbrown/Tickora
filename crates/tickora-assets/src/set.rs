@@ -9,6 +9,9 @@ use tickora_audio::import::{self, ENDINGS as SOUND_ENDINGS};
 use tickora_audio::wav::{READ_SAMPLE_RATE, Recording};
 use tickora_audio::{Pick, Source};
 use tickora_render::mesh::{NormalMap, vertex_tangents};
+use tickora_render::surface::{
+    MATERIAL_FILE_ENDING, MaterialFile, Slot, glow_picture_name, surface_picture_name,
+};
 use tickora_render::texture::Content;
 use tickora_render::{Image, Imported, Material, Mesh, MeshInstance, Rotator};
 
@@ -25,6 +28,7 @@ const MANIFEST: &str = "manifest.json";
 const TEXTURE_TABLE: &str = "textures/materials.json";
 const SOUND_TABLE: &str = "audio/manifest.json";
 const LAYOUT: &str = "layout.csv";
+const MATERIAL_FOLDER: &str = "materials";
 
 type MeshesByName = BTreeMap<String, Arc<Mesh>>;
 type Materials = BTreeMap<String, Material>;
@@ -304,6 +308,7 @@ impl Loader<'_> {
             Ok(materials) => self.set.materials = materials,
             Err(error) => self.fault(error)?,
         }
+        self.material_files()?;
         if let Some(table) = root.get("meshes") {
             self.listed_meshes(&table)?;
         }
@@ -410,23 +415,107 @@ impl Loader<'_> {
             if let Some(map) = &mut primitive.normal_map {
                 map.image = self.share(map.image.clone());
             }
-            if let Some(picture) = imported.pictures.get(&primitive.material) {
-                let own = format!("{file}/{}", primitive.material);
-                if let Some(material) = self.set.materials.get(&primitive.material) {
-                    self.set.materials.insert(own.clone(), *material);
-                }
-                self.set
-                    .textures
-                    .entry(own.clone())
-                    .or_insert_with(|| Texture {
+            let label = primitive.material.clone();
+            let own = match imported.pictures.contains_key(&label) {
+                true => format!("{file}/{label}"),
+                false => label.clone(),
+            };
+            let names = [
+                (label.clone(), own.clone()),
+                (surface_picture_name(&label), surface_picture_name(&own)),
+                (glow_picture_name(&label), glow_picture_name(&own)),
+            ];
+            for (theirs, ours) in names {
+                if let Some(picture) = imported.pictures.get(&theirs) {
+                    self.set.textures.entry(ours).or_insert_with(|| Texture {
                         image: picture.clone(),
                         alpha: false,
                         tile_m: None,
                     });
-                primitive.material = own;
+                }
             }
+            let listed = self.set.materials.get(&label).copied();
+            if let Some(material) = listed.or(imported.materials.get(&label).copied()) {
+                self.set.materials.entry(own.clone()).or_insert(material);
+            }
+            primitive.material = own;
         }
         Ok(mesh)
+    }
+
+    fn material_files(&mut self) -> Result<(), AssetError> {
+        let mut files = self.found(MATERIAL_FOLDER, &[])?;
+        files.retain(|file| file.as_str().ends_with(MATERIAL_FILE_ENDING));
+        for file in files {
+            if let Err(error) = self.material_file(&file) {
+                self.fault(error)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn material_file(&mut self, file: &AssetPath) -> Result<(), AssetError> {
+        let source = self.source;
+        let bytes = source.read(file)?;
+        let text =
+            std::str::from_utf8(&bytes).map_err(|_| AssetError::malformed(file, "is not text"))?;
+        let read = MaterialFile::parse(text).map_err(|e| AssetError::malformed(file, e))?;
+        let name = file
+            .as_str()
+            .strip_prefix(MATERIAL_FOLDER)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .and_then(|rest| rest.strip_suffix(MATERIAL_FILE_ENDING))
+            .unwrap_or(file.stem())
+            .to_string();
+        for note in read.notes() {
+            self.drop_part(file, note);
+        }
+        for slot in Slot::ALL {
+            let Some(path) = read.picture(slot) else {
+                continue;
+            };
+            let content = match slot {
+                Slot::Color | Slot::Glow => Content::Colour,
+                Slot::Surface => Content::Data,
+                Slot::Bumps => Content::Normal,
+            };
+            let picture = known(path).and_then(|path| self.image(&path, content));
+            let image = match picture {
+                Ok(image) => image,
+                Err(mut error) => {
+                    error.reason = format!(
+                        "{}, named by {file}. Material {name:?} is drawn without it",
+                        error.reason
+                    );
+                    self.fault(error)?;
+                    continue;
+                }
+            };
+            let texture = |image| Texture {
+                image,
+                alpha: false,
+                tile_m: None,
+            };
+            match slot {
+                Slot::Color => {
+                    self.set.textures.insert(name.clone(), texture(image));
+                }
+                Slot::Surface => {
+                    let surface = surface_picture_name(&name);
+                    self.set.textures.insert(surface, texture(image));
+                }
+                Slot::Glow => {
+                    let glow = glow_picture_name(&name);
+                    self.set.textures.insert(glow, texture(image));
+                }
+                Slot::Bumps => {
+                    let image = self.share(image);
+                    self.set.normal_maps.insert(name.clone(), image);
+                }
+            }
+        }
+        self.set.materials.insert(name, read.material());
+        Ok(())
     }
 
     fn listed_meshes(&mut self, table: &Node) -> Result<(), AssetError> {
@@ -879,5 +968,6 @@ fn material(entry: &Node) -> Result<Material, AssetError> {
     Ok(Material {
         specular,
         specular_power,
+        ..Material::MATTE
     })
 }

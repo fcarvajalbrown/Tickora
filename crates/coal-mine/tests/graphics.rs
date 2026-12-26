@@ -5,12 +5,14 @@ use tickora_mine::{Eye, Mine, Start, Tile, creature, look};
 use tickora_render::{AdapterChoice, Display, Image, Renderer, Scene3, ViewMode};
 
 const SIZE: (u32, u32) = (640, 360);
-const SWITCHES: [Field; 13] = [
+const SWITCHES: [Field; 15] = [
     Field::Shadows,
     Field::ShadowFilter,
     Field::ContactShadows,
     Field::NormalMaps,
     Field::Specular,
+    Field::RealSurfaces,
+    Field::SmoothEdges,
     Field::Filtering,
     Field::Fog,
     Field::Haze,
@@ -106,14 +108,17 @@ fn every_preset_looks_unlike_the_one_below_it() {
 }
 
 #[test]
-fn epic_leaves_the_scene_as_built_and_every_switch_changes_the_picture() {
+fn epic_adds_only_real_surfaces_and_smooth_edges_and_every_switch_changes_the_picture() {
     let renderer = Renderer::new(AdapterChoice::from_env().unwrap()).unwrap();
     let views = views();
     let mut flattened = Flattened::default();
     for scene in &views {
         let mut epic = scene.clone();
         Preset::Epic.graphics().apply(&mut epic, &mut flattened);
-        assert!(epic == *scene);
+        let mut built = scene.clone();
+        tickora_mine::real_surfaces(&mut built.materials);
+        built.post.smooth_edges = true;
+        assert!(epic == built);
     }
     assert!(flattened.is_empty());
     for field in SWITCHES {

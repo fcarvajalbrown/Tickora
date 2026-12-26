@@ -47,6 +47,8 @@ impl Preset {
                 shadow_filter: ShadowQuality::Low,
                 normal_maps: false,
                 specular: false,
+                real_surfaces: false,
+                smooth_edges: false,
                 filtering: 1,
                 contact_shadows: false,
                 haze: false,
@@ -87,6 +89,8 @@ pub struct Graphics {
     pub contact_shadows: bool,
     pub normal_maps: bool,
     pub specular: bool,
+    pub real_surfaces: bool,
+    pub smooth_edges: bool,
     pub filtering: u16,
     pub fog: bool,
     pub haze: bool,
@@ -105,6 +109,8 @@ impl Default for Graphics {
             contact_shadows: true,
             normal_maps: true,
             specular: true,
+            real_surfaces: true,
+            smooth_edges: true,
             filtering: 8,
             fog: true,
             haze: true,
@@ -132,9 +138,13 @@ impl Graphics {
                 instance.mesh = flattened.of(&instance.mesh);
             }
         }
+        if self.real_surfaces {
+            tickora_mine::real_surfaces(&mut scene.materials);
+        }
         if !self.specular {
             scene.materials.clear();
         }
+        scene.post.smooth_edges = self.smooth_edges;
         if self.filtering != epic.filtering {
             scene.sampling = match self.filtering {
                 0 => Sampling::Nearest,

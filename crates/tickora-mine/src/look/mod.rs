@@ -3,11 +3,13 @@ mod dressing;
 mod ending;
 mod events;
 mod gallery;
+mod real;
 mod surface;
 mod tools;
 
 pub(crate) use gallery::sags;
 pub use gallery::{Vault, roof_cm, vault};
+pub use real::{real_surface, real_surfaces};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, OnceLock};
@@ -59,6 +61,7 @@ const POST: Post = Post {
     grain: 0.08,
     vignette: 0.35,
     saturation: 0.75,
+    smooth_edges: false,
 };
 const TILE: f64 = TILE_CM as f64;
 const SIGHT_STEP_CM: f64 = 20.0;
@@ -809,6 +812,7 @@ pub(crate) fn material(name: &str, specular: f32, power: f32) -> (String, Materi
     let shine = Material {
         specular: [specular; 3],
         specular_power: power,
+        ..Material::MATTE
     };
     (name.to_string(), shine)
 }

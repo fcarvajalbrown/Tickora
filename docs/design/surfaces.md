@@ -13,6 +13,35 @@ Fixed by Felipe and not reopened here: materials with metal and roughness, made 
 - One mirror is drawn at a time, at half size, as Amnesia does for water.
 - All new parts together get 11.5 ms of the 33.3 ms on a GTX 1080, and 6.5 ms in the mine, which has no mirror. No GTX 1080 has run any of this, so 0.17.0 is not done until one has.
 
+## What is built, and where it left the plan
+
+Built: the light formula, the material file, the pictures of metal, roughness, corners and glow from models, cut-out in the lit pass, and smoothed edges. Glass, decals, particles, dust and mirrors are not started. The numbers measured so far are under "Measured so far" at the end.
+
+Changes to the plan below, each with its reason. Where the two disagree, this list is right.
+
+| Plan | Built | Why |
+| --- | --- | --- |
+| One `shading` switch for the whole scene, `Old` or `New`, from step 3 to step 6 | Each material says which formula it takes (`Material::shading`). A material made with `Material::surface(metal, rough)`, read from a material file or from a model is new; one made from the old `specular` numbers is old | A scene can hold both, so one material can be moved at a time and every stored picture stays as it was until its material is changed. Step 6 still deletes the old one |
+| `Scene3` gains `surfaces` and `glows` | The surface picture and the glow picture of material `m` are in `Scene3::textures` under `m#surface` and `m#glow` | About ten places in other crates build a `Scene3` field by field, and every game already hands its textures on by name. Nothing outside the renderer had to learn two new tables. Turned round by adding the two tables and reading them in `record3` |
+| The material goes to the card as 48 bytes | 64 bytes: old shine, the four new numbers, glow with the cut level, and `color` | `color` multiplies the colour in the vertex stage, so it costs nothing for each pixel |
+| A missing member of a material file takes the model's value | A file stands for the whole material | See "Material file" |
+| Roughness is held at 0.089, and the spread of normal maps is a later mend | Also, each pixel widens its highlight by how fast its normal turns across the screen (Filament's "geometric specular anti-aliasing", after Kaplanyan and Tokuyoshi), up to 0.18 | Without anti-aliasing in time, a bumpy wet rock under a lamp would sparkle from frame to frame. It is two derivatives a pixel |
+| Metal reflects the probes in the mirrored direction | As planned where a scene has probes. Without probes it reflects the flat light of the room. The direction leans to the normal as the surface gets rougher | The mine has no probes, so its metal is lit by the lamp's highlight and little else. See "What still looks false" |
+| Cut-outs have their holes in shadow maps and contact shadows | Holes in the lit pass only. A cut-out casts a whole shadow and takes no part in contact shadows | Shadow casters are still positions without UVs, as "What this needs from other work" says |
+| The share of holes is kept at each shrunk level of a cut-out's picture | Not built | Next step |
+| Anti-aliasing has no version yet | Built as "smooth edges", off unless the scene asks | Felipe's "everything looks so lowpoly" is partly stair steps |
+
+### Smooth edges: what was compared
+
+| Way | What it costs and gives | For us |
+| --- | --- | --- |
+| FXAA 3.11 (Timothy Lottes, NVIDIA): one pass over the finished picture | NVIDIA gives [0.88 ms on a GTX 460 and 0.39 ms on a GTX 560 at 1920x1080](https://docs.nvidia.com/gameworks/content/gameworkslibrary/graphicssamples/d3d_samples/fxaa311sample.htm). Softens fine texture a little; does nothing for a wire thinner than a pixel | **Taken.** It is what HPL3 has (`docs/research/bunker-look.md`, finding 9), it needs nothing from the rest of the frame, and the same frame always gives the same picture |
+| SMAA 1x (Jimenez and others): three passes and two lookup pictures | Sharper than FXAA. [Its paper](https://www.iryoku.com/smaa/downloads/SMAA-Enhanced-Subpixel-Morphological-Antialiasing.pdf) gives 1.3 ms for its T2x mode at 1080p on a GTX 470; no number for 1x was found | Later, as a second level of the same setting |
+| MSAA 4x | Real extra samples on edges of triangles, nothing for cut-outs or highlights. Every pass that reads depth (contact shadows, fog, haze) would need a resolved copy, and the light buffer is 16-bit float | No. Most of the renderer would change for edges only |
+| TAA | The best against sparkle | No. It reads earlier frames, so a screenshot would depend on the frames before it (the same reason `bunker-look.md` gives against the temporal part of SSAO), and it needs motion vectors |
+
+The pass is a port of FXAA 3.11 in its common cleaned form (the one in [Rendu](https://github.com/kosua20/Rendu/blob/master/resources/common/shaders/screens/fxaa.frag), which Fyrox and Bevy also carry): 12 steps along an edge, the "high" thresholds 0.0312 and 0.125, sub-pixel blur 0.75. It runs after the tone curve, where the picture is already in the eye's scale, and before the debug grid. Film grain is drawn before it and is softened slightly. `Post::smooth_edges` switches it; its time is the effect `smooth_edges`.
+
 ## What this needs from other work
 
 | Needed | State | Why |
@@ -448,11 +477,11 @@ Each is easy to turn round before its step is built.
 
 ## Open questions for Felipe
 
-None of these is decided. The recommended answer comes first.
+Question 1 is answered. None of the others is decided. The recommended answer comes first.
 
 | # | Question | Options | What Amnesia does |
 | --- | --- | --- | --- |
-| 1 | Where are materials kept? Needed before step 5 | **One small text file for each material (recommended).** A person and an agent can change two materials at once without a conflict, and one can be copied to another game. / **One table for the whole project,** as the old shine values now. Fewer files, more conflicts | One `.mat` text file for each |
+| 1 | Where are materials kept? | Answered: one small text file for each material ([ADR 0016](../adr/0016-one-text-file-per-material.md)) | One `.mat` text file for each |
 | 2 | What do metal, glass and bottles reflect? Needed before step 17 | **A picture taken once at a place you choose (recommended).** Cheap, and brass looks like brass. It does not show what moves. / **Only the baked light of the room, as a soft colour.** One step less; metal stays dull. The picture comes in 2.0.0 | A cube picture named in the material |
 | 3 | The player has no body yet. What does a mirror show? Needed before step 16 | **The room without the player (recommended until 0.22.0).** Good for a dirty or broken mirror, and in a horror game it can be meant. A game can place its own figure that only mirrors show. / **No mirrors until the player has a body.** Nobody asks where they are | Its code has flags for things seen only in reflections or never in them. What its games show in a mirror was not found |
 | 4 | May sparks and drops bounce off the floor? Needed before step 13 | **No (recommended).** Smoke, sparks and drips look the same after a load and in every test, and cost nothing in the simulation. / **Yes, by moving them step by step.** More lively sparks; every particle becomes part of the save or is lost on loading | They can bounce, a set number of times, and are then gone |

@@ -13,11 +13,14 @@ Draws views of the coal mine headless at 1920x1080 for every graphics preset and
 turned once from Epic, writes a picture of each and prints the median frame time of each, \
 with its textures already loaded.";
 const SIZE: (u32, u32) = (1920, 1080);
-const SWITCHES: [Field; 12] = [
+const SWITCHES: [Field; 15] = [
     Field::Shadows,
     Field::ShadowFilter,
+    Field::ContactShadows,
     Field::NormalMaps,
     Field::Specular,
+    Field::RealSurfaces,
+    Field::SmoothEdges,
     Field::Filtering,
     Field::Fog,
     Field::Haze,

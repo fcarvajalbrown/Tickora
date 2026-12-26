@@ -125,6 +125,7 @@ fn the_whole_set_loads_from_both_sources() {
     let stone = Material {
         specular: [0.035; 3],
         specular_power: 0.45,
+        ..Material::MATTE
     };
     assert_eq!(set.material("stone").unwrap(), &stone);
     assert_eq!(set.material("wet").unwrap().specular, [0.1, 0.2, 0.3]);

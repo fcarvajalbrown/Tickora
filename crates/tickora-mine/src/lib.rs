@@ -24,7 +24,7 @@ pub use component::{
 };
 pub use dream::Dream;
 pub use grid::{Grid, Start, TILE_CM, Tile, Tools};
-pub use look::Eye;
+pub use look::{Eye, real_surfaces};
 pub use power::Flicker;
 pub use sim::Mine;
 pub use sim::{

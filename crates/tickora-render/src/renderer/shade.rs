@@ -1,0 +1,102 @@
+use std::sync::Arc;
+
+use crate::image::Image;
+
+#[derive(Clone, Copy, Default)]
+pub(super) struct Pictures<'a> {
+    pub albedo: Option<&'a Arc<Image>>,
+    pub normal: Option<&'a Arc<Image>>,
+    pub surface: Option<&'a Arc<Image>>,
+    pub glow: Option<&'a Arc<Image>>,
+}
+
+impl<'a> Pictures<'a> {
+    pub(super) fn all(&self) -> [Option<&'a Arc<Image>>; 4] {
+        [self.albedo, self.normal, self.surface, self.glow]
+    }
+
+    pub(super) fn is_empty(&self) -> bool {
+        self.all().iter().all(Option::is_none)
+    }
+
+    pub(super) fn places(&self) -> [usize; 4] {
+        self.all()
+            .map(|image| image.map_or(0, |image| Arc::as_ptr(image) as usize))
+    }
+}
+
+pub(super) const SURFACE_FUNCTIONS: &str = "
+const LEAST_ROUGH: f32 = 0.089;
+const MOST_SPREAD: f32 = 0.18;
+
+struct Shade {
+    f0: vec3<f32>,
+    alpha_squared: f32,
+    facing: f32,
+    matte: vec3<f32>,
+    mirror: vec3<f32>,
+    corners: f32,
+}
+
+fn mirror_share(f0: vec3<f32>, rough: f32, facing: f32) -> vec3<f32> {
+    let r = rough * vec4<f32>(-1.0, -0.0275, -0.572, 0.022) + vec4<f32>(1.0, 0.0425, 1.04, -0.04);
+    let a004 = min(r.x * r.x, exp2(-9.28 * facing)) * r.x + r.y;
+    let share = vec2<f32>(-1.04, 1.04) * a004 + r.zw;
+    return saturate(f0 * share.x + share.y);
+}
+
+fn normal_spread(normal: vec3<f32>) -> f32 {
+    let across = dpdx(normal);
+    let down = dpdy(normal);
+    return min(0.5 * (dot(across, across) + dot(down, down)), MOST_SPREAD);
+}
+
+fn shade_of(
+    surface: vec4<f32>,
+    data: vec4<f32>,
+    colour: vec3<f32>,
+    normal: vec3<f32>,
+    to_camera: vec3<f32>,
+    spread: f32,
+) -> Shade {
+    var shade: Shade;
+    let metal = saturate(surface.x * data.b);
+    let rough = clamp(surface.y * data.g, LEAST_ROUGH, 1.0);
+    let alpha = rough * rough;
+    shade.alpha_squared = min(alpha * alpha + spread, 1.0);
+    shade.facing = max(abs(dot(normal, to_camera)), 0.0001);
+    shade.f0 = mix(vec3<f32>(surface.z), colour, metal);
+    shade.mirror = mirror_share(shade.f0, rough, shade.facing);
+    shade.matte = colour * (1.0 - metal) * (1.0 - shade.mirror);
+    shade.corners = mix(1.0, data.r, surface.w);
+    return shade;
+}
+
+fn highlight(shade: Shade, normal: vec3<f32>, direction: vec3<f32>, to_camera: vec3<f32>) -> vec3<f32> {
+    let n_l = dot(normal, direction);
+    if n_l <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let half = normalize(direction + to_camera);
+    let n_h = saturate(dot(normal, half));
+    let v_h = saturate(dot(to_camera, half));
+    let a2 = shade.alpha_squared;
+    let n_v = shade.facing;
+    let d = n_h * n_h * (a2 - 1.0) + 1.0;
+    let spread = a2 / max(d * d, 0.0000001);
+    let seen = 0.5 / max(
+        n_l * sqrt(n_v * n_v * (1.0 - a2) + a2) + n_v * sqrt(n_l * n_l * (1.0 - a2) + a2),
+        0.00001,
+    );
+    let rim = 1.0 - v_h;
+    let rim5 = rim * rim * rim * rim * rim;
+    let fresnel = shade.f0 + (1.0 - shade.f0) * rim5;
+    return fresnel * (spread * seen * n_l);
+}
+
+fn mirrored_direction(normal: vec3<f32>, to_camera: vec3<f32>, rough: f32) -> vec3<f32> {
+    let alpha = rough * rough;
+    let straight = reflect(-to_camera, normal);
+    return normalize(mix(straight, normal, alpha * alpha));
+}
+";

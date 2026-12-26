@@ -115,6 +115,7 @@ pub(crate) fn set_world(scene: &mut Scene3, table: Table) -> Option<()> {
         grain: table.real("grain")?,
         vignette: table.real("vignette")?,
         saturation: table.real("saturation")?,
+        smooth_edges: false,
     };
     Some(())
 }

@@ -507,6 +507,7 @@ fn material(name: &str, specular: f32, power: f32) -> (String, Material) {
     let shine = Material {
         specular: [specular; 3],
         specular_power: power,
+        ..Material::MATTE
     };
     (name.to_string(), shine)
 }

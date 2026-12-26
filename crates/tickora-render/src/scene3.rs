@@ -10,6 +10,7 @@ use crate::math::{Mat4, Vec3};
 use crate::mesh::Mesh;
 use crate::occlusion::Ssao;
 use crate::scene::Color;
+pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
 
 pub const VERTEX_SIZE: u64 = 48;
@@ -25,7 +26,6 @@ pub const POINT_LIGHT_SIZE: usize = 64;
 pub const SPOT_LIGHT_SIZE: usize = 160;
 pub const LIGHT_BYTES_SIZE: usize =
     48 + MAX_LIGHTS * POINT_LIGHT_SIZE + MAX_SPOTS * SPOT_LIGHT_SIZE;
-pub const MATERIAL_BYTES_SIZE: usize = 16;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PointLight {
@@ -246,36 +246,6 @@ impl SpotLight {
             return Err("spot light haze must be finite and at least 0".to_string());
         }
         check_specular_color("spot light", self.specular_color)
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Material {
-    pub specular: [f32; 3],
-    pub specular_power: f32,
-}
-
-impl Material {
-    fn check(&self, name: &str) -> Result<(), String> {
-        if self.specular.iter().any(|v| !v.is_finite() || *v < 0.0) {
-            return Err(format!(
-                "material {name:?} specular must be finite and at least 0"
-            ));
-        }
-        if !(0.0..=1.0).contains(&self.specular_power) {
-            return Err(format!(
-                "material {name:?} specular_power must be from 0 to 1"
-            ));
-        }
-        Ok(())
-    }
-
-    pub fn bytes(&self) -> Vec<u8> {
-        self.specular
-            .into_iter()
-            .chain([self.specular_power])
-            .flat_map(f32::to_le_bytes)
-            .collect()
     }
 }
 
@@ -1111,17 +1081,18 @@ mod tests {
     }
 
     #[test]
-    fn materials_default_to_no_specular_and_pack_in_sixteen_bytes() {
+    fn materials_default_to_no_specular_and_pack_their_old_shine_first() {
         let mut scene = scene(Vec::new());
         assert_eq!(scene.material("stone"), Material::default());
         let gloss = Material {
             specular: [0.5, 0.25, 1.0],
             specular_power: 0.75,
+            ..Material::MATTE
         };
         scene.materials.insert("stone".to_string(), gloss);
         assert_eq!(scene.material("stone"), gloss);
         assert_eq!(gloss.bytes().len(), MATERIAL_BYTES_SIZE);
-        assert_eq!(floats(&gloss.bytes()), [0.5, 0.25, 1.0, 0.75]);
+        assert_eq!(floats(&gloss.bytes())[..4], [0.5, 0.25, 1.0, 0.75]);
         assert!(packed(&scene).is_ok());
     }
 
@@ -1132,22 +1103,27 @@ mod tests {
             Material {
                 specular: [-0.1, 0.0, 0.0],
                 specular_power: 0.5,
+                ..Material::MATTE
             },
             Material {
                 specular: [f32::NAN, 0.0, 0.0],
                 specular_power: 0.5,
+                ..Material::MATTE
             },
             Material {
                 specular: [1.0; 3],
                 specular_power: 1.5,
+                ..Material::MATTE
             },
             Material {
                 specular: [1.0; 3],
                 specular_power: -0.1,
+                ..Material::MATTE
             },
             Material {
                 specular: [1.0; 3],
                 specular_power: f32::NAN,
+                ..Material::MATTE
             },
         ] {
             scene.materials = BTreeMap::from([("m".to_string(), bad)]);
@@ -1159,6 +1135,7 @@ mod tests {
                 Material {
                     specular: [1.0; 3],
                     specular_power: power,
+                    ..Material::MATTE
                 },
             )]);
             assert!(packed(&scene).is_ok(), "{power}");

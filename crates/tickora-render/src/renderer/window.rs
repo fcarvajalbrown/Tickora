@@ -41,10 +41,10 @@ pub fn surface_size(width: u32, height: u32) -> Option<(u32, u32)> {
     Some((shrink(width), shrink(height)))
 }
 
-type Key = (usize, usize, Sampling);
+type Key = ([usize; 4], Sampling);
 
 struct Cached {
-    images: [Option<Arc<Image>>; 2],
+    images: [Option<Arc<Image>>; 4],
     group: wgpu::BindGroup,
     used: bool,
     pinned: bool,
@@ -498,31 +498,22 @@ impl Renderer {
                 timer,
                 cost,
             },
-            &mut |albedo, normal| {
-                if albedo.is_none() && normal.is_none() {
+            &mut |pictures| {
+                if pictures.is_empty() {
                     return white
-                        .get_or_insert_with(|| {
-                            self.texture_group(&self.mesh.white, None, Sampling::Nearest)
-                        })
+                        .get_or_insert_with(|| self.texture_group(pictures, Sampling::Nearest))
                         .clone();
                 }
-                let at = |image: Option<&Arc<Image>>| {
-                    image.map_or(0, |image| Arc::as_ptr(image) as usize)
-                };
                 let cached = textures
-                    .entry((at(albedo), at(normal), sampling))
+                    .entry((pictures.places(), sampling))
                     .or_insert_with(|| {
-                        for image in [albedo, normal].into_iter().flatten() {
+                        for image in pictures.all().into_iter().flatten() {
                             uploaded.0 += 1;
                             uploaded.1 += cost::kilobytes(image.pixels.len());
                         }
                         Cached {
-                            images: [albedo.cloned(), normal.cloned()],
-                            group: self.texture_group(
-                                albedo.map_or(&self.mesh.white, |image| image.as_ref()),
-                                normal.map(Arc::as_ref),
-                                sampling,
-                            ),
+                            images: pictures.all().map(|image| image.cloned()),
+                            group: self.texture_group(pictures, sampling),
                             used: true,
                             pinned: false,
                         }

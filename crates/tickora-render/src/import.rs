@@ -21,6 +21,7 @@ use crate::image::Image;
 use crate::mesh::{
     Mesh, NormalMap, Primitive, gltf_direction_to_unreal, gltf_to_unreal, vertex_tangents,
 };
+use crate::surface::{self, Material as Surface};
 use crate::texture::Content;
 
 pub(crate) type Matrix = [[f32; 4]; 4];
@@ -48,6 +49,7 @@ pub(crate) const IDENTITY: Matrix = [
 pub struct Imported {
     pub mesh: Mesh,
     pub pictures: BTreeMap<String, Arc<Image>>,
+    pub materials: BTreeMap<String, Surface>,
     pub faults: Vec<String>,
     pub dropped: Vec<String>,
     pub collision: Vec<CollisionPiece>,
@@ -73,6 +75,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
         labels: BTreeMap::new(),
         images: BTreeMap::new(),
         pictures: BTreeMap::new(),
+        materials: BTreeMap::new(),
         faults: Vec::new(),
         dropped: Vec::new(),
         collision: Vec::new(),
@@ -98,6 +101,7 @@ pub fn import(name: &str, bytes: &[u8], fetch: Fetch) -> Result<Imported, String
             primitives,
         },
         pictures: reader.pictures,
+        materials: reader.materials,
         faults: reader.faults,
         dropped: reader.dropped,
         collision: reader.collision,
@@ -305,8 +309,9 @@ struct Reader<'a> {
     buffers: &'a [Vec<u8>],
     fetch: Fetch<'a>,
     labels: BTreeMap<Option<usize>, String>,
-    images: BTreeMap<(usize, bool), Result<Arc<Image>, String>>,
+    images: BTreeMap<(usize, u8), Result<Arc<Image>, String>>,
     pictures: BTreeMap<String, Arc<Image>>,
+    materials: BTreeMap<String, Surface>,
     faults: Vec<String>,
     dropped: Vec<String>,
     collision: Vec<CollisionPiece>,
@@ -498,6 +503,7 @@ impl<'a> Reader<'a> {
                 None => vec![[0.0, 0.0]; shape.positions.len()],
             },
         };
+        self.surface_of(&material, &label, mapping.map(|mapping| mapping.set));
         let mut normal_map = None;
         if let Some(bump) = bump {
             if bump_mapping.map(|own| own.set) != mapping.map(|shared| shared.set) {
@@ -541,27 +547,127 @@ impl<'a> Reader<'a> {
 
     fn look_for_what_is_not_drawn(&mut self, material: &Material, label: &str) {
         let mut missing = Vec::new();
-        if material.alpha_mode() != AlphaMode::Opaque {
-            missing.push("its holes or glass (it is drawn solid)");
+        if material.alpha_mode() == AlphaMode::Blend {
+            missing.push("its glass (it is drawn solid)");
         }
-        if material.emissive_texture().is_some() || material.emissive_factor() != [0.0; 3] {
-            missing.push("its glow");
-        }
-        let metal = material.pbr_metallic_roughness();
         let gloss = material.pbr_specular_glossiness();
-        if metal.metallic_roughness_texture().is_some()
-            || gloss.is_some_and(|gloss| gloss.specular_glossiness_texture().is_some())
-        {
-            missing.push("its picture of metal and roughness");
-        }
-        if material.occlusion_texture().is_some() {
-            missing.push("its picture of shaded corners");
+        if gloss.is_some_and(|gloss| gloss.specular_glossiness_texture().is_some()) {
+            missing.push("its picture of shine and gloss");
         }
         if !missing.is_empty() {
             note(
                 &mut self.dropped,
                 format!("material {label:?} is drawn without {}", missing.join(", ")),
             );
+        }
+    }
+
+    fn surface_of(&mut self, material: &Material, label: &str, set: Option<usize>) {
+        let Some(index) = material.index() else {
+            return;
+        };
+        if self.materials.contains_key(label) {
+            return;
+        }
+        let said = &self.json["materials"][index];
+        let metal = material.pbr_metallic_roughness();
+        let gloss = material.pbr_specular_glossiness();
+        let numbers = &said["pbrMetallicRoughness"];
+        let mut says = numbers.get("metallicFactor").is_some()
+            || numbers.get("roughnessFactor").is_some()
+            || gloss.is_some();
+        let mut found = match &gloss {
+            Some(gloss) => {
+                let strongest = gloss.specular_factor().into_iter().fold(0.0f32, f32::max);
+                Surface::surface(0.0, 1.0 - gloss.glossiness_factor().clamp(0.0, 1.0))
+                    .shining((strongest / 0.16).sqrt().min(1.0))
+            }
+            None => Surface::surface(
+                metal.metallic_factor().clamp(0.0, 1.0),
+                metal.roughness_factor().clamp(0.0, 1.0),
+            ),
+        };
+        let laid_out = |reader: &mut Self, own: u32, what: &str| {
+            let same = set.is_none_or(|set| set == own as usize);
+            if !same {
+                note(
+                    &mut reader.dropped,
+                    format!(
+                        "material {label:?} lays {what} out in another way than its colour; it is not used"
+                    ),
+                );
+            }
+            same
+        };
+        let read = |reader: &mut Self, texture: &Texture, content: Content, what: &str| match reader
+            .picture(texture, content)
+        {
+            Ok(image) => Some(image),
+            Err(reason) => {
+                note(
+                    &mut reader.faults,
+                    format!("material {label:?}: {what} {reason}"),
+                );
+                None
+            }
+        };
+        let rough_picture = metal
+            .metallic_roughness_texture()
+            .filter(|_| gloss.is_none())
+            .filter(|info| laid_out(self, info.tex_coord(), "its picture of metal and roughness"))
+            .and_then(|info| {
+                read(
+                    self,
+                    &info.texture(),
+                    Content::Data,
+                    "its picture of metal and roughness",
+                )
+            });
+        let corners_picture = material
+            .occlusion_texture()
+            .filter(|info| laid_out(self, info.tex_coord(), "its picture of shaded corners"))
+            .and_then(|info| {
+                found.corners = info.strength().clamp(0.0, 1.0);
+                read(
+                    self,
+                    &info.texture(),
+                    Content::Data,
+                    "its picture of shaded corners",
+                )
+            });
+        let joined =
+            surface::join_surface_pictures(corners_picture.as_deref(), rough_picture.as_deref());
+        if let Some(joined) = joined {
+            says = true;
+            self.pictures
+                .insert(surface::surface_picture_name(label), Arc::new(joined));
+        }
+        let glow = material.emissive_factor();
+        if glow != [0.0; 3] {
+            says = true;
+            found.glow = glow.map(|channel| channel.max(0.0));
+            let picture = material
+                .emissive_texture()
+                .filter(|info| laid_out(self, info.tex_coord(), "its picture of glow"))
+                .and_then(|info| {
+                    read(
+                        self,
+                        &info.texture(),
+                        Content::Colour,
+                        "its picture of glow",
+                    )
+                });
+            if let Some(picture) = picture {
+                self.pictures
+                    .insert(surface::glow_picture_name(label), picture);
+            }
+        }
+        if material.alpha_mode() == AlphaMode::Mask {
+            says = true;
+            found = found.cut_out(material.alpha_cutoff().unwrap_or(0.5).clamp(0.0, 1.0));
+        }
+        if says {
+            self.materials.insert(label.to_string(), found);
         }
     }
 
@@ -667,7 +773,7 @@ impl<'a> Reader<'a> {
             .as_u64()
             .ok_or("is of a kind that is not read; save it as PNG or JPEG")?
             as usize;
-        let key = (source, content == Content::Normal);
+        let key = (source, content as u8);
         if let Some(known) = self.images.get(&key) {
             return known.clone();
         }

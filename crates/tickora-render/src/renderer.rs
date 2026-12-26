@@ -25,6 +25,8 @@ mod ground;
 mod pages;
 mod post;
 mod scratch;
+mod shade;
+mod smooth;
 mod ssao;
 mod stream;
 mod timer;
@@ -119,6 +121,8 @@ struct Indirect {
 @group(1) @binding(0) var albedo: texture_2d<f32>;
 @group(1) @binding(1) var albedo_sampler: sampler;
 @group(1) @binding(2) var normal_map: texture_2d<f32>;
+@group(1) @binding(3) var surface_map: texture_2d<f32>;
+@group(1) @binding(4) var glow_map: texture_2d<f32>;
 
 struct Out {
     @builtin(position) position: vec4<f32>,
@@ -127,6 +131,8 @@ struct Out {
     @location(2) uv: vec2<f32>,
     @location(3) color: vec4<f32>,
     @location(4) @interpolate(flat) specular_power: vec4<f32>,
+    @location(7) @interpolate(flat) surface: vec4<f32>,
+    @location(8) @interpolate(flat) glow_cut: vec4<f32>,
 }
 
 @vertex
@@ -136,14 +142,19 @@ fn vs(
     @location(2) uv: vec2<f32>,
     @location(3) color: vec4<f32>,
     @location(4) specular_power: vec4<f32>,
+    @location(6) surface: vec4<f32>,
+    @location(7) glow_cut: vec4<f32>,
+    @location(8) tint: vec4<f32>,
 ) -> Out {
     var out: Out;
     out.position = frame.view_projection * vec4<f32>(position, 1.0);
     out.world = position;
     out.normal = normal;
     out.uv = uv;
-    out.color = color;
+    out.color = color * tint;
     out.specular_power = specular_power;
+    out.surface = surface;
+    out.glow_cut = glow_cut;
     return out;
 }
 
@@ -251,14 +262,37 @@ fn spot_gobo(spot: Spot, world: vec3<f32>) -> vec3<f32> {
     return pow(textureLoad(gobos, texel, layer, 0).rgb, vec3<f32>(CONTENT_GAMMA));
 }
 
-fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) -> vec4<f32> {
-    let base = decoded(input.uv);
+fn mirrored_start(input: Out, normal: vec3<f32>) -> vec3<f32> {
+    if input.surface.y <= 0.0 {
+        return vec3<f32>(0.0);
+    }
+    let to_camera = normalize(frame.camera_offset_texels.xyz - input.world);
+    return starting_light(input.world, mirrored_direction(normal, to_camera, input.surface.y));
+}
+
+fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mirror_start: vec3<f32>) -> vec4<f32> {
+    let texel = textureSample(albedo, albedo_sampler, input.uv);
+    let data = textureSample(surface_map, albedo_sampler, input.uv);
+    let glowing = textureSample(glow_map, albedo_sampler, input.uv).rgb;
+    let spread = normal_spread(normal);
+    if texel.a * input.color.a < input.glow_cut.w {
+        discard;
+    }
+    let base = pow(texel.rgb, vec3<f32>(CONTENT_GAMMA));
     let shine = input.specular_power.rgb;
     let shiny = any(shine > vec3<f32>(0.0));
+    let is_surface = input.surface.y > 0.0;
     let power = exp2(input.specular_power.w * 10.0) + 1.0;
     let to_camera = normalize(frame.camera_offset_texels.xyz - input.world);
+    var shade: Shade;
+    var corners = 1.0;
+    if is_surface {
+        shade = shade_of(input.surface, data, input.color.rgb * base, normal, to_camera, spread);
+        corners = shade.corners;
+    }
     OPENNESS
-    var light = start OPEN_START;
+    var light = start * corners OPEN_START;
+    let mirror_light = mirror_start * corners OPEN_START;
     var specular = vec3<f32>(0.0);
     for (var index = 0u; index < frame.counts.x; index = index + 1u) {
         let source = frame.lights[index];
@@ -271,6 +305,10 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
         if shiny {
             let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
             specular = specular + source.specular.rgb * source.color_intensity.w * shine * highlight;
+        }
+        if is_surface {
+            specular = specular + source.specular.rgb * source.color_intensity.w * falloff
+                * highlight(shade, normal, direction, to_camera);
         }
     }
     for (var index = 0u; index < frame.counts.y; index = index + 1u) {
@@ -295,18 +333,26 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>) ->
             let highlight = blinn_phong(normal, direction, to_camera, power) * falloff;
             specular = specular + spot.specular.rgb * spot.color_intensity.w * shine * highlight * shape;
         }
+        if is_surface {
+            specular = specular + spot.specular.rgb * spot.color_intensity.w * falloff * shape
+                * highlight(shade, normal, direction, to_camera);
+        }
     }
     var colour = input.color.rgb * base * light;
     if shiny {
         colour = colour + specular;
     }
+    if is_surface {
+        colour = shade.matte * light + shade.mirror * mirror_light + specular;
+    }
+    colour = colour + input.glow_cut.rgb * pow(glowing, vec3<f32>(CONTENT_GAMMA));
     return vec4<f32>(colour, 1.0);
 }
 
 @fragment
 fn fs_lit(input: Out) -> @location(0) vec4<f32> {
     let normal = normalize(input.normal);
-    return lit(input, normal, normal, frame.ambient.rgb);
+    return lit(input, normal, normal, frame.ambient.rgb, frame.ambient.rgb);
 }
 
 fn probe_corner(index: u32, first: u32) -> vec3<f32> {
@@ -367,7 +413,7 @@ fn starting_light(point: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs_lit_probed(input: Out) -> @location(0) vec4<f32> {
     let normal = normalize(input.normal);
-    return lit(input, normal, normal, starting_light(input.world, normal));
+    return lit(input, normal, normal, starting_light(input.world, normal), mirrored_start(input, normal));
 }
 
 struct Bumped {
@@ -379,6 +425,8 @@ struct Bumped {
     @location(4) @interpolate(flat) specular_power: vec4<f32>,
     @location(5) tangent: vec3<f32>,
     @location(6) bitangent: vec3<f32>,
+    @location(7) @interpolate(flat) surface: vec4<f32>,
+    @location(8) @interpolate(flat) glow_cut: vec4<f32>,
 }
 
 @vertex
@@ -389,14 +437,19 @@ fn vs_bumped(
     @location(3) color: vec4<f32>,
     @location(4) specular_power: vec4<f32>,
     @location(5) tangent: vec4<f32>,
+    @location(6) surface: vec4<f32>,
+    @location(7) glow_cut: vec4<f32>,
+    @location(8) tint: vec4<f32>,
 ) -> Bumped {
     var out: Bumped;
     out.position = frame.view_projection * vec4<f32>(position, 1.0);
     out.world = position;
     out.normal = normal;
     out.uv = uv;
-    out.color = color;
+    out.color = color * tint;
     out.specular_power = specular_power;
+    out.surface = surface;
+    out.glow_cut = glow_cut;
     out.tangent = tangent.xyz;
     out.bitangent = cross(normal, tangent.xyz) * tangent.w;
     return out;
@@ -419,6 +472,8 @@ fn surface(input: Bumped) -> Out {
         input.uv,
         input.color,
         input.specular_power,
+        input.surface,
+        input.glow_cut,
     );
 }
 
@@ -426,14 +481,15 @@ fn surface(input: Bumped) -> Out {
 fn fs_lit_bumped(input: Bumped) -> @location(0) vec4<f32> {
     let geometric = normalize(input.normal);
     let normal = bent_normal(input, geometric);
-    return lit(surface(input), normal, geometric, frame.ambient.rgb);
+    return lit(surface(input), normal, geometric, frame.ambient.rgb, frame.ambient.rgb);
 }
 
 @fragment
 fn fs_lit_bumped_probed(input: Bumped) -> @location(0) vec4<f32> {
     let geometric = normalize(input.normal);
     let normal = bent_normal(input, geometric);
-    return lit(surface(input), normal, geometric, starting_light(input.world, normal));
+    let plain = surface(input);
+    return lit(plain, normal, geometric, starting_light(input.world, normal), mirrored_start(plain, normal));
 }
 ";
 
@@ -456,11 +512,10 @@ const WHERE_OCCLUSION_GOES: [(&str, &str); 4] = [
 
 fn mesh_shader(occluded: bool) -> String {
     let binding = if occluded { OPENNESS_BINDING } else { "" };
-    WHERE_OCCLUSION_GOES
-        .into_iter()
-        .fold([MESH_SHADER, binding].concat(), |source, (mark, code)| {
-            source.replace(mark, if occluded { code } else { "" })
-        })
+    WHERE_OCCLUSION_GOES.into_iter().fold(
+        [MESH_SHADER, shade::SURFACE_FUNCTIONS, binding].concat(),
+        |source, (mark, code)| source.replace(mark, if occluded { code } else { "" }),
+    )
 }
 
 const SHADOW_SHADER: &str = "
@@ -510,7 +565,7 @@ fn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 }
 ";
 
-type TextureOf<'a> = dyn FnMut(Option<&Arc<Image>>, Option<&Arc<Image>>) -> wgpu::BindGroup + 'a;
+type TextureOf<'a> = dyn FnMut(shade::Pictures<'_>) -> wgpu::BindGroup + 'a;
 
 struct Frame3<'a> {
     scene: &'a Scene3,
@@ -530,6 +585,8 @@ struct TonePipeline {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     grade: post::GradePipeline,
+    format: wgpu::TextureFormat,
+    smooth: OnceLock<smooth::SmoothPipeline>,
 }
 
 struct LitPipelines {
@@ -629,6 +686,7 @@ struct Draw {
     material: blocks::Place,
     textures: wgpu::BindGroup,
     bumped: bool,
+    cut_out: bool,
 }
 
 struct ShadowDraw {
@@ -807,10 +865,7 @@ impl Renderer {
                 timer: &timer::Timer::default(),
                 cost: &mut FrameCost::default(),
             },
-            &mut |albedo, normal| {
-                let albedo = albedo.map_or(&self.mesh.white, |image| image.as_ref());
-                self.texture_group(albedo, normal.map(Arc::as_ref), scene.sampling)
-            },
+            &mut |pictures| self.texture_group(pictures, scene.sampling),
         )?;
         let image = self.read_back(encoder, &frame, width, height)?;
         Ok((image, scene.off_screen(camera, width, height)))
@@ -906,14 +961,27 @@ impl Renderer {
                 scene3::Material::default()
             };
             let bump = group.normal_map.filter(|_| lit);
+            let pictured = lit && material.needs_pictures();
+            let more = |name: fn(&str) -> String| {
+                pictured
+                    .then(|| scene.textures.get(&name(group.material)))
+                    .flatten()
+            };
+            let pictures = shade::Pictures {
+                albedo: image,
+                normal: bump,
+                surface: more(crate::surface::surface_picture_name),
+                glow: more(crate::surface::glow_picture_name),
+            };
             let started = Instant::now();
-            let textures = texture_of(image, bump);
+            let textures = texture_of(pictures);
             cost.textures_ms += cost::milliseconds(started);
             draws.push(Draw {
                 pieces,
                 material: geometry.moving.push(&material.bytes()),
                 textures,
                 bumped: bump.is_some(),
+                cut_out: lit && material.drawn == crate::surface::Drawn::CutOut,
             });
         }
         let moving = geometry.moving.upload(&self.device, &self.queue, cost);
@@ -1091,7 +1159,8 @@ impl Renderer {
                 });
                 pass.set_pipeline(&passes.surfaces);
                 pass.set_bind_group(0, &frame_group, &[]);
-                for piece in draws.iter().flat_map(|draw| &draw.pieces) {
+                let solid = draws.iter().filter(|draw| !draw.cut_out);
+                for piece in solid.flat_map(|draw| &draw.pieces) {
                     let buffer = geometry.buffer(piece.home, &moving);
                     pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
                     pass.draw(0..piece.count, 0..1);
@@ -1197,6 +1266,19 @@ impl Renderer {
             );
             timer.end(encoder, timed);
         }
+        let smoothing = (lit && scene.post.smooth_edges).then(|| {
+            let pipeline = tone.smooth.get_or_init(|| {
+                let _building = device::lock_building();
+                smooth::pipeline(&self.device, tone.format)
+            });
+            let slot = scratch::Slot::Shown(tone.format);
+            (
+                pipeline,
+                self.scratch.view(&self.device, slot, (width, height)),
+            )
+        });
+        let shown = output;
+        let output = smoothing.as_ref().map_or(shown, |(_, toned)| toned);
         if lit && scene.post.active() {
             let bloom = (scene.post.bloom.strength > 0.0).then(|| {
                 let timed = timer.begin(encoder, Effect::Bloom);
@@ -1251,6 +1333,12 @@ impl Renderer {
             );
             timer.end(encoder, timed);
         }
+        if let Some((pipeline, toned)) = &smoothing {
+            let timed = timer.begin(encoder, Effect::SmoothEdges);
+            pipeline.record(&self.device, encoder, toned, shown);
+            timer.end(encoder, timed);
+        }
+        let output = shown;
         if let Some(ground) = ground {
             self.ground.record(
                 &self.device,
@@ -1328,16 +1416,34 @@ impl Renderer {
         Ok(view)
     }
 
-    fn texture_group(
-        &self,
-        albedo: &Image,
-        normal: Option<&Image>,
-        sampling: Sampling,
-    ) -> wgpu::BindGroup {
-        let colour = self.texture_view(albedo, Content::Colour, sampling);
-        let normal = normal.map(|image| self.texture_view(image, Content::Normal, sampling));
-        let sampler = self.sampler(sampling);
+    fn texture_group(&self, pictures: shade::Pictures<'_>, sampling: Sampling) -> wgpu::BindGroup {
+        let white = &self.mesh.white;
+        let view = |image: Option<&Arc<Image>>, content: Content| {
+            let (image, sampling) = match image {
+                Some(image) => (image.as_ref(), sampling),
+                None => (white, Sampling::Nearest),
+            };
+            self.texture_view(image, content, sampling)
+        };
+        let colour = view(pictures.albedo, Content::Colour);
+        let normal = pictures
+            .normal
+            .map(|image| self.texture_view(image, Content::Normal, sampling));
+        let surface = view(pictures.surface, Content::Data);
+        let glow = view(pictures.glow, Content::Colour);
+        let sampler = match pictures.is_empty() {
+            true => self.sampler(Sampling::Nearest),
+            false => self.sampler(sampling),
+        };
         let mut entries = vec![
+            wgpu::BindGroupEntry {
+                binding: 3,
+                resource: wgpu::BindingResource::TextureView(&surface),
+            },
+            wgpu::BindGroupEntry {
+                binding: 4,
+                resource: wgpu::BindingResource::TextureView(&glow),
+            },
             wgpu::BindGroupEntry {
                 binding: 0,
                 resource: wgpu::BindingResource::TextureView(&colour),
@@ -1767,7 +1873,12 @@ fn mesh_pipeline(
         2 => Float32x2,
         3 => Float32x4
     ];
-    let material_attributes = wgpu::vertex_attr_array![4 => Float32x4];
+    let material_attributes = wgpu::vertex_attr_array![
+        4 => Float32x4,
+        6 => Float32x4,
+        7 => Float32x4,
+        8 => Float32x4
+    ];
     let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x4];
     let buffers = [
         Some(wgpu::VertexBufferLayout {
@@ -1883,6 +1994,8 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
+            texture_entry(3),
+            texture_entry(4),
         ],
     });
     let bumped_texture_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1896,6 +2009,8 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
                 count: None,
             },
             texture_entry(2),
+            texture_entry(3),
+            texture_entry(4),
         ],
     });
     let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -2074,6 +2189,8 @@ fn tone_pipeline(device: &wgpu::Device, format: wgpu::TextureFormat) -> TonePipe
         pipeline,
         layout,
         grade: post::grade_pipeline(device, format),
+        format,
+        smooth: OnceLock::new(),
     }
 }
 
