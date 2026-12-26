@@ -271,7 +271,7 @@ def split_post(store, rng, piece, count, level):
     else:
         lower = store.shut(scan_import.clipped(whole, 1, start / shapes.METRE, False), low_share, level)
         upper = shapes.moved(scan_import.clipped(whole, 1, (start - 6.0) / shapes.METRE, True), None, (0.0, -(start - 6.0) / shapes.METRE, 0.0))
-        halves = [store.shut(half, half_share // 2, level) for half in halved(upper, twist)]
+        halves = [store.shut(half, half_share // 2, level) for half in halved(scan_import.closed(upper), twist)]
     spread = [carried(half, shapes.turn("z", -way * open_deg), (0.0, start - 6.0, 0.0)) for half, way in zip(halves, (1.0, -1.0))]
     post = joined(lower, *spread)
     if turns:

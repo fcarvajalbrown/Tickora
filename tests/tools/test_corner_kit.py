@@ -140,6 +140,16 @@ class CornerKitTest(unittest.TestCase):
                     self.assertFalse(np.isnan(part).any())
                     np.testing.assert_allclose(np.linalg.norm(part[..., 3:6], axis=-1), 1.0, atol=1e-5)
 
+    def test_a_split_post_shows_two_half_logs_and_not_two_gutters(self):
+        for name, piece in SPEC["timber"]["pieces"].items():
+            if piece["kind"] != "split_post":
+                continue
+            foot = piece["split_from_cm"] + timber.FOOT_CM - 6.0
+            halves = [part for part in scan_import.islands(together(self.made[name, 0])) if abs(centimetres(part)[:, 1].min() - foot) < 3.0 and np.ptp(centimetres(part)[:, 1]) > 50.0]
+            self.assertEqual(len(halves), 2, name)
+            log = np.pi * 0.1025 ** 2 * np.ptp(centimetres(halves[0])[:, 1]) / 100.0
+            self.assertGreater(sum(shapes.volume(half) for half in halves), 0.68 * log, name)
+
     def test_the_picture_of_fresh_wood_is_not_drawn_out_to_a_line_where_a_log_is_cut_across(self):
         for corners in (shapes.wedge((20.0, 5.0, 8.0)), self.made["look_broken_cap", 0]["cutwood"], self.made["look_set_split_post_a", 0]["cutwood"]):
             points, uv = corners[..., :3], corners[..., 6:8]
