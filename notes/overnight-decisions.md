@@ -1083,3 +1083,11 @@ Plan in `docs/design/objects.md`. None of these is decided.
 | An action on a kind that is not built yet, such as a door before step 11 | nothing happens and the trace says so; a mistake | does not apply | the trace says so | `Objects::act` in `stages.rs` |
 | A lamp that is lit or out came in step 9, not 12 | now, because the example of step 9 needs one; wait | does not apply | now, without reach or picture | `crates/tickora-objects/src/lamp.rs` |
 | Two faults of Rhai 1.27.0 | offer mends to its GitHub, after reading its rules on contributions; keep only our way around | does not apply | nothing sent. One: a function that is stopped gives no line. Two: `AST::clone_functions_only_filtered` ignores its filter when the target is empty; `uses.rs` goes around it | nothing to undo |
+
+## The press pictures of the creature (open, for Felipe)
+
+| Question | Options | Taken | Undo |
+| --- | --- | --- | --- |
+| What `creature.jpg` shows, which was the moment of the catch | the Stooper 4 m off with the shutter open, whole; the catch as the game draws it | the first. At the catch the picture edge cuts its hand and forearm, and the skin at its elbow and face looks torn so near | in `specs/brand.json`, the `creature.jpg` line: program `screens`, args `1080`, frame `target/audit/11-face-1080.png`; then `brand_kit.py shoot creature` and the caption in the fact sheet |
+| What `creature-tunnel.jpg` shows | hunting on the rails 6 m off, in the beam; the old view `near_quarter`; `listening`; `near_side` | the first: both hands and both feet are seen whole | `middle_lamp` in the same file |
+| Whether the README shows the creature | leave it out, as now; put one of the two in | leave it out | a line in the picture table of `README.md` |

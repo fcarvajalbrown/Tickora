@@ -28,7 +28,7 @@ Papers for the first public download of the coal mine. Felipe tags, releases and
 | 4 | **Done.** Let the dream be opened directly, for testing: `coal-mine.exe --start dream` | `starts` in `crates/coal-mine/src/play.rs` |
 | 5 | Measure the frame time with the lantern out, as a beam and as a glow | `notes/creatures.md:133` (C) |
 | 6 | Run the package workflow for the first time. GitHub lists no run of it | `.github/workflows/package.yml`; `ROADMAP.md:71`; `notes/overnight-decisions.md:329` |
-| 7 | Replace the pictures of the old creature, which is no longer in the game | `README.md:23`, `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
+| 7 | **Done.** Replace the pictures of the old creature, which is no longer in the game | `assets/brand/press/screens/creature.jpg` and `creature-tunnel.jpg`, `specs/brand.json:39` and `:40` |
 | 8 | **Done.** Bring the press fact sheet up to date: version, "one creature", the editor | `assets/brand/press/fact-sheet.md:7` and "Facts to check against" |
 | 9 | **Done.** Fill the gaps in CHANGELOG "Unreleased": the three creatures, the dream, both endings, the two languages, the shutter, the mine's controller keys, saved games and skeletons had no entry | `CHANGELOG.md`, "Unreleased" |
 | 10 | Move the version from 0.7.0 to 0.10.0, after Felipe's yes. The archive takes its name from it | `Cargo.toml:7`, `tools/package/package.py`, `package` |
@@ -290,11 +290,12 @@ itch.io asks for [three to five pictures and a cover of 630x500](https://itch.io
 | 1 | The beam finds the hunter at the end of a gallery | The whole game in one frame | `work/trees/creatures/work/shots/endings/shutter/corridor_lamp.png`, 1280x720. The best one; take it larger |
 | 2 | The same gallery with the shutter open | Shows the choice between glow and beam | `corridor_glow.png` in the same folder, 1280x720 |
 | 3 | The mouth of the mine with its painted sign | Says where you are | `assets/brand/press/screens/mine-mouth.jpg`, 1920x1080 |
-| 4 | The hand reaching for the generator | Shows what you do | `assets/brand/press/screens/generator.jpg`, 1920x1080. Take it again: the lamp has changed since |
-| 5 | A gallery with the lamps on | Shows what power gives you | `assets/brand/press/screens/gallery.jpg`, 1920x1080. Take it again too |
+| 4 | The hand reaching for the generator | Shows what you do | `assets/brand/press/screens/generator.jpg`, 1920x1080, with the lamp of today |
+| 5 | A gallery with the lamps on | Shows what power gives you | `assets/brand/press/screens/gallery.jpg`, 1920x1080, with the lamp of today |
 
 - **Cover and banner exist:** `assets/brand/promo/itch-cover.png` (630x500) and `itch-banner.png` (960x300). Both were looked at and show nothing that has left the game. Building them again takes in the new pictures.
-- **Do not use** `creature.jpg` and `creature-tunnel.jpg`, which show the deleted creature, or `starter-game.jpg`, which is another game.
+- **The hunter close up:** `creature-tunnel.jpg` in the beam and `creature.jpg` in the glow, 1920x1080, posed. They can stand in for pictures 1 and 2 until those are taken larger.
+- **Do not use** `starter-game.jpg`, which is another game.
 - **For Tickora's own pages:** `engine-wireframe.jpg`. It names the graphics card it was drawn on, so take that line out of view first.
 
 Commands, not run, after building the examples:

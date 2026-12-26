@@ -36,10 +36,10 @@ Every picture in `screens/` was rendered by the engine and has not been retouche
 | `title.jpg` | The demo's main menu |
 | `lamp-room.jpg` | The lamp room, where the demo starts |
 | `mine-mouth.jpg` | The way into the mine |
-| `gallery.jpg` | A tunnel with the generator running |
+| `gallery.jpg` | A tunnel with the generator running and the player's lamp out |
 | `generator.jpg` | The player reaching for the generator |
-| `creature-tunnel.jpg` | The creature in a tunnel, posed for the picture |
-| `creature.jpg` | The moment it catches the player |
+| `creature-tunnel.jpg` | The Stooper, the creature that hunts in the mine, in the lamp's beam. Posed for the picture |
+| `creature.jpg` | The Stooper closer up, with the lamp's shutter open. Posed for the picture |
 | `engine-wireframe.jpg` | The demo's engine settings, with the wireframe view on |
 | `starter-game.jpg` | The way out of the starter game that `tickora-new` writes |
 
