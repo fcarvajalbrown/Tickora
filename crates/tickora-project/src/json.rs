@@ -155,6 +155,40 @@ impl Json {
         out
     }
 
+    pub fn compact(&self) -> String {
+        let mut out = String::new();
+        self.compact_into(&mut out);
+        out
+    }
+
+    fn compact_into(&self, out: &mut String) {
+        match self {
+            Json::List(items) => {
+                out.push('[');
+                for (index, item) in items.iter().enumerate() {
+                    if index > 0 {
+                        out.push(',');
+                    }
+                    item.compact_into(out);
+                }
+                out.push(']');
+            }
+            Json::Object(members) => {
+                out.push('{');
+                for (index, (name, item)) in members.iter().enumerate() {
+                    if index > 0 {
+                        out.push(',');
+                    }
+                    print_text(name, out);
+                    out.push(':');
+                    item.compact_into(out);
+                }
+                out.push('}');
+            }
+            plain => plain.print_into(out, 0),
+        }
+    }
+
     fn print_into(&self, out: &mut String, depth: usize) {
         match self {
             Json::Null => out.push_str("null"),

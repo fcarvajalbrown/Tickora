@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod command;
+mod difference;
 mod engine_kinds;
 pub mod error;
 pub mod folder;
@@ -16,6 +17,7 @@ mod read;
 pub mod script;
 pub mod settings;
 mod warnings;
+mod wire;
 mod write;
 
 pub use command::{Command, Edit, Field, Refusal};
