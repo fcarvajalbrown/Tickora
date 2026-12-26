@@ -176,6 +176,38 @@ Limits:
 - Light changes smoothly between probes, so a small shadow under a crate gets the light of the whole box. SSAO is meant to darken it.
 - HPL3's own rules for overlap, `Weight`, `Bevel` and baking are still unknown. Four more searches and a second reading of its probe page found only example values.
 
+## Light sets, as built for the mine
+
+Step 6 of [bunker-look-order.md](bunker-look-order.md). Where this section and the plan above disagree, this section is right.
+
+**What was looked at before writing,** in the order of the rule:
+
+| Source | What it has | Taken |
+| --- | --- | --- |
+| HPL2, Frictional's public source (`RendererDeferred.cpp`) | One flat ambient box light for each room. No bounce, no probes | Nothing to port |
+| HPL3 as The Bunker ships it (`docs/research/bunker-study.md`) | Box lights with nine coefficients a colour, joined as a weighted mean; sets with a name that script fades; boxes laid by hand and baked in the editor, 37 in one wing; light boxes that mask | The boxes, the mean and the named sets, which were built already. The bake itself is not public, so ours stays |
+| A grid of probes through all space (Unity's light probe volumes, Bevy's irradiance volumes) | A probe every so many metres, also inside rock; leaks are fought with extra data for each probe | Not taken: most of a mine is rock, and a box that ends inside the wall cannot leak |
+| `bake.rs`, `probes.rs`, `ambient.rs` of this engine | Steps 1 to 4 above | Kept and extended. Nothing new was written where these served |
+
+**What the engine gained.**
+
+- **A set for each group of lamps.** `bake::LightSet` names the point and spot lights of one set; `bake::bake_sets` bakes all sets in one go, with one tree and one round of rays, and `bake::bake_field` returns the finished `ProbeField` with its hash (`bake::sets_hash`). A set that is not `open` takes no ambient and no sky, so the sets of single lamps add up to the bake of all lamps at once; a test holds that within a hundred-thousandth.
+- **Why a set for each lamp, where The Bunker has one for an area.** In the mine a lamp flickers by itself, only the nine nearest are lit, and a bulb can die. With one set the roof over a dead bulb would stay lit. The game multiplies each set by what its lamp gives in that frame, so bounced light never outlives its lamp.
+- **The square form of a spot** is baked as the renderer draws it (`Square` in `bake.rs`, against `light::spot_square`).
+- **A surface's own colour** (`Material::color`) now darkens what it throws back.
+- **The file is format 2.** A set stores only the probes it lights, each with its number, so 24 sets over 166 boxes take 45 KB and not 430 KB. `ProbeField::without_faint` drops probes a set lights by less than a given value. A file holds up to 64 sets. `ProbeField::lit` sums sets by number, for a game that does it every frame.
+- **`BAKER_VERSION` is 2,** because of the colour and the square form.
+
+**Leaks.** Nothing was added to the shader. A box ends 37.5 cm inside the rock, the rock between two galleries is at least 300 cm, and `boxes_meet_only_where_the_galleries_meet` in `crates/tickora-mine/tests/bounce.rs` fails if two boxes ever overlap across a corner of rock. In the bake every lamp is blocked by walls. What is not solved: a door or a fallen roof that closes a gallery after the bake (see "Known faults" in the order).
+
+**The command.** `cargo run --release -p tickora-mine --example bake_light` bakes the mine and writes `assets/gen/mine/light/mine.tkp`; `--check` says whether the file is current, `--threads N` changes nothing in the bytes. A game written in Rust does the same with three calls: build a `Scene3` of what stands still, lay its `ProbeBox`es, call `bake_field`. A level made in the editor cannot be baked yet: the kind `light_box` and the editor's button are step B4 of [bunker-air.md](bunker-air.md).
+
+| Measured | |
+| --- | --- |
+| The mine: 166 boxes, 24 sets, 59,978 triangles, 1,024 rays, 3 passes | 0.42 s on 12 threads of this computer, 1.54 s on one |
+| The file | 45,149 bytes |
+| Same bytes | With 1, 5 and 12 threads for the mine's file, and with 1 and 2 in the engine's test. `portable.rs` keeps Windows and Linux equal; this file was baked on Windows only, and the mine's test that compares hashes runs on both |
+
 ## Build steps
 
 Each ends in a commit and a push.
