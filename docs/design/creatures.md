@@ -160,10 +160,10 @@ Felipe's answer: the Hide surely startles the player once, soon after the first 
 3. **The drop.** He walks under it. A quarter of a second later it is open in his face and screams there for half a second. His lantern goes out.
 4. **How he gets rid of it.** It leaves by itself, flapping away down the gallery, and does him no harm. Who hears the claws, stops and holds his light on it for a second and a half drives it off without a scream. It tries again later, three times at most.
 5. **The hooves.** Two and a half seconds after it lets go of his face, while he feels for the lamp, something heavy walks in the dark: four hooves, the third late, four to seven tiles off and going away.
-6. **The glimpse.** The next time a crossing lies straight ahead, 12 to 18 m away, she walks across it from one side gallery into the other, about a second and a half in his sight. She does not look at him and never stops.
+6. **The glimpse.** The next time a crossing lies straight ahead, 12 to 18 m away, she walks across it from one side gallery into the other, about two seconds in his sight. She is a black shape: under a burning lamp by its light, elsewhere against a cold gleam behind her that rises and dies with her, so long as his lantern burns. She does not look at him and never stops.
 7. **If he follows,** the side gallery is empty. It always leads somewhere, so she can have gone on.
 8. **Somebody else.** The place is chosen from where he goes, so it does not matter from which side he comes. With the lantern shut or out he has only the claws. If he turns round, it moves to the new way while he cannot see it. A Hide driven off counts as seen, not as the fright.
-9. **The hunter.** It lets go only when the hunter is eight tiles away or more and not hunting. For the 30 seconds from then the hunter goes away from him, neither sees nor hears, and starts no hunt. It still kills whoever walks into its arms.
+9. **The hunter.** It lets go only when the hunter is six tiles away or more and not hunting. For the 30 seconds from then the hunter goes away from him, neither sees nor hears, and starts no hunt. It still kills whoever walks into its arms.
 10. **Once a game.** After the fright the Hide does not come again. Place, side and moment come from the seed and his way.
 
 What The Bunker does: our notes say that its scares hang on what the player does, moving a crate, and not on places he walks over. The can is that deed here.
@@ -172,11 +172,11 @@ What The Bunker does: our notes say that its scares hang on what the player does
 
 **Purpose.** A start, and a price. It never kills: its rules cannot end a run. Built: `hide.rs` (rules), `sim/hide.rs` (what it does to the mine), `creature/hide.rs` (drawing).
 
-- **Where and when.** On the roof of a tile that no ceiling lamp reaches, never under a cracked or sagging roof, in a dead end or near the start. Up to 14 places are drawn from the seed at the start of each game. It hangs at the one nearest the player, 4 to 8 tiles of walking away and out of his sight, and moves on when he goes elsewhere. The first time after 15 seconds underground.
-- **Limits.** It comes at most three times a game, with 90 seconds of rest between. It lets go only with 14 tiles (42 m) of walking or more between it and the Stooper, and never during a hunt. A hunt that begins while it drops turns it away. **Open 2.**
+- **Where and when.** Not before the first can is taken; then it follows "The first fright" above. It hangs on the roof of a tile that no ceiling lamp reaches, never under a sagging or weak roof or in a dead end, 3 to 6 tiles ahead of him, out of his sight or in the dark. The order in which the places are tried comes from the seed.
+- **Limits.** It startles once a game. Driven off with the light, it comes back after 20 seconds, three times at most. It lets go only with 6 tiles of walking or more between it and the Stooper, never during a hunt, and only when its claws could be heard for 2 seconds. **Open 2.**
 - **What it senses.** A player within 1.5 m of it, and a lantern held on it.
-- **What it does.** Lets go of the roof and is in his face in a quarter of a second, opens and screams there for about half a second, then flaps away along the gallery until he cannot see it. The scream is heard 33 m away in a straight line, so the Stooper comes to look when it is that near. The lantern goes out and must be lit again. **Open 3.**
-- **What the player can do.** Stop within 6 m with the light on it for 1.5 seconds, the beam held on it or the open glow round it: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way. Or use the scream to draw the Stooper from somewhere else.
+- **What it does.** Lets go of the roof and is in his face in a quarter of a second, opens and screams there for about half a second, then flaps away along the gallery until he cannot see it. The Stooper does not answer the scream: for 30 seconds it goes away. The lantern goes out and must be lit again. **Open 3.**
+- **What the player can do.** Stop within 6 m with the light on it for 1.5 seconds, the beam held on it or the open glow round it: it shrinks and crawls off without a scream. That uses up one of its three times. A beam that only passes over it while he walks does nothing. Or go another way; it moves there too.
 - **By ear.** A wet drip that does not echo, then a small tapping of claws. **By sight.** A dark bundle with a wet shine under a beam.
 - **Falls.** If the roof under its place falls, it crawls off. It does not scream, because the fall is louder. The first design had it scream.
 - **Size.** 75 cm from claw to claw when open, a large bat's size. Felipe said "SMALL ENEMY LIKE A BAT", so the first design's half a gallery was dropped. The exact size is **Open 4.**
@@ -192,7 +192,7 @@ What The Bunker does: our notes say that its scares hang on what the player does
 
 ## The Blind Mare, the end
 
-**Purpose.** The last enemy. She is in the dream only. Before it she is only heard: hooves, once, far off, while the player waits for the lift. **Open 5.**
+**Purpose.** The last enemy. She is in the dream only. Before it she is heard once and seen for one glimpse, in "The first fright". **Open 5.**
 
 - **What she senses.** Sound alone. Light means nothing to her, which turns round what the player has learned from the Stooper.
 - **Mind.** The same `Hunter`, with no director as built, with sight at nought, better hearing, a faster chase and slow turns.
