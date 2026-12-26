@@ -464,17 +464,13 @@ impl Objects {
             *sound = sound.saturating_sub(1);
         }
         self.sounds_going_on().retain(|left| *left > 0);
-        let touched = |physics: &PhysicsWorld| {
+        let mut left = world.query::<LooseState>().into_iter();
+        let touched = if left.any(|(_, it)| it.leaves_the_hand) {
             let on = QueryParams::on(Channel::Characters);
-            body.touches(physics, feet, Size::Standing, &on)
-                .unwrap_or_default()
+            body.touches(physics, feet, Size::Standing, &on)?
+        } else {
+            Vec::new()
         };
-        let leaves = !world.query::<LooseState>().is_empty()
-            && world
-                .query::<LooseState>()
-                .iter()
-                .any(|(_, it)| it.leaves_the_hand);
-        let touched = if leaves { touched(physics) } else { Vec::new() };
         for row in &plan.rows {
             let (Body::Loose(loose), Some(entity)) = (&row.body, row.entity) else {
                 continue;
