@@ -270,14 +270,18 @@ impl Details {
         selection: &Selection,
     ) -> bool {
         let level = project.source().map(|source| source.level);
-        let (Some(level), Some(target)) = (level, selection.main()) else {
+        let Some(level) = level else {
             return false;
         };
-        let is_there = |other: &&Target| match other {
-            Target::Object(id) => *other != target && level.object(id).is_some(),
-            Target::World => false,
+        let is_there = |target: &&Target| match target {
+            Target::Object(id) => level.object(id).is_some(),
+            Target::World => true,
         };
-        let others: Vec<Target> = selection.targets().filter(is_there).cloned().collect();
+        let mut others: Vec<Target> = selection.targets().filter(is_there).cloned().collect();
+        let Some(main) = others.pop() else {
+            return false;
+        };
+        let target = &main;
         let at = (project.revision(), project.previews());
         let is_known =
             |shown: &Shown| shown.at == at && shown.main == *target && shown.others == others;
