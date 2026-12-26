@@ -1,3 +1,4 @@
+use egui::containers::menu::{MenuButton, MenuConfig};
 use egui::{
     Align2, Checkbox, ComboBox, PopupCloseBehavior, Rect, Response, RichText, ScrollArea, Sense,
     TextEdit, TextStyle, Ui, UiBuilder, vec2,
@@ -313,6 +314,9 @@ fn searched<'a>(ui: &mut Ui, things: &'a [Thing]) -> Vec<&'a Thing> {
     let mut wanted: String = ui.data(|data| data.get_temp(id)).unwrap_or_default();
     let field = TextEdit::singleline(&mut wanted).hint_text("Search");
     let field = ui.add(field.id(id.with("field")));
+    if ui.memory(|memory| memory.focused().is_none()) {
+        field.request_focus();
+    }
     call(ui, &field, "Search the objects");
     ui.data_mut(|data| data.insert_temp(id, wanted.clone()));
     let wanted = wanted.trim().to_lowercase();
@@ -552,12 +556,16 @@ impl Details {
                     }
                 }
                 indented(ui, |ui| {
-                    ui.menu_button("+ Do something", |ui| {
-                        self.what_to_do(ui, chosen, wired, place);
-                        if rows.is_empty() {
-                            self.other_steps(ui, chosen, wired, place, run);
-                        }
-                    });
+                    let stays = PopupCloseBehavior::CloseOnClickOutside;
+                    let config = MenuConfig::new().close_behavior(stays);
+                    MenuButton::new("+ Do something")
+                        .config(config)
+                        .ui(ui, |ui| {
+                            self.what_to_do(ui, chosen, wired, place);
+                            if rows.is_empty() {
+                                self.other_steps(ui, chosen, wired, place, run);
+                            }
+                        });
                 });
             }
             Steps::Text { file, line } => {
@@ -614,6 +622,7 @@ impl Details {
             scrolled(ui, |ui| {
                 for other in others {
                     if ui.button(other).clicked() {
+                        ui.close();
                         let run = other.clone();
                         let name = format!("Use {run} in");
                         self.ask(chosen, Deal::Event(Change::Run { place, run }), name);
@@ -672,6 +681,7 @@ impl Details {
             row = Some(Row::Wait(FIRST_WAIT));
         }
         if let Some(row) = row {
+            ui.close();
             let name = format!("Add {} to", said(&row));
             self.ask(chosen, Deal::Step(place, Step::Add(row)), name);
         }

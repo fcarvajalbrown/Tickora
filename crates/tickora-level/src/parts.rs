@@ -53,7 +53,10 @@ impl Source<'_> {
             if !added.is_empty() {
                 let added = added.iter().map(|instance| (id.clone(), instance.clone()));
                 parts.meshes.extend(added);
-                continue;
+                let base = object.base_kind(self.kinds);
+                if !matches!(base, "point_light" | "spot_light") {
+                    continue;
+                }
             }
             let part = part(object, self).unwrap_or_else(|reason| {
                 parts.warnings.push(about(Some(id), reason));

@@ -50,13 +50,35 @@ pub struct Link {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Change {
-    Add { when: String },
-    Remove { place: usize },
-    Once { place: usize, once: bool },
-    Run { place: usize, run: String },
-    Separate { place: usize },
-    Start { place: usize },
-    Steps { place: usize, rows: Vec<Row> },
+    Add {
+        when: String,
+    },
+    Remove {
+        place: usize,
+    },
+    Once {
+        place: usize,
+        once: bool,
+    },
+    Run {
+        place: usize,
+        run: String,
+    },
+    Separate {
+        place: usize,
+    },
+    Start {
+        place: usize,
+    },
+    Steps {
+        place: usize,
+        rows: Vec<Row>,
+    },
+    Whole {
+        when: String,
+        once: bool,
+        rows: Vec<Row>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -436,6 +458,29 @@ impl<'a> Wiring<'a> {
                         script.remove(&name).map_err(|it| it.to_string())?;
                     }
                 }
+            }
+            Change::Whole { when, once, rows } => {
+                if let Some(trouble) = rows.iter().find_map(|row| self.trouble(owner, row)) {
+                    return Err(trouble);
+                }
+                let place = lines.iter().position(|line| line.when() == when);
+                let (names, place) = match place {
+                    Some(place) => {
+                        let run = lines[place].run();
+                        let names = match self.steps(run) {
+                            Steps::Missing => vec![run.to_string()],
+                            _ => self.owned_steps(run)?.1,
+                        };
+                        (names, place)
+                    }
+                    None => {
+                        let name = self.name_for(owner, &when);
+                        lines.push(Line::new(&when, &name, once)?);
+                        (vec![name], lines.len() - 1)
+                    }
+                };
+                lines[place] = lines[place].clone().with_once(once);
+                self.put(open(&mut script)?, &names, &rows)?;
             }
             Change::Once { place, once } => lines[place] = line(place)?.with_once(once),
             Change::Run { place, run } => {

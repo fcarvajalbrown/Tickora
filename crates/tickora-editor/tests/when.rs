@@ -10,10 +10,12 @@ use tickora_editor::app::EditorApp;
 use tickora_editor::fields::Target;
 use tickora_editor::layout::LayoutFile;
 use tickora_editor::open::OpenProject;
+use tickora_editor::picture::Screenless;
 use tickora_project::{
     Author, Command, Edit, Field, Hundredths, Kinds, Level, Line, Object, ObjectId, Value,
     script_of,
 };
+use tickora_render::{AdapterChoice, GraphicsDevice};
 
 const LEVEL: &str = "levels/room.level.json";
 const TRIGGER: &str = "trigger-aaaa";
@@ -22,13 +24,13 @@ const DOOR: &str = "door-aaaa";
 const KEY: &str = "key-aaaa";
 const PROJECT: &str =
     r#"{"format": "tickora-project 0", "name": "Room", "first_level": "levels/room.level.json"}"#;
-const ENTERED: &str = "Entered: the first one came in";
+const ENTERED: &str = "Entered: somebody came in while nobody was inside";
 const DO: &str = "+ Do something";
 const EVENT: &str = "+ Add an event";
 
 struct Desk {
     window: Harness<'static, EditorApp>,
-    _folder: Folder,
+    folder: Folder,
 }
 
 fn id(text: &str) -> ObjectId {
@@ -76,7 +78,7 @@ impl Desk {
             });
         let mut desk = Desk {
             window,
-            _folder: folder,
+            folder: folder,
         };
         desk.select(TRIGGER);
         desk
@@ -288,4 +290,76 @@ fn the_key_of_a_door_is_chosen_by_name() {
     let level = desk.project().level().unwrap();
     let door = level.object(&id(DOOR)).unwrap();
     assert_eq!(door.get(&kinds, "key"), Some(&Value::Text(KEY.to_string())));
+}
+
+#[test]
+fn a_mistake_in_a_script_is_among_the_warnings_until_it_is_mended() {
+    let mut desk = Desk::with_the_goal("warnings");
+    let warns = |desk: &Desk| {
+        let mut warnings = desk.project().warnings();
+        warnings.any(|it| it.contains("no object is called \"Lamp\""))
+    };
+    assert!(!warns(&desk));
+    desk.run("Delete", vec![Edit::Delete(id(LAMP))]);
+    assert!(warns(&desk));
+    desk.undo();
+    assert!(!warns(&desk));
+}
+
+#[test]
+fn a_selected_trigger_has_a_line_to_each_thing_it_changes_and_the_things_lead_back() {
+    let desk = Desk::with_the_goal("lines");
+    let folder = desk.folder.path();
+    let graphics = GraphicsDevice::new(AdapterChoice::from_env().unwrap()).unwrap();
+    let words = |project: &OpenProject, selected: &str| {
+        let mut copy = OpenProject::open(folder).unwrap();
+        let level = project.level().unwrap();
+        let on = level.object(&id(TRIGGER)).unwrap().on().to_vec();
+        let file = copy.file().clone();
+        let script = script_of(&file).unwrap();
+        let text = project.project().script(&script).unwrap().to_string();
+        let commands = vec![
+            Command::new(&file, Edit::Change(id(TRIGGER), Field::On(on))),
+            Command::new(&script, Edit::Script(Some(text))),
+        ];
+        copy.run(Author::Person, "Copy", commands).unwrap();
+        let mut editor =
+            Screenless::new(&graphics, LayoutFile::none(), Some(copy), (1280, 720)).unwrap();
+        editor.app_mut().select(Some(Target::Object(id(selected))));
+        for _ in 0..4 {
+            editor.frame(Vec::new());
+        }
+        let place = editor.app().view().place().unwrap();
+        let texts = editor.texts().into_iter();
+        let inside = texts.filter(|text| place.contains(text.place.center()));
+        inside.map(|text| text.text).collect::<Vec<String>>()
+    };
+    let of_the_trigger = words(desk.project(), TRIGGER);
+    for does in ["Shut", "Put Out", "Play"] {
+        assert!(of_the_trigger.iter().any(|it| it == does), "{does}");
+    }
+    let of_the_lamp = words(desk.project(), LAMP);
+    assert!(of_the_lamp.iter().any(|it| it == "Put Out"));
+    assert!(!of_the_lamp.iter().any(|it| it == "Shut"));
+}
+
+#[test]
+fn among_many_objects_a_step_is_found_by_typing() {
+    let mut desk = Desk::new("many");
+    let lamps = (0..15).map(|at| {
+        let lamp = id(&format!("point_light-lamp{at}"));
+        let mut lamp = Object::new(lamp, "point_light", [Hundredths::ZERO; 3]);
+        lamp.name = format!("Torch {at}");
+        Edit::Create(lamp)
+    });
+    desk.run("Torches", lamps.collect());
+    desk.press(&[EVENT, ENTERED, DO]);
+    assert!(desk.window.query_by_label("Bang").is_some());
+    desk.write(Role::TextInput, "Search the objects", "torch 12");
+    assert!(desk.window.query_by_label("Bang").is_none());
+    desk.press(&["Torch 12", "Light"]);
+    assert!(desk.script().contains("object(\"Torch 12\").light();"));
+    assert!(desk.window.query_by_label("Search the objects").is_none());
+    desk.choose("Entered, step 1: object", "Cellar door");
+    assert!(desk.script().contains("object(\"Cellar door\").open();"));
 }

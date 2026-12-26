@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use tickora_assets::{AssetPath, AssetSet, placeholder};
-use tickora_project::{Kinds, Level, Object, ObjectId, Warning};
+use tickora_project::{Kinds, Level, Object, ObjectId, Value, Warning};
 use tickora_render::scene3::{MAX_LIGHTS, MAX_SHADOW_SPOTS, MAX_SPOTS};
 use tickora_render::{MeshInstance, PointLight, Scene3, SpotLight};
 
@@ -107,8 +107,18 @@ impl LevelView {
                 Mark::new(&lens, object, kind, objects::place(object))
             })
             .collect();
-        let points = parts.points.into_iter().map(|(_, light)| light).collect();
-        let spots = parts.spots.into_iter().map(|(_, light)| light).collect();
+        let has_letters = source.level.objects().any(|it| it.kind() == "tiles");
+        let is_lit = |id: &ObjectId| {
+            let lit = source
+                .level
+                .object(id)
+                .and_then(|it| it.get(source.kinds, "lit"));
+            has_letters || lit != Some(&Value::Flag(false))
+        };
+        let points = parts.points.into_iter().filter(|(id, _)| is_lit(id));
+        let points = points.map(|(_, light)| light).collect();
+        let spots = parts.spots.into_iter().filter(|(id, _)| is_lit(id));
+        let spots = spots.map(|(_, light)| light).collect();
         let points = lights::points(points, &lens);
         let (spots, without_shadows) = lights::spots(spots, &lens);
         scene.lights = points.lights;

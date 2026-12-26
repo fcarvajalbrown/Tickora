@@ -29,6 +29,7 @@ use crate::layout::{Layout, LayoutFile, WindowPlace};
 use crate::look::{self, ThemeFile};
 use crate::making::Making;
 use crate::menus::OpenMenu;
+use crate::models::add_placed_models;
 use crate::naming::Naming;
 use crate::open::OpenProject;
 use crate::orders::{FolderFor, GAME_FILLS_THE_VIEW, Order};
@@ -655,17 +656,24 @@ impl EditorApp {
     }
 
     fn show_what_the_game_adds(&mut self) {
-        if let (Some(game), Some(project), None) =
-            (&self.game, &mut self.project, &self.cannot_play)
-        {
-            project.add(|source| game.adds(source));
-            let is_new = std::mem::take(&mut self.is_new_level);
-            if is_new && project.is_too_dark() {
-                let unlit = Act::Unlit.known().keys_text(&self.context);
-                self.said = Some(Said::Done(format!(
-                    "This level is dark, as in the game. {unlit} shows it without its lights"
-                )));
-            }
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        let game = self.game.as_ref().filter(|_| self.cannot_play.is_none());
+        project.add(|source| {
+            let mut added = game.map(|game| game.adds(source)).unwrap_or_default();
+            add_placed_models(source, &mut added);
+            added
+        });
+        if game.is_none() {
+            return;
+        }
+        let is_new = std::mem::take(&mut self.is_new_level);
+        if is_new && project.is_too_dark() {
+            let unlit = Act::Unlit.known().keys_text(&self.context);
+            self.said = Some(Said::Done(format!(
+                "This level is dark, as in the game. {unlit} shows it without its lights"
+            )));
         }
     }
 

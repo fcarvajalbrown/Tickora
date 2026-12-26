@@ -665,8 +665,8 @@ fn trigger() -> Result<Kind, String> {
         nothing(),
         "Shown for 4 seconds when the player enters or uses it",
     )?
-    .event("entered", "The first one came in")?
-    .event("left", "The last one went out")?
+    .event("entered", "Somebody came in while nobody was inside")?
+    .event("left", "Nobody is inside any more")?
     .event("looked_at", "The player looked at it for long enough")?
     .event("used", "The player used it")?
     .reading(
