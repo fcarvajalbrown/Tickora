@@ -266,7 +266,16 @@ def floor(rock, kind_name, key, index, level):
     rough = entry["trodden"] + (1.0 - entry["trodden"]) * walls.eased(path, low, high)
     relief = relief * rough
     relief = np.where(path < high, np.minimum(relief, entry["most_in_middle_cm"]), relief)
-    height = rise + relief
+    ruts = entry["ruts"]
+    flat = np.stack([x, np.zeros_like(x), z], axis=-1) / shapes.METRE
+    held = part * walls.eased(noise([*seed, 7], flat), -0.9, 0.1)
+    step = TILE / (entry["cells"][0] - 2)
+    gauge = (round(ruts["half_gauge_cm"] / step - 0.5) + 0.5) * step
+    beside = path - gauge - ruts["wander_cm"] * walls.form(entry["seed"] + 70 + index, x, z + HALF) * part
+    rut = np.exp(-((beside / ruts["wide_cm"]) ** 2)) * held
+    lip = np.exp(-(((np.abs(beside) - 1.7 * ruts["wide_cm"]) / ruts["wide_cm"]) ** 2)) * held
+    hollow = walls.eased(noise([*seed, 8], flat, ruts["hollows_cm"]), 0.55, 1.2) * np.exp(-((beside / (2.2 * ruts["wide_cm"])) ** 2)) * part
+    height = rise + relief + ruts["deep_cm"] * (ruts["lip"] * lip - rut) - ruts["hollow_cm"] * hollow
     height = np.where(far < entry["reach_cm"][1], np.maximum(height, 0.0), height)
     points = np.stack([x, height, z], axis=-1)
     normals = glb.unit(np.cross(np.gradient(points, axis=1), np.gradient(points, axis=0)))
@@ -274,8 +283,10 @@ def floor(rock, kind_name, key, index, level):
     one, two = (noise([*seed, at_part], at) * part for at_part in range(2))
     wet = entry["kinds"][kind_name]["wet"]
     mud = wet * walls.eased(-relief / max(entry["in_cm"], 1e-6) + 0.6 * two + 1.2 * wet, 0.1, 1.6) * walls.eased(far, 10.0, 45.0)
+    stands = ruts["water"] * min(1.0, 4.0 * wet) * walls.eased(hollow, 0.1, 0.65)
+    mud = np.maximum(ruts["damp"] * mud, stands)
     ragged = path + 26.0 * one + 14.0 * two
-    trodden = 1.0 - walls.eased(ragged, low * 0.25, high + 22.0)
+    trodden = np.maximum(1.0 - walls.eased(ragged, low * 0.25, high + 22.0), rut)
     rubble = walls.eased(ragged, low * 0.5, high + 40.0)
     shade = (0.6 + 0.12 * rubble) * (1.0 - 0.6 * (1.0 - walls.eased(far + 10.0 * two, 0.0, 42.0))) * (1.0 - 0.35 * mud) * (1.0 + 0.25 * two)
     paint = weights(0.7 * trodden * (1.0 - mud), 0.8 * rubble * (1.0 - mud), 0.95 * mud, shade)

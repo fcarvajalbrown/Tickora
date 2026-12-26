@@ -209,7 +209,10 @@ def put_pictures(spec, root, sources, surfaces, out, again, stains=None):
         color = np.asarray(surface_bake.picture(folder, "Color", "RGB", size), dtype=np.float32)
         grey = (color @ LUMA)[..., None]
         surface_bake.saved(grey + (color - grey) * entry.get("saturation", 1.0), out / "textures" / f"{name}.jpg", surface_bake.COLOUR_QUALITY)
-        surface_bake.saved(surface_bake.surface(surface_bake.picture(folder, "Roughness", "L", size)), out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
+        least = entry.get("rough_least", 0.0)
+        rough = surface_bake.picture(folder, "Roughness", "L", size)
+        rough = least * (255.0 if rough.max() > 1.0 else 1.0) + (1.0 - least) * rough
+        surface_bake.saved(surface_bake.surface(rough), out / "textures" / f"{name}_surface.jpg", surface_bake.COLOUR_QUALITY)
         surface_bake.saved(surface_bake.bumps(surface_bake.needed(folder, "NormalGL"), size), out / "normals" / f"{name}.jpg", surface_bake.BUMP_QUALITY)
         print(f"{name}: {size} pixels", flush=True)
     for name, entry in spec["materials"]["one"].items():

@@ -1,5 +1,21 @@
 [
  {
+  "asset": "brown_mud_03",
+  "attribute": "polyhaven-1k-jpg",
+  "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_mud_03/brown_mud_03_diff_1k.jpg",
+  "page": "https://polyhaven.com/a/brown_mud_03",
+  "licence": "CC0 1.0",
+  "author": "Rob Tuytel",
+  "sha256": "40a451cd59333528b9fb5a18441f848066f24638249b1c017160eed92f3a7251",
+  "files": [
+   "brown_mud_03_1k_AmbientOcclusion.jpg",
+   "brown_mud_03_1k_Color.jpg",
+   "brown_mud_03_1k_Displacement.jpg",
+   "brown_mud_03_1k_NormalGL.jpg",
+   "brown_mud_03_1k_Roughness.jpg"
+  ]
+ },
+ {
   "asset": "castle_brick_07",
   "attribute": "polyhaven-1k-jpg",
   "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/castle_brick_07/castle_brick_07_diff_1k.jpg",
