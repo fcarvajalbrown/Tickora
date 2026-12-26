@@ -216,6 +216,9 @@ def render(sound_id, spec, sources, rate):
     else:
         mix = render_channel(sound_id, spec, sources, rate, 0)
     peak = np.max(np.abs(mix))
+    if peak > 0 and "drive_db" in spec:
+        mix = np.tanh(mix / peak * db(float(spec["drive_db"])))
+        peak = np.max(np.abs(mix))
     if peak > 0 and not spec.get("silent", False):
         mix = mix / peak * db(float(spec.get("peak_dbfs", PEAK_DBFS)))
     else:
