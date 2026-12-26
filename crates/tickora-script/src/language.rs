@@ -1,3 +1,5 @@
+#![allow(deprecated)]
+
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::ops::{Range, RangeInclusive};

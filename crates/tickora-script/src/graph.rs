@@ -1,3 +1,5 @@
+#![allow(deprecated)]
+
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;

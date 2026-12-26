@@ -97,7 +97,7 @@ fn kept(game: Game<Scripts>, name: &str) -> Option<Kept> {
 
 fn found(on: &str, files: &[(&str, &str)]) -> Vec<String> {
     let locked = DOOR.replace("\"starts_open\": true", "\"locked\": true");
-    let project = project(on, &[TRIGGER, LAMP, &locked], files);
+    let project = project(on, &[TRIGGER, LAMP, locked.as_str()], files);
     let found = check(&project, &path(LEVEL), Saving::Places).found;
     found.iter().map(ToString::to_string).collect()
 }
