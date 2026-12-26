@@ -23,7 +23,10 @@ fn a_zone_gives_its_echo_to_whoever_stands_in_it() {
     );
     let game = Game::new(read(&[&hall]), Closures::default());
     let echo = game.objects.echo_at(&game.world, at(299, 0, 0)).unwrap();
-    assert_eq!((echo.ring_ms, echo.delay_ms, echo.fade_ms), (2_500, 30, 500));
+    assert_eq!(
+        (echo.ring_ms, echo.delay_ms, echo.fade_ms),
+        (2_500, 30, 500)
+    );
     assert_eq!(echo.dullness, Fx::from_int(40) / Fx::from_int(100));
     assert_eq!(echo.amount, Fx::from_int(50) / Fx::from_int(100));
     assert_eq!(rings(&game, 301), None);

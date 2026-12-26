@@ -123,10 +123,7 @@ fn steps_through_three_rooms(sounds: &Path) -> Result<Frames, Box<dyn Error>> {
     Ok(heard)
 }
 
-fn a_creature_near_and_far(
-    sounds: &Path,
-    echo: Option<Echo>,
-) -> Result<Frames, Box<dyn Error>> {
+fn a_creature_near_and_far(sounds: &Path, echo: Option<Echo>) -> Result<Frames, Box<dyn Error>> {
     let mut stage = Stage::new(sounds, &["creature_alert"])?;
     let mut heard = Frames::new();
     for tick in 0..14 * TICKS_PER_SECOND {
@@ -216,7 +213,11 @@ fn measured_ring(sounds: &Path, echo: Echo) -> Result<f64, Box<dyn Error>> {
         let play = (tick == 0).then_some((0, 150));
         let with = wet.tick(play, &around)?;
         let without = dry.tick(play, &Surroundings::default())?;
-        tail.extend(with.iter().zip(without).map(|(a, b)| f64::from(a[0] - b[0])));
+        tail.extend(
+            with.iter()
+                .zip(without)
+                .map(|(a, b)| f64::from(a[0] - b[0])),
+        );
     }
     Ok(ring_seconds(&tail).unwrap_or(0.0))
 }

@@ -3,8 +3,8 @@ use crate::sound::Sound;
 
 #[cfg(any(windows, all(target_os = "linux", feature = "alsa")))]
 mod output {
-    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{FromSample, SampleFormat, SizedSample};

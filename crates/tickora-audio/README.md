@@ -57,3 +57,7 @@ assert!(matches!(block.events[0], VoiceEvent::Start(start) if start.sound == bee
 ```
 
 Envelope lengths are in samples at the mixer's rate. Call `render` once per tick, and `component::clear` after it so that a play starts only once. `Capture` collects block summaries for hashes and level meters, and `wav::encode` turns frames into a 24 bit stereo WAV.
+
+## Echo and music
+
+`Mixer::render_in` also takes what is around the listener: walls that muffle (`Occluder`), the `Echo` of the room the ears are in, and a `MusicCue`, which is a `Score` of layers and the `Mood` of the moment. A new echo fades in over its `fade_ms`; a new mood is heard from the next beat, bar or point of the score. `docs/design/echo-music.md` has the rules, the costs and the text files. `listen::decay::ring_seconds` measures how long an echo rings.

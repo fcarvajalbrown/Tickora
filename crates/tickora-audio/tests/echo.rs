@@ -1,8 +1,6 @@
 mod support;
 
-use support::{
-    CLAP, RATE, TONE, heard_from, left, listen, loudness_db, only_the_echo, percent,
-};
+use support::{CLAP, RATE, TONE, heard_from, left, listen, loudness_db, only_the_echo, percent};
 use tickora_audio::Echo;
 use tickora_audio::listen::decay::ring_seconds;
 use tickora_core::fx::Fx;

@@ -62,7 +62,10 @@ fn a_text_file_sets_the_layers_the_tempo_and_the_times() {
     assert_eq!((def.rises_after_ms, def.rise_ms), (0, 500));
     assert_eq!((def.falls_after_ms, def.fall_ms), (2_000, 8_000));
     let volumes = |layer: usize| def.layers[layer].volumes.map(|it| it.to_f64());
-    assert_eq!(volumes(0).map(|it| (it * 100.0).round()), [60.0, 80.0, 100.0]);
+    assert_eq!(
+        volumes(0).map(|it| (it * 100.0).round()),
+        [60.0, 80.0, 100.0]
+    );
     assert_eq!(volumes(1).map(|it| (it * 100.0).round()), [0.0, 0.0, 90.0]);
     assert_eq!(def.layers[1].left.len(), 4_800);
     assert!(def.layers[1].left[100] > 0 && def.layers[1].right[100] < 0);
@@ -70,7 +73,8 @@ fn a_text_file_sets_the_layers_the_tempo_and_the_times() {
 
 #[test]
 fn a_short_file_takes_the_times_of_amnesia_and_changes_on_the_beat() {
-    let short = r#"{"format": "tickora-music", "layers": [{"sound": "audio/low.wav", "calm": 50}]}"#;
+    let short =
+        r#"{"format": "tickora-music", "layers": [{"sound": "audio/low.wav", "calm": 50}]}"#;
     let set = AssetSet::load(&packed(short)).unwrap();
     let def = set.music[&path(FILE)].def();
     assert_eq!(def.change_on, ChangeOn::Beat);
@@ -99,7 +103,11 @@ fn a_mistake_in_the_file_is_named_and_the_rest_still_loads() {
         ("\"bar\"", "\"points\"", "no \"points\""),
         ("92.5", "9000", "from 20 to 400"),
         ("\"rise\": 0.5", "\"rise\": -1", "from 0 to 60"),
-        ("tickora-music", "tickora-song", "should be \"tickora-music\""),
+        (
+            "tickora-music",
+            "tickora-song",
+            "should be \"tickora-music\"",
+        ),
     ] {
         assert!(WHOLE.contains(from), "{from}");
         let error = refused(&WHOLE.replacen(from, to, 1));

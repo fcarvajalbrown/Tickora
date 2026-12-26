@@ -3,7 +3,7 @@ use std::sync::Arc;
 use tickora_core::fx::Fx;
 
 use crate::math::mul_fx;
-use crate::mixer::{UNITY, pcm_at};
+use crate::mixer::pcm_at;
 
 pub const MUSIC: &str = "music";
 pub const MOST_LAYERS: usize = 8;
@@ -372,6 +372,7 @@ impl MusicPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::mixer::UNITY;
 
     const RATE: u32 = 48_000;
 

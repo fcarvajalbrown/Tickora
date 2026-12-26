@@ -42,10 +42,9 @@ fn play(
     let mut heard = Vec::new();
     for tick in 0..ticks {
         let cue = cue(tick);
-        let music = cue.as_ref().map(|(score, mood)| MusicCue {
-            score,
-            mood: *mood,
-        });
+        let music = cue
+            .as_ref()
+            .map(|(score, mood)| MusicCue { score, mood: *mood });
         let around = Surroundings {
             music,
             ..Surroundings::default()
