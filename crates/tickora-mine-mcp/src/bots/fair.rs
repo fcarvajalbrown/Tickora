@@ -330,7 +330,7 @@ pub fn fairness(records: &[Record]) -> String {
             part(total(runs, MET_ALL_THREE), games)
         );
     }
-    out + &super::fright::table(&groups)
+    out + super::fright::table(&groups).as_str()
 }
 
 fn lengths(runs: &[&Record], name: &str) -> Vec<u64> {
