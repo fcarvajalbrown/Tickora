@@ -118,7 +118,11 @@ impl OpenProject {
         let files = self.assets.files().iter();
         let files = files.filter_map(|file| inside(&file.path));
         files
-            .filter(|file| endings.iter().any(|it| file.as_str().ends_with(it.as_str())))
+            .filter(|file| {
+                endings
+                    .iter()
+                    .any(|it| file.as_str().ends_with(it.as_str()))
+            })
             .filter(|file| !is_a_model(file) || self.assets.set().mesh_in(file).is_ok())
             .collect()
     }
