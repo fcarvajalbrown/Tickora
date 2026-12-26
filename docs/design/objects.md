@@ -621,7 +621,7 @@ This is one table in `Kinds`. The editor's lists, the script's words, the boxes 
 | `point_light`, `spot_light` | `lit`, `put_out` | `light`, `put_out`, `toggle` | `is_lit` |
 | `creature` | `noticed`, `lost`, `caught`, `woke` | `wake`, `sleep` | `is_awake`, `is_hunting` |
 | `lamp_oil` | `taken` | none | `is_taken` |
-| `item` | `taken`, `not_taken` | `take` | `is_taken` |
+| `item` | `taken`, `not_taken` | `take`, `give` (one more like it), `take_away` (one like it) | `is_taken` |
 | `save_place` | `saved` | none | `times_used` |
 | `checkpoint` | `reached` | `save_now` | `is_reached` |
 | the level | `started`, `entered`, `left` | `win`, `lose` | none |

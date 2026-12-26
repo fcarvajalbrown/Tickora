@@ -345,6 +345,8 @@ fn first_aid(name: &str) -> PathBuf {
     set("bandages", count_of("bandage"));
     take_away("bandage", 9);
     set("left", count_of("bandage"));
+    object("item-a").give();
+    if has("cloth") { object("item-a").take_away(); }
 }"#;
     let mut cloth = Item::new("piece of cloth", "meshes/flask.glb");
     cloth.at_most = 6;

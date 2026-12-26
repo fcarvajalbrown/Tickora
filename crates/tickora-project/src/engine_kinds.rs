@@ -903,6 +903,11 @@ fn item() -> Result<Kind, String> {
         .event("taken", "The player took it")?
         .event("not_taken", "The player had no room for it")?
         .action("take", "Puts it in the player's pack")?
+        .action(
+            "give",
+            "Gives the player one more like it, and leaves it where it is",
+        )?
+        .action("take_away", "Takes one like it out of the player's pack")?
         .reading("is_taken", Answers::YesOrNo, "Whether all of it was taken")
 }
 

@@ -876,6 +876,14 @@ impl Objects {
                 let changed = key::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);
             }
+            Body::Item(plan) if action == "give" => {
+                let given = self.give_carried(world, &plan.item, 1)?;
+                self.note_action(row, action, given > 0);
+            }
+            Body::Item(plan) if action == "take_away" => {
+                let gone = self.take_away_carried(world, &plan.item, 1);
+                self.note_action(row, action, gone > 0);
+            }
             Body::Item(plan) => {
                 let changed = item::take(self, world, row, plan, who);
                 self.note_action(row, action, changed);

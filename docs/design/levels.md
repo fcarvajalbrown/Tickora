@@ -501,6 +501,7 @@ Taken by the recommended way as well. None is decided. Amnesia's public source w
 | 19 | Does a new game begin at its title? | Yes. With `--start`, `--seed` or `--skip-menu`, and in the editor, it begins at once | Only when switched on in `tickora.json` | `HAS_MENU` and `opened` in the starter's `game.rs` |
 | 20 | What does the starter carry? | A flask of oil that lights a lamp again and an empty one, both in the store room, because the only small model is a flask | Nothing, and an empty pack | `items/`, `store_room.level.json` |
 | 21 | Items in a level drawn with letters | None: its player has no pack, so its recordings keep their hashes | A pack there too | `in_level` in the starter's `cellar.rs` |
+| 22 | Giving and taking away in the event lists of the editor | The kind `item` has the actions `give` and `take_away`, beside `take`, so the lists and an agent's tools offer them for a placed item. `has` is a question, and the lists hold no questions yet | Rows of their own that name any item, also one that lies nowhere; that is work in the editor | the two actions in `engine_kinds.rs` |
 
 ## What a change of level costs
 
