@@ -33,7 +33,7 @@ All of it before the first download, over the whole mine, one pass after another
 | Far more triangles in a view, for a GTX 1080 | In Progress on `overnight/detail`: written, never compiled | `docs/design/detail.md` there |
 | Metal and roughness materials, one small file each, with glow and cut-out | In Progress on `overnight/surfaces`: written, never compiled | `docs/design/surfaces.md` steps 1 to 8; ADR 0011, 0016 |
 | Stains on walls, particles, dust in the beam | Not Started: design only. Particles need objects step 12 | same, steps 11 to 15 |
-| Depth in walls (parallax mapping) and colour grading | Not Started, no design | `docs/research/bunker-look.md` |
+| Depth in walls (relief mapping) and colour grading | Not Started, designed | `docs/design/bunker-air.md` |
 | Varied shapes and tunnels, clutter, people who do not look like placeholders | Not Started | `notes/overnight-decisions.md`, "The look" |
 | Smooth edges (anti-aliasing) | In Progress on `overnight/surfaces`: written, never compiled | same page, there |
 | Scanned rock and models; pictures of 2048 pixels for walls and floor, 1024 for the rest | In Progress on `overnight/models`: list, plan and scripts | `docs/design/scanned-models.md` there |
