@@ -64,7 +64,7 @@ Windows first, on itch.io and GitHub.
 | One program, and a settings folder with the game's name | Not Started | `docs/packaging.md` |
 | README and press pictures that match the published game | In Progress on `docs/readme` for `main` | `README.md` |
 | The agent's server connects from `.mcp.json` | In Progress on `overnight/live`: starts a built copy; not run | `notes/audit-goals.md`, finding 7 |
-| Build times by number of cores, on two computers, as a table for people who build from source | In Progress: the script and its 7 tests exist; no build timed | `tools/build/build_times.py` |
+| Build times by number of cores, on two computers, as a table for people who build from source | In Progress: this computer is timed, the laptop is missing | [docs/build-times.md](docs/build-times.md) |
 | Tag, page on itch.io, release | Felipe | `docs/release/mine-0.10.0.md` |
 
 ## 0.11.0: placed objects, drawn and heard

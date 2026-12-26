@@ -10,6 +10,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `Objects::light_at` tells a game what light the lit lamps of a level throw on a place, as red, green and blue, so that a rule can depend on it. `Shine::falls_on` is the same rule for a light the game carries itself.
 - In the mine, a roof that comes down on the Stooper stops on its back and holds it for six seconds. Then it backs out and the tunnel shuts behind it. `tickora-play` has the rule for any hunter (`Burden`, `Hunter::pin`).
 - A slider for the width of the view in the settings of the mine, from 60 to 80 degrees.
+- `docs/build-times.md` shows how long clean builds of the mine and the editor take on 2, 4 and 6 cores. `tools/build/build_times.py --shapes 2x2,4x2` times builds on smaller processors, imitated by hiding cores from the build.
 - `tickora_app::pictures::play_in_pictures` plays a game with a bot while its pictures are drawn. It fails when a picture is refused, holds a value that is not a number, or stays one flat colour for too long. The mine is played with it from the lamp room to both endings, through every death, and through every menu page and setting in both languages; the starter and the rooms use it too.
 - `Scene3::check` says whether the renderer would accept a scene, without drawing it, and `Renderer::unusable_light` counts the pixels whose light is not a number.
 - *Creature Senses* in the editor shows how far each creature sees and hears.
