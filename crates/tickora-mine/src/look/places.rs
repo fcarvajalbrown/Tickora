@@ -2,8 +2,7 @@ use tickora_render::{Fog, Look, LookArea, Post, Scene3};
 
 use super::{
     AMBIENT, EXPOSURE, Eye, FILL_INTENSITY, FOG, GLOW_INTENSITY, LAMP_COLOUR, LAMP_FOV, LAMP_HAZE,
-    POST, TILE,
-    centre, laid, tile_under,
+    POST, TILE, centre, laid, tile_under,
 };
 use crate::grid::{Grid, Tile};
 
