@@ -22,6 +22,21 @@ def ask(url):
         return json.load(answer)
 
 
+def keep(target, url, md5):
+    if target.exists():
+        if hashlib.md5(target.read_bytes()).hexdigest() != md5:
+            raise ValueError(f"{target} is not the file the site describes; delete it to fetch it again")
+        return
+    with request(url) as answer:
+        data = answer.read()
+    if hashlib.md5(data).hexdigest() != md5:
+        raise ValueError(f"{url} did not arrive as the site describes it")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    part.write_bytes(data)
+    part.replace(target)
+
+
 def parts(asset, files, resolution):
     entry = files.get("gltf", {}).get(resolution, {}).get("gltf")
     if not entry:
@@ -47,13 +62,7 @@ def fetch(asset, resolution, dest):
         if not part["url"].startswith(HOST):
             raise ValueError(f"{part['url']} is not on {HOST}")
         target = folder / safe(name)
-        if not target.exists():
-            with request(part["url"]) as answer:
-                data = answer.read()
-            if hashlib.md5(data).hexdigest() != part["md5"]:
-                raise ValueError(f"{name} of {asset} is not the file the site describes")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(data)
+        keep(target, part["url"], part["md5"])
         names[name] = hashlib.sha256(target.read_bytes()).hexdigest()
     record = {"asset": asset, "attribute": f"polyhaven-{resolution}-gltf", "page": PAGE.format(asset=asset), "licence": "CC0 1.0",
               "author": ", ".join(sorted(info.get("authors", {}))), "polycount": info.get("polycount"),

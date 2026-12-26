@@ -49,6 +49,14 @@ class FetchPolyHavenModelTest(unittest.TestCase):
             self.fetch(files(md5="0" * 32))
         self.assertFalse((self.dest / "rock" / "textures" / "rock.jpg").exists())
 
+    def test_a_spoilt_file_already_there_is_told_and_left(self):
+        self.fetch(files())
+        spoilt = self.dest / "rock" / "textures" / "rock.jpg"
+        spoilt.write_bytes(b"pic")
+        with self.assertRaisesRegex(ValueError, "delete it"):
+            self.fetch(files())
+        self.assertEqual(spoilt.read_bytes(), b"pic")
+
     def test_only_the_sites_own_files_are_downloaded(self):
         with self.assertRaises(ValueError):
             self.fetch(files(url="https://elsewhere.example/rock.jpg"))
