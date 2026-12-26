@@ -61,6 +61,13 @@ class SurfaceBakeTest(unittest.TestCase):
         (self.root / "cc0" / "rock" / "rock_NormalGL.png").unlink()
         self.assertEqual(surface_bake.fetched(self.root, self.spec), (["rock"], ["rock"]))
 
+    def test_walls_and_floors_are_2048_and_nothing_else_is(self):
+        spec = json.loads((ROOT / "specs/mine/large_surfaces.json").read_text(encoding="utf-8"))
+        entries = {**spec["materials"], **spec["scans"]}
+        large = {name for name, entry in entries.items() if entry["size"] > 1024}
+        self.assertEqual(large, {"brick", "coal", "earth", "gravel", "ochre", "olive", "pale", "rock", "wall", "floor_rock", "moss_brick"})
+        self.assertEqual({entries[name]["size"] for name in large}, {2048})
+
     def test_the_largest_size_holds_and_a_small_source_is_refused(self):
         self.assertEqual(surface_bake.bake(self.root, self.spec, "stone", 128, self.root / "made"), 128)
         with self.assertRaises(SystemExit):
