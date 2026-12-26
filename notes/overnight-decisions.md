@@ -1083,3 +1083,43 @@ Plan in `docs/design/objects.md`. None of these is decided.
 | An action on a kind that is not built yet, such as a door before step 11 | nothing happens and the trace says so; a mistake | does not apply | the trace says so | `Objects::act` in `stages.rs` |
 | A lamp that is lit or out came in step 9, not 12 | now, because the example of step 9 needs one; wait | does not apply | now, without reach or picture | `crates/tickora-objects/src/lamp.rs` |
 | Two faults of Rhai 1.27.0 | offer mends to its GitHub, after reading its rules on contributions; keep only our way around | does not apply | nothing sent. One: a function that is stopped gives no line. Two: `AST::clone_functions_only_filtered` ignores its filter when the target is empty; `uses.rs` goes around it | nothing to undo |
+
+## Plans for 0.17.0, 0.19.0 and 0.20.0 (open, for Felipe)
+
+Nothing of these is built or decided. Each plan assumes the recommended answer, and holds the options, what Amnesia does and the reasons. Those marked as an ADR shape file formats or structure and are only his.
+
+### The first Blueprint, 0.20.0: `docs/design/graphs.md`
+
+- 1. What draws the boxes and wires? Recommended: egui-snarl. Others: our own drawing; port egui_graph. Before G8.
+- 2. Where does a level's graph file lie? Recommended: beside the level, levels/cellar.graph.json. Other: in graphs/. Before G2.
+- 3. Do wires carry values in 0.20.0? Recommended: no, only order; values in 0.21.0. Other: yes, now. Before G1.
+- 4. A wait is entered again while counting: what happens? Recommended: it counts twice. Others: ignore the second; start again. Before G6.
+- 5. When does a changed graph reach the running game? Recommended: at once, which HPL3 can also do for scripts. Other: on pressing Apply. Before G13.
+- 6. What runs a graph? Recommended: our own small runner. Others: embed a C++ one (Breadboard, VisualScriptEngine); gantz in Rust. Before G5.
+- 7. Where does the runner lie? Recommended: tickora-script. Other: tickora-objects, as objects.md has it. Before G5.
+- 8. What form does the graph file have? Recommended: boxes and wires by name, places apart. Others: lists, as in objects.md; wires inside boxes. Before G1.
+- 9. What does a wait keep in the save and the hash? Recommended: the wait box. Others: the next box, as in objects.md; the whole graph as it was. Before G6.
+
+### Real surfaces and air, 0.17.0: `docs/design/surfaces.md`
+
+- 1. Where are materials kept? Assumed: one small text file for each material. Needed before step 5.
+- 2. What do metal, glass and bottles reflect? Assumed: a picture taken once at a chosen place. Needed before step 17.
+- 3. What does a mirror show while the player has no body? Assumed: the room without the player, until 0.22.0. Needed before step 16.
+- 4. May sparks and drops bounce off the floor? Assumed: no. Needed before step 13.
+- 5. How are stains put on walls? Assumed: cut from the wall once, when the level loads. Needed before step 11.
+- 6. How many mirrors are drawn at once? Assumed: one, the largest in view. Needed before step 16.
+- 7. What if nobody with a GTX 1080 is found? Assumed: 0.17.0 waits for the card. Needed before step 23.
+- 8. New: does 'at least 30 frames a second' mean 99 of 100 frames or the median? Assumed: 99 of 100 frames under 33.3 ms. On paper the mine passes and a game using everything at once does not. SOMA was aimed at 30 on the PlayStation 4 for steadiness; no percentile from Frictional was found. Needed before step 23.
+
+### A game that remembers, 0.19.0: `docs/design/remembering.md`
+
+- 1. Does anything happen in a level while the player is in another? No, it stands still (recommended, assumed) / hunters come after you / it stands still, but creatures are switched off on return, as in The Dark Descent. Before step 5; 20 HPL3 searches owed first.
+- 2. How much can the player carry when the maker says nothing? Everything (recommended) / six places. Before step 9.
+- 3. Does going to another level save by itself? Yes, as a checkpoint, unless the project saves only from the menu (recommended) / only at placed checkpoints. Before step 14.
+- 4. Does the world stop while the pack or journal is open? Same as the project's `reading` setting (recommended) / a setting of its own for the pack. Before step 9; HPL3 research owed first.
+- 5. Where are items and meters described? One small file for each (recommended) / one list for the project. Becomes an ADR. Before step 2.
+- 6. Does every item in the pack work by itself on things in the world, as keys do? Yes (recommended) / the player chooses the item, then the thing. Before step 10.
+- 7. Does the journal also hold tasks? Yes, when a function adds one (recommended) / only pages. Before step 12.
+- 8. Does a crossing happen inside one running game? Yes, in one tick (recommended) / the window ends one level and starts the next. Becomes an ADR. Before step 5.
+- 9. Can the player carry a held thing through an exit? No, it is let go in front of the exit (recommended) / yes, the held one. The Bunker lets things thrown into the transfer area cross. Before step 6.
+- Smaller choice made in the plan, open to change: the controller's Back button opens the pack during play, and "Start again" moves to the pause menu; on the ending screen Back still starts again.

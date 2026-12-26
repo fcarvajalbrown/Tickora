@@ -61,7 +61,7 @@ Disk: about 16 GB free. Agents stop below 6 GB. Delete only compiled output of f
 | Agent: review faults mine 0 to 8, determinism 0 | `work/trees/creatures`, `overnight/creatures` | Audit, merge before the publish |
 | Agent: review faults files 0 to 4, scripts 1 to 3 | `work/trees/fixes`, `overnight/fixes` | Audit, merge before the publish |
 | Agent: review faults docs 0 to 9, press pictures | `work/trees/release`, `overnight/release` | Look at the pictures, merge before the publish |
-| Workflow wf_d335b34c-67f: plans for graphs, surfaces and remembering | `docs/design/graphs.md`, `surfaces.md`, `remembering.md`, uncommitted in this folder | Read, log the open questions, commit |
+| Agent: 20 more searches on how HPL3 keeps levels, and the private Bunker notes | `docs/design/remembering.md`, uncommitted in this folder | Read, commit |
 
 The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing goes to `main` before the three mending agents are merged and the full checks pass on both systems.
 
