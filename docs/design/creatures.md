@@ -151,6 +151,23 @@ The knocking is heard only while it looks for a player it has lost.
 | Listening: breath stops, knuckles tick on the wood | Palms on the timbers, ear to the rock |
 | Hunting: hard breath, timber complaining under its weight | Back flat, head up, long pulls along the roof |
 
+## The first fright
+
+Felipe's answer: the Hide surely startles the player once, soon after the first fuel can, and the Mare is heard and glimpsed in the same stretch. It must frighten and not cheat.
+
+1. **What he does.** He has just lifted his first can and walks on with it, the lantern in the other hand. For four seconds nothing happens.
+2. **The sign.** Ahead of him, out of his light, claws tap on wood, wet and close, again and again. In the beam a dark bundle shines on the roof. It never lets go before it could be heard for two seconds, so a runner outruns it and it waits for him farther on.
+3. **The drop.** He walks under it. A quarter of a second later it is open in his face and screams there for half a second. His lantern goes out.
+4. **How he gets rid of it.** It leaves by itself, flapping away down the gallery, and does him no harm. Who hears the claws, stops and holds his light on it for a second and a half drives it off without a scream. It tries again later, three times at most.
+5. **The hooves.** Two and a half seconds after it lets go of his face, while he feels for the lamp, something heavy walks in the dark: four hooves, the third late, four to seven tiles off and going away.
+6. **The glimpse.** The next time a crossing lies straight ahead, 12 to 18 m away, she walks across it from one side gallery into the other, about a second and a half in his sight. She does not look at him and never stops.
+7. **If he follows,** the side gallery is empty. It always leads somewhere, so she can have gone on.
+8. **Somebody else.** The place is chosen from where he goes, so it does not matter from which side he comes. With the lantern shut or out he has only the claws. If he turns round, it moves to the new way while he cannot see it. A Hide driven off counts as seen, not as the fright.
+9. **The hunter.** It lets go only when the hunter is eight tiles away or more and not hunting. For the 30 seconds from then the hunter goes away from him, neither sees nor hears, and starts no hunt. It still kills whoever walks into its arms.
+10. **Once a game.** After the fright the Hide does not come again. Place, side and moment come from the seed and his way.
+
+What The Bunker does: our notes say that its scares hang on what the player does, moving a crate, and not on places he walks over. The can is that deed here.
+
 ## The Hide, the bat
 
 **Purpose.** A start, and a price. It never kills: its rules cannot end a run. Built: `hide.rs` (rules), `sim/hide.rs` (what it does to the mine), `creature/hide.rs` (drawing).
