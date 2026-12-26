@@ -5,8 +5,10 @@ use starter_game::cellar::{Cellar, Wanted};
 use starter_game::command::Command;
 use starter_game::level::{self, Plan};
 use starter_game::parts::Outcome;
+use starter_game::sounds;
 use starter_game::things::Things;
 use tickora_app::Place;
+use tickora_audio::Attenuation;
 use tickora_audio::component::audio_rng;
 use tickora_core::fx::Fx;
 use tickora_core::input::InputLog;
@@ -474,5 +476,23 @@ fn a_function_that_fails_while_playing_is_told_once() {
     assert!(told.len() <= 2, "{told:?}");
     for word in ["begin", "Nobody"] {
         assert!(mistake.contains(word), "{mistake}");
+    }
+}
+
+#[test]
+fn a_placed_sound_without_a_reach_is_heard_everywhere() {
+    let falls_off_by = |reach: i32| {
+        let id = sounds::placed("audio/lamp.wav", Fx::from_int(reach), true).unwrap();
+        match sounds::BANK.get(id).unwrap().attenuation {
+            Attenuation::Linear {
+                inner_radius,
+                falloff_distance,
+            } => Some(inner_radius + falloff_distance),
+            _ => None,
+        }
+    };
+    assert_eq!(falls_off_by(0), None);
+    for (reach, kept) in [(1, 600), (600, 600), (601, 1_200), (90_000, 4_800)] {
+        assert_eq!(falls_off_by(reach), Some(Fx::from_int(kept)));
     }
 }
