@@ -215,7 +215,7 @@ All three pass the judge, near and far, and are in the game in place of the simp
 | | Seen from near | Left |
 | --- | --- | --- |
 | Stooper | Whole in every pose that was drawn | The jaw has a little less of the picture than the rest; small steps in the outline of shoulder blade and collar bone |
-| Hide | Whole; mouth and folds sharp | Small scale-like marks along the spine. Its teeth shine less than the simple one's |
+| Hide | Whole; mouth and folds sharp | Small scale-like marks along the spine. Its mouth is wet by its material: gums and the roots of the teeth shine, the points of the teeth hold no light of their own |
 | Mare | Whole in every pose that was drawn, her strange look kept | A fine wrinkle on each hip; her breast looks narrower as she walks, because the legs no longer drag it along; the ears are 5 mm shorter |
 
 All three were built on GitHub's computers. `tools/creatures/build.sh NAME`, then `animate.sh NAME`, does the same here with Blender 5.0, and `judge.py` checks the result.
