@@ -9,22 +9,23 @@ A trial of four faces from MakeHuman's free data, drawn by the engine in the cru
 
 ## Answer
 
-**In this light they are people, not dolls, with one weak head: the boy's.** At 4 and 2 m all four hold. At 1 m the three old faces hold and the boy reads as a figure from a game, because of his hair.
+**Three of the four are people at 1, 2 and 4 m. The boy is not: at 1 m he is a figure from a game, at 2 m he is in between, and only at 4 m he passes.** Judged on the pictures of the last round, enlarged; in the game a face at 2 m is only about 90 pixels wide.
 
 | | 1 m, yellow | 1 m, blue | 2 m | 4 m | Turning | Lit from below | What a stranger says first (a guess) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Worn man, 40, cap | Person | Person | Person | Person | Person | Person, the strongest picture | "A tired miner" |
-| Heavy man, 50, moustache | Person | Person | Person | Person | Person; the moustache is a brush from the side | Person | "An angry foreman" |
-| Old woman, scarf | Person | Person, eyes a little glassy | Person | Person | Person; the scarf is too smooth | Person | "A stern grandmother"; some will say an old man |
-| Boy, 16 | Between: good face, hair like a helmet | Between | Person | Person | The hair gives him away | Between | "A character from a game" |
+| Worn man, 40, cap | Person | Person | Person | Person | Person; clean neck under a dirty jaw, with a visible seam | Person, the strongest picture | "A tired miner", and older than 40 |
+| Heavy man, 50, moustache | Person | Person | Person; the moustache begins to break up | Person, but the moustache is a few black dots under the nose | Person; the moustache is a brush, and a small dark hole stays in the side of the neck | Person | "An angry man with a moustache" |
+| Old woman, scarf | Person; the glint in the eyes is too large | Between: pale, glassy eyes, as if blind | Person in yellow, between in blue | Person | Person; the scarf is smooth like a swimming cap | Person | "A stern old woman"; some will say an old man |
+| Boy, 16 | Figure from a game | Figure from a game | Between: the edge of the hair and its shadow still show | Person | Figure: the hair is a helmet with a black patch at the temple | Between | "A character from a game" |
 
 - **Best: the worn man.** Deep folds, coal in the folds, a cap that hides the hair and shades the eyes.
 - **Worst: the boy.** A smooth young face has nothing to hold on to, and his hair is a shell with a hard edge.
-- **The rule that follows:** age, dirt and headwear carry these data. Young, clean and bareheaded is where they fail.
-- **Fright:** the boy's second look has wide eyes, raised inner brows and a pulled mouth. At 1 m it reads as fear or worry; at 2 m only the eyes read.
-- **The crooked nose is too weak.** The data's lopsided sliders push it as far as 2.4 times their normal end, and from the front it still reads as a broad nose, not a broken one.
+- **What four faces suggest:** age, dirt and headwear carry these data; young, clean and bareheaded is where they fail. One young face is too few to prove it.
+- **The fright is weak.** With the mouth closed, the boy looks alert or wary, not afraid: the eyes are wide, the brows hardly rise. In profile the two looks are nearly the same.
+- **The crooked nose failed.** The data's lopsided sliders are pushed to 2.4 times their normal end, and it still reads as a broad nose, not a broken one.
+- **The bodies at 4 m are stiff:** arms hang alike, the boy has the shoulders of a grown man, and wet streaks on the arms are too bright.
 
-Sheets: `work/people/sheets/faces.png` (all four, the one to look at), `turning.png`, `close.png`, `beside.png`.
+Sheets, made from the last round: `work/people/sheets/faces.png` (all four, the one to look at), `turning.png`, `close.png` (with the fright), `beside.png` (4 m, the coarse model, the Stooper, the miner, the boy without hair cards).
 
 ## Beside them
 
@@ -69,7 +70,7 @@ The plan said hair with holes does not exist yet, and `docs/design/own-files.md`
 
 ## The rounds
 
-Seven rounds were looked at and mended before the last one.
+Seven rounds were looked at and mended. The eighth is the one judged above; what it still shows was left as it is.
 
 | Round | What said doll | Mended by |
 | --- | --- | --- |
@@ -79,7 +80,7 @@ Seven rounds were looked at and mended before the last one.
 | 4 | Scribbles of hair on the forehead, white eye corners, open neck behind | No tufts at the fringe, duller white, darker under the lids |
 | 5 | Gap below the ear, scarf like a ring, a grey patch at the temple | Scarf laid on the hair, temple hair painted |
 | 6 | Only the comparison with the Stooper | Posed and turned to the eye |
-| 7 | A dark hole in the side of the neck, an ear through the scarf | Body and head split along the data's own edge, scarf brought forward |
+| 7 | A dark hole in the side of the neck, an ear through the scarf | Body and head split along the data's own edge, scarf brought forward; the heavy man keeps a small hole |
 
 ## What is still weak
 
@@ -90,9 +91,19 @@ Seven rounds were looked at and mended before the last one.
 - Nothing moves. A still eye forgives; one that never blinks does not. Blinking, a turning gaze and breath are untried.
 - One light and one place. Daylight at the surface was not tried and will be harder.
 
+## Never tried
+
+- Movement of any kind, and a look by anybody but the maker.
+- Frame time, for one person or several, on any card.
+- Another place, daylight, a lamp behind the head, or two people in one view.
+- A clean face, a young woman, a child, a second young face, or a boy in a cap. So it is not known whether the boy fails by his skin or only by his hair.
+- Solid short hair for the boy, as first planned.
+- A person from Rocketbox beside them, and real pictures of SOMA or The Bunker beside them.
+- Linux.
+
 ## Going on
 
-**Recommended: go on with way 2 of `people-maker.md`, with old, dirty and covered heads as what it does well, and show it to a few people first.** Why: the one risk that page named was the look at 2 m, and it holds there for all four.
+**Recommended: go on with way 2 of `people-maker.md`, but only for old, dirty and covered heads until hair is better, and after a few people have looked.** Why: the one risk that page named was the look at 2 m. It holds there for three of four, and the fourth fails mostly at the hair, which is the renderer's part and not the data's.
 
 | Next | Agent sessions, an estimate |
 | --- | --- |
