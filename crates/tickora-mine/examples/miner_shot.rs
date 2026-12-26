@@ -20,7 +20,10 @@ cost times a frame at 1920x1080 with no man, one and ten. \
 FILTER keeps the pictures whose name contains any of the words.";
 
 const POSES: [&str; 5] = ["wash", "slump", "table", "listen", "palm"];
-const PARTS: [&str; 5] = ["skin", "shirt", "trousers", "extra", "cap"];
+const PARTS: [&str; 6] = ["skin", "shirt", "trousers", "extra", "cap", "hat"];
+const COAL: [f32; 3] = [0.5, 0.85, 1.3];
+const COAL_COLOUR: [f32; 3] = [5.0, 5.0, 5.0];
+const COAL_COVERS: f32 = 0.98;
 const DISTANCES_CM: [f64; 3] = [200.0, 400.0, 800.0];
 const TURNS: [(&str, f64); 2] = [("front", 0.0), ("turned", 130.0)];
 const FACING: f64 = 90.0;
@@ -56,25 +59,35 @@ struct Flame {
     spill: f32,
 }
 
+#[derive(Clone, Copy)]
+enum Wears {
+    Nothing,
+    Cap([f32; 3]),
+    Hat([f32; 3]),
+}
+
 struct Man {
     pose: &'static str,
     height: f64,
     cloth: [f32; 3],
     skin: [f32; 3],
-    cap: Option<[f32; 3]>,
+    coal: usize,
+    wears: Wears,
+    turned: f64,
 }
 
+const PLAIN: [f32; 3] = [1.0, 1.0, 1.0];
 const ROW: [Man; 10] = [
-    man("listen", 1.0, [1.0, 1.0, 1.0], [1.0, 1.0, 1.0], Some([1.0, 1.0, 1.0])),
-    man("slump", 0.96, [0.62, 0.6, 0.56], [0.8, 0.8, 0.82], None),
-    man("palm", 1.04, [1.1, 1.05, 0.9], [1.05, 1.0, 0.95], Some([0.5, 0.5, 0.5])),
-    man("wash", 0.93, [0.8, 0.74, 0.62], [0.7, 0.7, 0.72], None),
-    man("table", 1.0, [0.5, 0.52, 0.56], [0.9, 0.88, 0.86], Some([1.3, 1.1, 0.8])),
-    man("listen", 0.9, [0.7, 0.62, 0.5], [0.6, 0.6, 0.62], None),
-    man("slump", 1.03, [1.15, 1.12, 1.0], [1.0, 0.96, 0.9], Some([0.8, 0.8, 0.8])),
-    man("palm", 0.95, [0.56, 0.56, 0.56], [0.75, 0.74, 0.74], None),
-    man("wash", 1.02, [1.0, 0.95, 0.85], [0.95, 0.92, 0.9], Some([0.6, 0.55, 0.5])),
-    man("listen", 0.98, [0.85, 0.85, 0.9], [0.55, 0.55, 0.58], Some([1.0, 0.9, 0.7])),
+    man("listen", 1.0, PLAIN, PLAIN, 1, Wears::Cap(PLAIN), 0.0),
+    man("slump", 0.96, [0.7, 0.68, 0.64], [0.9, 0.9, 0.92], 2, Wears::Nothing, 35.0),
+    man("palm", 1.04, [1.1, 1.05, 0.9], [1.05, 1.0, 0.95], 0, Wears::Hat(PLAIN), -20.0),
+    man("wash", 0.93, [0.8, 0.74, 0.62], [0.9, 0.9, 0.9], 1, Wears::Nothing, 150.0),
+    man("table", 1.0, [0.6, 0.62, 0.66], [0.95, 0.93, 0.9], 2, Wears::Cap([1.3, 1.1, 0.8]), -40.0),
+    man("listen", 0.9, [0.75, 0.68, 0.56], [0.85, 0.85, 0.87], 2, Wears::Hat([0.8, 0.75, 0.7]), 160.0),
+    man("slump", 1.03, [1.1, 1.08, 1.0], [1.0, 0.96, 0.9], 0, Wears::Cap([0.8, 0.8, 0.8]), -60.0),
+    man("palm", 0.95, [0.62, 0.62, 0.62], [0.9, 0.88, 0.88], 1, Wears::Nothing, 50.0),
+    man("wash", 1.02, [1.0, 0.95, 0.85], [0.95, 0.92, 0.9], 0, Wears::Cap([0.6, 0.55, 0.5]), -110.0),
+    man("listen", 0.98, [0.85, 0.85, 0.9], [0.8, 0.8, 0.82], 1, Wears::Nothing, 75.0),
 ];
 
 const fn man(
@@ -82,19 +95,51 @@ const fn man(
     height: f64,
     cloth: [f32; 3],
     skin: [f32; 3],
-    cap: Option<[f32; 3]>,
+    coal: usize,
+    wears: Wears,
+    turned: f64,
 ) -> Man {
     Man {
         pose,
         height,
         cloth,
         skin,
-        cap,
+        coal,
+        wears,
+        turned,
     }
+}
+
+fn alone(pose: &'static str) -> Man {
+    let wears = match pose {
+        "wash" | "table" => Wears::Nothing,
+        "palm" => Wears::Hat(PLAIN),
+        _ => Wears::Cap(PLAIN),
+    };
+    man(pose, 1.0, PLAIN, PLAIN, 1, wears, 0.0)
+}
+
+fn coaled(clean: &Image, coal: &Image, strength: f32) -> Result<Image, String> {
+    if (clean.width, clean.height) != (coal.width, coal.height) {
+        return Err("the colour and the coal of a miner differ in size".to_string());
+    }
+    let mut pixels = clean.pixels.clone();
+    for (pixel, mask) in pixels.chunks_exact_mut(4).zip(coal.pixels.chunks_exact(4)) {
+        let covered = (f32::from(mask[0]) / 255.0 * strength).min(1.0) * COAL_COVERS;
+        for (part, black) in pixel.iter_mut().zip(COAL_COLOUR) {
+            *part = (f32::from(*part) * (1.0 - covered) + black * covered).round() as u8;
+        }
+    }
+    Ok(Image {
+        width: clean.width,
+        height: clean.height,
+        pixels,
+    })
 }
 
 struct Body {
     pose: &'static str,
+    coal: usize,
     levels: Vec<Vec<(String, Arc<Mesh>)>>,
     skin: Arc<Image>,
 }
@@ -103,7 +148,7 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-fn body(assets: &Path, pose: &'static str) -> Result<Body, String> {
+fn body(assets: &Path, pose: &'static str, coal: usize) -> Result<Body, String> {
     let picture = |kind: &str| -> Result<Arc<Image>, String> {
         let path = assets.join(format!("miner_{pose}_{kind}.png"));
         Ok(Arc::new(Image::from_png(&read(&path)?)?))
@@ -117,7 +162,7 @@ fn body(assets: &Path, pose: &'static str) -> Result<Body, String> {
         for primitive in &whole.primitives {
             let mut primitive = primitive.clone();
             let name = primitive.material.clone();
-            primitive.material = format!("miner_{pose}_{name}");
+            primitive.material = format!("miner_{pose}_{coal}_{name}");
             primitive.normal_map = Some(NormalMap {
                 image: relief.clone(),
                 scale: 1.0,
@@ -134,17 +179,19 @@ fn body(assets: &Path, pose: &'static str) -> Result<Body, String> {
         }
         levels.push(parts);
     }
+    let skin = coaled(&*picture("skin")?, &*picture("coal")?, COAL[coal])?;
     Ok(Body {
         pose,
+        coal,
         levels,
-        skin: picture("skin")?,
+        skin: Arc::new(skin),
     })
 }
 
 fn stock(scene: &mut Scene3, bodies: &[Body]) {
     for body in bodies {
         for part in PARTS {
-            let name = format!("miner_{}_{part}", body.pose);
+            let name = format!("miner_{}_{}_{part}", body.pose, body.coal);
             scene.textures.insert(name.clone(), body.skin.clone());
             scene.materials.insert(name, Material::surface(0.0, 0.88));
         }
@@ -155,15 +202,20 @@ fn stand(scene: &mut Scene3, bodies: &[Body], who: &Man, at: [f64; 3], yaw: f64)
     let eye = scene.camera.location;
     let apart = ((at[0] - eye[0]).powi(2) + (at[1] - eye[1]).powi(2)).sqrt();
     let level = usize::from(apart >= MID_FROM_CM) + usize::from(apart >= FAR_FROM_CM);
-    let Some(body) = bodies.iter().find(|body| body.pose == who.pose) else {
+    let same = |body: &&Body| body.pose == who.pose && body.coal == who.coal;
+    let Some(body) = bodies.iter().find(same) else {
         return;
     };
     for (part, mesh) in &body.levels[level] {
         let tint = match part.as_str() {
             "skin" => who.skin,
-            "cap" => match who.cap {
-                Some(tint) => tint,
-                None => continue,
+            "cap" => match who.wears {
+                Wears::Cap(tint) => tint,
+                _ => continue,
+            },
+            "hat" => match who.wears {
+                Wears::Hat(tint) => tint,
+                _ => continue,
             },
             "shirt" => who.cloth,
             "trousers" => who.cloth.map(|part| 0.5 + part * 0.5),
@@ -234,8 +286,13 @@ fn main() -> Result<(), String> {
     let bodies = POSES
         .iter()
         .filter(|pose| assets.join(format!("miner_{pose}.glb")).exists())
-        .map(|pose| body(&assets, pose))
+        .flat_map(|pose| (0..COAL.len()).map(move |coal| (pose, coal)))
+        .map(|(pose, coal)| body(&assets, pose, coal))
         .collect::<Result<Vec<_>, String>>()?;
+    let poses: Vec<&'static str> = POSES
+        .into_iter()
+        .filter(|pose| bodies.iter().any(|body| body.pose == *pose))
+        .collect();
     if bodies.is_empty() {
         return Err(format!("no miner_POSE.glb in {}", assets.display()));
     }
@@ -272,18 +329,14 @@ fn main() -> Result<(), String> {
         println!("{}", path.display());
         Ok::<(), String>(())
     };
-    let alone = man("", 1.0, [1.0; 3], [1.0; 3], Some([1.0; 3]));
-    for body in &bodies {
-        let who = Man {
-            pose: body.pose,
-            ..man("", alone.height, alone.cloth, alone.skin, alone.cap)
-        };
+    for pose in &poses {
+        let who = alone(pose);
         for flame in [&YELLOW_FLAME, &BLUE_FLAME] {
             for apart in DISTANCES_CM {
                 for (turn, yaw) in TURNS {
                     let name = format!(
                         "{}_{}_{}m_{turn}",
-                        body.pose,
+                        who.pose,
                         flame.name,
                         (apart / 100.0) as u32
                     );
@@ -294,13 +347,10 @@ fn main() -> Result<(), String> {
             }
         }
     }
-    for body in &bodies {
-        let who = Man {
-            pose: body.pose,
-            ..man("", alone.height, alone.cloth, alone.skin, alone.cap)
-        };
+    for pose in &poses {
+        let who = alone(pose);
         for flame in [&YELLOW_FLAME, &BLUE_FLAME] {
-            let name = format!("{}_{}_close", body.pose, flame.name);
+            let name = format!("{}_{}_close", who.pose, flame.name);
             let eye = look::eye_at(mine.grid(), (row + 0.4, column - 0.12), 12.0, -16.0);
             shoot(name, eye, flame, &[(&who, feet(row), FACING + 20.0)])?;
         }
@@ -314,7 +364,7 @@ fn main() -> Result<(), String> {
                 let side = (index % 5) as f64 - 2.0;
                 let back = (index / 5) as f64;
                 let [x, y, z] = feet(row - back * 0.45);
-                (who, [x, y + side * 62.0, z], FACING + side * 9.0 + back * 14.0)
+                (who, [x, y + side * 62.0, z], FACING + who.turned)
             })
             .collect();
         shoot(format!("ten_{}", flame.name), eye, flame, &men)?;
@@ -327,7 +377,7 @@ fn main() -> Result<(), String> {
             for (index, who) in ROW.iter().take(count).enumerate() {
                 let side = (index % 5) as f64 - 2.0;
                 let [x, y, z] = feet(row - (index / 5) as f64 * 0.45);
-                stand(&mut scene, &bodies, who, [x, y + side * 62.0, z], FACING);
+                stand(&mut scene, &bodies, who, [x, y + side * 62.0, z], FACING + who.turned);
             }
             light(&mut scene, &YELLOW_FLAME);
             let mut times = Vec::new();
