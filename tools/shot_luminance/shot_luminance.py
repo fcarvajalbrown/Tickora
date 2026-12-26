@@ -54,7 +54,7 @@ def table(paths: list[Path]) -> str:
     return "\n".join(lines)
 
 
-def sheet(paths: list[Path], columns: int) -> Image.Image:
+def sheet(paths: list[Path], columns: int, grey: bool = False) -> Image.Image:
     rows = (len(paths) + columns - 1) // columns
     cell_width, cell_height = CELL_SIZE
     out = Image.new("RGB", (columns * cell_width, rows * (cell_height + LABEL_HEIGHT)), (60, 0, 60))
@@ -69,7 +69,7 @@ def sheet(paths: list[Path], columns: int) -> Image.Image:
         )
         draw.text((x + 4, y + 3), label, fill=(255, 255, 255))
         with Image.open(path) as image:
-            cell = image.convert("RGB").resize(CELL_SIZE, Image.Resampling.LANCZOS)
+            cell = image.convert("L" if grey else "RGB").resize(CELL_SIZE, Image.Resampling.LANCZOS)
         out.paste(cell, (x, y + LABEL_HEIGHT))
     return out
 
@@ -98,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     contact = commands.add_parser("sheet", help="place images side by side with their numbers")
     contact.add_argument("--out", required=True, type=Path)
     contact.add_argument("--columns", type=int, default=2)
+    contact.add_argument("--grey", action="store_true", help="without colour, to judge the light alone")
     contact.add_argument("images", nargs="+", type=Path)
     beside = commands.add_parser("compare", help="set our pictures beside the reference pictures")
     beside.add_argument("--ours", required=True, type=Path)
@@ -111,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         if arguments.columns < 1:
             parser.error("--columns must be at least 1")
         arguments.out.parent.mkdir(parents=True, exist_ok=True)
-        sheet(arguments.images, arguments.columns).save(arguments.out)
+        sheet(arguments.images, arguments.columns, arguments.grey).save(arguments.out, quality=90)
         print(arguments.out)
     elif arguments.json:
         print(json.dumps({path.as_posix(): measure(path) for path in arguments.images}, indent=1))

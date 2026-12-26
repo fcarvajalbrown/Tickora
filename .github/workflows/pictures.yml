@@ -1,0 +1,69 @@
+name: pictures
+
+on:
+  push:
+    branches: [overnight/pictures]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  BEFORE: 4f1ba59baacc7aad9263f7edf6f82c2f9c96b759
+
+jobs:
+  mine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          cache: release
+      - name: Test the tools that draw and measure
+        run: |
+          python -I -m unittest discover -s tests/tools -p 'test_mine_views.py'
+          python -I -m unittest discover -s tests/tools -p 'test_shot_luminance.py'
+          python -I -m unittest discover -s tests/tools -p 'test_mine_light.py'
+      - name: Keep the pictures of before
+        id: before
+        uses: actions/cache@v4
+        with:
+          path: target/pictures/before
+          key: mine-before-${{ env.BEFORE }}-${{ hashFiles('specs/mine/look/views.json') }}
+      - name: Draw the mine as it was
+        if: steps.before.outputs.cache-hit != 'true'
+        run: |
+          git checkout --quiet --detach "$BEFORE"
+          cargo build --release -p tickora-mine --example mine_shot
+          cp target/release/examples/mine_shot target/mine_shot_before
+          git checkout --quiet --detach "$GITHUB_SHA"
+          python tools/shot_luminance/mine_views.py target/pictures/before --mine target/mine_shot_before --small --adapter software
+      - name: Draw the mine as it is
+        run: |
+          cargo build --release -p tickora-mine --example mine_shot
+          python tools/shot_luminance/mine_views.py target/pictures/after --small --adapter software
+      - name: Measure both and lay them side by side
+        run: |
+          bash tools/shot_luminance/before_after.sh target/pictures
+          du -sh target/pictures/*
+      - name: Upload the sheets
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mine-sheets
+          path: |
+            target/pictures/sheets
+            target/pictures/luminance.txt
+      - name: Upload every picture
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: mine-before-after
+          path: target/pictures
+      - run: cargo fmt --check
+        if: ${{ !cancelled() }}
+      - run: cargo clippy -p tickora-mine --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
