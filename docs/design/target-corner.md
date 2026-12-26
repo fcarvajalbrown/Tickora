@@ -184,7 +184,7 @@ Next step: `COLOR_0` in the engine, points 1 to 4 above, then these sets in the 
 
 ## Next step: the kit for the whole mine
 
-The pieces, their limits and their places are in `specs/mine/look/kit.json`; `tools/mine_kit/lay.py` lays them on the map and writes `specs/mine/look/laid.json`; `tools/mine_kit/mine_kit.py` makes them; `tools/mine_kit/draw_mine.py` draws the views in Blender; `tests/tools/test_mine_kit.py` checks limits, the free way, joins and that no two of ten sets in a row are alike. The open choices are under "The kit for the whole mine" in `notes/overnight-decisions.md`.
+The pieces, their limits and their places are in `specs/mine/look/kit.json`; `tools/mine_kit/lay.py` lays them on the map and writes `specs/mine/look/laid.json`; `tools/mine_kit/mine_kit.py` makes them; `tools/mine_kit/draw_mine.py` draws the views in Blender; `tests/tools/test_mine_kit.py` checks limits, the free way, joins and that no two of ten sets in a row are alike. The open choices are in [kit-open-choices.md](kit-open-choices.md).
 
 To make and draw, with a Python that has `pymeshlab`:
 
