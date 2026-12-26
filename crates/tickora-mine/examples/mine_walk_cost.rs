@@ -12,7 +12,7 @@ use tickora_render::{
 };
 
 const USAGE: &str = "mine_walk_cost walk | looks | look ROW COLUMN YAW | parts ROW COLUMN YAW  [--frames N] \
-[--size WIDTH HEIGHT] [--without A,B] [--rows FILE] [--picture FILE]\n\
+[--size WIDTH HEIGHT] [--without A,B] [--tile ROW COLUMN] [--rows FILE] [--picture FILE]\n\
 Draws the mine under ground without a window, with the generator running and the lantern lit, \
 loaded as the game loads it.\n\
 walk: walks through every tile and back at walking speed, thirty pictures for each second of the \
@@ -24,6 +24,7 @@ parts: one place with everything, then without each thing that --without knows, 
 each, the last half counted.\n\
 --without leaves things out: stains, bulb-shadows, lantern-shadow, fills, bulbs, contact-shadows, \
 fog, bounced-light, bloom, smooth-edges, slanted-filter.\n\
+--tile keeps looks to one tile and says what each of its four looks costs.\n\
 --rows writes every picture's numbers as it is drawn. --picture saves the last one.\n\
 The clock of the card is asked of nvidia-smi ten times a second. The sum for a GTX 1080 is card x \
 1.43 and processor x 1.25. TICKORA_MINE_KIT names the folder of the kit.";
@@ -190,6 +191,7 @@ struct Options {
     frames: Option<usize>,
     size: (u32, u32),
     without: HashSet<String>,
+    tile: Option<Tile>,
     rows: Option<String>,
     picture: Option<String>,
 }
@@ -218,6 +220,7 @@ fn options() -> Result<Options, String> {
         frames: None,
         size: (1920, 1080),
         without: HashSet::new(),
+        tile: None,
         rows: None,
         picture: None,
     };
@@ -230,6 +233,10 @@ fn options() -> Result<Options, String> {
             "--without" => {
                 let named = args.next().ok_or_else(wrong)?;
                 options.without = named.split(',').map(str::to_string).collect();
+            }
+            "--tile" => {
+                let (row, column) = (number(args.next())?, number(args.next())?);
+                options.tile = Some(Tile::new(row as i32, column as i32));
             }
             "--rows" => options.rows = Some(args.next().ok_or_else(wrong)?),
             "--picture" => options.picture = Some(args.next().ok_or_else(wrong)?),
@@ -518,7 +525,11 @@ fn main() -> Result<(), String> {
     let tiles: Vec<Tile> = grid
         .tiles()
         .filter(|tile| !grid.is_rock(*tile) && !grid.on_surface(*tile))
+        .filter(|tile| options.tile.is_none_or(|only| only == *tile))
         .collect();
+    if tiles.is_empty() {
+        return Err(format!("that tile is rock or above ground\n{USAGE}"));
+    }
     let rows = match &options.rows {
         Some(path) => {
             let mut file =
@@ -613,6 +624,16 @@ fn main() -> Result<(), String> {
             println!("the last half of each look:");
             taken.retain(|one| one.number > frames / 2);
             told(&taken);
+            if options.tile.is_some() {
+                for yaw in YAWS {
+                    let of: Vec<Taken> =
+                        taken.iter().copied().filter(|one| one.yaw == yaw).collect();
+                    println!("yaw {yaw:.0}:");
+                    row("  card ms", &of, Taken::card);
+                    row("  processor ms", &of, Taken::processor);
+                    row("  GTX 1080 by sum ms", &of, Taken::on_a_gtx_1080);
+                }
+            }
         }
         Asked::Look(at, yaw) => {
             let frames = options.frames.unwrap_or(100);

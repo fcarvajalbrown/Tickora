@@ -1429,3 +1429,7 @@ Next step: when this branch is joined, take its name out of `branches` in `ci.ym
 | The preview of the crushed gallery | "yes looks more photoreal but its missing as you said stains; nature has variety and even wooden beams scratches etc. like option 2": shapes stand, wood much darker, coal dust and soot, before anything goes into the game |
 | The detailed Stooper | Yes, once it passes in the mine's own light. He saw it from afar; the torn skin was found after |
 | Where the story lives | A private submodule, and the public branches are cleaned (ADR 0022) |
+
+## The corner of the boarded road
+
+- **Open, nine choices:** the eye's own light, haze under bulbs, the fill, the fog's colour, vignette and saturation, specks, light for the whole mine or one place, floor tints, things laid by hand. Options, what was taken and how to undo each are in the table "Open choices" of `docs/design/mine-standard.md`.

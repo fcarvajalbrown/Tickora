@@ -7,6 +7,7 @@ mod gallery;
 mod laid;
 mod marks;
 mod real;
+mod specks;
 mod surface;
 mod tools;
 
@@ -53,7 +54,7 @@ const FOG: Fog = Fog {
     falloff_exp: 1.0,
     height_base: 40.0,
     height_falloff: 0.25,
-    color: [0.0, 0.0, 0.0],
+    color: [0.028, 0.018, 0.007],
 };
 pub const CONTACT_SHADOWS: Ssao = Ssao {
     strength: 3.0,
@@ -67,8 +68,8 @@ const POST: Post = Post {
         tint: [1.0, 0.95, 0.86],
     },
     grain: 0.08,
-    vignette: 0.35,
-    saturation: 0.8,
+    vignette: 0.5,
+    saturation: 0.95,
     smooth_edges: false,
     encode: Encode::Srgb,
 };
@@ -91,7 +92,7 @@ const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
 const LAMP_FOV: f64 = 135.0;
 const LAMP_CONE_FALLOFF: f32 = 0.5;
-const LAMP_HAZE: f32 = 0.0;
+const LAMP_HAZE: f32 = 0.0018;
 const LAMP_SHADOW_SIDES: [ShadowResolution; 3] = [
     ShadowResolution::High,
     ShadowResolution::Medium,
@@ -104,12 +105,13 @@ const GLOW_INTENSITY: f32 = 0.3;
 const GLOW_RADIUS_CM: f64 = 400.0;
 const GLOW_FALLOFF: f32 = 1.5;
 const FILL_OVER_FLOOR_CM: f64 = 110.0;
-const FILL_INTENSITY: f32 = 1.2;
+const FILL_INTENSITY: f32 = 0.8;
 const FILL_RADIUS_CM: f64 = 450.0;
 const FILL_FALLOFF: f32 = 1.0;
 const FILLED_LAMPS: usize = 4;
-pub const EYE_COLOUR: [f32; 3] = [0.55, 0.65, 0.85];
-const EYE_INTENSITY: f32 = 0.15;
+const DUSTY_LAMPS: usize = 1;
+pub const EYE_COLOUR: [f32; 3] = [0.8, 0.62, 0.42];
+const EYE_INTENSITY: f32 = 0.09;
 const EYE_RADIUS_CM: f64 = 550.0;
 
 const LANTERN: Lantern = Lantern {
@@ -478,6 +480,9 @@ impl Frame<'_> {
             spot.haze = LAMP_HAZE;
             self.spots.push(spot);
             self.lights.push(glow);
+            if index < DUSTY_LAMPS && apart([x, y, top], self.eye.location) < specks::REACH_CM {
+                self.instances.extend(specks::under([x, y, 0.0], tick));
+            }
             if index < FILLED_LAMPS && near > 0.0 {
                 self.lights.push(PointLight {
                     location: [x, y, FILL_OVER_FLOOR_CM],

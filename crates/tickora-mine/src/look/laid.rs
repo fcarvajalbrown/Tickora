@@ -20,7 +20,7 @@ const SET: &str = "look_set_";
 const WALLS: [&str; 2] = ["look_wall_", "look_rock_"];
 const SIDES: [[f64; 2]; 4] = [[150.0, 0.0], [0.0, 150.0], [-150.0, 0.0], [0.0, -150.0]];
 const ON_THE_EDGE_CM: f64 = 1.0;
-const NO_SHADOW: [&str; 2] = ["look_floor_", "look_roof_"];
+const NO_SHADOW: [&str; 3] = ["look_floor_", "look_roof_", "look_hung_"];
 
 type Levels = Vec<Arc<Mesh>>;
 type Place = (i32, i32);
