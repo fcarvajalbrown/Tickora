@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, overnight/editor-events-2, overnight/playable-mine, overnight/final, overnight/joined-2, overnight/joined-3, overnight/grab]
+    branches: [main, "check/**"]
   pull_request:
 
 permissions:
@@ -126,6 +126,18 @@ jobs:
       - name: Create a new game, build it, play it and take its picture
         if: ${{ !cancelled() }}
         run: cargo test --release -p tickora-new -- --ignored
+      - name: Take pictures of the starter in two languages
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          STARTER_SCREENS: ${{ github.workspace }}/target/ci-languages
+        run: cargo test --release -p starter-game --test screens the_language
+      - name: Upload the pictures in two languages
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: starter-languages-${{ runner.os }}
+          path: target/ci-languages
       - name: Render scenario screenshots
         if: always()
         shell: bash
