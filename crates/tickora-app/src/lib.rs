@@ -18,6 +18,7 @@ pub mod pad;
 pub mod paint;
 pub mod readout;
 mod recorder;
+mod refusals;
 pub mod report;
 mod run;
 mod running;
