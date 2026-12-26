@@ -1,4 +1,5 @@
 import argparse
+import importlib
 import sys
 from pathlib import Path
 
@@ -14,6 +15,9 @@ VIEWS = (
     ("back_of_the_hand", "f11_l", (0.0, 0.0, 0.0), 0.9, 200.0),
     ("fingers", "f22_l", (0.0, 0.0, 0.0), 0.45, 60.0),
     ("elbow", "fore_l", (0.0, 0.0, 0.0), 0.9, 150.0),
+    ("forearm", "palm_l", (0.0, 0.0, -0.1), 0.6, 120.0),
+    ("ankle", "foot_l", (0.0, 0.0, 0.0), 0.5, 100.0),
+    ("hips", "pelvis", (0.0, 0.0, 0.05), 1.0, 60.0),
     ("ribs", "top", (0.0, 0.0, -0.1), 1.5, 30.0),
     ("back", "top", (0.0, 0.0, -0.1), 1.5, 200.0),
     ("feet", "toes_l", (0.0, -0.1, 0.05), 1.1, 40.0),
@@ -25,9 +29,13 @@ def main():
     parser.add_argument("creature")
     parser.add_argument("--blend", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--pose", default="stand")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     bpy.ops.wm.open_mainfile(filepath=str(args.blend))
     rig = next(item for item in bpy.data.objects if item.type == "ARMATURE")
+    rig.hide_viewport = False
+    creature = importlib.import_module(args.creature)
+    build.pose_rig(rig, creature.poses()[args.pose].matrices())
     ends = {}
     for bone in rig.pose.bones:
         ends[bone.name] = bone.head.copy()

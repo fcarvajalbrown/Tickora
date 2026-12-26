@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check import TYPES, WIDTHS, report
 
 NORMALS = {5121: 255, 5123: 65535}

@@ -261,7 +261,7 @@ jobs:
           CREATURE_WORK: ${{ github.workspace }}/work/full
         run: |
           set -eo pipefail
-          { time bash tools/creatures/build.sh stooper --stage clay --poses head,hand; } 2>&1 | grep -v "^Fra:\|Sample" | tee work/small/full_build.txt
+          { time bash tools/creatures/build.sh stooper --stage clay; } 2>&1 | grep -v "^Fra:\|Sample" | tee work/small/full_build.txt
           { time bash tools/creatures/build.sh stooper; } 2>&1 | grep -v "^Fra:\|Sample" | tee -a work/small/full_build.txt
           bash tools/creatures/animate.sh stooper
           bash tools/creatures/close.sh stooper
@@ -281,8 +281,8 @@ jobs:
             test -d "$made" || continue
             sheet() { python -I tools/contact_sheet/contact_sheet.py "$1" --match "$2" --out "work/small/${kind}_$3.jpg" --columns "$4" --width "$5" || true; }
             sheet "$made" 'stooper_[!c]*.png' poses 4 480
-            sheet "$made" 'stooper_clay_*.png' clay 2 800
-            sheet "$made" 'stooper_close_*.png' close 3 640
+            sheet "$made" 'stooper_clay_*.png' clay 3 620
+            sheet "$made" 'stooper_close_*.png' close 4 620
             sheet "$made/made" '*.png' pictures 2 960
             ls -l "$made/made" >> work/small/sizes.txt
           done

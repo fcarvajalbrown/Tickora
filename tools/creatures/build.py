@@ -14,12 +14,16 @@ from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 MOST_MISSED = 0.002
+LEAST_SLOPE = 0.2
+SHELL_ROUNDS = 12
+SMALLEST_SHELL = 60
+TRIM_SHADE = 0.45
 SAME_SHAPE_CAGE = 0.0006
 PYTHON = os.environ["CREATURE_PYTHON"]
 sys.path.insert(0, str(HERE))
 
 from detail import fine, kept, key_of
-from sdf import nearest_on, smoothstep, to_path
+from sdf import nearest_on, to_path
 
 
 def mesh_object(name, points, faces):
@@ -54,13 +58,30 @@ def points_of(item):
     return out.reshape(-1, 3)
 
 
+def moved_by(points, warp):
+    points = np.asarray(points, float)
+    inner, outer, scale = warp["inner"], warp["outer"], warp["scale"]
+    slope = (outer - scale * inner) / (outer - inner)
+    if slope < LEAST_SLOPE:
+        raise ValueError(f"a warp from {inner} to {outer} by {scale} folds the surface over itself: make outer larger or scale smaller")
+    centre = warp["centre"] if "centre" in warp else nearest_on(points, warp["path"])
+    away = points - centre
+    far = np.linalg.norm(away, axis=1)
+    wanted = np.where(far < inner, scale * far, np.where(far < outer, scale * inner + slope * (far - inner), far))
+    return centre + away * (wanted / np.maximum(far, 1e-9))[:, None]
+
+
 def swell(points, warps):
-    out = points.copy()
+    done = []
     for warp in warps:
-        weight = 1 - smoothstep(warp["inner"], warp["outer"], to_path(points, warp["path"]))
-        centre = warp["centre"] if "centre" in warp else nearest_on(points, warp["path"])
-        out += (points - centre) * ((warp["scale"] - 1) * weight)[:, None]
-    return out
+        placed = dict(warp)
+        for earlier in done:
+            for part in ("centre", "path"):
+                if part in placed:
+                    placed[part] = moved_by(np.atleast_2d(placed[part]), earlier).reshape(np.shape(placed[part]))
+        points = moved_by(points, placed)
+        done.append(placed)
+    return points
 
 
 def largest_piece(points, faces):
@@ -409,7 +430,8 @@ def bake(pairs, creature, textures, size, folder, work, key):
         results[kind] = kept(work, f"bake_{kind}", key_of(key, kind, size, samples), baked)["picture"]
         if kind == "colour":
             stop_at_holes(results[kind], masks, drawn)
-    shade = results["shade"][..., :1]
+    trimmed = widened(masks[1], 2)[..., None] if len(masks) > 1 else False
+    shade = np.where(trimmed, np.maximum(results["shade"][..., :1], TRIM_SHADE), results["shade"][..., :1])
     albedo = np.clip(results["colour"] * (1 - creature.SHADE + creature.SHADE * shade), 0, 1)
     encoded = np.where(albedo <= 0.0031308, albedo * 12.92, 1.055 * albedo ** (1 / 2.4) - 0.055)
     save(folder / f"{creature.NAME}_skin.png", encoded)
@@ -566,6 +588,90 @@ def materials(low, creature):
     low.data.polygons.foreach_set("material_index", chosen.astype(np.int32))
 
 
+def choose_faces(item, first, last):
+    bpy.ops.mesh.select_mode(type="FACE")
+    work = bmesh.from_edit_mesh(item.data)
+    for face in work.faces:
+        face.select_set(first <= face.index < last)
+    bmesh.update_edit_mesh(item.data)
+
+
+def pieces_of(labels, pairs):
+    names = np.arange(len(labels))
+    pairs = pairs[labels[pairs[:, 0]] == labels[pairs[:, 1]]]
+    while True:
+        low = np.minimum(names[pairs[:, 0]], names[pairs[:, 1]])
+        before = names.copy()
+        np.minimum.at(names, pairs[:, 0], low)
+        np.minimum.at(names, pairs[:, 1], low)
+        names = names[names]
+        if np.array_equal(names, before):
+            return names
+
+
+def votes_of(labels, pairs, count):
+    votes = np.zeros((len(labels), count))
+    np.add.at(votes, (pairs[:, 0], labels[pairs[:, 1]]), 1.0)
+    np.add.at(votes, (pairs[:, 1], labels[pairs[:, 0]]), 1.0)
+    return votes
+
+
+def smooth_shells(labels, pairs):
+    count = int(labels.max()) + 1
+    for _ in range(SHELL_ROUNDS):
+        votes = votes_of(labels, pairs, count)
+        votes[np.arange(len(labels)), labels] += 1.2
+        labels = votes.argmax(axis=1)
+    for _ in range(4):
+        names = pieces_of(labels, pairs)
+        kinds, places, sizes = np.unique(names, return_inverse=True, return_counts=True)
+        small = sizes < SMALLEST_SHELL
+        if not small.any():
+            break
+        votes = np.zeros((len(kinds), count))
+        np.add.at(votes, places, votes_of(labels, pairs, count))
+        votes[np.arange(len(kinds)), labels[kinds]] = 0.0
+        labels = np.where(small[places], votes.argmax(axis=1)[places], labels)
+    return labels, pieces_of(labels, pairs)
+
+
+def lay_out(item, creature, body_faces, margin):
+    centres = np.array([polygon.center for polygon in item.data.polygons])[:body_faces]
+    work = bmesh.new()
+    work.from_mesh(item.data)
+    work.edges.ensure_lookup_table()
+    beside = [(edge.index, *(face.index for face in edge.link_faces)) for edge in work.edges if len(edge.link_faces) == 2]
+    work.free()
+    beside = np.array([row for row in beside if max(row[1:]) < body_faces])
+    labels, names = smooth_shells(creature.shell_of(centres), beside[:, 1:])
+    seams = np.zeros(len(item.data.edges), bool)
+    seams[beside[names[beside[:, 1]] != names[beside[:, 2]], 0]] = True
+    item.data.edges.foreach_set("use_seam", seams)
+    print("shells", len(np.unique(names)), "smallest", int(np.unique(names, return_counts=True)[1].min()), "faces")
+    bpy.ops.object.mode_set(mode="EDIT")
+    choose_faces(item, 0, body_faces)
+    bpy.ops.uv.unwrap(method="ANGLE_BASED", fill_holes=True, margin=0.0)
+    choose_faces(item, body_faces, len(item.data.polygons))
+    bpy.ops.uv.smart_project(angle_limit=np.radians(75), island_margin=margin)
+    choose_faces(item, 0, len(item.data.polygons))
+    bpy.ops.uv.select_all(action="SELECT")
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=margin)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def room_of(item):
+    size = 1024
+    item.data.calc_loop_triangles()
+    places = np.empty(len(item.data.loops) * 2, np.float32)
+    item.data.uv_layers.active.data.foreach_get("uv", places)
+    loops = np.empty(len(item.data.loop_triangles) * 3, np.int32)
+    item.data.loop_triangles.foreach_get("loops", loops)
+    a, b, c = np.moveaxis(places.reshape(-1, 2)[loops].reshape(-1, 3, 2), 1, 0)
+    asked = np.abs((b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])).sum() / 2
+    print(f"picture: {asked:.1%} asked for by the triangles, {covered(item, size).mean():.1%} covered")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Sculpt, retopologise, bake, rig, pose and export one creature inside Blender.")
     parser.add_argument("creature")
@@ -653,9 +759,14 @@ def main():
     places = points_of(low)
     if hasattr(creature, "CLOSER"):
         low.data.vertices.foreach_set("co", swell(places, creature.CLOSER).ravel())
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.uv.smart_project(angle_limit=np.radians(creature.UV_ANGLE if hasattr(creature, "UV_ANGLE") else 75), island_margin=12 / creature.MAP / 2, area_weight=0.6)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    margin = 12 / creature.MAP / 2
+    if hasattr(creature, "shell_of"):
+        lay_out(low, creature, body_faces, margin)
+    else:
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.uv.smart_project(angle_limit=np.radians(getattr(creature, "UV_ANGLE", 75)), island_margin=margin, area_weight=0.6)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    room_of(low)
     low.data.vertices.foreach_set("co", places.ravel())
     low.data.update()
     for modifier in low.modifiers:

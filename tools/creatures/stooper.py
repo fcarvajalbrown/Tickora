@@ -2,7 +2,7 @@ import numpy as np
 
 from detail import folds, hollows, pucker, threads
 from rig import Skeleton
-from sdf import Field, Noise, smoothstep, spline, taper, to_path, unit, vertex_normals
+from sdf import Field, Noise, nearest_on, smoothstep, spline, taper, to_path, unit, vertex_normals
 
 NAME = "stooper"
 STEP = 0.003
@@ -28,6 +28,7 @@ CLAY_VIEWS = [
 ]
 SIDES = {"l": 1, "r": -1}
 FINGERS = 4
+LOWER_RIBS = {6: 0.92, 7: 0.78, 8: 0.66}
 
 
 def build_joints():
@@ -113,28 +114,17 @@ def build_bones():
 
 J = {name: np.array(at, float) for name, at in build_joints().items()}
 SKELETON = Skeleton(J, build_bones())
-WARPS = []
+SKULL = np.array((0.08, 0, 2.55))
+WARPS = [{"centre": J[f"f1b_{_s}"], "inner": 0.21, "outer": 0.60, "scale": 2.2} for _s in SIDES]
 for _s in SIDES:
-    WARPS.append(
-        {
-            "centre": J[f"wrist_{_s}"],
-            "path": [J[f"wrist_{_s}"] + (J[f"f1a_{_s}"] - J[f"wrist_{_s}"]) * 0.8, J[f"f1c_{_s}"]],
-            "inner": 0.17,
-            "outer": 0.30,
-            "scale": 3.3,
-        }
-    )
-for _s in SIDES:
-    for _path, _scale in (((f"shoulder_{_s}", f"elbow_{_s}", f"wrist_{_s}"), 1.9), ((f"knee_{_s}", f"ankle_{_s}"), 1.7)):
+    for _path, _scale, _outer in (((f"shoulder_{_s}", f"elbow_{_s}", f"wrist_{_s}"), 1.9, 0.12), ((f"knee_{_s}", f"ankle_{_s}"), 1.7, 0.105)):
         _line = [J[_name] for _name in _path]
         _line[0] = _line[0] * 0.85 + _line[1] * 0.15
         _line[-1] = _line[-1] * 0.92 + _line[-2] * 0.08
-        WARPS.append({"path": _line, "inner": 0.05, "outer": 0.085, "scale": _scale})
-WARPS.append({"path": [J["belly"], J["chest"]], "inner": 0.12, "outer": 0.30, "scale": 0.75})
-WARPS.append({"centre": J["skull"], "path": [J["skull"] + (0.03, 0, 0.02), J["crown"]], "inner": 0.13, "outer": 0.26, "scale": 1.5})
-CLOSER = [{"centre": J["skull"], "path": [J["skull"] + (0.05, 0, 0.0), J["crown"]], "inner": 0.15, "outer": 0.30, "scale": 1.7}]
-for _s in SIDES:
-    CLOSER.append({"centre": J[f"wrist_{_s}"], "path": [J[f"f1a_{_s}"], J[f"f1c_{_s}"]], "inner": 0.24, "outer": 0.42, "scale": 1.35})
+        WARPS.append({"path": _line, "inner": 0.05, "outer": _outer, "scale": _scale})
+WARPS.append({"centre": SKULL, "inner": 0.15, "outer": 0.30, "scale": 1.5})
+CLOSER = [{"centre": SKULL, "inner": 0.15, "outer": 0.34, "scale": 1.7}]
+CLOSER += [{"centre": J[f"f1b_{_s}"], "inner": 0.21, "outer": 0.42, "scale": 1.35} for _s in SIDES]
 MOUTH = np.array((0.178, 0, 2.425))
 SOCKETS = [np.array((0.150, y * 0.039, 2.553)) for y in (1, -1)]
 CREASED = (("elbow", "arm", 0.085, 0.0075), ("wrist", "fore", 0.055, 0.0055), ("knee", "thigh", 0.095, 0.0085), ("ankle", "shin", 0.070, 0.0065))
@@ -159,9 +149,10 @@ def sculpt(step):
     for y in (1, -1):
         for i in range(9):
             top = 2.065 - i * 0.043
-            wide = 0.146 * np.sqrt(max(1 - ((top - 0.05 - 1.90) / 0.27) ** 2, 0.1)) + 0.008
+            hug = LOWER_RIBS.get(i, 1.0)
+            wide = (0.146 * np.sqrt(max(1 - ((top - 0.05 - 1.90) / 0.27) ** 2, 0.1)) + 0.008) * hug
             drop = 0.045 + 0.011 * i
-            front = 0.115 if i < 7 else 0.085
+            front = 0.115 * hug
             inner = 0.022 if i < 7 else 0.05 + 0.02 * (i - 7)
             path = [
                 (-0.115, 0.02 * y, top),
@@ -175,7 +166,7 @@ def sculpt(step):
         f.tube([(0.075, 0.014 * y, 2.075), (0.055, 0.10 * y, 2.105), (-0.02, 0.19 * y, 2.105)], [0.013, 0.011, 0.014], 0.016)
         f.tube([(-0.115, 0.05 * y, 2.09), (-0.135, 0.105 * y, 1.99), (-0.112, 0.10 * y, 1.86)], [0.018, 0.03, 0.012], 0.02, flat=(0.6, 1.3), up=(1, 0, 0))
         f.tube([(-0.115, 0.055 * y, 2.075), (-0.085, 0.15 * y, 2.10), (-0.035, 0.205 * y, 2.095)], [0.013, 0.015, 0.018], 0.02)
-        f.tube([(0.03, 0.10 * y, 1.40), (-0.02, 0.135 * y, 1.375), (-0.075, 0.075 * y, 1.36)], [0.014, 0.017, 0.012], 0.02)
+        f.tube([(0.03, 0.09 * y, 1.40), (-0.02, 0.118 * y, 1.375), (-0.075, 0.075 * y, 1.36)], [0.014, 0.017, 0.012], 0.02)
         f.tube([(0.07, 0.06 * y, 2.0), (0.035, 0.14 * y, 2.0), (-0.03, 0.215 * y, 2.03)], [0.012, 0.026, 0.02], 0.03)
         f.ball(J[f"shoulder_{s}"], (0.042, 0.045, 0.042), 0.04)
         shoulder, elbow, wrist = J[f"shoulder_{s}"], J[f"elbow_{s}"], J[f"wrist_{s}"]
@@ -376,6 +367,34 @@ def extras():
             verts, faces = taper(spline(path, 11), np.interp(np.linspace(0, 1, 10), [0, 0.4, 0.75, 1], [0.0056, 0.0052, 0.0036, 0.0010]), 14)
             out.append({"verts": verts, "faces": faces, "colour": (0.05, 0.036, 0.024), "bones": {bone: 1.0}, "material": "wet"})
     return out
+
+
+def shells():
+    front, up = np.array((1.0, 0, 0)), np.array((0, 0, 1.0))
+    found = [("trunk", ["root", "belly", "ribs", "chest", "nape"], front), ("neck", ["nape", "throat", "skull"], front), ("head", ["skull", "crown"], front), ("jaw", ["hinge", "chin"], front)]
+    for s in SIDES:
+        reach = unit(J[f"f1a_{s}"] - J[f"wrist_{s}"])
+        lift = unit(np.cross(reach, (1, 0, 0)))
+        found += [("arm", [f"shoulder_{s}", f"elbow_{s}"], front), ("fore", [f"elbow_{s}", f"wrist_{s}"], front), ("palm", [f"wrist_{s}", f"f1a_{s}"], lift), ("palm", [f"wrist_{s}", f"f2a_{s}"], lift)]
+        found += [("finger", [f"f{f}{k}_{s}" for k in "abcd"], lift) for f in range(FINGERS)] + [("finger", [f"t{k}_{s}" for k in "abcd"], lift)]
+        found += [("thigh", [f"hip_{s}", f"knee_{s}"], front), ("shin", [f"knee_{s}", f"ankle_{s}"], front), ("foot", [f"ankle_{s}", f"ball_{s}", f"toe_{s}"], up)]
+    return [(name, np.array([J[at] for at in path]), facing) for name, path, facing in found]
+
+
+SHELL_WIDTH = {"trunk": 2.6, "head": 1.8, "neck": 1.2, "jaw": 0.9, "thigh": 1.3, "palm": 1.4}
+
+
+def shell_of(centres):
+    parts = shells()
+    away = np.stack([to_path(centres, path) / SHELL_WIDTH.get(name, 1.0) for name, path, _ in parts], axis=1)
+    nearest = away.argmin(axis=1)
+    side = np.zeros(len(centres), int)
+    for index, (_, path, facing) in enumerate(parts):
+        mine = nearest == index
+        side[mine] = (centres[mine] - nearest_on(centres[mine], path)) @ facing > 0
+    labels = nearest * 2 + side
+    mouth = inside_mouth(centres)
+    return np.where(mouth, 2 * len(parts) + (centres[:, 2] > 2.424), labels)
 
 
 def material_of(centres):
