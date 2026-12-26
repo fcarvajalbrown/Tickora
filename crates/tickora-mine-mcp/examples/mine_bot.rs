@@ -1164,8 +1164,57 @@ fn finish(result: Result<(), String>) {
     }
 }
 
+fn trace(args: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: mine_bot trace <bot> <seed> <file>";
+    let [bot, seed, file] = args else {
+        return Err(USAGE.to_string());
+    };
+    Persona::named(bot).ok_or_else(|| format!("{bot} is not a bot"))?;
+    let (lines, record) = bots::trace(&Job {
+        variant: "all".to_string(),
+        bot: bot.clone(),
+        seed: seed.parse().map_err(|_| USAGE)?,
+    });
+    fs::write(file, lines.join("\n") + "\n").map_err(|error| format!("{file}: {error}"))?;
+    println!("{}", record.to_line());
+    Ok(())
+}
+
+fn open_the_trial(args: &mut Vec<String>) -> Result<(), String> {
+    let mut taken = |flag: &str| {
+        let at = args.iter().position(|arg| arg == flag)?;
+        args.remove(at);
+        (at < args.len()).then(|| args.remove(at))
+    };
+    let layout = taken("--layout");
+    let mind = taken("--mind");
+    let Some(file) = layout else {
+        return match mind {
+            Some(_) => Err("--mind needs --layout <file>".to_string()),
+            None => Ok(()),
+        };
+    };
+    let text = fs::read_to_string(&file).map_err(|error| format!("{file}: {error}"))?;
+    let knocks = match mind.as_deref() {
+        Some("knocks") | None => true,
+        Some("today") => false,
+        Some(other) => return Err(format!("--mind is knocks or today, not {other}")),
+    };
+    tickora_mine::trial::open(tickora_mine::Trial {
+        layout: text.leak(),
+        knocks,
+        grey: true,
+        hide: false,
+    });
+    Ok(())
+}
+
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(message) = open_the_trial(&mut args) {
+        eprintln!("{message}");
+        std::process::exit(1);
+    }
     match args.first().map(String::as_str) {
         Some("scenarios") => {
             let writers: [(&str, fn()); 13] = [
@@ -1191,12 +1240,13 @@ fn main() {
         }
         Some("playtest") => finish(playtest(&args[1..])),
         Some("watch") => finish(watch(&args[1..])),
+        Some("trace") => finish(trace(&args[1..])),
         Some("compare") => finish(compare(&args[1..])),
         Some("listen") => listen(Path::new(
             args.get(1).map_or("target/listen", String::as_str),
         )),
         _ => eprintln!(
-            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide|dream ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | compare <before> <after> | listen [folder]"
+            "usage: mine_bot scenarios [win|surface|lose|noise|light|fuel|roof|shut-out|crank|monster|prop|hide|dream ...] | playtest <folder> [options] | watch <bot> <seed> [tools] | trace <bot> <seed> <file> | compare <before> <after> | listen [folder]; before any of these: --layout <file> [--mind knocks|today]"
         ),
     }
 }

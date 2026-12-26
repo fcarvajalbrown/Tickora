@@ -1,5 +1,6 @@
 pub mod dreamer;
 mod fair;
+mod hush;
 mod navigate;
 mod plan;
 mod playtest;
@@ -21,7 +22,9 @@ use tickora_mine::{
 };
 
 pub use fair::fairness;
-pub use playtest::{diary, fingerprint, kit_of, play};
+use hush::Hush;
+pub use hush::Manner;
+pub use playtest::{diary, fingerprint, kit_of, play, trace};
 pub use roster::{Persona, ROSTER, careful, careless};
 use senses::Senses;
 pub use senses::{REACTION_TICKS, Threat};
@@ -104,6 +107,9 @@ pub struct Bot {
     tally: Tally,
     diary: Option<Vec<String>>,
     trial: Option<Trial>,
+    hush: Option<Hush>,
+    moves: (i8, i8),
+    trace: Option<Vec<String>>,
 }
 
 impl Bot {
@@ -134,6 +140,9 @@ impl Bot {
             tally: Tally::default(),
             diary: None,
             trial: None,
+            hush: None,
+            moves: (0, 0),
+            trace: None,
         }
     }
 
@@ -160,6 +169,9 @@ impl Bot {
     }
 
     pub fn press(&mut self, command: Command) {
+        if let Command::Move { forward, right } = command {
+            self.moves = (forward, right);
+        }
         self.log.push(self.tick(), command);
     }
 
@@ -168,23 +180,35 @@ impl Bot {
             if !self.playing() {
                 return;
             }
-            let tick = self.tick();
-            self.runner.step(&self.log);
-            let mine = self.runner.sim();
-            for (_, play) in mine.world().query::<PlaySound>() {
-                self.heard.push((tick, play.sound.0));
+            self.keep_the_hush();
+            for _ in 0..self.ticks_for_one() {
+                if !self.playing() {
+                    return;
+                }
+                self.one_tick();
             }
-            let (a, b) = (mine.location(mine.player()), mine.location(mine.monster()));
-            let apart = (a.x - b.x).to_f64().hypot((a.y - b.y).to_f64());
-            self.closest_cm = self.closest_cm.min(apart);
-            self.tally.note(tick, mine, &self.forbidden);
-            self.tally.follow_the_watches(tick, mine, apart);
-            if let Some(senses) = &mut self.senses {
-                senses.perceive(tick, mine);
-            }
-            if self.diary.is_some() && self.tick().is_multiple_of(DIARY_EVERY_TICKS) {
-                self.write_diary();
-            }
+        }
+    }
+
+    fn one_tick(&mut self) {
+        let tick = self.tick();
+        self.runner.step(&self.log);
+        self.listen_for_knocks(tick);
+        self.trace_the_tick(tick);
+        let mine = self.runner.sim();
+        for (_, play) in mine.world().query::<PlaySound>() {
+            self.heard.push((tick, play.sound.0));
+        }
+        let (a, b) = (mine.location(mine.player()), mine.location(mine.monster()));
+        let apart = (a.x - b.x).to_f64().hypot((a.y - b.y).to_f64());
+        self.closest_cm = self.closest_cm.min(apart);
+        self.tally.note(tick, mine, &self.forbidden);
+        self.tally.follow_the_watches(tick, mine, apart);
+        if let Some(senses) = &mut self.senses {
+            senses.perceive(tick, mine);
+        }
+        if self.diary.is_some() && self.tick().is_multiple_of(DIARY_EVERY_TICKS) {
+            self.write_diary();
         }
     }
 

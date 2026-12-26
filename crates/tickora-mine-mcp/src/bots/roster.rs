@@ -1,7 +1,8 @@
 use tickora_mine::{Start, power};
 
+use super::hush::Hush;
 use super::senses::Senses;
-use super::{Bot, Kit, LIMIT, Nerve, Tool, cage, landing};
+use super::{Bot, Kit, LIMIT, Manner, Nerve, Tool, cage, landing};
 
 #[derive(Clone, Copy)]
 pub struct Persona {
@@ -10,6 +11,7 @@ pub struct Persona {
     knows_everything: bool,
     play: fn(&mut Bot),
     pub(super) on_trial: Option<Tool>,
+    hush: Option<Manner>,
 }
 
 const STRAIGHT: Persona = Persona {
@@ -18,6 +20,7 @@ const STRAIGHT: Persona = Persona {
     knows_everything: true,
     play: run_straight_to_the_lift,
     on_trial: None,
+    hush: None,
 };
 const CARELESS: Persona = Persona {
     name: "careless",
@@ -25,6 +28,7 @@ const CARELESS: Persona = Persona {
     knows_everything: true,
     play: run_and_escape,
     on_trial: None,
+    hush: None,
 };
 const CAREFUL: Persona = Persona {
     name: "careful",
@@ -32,6 +36,7 @@ const CAREFUL: Persona = Persona {
     knows_everything: true,
     play: Bot::escape,
     on_trial: None,
+    hush: None,
 };
 const HUMAN: Persona = Persona {
     name: "human",
@@ -44,6 +49,7 @@ const HURRIED: Persona = Persona {
     knows_everything: false,
     play: Bot::escape,
     on_trial: None,
+    hush: None,
 };
 const DAWDLER: Persona = Persona {
     name: "dawdler",
@@ -62,7 +68,22 @@ const fn trying(name: &'static str, tool: Tool) -> Persona {
         ..HUMAN
     }
 }
-pub const ROSTER: [Persona; 8] = [
+const HIDER: Persona = Persona {
+    name: "hider",
+    hush: Some(Manner::Freezes),
+    ..HUMAN
+};
+const FIDGET: Persona = Persona {
+    name: "fidget",
+    hush: Some(Manner::Fidgets),
+    ..HUMAN
+};
+const CAMPER: Persona = Persona {
+    name: "camper",
+    play: camp,
+    ..CAREFUL
+};
+pub const ROSTER: [Persona; 11] = [
     STRAIGHT,
     CARELESS,
     CAREFUL,
@@ -71,6 +92,9 @@ pub const ROSTER: [Persona; 8] = [
     DAWDLER,
     TIMBERMAN,
     trying("try-props", Tool::Props),
+    HIDER,
+    FIDGET,
+    CAMPER,
 ];
 
 impl Persona {
@@ -82,6 +106,7 @@ impl Persona {
         let mut bot = Bot::supplied(seed, Start::Underground, kit.placed);
         bot.nerve = self.nerve;
         bot.forbidden = kit.forbidden;
+        bot.hush = self.hush.map(Hush::new);
         if !self.knows_everything {
             bot.senses = Some(Senses::new(seed, bot.runner.sim()));
         }
@@ -105,6 +130,20 @@ fn run_straight_to_the_lift(bot: &mut Bot) {
     bot.use_it();
     bot.wait(u64::from(power::HOIST_TUNING.travel_ticks) * 2);
     bot.step_to(cage(bot));
+}
+
+fn camp(bot: &mut Bot) {
+    let here = bot.tile();
+    let grid = bot.grid();
+    let deepest = grid
+        .tiles()
+        .filter(|tile| grid.is_dead_end(*tile) && *tile != here)
+        .filter_map(|tile| Some((grid.path(here, tile)?.len(), tile)))
+        .max();
+    if let Some((_, tile)) = deepest {
+        bot.follow(tile);
+    }
+    bot.wait(LIMIT);
 }
 
 fn run_and_escape(bot: &mut Bot) {

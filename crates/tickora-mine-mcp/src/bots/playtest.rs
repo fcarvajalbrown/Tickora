@@ -17,7 +17,7 @@ const FORBIDDEN: &str = "no-";
 const ABSENT: &str = "without-";
 const SAMPLE_SEEDS: std::ops::Range<u64> = 9_000_000..9_000_003;
 const SAMPLE_THREADS: usize = 6;
-const MEASURES: &str = "signs-and-chases";
+const MEASURES: &str = "signs-chases-and-knocks";
 
 pub fn kit_of(variant: &str) -> Result<Kit, String> {
     let mut kit = Kit::default();
@@ -70,6 +70,13 @@ pub fn diary(job: &Job) -> (Vec<String>, Record) {
     bot.diary = Some(Vec::new());
     persona.play(&mut bot);
     (bot.diary.take().unwrap_or_default(), record(job, bot))
+}
+
+pub fn trace(job: &Job) -> (Vec<String>, Record) {
+    let (persona, mut bot, _) = sent_in(job);
+    bot.trace = Some(Vec::new());
+    persona.play(&mut bot);
+    (bot.trace.take().unwrap_or_default(), record(job, bot))
 }
 
 pub fn fingerprint() -> String {

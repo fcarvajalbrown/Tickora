@@ -17,7 +17,9 @@ use tickora_playtest::{Record, stats};
 use super::senses::sees_the_monster_lit;
 use super::tally::Tally;
 
-const ITS_SOUNDS: [&str; 5] = [
+const ITS_SOUNDS: [&str; 7] = [
+    sounds::MONSTER_KNOCK,
+    sounds::MONSTER_REAR,
     sounds::MONSTER_STEP,
     sounds::MONSTER_ALERT,
     sounds::MONSTER_GROWL,
@@ -45,6 +47,9 @@ const QUIET: &str = "longest stretch without a sign in ticks";
 const FOUND: &str = "hides that ended found";
 const PASSED_BY: &str = "hides that it passed by";
 const CAME_OUT: &str = "hides that he left";
+const FOUND_STILL: &str = "found while still";
+const FOUND_MOVING: &str = "found while moving";
+const MOVED_LATELY_TICKS: u64 = 30;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Situation {
@@ -104,7 +109,7 @@ impl Situation {
     }
 }
 
-fn reaches_him(mine: &Mine, sound: SoundId, gain: Fx, from: Location) -> bool {
+pub(super) fn reaches_him(mine: &Mine, sound: SoundId, gain: Fx, from: Location) -> bool {
     let Some(ears) = mine.world().get::<Listener>(mine.player()) else {
         return false;
     };
@@ -150,6 +155,9 @@ pub(super) struct Fair {
     warned_from: Option<u64>,
     warned_at: Option<u64>,
     hunted_from: Option<u64>,
+    was_sure: bool,
+    found_still: i64,
+    found_moving: i64,
     pub hides: Vec<u64>,
     pub warned: Vec<u64>,
     pub chased: Vec<u64>,
@@ -209,6 +217,15 @@ impl Fair {
             _ => tick,
         };
         self.stands = Some((now.at, stands_since));
+        let found = now.sure || now.outcome == Outcome::Caught;
+        if found && !self.was_sure {
+            if tick - stands_since >= MOVED_LATELY_TICKS {
+                self.found_still += 1;
+            } else {
+                self.found_moving += 1;
+            }
+        }
+        self.was_sure = found;
         let playing = now.outcome == Outcome::Playing;
         let Some((spot, since)) = self.hidden else {
             let stands_still = tick - stands_since >= STANDS_STILL_TICKS;
@@ -245,6 +262,8 @@ impl Fair {
             (FOUND, self.found),
             (PASSED_BY, self.passed_by),
             (CAME_OUT, self.came_out),
+            (FOUND_STILL, self.found_still),
+            (FOUND_MOVING, self.found_moving),
         ] {
             tally.add(name, count);
         }
@@ -302,6 +321,19 @@ pub fn fairness(records: &[Record]) -> String {
             seconds(&lengths, 50),
             seconds(&lengths, 25),
             seconds(&lengths, 75)
+        );
+    }
+    out +=
+        "\n| Bot | Tools | Times it became sure of him | While he stood still | While he moved |\n";
+    out += "| --- | --- | --- | --- | --- |\n";
+    for ((bot, variant), runs) in &groups {
+        let (still, moving) = (total(runs, FOUND_STILL), total(runs, FOUND_MOVING));
+        let _ = writeln!(
+            out,
+            "| {bot} | {variant} | {} | {} | {} |",
+            still + moving,
+            part(still, still + moving),
+            part(moving, still + moving)
         );
     }
     out += "\n| Bot | Tools | Longest stretch without a sign, median | 9 in 10 runs under | Longest of all |\n";

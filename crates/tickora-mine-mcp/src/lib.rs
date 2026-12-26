@@ -35,11 +35,11 @@ pub fn command(value: &Value) -> Result<Command, String> {
         "move" => &["forward", "right"],
         "run" => &["on"],
         "look" => &["yaw", "pitch"],
-        "wind" | "hold" => &["on"],
+        "wind" | "hold" | "creep" => &["on"],
         "lamp" | "shutter" | "use" | "restart" | "begin" => &[],
         other => {
             return Err(format!(
-                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"shutter\", \"use\", \"restart\", \"begin\", \"wind\" or \"hold\""
+                "unknown input type {other:?}; expected \"move\", \"run\", \"look\", \"lamp\", \"shutter\", \"use\", \"restart\", \"begin\", \"wind\", \"hold\" or \"creep\""
             ));
         }
     };
@@ -78,6 +78,12 @@ pub fn command(value: &Value) -> Result<Command, String> {
                 .and_then(Value::as_bool)
                 .ok_or_else(|| format!("hold input {value} needs a boolean \"on\""))?,
         ),
+        "creep" => Command::Creep(
+            input
+                .get("on")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| format!("creep input {value} needs a boolean \"on\""))?,
+        ),
         "lamp" => Command::Lamp,
         "shutter" => Command::Shutter,
         "use" => Command::Use,
@@ -113,6 +119,7 @@ pub fn to_json(command: Command) -> Value {
         Command::Begin => json!({ "type": "begin" }),
         Command::Wind(on) => json!({ "type": "wind", "on": on }),
         Command::Hold(on) => json!({ "type": "hold", "on": on }),
+        Command::Creep(on) => json!({ "type": "creep", "on": on }),
     }
 }
 
@@ -192,6 +199,7 @@ impl Host for MineHost {
             plain("begin"),
             with("wind", json!({ "on": { "type": "boolean" } })),
             with("hold", json!({ "on": { "type": "boolean" } })),
+            with("creep", json!({ "on": { "type": "boolean" } })),
         ] })
     }
 
@@ -408,6 +416,8 @@ mod tests {
             Command::Wind(false),
             Command::Hold(true),
             Command::Hold(false),
+            Command::Creep(true),
+            Command::Creep(false),
         ];
         for forward in -1..=1 {
             for right in -1..=1 {
@@ -436,6 +446,7 @@ mod tests {
                 Command::Begin => "begin",
                 Command::Wind(_) => "wind",
                 Command::Hold(_) => "hold",
+                Command::Creep(_) => "creep",
             });
         }
         assert_eq!(kinds.len(), schema["oneOf"].as_array().unwrap().len());
