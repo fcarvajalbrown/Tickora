@@ -19,7 +19,8 @@ import fetch_texture_ninja
 MAKERS = hashlib.sha256(b"".join((HERE / name).read_bytes().replace(b"\r\n", b"\n") for name in ("cut.py", "draw.py", "stain_sheets.py"))).hexdigest()
 LEVELS = 4.0 / 3.0
 MEGABYTE = 1_000_000
-WALLS = {"coal": (34, 34, 38), "brick": (112, 74, 60), "wood": (92, 78, 62), "lime": (168, 164, 150)}
+WALLS = {"coal": ((34, 34, 38), 1.0), "coal by a lamp": ((34, 34, 38), 8.0), "shale by a lamp": ((74, 72, 70), 4.0), "wood by a lamp": ((92, 78, 62), 2.0), "brick": ((112, 74, 60), 1.0), "lime": ((168, 164, 150), 1.0)}
+GROUND_CM = 300.0
 FLAT = (128, 128, 255)
 CUTS = {"darker": cut.darker, "lines": cut.lines, "patch": cut.patch, "paler": cut.paler}
 
@@ -92,6 +93,11 @@ def like(colour, alpha, wanted):
     return np.clip(np.clip(grey, 0.35, 1.8)[..., None] * wanted, 0.0, 1.0)
 
 
+def calmed(colour, toward, share, light):
+    wanted = cut.linear(np.asarray(toward) / 255.0)
+    return np.clip(light * (colour * (1.0 - share) + (colour @ cut.LUMA)[..., None] / float(wanted @ cut.LUMA) * wanted * share), 0.0, 1.0)
+
+
 def piece(root, spec, name, index, largest):
     kind = spec["kinds"][name]
     entry = {**kind.get("each", {}), **kind["pieces"][index]}
@@ -113,7 +119,9 @@ def piece(root, spec, name, index, largest):
     if entry.get("fill"):
         alpha = np.clip(alpha / max(float(np.quantile(alpha, 0.98)), 0.05), 0.0, 1.0)
     if "draw" not in entry and entry["cut"] != "shape":
-        alpha = alpha * edge(shape, rng, entry.get("open"))
+        alpha = alpha * edge(shape, rng, entry.get("open"), entry.get("fade", 0.16))
+    if "calm" in kind and "color" not in kind:
+        colour = calmed(colour, *kind["calm"])
     if "color" in kind:
         wanted = cut.linear(np.asarray(kind["color"]) / 255.0)
         colour = like(colour, alpha, wanted) if entry.get("cut") == "patch" else np.broadcast_to(wanted, (*shape, 3))
@@ -130,7 +138,7 @@ def key_of(root, spec, name, index, largest):
     kind = spec["kinds"][name]
     entry = {**kind.get("each", {}), **kind["pieces"][index]}
     source = (root / spec["source_root"] / entry["from"]).stat().st_size if "from" in entry else 0
-    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
+    return digest([MAKERS, name, index, entry, kind.get("color"), kind.get("calm"), kind.get("bumps_cm"), inner_size(spec, kind, largest), spec["seed"], source])
 
 
 def kept_piece(root, spec, name, index, largest):
@@ -193,23 +201,37 @@ def sheet(root, spec, name, largest, out, again=False):
     return True
 
 
-def shown(spec, name, largest, out, path):
+def picture_of(ground, colour, shape, across_cm):
+    if ground is None:
+        return np.broadcast_to(colour, (*shape, 3))
+    side = max(8, round(shape[1] / across_cm * GROUND_CM))
+    with Image.open(next(Path(ground).glob("*Color*"))) as opened:
+        light = cut.linear(np.asarray(opened.convert("RGB").resize((side, side), Image.Resampling.BOX), dtype=np.float64) / 255.0)
+    light = light * (colour / np.maximum(light.mean(axis=(0, 1)), 1e-6))
+    return np.tile(light, (shape[0] // side + 1, shape[1] // side + 1, 1))[:shape[0], :shape[1]]
+
+
+def shown(spec, name, largest, out, path, grounds=None):
     kind = spec["kinds"][name]
     with Image.open(out / "textures" / "marks" / f"{name}.png") as opened:
         opened.thumbnail((768, 768))
         stain = np.asarray(opened.convert("RGBA"), dtype=np.float64) / 255.0
     light, alpha = cut.linear(stain[..., :3]), stain[..., 3:] * kind["opacity"]
+    across = float(np.mean(kind["width_cm"])) * kind["cells"][0]
     rows = []
-    for wall in WALLS.values():
-        ground = cut.linear(np.asarray(wall) / 255.0)
-        rows.append(ground * (1.0 - alpha * (1.0 - light)) if kind["paints"] == "darkens" else ground * (1.0 - alpha) + light * alpha)
-    half = len(rows) // 2
-    board = np.concatenate([np.concatenate(rows[:half], axis=1), np.concatenate(rows[half:], axis=1)])
+    for wall, (colour, lamp) in WALLS.items():
+        ground = picture_of((grounds or {}).get(wall.split()[0]), cut.linear(np.asarray(colour) / 255.0), alpha.shape[:2], across)
+        rows.append(lamp * (ground * (1.0 - alpha * (1.0 - light)) if kind["paints"] == "darkens" else ground * (1.0 - alpha) + light * alpha))
+    board = np.concatenate([np.concatenate(rows[start:start + 3], axis=1) for start in range(0, len(rows), 3)])
     return saved(cut.encoded(board), "RGB", path)
 
 
 def sources(spec):
     return sorted({entry["from"] for kind in spec["kinds"].values() for entry in kind["pieces"] if "from" in entry})
+
+
+def chosen(spec, only):
+    return {**spec, "kinds": {name: kind for name, kind in spec["kinds"].items() if not only or name in only}}
 
 
 def missing(root, spec):
@@ -263,7 +285,8 @@ def main(argv=None):
     parser.add_argument("--largest", type=int, default=2048, help="no sheet has a side longer than this")
     parser.add_argument("--only", nargs="*", help="names of the kinds to make")
     parser.add_argument("--again", action="store_true", help="lay out sheets that are already there once more")
-    parser.add_argument("--look", action="store_true", help="also show each sheet on four walls, unlit, under look/ beside the sheets")
+    parser.add_argument("--look", action="store_true", help="also show each sheet on six walls, plain and in a lamp's light, under look/ beside the sheets")
+    parser.add_argument("--ground", action="append", default=[], help="NAME=FOLDER: show that wall with the colour picture in the folder, 3 m wide, in place of one flat colour; may be given more than once")
     parser.add_argument("--sources", action="store_true", help="only name the photographs that are not fetched yet")
     parser.add_argument("--fetch", action="store_true", help="only fetch those photographs and note them in the manifest, one after another")
     parser.add_argument("--budget", action="store_true", help="only say what the sheets hold and how much memory they take on the graphics card")
@@ -277,7 +300,7 @@ def main(argv=None):
         print(f"{len(sources(spec))} photographs, {len(absent)} missing: {' '.join(absent) or 'none'}")
         return 0
     if args.fetch:
-        fetch(args.root, spec)
+        fetch(args.root, chosen(spec, args.only))
         return 0
     out = args.out or args.root / spec["out"]
     for name in args.only or spec["kinds"]:
@@ -288,7 +311,7 @@ def main(argv=None):
         fresh = sheet(args.root, spec, name, args.largest, out, args.again)
         print(f"{name}: {'made' if fresh else 'already there'}, {(out / 'textures' / 'marks' / f'{name}.png').stat().st_size / MEGABYTE:.1f} MB", flush=True)
         if args.look:
-            shown(spec, name, args.largest, out, out / "look" / f"{name}.png")
+            shown(spec, name, args.largest, out, out / "look" / f"{name}.png", dict(one.split("=", 1) for one in args.ground))
     return 0
 
 
