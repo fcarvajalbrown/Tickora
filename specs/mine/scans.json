@@ -1,0 +1,18 @@
+{
+ "source_root": "work/models-in",
+ "out": "work/scans-out",
+ "levels": ["", "_mid", "_far"],
+ "pictures": {
+  "pole": {"file": "modular_wooden_pier/modular_wooden_pier.gltf", "material": "modular_wooden_pier_poles"},
+  "lantern": {"file": "Lantern_01/Lantern_01.gltf", "material": "Lantern_01_brass"},
+  "jerrycan": {"file": "metal_jerrycan/metal_jerrycan.gltf", "material": "metal_jerrycan"}
+ },
+ "pieces": {
+  "scan_post_a": {"file": "modular_wooden_pier/modular_wooden_pier.gltf", "part": "modular_wooden_pier_poles", "island": 0, "picture": "pole", "stand": true, "keep_cm": [60, 265], "thick_cm": 22, "foot_cm": -3, "triangles": [480, 170, 34]},
+  "scan_post_b": {"file": "modular_wooden_pier/modular_wooden_pier.gltf", "part": "modular_wooden_pier_poles", "island": 1, "picture": "pole", "stand": true, "keep_cm": [60, 265], "thick_cm": 23, "foot_cm": -3, "triangles": [480, 170, 34]},
+  "scan_cap": {"file": "modular_wooden_pier/modular_wooden_pier.gltf", "part": "modular_wooden_pier_poles", "island": 2, "picture": "pole", "stand": true, "keep_cm": [20, 324], "thick_cm": 19, "lay": true, "triangles": [480, 170, 34]},
+  "scan_lantern": {"file": "Lantern_01/Lantern_01.gltf", "part": "Lantern_01", "picture": "lantern", "triangles": [3000, 800, 150]},
+  "scan_jerrycan": {"file": "metal_jerrycan/metal_jerrycan.gltf", "part": "metal_jerrycan", "picture": "jerrycan", "triangles": [6000, 1500, 200]}
+ },
+ "walls": {"names": ["scan_wall_a", "scan_wall_b", "scan_wall_c", "scan_wall_d", "scan_wall_e"], "picture": "wall", "size": 2048, "coal": "dark_rock", "shale": "dark_rock_02", "coal_like": "assets/gen/mine/textures/coal.png", "shale_like": "assets/gen/mine/textures/rock.png", "pale_like": "assets/gen/mine/textures/pale.png", "ochre_like": "assets/gen/mine/textures/ochre.png", "coal_top_cm": 124, "pale_cm": 31, "ochre_cm": 8, "grid": [[70, 58], [34, 29], [16, 13]], "out_cm": 8.0, "in_cm": 6.0, "form_cm": 2.0, "seed": 41}
+}
