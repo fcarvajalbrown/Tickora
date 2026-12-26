@@ -3,7 +3,9 @@ pub mod check;
 mod language;
 mod mistake;
 pub mod number;
+pub mod rows;
 mod uses;
+pub mod wiring;
 pub mod words;
 
 pub use check::{Checked, Found, check, scripts_of};

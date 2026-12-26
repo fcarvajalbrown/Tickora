@@ -52,6 +52,17 @@ impl Line {
         self.once
     }
 
+    #[must_use]
+    pub fn with_once(mut self, once: bool) -> Line {
+        self.once = once;
+        self
+    }
+
+    pub fn with_run(mut self, run: &str) -> Result<Line, String> {
+        self.run = plain_name("run", run)?;
+        Ok(self)
+    }
+
     pub(crate) fn unknown(&self) -> impl Iterator<Item = &String> {
         self.extra.keys()
     }

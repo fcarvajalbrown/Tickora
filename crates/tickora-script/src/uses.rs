@@ -222,10 +222,21 @@ impl Body {
     }
 }
 
-struct Tokens<'a> {
+pub(crate) struct Tokens<'a> {
     tokens: TokenIterator<'a>,
     control: TokenizerControl,
     open_braces: Vec<usize>,
+}
+
+impl<'a> Tokens<'a> {
+    pub fn of(engine: &'a Engine, texts: &'a [&'a str; 1]) -> Tokens<'a> {
+        let (tokens, control) = engine.lex(texts);
+        Tokens {
+            tokens,
+            control,
+            open_braces: Vec::new(),
+        }
+    }
 }
 
 impl Iterator for Tokens<'_> {
@@ -253,12 +264,7 @@ impl Iterator for Tokens<'_> {
 fn places(engine: &Engine, text: &str) -> BTreeMap<(String, usize), usize> {
     let mut places = BTreeMap::new();
     let texts = [text];
-    let (tokens, control) = engine.lex(&texts);
-    let mut tokens = Tokens {
-        tokens,
-        control,
-        open_braces: Vec::new(),
-    };
+    let mut tokens = Tokens::of(engine, &texts);
     while let Some((token, _)) = tokens.next() {
         if token != Token::Fn {
             continue;

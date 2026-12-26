@@ -4086,6 +4086,7 @@ dependencies = [
  "tickora-new",
  "tickora-project",
  "tickora-render",
+ "tickora-script",
  "win32job",
  "winresource",
 ]
