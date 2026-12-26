@@ -1,0 +1,34 @@
+{
+ "about": "The mine's light after The Bunker's own numbers. docs/design/mine-look.md, 'The light, in numbers', explains each one. The game reads none of it yet; step 1 of docs/design/bunker-look-order.md copies it into crates/tickora-mine/src/look/mod.rs. Lengths in cm, angles in degrees.",
+ "tone": {
+  "exposure": 0.75,
+  "white_point": 1.137,
+  "encode": "srgb",
+  "bloom_threshold": 1.5,
+  "saturation": 1.0,
+  "vignette": 0.0,
+  "kind": "exposure and white point are the game's formula in our form, sure as arithmetic; bloom threshold is a guess"
+ },
+ "bulb": {
+  "spot": {"intensity": 6.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0},
+  "fill": {"intensity": 0.3, "radius": 400, "falloff_pow": 1.5, "color": [1.0, 0.92, 0.72]},
+  "housing": {"intensity": 3.0, "radius": 27, "falloff_pow": 1.0},
+  "glow_sprites_cm": [[20, 30], [50, 50]],
+  "glow_sprite_brightness": 0.1,
+  "kind": "the game's room lamp and wall lamp; radius is the top of its usual range and fov its widest, chosen for our low roof"
+ },
+ "lantern": {
+  "shut": {"intensity": 2.5, "radius": 1300, "falloff_pow": 0.5, "fov": 53, "shadow": "high", "color": [1.0, 0.73, 0.43]},
+  "open": {"intensity": 0.8, "radius": 900, "falloff_pow": 0.5, "fov": 124, "shadow": "medium", "color": [1.0, 0.73, 0.43]},
+  "round": {"intensity": 0.75, "radius": 400, "falloff_pow": 2.0},
+  "kind": "shut and round are the game's hand lantern; open is ours, scaled by the same factor as shut"
+ },
+ "shadows": {"bulbs_with_shadow_at_most": 5, "within": 1800, "fade_from": 1400, "map_side": 256, "kept": true},
+ "ambient_until_baked": [0.003, 0.002, 0.001],
+ "ambient_after_bake": [0.0, 0.0, 0.0],
+ "fog": {"color": [0.006, 0.0038, 0.0014], "kind": "the game's hue at our own strength; a guess, see the page"},
+ "lamp_fog_box": {"size": [1000, 300, 220], "color": [0.03, 0.02, 0.008], "end": 1000, "kind": "guess"},
+ "dark_plug": {"color": [0, 0, 0], "opaque_after": [50, 75]},
+ "lamp_dust": {"specks": 80, "speck_size": [2, 3], "box": 240, "life_s": 4, "drift_cm_s": 1, "clouds": 5, "cloud_size": [200, 250], "cloud_alpha": 0.2, "cloud_life_s": 10, "kind": "the game's"},
+ "wall_layers": {"layers": ["solid", "broken", "dust"], "blend_smoothness": 0.25, "height_scale": 0.05, "kind": "the game's"}
+}
