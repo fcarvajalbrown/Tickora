@@ -3,6 +3,7 @@ use tickora_mcp::game::{self, Field, Form, Words};
 
 pub const MOST_LOOK: i32 = 36_000;
 const MOST_PLACE: i32 = u16::MAX as i32;
+const MOST_ROW: i32 = 1_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -14,6 +15,13 @@ pub enum Command {
     Restart,
     Lean { forward: i8, right: i8 },
     NotSaved { place: u16 },
+    Pack,
+    Journal,
+    Page(u16),
+    Close,
+    UseItem(u16),
+    Combine { row: u16, with: u16 },
+    Drop(u16),
 }
 
 const fn whole(name: &'static str, limit: i32) -> Field {
@@ -37,6 +45,16 @@ impl Words for Command {
         form("restart", &[]),
         form("lean", &[whole("forward", 100), whole("right", 100)]),
         form("not_saved", &[whole("place", MOST_PLACE)]),
+        form("pack", &[]),
+        form("journal", &[]),
+        form("page", &[whole("number", MOST_ROW)]),
+        form("close", &[]),
+        form("use_item", &[whole("row", MOST_ROW)]),
+        form(
+            "combine",
+            &[whole("row", MOST_ROW), whole("with", MOST_ROW)],
+        ),
+        form("drop", &[whole("row", MOST_ROW)]),
     ];
 
     fn say(&self) -> (&'static str, Vec<i32>) {
@@ -49,6 +67,13 @@ impl Words for Command {
             Command::Restart => ("restart", vec![]),
             Command::Lean { forward, right } => ("lean", vec![forward.into(), right.into()]),
             Command::NotSaved { place } => ("not_saved", vec![place.into()]),
+            Command::Pack => ("pack", vec![]),
+            Command::Journal => ("journal", vec![]),
+            Command::Page(number) => ("page", vec![number.into()]),
+            Command::Close => ("close", vec![]),
+            Command::UseItem(row) => ("use_item", vec![row.into()]),
+            Command::Combine { row, with } => ("combine", vec![row.into(), with.into()]),
+            Command::Drop(row) => ("drop", vec![row.into()]),
         }
     }
 
@@ -70,6 +95,16 @@ impl Words for Command {
             ("not_saved", &[place]) => Command::NotSaved {
                 place: u16::try_from(place).ok()?,
             },
+            ("pack", []) => Command::Pack,
+            ("journal", []) => Command::Journal,
+            ("page", &[number]) => Command::Page(u16::try_from(number).ok()?),
+            ("close", []) => Command::Close,
+            ("use_item", &[row]) => Command::UseItem(u16::try_from(row).ok()?),
+            ("combine", &[row, with]) => Command::Combine {
+                row: u16::try_from(row).ok()?,
+                with: u16::try_from(with).ok()?,
+            },
+            ("drop", &[row]) => Command::Drop(u16::try_from(row).ok()?),
             _ => return None,
         })
     }

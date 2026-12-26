@@ -30,6 +30,24 @@
       }
     },
     {
+      "id": "item-st5c",
+      "kind": "item",
+      "name": "Flask of oil",
+      "at": [380, 110, 0],
+      "set": {
+        "item": "oil_flask"
+      }
+    },
+    {
+      "id": "item-st5e",
+      "kind": "item",
+      "name": "Empty flask",
+      "at": [220, 110, 0],
+      "set": {
+        "item": "empty_flask"
+      }
+    },
+    {
       "id": "lamp_oil-st5f",
       "kind": "lamp_oil",
       "name": "Oil",

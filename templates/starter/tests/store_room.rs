@@ -18,7 +18,7 @@ use tickora_render::{AdapterChoice, Display, Renderer, ViewMode};
 const SEED: u64 = 1;
 const STORE: &str = "levels/store_room.level.json";
 const SMALL_ROOM: &str = "levels/small_room.level.json";
-const HASH_ON_EVERY_SYSTEM: u64 = 2_846_966_866_229_716_403;
+const HASH_ON_EVERY_SYSTEM: u64 = 9_230_418_378_989_724_275;
 const STAND: Command = Command::Move {
     forward: 0,
     right: 0,

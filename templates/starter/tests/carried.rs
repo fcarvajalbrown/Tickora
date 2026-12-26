@@ -157,7 +157,18 @@ fn his_pack_his_pages_and_his_meters_come_along_into_every_level() {
 
 #[test]
 fn a_game_without_items_and_meters_has_no_place_for_them() {
-    let cellar = Cellar::at(SEED, Place::named("empty_room")).unwrap();
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("bare");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let about = r#"{"format": "tickora-project 0", "name": "Bare"}"#;
+    std::fs::write(root.join("tickora.json"), about).unwrap();
+    let room = include_str!("../levels/empty_room.level.json");
+    std::fs::write(root.join("levels/empty_room.level.json"), room).unwrap();
+    let place = Place {
+        project: Some(&root),
+        start: None,
+    };
+    let cellar = Cellar::at(SEED, place).unwrap();
     let names = cellar.what_there_is().component_names();
     for name in ["pack", "meters", "journal"] {
         assert!(!names.contains(&name), "{name}");
