@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 use std::process::Command as Process;
 use std::time::Duration;
 
@@ -350,6 +351,62 @@ fn the_left_button_holds_a_crate_the_wheel_moves_it_and_the_right_one_throws_it(
         frames(game, 2);
         assert_eq!(holds(game), None);
     }
+}
+
+#[test]
+fn what_he_holds_stays_behind_when_he_leaves_the_level() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("held_at_the_exit");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("levels")).unwrap();
+    let level = |into: &str, more: &str| {
+        let floors = [100, 300].map(|x| {
+            format!(
+                r#"{{"id": "mesh-{x}", "kind": "mesh", "at": [{x}, 100, 0], "set": {{"mesh": "meshes/floor.glb"}}}}"#
+            )
+        });
+        format!(
+            r#"{{"format": "tickora-level 0", "on": [{{"when": "entered", "run": "entered"}}], "objects": [{},
+                {{"id": "exit-a", "kind": "exit", "name": "Way", "at": [380, 100, 100], "set": {{"leads_to": "levels/{into}.level.json"}}}},
+                {{"id": "start-a", "kind": "start", "at": [100, 100, 0]}}{more}]}}"#,
+            floors.join(",")
+        )
+    };
+    let stone = r#", {"id": "loose_thing-a", "kind": "loose_thing", "at": [180, 100, 0.5], "set": {"model": "meshes/stone.glb", "size": [20, 11, 9], "weight": 3}}"#;
+    let goes = "fn entered(me, who) { after(1, \"goes\"); }\nfn goes(me, who) { object(\"Way\").leave(); }";
+    for (file, text) in [
+        (
+            "tickora.json",
+            r#"{"format": "tickora-project 0", "name": "Test"}"#.to_string(),
+        ),
+        ("levels/hall.level.json", level("yard", stone)),
+        ("levels/yard.level.json", level("hall", "")),
+        ("levels/hall.rhai", goes.to_string()),
+        ("levels/yard.rhai", goes.to_string()),
+    ] {
+        std::fs::write(root.join(file), text).unwrap();
+    }
+    let place = Place {
+        project: Some(&root),
+        start: Some("hall"),
+    };
+    let cellar = Cellar::at(SEED, place).unwrap_or_else(|error| panic!("{error}"));
+    let mut bot = Bot {
+        runner: Runner::new(cellar, SEED),
+        ..Bot::new()
+    };
+    bot.wait(10);
+    bot.looks_at(180.0, 100.0, 5.0);
+    bot.says(Command::Use);
+    assert_eq!(bot.cellar().holds(), Some("loose_thing-a"));
+    bot.wait(70);
+    let here = |bot: &Bot| bot.cellar().plan().file().to_string();
+    assert_eq!(here(&bot), "levels/yard.level.json");
+    assert_eq!(bot.cellar().holds(), None);
+    bot.wait(62);
+    assert_eq!(here(&bot), "levels/hall.level.json");
+    bot.wait(40);
+    let stone: &Body = bot.named("loose_thing-a");
+    assert!(stone.place.at.z < Fx::from_int(3), "{stone:?}");
 }
 
 #[test]
