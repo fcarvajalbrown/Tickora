@@ -225,7 +225,7 @@ The Stooper and the Hide were made on GitHub's computers with `.github/workflows
 - The game reads the same files as before, `NAME.glb`, `NAME_far.glb` and two pictures in `assets/gen/creatures`. No line of the game changed: bones, clips, times, sizes and reach are the same, so rules, sounds and hashes are too.
 - The far mesh takes over at 8 m for the Stooper, 10 m for the Mare and 4 m for the Hide.
 - The game loads all three before the first picture. `a_monster_seen_for_the_first_time_finds_everything_it_needs_on_the_card` draws each for the first time and finds no picture, pipeline or buffer left to make.
-- Stored pictures that change: `monster`, `hide-hangs`, `hide-bursts`, `dream-mare`, `dream-mare-falls`, and a little `walk-3`, where the Hide hangs. They were not recorded.
+- Three stored pictures no longer match and make the test of the mine's scenarios fail until they are recorded: `hide-bursts`, `dream-mare` and `dream-mare-falls`. `monster`, `hide-hangs` and `walk-3` change too, within what the test allows. They were not recorded. Every other check of the scenarios passes, with the same hashes on Windows and Linux.
 
 ## What it costs
 
