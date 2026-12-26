@@ -4,7 +4,7 @@ use tickora_core::ecs::{Component, FieldValue, Fields};
 use tickora_core::fx::Fx;
 use tickora_core::hash::StateHasher;
 use tickora_play::seeker::Seeker;
-use tickora_play::{MoverTuning, SeekerTuning, SensesTuning};
+use tickora_play::{Mode, MoverTuning, SeekerTuning, SensesTuning};
 use tickora_render::{Image, Scene3};
 
 use crate::monster;
@@ -35,6 +35,19 @@ pub struct Tune {
     pub draws_among: u32,
     pub knocks_on_its_rounds: u32,
     pub holds_its_breath: u32,
+    pub mild_after_search: u32,
+    pub breath_rests: u32,
+    pub quiet_least: u32,
+    pub quiet_most: u32,
+    pub hush_least: u32,
+    pub hush_most: u32,
+    pub walks_round: u32,
+    pub faces_degrees: u32,
+    pub rear_ticks: u32,
+    pub starts_lit: u32,
+    pub touches_hunting_cm: i32,
+    pub runs_duller: u32,
+    pub skips_stops: u32,
 }
 
 impl Tune {
@@ -53,9 +66,22 @@ impl Tune {
         draws_among: 4,
         knocks_on_its_rounds: 1,
         holds_its_breath: 0,
+        mild_after_search: 0,
+        breath_rests: 0,
+        quiet_least: 0,
+        quiet_most: 0,
+        hush_least: 0,
+        hush_most: 0,
+        walks_round: 0,
+        faces_degrees: 0,
+        rear_ticks: REAR_TICKS,
+        starts_lit: 0,
+        touches_hunting_cm: monster::SIGHT_DARK_CM,
+        runs_duller: SENSES.runs_duller,
+        skips_stops: 0,
     };
 
-    pub const NAMES: [&str; 14] = [
+    pub const NAMES: [&str; 27] = [
         "touches_searching_cm",
         "touches_prowling_cm",
         "rears_again_after",
@@ -70,6 +96,19 @@ impl Tune {
         "draws_among",
         "knocks_on_its_rounds",
         "holds_its_breath",
+        "mild_after_search",
+        "breath_rests",
+        "quiet_least",
+        "quiet_most",
+        "hush_least",
+        "hush_most",
+        "walks_round",
+        "faces_degrees",
+        "rear_ticks",
+        "starts_lit",
+        "touches_hunting_cm",
+        "runs_duller",
+        "skips_stops",
     ];
 
     pub fn set(&mut self, name: &str, value: u32) -> bool {
@@ -89,6 +128,19 @@ impl Tune {
             "draws_among" => self.draws_among = value,
             "knocks_on_its_rounds" => self.knocks_on_its_rounds = value,
             "holds_its_breath" => self.holds_its_breath = value,
+            "mild_after_search" => self.mild_after_search = value,
+            "breath_rests" => self.breath_rests = value,
+            "quiet_least" => self.quiet_least = value,
+            "quiet_most" => self.quiet_most = value,
+            "hush_least" => self.hush_least = value,
+            "hush_most" => self.hush_most = value,
+            "walks_round" => self.walks_round = value,
+            "skips_stops" => self.skips_stops = value,
+            "runs_duller" => self.runs_duller = value,
+            "touches_hunting_cm" => self.touches_hunting_cm = length,
+            "starts_lit" => self.starts_lit = value,
+            "rear_ticks" => self.rear_ticks = value.max(1),
+            "faces_degrees" => self.faces_degrees = value % 360,
             _ => return false,
         }
         true
@@ -120,35 +172,77 @@ pub fn holds_its_breath() -> bool {
     knocks() && tune().holds_its_breath != 0
 }
 
+pub fn walks_round(seeker: &Seeker) -> bool {
+    let wide_enough_for = match tune().walks_round {
+        0 => false,
+        1 => seeker.has_just_searched(),
+        2 => seeker.touches_lightly(),
+        _ => true,
+    };
+    wide_enough_for && seeker.wanders()
+}
+
+pub fn starts_lit() -> bool {
+    tune().starts_lit != 0
+}
+
+pub fn first_yaw() -> i32 {
+    tune().faces_degrees as i32 * 100
+}
+
+pub fn knocks_by_distance() -> bool {
+    knocks()
+}
+
 pub fn loudness(percent: u32) -> Fx {
     Fx::from_raw(Fx::ONE.raw() * i64::from(percent) / 100)
 }
 
-pub fn senses(searching: bool) -> SensesTuning {
+pub fn senses(seeker: &Seeker) -> SensesTuning {
     let tune = tune();
     SensesTuning {
         hears_to_cm: tune.hears_to_cm,
+        runs_duller: tune.runs_duller,
         listens_better: tune.listens_better,
         feels_lit_cm: tune.feels_lit_cm,
-        feels_dark_cm: if searching {
-            tune.touches_searching_cm
-        } else {
-            tune.touches_prowling_cm
-        },
+        feels_dark_cm: touch_cm(seeker),
         ..SENSES
+    }
+}
+
+pub fn touch_cm(seeker: &Seeker) -> i32 {
+    let tune = tune();
+    if seeker.mode() == Mode::Hunt {
+        tune.touches_hunting_cm
+    } else if seeker.touches_lightly() {
+        tune.touches_searching_cm
+    } else {
+        tune.touches_prowling_cm
     }
 }
 
 pub fn seeker() -> SeekerTuning {
     let tune = tune();
     SeekerTuning {
-        senses: senses(false),
+        senses: SensesTuning {
+            hears_to_cm: tune.hears_to_cm,
+            listens_better: tune.listens_better,
+            feels_lit_cm: tune.feels_lit_cm,
+            feels_dark_cm: tune.touches_prowling_cm,
+            ..SENSES
+        },
         rears_again_after: tune.rears_again_after,
         give_up_ticks: tune.give_up_ticks,
         listen_ticks: tune.listen_ticks,
+        rear_ticks: tune.rear_ticks,
         spread_every: tune.spread_every,
         draws_among: tune.draws_among as usize,
         knocks_on_its_rounds: tune.knocks_on_its_rounds != 0,
+        mild_after_search: tune.mild_after_search,
+        breath_rests: tune.breath_rests,
+        quiet_on_its_rounds: (tune.quiet_least, tune.quiet_most),
+        hush_before_a_knock: (tune.hush_least, tune.hush_most),
+        skips_stops_percent: tune.skips_stops,
         ..SEEKER
     }
 }
@@ -236,6 +330,11 @@ pub const SEEKER: SeekerTuning = SeekerTuning {
     draws_among: 4,
     rears_again_after: u32::MAX,
     knocks_on_its_rounds: true,
+    mild_after_search: 0,
+    breath_rests: 0,
+    quiet_on_its_rounds: (0, 0),
+    hush_before_a_knock: (0, 0),
+    skips_stops_percent: 0,
     sweep_spots: 2,
     stay_tiles: 3,
     stay_ticks: monster::STAY_TICKS,
@@ -246,6 +345,8 @@ pub const SEEKER: SeekerTuning = SeekerTuning {
 pub struct Knocking {
     pub seeker: Seeker,
     pub creeping: bool,
+    #[serde(default)]
+    pub hush: u32,
 }
 
 impl Component for Knocking {
@@ -254,6 +355,7 @@ impl Component for Knocking {
     fn hash_into(&self, hasher: &mut StateHasher) {
         self.seeker.hash_into(hasher);
         hasher.write_bool(self.creeping);
+        hasher.write_u32(self.hush);
     }
 
     fn fields(&self) -> Fields {

@@ -753,13 +753,45 @@
   },
   "start": 0.0,
   "end": null,
-  "trim_db": -3,
-  "seconds": 0.45,
-  "lufs_before": -21.68,
-  "gain_db": 0.68,
-  "lufs_after": -21.0,
-  "peak_dbfs": -0.32,
-  "sha256": "e91a638e5abeb0eeb5ae78da7dc490df46b15c9d0e4297ec62be94d69dc260c2"
+  "trim_db": -10,
+  "seconds": 0.5,
+  "lufs_before": -17.77,
+  "gain_db": -10.23,
+  "lufs_after": -28.0,
+  "peak_dbfs": -11.23,
+  "sha256": "d30724d8f2d3f98f784af43996b9a764647525093320cdf0c5e629eefcccc9ec"
+ },
+ "monster_knock_near": {
+  "file": "monster_knock_near.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_knock_near"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -6,
+  "seconds": 0.3,
+  "lufs_before": -20.74,
+  "gain_db": -3.26,
+  "lufs_after": -24.0,
+  "peak_dbfs": -4.26,
+  "sha256": "0d3f5040b611fc1eef503830fcbe604a5fec3d12d5dc922a4d9c8d3ae7a65cde"
+ },
+ "monster_knock_touch": {
+  "file": "monster_knock_touch.wav",
+  "source": {
+   "synth": "specs/mine/synth.json",
+   "id": "monster_knock_touch"
+  },
+  "start": 0.0,
+  "end": null,
+  "trim_db": -11,
+  "seconds": 0.22,
+  "lufs_before": -26.46,
+  "gain_db": -2.54,
+  "lufs_after": -29.0,
+  "peak_dbfs": -6.95,
+  "sha256": "e64423c00fd099a718df7efee951bc0b0945465b0016a0f3dbb0101acb1040d2"
  },
  "monster_listen": {
   "file": "monster_listen.wav",
@@ -801,13 +833,13 @@
   },
   "start": 0.0,
   "end": null,
-  "trim_db": -4,
-  "seconds": 1.0,
-  "lufs_before": -14.35,
-  "gain_db": -7.65,
-  "lufs_after": -22.0,
-  "peak_dbfs": -8.65,
-  "sha256": "1a5ae7dad49c2a851e07712165c94d721dff639225ecb7dbb5b7f9a6b8752c71"
+  "trim_db": 6,
+  "seconds": 0.9,
+  "lufs_before": -5.49,
+  "gain_db": -6.51,
+  "lufs_after": -12.0,
+  "peak_dbfs": -7.51,
+  "sha256": "a3efcf45bf24d371a53afa0120275ec4746409dcd941acd87662fa3119e520c5"
  },
  "monster_step_1": {
   "file": "monster_step_1.wav",

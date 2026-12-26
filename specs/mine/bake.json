@@ -586,14 +586,28 @@
     "synth": "specs/mine/synth.json",
     "id": "monster_knock"
    },
-   "trim_db": -3
+   "trim_db": -10
   },
   "monster_rear": {
    "source": {
     "synth": "specs/mine/synth.json",
     "id": "monster_rear"
    },
-   "trim_db": -4
+   "trim_db": 6
+  },
+  "monster_knock_near": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_knock_near"
+   },
+   "trim_db": -6
+  },
+  "monster_knock_touch": {
+   "source": {
+    "synth": "specs/mine/synth.json",
+    "id": "monster_knock_touch"
+   },
+   "trim_db": -11
   }
  }
 }

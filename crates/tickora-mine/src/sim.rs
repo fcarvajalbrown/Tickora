@@ -213,7 +213,8 @@ impl Mine {
         let player = place(&mut world, grounded(&grid, first));
         let yaw = match start {
             Start::Surface => SURFACE_START_YAW,
-            Start::Underground | Start::Dream => 0,
+            Start::Underground => trial::first_yaw(),
+            Start::Dream => 0,
         };
         let standing = Player {
             yaw,
@@ -226,6 +227,7 @@ impl Mine {
             player,
             Lamp {
                 charge: LAMP_CHARGE_TICKS,
+                on: equipped && trial::starts_lit(),
                 held: equipped,
                 shut: true,
                 shutter: SHUTTER_TICKS,
@@ -305,6 +307,9 @@ impl Mine {
         };
         mine.start_loop(mine.generator, sounds::GENERATOR_LOOP);
         mine.start_loop(mine.monster, sounds::MONSTER_LOOP);
+        if mine.get::<Lamp>(mine.player).on {
+            mine.start_loop(mine.player, sounds::LAMP_LOOP);
+        }
         mine.lay_beds();
         mine.fuel_tone();
         mine.follow_with_listener();

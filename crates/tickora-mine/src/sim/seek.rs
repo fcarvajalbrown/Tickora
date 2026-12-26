@@ -1,10 +1,13 @@
+use tickora_audio::component::SoundEmitter;
+use tickora_core::ecs::Entity;
 use tickora_core::fx::Fx;
 use tickora_core::noise::{Location, Noise};
 use tickora_core::rng::Rng;
+use tickora_play::mover::pass_beside;
 use tickora_play::seeker::{Act, Seeker};
 use tickora_play::{Body, Director, Hoist, Mode, Scene, Sound, senses};
 
-use super::Mine;
+use super::{Mine, put};
 use crate::component::{Monster, Outcome, Player};
 use crate::grid::Tile;
 use crate::trial::{self, Knocking};
@@ -17,6 +20,7 @@ pub(super) fn mind_at(tile: Tile, audio_rng: &Rng) -> Knocking {
     Knocking {
         seeker: Seeker::at(tile, Rng::new(audio_rng.raw_parts().0, STREAM)),
         creeping: false,
+        hush: 0,
     }
 }
 
@@ -32,6 +36,48 @@ impl Mine {
     pub(super) fn creep(&mut self, on: bool) {
         if let Some(knocking) = self.world.get_mut::<Knocking>(self.monster) {
             knocking.creeping = on;
+        }
+    }
+
+    pub(super) fn hushes(&self) -> bool {
+        const HEARD_WITHIN_CM: i32 = 1_500;
+        trial::holds_its_breath()
+            && self
+                .knocking()
+                .is_some_and(|knocking| matches!(knocking.seeker.act, Act::Knock | Act::Listen))
+            && movement::distance(self.location(self.player), self.location(self.monster))
+                <= Fx::from_int(HEARD_WITHIN_CM)
+    }
+
+    pub(super) fn hush_the_rest(&mut self) {
+        const FALLS_BY: u32 = 5;
+        const RISES_BY: u32 = 2;
+        const DEEPEST: u32 = 100;
+        const KEPT_PERCENT: i64 = 12;
+        let hushes = self.hushes();
+        let Some(knocking) = self.world.get_mut::<Knocking>(self.monster) else {
+            return;
+        };
+        let before = knocking.hush;
+        knocking.hush = if hushes {
+            (before + FALLS_BY).min(DEEPEST)
+        } else {
+            before.saturating_sub(RISES_BY)
+        };
+        let hush = knocking.hush;
+        if hush == 0 && before == 0 {
+            return;
+        }
+        let gain = Fx::ONE - Fx::from_ratio(i64::from(hush) * (100 - KEPT_PERCENT), 10_000);
+        let emitters: Vec<(Entity, SoundEmitter)> = self
+            .world
+            .query::<SoundEmitter>()
+            .into_iter()
+            .filter(|(entity, _)| *entity != self.monster)
+            .map(|(entity, emitter)| (entity, SoundEmitter { gain, ..*emitter }))
+            .collect();
+        for (entity, emitter) in emitters {
+            put(&mut self.world, entity, emitter);
         }
     }
 
@@ -67,9 +113,8 @@ impl Mine {
             .clone();
         let seeker = &mut knocking.seeker;
         let ground: &tickora_play::Grid = &self.hunting_ground;
-        let searching = seeker.searches() && seeker.mode() != Mode::Hunt;
         let felt = senses::feel(
-            &trial::senses(searching),
+            &trial::senses(seeker),
             ground,
             from,
             seeker.ear(),
@@ -96,7 +141,12 @@ impl Mine {
             .expect("the monster has its director")
             .direct(&monster::DIRECTOR, &self.hunting_ground, scene, rng);
         let stood = matches!(seeker.act, Act::Knock | Act::Listen);
-        let did = seeker.step(&trial::seeker(), ground, from, felt, order);
+        let mut did = seeker.step(&trial::seeker(), ground, from, felt, order);
+        if trial::walks_round(seeker) && !body.lit {
+            const HE_MOVES_CM: i32 = 6;
+            let touch = trial::touch_cm(seeker) + HE_MOVES_CM;
+            did.to = pass_beside(ground, from, did.to, quarry, touch);
+        }
         let caught = seeker.catches(&trial::seeker(), ground, did.to, quarry);
         let shown = Monster {
             mode: seeker.mode(),
@@ -118,6 +168,10 @@ impl Mine {
         }
         if did.knocked {
             self.play(sounds::MONSTER_KNOCK, did.to);
+            if trial::knocks_by_distance() {
+                self.play(sounds::MONSTER_KNOCK_NEAR, did.to);
+                self.play(sounds::MONSTER_KNOCK_TOUCH, did.to);
+            }
         }
         if did.reared {
             self.play(sounds::MONSTER_REAR, did.to);

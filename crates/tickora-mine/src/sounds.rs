@@ -70,6 +70,8 @@ pub const MARE_FALLS: &str = "mare_falls";
 pub const LAMP_SHUTTER: &str = "lamp_shutter";
 pub const MONSTER_KNOCK: &str = "monster_knock";
 pub const MONSTER_REAR: &str = "monster_rear";
+pub const MONSTER_KNOCK_NEAR: &str = "monster_knock_near";
+pub const MONSTER_KNOCK_TOUCH: &str = "monster_knock_touch";
 pub const STEP_WATER: &str = "step_water";
 pub const GANGWAY_GROAN: &str = "gangway_groan";
 pub const GANGWAY_FALL: &str = "gangway_fall";
@@ -89,7 +91,7 @@ pub const LOOPS: [&str; 12] = [
     SEA_LOOP,
     MARE_BREATH_LOOP,
 ];
-pub const ONE_SHOTS: [&str; 50] = [
+pub const ONE_SHOTS: [&str; 52] = [
     STEP_WALK,
     STEP_RUN,
     LAMP_CLICK,
@@ -140,8 +142,10 @@ pub const ONE_SHOTS: [&str; 50] = [
     LAMP_SHUTTER,
     MONSTER_KNOCK,
     MONSTER_REAR,
+    MONSTER_KNOCK_NEAR,
+    MONSTER_KNOCK_TOUCH,
 ];
-const ADDED_LATER: [&str; 9] = [
+const ADDED_LATER: [&str; 11] = [
     SEA_LOOP,
     MARE_STEP,
     MARE_BREATH_LOOP,
@@ -151,6 +155,8 @@ const ADDED_LATER: [&str; 9] = [
     LAMP_SHUTTER,
     MONSTER_KNOCK,
     MONSTER_REAR,
+    MONSTER_KNOCK_NEAR,
+    MONSTER_KNOCK_TOUCH,
 ];
 
 const STEP_WALK_WAVS: &[&[u8]] = &[
@@ -337,6 +343,12 @@ const MONSTER_KNOCK_WAVS: &[&[u8]] = &[include_bytes!(
 const MONSTER_REAR_WAVS: &[&[u8]] = &[include_bytes!(
     "../../../assets/gen/mine/audio/monster_rear.wav"
 )];
+const MONSTER_KNOCK_NEAR_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_knock_near.wav"
+)];
+const MONSTER_KNOCK_TOUCH_WAVS: &[&[u8]] = &[include_bytes!(
+    "../../../assets/gen/mine/audio/monster_knock_touch.wav"
+)];
 const LOOP_ATTACK: u32 = 4_800;
 const LOOP_RELEASE: u32 = 9_600;
 
@@ -392,6 +404,8 @@ fn recordings(name: &str) -> &'static [&'static [u8]] {
         LAMP_SHUTTER => LAMP_SHUTTER_WAVS,
         MONSTER_KNOCK => MONSTER_KNOCK_WAVS,
         MONSTER_REAR => MONSTER_REAR_WAVS,
+        MONSTER_KNOCK_NEAR => MONSTER_KNOCK_NEAR_WAVS,
+        MONSTER_KNOCK_TOUCH => MONSTER_KNOCK_TOUCH_WAVS,
         STEP_WATER => STEP_WATER_WAVS,
         GANGWAY_GROAN => GANGWAY_GROAN_WAVS,
         GANGWAY_FALL => GANGWAY_FALL_WAVS,
@@ -445,7 +459,9 @@ fn attenuation(name: &str) -> Attenuation {
         GANGWAY_GROAN => (200, 2_200),
         HIDE_SCREAM => (300, 6_000),
         MONSTER_EXHALE => (200, 1_800),
-        MONSTER_KNOCK => (300, 4_000),
+        MONSTER_KNOCK => (100, 4_000),
+        MONSTER_KNOCK_NEAR => (80, 750),
+        MONSTER_KNOCK_TOUCH => (60, 300),
         MONSTER_REAR => (300, 3_000),
         MONSTER_LISTEN => (200, 1_800),
         SPUTTER => (300, 3_000),
@@ -525,14 +541,23 @@ fn variation(name: &str) -> Variation {
     }
 }
 
+const CLOSE: &str = "close";
+
 pub fn mix_graph() -> MixGraph {
     MixGraph::new(
         Fx::ONE,
-        &[SubmixDef {
-            name: "sfx".to_string(),
-            parent: "master".to_string(),
-            gain: Fx::from_ratio(1, 2),
-        }],
+        &[
+            SubmixDef {
+                name: "sfx".to_string(),
+                parent: "master".to_string(),
+                gain: Fx::from_ratio(1, 2),
+            },
+            SubmixDef {
+                name: CLOSE.to_string(),
+                parent: "master".to_string(),
+                gain: Fx::ONE,
+            },
+        ],
     )
     .expect("the mine mix graph is valid")
 }
@@ -540,7 +565,8 @@ pub fn mix_graph() -> MixGraph {
 pub fn sound_bank() -> &'static Arc<SoundBank> {
     static BANK: OnceLock<Arc<SoundBank>> = OnceLock::new();
     BANK.get_or_init(|| {
-        let submix = mix_graph().id("sfx").expect("the mine graph has sfx");
+        let sfx = mix_graph().id("sfx").expect("the mine graph has sfx");
+        let close = mix_graph().id(CLOSE).expect("the mine graph has it");
         let mut bank = SoundBank::new();
         let older = LOOPS
             .into_iter()
@@ -561,7 +587,10 @@ pub fn sound_bank() -> &'static Arc<SoundBank> {
                 envelope,
                 variation: variation(name),
                 attenuation: attenuation(name),
-                submix,
+                submix: match name {
+                    MONSTER_REAR | MONSTER_KNOCK_TOUCH => close,
+                    _ => sfx,
+                },
             };
             bank.add(name, def).expect("the mine sounds are valid");
         }

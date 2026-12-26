@@ -160,9 +160,12 @@ impl Mine {
         self.beds();
         self.drips();
         self.fuel_tone();
-        self.sputter();
-        self.ambience();
-        self.body();
+        if !self.hushes() {
+            self.sputter();
+            self.ambience();
+            self.body();
+        }
+        self.hush_the_rest();
     }
 
     pub(super) fn dry_click(&mut self, at: Location) {
