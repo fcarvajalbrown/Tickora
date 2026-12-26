@@ -7,7 +7,7 @@ use wgpu::util::DeviceExt;
 
 use crate::ambient::AMBIENT_BYTES_SIZE;
 use crate::atmosphere::check_fog_areas;
-use crate::camera::{OrthoCamera, PerspectiveCamera};
+use crate::camera::{NEAR_PLANE, OrthoCamera, PerspectiveCamera};
 use crate::image::Image;
 use crate::light::RasterBias;
 use crate::scene::{Layout, PixelRect, Scene, ViewMode};
@@ -22,17 +22,18 @@ mod cost;
 mod device;
 mod geometry;
 mod ground;
+mod packed;
 mod pages;
 mod post;
 mod scratch;
 mod shade;
+mod sight;
 mod smooth;
 mod ssao;
 mod stream;
 mod timer;
 mod uniforms;
 
-use geometry::CLIP_VERTEX_SIZE;
 use uniforms::{Uniform, Uniforms};
 mod window;
 
@@ -68,6 +69,39 @@ fn vs(@location(0) position: vec2<f32>, @location(1) color: vec4<f32>) -> Out {
 @fragment
 fn fs(input: Out) -> @location(0) vec4<f32> {
     return input.color;
+}
+";
+
+const PLACE_SHADER: &str = "
+struct Place {
+    row_x: vec4<f32>,
+    row_y: vec4<f32>,
+    row_z: vec4<f32>,
+}
+
+fn along(row: vec4<f32>, direction: vec3<f32>) -> f32 {
+    return row.x * direction.x + row.y * direction.y + row.z * direction.z;
+}
+
+fn turned(place: Place, direction: vec3<f32>) -> vec3<f32> {
+    return vec3<f32>(
+        along(place.row_x, direction),
+        along(place.row_y, direction),
+        along(place.row_z, direction),
+    );
+}
+
+fn placed(place: Place, position: vec3<f32>) -> vec3<f32> {
+    return turned(place, position) + vec3<f32>(place.row_x.w, place.row_y.w, place.row_z.w);
+}
+
+fn straightened(place: Place, normal: vec3<f32>) -> vec3<f32> {
+    let direction = turned(place, normal);
+    let size = length(direction);
+    if size > 0.0 {
+        return direction / size;
+    }
+    return normal;
 }
 ";
 
@@ -142,14 +176,19 @@ fn vs(
     @location(2) uv: vec2<f32>,
     @location(3) color: vec4<f32>,
     @location(4) specular_power: vec4<f32>,
-    @location(6) surface: vec4<f32>,
-    @location(7) glow_cut: vec4<f32>,
-    @location(8) tint: vec4<f32>,
+    @location(6) row_x: vec4<f32>,
+    @location(7) row_y: vec4<f32>,
+    @location(8) row_z: vec4<f32>,
+    @location(10) surface: vec4<f32>,
+    @location(11) glow_cut: vec4<f32>,
+    @location(12) tint: vec4<f32>,
 ) -> Out {
+    let place = Place(row_x, row_y, row_z);
+    let world = placed(place, position);
     var out: Out;
-    out.position = frame.view_projection * vec4<f32>(position, 1.0);
-    out.world = position;
-    out.normal = normal;
+    out.position = frame.view_projection * vec4<f32>(world, 1.0);
+    out.world = world;
+    out.normal = straightened(place, normal);
     out.uv = uv;
     out.color = color * tint;
     out.specular_power = specular_power;
@@ -437,21 +476,28 @@ fn vs_bumped(
     @location(3) color: vec4<f32>,
     @location(4) specular_power: vec4<f32>,
     @location(5) tangent: vec4<f32>,
-    @location(6) surface: vec4<f32>,
-    @location(7) glow_cut: vec4<f32>,
-    @location(8) tint: vec4<f32>,
+    @location(6) row_x: vec4<f32>,
+    @location(7) row_y: vec4<f32>,
+    @location(8) row_z: vec4<f32>,
+    @location(9) bump_hand: vec4<f32>,
+    @location(10) surface: vec4<f32>,
+    @location(11) glow_cut: vec4<f32>,
+    @location(12) tint: vec4<f32>,
 ) -> Bumped {
+    let place = Place(row_x, row_y, row_z);
+    let world = placed(place, position);
+    let raised_tangent = turned(place, tangent.xyz) * bump_hand.x;
     var out: Bumped;
-    out.position = frame.view_projection * vec4<f32>(position, 1.0);
-    out.world = position;
-    out.normal = normal;
+    out.position = frame.view_projection * vec4<f32>(world, 1.0);
+    out.world = world;
+    out.normal = straightened(place, normal);
     out.uv = uv;
     out.color = color * tint;
     out.specular_power = specular_power;
     out.surface = surface;
     out.glow_cut = glow_cut;
-    out.tangent = tangent.xyz;
-    out.bitangent = cross(normal, tangent.xyz) * tangent.w;
+    out.tangent = raised_tangent;
+    out.bitangent = cross(out.normal, raised_tangent) * tangent.w * bump_hand.y;
     return out;
 }
 
@@ -513,15 +559,25 @@ const WHERE_OCCLUSION_GOES: [(&str, &str); 4] = [
 fn mesh_shader(occluded: bool) -> String {
     let binding = if occluded { OPENNESS_BINDING } else { "" };
     WHERE_OCCLUSION_GOES.into_iter().fold(
-        [MESH_SHADER, shade::SURFACE_FUNCTIONS, binding].concat(),
+        [PLACE_SHADER, MESH_SHADER, shade::SURFACE_FUNCTIONS, binding].concat(),
         |source, (mark, code)| source.replace(mark, if occluded { code } else { "" }),
     )
 }
 
 const SHADOW_SHADER: &str = "
 @vertex
-fn vs(@location(0) clip: vec4<f32>) -> @builtin(position) vec4<f32> {
-    return clip;
+fn vs(
+    @location(0) position: vec3<f32>,
+    @location(1) row_x: vec4<f32>,
+    @location(2) row_y: vec4<f32>,
+    @location(3) row_z: vec4<f32>,
+    @location(4) light_x: vec4<f32>,
+    @location(5) light_y: vec4<f32>,
+    @location(6) light_z: vec4<f32>,
+    @location(7) light_w: vec4<f32>,
+) -> @builtin(position) vec4<f32> {
+    let world = vec4<f32>(placed(Place(row_x, row_y, row_z), position), 1.0);
+    return vec4<f32>(dot(light_x, world), dot(light_y, world), dot(light_z, world), dot(light_w, world));
 }
 ";
 
@@ -682,8 +738,7 @@ impl ShadowPipelines {
 }
 
 struct Draw {
-    pieces: Vec<geometry::Piece>,
-    material: blocks::Place,
+    batches: Vec<geometry::Batch>,
     textures: wgpu::BindGroup,
     bumped: bool,
     cut_out: bool,
@@ -691,9 +746,33 @@ struct Draw {
 
 struct ShadowDraw {
     view: wgpu::TextureView,
-    casters: Vec<(wgpu::Buffer, u32)>,
+    shadow: geometry::Shadow,
     pipeline: Option<wgpu::RenderPipeline>,
     side: u32,
+}
+
+struct MeshBuffers<'a> {
+    geometry: &'a geometry::Geometry,
+    moving: &'a [wgpu::Buffer],
+}
+
+impl MeshBuffers<'_> {
+    fn buffer(&self, home: geometry::Home) -> &wgpu::Buffer {
+        match home {
+            geometry::Home::Page(page) => self.geometry.page(page),
+            geometry::Home::Block(block) => &self.moving[block],
+        }
+    }
+
+    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, batch: &geometry::Batch) {
+        let buffer = self.buffer(batch.home);
+        pass.set_vertex_buffer(0, buffer.slice(batch.parts.positions.clone()));
+        pass.set_index_buffer(
+            buffer.slice(batch.parts.indices.clone()),
+            wgpu::IndexFormat::Uint32,
+        );
+        pass.draw_indexed(0..batch.indices, 0, 0..batch.copies);
+    }
 }
 
 type Gobos = (Vec<Arc<Image>>, wgpu::TextureView);
@@ -936,29 +1015,84 @@ impl Renderer {
             .shadow_maps(&self.device, shadow_side, shadow_count as u32);
         let start = Instant::now();
         let textures_before = cost.textures_ms;
-        geometry.begin();
         let groups = scene.groups();
-        let pieces = geometry.gather(
+        let materials: Vec<scene3::Material> = groups
+            .iter()
+            .map(|group| {
+                if lit {
+                    scene.material(group.material)
+                } else {
+                    scene3::Material::default()
+                }
+            })
+            .collect();
+        let projection = camera.view_projection(width, height);
+        let view = sight::Sight::through(&projection).behind(sight::screens(
+            &scene.instances,
+            camera.location,
+            sight::near_corner(&projection, NEAR_PLANE),
+        ));
+        let casting: Vec<&scene3::SpotLight> = scene
+            .spots
+            .iter()
+            .filter(|spot| lit && spot.cast_shadows)
+            .collect();
+        let lamps: Vec<geometry::Lamp> = casting
+            .iter()
+            .map(|spot| {
+                let bias = spot.shadow_raster_bias();
+                let map = geometry::Map {
+                    texture: shadow_maps.made,
+                    side: spot.shadow_resolution.side(),
+                    bias: (bias.constant, bias.slope_scale.to_bits()),
+                };
+                geometry::Lamp::of(spot, &view, map, scene)
+            })
+            .collect();
+        let geometry::Gathered {
+            groups: batches,
+            places,
+            shadows,
+            moving,
+        } = geometry.gather(
             &self.device,
             &self.queue,
-            scene,
-            &groups,
-            view_mode == ViewMode::Wireframe,
+            &geometry::Asked {
+                scene,
+                groups: &groups,
+                materials: &materials,
+                lines: view_mode == ViewMode::Wireframe,
+                view,
+                lamps: &lamps,
+            },
             cost,
         )?;
+        let drawn = |batches: &[geometry::Batch], corners: u32| -> u32 {
+            batches
+                .iter()
+                .map(|batch| batch.indices / corners * batch.copies)
+                .sum()
+        };
+        let corners = if view_mode == ViewMode::Wireframe {
+            2
+        } else {
+            3
+        };
+        cost.triangles = batches.iter().map(|batches| drawn(batches, corners)).sum();
+        cost.shadow_triangles = shadows
+            .iter()
+            .flatten()
+            .map(|shadow| drawn(&shadow.batches, 3))
+            .sum();
+        let meshes = MeshBuffers {
+            geometry,
+            moving: &moving,
+        };
         let mut draws: Vec<Draw> = Vec::with_capacity(groups.len());
-        for (group, pieces) in groups.iter().zip(pieces) {
-            if pieces.is_empty() {
-                continue;
-            }
+        for ((group, batches), material) in groups.iter().zip(batches).zip(&materials) {
             let image = match view_mode {
                 ViewMode::Wireframe => None,
                 _ => scene.textures.get(group.material),
-            };
-            let material = if lit {
-                scene.material(group.material)
-            } else {
-                scene3::Material::default()
             };
             let bump = group.normal_map.filter(|_| lit);
             let pictured = lit && material.needs_pictures();
@@ -977,49 +1111,32 @@ impl Renderer {
             let textures = texture_of(pictures);
             cost.textures_ms += cost::milliseconds(started);
             draws.push(Draw {
-                pieces,
-                material: geometry.moving.push(&material.bytes()),
+                batches,
                 textures,
                 bumped: bump.is_some(),
                 cut_out: lit && material.drawn == crate::surface::Drawn::CutOut,
             });
         }
-        let moving = geometry.moving.upload(&self.device, &self.queue, cost);
         cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
         let start = Instant::now();
         let pipelines_before = cost.pipelines_ms;
-        let casting: Vec<&scene3::SpotLight> = if lit {
-            scene
-                .spots
-                .iter()
-                .filter(|spot| spot.cast_shadows)
-                .collect()
-        } else {
-            Vec::new()
-        };
         let shadow_draws: Vec<ShadowDraw> = casting
             .iter()
             .zip(&shadow_maps.layers)
-            .enumerate()
-            .map(|(layer, (spot, view))| {
-                let casters = geometry.casters(
-                    &self.device,
-                    &self.queue,
-                    layer,
-                    &spot.shadow_projection(),
-                    cost,
-                );
-                let pipeline = (!casters.is_empty()).then(|| {
+            .zip(shadows)
+            .filter_map(|((spot, view), shadow)| {
+                let shadow = shadow?;
+                let pipeline = (!shadow.batches.is_empty()).then(|| {
                     self.mesh
                         .shadow
                         .get(&self.device, spot.shadow_raster_bias(), cost)
                 });
-                ShadowDraw {
+                Some(ShadowDraw {
                     view: view.clone(),
-                    casters,
+                    shadow,
                     pipeline,
                     side: spot.shadow_resolution.side(),
-                }
+                })
             })
             .collect();
         cost.shadows_ms = cost::milliseconds(start) - (cost.pipelines_ms - pipelines_before);
@@ -1098,7 +1215,7 @@ impl Renderer {
         let timed = timer.begin(encoder, Effect::Shadows);
         for ShadowDraw {
             view,
-            casters,
+            shadow,
             pipeline,
             side,
         } in &shadow_draws
@@ -1122,9 +1239,11 @@ impl Renderer {
             if let Some(pipeline) = pipeline {
                 pass.set_pipeline(pipeline);
             }
-            for (buffer, count) in casters {
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                pass.draw(0..*count, 0..1);
+            if let Some(places) = &shadow.places {
+                for batch in &shadow.batches {
+                    pass.set_vertex_buffer(1, places.slice(batch.places.clone()));
+                    meshes.draw(&mut pass, batch);
+                }
             }
         }
         timer.end(encoder, timed);
@@ -1159,11 +1278,14 @@ impl Renderer {
                 });
                 pass.set_pipeline(&passes.surfaces);
                 pass.set_bind_group(0, &frame_group, &[]);
-                let solid = draws.iter().filter(|draw| !draw.cut_out);
-                for piece in solid.flat_map(|draw| &draw.pieces) {
-                    let buffer = geometry.buffer(piece.home, &moving);
-                    pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
-                    pass.draw(0..piece.count, 0..1);
+                if let Some(places) = &places {
+                    let solid = draws.iter().filter(|draw| !draw.cut_out);
+                    for batch in solid.flat_map(|draw| &draw.batches) {
+                        let buffer = meshes.buffer(batch.home);
+                        pass.set_vertex_buffer(1, buffer.slice(batch.parts.shading.clone()));
+                        pass.set_vertex_buffer(2, places.slice(batch.places.clone()));
+                        meshes.draw(&mut pass, batch);
+                    }
                 }
             }
             let view = kept_uniforms.buffer(
@@ -1228,15 +1350,17 @@ impl Renderer {
                     pipeline
                 });
                 pass.set_bind_group(1, &draw.textures, &[]);
-                let material = &draw.material;
-                pass.set_vertex_buffer(1, moving[material.block].slice(material.range.clone()));
-                for piece in &draw.pieces {
-                    let buffer = geometry.buffer(piece.home, &moving);
-                    pass.set_vertex_buffer(0, buffer.slice(piece.vertices.clone()));
+                let Some(places) = &places else {
+                    continue;
+                };
+                for batch in &draw.batches {
+                    let buffer = meshes.buffer(batch.home);
+                    pass.set_vertex_buffer(1, buffer.slice(batch.parts.shading.clone()));
+                    pass.set_vertex_buffer(2, places.slice(batch.places.clone()));
                     if draw.bumped {
-                        pass.set_vertex_buffer(2, buffer.slice(piece.tangents.clone()));
+                        pass.set_vertex_buffer(3, buffer.slice(batch.parts.tangents.clone()));
                     }
-                    pass.draw(0..piece.count, 0..1);
+                    meshes.draw(&mut pass, batch);
                 }
             }
         }
@@ -1867,37 +1991,43 @@ fn mesh_pipeline(
         bind_group_layouts: &groups,
         ..Default::default()
     });
-    let attributes = wgpu::vertex_attr_array![
-        0 => Float32x3,
-        1 => Float32x3,
-        2 => Float32x2,
-        3 => Float32x4
-    ];
-    let material_attributes = wgpu::vertex_attr_array![
-        4 => Float32x4,
+    let positions = wgpu::vertex_attr_array![0 => Float32x3];
+    let shading = wgpu::vertex_attr_array![1 => Float32x3, 2 => Float32x2];
+    let places = wgpu::vertex_attr_array![
         6 => Float32x4,
         7 => Float32x4,
-        8 => Float32x4
+        8 => Float32x4,
+        3 => Float32x4,
+        4 => Float32x4,
+        10 => Float32x4,
+        11 => Float32x4,
+        12 => Float32x4,
+        9 => Float32x4
     ];
-    let tangent_attributes = wgpu::vertex_attr_array![5 => Float32x4];
+    let tangents = wgpu::vertex_attr_array![5 => Float32x4];
     let buffers = [
         Some(wgpu::VertexBufferLayout {
-            array_stride: scene3::VERTEX_SIZE,
+            array_stride: packed::POSITION_BYTES,
             step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &attributes,
+            attributes: &positions,
         }),
         Some(wgpu::VertexBufferLayout {
-            array_stride: scene3::MATERIAL_BYTES_SIZE as u64,
+            array_stride: packed::SHADING_BYTES,
+            step_mode: wgpu::VertexStepMode::Vertex,
+            attributes: &shading,
+        }),
+        Some(wgpu::VertexBufferLayout {
+            array_stride: packed::PLACED_BYTES,
             step_mode: wgpu::VertexStepMode::Instance,
-            attributes: &material_attributes,
+            attributes: &places,
         }),
         Some(wgpu::VertexBufferLayout {
             array_stride: scene3::TANGENT_SIZE,
             step_mode: wgpu::VertexStepMode::Vertex,
-            attributes: &tangent_attributes,
+            attributes: &tangents,
         }),
     ];
-    let used = if vertex == "vs_bumped" { 3 } else { 2 };
+    let used = if vertex == "vs_bumped" { 4 } else { 3 };
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("tickora meshes"),
         layout: Some(&layout),
@@ -2035,7 +2165,7 @@ fn mesh_pipelines(device: &wgpu::Device) -> MeshPipelines {
     let unlit = |topology| mesh_pipeline(device, &module, &plain, topology, "vs", "fs_unlit");
     let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("tickora shadow maps"),
-        source: wgpu::ShaderSource::Wgsl(SHADOW_SHADER.into()),
+        source: wgpu::ShaderSource::Wgsl([PLACE_SHADER, SHADOW_SHADER].concat().into()),
     });
     let shadow_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("tickora shadow maps"),
@@ -2096,11 +2226,26 @@ fn shadow_pipeline(
             module,
             entry_point: Some("vs"),
             compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: CLIP_VERTEX_SIZE,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &wgpu::vertex_attr_array![0 => Float32x4],
-            })],
+            buffers: &[
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: packed::POSITION_BYTES,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x3],
+                }),
+                Some(wgpu::VertexBufferLayout {
+                    array_stride: packed::CASTER_BYTES,
+                    step_mode: wgpu::VertexStepMode::Instance,
+                    attributes: &wgpu::vertex_attr_array![
+                        1 => Float32x4,
+                        2 => Float32x4,
+                        3 => Float32x4,
+                        4 => Float32x4,
+                        5 => Float32x4,
+                        6 => Float32x4,
+                        7 => Float32x4
+                    ],
+                }),
+            ],
         },
         primitive: wgpu::PrimitiveState {
             topology: wgpu::PrimitiveTopology::TriangleList,

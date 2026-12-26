@@ -23,6 +23,7 @@ type Kept = ((u32, u32), wgpu::TextureView);
 
 #[derive(Clone)]
 pub(super) struct ShadowMaps {
+    pub made: u32,
     pub all: wgpu::TextureView,
     pub layers: Vec<wgpu::TextureView>,
 }
@@ -77,6 +78,7 @@ impl Scratch {
         }
         let texture = self.texture(device, DEPTH_FORMAT, (size, size), layers);
         let maps = ShadowMaps {
+            made: self.allocations(),
             all: texture.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(wgpu::TextureViewDimension::D2Array),
                 ..Default::default()

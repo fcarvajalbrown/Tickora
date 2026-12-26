@@ -270,6 +270,7 @@ pub struct MeshInstance {
     pub rotation: Rotator,
     pub scale: f64,
     pub color: Option<[f32; 4]>,
+    pub hides: Option<[Vec3; 2]>,
 }
 
 impl MeshInstance {
@@ -280,6 +281,7 @@ impl MeshInstance {
             rotation: Rotator::default(),
             scale: 1.0,
             color: None,
+            hides: None,
         }
     }
 
@@ -371,7 +373,7 @@ pub(crate) struct Group<'a> {
     pub chunks: Vec<Chunk>,
 }
 
-fn edge_indices(indices: &[u32]) -> Vec<u32> {
+pub(crate) fn edge_indices(indices: &[u32]) -> Vec<u32> {
     let mut edges = std::collections::BTreeSet::new();
     for triangle in indices.chunks(3) {
         for (a, b) in [
