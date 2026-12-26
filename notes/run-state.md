@@ -72,3 +72,5 @@ The review is in `notes/review-before-main.md`: 26 claims, 25 confirmed. Nothing
 ## Blocked on Felipe: the final Windows checks
 
 Auto mode refused two background commands on the final code, 09df766: the Windows debug build with `cargo fmt --check`, and the Python tests. First it could not judge them, because the hook that shows a message when a shell finishes rewrites the command. Sent again in the rewritten form as asked, they were denied. They are not to be run by another way. Nothing is published until these checks have run. The Linux pictures and the agent on `overnight/objects` go on.
+
+Linux debug on eb44377, the final code with its new Linux pictures: 2,393 passed, 0 failed, 4 ignored (244 mine and demo, 32 mine agent tools, 2,117 the rest). Both `dark` tests of `tickora-render` pass there. Still to run: everything on Windows, and the release build on both systems.
