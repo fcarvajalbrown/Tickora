@@ -1,25 +1,27 @@
 #[path = "../../../tickora-assets/examples/two_walls/gallery.rs"]
 mod gallery;
-#[path = "../stains/scatter.rs"]
-mod scatter;
+#[path = "../stains/places.rs"]
+mod places;
 #[path = "../stains/timing.rs"]
 mod timing;
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Instant;
 
 use serde_json::Value;
 use tickora_assets::{AssetSet, Folder};
-use tickora_render::decal::bumps_picture_name;
+use tickora_render::decal::{DecalBox, bumps_picture_name};
+use tickora_render::light::glass_share;
+use tickora_render::marks::{self, Area, Place, Rules, Surface, Thing};
 use tickora_render::math::Vec3;
 use tickora_render::{
-    AdapterChoice, Bloom, DetailView, Detailed, Display, Encode, Fog, Marks, Mesh, MeshInstance,
+    AdapterChoice, Bloom, DetailView, Detailed, Display, Encode, Fog, MeshInstance,
     PerspectiveCamera, PointLight, Post, Renderer, Rotator, Sampling, Scene3, ShadowResolution,
     SpotLight, SpotShape, Ssao, Stain, ViewMode,
 };
 
-use gallery::{gallery, kit, towards};
+use gallery::{LAYERED, gallery, kit, towards};
+use places::{Way, nails, things};
 use timing::{Variant, timed};
 
 const USAGE: &str = "all_together look|cost MADE CORNER.json GAME SHEETS RULES OUT\n\
@@ -33,6 +35,8 @@ const SIZE: (u32, u32) = (1920, 1080);
 const ROOF_LAMP: Vec3 = [300.0, 0.0, 232.0];
 const LAMP_DROP_CM: f64 = 27.0;
 const GLOW_DROP_CM: f64 = 31.0;
+const GLASS_DROP_CM: f64 = 20.0;
+const HALF_TILE_CM: f64 = 150.0;
 const GLASS: [f32; 4] = [120.0, 96.0, 60.0, 1.0];
 const VIEWS: [(&str, Vec3, Vec3); 3] = [
     ("1_near", [245.0, -25.0, 135.0], [330.0, -150.0, 105.0]),
@@ -96,7 +100,7 @@ fn light_a_bulb(scene: &mut Scene3, told: &Value) {
     let mut lamp = spot(&bulb["spot"], below_the_roof(LAMP_DROP_CM), down);
     lamp.shape = SpotShape::Square;
     lamp.spot_falloff_pow = number(&bulb["spot"]["spot_falloff_pow"]) as f32;
-    lamp.shadow_resolution = ShadowResolution::Low;
+    lamp.shadow_resolution = ShadowResolution::High;
     let fill = &bulb["fill"];
     let at = below_the_roof(GLOW_DROP_CM);
     let glow = point(fill, color(&fill["color"]), &fill["falloff_pow"], at);
@@ -226,22 +230,83 @@ impl Stage {
             instances.push(lamp);
         }
         let stains = match stained {
-            true => scatter::stains(&instances, &self.rules, &self.sheets)?,
+            true => self.laid(&instances)?,
             false => Vec::new(),
         };
         let start = Instant::now();
-        let mut triangles = Vec::new();
+        let levels: Vec<Detailed> = instances
+            .iter()
+            .map(|instance| Detailed::of(instance.mesh.clone()))
+            .collect::<Result<_, _>>()?;
+        let placed: Vec<_> = instances
+            .iter()
+            .zip(&levels)
+            .map(|(instance, levels)| (instance, levels.meshes()))
+            .collect();
+        let (marks, _) = marks::stick(&placed, &stains, threads());
         let mut pieces = Vec::with_capacity(instances.len());
-        for instance in instances {
-            pieces.push(piece(instance, &stains, &mut triangles)?);
+        for ((mut instance, levels), marks) in instances.into_iter().zip(levels).zip(marks) {
+            instance.marks = marks;
+            pieces.push(Piece { instance, levels });
         }
         println!(
-            "{} pieces, {} stains, {triangles:?} triangles of stains by level, cut in {:.0} ms",
+            "{} pieces, {} stains, {:?} triangles of stains by level, cut in {:.0} ms",
             pieces.len(),
             stains.len(),
+            stain_triangles(&pieces),
             start.elapsed().as_secs_f64() * 1e3,
         );
         Ok(pieces)
+    }
+
+    fn laid(&self, instances: &[MeshInstance]) -> Result<Vec<Stain>, String> {
+        let text = std::fs::read_to_string(&self.rules).map_err(|e| e.to_string())?;
+        let name = self.rules.file_name().unwrap_or_default().to_string_lossy();
+        let rules = on_layers_too(Rules::parse(&name, &text)?);
+        let ids: Vec<String> = instances
+            .iter()
+            .enumerate()
+            .map(|(at, instance)| format!("{at:03}/{}", instance.mesh.name))
+            .collect();
+        let surfaces: Vec<Surface<'_>> = ids
+            .iter()
+            .zip(instances)
+            .map(|(id, instance)| Surface { id, instance })
+            .collect();
+        let (first, last) = ends(instances);
+        let way = Way {
+            from: first,
+            long: last - first,
+        };
+        let nails = ids
+            .iter()
+            .zip(instances)
+            .flat_map(|(id, instance)| nails(id, instance));
+        let things = things(below_the_roof(GLASS_DROP_CM), &way, nails);
+        let things: Vec<Thing<'_>> = things
+            .iter()
+            .map(|(id, kind, at)| Thing { id, kind, at: *at })
+            .collect();
+        let area = Area {
+            bounds: DecalBox {
+                centre: [(first + last) / 2.0, 0.0, 120.0],
+                rotation: Rotator::default(),
+                size: [600.0, last - first, 240.0],
+            },
+            seed: 5,
+            amount: 1.0,
+        };
+        let place = Place {
+            surfaces: &surfaces,
+            things: &things,
+            looks: &self.sheets.decals,
+            known: &|name| self.pieces.materials.contains_key(name),
+        };
+        let layout = marks::lay(&rules, &area, &place, threads());
+        for said in &layout.said {
+            println!("{said}");
+        }
+        Ok(layout.stains())
     }
 
     fn scene(&self, pieces: &[Piece], from: Vec3, to: Vec3) -> Result<Scene3, String> {
@@ -260,8 +325,13 @@ impl Stage {
                 scene.textures.insert(name, image.clone());
             }
         }
+        let glass = glass_share(length(below_the_roof(LAMP_DROP_CM), from));
         for piece in pieces {
             let mut instance = piece.instance.clone();
+            if instance.color == Some(GLASS) {
+                let [red, green, blue, _] = GLASS.map(|part| part * glass);
+                instance.color = Some([red, green, blue, 1.0]);
+            }
             piece.levels.dress(&mut instance, &view);
             scene.instances.push(instance);
         }
@@ -275,20 +345,43 @@ impl Stage {
     }
 }
 
-fn piece(
-    mut instance: MeshInstance,
-    stains: &[Stain],
-    triangles: &mut Vec<usize>,
-) -> Result<Piece, String> {
-    let levels = Detailed::of(instance.mesh.clone())?;
-    let meshes: Vec<Arc<Mesh>> = levels.levels().map(|(mesh, _)| mesh.clone()).collect();
-    let (marks, _) = Marks::cut(&meshes, &instance.model(), stains);
-    for (level, cuts) in marks.iter().flat_map(Marks::levels).enumerate() {
-        triangles.resize(triangles.len().max(level + 1), 0);
-        triangles[level] += cuts.iter().map(|cut| cut.indices.len() / 3).sum::<usize>();
+fn length(from: Vec3, to: Vec3) -> f64 {
+    let apart = [0, 1, 2].map(|axis| to[axis] - from[axis]);
+    apart.map(|part| part * part).iter().sum::<f64>().sqrt()
+}
+
+fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, usize::from)
+}
+
+fn on_layers_too(mut rules: Rules) -> Rules {
+    for rule in &mut rules.rules {
+        if rule.on.iter().any(|name| name == "wall_shale") {
+            rule.on.push(LAYERED.to_string());
+        }
     }
-    instance.marks = marks.map(Arc::new);
-    Ok(Piece { instance, levels })
+    rules
+}
+
+fn ends(instances: &[MeshInstance]) -> (f64, f64) {
+    let along = instances.iter().map(|instance| instance.location[0]);
+    let first = along.clone().fold(f64::INFINITY, f64::min);
+    let last = along.fold(f64::NEG_INFINITY, f64::max);
+    (first - HALF_TILE_CM, last + HALF_TILE_CM)
+}
+
+fn stain_triangles(pieces: &[Piece]) -> Vec<usize> {
+    let mut triangles = Vec::new();
+    for marks in pieces
+        .iter()
+        .filter_map(|piece| piece.instance.marks.as_ref())
+    {
+        for (level, cuts) in marks.levels().enumerate() {
+            triangles.resize(triangles.len().max(level + 1), 0);
+            triangles[level] += cuts.iter().map(|cut| cut.indices.len() / 3).sum::<usize>();
+        }
+    }
+    triangles
 }
 
 fn look(stage: &Stage, told: &Value, out: &Path) -> Result<(), String> {

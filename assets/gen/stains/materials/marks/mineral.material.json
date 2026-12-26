@@ -1,0 +1,11 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/mineral.png",
+  "rough": 0.7,
+  "bumps_picture": "normals/marks/mineral.png",
+  "paints": "covers",
+  "opacity": 0.95,
+  "cells": [8, 2]
+}

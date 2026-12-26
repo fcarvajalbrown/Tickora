@@ -92,4 +92,6 @@ cargo clippy --release --all-targets -- -D warnings
 cargo test --release
 ```
 
+`tests/pictures.rs` plays the recorded games while they are drawn, and fails when a picture is refused, is not a number or stays one colour for too long. Add each new ending there.
+
 `cargo test --release --features editor` also plays both levels inside the editor, with no window.

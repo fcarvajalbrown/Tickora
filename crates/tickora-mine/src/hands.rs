@@ -3,6 +3,7 @@ use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, OnceLock};
 
 use tickora_core::fx::Fx;
+use tickora_render::scene3::MAX_LIGHTS;
 use tickora_render::{Image, Material, Mesh, MeshInstance, PointLight, Rotator, Scene3};
 
 use crate::component::{Brace, Lamp, Outcome, Player};
@@ -421,6 +422,7 @@ pub fn add(scene: &mut Scene3, mine: &impl Bearer, tick: u64, eye: Eye, lamp_on:
         let glow = [0, 1, 2].map(|i| (pose.lamp[i] + FLAME_LOCAL[i] + GLOW_FROM_FLAME[i]) * SCALE);
         let player = mine.body();
         let fading = 1.0 - fallen(player, tick) as f32;
+        scene.lights.truncate(MAX_LIGHTS - 1);
         scene.lights.push(PointLight {
             location: world(eye, glow),
             color: [1.0, 0.8, 0.52],

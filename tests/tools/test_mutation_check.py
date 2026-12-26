@@ -30,7 +30,7 @@ class MutationTest(unittest.TestCase):
             target = mutation_check.copy_package(CRATE, Path(folder))
             manifest = (Path(folder) / "Cargo.toml").read_text(encoding="utf-8")
             self.assertIn('members = ["tickora-solver"]', manifest)
-            self.assertNotIn("coal-mine", manifest)
+            self.assertNotIn("crates/coal-mine", manifest)
             self.assertTrue((target / "src" / "lib.rs").exists())
 
     def test_a_saved_verdict_ends_with_the_code_or_the_data_it_was_made_with(self):

@@ -67,6 +67,12 @@ impl Scratch {
         view
     }
 
+    pub(super) fn made(&self, slot: Slot, size: (u32, u32)) -> Option<wgpu::TextureView> {
+        let kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
+        let (made, view) = kept.get(&slot)?;
+        (*made == size).then(|| view.clone())
+    }
+
     pub(super) fn shadow_maps(&self, device: &wgpu::Device, side: u32, count: u32) -> ShadowMaps {
         let mut shadows = self.shadows.lock().unwrap_or_else(|e| e.into_inner());
         let (mut size, mut layers) = (side, count);
@@ -106,6 +112,11 @@ impl Scratch {
         layers: u32,
     ) -> wgpu::Texture {
         self.made.fetch_add(1, Ordering::Relaxed);
+        let read = if format == LIGHT_FORMAT {
+            wgpu::TextureUsages::COPY_SRC
+        } else {
+            wgpu::TextureUsages::empty()
+        };
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some("tickora scratch"),
             size: wgpu::Extent3d {
@@ -117,7 +128,9 @@ impl Scratch {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | read,
             view_formats: &[],
         })
     }

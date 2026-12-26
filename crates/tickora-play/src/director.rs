@@ -172,6 +172,16 @@ impl Director {
         self.order
     }
 
+    pub fn call_off(&mut self, tuning: &DirectorTuning, grid: &Grid, scene: Scene, rng: &mut Rng) {
+        let from_quarry = grid.walking_distances(scene.quarry);
+        self.menace = 0;
+        self.relax = tuning.relax_ticks;
+        self.back_to = None;
+        self.order = away_from_the_quarry(tuning, grid, &from_quarry, scene, rng)
+            .or_else(|| far_place(tuning, grid, &from_quarry, scene, rng))
+            .map(Order::Withdraw);
+    }
+
     fn weigh(&mut self, tuning: &DirectorTuning, hunting: bool, felt: bool) {
         self.menace = if hunting {
             self.menace + tuning.hunted_per_tick
@@ -295,6 +305,27 @@ fn far_place(
             .filter(|tile| clear(*tile))
             .max_by_key(|tile| grid.distance_in(from_quarry, *tile))
     })
+}
+
+fn away_from_the_quarry(
+    tuning: &DirectorTuning,
+    grid: &Grid,
+    from_quarry: &[Option<u32>],
+    scene: Scene,
+    rng: &mut Rng,
+) -> Option<Tile> {
+    let any_way = grid.walking_distances(scene.hunter);
+    let keeping_off = grid.walking_distances_through(scene.hunter, |tile| {
+        steps(tile, scene.quarry) > tuning.clear_tiles
+    });
+    let choices = reached(grid, from_quarry, |tile, tiles| {
+        let way = grid.distance_in(&keeping_off, tile);
+        tiles >= tuning.away_tiles
+            && !near_any(tile, scene.clear, tuning.clear_tiles)
+            && way.is_some()
+            && way == grid.distance_in(&any_way, tile)
+    });
+    pick(&choices, rng)
 }
 
 pub(crate) fn pick(choices: &[Tile], rng: &mut Rng) -> Option<Tile> {

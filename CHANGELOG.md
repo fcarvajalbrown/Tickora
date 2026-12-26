@@ -10,6 +10,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - `Objects::light_at` tells a game what light the lit lamps of a level throw on a place, as red, green and blue, so that a rule can depend on it. `Shine::falls_on` is the same rule for a light the game carries itself.
 - In the mine, a roof that comes down on the Stooper stops on its back and holds it for six seconds. Then it backs out and the tunnel shuts behind it. `tickora-play` has the rule for any hunter (`Burden`, `Hunter::pin`).
 - A slider for the width of the view in the settings of the mine, from 60 to 80 degrees.
+- `tickora_app::pictures::play_in_pictures` plays a game with a bot while its pictures are drawn. It fails when a picture is refused, holds a value that is not a number, or stays one flat colour for too long. The mine is played with it from the lamp room to both endings, through every death, and through every menu page and setting in both languages; the starter and the rooms use it too.
+- `Scene3::check` says whether the renderer would accept a scene, without drawing it, and `Renderer::unusable_light` counts the pixels whose light is not a number.
 - *Creature Senses* in the editor shows how far each creature sees and hears.
 - A person in the editor and an agent work in one level at the same time. While the editor has a project open, the agent's tools change it inside the editor: each change shows at once in the 3D view, the Outliner and Details, the status bar says "Agent:" and offers Show, and both share one list of steps. The agent takes back the last step only when it made it. `docs/design/live-editing.md` has the plan and what is not built yet.
 - `tickora-link`: the local link between the editor and an agent's program, on `127.0.0.1` with a secret word in `work/editor/link.json`.
@@ -123,6 +125,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Changed
 
+- The light of the mine: lamps with an edge, up to five of them with shadows, a warmer lantern, and black that is black. A game can use the same with `SpotShape::Square`, `SpotLight::shadow_fade` and `Encode::Srgb`; without them its pictures stay as they were. Six spot lights can cast shadows in a picture, where it was four.
 - A mesh placed many times is on the graphics card once, and so is a picture that several materials use. What neither the camera nor a lamp reaches is not drawn, and the shadows of a lamp are drawn again only when the lamp or something in its light changed.
 - Esc stops a game that plays in the editor, also while the game has the keyboard; Shift+Esc no longer does. The pause menu of a game is tried with Play in Window.
 - The editor opens a dark level dark, as the game draws it, where it opened without lights before. Alt+3 shows it without lights.
@@ -138,6 +141,7 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 
 ### Fixed
 
+- A game no longer ends at once when the renderer refuses one picture. The last good picture stays, the reason goes to the log and once to the console, and the game ends only after a whole second of refused pictures.
 - The editor reads scripts, materials, models, pictures and sounds again when their files change. It read them only when it started.
 - Details in the editor shows what an object or a level runs when something happens, and names the file it is written in.
 - The *Add* menu of the editor lists doors, keys, exits, creatures, triggers, notes, lamp oil and sounds, which games play. It hid them.

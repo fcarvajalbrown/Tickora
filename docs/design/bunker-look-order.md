@@ -1,6 +1,6 @@
 # From Amnesia 1 to The Bunker: the order of work
 
-The entrance to the plans for the mine's look. Felipe: "it looks like amnesia 1 not amnesia the bunker". Until now the plans rested on guesses; `docs/research/bunker-study.md` has since read the game's own files, and several guesses were wrong. This page says what changed, in which order to build, and what is still a guess. **Steps 1, 3 and 2 are built and drawn; see "Step 1, as drawn" and "Steps 3 and 2, as drawn". Nothing else here is built, and the sums of the later steps were done by hand.** The next step is at the end of "Steps 3 and 2, as drawn".
+The entrance to the plans for the mine's look. Felipe: "it looks like amnesia 1 not amnesia the bunker". Until now the plans rested on guesses; `docs/research/bunker-study.md` has since read the game's own files, and several guesses were wrong. This page says what changed, in which order to build, and what is still a guess. **Steps 1, 3, 2 and 6 are built and drawn; see "Step 1, as drawn", "Steps 3 and 2, as drawn" and "Step 6, as drawn". Nothing else here is built, and the sums of the later steps were done by hand.** The next step is at the end of "Step 6, as drawn".
 
 The step is still step 4 of `game-production-steps`, the target picture: the crushed gallery, camera 4, beside The Bunker's store picture 1.
 
@@ -50,7 +50,7 @@ Each step is small, ends with camera 4 at 960 by 540 before and after, in grey t
 | 3, built before 2 | **The square shape of a spot, the bulb at 150 degrees, and the sRGB encode.** Renderer, each behind a setting so that old goldens hold | The pool's edge on walls and floor; black that is black | New goldens for the new settings only | Felipe's choice of the shape; planned as recommended |
 | 4 | **Walls from three layers.** The material kind, the painting rule in the wall script, walls at 2,000 triangles; the crushed gallery first | A wall where no metre is like the next, with dust at its foot | The mine's pictures. Its hash only if a collision shape changes: it must not | `overnight/models` merged; steps 1 to 3 |
 | 5 | **Stains that carry shine,** steps A1 to A5 of `bunker-air.md` | Soot over the lamp that is dull on shining coal; damp that shines on dull shale | As A5: the mine's hash unchanged | Step 4 |
-| 6 | **Bounced light,** B1 and B2; flat ambient to nought | The roof over a bulb and the wall across from a lit one are warm and dim, not black and not grey | The mine's hash once (the set follows the generator) | Can be built beside 2 to 5; judged after 4 |
+| 6, built | **Bounced light,** B1 and B2; flat ambient to nought | The roof over a bulb and the wall across from a lit one are warm and dim, not black and not grey | The mine's pictures with bulbs on. No hash: the fade is kept beside the simulation, an open choice | Can be built beside 2 to 5; judged after 4 |
 | 7 | **Lamp fixtures and placed dark:** two glow sprites and a housing light for each bulb, a fog box under each lit bulb in place of marched haze, black plugs in roof gaps and the slot | The bulb is a thing that glows, with air round it; a gap in the roof is a black mouth | The mine's pictures | Sprites (new, small); fog boxes are built |
 | 8 | **Dust at each lamp and in the lantern's beam,** E1 with the game's sizes | Specks of 2 to 3 cm turning in each pool | The mine's pictures | Step 7 for the sprite drawing |
 | 9 | **A grade for each kind of place,** C1 and C4, five looks | Coal, lime, brick, machine room and wet differ in colour at a glance | The mine's hash once, with the areas | Can be built beside 2 to 8; set last |
@@ -159,6 +159,48 @@ Built on `overnight/look-2`, step 3 first, because the edge and the black of ste
 
 **The next step** is step 4, walls from three layers, with step 6, bounced light, built beside it: the two faults that are left in cameras 3 and 6 are walls alike from metre to metre and black above the pool. Before either, put two or three things on the floor of the long haulage and the boarded road, a tub, a prop, a pile of timber, so that the five shadows have something to fall from; today they cost their time and show nothing.
 
+## Step 6, as drawn
+
+Built on `overnight/look-3`, on the joined engine. Drawn four times on this computer's graphics card (RTX 3060, DirectX 12), the twelve fixed views at 960 by 540, each beside the mine as steps 3 and 2 left it, in colour and in grey: `work/mine-look/step-6`, rounds `r1` to `r4`, and `final`, which is `r4`. `final/cameras-3-4-6.jpg` is the one sheet to look at first. The four tests that failed after steps 3 and 2 pass on the joined engine, and clippy now reaches the light's code and passes.
+
+**What was built.** The engine side is in [phase-8-ambient-probes.md](phase-8-ambient-probes.md), "Light sets, as built for the mine". In the mine:
+
+- **A box for each open tile underground,** 166 of them, 375 by 375 by 550 cm, light caught 125 cm over the floor, and **a set for each lamp,** 24: the 22 bulbs with their fill, and the two bulbs of the vault. `look/bounce.rs`.
+- **Each frame** the game sends the boxes of the tiles in sight and their neighbours, 96 at most, and multiplies each lamp's set by what that lamp gives in that frame: flicker, the nine nearest, the fade. A dark lamp has no bounce. With the generator off nothing is sent, and the frame is drawn without the probe code at all.
+- **Flat ambient underground is nought.** The yard keeps its dusk.
+- **The fade.** `look::Supply` rises and falls over 30 ticks, half a second, with an eased curve, and lamps and bounce follow it together. The game keeps it beside the simulation (`Game::supply`); it is not hashed. `look::scene3` without it switches at once, as before, so tools and tests draw what they drew.
+- **Creatures, the hide and the hand** are drawn by the same shader as walls and take the light of the box they stand in; nothing was added for them. The sleeve and the lantern's body in cameras 3 and 6 show it.
+- **The glass of a bulb** multiplies the light it gets by 120, so the bounce made it a wider ball of light (`r1`). Its colour is turned down by as much as the bounce adds (`keep_the_glass`).
+
+**What the pictures show.** In the boarded road, camera 6, the boards of the roof and the cap over the bulb were black and are dim and warm; the upper part of both walls is a little lighter. In the long haulage, camera 3, the roof boards over the eye show, and the lit place far off is as it was. The crushed gallery, camera 4, is drawn with the generator off: it did not change, because the lantern in the hand does not bounce. The crossroads and the dark pillars did not change either: a place with no lamp stays black. It is a small step in these pictures, smaller than the edge and the black of step 3: the roof is no longer a hole, and that is all. At the bake's full strength (`r1`) it is plain to see, and it costs the black; see the table.
+
+| Round | Brightness of the bounce | 03 long haulage: brightest 5%, middle, black, contrast | 06 boarded road |
+| --- | ---: | --- | --- |
+| before | none, flat ambient 0.003 | 99, 15, 31%, 6.6 | 113, 16, 24%, 7.1 |
+| `r1` | 1.0, the glass not yet kept | 101, 22, 20%, 4.6 | 119, 23, 11%, 5.2 |
+| `r2` | 0.6 | 100, 19, 24%, 5.3 | 112, 19, 14%, 5.9 |
+| `r3` | 0.4 | 100, 18, 26%, 5.6 | 112, 18, 17%, 6.2 |
+| `r4`, kept | **0.5** | **100, 19, 25%, 5.3** | **112, 19, 15%, 5.9** |
+
+- **Asked for: at least 20% black under a bulb, contrast at least 5, the middle no higher than 22.** Met in the long haulage. In the boarded road the middle and the contrast are met and **the black is not: 15%**. A tenth of that picture is roof and cap near the eye, which were under 8 of 255 and read 11 now. The roof cannot be seen and counted as black at once; at 0.2 the black would be near 20% and the roof would hardly show. This is an open choice.
+- **The other views,** mean of 255, after against before: lamp room 25.6 and 25.6, mine mouth 17.5 and 17.5, crushed gallery 31.9 and 32.1, horse road 27.9 and 28.2, crossroads 11.2 and 11.3, machine room 10.0 and 10.4, pillars 23.2 and 22.9, dark pillars 5.2 and 5.6, cage 17.6 and 17.9. Where no lamp is lit the picture is darker by the ambient that went.
+
+**Known faults.**
+
+- **Light past a fallen roof.** The bake knows the mine as it starts. When a roof falls and closes a gallery, the bounce of a lamp beyond the fall stays in the boxes on this side. It is dim, and the heap itself is drawn; it was not seen in a picture, because none of the views has a fall.
+- **The door of the lamp room** is not in the bake, so the bake sees it open.
+- **One light for a whole box.** A box gives the same light to the wall beside the lamp and to the wall 3 m on, apart from the blend with the next box. A post does not shade the bounce; occlusion darkens corners.
+- **The lantern does not bounce,** so with the generator off the mine is as before, a little darker.
+- **A game loaded during the half second of the fade** shows the lamps full or out at once.
+
+**Time.** `effect_cost` on the RTX 3060 at 1920 by 1080, four views underground with bulbs and lantern, 400 rounds, the median of a whole frame, the programs of before and after run in turn three times. With no effect on: 3.48, 3.02 and 2.97 ms before, 3.19, 3.33 and 3.17 ms after. With all of them: 5.59, 4.87 and 4.79 ms before, 4.98, 5.08 and 4.88 ms after. By the middle run of each that is 0.17 ms more without effects and 0.11 ms more with all, which is less than one run differs from the next (0.5 ms before), because other work was on this computer; the longest frames (27 to 70 ms) are that other work too and say nothing. For a GTX 1080, by the card's factor of 1.43: about 0.16 to 0.24 ms more, inside the 0.7 ms that `bunker-air.md` set aside. The measure does not part the card's time from the processor's, so the processor's factor of 1.25 was not applied: what the processor does each frame for this is to add up at most 96 boxes over the lit lamps, and it was not timed alone. As an upper end, the whole frame of 4.98 ms taken as card time is 7.1 ms on a GTX 1080. No GTX 1080 was at hand. The bake takes 0.42 s on 12 threads and 1.54 s on one; the file is 45,149 bytes.
+
+**Stored pictures expected not to match any more** (their scenarios were not run, none recorded again): `scenarios/goldens/mine/walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, each for Windows and Linux, as after steps 1 to 3; now also because the flat ambient went. The six `dream-*` should still match: the dream has its own light. `arena`, `lighting` and `crates/tickora-render/tests/pictures` have no probes, and the renderer's tests that compare them pass.
+
+**Tests.** `crates/tickora-mine/tests/bounce.rs`: the file is the one this mine bakes; no place asks for more than 96 boxes; boxes meet only where galleries meet; the roof over a bulb is warm and dim and a place far from lamps is black; with the generator off nothing is left; the bounce comes and goes with its lamps; turning on the spot changes no light. In the engine: single lamps add up to all lamps, a closed set takes no sky, the square form against the renderer's, the file.
+
+**The next step** is step 4, walls from three layers. Light can do no more for cameras 3 and 6 until each metre of wall differs from the next and something stands in the pools. Two things of this step wait for Felipe: the brightness of the bounce, and whether the fade belongs in the simulation. After step 4, bake again (`bake_light`; the test names the command when the file is old), and judge the brightness again on the new walls, which will be lighter where dust lies.
+
 ## Dropped or changed from the earlier plans
 
 | Earlier | Now |
@@ -191,7 +233,7 @@ Built on `overnight/look-2`, step 3 first, because the edge and the black of ste
 | "With the generator off it is one lantern in a black corridor. That is Amnesia 1" | The Bunker in the dark is that too. What differs then is the lantern: a shadow at high size, a pattern with a hard end, specks in the beam (step 8), walls that differ (4, 5), and a warm far edge where Amnesia 1 was blue-black. Without steps 4 and 5 this attack holds |
 | "You changed two tone numbers and called it The Bunker" | Alone they burn the picture: today's bulb of 22 under the new curve is white to the walls. Hence one step for tone and lamps |
 | "Coal is black. Your lamps light nothing" | True of colour: 39 of 255 right under the bulb. So coal walls get a grey dust layer and stains that are dull on a wall that shines, and the shine formula is judged on coal first |
-| "Flat ambient is still there after step 1" | Until step 6. It is warm from step 1 and nought after the bake |
+| "Flat ambient is still there after step 1" | It is nought since step 6 |
 | "Your pool is 150 degrees wide. The game's is 100" | Its 100 from our roof lights no wall above 97 cm. 150 is within its range. If the pool looks like a floodlight, lower the lamp's cone before its brightness |
 | "Bulbs are 12 to 24 m apart. That is a few lamps, not many" | Open, and logged. The bulbs are part of the rules, so more of them is Felipe's choice after camera 3 |
 | "Three layers by rule give the same average everywhere" | The same fault as the lottery, if one rule serves all. Each place's list sets its share of broken and dust, as it sets its timber |

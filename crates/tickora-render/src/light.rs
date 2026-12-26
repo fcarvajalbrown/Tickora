@@ -151,6 +151,15 @@ pub fn spot_view_projection(
     spot_projection(location, rotation, fov, aspect, [0.0, 0.0, 0.0, near_plane])
 }
 
+pub const GLASS_FULL_FROM_CM: f64 = 600.0;
+pub const GLASS_LEAST: f64 = 0.04;
+
+pub fn glass_share(away_cm: f64) -> f32 {
+    (away_cm / GLASS_FULL_FROM_CM)
+        .powi(2)
+        .clamp(GLASS_LEAST, 1.0) as f32
+}
+
 pub fn spot_shadow_projection(
     location: Vec3,
     rotation: Rotator,
@@ -639,6 +648,18 @@ mod tests {
             assert!(depth > previous);
             previous = depth;
         }
+    }
+
+    #[test]
+    fn a_glowing_glass_gives_the_picture_no_more_light_from_near_than_from_afar() {
+        let of_the_picture = |away: f64| f64::from(glass_share(away)) / (away * away);
+        let full = of_the_picture(GLASS_FULL_FROM_CM);
+        for away in [150.0, 200.0, 350.0, 599.0] {
+            let share = of_the_picture(away) / full;
+            assert!((share - 1.0).abs() < 1e-6, "{away} {share}");
+        }
+        assert_eq!(glass_share(2_000.0), 1.0);
+        assert_eq!(glass_share(0.0), GLASS_LEAST as f32);
     }
 
     #[test]

@@ -9,9 +9,10 @@ use tickora_play::hunter;
 use tickora_render::{AdapterChoice, Display, PointLight, Renderer, Scene3, ViewMode};
 
 const LAYOUT: &str = include_str!("../../../specs/mine/layout.txt");
-const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
+const USAGE: &str = "mine_shot [--out DIR] [--no-contact-shadows] [--wire|--unlit] [--size WIDTHxHEIGHT] [--eye-light SHARE] [NAME ROW COLUMN YAW PITCH lit|lamp|glow|torch|dark|new [MONSTER_ROW MONSTER_COLUMN]]\n\
 ROW and COLUMN count tiles of specs/mine/layout.txt from 0 and may be fractional. \
 lit is the generator running, lamp is the player's lamp with the generator off and its shutter closed, glow is the same with the shutter open, torch is both, dark is neither, new is a new game with the lamp on its rack, the door shut and the generator running. \
+SHARE makes the little light at the eye stronger or weaker, 1 as the game has it. \
 Without a view it renders the standard set. \
 --unlit draws each surface in its own colour with no light, to measure how much light it gives back. \
 --creature [NAME...] renders the monster's ranges and poses. \
@@ -1042,6 +1043,14 @@ fn main() -> Result<(), String> {
         asked = Some(parse_size(args.get(1).ok_or(USAGE)?)?);
         args.drain(..2);
     }
+    let mut eye_light = 1.0;
+    if args.first().is_some_and(|arg| arg == "--eye-light") {
+        eye_light = args
+            .get(1)
+            .and_then(|share| share.parse::<f32>().ok())
+            .ok_or(USAGE)?;
+        args.drain(..2);
+    }
     let hands = args.first().is_some_and(|arg| arg == "--hands");
     let monster = args.first().is_some_and(|arg| arg == "--creature");
     let (size, scenes) = if args.first().is_some_and(|arg| arg == "--catch") {
@@ -1119,6 +1128,11 @@ fn main() -> Result<(), String> {
     for (name, mut scene) in scenes {
         if bare {
             scene.ssao = Default::default();
+        }
+        for light in &mut scene.lights {
+            if light.color == look::EYE_COLOUR {
+                light.intensity *= eye_light;
+            }
         }
         look::real_surfaces(&mut scene.materials);
         scene.post.smooth_edges = true;

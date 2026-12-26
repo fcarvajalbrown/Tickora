@@ -141,3 +141,99 @@ Tests changed because a piece changed what they pinned: twenty thousand crates o
 Not done: frame time was not measured, neither for the joined renderer nor for `neck_line`. Nobody has looked at the Mare's feet on the ledge while she listens, or played the joined version.
 
 Next step: take the mends above back to their branches if those go on, and measure `creature_cost` and `detail_cost` when no game runs.
+
+## The second join: the new gallery in one engine
+
+`overnight/joined-2` brings five pieces together on the published engine, in this order: corner colours and walls of layers, stains, the lamps with an edge and true black, the light that falls on a place (`Objects::light_at`), and the roof that stuns the hunter. Each had passed alone; nobody had seen them together. The step is still step 4 of `game-production-steps`, the target picture.
+
+### Where two pieces meet
+
+| Pieces | What was missing | Mended |
+| --- | --- | --- |
+| Stain that covers, on a wall of layers | The stain knew one bump picture and one roughness for a wall. On a wall of layers it would have taken the bumps of whichever picture the mesh carries, and no roughness | The cut keeps the colour of the wall's corners. A shader of its own mixes the bumps and the roughness of the three layers with the same rule as the wall. It is built when the first such stain is seen, and reads 9 pictures, 13 with those of the frame and occlusion, of the 16 allowed |
+| Roughness picture of a stain | It was multiplied over the mix of wall and stain, so it changed the wall's share too | It belongs to the stain alone |
+| Stains that darken | Each was grouped by the bump picture of its wall, which it never reads | One group, so fewer draws |
+| Lantern of the mine and the dream | Occlusion was switched on in code that both share. The dream was meant to keep its pictures, and three of them became darker by up to 12 of 255 | `occluded` is a number of each lantern; the dream's is off |
+| Shadows of bulbs and the check of the monster's picture | The bulb now throws the monster's shadow to the lower edge, and the check took it for feet out of the picture | The check looks for the feet in a picture without shadows. With them the monster fills 5.7% of the picture, without them only 1.8% differs enough to be plain |
+
+A stain that covers a wall of layers hides the darkening painted in the fourth part of the corner colour, as it hides dirt.
+
+### Only the light changed
+
+The eight pictures of the mine changed on both systems. The proof that nothing else did: the joined engine with the light numbers of the published mine (`tickora-mine/src/look` and `objects.rs`), everything else as joined, passes all fourteen stored pictures of the mine and every hash of their scenarios. The pictures of the arena and of the lighting room are equal, byte for byte, to those of the published engine on the software renderer of Linux.
+
+### All together, drawn and timed
+
+`cargo run --release -p tickora-level --example all_together` draws the crushed gallery near, middle and far, with walls of layers and dense walls, stains at every level of detail, a bulb and the open lantern. Its light is read from `specs/mine/look/light.json`.
+
+RTX 3060, 1920x1080, release build, median of 150 in shuffled order, other builds running on the computer:
+
+| | Near, card and processor ms | Middle | Far |
+| --- | --- | --- | --- |
+| As published: dense walls, old light, no stains | 1.74 and 1.44 | 2.27 and 0.91 | 2.35 and 1.33 |
+| New light, dense walls | 2.16 and 2.14 | 2.69 and 1.25 | 2.74 and 1.88 |
+| with stains | 2.39 and 2.47 | 2.91 and 1.56 | 2.97 and 2.35 |
+| New light, walls of layers | 2.06 and 2.09 | 2.59 and 1.21 | 2.66 and 1.84 |
+| **with stains: all together** | **2.42 and 2.37** | **2.79 and 1.43** | **2.86 and 2.23** |
+| All together on a GTX 1080, card x 1.43 plus processor x 1.25 | 6.4, was 4.3 | 5.8, was 4.4 | 6.9, was 5.0 |
+
+The last row is a sum. No GTX 1080 has run it, and there is one bulb in this gallery and no creature. "As published" is the published light and walls drawn by the joined engine, not by the published build.
+
+### What is still wrong in the picture
+
+- **A slit between two posts throws a ladder of bright spots** on the wall behind them, seen at the left of the far view. The bulb's shadow map is 256 wide over 135 degrees and a slit of a few centimetres falls between its points. The same on both kinds of wall.
+- **A bulb near the eye is a white ball** a quarter of the picture high. Its glass was made four times as bright for the thin light of the first step.
+- **A large damp stain on a wall of layers has straight sides** where its shine begins, and reads as tar rather than water.
+- Above the edge of the pool the wall is one even dark grey: bounced light, step 6 of `bunker-look-order.md`.
+- The end of the example's gallery is a brown square: fog over nothing. It is not in the mine.
+
+### Open choices
+
+| Choice | Taken | Other ways | To undo |
+| --- | --- | --- | --- |
+| Shadow map of the nearest bulb | 256, as The Bunker has it | 512 for the nearest one or two, which should soften the ladder; not tried | One line in `look/mod.rs`, `ceiling_lamps` |
+| Brightness of the bulb's glass | As it came, 120 | About 40, with the bloom to match; not drawn | `ceiling_lamps` |
+| Does a covering stain keep the painted darkening of the wall | No | Multiply it in, so chalk in a sooty corner is darker | `fs_stain_covers_layers` |
+| The checks that only ran for one branch (`layers.yml`, `stains.yml`, `playtests.yml`, `pictures.yml`) | Kept as they came | Delete the first two, which `ci.yml` covers | Delete the files |
+
+### State and next step of the second join
+
+**Green.** Run 51950848079 passed all thirteen jobs on 9fb408fc: format, clippy, the Python tools, every test in debug and release on Windows and Linux, the starter in its editor and a newly made game. The pieces were merged one after another; the layers and the meeting of layers and stains were built and tested here in between, the last three only together, on GitHub.
+
+- **Recorded again:** `walk-0` to `walk-4`, `monster`, `hide-hangs` and `hide-bursts`, on both systems, in one commit of their own (9fb408fc). No other stored picture and no hash changed.
+- **Seen in the new pictures:** with the lamp out, the Hide that hangs in `walk-3` can hardly be made out. Whether that is fair is for a player to say.
+- **Not done:** nobody has played the joined mine. The mine itself still has neither walls of layers nor stains; only the example draws them. No GTX 1080 has run it. A sharper shadow for the nearest bulb was not drawn.
+
+Next step: draw the ladder of light with a map of 512 for the nearest bulb, and give the bulb's glass a lower number, both in `all_together` first.
+
+## The third join: bounced light, stains by rules, the first fright
+
+First `overnight/joined-2` took `origin/main` (5a735c43): the test that plays the mine to its ends while it is drawn, and the window that outlives a refused picture. Then `overnight/joined-3` took three branches, one at a time. The step is step 7, production, for the joining; the picture is still judged as step 4, the target picture.
+
+None of the branches stood on the clean history. Each went through `tools/clean_history` first; because the same history gives the same commits, only the new commits of each branch came in: 4, 6 and 13.
+
+| Order | Piece | Text conflicts | What two pieces broke together |
+| --- | --- | --- | --- |
+| 1 | Bounced light, `look-3` | `bake.rs` | The bake took a surface's colour in two ways. One rule now: picture, times the colour of the piece, times the colour of its material, times the paint of its corners; walls of layers mix their three materials. The test of the light's numbers still asked for the ambient of before the bake |
+| 2 | Stains by rules, `stains-2` | the example `stains`, its rules, a test | The rules know shale and coal by name, and a wall of layers has one name for both. `all_together` lets each rule for shale lie on layers too; the rules file is left as its author made it. The nails, lamp, rails and way that rules ask for are in `examples/stains/places.rs`, used by both examples |
+| 3 | The first fright, `mine-scares` | `game.rs`, stored pictures | The look of the mine draws what crosses the crossing by itself (`creature::passing::join` in `staged_supplied`), so the tool server no longer adds it. The game takes it out and puts it back between two ticks, as it does with the other creatures |
+| - | `origin/main` | `ci.yml`, `CHANGELOG.md`, `window.rs` | Test meshes without the colour of corners |
+
+**Left out.**
+
+- `miner-body`: its page needs a decision about what it may say in public. Nothing of it was joined or pushed from here.
+- `new-monsters`: no run of it on GitHub was found, so it waits for its owner.
+
+A fault found on the way: two plays begun in the editor in the same second could ask for the same folder, and one failed. The second now takes the next number.
+
+### Five things seen in the pictures
+
+| Seen | Mended | How |
+| --- | --- | --- |
+| A near bulb is a huge white ball | Yes | `glass_share`: nearer than 6 m the glass dims with the square of the distance, so it gives the picture as much light from near as from there. The glass and its cap can be seen |
+| The far end is a grey-brown square, lighter than the black it was | Yes | The fog had a colour of its own and gave light where no lamp burns. It is black now: distance only takes light away |
+| A slit between posts throws a ladder of bright spots | Mostly | The nearest bulb has a shadow map of 1024, the second 512, the others 256. At 512 the ladder is weaker, at 1024 it is a line with a faint ripple |
+| Damp ends in straight edges and reads as tar | Yes, by the join | The new sheets of `stains-2` have torn edges and bumps |
+| With the lamp out the Hide is barely seen | Not changed | A darker and a brighter variant are drawn side by side, see the choice below |
+
+New in the same pictures and not mended: pale runs of lime on the left of the near view stand in the lantern like stripes of paint.

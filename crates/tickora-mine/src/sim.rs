@@ -21,6 +21,7 @@ use crate::dream::{Dream, SavedDream};
 use crate::grid::{DOOR, FUEL_CAN, GENERATOR, Grid, LIFT, MONSTER, Start, Tile, Tools};
 use crate::hands::REACH_TICKS;
 use crate::lantern::{Lantern, SHUTTER_TICKS};
+use crate::passing::Passing;
 use crate::power::{
     self, Action, CAN_FUEL, DOOR_TUNING, Flicker, LAMP_CHARGE_TICKS, MAX_FUEL, START_FUEL,
 };
@@ -29,6 +30,7 @@ use crate::{monster, movement, sounds};
 
 mod hide;
 mod lift;
+mod passing;
 mod props;
 mod roof;
 mod soundscape;
@@ -77,6 +79,7 @@ pub struct Mine {
     roofs: Vec<Entity>,
     summons: Entity,
     hide: Entity,
+    passing: Entity,
     lamplight: BTreeSet<Tile>,
     audio_rng: Rng,
     takes: TakeHistory,
@@ -196,6 +199,7 @@ impl Mine {
         world.register::<Belt>();
         world.register::<Prop>();
         world.register::<Hide>();
+        world.register::<Passing>();
         noise::register(&mut world);
         audio::register(&mut world);
         let at = |mark: &str| grid.marked(mark)[0];
@@ -271,6 +275,7 @@ impl Mine {
         tools::lay_out(&mut world, &grid);
         let lamplight = power::lit_tiles(&grid);
         let hide = hide::stand_by(&mut world, &grid, &lamplight, &audio_rng);
+        let passing = passing::stand_by(&mut world, &audio_rng);
         let mut mine = Mine {
             lamplight,
             hunting_ground: grid.hunting_ground(),
@@ -285,6 +290,7 @@ impl Mine {
             roofs,
             summons,
             hide,
+            passing,
             audio_rng,
             takes: TakeHistory::new(),
             scape,
@@ -563,6 +569,7 @@ impl Mine {
             Some(Action::PickUp(can)) => {
                 self.world.despawn(can);
                 self.edit::<Player>(self.player).cans += 1;
+                self.edit::<Hide>(self.hide).the_can_is_taken();
                 self.play(sounds::CAN_PICKUP, here);
                 self.make_noise(here, PICKUP_LOUDNESS);
             }
@@ -651,6 +658,7 @@ impl Mine {
             in_view: self.shows_the_monster(),
             milestone: self.get::<Hoist>(self.lift).called || self.crank().turning,
             clear: &shaft,
+            calm: self.calm(),
         };
         let was: Monster = *self.get(self.monster);
         let report = monster::step(
@@ -843,6 +851,7 @@ impl Sim for Mine {
             self.run_hoist();
             self.turn_the_crank();
             self.startle();
+            self.let_the_mare_pass();
             self.hunt(tick, rng);
             if self.outcome() == Outcome::Playing {
                 self.ride_the_lift();

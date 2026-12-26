@@ -1,0 +1,10 @@
+{
+  "format": "tickora-material",
+  "version": 0,
+  "drawn": "decal",
+  "color_picture": "textures/marks/grease.png",
+  "rough": 0.24,
+  "paints": "covers",
+  "opacity": 0.95,
+  "cells": [2, 2]
+}

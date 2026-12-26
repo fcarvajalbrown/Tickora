@@ -154,6 +154,27 @@ The same 7,000 games with the roof on the hunter's back (rules `0193e8b58b6edb37
 - **Caught within 0.75 s of the chase:** 42.4% (38.4 to 46.6), against 43.6%. The roof does not mend that; the hunter's new mind has to.
 - No bot plans a trap: they knock when the hunter happens to be right. What a person who waits for the moment gains is not measured.
 
+### The first fright
+
+The same 7,000 games with the Hide's one certain fright and the Mare that is heard and seen (rules `2da09ee5c6f16986`), against those with the pinning roof. What happens is in `docs/design/creatures.md`, "The first fright".
+
+| Bot | Wins before | Wins after | Took a can | Startled | Heard the Mare | Glimpsed her | Hunts within 30 s | Caught within 30 s | Caught within 2 s |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `human` | 42.2% | 51.1% | 908 | 810 | 810 | 736 | 0 | 3 | 0 |
+| `careful` | 93.4% | 91.1% | 1,000 | 982 | 982 | 908 | 0 | 0 | 0 |
+| `dawdler` | 62.4% | 64.1% | 1,000 | 983 | 983 | 962 | 0 | 0 | 0 |
+| `timberman` | 90.3% | 92.0% | 969 | 957 | 957 | 897 | 0 | 0 | 0 |
+| `hurried` | 4.8% | 13.4% | 550 | 268 | 279 | 229 | 0 | 2 | 0 |
+| `careless` | 0% | 0% | 1,000 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `straight` | 0% | 0% | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- **Not every game has it.** 81% of the human-like bot's games do. In 92 it never took a can, and in 98 the hunter caught it between the can and the fright. Of its 1,000 games none that was won lacked the fright.
+- **When:** half of its frights come within 14 s of the can and nine in ten within 48 s. The glimpse follows 22 s later in the middle.
+- **It never came twice,** in no game of any bot, and nobody was caught in the two seconds after it. The three caught within 30 s walked into the hunter, which was going away and did not notice them.
+- **The mine became easier** for the human-like bot, by 9 points. The 30 s without the hunter, a scream that no longer calls it and fewer visits of the Hide came together; which gave how much was not measured.
+- **Where:** the human-like bot was startled in 64 places, the commonest in 80 games. The Mare is less varied: 28 places, but half of the glimpses are at the one crossing on the way to the lift, row 3, column 16.
+- The bots do not hear the claws or see the Mare. Whether it frightens, they cannot say.
+
 ## Results with the tools
 
 The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.

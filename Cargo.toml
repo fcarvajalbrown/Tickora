@@ -64,3 +64,43 @@ overflow-checks = true
 opt-level = 2
 debug-assertions = true
 overflow-checks = true
+
+[profile.dev.package.tickora-render]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.dev.package.tickora-app]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.dev.package.coal-mine]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.dev.package.tickora-mine-mcp]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.tickora-render]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.tickora-app]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.coal-mine]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package.tickora-mine-mcp]
+opt-level = 2
+debug-assertions = true
+overflow-checks = true

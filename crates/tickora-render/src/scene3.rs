@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::ambient::Indirect;
-use crate::atmosphere::{Fog, FogArea, Post};
+use crate::atmosphere::{Fog, FogArea, Post, check_fog_areas};
 use crate::camera::{PerspectiveCamera, Rotator};
 use crate::decal::Marks;
 use crate::image::Image;
@@ -13,6 +13,7 @@ use crate::occlusion::Ssao;
 use crate::scene::Color;
 pub use crate::surface::{MATERIAL_BYTES_SIZE, Material};
 use crate::texture::Sampling;
+use crate::tone::{self, Display};
 
 pub const VERTEX_SIZE: u64 = 48;
 pub const TANGENT_SIZE: u64 = 16;
@@ -310,7 +311,7 @@ impl MeshInstance {
         ])
     }
 
-    fn corners(&self) -> Vec<[f64; 4]> {
+    pub(crate) fn corners(&self) -> Vec<[f64; 4]> {
         let Some((low, high)) = self.mesh.bounds() else {
             return Vec::new();
         };
@@ -539,11 +540,24 @@ impl Scene3 {
         Ok(())
     }
 
-    pub fn light_bytes(
-        &self,
-        camera: &PerspectiveCamera,
-        quality: ShadowQuality,
-    ) -> Result<Vec<u8>, String> {
+    pub fn check(&self, display: &Display) -> Result<(), String> {
+        self.check_settings(display)?;
+        self.check_what_is_lit().map(drop)
+    }
+
+    pub(crate) fn check_settings(&self, display: &Display) -> Result<(), String> {
+        tone::check_positive("exposure", f64::from(self.exposure))?;
+        tone::check_positive("white_point", f64::from(self.white_point))?;
+        tone::check_positive("gamma", f64::from(display.gamma))?;
+        self.sampling.check()?;
+        self.fog.check()?;
+        check_fog_areas(&self.fog_areas)?;
+        self.indirect.check()?;
+        self.ssao.check()?;
+        self.post.check()
+    }
+
+    fn check_what_is_lit(&self) -> Result<Vec<f32>, String> {
         if self.lights.len() > MAX_LIGHTS {
             return Err(format!(
                 "{} point lights; at most {MAX_LIGHTS} per frame",
@@ -569,6 +583,15 @@ impl Scene3 {
             });
         }
         self.shadow_layers()?;
+        Ok(layers)
+    }
+
+    pub fn light_bytes(
+        &self,
+        camera: &PerspectiveCamera,
+        quality: ShadowQuality,
+    ) -> Result<Vec<u8>, String> {
+        let layers = self.check_what_is_lit()?;
         let mut bytes = Vec::with_capacity(LIGHT_BYTES_SIZE);
         let eye = camera.location.map(|v| v as f32);
         for value in eye.into_iter().chain([quality.offset_texels() as f32]) {

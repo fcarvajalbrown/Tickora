@@ -12,9 +12,11 @@ pub struct Game {
     creature: creature::Gait,
     hide: creature::hide::Gait,
     mare: creature::mare::Gait,
+    passing: creature::passing::Gait,
     ended: Option<u64>,
     started: u64,
     cans: usize,
+    supply: look::Supply,
 }
 
 impl Game {
@@ -34,12 +36,16 @@ impl Game {
         let creature = creature::Gait::new(stage.sim(), 0, previous.location);
         let hide = creature::hide::Gait::new(stage.sim(), 0, previous.location);
         let mare = creature::mare::Gait::new(stage.sim().dream(), 0, previous.location);
+        let supply = look::Supply::of(stage.sim().lamps_powered());
+        let passing = creature::passing::Gait::new(stage.sim(), 0);
         Game {
+            supply,
             stage,
             previous,
             creature,
             hide,
             mare,
+            passing,
             ended: None,
             started: 0,
             cans,
@@ -52,6 +58,10 @@ impl Game {
 
     pub fn ticks(&self) -> u64 {
         self.stage.ticks()
+    }
+
+    pub fn supply(&self) -> look::Supply {
+        self.supply
     }
 
     pub fn log(&self) -> &InputLog<Command> {
@@ -70,6 +80,8 @@ impl Game {
         let restarted = commands.iter().any(|command| command.starts_over());
         self.previous = look::eye(self.mine());
         self.stage.step(commands.iter().copied());
+        let running = self.mine().lamps_powered();
+        self.supply.step(running);
         if self.mine().story() == Outcome::Playing {
             self.ended = None;
         } else if self.ended.is_none() {
@@ -80,12 +92,15 @@ impl Game {
         self.hide.step(self.stage.sim(), self.stage.ticks(), at);
         let ticks = self.stage.ticks();
         self.mare.step(self.stage.sim().dream(), ticks, at);
+        self.passing.step(self.stage.sim(), ticks);
         if restarted {
+            self.passing = creature::passing::Gait::new(self.stage.sim(), ticks);
             self.previous = look::eye(self.mine());
             self.creature = creature::Gait::new(self.stage.sim(), self.stage.ticks(), at);
             self.hide = creature::hide::Gait::new(self.stage.sim(), self.stage.ticks(), at);
             self.mare = creature::mare::Gait::new(self.stage.sim().dream(), ticks, at);
             self.started = self.stage.ticks();
+            self.supply = look::Supply::of(running);
         }
         restarted
     }
@@ -96,6 +111,10 @@ impl Game {
 
     pub fn hide(&self, alpha: f64) -> Option<creature::hide::Body> {
         self.hide.sample(alpha)
+    }
+
+    pub fn passing(&self, alpha: f64) -> Option<creature::mare::Body> {
+        self.passing.sample(alpha)
     }
 
     pub fn mare(&self, alpha: f64) -> Option<creature::mare::Body> {

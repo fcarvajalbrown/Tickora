@@ -171,8 +171,14 @@ pub struct Hide {
     pub timer: u32,
     pub comings: u32,
     pub lit: u32,
+    pub since_can: u32,
+    pub warned: u32,
+    pub startled: bool,
+    pub calm: u32,
     pub tile: Tile,
     pub next: Tile,
+    pub he_is_at: Tile,
+    pub he_was_at: Tile,
     pub places: Vec<Tile>,
 }
 
@@ -331,10 +337,20 @@ impl Component for Hide {
 
     fn hash_into(&self, hasher: &mut StateHasher) {
         hasher.write_len_prefixed(self.stage.name().as_bytes());
-        for count in [self.timer, self.comings, self.lit, self.places.len() as u32] {
+        for count in [
+            self.timer,
+            self.comings,
+            self.lit,
+            self.since_can,
+            self.warned,
+            self.calm,
+            self.places.len() as u32,
+        ] {
             hasher.write_u32(count);
         }
-        for tile in [self.tile, self.next].iter().chain(&self.places) {
+        hasher.write_bool(self.startled);
+        let tiles = [self.tile, self.next, self.he_is_at, self.he_was_at];
+        for tile in tiles.iter().chain(&self.places) {
             hasher.write_i32(tile.row);
             hasher.write_i32(tile.column);
         }
@@ -346,6 +362,10 @@ impl Component for Hide {
             ("timer", FieldValue::Int(i64::from(self.timer))),
             ("comings", FieldValue::Int(i64::from(self.comings))),
             ("lit", FieldValue::Int(i64::from(self.lit))),
+            ("since_can", FieldValue::Int(i64::from(self.since_can))),
+            ("warned", FieldValue::Int(i64::from(self.warned))),
+            ("startled", FieldValue::Bool(self.startled)),
+            ("calm", FieldValue::Int(i64::from(self.calm))),
             ("row", FieldValue::Int(i64::from(self.tile.row))),
             ("column", FieldValue::Int(i64::from(self.tile.column))),
         ]
