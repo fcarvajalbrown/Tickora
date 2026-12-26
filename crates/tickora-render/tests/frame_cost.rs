@@ -156,11 +156,14 @@ fn the_graphics_card_times_each_effect_that_is_on() {
         assert_eq!(draw(&renderer, &mut target, &scene).effects, None);
         return;
     }
-    let mut timed = |scene: &Scene3| -> EffectCost {
+    let mut timed = |scene: &mut Scene3| -> EffectCost {
         draw(&renderer, &mut target, scene);
+        for spot in &mut scene.spots {
+            spot.rotation.yaw += 1.0;
+        }
         draw(&renderer, &mut target, scene).effects.unwrap()
     };
-    let plain = timed(&scene);
+    let plain = timed(&mut scene);
     for on in [Effect::Shadows, Effect::Surfaces, Effect::Grade] {
         assert!(plain.milliseconds(on) > 0.0, "{on:?}: {plain:?}");
     }
@@ -176,7 +179,7 @@ fn the_graphics_card_times_each_effect_that_is_on() {
         strength: 1.0,
         ..Bloom::default()
     };
-    let changed = timed(&scene);
+    let changed = timed(&mut scene);
     assert!(changed.milliseconds(Effect::ContactShadows) > 0.0);
     assert!(changed.milliseconds(Effect::Bloom) > 0.0);
     assert!(changed.milliseconds(Effect::Shadows) < plain.milliseconds(Effect::Shadows));
@@ -222,4 +225,59 @@ fn an_unchanged_overlay_is_uploaded_once() {
     rects.iter_mut().for_each(|rect| rect.color[0] = 0);
     let (changed, red) = show(&rects);
     assert!(changed > 50 && red == 0);
+}
+
+#[test]
+fn a_still_lamp_draws_its_shadow_once_and_repeats_are_counted() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let crate_side = wall("crate", 1);
+    let mut scene = scene(vec![
+        MeshInstance::new(crate_side.clone(), [0.0; 3]),
+        MeshInstance::new(crate_side, [100.0, 0.0, 0.0]),
+    ]);
+    let first = draw(&renderer, &mut target, &scene);
+    assert_eq!((first.triangles, first.shadow_triangles), (4, 4));
+    let second = draw(&renderer, &mut target, &scene);
+    assert_eq!((second.triangles, second.shadow_triangles), (4, 0));
+    scene.camera.rotation.yaw = 180.0;
+    let away = draw(&renderer, &mut target, &scene);
+    assert_eq!((away.triangles, away.shadow_triangles), (0, 0));
+    scene.camera.rotation.yaw = 0.0;
+    draw(&renderer, &mut target, &scene);
+    assert_like_a_fresh_renderer(&renderer, &target, &scene);
+}
+
+#[test]
+fn what_a_wall_hides_is_left_out_and_the_picture_stays_the_same() {
+    let renderer = renderer();
+    let mut target = renderer.offscreen(SIDE, SIDE).unwrap();
+    let mut scene = scene(vec![
+        MeshInstance::new(wall("front", 1), [0.0; 3]),
+        MeshInstance::new(wall("behind", 1), [150.0, 0.0, 0.0]),
+        MeshInstance::new(wall("beside", 1), [150.0, 200.0, 0.0]),
+    ]);
+    let open = draw(&renderer, &mut target, &scene);
+    let before = renderer.read_offscreen(&target).unwrap();
+    scene.instances[0].hides = Some([[200.0, -60.0, -60.0], [210.0, 60.0, 60.0]]);
+    let shut = draw(&renderer, &mut target, &scene);
+    assert_eq!((open.triangles, shut.triangles), (6, 4));
+    assert!(renderer.read_offscreen(&target).unwrap() == before);
+    let camera = scene.camera;
+    let mut lines = |scene: &Scene3| {
+        renderer
+            .draw3(
+                &mut target,
+                scene,
+                &camera,
+                ViewMode::Wireframe,
+                &Display::default(),
+                &[],
+            )
+            .unwrap();
+        renderer.read_offscreen(&target).unwrap()
+    };
+    let through_the_wall = lines(&scene);
+    scene.instances[0].hides = None;
+    assert!(through_the_wall == lines(&scene));
 }
