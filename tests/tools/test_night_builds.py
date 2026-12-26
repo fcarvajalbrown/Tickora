@@ -47,7 +47,7 @@ class FakeComputer:
         self.started, self.ended, self.closed = [], [], []
         self.disk, self.memory = 50, 20
         self.branch, self.changed, self.known = "side", "", True
-        self.unreadable = False
+        self.unreadable, self.filled_until = False, 0
 
     def now(self):
         return self.clock
@@ -59,6 +59,9 @@ class FakeComputer:
 
     def idle_seconds(self):
         return min([self.clock - at for at in self.touched if at <= self.clock], default=10 * HOUR)
+
+    def full_screen(self):
+        return self.clock < self.filled_until
 
     def programs(self):
         if self.unreadable:
@@ -142,6 +145,11 @@ class NightBuilds(unittest.TestCase):
 
     def test_any_program_of_steam_counts_as_a_game(self):
         self.computer.games = [(("Any.exe", "D:\\SteamLibrary\\steamapps\\common\\Any\\Any.exe"), 0, HOUR)]
+        self.run_night(step("one"))
+        self.assertGreaterEqual(self.computer.started[0][1], HOUR)
+
+    def test_a_game_from_elsewhere_played_with_a_controller_fills_the_screen(self):
+        self.computer.filled_until = HOUR
         self.run_night(step("one"))
         self.assertGreaterEqual(self.computer.started[0][1], HOUR)
 

@@ -28,6 +28,7 @@ BELOW_NORMAL = 0x4000
 NO_WINDOW = 0x08000000
 JOB_AFFINITY, JOB_PRIORITY, JOB_MEMORY, JOB_ENDS_WITH_US = 0x10, 0x20, 0x200, 0x2000
 ACCOUNTING, EXTENDED_LIMITS = 1, 9
+FULL_SCREEN = (2, 3, 4)
 STAY_AWAKE, AS_BEFORE = 0x80000001, 0x80000000
 
 
@@ -193,6 +194,10 @@ class Computer:
             return 0
         return seconds_since(last.tick, ctypes.WinDLL("kernel32").GetTickCount())
 
+    def full_screen(self):
+        state = ctypes.c_int()
+        return ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in FULL_SCREEN
+
     def programs(self):
         kernel = windows()
         snapshot = kernel.CreateToolhelp32Snapshot(2, 0)
@@ -342,9 +347,14 @@ class Night:
             return "the list of programs cannot be read"
         return next((f"another build runs ({name})" for name in self.plan["builders"] if name in names), None)
 
+    def busy(self):
+        if why := self.obstacle():
+            return why
+        return "a program fills the screen" if self.computer.full_screen() else self.other_build()
+
     def wait(self):
         shown = None
-        while why := self.obstacle() or self.other_build():
+        while why := self.busy():
             if why != shown:
                 self.say(f"{stamp()} waiting: {why}")
                 shown = why
@@ -522,7 +532,7 @@ def listed(plan, steps):
 
 
 def rehearsed(night, steps, again=False, forced=False):
-    lines = [f"now: {night.obstacle() or night.other_build() or 'free to start'}"]
+    lines = [f"now: {night.busy() or 'free to start'}"]
     for step in steps:
         earlier = night.latest(step)
         if earlier and not forced and (earlier["state"] == "passed" or not again):
