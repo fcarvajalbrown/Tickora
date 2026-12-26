@@ -268,7 +268,9 @@ At 30 pictures a second two ticks run for each, so 50 moving things take about 1
 
 **Not there yet:** the player does not push a loose thing by walking into it (step 28); nothing scrapes; levers and wheels; the distance of a held thing has no button on a controller, only the wheel of the mouse; a thing pulled out of the hand by a creature; a lock on a drawer or a lid. Nobody has played it by hand: every proof is a bot, a test or a picture.
 
-**Next step:** `crates/tickora-editor/tests/content.rs` counts 19 files in the folder `meshes` of the starter; there are 26 now, and that number is for whoever has the editor to change. It is the only test that fails. Then an icon for the three new kinds in `icons.rs` of the editor, which shows a question mark for them. After that step 28, `character/pushing.rs`, and the scrape, from the speed at touching contacts.
+**Changed while the game plays:** `can_be_held` and `loudness` of a loose thing, `loudness` of a drawer and a lid, and of a door to drag all that a door takes. What makes the body or its hinge waits for the next Play, and Details names it: `acts_at_once` and `needs_another_body` in `changing.rs`.
+
+**Next step:** step 28, `character/pushing.rs`, and the scrape, from the speed at touching contacts.
 
 **Open choices, for Felipe.** The first option of each is built.
 
@@ -286,6 +288,7 @@ At 30 pictures a second two ticks run for each, so 50 moving things take about 1
 | Words before a thing | "pick up", "drag", "pull", "lift"; only a hand in the middle of the picture | The starter has no such picture yet. Amnesia: a hand, no words | `offer` in `loose.rs` and `hung.rs` |
 | Numbers of loudness and of the hand | those above | Not found: Amnesia's are in files that are not public | `ring`, `how_loud`, `GrabTuning`, `TURNS`, `SLIDES` |
 | New hit sounds of the starter | made by our own synthesiser, levelled with Keel's meter; recordings | No download needed. Nobody has listened to them | `art/synth_hits.json` |
+| Weight, size and hinge changed while the game plays | wait for the next Play, and Details says so; the body is made again where it is | A new body forgets what it touches, and one in the hand would be lost. Amnesia: not looked up | `acts_at_once` in `changing.rs` |
 
 No choice of architecture was made: joints, the frame and the solver are as this page and ADR 0007 had them.
 
