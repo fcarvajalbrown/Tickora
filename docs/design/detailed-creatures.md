@@ -183,14 +183,15 @@ One at a time, with `HITMAN3.exe` not running and the coordinator's word. Nothin
    export CREATURE_WORK="$(pwd -W)/work/trial"
    bash tools/creatures/build.sh stooper --step 0.006 --triangles 20000 --map 512 --poses stand --views 90
    bash tools/creatures/animate.sh stooper
-   C:/Projects/Tickora/.venv/Scripts/python.exe tools/creatures/judge.py work/trial/stooper/made/stooper.glb work/trial/stooper/made/stooper_far.glb --like assets/gen/creatures/stooper.glb
+   C:/Projects/Tickora/.venv/Scripts/python.exe tools/creatures/judge.py work/trial/stooper/made/stooper.glb --like assets/gen/creatures/stooper.glb
+   C:/Projects/Tickora/.venv/Scripts/python.exe tools/creatures/judge.py work/trial/stooper/made/stooper_far.glb --like assets/gen/creatures/stooper.glb --slack 6
    ```
 
    Good when the build prints few missed pixels and three `made bake_` lines, and the judge says `ok` twice. Look at `work/trial/stooper/stooper_stand_90.png` and `made/stooper_skin.png`. Run the build line again: it must print `kept bake_colour`, or a stopped build bakes anew. Then `unset CREATURE_WORK`.
 2. `cargo test -p tickora-mine creature` and `cargo test -p tickora-mine --test dream`, then clippy, then the same with `--features creature-ideas`.
 3. The scenarios with stored pictures. Only `mine-dream` may differ, and only in the Mare's place; look before recording it again.
 4. `mine_shot --mare stable_across_5m stable_5m at_02m_lantern_front`, and look at her neck in the first: in the other two she faces along her way, so nothing bends.
-5. `bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. Then the same without `--stage` and `--poses`, then `animate.sh stooper`, then `judge.py` on both files of `work/creatures/stooper/made` as in step 1.
+5. `bash tools/creatures/build.sh stooper --stage clay --poses head,hand`, and look at both. Then the same without `--stage` and `--poses`, then `animate.sh stooper`, then `judge.py` on both files of `work/creatures/stooper/made` as in step 1, the far one with 6 cm of slack because its claws are blunter.
 6. Take the old pictures of the game with `mine_shot --creature at_02m_lantern at_05m_lantern at_10m_lantern near_side_power near_quarter caught` into `work/before`. Copy `work/creatures/stooper/made/*` to `assets/gen/creatures`, all four files together, because the pictures only fit their own mesh. Step 2 again, the same `mine_shot`, side by side, then `creature_cost 300`. To go back: `git restore assets/gen/creatures`.
 7. Steps 5 and 6 for the Mare, whose five still poses are copied too, then for the Hide.
 8. `python -m unittest tests.tools.test_creature_judge`.
