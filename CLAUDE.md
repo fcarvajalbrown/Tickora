@@ -97,5 +97,6 @@ Read `PRD.md` first.
 - Nothing from closed binaries is copied into Tickora as-is: no assets, no identifiers or strings beyond what names a finding. A function that serves Tickora may be ported to Rust from its decompiled logic.
 - Stop and tell Felipe on copy protection or anti-tamper; never bypass it.
 - Analyze only the binaries Felipe names.
+- Hard rule (Felipe): Ghidra work is always done by the strongest model (Mythos where it is offered, otherwise Fable 5.2), never by another, and never on a game whose download is not complete.
 - Binary analysis uses pyghidra-mcp: start the server in the background with `GHIDRA_INSTALL_DIR` and `JAVA_HOME` from `.claude/settings.local.json` and `JAVA_TOOL_OPTIONS=-Xmx6g`: `uvx pyghidra-mcp --transport streamable-http --project-path research-private/<game>/pyghidra --project-name <game> --wait-for-analysis <binary>`. Query it with `uvx --with mcp==1.30.0 pyghidra-mcp-cli`; the client fails to connect with mcp 2.3.0. Stop the server and check `tasklist` for its `java.exe` when done.
 - Findings go to `research-private/<game>/NOTES.md`.
