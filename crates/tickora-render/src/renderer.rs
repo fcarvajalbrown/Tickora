@@ -1027,11 +1027,14 @@ impl Renderer {
             })
             .collect();
         let projection = camera.view_projection(width, height);
-        let view = sight::Sight::through(&projection).behind(sight::screens(
-            &scene.instances,
-            camera.location,
-            sight::near_corner(&projection, NEAR_PLANE),
-        ));
+        let mut view = sight::Sight::through(&projection);
+        if view_mode != ViewMode::Wireframe {
+            view = view.behind(sight::screens(
+                &scene.instances,
+                camera.location,
+                sight::near_corner(&projection, NEAR_PLANE),
+            ));
+        }
         let casting: Vec<&scene3::SpotLight> = scene
             .spots
             .iter()

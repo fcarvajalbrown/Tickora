@@ -269,7 +269,10 @@ mod tests {
         assert_eq!(seen(1_000_000.0, 1.0, &view), simplest);
         let near_to_far = [50.0, 200.0, 1_000.0, 10_000.0, 100_000.0];
         let counts = near_to_far.map(|x| seen(x, 1.0, &view));
-        assert!(counts.windows(2).all(|pair| pair[1] <= pair[0]), "{counts:?}");
+        assert!(
+            counts.windows(2).all(|pair| pair[1] <= pair[0]),
+            "{counts:?}"
+        );
         assert!(seen(1_000.0, 100.0, &view) >= seen(1_000.0, 0.1, &view));
         let exact = DetailView {
             accepted_pixels: 0.0,

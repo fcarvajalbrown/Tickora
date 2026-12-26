@@ -457,7 +457,7 @@ impl Geometry {
             entry.kept = self.pages.put(device, queue, &entry.bytes, cost);
             if entry.kept.is_none() {
                 self.full = true;
-                return;
+                continue;
             }
             entry.bytes = Vec::new();
         }
@@ -616,6 +616,24 @@ mod tests {
     }
 
     #[test]
+    fn a_mesh_too_large_to_keep_does_not_stop_the_others() {
+        let renderer = renderer();
+        let mut geometry = Geometry {
+            pages: Pages::new(TRIANGLE_BYTES, 3 * TRIANGLE_BYTES),
+            ..Geometry::default()
+        };
+        let mut large = Mesh::clone(&triangle("large"));
+        large.primitives[0].indices = [0, 1, 2].repeat(100);
+        let mut meshes = many(3);
+        meshes.push(Arc::new(large));
+        let mixed = scene(&meshes);
+        for _ in 0..=SETTLED_FRAMES {
+            kept(&mut geometry, &renderer, &mixed);
+        }
+        assert_eq!(kept(&mut geometry, &renderer, &mixed), (0, 3));
+    }
+
+    #[test]
     fn a_mesh_the_game_dropped_gives_its_room_back() {
         let renderer = renderer();
         let mut geometry = Geometry {
@@ -655,7 +673,10 @@ mod tests {
             .to_vec();
         crowded.instances[0].location = [100.0, 100.0, 0.0];
         assert!(gathered(&mut geometry, &renderer, &crowded).is_err());
-        assert_eq!(geometry.casters[0].uploaded.len() as u64, packed::CASTER_BYTES);
+        assert_eq!(
+            geometry.casters[0].uploaded.len() as u64,
+            packed::CASTER_BYTES
+        );
         assert!(geometry.drawn.iter().all(|drawn| drawn.map.is_none()));
     }
 

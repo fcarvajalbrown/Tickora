@@ -3,8 +3,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use tickora_render::{
-    AdapterChoice, DetailView, Detailed, Display, Effect, FrameCost, Mesh, MeshInstance, OffscreenSurface,
-    PerspectiveCamera, Primitive, Renderer, Rotator, Scene3, SpotLight, Ssao, ViewMode,
+    AdapterChoice, DetailView, Detailed, Display, Effect, FrameCost, Mesh, MeshInstance,
+    OffscreenSurface, PerspectiveCamera, Primitive, Renderer, Rotator, Scene3, SpotLight, Ssao,
+    ViewMode,
 };
 
 const USAGE: &str = "detail_cost [THOUSAND_TRIANGLES] [DIFFERENT_MESHES] [FRAMES] [still|walk] [whole|simpler]\n\

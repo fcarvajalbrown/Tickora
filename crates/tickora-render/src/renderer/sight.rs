@@ -117,12 +117,8 @@ impl Screen {
             return None;
         }
         let from = [0, 1, 2].map(|row| eye[row] - rows[row][3]);
-        let eye = [0, 1, 2].map(|axis| {
-            (0..3)
-                .map(|row| rows[row][axis] * from[row])
-                .sum::<f64>()
-                / squared
-        });
+        let eye = [0, 1, 2]
+            .map(|axis| (0..3).map(|row| rows[row][axis] * from[row]).sum::<f64>() / squared);
         let gap = [0, 1, 2]
             .map(|axis| f64::max(sides[0][axis] - eye[axis], eye[axis] - sides[1][axis]).max(0.0));
         let distance = gap.iter().map(|v| v * v).sum::<f64>().sqrt() * squared.sqrt();
@@ -165,7 +161,10 @@ impl Screen {
             .into_iter()
             .map(|(normal, offset)| {
                 let turned = [0, 1, 2].map(|row| {
-                    (0..3).map(|axis| rows[row][axis] * normal[axis]).sum::<f64>() / squared
+                    (0..3)
+                        .map(|axis| rows[row][axis] * normal[axis])
+                        .sum::<f64>()
+                        / squared
                 });
                 let moved: f64 = (0..3).map(|row| turned[row] * rows[row][3]).sum();
                 [turned[0], turned[1], turned[2], offset - moved]
@@ -355,7 +354,11 @@ mod tests {
 
     #[test]
     fn a_wall_hides_what_is_behind_it_and_nothing_beside_or_before_it() {
-        let screen = Screen::of(&wall([200.0, 0.0, 0.0], Rotator::default(), 1.0), [0.0; 3], 20.0);
+        let screen = Screen::of(
+            &wall([200.0, 0.0, 0.0], Rotator::default(), 1.0),
+            [0.0; 3],
+            20.0,
+        );
         let screen = screen.unwrap();
         assert!(screen.hides(&cube([400.0, 0.0, 0.0])));
         assert!(screen.hides(&cube([400.0, 170.0, 0.0])));
@@ -368,7 +371,13 @@ mod tests {
 
     #[test]
     fn a_wall_touching_the_eye_or_without_thickness_hides_nothing() {
-        let near = |x: f64| Screen::of(&wall([x, 0.0, 0.0], Rotator::default(), 1.0), [0.0; 3], 20.0);
+        let near = |x: f64| {
+            Screen::of(
+                &wall([x, 0.0, 0.0], Rotator::default(), 1.0),
+                [0.0; 3],
+                20.0,
+            )
+        };
         assert!(near(0.0).is_none());
         assert!(near(25.0).is_none());
         assert!(near(31.0).is_some());
@@ -403,14 +412,22 @@ mod tests {
             let [x, y, z] = wall.rotation.axes();
             let inside = |point: Vec3| {
                 let from = [0, 1, 2].map(|axis| point[axis] - wall.location[axis]);
-                [x, y, z].iter().zip([10.0, 100.0, 80.0]).all(|(axis, half)| {
-                    let along: f64 = (0..3).map(|at| axis[at] * from[at]).sum();
-                    along.abs() <= half * scale.abs() + 0.5
-                })
+                [x, y, z]
+                    .iter()
+                    .zip([10.0, 100.0, 80.0])
+                    .all(|(axis, half)| {
+                        let along: f64 = (0..3).map(|at| axis[at] * from[at]).sum();
+                        along.abs() <= half * scale.abs() + 0.5
+                    })
             };
             for corner in 0..8 {
                 let end = [0, 1, 2].map(|axis| {
-                    at[axis] + if corner & (1 << axis) == 0 { -10.0 } else { 10.0 }
+                    at[axis]
+                        + if corner & (1 << axis) == 0 {
+                            -10.0
+                        } else {
+                            10.0
+                        }
                 });
                 let met = (0..=4_000).any(|part| {
                     let share = f64::from(part) / 4_000.0;
