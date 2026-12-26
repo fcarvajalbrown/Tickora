@@ -543,7 +543,20 @@ Question 1 is answered. None of the others is decided. The recommended answer co
 
 ## Measured so far
 
-Nothing. While this was written the computer was short of memory and no build, test or picture was allowed, so none of the code named under "What is built" has been compiled. The budget table above still holds only estimates.
+**Corner colours and layers,** `gallery_cost` on an RTX 3060 at 1920x1080, release build, before and after in turn, median of three runs. Another program was compiling, so only the card's times are of use; they differ by less than 0.1 ms from run to run.
+
+| Walls, eight lamps | Before | Corner colours alone | Layers, one or two at most places | Layers, all three on every pixel |
+| --- | ---: | ---: | ---: | ---: |
+| 8,000 triangles, card ms | 7.33 | 7.24 | 6.85 | 7.05 |
+| 2,000 triangles, card ms | 6.44 | 6.39 | 6.31 | 6.47 |
+
+- The four bytes cost nothing that can be measured. Layers cost nothing either: lamps are the price of a pixel, not pictures. That layers are cheaper than one plain material is likely because their shader has no old shine and no glow to read; it was not looked into.
+- On a GTX 1080, times 1.43: 9.0 ms for 2,000 triangles in layers against 10.4 ms for 8,000 without. A sum, not a measurement.
+- **The gallery itself,** `two_walls`, eight walls: layers 15,776 triangles, 8 draws, 0.7 MB; dense 64,960 triangles, 32 draws, 2.5 MB. The nine pictures of three layers were in the scene already. Card in lantern light, one run at 1920x1080: middle view 1.75 against 2.08 ms, far view 1.84 against 1.96.
+- `cargo run --release -p tickora-assets --example two_walls` says what it needs. Its walls are painted by a rule in the example; the tool that makes the walls does not paint layers yet.
+- **Beside the Blender preview:** shapes, dark wood, dirt at the foot and smoke at the head agree. The preview leaves out the `color` of a material file, so the pale and ochre bands of the dense wall, which the files ask for, show only in the engine. The engine has no stains yet, and no bounced light in this scene.
+
+**Everything else:** nothing. While this was written the computer was short of memory and no build, test or picture was allowed, so none of the code named under "What is built" has been compiled. The budget table above still holds only estimates.
 
 ## State and next step
 
