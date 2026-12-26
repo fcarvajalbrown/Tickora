@@ -119,6 +119,34 @@ Tests: `she_keeps_out_of_the_walls_wherever_she_stops_and_turns` allows 12 cm, `
 
 The far files are copies of today's models until the new ones are built, so nothing changes in the picture now. Limits in the tests: 50,000 triangles near, 7,000 far, and 25,000 for a view plus the near limit where a creature stands in it. The million of `overnight/detail` can replace the last.
 
+## Posing each frame: what it costs and the remedy
+
+Not measured: found by reading `creature.rs`, `skin.rs` and `renderer/geometry.rs`. `creature_cost 300` gives the real number once a new model is baked. Today the near and the far file are the same model of under 6,000 triangles, so nothing below is paid yet.
+
+What one creature does in each picture, seen or not, because `appear` runs before the renderer decides what is in view:
+
+| Step | Where | Work for 50,000 triangles, 25,000 to 35,000 points |
+| --- | --- | --- |
+| Copy the whole rest mesh, indices too | `SkinnedMesh::skinned`, `self.mesh.clone()` | 1.8 to 2.3 MB, in several allocations |
+| Pose each point: blend up to four bone matrices, move the place, turn the normal and the tangent | the same function | about 100 multiplications and additions a point |
+| The Mare only: bend the neck | `Parts::posed` in `creature/mare.rs` | a second walk over every point |
+| Box around the mesh, then pack it for the card | `Solid::of`, `packed::mesh_bytes` | a second copy, 48 bytes a point and 4 an index |
+| Copy into the moving stream and send | `Blocks::push`, `write_buffer` | a third and a fourth copy; about 2 MB to the card |
+| Forget it | `make_room` | the mesh is new each time, so it never reaches lasting memory |
+
+`docs/design/frame-time.md` puts this at 2.6 to 3.9 ms for 48,000 triangles, from 0.2 ms measured for posing 5,960. The count above agrees with that size and cannot make it narrower. The far mesh of 7,000 costs about a seventh, 0.4 to 0.6 ms. Every lamp whose light reaches the creature also draws its shadow map again; that belongs to anything that moves.
+
+What Amnesia does: HPL2 poses on the processor, in `cSubMeshEntity::UpdateGraphicsForFrame` (`SubMeshEntity.cpp`), only for what is drawn, into a vertex buffer it keeps, and sends positions, normals and tangents; indices, weights and texture places are sent once. It skips the work while the skeleton sleeps. What HPL3 does was not looked up.
+
+| Remedy | Saves | Size | Verdict |
+| --- | --- | --- | --- |
+| Pose only when the pose changed, and hand out the same mesh | everything, but only while nothing moves; the standing clip breathes, so that is the pause menu | small | not built: it saves nothing in play |
+| The far mesh sooner (`STOOPER_FAR_FROM_CM` and the two `FAR_MESH_FROM_CM`) | six sevenths beyond the new distance | one number each | not built: it changes the picture, so it is Felipe's |
+| HPL2's way: a mesh the renderer knows as posed, with a kept buffer, indices sent once, posed only when in view of the camera or a lamp | the copies, the indices and all of it while unseen; not the arithmetic | a new kind of entry in `geometry.rs` and a way to pose in place in `skin.rs` | design, first choice |
+| Pose on the card: two more vertex attributes (bones and weights, 15 of the 16 allowed), bone matrices in a uniform (16 KiB holds 256) | nearly all of it | variants of the mesh, shadow and surface shaders; a box that holds every pose; the Mare's neck as bones | design, second choice, if the first still measures over 1 ms |
+
+Nothing is built now: no remedy is both small and safe on code that was never compiled. At the estimate, one near creature takes about a tenth of the 33 ms of a picture at 30 a second, so it does not block the first build.
+
 ## Checking without eyes
 
 `tools/creatures/judge.py FILE... --like OLDER.glb` reads a finished GLB as the engine does, poses every clip and fails on open or flipped edges, too many triangles, weights that do not add up, bones that move nothing, no room in the picture, skin stretched too far, and bones, clips or reach that differ from the older model. It was run on today's three models: skeletons and weights are sound. What it found in them, not mended because the clips stay as they are:

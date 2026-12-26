@@ -86,8 +86,32 @@ How it should join, once the joined branch builds:
 2. Its glowing meshes moved to `Material::glowing`, and `MeshInstance::glowing` dropped.
 3. Then the crate and its assets, rebased on the joined branch, with its own tests and hashes.
 
+## The renderer read as compiler and graphics driver
+
+Read without building: every file of `tickora-render/src`, its tests `materials.rs` and `inspect.rs`, the loader in `tickora-assets/src/set.rs`, the creatures of `tickora-mine`, the graphics settings of `coal-mine`, and `shades.rs`, `canvas.rs` and `picture.rs` of the editor. No fault was found, so nothing was mended. The faults named above for `objects`, `views-detail` and `live` are right on this branch.
+
+Proved by reading, with the source:
+
+- The assembled shaders (mesh, mesh with openness, shadow, surfaces for the contact shadows, grading, smooth edges) define each name once, close every brace and use no reserved word of naga 30.0.1 as a name.
+- Within `Limits::downlevel_defaults` of `wgpu-types` 30.0.1: 13 vertex attributes of 16, 4 vertex buffers of 8, records of 144 and 112 bytes of 2,048, 9 values between the stages of 15, 7 sampled textures of 16.
+- The bytes of a placement and of a material follow the order of the attributes; bind groups follow their layouts; every struct literal of a type that grew has its new fields, tests and examples too.
+- Calls into `gltf` 1.4.1 exist as written. Every embedded file exists.
+
+Not proved, with the first place to look:
+
+| What | Why not | If it fails |
+| --- | --- | --- |
+| `meshopt-pure` 1.3.0: its checksum in `Cargo.lock`, that its library is called `meshoptimizer`, and the fifteen arguments and the result of `simplify_with_attributes` | The crate is not in the registry of this computer and nothing was downloaded | Step 0 refuses: remove the `checksum` line of `meshopt-pure` from `Cargo.lock` and run `cargo metadata` once. Step 3 refuses in `crates/tickora-render/src/detail.rs:1` or at the call: open the crate's `lib.rs` in `~/.cargo/registry/src` |
+| Types the compiler infers in long chains, and clippy's opinion of them | Read by eye only | The first error names the line; the newest code is `renderer/geometry.rs`, `renderer/inspect.rs`, `creature/room.rs` |
+| The numbers the tests expect (`tests/materials.rs`, the Mare and the walls, the far mesh) | Need a run | A failing number is not a broken build: read the test's message first |
+| Goldens | Positions go to the card as `f32` in the mesh's own space now | Compare with real surfaces and smooth edges off; a difference of one step in a few pixels is rounding |
+| What a real driver refuses beyond wgpu's checks | No card was asked | `TICKORA_ADAPTER` chooses the card; try WARP first, then the NVIDIA card |
+| Editor files outside the views (`marks.rs`, `remembered.rs`, `several.rs`, `app.rs`, `acts.rs`), `tests/views.rs`, `examples/detail_cost.rs`, `tests/frame_cost.rs`, `tests/import.rs`, `tickora-app/src/measure.rs` | Not read in this pass | Steps 3, 6 and 7 |
+
+Posing a creature each frame, and what `docs/design/frame-time.md` says of it, is in `docs/design/detailed-creatures.md`, "Posing each frame". The same page's other claim is right by reading: `preload` paints once, a mesh reaches lasting memory two pictures later, so a mesh first seen in play is packed once and sent twice in that picture (`home`, then `settle`, in `renderer/geometry.rs`). Three paints in `preload` in place of one would settle all of them.
+
 ## State and next step
 
-All eight pieces are merged and pushed. Two mends and one corrected page follow the merges. Next step: build each piece alone as the board says, bring the three `objects` and `live` faults above back to their branches, then build this branch by the table, starting at step 0.
+All eight pieces are merged and pushed. Two mends and one corrected page follow the merges. The renderer was then read as above, without a mend. Next step: build each piece alone as the board says, bring the three `objects` and `live` faults above back to their branches, then build this branch by the table, starting at step 0.
 
 If a piece moves again, merge its new head here as a new commit; `surfaces` was merged twice for that reason.
