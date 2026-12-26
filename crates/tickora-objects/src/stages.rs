@@ -603,8 +603,8 @@ impl Objects {
                 let changed = lamp::act(self, world, row, plan, action, who);
                 self.note_action(row, action, changed);
             }
-            Body::Sound(_) => {
-                let changed = sound::act(world, row, action);
+            Body::Sound(plan) => {
+                let changed = sound::act(self, world, row, plan, action);
                 self.note_action(row, action, changed);
             }
             Body::Note(_) if self.has_ended() => {

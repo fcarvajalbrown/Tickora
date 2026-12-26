@@ -314,7 +314,7 @@ The inventory and journal of 0.19.0 collect every note that was read, from the s
 | Editor | Speaker icon and a ring for the reach. A play button in the Details panel |
 | Messages | "loops, so \"finished\" never happens, but \"next_song\" waits for it" (warning) |
 
-Its length comes from the file in whole ticks, rounded up. It plays for exactly that many, and `finished` comes in the tick after the last. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
+Its length comes from the file in whole ticks, rounded up. It plays for exactly that many, and `finished` comes in the tick after the last. Played again or stopped in that very tick, it has still finished, so a function that plays it anew every time it is over hears of each end. The game reads the files and hands the lengths over when it opens the level (`Setup::sound_ticks`), so the crate itself decodes no sound. Changing the file can change how an old recording plays, as changing a model's collision does.
 
 A creature hears the loudest noise of a tick, whether the player made it, a door, a key or a sound object (`Heard::loudest` in `crates/tickora-play/src/stalker.rs`). The stalker of the starter and of the mine still hears only what the player makes.
 

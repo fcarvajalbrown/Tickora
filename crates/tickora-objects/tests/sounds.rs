@@ -109,6 +109,45 @@ fn a_loop_never_finishes_and_a_stopped_sound_does_not_either() {
 }
 
 #[test]
+fn a_sound_played_again_the_moment_it_is_over_has_finished_each_time() {
+    for (file, length) in [("1_ticks.wav", 1), ("90_ticks.wav", 90)] {
+        let mut game = play(file, "", &[]);
+        game.functions = std::mem::take(&mut game.functions).with("begin", move |room, _, _| {
+            let song = room.object("Song")?;
+            room.act(&song, "play")?;
+            room.after(Hundredths::new(length * 100 / 60).unwrap(), "begin")
+        });
+        game.stay(here(), 4 * length as u32);
+        let length = length as u64;
+        let mut wanted = vec![event(0, "started")];
+        for tick in [length, 2 * length, 3 * length] {
+            wanted.extend([event(tick, "finished"), event(tick, "started")]);
+        }
+        assert_eq!(told(&game), wanted, "{file}");
+    }
+}
+
+#[test]
+fn a_sound_stopped_once_it_is_over_has_finished_and_one_tick_before_has_not() {
+    for (seconds, wanted) in [
+        (Hundredths::new(148).unwrap(), vec![event(0, "started")]),
+        (
+            Hundredths::new(150).unwrap(),
+            vec![event(0, "started"), event(90, "finished")],
+        ),
+    ] {
+        let mut game = play("90_ticks.wav", "", &[]);
+        game.functions = std::mem::take(&mut game.functions).with("begin", move |room, _, _| {
+            let song = room.object("Song")?;
+            room.act(&song, "play")?;
+            room.after(seconds, "stop")
+        });
+        game.stay(here(), 200);
+        assert_eq!(told(&game), wanted);
+    }
+}
+
+#[test]
 fn a_sound_that_is_switched_off_is_silent_and_goes_on_from_there() {
     let mut game = play("90_ticks.wav", r#", "starts_playing": true"#, &[]);
     game.functions = std::mem::take(&mut game.functions)

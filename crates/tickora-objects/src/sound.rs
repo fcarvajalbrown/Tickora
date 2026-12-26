@@ -81,6 +81,10 @@ impl SoundPlan {
             file,
         }
     }
+
+    fn is_over(&self, state: &SoundState) -> bool {
+        state.playing && !self.is_loop && state.ticks_played >= self.length
+    }
 }
 
 pub fn ticks_of_samples(samples: usize, samples_per_second: u32) -> Option<u32> {
@@ -103,7 +107,13 @@ pub(crate) fn playing<'a>(world: &World, row: &'a Row, plan: &'a SoundPlan) -> O
     })
 }
 
-pub(crate) fn act(world: &mut World, row: &Row, action: &str) -> bool {
+pub(crate) fn act(
+    objects: &mut Objects,
+    world: &mut World,
+    row: &Row,
+    plan: &SoundPlan,
+    action: &str,
+) -> bool {
     let state = row.entity.and_then(|it| world.get_mut::<SoundState>(it));
     let Some(state) = state else {
         return false;
@@ -112,7 +122,11 @@ pub(crate) fn act(world: &mut World, row: &Row, action: &str) -> bool {
         playing: action == "play",
         ticks_played: 0,
     };
-    std::mem::replace(state, wanted) != wanted
+    let before = std::mem::replace(state, wanted);
+    if plan.is_over(&before) {
+        objects.raise(row, "finished", None);
+    }
+    before != wanted
 }
 
 pub(crate) fn step(objects: &mut Objects, world: &mut World, row: &Row, plan: &SoundPlan) {
@@ -121,7 +135,7 @@ pub(crate) fn step(objects: &mut Objects, world: &mut World, row: &Row, plan: &S
         return;
     };
     let played = state.ticks_played;
-    if !plan.is_loop && played >= plan.length {
+    if plan.is_over(state) {
         *state = SoundState::default();
         objects.raise(row, "finished", None);
         return;
