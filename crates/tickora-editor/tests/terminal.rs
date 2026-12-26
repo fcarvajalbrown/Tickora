@@ -620,12 +620,18 @@ fn the_mouse_and_brackets_reach_a_program_that_asked_for_them() {
     });
 }
 
-fn look_alike(resized: &Session, fresh: &Session, patience: Duration) -> bool {
+fn is_the_drawn_picture(resized: &Screen, fresh: &Screen) -> bool {
+    let vim_hides_the_cursor_while_it_draws = fresh.cursor.is_none();
+    !vim_hides_the_cursor_while_it_draws && resized == fresh
+}
+
+fn last_pictures(resized: &Session, fresh: &Session) -> [Screen; 2] {
     let a_key_so_vim_reads_its_new_size = b"\x1b";
     let start = Instant::now();
-    while seen(resized) != seen(fresh) {
-        if start.elapsed() > patience {
-            return false;
+    loop {
+        let pictures = [seen(resized), seen(fresh)];
+        if is_the_drawn_picture(&pictures[0], &pictures[1]) || start.elapsed() > PATIENCE {
+            return pictures;
         }
         std::thread::sleep(Duration::from_millis(500));
         for session in [resized, fresh] {
@@ -633,11 +639,14 @@ fn look_alike(resized: &Session, fresh: &Session, patience: Duration) -> bool {
         }
         std::thread::sleep(Duration::from_millis(500));
     }
-    true
 }
 
-fn only_vim_missed_the_last_size(session: &Session, fresh: &Session, folder: &Path, last: Size) {
-    let (shown, wanted) = (seen(session), seen(fresh));
+fn only_vim_missed_the_last_size(
+    session: &Session,
+    [shown, wanted]: &[Screen; 2],
+    folder: &Path,
+    last: Size,
+) {
     assert_eq!((shown.columns, shown.lines), (last.columns, last.lines));
     let answer = folder.join("sizes.txt");
     let ask = "\x1b\x1b:call writefile([&lines.' '.&columns, \
@@ -690,16 +699,16 @@ fn a_full_screen_program_resized_ten_times_looks_like_a_fresh_one() {
         std::thread::sleep(Duration::from_millis(40));
     }
     let fresh = open(last);
-    let mut are_equal = look_alike(&resized, &fresh, PATIENCE);
-    if cfg!(windows) && !are_equal {
-        only_vim_missed_the_last_size(&resized, &fresh, folder.path(), last);
+    let mut pictures = last_pictures(&resized, &fresh);
+    if cfg!(windows) && !is_the_drawn_picture(&pictures[0], &pictures[1]) {
+        only_vim_missed_the_last_size(&resized, &pictures, folder.path(), last);
         resized.resize(Size::new(last.columns, last.lines + 1));
         std::thread::sleep(Duration::from_secs(1));
         resized.resize(last);
-        are_equal = look_alike(&resized, &fresh, PATIENCE);
+        pictures = last_pictures(&resized, &fresh);
     }
-    eprintln!("the pictures are equal: {are_equal}");
-    let (resized, fresh) = (seen(&resized), seen(&fresh));
+    let [resized, fresh] = pictures;
+    assert!(fresh.cursor.is_some(), "vim never showed its cursor");
     assert_eq!(resized.text(), fresh.text());
     assert_eq!(resized.cells, fresh.cells);
     assert_eq!(resized.cursor, fresh.cursor);
