@@ -6,7 +6,7 @@ use tickora_core::noise::Location;
 use tickora_core::path::AssetPath;
 use tickora_core::rng::Rng;
 use tickora_objects::{Kept, LampState, Scripts};
-use tickora_project::{Kinds, Project};
+use tickora_project::{Kinds, Project, Saving};
 use tickora_script::check;
 
 const LEVEL: &str = "levels/cellar.level.json";
@@ -354,7 +354,7 @@ fn a_line_of_a_kind_runs_before_those_of_the_object_and_only_shared_functions() 
         game.mistakes()[0],
         "\"own\" is in no script that it may use"
     );
-    let found = check(&project, &path(LEVEL)).found;
+    let found = check(&project, &path(LEVEL), Saving::Places).found;
     assert!(
         found
             .iter()

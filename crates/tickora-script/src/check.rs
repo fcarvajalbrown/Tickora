@@ -3,8 +3,8 @@ use std::fmt;
 
 use tickora_core::path::AssetPath;
 use tickora_project::{
-    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Type, Value, a, kind_file,
-    listed, script_of,
+    Kind, Kinds, Level, Object, ObjectId, Project, SCRIPT_FOLDER, Saving, Type, Value, a,
+    kind_file, listed, script_of,
 };
 
 use crate::Language;
@@ -645,6 +645,19 @@ impl<'a> Check<'a> {
         })
     }
 
+    fn check_the_save_places(&mut self, saving: Saving) {
+        let reason = match saving {
+            Saving::Places => return,
+            Saving::Menu => "does nothing: this project saves from the menu",
+            Saving::Automatic => "does nothing: this project saves only by itself",
+        };
+        let (level, kinds) = (self.level, self.kinds);
+        let places = level.objects();
+        for place in places.filter(|it| it.base_kind(kinds) == "save_place") {
+            self.tell_owner(Some(full_name(place)), reason.to_string());
+        }
+    }
+
     fn check_the_way_out(&mut self) {
         let mut reasons = Vec::new();
         let mut objects = self.level.objects();
@@ -693,7 +706,7 @@ pub fn scripts_of<'a>(
         .map(|(file, text)| (file.as_str(), text))
 }
 
-pub fn check(project: &Project, file: &AssetPath) -> Checked {
+pub fn check(project: &Project, file: &AssetPath, saving: Saving) -> Checked {
     let Some(level) = project.level(file) else {
         return Checked::default();
     };
@@ -731,6 +744,7 @@ pub fn check(project: &Project, file: &AssetPath) -> Checked {
         check.check_the_way_out();
     }
     check.check_uses();
+    check.check_the_save_places(saving);
     let functions = check.functions.iter().zip(&check.callers);
     let functions = functions.map(|(function, callers)| Known {
         name: function.name.clone(),
