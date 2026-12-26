@@ -449,8 +449,27 @@ impl Geometry {
     }
 
     fn settle(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, cost: &mut FrameCost) {
+        self.settle_after(SETTLED_FRAMES, device, queue, cost);
+    }
+
+    pub(super) fn settle_now(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        cost: &mut FrameCost,
+    ) {
+        self.settle_after(0, device, queue, cost);
+    }
+
+    fn settle_after(
+        &mut self,
+        frames: u64,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        cost: &mut FrameCost,
+    ) {
         for (key, entry) in &mut self.entries {
-            let waited = entry.last == self.frame && self.frame - entry.since >= SETTLED_FRAMES;
+            let waited = entry.last == self.frame && self.frame - entry.since >= frames;
             if entry.kept.is_some() || !waited {
                 continue;
             }
@@ -683,6 +702,19 @@ mod tests {
             packed::CASTER_BYTES
         );
         assert!(geometry.drawn.iter().all(|drawn| drawn.map.is_none()));
+    }
+
+    #[test]
+    fn meshes_settled_while_loading_are_not_packed_when_they_are_first_seen() {
+        let renderer = renderer();
+        let mut geometry = Geometry::default();
+        let mut three = scene(&many(3));
+        three.instances[1].location = [-100.0, 0.0, 0.0];
+        assert_eq!(kept(&mut geometry, &renderer, &three), (2, 0));
+        let mut cost = FrameCost::default();
+        geometry.settle_now(&renderer.device, &renderer.queue, &mut cost);
+        three.instances[1].location = [100.0, 0.0, 0.0];
+        assert_eq!(kept(&mut geometry, &renderer, &three), (0, 3));
     }
 
     #[test]

@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use crate::image::Image;
 use crate::tone;
 
@@ -5,6 +7,12 @@ pub const MAX_ANISOTROPY: u16 = 16;
 
 const GAMMA: f64 = 2.2;
 const CUT_LEVEL: f64 = 0.5;
+const TEXELS_WORTH_A_THREAD: usize = 1 << 15;
+
+static LIGHT_OF_A_BYTE: LazyLock<[f64; 256]> =
+    LazyLock::new(|| std::array::from_fn(|byte| tone::decode_byte(byte as u8)));
+static LEAST_LIGHT_OF_A_BYTE: LazyLock<[f64; 255]> =
+    LazyLock::new(|| std::array::from_fn(|below| least_light_above(below as u8)));
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Sampling {
@@ -52,14 +60,19 @@ pub fn mip_size(width: u32, height: u32, level: u32) -> (u32, u32) {
 }
 
 pub fn mip_chain(image: &Image, content: Content) -> Vec<Image> {
-    let mut texels: Vec<[f64; 4]> = image
-        .pixels
-        .chunks(4)
-        .map(|pixel| decode(pixel, content))
-        .collect();
+    let width = image.width as usize;
+    let mut texels = by_rows(width, image.height as usize, |row, out: &mut [[f64; 4]]| {
+        let pixels = &image.pixels[row * width * 4..(row + 1) * width * 4];
+        for (texel, pixel) in out.iter_mut().zip(pixels.chunks_exact(4)) {
+            *texel = decode(pixel, content);
+        }
+    });
     let mut levels = vec![image.clone()];
-    let solid = covered(&texels, 1.0);
-    let keeps_holes = content == Content::CutOut && solid > 0.0 && solid < 1.0;
+    let solid = match content {
+        Content::CutOut => covered(&texels, 1.0),
+        Content::Colour | Content::Normal | Content::Data => 1.0,
+    };
+    let keeps_holes = solid > 0.0 && solid < 1.0;
     let (mut width, mut height) = (image.width, image.height);
     for level in 1..mip_level_count(image.width, image.height) {
         let next = mip_size(image.width, image.height, level);
@@ -70,16 +83,51 @@ pub fn mip_chain(image: &Image, content: Content) -> Vec<Image> {
         } else {
             1.0
         };
+        let across = width as usize;
+        let pixels = by_rows(across, height as usize, |row, out: &mut [[u8; 4]]| {
+            let texels = &texels[row * across..(row + 1) * across];
+            for (pixel, &[r, g, b, a]) in out.iter_mut().zip(texels) {
+                *pixel = encode([r, g, b, (a * scale).min(1.0)], content);
+            }
+        });
         levels.push(Image {
             width,
             height,
-            pixels: texels
-                .iter()
-                .flat_map(|&[r, g, b, a]| encode([r, g, b, (a * scale).min(1.0)], content))
-                .collect(),
+            pixels: pixels.into_flattened(),
         });
     }
     levels
+}
+
+fn by_rows<T: Copy + Default + Send>(
+    width: usize,
+    height: usize,
+    fill: impl Fn(usize, &mut [T]) + Sync,
+) -> Vec<T> {
+    let mut out = vec![T::default(); width * height];
+    if out.is_empty() {
+        return out;
+    }
+    let most = std::thread::available_parallelism().map_or(1, usize::from);
+    let threads = (out.len() / TEXELS_WORTH_A_THREAD).clamp(1, most.min(height));
+    let rows = height.div_ceil(threads);
+    let fill_from = |first: usize, part: &mut [T]| {
+        for (at, row) in part.chunks_exact_mut(width).enumerate() {
+            fill(first + at, row);
+        }
+    };
+    std::thread::scope(|scope| {
+        let mut parts = out.chunks_mut(rows * width).enumerate();
+        let own = parts.next();
+        for (number, part) in parts {
+            let fill_from = &fill_from;
+            scope.spawn(move || fill_from(number * rows, part));
+        }
+        if let Some((_, part)) = own {
+            fill_from(0, part);
+        }
+    });
+    out
 }
 
 fn covered(texels: &[[f64; 4]], scale: f64) -> f64 {
@@ -110,7 +158,7 @@ fn scale_that_keeps(texels: &[[f64; 4]], wanted: f64) -> f64 {
 
 fn decode(pixel: &[u8], content: Content) -> [f64; 4] {
     let channel = |index: usize| match content {
-        Content::Colour | Content::CutOut => tone::decode_byte(pixel[index]),
+        Content::Colour | Content::CutOut => LIGHT_OF_A_BYTE[usize::from(pixel[index])],
         Content::Normal => f64::from(pixel[index]) / 255.0 * 2.0 - 1.0,
         Content::Data => f64::from(pixel[index]) / 255.0,
     };
@@ -122,12 +170,36 @@ fn decode(pixel: &[u8], content: Content) -> [f64; 4] {
     ]
 }
 
+fn byte(value: f64) -> u8 {
+    (value.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+fn shown_byte(light: f64) -> u8 {
+    byte(light.powf(1.0 / GAMMA))
+}
+
+fn least_light_above(below: u8) -> f64 {
+    let (mut dark, mut bright) = (0.0_f64.to_bits(), 1.0_f64.to_bits());
+    while bright - dark > 1 {
+        let middle = dark + (bright - dark) / 2;
+        if shown_byte(f64::from_bits(middle)) > below {
+            bright = middle;
+        } else {
+            dark = middle;
+        }
+    }
+    f64::from_bits(bright)
+}
+
+fn byte_of_light(light: f64) -> u8 {
+    LEAST_LIGHT_OF_A_BYTE.partition_point(|least| *least <= light) as u8
+}
+
 fn encode(texel: [f64; 4], content: Content) -> [u8; 4] {
-    let byte = |value: f64| (value.clamp(0.0, 1.0) * 255.0).round() as u8;
     let [r, g, b, a] = texel;
     match content {
         Content::Colour | Content::CutOut => {
-            let [r, g, b] = [r, g, b].map(|v| byte(v.powf(1.0 / GAMMA)));
+            let [r, g, b] = [r, g, b].map(byte_of_light);
             [r, g, b, byte(a)]
         }
         Content::Normal => {
@@ -162,11 +234,9 @@ fn overlaps(source: u32, target: u32) -> Vec<Vec<(usize, f64)>> {
 fn downsample(texels: &[[f64; 4]], from: (u32, u32), to: (u32, u32)) -> Vec<[f64; 4]> {
     let columns = overlaps(from.0, to.0);
     let rows = overlaps(from.1, to.1);
-    let mut out = Vec::with_capacity(columns.len() * rows.len());
-    for row in &rows {
-        for column in &columns {
-            let mut sum = [0.0; 4];
-            for &(y, down) in row {
+    by_rows(columns.len(), rows.len(), |at, out: &mut [[f64; 4]]| {
+        for (column, sum) in columns.iter().zip(out) {
+            for &(y, down) in &rows[at] {
                 for &(x, across) in column {
                     let texel = texels[y * from.0 as usize + x];
                     for (total, value) in sum.iter_mut().zip(texel) {
@@ -174,10 +244,8 @@ fn downsample(texels: &[[f64; 4]], from: (u32, u32), to: (u32, u32)) -> Vec<[f64
                     }
                 }
             }
-            out.push(sum);
         }
-    }
-    out
+    })
 }
 
 #[cfg(test)]
@@ -190,6 +258,36 @@ mod tests {
 
     fn grey(value: u8) -> [u8; 4] {
         [value, value, value, 255]
+    }
+
+    #[test]
+    fn a_table_gives_every_light_the_byte_that_the_power_gives_it() {
+        let edges = LEAST_LIGHT_OF_A_BYTE.iter().flat_map(|least| {
+            let bits = least.to_bits();
+            (bits - 3..=bits + 3).map(f64::from_bits)
+        });
+        let between = (0..=200_000).map(|step| f64::from(step) / 200_000.0);
+        for light in edges.chain(between) {
+            assert_eq!(byte_of_light(light), shown_byte(light), "{light}");
+        }
+        for value in 0..=255u8 {
+            assert_eq!(
+                LIGHT_OF_A_BYTE[usize::from(value)],
+                tone::decode_byte(value)
+            );
+        }
+    }
+
+    #[test]
+    fn many_threads_fill_the_rows_that_one_would() {
+        let (width, height) = (301, 1_009);
+        let filled = by_rows(width, height, |row, out| {
+            for (at, value) in out.iter_mut().enumerate() {
+                *value = row * width + at;
+            }
+        });
+        assert!(filled.iter().copied().eq(0..width * height));
+        assert!(by_rows::<u8>(0, 4, |_, _| {}).is_empty());
     }
 
     #[test]

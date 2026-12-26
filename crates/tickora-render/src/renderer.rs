@@ -1087,7 +1087,7 @@ impl Renderer {
             .scratch
             .shadow_maps(&self.device, shadow_side, shadow_count as u32);
         let start = Instant::now();
-        let textures_before = cost.textures_ms;
+        let elsewhere_before = cost.textures_ms + cost.pipelines_ms;
         let groups = scene.groups();
         let materials: Vec<scene3::Material> = groups
             .iter()
@@ -1141,11 +1141,12 @@ impl Renderer {
             3
         };
         cost.triangles = batches.iter().map(|batches| drawn(batches, corners)).sum();
-        cost.shadow_triangles = shadows
-            .iter()
-            .flatten()
-            .map(|shadow| drawn(&shadow.batches, 3))
-            .sum();
+        for (of, shadow) in cost.shadow_triangles_of.iter_mut().zip(&shadows) {
+            *of = shadow
+                .as_ref()
+                .map_or(0, |shadow| drawn(&shadow.batches, 3));
+        }
+        cost.shadow_triangles = cost.shadow_triangles_of.iter().sum();
         let meshes = MeshBuffers {
             geometry,
             moving: &moving,
@@ -1170,7 +1171,8 @@ impl Renderer {
         } else {
             None
         };
-        cost.geometry_ms = cost::milliseconds(start) - (cost.textures_ms - textures_before);
+        let elsewhere = cost.textures_ms + cost.pipelines_ms - elsewhere_before;
+        cost.geometry_ms = cost::milliseconds(start) - elsewhere;
         let start = Instant::now();
         let pipelines_before = cost.pipelines_ms;
         let shadow_draws: Vec<ShadowDraw> = casting
@@ -1696,10 +1698,11 @@ impl Renderer {
             Sampling::Nearest => (1, image.pixels.clone()),
             Sampling::Trilinear { .. } => {
                 let chain = texture::mip_chain(image, content);
-                let pixels = chain
-                    .iter()
-                    .flat_map(|level| level.pixels.iter().copied())
-                    .collect();
+                let mut pixels =
+                    Vec::with_capacity(chain.iter().map(|level| level.pixels.len()).sum());
+                for level in &chain {
+                    pixels.extend_from_slice(&level.pixels);
+                }
                 (chain.len() as u32, pixels)
             }
         };

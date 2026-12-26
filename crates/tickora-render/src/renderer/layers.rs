@@ -317,11 +317,16 @@ pub(super) fn pictures<'a>(
     }
 }
 
+struct BothLayered {
+    lit: wgpu::RenderPipeline,
+    probed: wgpu::RenderPipeline,
+}
+
 pub(super) struct LayeredPipelines {
     texture_layout: wgpu::BindGroupLayout,
     pub stain_layout: wgpu::BindGroupLayout,
     modules: [OnceLock<wgpu::ShaderModule>; 2],
-    pipelines: [OnceLock<wgpu::RenderPipeline>; 4],
+    pipelines: [OnceLock<BothLayered>; 2],
 }
 
 impl LayeredPipelines {
@@ -359,8 +364,7 @@ impl MeshPipelines {
         occluded: bool,
         cost: &mut FrameCost,
     ) -> &wgpu::RenderPipeline {
-        let at = usize::from(probed) + 2 * usize::from(occluded);
-        self.layered.pipelines[at].get_or_init(|| {
+        let both = self.layered.pipelines[usize::from(occluded)].get_or_init(|| {
             let _building = device::lock_building();
             let start = Instant::now();
             let module = self.layered.modules[usize::from(occluded)].get_or_init(|| {
@@ -377,17 +381,18 @@ impl MeshPipelines {
             if occluded {
                 groups.push(&self.occluded.openness_layout);
             }
-            let fragment = if probed {
-                "fs_layered_probed"
-            } else {
-                "fs_layered"
+            let made = |fragment| {
+                super::mesh_pipeline(device, module, &groups, TRIANGLES, "vs_layered", fragment)
             };
-            let pipeline =
-                super::mesh_pipeline(device, module, &groups, TRIANGLES, "vs_layered", fragment);
-            cost.pipelines_created += 1;
+            let both = BothLayered {
+                lit: made("fs_layered"),
+                probed: made("fs_layered_probed"),
+            };
+            cost.pipelines_created += 2;
             cost.pipelines_ms += cost::milliseconds(start);
-            pipeline
-        })
+            both
+        });
+        if probed { &both.probed } else { &both.lit }
     }
 }
 
