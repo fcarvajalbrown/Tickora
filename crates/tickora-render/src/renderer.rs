@@ -369,6 +369,9 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
         let to_light = spot.position_radius.xyz - input.world;
         let distance = length(to_light);
         let direction = to_light / max(distance, 0.0001);
+        if distance >= spot.position_radius.w {
+            continue;
+        }
         let falloff = distance_falloff(distance, spot.position_radius.w, spot.falloff_cone_layer_near.x);
         let lambert = max(dot(normal, direction), 0.0);
         var shape: vec3<f32>;
@@ -378,6 +381,9 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
             shape = spot_square(spot, input.world);
         } else {
             shape = spot_cone(spot, -direction);
+        }
+        if all(shape <= vec3<f32>(0.0)) {
+            continue;
         }
         if spot.shadow_layer_side_texel_far.x >= 0.0 {
             let shadow = spot_shadow(spot, input.world, geometric);
