@@ -538,7 +538,9 @@ fn settings(canvas: &mut Canvas, info: &Info, metrics: &Metrics, tab: Tab, hits:
         for (index, (name, shown)) in rows.iter().enumerate() {
             let y = rows_end + step / 2 + index as i32 * line;
             shadowed(canvas, face, name, (label_x, y), 0, DIM);
-            let room = canvas.width - (value_x + metrics.margin / 2) as u32;
+            let room = canvas
+                .width
+                .saturating_sub((value_x + metrics.margin / 2) as u32);
             let fitted = font::fitted(metrics.small, shown, 0, room);
             shadowed(
                 canvas,

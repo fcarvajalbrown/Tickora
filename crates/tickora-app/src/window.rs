@@ -16,10 +16,12 @@ use crate::leash::Leash;
 use crate::measure;
 use crate::options::Options;
 use crate::pacing::Limiter;
+use crate::refusals::{Answer, Refusals};
 use crate::report::{no_graphics, note, tell};
 use crate::running::Running;
 
 const MEASURE_PATIENCE: f64 = 30.0;
+const WITHOUT_A_PICTURE: Duration = Duration::from_millis(4);
 #[cfg(windows)]
 const ICON_IN_THE_PROGRAM: u16 = 1;
 
@@ -57,6 +59,7 @@ pub struct App<G: Game> {
     last: Instant,
     measure: Measure,
     limiter: Limiter,
+    refusals: Refusals,
     controllers: Controllers,
     leash: Leash,
     graphics: Option<Graphics>,
@@ -76,6 +79,7 @@ impl<G: Game> App<G> {
             last: Instant::now(),
             measure: Measure::default(),
             limiter: Limiter::default(),
+            refusals: Refusals::default(),
             controllers: Controllers::open(),
             leash,
             graphics: None,
@@ -112,7 +116,11 @@ impl<G: Game> App<G> {
             .set_adapter(format!("{} ({})", info.name, info.backend));
         if let Some((width, height)) = surface.size() {
             let everything = self.running.everything(width, height);
-            renderer.preload_window(&mut surface, &everything.scene, &everything.display)?;
+            let loaded =
+                renderer.preload_window(&mut surface, &everything.scene, &everything.display);
+            if let Err(reason) = loaded {
+                note(format!("the first picture was refused: {reason}"));
+            }
         }
         self.last = Instant::now();
         Ok(Graphics {
@@ -275,14 +283,29 @@ impl<G: Game> App<G> {
         );
         match presented {
             Ok(Presented::Shown) => {
+                self.refusals.accepted();
                 self.count_frame(event_loop);
                 if !event_loop.exiting() {
                     self.acquire(event_loop);
                 }
             }
-            Ok(Presented::Skipped) => std::thread::sleep(Duration::from_millis(4)),
-            Err(error) => self.fail(event_loop, error),
+            Ok(Presented::Skipped) => std::thread::sleep(WITHOUT_A_PICTURE),
+            Err(reason) => self.refused(event_loop, &reason),
         }
+    }
+
+    fn refused(&mut self, event_loop: &ActiveEventLoop, reason: &str) {
+        let place = format!("in tick {}: {reason}", self.running.game().stage().ticks());
+        match self.refusals.refused(Instant::now()) {
+            Answer::Tell => tell(format!("a picture was refused {place}")),
+            Answer::Note => note(format!("a picture was refused {place}")),
+            Answer::Wait => {}
+            Answer::GiveUp => {
+                self.fail(event_loop, format!("The pictures were refused {place}"));
+                return;
+            }
+        }
+        std::thread::sleep(WITHOUT_A_PICTURE);
     }
 
     fn count_frame(&mut self, event_loop: &ActiveEventLoop) {

@@ -182,6 +182,29 @@ python -I tools/package/package.py ../drowned-chapel
 
 [packaging.md](packaging.md) says what is in the archive, how to check it and where to put your icon.
 
+## 10. See that every picture can be drawn
+
+A bot that plays without drawing does not notice when a picture cannot be drawn, and a picture test that does not play never reaches the place where it happens. One function does both:
+
+```rust
+use tickora_app::pictures::{hold, play_in_pictures};
+
+let mut running = Running::<Window>::start(1, &Options::default())?;
+running.focus(true);
+let shown = play_in_pictures(&mut running, 3_600, |running, tick| {
+    if tick == 30 {
+        hold(running, KeyCode::KeyW, true);
+    }
+    running.game().stage().sim().outcome()
+})?;
+```
+
+The second value is how many ticks to play, 60 a second. The bot is called before each tick; it presses keys, or follows a recording as `tests/pictures.rs` does in your game's folder. What it returns names the part of the game: when that changes, every tick from 20 before to 20 after is drawn, and one in 60 elsewhere. The other ticks are not drawn, but the renderer is asked whether it would accept them.
+
+It fails, and names the part and the tick, when a picture is refused, when a place, a colour or the light of a pixel is not a number, and when the picture is one flat colour for more than two seconds. `Screen` and `Showing` change these numbers, the size of the pictures, or play several games with one renderer.
+
+**It worked when** `cargo test --release --test pictures` passes. Add a recording to its list for each level and each ending you make.
+
 ## Where to go next
 
 | You want to | Read |
