@@ -385,7 +385,7 @@ fn lit(input: Out, normal: vec3<f32>, geometric: vec3<f32>, start: vec3<f32>, mi
         colour = shade.matte * light + shade.mirror * mirror_light + specular;
     }
     colour = colour + input.glow_cut.rgb * pow(glowing, vec3<f32>(CONTENT_GAMMA));
-    return vec4<f32>(colour, 1.0);
+    return vec4<f32>(min(colour, vec3<f32>(MOST_LIGHT)), 1.0);
 }
 
 @fragment

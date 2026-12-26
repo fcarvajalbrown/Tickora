@@ -28,6 +28,7 @@ impl<'a> Pictures<'a> {
 pub(super) const SURFACE_FUNCTIONS: &str = "
 const LEAST_ROUGH: f32 = 0.089;
 const MOST_SPREAD: f32 = 0.18;
+const MOST_LIGHT: f32 = 60000.0;
 
 struct Shade {
     f0: vec3<f32>,
@@ -83,7 +84,7 @@ fn highlight(shade: Shade, normal: vec3<f32>, direction: vec3<f32>, to_camera: v
     let a2 = shade.alpha_squared;
     let n_v = shade.facing;
     let d = n_h * n_h * (a2 - 1.0) + 1.0;
-    let spread = a2 / max(d * d, 0.0000001);
+    let spread = a2 / max(d * d, 0.0000000001);
     let seen = 0.5 / max(
         n_l * sqrt(n_v * n_v * (1.0 - a2) + a2) + n_v * sqrt(n_l * n_l * (1.0 - a2) + a2),
         0.00001,

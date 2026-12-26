@@ -269,7 +269,7 @@ pub fn highlight(
     let v_h = dot(to_eye, half).clamp(0.0, 1.0);
     let a2 = alpha_squared;
     let d = n_h * n_h * (a2 - 1.0) + 1.0;
-    let spread = a2 / (d * d).max(1e-7);
+    let spread = a2 / (d * d).max(1e-10);
     let seen = 0.5
         / (n_l * (n_v * n_v * (1.0 - a2) + a2).sqrt() + n_v * (n_l * n_l * (1.0 - a2) + a2).sqrt())
             .max(1e-5);
@@ -756,6 +756,14 @@ mod tests {
                 assert!(lit.highlight.is_finite() && lit.matte.is_finite());
             }
         }
+    }
+
+    #[test]
+    fn the_smoothest_surface_keeps_its_whole_peak() {
+        let a2 = spread_squared(LEAST_ROUGH, 0.0);
+        let peak = highlight(a2, 1.0, UP, UP, UP);
+        let whole = 1.0 / (4.0 * a2);
+        assert!((peak / whole - 1.0).abs() < 0.01, "{peak} {whole}");
     }
 
     #[test]
