@@ -1,0 +1,20 @@
+{
+  "name": "walk into the dark corner: the lamp goes out, and a second and a half later the door shuts and a sound plays",
+  "host": "starter-game",
+  "seed": 1,
+  "start": "graph_room",
+  "inputs": [
+    {"at": 60, "inputs": [{"type": "look", "yaw": 2660, "pitch": 0}, {"type": "move", "forward": 1, "right": 0}]},
+    {"at": 182, "inputs": [{"type": "move", "forward": 0, "right": 0}]}
+  ],
+  "run_to": 300,
+  "expect": [
+    {"at": 60, "entity": {"index": 5, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": true}},
+    {"at": 150, "entity": {"index": 2, "generation": 0}, "field": "placed_door.opening", "value": {"eq": true}},
+    {"at": 150, "entity": {"index": 6, "generation": 0}, "field": "placed_sound.playing", "value": {"eq": false}},
+    {"at": 180, "entity": {"index": 5, "generation": 0}, "field": "placed_lamp.lit", "value": {"eq": false}},
+    {"at": 280, "entity": {"index": 2, "generation": 0}, "field": "placed_door.opening", "value": {"eq": false}},
+    {"at": 280, "entity": {"index": 6, "generation": 0}, "field": "placed_sound.playing", "value": {"eq": true}},
+    {"at": 300, "entity": {"index": 0, "generation": 0}, "field": "player.outcome", "value": {"eq": "playing"}}
+  ]
+}

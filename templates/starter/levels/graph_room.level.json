@@ -1,0 +1,712 @@
+{
+  "format": "tickora-level 0",
+  "name": "Graph room",
+  "world": {
+    "ambient": [0.02, 0.022, 0.025],
+    "exposure": 1.5
+  },
+  "objects": [
+    {
+      "id": "creature-s7ep",
+      "kind": "creature",
+      "name": "Sleeper",
+      "at": [120, 680, 0],
+      "turn": [0, -45, 0],
+      "set": {
+        "alert_sound": "audio/creature_alert.wav",
+        "asleep": true,
+        "breath_sound": "audio/creature_breath.wav",
+        "step_sound": "audio/creature_step_1.wav",
+        "step_sound_2": "audio/creature_step_2.wav",
+        "step_sound_3": "audio/creature_step_3.wav"
+      }
+    },
+    {
+      "id": "door-n7qe",
+      "kind": "door",
+      "name": "Door",
+      "at": [800, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "height": 212,
+        "leaves": "both",
+        "model": "meshes/door_leaf.glb",
+        "open_sound": "audio/door_open.wav",
+        "shut_sound": "audio/door_close.wav",
+        "starts_open": true,
+        "width": 172
+      }
+    },
+    {
+      "id": "exit-e4ut",
+      "kind": "exit",
+      "name": "Way out",
+      "at": [1140, 300, 100]
+    },
+    {
+      "id": "mesh-5fby",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [800, 700, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-6w9p",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-7jda",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [500, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-96hu",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [700, 500, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-974f",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 500, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-a7sf",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [700, 700, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-aex6",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [500, 500, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-av64",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 500, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-b2f6",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-b87u",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [500, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-c4b2",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [900, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-c4b3",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [1100, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-d2w3",
+      "kind": "mesh",
+      "name": "Doorway",
+      "folder": "Walls",
+      "at": [800, 300, 0],
+      "set": {
+        "mesh": "meshes/doorway.glb"
+      }
+    },
+    {
+      "id": "mesh-dgan",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [500, 500, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-dvnu",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [300, 700, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-f4b2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [900, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-f4b3",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [1100, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-fppz",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [700, 100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-fyw3",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [700, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-ge2s",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [700, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-gqsg",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [500, 100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-j26b",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 700, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-jrq6",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 100, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-k7b8",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [500, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-kns6",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [500, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-kr3g",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [700, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-kw8s",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-m3dm",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [0, 300, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-m9x8",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [500, 700, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-mhk9",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [500, 700, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-n3mr",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [300, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-parg",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [300, 700, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-pcp5",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [300, 500, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-pnku",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [800, 500, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-qdxf",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [300, 500, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-qk5x",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [500, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-rd64",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [700, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-rvgp",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [700, 500, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-rwpd",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [100, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-s764",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-sfz6",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [300, 100, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-sh8w",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [300, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-swax",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [700, 700, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-tkmf",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [300, 300, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-tud8",
+      "kind": "mesh",
+      "name": "Doorway",
+      "folder": "Walls",
+      "at": [100, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/doorway.glb"
+      }
+    },
+    {
+      "id": "mesh-tud9",
+      "kind": "mesh",
+      "name": "Shut door",
+      "folder": "Walls",
+      "at": [186, 0, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/door_leaf.glb"
+      }
+    },
+    {
+      "id": "mesh-tuda",
+      "kind": "mesh",
+      "name": "Shut door",
+      "folder": "Walls",
+      "at": [14, 0, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/door_leaf.glb"
+      }
+    },
+    {
+      "id": "mesh-uavg",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [100, 700, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-uxad",
+      "kind": "mesh",
+      "name": "Ceiling",
+      "folder": "Ceiling",
+      "at": [300, 100, 0],
+      "set": {
+        "mesh": "meshes/ceiling.glb"
+      }
+    },
+    {
+      "id": "mesh-vcp4",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [700, 800, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-vqn2",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 500, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-w4b2",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [900, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-w4b3",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [1100, 200, 0],
+      "turn": [0, 90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-w4b4",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [900, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-w4b5",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [1100, 400, 0],
+      "turn": [0, -90, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-w4b6",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [1200, 300, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "mesh-w9hx",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [300, 300, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-wuux",
+      "kind": "mesh",
+      "name": "Floor",
+      "folder": "Floor",
+      "at": [100, 700, 0],
+      "set": {
+        "mesh": "meshes/floor.glb"
+      }
+    },
+    {
+      "id": "mesh-xrn9",
+      "kind": "mesh",
+      "name": "Wall",
+      "folder": "Walls",
+      "at": [800, 100, 0],
+      "turn": [0, 180, 0],
+      "set": {
+        "mesh": "meshes/wall_a.glb"
+      }
+    },
+    {
+      "id": "note-t3xa",
+      "kind": "note",
+      "name": "Note",
+      "at": [20, 480, 130],
+      "set": {
+        "model": "meshes/flask.glb",
+        "text": [
+          "The key is in the dark corner.",
+          "Do not stay there."
+        ]
+      }
+    },
+    {
+      "id": "point_light-w8de",
+      "kind": "point_light",
+      "name": "Ceiling lamp",
+      "folder": "Lights",
+      "at": [400, 400, 190],
+      "set": {
+        "attenuation_radius": 900,
+        "color": [1, 0.86, 0.68],
+        "intensity": 3.5
+      }
+    },
+    {
+      "id": "sound-v5kd",
+      "kind": "sound",
+      "name": "Whisper",
+      "at": [150, 650, 150],
+      "set": {
+        "loop": true,
+        "sound": "audio/creature_breath.wav"
+      }
+    },
+    {
+      "id": "start-4zhj",
+      "kind": "start",
+      "name": "Start",
+      "at": [150, 400, 0]
+    },
+    {
+      "id": "trigger-m4kd",
+      "kind": "trigger",
+      "name": "In the dark corner",
+      "at": [650, 650, 100],
+      "set": {
+        "size": [300, 300, 200]
+      },
+      "on": [
+        {
+          "when": "entered",
+          "run": "door_scare",
+          "once": true
+        }
+      ]
+    }
+  ]
+}

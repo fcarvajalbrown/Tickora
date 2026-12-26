@@ -1,0 +1,45 @@
+{
+  "format": "tickora-graph 0",
+  "functions": {
+    "door_scare": {
+      "boxes": {
+        "ask-w3np": {
+          "ask": "is_hunting",
+          "object": "creature-s7ep"
+        },
+        "do-c8rt": {
+          "do": "play",
+          "object": "sound-v5kd"
+        },
+        "do-k3f9": {
+          "do": "put_out",
+          "object": "point_light-w8de"
+        },
+        "do-m2pq": {
+          "do": "shut",
+          "object": "door-n7qe"
+        },
+        "wait-h6xs": {
+          "wait": 1.5
+        }
+      },
+      "wires": {
+        "ask-w3np.no": "do-c8rt",
+        "do-k3f9": "wait-h6xs",
+        "do-m2pq": "ask-w3np",
+        "start": "do-k3f9",
+        "wait-h6xs": "do-m2pq"
+      }
+    }
+  },
+  "places": {
+    "door_scare": {
+      "ask-w3np": [840, 0],
+      "do-c8rt": [1080, 60],
+      "do-k3f9": [200, 0],
+      "do-m2pq": [620, 0],
+      "start": [0, 0],
+      "wait-h6xs": [420, 0]
+    }
+  }
+}
