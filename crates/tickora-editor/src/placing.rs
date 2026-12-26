@@ -142,8 +142,8 @@ pub(crate) fn onto(
     let reach = objects
         .iter()
         .flat_map(|object| match corners(object, source) {
-            Some(corners) => corners.to_vec(),
-            None => vec![place(object)],
+            Some(corners) if object.base_kind(source.kinds) != "decal" => corners.to_vec(),
+            _ => vec![place(object)],
         })
         .map(|corner| {
             dot(
@@ -206,6 +206,9 @@ pub(crate) fn add(
     if base == "spot_light" {
         object.turn[0] = Hundredths::whole(-90);
     }
+    if base == "decal" {
+        object.turn = facing(surface.normal).ok_or("That surface has no side")?;
+    }
     let mut objects = [object];
     let mut to = onto(&objects, project, surface, snap)?;
     if base.ends_with("_light") {
@@ -221,6 +224,21 @@ pub(crate) fn add(
     let edits = objects.into_iter().map(Edit::Create).collect();
     let name = format!("Add {what}");
     Ok((Deed { name, edits }, id))
+}
+
+fn facing([x, y, z]: [f64; 3]) -> Option<[Hundredths; 3]> {
+    let pitch = z.clamp(-1.0, 1.0).acos().to_degrees();
+    let level = x.hypot(y) < FLAT;
+    let yaw = if level {
+        0.0
+    } else {
+        (-y).atan2(-x).to_degrees()
+    };
+    Some([
+        Hundredths::nearest(pitch)?,
+        Hundredths::nearest(yaw)?,
+        Hundredths::ZERO,
+    ])
 }
 
 fn on_the_grid(surface: Surface, snap: Snap) -> [f64; 3] {
@@ -280,6 +298,15 @@ mod tests {
             normal,
         };
         on_the_grid(surface, STEPS)
+    }
+
+    #[test]
+    fn a_stain_lies_flat_on_what_it_is_dropped_on() {
+        let turn = |normal| facing(normal).unwrap().map(Hundredths::to_f64);
+        assert_eq!(turn(UP), [0.0, 0.0, 0.0]);
+        assert_eq!(turn([-1.0, 0.0, 0.0])[..2], [90.0, 0.0]);
+        assert_eq!(turn([0.0, 1.0, 0.0]), [90.0, -90.0, 0.0]);
+        assert_eq!(turn([0.0, 0.0, -1.0]), [180.0, 0.0, 0.0]);
     }
 
     #[test]
