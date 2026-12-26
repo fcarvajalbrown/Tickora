@@ -136,6 +136,24 @@ Folders written before these numbers existed are refused, because their games do
 - `careful` with 13 hides and `timberman` with 42 say little about hiding. Those that passed the `dawdler` by come from only 67 of its 1,000 games.
 - The intervals treat every hide as independent, though some are from the same game.
 
+### A roof that pins the hunter
+
+The same 7,000 games with the roof on the hunter's back (rules `0193e8b58b6edb37`) against those above. The bots changed too: they also knock a prop out when the hunter is one tile from the roof on its way to them. So this measures both together.
+
+| Bot | Wins before | Wins after | Gained and lost, seed by seed | p | Times it was pinned |
+| --- | --- | --- | --- | --- | --- |
+| `human` | 40.9% | 42.2% | 33 and 20 | 0.10 | 109, in 101 games |
+| `hurried` | 4.8% | 4.8% | 8 and 8 | 1 | 159, in 147 games |
+| `careful` | 93.4% | 93.4% | 0 and 0 | 1 | 0 |
+| `dawdler` | 62.4% | 62.4% | 0 and 0 | 1 | 1 |
+| `timberman` | 90.4% | 90.3% | 0 and 1 | 1 | 3 |
+| `careless`, `straight` | 0% | 0% | | | 0 |
+
+- **The human-like bot stays in the 40 to 70% that was asked for,** near its lower edge. The gain of 1.3 points may be chance.
+- **In the 101 games where it pinned the hunter** it won 53, and 40 of the same seeds before.
+- **Caught within 0.75 s of the chase:** 42.4% (38.4 to 46.6), against 43.6%. The roof does not mend that; the hunter's new mind has to.
+- No bot plans a trap: they knock when the hunter happens to be right. What a person who waits for the moment gains is not measured.
+
 ## Results with the tools
 
 The pickaxe and the thrown coal were removed after a test: `docs/research/mine-tools-test.md`. The timber props are in, but they miss the 3 points its rule asks for, and Felipe decides whether they stay for the shorter chases alone.
