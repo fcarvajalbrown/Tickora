@@ -12,7 +12,7 @@
   "kind": "exposure and white point are the game's formula in our form, and stored exposure 0 is a factor of 1, read from the program. The game's bloom starts at 0.75 of the white cut, 2.6 in light before exposure; ours compares after exposure, so 2.6 x 0.75. Its bright pass is half size with blurs at a quarter, an eighth and a sixteenth, all weighted 1: ours has three levels of its own and strength 2, by picture. Saturation and vignette are ours, kept for the menu"
  },
  "bulb": {
-  "spot": {"intensity": 10.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "fov_until_step_3": 165, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0006},
+  "spot": {"intensity": 10.0, "radius": 500, "falloff_pow": 0.5, "fov": 150, "spot_falloff_pow": 0.8, "shape": "square", "color": [1.0, 0.92, 0.72], "shadow": "low", "haze": 0.0006},
   "fill": {"intensity": 0.3, "radius": 400, "falloff_pow": 1.5, "color": [1.0, 0.92, 0.72]},
   "housing": {"intensity": 3.0, "radius": 27, "falloff_pow": 1.0},
   "glow_sprites_cm": [[20, 30], [50, 50]],

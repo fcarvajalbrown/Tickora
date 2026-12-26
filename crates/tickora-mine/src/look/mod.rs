@@ -18,7 +18,7 @@ use tickora_core::fx::Fx;
 use tickora_render::{
     Bloom, Encode, Fog, GoboRef, Image, Material, Mesh, MeshInstance, PerspectiveCamera, PointLight,
     Post,
-    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, Ssao,
+    Rotator, Sampling, Scene3, ShadowResolution, SpotLight, SpotShape, Ssao,
 };
 
 use crate::component::{FuelCan, Generator, Lamp, Player};
@@ -84,7 +84,7 @@ const LAMP_COLOUR: [f32; 3] = [1.0, 0.92, 0.72];
 const LAMP_INTENSITY: f32 = 10.0;
 const LAMP_RADIUS_CM: f64 = 500.0;
 const LAMP_FALLOFF: f32 = 0.5;
-const LAMP_FOV: f64 = 165.0;
+const LAMP_FOV: f64 = 150.0;
 const LAMP_CONE_FALLOFF: f32 = 0.8;
 const LAMP_HAZE: f32 = 0.0006;
 const GLOW_DROP_CM: f64 = 31.0;
@@ -399,6 +399,7 @@ impl Frame<'_> {
             spot.falloff_pow = LAMP_FALLOFF;
             spot.fov = LAMP_FOV;
             spot.spot_falloff_pow = LAMP_CONE_FALLOFF;
+            spot.shape = SpotShape::Square;
             spot.cast_shadows = index < SHADOWED_LAMPS;
             spot.shadow_resolution = ShadowResolution::Low;
             spot.haze = LAMP_HAZE;
