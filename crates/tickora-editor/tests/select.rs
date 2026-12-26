@@ -649,15 +649,14 @@ fn two_thousand_objects_are_dropped_without_a_long_wait() {
 }
 
 #[test]
-fn a_level_too_large_for_one_buffer_is_drawn_and_one_too_large_for_the_card_is_told() {
+fn twenty_thousand_objects_of_one_mesh_are_drawn() {
     let mut desk = Desk::new();
     let small = desk.editor.picture().unwrap();
     let ids = desk.add_crates(4500, 12.0);
     assert_eq!(desk.editor.app().view().problem(), None);
     assert_ne!(desk.editor.picture().unwrap(), small);
     let more = desk.add_crates(16_000, 12.0);
-    let problem = desk.editor.app().view().problem().unwrap();
-    assert!(problem.contains("graphics card"), "{problem}");
+    assert_eq!(desk.editor.app().view().problem(), None);
     desk.editor.picture().unwrap();
     assert_eq!(ids.len() + more.len(), 20_500);
     desk.press(Modifiers::COMMAND, Key::Z);
