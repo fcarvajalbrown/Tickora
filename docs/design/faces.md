@@ -103,7 +103,7 @@ Seven rounds were looked at and mended. The eighth is the one judged above; what
 
 ## Going on
 
-**Recommended: go on with way 2 of `people-maker.md`, but only for old, dirty and covered heads until hair is better, and after a few people have looked.** Why: the one risk that page named was the look at 2 m. It holds there for three of four, and the fourth fails mostly at the hair, which is the renderer's part and not the data's.
+**Recommended: go on with way 2 of `people-maker.md`, but only for old, dirty and covered heads until hair is better, and after a few people have looked.** Why: the one risk that page named was the look at 2 m. It holds there for three of four, and the fourth seems to fail at the hair, which is the renderer's part; a boy in a cap would settle it.
 
 | Next | Agent sessions, an estimate |
 | --- | --- |
