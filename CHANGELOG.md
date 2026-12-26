@@ -11,8 +11,8 @@ All notable changes to Tickora, an agent-native game engine in Rust for first-pe
 - The mine's lantern has a shutter: a round glow or a beam. Creatures see each by what it really lights.
 - The mine is played with a controller. No real one was tried yet.
 - `coal-mine --start dream` opens the dream at once, and `surface` and `underground` the other beginnings.
-- Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). No game runs them yet.
-- `tickora-objects`: triggers, exits and lamps of a level act, and its scripts run, with delays, kept values and saving. No game uses it yet.
+- Kinds of objects list their events, actions and readings, and a level file can say under `on` what runs when something happens, with undo, for the editor and agents (`docs/design/objects.md`). The starter runs them in a level without letters.
+- `tickora-objects`: triggers, exits and lamps of a level act, and its scripts run, with delays, kept values and saving. The starter uses it.
 - Save places that can burn out after a number of uses, and checkpoints that save at the first visit or at every one and wait while a creature hunts, in `tickora-objects`.
 - The starter plays the objects of a level without letters: doors and keys, notes, creatures, exits, oil, triggers, save places and the level's scripts. `levels/small_room.level.json` is won with a key and lost to a creature. They are not drawn or heard yet.
 - A scenario of a game made from the starter can name its level with `start`.
